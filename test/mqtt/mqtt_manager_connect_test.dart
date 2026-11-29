@@ -1137,5 +1137,53 @@ void main() {
         async.flushMicrotasks();
       });
     });
+
+    test('a late SUBACK from a replaced client completes nothing', () {
+      fakeAsync((async) {
+        var now = DateTime(2026, 11, 29, 12);
+        final made = <_FakeClient>[];
+        final m = MqttManager(
+          config: local,
+          password: '',
+          now: () => now,
+          clientFactory: sequence([_Behavior.succeed, _Behavior.succeed], made),
+        );
+        m.connect();
+        async.flushMicrotasks();
+        m.subscribe(pattern);
+        now = now.add(const Duration(minutes: 2));
+        m.ensureConnected();
+        async.elapse(const Duration(milliseconds: 50));
+        async.flushMicrotasks();
+        var acked = false;
+        m.subscribedOn(pattern).then((_) => acked = true);
+        made.first.onSubscribed!(pattern);
+        async.flushMicrotasks();
+        expect(acked, isFalse);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a refused subscription fails the wait', () {
+      fakeAsync((async) {
+        final made = <_FakeClient>[];
+        final m = MqttManager(
+          config: local,
+          password: '',
+          clientFactory: sequence([_Behavior.succeed], made),
+        );
+        m.connect();
+        async.flushMicrotasks();
+        m.subscribe(pattern);
+        Object? error;
+        m.subscribedOn(pattern).catchError((Object e) => error = e);
+        made.single.onSubscribeFail!(pattern);
+        async.flushMicrotasks();
+        expect(error, isA<StateError>());
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
   });
 }

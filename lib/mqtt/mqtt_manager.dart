@@ -421,12 +421,27 @@ class MqttManager {
       client.pongCallback = () => _lastActivity = _now();
       client.onSubscribed = (topic) {
         _lastActivity = _now();
+        // A late SUBACK from a client already replaced isn't this
+        // connection's.
+        if (!identical(client, _client)) return;
         // Retained messages for the pattern follow this SUBACK.
         final e = _subs[topic];
         if (e == null) return;
         e.ackedGeneration = connectionGeneration;
         for (final w in e.ackWaiters) {
           if (!w.isCompleted) w.complete();
+        }
+        e.ackWaiters.clear();
+      };
+      // A refused subscription: nobody waits out a cap for it.
+      client.onSubscribeFail = (topic) {
+        if (!identical(client, _client)) return;
+        final e = _subs[topic];
+        if (e == null) return;
+        for (final w in e.ackWaiters) {
+          if (!w.isCompleted) {
+            w.completeError(StateError('subscription to $topic refused'));
+          }
         }
         e.ackWaiters.clear();
       };
@@ -630,7 +645,8 @@ class MqttManager {
   /// broker sends the pattern's retained messages right after it, so a
   /// quiet time measured from here means "nothing retained", not "not
   /// arrived yet". Pending until a connection acknowledges it (never for a
-  /// pattern nobody subscribed to); callers bound the wait.
+  /// pattern nobody subscribed to); callers bound the wait. Fails with a
+  /// [StateError] when the broker refuses the subscription.
   Future<void> subscribedOn(String pattern) {
     final e = _subs[pattern];
     if (e == null) return Completer<void>().future;

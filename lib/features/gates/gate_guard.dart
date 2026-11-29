@@ -88,6 +88,10 @@ class HomeGateGuard {
   int _generation;
   // That connection's SUBACK arrived before the cap.
   var _acked = false;
+  // The wait for that connection's list, shared: a second tap at the same
+  // moment waits for the same SUBACK, never only for the follower's first
+  // quiet time.
+  Future<void>? _listWait;
 
   /// The Home's gates once this connection's list is known
   /// (docs/design/gate-press.md §3.1): the broker sends the retained gate
@@ -112,18 +116,9 @@ class HomeGateGuard {
         mgr.connectionGeneration != _generation) {
       final gen = mgr.connectionGeneration;
       _generation = gen;
-      try {
-        await mgr.subscribedOn(GateTopics.gatesFilter).timeout(_cap);
-        _acked = mgr.connectionGeneration == gen;
-      } on TimeoutException {
-        _acked = false;
-      }
-      // The quiet time starts now, after the SUBACK.
-      follower
-        ..quiet = _quietFor(mgr, _lanQuiet)
-        ..subscribed();
-      await follower.settled;
+      await (_listWait = _waitForList(gen));
     }
+    await _listWait;
     await follower.settled;
     // A cache that couldn't be read is replaced only by a list known
     // complete: SUBACK, then a full quiet time, on a direct connection
@@ -137,6 +132,25 @@ class HomeGateGuard {
       await follower.confirm();
     }
     return follower.gates;
+  }
+
+  /// Connection [gen]'s list: its SUBACK (or the cap, or a refusal), then
+  /// the quiet time from there.
+  Future<void> _waitForList(int gen) async {
+    final follower = _follower!;
+    final mgr = _mgr!;
+    try {
+      await mgr.subscribedOn(GateTopics.gatesFilter).timeout(_cap);
+      _acked = mgr.connectionGeneration == gen;
+    } catch (_) {
+      // The cap, or the broker refused: answer from the cache, confirm
+      // nothing.
+      _acked = false;
+    }
+    follower
+      ..quiet = _quietFor(mgr, _lanQuiet)
+      ..subscribed();
+    await follower.settled;
   }
 
   /// What a surface may do with [command] on device [ieee] (null command: a

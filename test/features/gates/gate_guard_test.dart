@@ -327,4 +327,32 @@ void main() {
       isNot(GateShortcutVerdict.plainSwitch),
     );
   });
+
+  test('two taps at once both wait for the SUBACK', () async {
+    final broker = _Broker()..ack = Completer();
+    final guard = await _guard(prefs, broker);
+    scheduleMicrotask(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      broker.ack!.complete();
+      broker.retained(_gateIeee, _gate);
+    });
+    final taps = await Future.wait([
+      guard.verdict(ieee: _gateIeee, command: null, toggleKey: 'state'),
+      guard.verdict(ieee: _gateIeee, command: null, toggleKey: 'state'),
+    ]);
+    expect(taps, everyElement(isNot(GateShortcutVerdict.plainSwitch)));
+  });
+
+  test(
+    'a refused subscription: no wait for the cap, nothing confirmed',
+    () async {
+      await prefs.setString(homeGatesKey('c1'), 'not json');
+      final broker = _Broker()..ack = Completer();
+      final guard = await _guard(prefs, broker);
+      scheduleMicrotask(() => broker.ack!.completeError(StateError('refused')));
+      final sw = Stopwatch()..start();
+      expect((await guard.gates()).suspect, isTrue);
+      expect(sw.elapsed, lessThan(const Duration(milliseconds: 250)));
+    },
+  );
 }
