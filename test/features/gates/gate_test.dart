@@ -581,6 +581,36 @@ void main() {
       expect(none.targetsGate(GateTopics.gate(_ieee)), isFalse);
     });
 
+    test('state topics of devices named with /get or /set are refused', () {
+      final matcher = m(
+        byName: {
+          ...devices,
+          'hall/get/door': '0x0000000000000005',
+          'Door': '0x0000000000000006',
+          'Door/settings': '0x0000000000000007',
+        },
+        g: groups,
+      );
+      expect(matcher.targetsGate('zigbee2mqtt/hall/get/door'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/Door/settings'), isTrue);
+    });
+
+    test('an upper-case ieee is a friendly name, as in Zigbee2MQTT', () {
+      // A gate named like an upper-case ieee, and a lamp with that ieee.
+      const shouty = '0X00124B0000000001';
+      final g = HomeGates()..apply(GateTopics.gate(_ieee), _gate(name: shouty));
+      final matcher = m(
+        byName: {shouty: _ieee, 'Lamp': '0x00124b0000000001'},
+        g: groups,
+        gatesIn: g,
+      );
+      expect(matcher.targetsGate('zigbee2mqtt/$shouty/set'), isTrue);
+      expect(
+        matcher.targetsGate('zigbee2mqtt/0x00124b0000000001/set'),
+        isFalse,
+      );
+    });
+
     test('a base that is not a valid pattern never crashes, refuses', () {
       final matcher = m(base: 'home(z2m', byName: devices, g: groups);
       expect(matcher.targetsGate('other/Lamp/set'), isTrue);

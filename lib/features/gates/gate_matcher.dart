@@ -126,6 +126,9 @@ class GateMatcher {
     // Every `/set` is a possible split: current Zigbee2MQTT takes the first
     // `/set` that ends the topic or is followed by `/`, versions before 1.38
     // took the first `/set` anywhere (`Gate/settings` switched `Gate`).
+    // A device's own state topic, even when its name contains `/set` or
+    // `/get` (`hall/get/door`): a forged state, refused.
+    if (byName.containsKey(rest) || byIeee.contains(rest)) return true;
     var command = false;
     for (
       var i = rest.indexOf('/set');
@@ -197,8 +200,9 @@ class GateMatcher {
     Map<String, String> byName,
     Set<String> byIeee,
   ) {
-    final lower = normalizeIeee(id);
-    if (byIeee.contains(lower)) return lower;
+    // Zigbee2MQTT compares ieees exactly (they are lower-case), so an
+    // upper-case form is a friendly name or nothing.
+    if (byIeee.contains(id)) return id;
     final named = byName[id];
     return named == null ? null : normalizeIeee(named);
   }
