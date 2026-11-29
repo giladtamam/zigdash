@@ -1981,5 +1981,5 @@
   "gateWarnMayClose": "עלול לעצור או לסגור את השער",
   "gateWarnOpensStopsCloses": "פותח, עוצר או סוגר",
   "gateWarnMaybeOpen": "השער אולי פתוח: עלול לסגור אותו",
-  "gateHoldSemantics": "לחיצה ארוכה ללחיצה. {warning}"
+  "gateHoldSemantics": "לחיצה ארוכה מפעילה את השער. {warning}"
 }

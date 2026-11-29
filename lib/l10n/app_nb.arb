@@ -1911,5 +1911,5 @@
   "gateWarnMayClose": "Kan stoppe eller lukke porten",
   "gateWarnOpensStopsCloses": "Åpner, stopper eller lukker",
   "gateWarnMaybeOpen": "Porten kan være åpen: kan lukke den",
-  "gateHoldSemantics": "Langt trykk for å trykke. {warning}"
+  "gateHoldSemantics": "Langt trykk for å styre porten. {warning}"
 }

@@ -6368,6 +6368,6 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Dlouhým stiskem stisknete. $warning';
+    return 'Dlouhým stiskem ovládáte bránu. $warning';
   }
 }

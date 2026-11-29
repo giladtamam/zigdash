@@ -6387,6 +6387,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Toque longo para premir. $warning';
+    return 'Toque longo para acionar o portão. $warning';
   }
 }

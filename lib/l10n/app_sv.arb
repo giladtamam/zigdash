@@ -1911,5 +1911,5 @@
   "gateWarnMayClose": "Kan stoppa eller stänga grinden",
   "gateWarnOpensStopsCloses": "Öppnar, stoppar eller stänger",
   "gateWarnMaybeOpen": "Grinden kan vara öppen: kan stänga den",
-  "gateHoldSemantics": "Långt tryck för att trycka. {warning}"
+  "gateHoldSemantics": "Långt tryck för att styra grinden. {warning}"
 }

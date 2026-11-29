@@ -6387,6 +6387,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Lang indrukken om te drukken. $warning';
+    return 'Lang indrukken om de poort te bedienen. $warning';
   }
 }

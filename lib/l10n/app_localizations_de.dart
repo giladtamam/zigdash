@@ -6411,6 +6411,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Lange drücken zum Auslösen. $warning';
+    return 'Lange drücken, um das Tor auszulösen. $warning';
   }
 }

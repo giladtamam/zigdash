@@ -6365,6 +6365,6 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Langt trykk for å trykke. $warning';
+    return 'Langt trykk for å styre porten. $warning';
   }
 }

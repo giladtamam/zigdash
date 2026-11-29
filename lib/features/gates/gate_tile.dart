@@ -49,37 +49,41 @@ class GateTile extends StatelessWidget {
     final warning = view.warning == null
         ? null
         : gateWarningText(view.warning!, l10n);
+    // Only the header opens the details: the action sits outside any tile
+    // tap target, so holding it never ripples the tile and a tap on a
+    // disabled button (a double tap on Open gate) goes nowhere.
     return SignalTileCard(
       on: false,
-      onTap: onOpenDetails,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge,
-                ),
+          InkWell(
+            onTap: onOpenDetails,
+            borderRadius: const BorderRadius.all(
+              Radius.circular(SignalRadii.chip),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _GateChip(view.chip),
+                ],
               ),
-              const SizedBox(width: 8),
-              _GateChip(view.chip),
-            ],
+            ),
           ),
           if (view.action != GateAction.none) ...[
             const SizedBox(height: 14),
-            // A tap on the action area never reaches the tile under it, even
-            // on a disabled button (a double tap on Open gate).
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTap: () {},
-              child: _action(context, l10n, warning),
-            ),
+            _action(context, l10n, warning),
           ],
           if (warning != null) ...[
             const SizedBox(height: 8),

@@ -6361,6 +6361,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Long-press to press. $warning';
+    return 'Long-press to press the gate. $warning';
   }
 }

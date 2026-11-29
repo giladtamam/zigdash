@@ -6288,6 +6288,6 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'לחיצה ארוכה ללחיצה. $warning';
+    return 'לחיצה ארוכה מפעילה את השער. $warning';
   }
 }

@@ -1906,5 +1906,5 @@
   "gateWarnMayClose": "Может остановить или закрыть ворота",
   "gateWarnOpensStopsCloses": "Открывает, останавливает или закрывает",
   "gateWarnMaybeOpen": "Ворота, возможно, открыты: может закрыть",
-  "gateHoldSemantics": "Долгое нажатие, чтобы нажать. {warning}"
+  "gateHoldSemantics": "Долгое нажатие запускает ворота. {warning}"
 }

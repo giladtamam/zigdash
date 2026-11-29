@@ -6413,6 +6413,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Appui long pour appuyer. $warning';
+    return 'Appui long pour actionner le portail. $warning';
   }
 }

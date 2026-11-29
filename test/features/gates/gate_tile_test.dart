@@ -101,7 +101,7 @@ void main() {
         (w) =>
             w is Semantics &&
             w.properties.label ==
-                'Long-press to press. May stop or close the gate',
+                'Long-press to press the gate. May stop or close the gate',
       ),
     );
     expect(semantics.properties.button, isTrue);
@@ -295,5 +295,32 @@ void main() {
     await g.up();
     await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
     expect(held, 1);
+  });
+
+  testWidgets('holding the button never ripples the tile', (tester) async {
+    await _pump(tester, openView, onHoldPress: () {}, onOpenDetails: () {});
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    // The ink of every Material above the button (the tile's Card).
+    final ink = Material.of(tester.element(find.text('Hold to press')));
+    final splashes = ((ink as dynamic).debugInkFeatures as List?)?.length ?? 0;
+    expect(splashes, 0);
+    await g.up();
+  });
+
+  testWidgets('the app going to the background cancels a hold', (tester) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++);
+    Focus.of(tester.element(find.text('Hold to press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(milliseconds: 100));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(milliseconds: 1200));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(held, 0);
   });
 }
