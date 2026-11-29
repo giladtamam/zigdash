@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/core/theme/app_theme.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
@@ -11,22 +12,32 @@ Future<void> _pump(
   VoidCallback? onPress,
   VoidCallback? onHoldPress,
   VoidCallback? onTurnOnEngine,
+  VoidCallback? onOpenDetails,
   Locale locale = const Locale('en'),
+  bool animations = true,
+  Widget Function(Widget tile)? wrap,
 }) => tester.pumpWidget(
   MaterialApp(
     theme: AppTheme.light(),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: !animations),
+      child: child!,
+    ),
     locale: locale,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
-      body: SizedBox(
-        width: 360,
-        child: GateTile(
-          name: 'Gate',
-          view: view,
-          onPress: onPress,
-          onHoldPress: onHoldPress,
-          onTurnOnEngine: onTurnOnEngine,
+      body: (wrap ?? (t) => t)(
+        SizedBox(
+          width: 360,
+          child: GateTile(
+            name: 'Gate',
+            view: view,
+            onPress: onPress,
+            onHoldPress: onHoldPress,
+            onTurnOnEngine: onTurnOnEngine,
+            onOpenDetails: onOpenDetails,
+          ),
         ),
       ),
     ),
@@ -156,5 +167,88 @@ void main() {
         expect(gateWarningText(w, l10n), isNotEmpty, reason: '$locale $w');
       }
     }
+  });
+
+  const openView = GateTileView(
+    GateChip.open,
+    GateAction.hold,
+    GateWarning.mayClose,
+  );
+
+  testWidgets('"Remove animations" does not shorten the hold', (tester) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++, animations: false);
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(held, 0);
+    await tester.pump(const Duration(milliseconds: 500));
+    await g.up();
+    expect(held, 1);
+  });
+
+  testWidgets('scrolling across the button does not press', (tester) async {
+    var held = 0;
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      wrap: (tile) => ListView(children: [tile, const SizedBox(height: 2000)]),
+    );
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    for (var i = 0; i < 11; i++) {
+      await g.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(held, 0);
+  });
+
+  testWidgets('a tap or a hold on the button never opens the details', (
+    tester,
+  ) async {
+    var held = 0;
+    var details = 0;
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      onOpenDetails: () => details++,
+    );
+    await tester.tap(find.text('Hold to press'));
+    await tester.pump(const Duration(seconds: 1));
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 1100));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(held, 1);
+    expect(details, 0);
+    await tester.tap(find.text('Gate'));
+    expect(details, 1);
+  });
+
+  testWidgets('holding Space for 1 s presses; a short press does not', (
+    tester,
+  ) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++);
+    Focus.of(tester.element(find.text('Hold to press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(seconds: 1));
+    expect(held, 0);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(milliseconds: 1001));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(held, 1);
   });
 }

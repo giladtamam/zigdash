@@ -80,6 +80,13 @@ void main() {
       expect(_v(inverted, value: true).action, GateAction.hold);
     });
 
+    test('just pressed after a hold: a neutral Pressed chip', () {
+      expect(
+        _v(g, value: false, last: GatePressResult.pressedHold),
+        const GateTileView(GateChip.pressed, GateAction.pressed),
+      );
+    });
+
     test('just pressed: the 3 s gap', () {
       expect(
         _v(g, value: true, last: GatePressResult.pressed),

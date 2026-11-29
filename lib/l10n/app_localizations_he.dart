@@ -6248,13 +6248,13 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateChipPressedElsewhere => 'נלחץ בטלפון אחר';
 
   @override
-  String get gateChipEngineOff => 'המנוע כבוי';
+  String get gateChipEngineOff => 'ZigDash Engine כבוי';
 
   @override
-  String get gateChipEngineStopped => 'המנוע נעצר';
+  String get gateChipEngineStopped => 'ZigDash Engine נעצר';
 
   @override
-  String get gateChipUpdateEngine => 'עדכנו את המנוע';
+  String get gateChipUpdateEngine => 'עדכנו את ZigDash Engine';
 
   @override
   String get gateChipUpdateApp => 'עדכנו את ZigDash';
@@ -6275,7 +6275,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateActionTryAgain => 'נסו שוב';
 
   @override
-  String get gateActionTurnOnEngine => 'הפעלת המנוע';
+  String get gateActionTurnOnEngine => 'הפעלת ZigDash Engine';
 
   @override
   String get gateWarnMayClose => 'עלול לעצור או לסגור את השער';

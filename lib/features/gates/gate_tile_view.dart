@@ -10,6 +10,9 @@ enum GateChip {
   closed,
   open,
   opening,
+
+  /// Just pressed after a hold: it may be opening, stopping or closing.
+  pressed,
   noSensor,
   sensorSilent,
   notPressed,
@@ -55,8 +58,11 @@ enum GateEngine { ready, off, stopped, outdated }
 enum GatePressResult {
   none,
 
-  /// Accepted within the last 3 s.
+  /// A one-tap press (expecting closed) accepted within the last 3 s.
   pressed,
+
+  /// A hold press accepted within the last 3 s: it may stop or close.
+  pressedHold,
 
   /// The hub saw the gate open, or its sensor silent: nothing moved.
   maybeOpen,
@@ -89,14 +95,16 @@ class GateTileView {
 
 /// The tile for [entry]. [sensorValue] is the sensor's last reported value
 /// for its property (null: none yet), [sensorFresh] whether the hub heard it
-/// within its window. Never returns a plain switch: a gate whose presses are
-/// off still draws as a gate, with nothing to press.
+/// within its window (no default: only the caller knows). Never returns a
+/// plain switch: a gate whose presses are off still draws as a gate, with
+/// nothing to press. A removed entry is never passed here (the caller draws
+/// a plain switch for it); an unreadable or newer one shows "Update ZigDash".
 GateTileView gateTileView(
   GateEntry entry, {
   required GateEngine engine,
   bool missingOnHub = false,
   Object? sensorValue,
-  bool sensorFresh = true,
+  required bool sensorFresh,
   GatePressResult last = GatePressResult.none,
 }) {
   final gate = entry.gate;
@@ -138,6 +146,8 @@ GateTileView gateTileView(
   switch (last) {
     case GatePressResult.pressed:
       return const GateTileView(GateChip.opening, GateAction.pressed);
+    case GatePressResult.pressedHold:
+      return const GateTileView(GateChip.pressed, GateAction.pressed);
     case GatePressResult.maybeOpen:
       return openInput
           ? const GateTileView(GateChip.notPressed, GateAction.tryAgain)
