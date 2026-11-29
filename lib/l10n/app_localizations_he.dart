@@ -6329,4 +6329,133 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get zigGateUpdateToLeave => 'עדכנו את ZigDash כדי לצאת מהתצוגה';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'שלב $step מתוך $total';
+  }
+
+  @override
+  String get gateSetupBack => 'חזרה';
+
+  @override
+  String get gateSetupNext => 'הבא';
+
+  @override
+  String get gateSetupDone => 'סיום';
+
+  @override
+  String get gateSetupChoosePin => 'בחירת קוד לשער';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 ספרות. מסרו אותו לבעלים. רק הרכזת יכולה לאפס אותו.';
+
+  @override
+  String get gateSetupEnterPin => 'הזינו את קוד השער';
+
+  @override
+  String get gateSetupPinLabel => 'קוד';
+
+  @override
+  String get gateSetupPinAgain => 'שוב';
+
+  @override
+  String get gateSetupPinsDiffer => 'הקודים שונים';
+
+  @override
+  String get gateSetupTestTitle => 'בדיקת הממסר';
+
+  @override
+  String get gateSetupTestBody => 'קודם נתקו את חוט הממסר מלוח השער.';
+
+  @override
+  String get gateSetupTestButton => 'החוט מנותק: בדיקה';
+
+  @override
+  String get gateSetupTestAgain => 'בדיקה חוזרת';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'עובד: נכבה לבד אחרי $seconds שנ׳';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'הממסר לא סיים את הלחיצה לבד';
+
+  @override
+  String get gateSetupTestNoAnswer => 'אין תשובה מהממסר';
+
+  @override
+  String get gateSetupTestSettings => 'הממסר לא שמר את הגדרות החשמל';
+
+  @override
+  String get gateSetupInputTitle => 'שתי לחיצות';
+
+  @override
+  String get gateSetupInputBody => 'חברו את החוט. השער סגור ואין איש לידו.';
+
+  @override
+  String get gateSetupPress => 'לחיצה';
+
+  @override
+  String get gateSetupPressAgain => 'לחיצה נוספת';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'לחיצה נוספת בעוד $seconds שנ׳';
+  }
+
+  @override
+  String get gateSetupPress1Done => 'לחיצה 1: בוצעה. לחצו שוב בזמן שהשער זז.';
+
+  @override
+  String get gateSetupAfterSecond => 'אחרי הלחיצה השנייה, השער…';
+
+  @override
+  String get gateSetupStopped => 'נעצר או חזר אחורה';
+
+  @override
+  String get gateSetupKeptOpening => 'המשיך להיפתח';
+
+  @override
+  String get gateSetupDidNotMove => 'לא זז: בדקו את החיווט';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'חכו שייפתח עד הסוף, ואז לחצו פעם נוספת.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'אחרי הלחיצה הזו, השער…';
+
+  @override
+  String get gateSetupStayedOpen => 'נשאר פתוח';
+
+  @override
+  String get gateSetupInputOpen => 'כניסת פתיחה: נגיעה אחת פותחת';
+
+  @override
+  String get gateSetupInputStep => 'כניסת צעד-אחר-צעד';
+
+  @override
+  String get gateSetupSensorTitle => 'חיישן דלת';
+
+  @override
+  String get gateSetupSensorBody =>
+      'חכו שהשער ייסגר עד הסוף. אז פתחו וסגרו אותו שוב עם השלט שלו.';
+
+  @override
+  String get gateSetupNoSensor => 'בלי חיישן';
+
+  @override
+  String get gateSetupNoSensorStep => 'כל לחיצה דורשת החזקה של שנייה';
+
+  @override
+  String get gateSetupSensorWaiting => 'ממתין';
+
+  @override
+  String get gateSetupSensorReady => 'מוכן';
+
+  @override
+  String get gateSetupSaveFailed => 'לא ניתן לשמור ברכזת';
 }

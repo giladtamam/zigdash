@@ -6402,4 +6402,138 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get zigGateUpdateToLeave => 'Update ZigDash to leave this view';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Step $step of $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Back';
+
+  @override
+  String get gateSetupNext => 'Next';
+
+  @override
+  String get gateSetupDone => 'Done';
+
+  @override
+  String get gateSetupChoosePin => 'Choose a gate PIN';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 digits. Give it to the owner. Only the hub can reset it.';
+
+  @override
+  String get gateSetupEnterPin => 'Enter the gate PIN';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupPinAgain => 'Again';
+
+  @override
+  String get gateSetupPinsDiffer => 'The PINs differ';
+
+  @override
+  String get gateSetupTestTitle => 'Test the relay';
+
+  @override
+  String get gateSetupTestBody =>
+      'Disconnect the relay\'s wire from the gate board first.';
+
+  @override
+  String get gateSetupTestButton => 'Wire is off: Test';
+
+  @override
+  String get gateSetupTestAgain => 'Test again';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Works: off by itself after $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'The relay didn\'t end the press by itself';
+
+  @override
+  String get gateSetupTestNoAnswer => 'No answer from the relay';
+
+  @override
+  String get gateSetupTestSettings =>
+      'The relay didn\'t keep its power settings';
+
+  @override
+  String get gateSetupInputTitle => 'Press twice';
+
+  @override
+  String get gateSetupInputBody =>
+      'Connect the wire. Gate closed, nobody near it.';
+
+  @override
+  String get gateSetupPress => 'Press';
+
+  @override
+  String get gateSetupPressAgain => 'Press again';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Press again in $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Press 1: Pressed. Press again while it moves.';
+
+  @override
+  String get gateSetupAfterSecond => 'After the second press, the gate…';
+
+  @override
+  String get gateSetupStopped => 'Stopped or turned back';
+
+  @override
+  String get gateSetupKeptOpening => 'Kept opening';
+
+  @override
+  String get gateSetupDidNotMove => 'Didn\'t move: check the wiring';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Wait until it\'s fully open, then press once more.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'After that press, the gate…';
+
+  @override
+  String get gateSetupStayedOpen => 'Stayed open';
+
+  @override
+  String get gateSetupInputOpen => 'OPEN input: one tap opens';
+
+  @override
+  String get gateSetupInputStep => 'Step-by-step input';
+
+  @override
+  String get gateSetupSensorTitle => 'Door sensor';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Wait until the gate is fully closed. Then open it and close it again with its own remote.';
+
+  @override
+  String get gateSetupNoSensor => 'No sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Every press needs a 1 s hold';
+
+  @override
+  String get gateSetupSensorWaiting => 'Waiting';
+
+  @override
+  String get gateSetupSensorReady => 'Ready';
+
+  @override
+  String get gateSetupSaveFailed => 'Couldn\'t save on the hub';
 }

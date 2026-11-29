@@ -6453,4 +6453,138 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get zigGateUpdateToLeave =>
       'ZigDash aktualisieren, um die Ansicht zu verlassen';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Schritt $step von $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Zurück';
+
+  @override
+  String get gateSetupNext => 'Weiter';
+
+  @override
+  String get gateSetupDone => 'Fertig';
+
+  @override
+  String get gateSetupChoosePin => 'Tor-PIN wählen';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 Ziffern. Dem Besitzer geben. Nur der Hub kann sie zurücksetzen.';
+
+  @override
+  String get gateSetupEnterPin => 'Tor-PIN eingeben';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupPinAgain => 'Wiederholen';
+
+  @override
+  String get gateSetupPinsDiffer => 'Die PINs sind verschieden';
+
+  @override
+  String get gateSetupTestTitle => 'Relais testen';
+
+  @override
+  String get gateSetupTestBody =>
+      'Zuerst den Draht des Relais von der Torsteuerung abklemmen.';
+
+  @override
+  String get gateSetupTestButton => 'Draht ist ab: Testen';
+
+  @override
+  String get gateSetupTestAgain => 'Erneut testen';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funktioniert: nach $seconds s selbst aus';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'Das Relais hat den Druck nicht selbst beendet';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Keine Antwort vom Relais';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Das Relais hat seine Einschalt-Einstellungen nicht behalten';
+
+  @override
+  String get gateSetupInputTitle => 'Zweimal drücken';
+
+  @override
+  String get gateSetupInputBody =>
+      'Draht anschließen. Tor zu, niemand in der Nähe.';
+
+  @override
+  String get gateSetupPress => 'Drücken';
+
+  @override
+  String get gateSetupPressAgain => 'Nochmal drücken';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Nochmal drücken in $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Druck 1: gedrückt. Nochmal drücken, während es fährt.';
+
+  @override
+  String get gateSetupAfterSecond => 'Nach dem zweiten Druck hat das Tor…';
+
+  @override
+  String get gateSetupStopped => 'angehalten oder umgekehrt';
+
+  @override
+  String get gateSetupKeptOpening => 'weiter geöffnet';
+
+  @override
+  String get gateSetupDidNotMove => 'sich nicht bewegt: Verkabelung prüfen';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Warten, bis es ganz offen ist, dann noch einmal drücken.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Nach diesem Druck ist das Tor…';
+
+  @override
+  String get gateSetupStayedOpen => 'offen geblieben';
+
+  @override
+  String get gateSetupInputOpen => 'AUF-Eingang: ein Tippen öffnet';
+
+  @override
+  String get gateSetupInputStep => 'Schrittfolge-Eingang';
+
+  @override
+  String get gateSetupSensorTitle => 'Türsensor';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Warten, bis das Tor ganz zu ist. Dann mit der eigenen Fernbedienung öffnen und wieder schließen.';
+
+  @override
+  String get gateSetupNoSensor => 'Kein Sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Jeder Druck braucht 1 s Halten';
+
+  @override
+  String get gateSetupSensorWaiting => 'Wartet';
+
+  @override
+  String get gateSetupSensorReady => 'Bereit';
+
+  @override
+  String get gateSetupSaveFailed => 'Speichern auf dem Hub fehlgeschlagen';
 }

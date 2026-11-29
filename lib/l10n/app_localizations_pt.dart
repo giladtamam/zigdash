@@ -6428,4 +6428,137 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get zigGateUpdateToLeave => 'Atualize o ZigDash para sair desta vista';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Passo $step de $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Voltar';
+
+  @override
+  String get gateSetupNext => 'Seguinte';
+
+  @override
+  String get gateSetupDone => 'Concluído';
+
+  @override
+  String get gateSetupChoosePin => 'Escolha um PIN do portão';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 dígitos. Entregue-o ao proprietário. Só o hub o pode repor.';
+
+  @override
+  String get gateSetupEnterPin => 'Introduza o PIN do portão';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupPinAgain => 'Outra vez';
+
+  @override
+  String get gateSetupPinsDiffer => 'Os PIN são diferentes';
+
+  @override
+  String get gateSetupTestTitle => 'Testar o relé';
+
+  @override
+  String get gateSetupTestBody =>
+      'Primeiro desligue o fio do relé da placa do portão.';
+
+  @override
+  String get gateSetupTestButton => 'Fio desligado: testar';
+
+  @override
+  String get gateSetupTestAgain => 'Testar de novo';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funciona: desligou sozinho após $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'O relé não terminou o impulso sozinho';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Sem resposta do relé';
+
+  @override
+  String get gateSetupTestSettings =>
+      'O relé não manteve as definições de energia';
+
+  @override
+  String get gateSetupInputTitle => 'Prima duas vezes';
+
+  @override
+  String get gateSetupInputBody =>
+      'Ligue o fio. Portão fechado, ninguém por perto.';
+
+  @override
+  String get gateSetupPress => 'Premir';
+
+  @override
+  String get gateSetupPressAgain => 'Premir outra vez';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Premir outra vez em $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Impulso 1: feito. Prima outra vez enquanto se move.';
+
+  @override
+  String get gateSetupAfterSecond => 'Após o segundo impulso, o portão…';
+
+  @override
+  String get gateSetupStopped => 'Parou ou voltou para trás';
+
+  @override
+  String get gateSetupKeptOpening => 'Continuou a abrir';
+
+  @override
+  String get gateSetupDidNotMove => 'Não se mexeu: verifique a ligação';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Espere até estar totalmente aberto e prima mais uma vez.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Após esse impulso, o portão…';
+
+  @override
+  String get gateSetupStayedOpen => 'Ficou aberto';
+
+  @override
+  String get gateSetupInputOpen => 'Entrada ABRIR: um toque abre';
+
+  @override
+  String get gateSetupInputStep => 'Entrada passo a passo';
+
+  @override
+  String get gateSetupSensorTitle => 'Sensor de porta';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Espere até o portão estar totalmente fechado. Depois abra-o e feche-o com o seu próprio comando.';
+
+  @override
+  String get gateSetupNoSensor => 'Sem sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Cada impulso precisa de 1 s premido';
+
+  @override
+  String get gateSetupSensorWaiting => 'À espera';
+
+  @override
+  String get gateSetupSensorReady => 'Pronto';
+
+  @override
+  String get gateSetupSaveFailed => 'Não foi possível guardar no hub';
 }

@@ -6435,4 +6435,138 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get zigGateUpdateToLeave =>
       'Aggiorna ZigDash per uscire da questa vista';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Passo $step di $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Indietro';
+
+  @override
+  String get gateSetupNext => 'Avanti';
+
+  @override
+  String get gateSetupDone => 'Fatto';
+
+  @override
+  String get gateSetupChoosePin => 'Scegli un PIN del cancello';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 cifre. Consegnalo al proprietario. Solo l\'hub può reimpostarlo.';
+
+  @override
+  String get gateSetupEnterPin => 'Inserisci il PIN del cancello';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupPinAgain => 'Di nuovo';
+
+  @override
+  String get gateSetupPinsDiffer => 'I PIN sono diversi';
+
+  @override
+  String get gateSetupTestTitle => 'Prova il relè';
+
+  @override
+  String get gateSetupTestBody =>
+      'Prima scollega il filo del relè dalla centralina del cancello.';
+
+  @override
+  String get gateSetupTestButton => 'Filo scollegato: prova';
+
+  @override
+  String get gateSetupTestAgain => 'Prova di nuovo';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funziona: spento da solo dopo $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'Il relè non ha terminato l\'impulso da solo';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Nessuna risposta dal relè';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Il relè non ha mantenuto le impostazioni di accensione';
+
+  @override
+  String get gateSetupInputTitle => 'Premi due volte';
+
+  @override
+  String get gateSetupInputBody =>
+      'Collega il filo. Cancello chiuso, nessuno vicino.';
+
+  @override
+  String get gateSetupPress => 'Premi';
+
+  @override
+  String get gateSetupPressAgain => 'Premi di nuovo';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Premi di nuovo tra $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Pressione 1: fatta. Premi di nuovo mentre si muove.';
+
+  @override
+  String get gateSetupAfterSecond => 'Dopo la seconda pressione, il cancello…';
+
+  @override
+  String get gateSetupStopped => 'Si è fermato o è tornato indietro';
+
+  @override
+  String get gateSetupKeptOpening => 'Ha continuato ad aprirsi';
+
+  @override
+  String get gateSetupDidNotMove => 'Non si è mosso: controlla i collegamenti';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Aspetta che sia tutto aperto, poi premi ancora una volta.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Dopo quella pressione, il cancello…';
+
+  @override
+  String get gateSetupStayedOpen => 'È rimasto aperto';
+
+  @override
+  String get gateSetupInputOpen => 'Ingresso APRE: un tocco apre';
+
+  @override
+  String get gateSetupInputStep => 'Ingresso passo-passo';
+
+  @override
+  String get gateSetupSensorTitle => 'Sensore porta';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Aspetta che il cancello sia del tutto chiuso. Poi aprilo e richiudilo con il suo telecomando.';
+
+  @override
+  String get gateSetupNoSensor => 'Nessun sensore';
+
+  @override
+  String get gateSetupNoSensorStep => 'Ogni pressione richiede 1 s di tenuta';
+
+  @override
+  String get gateSetupSensorWaiting => 'In attesa';
+
+  @override
+  String get gateSetupSensorReady => 'Pronto';
+
+  @override
+  String get gateSetupSaveFailed => 'Impossibile salvare sull\'hub';
 }

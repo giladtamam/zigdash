@@ -11129,6 +11129,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update ZigDash to leave this view'**
   String get zigGateUpdateToLeave;
+
+  /// No description provided for @gateSetupStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {total}'**
+  String gateSetupStep(int step, int total);
+
+  /// No description provided for @gateSetupBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get gateSetupBack;
+
+  /// No description provided for @gateSetupNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get gateSetupNext;
+
+  /// No description provided for @gateSetupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get gateSetupDone;
+
+  /// No description provided for @gateSetupChoosePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a gate PIN'**
+  String get gateSetupChoosePin;
+
+  /// No description provided for @gateSetupChoosePinBody.
+  ///
+  /// In en, this message translates to:
+  /// **'4–6 digits. Give it to the owner. Only the hub can reset it.'**
+  String get gateSetupChoosePinBody;
+
+  /// No description provided for @gateSetupEnterPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the gate PIN'**
+  String get gateSetupEnterPin;
+
+  /// No description provided for @gateSetupPinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN'**
+  String get gateSetupPinLabel;
+
+  /// No description provided for @gateSetupPinAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Again'**
+  String get gateSetupPinAgain;
+
+  /// No description provided for @gateSetupPinsDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'The PINs differ'**
+  String get gateSetupPinsDiffer;
+
+  /// No description provided for @gateSetupTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Test the relay'**
+  String get gateSetupTestTitle;
+
+  /// No description provided for @gateSetupTestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect the relay\'s wire from the gate board first.'**
+  String get gateSetupTestBody;
+
+  /// No description provided for @gateSetupTestButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Wire is off: Test'**
+  String get gateSetupTestButton;
+
+  /// No description provided for @gateSetupTestAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Test again'**
+  String get gateSetupTestAgain;
+
+  /// No description provided for @gateSetupTestWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'Works: off by itself after {seconds} s'**
+  String gateSetupTestWorks(String seconds);
+
+  /// No description provided for @gateSetupTestDidNotEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay didn\'t end the press by itself'**
+  String get gateSetupTestDidNotEnd;
+
+  /// No description provided for @gateSetupTestNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the relay'**
+  String get gateSetupTestNoAnswer;
+
+  /// No description provided for @gateSetupTestSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay didn\'t keep its power settings'**
+  String get gateSetupTestSettings;
+
+  /// No description provided for @gateSetupInputTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Press twice'**
+  String get gateSetupInputTitle;
+
+  /// No description provided for @gateSetupInputBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect the wire. Gate closed, nobody near it.'**
+  String get gateSetupInputBody;
+
+  /// No description provided for @gateSetupPress.
+  ///
+  /// In en, this message translates to:
+  /// **'Press'**
+  String get gateSetupPress;
+
+  /// No description provided for @gateSetupPressAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Press again'**
+  String get gateSetupPressAgain;
+
+  /// No description provided for @gateSetupPressAgainIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Press again in {seconds} s'**
+  String gateSetupPressAgainIn(int seconds);
+
+  /// No description provided for @gateSetupPress1Done.
+  ///
+  /// In en, this message translates to:
+  /// **'Press 1: Pressed. Press again while it moves.'**
+  String get gateSetupPress1Done;
+
+  /// No description provided for @gateSetupAfterSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'After the second press, the gate…'**
+  String get gateSetupAfterSecond;
+
+  /// No description provided for @gateSetupStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped or turned back'**
+  String get gateSetupStopped;
+
+  /// No description provided for @gateSetupKeptOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept opening'**
+  String get gateSetupKeptOpening;
+
+  /// No description provided for @gateSetupDidNotMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t move: check the wiring'**
+  String get gateSetupDidNotMove;
+
+  /// No description provided for @gateSetupFullyOpenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until it\'s fully open, then press once more.'**
+  String get gateSetupFullyOpenBody;
+
+  /// No description provided for @gateSetupAfterFullyOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'After that press, the gate…'**
+  String get gateSetupAfterFullyOpen;
+
+  /// No description provided for @gateSetupStayedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Stayed open'**
+  String get gateSetupStayedOpen;
+
+  /// No description provided for @gateSetupInputOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'OPEN input: one tap opens'**
+  String get gateSetupInputOpen;
+
+  /// No description provided for @gateSetupInputStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step-by-step input'**
+  String get gateSetupInputStep;
+
+  /// No description provided for @gateSetupSensorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Door sensor'**
+  String get gateSetupSensorTitle;
+
+  /// No description provided for @gateSetupSensorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until the gate is fully closed. Then open it and close it again with its own remote.'**
+  String get gateSetupSensorBody;
+
+  /// No description provided for @gateSetupNoSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'No sensor'**
+  String get gateSetupNoSensor;
+
+  /// No description provided for @gateSetupNoSensorStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Every press needs a 1 s hold'**
+  String get gateSetupNoSensorStep;
+
+  /// No description provided for @gateSetupSensorWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get gateSetupSensorWaiting;
+
+  /// No description provided for @gateSetupSensorReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get gateSetupSensorReady;
+
+  /// No description provided for @gateSetupSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save on the hub'**
+  String get gateSetupSaveFailed;
 }
 
 class _AppLocalizationsDelegate

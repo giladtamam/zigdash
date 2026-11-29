@@ -6412,4 +6412,137 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get zigGateUpdateToLeave => 'Uppdatera ZigDash för att lämna vyn';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Steg $step av $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Tillbaka';
+
+  @override
+  String get gateSetupNext => 'Nästa';
+
+  @override
+  String get gateSetupDone => 'Klar';
+
+  @override
+  String get gateSetupChoosePin => 'Välj en PIN för grinden';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 siffror. Ge den till ägaren. Bara hubben kan återställa den.';
+
+  @override
+  String get gateSetupEnterPin => 'Ange grindens PIN';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupPinAgain => 'Igen';
+
+  @override
+  String get gateSetupPinsDiffer => 'PIN-koderna skiljer sig';
+
+  @override
+  String get gateSetupTestTitle => 'Testa reläet';
+
+  @override
+  String get gateSetupTestBody =>
+      'Koppla först loss reläets tråd från grindens styrkort.';
+
+  @override
+  String get gateSetupTestButton => 'Tråden är lös: testa';
+
+  @override
+  String get gateSetupTestAgain => 'Testa igen';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Fungerar: av av sig själv efter $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'Reläet avslutade inte trycket själv';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Inget svar från reläet';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Reläet behöll inte sina ströminställningar';
+
+  @override
+  String get gateSetupInputTitle => 'Tryck två gånger';
+
+  @override
+  String get gateSetupInputBody =>
+      'Anslut tråden. Grinden stängd, ingen i närheten.';
+
+  @override
+  String get gateSetupPress => 'Tryck';
+
+  @override
+  String get gateSetupPressAgain => 'Tryck igen';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Tryck igen om $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Tryck 1: klart. Tryck igen medan den rör sig.';
+
+  @override
+  String get gateSetupAfterSecond => 'Efter andra trycket…';
+
+  @override
+  String get gateSetupStopped => 'Stannade eller vände';
+
+  @override
+  String get gateSetupKeptOpening => 'Fortsatte öppna';
+
+  @override
+  String get gateSetupDidNotMove => 'Rörde sig inte: kontrollera kablaget';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Vänta tills den är helt öppen och tryck en gång till.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Efter det trycket…';
+
+  @override
+  String get gateSetupStayedOpen => 'Förblev öppen';
+
+  @override
+  String get gateSetupInputOpen => 'ÖPPNA-ingång: ett tryck öppnar';
+
+  @override
+  String get gateSetupInputStep => 'Steg-för-steg-ingång';
+
+  @override
+  String get gateSetupSensorTitle => 'Dörrsensor';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Vänta tills grinden är helt stängd. Öppna och stäng den sedan med sin egen fjärrkontroll.';
+
+  @override
+  String get gateSetupNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Varje tryck kräver 1 s håll';
+
+  @override
+  String get gateSetupSensorWaiting => 'Väntar';
+
+  @override
+  String get gateSetupSensorReady => 'Klar';
+
+  @override
+  String get gateSetupSaveFailed => 'Kunde inte spara på hubben';
 }

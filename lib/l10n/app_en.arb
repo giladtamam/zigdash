@@ -2238,5 +2238,69 @@
         "type": "int"
       }
     }
+  },
+  "gateSetupStep": "Step {step} of {total}",
+  "gateSetupBack": "Back",
+  "gateSetupNext": "Next",
+  "gateSetupDone": "Done",
+  "gateSetupChoosePin": "Choose a gate PIN",
+  "gateSetupChoosePinBody": "4–6 digits. Give it to the owner. Only the hub can reset it.",
+  "gateSetupEnterPin": "Enter the gate PIN",
+  "gateSetupPinLabel": "PIN",
+  "gateSetupPinAgain": "Again",
+  "gateSetupPinsDiffer": "The PINs differ",
+  "gateSetupTestTitle": "Test the relay",
+  "gateSetupTestBody": "Disconnect the relay's wire from the gate board first.",
+  "gateSetupTestButton": "Wire is off: Test",
+  "gateSetupTestAgain": "Test again",
+  "gateSetupTestWorks": "Works: off by itself after {seconds} s",
+  "gateSetupTestDidNotEnd": "The relay didn't end the press by itself",
+  "gateSetupTestNoAnswer": "No answer from the relay",
+  "gateSetupTestSettings": "The relay didn't keep its power settings",
+  "gateSetupInputTitle": "Press twice",
+  "gateSetupInputBody": "Connect the wire. Gate closed, nobody near it.",
+  "gateSetupPress": "Press",
+  "gateSetupPressAgain": "Press again",
+  "gateSetupPressAgainIn": "Press again in {seconds} s",
+  "gateSetupPress1Done": "Press 1: Pressed. Press again while it moves.",
+  "gateSetupAfterSecond": "After the second press, the gate…",
+  "gateSetupStopped": "Stopped or turned back",
+  "gateSetupKeptOpening": "Kept opening",
+  "gateSetupDidNotMove": "Didn't move: check the wiring",
+  "gateSetupFullyOpenBody": "Wait until it's fully open, then press once more.",
+  "gateSetupAfterFullyOpen": "After that press, the gate…",
+  "gateSetupStayedOpen": "Stayed open",
+  "gateSetupInputOpen": "OPEN input: one tap opens",
+  "gateSetupInputStep": "Step-by-step input",
+  "gateSetupSensorTitle": "Door sensor",
+  "gateSetupSensorBody": "Wait until the gate is fully closed. Then open it and close it again with its own remote.",
+  "gateSetupNoSensor": "No sensor",
+  "gateSetupNoSensorStep": "Every press needs a 1 s hold",
+  "gateSetupSensorWaiting": "Waiting",
+  "gateSetupSensorReady": "Ready",
+  "gateSetupSaveFailed": "Couldn't save on the hub",
+  "@gateSetupStep": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@gateSetupTestWorks": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "@gateSetupPressAgainIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   }
 }

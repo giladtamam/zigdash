@@ -6456,4 +6456,138 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get zigGateUpdateToLeave =>
       'Mettez à jour ZigDash pour quitter cette vue';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Étape $step sur $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Retour';
+
+  @override
+  String get gateSetupNext => 'Suivant';
+
+  @override
+  String get gateSetupDone => 'Terminé';
+
+  @override
+  String get gateSetupChoosePin => 'Choisir un code du portail';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4 à 6 chiffres. À remettre au propriétaire. Seul le hub peut le réinitialiser.';
+
+  @override
+  String get gateSetupEnterPin => 'Saisir le code du portail';
+
+  @override
+  String get gateSetupPinLabel => 'Code';
+
+  @override
+  String get gateSetupPinAgain => 'Encore';
+
+  @override
+  String get gateSetupPinsDiffer => 'Les codes diffèrent';
+
+  @override
+  String get gateSetupTestTitle => 'Tester le relais';
+
+  @override
+  String get gateSetupTestBody =>
+      'Débranchez d\'abord le fil du relais de la carte du portail.';
+
+  @override
+  String get gateSetupTestButton => 'Fil débranché : tester';
+
+  @override
+  String get gateSetupTestAgain => 'Tester à nouveau';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Fonctionne : coupé seul après $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'Le relais n\'a pas terminé l\'appui seul';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Pas de réponse du relais';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Le relais n\'a pas gardé ses réglages d\'alimentation';
+
+  @override
+  String get gateSetupInputTitle => 'Appuyer deux fois';
+
+  @override
+  String get gateSetupInputBody =>
+      'Branchez le fil. Portail fermé, personne à côté.';
+
+  @override
+  String get gateSetupPress => 'Appuyer';
+
+  @override
+  String get gateSetupPressAgain => 'Appuyer encore';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Appuyer encore dans $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Appui 1 : fait. Appuyez encore pendant qu\'il bouge.';
+
+  @override
+  String get gateSetupAfterSecond => 'Après le deuxième appui, le portail…';
+
+  @override
+  String get gateSetupStopped => 'S\'est arrêté ou a fait demi-tour';
+
+  @override
+  String get gateSetupKeptOpening => 'A continué à s\'ouvrir';
+
+  @override
+  String get gateSetupDidNotMove => 'N\'a pas bougé : vérifiez le câblage';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Attendez qu\'il soit grand ouvert, puis appuyez une fois de plus.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Après cet appui, le portail…';
+
+  @override
+  String get gateSetupStayedOpen => 'Est resté ouvert';
+
+  @override
+  String get gateSetupInputOpen => 'Entrée OUVERTURE : un appui ouvre';
+
+  @override
+  String get gateSetupInputStep => 'Entrée pas à pas';
+
+  @override
+  String get gateSetupSensorTitle => 'Capteur de porte';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Attendez que le portail soit bien fermé. Puis ouvrez-le et refermez-le avec sa propre télécommande.';
+
+  @override
+  String get gateSetupNoSensor => 'Pas de capteur';
+
+  @override
+  String get gateSetupNoSensorStep => 'Chaque appui demande 1 s de maintien';
+
+  @override
+  String get gateSetupSensorWaiting => 'En attente';
+
+  @override
+  String get gateSetupSensorReady => 'Prêt';
+
+  @override
+  String get gateSetupSaveFailed => 'Échec de l\'enregistrement sur le hub';
 }

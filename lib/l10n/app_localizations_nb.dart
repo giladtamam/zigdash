@@ -6406,4 +6406,136 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get zigGateUpdateToLeave => 'Oppdater ZigDash for å forlate visningen';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Trinn $step av $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Tilbake';
+
+  @override
+  String get gateSetupNext => 'Neste';
+
+  @override
+  String get gateSetupDone => 'Ferdig';
+
+  @override
+  String get gateSetupChoosePin => 'Velg en PIN for porten';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 sifre. Gi den til eieren. Bare huben kan nullstille den.';
+
+  @override
+  String get gateSetupEnterPin => 'Skriv inn portens PIN';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupPinAgain => 'Igjen';
+
+  @override
+  String get gateSetupPinsDiffer => 'PIN-kodene er ulike';
+
+  @override
+  String get gateSetupTestTitle => 'Test releet';
+
+  @override
+  String get gateSetupTestBody =>
+      'Koble først releets ledning fra portens styrekort.';
+
+  @override
+  String get gateSetupTestButton => 'Ledningen er av: test';
+
+  @override
+  String get gateSetupTestAgain => 'Test igjen';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Virker: av av seg selv etter $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'Releet avsluttet ikke trykket selv';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Ikke svar fra releet';
+
+  @override
+  String get gateSetupTestSettings => 'Releet beholdt ikke strøminnstillingene';
+
+  @override
+  String get gateSetupInputTitle => 'Trykk to ganger';
+
+  @override
+  String get gateSetupInputBody =>
+      'Koble til ledningen. Porten lukket, ingen i nærheten.';
+
+  @override
+  String get gateSetupPress => 'Trykk';
+
+  @override
+  String get gateSetupPressAgain => 'Trykk igjen';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Trykk igjen om $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Trykk 1: utført. Trykk igjen mens den beveger seg.';
+
+  @override
+  String get gateSetupAfterSecond => 'Etter andre trykk…';
+
+  @override
+  String get gateSetupStopped => 'Stoppet eller snudde';
+
+  @override
+  String get gateSetupKeptOpening => 'Fortsatte å åpne';
+
+  @override
+  String get gateSetupDidNotMove => 'Beveget seg ikke: sjekk kablingen';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Vent til den er helt åpen, og trykk en gang til.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Etter det trykket…';
+
+  @override
+  String get gateSetupStayedOpen => 'Ble stående åpen';
+
+  @override
+  String get gateSetupInputOpen => 'ÅPNE-inngang: ett trykk åpner';
+
+  @override
+  String get gateSetupInputStep => 'Trinnvis inngang';
+
+  @override
+  String get gateSetupSensorTitle => 'Dørsensor';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Vent til porten er helt lukket. Åpne og lukk den så med sin egen fjernkontroll.';
+
+  @override
+  String get gateSetupNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Hvert trykk krever 1 s hold';
+
+  @override
+  String get gateSetupSensorWaiting => 'Venter';
+
+  @override
+  String get gateSetupSensorReady => 'Klar';
+
+  @override
+  String get gateSetupSaveFailed => 'Kunne ikke lagre på huben';
 }

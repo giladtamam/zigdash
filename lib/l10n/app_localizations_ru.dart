@@ -6416,4 +6416,136 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get zigGateUpdateToLeave =>
       'Обновите ZigDash, чтобы выйти из этого режима';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Шаг $step из $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Назад';
+
+  @override
+  String get gateSetupNext => 'Далее';
+
+  @override
+  String get gateSetupDone => 'Готово';
+
+  @override
+  String get gateSetupChoosePin => 'Выберите PIN ворот';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 цифр. Передайте владельцу. Сбросить его может только хаб.';
+
+  @override
+  String get gateSetupEnterPin => 'Введите PIN ворот';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupPinAgain => 'Ещё раз';
+
+  @override
+  String get gateSetupPinsDiffer => 'PIN не совпадают';
+
+  @override
+  String get gateSetupTestTitle => 'Проверка реле';
+
+  @override
+  String get gateSetupTestBody =>
+      'Сначала отсоедините провод реле от платы ворот.';
+
+  @override
+  String get gateSetupTestButton => 'Провод отключён: проверить';
+
+  @override
+  String get gateSetupTestAgain => 'Проверить снова';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Работает: выключилось само через $seconds с';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'Реле не завершило нажатие само';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Реле не отвечает';
+
+  @override
+  String get gateSetupTestSettings => 'Реле не сохранило настройки питания';
+
+  @override
+  String get gateSetupInputTitle => 'Нажмите дважды';
+
+  @override
+  String get gateSetupInputBody =>
+      'Подключите провод. Ворота закрыты, рядом никого.';
+
+  @override
+  String get gateSetupPress => 'Нажать';
+
+  @override
+  String get gateSetupPressAgain => 'Нажать ещё раз';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Нажать ещё раз через $seconds с';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Нажатие 1: выполнено. Нажмите ещё раз, пока они движутся.';
+
+  @override
+  String get gateSetupAfterSecond => 'После второго нажатия ворота…';
+
+  @override
+  String get gateSetupStopped => 'Остановились или пошли обратно';
+
+  @override
+  String get gateSetupKeptOpening => 'Продолжили открываться';
+
+  @override
+  String get gateSetupDidNotMove => 'Не сдвинулись: проверьте проводку';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Дождитесь полного открытия и нажмите ещё раз.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'После этого нажатия ворота…';
+
+  @override
+  String get gateSetupStayedOpen => 'Остались открытыми';
+
+  @override
+  String get gateSetupInputOpen => 'Вход ОТКРЫТЬ: одно касание открывает';
+
+  @override
+  String get gateSetupInputStep => 'Пошаговый вход';
+
+  @override
+  String get gateSetupSensorTitle => 'Датчик двери';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Дождитесь, пока ворота полностью закроются. Затем откройте и закройте их своим пультом.';
+
+  @override
+  String get gateSetupNoSensor => 'Без датчика';
+
+  @override
+  String get gateSetupNoSensorStep => 'Каждое нажатие требует удержания 1 с';
+
+  @override
+  String get gateSetupSensorWaiting => 'Ожидание';
+
+  @override
+  String get gateSetupSensorReady => 'Готово';
+
+  @override
+  String get gateSetupSaveFailed => 'Не удалось сохранить на хабе';
 }

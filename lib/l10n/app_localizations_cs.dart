@@ -6411,4 +6411,136 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get zigGateUpdateToLeave =>
       'Aktualizujte ZigDash, abyste zobrazení opustili';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Krok $step z $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Zpět';
+
+  @override
+  String get gateSetupNext => 'Další';
+
+  @override
+  String get gateSetupDone => 'Hotovo';
+
+  @override
+  String get gateSetupChoosePin => 'Zvolte PIN brány';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 číslic. Předejte ho majiteli. Resetovat ho může jen hub.';
+
+  @override
+  String get gateSetupEnterPin => 'Zadejte PIN brány';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupPinAgain => 'Znovu';
+
+  @override
+  String get gateSetupPinsDiffer => 'PINy se liší';
+
+  @override
+  String get gateSetupTestTitle => 'Test relé';
+
+  @override
+  String get gateSetupTestBody =>
+      'Nejprve odpojte vodič relé od řídicí desky brány.';
+
+  @override
+  String get gateSetupTestButton => 'Vodič je odpojen: test';
+
+  @override
+  String get gateSetupTestAgain => 'Testovat znovu';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funguje: samo vypnulo po $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'Relé neukončilo stisk samo';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Relé neodpovídá';
+
+  @override
+  String get gateSetupTestSettings => 'Relé si neudrželo nastavení napájení';
+
+  @override
+  String get gateSetupInputTitle => 'Stiskněte dvakrát';
+
+  @override
+  String get gateSetupInputBody =>
+      'Připojte vodič. Brána zavřená, nikdo poblíž.';
+
+  @override
+  String get gateSetupPress => 'Stisknout';
+
+  @override
+  String get gateSetupPressAgain => 'Stisknout znovu';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Stisknout znovu za $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Stisk 1: proveden. Stiskněte znovu, dokud se pohybuje.';
+
+  @override
+  String get gateSetupAfterSecond => 'Po druhém stisku brána…';
+
+  @override
+  String get gateSetupStopped => 'Zastavila nebo se vrátila';
+
+  @override
+  String get gateSetupKeptOpening => 'Dál se otevírala';
+
+  @override
+  String get gateSetupDidNotMove => 'Nepohnula se: zkontrolujte zapojení';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Počkejte, až bude úplně otevřená, a stiskněte ještě jednou.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Po tomto stisku brána…';
+
+  @override
+  String get gateSetupStayedOpen => 'Zůstala otevřená';
+
+  @override
+  String get gateSetupInputOpen => 'Vstup OTEVŘÍT: jedno klepnutí otevře';
+
+  @override
+  String get gateSetupInputStep => 'Krokový vstup';
+
+  @override
+  String get gateSetupSensorTitle => 'Senzor dveří';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Počkejte, až se brána úplně zavře. Pak ji otevřete a zavřete jejím vlastním ovladačem.';
+
+  @override
+  String get gateSetupNoSensor => 'Bez senzoru';
+
+  @override
+  String get gateSetupNoSensorStep => 'Každý stisk vyžaduje podržení 1 s';
+
+  @override
+  String get gateSetupSensorWaiting => 'Čeká';
+
+  @override
+  String get gateSetupSensorReady => 'Připraveno';
+
+  @override
+  String get gateSetupSaveFailed => 'Uložení na hubu se nezdařilo';
 }

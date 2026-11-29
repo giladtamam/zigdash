@@ -6429,4 +6429,138 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get zigGateUpdateToLeave =>
       'Werk ZigDash bij om deze weergave te verlaten';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Stap $step van $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Terug';
+
+  @override
+  String get gateSetupNext => 'Volgende';
+
+  @override
+  String get gateSetupDone => 'Klaar';
+
+  @override
+  String get gateSetupChoosePin => 'Kies een poortpincode';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 cijfers. Geef hem aan de eigenaar. Alleen de hub kan hem resetten.';
+
+  @override
+  String get gateSetupEnterPin => 'Voer de poortpincode in';
+
+  @override
+  String get gateSetupPinLabel => 'Pincode';
+
+  @override
+  String get gateSetupPinAgain => 'Nogmaals';
+
+  @override
+  String get gateSetupPinsDiffer => 'De pincodes verschillen';
+
+  @override
+  String get gateSetupTestTitle => 'Test het relais';
+
+  @override
+  String get gateSetupTestBody =>
+      'Maak eerst de draad van het relais los van de poortbesturing.';
+
+  @override
+  String get gateSetupTestButton => 'Draad is los: testen';
+
+  @override
+  String get gateSetupTestAgain => 'Opnieuw testen';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Werkt: na $seconds s vanzelf uit';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'Het relais beëindigde de druk niet zelf';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Geen antwoord van het relais';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Het relais hield zijn stroominstellingen niet vast';
+
+  @override
+  String get gateSetupInputTitle => 'Twee keer drukken';
+
+  @override
+  String get gateSetupInputBody =>
+      'Sluit de draad aan. Poort dicht, niemand in de buurt.';
+
+  @override
+  String get gateSetupPress => 'Drukken';
+
+  @override
+  String get gateSetupPressAgain => 'Nogmaals drukken';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Nogmaals drukken over $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Druk 1: gedrukt. Druk nogmaals terwijl hij beweegt.';
+
+  @override
+  String get gateSetupAfterSecond => 'Na de tweede druk ging de poort…';
+
+  @override
+  String get gateSetupStopped => 'Stoppen of terug';
+
+  @override
+  String get gateSetupKeptOpening => 'Verder open';
+
+  @override
+  String get gateSetupDidNotMove => 'Niet bewegen: controleer de bedrading';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Wacht tot hij helemaal open is en druk dan nog één keer.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Na die druk bleef de poort…';
+
+  @override
+  String get gateSetupStayedOpen => 'Open';
+
+  @override
+  String get gateSetupInputOpen => 'OPEN-ingang: één tik opent';
+
+  @override
+  String get gateSetupInputStep => 'Stap-voor-stap-ingang';
+
+  @override
+  String get gateSetupSensorTitle => 'Deursensor';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Wacht tot de poort helemaal dicht is. Open en sluit hem dan met zijn eigen afstandsbediening.';
+
+  @override
+  String get gateSetupNoSensor => 'Geen sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Elke druk vraagt 1 s vasthouden';
+
+  @override
+  String get gateSetupSensorWaiting => 'Wacht';
+
+  @override
+  String get gateSetupSensorReady => 'Klaar';
+
+  @override
+  String get gateSetupSaveFailed => 'Opslaan op de hub mislukt';
 }

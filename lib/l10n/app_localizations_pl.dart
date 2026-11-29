@@ -6423,4 +6423,139 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get zigGateUpdateToLeave =>
       'Zaktualizuj ZigDash, aby wyjść z tego widoku';
+
+  @override
+  String gateSetupStep(int step, int total) {
+    return 'Krok $step z $total';
+  }
+
+  @override
+  String get gateSetupBack => 'Wstecz';
+
+  @override
+  String get gateSetupNext => 'Dalej';
+
+  @override
+  String get gateSetupDone => 'Gotowe';
+
+  @override
+  String get gateSetupChoosePin => 'Wybierz PIN bramy';
+
+  @override
+  String get gateSetupChoosePinBody =>
+      '4–6 cyfr. Przekaż go właścicielowi. Tylko hub może go zresetować.';
+
+  @override
+  String get gateSetupEnterPin => 'Wpisz PIN bramy';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupPinAgain => 'Powtórz';
+
+  @override
+  String get gateSetupPinsDiffer => 'PIN-y się różnią';
+
+  @override
+  String get gateSetupTestTitle => 'Test przekaźnika';
+
+  @override
+  String get gateSetupTestBody =>
+      'Najpierw odłącz przewód przekaźnika od sterownika bramy.';
+
+  @override
+  String get gateSetupTestButton => 'Przewód odłączony: test';
+
+  @override
+  String get gateSetupTestAgain => 'Testuj ponownie';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Działa: wyłączył się sam po $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'Przekaźnik nie zakończył naciśnięcia sam';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Brak odpowiedzi przekaźnika';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Przekaźnik nie zachował ustawień zasilania';
+
+  @override
+  String get gateSetupInputTitle => 'Naciśnij dwa razy';
+
+  @override
+  String get gateSetupInputBody =>
+      'Podłącz przewód. Brama zamknięta, nikogo w pobliżu.';
+
+  @override
+  String get gateSetupPress => 'Naciśnij';
+
+  @override
+  String get gateSetupPressAgain => 'Naciśnij ponownie';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Naciśnij ponownie za $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Naciśnięcie 1: wykonane. Naciśnij ponownie, gdy się porusza.';
+
+  @override
+  String get gateSetupAfterSecond => 'Po drugim naciśnięciu brama…';
+
+  @override
+  String get gateSetupStopped => 'Zatrzymała się lub zawróciła';
+
+  @override
+  String get gateSetupKeptOpening => 'Dalej się otwierała';
+
+  @override
+  String get gateSetupDidNotMove => 'Nie ruszyła się: sprawdź okablowanie';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Poczekaj, aż otworzy się całkiem, i naciśnij jeszcze raz.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Po tym naciśnięciu brama…';
+
+  @override
+  String get gateSetupStayedOpen => 'Została otwarta';
+
+  @override
+  String get gateSetupInputOpen => 'Wejście OTWÓRZ: jedno dotknięcie otwiera';
+
+  @override
+  String get gateSetupInputStep => 'Wejście krok po kroku';
+
+  @override
+  String get gateSetupSensorTitle => 'Czujnik drzwi';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Poczekaj, aż brama całkiem się zamknie. Potem otwórz ją i zamknij jej własnym pilotem.';
+
+  @override
+  String get gateSetupNoSensor => 'Bez czujnika';
+
+  @override
+  String get gateSetupNoSensorStep =>
+      'Każde naciśnięcie wymaga przytrzymania 1 s';
+
+  @override
+  String get gateSetupSensorWaiting => 'Czeka';
+
+  @override
+  String get gateSetupSensorReady => 'Gotowy';
+
+  @override
+  String get gateSetupSaveFailed => 'Nie udało się zapisać w hubie';
 }
