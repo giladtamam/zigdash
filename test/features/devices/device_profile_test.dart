@@ -321,6 +321,10 @@ void main() {
       expect(sensor.doorContacts.map((f) => f.property), ['contact']);
     });
 
+    test('a bulb is not offered as a gate', () {
+      expect(classifyExposes(_j(_bulbExposes)).canBeGate, isFalse);
+    });
+
     test('a read-only trigger is not a gate trigger', () {
       expect(classifyExposes([_binary('trigger')]).gateTrigger, isNull);
     });

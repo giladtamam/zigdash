@@ -23,20 +23,27 @@ Future<HomeGates> readHomeGates(
   return HomeGates.decode(prefs.getString(homeGatesKey(connectionId)));
 }
 
+/// Gates the user chose to "Forget on this phone" (a JSON list of ieees):
+/// saves by any follower drop them, until the hub sends that gate again.
+String forgottenGatesKey(String connectionId) =>
+    'gates.forgotten.$connectionId';
+
 /// Applies the hub's retained gate copies to a Home's cached gates and keeps
 /// the cache saved. [settled] completes once the retained burst after a
-/// subscribe has arrived: [quiet] with no new message (from the start, so a
-/// Home with no gates settles after [quiet] too), or [cap] at the latest. A
-/// relay tap on a just-connected phone waits for it before deciding whether
-/// the device is a gate. Only gate messages restart the quiet time, so the
-/// whole connection's stream can be passed. Create it right after the
-/// subscribe, and call [subscribed] after every re-subscribe (a reconnect).
+/// subscribe has arrived: [quiet] with no new gate message (from the start,
+/// so a Home with no gates settles after [quiet] too), or [cap] at the
+/// latest. A relay tap on a just-connected phone waits for it before
+/// deciding whether the device is a gate. Only gate messages restart the
+/// quiet time, so the whole connection's stream can be passed. Create it
+/// right after the subscribe, and call [subscribed] after every
+/// re-subscribe (a reconnect).
 ///
-/// The hub's retained copies are the truth and the cache only a fallback:
-/// each follower (the app's, the headless engine's) writes its whole view,
-/// and only once the burst has arrived, so every write is a complete copy
-/// of what the hub holds; the last writer wins, and both read the same
-/// broker.
+/// The hub's retained copies are the truth and the cache only a fallback.
+/// Each follower (the app's, the headless engine's) saves its view, its
+/// `initial` cache plus what it received, and only once the burst has
+/// arrived; the last writer wins. A view can lack a gate whose copy hadn't
+/// arrived when [cap] fired, and can keep a gate the hub no longer has
+/// (it stays a gate: fail-safe; [missingOnHub] lists those).
 class HomeGatesFollower {
   HomeGatesFollower({
     required SharedPreferences prefs,
@@ -47,6 +54,7 @@ class HomeGatesFollower {
     Duration cap = const Duration(seconds: 3),
   }) : _prefs = prefs,
        _key = homeGatesKey(connectionId),
+       _forgottenKey = forgottenGatesKey(connectionId),
        _gates = initial,
        _quiet = quiet,
        _cap = cap {
@@ -56,14 +64,19 @@ class HomeGatesFollower {
 
   final SharedPreferences _prefs;
   final String _key;
+  final String _forgottenKey;
   final Duration _quiet;
   final Duration _cap;
   final HomeGates _gates;
   late final StreamSubscription<MqttRxMessage> _sub;
   Timer? _quietTimer;
   Timer? _capTimer;
+  var _capRestarted = false;
   var _settled = Completer<HomeGates>();
   var _disposed = false;
+  var _dirty = false;
+  Future<void> _saving = Future<void>.value();
+  final _seen = <String>{};
   final _changes = StreamController<HomeGates>.broadcast();
 
   /// The gates as now known.
@@ -72,47 +85,120 @@ class HomeGatesFollower {
   /// The gates once the retained burst has arrived.
   Future<HomeGates> get settled => _settled.future;
 
-  /// Every change after a message (the same [HomeGates] object, updated).
+  /// Completes when every save started so far has been written.
+  Future<void> get saved => _saving;
+
+  /// Every change (the same [HomeGates] object, updated).
   Stream<HomeGates> get changes => _changes.stream;
+
+  /// Gates this phone has that the hub didn't send in the last burst:
+  /// "Gate settings missing on the hub" (§3.1). Empty until settled.
+  Set<String> get missingOnHub => _settled.isCompleted
+      ? {
+          for (final e in _gates.gates)
+            if (!_seen.contains(e.ieee)) e.ieee,
+        }
+      : const {};
 
   void _arm() {
     _quietTimer?.cancel();
     _capTimer?.cancel();
+    _capRestarted = false;
     _quietTimer = Timer(_quiet, _settle);
     _capTimer = Timer(_cap, _settle);
   }
 
   /// The subscription was made again (a reconnect): wait for its retained
-  /// burst before [settled] completes again. While a wait is still open only
-  /// the quiet time restarts, so [cap] stays the longest wait.
+  /// burst before [settled] completes again. While a wait is still open the
+  /// quiet time restarts, and the cap once (a reconnect near the cap still
+  /// gets its burst), so a wait never exceeds twice [cap].
   void subscribed() {
     if (_disposed) return;
+    _seen.clear();
     if (_settled.isCompleted) {
       _settled = Completer<HomeGates>();
       _arm();
-    } else {
-      _quietTimer?.cancel();
-      _quietTimer = Timer(_quiet, _settle);
+      return;
+    }
+    _quietTimer?.cancel();
+    _quietTimer = Timer(_quiet, _settle);
+    if (!_capRestarted) {
+      _capRestarted = true;
+      _capTimer?.cancel();
+      _capTimer = Timer(_cap, _settle);
     }
   }
 
   void _onMessage(MqttRxMessage m) {
-    if (_disposed || GateTopics.ieeeOf(m.topic) == null) return;
+    final raw = GateTopics.ieeeOf(m.topic);
+    if (_disposed || raw == null) return;
+    if (m.payload.isNotEmpty) _seen.add(normalizeIeee(raw));
     if (!_settled.isCompleted) {
       _quietTimer?.cancel();
       _quietTimer = Timer(_quiet, _settle);
     }
     if (!_gates.apply(m.topic, m.payload)) return;
-    if (_settled.isCompleted) _save();
-    _changes.add(_gates);
+    // The hub sent this gate again: no longer forgotten.
+    _unforget(normalizeIeee(raw));
+    _changed();
   }
 
-  /// Writes the whole view; a failed write leaves the older copy, which the
-  /// next complete view replaces.
-  void _save() {
-    unawaited(
-      _prefs.setString(_key, _gates.encode()).then((_) {}, onError: (_) {}),
-    );
+  void _changed() {
+    if (_settled.isCompleted) {
+      _save();
+    } else {
+      _dirty = true;
+    }
+    if (!_changes.isClosed) _changes.add(_gates);
+  }
+
+  /// Saves the view, without the forgotten gates, one write at a time; a
+  /// failed write leaves the older copy, which the next save replaces.
+  Future<void> _save() {
+    _dirty = false;
+    return _saving = _saving.then((_) async {
+      try {
+        await _prefs.reload();
+        final forgotten = _readForgotten();
+        if (forgotten.isNotEmpty) forgotten.forEach(_gates.forget);
+        await _prefs.setString(_key, _gates.encode());
+      } catch (_) {}
+    });
+  }
+
+  Set<String> _readForgotten() {
+    final raw = _prefs.getStringList(_forgottenKey);
+    return {...?raw};
+  }
+
+  void _unforget(String ieee) {
+    _saving = _saving.then((_) async {
+      try {
+        await _prefs.reload();
+        final forgotten = _readForgotten();
+        if (forgotten.remove(ieee)) {
+          await _prefs.setStringList(_forgottenKey, forgotten.toList());
+        }
+      } catch (_) {}
+    });
+  }
+
+  /// "Forget on this phone": drops [ieee] here and for every other follower
+  /// of this Home (their next save leaves it out), until the hub sends it
+  /// again. Offer it only for gates in [missingOnHub].
+  Future<void> forget(String ieee) {
+    final key = normalizeIeee(ieee);
+    _gates.forget(key);
+    _saving = _saving.then((_) async {
+      try {
+        await _prefs.reload();
+        final forgotten = _readForgotten()..add(key);
+        await _prefs.setStringList(_forgottenKey, forgotten.toList());
+      } catch (_) {}
+    });
+    final saved = _save();
+    if (!_changes.isClosed) _changes.add(_gates);
+    return saved;
   }
 
   void _settle() {
@@ -124,20 +210,24 @@ class HomeGatesFollower {
   }
 
   /// Marks the cache trusted again (HomeGates.confirm) and saves it.
-  Future<void> confirm() async {
-    if (_disposed || !_gates.suspect) return;
+  Future<void> confirm() {
+    if (_disposed || !_gates.suspect) return Future<void>.value();
     _gates.confirm();
-    if (_settled.isCompleted) _save();
     if (!_changes.isClosed) _changes.add(_gates);
+    return _settled.isCompleted ? _save() : Future<void>.value();
   }
 
   /// Ends the follower; a tap still waiting on [settled] gets a suspect
   /// copy (every device may be a gate), since the burst never completed.
+  /// Changes that arrived during that open wait are still saved (the view
+  /// only grows by what the hub sent, so it is safe to keep).
   Future<void> dispose() async {
     _disposed = true;
     _quietTimer?.cancel();
     _capTimer?.cancel();
     if (!_settled.isCompleted) _settled.complete(_gates.asSuspect());
+    if (_dirty) await _save();
+    await _saving;
     await _sub.cancel();
     await _changes.close();
   }

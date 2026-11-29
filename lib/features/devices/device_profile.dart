@@ -202,8 +202,9 @@ class DeviceProfile {
   }
 
   /// Whether "This relay opens a gate" can be offered: a dry-contact relay
-  /// with an on/off switch, or a controller with a trigger.
-  bool get canBeGate => switches.isNotEmpty || gateTrigger != null;
+  /// with an on/off switch (not a light), or a controller with a trigger.
+  bool get canBeGate =>
+      switches.any((f) => f.parent != 'light') || gateTrigger != null;
 
   /// Readable door contacts a gate can use as its sensor: a contact
   /// sensor's `contact`, or a controller's own reed (`garage_door_contact`).

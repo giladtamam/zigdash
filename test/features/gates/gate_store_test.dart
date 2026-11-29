@@ -76,6 +76,7 @@ void main() {
     input.add(_msg(GateTopics.gate(_ieee), _gate));
     final settled = await f.settled;
     expect(settled.isGate(_ieee), isTrue);
+    await f.saved;
     final cached = await readHomeGates(prefs, 'c1');
     expect(cached.isGate(_ieee), isTrue);
     expect((await readHomeGates(prefs, 'c2')).isEmpty, isTrue);
@@ -263,6 +264,113 @@ void main() {
       }
       async.flushMicrotasks();
       expect(done, isTrue, reason: 'capped at 3 s');
+    });
+  });
+
+  test('missingOnHub lists cached gates the hub did not send', () async {
+    const gone = '0x0000000000000009';
+    final input = StreamController<MqttRxMessage>();
+    final f = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: HomeGates()
+        ..apply(GateTopics.gate(gone), jsonEncode(_gate))
+        ..apply(GateTopics.gate(_ieee), jsonEncode(_gate)),
+      messages: input.stream,
+      quiet: const Duration(milliseconds: 20),
+    );
+    expect(f.missingOnHub, isEmpty, reason: 'not settled yet');
+    input.add(_msg(GateTopics.gate(_ieee), _gate));
+    await f.settled;
+    expect(f.missingOnHub, {gone});
+    await f.dispose();
+  });
+
+  test('forget sticks for another follower until the hub sends it', () async {
+    const gone = '0x0000000000000009';
+    HomeGates cache() =>
+        HomeGates()..apply(GateTopics.gate(gone), jsonEncode(_gate));
+    final a = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: cache(),
+      messages: const Stream.empty(),
+      quiet: const Duration(milliseconds: 10),
+    );
+    final bInput = StreamController<MqttRxMessage>();
+    final b = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: cache(),
+      messages: bInput.stream,
+      quiet: const Duration(milliseconds: 10),
+    );
+    await a.settled;
+    await b.settled;
+    await a.forget(gone);
+    expect((await readHomeGates(prefs, 'c1')).isGate(gone), isFalse);
+    // b still holds it in memory; its next save leaves it out.
+    bInput.add(_msg(GateTopics.gate(_ieee), _gate));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await b.dispose();
+    final saved = await readHomeGates(prefs, 'c1');
+    expect(saved.isGate(gone), isFalse);
+    expect(saved.isGate(_ieee), isTrue);
+    // The hub sends it again: it is a gate once more.
+    final cInput = StreamController<MqttRxMessage>();
+    final c = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: saved,
+      messages: cInput.stream,
+      quiet: const Duration(milliseconds: 10),
+    );
+    cInput.add(_msg(GateTopics.gate(gone), _gate));
+    await c.settled;
+    await c.dispose();
+    expect((await readHomeGates(prefs, 'c1')).isGate(gone), isTrue);
+    await a.dispose();
+  });
+
+  test('a reconnect near the cap gets one more cap, never more', () {
+    fakeAsync((async) {
+      final input = StreamController<MqttRxMessage>();
+      final f = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: HomeGates(),
+        messages: input.stream,
+      );
+      var done = false;
+      f.settled.then((_) => done = true);
+      // A slow burst: a gate message every 250 ms keeps the quiet time open.
+      var n = 0;
+      void tick() {
+        async.elapse(const Duration(milliseconds: 250));
+        input.add(
+          _msg(
+            'zigdash/gates/0x00000000000000${(n++).toString().padLeft(2, '0')}',
+            _gate,
+          ),
+        );
+      }
+
+      for (var i = 0; i < 11; i++) {
+        tick(); // to 2.75 s
+      }
+      f.subscribed(); // near the cap: the cap restarts once (to ~5.75 s)
+      tick(); // 3.0 s: the first cap would have fired here
+      async.flushMicrotasks();
+      expect(done, isFalse, reason: 'cap restarted once');
+      for (var i = 0; i < 6; i++) {
+        tick(); // to 4.5 s
+      }
+      f.subscribed(); // a second reconnect doesn't restart the cap again
+      for (var i = 0; i < 6; i++) {
+        tick(); // to 6.0 s
+      }
+      async.flushMicrotasks();
+      expect(done, isTrue, reason: 'never more than twice the cap');
     });
   });
 }
