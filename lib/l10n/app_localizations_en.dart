@@ -6591,4 +6591,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Start again';
+
+  @override
+  String get gateSetupStillOpen => 'Still saved as OPEN input: try again';
 }

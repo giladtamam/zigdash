@@ -6604,4 +6604,8 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Начать заново';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Всё ещё сохранено как вход ОТКРЫТЬ: попробуйте снова';
 }

@@ -6646,4 +6646,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Recommencer';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Toujours enregistré en entrée OUVERTURE : réessayez';
 }

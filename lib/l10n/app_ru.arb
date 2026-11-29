@@ -1973,5 +1973,6 @@
   "gateSetupSensorMismatch": "Датчик не совпал. Полностью закройте ворота и начните заново.",
   "gateSetupSensorNoReading": "Пока нет показаний датчика",
   "gateSetupErrPinExists": "У этого дома уже есть PIN ворот: введите его",
-  "gateSetupStartAgain": "Начать заново"
+  "gateSetupStartAgain": "Начать заново",
+  "gateSetupStillOpen": "Всё ещё сохранено как вход ОТКРЫТЬ: попробуйте снова"
 }

@@ -6626,4 +6626,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Ricomincia';
+
+  @override
+  String get gateSetupStillOpen => 'Ancora salvato come ingresso APRE: riprova';
 }

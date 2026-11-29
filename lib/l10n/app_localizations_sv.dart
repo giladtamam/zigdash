@@ -6601,4 +6601,8 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Börja om';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Fortfarande sparad som ÖPPNA-ingång: försök igen';
 }

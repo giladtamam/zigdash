@@ -6644,4 +6644,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Neu beginnen';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Noch als AUF-Eingang gespeichert: erneut versuchen';
 }

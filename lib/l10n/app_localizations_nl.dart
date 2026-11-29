@@ -6619,4 +6619,8 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Opnieuw beginnen';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Nog opgeslagen als OPEN-ingang: probeer opnieuw';
 }

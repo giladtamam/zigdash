@@ -6618,4 +6618,8 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Começar de novo';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Ainda guardado como entrada ABRIR: tente de novo';
 }

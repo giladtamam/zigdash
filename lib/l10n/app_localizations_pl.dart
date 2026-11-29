@@ -6613,4 +6613,8 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Zacznij od nowa';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Nadal zapisane jako wejście OTWÓRZ: spróbuj ponownie';
 }

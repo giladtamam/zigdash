@@ -50,6 +50,12 @@ enum GateSetupResult {
   /// needs the hold).
   leftAsGate,
 
+  /// Left while the Engine still stores OPEN though the latest check said
+  /// step-by-step (the re-mark was refused): the caller shows the gate as
+  /// unfinished and keeps every press on this phone a hold until setup is
+  /// run again.
+  leftOpenUnconfirmed,
+
   /// Saved with its input and sensor.
   saved,
 }
@@ -135,8 +141,13 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   var _pinSet = false;
   // The Engine stored the step-by-step mark.
   var _marked = false;
-  // The input the Engine has stored for this relay now.
+  // The input the Engine has stored for this relay now, and the one the
+  // latest check found.
   GateInput? _stored;
+  GateInput? _wanted;
+
+  bool get _openUnconfirmed =>
+      _stored == GateInput.open && _wanted == GateInput.step;
   // Set when the Engine refused: why step 1 or the blockers screen shows.
   String? _pinMessage;
   var _engineBlocked = false;
@@ -154,14 +165,16 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
 
   void _back() {
     if (_busy) return;
-    if (_step <= 0) {
-      Navigator.of(
-        context,
-      ).pop(_marked ? GateSetupResult.leftAsGate : GateSetupResult.left);
-    } else if (_marked && _step <= 2) {
+    if (_step <= 0 || (_marked && _step <= 2)) {
       // Already a gate: never back to the direct test press (§3.2 layer
       // 1 is for relays that aren't gates yet).
-      Navigator.of(context).pop(GateSetupResult.leftAsGate);
+      Navigator.of(context).pop(
+        !_marked
+            ? GateSetupResult.left
+            : _openUnconfirmed
+            ? GateSetupResult.leftOpenUnconfirmed
+            : GateSetupResult.leftAsGate,
+      );
     } else {
       _go(_step - 1);
     }
@@ -191,6 +204,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   /// found, so an OPEN from an earlier run never outlives a step-by-step
   /// answer (§3.2: "step-by-step and stays so").
   Future<GateSetupError?> _markInput(GateInput input) async {
+    _wanted = input;
     if (input == _stored) return null;
     final err = await widget.port.mark(input: input, sensor: null, pin: _pin!);
     if (err == null) _stored = input;
@@ -266,6 +280,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         now: widget.now,
         onBusy: _setBusy,
         markInput: _markInput,
+        stillOpen: () => _openUnconfirmed,
         onRefused: (err) => _refused(err, 2),
         onDone: (input) {
           _input = input;
@@ -278,7 +293,14 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         onBusy: _setBusy,
         onSave: (sensor) =>
             port.mark(input: _input!, sensor: sensor, pin: _pin!),
-        onRefused: (err) => _refused(err, 3),
+        onRefused: (err) {
+          if (err == GateSetupError.checkExpired) {
+            // OPEN needs the guided presses again.
+            _go(2);
+          } else {
+            _refused(err, 3);
+          }
+        },
         onSaved: () => Navigator.of(context).pop(GateSetupResult.saved),
       ),
     };
@@ -797,6 +819,7 @@ class _InputStep extends StatefulWidget {
     required this.now,
     required this.onBusy,
     required this.markInput,
+    required this.stillOpen,
     required this.onRefused,
     required this.onDone,
   });
@@ -805,6 +828,9 @@ class _InputStep extends StatefulWidget {
   final DateTime Function() now;
   final ValueChanged<bool> onBusy;
   final Future<GateSetupError?> Function(GateInput input) markInput;
+
+  /// The Engine still stores OPEN though this check said step-by-step.
+  final bool Function() stillOpen;
   final ValueChanged<GateSetupError> onRefused;
   final ValueChanged<GateInput> onDone;
 
@@ -821,7 +847,8 @@ class _InputStepState extends State<_InputStep> {
   var _rewire = false;
   String? _saveError;
   Timer? _tick;
-  var _wasWaiting = false;
+  // Whether the last build drew a countdown.
+  var _shownWaiting = false;
 
   @override
   void initState() {
@@ -829,9 +856,9 @@ class _InputStepState extends State<_InputStep> {
     // Redraws the countdowns on the press buttons.
     _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
       final waiting = _waitUntil != null;
-      // Also the tick when the wait ends, so the button wakes up.
-      if (mounted && (waiting || _wasWaiting)) setState(() {});
-      _wasWaiting = waiting;
+      // While counting down, and once more when the screen still shows a
+      // wait that has ended, so the button wakes up.
+      if (mounted && (waiting || _shownWaiting)) setState(() {});
     });
   }
 
@@ -933,6 +960,7 @@ class _InputStepState extends State<_InputStep> {
       ),
     );
     final until = _waitUntil;
+    _shownWaiting = until != null;
     final left = until == null
         ? 0
         : (until.difference(widget.now()).inMilliseconds / 1000).ceil();
@@ -972,6 +1000,8 @@ class _InputStepState extends State<_InputStep> {
         if (_notPressed) _Status(l10n.gateChipNotPressed),
         if (_rewire) _Status(l10n.gateSetupRewire),
         if (_saveError != null) _Status(_saveError!),
+        if (_saveError != null && widget.stillOpen())
+          _Status(l10n.gateSetupStillOpen),
         if (stage == GateInputStage.secondPress)
           _Status(l10n.gateSetupPress1Done, ok: true),
         if (stage == GateInputStage.answer) ...[
@@ -1124,7 +1154,8 @@ class _SensorStepState extends State<_SensorStep> {
       widget.onSaved();
       return;
     }
-    if (_GateSetupScreenState._reroutes(err)) {
+    if (_GateSetupScreenState._reroutes(err) ||
+        err == GateSetupError.checkExpired) {
       widget.onRefused(err);
       return;
     }

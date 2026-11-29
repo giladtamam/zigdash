@@ -1978,5 +1978,6 @@
   "gateSetupSensorMismatch": "Sensorn stämde inte. Stäng grinden helt och börja om.",
   "gateSetupSensorNoReading": "Ännu inget värde från sensorn",
   "gateSetupErrPinExists": "Hemmet har redan en PIN för grinden: ange den",
-  "gateSetupStartAgain": "Börja om"
+  "gateSetupStartAgain": "Börja om",
+  "gateSetupStillOpen": "Fortfarande sparad som ÖPPNA-ingång: försök igen"
 }

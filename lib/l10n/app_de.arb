@@ -1978,5 +1978,6 @@
   "gateSetupSensorMismatch": "Der Sensor passte nicht. Tor ganz schließen und neu beginnen.",
   "gateSetupSensorNoReading": "Noch kein Wert vom Sensor",
   "gateSetupErrPinExists": "Dieses Zuhause hat schon eine Tor-PIN: bitte eingeben",
-  "gateSetupStartAgain": "Neu beginnen"
+  "gateSetupStartAgain": "Neu beginnen",
+  "gateSetupStillOpen": "Noch als AUF-Eingang gespeichert: erneut versuchen"
 }

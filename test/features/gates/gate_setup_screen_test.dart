@@ -602,6 +602,61 @@ void main() {
     expect(port.marks, hasLength(1));
   });
 
+  Future<void> markOpenRun(WidgetTester tester) async {
+    await _pressTwice(tester);
+    await _tap(tester, 'Kept opening');
+    await _wait(tester, 10);
+    await _tap(tester, "It's fully open: Press");
+    await _tap(tester, 'Stayed open');
+    await _tap(tester, 'Next');
+  }
+
+  testWidgets('OPEN, then a re-run says OPEN again: no extra mark', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await markOpenRun(tester);
+    expect(port.marks, hasLength(2));
+    await _tap(tester, 'Back');
+    await markOpenRun(tester);
+    expect(port.marks, hasLength(2));
+    expect(find.text('Door sensor'), findsOneWidget);
+  });
+
+  testWidgets('OPEN stored, a step re-mark refused: leaving says so', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    final results = await _open(tester, port);
+    await _throughTest(tester);
+    await markOpenRun(tester);
+    await _tap(tester, 'Back');
+    await _pressTwice(tester);
+    await _tap(tester, 'Stopped or turned back');
+    port.markErrors.add(GateSetupError.noAnswer);
+    await _tap(tester, 'Next');
+    expect(find.text("The hub didn't answer"), findsOneWidget);
+    expect(find.text('Still saved as OPEN input: try again'), findsOneWidget);
+    await _tap(tester, 'Back');
+    expect(results, [GateSetupResult.leftOpenUnconfirmed]);
+  });
+
+  testWidgets('a double tap on Next sends one mark', (tester) async {
+    final port = _FakePort()..markGate = Completer();
+    await _open(tester, port);
+    await _enterPin(tester);
+    await _tap(tester, 'Next');
+    await _tap(tester, 'Wire is off: Test');
+    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Next'), warnIfMissed: false);
+    await tester.pump();
+    port.markGate!.complete(null);
+    await tester.pumpAndSettle();
+    expect(port.marks, hasLength(1));
+  });
+
   testWidgets('the sensor mark refused for a rule: blockers, back to step 4', (
     tester,
   ) async {

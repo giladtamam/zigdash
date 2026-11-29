@@ -1894,5 +1894,6 @@
   "gateSetupSensorMismatch": "Senzor nesouhlasil. Zavřete bránu úplně a začněte znovu.",
   "gateSetupSensorNoReading": "Ze senzoru zatím není hodnota",
   "gateSetupErrPinExists": "Tento domov už má PIN brány: zadejte ho",
-  "gateSetupStartAgain": "Začít znovu"
+  "gateSetupStartAgain": "Začít znovu",
+  "gateSetupStillOpen": "Stále uloženo jako vstup OTEVŘÍT: zkuste znovu"
 }

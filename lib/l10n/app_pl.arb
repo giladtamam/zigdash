@@ -1973,5 +1973,6 @@
   "gateSetupSensorMismatch": "Czujnik się nie zgadzał. Zamknij bramę całkiem i zacznij od nowa.",
   "gateSetupSensorNoReading": "Brak jeszcze odczytu z czujnika",
   "gateSetupErrPinExists": "Ten dom ma już PIN bramy: wpisz go",
-  "gateSetupStartAgain": "Zacznij od nowa"
+  "gateSetupStartAgain": "Zacznij od nowa",
+  "gateSetupStillOpen": "Nadal zapisane jako wejście OTWÓRZ: spróbuj ponownie"
 }

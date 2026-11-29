@@ -2319,5 +2319,6 @@
   "gateSetupSensorMismatch": "The sensor didn't match. Close the gate fully and start again.",
   "gateSetupSensorNoReading": "No reading from the sensor yet",
   "gateSetupErrPinExists": "This home already has a gate PIN: enter it",
-  "gateSetupStartAgain": "Start again"
+  "gateSetupStartAgain": "Start again",
+  "gateSetupStillOpen": "Still saved as OPEN input: try again"
 }

@@ -1978,5 +1978,6 @@
   "gateSetupSensorMismatch": "De sensor klopte niet. Sluit de poort helemaal en begin opnieuw.",
   "gateSetupSensorNoReading": "Nog geen waarde van de sensor",
   "gateSetupErrPinExists": "Dit huis heeft al een poortpincode: voer die in",
-  "gateSetupStartAgain": "Opnieuw beginnen"
+  "gateSetupStartAgain": "Opnieuw beginnen",
+  "gateSetupStillOpen": "Nog opgeslagen als OPEN-ingang: probeer opnieuw"
 }

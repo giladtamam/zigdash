@@ -6511,4 +6511,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'התחלה מחדש';
+
+  @override
+  String get gateSetupStillOpen => 'עדיין שמור ככניסת פתיחה: נסו שוב';
 }

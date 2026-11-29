@@ -11471,6 +11471,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start again'**
   String get gateSetupStartAgain;
+
+  /// No description provided for @gateSetupStillOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Still saved as OPEN input: try again'**
+  String get gateSetupStillOpen;
 }
 
 class _AppLocalizationsDelegate

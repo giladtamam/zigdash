@@ -1904,5 +1904,6 @@
   "gateSetupSensorMismatch": "Le capteur ne correspondait pas. Fermez bien le portail et recommencez.",
   "gateSetupSensorNoReading": "Pas encore de valeur du capteur",
   "gateSetupErrPinExists": "Cette maison a déjà un code du portail : saisissez-le",
-  "gateSetupStartAgain": "Recommencer"
+  "gateSetupStartAgain": "Recommencer",
+  "gateSetupStillOpen": "Toujours enregistré en entrée OUVERTURE : réessayez"
 }

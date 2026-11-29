@@ -6598,4 +6598,8 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateSetupStartAgain => 'Začít znovu';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Stále uloženo jako vstup OTEVŘÍT: zkuste znovu';
 }
