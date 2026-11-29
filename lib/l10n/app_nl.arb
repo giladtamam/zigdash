@@ -1916,9 +1916,10 @@
   "zigGateMore": "Meer",
   "gatePinTitle": "Poortpincode",
   "gatePinWrong": "Verkeerde pincode",
-  "gatePinDots": "{count} cijfers ingevoerd",
+  "gatePinDots": "{count, plural, =1{1 cijfer ingevoerd} other{{count} cijfers ingevoerd}}",
   "gatePinDelete": "Cijfer wissen",
   "zigGateLeaveTitle": "Poortweergave verlaten?",
   "zigGateLeave": "Verlaten",
+  "zigGatePinUnknown": "De poortpincode kan nog niet worden gecontroleerd. Probeer het thuis opnieuw.",
   "zigGateUpdateToLeave": "Werk ZigDash bij om deze weergave te verlaten"
 }

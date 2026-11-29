@@ -61,6 +61,16 @@ Future<void> _tapDigits(WidgetTester tester, String digits) async {
   }
 }
 
+/// Lets the real PIN checks (in an isolate) finish.
+Future<void> _settleChecks(WidgetTester tester) async {
+  for (var i = 0; i < 8; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
   // A phone screen (390 × 844 points).
   setUp(() {
@@ -146,6 +156,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Gate PIN'), findsOneWidget);
     await _tapDigits(tester, '2468');
+    await _settleChecks(tester);
     await tester.pumpAndSettle();
     expect(find.text('leave true'), findsOneWidget);
   });
@@ -157,15 +168,16 @@ void main() {
     await tester.tap(find.text('leave -'));
     await tester.pumpAndSettle();
     await _tapDigits(tester, '123456');
-    await tester.pump(const Duration(milliseconds: 100));
+    await _settleChecks(tester);
     expect(find.text('Wrong PIN'), findsOneWidget);
     expect(find.bySemanticsLabel('0 digits entered'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
     expect(find.text('Wrong PIN'), findsNothing);
     await _tapDigits(tester, '24');
     await tester.tap(find.byTooltip('Delete digit'));
     await tester.pump();
-    expect(find.bySemanticsLabel('1 digits entered'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 digit entered'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('leave false'), findsOneWidget);
@@ -192,8 +204,9 @@ void main() {
   });
 
   test('what the phone knows of the PIN', () {
-    expect(GatePinKnown.fromJson(null), isA<GatePinNone>());
+    expect(GatePinKnown.fromJson(null), isA<GatePinUnknown>());
     expect(GatePinKnown.fromJson({'v': 1, 'none': true}), isA<GatePinNone>());
+    expect(GatePinKnown.fromJson({'v': 1, 'iter': 'x'}), isA<GatePinUnknown>());
     expect(GatePinKnown.fromJson({'v': 2, 'x': 1}), isA<GatePinUnreadable>());
     expect(
       GatePinKnown.fromJson({
@@ -208,12 +221,82 @@ void main() {
 
   testWidgets('Hebrew: the keypad keeps phone order', (tester) async {
     await tester.pumpWidget(
-      _app(GatePinScreen(check: (_) => false), locale: const Locale('he')),
+      _app(
+        GatePinScreen(check: (_) async => false),
+        locale: const Locale('he'),
+      ),
     );
     expect(find.text('קוד השער'), findsOneWidget);
     expect(
       tester.getCenter(find.text('1')).dx,
       lessThan(tester.getCenter(find.text('3')).dx),
     );
+  });
+
+  testWidgets('a PIN not heard yet keeps the view', (tester) async {
+    await tester.pumpWidget(_app(const _Leaver(GatePinUnknown())));
+    await tester.tap(find.text('leave -'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Can't check the gate PIN yet. Try again at home."),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('leave false'), findsOneWidget);
+  });
+
+  testWidgets('fast typing during slow checks loses no digit', (tester) async {
+    bool? result;
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => GatePinScreen(
+                    check: (pin) => Future.delayed(
+                      const Duration(milliseconds: 300),
+                      () => pin == '135790',
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await _tapDigits(tester, '135790');
+    expect(find.bySemanticsLabel('6 digits entered'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+  });
+
+  testWidgets('the round button ignores touches outside its circle', (
+    tester,
+  ) async {
+    int? held;
+    await tester.pumpWidget(
+      _app(
+        ZigGateView(
+          gates: const [(name: 'Gate', view: _open)],
+          homeOnline: true,
+          onHoldPress: (i) => held = i,
+        ),
+      ),
+    );
+    final corner =
+        tester.getTopLeft(find.byType(GateHoldButton)) + const Offset(6, 6);
+    final g = await tester.startGesture(corner);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1100));
+    await g.up();
+    expect(held, isNull);
   });
 }

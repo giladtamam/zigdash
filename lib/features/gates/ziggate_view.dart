@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -241,11 +242,13 @@ class _Pill extends StatelessWidget {
 sealed class GatePinKnown {
   const GatePinKnown();
 
-  /// From the retained message, or null if none was ever received.
+  /// From the retained message (cached per Home), or null if none has
+  /// reached this phone yet.
   factory GatePinKnown.fromJson(Object? json) {
-    if (json == null || GatePinHash.isNoPin(json)) return const GatePinNone();
+    if (GatePinHash.isNoPin(json)) return const GatePinNone();
+    if (GatePinHash.isNewer(json)) return const GatePinUnreadable();
     final hash = GatePinHash.fromJson(json);
-    return hash == null ? const GatePinUnreadable() : GatePinSet(hash);
+    return hash == null ? const GatePinUnknown() : GatePinSet(hash);
   }
 }
 
@@ -255,9 +258,16 @@ class GatePinSet extends GatePinKnown {
   final GatePinHash hash;
 }
 
-/// No PIN yet (or reset on the hub, or never heard): a plain confirm.
+/// The hub says the Home has no PIN (none set yet, or reset on the hub):
+/// a plain confirm.
 class GatePinNone extends GatePinKnown {
   const GatePinNone();
+}
+
+/// Not heard yet, or garbled: every Home with a gate has a PIN, so the
+/// view stays until the phone hears it (at home).
+class GatePinUnknown extends GatePinKnown {
+  const GatePinUnknown();
 }
 
 /// A newer format: this app can't check it, so the view stays until
@@ -278,7 +288,10 @@ Future<bool> confirmLeaveZigGateView(
       final ok = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           fullscreenDialog: true,
-          builder: (_) => GatePinScreen(check: hash.verify),
+          // Off the UI thread: tens of milliseconds per check on a phone.
+          builder: (_) => GatePinScreen(
+            check: (pin) => Isolate.run(() => hash.verify(pin)),
+          ),
         ),
       );
       return ok ?? false;
@@ -300,22 +313,27 @@ Future<bool> confirmLeaveZigGateView(
         ),
       );
       return ok ?? false;
+    case GatePinUnknown():
+      await _tell(context, l10n.zigGatePinUnknown);
+      return false;
     case GatePinUnreadable():
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(l10n.zigGateUpdateToLeave),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l10n.wallAlarmOk),
-            ),
-          ],
-        ),
-      );
+      await _tell(context, l10n.zigGateUpdateToLeave);
       return false;
   }
 }
+
+Future<void> _tell(BuildContext context, String message) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: Text(message),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(MaterialLocalizations.of(context).okButtonLabel),
+      ),
+    ],
+  ),
+);
 
 /// The gate PIN pad (the ZigGatePin mockup): it checks itself once the
 /// digits match, so there is no OK button; six digits that don't match
@@ -324,7 +342,8 @@ Future<bool> confirmLeaveZigGateView(
 class GatePinScreen extends StatefulWidget {
   const GatePinScreen({super.key, required this.check});
 
-  final bool Function(String pin) check;
+  /// Whether [pin] is the Home's; asked at 4, 5 and 6 digits, in order.
+  final Future<bool> Function(String pin) check;
 
   @override
   State<GatePinScreen> createState() => _GatePinScreenState();
@@ -334,6 +353,11 @@ class _GatePinScreenState extends State<GatePinScreen>
     with SingleTickerProviderStateMixin {
   var _pin = '';
   var _wrong = false;
+  var _done = false;
+  // Bumped when the digits start again, so older checks are dropped.
+  var _round = 0;
+  // Checks run one after another, so fast typing never skips one.
+  Future<void> _checks = Future.value();
   Timer? _wrongTimer;
   late final AnimationController _shake = AnimationController(
     vsync: this,
@@ -341,26 +365,36 @@ class _GatePinScreenState extends State<GatePinScreen>
   );
 
   void _digit(String d) {
-    if (_pin.length >= 6) return;
-    setState(() {
-      _pin += d;
-      _wrong = false;
-    });
-    if (_pin.length >= 4 && widget.check(_pin)) {
+    if (_done || _pin.length >= 6) return;
+    setState(() => _pin += d);
+    if (_pin.length < 4) return;
+    final pin = _pin;
+    final round = _round;
+    _checks = _checks.then((_) => _check(pin, round));
+  }
+
+  Future<void> _check(String pin, int round) async {
+    bool current() =>
+        mounted && !_done && round == _round && _pin.startsWith(pin);
+    if (!current()) return;
+    final ok = await widget.check(pin);
+    if (!mounted || !current()) return;
+    if (ok) {
+      _done = true;
       Navigator.of(context).pop(true);
       return;
     }
-    if (_pin.length == 6) {
-      setState(() {
-        _pin = '';
-        _wrong = true;
-      });
-      if (!MediaQuery.disableAnimationsOf(context)) _shake.forward(from: 0);
-      _wrongTimer?.cancel();
-      _wrongTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted) setState(() => _wrong = false);
-      });
-    }
+    if (pin.length < 6) return;
+    setState(() {
+      _pin = '';
+      _round++;
+      _wrong = true;
+    });
+    if (!MediaQuery.disableAnimationsOf(context)) _shake.forward(from: 0);
+    _wrongTimer?.cancel();
+    _wrongTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _wrong = false);
+    });
   }
 
   void _delete() {
@@ -505,13 +539,16 @@ class _PadKey extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Theme.of(context).cardTheme.color ?? SignalColors.of(context).idle,
-    shape: const StadiumBorder(),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Center(child: child),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Material(
+      color: Theme.of(context).cardTheme.color ?? SignalColors.of(context).idle,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Center(child: child),
+      ),
     ),
   );
 }

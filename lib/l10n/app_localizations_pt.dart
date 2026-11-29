@@ -6404,7 +6404,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String gatePinDots(int count) {
-    return '$count dígitos introduzidos';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dígitos introduzidos',
+      one: '1 dígito introduzido',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6415,6 +6421,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get zigGateLeave => 'Sair';
+
+  @override
+  String get zigGatePinUnknown =>
+      'Ainda não é possível verificar o PIN do portão. Tente de novo em casa.';
 
   @override
   String get zigGateUpdateToLeave => 'Atualize o ZigDash para sair desta vista';

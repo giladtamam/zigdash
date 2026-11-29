@@ -6382,7 +6382,13 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String gatePinDots(int count) {
-    return '$count sifre skrevet inn';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sifre skrevet inn',
+      one: '1 siffer skrevet inn',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6393,6 +6399,10 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get zigGateLeave => 'Forlat';
+
+  @override
+  String get zigGatePinUnknown =>
+      'Portens PIN kan ikke sjekkes ennå. Prøv igjen hjemme.';
 
   @override
   String get zigGateUpdateToLeave => 'Oppdater ZigDash for å forlate visningen';

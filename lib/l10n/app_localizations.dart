@@ -11097,7 +11097,7 @@ abstract class AppLocalizations {
   /// Screen-reader label of the gate PIN dots.
   ///
   /// In en, this message translates to:
-  /// **'{count} digits entered'**
+  /// **'{count, plural, =1{1 digit entered} other{{count} digits entered}}'**
   String gatePinDots(int count);
 
   /// No description provided for @gatePinDelete.
@@ -11117,6 +11117,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leave'**
   String get zigGateLeave;
+
+  /// No description provided for @zigGatePinUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t check the gate PIN yet. Try again at home.'**
+  String get zigGatePinUnknown;
 
   /// No description provided for @zigGateUpdateToLeave.
   ///

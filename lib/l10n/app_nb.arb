@@ -1916,9 +1916,10 @@
   "zigGateMore": "Mer",
   "gatePinTitle": "Portens PIN",
   "gatePinWrong": "Feil PIN",
-  "gatePinDots": "{count} sifre skrevet inn",
+  "gatePinDots": "{count, plural, =1{1 siffer skrevet inn} other{{count} sifre skrevet inn}}",
   "gatePinDelete": "Slett siffer",
   "zigGateLeaveTitle": "Forlate portvisningen?",
   "zigGateLeave": "Forlat",
+  "zigGatePinUnknown": "Portens PIN kan ikke sjekkes ennå. Prøv igjen hjemme.",
   "zigGateUpdateToLeave": "Oppdater ZigDash for å forlate visningen"
 }

@@ -1916,9 +1916,10 @@
   "zigGateMore": "Mer",
   "gatePinTitle": "Grindens PIN",
   "gatePinWrong": "Fel PIN",
-  "gatePinDots": "{count} siffror angivna",
+  "gatePinDots": "{count, plural, =1{1 siffra angiven} other{{count} siffror angivna}}",
   "gatePinDelete": "Radera siffra",
   "zigGateLeaveTitle": "Lämna grindvyn?",
   "zigGateLeave": "Lämna",
+  "zigGatePinUnknown": "Grindens PIN kan inte kontrolleras ännu. Försök igen hemma.",
   "zigGateUpdateToLeave": "Uppdatera ZigDash för att lämna vyn"
 }

@@ -1916,9 +1916,10 @@
   "zigGateMore": "Más",
   "gatePinTitle": "PIN de la puerta",
   "gatePinWrong": "PIN incorrecto",
-  "gatePinDots": "{count} dígitos introducidos",
+  "gatePinDots": "{count, plural, =1{1 dígito introducido} other{{count} dígitos introducidos}}",
   "gatePinDelete": "Borrar dígito",
   "zigGateLeaveTitle": "¿Salir de la vista de la puerta?",
   "zigGateLeave": "Salir",
+  "zigGatePinUnknown": "Aún no se puede comprobar el PIN de la puerta. Inténtalo de nuevo en casa.",
   "zigGateUpdateToLeave": "Actualiza ZigDash para salir de esta vista"
 }

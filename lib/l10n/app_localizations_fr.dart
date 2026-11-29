@@ -6430,7 +6430,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String gatePinDots(int count) {
-    return '$count chiffres saisis';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chiffres saisis',
+      one: '1 chiffre saisi',
+      zero: 'Aucun chiffre saisi',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6441,6 +6448,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get zigGateLeave => 'Quitter';
+
+  @override
+  String get zigGatePinUnknown =>
+      'Impossible de vérifier le code du portail pour l\'instant. Réessayez à la maison.';
 
   @override
   String get zigGateUpdateToLeave =>

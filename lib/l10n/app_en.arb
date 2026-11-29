@@ -2225,10 +2225,11 @@
   "zigGateMore": "More",
   "gatePinTitle": "Gate PIN",
   "gatePinWrong": "Wrong PIN",
-  "gatePinDots": "{count} digits entered",
+  "gatePinDots": "{count, plural, =1{1 digit entered} other{{count} digits entered}}",
   "gatePinDelete": "Delete digit",
   "zigGateLeaveTitle": "Leave the gate view?",
   "zigGateLeave": "Leave",
+  "zigGatePinUnknown": "Can't check the gate PIN yet. Try again at home.",
   "zigGateUpdateToLeave": "Update ZigDash to leave this view",
   "@gatePinDots": {
     "description": "Screen-reader label of the gate PIN dots.",

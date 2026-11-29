@@ -1832,9 +1832,10 @@
   "zigGateMore": "Altro",
   "gatePinTitle": "PIN del cancello",
   "gatePinWrong": "PIN errato",
-  "gatePinDots": "{count} cifre inserite",
+  "gatePinDots": "{count, plural, =1{1 cifra inserita} other{{count} cifre inserite}}",
   "gatePinDelete": "Cancella cifra",
   "zigGateLeaveTitle": "Uscire dalla vista cancello?",
   "zigGateLeave": "Esci",
+  "zigGatePinUnknown": "Non è ancora possibile verificare il PIN del cancello. Riprova a casa.",
   "zigGateUpdateToLeave": "Aggiorna ZigDash per uscire da questa vista"
 }

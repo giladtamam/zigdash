@@ -1911,9 +1911,10 @@
   "zigGateMore": "Więcej",
   "gatePinTitle": "PIN bramy",
   "gatePinWrong": "Błędny PIN",
-  "gatePinDots": "Wpisano cyfr: {count}",
+  "gatePinDots": "{count, plural, =1{Wpisano 1 cyfrę} few{Wpisano {count} cyfry} other{Wpisano {count} cyfr}}",
   "gatePinDelete": "Usuń cyfrę",
   "zigGateLeaveTitle": "Wyjść z widoku bramy?",
   "zigGateLeave": "Wyjdź",
+  "zigGatePinUnknown": "Nie można jeszcze sprawdzić PIN-u bramy. Spróbuj ponownie w domu.",
   "zigGateUpdateToLeave": "Zaktualizuj ZigDash, aby wyjść z tego widoku"
 }

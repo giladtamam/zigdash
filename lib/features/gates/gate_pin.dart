@@ -21,11 +21,12 @@ class GatePinHash {
   final int iterations;
   final Uint8List hash;
 
-  static const _maxIterations = 1000000;
+  // The Engine uses 20,000; anything far above would freeze the check.
+  static const _maxIterations = 100000;
 
   /// The retained message, or null for `{v: 1, none: true}` (no PIN yet,
   /// or reset on the hub) and for anything unreadable. Callers tell those
-  /// apart with [isNoPin].
+  /// apart with [isNoPin] and [isNewer].
   static GatePinHash? fromJson(Object? json) {
     if (json is! Map || json['v'] != 1 || json['none'] == true) return null;
     final iter = json['iter'];
@@ -39,6 +40,10 @@ class GatePinHash {
       return null;
     }
   }
+
+  /// A format newer than this app (`v` above 1): only an update reads it.
+  static bool isNewer(Object? json) =>
+      json is Map && json['v'] is int && (json['v'] as int) > 1;
 
   /// `{v: 1, none: true}`: the Home has no gate PIN.
   static bool isNoPin(Object? json) =>

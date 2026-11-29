@@ -6385,7 +6385,14 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String gatePinDots(int count) {
-    return 'Zadáno číslic: $count';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zadáno $count číslic',
+      few: 'Zadány $count číslice',
+      one: 'Zadána 1 číslice',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6396,6 +6403,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get zigGateLeave => 'Opustit';
+
+  @override
+  String get zigGatePinUnknown =>
+      'PIN brány zatím nelze ověřit. Zkuste to znovu doma.';
 
   @override
   String get zigGateUpdateToLeave =>

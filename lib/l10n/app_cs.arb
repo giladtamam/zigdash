@@ -1832,9 +1832,10 @@
   "zigGateMore": "Více",
   "gatePinTitle": "PIN brány",
   "gatePinWrong": "Špatný PIN",
-  "gatePinDots": "Zadáno číslic: {count}",
+  "gatePinDots": "{count, plural, =1{Zadána 1 číslice} few{Zadány {count} číslice} other{Zadáno {count} číslic}}",
   "gatePinDelete": "Smazat číslici",
   "zigGateLeaveTitle": "Opustit zobrazení brány?",
   "zigGateLeave": "Opustit",
+  "zigGatePinUnknown": "PIN brány zatím nelze ověřit. Zkuste to znovu doma.",
   "zigGateUpdateToLeave": "Aktualizujte ZigDash, abyste zobrazení opustili"
 }

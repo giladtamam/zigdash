@@ -6428,7 +6428,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String gatePinDots(int count) {
-    return '$count Ziffern eingegeben';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Ziffern eingegeben',
+      one: '1 Ziffer eingegeben',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6439,6 +6445,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get zigGateLeave => 'Verlassen';
+
+  @override
+  String get zigGatePinUnknown =>
+      'Die Tor-PIN kann noch nicht geprüft werden. Zu Hause erneut versuchen.';
 
   @override
   String get zigGateUpdateToLeave =>

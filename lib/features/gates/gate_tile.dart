@@ -351,69 +351,76 @@ class _GateHoldButtonState extends State<GateHoldButton>
           if (!f) _cancelAll();
           setState(() => _focused = f);
         },
-        child: RawGestureDetector(
-          behavior: HitTestBehavior.opaque,
-          gestures: {
-            LongPressGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<
-                  LongPressGestureRecognizer
-                >(
-                  () => LongPressGestureRecognizer(
-                    duration: gateHoldDuration,
-                    debugOwner: this,
+        // A round button takes touches only inside its circle.
+        child: _clip(
+          RawGestureDetector(
+            behavior: HitTestBehavior.opaque,
+            gestures: {
+              LongPressGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    LongPressGestureRecognizer
+                  >(
+                    () => LongPressGestureRecognizer(
+                      duration: gateHoldDuration,
+                      debugOwner: this,
+                    ),
+                    (r) {
+                      r
+                        ..onLongPressDown = _onDown
+                        ..onLongPressCancel = _cancelTouch
+                        ..onLongPress = _touchHeld
+                        ..onLongPressUp = _cancelTouch;
+                    },
                   ),
-                  (r) {
-                    r
-                      ..onLongPressDown = _onDown
-                      ..onLongPressCancel = _cancelTouch
-                      ..onLongPress = _touchHeld
-                      ..onLongPressUp = _cancelTouch;
-                  },
+              // Ends a short tap here without a press.
+              TapGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                    () => TapGestureRecognizer(debugOwner: this),
+                    (r) => r..onTap = () {},
+                  ),
+            },
+            child: AnimatedBuilder(
+              animation: _fill,
+              builder: (context, _) => Container(
+                height: widget.diameter ?? 56,
+                width: widget.diameter,
+                alignment: Alignment.center,
+                // Keeps wrapped text inside the circle.
+                padding: widget.diameter == null
+                    ? null
+                    : EdgeInsets.all(widget.diameter! * 0.15),
+                decoration: BoxDecoration(
+                  shape: widget.diameter == null
+                      ? BoxShape.rectangle
+                      : BoxShape.circle,
+                  borderRadius: widget.diameter == null
+                      ? const BorderRadius.all(
+                          Radius.circular(SignalRadii.button),
+                        )
+                      : null,
+                  border: Border.all(color: color, width: _focused ? 4 : 2),
+                  // Fills from the start side, so right to left in Hebrew.
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.centerStart,
+                    end: AlignmentDirectional.centerEnd,
+                    colors: [
+                      roles.attention,
+                      roles.attention,
+                      Colors.transparent,
+                      Colors.transparent,
+                    ],
+                    stops: [0, _fill.value, _fill.value, 1],
+                  ),
                 ),
-            // Ends a short tap here without a press.
-            TapGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-                  () => TapGestureRecognizer(debugOwner: this),
-                  (r) => r..onTap = () {},
+                child: Text(
+                  widget.label,
+                  textAlign: TextAlign.center,
+                  style:
+                      (widget.diameter == null
+                              ? Theme.of(context).textTheme.titleMedium
+                              : Theme.of(context).textTheme.headlineSmall)
+                          ?.copyWith(color: color, fontWeight: FontWeight.w600),
                 ),
-          },
-          child: AnimatedBuilder(
-            animation: _fill,
-            builder: (context, _) => Container(
-              height: widget.diameter ?? 56,
-              width: widget.diameter,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: widget.diameter == null
-                    ? BoxShape.rectangle
-                    : BoxShape.circle,
-                borderRadius: widget.diameter == null
-                    ? const BorderRadius.all(
-                        Radius.circular(SignalRadii.button),
-                      )
-                    : null,
-                border: Border.all(color: color, width: _focused ? 4 : 2),
-                // Fills from the start side, so right to left in Hebrew.
-                gradient: LinearGradient(
-                  begin: AlignmentDirectional.centerStart,
-                  end: AlignmentDirectional.centerEnd,
-                  colors: [
-                    roles.attention,
-                    roles.attention,
-                    Colors.transparent,
-                    Colors.transparent,
-                  ],
-                  stops: [0, _fill.value, _fill.value, 1],
-                ),
-              ),
-              child: Text(
-                widget.label,
-                textAlign: TextAlign.center,
-                style:
-                    (widget.diameter == null
-                            ? Theme.of(context).textTheme.titleMedium
-                            : Theme.of(context).textTheme.headlineSmall)
-                        ?.copyWith(color: color, fontWeight: FontWeight.w600),
               ),
             ),
           ),
@@ -421,6 +428,9 @@ class _GateHoldButtonState extends State<GateHoldButton>
       ),
     );
   }
+
+  Widget _clip(Widget child) =>
+      widget.diameter == null ? child : ClipOval(child: child);
 }
 
 enum _Hold { none, touch, key }

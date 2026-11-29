@@ -1842,9 +1842,10 @@
   "zigGateMore": "Plus",
   "gatePinTitle": "Code du portail",
   "gatePinWrong": "Code incorrect",
-  "gatePinDots": "{count} chiffres saisis",
+  "gatePinDots": "{count, plural, =0{Aucun chiffre saisi} =1{1 chiffre saisi} other{{count} chiffres saisis}}",
   "gatePinDelete": "Effacer un chiffre",
   "zigGateLeaveTitle": "Quitter la vue portail ?",
   "zigGateLeave": "Quitter",
+  "zigGatePinUnknown": "Impossible de vérifier le code du portail pour l'instant. Réessayez à la maison.",
   "zigGateUpdateToLeave": "Mettez à jour ZigDash pour quitter cette vue"
 }
