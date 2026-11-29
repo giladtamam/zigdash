@@ -6608,4 +6608,7 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get gateSetupStillOpen =>
       'Всё ещё сохранено как вход ОТКРЫТЬ: попробуйте снова';
+
+  @override
+  String get shortcutGateOpenApp => 'Откройте ZigDash, чтобы нажать';
 }

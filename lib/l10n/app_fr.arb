@@ -1905,5 +1905,6 @@
   "gateSetupSensorNoReading": "Pas encore de valeur du capteur",
   "gateSetupErrPinExists": "Cette maison a déjà un code du portail : saisissez-le",
   "gateSetupStartAgain": "Recommencer",
-  "gateSetupStillOpen": "Toujours enregistré en entrée OUVERTURE : réessayez"
+  "gateSetupStillOpen": "Toujours enregistré en entrée OUVERTURE : réessayez",
+  "shortcutGateOpenApp": "Ouvrez ZigDash pour appuyer"
 }

@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/data/database/database.dart' show Connection, Scene;
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
@@ -193,6 +196,10 @@ Future<void> _pump(WidgetTester tester, _Setup s) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        // No gates in these Homes.
+        homeGateGuardProvider.overrideWith(
+          (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+        ),
         connectionsStreamProvider.overrideWith(
           (ref) => Stream.value(const <Connection>[]),
         ),
@@ -898,7 +905,13 @@ void main() {
     final mgr = _Recording();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [mqttManagerProvider.overrideWith((ref, _) async => mgr)],
+        overrides: [
+          // No gates in these Homes.
+          homeGateGuardProvider.overrideWith(
+            (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+          ),
+          mqttManagerProvider.overrideWith((ref, _) async => mgr),
+        ],
         child: MaterialApp(
           home: Consumer(
             builder: (context, ref, _) => TextButton(

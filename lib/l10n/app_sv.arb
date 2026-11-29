@@ -1979,5 +1979,6 @@
   "gateSetupSensorNoReading": "Ännu inget värde från sensorn",
   "gateSetupErrPinExists": "Hemmet har redan en PIN för grinden: ange den",
   "gateSetupStartAgain": "Börja om",
-  "gateSetupStillOpen": "Fortfarande sparad som ÖPPNA-ingång: försök igen"
+  "gateSetupStillOpen": "Fortfarande sparad som ÖPPNA-ingång: försök igen",
+  "shortcutGateOpenApp": "Öppna ZigDash för att trycka"
 }

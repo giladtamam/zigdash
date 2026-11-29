@@ -92,6 +92,7 @@ class ZigDashControlsService : ControlsProviderService() {
                     "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
                     "unconfirmed" -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
                     "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
+                    "gate_refused", "gate_off" -> ShortcutPrefs.word(this, "gateOpenApp", "Open ZigDash to press")
                     else -> null
                 }
                 if (problem != null) {

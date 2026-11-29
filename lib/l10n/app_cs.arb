@@ -1895,5 +1895,6 @@
   "gateSetupSensorNoReading": "Ze senzoru zatím není hodnota",
   "gateSetupErrPinExists": "Tento domov už má PIN brány: zadejte ho",
   "gateSetupStartAgain": "Začít znovu",
-  "gateSetupStillOpen": "Stále uloženo jako vstup OTEVŘÍT: zkuste znovu"
+  "gateSetupStillOpen": "Stále uloženo jako vstup OTEVŘÍT: zkuste znovu",
+  "shortcutGateOpenApp": "Otevřete ZigDash a stiskněte"
 }

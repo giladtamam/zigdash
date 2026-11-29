@@ -2320,5 +2320,6 @@
   "gateSetupSensorNoReading": "No reading from the sensor yet",
   "gateSetupErrPinExists": "This home already has a gate PIN: enter it",
   "gateSetupStartAgain": "Start again",
-  "gateSetupStillOpen": "Still saved as OPEN input: try again"
+  "gateSetupStillOpen": "Still saved as OPEN input: try again",
+  "shortcutGateOpenApp": "Open ZigDash to press"
 }

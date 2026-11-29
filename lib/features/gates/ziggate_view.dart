@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/l10n_ext.dart';
+import '../../core/theme/motion.dart';
 import '../../core/theme/signal_colors.dart';
 import 'gate_pin.dart';
 import 'gate_tile.dart';
@@ -363,10 +364,8 @@ class _GatePinScreenState extends State<GatePinScreen>
   // Checks run one after another, so fast typing never skips one.
   Future<void> _checks = Future.value();
   Timer? _wrongTimer;
-  late final AnimationController _shake = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 400),
-  );
+  // Its length comes from SignalMotion (didChangeDependencies).
+  late final AnimationController _shake = AnimationController(vsync: this);
 
   void _digit(String d) {
     if (_done || _matched || _pin.length >= 6) return;
@@ -404,7 +403,7 @@ class _GatePinScreenState extends State<GatePinScreen>
       _round++;
       _wrong = true;
     });
-    if (!MediaQuery.disableAnimationsOf(context)) _shake.forward(from: 0);
+    if (_shake.duration != Duration.zero) _shake.forward(from: 0);
     _wrongTimer?.cancel();
     _wrongTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _wrong = false);
@@ -426,6 +425,7 @@ class _GatePinScreenState extends State<GatePinScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _shake.duration = SignalMotion.of(context, SignalMotion.standard);
     // Back on top after a dialog or another route: finish a match.
     if (_matched && !_done) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _popIfMatched());

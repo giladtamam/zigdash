@@ -1979,5 +1979,6 @@
   "gateSetupSensorNoReading": "Noch kein Wert vom Sensor",
   "gateSetupErrPinExists": "Dieses Zuhause hat schon eine Tor-PIN: bitte eingeben",
   "gateSetupStartAgain": "Neu beginnen",
-  "gateSetupStillOpen": "Noch als AUF-Eingang gespeichert: erneut versuchen"
+  "gateSetupStillOpen": "Noch als AUF-Eingang gespeichert: erneut versuchen",
+  "shortcutGateOpenApp": "ZigDash öffnen zum Drücken"
 }

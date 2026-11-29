@@ -1979,5 +1979,6 @@
   "gateSetupSensorNoReading": "Nog geen waarde van de sensor",
   "gateSetupErrPinExists": "Dit huis heeft al een poortpincode: voer die in",
   "gateSetupStartAgain": "Opnieuw beginnen",
-  "gateSetupStillOpen": "Nog opgeslagen als OPEN-ingang: probeer opnieuw"
+  "gateSetupStillOpen": "Nog opgeslagen als OPEN-ingang: probeer opnieuw",
+  "shortcutGateOpenApp": "Open ZigDash om te drukken"
 }

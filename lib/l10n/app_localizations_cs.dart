@@ -6602,4 +6602,7 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get gateSetupStillOpen =>
       'Stále uloženo jako vstup OTEVŘÍT: zkuste znovu';
+
+  @override
+  String get shortcutGateOpenApp => 'Otevřete ZigDash a stiskněte';
 }

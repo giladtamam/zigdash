@@ -1974,5 +1974,6 @@
   "gateSetupSensorNoReading": "Пока нет показаний датчика",
   "gateSetupErrPinExists": "У этого дома уже есть PIN ворот: введите его",
   "gateSetupStartAgain": "Начать заново",
-  "gateSetupStillOpen": "Всё ещё сохранено как вход ОТКРЫТЬ: попробуйте снова"
+  "gateSetupStillOpen": "Всё ещё сохранено как вход ОТКРЫТЬ: попробуйте снова",
+  "shortcutGateOpenApp": "Откройте ZigDash, чтобы нажать"
 }

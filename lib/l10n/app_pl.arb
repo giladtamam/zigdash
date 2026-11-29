@@ -1974,5 +1974,6 @@
   "gateSetupSensorNoReading": "Brak jeszcze odczytu z czujnika",
   "gateSetupErrPinExists": "Ten dom ma już PIN bramy: wpisz go",
   "gateSetupStartAgain": "Zacznij od nowa",
-  "gateSetupStillOpen": "Nadal zapisane jako wejście OTWÓRZ: spróbuj ponownie"
+  "gateSetupStillOpen": "Nadal zapisane jako wejście OTWÓRZ: spróbuj ponownie",
+  "shortcutGateOpenApp": "Otwórz ZigDash, aby nacisnąć"
 }

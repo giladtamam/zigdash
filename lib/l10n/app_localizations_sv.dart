@@ -6605,4 +6605,7 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get gateSetupStillOpen =>
       'Fortfarande sparad som ÖPPNA-ingång: försök igen';
+
+  @override
+  String get shortcutGateOpenApp => 'Öppna ZigDash för att trycka';
 }

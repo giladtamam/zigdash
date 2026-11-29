@@ -6623,4 +6623,7 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get gateSetupStillOpen =>
       'Nog opgeslagen als OPEN-ingang: probeer opnieuw';
+
+  @override
+  String get shortcutGateOpenApp => 'Open ZigDash om te drukken';
 }

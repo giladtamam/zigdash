@@ -1940,5 +1940,6 @@
   "gateSetupSensorNoReading": "Ainda sem leitura do sensor",
   "gateSetupErrPinExists": "Esta casa já tem um PIN do portão: introduza-o",
   "gateSetupStartAgain": "Começar de novo",
-  "gateSetupStillOpen": "Ainda guardado como entrada ABRIR: tente de novo"
+  "gateSetupStillOpen": "Ainda guardado como entrada ABRIR: tente de novo",
+  "shortcutGateOpenApp": "Abra o ZigDash para premir"
 }

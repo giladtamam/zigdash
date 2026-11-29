@@ -390,6 +390,7 @@ class ShortcutService {
         'cantReach': l10n.shortcutCantReach,
         'notConfirmed': l10n.shortcutNotConfirmed,
         'removed': l10n.shortcutRemoved,
+        'gateOpenApp': l10n.shortcutGateOpenApp,
         'chooseDevice': l10n.shortcutChooseDevice,
         'open': l10n.panelCoverOpen,
         'stop': l10n.panelCoverStop,

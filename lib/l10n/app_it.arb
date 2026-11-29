@@ -1895,5 +1895,6 @@
   "gateSetupSensorNoReading": "Ancora nessuna lettura dal sensore",
   "gateSetupErrPinExists": "Questa casa ha già un PIN del cancello: inseriscilo",
   "gateSetupStartAgain": "Ricomincia",
-  "gateSetupStillOpen": "Ancora salvato come ingresso APRE: riprova"
+  "gateSetupStillOpen": "Ancora salvato come ingresso APRE: riprova",
+  "shortcutGateOpenApp": "Apri ZigDash per premere"
 }

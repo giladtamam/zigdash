@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/l10n/l10n_ext.dart';
+import '../../core/theme/motion.dart';
 import '../../core/theme/signal_colors.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/app_localizations.dart';
@@ -242,12 +243,24 @@ class GateHoldButton extends StatefulWidget {
 
 class _GateHoldButtonState extends State<GateHoldButton>
     with SingleTickerProviderStateMixin {
-  // Drawing only: the press never waits on it.
+  // Drawing only: the press never waits on it. Its length comes from
+  // SignalMotion (didChangeDependencies): with animations off it is zero
+  // and the fill isn't drawn at all, while the hold still takes 1 s.
   late final AnimationController _fill = AnimationController(
     vsync: this,
-    duration: gateHoldDuration,
     animationBehavior: AnimationBehavior.preserve,
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fill.duration = SignalMotion.of(context, gateHoldDuration);
+  }
+
+  void _startFill() {
+    if (_fill.duration != Duration.zero) _fill.forward(from: 0);
+  }
+
   Timer? _keyHold;
   var _focused = false;
 
@@ -271,7 +284,7 @@ class _GateHoldButtonState extends State<GateHoldButton>
   void _onDown(LongPressDownDetails _) {
     if (!_enabled || _hold != _Hold.none) return;
     _hold = _Hold.touch;
-    _fill.forward(from: 0);
+    _startFill();
   }
 
   void _cancelTouch() {
@@ -303,7 +316,7 @@ class _GateHoldButtonState extends State<GateHoldButton>
     }
     if (event is KeyDownEvent && _hold == _Hold.none && _enabled) {
       _hold = _Hold.key;
-      _fill.forward(from: 0);
+      _startFill();
       _keyHold = Timer(gateHoldDuration, () {
         _keyHold = null;
         if (_hold != _Hold.key) return;

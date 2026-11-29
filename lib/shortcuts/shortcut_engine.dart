@@ -27,6 +27,8 @@ import '../features/discovery/models/z2m_device.dart';
 import '../features/scenes/all_shutters.dart';
 import '../features/panels/widgets/device_tile_panel.dart'
     show decodeDeviceState;
+import '../features/gates/gate_guard.dart';
+import '../features/gates/gate_shortcuts.dart';
 import 'shortcut_commander.dart';
 import '../mqtt/dropped_connection.dart';
 import 'shortcut_store.dart';
@@ -145,6 +147,22 @@ class ShortcutEngine {
   /// change in the app.
   final _managers = <String, ({String key, MqttManager mgr})>{};
 
+  /// Per home, its gates, following the manager they were opened on.
+  final _guards = <String, ({MqttManager mgr, Future<HomeGateGuard> guard})>{};
+
+  Future<HomeGateGuard> _guard(String connectionId, MqttManager mgr) async {
+    final cached = _guards[connectionId];
+    if (cached != null && identical(cached.mgr, mgr)) return cached.guard;
+    if (cached != null) unawaited(cached.guard.then((g) => g.dispose()));
+    final guard = HomeGateGuard.open(
+      prefs: await _prefs,
+      connectionId: connectionId,
+      mgr: mgr,
+    );
+    _guards[connectionId] = (mgr: mgr, guard: guard);
+    return guard;
+  }
+
   /// Per home, the setup in progress: two quick taps wait for one setup
   /// instead of each creating a manager.
   final _setups = <String, Future<MqttManager?>>{};
@@ -214,6 +232,20 @@ class ShortcutEngine {
     final mgr = await _manager(connectionId);
     final tManager = sw.elapsedMilliseconds;
     if (device == null || mgr == null) return {'outcome': 'removed'};
+    // A gate is never switched from a surface: only a hub-checked press
+    // opens it, and that comes with the Engine's gate presses (§3.5).
+    final verdict = await (await _guard(connectionId, mgr)).verdict(
+      ieee: ieee,
+      command: command,
+      toggleKey: device.profile.switches.firstOrNull?.property,
+    );
+    if (verdict != GateShortcutVerdict.plainSwitch) {
+      return {
+        'outcome': verdict == GateShortcutVerdict.refuse
+            ? 'gate_refused'
+            : 'gate_off',
+      };
+    }
     final prefs = await _prefs;
     final key = shortcutStateKey(connectionId, ieee);
     final last = _decode(prefs.getString(key));
@@ -379,6 +411,11 @@ class ShortcutEngine {
       if (scene == null) return {'outcome': 'removed'};
       actions = SceneAction.decodeList(scene.actions);
     }
+    // A scene never presses a gate (§3.3).
+    final runnable = await (await _guard(
+      connectionId,
+      mgr,
+    )).sceneActions(actions, base: await _homeBase(connectionId));
     final prefs = await _prefs;
     // A scene's widget shows its last run like a device's state: "Sent",
     // then "Confirmed" once every device answered.
@@ -389,7 +426,7 @@ class ShortcutEngine {
     );
     final outcome = await commander.runScene(
       mgr,
-      actions,
+      runnable,
       onSent: () => say(commander.l10n.shortcutSceneSent),
       // Own tiles off the base aren't waited for (3.8.7).
       base: await _homeBase(connectionId),

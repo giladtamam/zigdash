@@ -199,6 +199,7 @@ class NfcTagActivity : Activity() {
         status.text = when (outcome) {
             "unreachable" -> word("cantReach", "Can't reach home")
             "removed" -> word("removed", "Removed")
+            "gate_refused", "gate_off" -> word("gateOpenApp", "Open ZigDash to press")
             else -> word("notConfirmed", "Not confirmed")
         }
         if (outcome == "unreachable") {

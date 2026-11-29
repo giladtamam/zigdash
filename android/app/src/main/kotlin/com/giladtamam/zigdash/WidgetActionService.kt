@@ -86,6 +86,7 @@ class WidgetActionService : Service() {
                 "confirmed", "sent" -> null
                 "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
                 "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
+                "gate_refused", "gate_off" -> ShortcutPrefs.word(this, "gateOpenApp", "Open ZigDash to press")
                 else -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
             }
             DeviceWidget.render(this, mgr, id, problem = problem)
@@ -113,6 +114,7 @@ class WidgetActionService : Service() {
             "confirmed", "sent" -> null
             "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
             "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
+            "gate_refused", "gate_off" -> ShortcutPrefs.word(this, "gateOpenApp", "Open ZigDash to press")
             else -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
         }
     }
@@ -176,6 +178,7 @@ class WidgetActionService : Service() {
                 "confirmed", "sent" -> null
                 "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
                 "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
+                "gate_refused", "gate_off" -> ShortcutPrefs.word(this, "gateOpenApp", "Open ZigDash to press")
                 else -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
             }
             SceneWidget.render(this, mgr, id, problem = problem)

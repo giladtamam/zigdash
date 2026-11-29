@@ -2049,5 +2049,6 @@
   "gateSetupSensorNoReading": "עדיין אין קריאה מהחיישן",
   "gateSetupErrPinExists": "לבית הזה כבר יש קוד שער: הזינו אותו",
   "gateSetupStartAgain": "התחלה מחדש",
-  "gateSetupStillOpen": "עדיין שמור ככניסת פתיחה: נסו שוב"
+  "gateSetupStillOpen": "עדיין שמור ככניסת פתיחה: נסו שוב",
+  "shortcutGateOpenApp": "פתחו את ZigDash כדי ללחוץ"
 }

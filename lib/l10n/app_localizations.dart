@@ -11477,6 +11477,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Still saved as OPEN input: try again'**
   String get gateSetupStillOpen;
+
+  /// No description provided for @shortcutGateOpenApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open ZigDash to press'**
+  String get shortcutGateOpenApp;
 }
 
 class _AppLocalizationsDelegate
