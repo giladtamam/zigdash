@@ -181,8 +181,13 @@ the gates to away phones with the same `onMqtt` handling rules have
    path (the hub press with `expect: "any"`); the second press waits 4 s, so the 3 s gap doesn't drop it. Installs also note the board's terminal name
    (from the photo) in the lead log.
 1. **The relay times itself (required for `kind: relay`).** On "This relay
-   opens a gate" the app sets `inching_control_set {ENABLE, pressSeconds,
-   ON}`, `power_on_behavior: off` and `delayed_power_on_state: false`, and
+   opens a gate" the app sets `inching_control_set {inching_control:
+   ENABLE, inching_time: pressSeconds, inching_mode: OFF}` (`inching_mode`
+   is the state the relay **returns to** when the time is up: H0 bench,
+   2026-11-29, MINI-ZBD firmware 1.0.0 on Zigbee2MQTT 2.13.0: mode OFF gave
+   20/20 presses ending by themselves after 0.98–1.08 s; mode ON made the
+   relay switch itself back ON after an OFF), `power_on_behavior: off` and
+   `delayed_power_on_state: false`, and
    reads back the two that can be read (inching is set-only in Zigbee2MQTT).
    Inching is then **verified by a test press**, made **before** the relay is
    marked, as a direct LAN `/set {state: ON}` with no `on_time` and no hub
