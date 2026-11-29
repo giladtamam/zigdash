@@ -6553,7 +6553,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get gateSetupSensorBody =>
-      'Aspetta che il cancello sia del tutto chiuso. Poi aprilo e richiudilo con il suo telecomando.';
+      'Aspetta che il cancello sia del tutto chiuso.';
 
   @override
   String get gateSetupNoSensor => 'Nessun sensore';
@@ -6569,4 +6569,53 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Impossibile salvare sull\'hub';
+
+  @override
+  String get gateSetupBlockersTitle => 'Prima di iniziare';
+
+  @override
+  String get gateSetupCheckAgain => 'Verifica di nuovo';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Accendi lo ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Collegati al Wi-Fi di casa';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Rimuovi regole, programmazioni e chiusura automatica che usano questo relè';
+
+  @override
+  String get gateSetupBlockGroup => 'Togli questo relè dai suoi gruppi Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Troppo tempo dalle pressioni: premi di nuovo due volte';
+
+  @override
+  String get gateSetupErrNoAnswer => 'L\'hub non ha risposto';
+
+  @override
+  String get gateSetupRewire => 'Controlla i collegamenti, poi prova di nuovo.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Tutto aperto: premi';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Tutto chiuso';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Ora aprilo e richiudilo con il suo telecomando.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Di nuovo chiuso';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Il sensore non corrispondeva. Chiudi del tutto il cancello e ricomincia.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Ancora nessuna lettura dal sensore';
 }

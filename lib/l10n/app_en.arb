@@ -2273,7 +2273,7 @@
   "gateSetupInputOpen": "OPEN input: one tap opens",
   "gateSetupInputStep": "Step-by-step input",
   "gateSetupSensorTitle": "Door sensor",
-  "gateSetupSensorBody": "Wait until the gate is fully closed. Then open it and close it again with its own remote.",
+  "gateSetupSensorBody": "Wait until the gate is fully closed.",
   "gateSetupNoSensor": "No sensor",
   "gateSetupNoSensorStep": "Every press needs a 1 s hold",
   "gateSetupSensorWaiting": "Waiting",
@@ -2302,5 +2302,20 @@
         "type": "int"
       }
     }
-  }
+  },
+  "gateSetupBlockersTitle": "Before you start",
+  "gateSetupCheckAgain": "Check again",
+  "gateSetupBlockEngineOff": "Turn on the ZigDash Engine",
+  "gateSetupBlockNotHome": "Connect to the home's Wi-Fi",
+  "gateSetupBlockRule": "Remove the rules, schedules and auto-close that use this relay",
+  "gateSetupBlockGroup": "Take this relay out of its Zigbee groups",
+  "gateSetupErrExpired": "Too long since the presses: press twice again",
+  "gateSetupErrNoAnswer": "The hub didn't answer",
+  "gateSetupRewire": "Check the wiring, then test again.",
+  "gateSetupFullyOpenPress": "It's fully open: Press",
+  "gateSetupSensorClosedButton": "It's fully closed",
+  "gateSetupSensorCycle": "Now open it and close it again with its own remote.",
+  "gateSetupSensorClosedAgain": "It's closed again",
+  "gateSetupSensorMismatch": "The sensor didn't match. Close the gate fully and start again.",
+  "gateSetupSensorNoReading": "No reading from the sensor yet"
 }

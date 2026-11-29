@@ -120,6 +120,16 @@ void main() {
       expect(open.input, GateInput.open);
     });
 
+    test('the press on the fully open gate waits 10 s after the second', () {
+      final c = const GateInputCheck.start()
+          .pressed(_at(0))
+          .pressed(_at(4000))
+          .answered(GateMoveAnswer.keptOpening);
+      expect(c.fullyOpenPressFrom, _at(14000));
+      expect(c.pressed(_at(13999)).stage, GateInputStage.fullyOpenPress);
+      expect(c.pressed(_at(14000)).stage, GateInputStage.fullyOpenAnswer);
+    });
+
     test('kept opening, then closed on the fully open gate: step-by-step', () {
       final c = const GateInputCheck.start()
           .pressed(_at(0))
@@ -150,32 +160,54 @@ void main() {
   });
 
   group('door sensor', () {
-    test('closed, open, closed: learnt', () {
+    test('closed, a live open, closed again: learnt', () {
       final l = const GateSensorLearner.start()
-          .read(true)
-          .read(false)
-          .read(true);
+          .closed(true)
+          .live(false)
+          .closedAgain(true);
       expect(l.stage, GateSensorStage.learnt);
       expect(l.closedValue, isTrue);
     });
 
     test('an inverted reed learns false as closed', () {
       final l = const GateSensorLearner.start()
-          .read(false)
-          .read(true)
-          .read(false);
+          .closed(false)
+          .live(true)
+          .closedAgain(false);
       expect(l.closedValue, isFalse);
-      expect(l.stage, GateSensorStage.learnt);
     });
 
-    test('repeats and non-boolean readings do not move it', () {
-      var l = const GateSensorLearner.start().read(null).read('closed');
-      expect(l.stage, GateSensorStage.waitingClosed);
-      l = l.read(true).read(true);
-      expect(l.stage, GateSensorStage.waitingOpen);
-      l = l.read(false).read(false);
-      expect(l.stage, GateSensorStage.waitingReturn);
-      expect(l.read(true).read(false).stage, GateSensorStage.learnt);
+    test('a stale "closed" value ends in a mismatch, never inverted', () {
+      // The stored value says open (true) though the gate is closed: the
+      // gate opens (true, no change), closes (false, live), and at "closed
+      // again" the value is false, not the candidate.
+      final l = const GateSensorLearner.start()
+          .closed(true)
+          .live(true)
+          .live(false)
+          .closedAgain(false);
+      expect(l.stage, GateSensorStage.mismatch);
+      expect(l.closedValue, isNull);
+    });
+
+    test('"closed again" before a live opposite does nothing', () {
+      final l = const GateSensorLearner.start().closed(true).live(true);
+      expect(l.closedAgain(true).stage, GateSensorStage.waitingOpen);
+    });
+
+    test('no reading yet, and non-boolean readings', () {
+      expect(
+        const GateSensorLearner.start().closed(null).stage,
+        GateSensorStage.noReading,
+      );
+      expect(
+        const GateSensorLearner.start().closed('closed').stage,
+        GateSensorStage.noReading,
+      );
+      expect(
+        const GateSensorLearner.start().closed(true).live('x').stage,
+        GateSensorStage.waitingOpen,
+      );
     });
   });
 }

@@ -11337,7 +11337,7 @@ abstract class AppLocalizations {
   /// No description provided for @gateSetupSensorBody.
   ///
   /// In en, this message translates to:
-  /// **'Wait until the gate is fully closed. Then open it and close it again with its own remote.'**
+  /// **'Wait until the gate is fully closed.'**
   String get gateSetupSensorBody;
 
   /// No description provided for @gateSetupNoSensor.
@@ -11369,6 +11369,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t save on the hub'**
   String get gateSetupSaveFailed;
+
+  /// No description provided for @gateSetupBlockersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you start'**
+  String get gateSetupBlockersTitle;
+
+  /// No description provided for @gateSetupCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get gateSetupCheckAgain;
+
+  /// No description provided for @gateSetupBlockEngineOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on the ZigDash Engine'**
+  String get gateSetupBlockEngineOff;
+
+  /// No description provided for @gateSetupBlockNotHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the home\'s Wi-Fi'**
+  String get gateSetupBlockNotHome;
+
+  /// No description provided for @gateSetupBlockRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the rules, schedules and auto-close that use this relay'**
+  String get gateSetupBlockRule;
+
+  /// No description provided for @gateSetupBlockGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Take this relay out of its Zigbee groups'**
+  String get gateSetupBlockGroup;
+
+  /// No description provided for @gateSetupErrExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long since the presses: press twice again'**
+  String get gateSetupErrExpired;
+
+  /// No description provided for @gateSetupErrNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The hub didn\'t answer'**
+  String get gateSetupErrNoAnswer;
+
+  /// No description provided for @gateSetupRewire.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the wiring, then test again.'**
+  String get gateSetupRewire;
+
+  /// No description provided for @gateSetupFullyOpenPress.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s fully open: Press'**
+  String get gateSetupFullyOpenPress;
+
+  /// No description provided for @gateSetupSensorClosedButton.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s fully closed'**
+  String get gateSetupSensorClosedButton;
+
+  /// No description provided for @gateSetupSensorCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Now open it and close it again with its own remote.'**
+  String get gateSetupSensorCycle;
+
+  /// No description provided for @gateSetupSensorClosedAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s closed again'**
+  String get gateSetupSensorClosedAgain;
+
+  /// No description provided for @gateSetupSensorMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor didn\'t match. Close the gate fully and start again.'**
+  String get gateSetupSensorMismatch;
+
+  /// No description provided for @gateSetupSensorNoReading.
+  ///
+  /// In en, this message translates to:
+  /// **'No reading from the sensor yet'**
+  String get gateSetupSensorNoReading;
 }
 
 class _AppLocalizationsDelegate

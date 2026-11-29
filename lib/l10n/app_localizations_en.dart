@@ -6519,8 +6519,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateSetupSensorTitle => 'Door sensor';
 
   @override
-  String get gateSetupSensorBody =>
-      'Wait until the gate is fully closed. Then open it and close it again with its own remote.';
+  String get gateSetupSensorBody => 'Wait until the gate is fully closed.';
 
   @override
   String get gateSetupNoSensor => 'No sensor';
@@ -6536,4 +6535,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Couldn\'t save on the hub';
+
+  @override
+  String get gateSetupBlockersTitle => 'Before you start';
+
+  @override
+  String get gateSetupCheckAgain => 'Check again';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Turn on the ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Connect to the home\'s Wi-Fi';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Remove the rules, schedules and auto-close that use this relay';
+
+  @override
+  String get gateSetupBlockGroup => 'Take this relay out of its Zigbee groups';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Too long since the presses: press twice again';
+
+  @override
+  String get gateSetupErrNoAnswer => 'The hub didn\'t answer';
+
+  @override
+  String get gateSetupRewire => 'Check the wiring, then test again.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'It\'s fully open: Press';
+
+  @override
+  String get gateSetupSensorClosedButton => 'It\'s fully closed';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Now open it and close it again with its own remote.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'It\'s closed again';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'The sensor didn\'t match. Close the gate fully and start again.';
+
+  @override
+  String get gateSetupSensorNoReading => 'No reading from the sensor yet';
 }

@@ -6528,8 +6528,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateSetupSensorTitle => 'Dörrsensor';
 
   @override
-  String get gateSetupSensorBody =>
-      'Vänta tills grinden är helt stängd. Öppna och stäng den sedan med sin egen fjärrkontroll.';
+  String get gateSetupSensorBody => 'Vänta tills grinden är helt stängd.';
 
   @override
   String get gateSetupNoSensor => 'Ingen sensor';
@@ -6545,4 +6544,53 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Kunde inte spara på hubben';
+
+  @override
+  String get gateSetupBlockersTitle => 'Innan du börjar';
+
+  @override
+  String get gateSetupCheckAgain => 'Kontrollera igen';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Slå på ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Anslut till hemmets wifi';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Ta bort regler, scheman och autostängning som använder reläet';
+
+  @override
+  String get gateSetupBlockGroup => 'Ta ut reläet ur dess Zigbee-grupper';
+
+  @override
+  String get gateSetupErrExpired =>
+      'För länge sedan trycken: tryck två gånger igen';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Hubben svarade inte';
+
+  @override
+  String get gateSetupRewire => 'Kontrollera kablaget och testa igen.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Helt öppen: tryck';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Helt stängd';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Öppna och stäng den nu med sin egen fjärrkontroll.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Stängd igen';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Sensorn stämde inte. Stäng grinden helt och börja om.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Ännu inget värde från sensorn';
 }

@@ -6521,8 +6521,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateSetupSensorTitle => 'Dørsensor';
 
   @override
-  String get gateSetupSensorBody =>
-      'Vent til porten er helt lukket. Åpne og lukk den så med sin egen fjernkontroll.';
+  String get gateSetupSensorBody => 'Vent til porten er helt lukket.';
 
   @override
   String get gateSetupNoSensor => 'Ingen sensor';
@@ -6538,4 +6537,53 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Kunne ikke lagre på huben';
+
+  @override
+  String get gateSetupBlockersTitle => 'Før du starter';
+
+  @override
+  String get gateSetupCheckAgain => 'Sjekk igjen';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Slå på ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Koble til hjemmets wifi';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Fjern regler, tidsplaner og autolukking som bruker releet';
+
+  @override
+  String get gateSetupBlockGroup => 'Ta releet ut av Zigbee-gruppene';
+
+  @override
+  String get gateSetupErrExpired =>
+      'For lenge siden trykkene: trykk to ganger igjen';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Huben svarte ikke';
+
+  @override
+  String get gateSetupRewire => 'Sjekk kablingen, og test igjen.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Helt åpen: trykk';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Helt lukket';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Åpne og lukk den nå med sin egen fjernkontroll.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Lukket igjen';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Sensoren stemte ikke. Lukk porten helt og begynn på nytt.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Ingen verdi fra sensoren ennå';
 }

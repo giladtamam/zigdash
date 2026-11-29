@@ -6540,8 +6540,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateSetupSensorTitle => 'Czujnik drzwi';
 
   @override
-  String get gateSetupSensorBody =>
-      'Poczekaj, aż brama całkiem się zamknie. Potem otwórz ją i zamknij jej własnym pilotem.';
+  String get gateSetupSensorBody => 'Poczekaj, aż brama całkiem się zamknie.';
 
   @override
   String get gateSetupNoSensor => 'Bez czujnika';
@@ -6558,4 +6557,53 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Nie udało się zapisać w hubie';
+
+  @override
+  String get gateSetupBlockersTitle => 'Zanim zaczniesz';
+
+  @override
+  String get gateSetupCheckAgain => 'Sprawdź ponownie';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Włącz ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Połącz się z Wi-Fi domu';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Usuń reguły, harmonogramy i auto-zamykanie, które używają tego przekaźnika';
+
+  @override
+  String get gateSetupBlockGroup => 'Wyjmij ten przekaźnik z jego grup Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Minęło zbyt dużo czasu od naciśnięć: naciśnij ponownie dwa razy';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Hub nie odpowiedział';
+
+  @override
+  String get gateSetupRewire => 'Sprawdź okablowanie i przetestuj ponownie.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Całkiem otwarta: naciśnij';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Całkiem zamknięta';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Teraz otwórz ją i zamknij jej własnym pilotem.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Znów zamknięta';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Czujnik się nie zgadzał. Zamknij bramę całkiem i zacznij od nowa.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Brak jeszcze odczytu z czujnika';
 }

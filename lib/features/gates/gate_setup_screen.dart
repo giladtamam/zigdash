@@ -13,18 +13,49 @@ import 'gate_setup.dart';
 /// A door sensor the installer can pick in step 4.
 typedef GateSensorChoice = ({String ieee, String name, String property});
 
+/// What has to change before a relay can become a gate (the setupBlockers
+/// note): checked when setup opens, and the Engine refuses a mark anyway.
+enum GateSetupBlocker {
+  engineOff,
+  engineOutdated,
+  notHome,
+  usedByRule,
+  inGroup,
+}
+
+/// Why the Engine refused a PIN or a mark.
+enum GateSetupError {
+  wrongPin,
+  notHome,
+  engineOff,
+
+  /// OPEN input needs the guided presses within the last 10 min (§3.1).
+  checkExpired,
+
+  /// A rule, group or the like uses the relay.
+  blocked,
+  noAnswer,
+}
+
 /// What the setup needs from the Home (MQTT and the Engine), so the
-/// screens can be tested without a hub. Wired in C5.
+/// screens can be tested without a hub. Wired in C5. The order follows
+/// §3.1: the PIN and a step-by-step mark once the test press works (so the
+/// guided presses go through the gate path), OPEN right after the guided
+/// presses, the sensor last.
 abstract interface class GateSetupPort {
   /// The Home already has a gate PIN (a second gate): step 1 asks for it
   /// instead of choosing one.
   bool get homeHasPin;
 
-  /// Checks [pin] against the Home's gate PIN.
+  /// What blocks setup now; empty when nothing does.
+  Future<Set<GateSetupBlocker>> blockers();
+
+  /// Checks [pin] against the Home's gate PIN; throws when the hub doesn't
+  /// answer.
   Future<bool> checkPin(String pin);
 
-  /// Writes [gateRelaySettings] and returns the relay's reported state
-  /// afterwards.
+  /// Writes [gateRelaySettings] and returns the relay's state as it
+  /// reported it after the write.
   Future<Map<String, Object?>> writeRelaySettings(num pressSeconds);
 
   /// The layer-1 test press: a direct ON with no `on_time`; returns when
@@ -32,30 +63,35 @@ abstract interface class GateSetupPort {
   /// then the port has switched it off).
   Future<({DateTime? onAt, DateTime? offAt})> testPress(num pressSeconds);
 
-  /// A press through the hub (`expect: any`); true when it came back
-  /// Pressed.
+  /// Sets the Home's first gate PIN (`zigdash/gate/pin`, no `old`).
+  Future<GateSetupError?> setPin(String pin);
+
+  /// `zigdash/gate/<ieee>/mark` with [pin]; null when the Engine stored it.
+  Future<GateSetupError?> mark({
+    required GateInput input,
+    required GateSensor? sensor,
+    required String pin,
+  });
+
+  /// A guided press through the hub (`check: true`, `expect: any`); true
+  /// when it came back Pressed.
   Future<bool> press();
 
   /// The Home's door sensors.
   List<GateSensorChoice> get sensors;
 
-  /// Readings of [sensor]'s property.
-  Stream<Object?> sensorValues(GateSensorChoice sensor);
+  /// [sensor]'s current value as last reported (null: none yet).
+  Object? sensorValueNow(GateSensorChoice sensor);
 
-  /// Sets the PIN first when [newPin], then marks the gate; true when the
-  /// Engine accepted both.
-  Future<bool> save({
-    required GateInput input,
-    required GateSensor? sensor,
-    required String pin,
-    required bool newPin,
-  });
+  /// [sensor]'s new reports only: never a replay of its stored state.
+  Stream<Object?> sensorReadings(GateSensorChoice sensor);
 }
 
 /// "This relay opens a gate" (docs/design/gate-press.md §3.2, the Setup
-/// mockups): gate PIN, test press with the wire off, press twice, door
-/// sensor. One step per screen, one main action each. Pops true once the
-/// gate is saved on the hub.
+/// mockups): what blocks it first, then gate PIN, test press with the wire
+/// off, press twice, door sensor. One step per screen, one main action
+/// each; Back is off while something is in progress. Pops true once the
+/// gate is saved with its sensor, false when left.
 class GateSetupScreen extends StatefulWidget {
   const GateSetupScreen({
     super.key,
@@ -73,60 +109,93 @@ class GateSetupScreen extends StatefulWidget {
 }
 
 class _GateSetupScreenState extends State<GateSetupScreen> {
-  var _step = 0;
+  // -1: what blocks setup.
+  var _step = -1;
+  var _busy = false;
+  var _rewire = false;
   String? _pin;
+  var _pinSet = false;
   GateInput? _input;
 
-  void _next() => setState(() => _step++);
+  void _go(int step) => setState(() => _step = step);
+
+  void _setBusy(bool busy) {
+    if (mounted && busy != _busy) setState(() => _busy = busy);
+  }
 
   void _back() {
-    if (_step == 0) {
+    if (_busy) return;
+    if (_step <= 0) {
       Navigator.of(context).pop(false);
     } else {
-      setState(() => _step--);
+      _go(_step - 1);
     }
+  }
+
+  /// After the test press works: the PIN (once), then a step-by-step mark,
+  /// so the guided presses go through the gate path.
+  Future<GateSetupError?> _markStep() async {
+    if (!widget.port.homeHasPin && !_pinSet) {
+      final err = await widget.port.setPin(_pin!);
+      if (err != null) return err;
+      _pinSet = true;
+    }
+    return widget.port.mark(input: GateInput.step, sensor: null, pin: _pin!);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final port = widget.port;
     final body = switch (_step) {
+      -1 => _BlockersStep(port: port, onClear: () => _go(0)),
       0 => _PinStep(
-        port: widget.port,
+        port: port,
+        onBusy: _setBusy,
         onDone: (pin) {
           _pin = pin;
-          _next();
+          _go(1);
         },
       ),
       1 => _TestStep(
-        port: widget.port,
+        port: port,
         pressSeconds: widget.pressSeconds,
-        onDone: _next,
+        rewire: _rewire,
+        onBusy: _setBusy,
+        markStep: _markStep,
+        onBlocked: () => _go(-1),
+        onDone: () {
+          _rewire = false;
+          _go(2);
+        },
       ),
       2 => _InputStep(
-        port: widget.port,
+        port: port,
         now: widget.now,
-        onRewire: () => setState(() => _step = 1),
+        onBusy: _setBusy,
+        markOpen: () =>
+            port.mark(input: GateInput.open, sensor: null, pin: _pin!),
+        onRewire: () {
+          _rewire = true;
+          _go(1);
+        },
         onDone: (input) {
           _input = input;
-          _next();
+          _go(3);
         },
       ),
       _ => _SensorStep(
-        port: widget.port,
+        port: port,
         input: _input!,
-        onSave: (sensor) => widget.port.save(
-          input: _input!,
-          sensor: sensor,
-          pin: _pin!,
-          newPin: !widget.port.homeHasPin,
-        ),
+        onBusy: _setBusy,
+        onSave: (sensor) =>
+            port.mark(input: _input!, sensor: sensor, pin: _pin!),
         onSaved: () => Navigator.of(context).pop(true),
       ),
     };
     return PopScope(
-      canPop: _step == 0,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
@@ -140,15 +209,17 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        l10n.gateSetupStep(_step + 1, 4),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: SignalColors.of(context).onStale,
-                        ),
-                      ),
+                      child: _step < 0
+                          ? const SizedBox.shrink()
+                          : Text(
+                              l10n.gateSetupStep(_step + 1, 4),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: SignalColors.of(context).onStale,
+                              ),
+                            ),
                     ),
                     TextButton(
-                      onPressed: _back,
+                      onPressed: _busy ? null : _back,
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
                       ),
@@ -167,6 +238,18 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       ),
     );
   }
+}
+
+String _errorText(GateSetupError e, BuildContext context) {
+  final l10n = context.l10n;
+  return switch (e) {
+    GateSetupError.wrongPin => l10n.gatePinWrong,
+    GateSetupError.notHome => l10n.gateSetupBlockNotHome,
+    GateSetupError.engineOff => l10n.gateSetupBlockEngineOff,
+    GateSetupError.checkExpired => l10n.gateSetupErrExpired,
+    GateSetupError.blocked => l10n.gateSetupBlockRule,
+    GateSetupError.noAnswer => l10n.gateSetupErrNoAnswer,
+  };
 }
 
 /// The title, one line under it, the step's content, and its main button
@@ -273,12 +356,85 @@ class _Status extends StatelessWidget {
   }
 }
 
+// What blocks setup ----------------------------------------------------------
+
+class _BlockersStep extends StatefulWidget {
+  const _BlockersStep({required this.port, required this.onClear});
+
+  final GateSetupPort port;
+  final VoidCallback onClear;
+
+  @override
+  State<_BlockersStep> createState() => _BlockersStepState();
+}
+
+class _BlockersStepState extends State<_BlockersStep> {
+  Set<GateSetupBlocker>? _blockers;
+  var _noAnswer = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    setState(() {
+      _blockers = null;
+      _noAnswer = false;
+    });
+    Set<GateSetupBlocker>? found;
+    try {
+      found = await widget.port.blockers();
+    } catch (_) {}
+    if (!mounted) return;
+    if (found != null && found.isEmpty) {
+      widget.onClear();
+      return;
+    }
+    setState(() {
+      _blockers = found ?? const {};
+      _noAnswer = found == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final blockers = _blockers;
+    if (blockers == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return _StepLayout(
+      title: l10n.gateSetupBlockersTitle,
+      action: _MainButton(label: l10n.gateSetupCheckAgain, onPressed: _check),
+      children: [
+        if (_noAnswer) _Status(l10n.gateSetupErrNoAnswer),
+        for (final b in GateSetupBlocker.values)
+          if (blockers.contains(b))
+            _Status(switch (b) {
+              GateSetupBlocker.engineOff => l10n.gateSetupBlockEngineOff,
+              GateSetupBlocker.engineOutdated => l10n.gateChipUpdateEngine,
+              GateSetupBlocker.notHome => l10n.gateSetupBlockNotHome,
+              GateSetupBlocker.usedByRule => l10n.gateSetupBlockRule,
+              GateSetupBlocker.inGroup => l10n.gateSetupBlockGroup,
+            }),
+      ],
+    );
+  }
+}
+
 // Step 1 ---------------------------------------------------------------------
 
 class _PinStep extends StatefulWidget {
-  const _PinStep({required this.port, required this.onDone});
+  const _PinStep({
+    required this.port,
+    required this.onBusy,
+    required this.onDone,
+  });
 
   final GateSetupPort port;
+  final ValueChanged<bool> onBusy;
   final ValueChanged<String> onDone;
 
   @override
@@ -288,8 +444,10 @@ class _PinStep extends StatefulWidget {
 class _PinStepState extends State<_PinStep> {
   final _first = TextEditingController();
   final _again = TextEditingController();
-  var _wrong = false;
+  String? _error;
   var _checking = false;
+  // Text edits only: focus and cursor moves notify too.
+  var _seen = '';
 
   @override
   void initState() {
@@ -298,14 +456,11 @@ class _PinStepState extends State<_PinStep> {
     _again.addListener(_changed);
   }
 
-  // Text edits only: focus and cursor moves notify too.
-  var _seen = '';
-
   void _changed() {
     final now = '${_first.text}|${_again.text}';
     if (now == _seen) return;
     _seen = now;
-    setState(() => _wrong = false);
+    setState(() => _error = null);
   }
 
   @override
@@ -322,16 +477,21 @@ class _PinStepState extends State<_PinStep> {
       return;
     }
     setState(() => _checking = true);
-    var ok = false;
+    widget.onBusy(true);
+    bool? ok;
     try {
       ok = await widget.port.checkPin(pin);
     } catch (_) {}
+    widget.onBusy(false);
     if (!mounted) return;
+    final l10n = context.l10n;
     setState(() {
       _checking = false;
-      _wrong = !ok;
+      _error = ok == null
+          ? l10n.gateSetupErrNoAnswer
+          : (ok ? null : l10n.gatePinWrong);
     });
-    if (ok) widget.onDone(pin);
+    if (ok == true) widget.onDone(pin);
   }
 
   @override
@@ -359,7 +519,8 @@ class _PinStepState extends State<_PinStep> {
           _PinField(label: l10n.gateSetupPinAgain, controller: _again),
           if (differ) _Status(l10n.gateSetupPinsDiffer),
         ],
-        if (_wrong) _Status(l10n.gatePinWrong),
+        if (_checking) const LinearProgressIndicator(),
+        if (_error != null) _Status(_error!),
       ],
     );
   }
@@ -391,11 +552,21 @@ class _TestStep extends StatefulWidget {
   const _TestStep({
     required this.port,
     required this.pressSeconds,
+    required this.rewire,
+    required this.onBusy,
+    required this.markStep,
+    required this.onBlocked,
     required this.onDone,
   });
 
   final GateSetupPort port;
   final num pressSeconds;
+
+  /// Back here after "Didn't move".
+  final bool rewire;
+  final ValueChanged<bool> onBusy;
+  final Future<GateSetupError?> Function() markStep;
+  final VoidCallback onBlocked;
   final VoidCallback onDone;
 
   @override
@@ -406,12 +577,15 @@ class _TestStepState extends State<_TestStep> {
   var _running = false;
   _TestOutcome? _outcome;
   Duration? _took;
+  String? _saveError;
 
   Future<void> _test() async {
     setState(() {
       _running = true;
       _outcome = null;
+      _saveError = null;
     });
+    widget.onBusy(true);
     _TestOutcome outcome;
     Duration? took;
     try {
@@ -434,11 +608,40 @@ class _TestStepState extends State<_TestStep> {
     } catch (_) {
       outcome = _TestOutcome.noAnswer;
     }
+    widget.onBusy(false);
     if (!mounted) return;
     setState(() {
       _running = false;
       _outcome = outcome;
       _took = took;
+    });
+  }
+
+  Future<void> _next() async {
+    setState(() {
+      _running = true;
+      _saveError = null;
+    });
+    widget.onBusy(true);
+    GateSetupError? err;
+    try {
+      err = await widget.markStep();
+    } catch (_) {
+      err = GateSetupError.noAnswer;
+    }
+    widget.onBusy(false);
+    if (!mounted) return;
+    if (err == null) {
+      widget.onDone();
+      return;
+    }
+    if (err == GateSetupError.blocked) {
+      widget.onBlocked();
+      return;
+    }
+    setState(() {
+      _running = false;
+      _saveError = _errorText(err!, context);
     });
   }
 
@@ -453,7 +656,10 @@ class _TestStepState extends State<_TestStep> {
       title: l10n.gateSetupTestTitle,
       body: l10n.gateSetupTestBody,
       action: works
-          ? _MainButton(label: l10n.gateSetupNext, onPressed: widget.onDone)
+          ? _MainButton(
+              label: l10n.gateSetupNext,
+              onPressed: _running ? null : _next,
+            )
           : _MainButton(
               label: _outcome == null
                   ? l10n.gateSetupTestButton
@@ -461,6 +667,7 @@ class _TestStepState extends State<_TestStep> {
               onPressed: _running ? null : _test,
             ),
       children: [
+        if (widget.rewire && _outcome == null) _Status(l10n.gateSetupRewire),
         if (_running) const LinearProgressIndicator(),
         if (_outcome != null)
           _Status(switch (_outcome!) {
@@ -469,6 +676,7 @@ class _TestStepState extends State<_TestStep> {
             _TestOutcome.noAnswer => l10n.gateSetupTestNoAnswer,
             _TestOutcome.settings => l10n.gateSetupTestSettings,
           }, ok: works),
+        if (_saveError != null) _Status(_saveError!),
       ],
     );
   }
@@ -480,12 +688,16 @@ class _InputStep extends StatefulWidget {
   const _InputStep({
     required this.port,
     required this.now,
+    required this.onBusy,
+    required this.markOpen,
     required this.onRewire,
     required this.onDone,
   });
 
   final GateSetupPort port;
   final DateTime Function() now;
+  final ValueChanged<bool> onBusy;
+  final Future<GateSetupError?> Function() markOpen;
   final VoidCallback onRewire;
   final ValueChanged<GateInput> onDone;
 
@@ -497,7 +709,21 @@ class _InputStepState extends State<_InputStep> {
   var _check = const GateInputCheck.start();
   var _pressing = false;
   var _notPressed = false;
+  String? _saveError;
   Timer? _tick;
+  var _wasWaiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Redraws the countdowns on the press buttons.
+    _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      final waiting = _waitUntil != null;
+      // Also the tick when the wait ends, so the button wakes up.
+      if (mounted && (waiting || _wasWaiting)) setState(() {});
+      _wasWaiting = waiting;
+    });
+  }
 
   @override
   void dispose() {
@@ -505,15 +731,27 @@ class _InputStepState extends State<_InputStep> {
     super.dispose();
   }
 
+  /// When the next press may be sent, while that is still ahead.
+  DateTime? get _waitUntil {
+    final from = switch (_check.stage) {
+      GateInputStage.secondPress => _check.secondPressFrom,
+      GateInputStage.fullyOpenPress => _check.fullyOpenPressFrom,
+      _ => null,
+    };
+    return from != null && widget.now().isBefore(from) ? from : null;
+  }
+
   Future<void> _press() async {
     setState(() {
       _pressing = true;
       _notPressed = false;
     });
+    widget.onBusy(true);
     var ok = false;
     try {
       ok = await widget.port.press();
     } catch (_) {}
+    widget.onBusy(false);
     if (!mounted) return;
     setState(() {
       _pressing = false;
@@ -523,23 +761,44 @@ class _InputStepState extends State<_InputStep> {
         _notPressed = true;
       }
     });
-    _tick?.cancel();
-    if (_check.stage == GateInputStage.secondPress) {
-      // Redraws the countdown on the Press again button.
-      _tick = Timer.periodic(const Duration(milliseconds: 250), (t) {
-        if (!mounted || !_waiting) t.cancel();
-        if (mounted) setState(() {});
-      });
-    }
   }
-
-  bool get _waiting =>
-      _check.stage == GateInputStage.secondPress &&
-      widget.now().isBefore(_check.secondPressFrom!);
 
   void _set(GateInputCheck next) {
     setState(() => _check = next);
     if (next.stage == GateInputStage.rewire) widget.onRewire();
+  }
+
+  Future<void> _next() async {
+    final input = _check.input!;
+    if (input == GateInput.step) {
+      widget.onDone(input);
+      return;
+    }
+    setState(() {
+      _pressing = true;
+      _saveError = null;
+    });
+    widget.onBusy(true);
+    GateSetupError? err;
+    try {
+      err = await widget.markOpen();
+    } catch (_) {
+      err = GateSetupError.noAnswer;
+    }
+    widget.onBusy(false);
+    if (!mounted) return;
+    if (err == null) {
+      widget.onDone(input);
+      return;
+    }
+    setState(() {
+      _pressing = false;
+      _saveError = _errorText(err!, context);
+      // Too long since the presses: press twice again.
+      if (err == GateSetupError.checkExpired) {
+        _check = const GateInputCheck.start();
+      }
+    });
   }
 
   @override
@@ -559,25 +818,30 @@ class _InputStepState extends State<_InputStep> {
         child: Text(label, textAlign: TextAlign.center),
       ),
     );
-    final left = _check.secondPressFrom == null
+    final until = _waitUntil;
+    final left = until == null
         ? 0
-        : (_check.secondPressFrom!.difference(widget.now()).inMilliseconds /
-                  1000)
-              .ceil();
+        : (until.difference(widget.now()).inMilliseconds / 1000).ceil();
     final Widget? action = switch (stage) {
-      GateInputStage.firstPress || GateInputStage.fullyOpenPress => _MainButton(
+      GateInputStage.firstPress => _MainButton(
         label: l10n.gateSetupPress,
         onPressed: _pressing ? null : _press,
       ),
       GateInputStage.secondPress => _MainButton(
-        label: _waiting
+        label: until != null
             ? l10n.gateSetupPressAgainIn(left)
             : l10n.gateSetupPressAgain,
-        onPressed: _pressing || _waiting ? null : _press,
+        onPressed: _pressing || until != null ? null : _press,
+      ),
+      GateInputStage.fullyOpenPress => _MainButton(
+        label: until != null
+            ? l10n.gateSetupPressAgainIn(left)
+            : l10n.gateSetupFullyOpenPress,
+        onPressed: _pressing || until != null ? null : _press,
       ),
       GateInputStage.done => _MainButton(
         label: l10n.gateSetupNext,
-        onPressed: () => widget.onDone(_check.input!),
+        onPressed: _pressing ? null : _next,
       ),
       _ => null,
     };
@@ -592,6 +856,7 @@ class _InputStepState extends State<_InputStep> {
       children: [
         if (_pressing) const LinearProgressIndicator(),
         if (_notPressed) _Status(l10n.gateChipNotPressed),
+        if (_saveError != null) _Status(_saveError!),
         if (stage == GateInputStage.secondPress)
           _Status(l10n.gateSetupPress1Done, ok: true),
         if (stage == GateInputStage.answer) ...[
@@ -638,13 +903,15 @@ class _SensorStep extends StatefulWidget {
   const _SensorStep({
     required this.port,
     required this.input,
+    required this.onBusy,
     required this.onSave,
     required this.onSaved,
   });
 
   final GateSetupPort port;
   final GateInput input;
-  final Future<bool> Function(GateSensor? sensor) onSave;
+  final ValueChanged<bool> onBusy;
+  final Future<GateSetupError?> Function(GateSensor? sensor) onSave;
   final VoidCallback onSaved;
 
   @override
@@ -652,27 +919,20 @@ class _SensorStep extends StatefulWidget {
 }
 
 class _SensorStepState extends State<_SensorStep> {
-  // Index into the sensors; -1: no sensor.
-  late int _choice = widget.port.sensors.isEmpty ? -1 : 0;
+  // The chosen sensor's ieee; null: no sensor.
+  late String? _choice = widget.port.sensors.isEmpty
+      ? null
+      : widget.port.sensors.first.ieee;
   var _learner = const GateSensorLearner.start();
   StreamSubscription<Object?>? _sub;
   var _saving = false;
-  var _failed = false;
+  String? _error;
 
-  @override
-  void initState() {
-    super.initState();
-    _listen();
-  }
-
-  void _listen() {
-    _sub?.cancel();
-    _sub = null;
-    _learner = const GateSensorLearner.start();
-    if (_choice < 0) return;
-    _sub = widget.port.sensorValues(widget.port.sensors[_choice]).listen((v) {
-      if (mounted) setState(() => _learner = _learner.read(v));
-    });
+  GateSensorChoice? get _sensor {
+    for (final s in widget.port.sensors) {
+      if (s.ieee == _choice) return s;
+    }
+    return null;
   }
 
   @override
@@ -681,33 +941,75 @@ class _SensorStepState extends State<_SensorStep> {
     super.dispose();
   }
 
+  void _choose(String? ieee) {
+    _sub?.cancel();
+    _sub = null;
+    setState(() {
+      _choice = ieee;
+      _learner = const GateSensorLearner.start();
+      _error = null;
+    });
+  }
+
+  /// "It's fully closed": the current value is the candidate, then only new
+  /// reports count.
+  void _closed() {
+    final sensor = _sensor;
+    if (sensor == null) return;
+    _sub?.cancel();
+    final learner = const GateSensorLearner.start().closed(
+      widget.port.sensorValueNow(sensor),
+    );
+    setState(() {
+      _learner = learner;
+      _error = null;
+    });
+    if (learner.stage != GateSensorStage.waitingOpen) return;
+    _sub = widget.port.sensorReadings(sensor).listen((v) {
+      if (mounted) setState(() => _learner = _learner.live(v));
+    }, onError: (_) {});
+  }
+
+  void _closedAgain() {
+    final sensor = _sensor;
+    if (sensor == null) return;
+    _sub?.cancel();
+    _sub = null;
+    setState(
+      () => _learner = _learner.closedAgain(widget.port.sensorValueNow(sensor)),
+    );
+  }
+
   Future<void> _save() async {
     setState(() {
       _saving = true;
-      _failed = false;
+      _error = null;
     });
-    GateSensor? sensor;
-    if (_choice >= 0) {
-      final s = widget.port.sensors[_choice];
-      sensor = GateSensor(
-        ieee: s.ieee,
-        property: s.property,
-        closedValue: _learner.closedValue,
-      );
-    }
-    var ok = false;
+    widget.onBusy(true);
+    final sensor = _sensor;
+    final gateSensor = sensor == null
+        ? null
+        : GateSensor(
+            ieee: sensor.ieee,
+            property: sensor.property,
+            closedValue: _learner.closedValue,
+          );
+    GateSetupError? err;
     try {
-      ok = await widget.onSave(sensor);
-    } catch (_) {}
-    if (!mounted) return;
-    if (ok) {
-      widget.onSaved();
-    } else {
-      setState(() {
-        _saving = false;
-        _failed = true;
-      });
+      err = await widget.onSave(gateSensor);
+    } catch (_) {
+      err = GateSetupError.noAnswer;
     }
+    widget.onBusy(false);
+    if (!mounted) return;
+    if (err == null) {
+      widget.onSaved();
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = _errorText(err!, context);
+    });
   }
 
   @override
@@ -715,47 +1017,73 @@ class _SensorStepState extends State<_SensorStep> {
     final l10n = context.l10n;
     final roles = SignalColors.of(context);
     final sensors = widget.port.sensors;
-    final learnt = _learner.stage == GateSensorStage.learnt;
-    final ready = _choice < 0 || learnt;
-    Widget option(int index, String title, {String? subtitle, Widget? chip}) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: RadioListTile<int>(
-            value: index,
-            enabled: !_saving,
-            title: Text(title),
-            subtitle: subtitle == null ? null : Text(subtitle),
-            secondary: chip,
-            shape: RoundedRectangleBorder(
-              borderRadius: const BorderRadius.all(Radius.circular(20)),
-              side: BorderSide(color: roles.hairline),
-            ),
-          ),
-        );
+    final stage = _learner.stage;
+    final learnt = stage == GateSensorStage.learnt;
+    final noSensor = _choice == null;
+    Widget option(
+      String? ieee,
+      String title, {
+      String? subtitle,
+      Widget? chip,
+    }) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: RadioListTile<String?>(
+        value: ieee,
+        enabled: !_saving,
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+        secondary: chip,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(20)),
+          side: BorderSide(color: roles.hairline),
+        ),
+      ),
+    );
+    final Widget action;
+    if (noSensor || learnt) {
+      action = _MainButton(
+        label: l10n.gateSetupDone,
+        onPressed: _saving ? null : _save,
+      );
+    } else if (stage == GateSensorStage.waitingOpen ||
+        stage == GateSensorStage.sawOpen) {
+      action = _MainButton(
+        label: l10n.gateSetupSensorClosedAgain,
+        onPressed: stage == GateSensorStage.sawOpen ? _closedAgain : null,
+      );
+    } else {
+      action = _MainButton(
+        label: l10n.gateSetupSensorClosedButton,
+        onPressed: _closed,
+      );
+    }
     return _StepLayout(
       title: l10n.gateSetupSensorTitle,
-      body: _choice < 0 ? null : l10n.gateSetupSensorBody,
-      action: _MainButton(
-        label: l10n.gateSetupDone,
-        onPressed: ready && !_saving ? _save : null,
-      ),
+      body: noSensor
+          ? null
+          : switch (stage) {
+              GateSensorStage.waitingOpen ||
+              GateSensorStage.sawOpen => l10n.gateSetupSensorCycle,
+              GateSensorStage.learnt => null,
+              _ => l10n.gateSetupSensorBody,
+            },
+      action: action,
       children: [
-        RadioGroup<int>(
+        RadioGroup<String?>(
           groupValue: _choice,
-          onChanged: (v) => setState(() {
-            _choice = v!;
-            _listen();
-          }),
+          onChanged: _choose,
           child: Column(
             children: [
-              for (var i = 0; i < sensors.length; i++)
+              for (final s in sensors)
                 option(
-                  i,
-                  sensors[i].name,
-                  chip: i == _choice ? _SensorChip(learnt: learnt) : null,
+                  s.ieee,
+                  s.name,
+                  chip: s.ieee == _choice && stage != GateSensorStage.idle
+                      ? _SensorChip(learnt: learnt)
+                      : null,
                 ),
               option(
-                -1,
+                null,
                 l10n.gateSetupNoSensor,
                 subtitle: widget.input == GateInput.step
                     ? l10n.gateSetupNoSensorStep
@@ -764,8 +1092,12 @@ class _SensorStepState extends State<_SensorStep> {
             ],
           ),
         ),
+        if (stage == GateSensorStage.mismatch)
+          _Status(l10n.gateSetupSensorMismatch),
+        if (stage == GateSensorStage.noReading)
+          _Status(l10n.gateSetupSensorNoReading),
         if (_saving) const LinearProgressIndicator(),
-        if (_failed) _Status(l10n.gateSetupSaveFailed),
+        if (_error != null) _Status(_error!),
       ],
     );
   }

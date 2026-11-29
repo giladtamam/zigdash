@@ -91,7 +91,12 @@ enum GateOpenAnswer { stayedOpen, closed }
 /// OPEN input; "closed" is step-by-step (a board that ignores presses while
 /// opening). Immutable: each event returns the next state.
 class GateInputCheck {
-  const GateInputCheck._(this.stage, this.firstPressedAt, this.input);
+  const GateInputCheck._(
+    this.stage,
+    this.firstPressedAt,
+    this.input, [
+    this.secondPressedAt,
+  ]);
 
   const GateInputCheck.start() : this._(GateInputStage.firstPress, null, null);
 
@@ -99,14 +104,23 @@ class GateInputCheck {
   /// hub's 3 s gap between presses doesn't drop it (§3.2).
   static const gap = Duration(seconds: 4);
 
+  /// The press on the fully open gate waits at least this long after the
+  /// second: pressed while still opening, a board that ignores presses
+  /// while opening would look like an OPEN input.
+  static const fullyOpenWait = Duration(seconds: 10);
+
   final GateInputStage stage;
   final DateTime? firstPressedAt;
+  final DateTime? secondPressedAt;
 
   /// Set once [stage] is [GateInputStage.done].
   final GateInput? input;
 
   /// When the second press may be sent; null before the first came back.
   DateTime? get secondPressFrom => firstPressedAt?.add(gap);
+
+  /// When the press on the fully open gate may be sent.
+  DateTime? get fullyOpenPressFrom => secondPressedAt?.add(fullyOpenWait);
 
   /// A press came back Pressed at [at]. Ignored where no press is expected.
   GateInputCheck pressed(DateTime at) => switch (stage) {
@@ -116,12 +130,14 @@ class GateInputCheck {
       null,
     ),
     GateInputStage.secondPress when !at.isBefore(secondPressFrom!) =>
-      GateInputCheck._(GateInputStage.answer, firstPressedAt, null),
-    GateInputStage.fullyOpenPress => GateInputCheck._(
-      GateInputStage.fullyOpenAnswer,
-      firstPressedAt,
-      null,
-    ),
+      GateInputCheck._(GateInputStage.answer, firstPressedAt, null, at),
+    GateInputStage.fullyOpenPress when !at.isBefore(fullyOpenPressFrom!) =>
+      GateInputCheck._(
+        GateInputStage.fullyOpenAnswer,
+        firstPressedAt,
+        null,
+        secondPressedAt,
+      ),
     _ => this,
   };
 
@@ -137,6 +153,7 @@ class GateInputCheck {
         GateInputStage.fullyOpenPress,
         firstPressedAt,
         null,
+        secondPressedAt,
       ),
       GateMoveAnswer.didNotMove => GateInputCheck._(
         GateInputStage.rewire,
@@ -158,46 +175,63 @@ class GateInputCheck {
 
 /// Where learning the door sensor's closed value is.
 enum GateSensorStage {
-  /// No reading yet (the installer waits until the gate is fully closed).
-  waitingClosed,
+  /// Waiting for "It's fully closed".
+  idle,
 
-  /// Read the closed value; waiting for the gate to open.
+  /// Took the closed candidate; waiting for a live opposite reading (the
+  /// gate opening).
   waitingOpen,
 
-  /// Saw it open; waiting for it to close again.
-  waitingReturn,
+  /// Saw it open; waiting for "It's closed again".
+  sawOpen,
 
   /// Learnt: [GateSensorLearner.closedValue].
   learnt,
+
+  /// The end didn't match the start (a stale reading, or the gate wasn't
+  /// fully closed): start again.
+  mismatch,
+
+  /// "It's fully closed" with no reading from the sensor yet.
+  noReading,
 }
 
 /// Step 4 (§3.2 item 0): the closed value is learnt, not assumed (some
-/// reeds are inverted). The first reading, taken with the gate fully
-/// closed, is the candidate; setup finishes only once the sensor has
-/// changed and come back to it after the installer opens and closes the
-/// gate with its own remote. Only boolean readings count.
+/// reeds are inverted), and never from a reading the phone merely
+/// replayed. The installer says "It's fully closed" (the current value is
+/// the candidate), opens and closes the gate with its own remote (a live
+/// opposite reading must arrive in between), and says "It's closed again":
+/// only if the current value is then the candidate again is it learnt. A
+/// stale candidate (a lost report) ends in [GateSensorStage.mismatch], not
+/// in an inverted value. Only boolean readings count.
 class GateSensorLearner {
   const GateSensorLearner._(this.stage, this.closedValue);
 
-  const GateSensorLearner.start() : this._(GateSensorStage.waitingClosed, null);
+  const GateSensorLearner.start() : this._(GateSensorStage.idle, null);
 
   final GateSensorStage stage;
 
   /// The candidate, then (at [GateSensorStage.learnt]) the closed value.
   final bool? closedValue;
 
-  GateSensorLearner read(Object? value) {
-    if (value is! bool) return this;
-    return switch (stage) {
-      GateSensorStage.waitingClosed => GateSensorLearner._(
-        GateSensorStage.waitingOpen,
-        value,
-      ),
-      GateSensorStage.waitingOpen when value != closedValue =>
-        GateSensorLearner._(GateSensorStage.waitingReturn, closedValue),
-      GateSensorStage.waitingReturn when value == closedValue =>
-        GateSensorLearner._(GateSensorStage.learnt, closedValue),
-      _ => this,
-    };
+  /// "It's fully closed", with the sensor's current value.
+  GateSensorLearner closed(Object? current) => current is bool
+      ? GateSensorLearner._(GateSensorStage.waitingOpen, current)
+      : const GateSensorLearner._(GateSensorStage.noReading, null);
+
+  /// A live reading (a new report, not a replay of the stored state).
+  GateSensorLearner live(Object? value) =>
+      stage == GateSensorStage.waitingOpen &&
+          value is bool &&
+          value != closedValue
+      ? GateSensorLearner._(GateSensorStage.sawOpen, closedValue)
+      : this;
+
+  /// "It's closed again", with the sensor's current value.
+  GateSensorLearner closedAgain(Object? current) {
+    if (stage != GateSensorStage.sawOpen) return this;
+    return current == closedValue
+        ? GateSensorLearner._(GateSensorStage.learnt, closedValue)
+        : const GateSensorLearner._(GateSensorStage.mismatch, null);
   }
 }

@@ -6526,8 +6526,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateSetupSensorTitle => 'Senzor dveří';
 
   @override
-  String get gateSetupSensorBody =>
-      'Počkejte, až se brána úplně zavře. Pak ji otevřete a zavřete jejím vlastním ovladačem.';
+  String get gateSetupSensorBody => 'Počkejte, až se brána úplně zavře.';
 
   @override
   String get gateSetupNoSensor => 'Bez senzoru';
@@ -6543,4 +6542,53 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Uložení na hubu se nezdařilo';
+
+  @override
+  String get gateSetupBlockersTitle => 'Než začnete';
+
+  @override
+  String get gateSetupCheckAgain => 'Zkontrolovat znovu';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Zapněte ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Připojte se k Wi-Fi domova';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Odstraňte pravidla, plány a automatické zavírání, které toto relé používají';
+
+  @override
+  String get gateSetupBlockGroup => 'Vyjměte toto relé z jeho skupin Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Od stisků uplynulo příliš času: stiskněte znovu dvakrát';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Hub neodpověděl';
+
+  @override
+  String get gateSetupRewire => 'Zkontrolujte zapojení a otestujte znovu.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Úplně otevřená: stisknout';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Úplně zavřená';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Teď ji otevřete a zavřete jejím vlastním ovladačem.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Znovu zavřená';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Senzor nesouhlasil. Zavřete bránu úplně a začněte znovu.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Ze senzoru zatím není hodnota';
 }

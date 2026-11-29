@@ -6532,7 +6532,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateSetupSensorBody =>
-      'Дождитесь, пока ворота полностью закроются. Затем откройте и закройте их своим пультом.';
+      'Дождитесь, пока ворота полностью закроются.';
 
   @override
   String get gateSetupNoSensor => 'Без датчика';
@@ -6548,4 +6548,53 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Не удалось сохранить на хабе';
+
+  @override
+  String get gateSetupBlockersTitle => 'Перед началом';
+
+  @override
+  String get gateSetupCheckAgain => 'Проверить снова';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Включите ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Подключитесь к Wi-Fi дома';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Удалите правила, расписания и автозакрытие, которые используют это реле';
+
+  @override
+  String get gateSetupBlockGroup => 'Уберите это реле из его групп Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Слишком давно были нажатия: нажмите дважды ещё раз';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Хаб не ответил';
+
+  @override
+  String get gateSetupRewire => 'Проверьте проводку и проверьте снова.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Открыты полностью: нажать';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Закрыты полностью';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Теперь откройте и закройте их своим пультом.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Снова закрыты';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Датчик не совпал. Полностью закройте ворота и начните заново.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Пока нет показаний датчика';
 }

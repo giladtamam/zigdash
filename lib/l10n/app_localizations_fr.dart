@@ -6573,8 +6573,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateSetupSensorTitle => 'Capteur de porte';
 
   @override
-  String get gateSetupSensorBody =>
-      'Attendez que le portail soit bien fermé. Puis ouvrez-le et refermez-le avec sa propre télécommande.';
+  String get gateSetupSensorBody => 'Attendez que le portail soit bien fermé.';
 
   @override
   String get gateSetupNoSensor => 'Pas de capteur';
@@ -6590,4 +6589,53 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Échec de l\'enregistrement sur le hub';
+
+  @override
+  String get gateSetupBlockersTitle => 'Avant de commencer';
+
+  @override
+  String get gateSetupCheckAgain => 'Vérifier à nouveau';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Allumez le ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Connectez-vous au Wi-Fi de la maison';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Retirez les règles, horaires et fermetures auto qui utilisent ce relais';
+
+  @override
+  String get gateSetupBlockGroup => 'Retirez ce relais de ses groupes Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Trop de temps depuis les appuis : appuyez encore deux fois';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Le hub n\'a pas répondu';
+
+  @override
+  String get gateSetupRewire => 'Vérifiez le câblage, puis testez à nouveau.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Grand ouvert : appuyer';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Bien fermé';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Ouvrez-le puis refermez-le avec sa propre télécommande.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Refermé';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Le capteur ne correspondait pas. Fermez bien le portail et recommencez.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Pas encore de valeur du capteur';
 }

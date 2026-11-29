@@ -6546,8 +6546,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateSetupSensorTitle => 'Deursensor';
 
   @override
-  String get gateSetupSensorBody =>
-      'Wacht tot de poort helemaal dicht is. Open en sluit hem dan met zijn eigen afstandsbediening.';
+  String get gateSetupSensorBody => 'Wacht tot de poort helemaal dicht is.';
 
   @override
   String get gateSetupNoSensor => 'Geen sensor';
@@ -6563,4 +6562,53 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Opslaan op de hub mislukt';
+
+  @override
+  String get gateSetupBlockersTitle => 'Voordat je begint';
+
+  @override
+  String get gateSetupCheckAgain => 'Opnieuw controleren';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Zet de ZigDash Engine aan';
+
+  @override
+  String get gateSetupBlockNotHome => 'Verbind met de wifi van thuis';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Verwijder regels, schema\'s en automatisch sluiten die dit relais gebruiken';
+
+  @override
+  String get gateSetupBlockGroup => 'Haal dit relais uit zijn Zigbee-groepen';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Te lang geleden sinds het drukken: druk opnieuw twee keer';
+
+  @override
+  String get gateSetupErrNoAnswer => 'De hub antwoordde niet';
+
+  @override
+  String get gateSetupRewire => 'Controleer de bedrading en test opnieuw.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Helemaal open: drukken';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Helemaal dicht';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Open en sluit hem nu met zijn eigen afstandsbediening.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Weer dicht';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'De sensor klopte niet. Sluit de poort helemaal en begin opnieuw.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Nog geen waarde van de sensor';
 }

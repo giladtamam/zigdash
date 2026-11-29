@@ -6570,8 +6570,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateSetupSensorTitle => 'Türsensor';
 
   @override
-  String get gateSetupSensorBody =>
-      'Warten, bis das Tor ganz zu ist. Dann mit der eigenen Fernbedienung öffnen und wieder schließen.';
+  String get gateSetupSensorBody => 'Warten, bis das Tor ganz zu ist.';
 
   @override
   String get gateSetupNoSensor => 'Kein Sensor';
@@ -6587,4 +6586,54 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'Speichern auf dem Hub fehlgeschlagen';
+
+  @override
+  String get gateSetupBlockersTitle => 'Bevor Sie beginnen';
+
+  @override
+  String get gateSetupCheckAgain => 'Erneut prüfen';
+
+  @override
+  String get gateSetupBlockEngineOff => 'ZigDash Engine einschalten';
+
+  @override
+  String get gateSetupBlockNotHome => 'Mit dem WLAN des Zuhauses verbinden';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Regeln, Zeitpläne und Auto-Schließen entfernen, die dieses Relais nutzen';
+
+  @override
+  String get gateSetupBlockGroup =>
+      'Dieses Relais aus seinen Zigbee-Gruppen nehmen';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Zu lange her seit den Drücken: nochmal zweimal drücken';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Der Hub hat nicht geantwortet';
+
+  @override
+  String get gateSetupRewire => 'Verkabelung prüfen, dann erneut testen.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Ganz offen: Drücken';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Ganz zu';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Jetzt mit der eigenen Fernbedienung öffnen und wieder schließen.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Wieder zu';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Der Sensor passte nicht. Tor ganz schließen und neu beginnen.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Noch kein Wert vom Sensor';
 }

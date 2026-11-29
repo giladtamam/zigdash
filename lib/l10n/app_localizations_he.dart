@@ -6441,8 +6441,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateSetupSensorTitle => 'חיישן דלת';
 
   @override
-  String get gateSetupSensorBody =>
-      'חכו שהשער ייסגר עד הסוף. אז פתחו וסגרו אותו שוב עם השלט שלו.';
+  String get gateSetupSensorBody => 'חכו שהשער ייסגר עד הסוף.';
 
   @override
   String get gateSetupNoSensor => 'בלי חיישן';
@@ -6458,4 +6457,52 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateSetupSaveFailed => 'לא ניתן לשמור ברכזת';
+
+  @override
+  String get gateSetupBlockersTitle => 'לפני שמתחילים';
+
+  @override
+  String get gateSetupCheckAgain => 'בדיקה חוזרת';
+
+  @override
+  String get gateSetupBlockEngineOff => 'הפעילו את ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'התחברו ל-Wi-Fi של הבית';
+
+  @override
+  String get gateSetupBlockRule =>
+      'הסירו כללים, תזמונים וסגירה אוטומטית שמשתמשים בממסר הזה';
+
+  @override
+  String get gateSetupBlockGroup => 'הוציאו את הממסר מקבוצות ה-Zigbee שלו';
+
+  @override
+  String get gateSetupErrExpired =>
+      'עבר יותר מדי זמן מהלחיצות: לחצו פעמיים שוב';
+
+  @override
+  String get gateSetupErrNoAnswer => 'הרכזת לא ענתה';
+
+  @override
+  String get gateSetupRewire => 'בדקו את החיווט, ואז בדקו שוב.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'נפתח עד הסוף: לחיצה';
+
+  @override
+  String get gateSetupSensorClosedButton => 'סגור עד הסוף';
+
+  @override
+  String get gateSetupSensorCycle => 'עכשיו פתחו וסגרו אותו שוב עם השלט שלו.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'נסגר שוב';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'החיישן לא התאים. סגרו את השער עד הסוף והתחילו מחדש.';
+
+  @override
+  String get gateSetupSensorNoReading => 'עדיין אין קריאה מהחיישן';
 }

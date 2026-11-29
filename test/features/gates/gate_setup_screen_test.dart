@@ -12,6 +12,7 @@ class _FakePort implements GateSetupPort {
 
   @override
   final bool homeHasPin;
+  Set<GateSetupBlocker> blocked = {};
   String rightPin = '2468';
   Map<String, Object?> state = {
     'power_on_behavior': 'off',
@@ -23,9 +24,15 @@ class _FakePort implements GateSetupPort {
   };
   final presses = <bool>[];
   var pressCount = 0;
+  Object? sensorNow;
   final sensorFeed = StreamController<Object?>.broadcast();
-  bool saveOk = true;
-  Map<String, Object?>? saved;
+  final marks = <Map<String, Object?>>[];
+  final pins = <String>[];
+  final markErrors = <GateSetupError?>[];
+  Completer<GateSetupError?>? markGate;
+
+  @override
+  Future<Set<GateSetupBlocker>> blockers() async => blocked;
 
   @override
   Future<bool> checkPin(String pin) async => pin == rightPin;
@@ -36,6 +43,28 @@ class _FakePort implements GateSetupPort {
 
   @override
   Future<({DateTime? onAt, DateTime? offAt})> testPress(num s) async => test();
+
+  @override
+  Future<GateSetupError?> setPin(String pin) async {
+    pins.add(pin);
+    return null;
+  }
+
+  @override
+  Future<GateSetupError?> mark({
+    required GateInput input,
+    required GateSensor? sensor,
+    required String pin,
+  }) async {
+    marks.add({
+      'input': input,
+      'sensor': sensor?.ieee,
+      'closed': sensor?.closedValue,
+      'pin': pin,
+    });
+    if (markGate != null) return markGate!.future;
+    return markErrors.isEmpty ? null : markErrors.removeAt(0);
+  }
 
   @override
   Future<bool> press() async {
@@ -49,29 +78,20 @@ class _FakePort implements GateSetupPort {
   ];
 
   @override
-  Stream<Object?> sensorValues(GateSensorChoice sensor) => sensorFeed.stream;
+  Object? sensorValueNow(GateSensorChoice sensor) => sensorNow;
 
   @override
-  Future<bool> save({
-    required GateInput input,
-    required GateSensor? sensor,
-    required String pin,
-    required bool newPin,
-  }) async {
-    saved = {
-      'input': input,
-      'sensor': sensor?.ieee,
-      'closed': sensor?.closedValue,
-      'pin': pin,
-      'newPin': newPin,
-    };
-    return saveOk;
-  }
+  Stream<Object?> sensorReadings(GateSensorChoice sensor) => sensorFeed.stream;
 }
 
 var _clock = DateTime.utc(2026, 11, 29, 12);
 
-Future<List<bool?>> _open(WidgetTester tester, _FakePort port) async {
+Future<List<bool?>> _open(
+  WidgetTester tester,
+  _FakePort port, {
+  Locale locale = const Locale('en'),
+  double textScale = 1,
+}) async {
   _clock = DateTime.utc(2026, 11, 29, 12);
   final results = <bool?>[];
   final view = tester.view;
@@ -81,8 +101,15 @@ Future<List<bool?>> _open(WidgetTester tester, _FakePort port) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light(),
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () async => results.add(
@@ -120,12 +147,19 @@ Future<void> _throughTest(WidgetTester tester) async {
   await _tap(tester, 'Next');
 }
 
+Future<void> _wait(WidgetTester tester, int seconds) async {
+  _clock = _clock.add(Duration(seconds: seconds));
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 Future<void> _pressTwice(WidgetTester tester) async {
   await _tap(tester, 'Press');
-  _clock = _clock.add(const Duration(seconds: 4));
-  await tester.pump(const Duration(milliseconds: 300));
+  await _wait(tester, 4);
   await _tap(tester, 'Press again');
 }
+
+VoidCallback? _mainButton(WidgetTester tester) =>
+    tester.widget<FilledButton>(find.byType(FilledButton)).onPressed;
 
 void main() {
   testWidgets('the whole setup: step-by-step gate with a sensor', (
@@ -137,11 +171,20 @@ void main() {
     expect(find.text('Choose a gate PIN'), findsOneWidget);
     await _enterPin(tester);
     await _tap(tester, 'Next');
+    expect(port.pins, isEmpty);
 
     expect(find.text('Test the relay'), findsOneWidget);
     await _tap(tester, 'Wire is off: Test');
     expect(find.text('Works: off by itself after 1.0 s'), findsOneWidget);
     await _tap(tester, 'Next');
+    // The PIN, then a step-by-step mark, before any guided press.
+    expect(port.pins, ['2468']);
+    expect(port.marks.single, {
+      'input': GateInput.step,
+      'sensor': null,
+      'closed': null,
+      'pin': '2468',
+    });
 
     expect(find.text('Press twice'), findsOneWidget);
     await _tap(tester, 'Press');
@@ -149,48 +192,161 @@ void main() {
     await tester.tap(find.text('Press again in 4 s'));
     await tester.pump();
     expect(port.pressCount, 1);
-    _clock = _clock.add(const Duration(seconds: 4));
-    await tester.pump(const Duration(milliseconds: 300));
+    await _wait(tester, 4);
     await _tap(tester, 'Press again');
     expect(port.pressCount, 2);
     await _tap(tester, 'Stopped or turned back');
     expect(find.text('Step-by-step input'), findsOneWidget);
     await _tap(tester, 'Next');
+    expect(port.marks, hasLength(1));
 
     expect(find.text('Door sensor'), findsOneWidget);
+    port.sensorNow = true;
+    await _tap(tester, "It's fully closed");
     expect(find.text('Waiting'), findsOneWidget);
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-      isNull,
-    );
-    for (final v in [true, false, true]) {
-      port.sensorFeed.add(v);
-      await tester.pump();
-    }
+    expect(_mainButton(tester), isNull); // "It's closed again" waits
+    port.sensorFeed.add(false);
     await tester.pump();
+    await tester.pump();
+    await _tap(tester, "It's closed again");
     expect(find.text('Ready'), findsOneWidget);
     await _tap(tester, 'Done');
-    expect(port.saved, {
+    expect(port.marks.last, {
       'input': GateInput.step,
       'sensor': '0xs',
       'closed': true,
       'pin': '2468',
-      'newPin': true,
     });
     expect(results, [true]);
+  });
+
+  testWidgets('a gate left open after step 3 never learns open as closed', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await _pressTwice(tester);
+    await _tap(tester, 'Stopped or turned back');
+    await _tap(tester, 'Next');
+    // The stored value still says "open" (false) though the installer has
+    // closed it: a report was lost.
+    port.sensorNow = false;
+    await _tap(tester, "It's fully closed");
+    port.sensorFeed.add(false); // opens: no change against the stale value
+    await tester.pump();
+    port.sensorFeed.add(true); // closes: a live reading, opposite
+    await tester.pump();
+    await tester.pump();
+    port.sensorNow = true;
+    await _tap(tester, "It's closed again");
+    expect(
+      find.text(
+        'The sensor didn\'t match. Close the gate fully and start again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Done'), findsNothing);
+    expect(port.marks, hasLength(1));
+  });
+
+  testWidgets('kept opening, a wait, stayed open: marked OPEN right away', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await _pressTwice(tester);
+    await _tap(tester, 'Kept opening');
+    expect(find.text('Press again in 10 s'), findsOneWidget);
+    expect(_mainButton(tester), isNull);
+    await _wait(tester, 10);
+    await _tap(tester, "It's fully open: Press");
+    await _tap(tester, 'Stayed open');
+    expect(find.text('OPEN input: one tap opens'), findsOneWidget);
+    await _tap(tester, 'Next');
+    expect(port.marks.last['input'], GateInput.open);
+    expect(find.text('Door sensor'), findsOneWidget);
+    await _tap(tester, 'No sensor');
+    expect(find.text('Every press needs a 1 s hold'), findsNothing);
+    await _tap(tester, 'Done');
+    expect(port.marks.last, {
+      'input': GateInput.open,
+      'sensor': null,
+      'closed': null,
+      'pin': '2468',
+    });
+  });
+
+  testWidgets('OPEN refused as too late: press twice again', (tester) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await _pressTwice(tester);
+    await _tap(tester, 'Kept opening');
+    await _wait(tester, 10);
+    await _tap(tester, "It's fully open: Press");
+    await _tap(tester, 'Stayed open');
+    port.markErrors.add(GateSetupError.checkExpired);
+    await _tap(tester, 'Next');
+    expect(
+      find.text('Too long since the presses: press twice again'),
+      findsOneWidget,
+    );
+    expect(find.text('Press'), findsOneWidget);
+    expect(find.text('Press twice'), findsOneWidget);
+  });
+
+  testWidgets('Back is off while the hub is saving', (tester) async {
+    final port = _FakePort()..markGate = Completer();
+    final results = await _open(tester, port);
+    await _enterPin(tester);
+    await _tap(tester, 'Next');
+    await _tap(tester, 'Wire is off: Test');
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Back'))
+          .onPressed,
+      isNull,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Test the relay'), findsOneWidget);
+    port.markGate!.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Press twice'), findsOneWidget);
+    expect(results, isEmpty);
+  });
+
+  testWidgets('what blocks setup comes first; Check again', (tester) async {
+    final port = _FakePort()
+      ..blocked = {GateSetupBlocker.notHome, GateSetupBlocker.usedByRule};
+    await _open(tester, port);
+    expect(find.text('Before you start'), findsOneWidget);
+    expect(find.text("Connect to the home's Wi-Fi"), findsOneWidget);
+    expect(
+      find.text(
+        'Remove the rules, schedules and auto-close that use this relay',
+      ),
+      findsOneWidget,
+    );
+    port.blocked = {};
+    await _tap(tester, 'Check again');
+    expect(find.text('Choose a gate PIN'), findsOneWidget);
   });
 
   testWidgets('PINs that differ keep Next off', (tester) async {
     await _open(tester, _FakePort());
     await _enterPin(tester, again: '2469');
     expect(find.text('The PINs differ'), findsOneWidget);
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-      isNull,
-    );
+    expect(_mainButton(tester), isNull);
   });
 
-  testWidgets('a second gate asks for the Home PIN', (tester) async {
+  testWidgets('a second gate asks for the Home PIN and sets none', (
+    tester,
+  ) async {
     final port = _FakePort(homeHasPin: true);
     await _open(tester, port);
     expect(find.text('Enter the gate PIN'), findsOneWidget);
@@ -202,7 +358,10 @@ void main() {
     await tester.enterText(find.byType(TextField), '2468');
     await tester.pump();
     await _tap(tester, 'Next');
-    expect(find.text('Test the relay'), findsOneWidget);
+    await _tap(tester, 'Wire is off: Test');
+    await _tap(tester, 'Next');
+    expect(port.pins, isEmpty);
+    expect(port.marks.single['pin'], '2468');
   });
 
   testWidgets('a relay that does not end the press cannot go on', (
@@ -220,6 +379,7 @@ void main() {
     );
     expect(find.text('Next'), findsNothing);
     expect(find.text('Test again'), findsOneWidget);
+    expect(port.marks, isEmpty);
   });
 
   testWidgets('power settings that did not stick stop the test', (
@@ -237,35 +397,13 @@ void main() {
     expect(find.text('Next'), findsNothing);
   });
 
-  testWidgets('kept opening, stayed open when fully open: OPEN input', (
-    tester,
-  ) async {
-    final port = _FakePort();
-    await _open(tester, port);
-    await _throughTest(tester);
-    await _pressTwice(tester);
-    await _tap(tester, 'Kept opening');
-    expect(
-      find.text("Wait until it's fully open, then press once more."),
-      findsOneWidget,
-    );
-    await _tap(tester, 'Press');
-    await _tap(tester, 'Stayed open');
-    expect(find.text('OPEN input: one tap opens'), findsOneWidget);
-    await _tap(tester, 'Next');
-    await _tap(tester, 'No sensor');
-    expect(find.text('Every press needs a 1 s hold'), findsNothing);
-    await _tap(tester, 'Done');
-    expect(port.saved!['input'], GateInput.open);
-    expect(port.saved!['sensor'], isNull);
-  });
-
-  testWidgets("didn't move goes back to the relay test", (tester) async {
+  testWidgets("didn't move: back to the relay test, with why", (tester) async {
     await _open(tester, _FakePort());
     await _throughTest(tester);
     await _pressTwice(tester);
     await _tap(tester, "Didn't move: check the wiring");
     expect(find.text('Test the relay'), findsOneWidget);
+    expect(find.text('Check the wiring, then test again.'), findsOneWidget);
   });
 
   testWidgets('a press that did not come back says so', (tester) async {
@@ -277,10 +415,10 @@ void main() {
     expect(find.text('Press'), findsOneWidget);
   });
 
-  testWidgets('step-by-step with no sensor: the hold is said, save fails', (
+  testWidgets('step-by-step with no sensor: the hold is said; save fails', (
     tester,
   ) async {
-    final port = _FakePort()..saveOk = false;
+    final port = _FakePort();
     final results = await _open(tester, port);
     await _throughTest(tester);
     await _pressTwice(tester);
@@ -288,12 +426,15 @@ void main() {
     await _tap(tester, 'Next');
     await _tap(tester, 'No sensor');
     expect(find.text('Every press needs a 1 s hold'), findsOneWidget);
+    port.markErrors.add(GateSetupError.noAnswer);
     await _tap(tester, 'Done');
-    expect(find.text("Couldn't save on the hub"), findsOneWidget);
+    expect(find.text("The hub didn't answer"), findsOneWidget);
     expect(results, isEmpty);
   });
 
-  testWidgets('Back goes one step back; on step 1 it leaves', (tester) async {
+  testWidgets('Back goes one step back; on step 1 it leaves with false', (
+    tester,
+  ) async {
     final results = await _open(tester, _FakePort());
     await _enterPin(tester);
     await _tap(tester, 'Next');
@@ -301,6 +442,21 @@ void main() {
     expect(find.text('Choose a gate PIN'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(results, [null]);
+    expect(results, [false]);
+  });
+
+  testWidgets('Hebrew at text size 2: every step lays out', (tester) async {
+    final port = _FakePort();
+    await _open(tester, port, locale: const Locale('he'), textScale: 2);
+    expect(find.text('בחירת קוד לשער'), findsOneWidget);
+    await _enterPin(tester);
+    await tester.tap(find.text('הבא'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('החוט מנותק: בדיקה'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('הבא'));
+    await tester.pumpAndSettle();
+    expect(find.text('שתי לחיצות'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
