@@ -1906,5 +1906,5 @@
   "gateWarnMayClose": "Może zatrzymać lub zamknąć bramę",
   "gateWarnOpensStopsCloses": "Otwiera, zatrzymuje lub zamyka",
   "gateWarnMaybeOpen": "Brama może być otwarta: może ją zamknąć",
-  "gateHoldSemantics": "Przytrzymaj 1 sekundę. {warning}"
+  "gateHoldSemantics": "Przytrzymaj, aby nacisnąć. {warning}"
 }

@@ -6393,6 +6393,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Tieni premuto 1 secondo. $warning';
+    return 'Pressione lunga per premere. $warning';
   }
 }

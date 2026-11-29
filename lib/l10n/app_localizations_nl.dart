@@ -6387,6 +6387,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Houd 1 seconde ingedrukt. $warning';
+    return 'Lang indrukken om te drukken. $warning';
   }
 }

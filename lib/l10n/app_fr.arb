@@ -1837,5 +1837,5 @@
   "gateWarnMayClose": "Peut arrêter ou fermer le portail",
   "gateWarnOpensStopsCloses": "Ouvre, arrête ou ferme",
   "gateWarnMaybeOpen": "Portail peut-être ouvert : peut le fermer",
-  "gateHoldSemantics": "Maintenez 1 seconde pour appuyer. {warning}"
+  "gateHoldSemantics": "Appui long pour appuyer. {warning}"
 }

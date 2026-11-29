@@ -6269,7 +6269,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateActionHold => 'החזיקו ללחיצה';
 
   @override
-  String get gateActionPressed => 'נלחץ';
+  String get gateActionPressed => 'בוצעה לחיצה';
 
   @override
   String get gateActionTryAgain => 'נסו שוב';
@@ -6288,6 +6288,6 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'החזיקו שנייה אחת ללחיצה. $warning';
+    return 'לחיצה ארוכה ללחיצה. $warning';
   }
 }

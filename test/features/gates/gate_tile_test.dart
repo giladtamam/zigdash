@@ -101,7 +101,7 @@ void main() {
         (w) =>
             w is Semantics &&
             w.properties.label ==
-                'Hold for 1 second to press. May stop or close the gate',
+                'Long-press to press. May stop or close the gate',
       ),
     );
     expect(semantics.properties.button, isTrue);
@@ -248,6 +248,51 @@ void main() {
     expect(held, 0);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
     await tester.pump(const Duration(milliseconds: 1001));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(held, 1);
+  });
+
+  testWidgets('a key hold ends when focus leaves the button', (tester) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++);
+    Focus.of(tester.element(find.text('Hold to press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(milliseconds: 100));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(held, 0);
+  });
+
+  testWidgets('a tap on a disabled button does not open the details', (
+    tester,
+  ) async {
+    var details = 0;
+    await _pump(
+      tester,
+      const GateTileView(GateChip.opening, GateAction.pressed),
+      onOpenDetails: () => details++,
+    );
+    await tester.tap(find.text('Pressed'));
+    await tester.pump();
+    expect(details, 0);
+  });
+
+  testWidgets('a touch hold and a key hold at once press only once', (
+    tester,
+  ) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++);
+    Focus.of(tester.element(find.text('Hold to press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1100));
+    await g.up();
     await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
     expect(held, 1);
   });

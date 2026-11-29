@@ -1911,5 +1911,5 @@
   "gateWarnMayClose": "Kann das Tor stoppen oder schließen",
   "gateWarnOpensStopsCloses": "Öffnet, stoppt oder schließt",
   "gateWarnMaybeOpen": "Tor evtl. offen: kann es schließen",
-  "gateHoldSemantics": "1 Sekunde halten zum Drücken. {warning}"
+  "gateHoldSemantics": "Lange drücken zum Auslösen. {warning}"
 }

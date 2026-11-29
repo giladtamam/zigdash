@@ -1911,5 +1911,5 @@
   "gateWarnMayClose": "Puede parar o cerrar la puerta",
   "gateWarnOpensStopsCloses": "Abre, para o cierra",
   "gateWarnMaybeOpen": "La puerta puede estar abierta: puede cerrarla",
-  "gateHoldSemantics": "Mantén 1 segundo para pulsar. {warning}"
+  "gateHoldSemantics": "Mantén pulsado para pulsar. {warning}"
 }

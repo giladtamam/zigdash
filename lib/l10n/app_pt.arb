@@ -1872,5 +1872,5 @@
   "gateWarnMayClose": "Pode parar ou fechar o portão",
   "gateWarnOpensStopsCloses": "Abre, para ou fecha",
   "gateWarnMaybeOpen": "Portão talvez aberto: pode fechá-lo",
-  "gateHoldSemantics": "Mantenha 1 segundo para premir. {warning}"
+  "gateHoldSemantics": "Toque longo para premir. {warning}"
 }

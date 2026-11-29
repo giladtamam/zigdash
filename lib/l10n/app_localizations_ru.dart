@@ -6373,6 +6373,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Удерживайте 1 секунду. $warning';
+    return 'Долгое нажатие, чтобы нажать. $warning';
   }
 }

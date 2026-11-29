@@ -1975,11 +1975,11 @@
   "gateChipMissingOnHub": "ההגדרות חסרות",
   "gateActionOpen": "פתיחת השער",
   "gateActionHold": "החזיקו ללחיצה",
-  "gateActionPressed": "נלחץ",
+  "gateActionPressed": "בוצעה לחיצה",
   "gateActionTryAgain": "נסו שוב",
   "gateActionTurnOnEngine": "הפעלת ZigDash Engine",
   "gateWarnMayClose": "עלול לעצור או לסגור את השער",
   "gateWarnOpensStopsCloses": "פותח, עוצר או סוגר",
   "gateWarnMaybeOpen": "השער אולי פתוח: עלול לסגור אותו",
-  "gateHoldSemantics": "החזיקו שנייה אחת ללחיצה. {warning}"
+  "gateHoldSemantics": "לחיצה ארוכה ללחיצה. {warning}"
 }

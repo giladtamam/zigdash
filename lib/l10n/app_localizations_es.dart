@@ -6393,6 +6393,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Mantén 1 segundo para pulsar. $warning';
+    return 'Mantén pulsado para pulsar. $warning';
   }
 }

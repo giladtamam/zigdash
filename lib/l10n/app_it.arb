@@ -1827,5 +1827,5 @@
   "gateWarnMayClose": "Può fermare o chiudere il cancello",
   "gateWarnOpensStopsCloses": "Apre, ferma o chiude",
   "gateWarnMaybeOpen": "Cancello forse aperto: può chiuderlo",
-  "gateHoldSemantics": "Tieni premuto 1 secondo. {warning}"
+  "gateHoldSemantics": "Pressione lunga per premere. {warning}"
 }

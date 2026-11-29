@@ -11067,7 +11067,7 @@ abstract class AppLocalizations {
   /// Screen-reader label of a gate tile's hold button; warning is the line shown under it.
   ///
   /// In en, this message translates to:
-  /// **'Hold for 1 second to press. {warning}'**
+  /// **'Long-press to press. {warning}'**
   String gateHoldSemantics(String warning);
 }
 

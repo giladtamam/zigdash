@@ -72,7 +72,14 @@ class GateTile extends StatelessWidget {
           ),
           if (view.action != GateAction.none) ...[
             const SizedBox(height: 14),
-            _action(context, l10n, warning),
+            // A tap on the action area never reaches the tile under it, even
+            // on a disabled button (a double tap on Open gate).
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: () {},
+              child: _action(context, l10n, warning),
+            ),
           ],
           if (warning != null) ...[
             const SizedBox(height: 8),
@@ -232,21 +239,47 @@ class _GateHoldButtonState extends State<GateHoldButton>
   Timer? _keyHold;
   var _focused = false;
 
+  // The hold in progress, if any: a touch or a key, never both, and it must
+  // have started while enabled and not been cancelled since.
+  _Hold _hold = _Hold.none;
+  late final AppLifecycleListener _life = AppLifecycleListener(
+    onInactive: _cancelAll,
+    onHide: _cancelAll,
+    onPause: _cancelAll,
+  );
+
   bool get _enabled => widget.onHeld != null;
 
-  void _down() {
-    if (_enabled) _fill.forward(from: 0);
+  @override
+  void initState() {
+    super.initState();
+    _life; // listen from the start
   }
 
-  void _onDown(LongPressDownDetails _) => _down();
+  void _onDown(LongPressDownDetails _) {
+    if (!_enabled || _hold != _Hold.none) return;
+    _hold = _Hold.touch;
+    _fill.forward(from: 0);
+  }
 
-  void _cancel() {
+  void _cancelTouch() {
+    if (_hold != _Hold.touch) return;
+    _hold = _Hold.none;
     _fill.value = 0;
   }
 
-  void _held() {
+  void _touchHeld() {
+    if (_hold != _Hold.touch) return;
+    _hold = _Hold.none;
     _fill.value = 0;
     widget.onHeld?.call();
+  }
+
+  void _cancelAll() {
+    _keyHold?.cancel();
+    _keyHold = null;
+    _hold = _Hold.none;
+    _fill.value = 0;
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -256,16 +289,18 @@ class _GateHoldButtonState extends State<GateHoldButton>
         key != LogicalKeyboardKey.select) {
       return KeyEventResult.ignored;
     }
-    if (event is KeyDownEvent && _keyHold == null && _enabled) {
-      _down();
+    if (event is KeyDownEvent && _hold == _Hold.none && _enabled) {
+      _hold = _Hold.key;
+      _fill.forward(from: 0);
       _keyHold = Timer(gateHoldDuration, () {
         _keyHold = null;
-        _held();
+        if (_hold != _Hold.key) return;
+        _hold = _Hold.none;
+        _fill.value = 0;
+        widget.onHeld?.call();
       });
-    } else if (event is KeyUpEvent && _keyHold != null) {
-      _keyHold!.cancel();
-      _keyHold = null;
-      _cancel();
+    } else if (event is KeyUpEvent && _hold == _Hold.key) {
+      _cancelAll();
     }
     return KeyEventResult.handled;
   }
@@ -273,17 +308,14 @@ class _GateHoldButtonState extends State<GateHoldButton>
   @override
   void didUpdateWidget(GateHoldButton old) {
     super.didUpdateWidget(old);
-    // Presses turned off mid-hold: drop the hold.
-    if (!_enabled) {
-      _keyHold?.cancel();
-      _keyHold = null;
-      _cancel();
-    }
+    // Presses turned off mid-hold: drop the hold (it doesn't resume).
+    if (!_enabled) _cancelAll();
   }
 
   @override
   void dispose() {
     _keyHold?.cancel();
+    _life.dispose();
     _fill.dispose();
     super.dispose();
   }
@@ -293,6 +325,7 @@ class _GateHoldButtonState extends State<GateHoldButton>
     final roles = SignalColors.of(context);
     final color = _enabled ? roles.onAttention : roles.offline;
     return Semantics(
+      container: true,
       button: true,
       enabled: _enabled,
       label: widget.semanticLabel,
@@ -301,7 +334,11 @@ class _GateHoldButtonState extends State<GateHoldButton>
       child: Focus(
         canRequestFocus: _enabled,
         onKeyEvent: _onKey,
-        onFocusChange: (f) => setState(() => _focused = f),
+        onFocusChange: (f) {
+          // A key hold ends when focus leaves: its key-up goes elsewhere.
+          if (!f) _cancelAll();
+          setState(() => _focused = f);
+        },
         child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
           gestures: {
@@ -316,9 +353,9 @@ class _GateHoldButtonState extends State<GateHoldButton>
                   (r) {
                     r
                       ..onLongPressDown = _onDown
-                      ..onLongPressCancel = _cancel
-                      ..onLongPress = _held
-                      ..onLongPressUp = _cancel;
+                      ..onLongPressCancel = _cancelTouch
+                      ..onLongPress = _touchHeld
+                      ..onLongPressUp = _cancelTouch;
                   },
                 ),
             // Wins a short tap here, so the tile underneath doesn't open.
@@ -365,3 +402,5 @@ class _GateHoldButtonState extends State<GateHoldButton>
     );
   }
 }
+
+enum _Hold { none, touch, key }

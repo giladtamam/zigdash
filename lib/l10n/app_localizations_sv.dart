@@ -6371,6 +6371,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Håll 1 sekund för att trycka. $warning';
+    return 'Långt tryck för att trycka. $warning';
   }
 }

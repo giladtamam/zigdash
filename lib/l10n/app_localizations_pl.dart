@@ -6380,6 +6380,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String gateHoldSemantics(String warning) {
-    return 'Przytrzymaj 1 sekundę. $warning';
+    return 'Przytrzymaj, aby nacisnąć. $warning';
   }
 }

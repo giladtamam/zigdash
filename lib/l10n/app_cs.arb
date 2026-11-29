@@ -1827,5 +1827,5 @@
   "gateWarnMayClose": "Může bránu zastavit nebo zavřít",
   "gateWarnOpensStopsCloses": "Otevře, zastaví nebo zavře",
   "gateWarnMaybeOpen": "Brána možná otevřená: může ji zavřít",
-  "gateHoldSemantics": "Podržte 1 sekundu. {warning}"
+  "gateHoldSemantics": "Dlouhým stiskem stisknete. {warning}"
 }
