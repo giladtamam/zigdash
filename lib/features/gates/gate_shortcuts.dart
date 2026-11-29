@@ -54,7 +54,7 @@ GateShortcutVerdict gateShortcutVerdict(
   final opens =
       key != null &&
       (gate == null ? _isSwitchKey(key) : gate.switchesGate(key)) &&
-      (command == null || _isOn(command.values.single));
+      (command == null || _isOn(key, command.values.single));
   if (!opens) return GateShortcutVerdict.refuse;
   if (gate == null ||
       entry!.status != GateStatus.active ||
@@ -67,8 +67,9 @@ GateShortcutVerdict gateShortcutVerdict(
 bool _isSwitchKey(String key) =>
     key == 'state' || key.startsWith('state_') || key == 'trigger';
 
-/// ON as switchTo writes it: the expose's value_on (`ON`, or `true` for a
-/// controller's `trigger`), or `true` when it has none.
-bool _isOn(Object? value) =>
-    value == true ||
-    (value is String && (value.toUpperCase() == 'ON' || value == 'true'));
+/// ON as switchTo writes it: `trigger: true` on a controller; on a state
+/// key the expose's value_on (`ON`), or `true` when it has none.
+bool _isOn(String key, Object? value) {
+  if (key == 'trigger') return value == true;
+  return value == true || (value is String && value.toUpperCase() == 'ON');
+}

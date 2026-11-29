@@ -41,8 +41,10 @@ List<Z2mGroup>? parseBridgeGroups(String payload) {
     if (g is! Map || g['id'] is! int || g['friendly_name'] is! String) {
       return null;
     }
+    final raw = g['members'];
+    if (raw is! List) return null;
     final members = <String>{};
-    for (final m in (g['members'] as List?) ?? const []) {
+    for (final m in raw) {
       if (m is! Map || m['ieee_address'] is! String) return null;
       members.add(normalizeIeee(m['ieee_address'] as String));
     }
@@ -110,6 +112,14 @@ class GateMatcher {
     Map<String, String> byName,
     Set<String> byIeee,
   ) {
+    // 0. The gate's own name as the Engine last published it, in case
+    // bridge/devices is older than a rename.
+    for (final e in gates.gates) {
+      final name = e.gate?.name;
+      if (name != null && (entity == name || entity.startsWith('$name/'))) {
+        return true;
+      }
+    }
     // 1. The exact ID: a device.
     final exact = _deviceIeee(entity, byName, byIeee);
     if (exact != null) return gates.isGate(exact);

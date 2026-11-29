@@ -263,8 +263,10 @@ String normalizeIeee(String ieee) => ieee.toLowerCase();
 /// the Engine off there are no presses, and the retained copies are then
 /// the best the Home has.
 class HomeGates {
+  /// Entries are keyed by their own (normalised) ieee, whatever key the
+  /// caller used.
   HomeGates([Map<String, GateEntry>? entries, bool suspect = false])
-    : _entries = {...?entries},
+    : _entries = {for (final e in entries?.values ?? <GateEntry>[]) e.ieee: e},
       _suspect = suspect;
 
   final Map<String, GateEntry> _entries;

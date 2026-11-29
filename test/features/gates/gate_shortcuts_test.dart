@@ -157,4 +157,18 @@ void main() {
       GateShortcutVerdict.refuse,
     );
   });
+
+  test('a gate topic with an active entry presses on ON', () {
+    expect(
+      _v({'state': 'ON'}, _entry(), topic: true),
+      GateShortcutVerdict.pressExpectClosed,
+    );
+  });
+
+  test("only switchTo's own on values count", () {
+    final controller = _entry(kind: 'trigger');
+    expect(_v({'trigger': 'ON'}, controller), GateShortcutVerdict.refuse);
+    expect(_v({'trigger': 'true'}, controller), GateShortcutVerdict.refuse);
+    expect(_v({'state': 'true'}, _entry()), GateShortcutVerdict.refuse);
+  });
 }

@@ -168,6 +168,21 @@ void main() {
       expect(HomeGates.decode(g.encode()).isGate(_ieee), isFalse);
     });
 
+    test('the constructor keys entries by their own ieee', () {
+      final e = GateEntry.parse(_ieee, _gate())!;
+      expect(HomeGates({'0XWRONG': e}).isGate(_ieee), isTrue);
+    });
+
+    test('a later tombstone wins over a gate for the same ieee', () {
+      final g = HomeGates()
+        ..apply(GateTopics.gate(_ieee), _gate())
+        ..apply(
+          GateTopics.gate(_ieee),
+          jsonEncode({'v': 1, 'rev': 2, 'removed': true}),
+        );
+      expect(HomeGates.decode(g.encode()).isGate(_ieee), isFalse);
+    });
+
     test('ieees compare case-insensitively', () {
       final g = HomeGates()
         ..apply(GateTopics.gate(_ieee.toUpperCase()), _gate());
@@ -227,6 +242,37 @@ void main() {
     test('an unreadable payload, group or member is null (groups unknown)', () {
       expect(parseBridgeGroups('nope'), isNull);
       expect(parseBridgeGroups('{}'), isNull);
+      for (final members in [
+        null,
+        'x',
+        {'a': 1},
+      ]) {
+        expect(
+          parseBridgeGroups(
+            jsonEncode([
+              {'id': 1, 'friendly_name': 'G', 'members': members},
+            ]),
+          ),
+          isNull,
+          reason: '$members',
+        );
+      }
+      expect(
+        parseBridgeGroups(
+          jsonEncode([
+            {'id': 1, 'friendly_name': 'G'},
+          ]),
+        ),
+        isNull,
+      );
+      expect(
+        parseBridgeGroups(
+          jsonEncode([
+            {'id': 1, 'friendly_name': 'G', 'members': []},
+          ]),
+        ),
+        hasLength(1),
+      );
       expect(
         parseBridgeGroups(
           jsonEncode([
@@ -440,6 +486,12 @@ void main() {
         ).targetsGate('my z2m/Front/Gate/set'),
         isTrue,
       );
+    });
+
+    test("the Engine's gate name counts even if bridge/devices is stale", () {
+      final matcher = m(byName: {'Old name': _ieee, 'Lamp': lamp}, g: groups);
+      expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/set'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/l1/set'), isTrue);
     });
 
     test('a Home with no gates matches nothing', () {
