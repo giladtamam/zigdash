@@ -176,7 +176,10 @@ the gates to away phones with the same `onMqtt` handling rules have
    step-by-step (also for `kind: trigger`, garage controllers). "OPEN input"
    is offered only after a guided check with the gate closed and clear:
    press, and while it moves press again; if it stops or reverses, it is
-   step-by-step and stays so. The door sensor's closed value is learnt,
+   step-by-step and stays so. If it kept opening, one more press once it is
+   fully open: if it stays open, the input is OPEN; if it closes, it is
+   step-by-step (some boards ignore presses while opening, condominium
+   logic). Only that sequence marks an input OPEN. The door sensor's closed value is learnt,
    not assumed: after the check the installer waits until the gate is fully
    closed, then opens it and closes it again (the screen shows only
    "Waiting"); the value read with the gate fully closed, before and after
