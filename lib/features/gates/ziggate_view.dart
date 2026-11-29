@@ -377,11 +377,16 @@ class _GatePinScreenState extends State<GatePinScreen>
 
   Future<void> _check(String pin, int round) async {
     bool current() =>
-        mounted && !_done && round == _round && _pin.startsWith(pin);
+        mounted &&
+        !_done &&
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        round == _round &&
+        _pin.startsWith(pin);
     if (!current()) return;
     bool ok;
     try {
-      ok = await widget.check(pin);
+      // A check that never answers mustn't hold up the next one.
+      ok = await widget.check(pin).timeout(const Duration(seconds: 5));
     } catch (_) {
       ok = false; // a failed check counts as a wrong PIN, never blocks
     }
@@ -427,114 +432,121 @@ class _GatePinScreenState extends State<GatePinScreen>
       onTap: () => _digit(d),
       child: Text(d, style: theme.textTheme.headlineSmall),
     );
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l10n.gatePinTitle,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 28),
-                AnimatedBuilder(
-                  animation: _shake,
-                  builder: (context, child) => Transform.translate(
-                    offset: Offset(
-                      math.sin(_shake.value * math.pi * 6) *
-                          12 *
-                          (1 - _shake.value),
-                      0,
+    // Back (button or gesture) ends it like Cancel: a late match then
+    // pops nothing more.
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _done = true;
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.gatePinTitle,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
-                    child: child,
                   ),
-                  child: Semantics(
-                    label: l10n.gatePinDots(_pin.length),
-                    child: ExcludeSemantics(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < dots; i++)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              child: Container(
-                                width: 16,
-                                height: 16,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: i < _pin.length ? ink : null,
-                                  border: i < _pin.length
-                                      ? null
-                                      : Border.all(
-                                          color: roles.onStale,
-                                          width: 2,
-                                        ),
+                  const SizedBox(height: 28),
+                  AnimatedBuilder(
+                    animation: _shake,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(
+                        math.sin(_shake.value * math.pi * 6) *
+                            12 *
+                            (1 - _shake.value),
+                        0,
+                      ),
+                      child: child,
+                    ),
+                    child: Semantics(
+                      label: l10n.gatePinDots(_pin.length),
+                      child: ExcludeSemantics(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < dots; i++)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                child: Container(
+                                  width: 16,
+                                  height: 16,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: i < _pin.length ? ink : null,
+                                    border: i < _pin.length
+                                        ? null
+                                        : Border.all(
+                                            color: roles.onStale,
+                                            width: 2,
+                                          ),
+                                  ),
                                 ),
                               ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    height: 40,
+                    child: Center(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _wrong ? l10n.gatePinWrong : '',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: roles.onAttention,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Digits stay in phone order in Hebrew too.
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: SizedBox(
+                      width: 300,
+                      child: GridView.count(
+                        crossAxisCount: 3,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: 92 / 64,
+                        children: [
+                          for (final d in '123456789'.split('')) key(d),
+                          TextButton(
+                            onPressed: () {
+                              if (_done) return;
+                              _done = true;
+                              Navigator.of(context).pop(false);
+                            },
+                            style: TextButton.styleFrom(
+                              foregroundColor: roles.onStale,
                             ),
+                            child: Text(l10n.cancel),
+                          ),
+                          key('0'),
+                          IconButton(
+                            onPressed: _delete,
+                            tooltip: l10n.gatePinDelete,
+                            icon: const Icon(Icons.backspace_outlined),
+                          ),
                         ],
                       ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  height: 40,
-                  child: Center(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        _wrong ? l10n.gatePinWrong : '',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: roles.onAttention,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // Digits stay in phone order in Hebrew too.
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: SizedBox(
-                    width: 300,
-                    child: GridView.count(
-                      crossAxisCount: 3,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 92 / 64,
-                      children: [
-                        for (final d in '123456789'.split('')) key(d),
-                        TextButton(
-                          onPressed: () {
-                            if (_done) return;
-                            _done = true;
-                            Navigator.of(context).pop(false);
-                          },
-                          style: TextButton.styleFrom(
-                            foregroundColor: roles.onStale,
-                          ),
-                          child: Text(l10n.cancel),
-                        ),
-                        key('0'),
-                        IconButton(
-                          onPressed: _delete,
-                          tooltip: l10n.gatePinDelete,
-                          icon: const Icon(Icons.backspace_outlined),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

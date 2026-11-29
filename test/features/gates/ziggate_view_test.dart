@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -369,6 +371,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(results, [false]);
     expect(find.text('go'), findsOneWidget);
+  });
+
+  testWidgets('Back during a correct check closes only the PIN screen', (
+    tester,
+  ) async {
+    final results = <bool?>[];
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              results.add(
+                await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => GatePinScreen(
+                      check: (pin) => Future.delayed(
+                        const Duration(milliseconds: 100),
+                        () => pin == '2468',
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await _tapDigits(tester, '2468');
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(results, [null]);
+    expect(find.text('go'), findsOneWidget);
+  });
+
+  testWidgets('a check that never answers times out as wrong', (tester) async {
+    bool? result;
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => GatePinScreen(
+                    check: (pin) => pin == '1234'
+                        ? Completer<bool>().future
+                        : Future.value(pin == '12345'),
+                  ),
+                ),
+              );
+            },
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await _tapDigits(tester, '12345');
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
   });
 
   test('the real check runs through compute', () async {
