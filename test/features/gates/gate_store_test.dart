@@ -373,4 +373,69 @@ void main() {
       expect(done, isTrue, reason: 'never more than twice the cap');
     });
   });
+
+  test('an unchanged copy from the hub un-forgets the gate', () async {
+    const gone = '0x0000000000000009';
+    HomeGates cache() =>
+        HomeGates()..apply(GateTopics.gate(gone), jsonEncode(_gate));
+    final a = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: cache(),
+      messages: const Stream.empty(),
+      quiet: const Duration(milliseconds: 10),
+    );
+    await a.settled;
+    await a.forget(gone);
+    final bInput = StreamController<MqttRxMessage>();
+    final b = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: cache(), // B still holds it
+      messages: bInput.stream,
+      quiet: const Duration(milliseconds: 10),
+    );
+    // The hub sends it unchanged: apply() reports no change.
+    bInput.add(_msg(GateTopics.gate(gone), _gate));
+    await b.settled;
+    await b.saved;
+    expect(b.gates.isGate(gone), isTrue);
+    expect((await readHomeGates(prefs, 'c1')).isGate(gone), isTrue);
+    expect(prefs.getStringList(forgottenGatesKey('c1')) ?? [], isEmpty);
+    await a.dispose();
+    await b.dispose();
+  });
+
+  test('confirm during an open wait is saved on dispose', () async {
+    await prefs.setString(homeGatesKey('c1'), 'garbage');
+    final f = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: await readHomeGates(prefs, 'c1'),
+      messages: const Stream.empty(),
+    );
+    await f.confirm();
+    await f.dispose();
+    expect((await readHomeGates(prefs, 'c1')).suspect, isFalse);
+  });
+
+  test('a save that drops a forgotten gate tells listeners', () async {
+    const gone = '0x0000000000000009';
+    await prefs.setStringList(forgottenGatesKey('c1'), [gone]);
+    final f = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: HomeGates()..apply(GateTopics.gate(gone), jsonEncode(_gate)),
+      messages: const Stream.empty(),
+      quiet: const Duration(milliseconds: 10),
+    );
+    final events = <bool>[];
+    f.changes.listen((g) => events.add(g.isGate(gone)));
+    await f.settled;
+    await f.saved;
+    await Future<void>.delayed(Duration.zero);
+    expect(f.gates.isGate(gone), isFalse);
+    expect(events, contains(false));
+    await f.dispose();
+  });
 }

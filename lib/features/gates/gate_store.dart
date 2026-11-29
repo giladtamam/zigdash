@@ -132,15 +132,25 @@ class HomeGatesFollower {
   void _onMessage(MqttRxMessage m) {
     final raw = GateTopics.ieeeOf(m.topic);
     if (_disposed || raw == null) return;
-    if (m.payload.isNotEmpty) _seen.add(normalizeIeee(raw));
+    final ieee = normalizeIeee(raw);
     if (!_settled.isCompleted) {
       _quietTimer?.cancel();
       _quietTimer = Timer(_quiet, _settle);
     }
+    if (m.payload.isNotEmpty) {
+      // The hub has this one (a gate or a tombstone): it is no longer
+      // forgotten, changed or not.
+      _unforget(ieee);
+      if (_seen.add(ieee) && _settled.isCompleted) {
+        _emit(); // missingOnHub shrank
+      }
+    }
     if (!_gates.apply(m.topic, m.payload)) return;
-    // The hub sent this gate again: no longer forgotten.
-    _unforget(normalizeIeee(raw));
     _changed();
+  }
+
+  void _emit() {
+    if (!_changes.isClosed) _changes.add(_gates);
   }
 
   void _changed() {
@@ -149,19 +159,30 @@ class HomeGatesFollower {
     } else {
       _dirty = true;
     }
-    if (!_changes.isClosed) _changes.add(_gates);
+    _emit();
   }
 
-  /// Saves the view, without the forgotten gates, one write at a time; a
-  /// failed write leaves the older copy, which the next save replaces.
+  /// Saves the view, without the forgotten gates (except those the hub has
+  /// sent since this follower subscribed), one write at a time; a failed
+  /// write leaves the older copy, which the next save replaces.
+  ///
+  /// The forgotten list is read, changed and written without a lock, so
+  /// the app and the headless engine could overwrite each other's change
+  /// to it; both outcomes keep a gate a gate or a forgotten one gone, and
+  /// the hub's next copy settles it.
   Future<void> _save() {
     _dirty = false;
     return _saving = _saving.then((_) async {
       try {
         await _prefs.reload();
-        final forgotten = _readForgotten();
-        if (forgotten.isNotEmpty) forgotten.forEach(_gates.forget);
+        var dropped = false;
+        for (final ieee in _readForgotten()) {
+          if (_seen.contains(ieee) || _gates[ieee] == null) continue;
+          _gates.forget(ieee);
+          dropped = true;
+        }
         await _prefs.setString(_key, _gates.encode());
+        if (dropped) _emit();
       } catch (_) {}
     });
   }
@@ -185,7 +206,8 @@ class HomeGatesFollower {
 
   /// "Forget on this phone": drops [ieee] here and for every other follower
   /// of this Home (their next save leaves it out), until the hub sends it
-  /// again. Offer it only for gates in [missingOnHub].
+  /// again. Offer it only for gates in [missingOnHub]. A user action, so it
+  /// saves at once, even during an open wait.
   Future<void> forget(String ieee) {
     final key = normalizeIeee(ieee);
     _gates.forget(key);
@@ -197,7 +219,7 @@ class HomeGatesFollower {
       } catch (_) {}
     });
     final saved = _save();
-    if (!_changes.isClosed) _changes.add(_gates);
+    _emit();
     return saved;
   }
 
@@ -213,8 +235,10 @@ class HomeGatesFollower {
   Future<void> confirm() {
     if (_disposed || !_gates.suspect) return Future<void>.value();
     _gates.confirm();
-    if (!_changes.isClosed) _changes.add(_gates);
-    return _settled.isCompleted ? _save() : Future<void>.value();
+    _emit();
+    if (_settled.isCompleted) return _save();
+    _dirty = true;
+    return Future<void>.value();
   }
 
   /// Ends the follower; a tap still waiting on [settled] gets a suspect
