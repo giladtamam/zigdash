@@ -9,7 +9,7 @@ needs the Engine, no automatic retry.
 Since v2.4 the app is built first (owner's call) and ships together with
 the hub part; see §4. Nothing built.
 Why now: it is the hard prerequisite of the gate-opener install business
-(docs/growth/gate-opener-business.md, waiting list for January 2027) and of
+(docs/growth/gate-opener-business.md, waiting list live since 2026-11-27; first installs after the release and G0) and of
 the later building plan (docs/growth/gate-buildings-plan.md, gate B0).
 Market order: private houses first (owner's decision, 2026-11-29).
 
@@ -563,8 +563,9 @@ a downgraded Engine rewrites its state without `gates` within 30 s, and
 gate presses go off. With no Engine (external JS off) there is no gate
 mode.
 
-Together P2a–P3 are 24–32 evenings, about 7–9 weeks at 3–4 evenings a week:
-mid-February 2027. H0 must pass before the release. **No paid installs before the release
+Together P2a–P3 are 24–32 evenings, 6–11 weeks at 3–4 evenings a week plus
+one evening in three for ZigDash releases: mid-February to late March 2027
+(docs/design/ziggate-tasks.md). H0 must pass before the release. **No paid installs before the release
 and G0** (owner's decision, 2026-11-29; the business plan's hard rule), so the
 first installs follow the release. P4 is the
 release after; P5 rides the next iOS release; the CarPlay request goes out
