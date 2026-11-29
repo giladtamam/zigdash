@@ -88,18 +88,14 @@ class GateMatcher {
         }
       }
     }
-    // 3. `<device>/<endpoint>`.
+    // 3. `<device>/<endpoint>`. Every endpoint form of a gate's device is
+    // refused: Zigbee2MQTT takes endpoint names, numeric ids and `default`,
+    // and a payload key's `_<endpoint>` suffix overrides the topic's
+    // endpoint, so the topic alone can't tell which gang is switched.
     final slash = target.lastIndexOf('/');
     if (slash > 0) {
       final device = _deviceIeee(target.substring(0, slash), byName, byIeee);
-      if (device != null) {
-        final endpoint = target.substring(slash + 1);
-        final entry = gates[device];
-        if (gates.suspect || entry == null || !entry.isGate) {
-          return gates.isGate(device);
-        }
-        return entry.gate?.coversEndpoint(endpoint) ?? true;
-      }
+      if (device != null) return gates.isGate(device);
     }
     // Nobody knows this target: a renamed gate, or a group we can't see.
     return true;
@@ -122,26 +118,23 @@ class GateMatcher {
     final lower = normalizeIeee(id);
     if (byIeee.contains(lower)) return lower;
     // An ieee the lists don't know may still be a gate.
-    return RegExp(r'^0x[0-9a-f]{16}$').hasMatch(lower) ? lower : null;
+    return _ieeeForm.hasMatch(lower) ? lower : null;
   }
+
+  static final _ieeeForm = RegExp(r'^0x[0-9a-f]{16}$');
+
+  /// Zigbee2MQTT's own split: the shortest entity before a `/set` that ends
+  /// the topic or is followed by `/<attribute>`.
+  static final _setTopic = RegExp(r'^(.+?)/set(?:/.*)?$');
 
   /// The entity part of a `<base>/<entity>/set` or `<base>/<entity>/set/<attr>`
   /// topic, or null when [topic] isn't a set command under [base].
   String? _target(String topic) {
     final prefix = '$base/';
     if (!topic.startsWith(prefix)) return null;
-    final rest = topic.substring(prefix.length);
-    final String entity;
-    if (rest.endsWith('/set')) {
-      entity = rest.substring(0, rest.length - 4);
-    } else {
-      final i = rest.indexOf('/set/');
-      if (i < 0) return null;
-      entity = rest.substring(0, i);
-    }
-    if (entity.isEmpty || entity == 'bridge' || entity.startsWith('bridge/')) {
-      return null;
-    }
+    final entity = _setTopic.firstMatch(topic.substring(prefix.length))?[1];
+    // Zigbee2MQTT ignores every entity starting with `bridge`.
+    if (entity == null || entity.startsWith('bridge')) return null;
     return entity;
   }
 

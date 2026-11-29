@@ -128,6 +128,22 @@ void main() {
       expect(g.isGate('0x0000000000000001'), isFalse);
     });
 
+    test('a suspect cache stays suspect through encode and decode', () {
+      final g = HomeGates.decode(
+        jsonEncode([
+          {'no': 'ieee'},
+          jsonDecode(jsonEncode(GateEntry.parse(_ieee, _gate())!.toJson())),
+        ]),
+      );
+      expect(g.suspect, isTrue);
+      final again = HomeGates.decode(g.encode());
+      expect(again.suspect, isTrue);
+      expect(again.isGate('0x0000000000000009'), isTrue);
+      again.confirm();
+      expect(HomeGates.decode(again.encode()).suspect, isFalse);
+      expect(HomeGates.decode(again.encode()).isGate(_ieee), isTrue);
+    });
+
     test('an unknown status in the cache stays a gate', () {
       final g = HomeGates.decode(
         jsonEncode([
@@ -163,6 +179,30 @@ void main() {
     });
   });
 
+  group('parseBridgeGroups', () {
+    test('reads ids, names and lower-cased members', () {
+      final groups = parseBridgeGroups(
+        jsonEncode([
+          {
+            'id': 7,
+            'friendly_name': 'Outside',
+            'members': [
+              {'ieee_address': '0x00124B0012345678', 'endpoint': 1},
+            ],
+          },
+          {'id': 'x', 'friendly_name': 'Bad'},
+        ]),
+      )!;
+      expect(groups, hasLength(1));
+      expect(groups.single.memberIeees, {_ieee});
+    });
+
+    test('an unreadable payload is null (groups unknown)', () {
+      expect(parseBridgeGroups('nope'), isNull);
+      expect(parseBridgeGroups('{}'), isNull);
+    });
+  });
+
   group('GateMatcher', () {
     final gates = HomeGates()
       ..apply(GateTopics.gate(_ieee), _gate(name: 'Front/Gate'));
@@ -181,10 +221,10 @@ void main() {
       Map<String, String>? byName,
       List<Z2mGroup>? g,
       String base = 'zigbee2mqtt',
-      HomeGates? with_,
+      HomeGates? gatesIn,
     }) => GateMatcher(
       base: base,
-      gates: with_ ?? gates,
+      gates: gatesIn ?? gates,
       ieeeByName: byName,
       groups: g,
     );
@@ -244,15 +284,28 @@ void main() {
       expect(m().targetsGate('zigbee2mqtt/Front/Gate/set'), isTrue);
     });
 
-    test('an endpoint gate leaves the other endpoints alone', () {
+    test('every endpoint form of a gate device is refused', () {
       final raw = jsonDecode(_gate(name: 'Relay')) as Map<String, Object?>
-        ..['endpoint'] = 'l1';
+        ..['endpoint'] = 'l2';
       final g = HomeGates()..apply(GateTopics.gate(_ieee), jsonEncode(raw));
-      final matcher = m(byName: {'Relay': _ieee}, g: const [], with_: g);
-      expect(matcher.targetsGate('zigbee2mqtt/Relay/l1/set'), isTrue);
-      expect(matcher.targetsGate('zigbee2mqtt/Relay/l2/set'), isFalse);
-      // The device topic can carry state_l1: refused.
-      expect(matcher.targetsGate('zigbee2mqtt/Relay/set'), isTrue);
+      final matcher = m(byName: {'Relay': _ieee}, g: const [], gatesIn: g);
+      for (final t in [
+        'Relay/l1/set',
+        'Relay/l2/set',
+        'Relay/2/set',
+        'Relay/default/set',
+        'Relay/l1/set/state_l2',
+        'Relay/set',
+      ]) {
+        expect(matcher.targetsGate('zigbee2mqtt/$t'), isTrue, reason: t);
+      }
+    });
+
+    test('the first /set splits the topic, as Zigbee2MQTT does', () {
+      final matcher = m(byName: devices, g: groups);
+      expect(matcher.targetsGate('zigbee2mqtt/Lamp/set/set'), isFalse);
+      expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/set/x/set'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/bridgeX/set'), isFalse);
     });
 
     test('base topics with slashes, or a trailing slash, are normalised', () {
@@ -278,7 +331,7 @@ void main() {
       final matcher = m(
         byName: devices,
         g: groups,
-        with_: HomeGates.decode('garbage'),
+        gatesIn: HomeGates.decode('garbage'),
       );
       expect(matcher.targetsGate('zigbee2mqtt/Lamp/set'), isTrue);
     });

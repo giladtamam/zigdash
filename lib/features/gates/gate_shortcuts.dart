@@ -4,7 +4,8 @@
 /// command (Device Controls' `control` builds one with
 /// ShortcutCommander.switchTo or levelTo), so the verdict is decided from
 /// that command, not from the method that was called: for a gate, only
-/// "open" survives, and only as a hub-checked press.
+/// "open" on the gate's own switch survives, and only as a hub-checked
+/// press.
 library;
 
 import 'gate.dart';
@@ -25,36 +26,52 @@ enum GateShortcutVerdict {
   pressesOff,
 }
 
-/// The verdict for [command] (null = a plain toggle) on the device whose
-/// gate entry is [entry] (null = not a gate). [suspect] is the Home's cache
-/// state (HomeGates.suspect): every device may be a gate. [engineSupportsGates]
+/// The verdict for [command] on the device whose gate entry is [entry]
+/// (null = not a gate). A null [command] is a plain toggle of the device's
+/// first switch, whose key the caller passes as [toggleKey]
+/// (`profile.switches.first.property`). [suspect] is the Home's cache state
+/// (HomeGates.suspect): every device may be a gate. [engineSupportsGates]
 /// is the last capability verdict this phone saw (§4).
 GateShortcutVerdict gateShortcutVerdict(
   Map<String, Object?>? command,
   GateEntry? entry, {
+  required String? toggleKey,
   required bool engineSupportsGates,
   bool suspect = false,
 }) {
   if (!suspect && (entry == null || !entry.isGate)) {
     return GateShortcutVerdict.plainSwitch;
   }
-  if (!_opens(command)) return GateShortcutVerdict.refuse;
-  if (entry == null ||
-      entry.status != GateStatus.active ||
+  final gate = entry?.gate;
+  final key = command == null
+      ? (toggleKey ?? gate?.ownKey)
+      : (command.length == 1 ? command.keys.single : null);
+  // Another gang of a multi-gang relay whose gate is one endpoint, named by
+  // its own `state_<endpoint>` key (a plain `state` may reach the gate's).
+  if (!suspect &&
+      gate != null &&
+      gate.kind == GateKind.relay &&
+      gate.endpoint != null &&
+      key != null &&
+      key.startsWith('state_') &&
+      !gate.switchesGate(key)) {
+    return GateShortcutVerdict.plainSwitch;
+  }
+  final opens =
+      key != null &&
+      (gate == null || gate.switchesGate(key)) &&
+      (command == null || _isOn(command.values.single));
+  if (!opens) return GateShortcutVerdict.refuse;
+  if (gate == null ||
+      entry!.status != GateStatus.active ||
       !engineSupportsGates) {
     return GateShortcutVerdict.pressesOff;
   }
   return GateShortcutVerdict.pressExpectClosed;
 }
 
-/// A plain toggle, or a command whose only key is an on/off state
-/// (`state`, `state_<endpoint>`) set to ON (or `true`). Off, TOGGLE, levels, cover
-/// actions and anything else are not "open".
-bool _opens(Map<String, Object?>? command) {
-  if (command == null) return true;
-  if (command.length != 1) return false;
-  final MapEntry(:key, :value) = command.entries.single;
-  if (key != 'state' && !key.startsWith('state_')) return false;
-  // switchTo writes the expose's value_on, or `true` when it has none.
-  return value == true || (value is String && value.toUpperCase() == 'ON');
-}
+/// ON as switchTo writes it: the expose's value_on (`ON`, or `true` for a
+/// controller's `trigger`), or `true` when it has none.
+bool _isOn(Object? value) =>
+    value == true ||
+    (value is String && (value.toUpperCase() == 'ON' || value == 'true'));

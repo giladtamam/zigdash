@@ -96,10 +96,23 @@ class Gate {
   /// the relay as inching).
   final num pressSeconds;
 
-  /// The endpoint form is a gate only on its own endpoint; a gate with no
-  /// [endpoint] is the whole device.
-  bool coversEndpoint(String endpoint) =>
-      this.endpoint == null || this.endpoint == endpoint;
+  /// Whether a command key switches this gate: `trigger` on a controller;
+  /// on a relay, `state` when the gate is the whole device, else only
+  /// `state_<endpoint>` (the other gangs of a multi-gang relay stay plain
+  /// switches for shortcuts; topic matching still refuses the whole device,
+  /// gate_matcher.dart).
+  /// The key that switches this gate (a device with no switch list, such as
+  /// a controller, is toggled through it).
+  String get ownKey => kind == GateKind.trigger
+      ? 'trigger'
+      : (endpoint == null ? 'state' : 'state_$endpoint');
+
+  bool switchesGate(String key) {
+    if (kind == GateKind.trigger) return key == 'trigger';
+    final ep = endpoint;
+    if (ep == null) return key == 'state' || key.startsWith('state_');
+    return key == 'state_$ep';
+  }
 
   Map<String, Object?> toJson() => {
     'ieee': ieee,
@@ -229,13 +242,17 @@ String normalizeIeee(String ieee) => ieee.toLowerCase();
 /// while the broker reconnects.
 ///
 /// A cache that can't be read is [suspect]: every device may be a gate until
-/// [confirm] is called, which the wiring does once it has heard the Engine
+/// [confirm] is called. The wiring confirms once it has heard the Engine
 /// live (the Engine republishes every gate before its state on each 30 s
 /// tick, docs/design/gate-press.md §3.1, so a live state means the gates
-/// have just been sent).
+/// have just been sent), or, when the Engine is absent (no state at all),
+/// once the broker's retained `zigdash/gates/#` burst has arrived: with
+/// the Engine off there are no presses, and the retained copies are then
+/// the best the Home has.
 class HomeGates {
-  HomeGates([Map<String, GateEntry>? entries, this._suspect = false])
-    : _entries = {...?entries};
+  HomeGates([Map<String, GateEntry>? entries, bool suspect = false])
+    : _entries = {...?entries},
+      _suspect = suspect;
 
   final Map<String, GateEntry> _entries;
   bool _suspect;
@@ -271,21 +288,27 @@ class HomeGates {
   /// Drops [ieee] on this phone only ("Forget on this phone", §3.1).
   void forget(String ieee) => _entries.remove(normalizeIeee(ieee));
 
-  String encode() => jsonEncode([for (final e in _entries.values) e.toJson()]);
+  /// Keeps [suspect], so a cache that lost an entry stays distrusted.
+  String encode() => jsonEncode({
+    'suspect': _suspect,
+    'entries': [for (final e in _entries.values) e.toJson()],
+  });
 
   /// Null or empty [raw] is a Home with no gates yet. Anything unreadable,
-  /// or an entry that can't be read, makes the result [suspect].
+  /// an entry that can't be read, or a saved suspect flag makes the result
+  /// [suspect].
   static HomeGates decode(String? raw) {
     if (raw == null || raw.isEmpty) return HomeGates();
-    Object? list;
+    Object? json;
     try {
-      list = jsonDecode(raw);
+      json = jsonDecode(raw);
     } catch (_) {
-      list = null;
+      json = null;
     }
+    final list = json is Map ? json['entries'] : json;
     if (list is! List) return HomeGates(null, true);
     final entries = <String, GateEntry>{};
-    var suspect = false;
+    var suspect = json is Map && json['suspect'] != false;
     for (final item in list) {
       final e = GateEntry.fromJson(item);
       if (e == null) {
