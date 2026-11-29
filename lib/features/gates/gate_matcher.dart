@@ -126,18 +126,26 @@ class GateMatcher {
     // Every `/set` is a possible split: current Zigbee2MQTT takes the first
     // `/set` that ends the topic or is followed by `/`, versions before 1.38
     // took the first `/set` anywhere (`Gate/settings` switched `Gate`).
+    var command = false;
     for (
       var i = rest.indexOf('/set');
       i >= 0;
       i = rest.indexOf('/set', i + 1)
     ) {
       if (i == 0) continue;
+      command = true;
       final entity = rest.substring(0, i);
       // Zigbee2MQTT ignores every entity starting with `bridge`.
       if (entity.startsWith('bridge')) continue;
       if (_entityTargetsGate(entity, byName, byIeee)) return true;
     }
-    return false;
+    if (command) return false;
+    // A `/get` only reads. Anything else under the base is a device's own
+    // state topic: publishing there forges a state, and ZigDash's
+    // auto-close and alert flows act on states (a forged door contact
+    // could make an auto-close rule switch a gate). Scenes and tiles never
+    // need it.
+    return !(rest.endsWith('/get') || rest.contains('/get/'));
   }
 
   bool _entityTargetsGate(

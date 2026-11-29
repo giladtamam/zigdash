@@ -315,7 +315,10 @@ through the relay (topic added to `remoteCommandAllowed`). The Engine:
   an away phone (including an old app version) can reach a gate only through
   the press checks.
 - **Existing rules.** When a relay is marked, the app reads the retained
-  `zigdash/automations/rules/*` and lists any rule that targets it by ieee
+  `zigdash/automations/rules/*`, the Node-RED auto-close configs
+  (`zigdash/automation/autoclose/+/config`) and schedule configs
+  (`zigdash/automation/schedule/+/config`), and lists any rule whose target
+  passes the gate matcher, or that targets it by ieee
   or by `<base>/<name>/set`; marking waits until they are removed (the app
   offers to remove them). The rule picker hides gates.
 - `validateRule` (today a shape check, engine.js:167–176) refuses rules whose
@@ -654,6 +657,12 @@ two "G0"s, this plan's bench is H0.
   switch-to-mobile-data option.
 - **Old app versions on the home network** bypass the step-by-step check
   (§3.3 "What stays open"); handled at handover, not in code.
+
+- **Forged states on the home network.** Anyone with the broker login can
+  publish a fake device state (a door contact); the alert flows would
+  notify on it, and an auto-close rule could act on it, which is why
+  marking a gate clears rules that target it and why the app's matcher
+  refuses state topics from scenes and tiles in gate Homes.
 
 ## 8. Not in this plan
 

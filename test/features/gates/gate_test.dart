@@ -395,7 +395,12 @@ void main() {
       expect(matcher.targetsGate('zigbee2mqtt/Front/set'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/Lamp/set'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/Lamp/l2/set'), isFalse);
-      expect(matcher.targetsGate('zigbee2mqtt/Front/Gate'), isFalse);
+      // A state topic (no /set) is a forged state: refused.
+      expect(matcher.targetsGate('zigbee2mqtt/Front/Gate'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/Door sensor'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/Lamp/availability'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/Lamp/get'), isFalse);
+      expect(matcher.targetsGate('zigbee2mqtt/Lamp/get/state'), isFalse);
       expect(matcher.targetsGate('other/Front/Gate/set'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/bridgeX/Lamp/set'), isFalse);
     });
