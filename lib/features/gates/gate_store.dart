@@ -59,6 +59,13 @@ class HomeGatesFollower {
        _quiet = quiet,
        _cap = cap {
     _forgotten = _readForgotten();
+    // The instance may be stale (the other isolate writes too): re-read.
+    _saving = _saving.then((_) async {
+      try {
+        await _prefs.reload();
+        _forgotten = _readForgotten();
+      } catch (_) {}
+    });
     _arm();
     _sub = messages.listen(_onMessage);
   }
@@ -81,8 +88,7 @@ class HomeGatesFollower {
   // The forgotten list as last read, so a hub copy only touches prefs when
   // it un-forgets something.
   var _forgotten = <String>{};
-  // When [_forgotten] was last read; another follower may have changed it.
-  var _forgottenReadAt = DateTime.now();
+  final _reconciling = <String>{};
   // Whether the last wait ended by the quiet time (the whole burst seen),
   // not by the cap: only then can a gate be called missing on the hub.
   var _burstComplete = false;
@@ -159,14 +165,12 @@ class HomeGatesFollower {
       // The hub has this one (a gate or a tombstone): it is no longer
       // forgotten, changed or not.
       seenChanged = _seen.add(ieee);
-      // Another follower may have forgotten it since this one last looked.
-      if (seenChanged ||
-          DateTime.now().difference(_forgottenReadAt) >
-              const Duration(seconds: 30)) {
-        _forgotten = _readForgotten();
-        _forgottenReadAt = DateTime.now();
-      }
-      if (_forgotten.contains(ieee)) _unforget(ieee);
+      // Another follower (possibly in the other isolate) may have forgotten
+      // it since this one last looked: check, and if so un-forget it and
+      // write the cache back with it.
+      // Checked on every copy (a few a minute: the Engine republishes each
+      // gate every 30 s); checks still waiting are not queued twice.
+      if (_reconciling.add(ieee)) _reconcile(ieee);
     } else {
       // The broker cleared its copy: the hub no longer shows this one.
       seenChanged = _seen.remove(ieee);
@@ -206,7 +210,6 @@ class HomeGatesFollower {
         await _prefs.reload();
         var dropped = false;
         _forgotten = _readForgotten();
-        _forgottenReadAt = DateTime.now();
         // The hub has sent these since this follower subscribed: never
         // forgotten.
         final back = _forgotten.intersection(_seen);
@@ -230,14 +233,21 @@ class HomeGatesFollower {
     return {...?raw};
   }
 
-  void _unforget(String ieee) {
+  /// The hub has sent [ieee]: reload, and if it is on the forgotten list,
+  /// take it off and (once settled) write the cache back, so a follower
+  /// that starts offline reads it as a gate again.
+  void _reconcile(String ieee) {
     _saving = _saving.then((_) async {
+      _reconciling.remove(ieee);
       try {
         await _prefs.reload();
         _forgotten = _readForgotten();
-        _forgottenReadAt = DateTime.now();
-        if (_forgotten.remove(ieee)) {
-          await _prefs.setStringList(_forgottenKey, _forgotten.toList());
+        if (!_forgotten.remove(ieee)) return;
+        await _prefs.setStringList(_forgottenKey, _forgotten.toList());
+        if (_settled.isCompleted) {
+          await _prefs.setString(_key, _gates.encode());
+        } else {
+          _dirty = true;
         }
       } catch (_) {}
     });

@@ -540,4 +540,51 @@ void main() {
       expect(f.missingOnHub, isEmpty, reason: 'cap settle: burst incomplete');
     });
   });
+
+  test(
+    'unchanged hub copies alone restore a forgotten gate in the cache',
+    () async {
+      const x = '0x0000000000000009';
+      HomeGates cache() =>
+          HomeGates()..apply(GateTopics.gate(x), jsonEncode(_gate));
+      final bInput = StreamController<MqttRxMessage>();
+      final b = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: cache(),
+        messages: bInput.stream,
+        quiet: const Duration(milliseconds: 10),
+      );
+      bInput.add(_msg(GateTopics.gate(x), _gate));
+      await b.settled;
+      final a = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: cache(),
+        messages: const Stream.empty(),
+        quiet: const Duration(milliseconds: 10),
+      );
+      await a.settled;
+      await a.forget(x); // A never saw X from the hub
+      await a.dispose();
+      expect((await readHomeGates(prefs, 'c1')).isGate(x), isFalse);
+      // Only an unchanged copy of X arrives at B (apply reports no change).
+      bInput.add(_msg(GateTopics.gate(x), _gate));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await b.saved;
+      await b.dispose();
+      expect(prefs.getStringList(forgottenGatesKey('c1')) ?? [], isEmpty);
+      expect((await readHomeGates(prefs, 'c1')).isGate(x), isTrue);
+      // A follower starting offline from the cache sees a gate.
+      final c = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: await readHomeGates(prefs, 'c1'),
+        messages: const Stream.empty(),
+        quiet: const Duration(milliseconds: 10),
+      );
+      expect(c.gates.isGate(x), isTrue);
+      await c.dispose();
+    },
+  );
 }
