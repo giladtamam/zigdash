@@ -657,6 +657,35 @@ void main() {
     expect(port.marks, hasLength(1));
   });
 
+  testWidgets('a double tap on Press sends one press', (tester) async {
+    final port = _SlowPressPort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await tester.tap(find.text('Press'));
+    await tester.tap(find.text('Press'), warnIfMissed: false);
+    await tester.pump();
+    port.release.complete(true);
+    await tester.pumpAndSettle();
+    expect(port.pressCount, 1);
+  });
+
+  testWidgets('the OPEN check expired at the last save: says why', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await markOpenRun(tester);
+    await _tap(tester, 'No sensor');
+    port.markErrors.add(GateSetupError.checkExpired);
+    await _tap(tester, 'Done');
+    expect(find.text('Press twice'), findsOneWidget);
+    expect(
+      find.text('Too long since the presses: press twice again'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the sensor mark refused for a rule: blockers, back to step 4', (
     tester,
   ) async {
@@ -695,5 +724,16 @@ class _LatePinPort extends _FakePort {
   Future<GateSetupError?> setPin(String pin) async {
     pins.add(pin);
     return GateSetupError.pinExists;
+  }
+}
+
+/// A hub press that answers only when released.
+class _SlowPressPort extends _FakePort {
+  final release = Completer<bool>();
+
+  @override
+  Future<bool> press() {
+    pressCount++;
+    return release.future;
   }
 }

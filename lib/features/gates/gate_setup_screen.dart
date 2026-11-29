@@ -155,6 +155,8 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   var _pinExists = false;
   // The step to return to after the PIN or blockers screen.
   int? _resume;
+  // Why step 3 is shown again (the OPEN check expired at the last save).
+  String? _inputMessage;
   GateInput? _input;
 
   void _go(int step) => setState(() => _step = step);
@@ -281,8 +283,10 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         onBusy: _setBusy,
         markInput: _markInput,
         stillOpen: () => _openUnconfirmed,
+        message: _inputMessage,
         onRefused: (err) => _refused(err, 2),
         onDone: (input) {
+          _inputMessage = null;
           _input = input;
           _go(3);
         },
@@ -296,6 +300,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         onRefused: (err) {
           if (err == GateSetupError.checkExpired) {
             // OPEN needs the guided presses again.
+            _inputMessage = _errorText(err, context);
             _go(2);
           } else {
             _refused(err, 3);
@@ -709,6 +714,7 @@ class _TestStepState extends State<_TestStep> {
   String? _saveError;
 
   Future<void> _test() async {
+    if (_running) return;
     setState(() {
       _running = true;
       _outcome = null;
@@ -820,6 +826,7 @@ class _InputStep extends StatefulWidget {
     required this.onBusy,
     required this.markInput,
     required this.stillOpen,
+    this.message,
     required this.onRefused,
     required this.onDone,
   });
@@ -831,6 +838,9 @@ class _InputStep extends StatefulWidget {
 
   /// The Engine still stores OPEN though this check said step-by-step.
   final bool Function() stillOpen;
+
+  /// Why this step is shown again.
+  final String? message;
   final ValueChanged<GateSetupError> onRefused;
   final ValueChanged<GateInput> onDone;
 
@@ -845,7 +855,7 @@ class _InputStepState extends State<_InputStep> {
   // "Didn't move": the relay is a gate by now, so no direct test press;
   // check the wiring and press twice again.
   var _rewire = false;
-  String? _saveError;
+  late String? _saveError = widget.message;
   Timer? _tick;
   // Whether the last build drew a countdown.
   var _shownWaiting = false;
@@ -879,6 +889,8 @@ class _InputStepState extends State<_InputStep> {
   }
 
   Future<void> _press() async {
+    // One press per tap: a second would stop the gate and spoil the check.
+    if (_pressing) return;
     setState(() {
       _pressing = true;
       _notPressed = false;
