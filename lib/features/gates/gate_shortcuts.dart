@@ -31,15 +31,20 @@ enum GateShortcutVerdict {
 /// first switch, whose key the caller passes as [toggleKey]
 /// (`profile.switches.first.property`). [suspect] is the Home's cache state
 /// (HomeGates.suspect): every device may be a gate. [engineSupportsGates]
-/// is the last capability verdict this phone saw (§4).
+/// is the last capability verdict this phone saw (§4). [topicTargetsGate]
+/// is GateMatcher's answer for the topic the command goes to.
 GateShortcutVerdict gateShortcutVerdict(
   Map<String, Object?>? command,
   GateEntry? entry, {
   required String? toggleKey,
   required bool engineSupportsGates,
   bool suspect = false,
+  bool topicTargetsGate = false,
 }) {
-  if (!suspect && (entry == null || !entry.isGate)) {
+  // An own tile (3.8.7) publishes to a free topic: the caller asks
+  // GateMatcher.targetsGate and passes the answer here, so such a tile
+  // takes the gate path even without the device's entry.
+  if (!suspect && !topicTargetsGate && (entry == null || !entry.isGate)) {
     return GateShortcutVerdict.plainSwitch;
   }
   final gate = entry?.gate;

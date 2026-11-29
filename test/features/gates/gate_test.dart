@@ -130,25 +130,33 @@ void main() {
 
     test('a suspect cache stays suspect through encode and decode', () {
       final g = HomeGates.decode(
-        jsonEncode([
-          {'no': 'ieee'},
-          jsonDecode(jsonEncode(GateEntry.parse(_ieee, _gate())!.toJson())),
-        ]),
+        jsonEncode({
+          'suspect': false,
+          'entries': [
+            {'no': 'ieee'},
+            GateEntry.parse(_ieee, _gate())!.toJson(),
+          ],
+        }),
       );
       expect(g.suspect, isTrue);
       final again = HomeGates.decode(g.encode());
       expect(again.suspect, isTrue);
       expect(again.isGate('0x0000000000000009'), isTrue);
       again.confirm();
-      expect(HomeGates.decode(again.encode()).suspect, isFalse);
-      expect(HomeGates.decode(again.encode()).isGate(_ieee), isTrue);
+      final trusted = HomeGates.decode(again.encode());
+      expect(trusted.suspect, isFalse);
+      expect(trusted.isGate(_ieee), isTrue);
+      expect(trusted.isGate('0x0000000000000009'), isFalse);
     });
 
     test('an unknown status in the cache stays a gate', () {
       final g = HomeGates.decode(
-        jsonEncode([
-          {'ieee': _ieee, 'status': 'sideways', 'rev': 1},
-        ]),
+        jsonEncode({
+          'suspect': false,
+          'entries': [
+            {'ieee': _ieee, 'status': 'sideways', 'rev': 1},
+          ],
+        }),
       );
       expect(g.isGate(_ieee), isTrue);
       expect(g[_ieee]!.status, GateStatus.unknownVersion);
@@ -170,6 +178,26 @@ void main() {
     test('null and list JSON are gates with presses off', () {
       expect(GateEntry.parse(_ieee, 'null')!.isGate, isTrue);
       expect(GateEntry.parse(_ieee, '[]')!.isGate, isTrue);
+    });
+
+    test(
+      'an endpoint that is not an expose suffix makes the entry unreadable',
+      () {
+        for (final ep in ['1', 'default', '', 'L1', 7]) {
+          final raw = jsonDecode(_gate()) as Map<String, Object?>
+            ..['endpoint'] = ep;
+          final e = GateEntry.parse(_ieee, jsonEncode(raw))!;
+          expect(e.status, GateStatus.unknownVersion, reason: '$ep');
+          expect(e.isGate, isTrue);
+        }
+        final raw = jsonDecode(_gate()) as Map<String, Object?>
+          ..['endpoint'] = 'l2';
+        expect(GateEntry.parse(_ieee, jsonEncode(raw))!.gate!.endpoint, 'l2');
+      },
+    );
+
+    test('a bare-list cache is distrusted', () {
+      expect(HomeGates.decode('[]').suspect, isTrue);
     });
 
     test('pressSeconds is clamped to 0.5-3 s', () {
@@ -334,6 +362,39 @@ void main() {
         gatesIn: HomeGates.decode('garbage'),
       );
       expect(matcher.targetsGate('zigbee2mqtt/Lamp/set'), isTrue);
+    });
+
+    test(
+      'without the group list, a slashed group under a device is refused',
+      () {
+        expect(
+          m(byName: devices).targetsGate('zigbee2mqtt/Lamp/x/set'),
+          isTrue,
+        );
+      },
+    );
+
+    test('a non-gate group endpoint form is refused (deliberately)', () {
+      expect(
+        m(byName: devices, g: groups).targetsGate('zigbee2mqtt/Lights/l1/set'),
+        isTrue,
+      );
+    });
+
+    test('an empty base refuses everything in a Home with gates', () {
+      expect(
+        m(
+          base: '',
+          byName: devices,
+          g: groups,
+        ).targetsGate('zigbee2mqtt/Lamp/set'),
+        isTrue,
+      );
+    });
+
+    test('the ieee form wins over a device named like an ieee', () {
+      final matcher = m(byName: {_ieee: lamp, 'Front/Gate': _ieee}, g: groups);
+      expect(matcher.targetsGate('zigbee2mqtt/$_ieee/set'), isTrue);
     });
 
     test('a Home with no gates matches nothing', () {

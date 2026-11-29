@@ -153,4 +153,27 @@ void main() {
       expect(_v({'trigger': false}, entry), GateShortcutVerdict.refuse);
     });
   });
+
+  test('an own tile on a gate topic takes the gate path', () {
+    expect(
+      gateShortcutVerdict(
+        {'state': 'OFF'},
+        null,
+        toggleKey: null,
+        engineSupportsGates: true,
+        topicTargetsGate: true,
+      ),
+      GateShortcutVerdict.refuse,
+    );
+    expect(
+      gateShortcutVerdict(
+        {'state': 'ON'},
+        null,
+        toggleKey: null,
+        engineSupportsGates: true,
+        topicTargetsGate: true,
+      ),
+      GateShortcutVerdict.pressesOff,
+    );
+  });
 }

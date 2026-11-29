@@ -69,9 +69,11 @@ class GateMatcher {
   /// told (a list missing, a target nobody knows, a stale cache) and the
   /// Home has gates, the answer is true.
   bool targetsGate(String topic) {
+    if (gates.isEmpty) return false;
+    // No base topic known: any topic could be a gate's.
+    if (base.isEmpty) return true;
     final target = _target(topic);
     if (target == null) return false;
-    if (gates.isEmpty) return false;
 
     final byName = ieeeByName ?? _gateNames();
     final byIeee = {for (final i in byName.values) normalizeIeee(i)};
@@ -95,7 +97,8 @@ class GateMatcher {
     final slash = target.lastIndexOf('/');
     if (slash > 0) {
       final device = _deviceIeee(target.substring(0, slash), byName, byIeee);
-      if (device != null) return gates.isGate(device);
+      // Without the group list, `<device>/<x>` may be a group named so.
+      if (device != null) return gates.isGate(device) || groups == null;
     }
     // Nobody knows this target: a renamed gate, or a group we can't see.
     return true;
@@ -113,10 +116,11 @@ class GateMatcher {
     Map<String, String> byName,
     Set<String> byIeee,
   ) {
-    final named = byName[id];
-    if (named != null) return normalizeIeee(named);
+    // Zigbee2MQTT tries the ieee before the friendly name.
     final lower = normalizeIeee(id);
     if (byIeee.contains(lower)) return lower;
+    final named = byName[id];
+    if (named != null) return normalizeIeee(named);
     // An ieee the lists don't know may still be a gate.
     return _ieeeForm.hasMatch(lower) ? lower : null;
   }

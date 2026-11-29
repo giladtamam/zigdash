@@ -127,7 +127,9 @@ file is treated as no file, with a log line) and then
 publishes the retained read-only copy `zigdash/gates/<ieee>` = `{v: 1, rev,
 ieee, endpoint, name, input: "open" | "step", kind: "relay" | "trigger",
 sensor: {ieee, property, closedValue} | null, pressSeconds: 1, by, at}`, or
-`{v: 1, rev, removed: true}` for an unmarked gate (a tombstone, so a phone
+(`endpoint` is the expose suffix of the gate's switch, as in `state_l2`,
+never a numeric id or `default`; absent when the gate is the whole device),
+or `{v: 1, rev, removed: true}` for an unmarked gate (a tombstone, so a phone
 that was away during the unmark learns it). The file is the truth: the
 Engine never takes a gate from a retained message written by anyone else,
 and when a retained copy differs from the file in any field but `rev`

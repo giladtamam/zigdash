@@ -71,6 +71,8 @@ class GateSensor {
   }
 }
 
+final _endpointName = RegExp(r'^[a-z][a-z0-9_]*$');
+
 /// One gate as the Engine publishes it.
 class Gate {
   const Gate({
@@ -97,16 +99,16 @@ class Gate {
   final num pressSeconds;
 
   /// Whether a command key switches this gate: `trigger` on a controller;
-  /// on a relay, `state` when the gate is the whole device, else only
-  /// `state_<endpoint>` (the other gangs of a multi-gang relay stay plain
-  /// switches for shortcuts; topic matching still refuses the whole device,
-  /// gate_matcher.dart).
-  /// The key that switches this gate (a device with no switch list, such as
-  /// a controller, is toggled through it).
+  /// The key that switches this gate: `trigger` on a controller; on a relay
+  /// `state`, or `state_<endpoint>` when the gate is one gang. A plain toggle
+  /// of a device with no switch list (a controller) goes through it.
   String get ownKey => kind == GateKind.trigger
       ? 'trigger'
       : (endpoint == null ? 'state' : 'state_$endpoint');
 
+  /// Whether a command key may switch this gate. On a one-gang gate, only
+  /// another gang's own `state_<endpoint>` key is not the gate (topic
+  /// matching still refuses the whole device, gate_matcher.dart).
   bool switchesGate(String key) {
     if (kind == GateKind.trigger) return key == 'trigger';
     final ep = endpoint;
@@ -130,10 +132,24 @@ class Gate {
     final name = json['name'];
     if (name is! String || name.isEmpty) return null;
     final seconds = json['pressSeconds'];
+    // The endpoint is the expose suffix (`state_<endpoint>`, e.g. `l2`),
+    // never a numeric id or `default`, which Zigbee2MQTT resolves to some
+    // other gang; anything else makes the entry unreadable (presses off).
+    final rawEndpoint = json['endpoint'];
+    final String? endpoint;
+    if (rawEndpoint == null) {
+      endpoint = null;
+    } else if (rawEndpoint is String &&
+        _endpointName.hasMatch(rawEndpoint) &&
+        rawEndpoint != 'default') {
+      endpoint = rawEndpoint;
+    } else {
+      return null;
+    }
     return Gate(
       ieee: ieee,
       name: name,
-      endpoint: json['endpoint'] is String ? json['endpoint'] as String : null,
+      endpoint: endpoint,
       input: json['input'] == 'open' ? GateInput.open : GateInput.step,
       kind: json['kind'] == 'trigger' ? GateKind.trigger : GateKind.relay,
       sensor: GateSensor.fromJson(json['sensor']),
@@ -305,7 +321,8 @@ class HomeGates {
     } catch (_) {
       json = null;
     }
-    final list = json is Map ? json['entries'] : json;
+    // Only the map form is written; anything else is distrusted.
+    final list = json is Map ? json['entries'] : null;
     if (list is! List) return HomeGates(null, true);
     final entries = <String, GateEntry>{};
     var suspect = json is Map && json['suspect'] != false;
