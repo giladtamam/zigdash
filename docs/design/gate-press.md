@@ -176,7 +176,11 @@ the gates to away phones with the same `onMqtt` handling rules have
    step-by-step (also for `kind: trigger`, garage controllers). "OPEN input"
    is offered only after a guided check with the gate closed and clear:
    press, and while it moves press again; if it stops or reverses, it is
-   step-by-step and stays so. It runs **after** the layer-1 test press
+   step-by-step and stays so. The door sensor's closed value is learnt,
+   not assumed: after the check the installer closes the gate, and setup
+   finishes only when the sensor goes from open to closed
+   (`GateSensor.closedValue` is the value it reports then; some reeds are
+   inverted). It runs **after** the layer-1 test press
    (which comes first, with the input wire off), through the normal press
    path (the hub press with `expect: "any"`); the second press waits 4 s, so the 3 s gap doesn't drop it. Installs also note the board's terminal name
    (from the photo) in the lead log.
