@@ -159,7 +159,21 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   String? _inputMessage;
   GateInput? _input;
 
-  void _go(int step) => setState(() => _step = step);
+  void _go(int step) => setState(
+    // Once the relay is a gate, never the direct test press again (§3.2
+    // layer 1), whatever route asks for it.
+    () => _step = _marked && step == 1 ? 2 : step,
+  );
+
+  /// [fn] only while step [step] is the one shown: a late answer from a
+  /// step that has been left (a double tap) moves nothing.
+  VoidCallback _from(int step, VoidCallback fn) => () {
+    if (mounted && _step == step) fn();
+  };
+
+  ValueChanged<T> _fromV<T>(int step, ValueChanged<T> fn) => (v) {
+    if (mounted && _step == step) fn(v);
+  };
 
   void _setBusy(bool busy) {
     if (mounted && busy != _busy) setState(() => _busy = busy);
@@ -251,31 +265,31 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       -1 => _BlockersStep(
         port: port,
         engineBlocked: _engineBlocked,
-        onClear: () {
+        onClear: _from(-1, () {
           _engineBlocked = false;
           // Back to the step the Engine refused, unless the PIN is still
           // to be chosen.
           _resumeOr(0);
-        },
+        }),
       ),
       0 => _PinStep(
         port: port,
         existing: _pinKnown,
         message: _pinMessage,
         onBusy: _setBusy,
-        onDone: (pin) {
+        onDone: _fromV(0, (String pin) {
           _pin = pin;
           _pinMessage = null;
           _resumeOr(1);
-        },
+        }),
       ),
       1 => _TestStep(
         port: port,
         pressSeconds: widget.pressSeconds,
         onBusy: _setBusy,
         markStep: _markStep,
-        onRefused: (err) => _refused(err, 1),
-        onDone: () => _go(2),
+        onRefused: _fromV(1, (GateSetupError err) => _refused(err, 1)),
+        onDone: _from(1, () => _go(2)),
       ),
       2 => _InputStep(
         port: port,
@@ -284,12 +298,12 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         markInput: _markInput,
         stillOpen: () => _openUnconfirmed,
         message: _inputMessage,
-        onRefused: (err) => _refused(err, 2),
-        onDone: (input) {
+        onRefused: _fromV(2, (GateSetupError err) => _refused(err, 2)),
+        onDone: _fromV(2, (GateInput input) {
           _inputMessage = null;
           _input = input;
           _go(3);
-        },
+        }),
       ),
       _ => _SensorStep(
         port: port,
@@ -297,7 +311,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         onBusy: _setBusy,
         onSave: (sensor) =>
             port.mark(input: _input!, sensor: sensor, pin: _pin!),
-        onRefused: (err) {
+        onRefused: _fromV(3, (GateSetupError err) {
           if (err == GateSetupError.checkExpired) {
             // OPEN needs the guided presses again.
             _inputMessage = _errorText(err, context);
@@ -305,8 +319,11 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
           } else {
             _refused(err, 3);
           }
-        },
-        onSaved: () => Navigator.of(context).pop(GateSetupResult.saved),
+        }),
+        onSaved: _from(
+          3,
+          () => Navigator.of(context).pop(GateSetupResult.saved),
+        ),
       ),
     };
     return PopScope(
@@ -503,8 +520,11 @@ class _BlockersStepState extends State<_BlockersStep> {
   }
 
   var _checkedOnce = false;
+  var _checking = false;
 
   Future<void> _check() async {
+    if (_checking) return;
+    _checking = true;
     setState(() {
       _blockers = null;
       _noAnswer = false;
@@ -514,6 +534,7 @@ class _BlockersStepState extends State<_BlockersStep> {
       found = await widget.port.blockers();
     } catch (_) {}
     if (!mounted) return;
+    _checking = false;
     final firstAfterRefusal = widget.engineBlocked && !_checkedOnce;
     _checkedOnce = true;
     if (found != null && found.isEmpty && !firstAfterRefusal) {
@@ -609,6 +630,7 @@ class _PinStepState extends State<_PinStep> {
   }
 
   Future<void> _submit() async {
+    if (_checking) return;
     final pin = _first.text;
     if (!widget.existing) {
       widget.onDone(pin);

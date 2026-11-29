@@ -686,6 +686,57 @@ void main() {
     );
   });
 
+  testWidgets('double Next after a refused OPEN mark never reaches the test', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    var tests = 0;
+    final real = port.test;
+    port.test = () {
+      tests++;
+      return real();
+    };
+    await _open(tester, port);
+    await _throughTest(tester);
+    expect(tests, 1);
+    await _pressTwice(tester);
+    await _tap(tester, 'Kept opening');
+    await _wait(tester, 10);
+    await _tap(tester, "It's fully open: Press");
+    await _tap(tester, 'Stayed open');
+    port.markErrors.add(GateSetupError.wrongPin);
+    await _tap(tester, 'Next');
+    await tester.enterText(find.byType(TextField), '2468');
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Next'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Press twice'), findsOneWidget);
+    expect(find.text('Wire is off: Test'), findsNothing);
+    expect(tests, 1);
+  });
+
+  testWidgets('double Check again after a refusal never reaches the test', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await _pressTwice(tester);
+    await _tap(tester, 'Kept opening');
+    await _wait(tester, 10);
+    await _tap(tester, "It's fully open: Press");
+    await _tap(tester, 'Stayed open');
+    port.markErrors.add(GateSetupError.blocked);
+    await _tap(tester, 'Next');
+    expect(find.text('Before you start'), findsOneWidget);
+    await tester.tap(find.text('Check again'));
+    await tester.tap(find.text('Check again'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Press twice'), findsOneWidget);
+    expect(find.text('Wire is off: Test'), findsNothing);
+  });
+
   testWidgets('the sensor mark refused for a rule: blockers, back to step 4', (
     tester,
   ) async {
