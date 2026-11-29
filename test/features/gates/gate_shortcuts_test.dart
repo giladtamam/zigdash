@@ -31,13 +31,15 @@ GateShortcutVerdict _v(
   GateEntry? entry, {
   bool engine = true,
   bool suspect = false,
+  bool topic = false,
   String? toggleKey = 'state',
 }) => gateShortcutVerdict(
   command,
   entry,
   toggleKey: toggleKey,
-  engineSupportsGates: engine,
   suspect: suspect,
+  topicTargetsGate: topic,
+  engineSupportsGates: engine,
 );
 
 void main() {
@@ -104,32 +106,22 @@ void main() {
     expect(_v(null, null, suspect: true), GateShortcutVerdict.pressesOff);
   });
 
-  group('a gate on one gang of a 2-gang relay', () {
+  group('a gate on one gang of a 2-gang relay is a gate on every gang', () {
     final entry = _entry(endpoint: 'l2');
 
-    test('the other gang stays a plain switch', () {
+    test('ON on any gang presses, OFF on any gang is refused', () {
+      for (final k in ['state_l1', 'state_l2', 'state', 'state_default']) {
+        expect(
+          _v({k: 'ON'}, entry),
+          GateShortcutVerdict.pressExpectClosed,
+          reason: k,
+        );
+        expect(_v({k: 'OFF'}, entry), GateShortcutVerdict.refuse, reason: k);
+      }
       expect(
         _v(null, entry, toggleKey: 'state_l1'),
-        GateShortcutVerdict.plainSwitch,
-      );
-      expect(_v({'state_l1': 'ON'}, entry), GateShortcutVerdict.plainSwitch);
-      expect(_v({'state_l1': 'OFF'}, entry), GateShortcutVerdict.plainSwitch);
-    });
-
-    test("the gate's gang presses on ON and refuses OFF", () {
-      expect(
-        _v(null, entry, toggleKey: 'state_l2'),
         GateShortcutVerdict.pressExpectClosed,
       );
-      expect(
-        _v({'state_l2': 'ON'}, entry),
-        GateShortcutVerdict.pressExpectClosed,
-      );
-      expect(_v({'state_l2': 'OFF'}, entry), GateShortcutVerdict.refuse);
-    });
-
-    test('a plain state on the device is refused', () {
-      expect(_v({'state': 'ON'}, entry), GateShortcutVerdict.refuse);
     });
   });
 
@@ -155,25 +147,14 @@ void main() {
   });
 
   test('an own tile on a gate topic takes the gate path', () {
+    expect(_v({'state': 'OFF'}, null, topic: true), GateShortcutVerdict.refuse);
     expect(
-      gateShortcutVerdict(
-        {'state': 'OFF'},
-        null,
-        toggleKey: null,
-        engineSupportsGates: true,
-        topicTargetsGate: true,
-      ),
-      GateShortcutVerdict.refuse,
+      _v({'state': 'ON'}, null, topic: true),
+      GateShortcutVerdict.pressesOff,
     );
     expect(
-      gateShortcutVerdict(
-        {'state': 'ON'},
-        null,
-        toggleKey: null,
-        engineSupportsGates: true,
-        topicTargetsGate: true,
-      ),
-      GateShortcutVerdict.pressesOff,
+      _v({'brightness': 9}, null, topic: true),
+      GateShortcutVerdict.refuse,
     );
   });
 }

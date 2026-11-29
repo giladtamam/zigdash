@@ -218,16 +218,37 @@ void main() {
               {'ieee_address': '0x00124B0012345678', 'endpoint': 1},
             ],
           },
-          {'id': 'x', 'friendly_name': 'Bad'},
         ]),
       )!;
       expect(groups, hasLength(1));
       expect(groups.single.memberIeees, {_ieee});
     });
 
-    test('an unreadable payload is null (groups unknown)', () {
+    test('an unreadable payload, group or member is null (groups unknown)', () {
       expect(parseBridgeGroups('nope'), isNull);
       expect(parseBridgeGroups('{}'), isNull);
+      expect(
+        parseBridgeGroups(
+          jsonEncode([
+            {'id': 'x'},
+          ]),
+        ),
+        isNull,
+      );
+      expect(
+        parseBridgeGroups(
+          jsonEncode([
+            {
+              'id': 1,
+              'friendly_name': 'G',
+              'members': [
+                {'ieee': 1},
+              ],
+            },
+          ]),
+        ),
+        isNull,
+      );
     });
   });
 
@@ -395,6 +416,30 @@ void main() {
     test('the ieee form wins over a device named like an ieee', () {
       final matcher = m(byName: {_ieee: lamp, 'Front/Gate': _ieee}, g: groups);
       expect(matcher.targetsGate('zigbee2mqtt/$_ieee/set'), isTrue);
+    });
+
+    test('pre-1.38 Zigbee2MQTT splits at the first /set anywhere', () {
+      final matcher = m(byName: devices, g: groups);
+      for (final t in [
+        'Front/Gate/settings',
+        'Front/Gate/setfoo',
+        'Front/Gate/set_x',
+        'Front/Gate/l2/settings',
+      ]) {
+        expect(matcher.targetsGate('zigbee2mqtt/$t'), isTrue, reason: t);
+      }
+      expect(matcher.targetsGate('zigbee2mqtt/Lamp/get'), isFalse);
+    });
+
+    test('a base with spaces is kept as is', () {
+      expect(
+        m(
+          base: 'my z2m',
+          byName: devices,
+          g: groups,
+        ).targetsGate('my z2m/Front/Gate/set'),
+        isTrue,
+      );
     });
 
     test('a Home with no gates matches nothing', () {

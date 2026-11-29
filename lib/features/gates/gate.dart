@@ -98,22 +98,19 @@ class Gate {
   /// the relay as inching).
   final num pressSeconds;
 
-  /// Whether a command key switches this gate: `trigger` on a controller;
-  /// The key that switches this gate: `trigger` on a controller; on a relay
-  /// `state`, or `state_<endpoint>` when the gate is one gang. A plain toggle
+  /// The key that switches this gate: `trigger` on a controller, else
+  /// `state`, or `state_<endpoint>` when the relay has gangs. A plain toggle
   /// of a device with no switch list (a controller) goes through it.
   String get ownKey => kind == GateKind.trigger
       ? 'trigger'
       : (endpoint == null ? 'state' : 'state_$endpoint');
 
-  /// Whether a command key may switch this gate. On a one-gang gate, only
-  /// another gang's own `state_<endpoint>` key is not the gate (topic
-  /// matching still refuses the whole device, gate_matcher.dart).
+  /// Whether a command key switches this gate. A device with a gate is a
+  /// gate on every gang (one gate per device, docs/design/gate-press.md
+  /// §3.1): any state key counts on a relay, only `trigger` on a controller.
   bool switchesGate(String key) {
     if (kind == GateKind.trigger) return key == 'trigger';
-    final ep = endpoint;
-    if (ep == null) return key == 'state' || key.startsWith('state_');
-    return key == 'state_$ep';
+    return key == 'state' || key.startsWith('state_');
   }
 
   Map<String, Object?> toJson() => {

@@ -1,11 +1,11 @@
 /// What a native surface (Quick Settings tile, widget, Device Controls, NFC
-/// tag, home-screen shortcut) may do to a gate (docs/design/gate-press.md
-/// §3.5). Every surface ends in ShortcutEngine.toggle with an optional
-/// command (Device Controls' `control` builds one with
-/// ShortcutCommander.switchTo or levelTo), so the verdict is decided from
-/// that command, not from the method that was called: for a gate, only
-/// "open" on the gate's own switch survives, and only as a hub-checked
-/// press.
+/// tag, home-screen shortcut) or an own tile may do to a gate
+/// (docs/design/gate-press.md §3.5). Every surface ends in
+/// ShortcutEngine.toggle with an optional command (Device Controls'
+/// `control` builds one with ShortcutCommander.switchTo or levelTo), so the
+/// verdict is decided from that command, not from the method that was
+/// called: for a gate, only "open" survives, and only as a hub-checked
+/// press. A device with a gate is a gate on every gang.
 library;
 
 import 'gate.dart';
@@ -29,42 +29,31 @@ enum GateShortcutVerdict {
 /// The verdict for [command] on the device whose gate entry is [entry]
 /// (null = not a gate). A null [command] is a plain toggle of the device's
 /// first switch, whose key the caller passes as [toggleKey]
-/// (`profile.switches.first.property`). [suspect] is the Home's cache state
-/// (HomeGates.suspect): every device may be a gate. [engineSupportsGates]
-/// is the last capability verdict this phone saw (§4). [topicTargetsGate]
-/// is GateMatcher's answer for the topic the command goes to.
+/// (`profile.switches.first.property`; null when it has none). [suspect]
+/// is the Home's cache state (HomeGates.suspect): every device may be a
+/// gate. [topicTargetsGate] is GateMatcher's answer for the topic the
+/// command goes to (an own tile, 3.8.7, publishes to a free topic).
+/// [engineSupportsGates] is the last capability verdict this phone saw
+/// (§4). All are required, so no caller can skip one.
 GateShortcutVerdict gateShortcutVerdict(
   Map<String, Object?>? command,
   GateEntry? entry, {
   required String? toggleKey,
+  required bool suspect,
+  required bool topicTargetsGate,
   required bool engineSupportsGates,
-  bool suspect = false,
-  bool topicTargetsGate = false,
 }) {
-  // An own tile (3.8.7) publishes to a free topic: the caller asks
-  // GateMatcher.targetsGate and passes the answer here, so such a tile
-  // takes the gate path even without the device's entry.
-  if (!suspect && !topicTargetsGate && (entry == null || !entry.isGate)) {
+  final isGate = entry?.isGate ?? false;
+  if (!suspect && !topicTargetsGate && !isGate) {
     return GateShortcutVerdict.plainSwitch;
   }
-  final gate = entry?.gate;
+  final gate = isGate ? entry!.gate : null;
   final key = command == null
       ? (toggleKey ?? gate?.ownKey)
       : (command.length == 1 ? command.keys.single : null);
-  // Another gang of a multi-gang relay whose gate is one endpoint, named by
-  // its own `state_<endpoint>` key (a plain `state` may reach the gate's).
-  if (!suspect &&
-      gate != null &&
-      gate.kind == GateKind.relay &&
-      gate.endpoint != null &&
-      key != null &&
-      key.startsWith('state_') &&
-      !gate.switchesGate(key)) {
-    return GateShortcutVerdict.plainSwitch;
-  }
   final opens =
       key != null &&
-      (gate == null || gate.switchesGate(key)) &&
+      (gate == null ? _isSwitchKey(key) : gate.switchesGate(key)) &&
       (command == null || _isOn(command.values.single));
   if (!opens) return GateShortcutVerdict.refuse;
   if (gate == null ||
@@ -74,6 +63,9 @@ GateShortcutVerdict gateShortcutVerdict(
   }
   return GateShortcutVerdict.pressExpectClosed;
 }
+
+bool _isSwitchKey(String key) =>
+    key == 'state' || key.startsWith('state_') || key == 'trigger';
 
 /// ON as switchTo writes it: the expose's value_on (`ON`, or `true` for a
 /// controller's `trigger`), or `true` when it has none.

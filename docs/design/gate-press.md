@@ -128,7 +128,10 @@ publishes the retained read-only copy `zigdash/gates/<ieee>` = `{v: 1, rev,
 ieee, endpoint, name, input: "open" | "step", kind: "relay" | "trigger",
 sensor: {ieee, property, closedValue} | null, pressSeconds: 1, by, at}`, or
 (`endpoint` is the expose suffix of the gate's switch, as in `state_l2`,
-never a numeric id or `default`; absent when the gate is the whole device),
+never a numeric id or `default`; absent when the gate is the whole device;
+**one gate per device**: a device with a gate is a gate on every gang, its
+other gangs lose shortcuts and scenes, and the Engine refuses a `/mark` for
+a second endpoint of the same device),
 or `{v: 1, rev, removed: true}` for an unmarked gate (a tombstone, so a phone
 that was away during the unmark learns it). The file is the truth: the
 Engine never takes a gate from a retained message written by anyone else,
