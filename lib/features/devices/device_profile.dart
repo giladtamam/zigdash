@@ -69,27 +69,23 @@ class DeviceFeature {
   bool get normal => category == null;
 
   Map<String, Object?> toJson() => {
-    'type': type,
-    'property': property,
-    if (name != null && name != property) 'name': name,
-    'access': access,
-    if (category != null) 'category': category,
-    if (parent != null) 'parent': parent,
-    if (endpoint != null) 'endpoint': endpoint,
-    if (unit != null) 'unit': unit,
-    if (valueOn != null) 'value_on': valueOn,
-    if (valueOff != null) 'value_off': valueOff,
-    if (valueToggle != null) 'value_toggle': valueToggle,
-    if (min != null) 'value_min': min,
-    if (max != null) 'value_max': max,
-    if (values != null) 'values': values,
-  };
+        'type': type,
+        'property': property,
+        if (name != null && name != property) 'name': name,
+        'access': access,
+        if (category != null) 'category': category,
+        if (parent != null) 'parent': parent,
+        if (endpoint != null) 'endpoint': endpoint,
+        if (unit != null) 'unit': unit,
+        if (valueOn != null) 'value_on': valueOn,
+        if (valueOff != null) 'value_off': valueOff,
+        if (valueToggle != null) 'value_toggle': valueToggle,
+        if (min != null) 'value_min': min,
+        if (max != null) 'value_max': max,
+        if (values != null) 'values': values,
+      };
 
-  static DeviceFeature? fromJson(
-    Object? json, {
-    String? parent,
-    String? endpoint,
-  }) {
+  static DeviceFeature? fromJson(Object? json, {String? parent, String? endpoint}) {
     if (json is! Map) return null;
     final property = json['property'];
     if (property is! String || property.isEmpty) return null;
@@ -135,15 +131,15 @@ class DeviceProfile {
   /// The on/off features of a light or switch, one per endpoint, in expose
   /// order. Only settable ones: a read-only state is not a control.
   List<DeviceFeature> get switches => [
-    for (final f in features)
-      if (f.type == 'binary' &&
-          f.name == 'state' &&
-          f.settable &&
-          (f.parent == 'light' ||
-              f.parent == 'switch' ||
-              (f.parent == null && f.normal)))
-        f,
-  ];
+        for (final f in features)
+          if (f.type == 'binary' &&
+              f.name == 'state' &&
+              f.settable &&
+              (f.parent == 'light' ||
+                  f.parent == 'switch' ||
+                  (f.parent == null && f.normal)))
+            f,
+      ];
 
   /// The light's brightness feature, if it can be set.
   DeviceFeature? get brightness => _settable('brightness', 'light');
@@ -152,14 +148,12 @@ class DeviceProfile {
 
   /// The primary sensor property: leak/smoke/gas, contact or occupancy.
   DeviceFeature? get alarm => switch (deviceClass) {
-    DeviceClass.leakSmoke => _firstBinary(const ['water_leak', 'smoke', 'gas']),
-    DeviceClass.contact => _firstBinary(const [
-      'contact',
-      'garage_door_contact',
-    ]),
-    DeviceClass.motion => _firstBinary(const ['occupancy', 'presence']),
-    _ => null,
-  };
+        DeviceClass.leakSmoke =>
+          _firstBinary(const ['water_leak', 'smoke', 'gas']),
+        DeviceClass.contact => _firstBinary(const ['contact']),
+        DeviceClass.motion => _firstBinary(const ['occupancy', 'presence']),
+        _ => null,
+      };
 
   /// Readable numeric values worth a line on the tile, primary first.
   List<DeviceFeature> get readings {
@@ -211,17 +205,21 @@ class DeviceProfile {
   /// with an on/off switch, or a controller with a trigger.
   bool get canBeGate => switches.isNotEmpty || gateTrigger != null;
 
-  /// Readable door contacts a gate can use as its sensor (a contact sensor,
-  /// or a controller's own reed), closed when true.
+  /// Readable door contacts a gate can use as its sensor: a contact
+  /// sensor's `contact`, or a controller's own reed (`garage_door_contact`).
+  /// Usually true = closed, but not on every model (some controllers are
+  /// inverted), so a gate stores the closed value it was set up with
+  /// (GateSensor.closedValue). This doesn't change the device's class.
   List<DeviceFeature> get doorContacts => [
-    for (final f in features)
-      if (f.type == 'binary' &&
-          f.parent == null &&
-          f.readable &&
-          f.normal &&
-          (f.property == 'contact' || f.property == 'garage_door_contact'))
-        f,
-  ];
+        for (final f in features)
+          if (f.type == 'binary' &&
+              f.parent == null &&
+              f.readable &&
+              f.normal &&
+              (f.property == 'contact' ||
+                  f.property == 'garage_door_contact'))
+            f,
+      ];
 
   DeviceFeature? get battery {
     final f = feature('battery');
@@ -254,16 +252,13 @@ class DeviceProfile {
   }
 
   Map<String, Object?> toJson() => {
-    'class': deviceClass.name,
-    'features': [for (final f in features) f.toJson()],
-  };
+        'class': deviceClass.name,
+        'features': [for (final f in features) f.toJson()],
+      };
 
   static DeviceProfile fromJson(Object? json) {
     if (json is! Map) {
-      return const DeviceProfile(
-        deviceClass: DeviceClass.generic,
-        features: [],
-      );
+      return const DeviceProfile(deviceClass: DeviceClass.generic, features: []);
     }
     final name = json['class'];
     final raw = json['features'];
@@ -316,47 +311,38 @@ List<DeviceFeature> flattenExposes(List<Object?> exposes) {
 DeviceProfile classifyExposes(List<Object?> exposes) {
   final features = flattenExposes(exposes);
   bool hasParent(String p) => features.any((f) => f.parent == p && f.normal);
-  bool topBinary(Set<String> props) => features.any(
-    (f) =>
-        f.parent == null &&
-        f.normal &&
-        f.type == 'binary' &&
-        props.contains(f.property),
-  );
-  bool topNumeric(Set<String> props) => features.any(
-    (f) =>
-        f.parent == null &&
-        f.normal &&
-        f.type == 'numeric' &&
-        props.contains(f.property),
-  );
+  bool topBinary(Set<String> props) => features.any((f) =>
+      f.parent == null &&
+      f.normal &&
+      f.type == 'binary' &&
+      props.contains(f.property));
+  bool topNumeric(Set<String> props) => features.any((f) =>
+      f.parent == null &&
+      f.normal &&
+      f.type == 'numeric' &&
+      props.contains(f.property));
 
   final DeviceClass deviceClass;
   if (hasParent('light')) {
-    deviceClass =
-        features.any(
-          (f) =>
-              f.parent == 'light' &&
-              f.type == 'composite' &&
-              (f.name == 'color_xy' || f.name == 'color_hs'),
-        )
+    deviceClass = features.any((f) =>
+            f.parent == 'light' &&
+            f.type == 'composite' &&
+            (f.name == 'color_xy' || f.name == 'color_hs'))
         ? DeviceClass.colorLight
         : DeviceClass.light;
   } else if (hasParent('cover')) {
     deviceClass = DeviceClass.cover;
   } else if (hasParent('switch') ||
-      features.any(
-        (f) =>
-            f.parent == null &&
-            f.normal &&
-            f.type == 'binary' &&
-            f.property == 'state' &&
-            f.settable,
-      )) {
+      features.any((f) =>
+          f.parent == null &&
+          f.normal &&
+          f.type == 'binary' &&
+          f.property == 'state' &&
+          f.settable)) {
     deviceClass = DeviceClass.switchPlug;
   } else if (topBinary(const {'water_leak', 'smoke', 'gas'})) {
     deviceClass = DeviceClass.leakSmoke;
-  } else if (topBinary(const {'contact', 'garage_door_contact'})) {
+  } else if (topBinary(const {'contact'})) {
     deviceClass = DeviceClass.contact;
   } else if (topBinary(const {'occupancy', 'presence'})) {
     deviceClass = DeviceClass.motion;

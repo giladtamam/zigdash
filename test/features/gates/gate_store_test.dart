@@ -143,4 +143,83 @@ void main() {
       await f.dispose();
     },
   );
+
+  test('only gate messages restart the quiet time', () {
+    fakeAsync((async) {
+      final input = StreamController<MqttRxMessage>();
+      final f = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: HomeGates(),
+        messages: input.stream,
+      );
+      var done = false;
+      f.settled.then((_) => done = true);
+      for (var i = 0; i < 5; i++) {
+        async.elapse(const Duration(milliseconds: 100));
+        input.add(_msg('zigbee2mqtt/Lamp', {'state': 'ON'}));
+      }
+      async.elapse(const Duration(milliseconds: 1));
+      expect(done, isTrue, reason: 'settled at 300 ms despite lamp traffic');
+    });
+  });
+
+  test('dispose completes a pending wait', () {
+    fakeAsync((async) {
+      final f = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: HomeGates(),
+        messages: const Stream.empty(),
+      );
+      var done = false;
+      f.settled.then((_) => done = true);
+      f.dispose();
+      async.flushMicrotasks();
+      expect(done, isTrue);
+    });
+  });
+
+  test('subscribed() waits for a new burst after a reconnect', () {
+    fakeAsync((async) {
+      final f = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: HomeGates(),
+        messages: const Stream.empty(),
+      );
+      async.elapse(const Duration(seconds: 1));
+      f.subscribed();
+      var done = false;
+      f.settled.then((_) => done = true);
+      async.elapse(const Duration(milliseconds: 200));
+      expect(done, isFalse);
+      async.elapse(const Duration(milliseconds: 150));
+      expect(done, isTrue);
+    });
+  });
+
+  test("saving keeps the other writer's newer entries", () async {
+    const other = '0x0000000000000009';
+    // The headless engine saved a gate the app hasn't seen.
+    await prefs.setString(
+      homeGatesKey('c1'),
+      (HomeGates()..apply(GateTopics.gate(other), jsonEncode(_gate))).encode(),
+    );
+    final input = StreamController<MqttRxMessage>();
+    final f = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: HomeGates(),
+      messages: input.stream,
+      quiet: const Duration(milliseconds: 20),
+    );
+    input.add(_msg(GateTopics.gate(_ieee), _gate));
+    await f.settled;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    final saved = await readHomeGates(prefs, 'c1');
+    expect(saved.isGate(_ieee), isTrue);
+    expect(saved.isGate(other), isTrue);
+    await f.dispose();
+  });
 }
