@@ -33,6 +33,11 @@ class _FakePort implements GateSetupPort {
   final markErrors = <GateSetupError?>[];
   Completer<GateSetupError?>? markGate;
 
+  bool storedAsGate = false;
+
+  @override
+  bool get isGate => storedAsGate;
+
   @override
   Future<Set<GateSetupBlocker>> blockers() async => blocked;
 
@@ -735,6 +740,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Press twice'), findsOneWidget);
     expect(find.text('Wire is off: Test'), findsNothing);
+  });
+
+  testWidgets('a mark stored but its answer lost still counts', (tester) async {
+    final port = _FakePort()
+      ..markErrors.add(GateSetupError.noAnswer)
+      ..storedAsGate = true;
+    final results = await _open(tester, port);
+    await _throughTest(tester);
+    expect(find.text('Press twice'), findsOneWidget);
+    await _tap(tester, 'Back');
+    expect(results, [GateSetupResult.leftAsGate]);
   });
 
   testWidgets('the sensor mark refused for a rule: blockers, back to step 4', (

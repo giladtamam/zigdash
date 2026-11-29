@@ -72,6 +72,10 @@ abstract interface class GateSetupPort {
   /// retained `zigdash/gate/pinhash` each time.
   bool get homeHasPin;
 
+  /// The Engine's retained copy shows this relay as a gate now (so a mark
+  /// whose answer was lost still counts).
+  bool get isGate;
+
   /// What blocks setup now; empty when nothing does.
   Future<Set<GateSetupBlocker>> blockers();
 
@@ -185,7 +189,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       // Already a gate: never back to the direct test press (§3.2 layer
       // 1 is for relays that aren't gates yet).
       Navigator.of(context).pop(
-        !_marked
+        !_marked && !widget.port.isGate
             ? GateSetupResult.left
             : _openUnconfirmed
             ? GateSetupResult.leftOpenUnconfirmed
@@ -204,11 +208,13 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       if (err != null) return err;
       _pinSet = true;
     }
-    final err = await widget.port.mark(
+    var err = await widget.port.mark(
       input: GateInput.step,
       sensor: null,
       pin: _pin!,
     );
+    // Stored, but the answer was lost: the retained copy says so.
+    if (err == GateSetupError.noAnswer && widget.port.isGate) err = null;
     if (err == null) {
       _marked = true;
       _stored = GateInput.step;
@@ -240,6 +246,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   /// then come back to [from].
   void _refused(GateSetupError err, int from) {
     _resume = from;
+    _inputMessage = null;
     if (err == GateSetupError.blocked) {
       _engineBlocked = true;
       _go(-1);
@@ -936,6 +943,8 @@ class _InputStepState extends State<_InputStep> {
   }
 
   void _set(GateInputCheck next) {
+    // A second tap on the same answer changes nothing.
+    if (identical(next, _check)) return;
     setState(() {
       _rewire = next.stage == GateInputStage.rewire;
       _check = _rewire ? const GateInputCheck.start() : next;
