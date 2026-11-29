@@ -428,7 +428,9 @@ lib/shortcuts/shortcut_engine.dart, but with different calls: widgets use
 only reads state and is unchanged. For a device marked as a gate, the Dart side turns
 `toggle` and `set on` into a press with `expect: "closed"`, refuses `set off`,
 `level`, `cover` and `position`, and skips it inside `scene`; one unit test
-per method. So every native surface is covered in one file, and none of them
+per method. On a one-gang gate only the gate's own `state_<endpoint>`
+presses; the device's other gangs are refused, never plain switches (a
+garden-light widget on the same relay must not open the gate). So every native surface is covered in one file, and none of them
 can close a step-by-step gate. When the hub refuses ("gate may be open"), the
 surface says "Open ZigDash to press". NFC tags: the NFC screen gets the line
 the website's gate page already has (OPEN-input gates, not where the phone

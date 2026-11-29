@@ -106,21 +106,29 @@ void main() {
     expect(_v(null, null, suspect: true), GateShortcutVerdict.pressesOff);
   });
 
-  group('a gate on one gang of a 2-gang relay is a gate on every gang', () {
+  group('a gate on one gang of a 2-gang relay', () {
     final entry = _entry(endpoint: 'l2');
 
-    test('ON on any gang presses, OFF on any gang is refused', () {
-      for (final k in ['state_l1', 'state_l2', 'state', 'state_default']) {
-        expect(
-          _v({k: 'ON'}, entry),
-          GateShortcutVerdict.pressExpectClosed,
-          reason: k,
-        );
+    test("only the gate's own gang presses, on ON", () {
+      expect(
+        _v({'state_l2': 'ON'}, entry),
+        GateShortcutVerdict.pressExpectClosed,
+      );
+      expect(
+        _v(null, entry, toggleKey: 'state_l2'),
+        GateShortcutVerdict.pressExpectClosed,
+      );
+      expect(_v({'state_l2': 'OFF'}, entry), GateShortcutVerdict.refuse);
+    });
+
+    test('the other gangs and a plain state are refused, never plain', () {
+      for (final k in ['state_l1', 'state', 'state_default']) {
+        expect(_v({k: 'ON'}, entry), GateShortcutVerdict.refuse, reason: k);
         expect(_v({k: 'OFF'}, entry), GateShortcutVerdict.refuse, reason: k);
       }
       expect(
         _v(null, entry, toggleKey: 'state_l1'),
-        GateShortcutVerdict.pressExpectClosed,
+        GateShortcutVerdict.refuse,
       );
     });
   });

@@ -105,12 +105,16 @@ class Gate {
       ? 'trigger'
       : (endpoint == null ? 'state' : 'state_$endpoint');
 
-  /// Whether a command key switches this gate. A device with a gate is a
-  /// gate on every gang (one gate per device, docs/design/gate-press.md
-  /// §3.1): any state key counts on a relay, only `trigger` on a controller.
+  /// Whether a command key is this gate's own switch, the only one a tap
+  /// may press: `trigger` on a controller, any state key on a whole-device
+  /// relay, only `state_<endpoint>` on a one-gang gate. The device's other
+  /// gangs are not plain switches either: they are refused (one gate per
+  /// device, docs/design/gate-press.md §3.1, §3.5).
   bool switchesGate(String key) {
     if (kind == GateKind.trigger) return key == 'trigger';
-    return key == 'state' || key.startsWith('state_');
+    final ep = endpoint;
+    if (ep == null) return key == 'state' || key.startsWith('state_');
+    return key == 'state_$ep';
   }
 
   Map<String, Object?> toJson() => {
@@ -266,7 +270,10 @@ class HomeGates {
   /// Entries are keyed by their own (normalised) ieee, whatever key the
   /// caller used.
   HomeGates([Map<String, GateEntry>? entries, bool suspect = false])
-    : _entries = {for (final e in entries?.values ?? <GateEntry>[]) e.ieee: e},
+    : _entries = {
+        for (final e in entries?.values ?? <GateEntry>[])
+          normalizeIeee(e.ieee): e,
+      },
       _suspect = suspect;
 
   final Map<String, GateEntry> _entries;
@@ -313,7 +320,8 @@ class HomeGates {
   /// an entry that can't be read, or a saved suspect flag makes the result
   /// [suspect].
   static HomeGates decode(String? raw) {
-    if (raw == null || raw.isEmpty) return HomeGates();
+    // Only a missing key is "no gates yet"; encode never writes ''.
+    if (raw == null) return HomeGates();
     Object? json;
     try {
       json = jsonDecode(raw);
@@ -327,8 +335,10 @@ class HomeGates {
     var suspect = json is Map && json['suspect'] != false;
     for (final item in list) {
       final e = GateEntry.fromJson(item);
-      if (e == null) {
+      if (e == null || entries.containsKey(e.ieee)) {
+        // Unreadable, or a duplicate encode never writes: distrust it all.
         suspect = true;
+        if (e != null && e.isGate) entries[e.ieee] = e;
       } else {
         entries[e.ieee] = e;
       }

@@ -168,6 +168,33 @@ void main() {
       expect(HomeGates.decode(g.encode()).isGate(_ieee), isFalse);
     });
 
+    test('the constructor normalises an entry built in mixed case', () {
+      const e = GateEntry(ieee: '0xABC', status: GateStatus.active);
+      expect(HomeGates({'0xabc': e}).isGate('0xABC'), isTrue);
+      expect(HomeGates({'x': e}).isGate('0xabc'), isTrue);
+    });
+
+    test('a duplicate ieee in the cache is distrusted, gate side kept', () {
+      final gate = GateEntry.parse(_ieee, _gate())!.toJson();
+      final removed = {'ieee': _ieee.toUpperCase(), 'status': 'removed'};
+      for (final entries in [
+        [gate, removed],
+        [removed, gate],
+      ]) {
+        final g = HomeGates.decode(
+          jsonEncode({'suspect': false, 'entries': entries}),
+        );
+        expect(g.suspect, isTrue);
+        g.confirm();
+        expect(g.isGate(_ieee), isTrue);
+      }
+    });
+
+    test('an empty string cache is distrusted; a missing one is not', () {
+      expect(HomeGates.decode('').suspect, isTrue);
+      expect(HomeGates.decode(null).suspect, isFalse);
+    });
+
     test('the constructor keys entries by their own ieee', () {
       final e = GateEntry.parse(_ieee, _gate())!;
       expect(HomeGates({'0XWRONG': e}).isGate(_ieee), isTrue);
