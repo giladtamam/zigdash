@@ -217,20 +217,12 @@ void main() {
       expect(HomeGates.decode(g.encode()).isGate(_ieee), isFalse);
     });
 
-    test('absorb takes newer revs, ties to the gate side, and suspicion', () {
-      final mine = HomeGates()
-        ..apply(
-          GateTopics.gate(_ieee),
-          jsonEncode({'v': 1, 'rev': 3, 'removed': true}),
-        );
-      final older = HomeGates()..apply(GateTopics.gate(_ieee), _gate(rev: 2));
-      mine.absorb(older);
-      expect(mine.isGate(_ieee), isFalse, reason: 'rev 3 tombstone stays');
-      final tie = HomeGates()..apply(GateTopics.gate(_ieee), _gate(rev: 3));
-      mine.absorb(tie);
-      expect(mine.isGate(_ieee), isTrue, reason: 'tie: gate side wins');
-      mine.absorb(HomeGates.decode('garbage'));
-      expect(mine.suspect, isTrue);
+    test('asSuspect is a distrusted copy', () {
+      final g = HomeGates()..apply(GateTopics.gate(_ieee), _gate());
+      final copy = g.asSuspect();
+      expect(copy.suspect, isTrue);
+      expect(copy.isGate('0x0000000000000009'), isTrue);
+      expect(g.suspect, isFalse);
     });
 
     test('ieees compare case-insensitively', () {

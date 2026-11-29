@@ -315,20 +315,8 @@ class HomeGates {
   /// No gates, and the cache can be trusted.
   bool get isEmpty => !_suspect && gates.isEmpty;
 
-  /// Takes what [other] (another writer's copy of the same cache) knows
-  /// better: an entry this one lacks, or one with a higher `rev`; on a tie
-  /// the gate side wins. A suspect [other] makes this suspect too.
-  void absorb(HomeGates other) {
-    if (other._suspect) _suspect = true;
-    for (final e in other._entries.values) {
-      final mine = _entries[e.ieee];
-      if (mine == null ||
-          e.rev > mine.rev ||
-          (e.rev == mine.rev && e.isGate && !mine.isGate)) {
-        _entries[e.ieee] = e;
-      }
-    }
-  }
+  /// A copy marked [suspect]: every device may be a gate.
+  HomeGates asSuspect() => HomeGates(_entries, true);
 
   /// Drops [ieee] on this phone only ("Forget on this phone", §3.1).
   void forget(String ieee) => _entries.remove(normalizeIeee(ieee));

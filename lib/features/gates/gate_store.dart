@@ -31,6 +31,12 @@ Future<HomeGates> readHomeGates(
 /// the device is a gate. Only gate messages restart the quiet time, so the
 /// whole connection's stream can be passed. Create it right after the
 /// subscribe, and call [subscribed] after every re-subscribe (a reconnect).
+///
+/// The hub's retained copies are the truth and the cache only a fallback:
+/// each follower (the app's, the headless engine's) writes its whole view,
+/// and only once the burst has arrived, so every write is a complete copy
+/// of what the hub holds; the last writer wins, and both read the same
+/// broker.
 class HomeGatesFollower {
   HomeGatesFollower({
     required SharedPreferences prefs,
@@ -77,11 +83,17 @@ class HomeGatesFollower {
   }
 
   /// The subscription was made again (a reconnect): wait for its retained
-  /// burst before [settled] completes again.
+  /// burst before [settled] completes again. While a wait is still open only
+  /// the quiet time restarts, so [cap] stays the longest wait.
   void subscribed() {
     if (_disposed) return;
-    if (_settled.isCompleted) _settled = Completer<HomeGates>();
-    _arm();
+    if (_settled.isCompleted) {
+      _settled = Completer<HomeGates>();
+      _arm();
+    } else {
+      _quietTimer?.cancel();
+      _quietTimer = Timer(_quiet, _settle);
+    }
   }
 
   void _onMessage(MqttRxMessage m) {
@@ -91,37 +103,41 @@ class HomeGatesFollower {
       _quietTimer = Timer(_quiet, _settle);
     }
     if (!_gates.apply(m.topic, m.payload)) return;
-    unawaited(_save());
+    if (_settled.isCompleted) _save();
     _changes.add(_gates);
   }
 
-  /// Saves, keeping what the other writer (the app or the headless engine)
-  /// saved meanwhile (HomeGates.absorb).
-  Future<void> _save() async {
-    await _prefs.reload();
-    _gates.absorb(HomeGates.decode(_prefs.getString(_key)));
-    await _prefs.setString(_key, _gates.encode());
+  /// Writes the whole view; a failed write leaves the older copy, which the
+  /// next complete view replaces.
+  void _save() {
+    unawaited(
+      _prefs.setString(_key, _gates.encode()).then((_) {}, onError: (_) {}),
+    );
   }
 
   void _settle() {
     _quietTimer?.cancel();
     _capTimer?.cancel();
-    if (!_settled.isCompleted) _settled.complete(_gates);
+    if (_settled.isCompleted) return;
+    _save();
+    _settled.complete(_gates);
   }
 
   /// Marks the cache trusted again (HomeGates.confirm) and saves it.
   Future<void> confirm() async {
     if (_disposed || !_gates.suspect) return;
     _gates.confirm();
-    await _prefs.setString(_key, _gates.encode());
+    if (_settled.isCompleted) _save();
     if (!_changes.isClosed) _changes.add(_gates);
   }
 
-  /// Ends the follower; a tap still waiting on [settled] gets the gates as
-  /// known.
+  /// Ends the follower; a tap still waiting on [settled] gets a suspect
+  /// copy (every device may be a gate), since the burst never completed.
   Future<void> dispose() async {
     _disposed = true;
-    _settle();
+    _quietTimer?.cancel();
+    _capTimer?.cancel();
+    if (!_settled.isCompleted) _settled.complete(_gates.asSuspect());
     await _sub.cancel();
     await _changes.close();
   }

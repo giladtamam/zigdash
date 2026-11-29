@@ -199,27 +199,70 @@ void main() {
     });
   });
 
-  test("saving keeps the other writer's newer entries", () async {
-    const other = '0x0000000000000009';
-    // The headless engine saved a gate the app hasn't seen.
-    await prefs.setString(
-      homeGatesKey('c1'),
-      (HomeGates()..apply(GateTopics.gate(other), jsonEncode(_gate))).encode(),
-    );
+  test('nothing is written before the burst has arrived', () async {
     final input = StreamController<MqttRxMessage>();
     final f = HomeGatesFollower(
       prefs: prefs,
       connectionId: 'c1',
       initial: HomeGates(),
       messages: input.stream,
-      quiet: const Duration(milliseconds: 20),
+      quiet: const Duration(milliseconds: 50),
     );
     input.add(_msg(GateTopics.gate(_ieee), _gate));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(prefs.getString(homeGatesKey('c1')), isNull);
     await f.settled;
     await Future<void>.delayed(const Duration(milliseconds: 10));
-    final saved = await readHomeGates(prefs, 'c1');
-    expect(saved.isGate(_ieee), isTrue);
-    expect(saved.isGate(other), isTrue);
+    expect((await readHomeGates(prefs, 'c1')).isGate(_ieee), isTrue);
     await f.dispose();
+  });
+
+  test('a tombstone with the same rev clears the gate in the cache', () async {
+    final input = StreamController<MqttRxMessage>();
+    final f = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: HomeGates()..apply(GateTopics.gate(_ieee), jsonEncode(_gate)),
+      messages: input.stream,
+      quiet: const Duration(milliseconds: 20),
+    );
+    await f.settled;
+    input.add(
+      _msg(GateTopics.gate(_ieee), {'v': 1, 'rev': 1, 'removed': true}),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect((await readHomeGates(prefs, 'c1')).isGate(_ieee), isFalse);
+    await f.dispose();
+  });
+
+  test('dispose before the burst gives a suspect copy', () async {
+    final f = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: HomeGates(),
+      messages: const Stream.empty(),
+    );
+    final waiting = f.settled;
+    await f.dispose();
+    expect((await waiting).suspect, isTrue);
+  });
+
+  test('reconnecting while waiting keeps the cap', () {
+    fakeAsync((async) {
+      final f = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: HomeGates(),
+        messages: const Stream.empty(),
+      );
+      var done = false;
+      f.settled.then((_) => done = true);
+      for (var i = 0; i < 14; i++) {
+        async.elapse(const Duration(milliseconds: 250));
+        f.subscribed();
+      }
+      async.flushMicrotasks();
+      expect(done, isTrue, reason: 'capped at 3 s');
+    });
   });
 }
