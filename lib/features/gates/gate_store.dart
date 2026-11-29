@@ -58,6 +58,7 @@ class HomeGatesFollower {
        _gates = initial,
        _quiet = quiet,
        _cap = cap {
+    _forgotten = _readForgotten();
     _arm();
     _sub = messages.listen(_onMessage);
   }
@@ -77,6 +78,9 @@ class HomeGatesFollower {
   var _dirty = false;
   Future<void> _saving = Future<void>.value();
   final _seen = <String>{};
+  // The forgotten list as last read, so a hub copy only touches prefs when
+  // it un-forgets something.
+  var _forgotten = <String>{};
   final _changes = StreamController<HomeGates>.broadcast();
 
   /// The gates as now known.
@@ -114,7 +118,9 @@ class HomeGatesFollower {
   /// gets its burst), so a wait never exceeds twice [cap].
   void subscribed() {
     if (_disposed) return;
+    final hadMissing = missingOnHub.isNotEmpty;
     _seen.clear();
+    if (hadMissing) _emit();
     if (_settled.isCompleted) {
       _settled = Completer<HomeGates>();
       _arm();
@@ -137,16 +143,21 @@ class HomeGatesFollower {
       _quietTimer?.cancel();
       _quietTimer = Timer(_quiet, _settle);
     }
+    var seenChanged = false;
     if (m.payload.isNotEmpty) {
       // The hub has this one (a gate or a tombstone): it is no longer
       // forgotten, changed or not.
-      _unforget(ieee);
-      if (_seen.add(ieee) && _settled.isCompleted) {
-        _emit(); // missingOnHub shrank
-      }
+      if (_forgotten.contains(ieee)) _unforget(ieee);
+      seenChanged = _seen.add(ieee);
+    } else {
+      // The broker cleared its copy: the hub no longer shows this one.
+      seenChanged = _seen.remove(ieee);
     }
-    if (!_gates.apply(m.topic, m.payload)) return;
-    _changed();
+    if (_gates.apply(m.topic, m.payload)) {
+      _changed();
+    } else if (seenChanged && _settled.isCompleted) {
+      _emit(); // missingOnHub changed
+    }
   }
 
   void _emit() {
@@ -176,7 +187,8 @@ class HomeGatesFollower {
       try {
         await _prefs.reload();
         var dropped = false;
-        for (final ieee in _readForgotten()) {
+        _forgotten = _readForgotten();
+        for (final ieee in _forgotten) {
           if (_seen.contains(ieee) || _gates[ieee] == null) continue;
           _gates.forget(ieee);
           dropped = true;
@@ -196,9 +208,9 @@ class HomeGatesFollower {
     _saving = _saving.then((_) async {
       try {
         await _prefs.reload();
-        final forgotten = _readForgotten();
-        if (forgotten.remove(ieee)) {
-          await _prefs.setStringList(_forgottenKey, forgotten.toList());
+        _forgotten = _readForgotten();
+        if (_forgotten.remove(ieee)) {
+          await _prefs.setStringList(_forgottenKey, _forgotten.toList());
         }
       } catch (_) {}
     });
@@ -206,16 +218,19 @@ class HomeGatesFollower {
 
   /// "Forget on this phone": drops [ieee] here and for every other follower
   /// of this Home (their next save leaves it out), until the hub sends it
-  /// again. Offer it only for gates in [missingOnHub]. A user action, so it
-  /// saves at once, even during an open wait.
+  /// again. Only a gate in [missingOnHub] can be forgotten (anything else,
+  /// or a call before the burst has arrived or after [dispose], does
+  /// nothing), so a stale screen can't drop a gate the hub just sent.
   Future<void> forget(String ieee) {
     final key = normalizeIeee(ieee);
+    if (_disposed || !missingOnHub.contains(key)) return Future<void>.value();
     _gates.forget(key);
+    _forgotten.add(key);
     _saving = _saving.then((_) async {
       try {
         await _prefs.reload();
-        final forgotten = _readForgotten()..add(key);
-        await _prefs.setStringList(_forgottenKey, forgotten.toList());
+        _forgotten = _readForgotten()..add(key);
+        await _prefs.setStringList(_forgottenKey, _forgotten.toList());
       } catch (_) {}
     });
     final saved = _save();
@@ -229,6 +244,7 @@ class HomeGatesFollower {
     if (_settled.isCompleted) return;
     _save();
     _settled.complete(_gates);
+    _emit(); // missingOnHub is known now
   }
 
   /// Marks the cache trusted again (HomeGates.confirm) and saves it.

@@ -194,6 +194,7 @@ class DeviceProfile {
       if (f.property == 'trigger' &&
           f.type == 'binary' &&
           f.parent == null &&
+          f.normal &&
           f.settable) {
         return f;
       }

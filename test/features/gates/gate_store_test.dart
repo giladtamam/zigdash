@@ -438,4 +438,47 @@ void main() {
     expect(events, contains(false));
     await f.dispose();
   });
+
+  test('forget does nothing for a gate the hub has sent', () async {
+    final input = StreamController<MqttRxMessage>();
+    final f = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: HomeGates()..apply(GateTopics.gate(_ieee), jsonEncode(_gate)),
+      messages: input.stream,
+      quiet: const Duration(milliseconds: 10),
+    );
+    input.add(_msg(GateTopics.gate(_ieee), _gate));
+    await f.settled;
+    await f.forget(_ieee); // a stale screen still offered Forget
+    await f.saved;
+    expect(f.gates.isGate(_ieee), isTrue);
+    expect((await readHomeGates(prefs, 'c1')).isGate(_ieee), isTrue);
+    expect(prefs.getStringList(forgottenGatesKey('c1')) ?? [], isEmpty);
+    await f.dispose();
+  });
+
+  test(
+    'missingOnHub is announced at settle and follows a cleared copy',
+    () async {
+      final input = StreamController<MqttRxMessage>();
+      final f = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: HomeGates()..apply(GateTopics.gate(_ieee), jsonEncode(_gate)),
+        messages: input.stream,
+        quiet: const Duration(milliseconds: 10),
+      );
+      final missing = <Set<String>>[];
+      f.changes.listen((_) => missing.add(f.missingOnHub));
+      input.add(_msg(GateTopics.gate(_ieee), _gate));
+      await f.settled;
+      await Future<void>.delayed(Duration.zero);
+      expect(missing.last, isEmpty);
+      input.add(_msg(GateTopics.gate(_ieee), ''));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(missing.last, {_ieee});
+      await f.dispose();
+    },
+  );
 }
