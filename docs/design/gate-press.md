@@ -585,6 +585,14 @@ in week 1.
   it in gate Homes); the own-tile editor also refuses `zigdash/` and
   `<base>/bridge/` topics when saving.
 
+**H0 results so far (2026-11-29, owner's desk, MINI-ZBD firmware 1.0.0,
+Zigbee2MQTT 2.13.0 on the SMHUB Nano):** inching ENABLE / 1 s / mode OFF:
+20/20 presses ended by themselves after 0.98–1.08 s, the relay answered
+in ~0.1 s; `power_on_behavior: off` + `delayed_power_on_state: false`:
+5/5 real power cuts came back OFF, settings kept; link quality 184–208, the
+relay is a router. Still to do: the same at the gate (24 V AC/DC measured,
+wired to the board's input), `on_time`, the Tuya controller and the Shelly.
+
 ## 5. Tests before each release
 
 - P2a unit: per-gate topic round-trip and an unknown `v`, the input check, the existing-rules check, `/mark` requests and the cached read-only gates, step-by-step press off without the capability, every shortcut_engine method on both gate kinds, scene skip, picker hide, test-press verdicts with a fake relay.
