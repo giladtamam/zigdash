@@ -1971,5 +1971,7 @@
   "gateSetupSensorCycle": "Теперь откройте и закройте их своим пультом.",
   "gateSetupSensorClosedAgain": "Снова закрыты",
   "gateSetupSensorMismatch": "Датчик не совпал. Полностью закройте ворота и начните заново.",
-  "gateSetupSensorNoReading": "Пока нет показаний датчика"
+  "gateSetupSensorNoReading": "Пока нет показаний датчика",
+  "gateSetupErrPinExists": "У этого дома уже есть PIN ворот: введите его",
+  "gateSetupStartAgain": "Начать заново"
 }

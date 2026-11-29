@@ -11459,6 +11459,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No reading from the sensor yet'**
   String get gateSetupSensorNoReading;
+
+  /// No description provided for @gateSetupErrPinExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This home already has a gate PIN: enter it'**
+  String get gateSetupErrPinExists;
+
+  /// No description provided for @gateSetupStartAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get gateSetupStartAgain;
 }
 
 class _AppLocalizationsDelegate

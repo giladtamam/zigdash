@@ -8,10 +8,12 @@ import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
 class _FakePort implements GateSetupPort {
-  _FakePort({this.homeHasPin = false});
+  _FakePort({bool homeHasPin = false}) : _hasPin = homeHasPin;
+
+  final bool _hasPin;
 
   @override
-  final bool homeHasPin;
+  bool get homeHasPin => _hasPin;
   Set<GateSetupBlocker> blocked = {};
   String rightPin = '2468';
   Map<String, Object?> state = {
@@ -86,14 +88,14 @@ class _FakePort implements GateSetupPort {
 
 var _clock = DateTime.utc(2026, 11, 29, 12);
 
-Future<List<bool?>> _open(
+Future<List<GateSetupResult?>> _open(
   WidgetTester tester,
   _FakePort port, {
   Locale locale = const Locale('en'),
   double textScale = 1,
 }) async {
   _clock = DateTime.utc(2026, 11, 29, 12);
-  final results = <bool?>[];
+  final results = <GateSetupResult?>[];
   final view = tester.view;
   view.physicalSize = const Size(1170, 2532);
   view.devicePixelRatio = 3;
@@ -113,7 +115,7 @@ Future<List<bool?>> _open(
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () async => results.add(
-            await Navigator.of(context).push<bool>(
+            await Navigator.of(context).push<GateSetupResult>(
               MaterialPageRoute(
                 builder: (_) => GateSetupScreen(port: port, now: () => _clock),
               ),
@@ -217,7 +219,7 @@ void main() {
       'closed': true,
       'pin': '2468',
     });
-    expect(results, [true]);
+    expect(results, [GateSetupResult.saved]);
   });
 
   testWidgets('a gate left open after step 3 never learns open as closed', (
@@ -432,7 +434,7 @@ void main() {
     expect(results, isEmpty);
   });
 
-  testWidgets('Back goes one step back; on step 1 it leaves with false', (
+  testWidgets('Back goes one step back; on step 1 it leaves as left', (
     tester,
   ) async {
     final results = await _open(tester, _FakePort());
@@ -442,7 +444,72 @@ void main() {
     expect(find.text('Choose a gate PIN'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(results, [false]);
+    expect(results, [GateSetupResult.left]);
+  });
+
+  testWidgets('leaving after the mark says it is a gate now', (tester) async {
+    final port = _FakePort();
+    final results = await _open(tester, port);
+    await _throughTest(tester);
+    expect(find.text('Press twice'), findsOneWidget);
+    await _tap(tester, 'Back');
+    expect(find.text('Test the relay'), findsOneWidget);
+    await _tap(tester, 'Back');
+    expect(results, [GateSetupResult.leftAsGate]);
+  });
+
+  testWidgets('another phone set the PIN: step 1 asks for it', (tester) async {
+    final port = _PinExistsPort();
+    await _open(tester, port);
+    await _enterPin(tester);
+    await _tap(tester, 'Next');
+    await _tap(tester, 'Wire is off: Test');
+    await _tap(tester, 'Next');
+    expect(find.text('Enter the gate PIN'), findsOneWidget);
+    expect(
+      find.text('This home already has a gate PIN: enter it'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField), '2468');
+    await tester.pump();
+    await _tap(tester, 'Next');
+    await _tap(tester, 'Wire is off: Test');
+    await _tap(tester, 'Next');
+    expect(find.text('Press twice'), findsOneWidget);
+    expect(port.marks.single['pin'], '2468');
+  });
+
+  testWidgets('the hub refused for a rule the check cannot see', (
+    tester,
+  ) async {
+    final port = _FakePort()..markErrors.add(GateSetupError.blocked);
+    await _open(tester, port);
+    await _throughTest(tester);
+    expect(find.text('Before you start'), findsOneWidget);
+    expect(
+      find.text(
+        'Remove the rules, schedules and auto-close that use this relay',
+      ),
+      findsOneWidget,
+    );
+    await _tap(tester, 'Check again');
+    // The PIN is set by now: step 1 asks for it.
+    expect(find.text('Enter the gate PIN'), findsOneWidget);
+  });
+
+  testWidgets('no report coming: Start again', (tester) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await _pressTwice(tester);
+    await _tap(tester, 'Stopped or turned back');
+    await _tap(tester, 'Next');
+    port.sensorNow = true;
+    await _tap(tester, "It's fully closed");
+    expect(find.text('Waiting'), findsOneWidget);
+    await _tap(tester, 'Start again');
+    expect(find.text("It's fully closed"), findsOneWidget);
+    expect(find.text('Waiting'), findsNothing);
   });
 
   testWidgets('Hebrew at text size 2: every step lays out', (tester) async {
@@ -459,4 +526,18 @@ void main() {
     expect(find.text('שתי לחיצות'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+/// A port where another phone sets the PIN just before this one tries.
+class _PinExistsPort extends _FakePort {
+  var _set = false;
+
+  @override
+  bool get homeHasPin => _set;
+
+  @override
+  Future<GateSetupError?> setPin(String pin) async {
+    _set = true;
+    return GateSetupError.pinExists;
+  }
 }

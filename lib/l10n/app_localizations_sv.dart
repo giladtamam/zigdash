@@ -6593,4 +6593,11 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Ännu inget värde från sensorn';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Hemmet har redan en PIN för grinden: ange den';
+
+  @override
+  String get gateSetupStartAgain => 'Börja om';
 }

@@ -6618,4 +6618,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Ancora nessuna lettura dal sensore';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Questa casa ha già un PIN del cancello: inseriscilo';
+
+  @override
+  String get gateSetupStartAgain => 'Ricomincia';
 }

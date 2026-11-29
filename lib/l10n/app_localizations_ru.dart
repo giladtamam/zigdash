@@ -6597,4 +6597,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Пока нет показаний датчика';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'У этого дома уже есть PIN ворот: введите его';
+
+  @override
+  String get gateSetupStartAgain => 'Начать заново';
 }

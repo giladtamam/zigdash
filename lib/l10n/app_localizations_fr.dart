@@ -6638,4 +6638,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Pas encore de valeur du capteur';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Cette maison a déjà un code du portail : saisissez-le';
+
+  @override
+  String get gateSetupStartAgain => 'Recommencer';
 }

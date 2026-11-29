@@ -6611,4 +6611,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Nog geen waarde van de sensor';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Dit huis heeft al een poortpincode: voer die in';
+
+  @override
+  String get gateSetupStartAgain => 'Opnieuw beginnen';
 }

@@ -1976,5 +1976,7 @@
   "gateSetupSensorCycle": "Öppna och stäng den nu med sin egen fjärrkontroll.",
   "gateSetupSensorClosedAgain": "Stängd igen",
   "gateSetupSensorMismatch": "Sensorn stämde inte. Stäng grinden helt och börja om.",
-  "gateSetupSensorNoReading": "Ännu inget värde från sensorn"
+  "gateSetupSensorNoReading": "Ännu inget värde från sensorn",
+  "gateSetupErrPinExists": "Hemmet har redan en PIN för grinden: ange den",
+  "gateSetupStartAgain": "Börja om"
 }

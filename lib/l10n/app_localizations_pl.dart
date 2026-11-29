@@ -6606,4 +6606,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Brak jeszcze odczytu z czujnika';
+
+  @override
+  String get gateSetupErrPinExists => 'Ten dom ma już PIN bramy: wpisz go';
+
+  @override
+  String get gateSetupStartAgain => 'Zacznij od nowa';
 }

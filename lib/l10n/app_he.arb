@@ -2046,5 +2046,7 @@
   "gateSetupSensorCycle": "עכשיו פתחו וסגרו אותו שוב עם השלט שלו.",
   "gateSetupSensorClosedAgain": "נסגר שוב",
   "gateSetupSensorMismatch": "החיישן לא התאים. סגרו את השער עד הסוף והתחילו מחדש.",
-  "gateSetupSensorNoReading": "עדיין אין קריאה מהחיישן"
+  "gateSetupSensorNoReading": "עדיין אין קריאה מהחיישן",
+  "gateSetupErrPinExists": "לבית הזה כבר יש קוד שער: הזינו אותו",
+  "gateSetupStartAgain": "התחלה מחדש"
 }

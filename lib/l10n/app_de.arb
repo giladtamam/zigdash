@@ -1976,5 +1976,7 @@
   "gateSetupSensorCycle": "Jetzt mit der eigenen Fernbedienung öffnen und wieder schließen.",
   "gateSetupSensorClosedAgain": "Wieder zu",
   "gateSetupSensorMismatch": "Der Sensor passte nicht. Tor ganz schließen und neu beginnen.",
-  "gateSetupSensorNoReading": "Noch kein Wert vom Sensor"
+  "gateSetupSensorNoReading": "Noch kein Wert vom Sensor",
+  "gateSetupErrPinExists": "Dieses Zuhause hat schon eine Tor-PIN: bitte eingeben",
+  "gateSetupStartAgain": "Neu beginnen"
 }

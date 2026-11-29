@@ -6591,4 +6591,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Ze senzoru zatím není hodnota';
+
+  @override
+  String get gateSetupErrPinExists => 'Tento domov už má PIN brány: zadejte ho';
+
+  @override
+  String get gateSetupStartAgain => 'Začít znovu';
 }

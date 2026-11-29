@@ -1976,5 +1976,7 @@
   "gateSetupSensorCycle": "Open en sluit hem nu met zijn eigen afstandsbediening.",
   "gateSetupSensorClosedAgain": "Weer dicht",
   "gateSetupSensorMismatch": "De sensor klopte niet. Sluit de poort helemaal en begin opnieuw.",
-  "gateSetupSensorNoReading": "Nog geen waarde van de sensor"
+  "gateSetupSensorNoReading": "Nog geen waarde van de sensor",
+  "gateSetupErrPinExists": "Dit huis heeft al een poortpincode: voer die in",
+  "gateSetupStartAgain": "Opnieuw beginnen"
 }

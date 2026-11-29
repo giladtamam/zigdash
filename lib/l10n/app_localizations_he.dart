@@ -6505,4 +6505,10 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'עדיין אין קריאה מהחיישן';
+
+  @override
+  String get gateSetupErrPinExists => 'לבית הזה כבר יש קוד שער: הזינו אותו';
+
+  @override
+  String get gateSetupStartAgain => 'התחלה מחדש';
 }

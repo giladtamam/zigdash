@@ -1937,5 +1937,7 @@
   "gateSetupSensorCycle": "Agora abra-o e feche-o de novo com o seu próprio comando.",
   "gateSetupSensorClosedAgain": "Fechado de novo",
   "gateSetupSensorMismatch": "O sensor não coincidiu. Feche o portão totalmente e comece de novo.",
-  "gateSetupSensorNoReading": "Ainda sem leitura do sensor"
+  "gateSetupSensorNoReading": "Ainda sem leitura do sensor",
+  "gateSetupErrPinExists": "Esta casa já tem um PIN do portão: introduza-o",
+  "gateSetupStartAgain": "Começar de novo"
 }

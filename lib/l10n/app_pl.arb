@@ -1971,5 +1971,7 @@
   "gateSetupSensorCycle": "Teraz otwórz ją i zamknij jej własnym pilotem.",
   "gateSetupSensorClosedAgain": "Znów zamknięta",
   "gateSetupSensorMismatch": "Czujnik się nie zgadzał. Zamknij bramę całkiem i zacznij od nowa.",
-  "gateSetupSensorNoReading": "Brak jeszcze odczytu z czujnika"
+  "gateSetupSensorNoReading": "Brak jeszcze odczytu z czujnika",
+  "gateSetupErrPinExists": "Ten dom ma już PIN bramy: wpisz go",
+  "gateSetupStartAgain": "Zacznij od nowa"
 }

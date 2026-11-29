@@ -1892,5 +1892,7 @@
   "gateSetupSensorCycle": "Teď ji otevřete a zavřete jejím vlastním ovladačem.",
   "gateSetupSensorClosedAgain": "Znovu zavřená",
   "gateSetupSensorMismatch": "Senzor nesouhlasil. Zavřete bránu úplně a začněte znovu.",
-  "gateSetupSensorNoReading": "Ze senzoru zatím není hodnota"
+  "gateSetupSensorNoReading": "Ze senzoru zatím není hodnota",
+  "gateSetupErrPinExists": "Tento domov už má PIN brány: zadejte ho",
+  "gateSetupStartAgain": "Začít znovu"
 }

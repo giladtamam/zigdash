@@ -1892,5 +1892,7 @@
   "gateSetupSensorCycle": "Ora aprilo e richiudilo con il suo telecomando.",
   "gateSetupSensorClosedAgain": "Di nuovo chiuso",
   "gateSetupSensorMismatch": "Il sensore non corrispondeva. Chiudi del tutto il cancello e ricomincia.",
-  "gateSetupSensorNoReading": "Ancora nessuna lettura dal sensore"
+  "gateSetupSensorNoReading": "Ancora nessuna lettura dal sensore",
+  "gateSetupErrPinExists": "Questa casa ha già un PIN del cancello: inseriscilo",
+  "gateSetupStartAgain": "Ricomincia"
 }

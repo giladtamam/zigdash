@@ -6610,4 +6610,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Ainda sem leitura do sensor';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Esta casa já tem um PIN do portão: introduza-o';
+
+  @override
+  String get gateSetupStartAgain => 'Começar de novo';
 }

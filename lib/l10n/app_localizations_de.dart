@@ -6636,4 +6636,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Noch kein Wert vom Sensor';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Dieses Zuhause hat schon eine Tor-PIN: bitte eingeben';
+
+  @override
+  String get gateSetupStartAgain => 'Neu beginnen';
 }

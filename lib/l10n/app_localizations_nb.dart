@@ -6586,4 +6586,11 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get gateSetupSensorNoReading => 'Ingen verdi fra sensoren ennå';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Hjemmet har allerede en PIN for porten: skriv den inn';
+
+  @override
+  String get gateSetupStartAgain => 'Begynn på nytt';
 }
