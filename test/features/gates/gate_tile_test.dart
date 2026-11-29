@@ -323,4 +323,22 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
     expect(held, 0);
   });
+
+  testWidgets('a tap on the disabled Pressed button never ripples the tile', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const GateTileView(GateChip.opening, GateAction.pressed),
+      onOpenDetails: () {},
+    );
+    final g = await tester.startGesture(tester.getCenter(find.text('Pressed')));
+    await tester.pump(const Duration(milliseconds: 300));
+    final ink = Material.of(tester.element(find.byType(FilledButton)));
+    final card = Material.of(tester.element(find.text('Gate')));
+    for (final m in {ink, card}) {
+      expect(((m as dynamic).debugInkFeatures as List?)?.length ?? 0, 0);
+    }
+    await g.up();
+  });
 }

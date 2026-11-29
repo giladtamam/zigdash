@@ -39,7 +39,7 @@ class GateTile extends StatelessWidget {
   final VoidCallback? onHoldPress;
   final VoidCallback? onTurnOnEngine;
 
-  /// The tile body (outside the action): the gate's details and settings.
+  /// The header (name and chip), the only part that opens the details.
   final VoidCallback? onOpenDetails;
 
   @override
@@ -58,26 +58,29 @@ class GateTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          InkWell(
-            onTap: onOpenDetails,
-            borderRadius: const BorderRadius.all(
-              Radius.circular(SignalRadii.chip),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge,
+          Semantics(
+            button: onOpenDetails != null,
+            child: InkWell(
+              onTap: onOpenDetails,
+              borderRadius: const BorderRadius.all(
+                Radius.circular(SignalRadii.chip),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  _GateChip(view.chip),
-                ],
+                    const SizedBox(width: 8),
+                    _GateChip(view.chip),
+                  ],
+                ),
               ),
             ),
           ),
@@ -213,8 +216,7 @@ class _GateChip extends StatelessWidget {
 /// filling as it is held; letting go early, or moving off it (a scroll),
 /// does nothing. The press is timed by a long-press recognizer's deadline,
 /// not by the fill animation, so "Remove animations" can't shorten it; the
-/// button's own tap recognizer keeps a short tap from reaching the tile
-/// under it. Keyboards and switch control hold Space or Enter for the same
+/// button's own tap recognizer just ends a short tap there. Keyboards and switch control hold Space or Enter for the same
 /// time; screen readers get a long-press action with [semanticLabel].
 class GateHoldButton extends StatefulWidget {
   const GateHoldButton({
@@ -362,7 +364,7 @@ class _GateHoldButtonState extends State<GateHoldButton>
                       ..onLongPressUp = _cancelTouch;
                   },
                 ),
-            // Wins a short tap here, so the tile underneath doesn't open.
+            // Ends a short tap here without a press.
             TapGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
                   () => TapGestureRecognizer(debugOwner: this),
