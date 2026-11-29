@@ -81,6 +81,11 @@ class HomeGatesFollower {
   // The forgotten list as last read, so a hub copy only touches prefs when
   // it un-forgets something.
   var _forgotten = <String>{};
+  // When [_forgotten] was last read; another follower may have changed it.
+  var _forgottenReadAt = DateTime.now();
+  // Whether the last wait ended by the quiet time (the whole burst seen),
+  // not by the cap: only then can a gate be called missing on the hub.
+  var _burstComplete = false;
   final _changes = StreamController<HomeGates>.broadcast();
 
   /// The gates as now known.
@@ -97,7 +102,7 @@ class HomeGatesFollower {
 
   /// Gates this phone has that the hub didn't send in the last burst:
   /// "Gate settings missing on the hub" (§3.1). Empty until settled.
-  Set<String> get missingOnHub => _settled.isCompleted
+  Set<String> get missingOnHub => _settled.isCompleted && _burstComplete
       ? {
           for (final e in _gates.gates)
             if (!_seen.contains(e.ieee)) e.ieee,
@@ -108,8 +113,14 @@ class HomeGatesFollower {
     _quietTimer?.cancel();
     _capTimer?.cancel();
     _capRestarted = false;
-    _quietTimer = Timer(_quiet, _settle);
+    _burstComplete = false;
+    _quietTimer = Timer(_quiet, _quietEnded);
     _capTimer = Timer(_cap, _settle);
+  }
+
+  void _quietEnded() {
+    if (!_settled.isCompleted) _burstComplete = true;
+    _settle();
   }
 
   /// The subscription was made again (a reconnect): wait for its retained
@@ -127,7 +138,7 @@ class HomeGatesFollower {
       return;
     }
     _quietTimer?.cancel();
-    _quietTimer = Timer(_quiet, _settle);
+    _quietTimer = Timer(_quiet, _quietEnded);
     if (!_capRestarted) {
       _capRestarted = true;
       _capTimer?.cancel();
@@ -141,14 +152,21 @@ class HomeGatesFollower {
     final ieee = normalizeIeee(raw);
     if (!_settled.isCompleted) {
       _quietTimer?.cancel();
-      _quietTimer = Timer(_quiet, _settle);
+      _quietTimer = Timer(_quiet, _quietEnded);
     }
     var seenChanged = false;
     if (m.payload.isNotEmpty) {
       // The hub has this one (a gate or a tombstone): it is no longer
       // forgotten, changed or not.
-      if (_forgotten.contains(ieee)) _unforget(ieee);
       seenChanged = _seen.add(ieee);
+      // Another follower may have forgotten it since this one last looked.
+      if (seenChanged ||
+          DateTime.now().difference(_forgottenReadAt) >
+              const Duration(seconds: 30)) {
+        _forgotten = _readForgotten();
+        _forgottenReadAt = DateTime.now();
+      }
+      if (_forgotten.contains(ieee)) _unforget(ieee);
     } else {
       // The broker cleared its copy: the hub no longer shows this one.
       seenChanged = _seen.remove(ieee);
@@ -188,8 +206,16 @@ class HomeGatesFollower {
         await _prefs.reload();
         var dropped = false;
         _forgotten = _readForgotten();
+        _forgottenReadAt = DateTime.now();
+        // The hub has sent these since this follower subscribed: never
+        // forgotten.
+        final back = _forgotten.intersection(_seen);
+        if (back.isNotEmpty) {
+          _forgotten.removeAll(back);
+          await _prefs.setStringList(_forgottenKey, _forgotten.toList());
+        }
         for (final ieee in _forgotten) {
-          if (_seen.contains(ieee) || _gates[ieee] == null) continue;
+          if (_gates[ieee] == null) continue;
           _gates.forget(ieee);
           dropped = true;
         }
@@ -209,6 +235,7 @@ class HomeGatesFollower {
       try {
         await _prefs.reload();
         _forgotten = _readForgotten();
+        _forgottenReadAt = DateTime.now();
         if (_forgotten.remove(ieee)) {
           await _prefs.setStringList(_forgottenKey, _forgotten.toList());
         }

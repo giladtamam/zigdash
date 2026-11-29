@@ -481,4 +481,63 @@ void main() {
       await f.dispose();
     },
   );
+
+  test("a long-lived follower un-forgets another follower's forget", () async {
+    const x = '0x0000000000000009';
+    HomeGates cache() =>
+        HomeGates()..apply(GateTopics.gate(x), jsonEncode(_gate));
+    // B starts first and has already seen X from the hub.
+    final bInput = StreamController<MqttRxMessage>();
+    final b = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: cache(),
+      messages: bInput.stream,
+      quiet: const Duration(milliseconds: 10),
+    );
+    bInput.add(_msg(GateTopics.gate(x), _gate));
+    await b.settled;
+    // A (an offline follower) forgets X, which it never saw from the hub.
+    final a = HomeGatesFollower(
+      prefs: prefs,
+      connectionId: 'c1',
+      initial: cache(),
+      messages: const Stream.empty(),
+      quiet: const Duration(milliseconds: 10),
+    );
+    await a.settled;
+    await a.forget(x);
+    await a.dispose();
+    expect(prefs.getStringList(forgottenGatesKey('c1')), [x]);
+    // B saves again (any change): the hub has X, so it is un-forgotten.
+    bInput.add(_msg(GateTopics.gate(_ieee), _gate));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await b.saved;
+    expect(prefs.getStringList(forgottenGatesKey('c1')) ?? [], isEmpty);
+    expect((await readHomeGates(prefs, 'c1')).isGate(x), isTrue);
+    await b.dispose();
+  });
+
+  test('no gate is called missing after a wait the cap cut short', () {
+    fakeAsync((async) {
+      final input = StreamController<MqttRxMessage>();
+      final f = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: HomeGates()..apply(GateTopics.gate(_ieee), jsonEncode(_gate)),
+        messages: input.stream,
+      );
+      for (var i = 0; i < 13; i++) {
+        async.elapse(const Duration(milliseconds: 250));
+        input.add(
+          _msg(
+            'zigdash/gates/0x00000000000000${i.toString().padLeft(2, '0')}',
+            _gate,
+          ),
+        );
+      }
+      async.flushMicrotasks();
+      expect(f.missingOnHub, isEmpty, reason: 'cap settle: burst incomplete');
+    });
+  });
 }
