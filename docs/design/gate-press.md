@@ -1,0 +1,645 @@
+# Gate press: open a gate from ZigDash, at home, from away and from the car
+
+Name (owner, 2026-11-29): **ZigGate**, the gate feature inside ZigDash and
+the install service's name. Not a separate store app (see §8).
+
+Status: plan v2.11 (9/10), 2026-11-29 (v1 7, v2 8, v2.1 9, v2.2 9, v2.3 6, v2.4 8,
+v2.5 8, v2.6 8, v2.7 8, v2.8 8, v2.9 8, v2.10 8). v2.7 simplified (v2.8–v2.11 close its gaps): gates are owned by the Engine, gate mode
+needs the Engine, no automatic retry.
+Since v2.4 the app is built first (owner's call) and ships together with
+the hub part; see §4. Nothing built.
+Why now: it is the hard prerequisite of the gate-opener install business
+(docs/growth/gate-opener-business.md, waiting list for January 2027) and of
+the later building plan (docs/growth/gate-buildings-plan.md, gate B0).
+Market order: private houses first (owner's decision, 2026-11-29).
+
+## 1. The problem in one paragraph
+
+A gate opener is a dry contact on the gate controller's input. The controller
+wants a short press (about 1 s), not "on". ZigDash today only has a switch:
+a tap toggles the relay, scenes only switch ON, shortcuts, NFC tags and
+Device Controls toggle. If the relay stays closed, many controllers ignore
+the next press or hold the gate open; on a one-input "step-by-step" gate
+(the owner's gate, and most cheap Israeli house gates) every press means the
+next step in open → stop → close → stop, so a double tap, a late remote
+command or two family members pressing together can stop or close the gate
+on a car. A gate also needs to work from a car, fast, with the app closed.
+
+## 2. What exists (origin/main a22a9dac)
+
+- Device tiles send `{state: ON|OFF|TOGGLE}` to `<base>/<device>/set`
+  (`DeviceCommand.toggle`, lib/features/devices/device_state.dart:114).
+- Quick Settings tiles (4 slots), home widgets, Device Controls and NFC tags
+  run commands through one headless FlutterEngine
+  (android/.../ShortcutEngine.kt → lib/shortcuts/shortcut_engine.dart). All
+  of them toggle; none can press.
+- Remote: away phones seal `{topic, payload, at}` with the one Home key and
+  send it through the relay; ZigDash Engine on the hub unseals, accepts it if
+  `|now − at| ≤ 5 min` and the topic is a device `/set|/get` or a rule
+  (hub/src/engine.js:245, 824). There is no replay check: the same sealed
+  bytes can be sent again for up to 10 minutes (±5). There is no answer back
+  to the phone other than the device's new state.
+- Connecting: with a relay login and no remote address, the app tries the
+  LAN address for 5 s, then the relay with 10 s; with a remote address, LAN
+  3 s, then the remote address, then the relay (lib/mqtt/endpoint.dart:39–84).
+  In a car on mobile data the LAN attempt usually hangs to its timeout, so
+  the first press waits ≥ 5 s plus the relay connect, and a shortcut gives up
+  after 8 s (lib/shortcuts/shortcut_commander.dart:95).
+- The Engine's relay session is `clean: true` (engine.js:710), so the relay
+  does not queue commands for an offline hub; a press can still arrive late
+  when a phone's mobile link stalls and TCP delivers it tens of seconds later.
+- Engine rules and app scenes can switch any device on (engine.js:848–870,
+  scene capture), so today a rule or a "Leaving" scene could include a gate
+  relay.
+- Lead relay for installs: SONOFF MINI-ZBD (12–48 V DC). Zigbee2MQTT exposes
+  `inching_control_set {inching_control, inching_time 0.5–3599.5 s,
+  inching_mode}`, `power_on_behavior` and On-with-timed-off (`on_time`,
+  firmware-dependent). Fallback relay Shelly 1 Gen4 (check what it exposes
+  on the bench).
+- iOS: ZigDash is live on the App Store (3.8.x); no widgets, shortcuts or
+  intents on iOS yet (iOS work lives on the local ios/prep branch).
+
+## 2b. Existing Zigbee gate solutions (checked 2026-11-29)
+
+- **Tuya-made garage/gate controllers** (one box: a pulse relay plus a wired
+  reed sensor): TS0601 garage door opener, Moes ZM-102-M and PJ-ZGD01 expose
+  `trigger` (the device makes the pulse itself) and `garage_door_contact`,
+  some also `countdown`, `run_time`, `open_alarm_time`; TS0603 exposes a
+  settable `state` as the trigger plus `garage_door_contact`; LoraTap
+  GDC311ZBQ1 has the contact inverted. Forum reports: the bundled contact is
+  sometimes unreliable (users add a separate contact sensor) and some
+  fingerprints need quirks. Supply voltage differs by model; check it
+  before an install, since installs are low-voltage only.
+- **ZigDash today can't drive them well**: `trigger` and
+  `garage_door_contact` are not recognised (lib/features/devices/
+  device_profile.dart:300 classes `trigger` devices as generic, with no
+  control, and only `contact` as a contact), and TS0603 shows as a switch
+  whose tap toggles.
+- **Home Assistant users** build the same thing by hand: a dry-contact relay
+  (often SONOFF MINI-ZBD, which SONOFF documents for garage doors) with an
+  on/off script or inching, plus a contact sensor, wrapped in a template
+  cover. It works, but it is YAML for each home; nothing packages it for a
+  non-technical owner, and nothing comes with an installer. That is the gap
+  the business sells into. PalGate and similar products use a SIM in the
+  gate box, not Zigbee.
+
+- **Gate-motor makers' own modules** are Wi-Fi or Z-Wave, not Zigbee:
+  Nice's Wi-Fi control units and BiDi-WiFi / BiDi-ZWave modules (MyNice,
+  Yubii apps), BFT through Somfy TaHoma with an EasyAXS module. They work
+  only on that brand's boards and use the maker's cloud.
+- **Zigbee gate modules from other makers**: BTicino/Legrand BT-3586C
+  (Living Now, Zigbee, 100–240 V AC, so outside the low-voltage rule);
+  MakeDIY MD-GATE-ZB1 in Zigbee2MQTT (ESP32-H2, relay outputs plus
+  open/closed limit inputs, but made for Sommer and Proteco operators and
+  powered by a separate 5 V supply). Neither is a general answer for mixed
+  Israeli boards; both confirm the shape: a pulse output plus a position
+  input.
+- **Shelly** documents the same gate setup on Wi-Fi (relay plus reed
+  switch), which is the business plan's fallback kit.
+
+What this plan takes from them: (1) support these controllers as gates: the
+press is their own `trigger` (or TS0603's `state: ON`), layer 1 of §3.2 is
+the device itself, and their `garage_door_contact` is the gate's sensor
+(with an "inverted" switch for LoraTap); (2) allow a separate contact sensor
+instead of the bundled one; (3) keep the SONOFF MINI-ZBD as the lead
+install relay because it runs on the gate's 12–48 V and does inching, and
+bench one Tuya controller in H0 as the all-in-one option.
+
+## 3. Design
+
+### 3.1 A gate is a setting of a relay, kept on the hub
+
+"This relay opens a gate" is set once per device (by the installer, or a DIY
+user from the tile's settings). **The Engine owns the gates; gate mode needs
+the Engine** (a hub with external JS off gets no gate mode, only today's
+switch). A phone changes a gate only by asking the Engine, at home:
+`zigdash/gate/<ieee>/mark {id, gate | removed: true, pin}`. The app offers
+marking only while its active endpoint is the local one, and the Engine
+refuses a `/mark` that arrives sealed through the relay (it can't tell a
+LAN client from one on the remote address, so that is the app's rule). The Engine checks it (the PIN, §3.4b; a new gate is always stored as
+`input: "step"`, and `pressSeconds` is clamped to 0.5–3 s; a change from step-by-step to OPEN input
+only if it handled the §3.2 guided-check press pair, two presses tagged
+`check: true`, on that gate in the
+last 10 min), writes its file `zigdash-gates.json` in its data folder (next
+to `zigdash-remote.json`; written only on a mark, so rare, as a temp file,
+fsynced, then renamed, so a power cut mid-write leaves the old file; an unreadable
+file is treated as no file, with a log line) and then
+publishes the retained read-only copy `zigdash/gates/<ieee>` = `{v: 1, rev,
+ieee, endpoint, name, input: "open" | "step", kind: "relay" | "trigger",
+sensor: {ieee, property, closedValue} | null, pressSeconds: 1, by, at}`, or
+`{v: 1, rev, removed: true}` for an unmarked gate (a tombstone, so a phone
+that was away during the unmark learns it). The file is the truth: the
+Engine never takes a gate from a retained message written by anyone else,
+and when a retained copy differs from the file in any field but `rev`
+(stale, or written by another LAN client) it republishes its own with
+`rev = max(seen) + 1`, kept in memory and in the file, so its own echo
+matches and nothing loops. It also republishes every gate, every tombstone
+(kept in the file) and the `pinhash` on its 30 s state timer
+(STATE_EVERY_MS), because a broker that restarts and loses its retained
+messages sends the Engine nothing; on that pass it refreshes each gate's
+`name` from `resolveEntity` (a Zigbee2MQTT rename), and forwards to the
+relay only what changed. Phones always take the latest retained copy and use
+`rev` only to spot a change, never to keep an older or higher one. One topic
+per gate, so a phone with a stale cache can't affect another gate; an
+unknown `v` is read as "a gate, presses off, update ZigDash". A phone whose
+cache has a gate the broker no longer shows says "Gate settings missing on
+the hub" and never falls back to a plain toggle; behind the cached gate
+PIN it offers "Forget on this phone".
+**No file at start** (the first gate-capable Engine, or a reinstall that
+wiped the data folder): the Engine waits a 5 s settle, holding **every**
+sealed `/set` and every rule command meanwhile, then adopts the retained
+gates it saw, but distrusts them (any broker client can write a `rev`):
+each adopted gate is forced to `input: "step"` (OPEN needs the guided
+check again), keeps its sensor, and the PIN hash is never adopted (so
+deleting the file is also the PIN reset, §3.4b); it also publishes
+`zigdash/gate/pinhash` = `{v: 1, none: true}` (not an empty message, which
+would just delete it), so phones drop the old PIN; with no PIN set, the
+view is left with a plain confirm and the app asks for a PIN first.
+`kind: trigger` is a garage/gate controller (§2b) that makes its own pulse.
+Every phone of the home, the Engine, shortcuts, NFC and the car read the
+gates; the app caches them per Home, so a gate tile never draws as a plain
+switch while the broker reconnects. The Engine adds `zigdash/gates/#` and
+`zigdash/gate/#` to its subscriptions (engine.js:418) and mirrors
+the gates to away phones with the same `onMqtt` handling rules have
+(engine.js:458–482), not only by adding it to `remoteMirrored`.
+
+### 3.2 Three layers, so a press can never stick
+
+0. **The input type is confirmed, not guessed.** Marking starts as
+   step-by-step (also for `kind: trigger`, garage controllers). "OPEN input"
+   is offered only after a guided check with the gate closed and clear:
+   press, and while it moves press again; if it stops or reverses, it is
+   step-by-step and stays so. It runs **after** the layer-1 test press
+   (which comes first, with the input wire off), through the normal press
+   path (the hub press with `expect: "any"`); the second press waits 4 s, so the 3 s gap doesn't drop it. Installs also note the board's terminal name
+   (from the photo) in the lead log.
+1. **The relay times itself (required for `kind: relay`).** On "This relay
+   opens a gate" the app sets `inching_control_set {ENABLE, pressSeconds,
+   ON}`, `power_on_behavior: off` and `delayed_power_on_state: false`, and
+   reads back the two that can be read (inching is set-only in Zigbee2MQTT).
+   Inching is then **verified by a test press**, made **before** the relay is
+   marked, as a direct LAN `/set {state: ON}` with no `on_time` and no hub
+   OFF (the relay is not a gate yet; if it doesn't end the press itself the
+   app switches it off, which is safe only because of the wiring rule here) (on a step-by-step gate: with the board's input wire disconnected,
+   or after the installer confirms the gate is closed and nobody is in its
+   way; the app asks): the relay must report OFF within `pressSeconds + 1 s`. The installer
+   sees "Timed press works" or "This relay did not end the press by itself".
+   A relay that fails can still be a gate (layer 3 ends its presses), with
+   that warning in its settings. The power settings matter as
+   much as inching: after a power cut the relay must not come back closed.
+2. **The press asks for a timed on**: `{state: "ON", on_time: pressSeconds}`;
+   firmware that ignores `on_time` still gets a plain ON that layer 1 or 3
+   ends. `kind: trigger` devices get their own trigger instead.
+3. **The hub ends it, by time and by state (`kind: relay` only;** a
+   `trigger` controller makes and ends its own pulse, and its `state` may not
+   mean "contact closed", so H0 checks each approved trigger model instead).
+   After every press it makes, the
+   Engine sends OFF at `pressSeconds + 1 s` (harmless when the relay already
+   ended it, and it doesn't depend on a state report arriving). It also
+   watches each gate relay's state, so an ON that came from elsewhere (a LAN
+   toggle from an old app, Home Assistant) lasting over `pressSeconds + 2 s`
+   gets an OFF and the log line "press stuck, ended by the hub".
+
+No layer is ever the phone sending OFF later.
+
+### 3.3 The hub decides, and refuses the dangerous presses
+
+The app never sends the gate's `/set` itself (and when the capability
+check, §4, fails, gate presses are off). It sends
+`zigdash/gate/<ieee>/press {id, at, expect, dir: "c"}`, locally or sealed
+through the relay (topic added to `remoteCommandAllowed`). The Engine:
+
+- **checks what the gate is doing, itself.** `expect: "closed"` (every
+  one-tap surface, §3.5) is pressed only if the sensor reads closed **and**
+  the sensor is fresh: the hub's own last-seen time for it
+  (`resolveEntity(ieee).zh.lastSeen` in the extension, which counts every
+  message the hub receives from it, including ones Zigbee2MQTT doesn't
+  publish, but not a sleeping sensor's radio-level polls to its parent; a
+  model whose only keep-alive is that poll gets no window and is not
+  approved) is within the sensor's window.
+  After an Engine restart the sensor's last value is seeded from
+  Zigbee2MQTT's state cache, as `seedLastValues` (engine.js:510) does for
+  rules, so one-tap presses work at once if the sensor's last-seen is fresh.
+  The window is 2× the check-in interval measured in H0 for each approved
+  sensor model (install kits use approved models only); DIY sensors get 3 h.
+  The approved-model table lives in the Engine code (shipped with it), keyed
+  by Zigbee2MQTT model id.
+  Otherwise the answer is "gate may be open" and nothing happens. On a
+  step-by-step gate without a sensor, `expect: "closed"` is always refused.
+  Only the in-app hold (§3.4), the car's confirm screen (§3.7, §3.8) and
+  the §3.2 guided check (tagged `check: true`) may send `expect: "any"`. A
+  press that arrives during the no-file 5 s settle is refused ("Not ready,
+  press again"). On an OPEN-input gate a press can only open (or
+  reopen a closing gate), so `expect` is not checked there.
+- **drops late presses.** On connect, the phone sends
+  `zigdash/gate/ping {id}` and the Engine answers at once with its clock
+  on `zigdash/gate/pong {id, hub}` (which it ignores itself)
+  (the ping is exempt from `remoteDown`'s outer 5-minute age check,
+  engine.js:824, because it changes nothing; at most one answer per second per phone `from` and 10 per second in all),
+  non-retained (a new non-retained up path; the relay mirror today publishes
+  retained, engine.js:817). The phone keeps `offset = hub − midpoint` (error
+  ≤ half the round trip) and from then on seals the outer `at` of **every**
+  remote command in hub time once an answer has come (until then, and with
+  an Engine that doesn't answer pings, other commands keep the phone's
+  clock and never wait) (today `RelayMqttClient.publishMessage` stamps
+  the phone's clock, relay_mqtt_client.dart:136), so a phone whose clock is
+  10 min wrong still gets past the outer check and into the press checks. The press's own `at`
+  (inside the payload, on the LAN and through the relay) is always in hub
+  time, so the phone pings on the LAN too; the Engine refuses a press whose
+  payload `at` is more than 10 s old in its clock. If no answer has come
+  yet, a gate press (only a gate press) waits for it, up to 2 s, on both
+  paths (it was sent first on the same connection). With no answer in
+  2 s the press is not sent ("Not responding"); it never falls back to the
+  phone's clock. A payload `at` more than 2 s in the future is refused too.
+  Every result carries the hub's clock; on `late` the phone shows "Too
+  late, press again" and re-pings in the background (a hub without a clock
+  chip can jump when NTP sets it after boot), so the next tap is on time.
+  There is no automatic retry. The retained state's `at` (engine.js:386) is not used: it can
+  be 30 s old. The phone also never sends a press more than 3 s after the
+  tap (no queue; `autoReconnect` is already off, mqtt_manager.dart:732).
+- **drops replays.** A sealed press is decided inside `remoteDown` and never
+  republished to the local broker (today `remoteDown` republishes non-device
+  topics with `publishFull`), so the IV and `dir` checks run on the one
+  copy that is pressed. Accepted sealed commands' IVs are kept in memory for
+  10 min, at most 5,000 (oldest out first; all remote commands, not only
+  gates), and a repeated IV is ignored. Phones drop a hub seal that carries
+  `dir: "c"`.
+  After a restart, a gate press with `at` before the Engine's start time is
+  refused, which closes the restart window without writing to the hub's
+  flash. Phones' seals gain `dir: "c"` and the hub's `dir: "s"`. A sealed gate
+  press without `dir: "c"` is refused (LAN presses aren't sealed; for them,
+  and for all presses, accepted press `id`s are kept 60 s and a repeated
+  `id` is ignored, which absorbs a QoS 1 redelivery); a press with no
+  `expect` counts as `expect: "closed"`; for other commands a seal with `dir: "s"` is
+  refused (closing today's hole where a hub-sealed rule copy can be fed back
+  in), and one with no `dir` is still accepted until versions before the gate
+  release are under 2% of app_started in analytics, then refused by the next
+  Engine release (old phones get "Update ZigDash to control from away").
+- **drops a second press within 3 s** for the same gate, from any phone:
+  two people tapping together on a step-by-step gate would open, then stop.
+- **answers** `zigdash/gate/<ieee>/result {id, ok | why}` on the same
+  non-retained up path as the ping answer: never retained, never put in
+  the relay mirror's `mirrored` or `pending` (engine.js:741–745, 803–818),
+  so nothing is replayed on reconnect; the phone drops a result whose `id`
+  it didn't send. Answers: "Pressed", "Gate may be open, hold to press
+  anyway", "Too late, press again", "Pressed a moment ago by another phone".
+
+**Closing the side doors:**
+
+- **Engine start.** The gates come from the Engine's own file first (§3.1),
+  before `remoteDown` or any rule runs, so nothing reaches a gate before
+  the Engine knows it is one (no file: the §3.1 settle and hold).
+
+- **Engine self-stop.** When the crash limit trips (CRASH_LIMIT,
+  engine.js:62), rules stop but `remoteDown` runs on; the gate guards stay
+  on too: the layer-3 watchdog (placed before the `stoppedSelf` return in
+  `onDevice`, engine.js:533) and the `/set` refusal keep running, presses
+  are refused, and the state says `gates_stopped: true`, so phones say
+  "ZigDash Engine stopped" on the gate tile.
+- **Engine off or removed** (external JS turned off later): the retained
+  gates stay, presses are off and the tile says "ZigDash Engine is off"
+  (not "Update"). Behind the gate PIN (checked against the retained
+  `pinhash`) the app offers "Forget gate settings", which publishes tombstones
+  (`{v: 1, removed: true}`) over the retained gate copies and `{none: true}`
+  over `pinhash` at home, so every phone's cache learns it; the relay is
+  then a plain switch again. Turning the Engine on again brings the gates
+  back from its file.
+- `remoteDown` refuses a sealed `/set` to any device in the Engine's gate set, so
+  an away phone (including an old app version) can reach a gate only through
+  the press checks.
+- **Existing rules.** When a relay is marked, the app reads the retained
+  `zigdash/automations/rules/*` and lists any rule that targets it by ieee
+  or by `<base>/<name>/set`; marking waits until they are removed (the app
+  offers to remove them). The rule picker hides gates.
+- `validateRule` (today a shape check, engine.js:167–176) refuses rules whose
+  commands target a gate, and the Engine's `send()` drops rule commands to a
+  gate as a second guard; both resolve the target by `ieee` **and** by
+  `topic` (friendly-name `/set`), since `send()` accepts both
+  (engine.js:390–397), including the endpoint form
+  `<base>/<device>/<endpoint>/set` (through Zigbee2MQTT's entity and
+  endpoint resolver); a Zigbee group that contains a gate is refused, in
+  rules and in sealed `/set`. One test for each form.
+- Scenes live in each phone's own database, so cleaning them when a device is
+  marked would fix one phone only. Instead gates are **skipped when a scene
+  runs**: the in-app scene runner and `ShortcutEngine.scene` (widgets, NFC)
+  drop any device in the gates, on every phone with the new version. A
+  scene action is only `{setTopic, payload}` (scene.dart), so both runners
+  match by topic: a gate's current `name` (refreshed by the Engine), its
+  endpoint form, and any group in the retained `bridge/groups` that
+  contains a gate. `ShortcutEngine.scene` first subscribes to
+  `zigdash/gates/#` and waits for the §3.3 burst (300 ms quiet, at most
+  3 s) before it publishes anything, so a widget on a phone whose cache is
+  stale still skips a gate marked elsewhere. Marking also lists the groups
+  that contain the relay, as it lists rules, and waits until it is taken
+  out of them. The pickers also hide gates. Old versions on other phones are the
+  "What stays open" case below. Home Assistant automations
+  are outside ZigDash: the install checklist says to keep gates out of them.
+- **Shared phones.** "Share this home" goes through the home broker (on the
+  LAN or the remote address, never the relay; share_home_screen.dart), so a
+  new phone reads the retained `zigdash/gates/#` before its first press.
+  Only the ZigGate view flag goes in the `zigdash/share/<code>` payload.
+  On every Home (with or without the Engine), a relay tap from a phone
+  that has just connected waits until the retained `zigdash/gates/#` burst
+  has arrived (300 ms with no new message after the subscribe, at most 3 s);
+  after that a device is a gate only if it is listed, and every other relay
+  toggles as today. A warm app is already subscribed and doesn't wait.
+- What stays open: a phone **on the home network** with an old ZigDash or
+  any MQTT tool can still publish the relay's `/set` with the broker login.
+  Layers 1 and 3 still end it within 1–3 s, but the step-by-step check does
+  not apply. Installs put the current ZigDash on every phone at handover.
+- A lost phone: remove it on the Phones screen (its relay login ends) and, if
+  it ever joined the home Wi-Fi, change the broker password and share the
+  home again. Every press's `from` is the phone's word, so the log is a
+  record of presses, not proof of who.
+
+The Engine handles only `zigdash/gate/ping`, `zigdash/gate/pin` and each gate's `/press` and `/mark` under `zigdash/gate/#`
+and ignores its own `/result` messages. Group membership is checked when a
+rule runs (in `send()`), not only when it is saved, since a gate can be
+added to a group later.
+
+### 3.4 What the in-app button says
+
+- **OPEN input**: one tap, "Open gate".
+- **Step-by-step with a sensor** (required for installs on these gates):
+  closed → one tap, "Open gate" (sent as `expect: closed`, so the hub checks
+  again); not closed → "Gate is open", the button becomes **hold 1 s** with
+  "This may stop or close the gate" (sent as `expect: any`).
+- **Step-by-step without a sensor** (DIY only): always hold 1 s, with "Each
+  press opens, stops or closes the gate".
+- After a press: the hub's answer (§3.3), then the sensor's "Opening… / Open
+  / Closed" when there is one; "Can't reach home" and "Not responding" as the
+  shortcuts already say.
+
+No automatic opening (geofence, the car's Bluetooth, arriving home). Not in
+this plan.
+
+### 3.4b ZigGate view (installed customers)
+
+A per-Home "ZigGate view" (set by the installer or owner, at home) replaces
+the Home's dashboard with one screen: each gate as a big button with the
+§3.4 states and its sensor, the hub's online state, and nothing else (no
+devices, no setup, no Zigbee words). It is built as a variant of the
+existing kiosk mode (lib/features/kiosk: router lock and PIN), so gate
+settings (marking, input type, sensor) and leaving the view sit behind a
+**gate PIN** that the installer sets and leaves with the owner. The gate PIN
+is the Home's, not the phone's: the Engine keeps its salted hash with the
+gates (file and a retained copy), so every phone of the Home, however it
+joined, asks for the same PIN, and a change reaches them all. The Engine
+checks it on every `/mark` and `/pin`; a phone checks it locally to leave the view.
+**Lifecycle:** `zigdash/gate/pin {id, old?, new}` sets it, at home only
+(same rules as `/mark`). A first PIN (no `old`) is accepted whenever the
+Engine has no PIN hash, and every `/mark` is refused until one is set, so
+marking the first gate, and the first mark after a reset, start with
+"Choose a gate PIN" (DIY homes too; there is no gate without a PIN);
+changing it needs `old`.
+The hash is kept in the Engine's file and published retained at
+`zigdash/gate/pinhash` (mirrored to away phones, so the view can be left
+away too). A forgotten PIN is reset on the hub: delete `zigdash-gates.json`
+from the Engine's data folder and restart Zigbee2MQTT (a documented
+installer step); the gates come back as step-by-step with no PIN (and `pinhash` = `{none: true}` makes phones forget the old one), and the app asks for
+a new one before any change. The Engine ignores its own `pinhash` copy
+and republishes it if someone overwrites it, as it does for gates.
+The kiosk's own per-phone PIN (kiosk.dart, plaintext `kiosk_pin`) stays as
+it is for wall tablets and is not used for gates. A 4–6 digit PIN guards
+against accidents (a family member unmarking a gate or switching it to
+OPEN input), not attacks: anyone with the broker login could try every
+PIN against the hash. Switching a gate to OPEN input always re-runs the
+§3.2 guided check. The view is kept per
+phone and goes to family phones with "Share this home" at handover. Away
+without Pro it shows the gate as at home only, with the Pro line the remote
+tab already uses (installs come with Pro, §3.9). It uses the same press
+path as the tile, so it adds no new way to press.
+
+### 3.5 The other ways to press
+
+Quick Settings tile, home-screen shortcut, home widget, Device Controls and
+NFC tags all run through the headless ShortcutEngine and
+lib/shortcuts/shortcut_engine.dart, but with different calls: widgets use
+`toggle` and `cover`, Device Controls `set` and `level`
+(ZigDashControlsService.kt:107–108), NFC `toggle` or `scene`
+(NfcTagActivity.kt:180); `watch`
+only reads state and is unchanged. For a device marked as a gate, the Dart side turns
+`toggle` and `set on` into a press with `expect: "closed"`, refuses `set off`,
+`level`, `cover` and `position`, and skips it inside `scene`; one unit test
+per method. So every native surface is covered in one file, and none of them
+can close a step-by-step gate. When the hub refuses ("gate may be open"), the
+surface says "Open ZigDash to press". NFC tags: the NFC screen gets the line
+the website's gate page already has (OPEN-input gates, not where the phone
+rests).
+
+### 3.6 Fast from a closed app
+
+For Homes that have a gate, and for presses from shortcuts and the car, the
+app starts the second candidate (the remote address or the relay) 1 s after
+the LAN connect if the LAN hasn't answered, and keeps whichever connects
+first. Other Homes and the normal app start keep today's order until the race
+has a week of clean analytics. This is what makes the cold-start bar (§6)
+reachable inside the shortcut's 8 s limit. A shortcut panel, the Android Auto
+screen or the app opening also warms the connection and sends the ping.
+mqtt_manager.dart keeps one `_client` with attempt and generation guards
+(lines 324–432), so the race runs the two attempts as separate throwaway
+clients and hands the winner over; connect-order tests cover LAN wins, second
+wins, both fail, LAN answers late, and a disconnect during the handover, and
+one end-to-end test runs a shortcut press through the race, the 2 s ping wait
+and the shortcut's 8 s `connectWithin` against the ≤ 6 s cold bar.
+
+### 3.7 Android Auto
+
+Android for Cars names garage doors in its **IoT** category
+(`androidx.car.app.category.IOT`, reviewed against the Car App Quality
+Guidelines for IoT). Build:
+
+- a Kotlin `CarAppService` with one `GridTemplate`: one item per gate,
+  loading until the hub's state is known;
+- a tap presses through ShortcutEngine (`expect: closed`); "gate may be
+  open" opens a second screen with one "Press anyway" button (`expect:
+  any`), since car templates have no hold;
+- only gates in the car, no other devices.
+
+Play: the Android Auto opt-in in Play Console and its own review. Check the
+minimum Car App API level for IoT on the Desktop Head Unit.
+
+### 3.8 iPhone and CarPlay
+
+CarPlay has no IoT category. The nearest is **driving task** (Apple's WWDC22
+session lists tasks at the start or end of a drive), granted by Apple on
+request; whether a home gate qualifies is Apple's call, and no garage
+precedent was found. So:
+
+1. **Week 1, free:** request the CarPlay driving-task entitlement with the
+   gate use case.
+2. **First iPhone release: an "Open the gate" App Intent** (App Shortcut):
+   Siri by voice, also while CarPlay is connected, plus the Shortcuts app and
+   the Action button. It runs the same press through a new headless Flutter
+   engine on iOS (no native base exists yet). Decisions: it sends `expect:
+   closed`; when the hub says "gate may be open" it asks with
+   `requestConfirmation` ("The gate is open. Press anyway?") and then sends
+   `expect: any`. `authenticationPolicy`: "Siri can open while the iPhone is
+   locked" is a setting, **off** by default; the installer turns it on when
+   the customer wants hands-free in the car and says what it means (anyone
+   speaking to the locked phone near the gate can open it). Check on the
+   bench that Siri runs it in CarPlay with the setting on. No Lock Screen
+   control in this step (an iOS 18 widget extension, later).
+3. **CarPlay app only if Apple grants the entitlement**: one `CPGridTemplate`
+   with the gates, the same rules as Android Auto.
+
+Alternative not taken: CarPlay shows **HomeKit** garage doors natively. That
+would need a HomeKit or Matter bridge on each hub and Apple Home set up per
+customer; it is the fallback to study if Apple refuses the entitlement.
+
+### 3.9 Pro
+
+Unchanged rules: pressing at home is free, from away is the remote feature
+(Pro). Installed customers get Pro with the install (business plan §3).
+The car and Siri follow the same rule.
+
+## 4. Build order and size (evenings)
+
+**Order (owner's call, 2026-11-29): the app part is built first, but it ships
+in the same release as the hub part.** v2.3 shipped P2a alone; its review
+(6/10) showed why that is unsafe: before P1, rules already on the hub can
+still press a gate, away phones never receive the gates, and nothing on the
+hub ends a stuck press or drops a late or replayed one. So P2a is built and
+unit-tested first against a fake Engine (the §3.3 contract is fixed), then
+P1, then P2b, and **P2a + P1 + P2b + P3 go out as one Android release**.
+
+| Step | What | Size |
+|---|---|---|
+| H0 hardware bench (no code) | Owner's gate: measure the 24 V (AC → a DC adapter, as the business plan §3.4 says). Wire a MINI-ZBD; set inching 1 s, `power_on_behavior: off`, `delayed_power_on_state: false`; check `external_trigger_mode` and `detach_relay_mode` so a wired button can't latch the relay (installs: nothing on S1/S2). Press with today's tile; cut power 5 times; try `on_time`. Then one Tuya controller (TS0601/ZM-102-M) with its reed, and one Shelly 1 Gen4. Pass: 20 presses each, 0 stuck, 0 opens after power cuts. | 1–2 |
+| P2a app, built first | "This relay opens a gate" setting with the §3.2 input check (step-by-step by default), layer-1 writes and the test press (§3.2 wiring rule on step-by-step gates), `/mark` requests at home and the read-only `zigdash/gates/<ieee>` cached per Home (also for the headless engine, in shared preferences), the existing-rules check (§3.3), the view flag in the share, `trigger`/`garage_door_contact` recognition, gate tile with the §3.4 states, shortcut_engine.dart mapping for all native surfaces (one test per method and gate kind), scenes skip gates, scene and rule pickers hide them, the §3.4b ZigGate view, 13 languages | 10–13 |
+| P1 hub | Engine: approved-sensor window table, gates owned by the Engine (`/mark`, `zigdash-gates.json`, retained read-only copies with `rev` and tombstones, the gate PIN hash) and their mirror to away phones, press topic, `expect` check with sensor freshness, ping, late/replay/`dir`/3-s gap, `/set` refusal for gates, rule guard, timed + state watchdog, result topic and the non-retained up path, the no-file start (5 s settle holding every sealed `/set` and rule command, adopted gates forced to step-by-step, no PIN adopted), the gate PIN (`zigdash/gate/pin`, `pinhash`), self-stop behaviour (`gates_stopped`), `gates: 1` (capability) in the retained state; unit tests with a fake clock and a fake `zh.lastSeen` | 7–9 |
+| P2b app, hub press | Capability check (below); every gate press through `zigdash/gate/<ieee>/press` (OPEN-input too), ping/offset and the hub-time seal for every remote command, results on the tile, step-by-step one-tap/hold per §3.4 and on the native surfaces per §3.5, `gate_press` event and policy line | 4–6 |
+| P3 connect | §3.6 race, gate Homes and shortcut/car paths only, with its tests | 3–4 |
+| P4 Android Auto | CarAppService, grid, confirm screen, DHU, Play opt-in | 4–5 + review |
+| P5 iPhone | iOS headless engine, App Intent (same ping, hub-time seal and `dir` as Android, via the shared Dart relay client; check it), settings, Siri-in-CarPlay check; CarPlay grid if granted | 8–12 (+2–3) |
+
+**Capability check.** The app uses the hub press only when the Engine's
+retained state says `gates >= 1` **and** the Engine was heard recently: the phone received its state
+within 90 s (`lastHeardAt`, the phone's receive time), never the hub's `at`
+against the phone's clock, so a phone whose clock is wrong still passes
+(`EngineHealth.phase` compares `now − report.at` with 10 min and would
+fail it; `EngineReport.decode` gains the field). A hub whose Engine has no
+`gates` shows "Update the ZigDash Engine" on the gate tile. Retained copies of the state don't count as "heard" (messages with the
+retain flag are ignored for `lastHeardAt`; `MqttRxMessage` and
+`RelayMqttClient._onRelay` gain that flag, which they drop today), so a
+dead Engine fails at once
+("Not responding"). The headless engine keeps the last verdict the app
+saw, in shared preferences, and does not subscribe to the state on a cold
+press (the §6 cold bar). It does subscribe to `zigdash/gates/<ieee>` next
+to the device topic it already subscribes to for every
+`toggle`/`set` (shortcut_engine.dart; `scene` waits for all of
+`zigdash/gates/#`, §3.3), and treats the device as a
+gate if a retained copy arrives in that wait (the §3.3 300 ms rule), so a
+widget or tile on a relay that another phone marked as a gate since this
+phone's app last opened can't toggle it; its time counts in the cold bar. When the verdict is "supports gates" and no answer comes, the
+surface says "Not responding" and never falls back to a direct press (no
+double press). A stale state after an Engine crash or a downgrade fails safe:
+a downgraded Engine rewrites its state without `gates` within 30 s, and
+gate presses go off. With no Engine (external JS off) there is no gate
+mode.
+
+Together P2a–P3 are 24–32 evenings, about 7–9 weeks at 3–4 evenings a week:
+mid-February 2027. H0 must pass before the release. **So January installs
+will most likely go ahead only on OPEN-input boards** with today's tile (the business plan's hard rule: relay inching and
+power-on off carry safety there), and step-by-step gates wait. P4 is the
+release after; P5 rides the next iOS release; the CarPlay request goes out
+in week 1.
+
+**Build notes from the 9/10 review (settle while building):**
+- `ShortcutEngine.scene` also reads `<base>/bridge/groups` (as
+  `_shutterActions` reads `bridge/devices`); without it in 3 s and with
+  gates in the Home, it skips every group action.
+- The gate matcher also knows `<base>/<ieee>/set` and a group's numeric id
+  (or looks each topic up in `bridge/devices` and compares ieee).
+- Own tiles (3.8.7) whose `publishTopic` is a gate's `/set` go through the
+  same matcher: they press or refuse.
+- The in-app `activateScene` waits for the gates burst on a just-connected
+  app (300 ms quiet, 3 s), like relay taps.
+- "All shutters" (`shutterActions`) skips gates, one test.
+
+## 5. Tests before each release
+
+- P2a unit: per-gate topic round-trip and an unknown `v`, the input check, the existing-rules check, `/mark` requests and the cached read-only gates, step-by-step press off without the capability, every shortcut_engine method on both gate kinds, scene skip, picker hide, test-press verdicts with a fake relay.
+- Capability: stale retained state, downgraded Engine, no answer with the verdict cached ("Not responding", no direct fallback).
+- v2.5: capability with the phone's clock 10 min fast (still on), an old Engine (non-gate commands don't wait, gate tile says "Update the ZigDash Engine"), a result or ping answer never replayed after a reconnect and a foreign `id` dropped, Engine start with rules and a sealed `/set` arriving before the gates are read (held), the input check after the test press with a 4 s second press, ZigGate view and gate settings behind the gate PIN (same PIN on a phone that joined by hand), a sealed `/mark` refused, a wrong PIN refused, step→OPEN without the tagged press pair refused, a no-file start with a forged retained `rev` and `input: "open"` (adopted as step-by-step, no PIN adopted, every `/set` held 5 s), the PIN reset by deleting the file and then a new PIN set (marking refused until then), a cold relay tap on a Home with no gates and no Engine (toggles after the 300 ms quiet), "Forget gate settings" with the Engine off, a power cut while the gates file is written, a broker restart without a Zigbee2MQTT restart (gates back within 30 s), a widget tap on a relay another phone marked since this phone's app last opened (treated as a gate), "Forget gate settings" seen by a second phone (tombstone), a first mark sent as OPEN (stored as step-by-step), a scene widget with a stale cache on a relay marked elsewhere, by name, endpoint form and group (skipped), a scene after a Zigbee2MQTT rename of the gate (skipped), a QoS 1 redelivered LAN press (ignored), an Engine restart with a fresh closed sensor (one-tap works at once), a tombstone after a broker restart (phone drops the gate), the Engine self-stopped (presses refused, watchdog on, "Engine stopped"), a `trigger` device with no layer 3.
+- Unit: press command, gates list, §3.4 states, Engine `expect` + sensor
+  freshness, ping offset, late/replay/`dir`/gap, `/set` refusal, rule guard,
+  both watchdogs (fake clock), connect race.
+- Bench (owner's gate, or a relay and contact sensor on the desk): press at
+  home and through the relay; cut the phone's data mid-press (contact still
+  ends); two phones within 1 s (one "a moment ago"); replay a captured sealed
+  press, and again after an Engine restart (both refused); a sealed direct
+  `/set` to the gate (refused);
+  sensor battery removed for 3 h (one-tap surfaces refuse); unplug and plug
+  the relay (stays off); phone clock set 10 min wrong, on the LAN and through the relay (ping
+  answered, press works); hub clock jumped after boot ("Too late", the next tap works); retained messages wiped and the Engine restarted (sealed `/set`
+  and a rule both refused, gates republished from the file); a LAN client
+  publishing `input: "open"` over a gate's retained copy (Engine republishes
+  its own); an unmark while a phone is away (tombstone seen); a rule and a
+  sealed `/set` through the endpoint form and through a group with the gate
+  (refused); a family phone shared with the ZigGate view (same PIN asked); a scene saved before the device was marked as a gate, or on another
+  phone, run from a widget and from the app (gate skipped); saving a new
+  scene with the gate (picker doesn't offer it); Device Controls on/off and slider on the gate (press or
+  refused); each candidate sensor left alone for 24 h to measure its
+  check-in interval (sets its window).
+- Emulator screenshots of the gate tile states before asking for an upload
+  (house rule); Android Auto on the Desktop Head Unit.
+
+## 6. Bars (one set, shared with the business plan)
+
+Measured as **"gate moved"**: the sensor leaves closed within 5 s of the tap
+(OPEN-input bench without a sensor: stopwatch, tap to motion).
+
+- **To ship the P2a–P3 release** (bench on the owner's gate, mobile data through the
+  relay): **warm app** (connected, or a shortcut/car screen already open)
+  tap-to-motion ≤ 3 s in ≥ 98 of 100 presses (the business plan's G0 bar);
+  **cold start** from a Quick Settings tile ≤ 6 s in ≥ 95 of 100; 0 stuck
+  presses; 0 wrong-direction presses.
+- **Pilot** (business plan G1, first 3 installs, 2 and 8 weeks): ≥ 99% of
+  presses answered "Pressed" or a correct refusal when the home internet is
+  up (from the event's `hub_online`: the relay's `homes/<id>/hub` presence at
+  the time of the press); any gate that moved by itself, or closed when a one-tap surface was
+  used, stops new installs until fixed.
+
+Event `gate_press {from: tile|qs|shortcut|widget|controls|nfc|car|siri,
+path: local|remote|relay, cold: bool, hub_online: bool, ms (tap to hub answer), moved_ms,
+result: ok|may_be_open|late|replay|gap|off|unreachable|no_answer}`; privacy
+policy updated before the release, as for every new event. The business
+plan's G0 line is updated to say "warm app" and to point at this §6. To avoid
+two "G0"s, this plan's bench is H0.
+
+## 7. Risks
+
+- **Closing on a car or person.** One-tap surfaces can't close a step-by-step
+  gate (hub check, §3.3); hold or a confirm screen only in the app and the
+  car; installs only on gates with working photocells (checklist); never
+  automatic opening.
+- **A stale or dead sensor.** The freshness window refuses one-tap presses
+  once the hub stops hearing from it; the app shows "Gate sensor silent" on
+  the tile and in the hub status. Left over: a sensor that dies reading
+  "closed" stays inside its window for a while; if an RF remote opens the
+  gate meanwhile, a one-tap press would close it. Photocells stay a hard
+  install requirement for this reason, and the window is kept short (2× the
+  measured check-in).
+- **MINI-ZBD batches without working inching**: the test press tells the
+  installer before leaving; layer 3 ends presses anyway.
+- **Car review rejection** (Google) or **no CarPlay entitlement** (Apple):
+  phone shortcuts and Siri still cover the car; the gate page promises only
+  what has shipped.
+- **Connect race regressions**: limited to gate Homes and shortcut/car paths
+  first; connect-order tests; a week of analytics (setup success, `path`
+  share) before widening.
+- **Weak Wi-Fi at the driveway** stalls a phone that just joined it.
+  Installer checklist: Wi-Fi at the gate approach, or turn on the phone's
+  switch-to-mobile-data option.
+- **Old app versions on the home network** bypass the step-by-step check
+  (§3.3 "What stays open"); handled at handover, not in code.
+
+## 8. Not in this plan
+
+Per-person keys, guests, admins, per-resident logs (the building plan).
+Automatic opening. Other devices in the car. A separate gate app (a
+ZigGate store app built from the same code is decided later: when the
+install business passes G2 or the building plan goes ahead; Apple's
+duplicate-app rule 4.3 is the risk to check then). A Lock
+Screen control on iPhone.
