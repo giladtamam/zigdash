@@ -196,8 +196,9 @@ the gates to away phones with the same `onMqtt` handling rules have
    or after the installer confirms the gate is closed and nobody is in its
    way; the app asks): the relay must report OFF within `pressSeconds + 1 s`. The installer
    sees "Timed press works" or "This relay did not end the press by itself".
-   A relay that fails can still be a gate (layer 3 ends its presses), with
-   that warning in its settings. The power settings matter as
+   A relay that fails **can't be marked as a gate** (setup stops there, with
+   "Test again"): no gate without a working pulse, even though layer 3 would
+   end its presses. The power settings matter as
    much as inching: after a power cut the relay must not come back closed.
 2. **The press asks for a timed on**: `{state: "ON", on_time: pressSeconds}`;
    firmware that ignores `on_time` still gets a plain ON that layer 1 or 3
