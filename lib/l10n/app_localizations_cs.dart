@@ -6605,4 +6605,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get shortcutGateOpenApp => 'Otevřete ZigDash a stiskněte';
+
+  @override
+  String get scenesGatesSkipped => 'Brány se do scén nezahrnují';
 }

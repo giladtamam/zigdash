@@ -6633,4 +6633,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get shortcutGateOpenApp => 'Abre ZigDash para pulsar';
+
+  @override
+  String get scenesGatesSkipped => 'Las puertas quedan fuera de las escenas';
 }

@@ -1980,5 +1980,6 @@
   "gateSetupErrPinExists": "Dit huis heeft al een poortpincode: voer die in",
   "gateSetupStartAgain": "Opnieuw beginnen",
   "gateSetupStillOpen": "Nog opgeslagen als OPEN-ingang: probeer opnieuw",
-  "shortcutGateOpenApp": "Open ZigDash om te drukken"
+  "shortcutGateOpenApp": "Open ZigDash om te drukken",
+  "scenesGatesSkipped": "Poorten blijven buiten scènes"
 }

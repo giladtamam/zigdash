@@ -1980,5 +1980,6 @@
   "gateSetupErrPinExists": "Hjemmet har allerede en PIN for porten: skriv den inn",
   "gateSetupStartAgain": "Begynn på nytt",
   "gateSetupStillOpen": "Fortsatt lagret som ÅPNE-inngang: prøv igjen",
-  "shortcutGateOpenApp": "Åpne ZigDash for å trykke"
+  "shortcutGateOpenApp": "Åpne ZigDash for å trykke",
+  "scenesGatesSkipped": "Porter er utelatt fra scener"
 }

@@ -73,7 +73,17 @@ class HomeGatesFollower {
   final SharedPreferences _prefs;
   final String _key;
   final String _forgottenKey;
-  final Duration _quiet;
+  Duration _quiet;
+
+  /// The quiet time for the next burst (longer off the home network).
+  set quiet(Duration value) => _quiet = value;
+
+  // A gate message (copy or tombstone) arrived since the last (re)subscribe.
+  var _heard = false;
+
+  /// The hub sent at least one gate message in the current burst: an
+  /// empty quiet time is never "the hub's whole list".
+  bool get heardFromHub => _heard;
   final Duration _cap;
   final HomeGates _gates;
   late final StreamSubscription<MqttRxMessage> _sub;
@@ -141,6 +151,7 @@ class HomeGatesFollower {
     if (_disposed) return;
     final hadMissing = missingOnHub.isNotEmpty;
     _seen.clear();
+    _heard = false;
     if (hadMissing) _emit();
     if (_settled.isCompleted) {
       _settled = Completer<HomeGates>();
@@ -160,6 +171,7 @@ class HomeGatesFollower {
     final raw = GateTopics.ieeeOf(m.topic);
     if (_disposed || raw == null) return;
     final ieee = normalizeIeee(raw);
+    _heard = true;
     if (!_settled.isCompleted) {
       _quietTimer?.cancel();
       _quietTimer = Timer(_quiet, _quietEnded);

@@ -1896,5 +1896,6 @@
   "gateSetupErrPinExists": "Questa casa ha già un PIN del cancello: inseriscilo",
   "gateSetupStartAgain": "Ricomincia",
   "gateSetupStillOpen": "Ancora salvato come ingresso APRE: riprova",
-  "shortcutGateOpenApp": "Apri ZigDash per premere"
+  "shortcutGateOpenApp": "Apri ZigDash per premere",
+  "scenesGatesSkipped": "I cancelli sono esclusi dalle scene"
 }

@@ -11483,6 +11483,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open ZigDash to press'**
   String get shortcutGateOpenApp;
+
+  /// No description provided for @scenesGatesSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Gates are left out of scenes'**
+  String get scenesGatesSkipped;
 }
 
 class _AppLocalizationsDelegate

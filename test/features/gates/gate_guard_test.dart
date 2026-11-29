@@ -9,6 +9,7 @@ import 'package:zigdash/features/gates/gate_shortcuts.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/features/scenes/models/scene.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
+import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 
@@ -32,6 +33,10 @@ class _Broker extends MqttManager {
   final unsubscribed = <String>[];
   var connected = true;
   var generation = 1;
+  MqttEndpoint? endpoint = MqttEndpoint.local;
+
+  @override
+  MqttEndpoint? get activeEndpoint => endpoint;
 
   @override
   bool get isConnected => connected;
@@ -245,10 +250,11 @@ void main() {
     expect((await guard.gates())[_gateIeee]?.isGate, isTrue);
   });
 
-  test('an unreadable cache is confirmed once the whole list came', () async {
+  test('an unreadable cache is confirmed once the hub sent its list', () async {
     await prefs.setString(homeGatesKey('c1'), 'not json');
     final broker = _Broker();
     final guard = await _guard(prefs, broker);
+    scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
     final gates = await guard.gates();
     expect(gates.suspect, isFalse);
     expect(
@@ -256,4 +262,38 @@ void main() {
       GateShortcutVerdict.plainSwitch,
     );
   });
+
+  test('silence never confirms an unreadable cache', () async {
+    await prefs.setString(homeGatesKey('c1'), 'not json');
+    final broker = _Broker();
+    final guard = await _guard(prefs, broker);
+    expect((await guard.gates()).suspect, isTrue);
+    expect(
+      await guard.verdict(ieee: _lampIeee, command: null, toggleKey: 'state'),
+      isNot(GateShortcutVerdict.plainSwitch),
+    );
+    expect(
+      prefs.getString(homeGatesKey('c1')),
+      isNot(contains('"suspect":false')),
+    );
+  });
+
+  test(
+    'over the relay: the cache answers, no wait, nothing confirmed',
+    () async {
+      await prefs.setString(
+        homeGatesKey('c1'),
+        (HomeGates()..apply(GateTopics.gate(_gateIeee), jsonEncode(_gate)))
+            .encode(),
+      );
+      final broker = _Broker()
+        ..endpoint = MqttEndpoint.relay
+        ..generation = 5;
+      final guard = await _guard(prefs, broker);
+      expect(
+        await guard.verdict(ieee: _gateIeee, command: null, toggleKey: 'state'),
+        isNot(GateShortcutVerdict.plainSwitch),
+      );
+    },
+  );
 }

@@ -6517,4 +6517,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get shortcutGateOpenApp => 'פתחו את ZigDash כדי ללחוץ';
+
+  @override
+  String get scenesGatesSkipped => 'שערים לא נכללים בסצנות';
 }

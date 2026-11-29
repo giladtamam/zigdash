@@ -174,8 +174,11 @@ class WidgetActionService : Service() {
         ShortcutEngine.scene(this, e.connectionId, e.sceneId) { json ->
             android.util.Log.i("ZigDashShortcuts", "scene widget $id: $json")
             val outcome = try { JSONObject(json).optString("outcome") } catch (_: Exception) { "" }
+            // Gate actions left out of the scene (gate-press.md §3.3).
+            val skipped = try { JSONObject(json).optInt("skipped", 0) } catch (_: Exception) { 0 }
             val problem = when (outcome) {
-                "confirmed", "sent" -> null
+                "confirmed", "sent" ->
+                    if (skipped > 0) ShortcutPrefs.word(this, "gatesSkipped", "Gates are left out of scenes") else null
                 "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
                 "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
                 "gate_refused", "gate_off" -> ShortcutPrefs.word(this, "gateOpenApp", "Open ZigDash to press")

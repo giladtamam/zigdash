@@ -48,19 +48,17 @@ class SceneRepo {
   }) async {
     final id = newId();
     final now = DateTime.now();
-    await _dao.insertRow(
-      ScenesCompanion.insert(
-        id: id,
-        connectionId: connectionId,
-        name: name,
-        iconCodepoint: iconCodepoint,
-        colorSeed: colorSeed,
-        actions: SceneAction.encodeList(actions),
-        sortOrder: Value(sortOrder),
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
+    await _dao.insertRow(ScenesCompanion.insert(
+      id: id,
+      connectionId: connectionId,
+      name: name,
+      iconCodepoint: iconCodepoint,
+      colorSeed: colorSeed,
+      actions: SceneAction.encodeList(actions),
+      sortOrder: Value(sortOrder),
+      createdAt: now,
+      updatedAt: now,
+    ));
     return id;
   }
 
@@ -93,10 +91,8 @@ final sceneRepoProvider = Provider<SceneRepo>((ref) {
 
 /// A Home's scenes: the three built-in "All shutters" scenes first
 /// (all_shutters.dart; named in the app's language), then the saved ones.
-final scenesForConnectionProvider = StreamProvider.family<List<Scene>, String>((
-  ref,
-  connectionId,
-) {
+final scenesForConnectionProvider =
+    StreamProvider.family<List<Scene>, String>((ref, connectionId) {
   final l10n = appL10n(ref.watch(settingsControllerProvider).locale);
   final builtIn = allShuttersScenes(connectionId, l10n);
   return ref
@@ -113,20 +109,16 @@ Future<SceneTiles> loadSceneTiles(AppDatabase db, String connectionId) async {
   final dashboardNames = {for (final d in dashboards) d.id: d.name};
   final tiles = <SceneTile>[];
   final deviceNames = <String, String>{};
-  for (final (panel, prefix) in await DeviceRegistryDao(
-    db,
-  ).tilesOfHome(connectionId)) {
+  for (final (panel, prefix)
+      in await DeviceRegistryDao(db).tilesOfHome(connectionId)) {
     if (panel.type == PanelType.device) {
       // Reading tiles carry the IEEE too; only a device tile names it.
       final ieee = panel.deviceIeee;
       if (ieee != null) deviceNames.putIfAbsent(ieee, () => panel.name);
       continue;
     }
-    final tile = sceneTileOf(
-      panel,
-      prefix,
-      dashboardName: dashboardNames[panel.dashboardId],
-    );
+    final tile = sceneTileOf(panel, prefix,
+        dashboardName: dashboardNames[panel.dashboardId]);
     if (tile != null) tiles.add(tile);
   }
   return SceneTiles(
@@ -141,32 +133,26 @@ Future<SceneTiles> loadSceneTiles(AppDatabase db, String connectionId) async {
 /// scene; tests replace it.
 final sceneTilesLoaderProvider =
     Provider<Future<SceneTiles> Function(String connectionId)>((ref) {
-      final db = ref.watch(appDatabaseProvider);
-      return (connectionId) => loadSceneTiles(db, connectionId);
-    });
+  final db = ref.watch(appDatabaseProvider);
+  return (connectionId) => loadSceneTiles(db, connectionId);
+});
 
 /// A Home's tiles for the scene editor's build (3.8.7).
-final sceneTilesProvider = FutureProvider.autoDispose
-    .family<SceneTiles, String>(
-      (ref, connectionId) => ref.watch(sceneTilesLoaderProvider)(connectionId),
-    );
+final sceneTilesProvider =
+    FutureProvider.autoDispose.family<SceneTiles, String>(
+        (ref, connectionId) => ref.watch(sceneTilesLoaderProvider)(connectionId));
 
 /// The Home's shutters as the bridge reports them right now, or null while
 /// unknown (not connected, no device list yet).
-final homeShuttersProvider = Provider.autoDispose
-    .family<List<Z2mDevice>?, String>((ref, connectionId) {
-      final base = ref.watch(homeBaseTopicProvider(connectionId));
-      if (base == null) return null;
-      final devices = ref
-          .watch(
-            bridgeDevicesStreamProvider((
-              connectionId: connectionId,
-              base: base,
-            )),
-          )
-          .valueOrNull;
-      return devices == null ? null : shuttersOf(devices);
-    });
+final homeShuttersProvider =
+    Provider.autoDispose.family<List<Z2mDevice>?, String>((ref, connectionId) {
+  final base = ref.watch(homeBaseTopicProvider(connectionId));
+  if (base == null) return null;
+  final devices = ref
+      .watch(bridgeDevicesStreamProvider((connectionId: connectionId, base: base)))
+      .valueOrNull;
+  return devices == null ? null : shuttersOf(devices);
+});
 
 /// A scene's actions right now: a saved scene's stored list, or a built-in
 /// resolved against the Home's shutters. Empty when they are unknown, or
@@ -184,20 +170,15 @@ Future<List<SceneAction>> resolveSceneActions(
   List<Z2mDevice> devices;
   try {
     devices = await ref
-        .read(
-          bridgeDevicesStreamProvider((
-            connectionId: connectionId,
-            base: base,
-          )).future,
-        )
+        .read(bridgeDevicesStreamProvider(
+                (connectionId: connectionId, base: base))
+            .future)
         .timeout(shutterListTimeout);
   } catch (_) {
     devices = const [];
   }
-  final excluded = excludedShutters(
-    ref.read(sharedPreferencesProvider),
-    connectionId,
-  );
+  final excluded =
+      excludedShutters(ref.read(sharedPreferencesProvider), connectionId);
   return shutterActions(command, base, devices, excluded);
 }
 
@@ -206,32 +187,28 @@ Future<List<SceneAction>> resolveSceneActions(
 /// may be watching that provider.
 Future<String?> homeBaseTopic(WidgetRef ref, String connectionId) async {
   try {
-    await ref
-        .read(connectionsStreamProvider.future)
-        .timeout(shutterListTimeout);
+    await ref.read(connectionsStreamProvider.future).timeout(shutterListTimeout);
     final set = ref.read(baseTopicOverrideProvider(connectionId));
     if (set != null) return set;
-    final first =
-        (await ref
-                .read(dashboardsForConnectionProvider(connectionId).future)
-                .timeout(shutterListTimeout))
-            .firstOrNull;
+    final first = (await ref
+            .read(dashboardsForConnectionProvider(connectionId).future)
+            .timeout(shutterListTimeout))
+        .firstOrNull;
     return first == null ? null : z2mBase(first.topicPrefix);
   } catch (_) {
     return null;
   }
 }
 
-/// Runs [scene] as the Scenes tab and the scene tile do. Returns the number
-/// of actions published; 0 when disconnected or, for a built-in, when no
-/// shutter is known or included.
-Future<int> runScene(WidgetRef ref, String connectionId, Scene scene) async {
+/// What running a scene did: actions published, and gate actions left out
+/// (docs/design/gate-press.md §3.3).
+typedef SceneRun = ({int sent, int skipped});
+
+/// Runs [scene] as the Scenes tab and the scene tile do. `sent` is 0 when
+/// disconnected or, for a built-in, when no shutter is known or included.
+Future<SceneRun> runScene(WidgetRef ref, String connectionId, Scene scene) async {
   ref.read(analyticsProvider).track(const FeatureUsed(Feature.sceneRun));
-  return activateScene(
-    ref,
-    connectionId,
-    await resolveSceneActions(ref, connectionId, scene),
-  );
+  return activateScene(ref, connectionId, await resolveSceneActions(ref, connectionId, scene));
 }
 
 /// Asks each device to report its current state by publishing a Z2M `/get`
@@ -254,16 +231,17 @@ Future<void> requestDeviceStates(
 }
 
 /// Activates a scene: publishes each action's payload to its `/set` topic,
-/// lightly sequenced so the broker isn't flooded. Returns the number of
-/// actions published. A no-op (returns 0) when the manager is disconnected.
-Future<int> activateScene(
+/// lightly sequenced so the broker isn't flooded, leaving out any action
+/// that could switch a gate. Returns the actions published and the gate
+/// actions left out. A no-op (0 sent) when the manager is disconnected.
+Future<SceneRun> activateScene(
   WidgetRef ref,
   String connectionId,
   List<SceneAction> actions, {
   Duration gap = const Duration(milliseconds: 60),
 }) async {
   final mgr = await ref.read(mqttManagerProvider(connectionId).future);
-  if (!mgr.isConnected) return 0;
+  if (!mgr.isConnected) return (sent: 0, skipped: 0);
   // A scene never presses a gate (docs/design/gate-press.md §3.3).
   final guard = await ref.read(homeGateGuardProvider(connectionId).future);
   final runnable = (await guard.gates()).isEmpty
@@ -281,5 +259,5 @@ Future<int> activateScene(
       await Future<void>.delayed(gap);
     }
   }
-  return sent;
+  return (sent: sent, skipped: actions.length - runnable.length);
 }

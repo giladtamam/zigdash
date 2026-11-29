@@ -2050,5 +2050,6 @@
   "gateSetupErrPinExists": "לבית הזה כבר יש קוד שער: הזינו אותו",
   "gateSetupStartAgain": "התחלה מחדש",
   "gateSetupStillOpen": "עדיין שמור ככניסת פתיחה: נסו שוב",
-  "shortcutGateOpenApp": "פתחו את ZigDash כדי ללחוץ"
+  "shortcutGateOpenApp": "פתחו את ZigDash כדי ללחוץ",
+  "scenesGatesSkipped": "שערים לא נכללים בסצנות"
 }

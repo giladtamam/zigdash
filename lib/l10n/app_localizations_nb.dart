@@ -6600,4 +6600,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get shortcutGateOpenApp => 'Åpne ZigDash for å trykke';
+
+  @override
+  String get scenesGatesSkipped => 'Porter er utelatt fra scener';
 }

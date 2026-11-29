@@ -6626,4 +6626,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get shortcutGateOpenApp => 'Open ZigDash om te drukken';
+
+  @override
+  String get scenesGatesSkipped => 'Poorten blijven buiten scènes';
 }

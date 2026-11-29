@@ -2321,5 +2321,6 @@
   "gateSetupErrPinExists": "This home already has a gate PIN: enter it",
   "gateSetupStartAgain": "Start again",
   "gateSetupStillOpen": "Still saved as OPEN input: try again",
-  "shortcutGateOpenApp": "Open ZigDash to press"
+  "shortcutGateOpenApp": "Open ZigDash to press",
+  "scenesGatesSkipped": "Gates are left out of scenes"
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../discovery/models/z2m_device.dart';
 import '../scenes/models/scene.dart';
@@ -16,7 +17,7 @@ import 'gate_store.dart';
 /// so a cold tap never treats a gate as a plain relay
 /// (docs/design/gate-press.md §3.3, §3.5).
 class HomeGateGuard {
-  HomeGateGuard._(this._mgr, this._follower)
+  HomeGateGuard._(this._mgr, this._follower, this._lanQuiet)
     : _fixed = null,
       _generation = _mgr!.isConnected ? _mgr.connectionGeneration : -1;
 
@@ -26,6 +27,7 @@ class HomeGateGuard {
     : _mgr = mgr,
       _follower = null,
       _fixed = gates,
+      _lanQuiet = Duration.zero,
       _generation = 0;
 
   /// Subscribes and starts following; [quiet] and [cap] as in
@@ -43,15 +45,25 @@ class HomeGateGuard {
       connectionId: connectionId,
       initial: initial,
       messages: mgr.subscribe(GateTopics.gatesFilter),
-      quiet: quiet,
+      quiet: _quietFor(mgr, quiet),
       cap: cap,
     );
-    return HomeGateGuard._(mgr, follower);
+    return HomeGateGuard._(mgr, follower, quiet);
   }
+
+  /// [lan] on the home network; off it (a remote address, 4G, TLS) the
+  /// burst may come slower, so the quiet time is longer.
+  static Duration _quietFor(MqttManager mgr, Duration lan) =>
+      mgr.activeEndpoint == null || mgr.activeEndpoint == MqttEndpoint.local
+      ? lan
+      : lan * 4 > const Duration(seconds: 1)
+      ? lan * 4
+      : const Duration(seconds: 1);
 
   final MqttManager? _mgr;
   final HomeGatesFollower? _follower;
   final HomeGates? _fixed;
+  final Duration _lanQuiet;
 
   // The connection the follower last waited a burst for; -1: none yet.
   int _generation;
@@ -62,17 +74,35 @@ class HomeGateGuard {
   /// rests on a view from before it. Callers connect first; while
   /// disconnected this answers from the last view (the command then fails
   /// to reach home anyway).
+  ///
+  /// Over the relay no gate list arrives yet: the Engine's mirror of the
+  /// gates to away phones comes with its gate support (task C6), and until
+  /// then a remote phone answers from its cache, which the follower keeps
+  /// from the last time it was home or on a direct address.
   Future<HomeGates> gates() async {
     final follower = _follower;
     if (follower == null) return _fixed!;
     final mgr = _mgr!;
-    if (mgr.isConnected && mgr.connectionGeneration != _generation) {
+    // Until the generation holds still: a reconnect during the wait means
+    // one more burst.
+    while (mgr.isConnected &&
+        mgr.activeEndpoint != MqttEndpoint.relay &&
+        mgr.connectionGeneration != _generation) {
       _generation = mgr.connectionGeneration;
-      follower.subscribed();
+      follower
+        ..quiet = _quietFor(mgr, _lanQuiet)
+        ..subscribed();
+      await follower.settled;
     }
     await follower.settled;
-    // The hub's whole list came: a cache that couldn't be read is replaced.
-    if (follower.gates.suspect && follower.burstComplete) {
+    // The hub's list came on a direct connection, with at least one gate
+    // message and a full quiet time after it: a cache that couldn't be
+    // read is replaced. Silence alone never confirms anything.
+    if (follower.gates.suspect &&
+        follower.burstComplete &&
+        follower.heardFromHub &&
+        mgr.isConnected &&
+        mgr.activeEndpoint != MqttEndpoint.relay) {
       await follower.confirm();
     }
     return follower.gates;

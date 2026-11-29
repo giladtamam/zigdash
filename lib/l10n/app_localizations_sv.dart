@@ -6608,4 +6608,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get shortcutGateOpenApp => 'Öppna ZigDash för att trycka';
+
+  @override
+  String get scenesGatesSkipped => 'Grindar ingår inte i scener';
 }

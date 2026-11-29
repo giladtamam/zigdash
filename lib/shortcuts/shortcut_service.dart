@@ -391,6 +391,7 @@ class ShortcutService {
         'notConfirmed': l10n.shortcutNotConfirmed,
         'removed': l10n.shortcutRemoved,
         'gateOpenApp': l10n.shortcutGateOpenApp,
+        'gatesSkipped': l10n.scenesGatesSkipped,
         'chooseDevice': l10n.shortcutChooseDevice,
         'open': l10n.panelCoverOpen,
         'stop': l10n.panelCoverStop,

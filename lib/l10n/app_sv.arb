@@ -1980,5 +1980,6 @@
   "gateSetupErrPinExists": "Hemmet har redan en PIN för grinden: ange den",
   "gateSetupStartAgain": "Börja om",
   "gateSetupStillOpen": "Fortfarande sparad som ÖPPNA-ingång: försök igen",
-  "shortcutGateOpenApp": "Öppna ZigDash för att trycka"
+  "shortcutGateOpenApp": "Öppna ZigDash för att trycka",
+  "scenesGatesSkipped": "Grindar ingår inte i scener"
 }
