@@ -30,6 +30,14 @@ class _Broker extends MqttManager {
 
   final gates = StreamController<MqttRxMessage>.broadcast();
   final unsubscribed = <String>[];
+  var connected = true;
+  var generation = 1;
+
+  @override
+  bool get isConnected => connected;
+
+  @override
+  int get connectionGeneration => generation;
 
   /// Retained payloads by topic (the bridge's device and group lists).
   final retainedLists = <String, String>{};
@@ -205,5 +213,47 @@ void main() {
     await guard.gates();
     await guard.dispose();
     expect(broker.unsubscribed, contains(GateTopics.gatesFilter));
+  });
+
+  test(
+    'opened before the broker connects: waits for the burst after',
+    () async {
+      final broker = _Broker()
+        ..connected = false
+        ..generation = 0;
+      final guard = await _guard(prefs, broker);
+      // Disconnected: only this phone's (empty) view.
+      expect((await guard.gates()).isEmpty, isTrue);
+      broker
+        ..connected = true
+        ..generation = 1;
+      scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+      expect(
+        await guard.verdict(ieee: _gateIeee, command: null, toggleKey: 'state'),
+        isNot(GateShortcutVerdict.plainSwitch),
+      );
+    },
+  );
+
+  test('a reconnect waits for the new burst', () async {
+    final broker = _Broker();
+    final guard = await _guard(prefs, broker);
+    expect((await guard.gates()).isEmpty, isTrue);
+    // The broker restarted; the gate was marked meanwhile.
+    broker.generation = 2;
+    scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+    expect((await guard.gates())[_gateIeee]?.isGate, isTrue);
+  });
+
+  test('an unreadable cache is confirmed once the whole list came', () async {
+    await prefs.setString(homeGatesKey('c1'), 'not json');
+    final broker = _Broker();
+    final guard = await _guard(prefs, broker);
+    final gates = await guard.gates();
+    expect(gates.suspect, isFalse);
+    expect(
+      await guard.verdict(ieee: _lampIeee, command: null, toggleKey: 'state'),
+      GateShortcutVerdict.plainSwitch,
+    );
   });
 }

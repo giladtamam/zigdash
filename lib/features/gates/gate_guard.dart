@@ -16,14 +16,17 @@ import 'gate_store.dart';
 /// so a cold tap never treats a gate as a plain relay
 /// (docs/design/gate-press.md §3.3, §3.5).
 class HomeGateGuard {
-  HomeGateGuard._(this._mgr, this._follower) : _fixed = null;
+  HomeGateGuard._(this._mgr, this._follower)
+    : _fixed = null,
+      _generation = _mgr!.isConnected ? _mgr.connectionGeneration : -1;
 
   /// A guard that answers at once with [gates] and reads no lists (tests).
   @visibleForTesting
   HomeGateGuard.fixed(HomeGates gates, {MqttManager? mgr})
     : _mgr = mgr,
       _follower = null,
-      _fixed = gates;
+      _fixed = gates,
+      _generation = 0;
 
   /// Subscribes and starts following; [quiet] and [cap] as in
   /// HomeGatesFollower.
@@ -50,11 +53,28 @@ class HomeGateGuard {
   final HomeGatesFollower? _follower;
   final HomeGates? _fixed;
 
-  /// The Home's gates once the burst has arrived.
+  // The connection the follower last waited a burst for; -1: none yet.
+  int _generation;
+
+  /// The Home's gates once the burst of the current connection has
+  /// arrived. A connection made (or remade, after a broker restart or a
+  /// frozen app) since the last burst means a new one, so a verdict never
+  /// rests on a view from before it. Callers connect first; while
+  /// disconnected this answers from the last view (the command then fails
+  /// to reach home anyway).
   Future<HomeGates> gates() async {
     final follower = _follower;
     if (follower == null) return _fixed!;
+    final mgr = _mgr!;
+    if (mgr.isConnected && mgr.connectionGeneration != _generation) {
+      _generation = mgr.connectionGeneration;
+      follower.subscribed();
+    }
     await follower.settled;
+    // The hub's whole list came: a cache that couldn't be read is replaced.
+    if (follower.gates.suspect && follower.burstComplete) {
+      await follower.confirm();
+    }
     return follower.gates;
   }
 

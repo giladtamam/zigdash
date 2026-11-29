@@ -270,7 +270,7 @@ Future<int> activateScene(
       ? actions
       : await guard.sceneActions(
           actions,
-          base: ref.read(homeBaseTopicProvider(connectionId)) ?? '',
+          base: await homeBaseTopic(ref, connectionId) ?? '',
         );
   var sent = 0;
   for (final action in runnable) {

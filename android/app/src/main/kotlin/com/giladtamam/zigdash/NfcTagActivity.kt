@@ -206,7 +206,9 @@ class NfcTagActivity : Activity() {
             body.text = word("nfcTagUnreachableBody", "This phone can't reach the home right now. Check the Wi-Fi, or turn on remote control.")
             body.visibility = View.VISIBLE
         }
-        buttons(word("retry", "Try again") to { runAction() })
+        // A gate opens only from the app: trying again would only refuse.
+        if (outcome == "gate_refused" || outcome == "gate_off") buttons(null)
+        else buttons(word("retry", "Try again") to { runAction() })
     }
 
     private fun showOff() {

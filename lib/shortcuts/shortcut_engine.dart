@@ -233,7 +233,12 @@ class ShortcutEngine {
     final tManager = sw.elapsedMilliseconds;
     if (device == null || mgr == null) return {'outcome': 'removed'};
     // A gate is never switched from a surface: only a hub-checked press
-    // opens it, and that comes with the Engine's gate presses (§3.5).
+    // opens it, and that comes with the Engine's gate presses (§3.5). The
+    // broker is reached first, so the verdict rests on the hub's list, not
+    // only on this phone's cache.
+    if (!await (await _commander()).reach(mgr)) {
+      return {'outcome': ShortcutOutcome.unreachable.name};
+    }
     final verdict = await (await _guard(connectionId, mgr)).verdict(
       ieee: ieee,
       command: command,
@@ -411,7 +416,10 @@ class ShortcutEngine {
       if (scene == null) return {'outcome': 'removed'};
       actions = SceneAction.decodeList(scene.actions);
     }
-    // A scene never presses a gate (§3.3).
+    // A scene never presses a gate (§3.3), decided on the hub's list.
+    if (!await commander.reach(mgr)) {
+      return {'outcome': ShortcutOutcome.unreachable.name};
+    }
     final runnable = await (await _guard(
       connectionId,
       mgr,
@@ -434,7 +442,11 @@ class ShortcutEngine {
     if (outcome == ShortcutOutcome.confirmed) {
       await say(commander.l10n.shortcutSceneConfirmed);
     }
-    return {'outcome': outcome.name};
+    return {
+      'outcome': outcome.name,
+      // Gate actions left out (§3.3).
+      'skipped': actions.length - runnable.length,
+    };
   }
 
   /// The Home's Zigbee2MQTT base topic, as the app derives it: the one set

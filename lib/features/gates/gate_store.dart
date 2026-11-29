@@ -106,6 +106,10 @@ class HomeGatesFollower {
   /// Every change (the same [HomeGates] object, updated).
   Stream<HomeGates> get changes => _changes.stream;
 
+  /// The last burst ended on its quiet time (the hub's whole list came),
+  /// not on the cap.
+  bool get burstComplete => _settled.isCompleted && _burstComplete;
+
   /// Gates this phone has that the hub didn't send in the last burst:
   /// "Gate settings missing on the hub" (§3.1). Empty until settled.
   Set<String> get missingOnHub => _settled.isCompleted && _burstComplete
