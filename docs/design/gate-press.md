@@ -177,9 +177,11 @@ the gates to away phones with the same `onMqtt` handling rules have
    is offered only after a guided check with the gate closed and clear:
    press, and while it moves press again; if it stops or reverses, it is
    step-by-step and stays so. The door sensor's closed value is learnt,
-   not assumed: after the check the installer opens the gate and closes it
-   again (the screen shows only "Waiting" until then), and setup finishes
-   only when the sensor changes back on closing
+   not assumed: after the check the installer waits until the gate is fully
+   closed, then opens it and closes it again (the screen shows only
+   "Waiting"); the value read with the gate fully closed, before and after
+   that cycle, is the closed value, and setup finishes only once it has
+   seen the change and the return
    (`GateSensor.closedValue` is the value it reports then; some reeds are
    inverted). It runs **after** the layer-1 test press
    (which comes first, with the input wire off), through the normal press
