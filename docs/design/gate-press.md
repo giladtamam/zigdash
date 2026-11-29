@@ -573,6 +573,9 @@ in week 1.
 - The in-app `activateScene` waits for the gates burst on a just-connected
   app (300 ms quiet, 3 s), like relay taps.
 - "All shutters" (`shutterActions`) skips gates, one test.
+- Scenes and own tiles never publish under `zigdash/` (the matcher refuses
+  it in gate Homes); the own-tile editor also refuses `zigdash/` and
+  `<base>/bridge/` topics when saving.
 
 ## 5. Tests before each release
 

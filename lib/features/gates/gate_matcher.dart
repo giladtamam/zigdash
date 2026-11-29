@@ -85,6 +85,10 @@ class GateMatcher {
     if (gates.isEmpty) return false;
     // No base topic known: any topic could be a gate's.
     if (base.isEmpty) return true;
+    // ZigDash's own topics (`zigdash/gates/…`, `zigdash/gate/…`, rules under
+    // `zigdash/automations/…`) are the Engine's and the app's, never a
+    // scene's or a tile's: a forged tombstone or rule would undo a gate.
+    if (topic.startsWith('zigdash/')) return true;
     // Anything under `<base>/bridge/` is refused while the Home has gates.
     // 2.x requests: raw ZCL `bridge/request/action` switches a relay,
     // `extension/save` and `converter/save` run code on the hub, device

@@ -560,6 +560,22 @@ void main() {
       expect(none.targetsGate('zigbee2mqtt/bridge/request/action'), isFalse);
     });
 
+    test("ZigDash's own topics are refused while there are gates", () {
+      final matcher = m(byName: devices, g: groups);
+      for (final t in [
+        GateTopics.gate(_ieee),
+        GateTopics.press(_ieee),
+        GateTopics.mark(_ieee),
+        GateTopics.pin,
+        'zigdash/automations/rules/r1',
+        'zigdash/remote/set',
+      ]) {
+        expect(matcher.targetsGate(t), isTrue, reason: t);
+      }
+      final none = GateMatcher(base: 'zigbee2mqtt', gates: HomeGates());
+      expect(none.targetsGate(GateTopics.gate(_ieee)), isFalse);
+    });
+
     test('a base that is not a valid pattern never crashes, refuses', () {
       final matcher = m(base: 'home(z2m', byName: devices, g: groups);
       expect(matcher.targetsGate('other/Lamp/set'), isTrue);
