@@ -12,6 +12,7 @@ import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/engine/engine_status.dart';
 
 const _gateIeee = '0x00124b0012345678';
 const _lampIeee = '0x00124b00aaaaaaaa';
@@ -30,6 +31,7 @@ class _Broker extends MqttManager {
       );
 
   final gates = StreamController<MqttRxMessage>.broadcast();
+  final state = StreamController<MqttRxMessage>.broadcast();
   final unsubscribed = <String>[];
   var connected = true;
   var generation = 1;
@@ -50,6 +52,7 @@ class _Broker extends MqttManager {
   @override
   Stream<MqttRxMessage> subscribe(String pattern) {
     if (pattern == GateTopics.gatesFilter) return gates.stream;
+    if (pattern == EngineTopics.state) return state.stream;
     final payload = retainedLists[pattern];
     if (payload == null) return const Stream.empty();
     return Stream.value(
@@ -70,9 +73,25 @@ class _Broker extends MqttManager {
       topic: GateTopics.gate(ieee),
       payload: jsonEncode(payload),
       receivedAt: DateTime(2026, 11, 29),
-      connectionGeneration: 1,
+      connectionGeneration: generation,
     ),
   );
+
+  /// The Engine's state: it always follows its gate copies.
+  void engineState() => state.add(
+    MqttRxMessage(
+      topic: EngineTopics.state,
+      payload: '{"v":1}',
+      receivedAt: DateTime(2026, 11, 29),
+      connectionGeneration: generation,
+    ),
+  );
+
+  /// A gate copy, then the Engine's state (one Engine publish pass).
+  void pass(String ieee, Map<String, Object?> payload) {
+    retained(ieee, payload);
+    engineState();
+  }
 }
 
 const _gate = {
@@ -91,7 +110,7 @@ Future<HomeGateGuard> _guard(SharedPreferences prefs, _Broker broker) =>
       prefs: prefs,
       connectionId: 'c1',
       mgr: broker,
-      quiet: _quiet,
+      silence: _quiet,
       cap: const Duration(milliseconds: 200),
     );
 
@@ -119,7 +138,7 @@ void main() {
     final broker = _Broker();
     final guard = await _guard(prefs, broker);
     // The retained copy arrives just after the subscribe.
-    scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+    scheduleMicrotask(() => broker.pass(_gateIeee, _gate));
     expect(
       await guard.verdict(ieee: _gateIeee, command: null, toggleKey: 'state'),
       isNot(GateShortcutVerdict.plainSwitch),
@@ -142,7 +161,7 @@ void main() {
   test('until the Engine presses gates, an open is presses-off', () async {
     final broker = _Broker();
     final guard = await _guard(prefs, broker);
-    scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+    scheduleMicrotask(() => broker.pass(_gateIeee, _gate));
     expect(
       await guard.verdict(
         ieee: _gateIeee,
@@ -161,7 +180,7 @@ void main() {
       ])
       ..retainedLists['zigbee2mqtt/bridge/groups'] = jsonEncode([]);
     final guard = await _guard(prefs, broker);
-    scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+    scheduleMicrotask(() => broker.pass(_gateIeee, _gate));
     const lamp = SceneAction(
       setTopic: 'zigbee2mqtt/Lamp/set',
       payload: '{"state":"ON"}',
@@ -183,7 +202,7 @@ void main() {
   test('no device list: an unknown target is dropped (fail-safe)', () async {
     final broker = _Broker();
     final guard = await _guard(prefs, broker);
-    scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+    scheduleMicrotask(() => broker.pass(_gateIeee, _gate));
     const lamp = SceneAction(
       setTopic: 'zigbee2mqtt/Lamp/set',
       payload: '{"state":"ON"}',
@@ -232,7 +251,7 @@ void main() {
       broker
         ..connected = true
         ..generation = 1;
-      scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+      scheduleMicrotask(() => broker.pass(_gateIeee, _gate));
       expect(
         await guard.verdict(ieee: _gateIeee, command: null, toggleKey: 'state'),
         isNot(GateShortcutVerdict.plainSwitch),
@@ -246,7 +265,7 @@ void main() {
     expect((await guard.gates()).isEmpty, isTrue);
     // The broker restarted; the gate was marked meanwhile.
     broker.generation = 2;
-    scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+    scheduleMicrotask(() => broker.pass(_gateIeee, _gate));
     expect((await guard.gates())[_gateIeee]?.isGate, isTrue);
   });
 
@@ -254,7 +273,7 @@ void main() {
     await prefs.setString(homeGatesKey('c1'), 'not json');
     final broker = _Broker();
     final guard = await _guard(prefs, broker);
-    scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+    scheduleMicrotask(() => broker.pass(_gateIeee, _gate));
     final gates = await guard.gates();
     expect(gates.suspect, isFalse);
     expect(
@@ -263,19 +282,40 @@ void main() {
     );
   });
 
-  test('silence never confirms an unreadable cache', () async {
+  test(
+    'no Engine answering on a direct connection: confirmed, no gates',
+    () async {
+      await prefs.setString(homeGatesKey('c1'), 'not json');
+      final broker = _Broker();
+      final guard = await _guard(prefs, broker);
+      expect((await guard.gates()).suspect, isFalse);
+    },
+  );
+
+  test('disconnected: an unreadable cache is never confirmed', () async {
     await prefs.setString(homeGatesKey('c1'), 'not json');
-    final broker = _Broker();
+    final broker = _Broker()..connected = false;
     final guard = await _guard(prefs, broker);
     expect((await guard.gates()).suspect, isTrue);
     expect(
       await guard.verdict(ieee: _lampIeee, command: null, toggleKey: 'state'),
       isNot(GateShortcutVerdict.plainSwitch),
     );
-    expect(
-      prefs.getString(homeGatesKey('c1')),
-      isNot(contains('"suspect":false')),
-    );
+  });
+
+  test('gate copies with no state yet: waits for the Engine marker', () async {
+    final broker = _Broker();
+    final guard = await _guard(prefs, broker);
+    const second = '0x00124b00bbbbbbbb';
+    scheduleMicrotask(() async {
+      broker.retained(_lampIeee, {..._gate, 'ieee': _lampIeee});
+      // Slower than the silence time, before the cap.
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      broker.retained(second, {..._gate, 'ieee': second});
+      broker.engineState();
+    });
+    final gates = await guard.gates();
+    expect(gates[second]?.isGate, isTrue);
   });
 
   test(
