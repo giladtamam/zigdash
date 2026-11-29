@@ -568,6 +568,40 @@ void main() {
     expect(find.text('Press twice'), findsOneWidget);
   });
 
+  testWidgets('OPEN, then a re-run says step-by-step: stored step again', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await _pressTwice(tester);
+    await _tap(tester, 'Kept opening');
+    await _wait(tester, 10);
+    await _tap(tester, "It's fully open: Press");
+    await _tap(tester, 'Stayed open');
+    await _tap(tester, 'Next');
+    expect(port.marks.last['input'], GateInput.open);
+    await _tap(tester, 'Back');
+    expect(find.text('Press twice'), findsOneWidget);
+    await _pressTwice(tester);
+    await _tap(tester, 'Stopped or turned back');
+    await _tap(tester, 'Next');
+    expect(port.marks.last['input'], GateInput.step);
+    expect(find.text('Door sensor'), findsOneWidget);
+  });
+
+  testWidgets('a step answer after a step mark sends no extra mark', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await _pressTwice(tester);
+    await _tap(tester, 'Stopped or turned back');
+    await _tap(tester, 'Next');
+    expect(port.marks, hasLength(1));
+  });
+
   testWidgets('the sensor mark refused for a rule: blockers, back to step 4', (
     tester,
   ) async {

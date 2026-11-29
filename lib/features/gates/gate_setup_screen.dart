@@ -135,6 +135,8 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   var _pinSet = false;
   // The Engine stored the step-by-step mark.
   var _marked = false;
+  // The input the Engine has stored for this relay now.
+  GateInput? _stored;
   // Set when the Engine refused: why step 1 or the blockers screen shows.
   String? _pinMessage;
   var _engineBlocked = false;
@@ -178,7 +180,20 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       sensor: null,
       pin: _pin!,
     );
-    if (err == null) _marked = true;
+    if (err == null) {
+      _marked = true;
+      _stored = GateInput.step;
+    }
+    return err;
+  }
+
+  /// After the guided presses: the Engine stores what the latest check
+  /// found, so an OPEN from an earlier run never outlives a step-by-step
+  /// answer (§3.2: "step-by-step and stays so").
+  Future<GateSetupError?> _markInput(GateInput input) async {
+    if (input == _stored) return null;
+    final err = await widget.port.mark(input: input, sensor: null, pin: _pin!);
+    if (err == null) _stored = input;
     return err;
   }
 
@@ -250,8 +265,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         port: port,
         now: widget.now,
         onBusy: _setBusy,
-        markOpen: () =>
-            port.mark(input: GateInput.open, sensor: null, pin: _pin!),
+        markInput: _markInput,
         onRefused: (err) => _refused(err, 2),
         onDone: (input) {
           _input = input;
@@ -711,6 +725,7 @@ class _TestStepState extends State<_TestStep> {
   }
 
   Future<void> _next() async {
+    if (_running) return;
     setState(() {
       _running = true;
       _saveError = null;
@@ -781,7 +796,7 @@ class _InputStep extends StatefulWidget {
     required this.port,
     required this.now,
     required this.onBusy,
-    required this.markOpen,
+    required this.markInput,
     required this.onRefused,
     required this.onDone,
   });
@@ -789,7 +804,7 @@ class _InputStep extends StatefulWidget {
   final GateSetupPort port;
   final DateTime Function() now;
   final ValueChanged<bool> onBusy;
-  final Future<GateSetupError?> Function() markOpen;
+  final Future<GateSetupError?> Function(GateInput input) markInput;
   final ValueChanged<GateSetupError> onRefused;
   final ValueChanged<GateInput> onDone;
 
@@ -867,11 +882,8 @@ class _InputStepState extends State<_InputStep> {
   }
 
   Future<void> _next() async {
+    if (_pressing) return;
     final input = _check.input!;
-    if (input == GateInput.step) {
-      widget.onDone(input);
-      return;
-    }
     setState(() {
       _pressing = true;
       _saveError = null;
@@ -879,7 +891,7 @@ class _InputStepState extends State<_InputStep> {
     widget.onBusy(true);
     GateSetupError? err;
     try {
-      err = await widget.markOpen();
+      err = await widget.markInput(input);
     } catch (_) {
       err = GateSetupError.noAnswer;
     }
@@ -1086,6 +1098,7 @@ class _SensorStepState extends State<_SensorStep> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     setState(() {
       _saving = true;
       _error = null;
