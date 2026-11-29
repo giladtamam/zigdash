@@ -168,8 +168,11 @@ class HomeGatesFollower {
       // Another follower (possibly in the other isolate) may have forgotten
       // it since this one last looked: check, and if so un-forget it and
       // write the cache back with it.
-      // Checked on every copy (a few a minute: the Engine republishes each
-      // gate every 30 s); checks still waiting are not queued twice.
+      // Checked on every copy, with a prefs reload each (a few a minute: the
+      // Engine republishes each gate every 30 s; a Home has one or two
+      // gates). Checking less often would let another follower's forget
+      // stay unnoticed, which errs the unsafe way. Checks still waiting are
+      // not queued twice.
       if (_reconciling.add(ieee)) _reconcile(ieee);
     } else {
       // The broker cleared its copy: the hub no longer shows this one.
@@ -208,24 +211,29 @@ class HomeGatesFollower {
     return _saving = _saving.then((_) async {
       try {
         await _prefs.reload();
-        var dropped = false;
-        _forgotten = _readForgotten();
-        // The hub has sent these since this follower subscribed: never
-        // forgotten.
-        final back = _forgotten.intersection(_seen);
-        if (back.isNotEmpty) {
-          _forgotten.removeAll(back);
-          await _prefs.setStringList(_forgottenKey, _forgotten.toList());
-        }
-        for (final ieee in _forgotten) {
-          if (_gates[ieee] == null) continue;
-          _gates.forget(ieee);
-          dropped = true;
-        }
-        await _prefs.setString(_key, _gates.encode());
-        if (dropped) _emit();
+        await _writeView();
       } catch (_) {}
     });
+  }
+
+  /// The one way the cache is written (after a reload): the forgotten list
+  /// re-read, the gates the hub has sent since this follower subscribed
+  /// taken off it, the gates still on it dropped, then the view written.
+  Future<void> _writeView() async {
+    _forgotten = _readForgotten();
+    final back = _forgotten.intersection(_seen);
+    if (back.isNotEmpty) {
+      _forgotten.removeAll(back);
+      await _prefs.setStringList(_forgottenKey, _forgotten.toList());
+    }
+    var dropped = false;
+    for (final ieee in _forgotten) {
+      if (_gates[ieee] == null) continue;
+      _gates.forget(ieee);
+      dropped = true;
+    }
+    await _prefs.setString(_key, _gates.encode());
+    if (dropped) _emit();
   }
 
   Set<String> _readForgotten() {
@@ -242,11 +250,13 @@ class HomeGatesFollower {
       try {
         await _prefs.reload();
         _forgotten = _readForgotten();
-        if (!_forgotten.remove(ieee)) return;
-        await _prefs.setStringList(_forgottenKey, _forgotten.toList());
+        if (!_forgotten.contains(ieee)) return;
         if (_settled.isCompleted) {
-          await _prefs.setString(_key, _gates.encode());
+          // [ieee] is in the seen set, so _writeView takes it off the list.
+          await _writeView();
         } else {
+          _forgotten.remove(ieee);
+          await _prefs.setStringList(_forgottenKey, _forgotten.toList());
           _dirty = true;
         }
       } catch (_) {}

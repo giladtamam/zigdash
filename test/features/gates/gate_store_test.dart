@@ -587,4 +587,35 @@ void main() {
       await c.dispose();
     },
   );
+
+  test(
+    "un-forgetting one gate doesn't bring back another forgotten one",
+    () async {
+      const x = '0x0000000000000009';
+      const y = '0x0000000000000008';
+      HomeGates cache() => HomeGates()
+        ..apply(GateTopics.gate(x), jsonEncode(_gate))
+        ..apply(GateTopics.gate(y), jsonEncode(_gate));
+      final bInput = StreamController<MqttRxMessage>();
+      final b = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: cache(),
+        messages: bInput.stream,
+        quiet: const Duration(milliseconds: 10),
+      );
+      bInput.add(_msg(GateTopics.gate(x), _gate)); // the hub has X, not Y
+      await b.settled;
+      // The other isolate forgets both.
+      await prefs.setStringList(forgottenGatesKey('c1'), [x, y]);
+      bInput.add(_msg(GateTopics.gate(x), _gate)); // unchanged copy of X
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await b.saved;
+      await b.dispose();
+      expect(prefs.getStringList(forgottenGatesKey('c1')), [y]);
+      final cached = await readHomeGates(prefs, 'c1');
+      expect(cached.isGate(x), isTrue);
+      expect(cached.isGate(y), isFalse);
+    },
+  );
 }
