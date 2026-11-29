@@ -85,6 +85,19 @@ class GateMatcher {
     if (gates.isEmpty) return false;
     // No base topic known: any topic could be a gate's.
     if (base.isEmpty) return true;
+    // Any bridge request is refused while the Home has gates: raw ZCL
+    // actions (`bridge/request/action`, 2.x) switch a relay directly and
+    // `extension/save` or `converter/save` run code on the hub. Zigbee2MQTT
+    // finds `<base>/bridge/request/` anywhere in a topic (its regex has no
+    // `^`) and lower-cases the request name, so match the same way. Scenes
+    // and tiles never need the bridge.
+    if (topic.toLowerCase().contains('${base.toLowerCase()}/bridge/request/')) {
+      return true;
+    }
+    if (_regexChars.hasMatch(base)) {
+      final bridge = _baseRegExp('$base/bridge/request/');
+      if (bridge == null || bridge.hasMatch(topic)) return true;
+    }
     // Zigbee2MQTT builds its topic regex from the base unescaped, so a base
     // with regex characters (`home.z2m`) also matches other topics.
     final String rest;
@@ -92,15 +105,14 @@ class GateMatcher {
     if (topic.startsWith(prefix)) {
       rest = topic.substring(prefix.length);
     } else if (_regexChars.hasMatch(base)) {
-      final m = RegExp('^$base/(.*)\$').firstMatch(topic);
+      final pattern = _baseRegExp('^$base/(.*)\$');
+      if (pattern == null) return true; // not a valid pattern: can't tell
+      final m = pattern.firstMatch(topic);
       if (m == null) return false;
       rest = m[1]!;
     } else {
       return false;
     }
-    // Raw ZCL commands (2.x): `{ieee_address, cluster_key: genOnOff, …}`
-    // switch a relay directly; refused while the Home has gates.
-    if (rest == 'bridge/request/action') return true;
     final byName = ieeeByName ?? _gateNames();
     final byIeee = {for (final i in byName.values) normalizeIeee(i)};
     // Every `/set` is a possible split: current Zigbee2MQTT takes the first
@@ -173,6 +185,16 @@ class GateMatcher {
     if (byIeee.contains(lower)) return lower;
     final named = byName[id];
     return named == null ? null : normalizeIeee(named);
+  }
+
+  /// [pattern] built from a base with regex characters, unescaped as
+  /// Zigbee2MQTT builds it; null when it isn't a valid pattern.
+  static RegExp? _baseRegExp(String pattern) {
+    try {
+      return RegExp(pattern);
+    } on FormatException {
+      return null;
+    }
   }
 
   static final _regexChars = RegExp(r'[.*+?^${}()|[\]\\]');

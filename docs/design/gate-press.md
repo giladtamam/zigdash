@@ -328,8 +328,10 @@ through the relay (topic added to `remoteCommandAllowed`). The Engine:
   rules and in sealed `/set`. One test for each form.
   Zigbee2MQTT 2.x's raw `bridge/request/action` (a ZCL command by ieee,
   e.g. `genOnOff` `on`) is refused the same way when it names a gate, in
-  sealed commands and rules, and by the app's matcher whenever the Home has
-  gates.
+  sealed commands and rules; the app's matcher refuses every
+  `bridge/request/*` (any case, anywhere in the topic, as Zigbee2MQTT
+  matches it; `extension/save` and `converter/save` run code on the hub)
+  whenever the Home has gates.
 - Scenes live in each phone's own database, so cleaning them when a device is
   marked would fix one phone only. Instead gates are **skipped when a scene
   runs**: the in-app scene runner and `ShortcutEngine.scene` (widgets, NFC)

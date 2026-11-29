@@ -397,7 +397,7 @@ void main() {
       expect(matcher.targetsGate('zigbee2mqtt/Lamp/l2/set'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/Front/Gate'), isFalse);
       expect(matcher.targetsGate('other/Front/Gate/set'), isFalse);
-      expect(matcher.targetsGate('zigbee2mqtt/bridge/request/x/set'), isFalse);
+      expect(matcher.targetsGate('zigbee2mqtt/bridgeX/Lamp/set'), isFalse);
     });
 
     test('an unknown target, or a missing list, is refused', () {
@@ -528,21 +528,28 @@ void main() {
       expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/l1/set'), isTrue);
     });
 
-    test('raw ZCL actions on the bridge are refused while there are gates', () {
-      expect(
-        m(
-          byName: devices,
-          g: groups,
-        ).targetsGate('zigbee2mqtt/bridge/request/action'),
-        isTrue,
-      );
-      expect(
-        m(
-          byName: devices,
-          g: groups,
-        ).targetsGate('zigbee2mqtt/bridge/request/permit_join'),
-        isFalse,
-      );
+    test('every bridge request is refused while there are gates', () {
+      final matcher = m(byName: devices, g: groups);
+      for (final t in [
+        'zigbee2mqtt/bridge/request/action',
+        'zigbee2mqtt/bridge/request/Action',
+        'zigbee2mqtt/bridge/request/ACTION',
+        'zigbee2mqtt/bridge/request/extension/save',
+        'zigbee2mqtt/bridge/request/converter/save',
+        'zigbee2mqtt/bridge/request/permit_join',
+        'zigbee2mqtt/Lamp/zigbee2mqtt/bridge/request/action',
+      ]) {
+        expect(matcher.targetsGate(t), isTrue, reason: t);
+      }
+      expect(matcher.targetsGate('zigbee2mqtt/bridge/devices'), isFalse);
+      final none = GateMatcher(base: 'zigbee2mqtt', gates: HomeGates());
+      expect(none.targetsGate('zigbee2mqtt/bridge/request/action'), isFalse);
+    });
+
+    test('a base that is not a valid pattern never crashes, refuses', () {
+      final matcher = m(base: 'home(z2m', byName: devices, g: groups);
+      expect(matcher.targetsGate('other/Lamp/set'), isTrue);
+      expect(matcher.targetsGate('home(z2m/Front/Gate/set'), isTrue);
     });
 
     test('a base with regex characters matches as Zigbee2MQTT does', () {
