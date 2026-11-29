@@ -6389,4 +6389,33 @@ class AppLocalizationsPt extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Toque longo para acionar o portão. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Casa online';
+
+  @override
+  String get zigGateMore => 'Mais';
+
+  @override
+  String get gatePinTitle => 'PIN do portão';
+
+  @override
+  String get gatePinWrong => 'PIN errado';
+
+  @override
+  String gatePinDots(int count) {
+    return '$count dígitos introduzidos';
+  }
+
+  @override
+  String get gatePinDelete => 'Apagar dígito';
+
+  @override
+  String get zigGateLeaveTitle => 'Sair da vista do portão?';
+
+  @override
+  String get zigGateLeave => 'Sair';
+
+  @override
+  String get zigGateUpdateToLeave => 'Atualize o ZigDash para sair desta vista';
 }

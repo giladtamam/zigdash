@@ -78,7 +78,7 @@ class GateTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _GateChip(view.chip),
+                    GateChipLabel(view.chip),
                   ],
                 ),
               ),
@@ -178,8 +178,9 @@ String gateChipText(GateChip c, AppLocalizations l10n) => switch (c) {
   GateChip.missingOnHub => l10n.gateChipMissingOnHub,
 };
 
-class _GateChip extends StatelessWidget {
-  const _GateChip(this.chip);
+/// A gate's one-line state, coloured by what it means.
+class GateChipLabel extends StatelessWidget {
+  const GateChipLabel(this.chip, {super.key});
 
   final GateChip chip;
 
@@ -224,11 +225,16 @@ class GateHoldButton extends StatefulWidget {
     required this.label,
     required this.semanticLabel,
     this.onHeld,
+    this.diameter,
   });
 
   final String label;
   final String semanticLabel;
   final VoidCallback? onHeld;
+
+  /// A round button of this size (the ZigGate view); null: the tile's
+  /// full-width 56 px one.
+  final double? diameter;
 
   @override
   State<GateHoldButton> createState() => _GateHoldButtonState();
@@ -374,12 +380,18 @@ class _GateHoldButtonState extends State<GateHoldButton>
           child: AnimatedBuilder(
             animation: _fill,
             builder: (context, _) => Container(
-              height: 56,
+              height: widget.diameter ?? 56,
+              width: widget.diameter,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                borderRadius: const BorderRadius.all(
-                  Radius.circular(SignalRadii.button),
-                ),
+                shape: widget.diameter == null
+                    ? BoxShape.rectangle
+                    : BoxShape.circle,
+                borderRadius: widget.diameter == null
+                    ? const BorderRadius.all(
+                        Radius.circular(SignalRadii.button),
+                      )
+                    : null,
                 border: Border.all(color: color, width: _focused ? 4 : 2),
                 // Fills from the start side, so right to left in Hebrew.
                 gradient: LinearGradient(
@@ -396,10 +408,12 @@ class _GateHoldButtonState extends State<GateHoldButton>
               ),
               child: Text(
                 widget.label,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+                textAlign: TextAlign.center,
+                style:
+                    (widget.diameter == null
+                            ? Theme.of(context).textTheme.titleMedium
+                            : Theme.of(context).textTheme.headlineSmall)
+                        ?.copyWith(color: color, fontWeight: FontWeight.w600),
               ),
             ),
           ),

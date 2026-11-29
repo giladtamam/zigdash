@@ -1906,5 +1906,14 @@
   "gateWarnMayClose": "Może zatrzymać lub zamknąć bramę",
   "gateWarnOpensStopsCloses": "Otwiera, zatrzymuje lub zamyka",
   "gateWarnMaybeOpen": "Brama może być otwarta: może ją zamknąć",
-  "gateHoldSemantics": "Przytrzymaj, aby uruchomić bramę. {warning}"
+  "gateHoldSemantics": "Przytrzymaj, aby uruchomić bramę. {warning}",
+  "zigGateHomeOnline": "Dom online",
+  "zigGateMore": "Więcej",
+  "gatePinTitle": "PIN bramy",
+  "gatePinWrong": "Błędny PIN",
+  "gatePinDots": "Wpisano cyfr: {count}",
+  "gatePinDelete": "Usuń cyfrę",
+  "zigGateLeaveTitle": "Wyjść z widoku bramy?",
+  "zigGateLeave": "Wyjdź",
+  "zigGateUpdateToLeave": "Zaktualizuj ZigDash, aby wyjść z tego widoku"
 }

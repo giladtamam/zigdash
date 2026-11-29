@@ -1,0 +1,219 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/core/theme/app_theme.dart';
+import 'package:zigdash/features/gates/gate_pin.dart';
+import 'package:zigdash/features/gates/gate_tile.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
+import 'package:zigdash/features/gates/ziggate_view.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+
+// Node: crypto.pbkdf2Sync('2468', salt, 20000, 32, 'sha256').
+final _pinHash = GatePinHash.fromJson({
+  'v': 1,
+  'salt': 'AAECAwQFBgcICQoLDA0ODw==',
+  'iter': 20000,
+  'hash': 'h0MGIi0q5Yg6v8canuFhgJi3oz+VBM6j4iE3OcidUnU=',
+})!;
+
+Widget _app(Widget home, {Locale locale = const Locale('en')}) => MaterialApp(
+  theme: AppTheme.light(),
+  locale: locale,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: home,
+);
+
+const _closed = GateTileView(GateChip.closed, GateAction.tap);
+const _open = GateTileView(
+  GateChip.open,
+  GateAction.hold,
+  GateWarning.mayClose,
+);
+
+/// A page with a button that asks to leave and records the answer.
+class _Leaver extends StatefulWidget {
+  const _Leaver(this.pin);
+  final GatePinKnown pin;
+  @override
+  State<_Leaver> createState() => _LeaverState();
+}
+
+class _LeaverState extends State<_Leaver> {
+  bool? left;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: TextButton(
+        onPressed: () async {
+          final ok = await confirmLeaveZigGateView(context, widget.pin);
+          setState(() => left = ok);
+        },
+        child: Text('leave ${left ?? '-'}'),
+      ),
+    ),
+  );
+}
+
+Future<void> _tapDigits(WidgetTester tester, String digits) async {
+  for (final d in digits.split('')) {
+    await tester.tap(find.text(d));
+    await tester.pump();
+  }
+}
+
+void main() {
+  // A phone screen (390 × 844 points).
+  setUp(() {
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    view.physicalSize = const Size(1170, 2532);
+    view.devicePixelRatio = 3;
+  });
+  tearDown(() {
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    view.resetPhysicalSize();
+    view.resetDevicePixelRatio();
+  });
+
+  testWidgets('one closed gate: a big Open gate presses that gate', (
+    tester,
+  ) async {
+    int? pressed;
+    await tester.pumpWidget(
+      _app(
+        ZigGateView(
+          gates: const [(name: 'Gate', view: _closed)],
+          homeOnline: true,
+          onPress: (i) => pressed = i,
+        ),
+      ),
+    );
+    expect(find.text('Home online'), findsOneWidget);
+    expect(find.text('Closed'), findsOneWidget);
+    expect(tester.getSize(find.byType(FilledButton)), const Size(240, 240));
+    await tester.tap(find.text('Open gate'));
+    expect(pressed, 0);
+  });
+
+  testWidgets('two gates: the second one holds, round, with its warning', (
+    tester,
+  ) async {
+    int? held;
+    await tester.pumpWidget(
+      _app(
+        ZigGateView(
+          gates: const [
+            (name: 'Main gate', view: _closed),
+            (name: 'Pedestrian gate', view: _open),
+          ],
+          homeOnline: false,
+          onHoldPress: (i) => held = i,
+        ),
+      ),
+    );
+    expect(find.text("Can't reach home"), findsOneWidget);
+    expect(find.text('May stop or close the gate'), findsOneWidget);
+    expect(tester.getSize(find.byType(GateHoldButton)), const Size(180, 180));
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1100));
+    await g.up();
+    expect(held, 1);
+  });
+
+  testWidgets('More is the only other thing on the screen', (tester) async {
+    var more = 0;
+    await tester.pumpWidget(
+      _app(
+        ZigGateView(
+          gates: const [(name: 'Gate', view: _closed)],
+          homeOnline: true,
+          onMore: () => more++,
+        ),
+      ),
+    );
+    await tester.tap(find.text('More'));
+    expect(more, 1);
+    expect(find.byType(AppBar), findsNothing);
+  });
+
+  testWidgets('the right PIN leaves the view at its 4th digit', (tester) async {
+    await tester.pumpWidget(_app(_Leaver(GatePinSet(_pinHash))));
+    await tester.tap(find.text('leave -'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gate PIN'), findsOneWidget);
+    await _tapDigits(tester, '2468');
+    await tester.pumpAndSettle();
+    expect(find.text('leave true'), findsOneWidget);
+  });
+
+  testWidgets('a wrong PIN says so for 2 s and starts again; Cancel stays', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(_Leaver(GatePinSet(_pinHash))));
+    await tester.tap(find.text('leave -'));
+    await tester.pumpAndSettle();
+    await _tapDigits(tester, '123456');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Wrong PIN'), findsOneWidget);
+    expect(find.bySemanticsLabel('0 digits entered'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Wrong PIN'), findsNothing);
+    await _tapDigits(tester, '24');
+    await tester.tap(find.byTooltip('Delete digit'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('1 digits entered'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('leave false'), findsOneWidget);
+  });
+
+  testWidgets('no PIN on the Home: a plain confirm', (tester) async {
+    await tester.pumpWidget(_app(const _Leaver(GatePinNone())));
+    await tester.tap(find.text('leave -'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave the gate view?'), findsOneWidget);
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
+    expect(find.text('leave true'), findsOneWidget);
+  });
+
+  testWidgets('a PIN this app cannot read keeps the view', (tester) async {
+    await tester.pumpWidget(_app(const _Leaver(GatePinUnreadable())));
+    await tester.tap(find.text('leave -'));
+    await tester.pumpAndSettle();
+    expect(find.text('Update ZigDash to leave this view'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('leave false'), findsOneWidget);
+  });
+
+  test('what the phone knows of the PIN', () {
+    expect(GatePinKnown.fromJson(null), isA<GatePinNone>());
+    expect(GatePinKnown.fromJson({'v': 1, 'none': true}), isA<GatePinNone>());
+    expect(GatePinKnown.fromJson({'v': 2, 'x': 1}), isA<GatePinUnreadable>());
+    expect(
+      GatePinKnown.fromJson({
+        'v': 1,
+        'salt': 'AAECAwQFBgcICQoLDA0ODw==',
+        'iter': 20000,
+        'hash': 'h0MGIi0q5Yg6v8canuFhgJi3oz+VBM6j4iE3OcidUnU=',
+      }),
+      isA<GatePinSet>(),
+    );
+  });
+
+  testWidgets('Hebrew: the keypad keeps phone order', (tester) async {
+    await tester.pumpWidget(
+      _app(GatePinScreen(check: (_) => false), locale: const Locale('he')),
+    );
+    expect(find.text('קוד השער'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('1')).dx,
+      lessThan(tester.getCenter(find.text('3')).dx),
+    );
+  });
+}

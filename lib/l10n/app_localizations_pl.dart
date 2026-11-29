@@ -6382,4 +6382,34 @@ class AppLocalizationsPl extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Przytrzymaj, aby uruchomić bramę. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Dom online';
+
+  @override
+  String get zigGateMore => 'Więcej';
+
+  @override
+  String get gatePinTitle => 'PIN bramy';
+
+  @override
+  String get gatePinWrong => 'Błędny PIN';
+
+  @override
+  String gatePinDots(int count) {
+    return 'Wpisano cyfr: $count';
+  }
+
+  @override
+  String get gatePinDelete => 'Usuń cyfrę';
+
+  @override
+  String get zigGateLeaveTitle => 'Wyjść z widoku bramy?';
+
+  @override
+  String get zigGateLeave => 'Wyjdź';
+
+  @override
+  String get zigGateUpdateToLeave =>
+      'Zaktualizuj ZigDash, aby wyjść z tego widoku';
 }

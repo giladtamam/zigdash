@@ -6290,4 +6290,33 @@ class AppLocalizationsHe extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'לחיצה ארוכה מפעילה את השער. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'הבית מחובר';
+
+  @override
+  String get zigGateMore => 'עוד';
+
+  @override
+  String get gatePinTitle => 'קוד השער';
+
+  @override
+  String get gatePinWrong => 'קוד שגוי';
+
+  @override
+  String gatePinDots(int count) {
+    return 'הוקלדו $count ספרות';
+  }
+
+  @override
+  String get gatePinDelete => 'מחיקת ספרה';
+
+  @override
+  String get zigGateLeaveTitle => 'לצאת מתצוגת השער?';
+
+  @override
+  String get zigGateLeave => 'יציאה';
+
+  @override
+  String get zigGateUpdateToLeave => 'עדכנו את ZigDash כדי לצאת מהתצוגה';
 }

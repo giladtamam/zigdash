@@ -2220,5 +2220,22 @@
   "gateWarnOpensStopsCloses": "Opens, stops or closes",
   "gateWarnMaybeOpen": "Gate may be open: may close it",
   "gateHoldSemantics": "Long-press to press the gate. {warning}",
-  "@gateHoldSemantics": {"description": "Screen-reader label of a gate tile's hold button; warning is the line shown under it.", "placeholders": {"warning": {"type": "String"}}}
+  "@gateHoldSemantics": {"description": "Screen-reader label of a gate tile's hold button; warning is the line shown under it.", "placeholders": {"warning": {"type": "String"}}},
+  "zigGateHomeOnline": "Home online",
+  "zigGateMore": "More",
+  "gatePinTitle": "Gate PIN",
+  "gatePinWrong": "Wrong PIN",
+  "gatePinDots": "{count} digits entered",
+  "gatePinDelete": "Delete digit",
+  "zigGateLeaveTitle": "Leave the gate view?",
+  "zigGateLeave": "Leave",
+  "zigGateUpdateToLeave": "Update ZigDash to leave this view",
+  "@gatePinDots": {
+    "description": "Screen-reader label of the gate PIN dots.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

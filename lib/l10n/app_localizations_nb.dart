@@ -6367,4 +6367,33 @@ class AppLocalizationsNb extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Langt trykk for å styre porten. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Hjemmet er tilkoblet';
+
+  @override
+  String get zigGateMore => 'Mer';
+
+  @override
+  String get gatePinTitle => 'Portens PIN';
+
+  @override
+  String get gatePinWrong => 'Feil PIN';
+
+  @override
+  String gatePinDots(int count) {
+    return '$count sifre skrevet inn';
+  }
+
+  @override
+  String get gatePinDelete => 'Slett siffer';
+
+  @override
+  String get zigGateLeaveTitle => 'Forlate portvisningen?';
+
+  @override
+  String get zigGateLeave => 'Forlat';
+
+  @override
+  String get zigGateUpdateToLeave => 'Oppdater ZigDash for å forlate visningen';
 }

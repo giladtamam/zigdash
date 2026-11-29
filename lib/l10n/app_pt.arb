@@ -1872,5 +1872,14 @@
   "gateWarnMayClose": "Pode parar ou fechar o portão",
   "gateWarnOpensStopsCloses": "Abre, para ou fecha",
   "gateWarnMaybeOpen": "Portão talvez aberto: pode fechá-lo",
-  "gateHoldSemantics": "Toque longo para acionar o portão. {warning}"
+  "gateHoldSemantics": "Toque longo para acionar o portão. {warning}",
+  "zigGateHomeOnline": "Casa online",
+  "zigGateMore": "Mais",
+  "gatePinTitle": "PIN do portão",
+  "gatePinWrong": "PIN errado",
+  "gatePinDots": "{count} dígitos introduzidos",
+  "gatePinDelete": "Apagar dígito",
+  "zigGateLeaveTitle": "Sair da vista do portão?",
+  "zigGateLeave": "Sair",
+  "zigGateUpdateToLeave": "Atualize o ZigDash para sair desta vista"
 }

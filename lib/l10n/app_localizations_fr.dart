@@ -6415,4 +6415,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Appui long pour actionner le portail. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Maison en ligne';
+
+  @override
+  String get zigGateMore => 'Plus';
+
+  @override
+  String get gatePinTitle => 'Code du portail';
+
+  @override
+  String get gatePinWrong => 'Code incorrect';
+
+  @override
+  String gatePinDots(int count) {
+    return '$count chiffres saisis';
+  }
+
+  @override
+  String get gatePinDelete => 'Effacer un chiffre';
+
+  @override
+  String get zigGateLeaveTitle => 'Quitter la vue portail ?';
+
+  @override
+  String get zigGateLeave => 'Quitter';
+
+  @override
+  String get zigGateUpdateToLeave =>
+      'Mettez à jour ZigDash pour quitter cette vue';
 }

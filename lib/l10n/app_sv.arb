@@ -1911,5 +1911,14 @@
   "gateWarnMayClose": "Kan stoppa eller stänga grinden",
   "gateWarnOpensStopsCloses": "Öppnar, stoppar eller stänger",
   "gateWarnMaybeOpen": "Grinden kan vara öppen: kan stänga den",
-  "gateHoldSemantics": "Långt tryck för att styra grinden. {warning}"
+  "gateHoldSemantics": "Långt tryck för att styra grinden. {warning}",
+  "zigGateHomeOnline": "Hemmet online",
+  "zigGateMore": "Mer",
+  "gatePinTitle": "Grindens PIN",
+  "gatePinWrong": "Fel PIN",
+  "gatePinDots": "{count} siffror angivna",
+  "gatePinDelete": "Radera siffra",
+  "zigGateLeaveTitle": "Lämna grindvyn?",
+  "zigGateLeave": "Lämna",
+  "zigGateUpdateToLeave": "Uppdatera ZigDash för att lämna vyn"
 }

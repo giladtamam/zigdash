@@ -1827,5 +1827,14 @@
   "gateWarnMayClose": "Può fermare o chiudere il cancello",
   "gateWarnOpensStopsCloses": "Apre, ferma o chiude",
   "gateWarnMaybeOpen": "Cancello forse aperto: può chiuderlo",
-  "gateHoldSemantics": "Pressione lunga per azionare il cancello. {warning}"
+  "gateHoldSemantics": "Pressione lunga per azionare il cancello. {warning}",
+  "zigGateHomeOnline": "Casa online",
+  "zigGateMore": "Altro",
+  "gatePinTitle": "PIN del cancello",
+  "gatePinWrong": "PIN errato",
+  "gatePinDots": "{count} cifre inserite",
+  "gatePinDelete": "Cancella cifra",
+  "zigGateLeaveTitle": "Uscire dalla vista cancello?",
+  "zigGateLeave": "Esci",
+  "zigGateUpdateToLeave": "Aggiorna ZigDash per uscire da questa vista"
 }

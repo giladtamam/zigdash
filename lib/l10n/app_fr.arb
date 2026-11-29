@@ -1837,5 +1837,14 @@
   "gateWarnMayClose": "Peut arrêter ou fermer le portail",
   "gateWarnOpensStopsCloses": "Ouvre, arrête ou ferme",
   "gateWarnMaybeOpen": "Portail peut-être ouvert : peut le fermer",
-  "gateHoldSemantics": "Appui long pour actionner le portail. {warning}"
+  "gateHoldSemantics": "Appui long pour actionner le portail. {warning}",
+  "zigGateHomeOnline": "Maison en ligne",
+  "zigGateMore": "Plus",
+  "gatePinTitle": "Code du portail",
+  "gatePinWrong": "Code incorrect",
+  "gatePinDots": "{count} chiffres saisis",
+  "gatePinDelete": "Effacer un chiffre",
+  "zigGateLeaveTitle": "Quitter la vue portail ?",
+  "zigGateLeave": "Quitter",
+  "zigGateUpdateToLeave": "Mettez à jour ZigDash pour quitter cette vue"
 }

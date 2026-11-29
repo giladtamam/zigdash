@@ -6370,4 +6370,34 @@ class AppLocalizationsCs extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Dlouhým stiskem ovládáte bránu. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Domov online';
+
+  @override
+  String get zigGateMore => 'Více';
+
+  @override
+  String get gatePinTitle => 'PIN brány';
+
+  @override
+  String get gatePinWrong => 'Špatný PIN';
+
+  @override
+  String gatePinDots(int count) {
+    return 'Zadáno číslic: $count';
+  }
+
+  @override
+  String get gatePinDelete => 'Smazat číslici';
+
+  @override
+  String get zigGateLeaveTitle => 'Opustit zobrazení brány?';
+
+  @override
+  String get zigGateLeave => 'Opustit';
+
+  @override
+  String get zigGateUpdateToLeave =>
+      'Aktualizujte ZigDash, abyste zobrazení opustili';
 }

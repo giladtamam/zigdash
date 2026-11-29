@@ -1911,5 +1911,14 @@
   "gateWarnMayClose": "Kann das Tor stoppen oder schließen",
   "gateWarnOpensStopsCloses": "Öffnet, stoppt oder schließt",
   "gateWarnMaybeOpen": "Tor evtl. offen: kann es schließen",
-  "gateHoldSemantics": "Lange drücken, um das Tor auszulösen. {warning}"
+  "gateHoldSemantics": "Lange drücken, um das Tor auszulösen. {warning}",
+  "zigGateHomeOnline": "Zuhause online",
+  "zigGateMore": "Mehr",
+  "gatePinTitle": "Tor-PIN",
+  "gatePinWrong": "Falsche PIN",
+  "gatePinDots": "{count} Ziffern eingegeben",
+  "gatePinDelete": "Ziffer löschen",
+  "zigGateLeaveTitle": "Toransicht verlassen?",
+  "zigGateLeave": "Verlassen",
+  "zigGateUpdateToLeave": "ZigDash aktualisieren, um die Ansicht zu verlassen"
 }

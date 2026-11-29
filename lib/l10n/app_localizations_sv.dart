@@ -6373,4 +6373,33 @@ class AppLocalizationsSv extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Långt tryck för att styra grinden. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Hemmet online';
+
+  @override
+  String get zigGateMore => 'Mer';
+
+  @override
+  String get gatePinTitle => 'Grindens PIN';
+
+  @override
+  String get gatePinWrong => 'Fel PIN';
+
+  @override
+  String gatePinDots(int count) {
+    return '$count siffror angivna';
+  }
+
+  @override
+  String get gatePinDelete => 'Radera siffra';
+
+  @override
+  String get zigGateLeaveTitle => 'Lämna grindvyn?';
+
+  @override
+  String get zigGateLeave => 'Lämna';
+
+  @override
+  String get zigGateUpdateToLeave => 'Uppdatera ZigDash för att lämna vyn';
 }

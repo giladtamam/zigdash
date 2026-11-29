@@ -1911,5 +1911,14 @@
   "gateWarnMayClose": "Puede parar o cerrar la puerta",
   "gateWarnOpensStopsCloses": "Abre, para o cierra",
   "gateWarnMaybeOpen": "La puerta puede estar abierta: puede cerrarla",
-  "gateHoldSemantics": "Mantén pulsado para accionar la puerta. {warning}"
+  "gateHoldSemantics": "Mantén pulsado para accionar la puerta. {warning}",
+  "zigGateHomeOnline": "Casa en línea",
+  "zigGateMore": "Más",
+  "gatePinTitle": "PIN de la puerta",
+  "gatePinWrong": "PIN incorrecto",
+  "gatePinDots": "{count} dígitos introducidos",
+  "gatePinDelete": "Borrar dígito",
+  "zigGateLeaveTitle": "¿Salir de la vista de la puerta?",
+  "zigGateLeave": "Salir",
+  "zigGateUpdateToLeave": "Actualiza ZigDash para salir de esta vista"
 }

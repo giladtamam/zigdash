@@ -1981,5 +1981,14 @@
   "gateWarnMayClose": "עלול לעצור או לסגור את השער",
   "gateWarnOpensStopsCloses": "פותח, עוצר או סוגר",
   "gateWarnMaybeOpen": "השער אולי פתוח: עלול לסגור אותו",
-  "gateHoldSemantics": "לחיצה ארוכה מפעילה את השער. {warning}"
+  "gateHoldSemantics": "לחיצה ארוכה מפעילה את השער. {warning}",
+  "zigGateHomeOnline": "הבית מחובר",
+  "zigGateMore": "עוד",
+  "gatePinTitle": "קוד השער",
+  "gatePinWrong": "קוד שגוי",
+  "gatePinDots": "הוקלדו {count} ספרות",
+  "gatePinDelete": "מחיקת ספרה",
+  "zigGateLeaveTitle": "לצאת מתצוגת השער?",
+  "zigGateLeave": "יציאה",
+  "zigGateUpdateToLeave": "עדכנו את ZigDash כדי לצאת מהתצוגה"
 }

@@ -1911,5 +1911,14 @@
   "gateWarnMayClose": "Kan de poort stoppen of sluiten",
   "gateWarnOpensStopsCloses": "Opent, stopt of sluit",
   "gateWarnMaybeOpen": "Poort misschien open: kan hem sluiten",
-  "gateHoldSemantics": "Lang indrukken om de poort te bedienen. {warning}"
+  "gateHoldSemantics": "Lang indrukken om de poort te bedienen. {warning}",
+  "zigGateHomeOnline": "Thuis online",
+  "zigGateMore": "Meer",
+  "gatePinTitle": "Poortpincode",
+  "gatePinWrong": "Verkeerde pincode",
+  "gatePinDots": "{count} cijfers ingevoerd",
+  "gatePinDelete": "Cijfer wissen",
+  "zigGateLeaveTitle": "Poortweergave verlaten?",
+  "zigGateLeave": "Verlaten",
+  "zigGateUpdateToLeave": "Werk ZigDash bij om deze weergave te verlaten"
 }

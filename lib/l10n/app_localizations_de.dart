@@ -6413,4 +6413,34 @@ class AppLocalizationsDe extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Lange drücken, um das Tor auszulösen. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Zuhause online';
+
+  @override
+  String get zigGateMore => 'Mehr';
+
+  @override
+  String get gatePinTitle => 'Tor-PIN';
+
+  @override
+  String get gatePinWrong => 'Falsche PIN';
+
+  @override
+  String gatePinDots(int count) {
+    return '$count Ziffern eingegeben';
+  }
+
+  @override
+  String get gatePinDelete => 'Ziffer löschen';
+
+  @override
+  String get zigGateLeaveTitle => 'Toransicht verlassen?';
+
+  @override
+  String get zigGateLeave => 'Verlassen';
+
+  @override
+  String get zigGateUpdateToLeave =>
+      'ZigDash aktualisieren, um die Ansicht zu verlassen';
 }

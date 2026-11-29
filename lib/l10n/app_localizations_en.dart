@@ -6363,4 +6363,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Long-press to press the gate. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Home online';
+
+  @override
+  String get zigGateMore => 'More';
+
+  @override
+  String get gatePinTitle => 'Gate PIN';
+
+  @override
+  String get gatePinWrong => 'Wrong PIN';
+
+  @override
+  String gatePinDots(int count) {
+    return '$count digits entered';
+  }
+
+  @override
+  String get gatePinDelete => 'Delete digit';
+
+  @override
+  String get zigGateLeaveTitle => 'Leave the gate view?';
+
+  @override
+  String get zigGateLeave => 'Leave';
+
+  @override
+  String get zigGateUpdateToLeave => 'Update ZigDash to leave this view';
 }

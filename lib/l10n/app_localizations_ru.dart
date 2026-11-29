@@ -6375,4 +6375,34 @@ class AppLocalizationsRu extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Долгое нажатие запускает ворота. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Дом в сети';
+
+  @override
+  String get zigGateMore => 'Ещё';
+
+  @override
+  String get gatePinTitle => 'PIN ворот';
+
+  @override
+  String get gatePinWrong => 'Неверный PIN';
+
+  @override
+  String gatePinDots(int count) {
+    return 'Введено цифр: $count';
+  }
+
+  @override
+  String get gatePinDelete => 'Удалить цифру';
+
+  @override
+  String get zigGateLeaveTitle => 'Выйти из режима ворот?';
+
+  @override
+  String get zigGateLeave => 'Выйти';
+
+  @override
+  String get zigGateUpdateToLeave =>
+      'Обновите ZigDash, чтобы выйти из этого режима';
 }

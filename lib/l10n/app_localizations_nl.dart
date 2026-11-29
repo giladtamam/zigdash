@@ -6389,4 +6389,34 @@ class AppLocalizationsNl extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Lang indrukken om de poort te bedienen. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Thuis online';
+
+  @override
+  String get zigGateMore => 'Meer';
+
+  @override
+  String get gatePinTitle => 'Poortpincode';
+
+  @override
+  String get gatePinWrong => 'Verkeerde pincode';
+
+  @override
+  String gatePinDots(int count) {
+    return '$count cijfers ingevoerd';
+  }
+
+  @override
+  String get gatePinDelete => 'Cijfer wissen';
+
+  @override
+  String get zigGateLeaveTitle => 'Poortweergave verlaten?';
+
+  @override
+  String get zigGateLeave => 'Verlaten';
+
+  @override
+  String get zigGateUpdateToLeave =>
+      'Werk ZigDash bij om deze weergave te verlaten';
 }

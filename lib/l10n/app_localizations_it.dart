@@ -6395,4 +6395,34 @@ class AppLocalizationsIt extends AppLocalizations {
   String gateHoldSemantics(String warning) {
     return 'Pressione lunga per azionare il cancello. $warning';
   }
+
+  @override
+  String get zigGateHomeOnline => 'Casa online';
+
+  @override
+  String get zigGateMore => 'Altro';
+
+  @override
+  String get gatePinTitle => 'PIN del cancello';
+
+  @override
+  String get gatePinWrong => 'PIN errato';
+
+  @override
+  String gatePinDots(int count) {
+    return '$count cifre inserite';
+  }
+
+  @override
+  String get gatePinDelete => 'Cancella cifra';
+
+  @override
+  String get zigGateLeaveTitle => 'Uscire dalla vista cancello?';
+
+  @override
+  String get zigGateLeave => 'Esci';
+
+  @override
+  String get zigGateUpdateToLeave =>
+      'Aggiorna ZigDash per uscire da questa vista';
 }

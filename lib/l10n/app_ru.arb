@@ -1906,5 +1906,14 @@
   "gateWarnMayClose": "Может остановить или закрыть ворота",
   "gateWarnOpensStopsCloses": "Открывает, останавливает или закрывает",
   "gateWarnMaybeOpen": "Ворота, возможно, открыты: может закрыть",
-  "gateHoldSemantics": "Долгое нажатие запускает ворота. {warning}"
+  "gateHoldSemantics": "Долгое нажатие запускает ворота. {warning}",
+  "zigGateHomeOnline": "Дом в сети",
+  "zigGateMore": "Ещё",
+  "gatePinTitle": "PIN ворот",
+  "gatePinWrong": "Неверный PIN",
+  "gatePinDots": "Введено цифр: {count}",
+  "gatePinDelete": "Удалить цифру",
+  "zigGateLeaveTitle": "Выйти из режима ворот?",
+  "zigGateLeave": "Выйти",
+  "zigGateUpdateToLeave": "Обновите ZigDash, чтобы выйти из этого режима"
 }

@@ -1827,5 +1827,14 @@
   "gateWarnMayClose": "Může bránu zastavit nebo zavřít",
   "gateWarnOpensStopsCloses": "Otevře, zastaví nebo zavře",
   "gateWarnMaybeOpen": "Brána možná otevřená: může ji zavřít",
-  "gateHoldSemantics": "Dlouhým stiskem ovládáte bránu. {warning}"
+  "gateHoldSemantics": "Dlouhým stiskem ovládáte bránu. {warning}",
+  "zigGateHomeOnline": "Domov online",
+  "zigGateMore": "Více",
+  "gatePinTitle": "PIN brány",
+  "gatePinWrong": "Špatný PIN",
+  "gatePinDots": "Zadáno číslic: {count}",
+  "gatePinDelete": "Smazat číslici",
+  "zigGateLeaveTitle": "Opustit zobrazení brány?",
+  "zigGateLeave": "Opustit",
+  "zigGateUpdateToLeave": "Aktualizujte ZigDash, abyste zobrazení opustili"
 }
