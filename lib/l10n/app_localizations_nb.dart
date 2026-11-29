@@ -6293,4 +6293,78 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Grunnleggerpasset for dette hjemmet er slutt, så ingen nye Telegram-kontoer kan kobles til.';
+
+  @override
+  String get gateChipClosed => 'Lukket';
+
+  @override
+  String get gateChipOpen => 'Åpen';
+
+  @override
+  String get gateChipOpening => 'Åpner';
+
+  @override
+  String get gateChipNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateChipSensorSilent => 'Sensoren er stille';
+
+  @override
+  String get gateChipNotPressed => 'Ikke trykket';
+
+  @override
+  String get gateChipCantReach => 'Når ikke hjemmet';
+
+  @override
+  String get gateChipNotResponding => 'Svarer ikke';
+
+  @override
+  String get gateChipTooLate => 'For sent';
+
+  @override
+  String get gateChipPressedElsewhere => 'Trykket på en annen telefon';
+
+  @override
+  String get gateChipEngineOff => 'Engine av';
+
+  @override
+  String get gateChipEngineStopped => 'Engine stoppet';
+
+  @override
+  String get gateChipUpdateEngine => 'Oppdater Engine';
+
+  @override
+  String get gateChipUpdateApp => 'Oppdater ZigDash';
+
+  @override
+  String get gateChipMissingOnHub => 'Innstillinger mangler';
+
+  @override
+  String get gateActionOpen => 'Åpne porten';
+
+  @override
+  String get gateActionHold => 'Hold for å trykke';
+
+  @override
+  String get gateActionPressed => 'Trykket';
+
+  @override
+  String get gateActionTryAgain => 'Prøv igjen';
+
+  @override
+  String get gateActionTurnOnEngine => 'Slå på Engine';
+
+  @override
+  String get gateWarnMayClose => 'Kan stoppe eller lukke porten';
+
+  @override
+  String get gateWarnOpensStopsCloses => 'Åpner, stopper eller lukker';
+
+  @override
+  String get gateWarnMaybeOpen => 'Porten kan være åpen: kan lukke den';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Hold i 1 sekund for å trykke. $warning';
+  }
 }

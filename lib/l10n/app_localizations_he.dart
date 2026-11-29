@@ -6216,4 +6216,78 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'כרטיס המייסדים של הבית הזה הסתיים, ולכן אי אפשר לקשר חשבון טלגרם חדש.';
+
+  @override
+  String get gateChipClosed => 'סגור';
+
+  @override
+  String get gateChipOpen => 'פתוח';
+
+  @override
+  String get gateChipOpening => 'נפתח';
+
+  @override
+  String get gateChipNoSensor => 'אין חיישן';
+
+  @override
+  String get gateChipSensorSilent => 'החיישן שותק';
+
+  @override
+  String get gateChipNotPressed => 'לא נלחץ';
+
+  @override
+  String get gateChipCantReach => 'אין גישה לבית';
+
+  @override
+  String get gateChipNotResponding => 'לא מגיב';
+
+  @override
+  String get gateChipTooLate => 'מאוחר מדי';
+
+  @override
+  String get gateChipPressedElsewhere => 'נלחץ בטלפון אחר';
+
+  @override
+  String get gateChipEngineOff => 'המנוע כבוי';
+
+  @override
+  String get gateChipEngineStopped => 'המנוע נעצר';
+
+  @override
+  String get gateChipUpdateEngine => 'עדכנו את המנוע';
+
+  @override
+  String get gateChipUpdateApp => 'עדכנו את ZigDash';
+
+  @override
+  String get gateChipMissingOnHub => 'ההגדרות חסרות';
+
+  @override
+  String get gateActionOpen => 'פתיחת השער';
+
+  @override
+  String get gateActionHold => 'החזיקו ללחיצה';
+
+  @override
+  String get gateActionPressed => 'נלחץ';
+
+  @override
+  String get gateActionTryAgain => 'נסו שוב';
+
+  @override
+  String get gateActionTurnOnEngine => 'הפעלת המנוע';
+
+  @override
+  String get gateWarnMayClose => 'עלול לעצור או לסגור את השער';
+
+  @override
+  String get gateWarnOpensStopsCloses => 'פותח, עוצר או סוגר';
+
+  @override
+  String get gateWarnMaybeOpen => 'השער אולי פתוח: עלול לסגור אותו';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'החזיקו שנייה אחת ללחיצה. $warning';
+  }
 }

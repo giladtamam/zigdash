@@ -6339,4 +6339,78 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Der Gründer-Pass dieses Zuhauses ist abgelaufen, daher kann kein neues Telegram-Konto verknüpft werden.';
+
+  @override
+  String get gateChipClosed => 'Zu';
+
+  @override
+  String get gateChipOpen => 'Offen';
+
+  @override
+  String get gateChipOpening => 'Öffnet';
+
+  @override
+  String get gateChipNoSensor => 'Kein Sensor';
+
+  @override
+  String get gateChipSensorSilent => 'Sensor stumm';
+
+  @override
+  String get gateChipNotPressed => 'Nicht gedrückt';
+
+  @override
+  String get gateChipCantReach => 'Zuhause nicht erreichbar';
+
+  @override
+  String get gateChipNotResponding => 'Keine Antwort';
+
+  @override
+  String get gateChipTooLate => 'Zu spät';
+
+  @override
+  String get gateChipPressedElsewhere => 'Auf anderem Handy gedrückt';
+
+  @override
+  String get gateChipEngineOff => 'Engine aus';
+
+  @override
+  String get gateChipEngineStopped => 'Engine gestoppt';
+
+  @override
+  String get gateChipUpdateEngine => 'Engine aktualisieren';
+
+  @override
+  String get gateChipUpdateApp => 'ZigDash aktualisieren';
+
+  @override
+  String get gateChipMissingOnHub => 'Einstellungen fehlen';
+
+  @override
+  String get gateActionOpen => 'Tor öffnen';
+
+  @override
+  String get gateActionHold => 'Halten zum Drücken';
+
+  @override
+  String get gateActionPressed => 'Gedrückt';
+
+  @override
+  String get gateActionTryAgain => 'Erneut versuchen';
+
+  @override
+  String get gateActionTurnOnEngine => 'Engine einschalten';
+
+  @override
+  String get gateWarnMayClose => 'Kann das Tor stoppen oder schließen';
+
+  @override
+  String get gateWarnOpensStopsCloses => 'Öffnet, stoppt oder schließt';
+
+  @override
+  String get gateWarnMaybeOpen => 'Tor evtl. offen: kann es schließen';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return '1 Sekunde halten zum Drücken. $warning';
+  }
 }

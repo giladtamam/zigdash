@@ -6315,4 +6315,78 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'De oprichterspas van dit huis is afgelopen, dus er kan geen nieuw Telegram-account worden gekoppeld.';
+
+  @override
+  String get gateChipClosed => 'Dicht';
+
+  @override
+  String get gateChipOpen => 'Open';
+
+  @override
+  String get gateChipOpening => 'Gaat open';
+
+  @override
+  String get gateChipNoSensor => 'Geen sensor';
+
+  @override
+  String get gateChipSensorSilent => 'Sensor stil';
+
+  @override
+  String get gateChipNotPressed => 'Niet gedrukt';
+
+  @override
+  String get gateChipCantReach => 'Thuis niet bereikbaar';
+
+  @override
+  String get gateChipNotResponding => 'Reageert niet';
+
+  @override
+  String get gateChipTooLate => 'Te laat';
+
+  @override
+  String get gateChipPressedElsewhere => 'Op een andere telefoon gedrukt';
+
+  @override
+  String get gateChipEngineOff => 'Engine uit';
+
+  @override
+  String get gateChipEngineStopped => 'Engine gestopt';
+
+  @override
+  String get gateChipUpdateEngine => 'Engine bijwerken';
+
+  @override
+  String get gateChipUpdateApp => 'ZigDash bijwerken';
+
+  @override
+  String get gateChipMissingOnHub => 'Instellingen ontbreken';
+
+  @override
+  String get gateActionOpen => 'Poort openen';
+
+  @override
+  String get gateActionHold => 'Ingedrukt houden';
+
+  @override
+  String get gateActionPressed => 'Gedrukt';
+
+  @override
+  String get gateActionTryAgain => 'Opnieuw';
+
+  @override
+  String get gateActionTurnOnEngine => 'Engine aanzetten';
+
+  @override
+  String get gateWarnMayClose => 'Kan de poort stoppen of sluiten';
+
+  @override
+  String get gateWarnOpensStopsCloses => 'Opent, stopt of sluit';
+
+  @override
+  String get gateWarnMaybeOpen => 'Poort misschien open: kan hem sluiten';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Houd 1 seconde ingedrukt. $warning';
+  }
 }

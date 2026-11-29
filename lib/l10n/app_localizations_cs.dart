@@ -6296,4 +6296,78 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit.';
+
+  @override
+  String get gateChipClosed => 'Zavřeno';
+
+  @override
+  String get gateChipOpen => 'Otevřeno';
+
+  @override
+  String get gateChipOpening => 'Otevírá se';
+
+  @override
+  String get gateChipNoSensor => 'Bez senzoru';
+
+  @override
+  String get gateChipSensorSilent => 'Senzor mlčí';
+
+  @override
+  String get gateChipNotPressed => 'Nestisknuto';
+
+  @override
+  String get gateChipCantReach => 'Domov nedostupný';
+
+  @override
+  String get gateChipNotResponding => 'Neodpovídá';
+
+  @override
+  String get gateChipTooLate => 'Příliš pozdě';
+
+  @override
+  String get gateChipPressedElsewhere => 'Stisknuto na jiném telefonu';
+
+  @override
+  String get gateChipEngineOff => 'Engine vypnutý';
+
+  @override
+  String get gateChipEngineStopped => 'Engine zastaven';
+
+  @override
+  String get gateChipUpdateEngine => 'Aktualizujte Engine';
+
+  @override
+  String get gateChipUpdateApp => 'Aktualizujte ZigDash';
+
+  @override
+  String get gateChipMissingOnHub => 'Chybí nastavení';
+
+  @override
+  String get gateActionOpen => 'Otevřít bránu';
+
+  @override
+  String get gateActionHold => 'Podržte';
+
+  @override
+  String get gateActionPressed => 'Stisknuto';
+
+  @override
+  String get gateActionTryAgain => 'Zkusit znovu';
+
+  @override
+  String get gateActionTurnOnEngine => 'Zapnout Engine';
+
+  @override
+  String get gateWarnMayClose => 'Může bránu zastavit nebo zavřít';
+
+  @override
+  String get gateWarnOpensStopsCloses => 'Otevře, zastaví nebo zavře';
+
+  @override
+  String get gateWarnMaybeOpen => 'Brána možná otevřená: může ji zavřít';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Podržte 1 sekundu. $warning';
+  }
 }

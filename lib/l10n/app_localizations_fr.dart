@@ -6341,4 +6341,78 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Le pass fondateur de cette maison est terminé : aucun nouveau compte Telegram ne peut être associé.';
+
+  @override
+  String get gateChipClosed => 'Fermé';
+
+  @override
+  String get gateChipOpen => 'Ouvert';
+
+  @override
+  String get gateChipOpening => 'Ouverture';
+
+  @override
+  String get gateChipNoSensor => 'Pas de capteur';
+
+  @override
+  String get gateChipSensorSilent => 'Capteur muet';
+
+  @override
+  String get gateChipNotPressed => 'Non appuyé';
+
+  @override
+  String get gateChipCantReach => 'Maison injoignable';
+
+  @override
+  String get gateChipNotResponding => 'Pas de réponse';
+
+  @override
+  String get gateChipTooLate => 'Trop tard';
+
+  @override
+  String get gateChipPressedElsewhere => 'Appuyé sur un autre téléphone';
+
+  @override
+  String get gateChipEngineOff => 'Engine éteint';
+
+  @override
+  String get gateChipEngineStopped => 'Engine arrêté';
+
+  @override
+  String get gateChipUpdateEngine => 'Mettre à jour l\'Engine';
+
+  @override
+  String get gateChipUpdateApp => 'Mettre à jour ZigDash';
+
+  @override
+  String get gateChipMissingOnHub => 'Réglages manquants';
+
+  @override
+  String get gateActionOpen => 'Ouvrir le portail';
+
+  @override
+  String get gateActionHold => 'Maintenir pour appuyer';
+
+  @override
+  String get gateActionPressed => 'Appuyé';
+
+  @override
+  String get gateActionTryAgain => 'Réessayer';
+
+  @override
+  String get gateActionTurnOnEngine => 'Allumer l\'Engine';
+
+  @override
+  String get gateWarnMayClose => 'Peut arrêter ou fermer le portail';
+
+  @override
+  String get gateWarnOpensStopsCloses => 'Ouvre, arrête ou ferme';
+
+  @override
+  String get gateWarnMaybeOpen => 'Portail peut-être ouvert : peut le fermer';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Maintenez 1 seconde pour appuyer. $warning';
+  }
 }

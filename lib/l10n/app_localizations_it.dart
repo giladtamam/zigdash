@@ -6321,4 +6321,78 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Il pass fondatore di questa casa è terminato, quindi non si possono collegare nuovi account Telegram.';
+
+  @override
+  String get gateChipClosed => 'Chiuso';
+
+  @override
+  String get gateChipOpen => 'Aperto';
+
+  @override
+  String get gateChipOpening => 'In apertura';
+
+  @override
+  String get gateChipNoSensor => 'Nessun sensore';
+
+  @override
+  String get gateChipSensorSilent => 'Sensore muto';
+
+  @override
+  String get gateChipNotPressed => 'Non premuto';
+
+  @override
+  String get gateChipCantReach => 'Casa non raggiungibile';
+
+  @override
+  String get gateChipNotResponding => 'Non risponde';
+
+  @override
+  String get gateChipTooLate => 'Troppo tardi';
+
+  @override
+  String get gateChipPressedElsewhere => 'Premuto su un altro telefono';
+
+  @override
+  String get gateChipEngineOff => 'Engine spento';
+
+  @override
+  String get gateChipEngineStopped => 'Engine fermo';
+
+  @override
+  String get gateChipUpdateEngine => 'Aggiorna l\'Engine';
+
+  @override
+  String get gateChipUpdateApp => 'Aggiorna ZigDash';
+
+  @override
+  String get gateChipMissingOnHub => 'Impostazioni mancanti';
+
+  @override
+  String get gateActionOpen => 'Apri cancello';
+
+  @override
+  String get gateActionHold => 'Tieni premuto';
+
+  @override
+  String get gateActionPressed => 'Premuto';
+
+  @override
+  String get gateActionTryAgain => 'Riprova';
+
+  @override
+  String get gateActionTurnOnEngine => 'Accendi l\'Engine';
+
+  @override
+  String get gateWarnMayClose => 'Può fermare o chiudere il cancello';
+
+  @override
+  String get gateWarnOpensStopsCloses => 'Apre, ferma o chiude';
+
+  @override
+  String get gateWarnMaybeOpen => 'Cancello forse aperto: può chiuderlo';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Tieni premuto 1 secondo. $warning';
+  }
 }

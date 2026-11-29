@@ -6299,4 +6299,78 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Grundarpasset för det här hemmet har slutat, så inga nya Telegram-konton kan länkas.';
+
+  @override
+  String get gateChipClosed => 'Stängd';
+
+  @override
+  String get gateChipOpen => 'Öppen';
+
+  @override
+  String get gateChipOpening => 'Öppnas';
+
+  @override
+  String get gateChipNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateChipSensorSilent => 'Sensorn tyst';
+
+  @override
+  String get gateChipNotPressed => 'Inte tryckt';
+
+  @override
+  String get gateChipCantReach => 'Hemmet nås inte';
+
+  @override
+  String get gateChipNotResponding => 'Svarar inte';
+
+  @override
+  String get gateChipTooLate => 'För sent';
+
+  @override
+  String get gateChipPressedElsewhere => 'Tryckt på en annan telefon';
+
+  @override
+  String get gateChipEngineOff => 'Engine av';
+
+  @override
+  String get gateChipEngineStopped => 'Engine stoppad';
+
+  @override
+  String get gateChipUpdateEngine => 'Uppdatera Engine';
+
+  @override
+  String get gateChipUpdateApp => 'Uppdatera ZigDash';
+
+  @override
+  String get gateChipMissingOnHub => 'Inställningar saknas';
+
+  @override
+  String get gateActionOpen => 'Öppna grinden';
+
+  @override
+  String get gateActionHold => 'Håll för att trycka';
+
+  @override
+  String get gateActionPressed => 'Tryckt';
+
+  @override
+  String get gateActionTryAgain => 'Försök igen';
+
+  @override
+  String get gateActionTurnOnEngine => 'Slå på Engine';
+
+  @override
+  String get gateWarnMayClose => 'Kan stoppa eller stänga grinden';
+
+  @override
+  String get gateWarnOpensStopsCloses => 'Öppnar, stoppar eller stänger';
+
+  @override
+  String get gateWarnMaybeOpen => 'Grinden kan vara öppen: kan stänga den';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Håll 1 sekund för att trycka. $warning';
+  }
 }

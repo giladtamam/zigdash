@@ -6320,4 +6320,79 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'El pase de fundador de esta casa terminó, así que no se pueden vincular cuentas de Telegram nuevas.';
+
+  @override
+  String get gateChipClosed => 'Cerrada';
+
+  @override
+  String get gateChipOpen => 'Abierta';
+
+  @override
+  String get gateChipOpening => 'Abriendo';
+
+  @override
+  String get gateChipNoSensor => 'Sin sensor';
+
+  @override
+  String get gateChipSensorSilent => 'Sensor sin señal';
+
+  @override
+  String get gateChipNotPressed => 'No pulsado';
+
+  @override
+  String get gateChipCantReach => 'No se llega a casa';
+
+  @override
+  String get gateChipNotResponding => 'No responde';
+
+  @override
+  String get gateChipTooLate => 'Demasiado tarde';
+
+  @override
+  String get gateChipPressedElsewhere => 'Pulsado en otro móvil';
+
+  @override
+  String get gateChipEngineOff => 'Engine apagado';
+
+  @override
+  String get gateChipEngineStopped => 'Engine detenido';
+
+  @override
+  String get gateChipUpdateEngine => 'Actualiza el Engine';
+
+  @override
+  String get gateChipUpdateApp => 'Actualiza ZigDash';
+
+  @override
+  String get gateChipMissingOnHub => 'Faltan los ajustes';
+
+  @override
+  String get gateActionOpen => 'Abrir puerta';
+
+  @override
+  String get gateActionHold => 'Mantén para pulsar';
+
+  @override
+  String get gateActionPressed => 'Pulsado';
+
+  @override
+  String get gateActionTryAgain => 'Reintentar';
+
+  @override
+  String get gateActionTurnOnEngine => 'Encender el Engine';
+
+  @override
+  String get gateWarnMayClose => 'Puede parar o cerrar la puerta';
+
+  @override
+  String get gateWarnOpensStopsCloses => 'Abre, para o cierra';
+
+  @override
+  String get gateWarnMaybeOpen =>
+      'La puerta puede estar abierta: puede cerrarla';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Mantén 1 segundo para pulsar. $warning';
+  }
 }

@@ -10925,6 +10925,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This Home\'s founder\'s pass ended, so no new Telegram account can be linked.'**
   String get chatFailPassEnded;
+
+  /// No description provided for @gateChipClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get gateChipClosed;
+
+  /// No description provided for @gateChipOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get gateChipOpen;
+
+  /// No description provided for @gateChipOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening'**
+  String get gateChipOpening;
+
+  /// No description provided for @gateChipNoSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'No sensor'**
+  String get gateChipNoSensor;
+
+  /// No description provided for @gateChipSensorSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor silent'**
+  String get gateChipSensorSilent;
+
+  /// No description provided for @gateChipNotPressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed'**
+  String get gateChipNotPressed;
+
+  /// No description provided for @gateChipCantReach.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach home'**
+  String get gateChipCantReach;
+
+  /// No description provided for @gateChipNotResponding.
+  ///
+  /// In en, this message translates to:
+  /// **'Not responding'**
+  String get gateChipNotResponding;
+
+  /// No description provided for @gateChipTooLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Too late'**
+  String get gateChipTooLate;
+
+  /// No description provided for @gateChipPressedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressed on another phone'**
+  String get gateChipPressedElsewhere;
+
+  /// No description provided for @gateChipEngineOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine off'**
+  String get gateChipEngineOff;
+
+  /// No description provided for @gateChipEngineStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine stopped'**
+  String get gateChipEngineStopped;
+
+  /// No description provided for @gateChipUpdateEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the Engine'**
+  String get gateChipUpdateEngine;
+
+  /// No description provided for @gateChipUpdateApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ZigDash'**
+  String get gateChipUpdateApp;
+
+  /// No description provided for @gateChipMissingOnHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings missing'**
+  String get gateChipMissingOnHub;
+
+  /// No description provided for @gateActionOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open gate'**
+  String get gateActionOpen;
+
+  /// No description provided for @gateActionHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to press'**
+  String get gateActionHold;
+
+  /// No description provided for @gateActionPressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressed'**
+  String get gateActionPressed;
+
+  /// No description provided for @gateActionTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get gateActionTryAgain;
+
+  /// No description provided for @gateActionTurnOnEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on the Engine'**
+  String get gateActionTurnOnEngine;
+
+  /// No description provided for @gateWarnMayClose.
+  ///
+  /// In en, this message translates to:
+  /// **'May stop or close the gate'**
+  String get gateWarnMayClose;
+
+  /// No description provided for @gateWarnOpensStopsCloses.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens, stops or closes'**
+  String get gateWarnOpensStopsCloses;
+
+  /// No description provided for @gateWarnMaybeOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate may be open: may close it'**
+  String get gateWarnMaybeOpen;
+
+  /// Screen-reader label of a gate tile's hold button; warning is the line shown under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold for 1 second to press. {warning}'**
+  String gateHoldSemantics(String warning);
 }
 
 class _AppLocalizationsDelegate
