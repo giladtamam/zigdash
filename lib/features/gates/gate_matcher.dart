@@ -85,17 +85,21 @@ class GateMatcher {
     if (gates.isEmpty) return false;
     // No base topic known: any topic could be a gate's.
     if (base.isEmpty) return true;
-    // Any bridge request is refused while the Home has gates: raw ZCL
-    // actions (`bridge/request/action`, 2.x) switch a relay directly and
-    // `extension/save` or `converter/save` run code on the hub. Zigbee2MQTT
-    // finds `<base>/bridge/request/` anywhere in a topic (its regex has no
-    // `^`) and lower-cases the request name, so match the same way. Scenes
-    // and tiles never need the bridge.
-    if (topic.toLowerCase().contains('${base.toLowerCase()}/bridge/request/')) {
+    // Anything under `<base>/bridge/` is refused while the Home has gates.
+    // 2.x requests: raw ZCL `bridge/request/action` switches a relay,
+    // `extension/save` and `converter/save` run code on the hub, device
+    // bind/rename/group requests re-route a gate. Zigbee2MQTT 1.x's legacy
+    // API (on by default) does the same through `bridge/bind/<remote>`,
+    // `bridge/group/<g>/add` and `bridge/config/rename`. Its regexes are
+    // unanchored, so the bridge path counts anywhere in a topic; matching
+    // every letter case is deliberately broader than Zigbee2MQTT (which
+    // only lower-cases the request name). Scenes and tiles never publish
+    // to the bridge, so nothing they need is lost.
+    if (topic.toLowerCase().contains('${base.toLowerCase()}/bridge/')) {
       return true;
     }
     if (_regexChars.hasMatch(base)) {
-      final bridge = _baseRegExp('$base/bridge/request/');
+      final bridge = _baseRegExp('$base/bridge/');
       if (bridge == null || bridge.hasMatch(topic)) return true;
     }
     // Zigbee2MQTT builds its topic regex from the base unescaped, so a base

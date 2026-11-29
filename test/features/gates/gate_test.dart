@@ -541,7 +541,21 @@ void main() {
       ]) {
         expect(matcher.targetsGate(t), isTrue, reason: t);
       }
-      expect(matcher.targetsGate('zigbee2mqtt/bridge/devices'), isFalse);
+      // Zigbee2MQTT 1.x legacy API (on by default before 2.0).
+      for (final t in [
+        'zigbee2mqtt/bridge/bind/Remote',
+        'zigbee2mqtt/bridge/unbind/Remote',
+        'zigbee2mqtt/bridge/group/Lights/add',
+        'zigbee2mqtt/bridge/config/rename',
+        'zigbee2mqtt/bridge/config/device_options',
+        'zigbee2mqtt/bridge/config/remove',
+        'zigbee2mqtt/bridge/ota_update/update',
+        'zigbee2mqtt/Lamp/zigbee2mqtt/bridge/config/rename',
+      ]) {
+        expect(matcher.targetsGate(t), isTrue, reason: t);
+      }
+      // Even a read-only bridge topic: no scene publishes there.
+      expect(matcher.targetsGate('zigbee2mqtt/bridge/devices'), isTrue);
       final none = GateMatcher(base: 'zigbee2mqtt', gates: HomeGates());
       expect(none.targetsGate('zigbee2mqtt/bridge/request/action'), isFalse);
     });
