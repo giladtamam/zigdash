@@ -1,7 +1,8 @@
 /// Does an MQTT command reach a gate? Scenes keep only `{setTopic, payload}`
 /// and own tiles a free topic, so both are matched by topic
-/// (docs/design/gate-press.md §3.3): a gate's current friendly name, its
-/// endpoint form, its ieee form, and any Zigbee group that contains it.
+/// (docs/design/gate-press.md §3.3). The target is resolved the way
+/// Zigbee2MQTT resolves it: the exact ID first (a device by friendly name
+/// or ieee, then a group by friendly name or id), then `<device>/<endpoint>`.
 library;
 
 import 'dart:convert';
@@ -21,11 +22,12 @@ class Z2mGroup {
   final Set<String> memberIeees;
 }
 
-/// Parses `<base>/bridge/groups`; an unreadable payload gives no groups.
-List<Z2mGroup> parseBridgeGroups(String payload) {
+/// Parses `<base>/bridge/groups`; null when the payload can't be read (the
+/// matcher then treats every unknown target as a possible group).
+List<Z2mGroup>? parseBridgeGroups(String payload) {
   try {
     final list = jsonDecode(payload);
-    if (list is! List) return const [];
+    if (list is! List) return null;
     return [
       for (final g in list)
         if (g is Map && g['id'] is int && g['friendly_name'] is String)
@@ -35,55 +37,92 @@ List<Z2mGroup> parseBridgeGroups(String payload) {
             memberIeees: {
               for (final m in (g['members'] as List?) ?? const [])
                 if (m is Map && m['ieee_address'] is String)
-                  m['ieee_address'] as String,
+                  normalizeIeee(m['ieee_address'] as String),
             },
           ),
     ];
   } catch (_) {
-    return const [];
+    return null;
   }
 }
 
 class GateMatcher {
-  const GateMatcher({
-    required this.base,
+  GateMatcher({
+    required String base,
     required this.gates,
+    this.ieeeByName,
     this.groups,
-    this.devices,
-  });
+  }) : base = _trimSlashes(base);
 
-  /// The Home's Zigbee2MQTT base topic, e.g. `zigbee2mqtt`.
+  /// The Home's Zigbee2MQTT base topic, e.g. `zigbee2mqtt` (may contain `/`).
   final String base;
   final HomeGates gates;
 
-  /// Null when the group list hasn't arrived: then every group command is
-  /// treated as reaching a gate while the Home has any (§4 build notes).
+  /// Friendly name → ieee of every device in `<base>/bridge/devices`. Null
+  /// while the list hasn't arrived.
+  final Map<String, String>? ieeeByName;
+
+  /// Null while `<base>/bridge/groups` hasn't arrived.
   final List<Z2mGroup>? groups;
 
-  /// The friendly names (and ieees) of the Home's devices, to tell a device
-  /// command from a group command when [groups] is null.
-  final Set<String>? devices;
-
-  /// True when publishing to [topic] would switch a gate.
+  /// True when publishing to [topic] could switch a gate. When it can't be
+  /// told (a list missing, a target nobody knows, a stale cache) and the
+  /// Home has gates, the answer is true.
   bool targetsGate(String topic) {
     final target = _target(topic);
     if (target == null) return false;
-    final entries = gates.gates.toList();
-    if (entries.isEmpty) return false;
-    for (final e in entries) {
-      if (target == e.ieee) return true;
-      final name = e.gate?.name;
-      if (name != null && (target == name || target.startsWith('$name/'))) {
-        return true;
+    if (gates.isEmpty) return false;
+
+    final byName = ieeeByName ?? _gateNames();
+    final byIeee = {for (final i in byName.values) normalizeIeee(i)};
+
+    // 1. The exact ID: a device.
+    final exact = _deviceIeee(target, byName, byIeee);
+    if (exact != null) return gates.isGate(exact);
+    // 2. The exact ID: a group.
+    final known = groups;
+    if (known != null) {
+      for (final g in known) {
+        if (target == g.friendlyName || target == '${g.id}') {
+          return g.memberIeees.any(gates.isGate);
+        }
       }
     }
-    final known = groups;
-    if (known == null) return _couldBeGroup(target);
-    for (final g in known) {
-      if (target != g.friendlyName && target != '${g.id}') continue;
-      if (g.memberIeees.any(gates.isGate)) return true;
+    // 3. `<device>/<endpoint>`.
+    final slash = target.lastIndexOf('/');
+    if (slash > 0) {
+      final device = _deviceIeee(target.substring(0, slash), byName, byIeee);
+      if (device != null) {
+        final endpoint = target.substring(slash + 1);
+        final entry = gates[device];
+        if (gates.suspect || entry == null || !entry.isGate) {
+          return gates.isGate(device);
+        }
+        return entry.gate?.coversEndpoint(endpoint) ?? true;
+      }
     }
-    return false;
+    // Nobody knows this target: a renamed gate, or a group we can't see.
+    return true;
+  }
+
+  /// Without the device list, the gates' own names are the only devices
+  /// this matcher knows.
+  Map<String, String> _gateNames() => {
+    for (final e in gates.gates)
+      if (e.gate != null) e.gate!.name: e.ieee,
+  };
+
+  static String? _deviceIeee(
+    String id,
+    Map<String, String> byName,
+    Set<String> byIeee,
+  ) {
+    final named = byName[id];
+    if (named != null) return normalizeIeee(named);
+    final lower = normalizeIeee(id);
+    if (byIeee.contains(lower)) return lower;
+    // An ieee the lists don't know may still be a gate.
+    return RegExp(r'^0x[0-9a-f]{16}$').hasMatch(lower) ? lower : null;
   }
 
   /// The entity part of a `<base>/<entity>/set` or `<base>/<entity>/set/<attr>`
@@ -96,7 +135,7 @@ class GateMatcher {
     if (rest.endsWith('/set')) {
       entity = rest.substring(0, rest.length - 4);
     } else {
-      final i = rest.lastIndexOf('/set/');
+      final i = rest.indexOf('/set/');
       if (i < 0) return null;
       entity = rest.substring(0, i);
     }
@@ -106,15 +145,11 @@ class GateMatcher {
     return entity;
   }
 
-  /// Without the group list, anything that isn't a known device (or one of
-  /// its endpoints) could be a group with a gate in it: refuse rather than
-  /// guess.
-  bool _couldBeGroup(String target) {
-    final known = devices;
-    if (known == null) return true;
-    for (final d in known) {
-      if (target == d || target.startsWith('$d/')) return false;
+  static String _trimSlashes(String s) {
+    var out = s.trim();
+    while (out.endsWith('/')) {
+      out = out.substring(0, out.length - 1);
     }
-    return true;
+    return out;
   }
 }

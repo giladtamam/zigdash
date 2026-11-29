@@ -64,7 +64,7 @@ class GateSensor {
     final property = json['property'];
     if (ieee is! String || property is! String) return null;
     return GateSensor(
-      ieee: ieee,
+      ieee: normalizeIeee(ieee),
       property: property,
       closedValue: json['closedValue'],
     );
@@ -91,7 +91,15 @@ class Gate {
   final GateInput input;
   final GateKind kind;
   final GateSensor? sensor;
+
+  /// How long one press closes the contact, 0.5–3 s (layer 1 writes it to
+  /// the relay as inching).
   final num pressSeconds;
+
+  /// The endpoint form is a gate only on its own endpoint; a gate with no
+  /// [endpoint] is the whole device.
+  bool coversEndpoint(String endpoint) =>
+      this.endpoint == null || this.endpoint == endpoint;
 
   Map<String, Object?> toJson() => {
     'ieee': ieee,
@@ -104,7 +112,8 @@ class Gate {
   };
 
   /// Unknown or missing values fall to the safe side: step-by-step, relay.
-  static Gate? fromJson(String ieee, Map json) {
+  static Gate? fromJson(String ieee, Object? json) {
+    if (json is! Map) return null;
     final name = json['name'];
     if (name is! String || name.isEmpty) return null;
     final seconds = json['pressSeconds'];
@@ -115,7 +124,7 @@ class Gate {
       input: json['input'] == 'open' ? GateInput.open : GateInput.step,
       kind: json['kind'] == 'trigger' ? GateKind.trigger : GateKind.relay,
       sensor: GateSensor.fromJson(json['sensor']),
-      pressSeconds: seconds is num ? seconds : 1,
+      pressSeconds: seconds is num ? seconds.clamp(0.5, 3) : 1,
     );
   }
 }
@@ -153,8 +162,9 @@ class GateEntry {
 
   /// Parses a retained copy. Null for an empty payload (the broker deleting
   /// it), which says nothing: the Engine republishes what it owns.
-  static GateEntry? parse(String ieee, String payload) {
+  static GateEntry? parse(String rawIeee, String payload) {
     if (payload.isEmpty) return null;
+    final ieee = normalizeIeee(rawIeee);
     Object? json;
     try {
       json = jsonDecode(payload);
@@ -193,13 +203,13 @@ class GateEntry {
 
   static GateEntry? fromJson(Object? json) {
     if (json is! Map) return null;
-    final ieee = json['ieee'];
-    if (ieee is! String) return null;
+    final rawIeee = json['ieee'];
+    if (rawIeee is! String) return null;
+    final ieee = normalizeIeee(rawIeee);
     final status =
         GateStatus.values.where((s) => s.name == json['status']).firstOrNull ??
         GateStatus.unknownVersion;
-    final gateJson = json['gate'];
-    final gate = gateJson is Map ? Gate.fromJson(ieee, gateJson) : null;
+    final gate = Gate.fromJson(ieee, json['gate']);
     return GateEntry(
       ieee: ieee,
       status: status == GateStatus.active && gate == null
@@ -211,53 +221,79 @@ class GateEntry {
   }
 }
 
+/// Ieees compare case-insensitively (Zigbee2MQTT writes them lower-case).
+String normalizeIeee(String ieee) => ieee.toLowerCase();
+
 /// A Home's gates, as last read from the hub. Cached per Home (also for the
 /// headless shortcut engine), so a gate tile never draws as a plain switch
 /// while the broker reconnects.
+///
+/// A cache that can't be read is [suspect]: every device may be a gate until
+/// [confirm] is called, which the wiring does once it has heard the Engine
+/// live (the Engine republishes every gate before its state on each 30 s
+/// tick, docs/design/gate-press.md §3.1, so a live state means the gates
+/// have just been sent).
 class HomeGates {
-  HomeGates([Map<String, GateEntry>? entries]) : _entries = {...?entries};
+  HomeGates([Map<String, GateEntry>? entries, this._suspect = false])
+    : _entries = {...?entries};
 
   final Map<String, GateEntry> _entries;
+  bool _suspect;
+
+  bool get suspect => _suspect;
+
+  void confirm() => _suspect = false;
 
   /// Applies one retained message. Returns true when something changed.
   bool apply(String topic, String payload) {
-    final ieee = GateTopics.ieeeOf(topic);
-    if (ieee == null) return false;
-    final entry = GateEntry.parse(ieee, payload);
+    final raw = GateTopics.ieeeOf(topic);
+    if (raw == null) return false;
+    final entry = GateEntry.parse(raw, payload);
     if (entry == null) return false;
-    final before = _entries[ieee];
-    _entries[ieee] = entry;
+    final before = _entries[entry.ieee];
+    _entries[entry.ieee] = entry;
     return before == null ||
-        before.rev != entry.rev ||
-        before.status != entry.status ||
         jsonEncode(before.toJson()) != jsonEncode(entry.toJson());
   }
 
   /// Every device that must not be switched as a plain relay.
   Iterable<GateEntry> get gates => _entries.values.where((e) => e.isGate);
 
-  bool isGate(String ieee) => _entries[ieee]?.isGate ?? false;
+  /// True for a gate, and for any device while the cache is [suspect].
+  bool isGate(String ieee) =>
+      _suspect || (_entries[normalizeIeee(ieee)]?.isGate ?? false);
 
-  GateEntry? operator [](String ieee) => _entries[ieee];
+  GateEntry? operator [](String ieee) => _entries[normalizeIeee(ieee)];
 
-  bool get isEmpty => gates.isEmpty;
+  /// No gates, and the cache can be trusted.
+  bool get isEmpty => !_suspect && gates.isEmpty;
 
   /// Drops [ieee] on this phone only ("Forget on this phone", §3.1).
-  void forget(String ieee) => _entries.remove(ieee);
+  void forget(String ieee) => _entries.remove(normalizeIeee(ieee));
 
   String encode() => jsonEncode([for (final e in _entries.values) e.toJson()]);
 
+  /// Null or empty [raw] is a Home with no gates yet. Anything unreadable,
+  /// or an entry that can't be read, makes the result [suspect].
   static HomeGates decode(String? raw) {
     if (raw == null || raw.isEmpty) return HomeGates();
+    Object? list;
     try {
-      final list = jsonDecode(raw);
-      if (list is! List) return HomeGates();
-      return HomeGates({
-        for (final e in list.map(GateEntry.fromJson).whereType<GateEntry>())
-          e.ieee: e,
-      });
+      list = jsonDecode(raw);
     } catch (_) {
-      return HomeGates();
+      list = null;
     }
+    if (list is! List) return HomeGates(null, true);
+    final entries = <String, GateEntry>{};
+    var suspect = false;
+    for (final item in list) {
+      final e = GateEntry.fromJson(item);
+      if (e == null) {
+        suspect = true;
+      } else {
+        entries[e.ieee] = e;
+      }
+    }
+    return HomeGates(entries, suspect);
   }
 }

@@ -135,7 +135,9 @@ and when a retained copy differs from the file in any field but `rev`
 `rev = max(seen) + 1`, kept in memory and in the file, so its own echo
 matches and nothing loops. It also republishes every gate, every tombstone
 (kept in the file) and the `pinhash` on its 30 s state timer
-(STATE_EVERY_MS), because a broker that restarts and loses its retained
+(STATE_EVERY_MS), always before the state message itself (so a phone that
+hears a live state knows the gates have just been sent; a phone with an
+unreadable cache treats every relay as a gate until then), because a broker that restarts and loses its retained
 messages sends the Engine nothing; on that pass it refreshes each gate's
 `name` from `resolveEntity` (a Zigbee2MQTT rename), and forwards to the
 relay only what changed. Phones always take the latest retained copy and use

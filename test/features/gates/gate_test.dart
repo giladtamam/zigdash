@@ -112,55 +112,175 @@ void main() {
       final gates = HomeGates()..apply(GateTopics.gate(_ieee), _gate());
       final back = HomeGates.decode(gates.encode());
       expect(back.isGate(_ieee), isTrue);
-      expect(HomeGates.decode('garbage').isEmpty, isTrue);
+      expect(HomeGates.decode('garbage').suspect, isTrue);
+    });
+  });
+
+  group('HomeGates cache safety', () {
+    test('a corrupt cache is suspect: every device may be a gate', () {
+      for (final raw in ['garbage', '{}', '[{"no": "ieee"}]']) {
+        final g = HomeGates.decode(raw);
+        expect(g.suspect, isTrue, reason: raw);
+        expect(g.isGate('0x0000000000000001'), isTrue);
+        expect(g.isEmpty, isFalse);
+      }
+      final g = HomeGates.decode('garbage')..confirm();
+      expect(g.isGate('0x0000000000000001'), isFalse);
+    });
+
+    test('an unknown status in the cache stays a gate', () {
+      final g = HomeGates.decode(
+        jsonEncode([
+          {'ieee': _ieee, 'status': 'sideways', 'rev': 1},
+        ]),
+      );
+      expect(g.isGate(_ieee), isTrue);
+      expect(g[_ieee]!.status, GateStatus.unknownVersion);
+    });
+
+    test('a cached tombstone stays a plain switch', () {
+      final g = HomeGates()
+        ..apply(GateTopics.gate(_ieee), jsonEncode({'v': 1, 'removed': true}));
+      expect(HomeGates.decode(g.encode()).isGate(_ieee), isFalse);
+    });
+
+    test('ieees compare case-insensitively', () {
+      final g = HomeGates()
+        ..apply(GateTopics.gate(_ieee.toUpperCase()), _gate());
+      expect(g.isGate(_ieee), isTrue);
+      expect(g.isGate(_ieee.toUpperCase()), isTrue);
+    });
+
+    test('null and list JSON are gates with presses off', () {
+      expect(GateEntry.parse(_ieee, 'null')!.isGate, isTrue);
+      expect(GateEntry.parse(_ieee, '[]')!.isGate, isTrue);
+    });
+
+    test('pressSeconds is clamped to 0.5-3 s', () {
+      final raw = jsonDecode(_gate()) as Map<String, Object?>
+        ..['pressSeconds'] = 60;
+      expect(GateEntry.parse(_ieee, jsonEncode(raw))!.gate!.pressSeconds, 3);
     });
   });
 
   group('GateMatcher', () {
     final gates = HomeGates()
       ..apply(GateTopics.gate(_ieee), _gate(name: 'Front/Gate'));
+    const lamp = '0x0000000000000002';
+    final devices = {
+      'Front/Gate': _ieee,
+      'Lamp': lamp,
+      'Front': '0x0000000000000003',
+    };
     final groups = [
       const Z2mGroup(id: 7, friendlyName: 'Outside', memberIeees: {_ieee}),
-      const Z2mGroup(id: 8, friendlyName: 'Lights', memberIeees: {'0x1'}),
+      const Z2mGroup(id: 8, friendlyName: 'Lights', memberIeees: {lamp}),
+      const Z2mGroup(id: 9, friendlyName: 'Lamp/Outside', memberIeees: {_ieee}),
     ];
-    GateMatcher m({List<Z2mGroup>? g, Set<String>? devices}) => GateMatcher(
-      base: 'zigbee2mqtt',
-      gates: gates,
+    GateMatcher m({
+      Map<String, String>? byName,
+      List<Z2mGroup>? g,
+      String base = 'zigbee2mqtt',
+      HomeGates? with_,
+    }) => GateMatcher(
+      base: base,
+      gates: with_ ?? gates,
+      ieeeByName: byName,
       groups: g,
-      devices: devices,
     );
 
     test('by name, endpoint form, ieee form and set/attr form', () {
-      final matcher = m(g: groups);
+      final matcher = m(byName: devices, g: groups);
       expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/set'), isTrue);
       expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/l1/set'), isTrue);
       expect(matcher.targetsGate('zigbee2mqtt/$_ieee/set'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/$_ieee/l1/set'), isTrue);
+      expect(
+        matcher.targetsGate('zigbee2mqtt/${_ieee.toUpperCase()}/set'),
+        isTrue,
+      );
       expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/set/state'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/set/'), isTrue);
     });
 
     test('by group name or id when the group contains the gate', () {
-      final matcher = m(g: groups);
+      final matcher = m(byName: devices, g: groups);
       expect(matcher.targetsGate('zigbee2mqtt/Outside/set'), isTrue);
       expect(matcher.targetsGate('zigbee2mqtt/7/set'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/Lamp/Outside/set'), isTrue);
       expect(matcher.targetsGate('zigbee2mqtt/Lights/set'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/8/set'), isFalse);
     });
 
-    test('other devices and non-set topics pass', () {
-      final matcher = m(g: groups);
+    test('a renamed gate is caught by its new name from bridge/devices', () {
+      final matcher = m(byName: {'Driveway': _ieee, 'Lamp': lamp}, g: groups);
+      expect(matcher.targetsGate('zigbee2mqtt/Driveway/set'), isTrue);
+    });
+
+    test('other devices, prefixes and non-set topics pass', () {
+      final matcher = m(
+        byName: {...devices, 'Front/Gateway': '0x0000000000000004'},
+        g: groups,
+      );
       expect(matcher.targetsGate('zigbee2mqtt/Front/Gateway/set'), isFalse);
+      expect(matcher.targetsGate('zigbee2mqtt/Front/set'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/Lamp/set'), isFalse);
+      expect(matcher.targetsGate('zigbee2mqtt/Lamp/l2/set'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/Front/Gate'), isFalse);
       expect(matcher.targetsGate('other/Front/Gate/set'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/bridge/request/x/set'), isFalse);
     });
 
-    test('without the group list, unknown targets are refused', () {
-      final matcher = m(devices: {'Lamp', 'Front/Gate'});
-      expect(matcher.targetsGate('zigbee2mqtt/Lamp/set'), isFalse);
-      expect(matcher.targetsGate('zigbee2mqtt/Lamp/l2/set'), isFalse);
-      expect(matcher.targetsGate('zigbee2mqtt/Outside/set'), isTrue);
+    test('an unknown target, or a missing list, is refused', () {
+      expect(
+        m(byName: devices, g: groups).targetsGate('zigbee2mqtt/Nope/set'),
+        isTrue,
+      );
+      // No group list: an unknown target could be a group with the gate.
+      expect(m(byName: devices).targetsGate('zigbee2mqtt/Outside/set'), isTrue);
+      expect(m(byName: devices).targetsGate('zigbee2mqtt/Lamp/set'), isFalse);
+      // No device list: only the gates' own names are known.
       expect(m().targetsGate('zigbee2mqtt/Lamp/set'), isTrue);
+      expect(m().targetsGate('zigbee2mqtt/Front/Gate/set'), isTrue);
+    });
+
+    test('an endpoint gate leaves the other endpoints alone', () {
+      final raw = jsonDecode(_gate(name: 'Relay')) as Map<String, Object?>
+        ..['endpoint'] = 'l1';
+      final g = HomeGates()..apply(GateTopics.gate(_ieee), jsonEncode(raw));
+      final matcher = m(byName: {'Relay': _ieee}, g: const [], with_: g);
+      expect(matcher.targetsGate('zigbee2mqtt/Relay/l1/set'), isTrue);
+      expect(matcher.targetsGate('zigbee2mqtt/Relay/l2/set'), isFalse);
+      // The device topic can carry state_l1: refused.
+      expect(matcher.targetsGate('zigbee2mqtt/Relay/set'), isTrue);
+    });
+
+    test('base topics with slashes, or a trailing slash, are normalised', () {
+      expect(
+        m(
+          base: 'zigbee2mqtt/',
+          byName: devices,
+          g: groups,
+        ).targetsGate('zigbee2mqtt/Front/Gate/set'),
+        isTrue,
+      );
+      expect(
+        m(
+          base: 'home/z2m',
+          byName: devices,
+          g: groups,
+        ).targetsGate('home/z2m/Front/Gate/set'),
+        isTrue,
+      );
+    });
+
+    test('a suspect cache refuses every device', () {
+      final matcher = m(
+        byName: devices,
+        g: groups,
+        with_: HomeGates.decode('garbage'),
+      );
+      expect(matcher.targetsGate('zigbee2mqtt/Lamp/set'), isTrue);
     });
 
     test('a Home with no gates matches nothing', () {
