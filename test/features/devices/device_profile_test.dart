@@ -32,31 +32,37 @@ const _sonoffExposes = '''
 List<Object?> _j(String s) => json.decode(s) as List<Object?>;
 
 Map<String, Object?> _binary(String p, {int access = 1, String? category}) => {
-      'type': 'binary',
-      'name': p,
-      'property': p,
-      'access': access,
-      'value_on': true,
-      'value_off': false,
-      'category': ?category,
-    };
+  'type': 'binary',
+  'name': p,
+  'property': p,
+  'access': access,
+  'value_on': true,
+  'value_off': false,
+  'category': ?category,
+};
 
 Map<String, Object?> _numeric(String p, {String? unit, String? category}) => {
-      'type': 'numeric',
-      'name': p,
-      'property': p,
-      'access': 1,
-      'unit': ?unit,
-      'category': ?category,
-    };
+  'type': 'numeric',
+  'name': p,
+  'property': p,
+  'access': 1,
+  'unit': ?unit,
+  'category': ?category,
+};
 
 void main() {
   group('contact sensors', () {
     // As Zigbee2MQTT publishes it: open is the "on" state, so value_on is
     // false, and a closed door reports contact: true.
     final profile = classifyExposes([
-      {'type': 'binary', 'name': 'contact', 'property': 'contact', 'access': 1,
-        'value_on': false, 'value_off': true},
+      {
+        'type': 'binary',
+        'name': 'contact',
+        'property': 'contact',
+        'access': 1,
+        'value_on': false,
+        'value_off': true,
+      },
       _numeric('battery', unit: '%'),
     ]);
 
@@ -116,8 +122,10 @@ void main() {
           },
       ]);
       expect(p.deviceClass, DeviceClass.switchPlug);
-      expect(p.switches.map((f) => (f.property, f.endpoint)),
-          [('state_l1', 'l1'), ('state_l2', 'l2')]);
+      expect(p.switches.map((f) => (f.property, f.endpoint)), [
+        ('state_l1', 'l1'),
+        ('state_l2', 'l2'),
+      ]);
       expect(DeviceCommand.toggle(p.switches[1], true), {'state_l2': 'TOGGLE'});
     });
 
@@ -126,7 +134,12 @@ void main() {
         {
           'type': 'switch',
           'features': [
-            {'type': 'binary', 'name': 'state', 'property': 'state', 'access': 7},
+            {
+              'type': 'binary',
+              'name': 'state',
+              'property': 'state',
+              'access': 7,
+            },
           ],
         },
         _numeric('power', unit: 'W'),
@@ -170,8 +183,11 @@ void main() {
         _numeric('pressure', unit: 'hPa'),
       ]);
       expect(p.deviceClass, DeviceClass.climate);
-      expect(p.readings.map((f) => f.property),
-          ['temperature', 'humidity', 'pressure']);
+      expect(p.readings.map((f) => f.property), [
+        'temperature',
+        'humidity',
+        'pressure',
+      ]);
     });
 
     test('a TRV (climate composite) goes to generic in 1.12', () {
@@ -179,7 +195,12 @@ void main() {
         {
           'type': 'climate',
           'features': [
-            {'type': 'numeric', 'name': 'local_temperature', 'property': 'local_temperature', 'access': 5},
+            {
+              'type': 'numeric',
+              'name': 'local_temperature',
+              'property': 'local_temperature',
+              'access': 5,
+            },
           ],
         },
         _numeric('temperature'),
@@ -192,8 +213,19 @@ void main() {
         {
           'type': 'cover',
           'features': [
-            {'type': 'enum', 'name': 'state', 'property': 'state', 'access': 3, 'values': ['OPEN', 'CLOSE', 'STOP']},
-            {'type': 'numeric', 'name': 'position', 'property': 'position', 'access': 2},
+            {
+              'type': 'enum',
+              'name': 'state',
+              'property': 'state',
+              'access': 3,
+              'values': ['OPEN', 'CLOSE', 'STOP'],
+            },
+            {
+              'type': 'numeric',
+              'name': 'position',
+              'property': 'position',
+              'access': 2,
+            },
           ],
         },
       ]);
@@ -213,7 +245,14 @@ void main() {
         {
           'type': 'light',
           'features': [
-            {'type': 'binary', 'name': 'state', 'property': 'state', 'access': 7, 'value_on': 'ON', 'value_off': 'OFF'},
+            {
+              'type': 'binary',
+              'name': 'state',
+              'property': 'state',
+              'access': 7,
+              'value_on': 'ON',
+              'value_off': 'OFF',
+            },
           ],
         },
       ]);
@@ -227,14 +266,19 @@ void main() {
 
     test('toggle falls back to on/off without value_toggle', () {
       const f = DeviceFeature(
-          type: 'binary', property: 'state', valueOn: 'ON', valueOff: 'OFF');
+        type: 'binary',
+        property: 'state',
+        valueOn: 'ON',
+        valueOff: 'OFF',
+      );
       expect(DeviceCommand.toggle(f, true), {'state': 'OFF'});
       expect(DeviceCommand.toggle(f, null), {'state': 'ON'});
     });
 
     test('brightness percent maps onto value_min..value_max', () {
-      expect(DeviceCommand.brightnessPercent(bulb.brightness!, 50),
-          {'brightness': 127});
+      expect(DeviceCommand.brightnessPercent(bulb.brightness!, 50), {
+        'brightness': 127,
+      });
     });
 
     test('kelvin converts to mired and clamps to the range', () {
@@ -248,8 +292,7 @@ void main() {
       });
     });
 
-    test('refresh asks only for what a tile shows: on/off and brightness',
-        () {
+    test('refresh asks only for what a tile shows: on/off and brightness', () {
       // Zigbee2MQTT republishes the whole cached state after any read, so
       // one small request fills the tile; a burst of reads can crash a
       // hub's Zigbee radio (EmberZNet 7.4.2 on an SMHUB).
@@ -257,18 +300,22 @@ void main() {
     });
 
     test('refresh asks a shutter for its position, a sensor for nothing', () {
-      final cover = classifyExposes(_j('''[
+      final cover = classifyExposes(
+        _j('''[
         {"type":"cover","features":[
           {"type":"enum","name":"state","property":"state","access":7,
            "values":["OPEN","CLOSE","STOP"]},
           {"type":"numeric","name":"position","property":"position","access":7},
           {"type":"enum","name":"motor_travel_calibration_action",
            "property":"motor_travel_calibration_action","access":7,
-           "values":["start","stop","clear"]}]}]'''));
+           "values":["start","stop","clear"]}]}]'''),
+      );
       expect(DeviceCommand.refresh(cover), {'position': ''});
-      final sensor = classifyExposes(_j('''[
+      final sensor = classifyExposes(
+        _j('''[
         {"type":"numeric","name":"temperature","property":"temperature",
-         "access":5}]'''));
+         "access":5}]'''),
+      );
       expect(DeviceCommand.refresh(sensor), isNull);
     });
   });
@@ -287,5 +334,43 @@ void main() {
     final white = xyToRgb(0.3127, 0.3290);
     expect(white >> 16, greaterThan(240));
     expect(white & 0xFF, greaterThan(240));
+  });
+
+  group('gate candidates (ZigGate)', () {
+    // Tuya TS0601 garage controller as Zigbee2MQTT exposes it.
+    final garage = [
+      _binary('trigger', access: 2),
+      _binary('garage_door_contact'),
+      {
+        'type': 'numeric',
+        'name': 'countdown',
+        'property': 'countdown',
+        'access': 3,
+        'unit': 's',
+      },
+    ];
+
+    test('a garage controller: trigger, its own reed, contact class', () {
+      final p = classifyExposes(garage);
+      expect(p.gateTrigger?.property, 'trigger');
+      expect(p.canBeGate, isTrue);
+      expect(p.deviceClass, DeviceClass.contact);
+      expect(p.alarm?.property, 'garage_door_contact');
+      expect(p.doorContacts.map((f) => f.property), ['garage_door_contact']);
+    });
+
+    test('a dry-contact relay can be a gate, a contact sensor cannot', () {
+      expect(classifyExposes(_j(_sonoffExposes)).canBeGate, isTrue);
+      final sensor = classifyExposes([
+        _binary('contact'),
+        _binary('battery_low'),
+      ]);
+      expect(sensor.canBeGate, isFalse);
+      expect(sensor.doorContacts.map((f) => f.property), ['contact']);
+    });
+
+    test('a read-only trigger is not a gate trigger', () {
+      expect(classifyExposes([_binary('trigger')]).gateTrigger, isNull);
+    });
   });
 }
