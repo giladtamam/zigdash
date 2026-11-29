@@ -35,6 +35,12 @@ class _SubEntry {
   /// Pending wire UNSUBSCRIBE after the last watcher left (see
   /// [MqttManager.releaseGrace]); cancelled if a watcher returns in time.
   Timer? release;
+
+  /// The connection whose SUBACK for [pattern] last arrived; -1: none.
+  int ackedGeneration = -1;
+
+  /// Waiting for the next SUBACK ([MqttManager.subscribedOn]).
+  final ackWaiters = <Completer<void>>[];
 }
 
 /// Builds the platform [mc.MqttClient] for a candidate host. Defaults to the
@@ -413,7 +419,17 @@ class MqttManager {
       _lastActivity = _now();
       // Any sign the broker is there counts: PINGRESP, SUBACK, PUBACK.
       client.pongCallback = () => _lastActivity = _now();
-      client.onSubscribed = (_) => _lastActivity = _now();
+      client.onSubscribed = (topic) {
+        _lastActivity = _now();
+        // Retained messages for the pattern follow this SUBACK.
+        final e = _subs[topic];
+        if (e == null) return;
+        e.ackedGeneration = connectionGeneration;
+        for (final w in e.ackWaiters) {
+          if (!w.isCompleted) w.complete();
+        }
+        e.ackWaiters.clear();
+      };
       _ackSub?.cancel();
       _ackSub = client.published?.listen((_) => _lastActivity = _now());
       _emitEndpoint(cand.kind);
@@ -608,6 +624,24 @@ class MqttManager {
     return entry.subject.stream;
   }
 
+  /// Completes once the broker has acknowledged [pattern]'s subscription
+  /// (its SUBACK) on the current connection, at once when it already has
+  /// (a watcher back within [releaseGrace] sends no new SUBSCRIBE). The
+  /// broker sends the pattern's retained messages right after it, so a
+  /// quiet time measured from here means "nothing retained", not "not
+  /// arrived yet". Pending until a connection acknowledges it (never for a
+  /// pattern nobody subscribed to); callers bound the wait.
+  Future<void> subscribedOn(String pattern) {
+    final e = _subs[pattern];
+    if (e == null) return Completer<void>().future;
+    if (isConnected && e.ackedGeneration == _connectionGeneration) {
+      return Future<void>.value();
+    }
+    final c = Completer<void>();
+    e.ackWaiters.add(c);
+    return c.future;
+  }
+
   /// How long a topic stays subscribed after its last watcher leaves.
   ///
   /// Screens rebuild and tiles re-subscribe within a frame. Sending
@@ -632,6 +666,7 @@ class MqttManager {
         sendUnsubscribe(client!, pattern);
       }
       e.subject.close();
+      e.ackWaiters.clear();
       _subs.remove(pattern);
     });
   }

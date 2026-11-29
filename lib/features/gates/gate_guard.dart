@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../engine/engine_status.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../discovery/models/z2m_device.dart';
@@ -20,28 +19,9 @@ import 'gate_store.dart';
 /// so a cold tap never treats a gate as a plain relay
 /// (docs/design/gate-press.md §3.3, §3.5).
 class HomeGateGuard {
-  HomeGateGuard._(this._mgr, this._follower, this._cap)
+  HomeGateGuard._(this._mgr, this._follower, this._lanQuiet, this._cap)
     : _fixed = null,
-      _generation = -1 {
-    // Counted per connection, from what really arrived: a value replayed
-    // from an earlier connection (generation -1 or older) is not this
-    // connection's.
-    _subs.add(
-      _mgr!.subscribe(GateTopics.gatesFilter).listen((m) {
-        if (_isCurrent(m)) _heardGen = m.connectionGeneration;
-      }),
-    );
-    _subs.add(
-      _mgr.subscribe(EngineTopics.state).listen((m) {
-        if (!_isCurrent(m)) return;
-        _markerGen = m.connectionGeneration;
-        for (final c in _markerWaiters) {
-          if (!c.isCompleted) c.complete();
-        }
-        _markerWaiters.clear();
-      }),
-    );
-  }
+      _generation = -1;
 
   /// A guard that answers at once with [gates] and reads no lists (tests).
   @visibleForTesting
@@ -49,62 +29,73 @@ class HomeGateGuard {
     : _mgr = mgr,
       _follower = null,
       _fixed = gates,
+      _lanQuiet = Duration.zero,
       _cap = Duration.zero,
       _generation = 0;
 
-  /// Subscribes and starts following. [silence] is how long nothing at
-  /// all may arrive before the guard concludes no Engine is answering
-  /// (doubled off the home network); [cap] bounds every wait.
+  /// Subscribes and starts following. [quiet] is how long after the
+  /// broker's SUBACK nothing more may arrive for the list to be complete
+  /// (four times longer off the home network, at least 1 s); [cap] bounds
+  /// every wait.
   static Future<HomeGateGuard> open({
     required SharedPreferences prefs,
     required String connectionId,
     required MqttManager mgr,
-    Duration silence = const Duration(seconds: 1),
+    Duration quiet = const Duration(milliseconds: 300),
     Duration cap = const Duration(seconds: 3),
   }) async {
     final initial = await readHomeGates(prefs, connectionId);
+    // This session's gate copies first: a wildcard subscription replays
+    // only its last message, and a watcher back within the grace period
+    // sends no new SUBSCRIBE.
+    final seen = mgr.liveUnder('zigdash/gates/');
+    final live = mgr.subscribe(GateTopics.gatesFilter);
     final follower = HomeGatesFollower(
       prefs: prefs,
       connectionId: connectionId,
       initial: initial,
-      messages: mgr.subscribe(GateTopics.gatesFilter),
-      quiet: silence,
+      messages: seen.isEmpty ? live : _seeded(seen, live),
+      quiet: _quietFor(mgr, quiet),
       cap: cap,
     );
-    return HomeGateGuard._(mgr, follower, cap).._silence = silence;
+    return HomeGateGuard._(mgr, follower, quiet, cap);
   }
+
+  static Stream<MqttRxMessage> _seeded(
+    List<MqttRxMessage> seen,
+    Stream<MqttRxMessage> live,
+  ) async* {
+    yield* Stream.fromIterable(seen);
+    yield* live;
+  }
+
+  /// [lan] on the home network; off it (a remote address, 4G, TLS) the
+  /// retained copies may come slower after the SUBACK.
+  static Duration _quietFor(MqttManager mgr, Duration lan) =>
+      mgr.activeEndpoint == null || mgr.activeEndpoint == MqttEndpoint.local
+      ? lan
+      : (lan * 4 > const Duration(seconds: 1)
+            ? lan * 4
+            : const Duration(seconds: 1));
 
   final MqttManager? _mgr;
   final HomeGatesFollower? _follower;
   final HomeGates? _fixed;
+  final Duration _lanQuiet;
   final Duration _cap;
-  Duration _silence = const Duration(seconds: 1);
-  final _subs = <StreamSubscription<MqttRxMessage>>[];
 
-  // The connection the last burst was waited for; -1: none yet.
+  // The connection whose list was last waited for; -1: none yet.
   int _generation;
-  // The latest connection on which a gate message, and the Engine's
-  // state, arrived.
-  int _heardGen = -1;
-  int _markerGen = -1;
-  final _markerWaiters = <Completer<void>>[];
-
-  bool _isCurrent(MqttRxMessage m) =>
-      m.connectionGeneration >= 0 &&
-      m.connectionGeneration == _mgr!.connectionGeneration;
-
-  Duration get _silenceNow =>
-      _mgr!.activeEndpoint == MqttEndpoint.local ? _silence : _silence * 2;
+  // That connection's SUBACK arrived before the cap.
+  var _acked = false;
 
   /// The Home's gates once this connection's list is known
-  /// (docs/design/gate-press.md §3.1): the Engine publishes every gate copy
-  /// before its state message, so its state arriving on this connection
-  /// means the list before it is complete. With no gate message and no
-  /// state for [_silenceNow], no Engine is answering, and without one there
-  /// is no gate. Gate copies with no state yet wait for it, up to the cap.
-  /// A reconnect (a broker restart, a frozen app) means a new list. While
-  /// disconnected this answers from the last view (the command then fails
-  /// to reach home anyway).
+  /// (docs/design/gate-press.md §3.1): the broker sends the retained gate
+  /// copies right after its SUBACK, so the wait is the quiet time measured
+  /// from the SUBACK, with no new copy in it. A reconnect (a broker
+  /// restart, a frozen app) means a new list. While disconnected this
+  /// answers from the last view (the command then fails to reach home
+  /// anyway).
   ///
   /// Over the relay no list arrives yet: the Engine's mirror of the gates
   /// to away phones comes with its gate support (task C6); until then a
@@ -121,48 +112,31 @@ class HomeGateGuard {
         mgr.connectionGeneration != _generation) {
       final gen = mgr.connectionGeneration;
       _generation = gen;
+      try {
+        await mgr.subscribedOn(GateTopics.gatesFilter).timeout(_cap);
+        _acked = mgr.connectionGeneration == gen;
+      } on TimeoutException {
+        _acked = false;
+      }
+      // The quiet time starts now, after the SUBACK.
       follower
-        ..quiet = _silenceNow
+        ..quiet = _quietFor(mgr, _lanQuiet)
         ..subscribed();
-      await _listKnown(gen);
+      await follower.settled;
     }
     await follower.settled;
-    final gen = _generation;
-    final complete =
-        _markerGen == gen || (_heardGen != gen && follower.burstComplete);
     // A cache that couldn't be read is replaced only by a list known
-    // complete on a direct connection, never by a guess.
+    // complete: SUBACK, then a full quiet time, on a direct connection
+    // that is still the same one. Never by a guess.
     if (follower.gates.suspect &&
-        complete &&
+        _acked &&
+        follower.burstComplete &&
         mgr.isConnected &&
         mgr.activeEndpoint != MqttEndpoint.relay &&
-        mgr.connectionGeneration == gen) {
+        mgr.connectionGeneration == _generation) {
       await follower.confirm();
     }
     return follower.gates;
-  }
-
-  /// Waits for connection [gen]'s list: the Engine's state, or silence,
-  /// or (gate copies but no state) the state up to the cap.
-  Future<void> _listKnown(int gen) async {
-    final follower = _follower!;
-    Future<void> marker() {
-      if (_markerGen == gen) return Future.value();
-      final c = Completer<void>();
-      _markerWaiters.add(c);
-      return c.future;
-    }
-
-    try {
-      await Future.any([
-        marker(),
-        follower.settled.then((_) async {
-          if (_heardGen == gen && _markerGen != gen) await marker();
-        }),
-      ]).timeout(_cap);
-    } on TimeoutException {
-      // The cap: answer from what arrived.
-    }
   }
 
   /// What a surface may do with [command] on device [ieee] (null command: a
@@ -244,16 +218,7 @@ class HomeGateGuard {
   Future<void> dispose() async {
     final follower = _follower;
     if (follower == null) return;
-    for (final sub in _subs) {
-      await sub.cancel();
-    }
-    for (final c in _markerWaiters) {
-      if (!c.isCompleted) c.complete();
-    }
     await follower.dispose();
-    // The follower's subscription and the guard's own two.
     _mgr?.unsubscribe(GateTopics.gatesFilter);
-    _mgr?.unsubscribe(GateTopics.gatesFilter);
-    _mgr?.unsubscribe(EngineTopics.state);
   }
 }
