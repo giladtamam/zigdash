@@ -85,9 +85,22 @@ class GateMatcher {
     if (gates.isEmpty) return false;
     // No base topic known: any topic could be a gate's.
     if (base.isEmpty) return true;
+    // Zigbee2MQTT builds its topic regex from the base unescaped, so a base
+    // with regex characters (`home.z2m`) also matches other topics.
+    final String rest;
     final prefix = '$base/';
-    if (!topic.startsWith(prefix)) return false;
-    final rest = topic.substring(prefix.length);
+    if (topic.startsWith(prefix)) {
+      rest = topic.substring(prefix.length);
+    } else if (_regexChars.hasMatch(base)) {
+      final m = RegExp('^$base/(.*)\$').firstMatch(topic);
+      if (m == null) return false;
+      rest = m[1]!;
+    } else {
+      return false;
+    }
+    // Raw ZCL commands (2.x): `{ieee_address, cluster_key: genOnOff, …}`
+    // switch a relay directly; refused while the Home has gates.
+    if (rest == 'bridge/request/action') return true;
     final byName = ieeeByName ?? _gateNames();
     final byIeee = {for (final i in byName.values) normalizeIeee(i)};
     // Every `/set` is a possible split: current Zigbee2MQTT takes the first
@@ -161,6 +174,8 @@ class GateMatcher {
     final named = byName[id];
     return named == null ? null : normalizeIeee(named);
   }
+
+  static final _regexChars = RegExp(r'[.*+?^${}()|[\]\\]');
 
   static String _trimSlashes(String s) {
     var out = s;

@@ -270,11 +270,19 @@ class HomeGates {
   /// Entries are keyed by their own (normalised) ieee, whatever key the
   /// caller used.
   HomeGates([Map<String, GateEntry>? entries, bool suspect = false])
-    : _entries = {
-        for (final e in entries?.values ?? <GateEntry>[])
-          normalizeIeee(e.ieee): e,
-      },
+    : _entries = _byIeee(entries?.values ?? const []),
       _suspect = suspect;
+
+  /// Two entries for one ieee: the gate side wins, as in [decode].
+  static Map<String, GateEntry> _byIeee(Iterable<GateEntry> entries) {
+    final out = <String, GateEntry>{};
+    for (final e in entries) {
+      final key = normalizeIeee(e.ieee);
+      final before = out[key];
+      if (before == null || !before.isGate) out[key] = e;
+    }
+    return out;
+  }
 
   final Map<String, GateEntry> _entries;
   bool _suspect;

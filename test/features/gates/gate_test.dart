@@ -195,6 +195,13 @@ void main() {
       expect(HomeGates.decode(null).suspect, isFalse);
     });
 
+    test('two constructor entries for one ieee: the gate side wins', () {
+      final gate = GateEntry.parse(_ieee, _gate())!;
+      const removed = GateEntry(ieee: _ieee, status: GateStatus.removed);
+      expect(HomeGates({'a': gate, 'b': removed}).isGate(_ieee), isTrue);
+      expect(HomeGates({'a': removed, 'b': gate}).isGate(_ieee), isTrue);
+    });
+
     test('the constructor keys entries by their own ieee', () {
       final e = GateEntry.parse(_ieee, _gate())!;
       expect(HomeGates({'0XWRONG': e}).isGate(_ieee), isTrue);
@@ -519,6 +526,30 @@ void main() {
       final matcher = m(byName: {'Old name': _ieee, 'Lamp': lamp}, g: groups);
       expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/set'), isTrue);
       expect(matcher.targetsGate('zigbee2mqtt/Front/Gate/l1/set'), isTrue);
+    });
+
+    test('raw ZCL actions on the bridge are refused while there are gates', () {
+      expect(
+        m(
+          byName: devices,
+          g: groups,
+        ).targetsGate('zigbee2mqtt/bridge/request/action'),
+        isTrue,
+      );
+      expect(
+        m(
+          byName: devices,
+          g: groups,
+        ).targetsGate('zigbee2mqtt/bridge/request/permit_join'),
+        isFalse,
+      );
+    });
+
+    test('a base with regex characters matches as Zigbee2MQTT does', () {
+      final matcher = m(base: 'home.z2m', byName: devices, g: groups);
+      expect(matcher.targetsGate('homeXz2m/Front/Gate/set'), isTrue);
+      expect(matcher.targetsGate('home.z2m/Front/Gate/set'), isTrue);
+      expect(matcher.targetsGate('homeXz2m/Lamp/set'), isFalse);
     });
 
     test('a Home with no gates matches nothing', () {
