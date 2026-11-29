@@ -440,6 +440,51 @@ void main() {
     expect(result, isTrue);
   });
 
+  testWidgets('a match while covered pops once the PIN screen is back', (
+    tester,
+  ) async {
+    bool? result;
+    late BuildContext pinContext;
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (c) {
+                    pinContext = c;
+                    return GatePinScreen(
+                      check: (pin) => Future.delayed(
+                        const Duration(milliseconds: 300),
+                        () => pin == '2468',
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await _tapDigits(tester, '2468');
+    showDialog<void>(
+      context: pinContext,
+      builder: (_) => const AlertDialog(title: Text('covering')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.text('covering'), findsOneWidget);
+    Navigator.of(pinContext).pop();
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+  });
+
   test('the real check runs through compute', () async {
     expect(await compute(_verifyForTest, '2468'), isTrue);
   });

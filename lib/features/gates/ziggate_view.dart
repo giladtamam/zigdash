@@ -356,6 +356,8 @@ class _GatePinScreenState extends State<GatePinScreen>
   var _pin = '';
   var _wrong = false;
   var _done = false;
+  // Matched while another route covered this one: pops once it's back.
+  var _matched = false;
   // Bumped when the digits start again, so older checks are dropped.
   var _round = 0;
   // Checks run one after another, so fast typing never skips one.
@@ -367,7 +369,7 @@ class _GatePinScreenState extends State<GatePinScreen>
   );
 
   void _digit(String d) {
-    if (_done || _pin.length >= 6) return;
+    if (_done || _matched || _pin.length >= 6) return;
     setState(() => _pin += d);
     if (_pin.length < 4) return;
     final pin = _pin;
@@ -379,7 +381,7 @@ class _GatePinScreenState extends State<GatePinScreen>
     bool current() =>
         mounted &&
         !_done &&
-        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        !_matched &&
         round == _round &&
         _pin.startsWith(pin);
     if (!current()) return;
@@ -392,8 +394,8 @@ class _GatePinScreenState extends State<GatePinScreen>
     }
     if (!mounted || !current()) return;
     if (ok) {
-      _done = true;
-      Navigator.of(context).pop(true);
+      _matched = true;
+      _popIfMatched();
       return;
     }
     if (pin.length < 6) return;
@@ -412,6 +414,22 @@ class _GatePinScreenState extends State<GatePinScreen>
   void _delete() {
     if (_pin.isEmpty) return;
     setState(() => _pin = _pin.substring(0, _pin.length - 1));
+  }
+
+  void _popIfMatched() {
+    if (!_matched || _done || !mounted) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _done = true;
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Back on top after a dialog or another route: finish a match.
+    if (_matched && !_done) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _popIfMatched());
+    }
   }
 
   @override

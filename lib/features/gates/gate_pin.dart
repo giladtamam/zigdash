@@ -22,7 +22,7 @@ class GatePinHash {
   final Uint8List hash;
 
   // The Engine uses 20,000; anything far above would freeze the check.
-  static const _maxIterations = 100000;
+  static const _maxIterations = 50000;
 
   /// The retained message, or null for `{v: 1, none: true}` (no PIN yet,
   /// or reset on the hub) and for anything unreadable. Callers tell those
