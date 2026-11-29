@@ -1886,7 +1886,7 @@
   "gateSetupBlockGroup": "Togli questo relè dai suoi gruppi Zigbee",
   "gateSetupErrExpired": "Troppo tempo dalle pressioni: premi di nuovo due volte",
   "gateSetupErrNoAnswer": "L'hub non ha risposto",
-  "gateSetupRewire": "Controlla i collegamenti, poi prova di nuovo.",
+  "gateSetupRewire": "Controlla i collegamenti, poi premi di nuovo due volte.",
   "gateSetupFullyOpenPress": "Tutto aperto: premi",
   "gateSetupSensorClosedButton": "Tutto chiuso",
   "gateSetupSensorCycle": "Ora aprilo e richiudilo con il suo telecomando.",

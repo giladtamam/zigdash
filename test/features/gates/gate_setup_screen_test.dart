@@ -399,13 +399,20 @@ void main() {
     expect(find.text('Next'), findsNothing);
   });
 
-  testWidgets("didn't move: back to the relay test, with why", (tester) async {
+  testWidgets("didn't move: press twice again, never the direct test", (
+    tester,
+  ) async {
     await _open(tester, _FakePort());
     await _throughTest(tester);
     await _pressTwice(tester);
     await _tap(tester, "Didn't move: check the wiring");
-    expect(find.text('Test the relay'), findsOneWidget);
-    expect(find.text('Check the wiring, then test again.'), findsOneWidget);
+    expect(find.text('Press twice'), findsOneWidget);
+    expect(
+      find.text('Check the wiring, then press twice again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Wire is off: Test'), findsNothing);
+    expect(find.text('Press'), findsOneWidget);
   });
 
   testWidgets('a press that did not come back says so', (tester) async {
@@ -453,8 +460,7 @@ void main() {
     await _throughTest(tester);
     expect(find.text('Press twice'), findsOneWidget);
     await _tap(tester, 'Back');
-    expect(find.text('Test the relay'), findsOneWidget);
-    await _tap(tester, 'Back');
+    expect(find.text('Test the relay'), findsNothing);
     expect(results, [GateSetupResult.leftAsGate]);
   });
 
@@ -493,8 +499,9 @@ void main() {
       findsOneWidget,
     );
     await _tap(tester, 'Check again');
-    // The PIN is set by now: step 1 asks for it.
-    expect(find.text('Enter the gate PIN'), findsOneWidget);
+    // Back to the step that was refused; not a gate yet, so the test is
+    // still allowed.
+    expect(find.text('Test the relay'), findsOneWidget);
   });
 
   testWidgets('no report coming: Start again', (tester) async {
@@ -526,6 +533,57 @@ void main() {
     expect(find.text('שתי לחיצות'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('pinExists with a late PIN message: enter it, no loop', (
+    tester,
+  ) async {
+    final port = _LatePinPort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    expect(find.text('Enter the gate PIN'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '2468');
+    await tester.pump();
+    await _tap(tester, 'Next');
+    expect(port.pins, ['2468']);
+    expect(find.text('Test the relay'), findsOneWidget);
+  });
+
+  testWidgets('the OPEN mark refused for the PIN: enter it, back to step 3', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await _pressTwice(tester);
+    await _tap(tester, 'Kept opening');
+    await _wait(tester, 10);
+    await _tap(tester, "It's fully open: Press");
+    await _tap(tester, 'Stayed open');
+    port.markErrors.add(GateSetupError.wrongPin);
+    await _tap(tester, 'Next');
+    expect(find.text('Enter the gate PIN'), findsOneWidget);
+    expect(find.text('Wrong PIN'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '2468');
+    await tester.pump();
+    await _tap(tester, 'Next');
+    expect(find.text('Press twice'), findsOneWidget);
+  });
+
+  testWidgets('the sensor mark refused for a rule: blockers, back to step 4', (
+    tester,
+  ) async {
+    final port = _FakePort();
+    await _open(tester, port);
+    await _throughTest(tester);
+    await _pressTwice(tester);
+    await _tap(tester, 'Stopped or turned back');
+    await _tap(tester, 'Next');
+    await _tap(tester, 'No sensor');
+    port.markErrors.add(GateSetupError.blocked);
+    await _tap(tester, 'Done');
+    expect(find.text('Before you start'), findsOneWidget);
+    await _tap(tester, 'Check again');
+    expect(find.text('Door sensor'), findsOneWidget);
+  });
 }
 
 /// A port where another phone sets the PIN just before this one tries.
@@ -538,6 +596,15 @@ class _PinExistsPort extends _FakePort {
   @override
   Future<GateSetupError?> setPin(String pin) async {
     _set = true;
+    return GateSetupError.pinExists;
+  }
+}
+
+/// The Engine says a PIN exists, but its retained hash hasn't arrived.
+class _LatePinPort extends _FakePort {
+  @override
+  Future<GateSetupError?> setPin(String pin) async {
+    pins.add(pin);
     return GateSetupError.pinExists;
   }
 }

@@ -6485,7 +6485,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateSetupErrNoAnswer => 'הרכזת לא ענתה';
 
   @override
-  String get gateSetupRewire => 'בדקו את החיווט, ואז בדקו שוב.';
+  String get gateSetupRewire => 'בדקו את החיווט, ואז לחצו פעמיים שוב.';
 
   @override
   String get gateSetupFullyOpenPress => 'נפתח עד הסוף: לחיצה';

@@ -6572,7 +6572,8 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateSetupErrNoAnswer => 'Hubben svarade inte';
 
   @override
-  String get gateSetupRewire => 'Kontrollera kablaget och testa igen.';
+  String get gateSetupRewire =>
+      'Kontrollera kablaget och tryck två gånger igen.';
 
   @override
   String get gateSetupFullyOpenPress => 'Helt öppen: tryck';

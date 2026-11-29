@@ -1886,7 +1886,7 @@
   "gateSetupBlockGroup": "Vyjměte toto relé z jeho skupin Zigbee",
   "gateSetupErrExpired": "Od stisků uplynulo příliš času: stiskněte znovu dvakrát",
   "gateSetupErrNoAnswer": "Hub neodpověděl",
-  "gateSetupRewire": "Zkontrolujte zapojení a otestujte znovu.",
+  "gateSetupRewire": "Zkontrolujte zapojení a stiskněte znovu dvakrát.",
   "gateSetupFullyOpenPress": "Úplně otevřená: stisknout",
   "gateSetupSensorClosedButton": "Úplně zavřená",
   "gateSetupSensorCycle": "Teď ji otevřete a zavřete jejím vlastním ovladačem.",

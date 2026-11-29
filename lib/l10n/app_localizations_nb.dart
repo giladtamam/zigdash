@@ -6565,7 +6565,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateSetupErrNoAnswer => 'Huben svarte ikke';
 
   @override
-  String get gateSetupRewire => 'Sjekk kablingen, og test igjen.';
+  String get gateSetupRewire => 'Sjekk kablingen, og trykk to ganger igjen.';
 
   @override
   String get gateSetupFullyOpenPress => 'Helt åpen: trykk';

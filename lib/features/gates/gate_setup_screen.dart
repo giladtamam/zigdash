@@ -45,8 +45,9 @@ enum GateSetupResult {
   /// Left before anything was saved: still a plain relay.
   left,
 
-  /// Left after the step-by-step mark: a gate with no sensor (every press
-  /// on a step-by-step gate then needs the hold).
+  /// Left after the first mark: a gate with no sensor, stored step-by-step
+  /// or, after the guided presses, OPEN (on step-by-step every press then
+  /// needs the hold).
   leftAsGate,
 
   /// Saved with its input and sensor.
@@ -130,7 +131,6 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   // -1: what blocks setup.
   var _step = -1;
   var _busy = false;
-  var _rewire = false;
   String? _pin;
   var _pinSet = false;
   // The Engine stored the step-by-step mark.
@@ -138,6 +138,10 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   // Set when the Engine refused: why step 1 or the blockers screen shows.
   String? _pinMessage;
   var _engineBlocked = false;
+  // The Engine said the Home has a PIN, even if the retained hash is late.
+  var _pinExists = false;
+  // The step to return to after the PIN or blockers screen.
+  int? _resume;
   GateInput? _input;
 
   void _go(int step) => setState(() => _step = step);
@@ -152,8 +156,9 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       Navigator.of(
         context,
       ).pop(_marked ? GateSetupResult.leftAsGate : GateSetupResult.left);
-    } else if (_step == 1 && _marked) {
-      // The PIN is set and the relay is a gate: nothing to go back to.
+    } else if (_marked && _step <= 2) {
+      // Already a gate: never back to the direct test press (§3.2 layer
+      // 1 is for relays that aren't gates yet).
       Navigator.of(context).pop(GateSetupResult.leftAsGate);
     } else {
       _go(_step - 1);
@@ -178,18 +183,32 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   }
 
   /// Step 1 asks for the Home's PIN once one exists, however it came.
-  bool get _pinKnown => widget.port.homeHasPin || _pinSet;
+  bool get _pinKnown => widget.port.homeHasPin || _pinSet || _pinExists;
 
-  /// The Engine refused a PIN or mark in step 2.
-  void _refused(GateSetupError err) {
+  /// Whether the Engine's [err] sends setup to the PIN or blockers screen.
+  static bool _reroutes(GateSetupError err) =>
+      err == GateSetupError.blocked ||
+      err == GateSetupError.pinExists ||
+      err == GateSetupError.wrongPin;
+
+  /// The Engine refused a PIN or mark made on step [from]: fix it there,
+  /// then come back to [from].
+  void _refused(GateSetupError err, int from) {
+    _resume = from;
     if (err == GateSetupError.blocked) {
       _engineBlocked = true;
       _go(-1);
-    } else if (err == GateSetupError.pinExists ||
-        err == GateSetupError.wrongPin) {
+    } else {
+      if (err == GateSetupError.pinExists) _pinExists = true;
       _pinMessage = _errorText(err, context);
       _go(0);
     }
+  }
+
+  void _resumeOr(int step) {
+    final to = _resume ?? step;
+    _resume = null;
+    _go(to);
   }
 
   @override
@@ -203,7 +222,9 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         engineBlocked: _engineBlocked,
         onClear: () {
           _engineBlocked = false;
-          _go(0);
+          // Back to the step the Engine refused, unless the PIN is still
+          // to be chosen.
+          _resumeOr(0);
         },
       ),
       0 => _PinStep(
@@ -214,20 +235,16 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         onDone: (pin) {
           _pin = pin;
           _pinMessage = null;
-          _go(1);
+          _resumeOr(1);
         },
       ),
       1 => _TestStep(
         port: port,
         pressSeconds: widget.pressSeconds,
-        rewire: _rewire,
         onBusy: _setBusy,
         markStep: _markStep,
-        onRefused: _refused,
-        onDone: () {
-          _rewire = false;
-          _go(2);
-        },
+        onRefused: (err) => _refused(err, 1),
+        onDone: () => _go(2),
       ),
       2 => _InputStep(
         port: port,
@@ -235,10 +252,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         onBusy: _setBusy,
         markOpen: () =>
             port.mark(input: GateInput.open, sensor: null, pin: _pin!),
-        onRewire: () {
-          _rewire = true;
-          _go(1);
-        },
+        onRefused: (err) => _refused(err, 2),
         onDone: (input) {
           _input = input;
           _go(3);
@@ -250,6 +264,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         onBusy: _setBusy,
         onSave: (sensor) =>
             port.mark(input: _input!, sensor: sensor, pin: _pin!),
+        onRefused: (err) => _refused(err, 3),
         onSaved: () => Navigator.of(context).pop(GateSetupResult.saved),
       ),
     };
@@ -634,7 +649,6 @@ class _TestStep extends StatefulWidget {
   const _TestStep({
     required this.port,
     required this.pressSeconds,
-    required this.rewire,
     required this.onBusy,
     required this.markStep,
     required this.onRefused,
@@ -643,9 +657,6 @@ class _TestStep extends StatefulWidget {
 
   final GateSetupPort port;
   final num pressSeconds;
-
-  /// Back here after "Didn't move".
-  final bool rewire;
   final ValueChanged<bool> onBusy;
   final Future<GateSetupError?> Function() markStep;
   final ValueChanged<GateSetupError> onRefused;
@@ -717,9 +728,7 @@ class _TestStepState extends State<_TestStep> {
       widget.onDone();
       return;
     }
-    if (err == GateSetupError.blocked ||
-        err == GateSetupError.pinExists ||
-        err == GateSetupError.wrongPin) {
+    if (_GateSetupScreenState._reroutes(err)) {
       widget.onRefused(err);
       return;
     }
@@ -751,7 +760,6 @@ class _TestStepState extends State<_TestStep> {
               onPressed: _running ? null : _test,
             ),
       children: [
-        if (widget.rewire && _outcome == null) _Status(l10n.gateSetupRewire),
         if (_running) const LinearProgressIndicator(),
         if (_outcome != null)
           _Status(switch (_outcome!) {
@@ -774,7 +782,7 @@ class _InputStep extends StatefulWidget {
     required this.now,
     required this.onBusy,
     required this.markOpen,
-    required this.onRewire,
+    required this.onRefused,
     required this.onDone,
   });
 
@@ -782,7 +790,7 @@ class _InputStep extends StatefulWidget {
   final DateTime Function() now;
   final ValueChanged<bool> onBusy;
   final Future<GateSetupError?> Function() markOpen;
-  final VoidCallback onRewire;
+  final ValueChanged<GateSetupError> onRefused;
   final ValueChanged<GateInput> onDone;
 
   @override
@@ -793,6 +801,9 @@ class _InputStepState extends State<_InputStep> {
   var _check = const GateInputCheck.start();
   var _pressing = false;
   var _notPressed = false;
+  // "Didn't move": the relay is a gate by now, so no direct test press;
+  // check the wiring and press twice again.
+  var _rewire = false;
   String? _saveError;
   Timer? _tick;
   var _wasWaiting = false;
@@ -829,6 +840,7 @@ class _InputStepState extends State<_InputStep> {
     setState(() {
       _pressing = true;
       _notPressed = false;
+      _rewire = false;
     });
     widget.onBusy(true);
     var ok = false;
@@ -848,8 +860,10 @@ class _InputStepState extends State<_InputStep> {
   }
 
   void _set(GateInputCheck next) {
-    setState(() => _check = next);
-    if (next.stage == GateInputStage.rewire) widget.onRewire();
+    setState(() {
+      _rewire = next.stage == GateInputStage.rewire;
+      _check = _rewire ? const GateInputCheck.start() : next;
+    });
   }
 
   Future<void> _next() async {
@@ -873,6 +887,10 @@ class _InputStepState extends State<_InputStep> {
     if (!mounted) return;
     if (err == null) {
       widget.onDone(input);
+      return;
+    }
+    if (_GateSetupScreenState._reroutes(err)) {
+      widget.onRefused(err);
       return;
     }
     setState(() {
@@ -940,6 +958,7 @@ class _InputStepState extends State<_InputStep> {
       children: [
         if (_pressing) const LinearProgressIndicator(),
         if (_notPressed) _Status(l10n.gateChipNotPressed),
+        if (_rewire) _Status(l10n.gateSetupRewire),
         if (_saveError != null) _Status(_saveError!),
         if (stage == GateInputStage.secondPress)
           _Status(l10n.gateSetupPress1Done, ok: true),
@@ -989,6 +1008,7 @@ class _SensorStep extends StatefulWidget {
     required this.input,
     required this.onBusy,
     required this.onSave,
+    required this.onRefused,
     required this.onSaved,
   });
 
@@ -996,6 +1016,7 @@ class _SensorStep extends StatefulWidget {
   final GateInput input;
   final ValueChanged<bool> onBusy;
   final Future<GateSetupError?> Function(GateSensor? sensor) onSave;
+  final ValueChanged<GateSetupError> onRefused;
   final VoidCallback onSaved;
 
   @override
@@ -1088,6 +1109,10 @@ class _SensorStepState extends State<_SensorStep> {
     if (!mounted) return;
     if (err == null) {
       widget.onSaved();
+      return;
+    }
+    if (_GateSetupScreenState._reroutes(err)) {
+      widget.onRefused(err);
       return;
     }
     setState(() {

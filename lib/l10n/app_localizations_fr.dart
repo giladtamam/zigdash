@@ -6617,7 +6617,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateSetupErrNoAnswer => 'Le hub n\'a pas répondu';
 
   @override
-  String get gateSetupRewire => 'Vérifiez le câblage, puis testez à nouveau.';
+  String get gateSetupRewire =>
+      'Vérifiez le câblage, puis appuyez encore deux fois.';
 
   @override
   String get gateSetupFullyOpenPress => 'Grand ouvert : appuyer';

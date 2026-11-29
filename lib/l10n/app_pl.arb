@@ -1965,7 +1965,7 @@
   "gateSetupBlockGroup": "Wyjmij ten przekaźnik z jego grup Zigbee",
   "gateSetupErrExpired": "Minęło zbyt dużo czasu od naciśnięć: naciśnij ponownie dwa razy",
   "gateSetupErrNoAnswer": "Hub nie odpowiedział",
-  "gateSetupRewire": "Sprawdź okablowanie i przetestuj ponownie.",
+  "gateSetupRewire": "Sprawdź okablowanie i naciśnij ponownie dwa razy.",
   "gateSetupFullyOpenPress": "Całkiem otwarta: naciśnij",
   "gateSetupSensorClosedButton": "Całkiem zamknięta",
   "gateSetupSensorCycle": "Teraz otwórz ją i zamknij jej własnym pilotem.",

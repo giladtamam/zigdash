@@ -1970,7 +1970,7 @@
   "gateSetupBlockGroup": "Haal dit relais uit zijn Zigbee-groepen",
   "gateSetupErrExpired": "Te lang geleden sinds het drukken: druk opnieuw twee keer",
   "gateSetupErrNoAnswer": "De hub antwoordde niet",
-  "gateSetupRewire": "Controleer de bedrading en test opnieuw.",
+  "gateSetupRewire": "Controleer de bedrading en druk opnieuw twee keer.",
   "gateSetupFullyOpenPress": "Helemaal open: drukken",
   "gateSetupSensorClosedButton": "Helemaal dicht",
   "gateSetupSensorCycle": "Open en sluit hem nu met zijn eigen afstandsbediening.",

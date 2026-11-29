@@ -6570,7 +6570,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateSetupErrNoAnswer => 'Hub neodpověděl';
 
   @override
-  String get gateSetupRewire => 'Zkontrolujte zapojení a otestujte znovu.';
+  String get gateSetupRewire =>
+      'Zkontrolujte zapojení a stiskněte znovu dvakrát.';
 
   @override
   String get gateSetupFullyOpenPress => 'Úplně otevřená: stisknout';

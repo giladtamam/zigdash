@@ -6590,7 +6590,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateSetupErrNoAnswer => 'De hub antwoordde niet';
 
   @override
-  String get gateSetupRewire => 'Controleer de bedrading en test opnieuw.';
+  String get gateSetupRewire =>
+      'Controleer de bedrading en druk opnieuw twee keer.';
 
   @override
   String get gateSetupFullyOpenPress => 'Helemaal open: drukken';

@@ -1965,7 +1965,7 @@
   "gateSetupBlockGroup": "Уберите это реле из его групп Zigbee",
   "gateSetupErrExpired": "Слишком давно были нажатия: нажмите дважды ещё раз",
   "gateSetupErrNoAnswer": "Хаб не ответил",
-  "gateSetupRewire": "Проверьте проводку и проверьте снова.",
+  "gateSetupRewire": "Проверьте проводку и нажмите дважды ещё раз.",
   "gateSetupFullyOpenPress": "Открыты полностью: нажать",
   "gateSetupSensorClosedButton": "Закрыты полностью",
   "gateSetupSensorCycle": "Теперь откройте и закройте их своим пультом.",

@@ -6585,7 +6585,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateSetupErrNoAnswer => 'Hub nie odpowiedział';
 
   @override
-  String get gateSetupRewire => 'Sprawdź okablowanie i przetestuj ponownie.';
+  String get gateSetupRewire =>
+      'Sprawdź okablowanie i naciśnij ponownie dwa razy.';
 
   @override
   String get gateSetupFullyOpenPress => 'Całkiem otwarta: naciśnij';

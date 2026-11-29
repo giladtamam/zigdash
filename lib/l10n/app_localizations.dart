@@ -11421,7 +11421,7 @@ abstract class AppLocalizations {
   /// No description provided for @gateSetupRewire.
   ///
   /// In en, this message translates to:
-  /// **'Check the wiring, then test again.'**
+  /// **'Check the wiring, then press twice again.'**
   String get gateSetupRewire;
 
   /// No description provided for @gateSetupFullyOpenPress.

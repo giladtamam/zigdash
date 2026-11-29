@@ -2040,7 +2040,7 @@
   "gateSetupBlockGroup": "הוציאו את הממסר מקבוצות ה-Zigbee שלו",
   "gateSetupErrExpired": "עבר יותר מדי זמן מהלחיצות: לחצו פעמיים שוב",
   "gateSetupErrNoAnswer": "הרכזת לא ענתה",
-  "gateSetupRewire": "בדקו את החיווט, ואז בדקו שוב.",
+  "gateSetupRewire": "בדקו את החיווט, ואז לחצו פעמיים שוב.",
   "gateSetupFullyOpenPress": "נפתח עד הסוף: לחיצה",
   "gateSetupSensorClosedButton": "סגור עד הסוף",
   "gateSetupSensorCycle": "עכשיו פתחו וסגרו אותו שוב עם השלט שלו.",

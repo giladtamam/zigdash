@@ -6576,7 +6576,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateSetupErrNoAnswer => 'Хаб не ответил';
 
   @override
-  String get gateSetupRewire => 'Проверьте проводку и проверьте снова.';
+  String get gateSetupRewire => 'Проверьте проводку и нажмите дважды ещё раз.';
 
   @override
   String get gateSetupFullyOpenPress => 'Открыты полностью: нажать';

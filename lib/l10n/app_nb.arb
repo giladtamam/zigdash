@@ -1970,7 +1970,7 @@
   "gateSetupBlockGroup": "Ta releet ut av Zigbee-gruppene",
   "gateSetupErrExpired": "For lenge siden trykkene: trykk to ganger igjen",
   "gateSetupErrNoAnswer": "Huben svarte ikke",
-  "gateSetupRewire": "Sjekk kablingen, og test igjen.",
+  "gateSetupRewire": "Sjekk kablingen, og trykk to ganger igjen.",
   "gateSetupFullyOpenPress": "Helt åpen: trykk",
   "gateSetupSensorClosedButton": "Helt lukket",
   "gateSetupSensorCycle": "Åpne og lukk den nå med sin egen fjernkontroll.",

@@ -1970,7 +1970,7 @@
   "gateSetupBlockGroup": "Ta ut reläet ur dess Zigbee-grupper",
   "gateSetupErrExpired": "För länge sedan trycken: tryck två gånger igen",
   "gateSetupErrNoAnswer": "Hubben svarade inte",
-  "gateSetupRewire": "Kontrollera kablaget och testa igen.",
+  "gateSetupRewire": "Kontrollera kablaget och tryck två gånger igen.",
   "gateSetupFullyOpenPress": "Helt öppen: tryck",
   "gateSetupSensorClosedButton": "Helt stängd",
   "gateSetupSensorCycle": "Öppna och stäng den nu med sin egen fjärrkontroll.",

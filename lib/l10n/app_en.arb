@@ -2311,7 +2311,7 @@
   "gateSetupBlockGroup": "Take this relay out of its Zigbee groups",
   "gateSetupErrExpired": "Too long since the presses: press twice again",
   "gateSetupErrNoAnswer": "The hub didn't answer",
-  "gateSetupRewire": "Check the wiring, then test again.",
+  "gateSetupRewire": "Check the wiring, then press twice again.",
   "gateSetupFullyOpenPress": "It's fully open: Press",
   "gateSetupSensorClosedButton": "It's fully closed",
   "gateSetupSensorCycle": "Now open it and close it again with its own remote.",

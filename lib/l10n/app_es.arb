@@ -1970,7 +1970,7 @@
   "gateSetupBlockGroup": "Saca este relé de sus grupos Zigbee",
   "gateSetupErrExpired": "Ha pasado demasiado desde las pulsaciones: pulsa dos veces de nuevo",
   "gateSetupErrNoAnswer": "El hub no respondió",
-  "gateSetupRewire": "Revisa el cableado y vuelve a probar.",
+  "gateSetupRewire": "Revisa el cableado y pulsa dos veces de nuevo.",
   "gateSetupFullyOpenPress": "Abierta del todo: pulsar",
   "gateSetupSensorClosedButton": "Cerrada del todo",
   "gateSetupSensorCycle": "Ahora ábrela y ciérrala de nuevo con su propio mando.",

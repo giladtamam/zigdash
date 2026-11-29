@@ -6563,7 +6563,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateSetupErrNoAnswer => 'The hub didn\'t answer';
 
   @override
-  String get gateSetupRewire => 'Check the wiring, then test again.';
+  String get gateSetupRewire => 'Check the wiring, then press twice again.';
 
   @override
   String get gateSetupFullyOpenPress => 'It\'s fully open: Press';

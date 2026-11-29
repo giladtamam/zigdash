@@ -1896,7 +1896,7 @@
   "gateSetupBlockGroup": "Retirez ce relais de ses groupes Zigbee",
   "gateSetupErrExpired": "Trop de temps depuis les appuis : appuyez encore deux fois",
   "gateSetupErrNoAnswer": "Le hub n'a pas répondu",
-  "gateSetupRewire": "Vérifiez le câblage, puis testez à nouveau.",
+  "gateSetupRewire": "Vérifiez le câblage, puis appuyez encore deux fois.",
   "gateSetupFullyOpenPress": "Grand ouvert : appuyer",
   "gateSetupSensorClosedButton": "Bien fermé",
   "gateSetupSensorCycle": "Ouvrez-le puis refermez-le avec sa propre télécommande.",
