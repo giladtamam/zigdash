@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/core/theme/app_theme.dart';
@@ -299,4 +300,80 @@ void main() {
     await g.up();
     expect(held, isNull);
   });
+
+  testWidgets('a check that fails counts as wrong and never blocks', (
+    tester,
+  ) async {
+    bool? result;
+    var calls = 0;
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => GatePinScreen(
+                    check: (pin) async {
+                      if (calls++ == 0) throw UnsupportedError('no isolate');
+                      return pin == '12345';
+                    },
+                  ),
+                ),
+              );
+            },
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await _tapDigits(tester, '12345');
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+  });
+
+  testWidgets('Cancel during a correct check closes only the PIN screen', (
+    tester,
+  ) async {
+    final results = <bool?>[];
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              results.add(
+                await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => GatePinScreen(
+                      check: (pin) => Future.delayed(
+                        const Duration(milliseconds: 300),
+                        () => pin == '2468',
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await _tapDigits(tester, '2468');
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(results, [false]);
+    expect(find.text('go'), findsOneWidget);
+  });
+
+  test('the real check runs through compute', () async {
+    expect(await compute(_verifyForTest, '2468'), isTrue);
+  });
 }
+
+bool _verifyForTest(String pin) => _pinHash.verify(pin);

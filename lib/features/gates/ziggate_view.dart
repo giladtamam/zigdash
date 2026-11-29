@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:isolate';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/l10n_ext.dart';
@@ -288,10 +288,10 @@ Future<bool> confirmLeaveZigGateView(
       final ok = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           fullscreenDialog: true,
-          // Off the UI thread: tens of milliseconds per check on a phone.
-          builder: (_) => GatePinScreen(
-            check: (pin) => Isolate.run(() => hash.verify(pin)),
-          ),
+          // Off the UI thread (tens of milliseconds per check on a phone);
+          // on the web compute runs it inline.
+          builder: (_) =>
+              GatePinScreen(check: (pin) => compute(_verifyPin, (hash, pin))),
         ),
       );
       return ok ?? false;
@@ -321,6 +321,8 @@ Future<bool> confirmLeaveZigGateView(
       return false;
   }
 }
+
+bool _verifyPin((GatePinHash, String) args) => args.$1.verify(args.$2);
 
 Future<void> _tell(BuildContext context, String message) => showDialog<void>(
   context: context,
@@ -370,14 +372,19 @@ class _GatePinScreenState extends State<GatePinScreen>
     if (_pin.length < 4) return;
     final pin = _pin;
     final round = _round;
-    _checks = _checks.then((_) => _check(pin, round));
+    _checks = _checks.then((_) => _check(pin, round)).catchError((_) {});
   }
 
   Future<void> _check(String pin, int round) async {
     bool current() =>
         mounted && !_done && round == _round && _pin.startsWith(pin);
     if (!current()) return;
-    final ok = await widget.check(pin);
+    bool ok;
+    try {
+      ok = await widget.check(pin);
+    } catch (_) {
+      ok = false; // a failed check counts as a wrong PIN, never blocks
+    }
     if (!mounted || !current()) return;
     if (ok) {
       _done = true;
@@ -507,7 +514,11 @@ class _GatePinScreenState extends State<GatePinScreen>
                       children: [
                         for (final d in '123456789'.split('')) key(d),
                         TextButton(
-                          onPressed: () => Navigator.of(context).pop(false),
+                          onPressed: () {
+                            if (_done) return;
+                            _done = true;
+                            Navigator.of(context).pop(false);
+                          },
                           style: TextButton.styleFrom(
                             foregroundColor: roles.onStale,
                           ),
