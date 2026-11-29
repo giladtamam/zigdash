@@ -564,9 +564,9 @@ gate presses go off. With no Engine (external JS off) there is no gate
 mode.
 
 Together P2a–P3 are 24–32 evenings, about 7–9 weeks at 3–4 evenings a week:
-mid-February 2027. H0 must pass before the release. **So January installs
-will most likely go ahead only on OPEN-input boards** with today's tile (the business plan's hard rule: relay inching and
-power-on off carry safety there), and step-by-step gates wait. P4 is the
+mid-February 2027. H0 must pass before the release. **No paid installs before the release
+and G0** (owner's decision, 2026-11-29; the business plan's hard rule), so the
+first installs follow the release. P4 is the
 release after; P5 rides the next iOS release; the CarPlay request goes out
 in week 1.
 
