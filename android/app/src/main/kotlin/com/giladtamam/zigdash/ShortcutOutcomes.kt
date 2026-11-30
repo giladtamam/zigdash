@@ -50,12 +50,20 @@ object ShortcutOutcomes {
         else -> firstSwitch == gate
     }
 
-    /** A locked Quick Settings tap waits this long for the unlock; a gate
-     *  unlocked later is not pressed ("Press again"). */
+    /** A locked Quick Settings tap waits this long for the unlock. */
     const val UNLOCK_WAIT_MS = 30_000L
 
     fun unlockedInTime(tapAt: Long, unlockedAt: Long): Boolean =
         unlockedAt - tapAt <= UNLOCK_WAIT_MS
+
+    /**
+     * When a locked tap at [tapAt] counts, unlocked at [unlockedAt]: the
+     * unlock, if it came within [UNLOCK_WAIT_MS]; else the tap itself, so a
+     * gate press is past its 8 s and refused (Press again). Only gate
+     * presses read the time: a lamp is switched either way.
+     */
+    fun tapTime(tapAt: Long, unlockedAt: Long): Long =
+        if (unlockedInTime(tapAt, unlockedAt)) unlockedAt else tapAt
 
     /** [outcome]'s gate word, or null when it isn't a gate outcome. */
     fun gateOutcomeWord(outcome: String): GateShow? = when (outcome) {

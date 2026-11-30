@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/connection_repo.dart';
+import '../../core/lifecycle/network_watcher.dart' show networkKindProvider;
 import '../../engine/engine_providers.dart';
+import '../../mqtt/net_switch.dart' show NetworkKind;
 import '../../mqtt/mqtt_status.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/remote_setup.dart';
@@ -44,8 +46,16 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
       ),
     ),
   );
+  // The Engine's word for the headless engine, from a live report, for as
+  // long as the Home is followed: its gate tiles may be off screen (C8).
+  final engine = GateEngineWatch(mgr, now: ref.watch(gateNowProvider));
+  final heard = engine.states.listen(
+    (h) => unawaited(rememberGateEngine(prefs, connectionId, h)),
+  );
   ref.onDispose(() {
     unawaited(drawn.cancel());
+    unawaited(heard.cancel());
+    engine.dispose();
     unawaited(guard.dispose());
   });
   return guard;
@@ -156,14 +166,9 @@ final gatePressChangesProvider = StreamProvider.autoDispose
 final gateEngineHeardProvider = StreamProvider.autoDispose
     .family<GateEngineHeard, String>((ref, connectionId) async* {
       final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
-      final prefs = ref.watch(sharedPreferencesProvider);
       final watch = GateEngineWatch(mgr, now: ref.watch(gateNowProvider));
       ref.onDispose(watch.dispose);
-      await for (final heard in watch.states) {
-        // For tiles and widgets: the Engine's word as heard live (C8).
-        unawaited(rememberGateEngine(prefs, connectionId, heard));
-        yield heard;
-      }
+      yield* watch.states;
     });
 
 /// The gate tiles' Engine word for a Home (gateEngineFor).
@@ -300,10 +305,11 @@ final gateAtHomeOnlyProvider = Provider.autoDispose.family<bool, String>((
   );
 });
 
-/// Whether this phone is certainly away from a Home's network (not on
-/// its Wi-Fi). Not known yet, so false: out of reach says "Can't reach
-/// home". To be wired to the network watcher's mobile-data state once
-/// fix/net-switch is merged.
+/// Whether this phone is certainly away from a Home's network: on mobile
+/// data, with no Wi-Fi (the network watcher). On Wi-Fi (maybe the home's,
+/// its hub off), with a VPN or not yet known: false, and out of reach says
+/// "Can't reach home".
 final gateAwayKnownProvider = Provider.autoDispose.family<bool, String>(
-  (ref, connectionId) => false,
+  (ref, connectionId) =>
+      ref.watch(networkKindProvider).valueOrNull == NetworkKind.mobile,
 );

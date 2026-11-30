@@ -65,14 +65,9 @@ abstract class ShortcutTileService : TileService() {
             openApp(CoverControlActivity.intent(this, t))
             return
         }
-        // A gate is pressed only if the unlock came soon after the tap; the
-        // unlock is then when the tap counts (C8).
-        val tapAt = SystemClock.elapsedRealtime()
-        if (ShortcutPrefs.gate(this, t.connectionId, t.ieee) != null &&
-            !ShortcutOutcomes.unlockedInTime(tappedAt, tapAt)) {
-            showFlash(ShortcutPrefs.word(this, "gatePressAgain", "Press again"))
-            return
-        }
+        // Every locked tap: the unlock counts as the tap if it came within
+        // 30 s, else the tap does and a gate is too late (C8).
+        val tapAt = ShortcutOutcomes.tapTime(tappedAt, SystemClock.elapsedRealtime())
         working = true
         flash = null
         render()

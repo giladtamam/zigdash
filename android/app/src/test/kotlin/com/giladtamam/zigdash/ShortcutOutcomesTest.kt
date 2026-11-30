@@ -73,5 +73,9 @@ class ShortcutOutcomesTest {
     fun aLockedTileWaitsThirtySecondsForTheUnlock() {
         assertTrue(unlockedInTime(1_000L, 31_000L))
         assertFalse(unlockedInTime(1_000L, 31_001L))
+        // In time: the unlock is the tap; later: the tap itself, so a gate
+        // press is past its 8 s.
+        assertEquals(31_000L, ShortcutOutcomes.tapTime(1_000L, 31_000L))
+        assertEquals(1_000L, ShortcutOutcomes.tapTime(1_000L, 31_001L))
     }
 }
