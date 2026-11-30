@@ -133,6 +133,9 @@ Future<void> showWriteNfcTag(
   // outside the sheet closed it before "Tag ready" showed (S24 FE).
   isDismissible: false,
   enableDrag: false,
+  // Sized to its content, and scrolls when that is taller than the screen
+  // allows (large text: the buttons were cut off, S24 FE).
+  isScrollControlled: true,
   builder: (_) => WriteNfcTagSheet(
     connectionId: connectionId,
     action: action,
@@ -263,48 +266,50 @@ class _WriteNfcTagSheetState extends ConsumerState<WriteNfcTagSheet> {
         _outcome != NfcWriteOutcome.written &&
         _outcome != NfcWriteOutcome.cancelled;
     return SafeArea(
-      child: Padding(
-        key: const Key('nfc-sheet'),
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: theme.colorScheme.primary),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(body, textAlign: TextAlign.center),
-            if (_waiting) ...[
-              const SizedBox(height: 16),
-              const LinearProgressIndicator(),
-            ],
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                if (retry || _outcome == NfcWriteOutcome.written)
-                  FilledButton.tonal(
-                    key: const Key('nfc-again'),
-                    onPressed: _start,
-                    child: Text(retry ? l10n.retry : l10n.nfcWriteAnother),
-                  ),
-                TextButton(
-                  key: const Key('nfc-close'),
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    _waiting
-                        ? MaterialLocalizations.of(context).cancelButtonLabel
-                        : MaterialLocalizations.of(context).closeButtonLabel,
-                  ),
-                ),
+      child: SingleChildScrollView(
+        child: Padding(
+          key: const Key('nfc-sheet'),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 48, color: theme.colorScheme.primary),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                style: theme.textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(body, textAlign: TextAlign.center),
+              if (_waiting) ...[
+                const SizedBox(height: 16),
+                const LinearProgressIndicator(),
               ],
-            ),
-          ],
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (retry || _outcome == NfcWriteOutcome.written)
+                    FilledButton.tonal(
+                      key: const Key('nfc-again'),
+                      onPressed: _start,
+                      child: Text(retry ? l10n.retry : l10n.nfcWriteAnother),
+                    ),
+                  TextButton(
+                    key: const Key('nfc-close'),
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(
+                      _waiting
+                          ? MaterialLocalizations.of(context).cancelButtonLabel
+                          : MaterialLocalizations.of(context).closeButtonLabel,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
