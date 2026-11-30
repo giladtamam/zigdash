@@ -54,12 +54,17 @@ Future<void> runControlAction(
     return;
   }
   // A Home with no gates (most) reads nothing more.
-  if (!(await guard.gates()).isEmpty &&
+  final gates = await guard.gates();
+  if (!gates.isEmpty &&
       await guard.targetsGate(
         topic,
         base: await homeBaseTopicFrom(container.read, connectionId) ?? '',
       )) {
-    refuse((c) => c.l10n.controlGateRefused);
+    // An unreadable cache refuses every device until the hub's list comes,
+    // with no gate tile to point to.
+    refuse(
+      (c) => gates.suspect ? c.l10n.controlNotSent : c.l10n.controlGateRefused,
+    );
     return;
   }
   if (!mgr.isConnected) {

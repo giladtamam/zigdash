@@ -112,9 +112,17 @@ class HomeGateGuard {
   var _connection = const <StreamSubscription<Object?>>[];
   var _disposed = false;
 
+  // What [missingOnHub] last depended on, so a broker retrying in the
+  // background (connecting, error, connecting…) redraws nothing.
+  (bool, MqttEndpoint?, int)? _lastConnection;
+
   void _connectionChanged() {
     if (_disposed) return;
     unawaited(gates());
+    final mgr = _mgr!;
+    final now = (mgr.isConnected, mgr.activeEndpoint, mgr.connectionGeneration);
+    if (now == _lastConnection) return;
+    _lastConnection = now;
     if (!_listEnded.isClosed) _listEnded.add(null);
   }
 
