@@ -134,7 +134,6 @@ Future<bool> rememberGateSetupResult(
 /// the first list, or with [expectName] the first that shows that name (a
 /// rename takes a moment to reach the list) and, when [wait] runs out, the
 /// newest list. Null when the relay isn't in it.
-@visibleForTesting
 Future<Z2mDevice?> gateRelayNow(
   ProviderContainer container,
   String connectionId,

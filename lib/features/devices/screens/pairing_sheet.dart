@@ -78,6 +78,7 @@ class _Paired {
     required this.join,
     this.fresh = false,
     this.definition,
+    this.interviewed = false,
   });
 
   final String key;
@@ -90,6 +91,14 @@ class _Paired {
 
   /// From its interview, until the device list has it.
   final Map<String, Object?>? definition;
+
+  /// Its interview started here: only that interview makes it ready.
+  final bool interviewed;
+
+  /// Joined, and the device list shows it interviewed before: a reset
+  /// relay whose list entry came back after its join.
+  _Paired knownReady() =>
+      _Paired(key: key, name: name, ieee: ieee, join: _Join.ready);
 }
 
 class _PairingSheetState extends ConsumerState<PairingSheet> {
@@ -100,6 +109,10 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   var _busy = false;
   StreamSubscription<MqttEndpoint?>? _endpoint;
   MqttManager? _mgr;
+
+  /// The connection's last endpoint: a reconnect blip (none for a moment)
+  /// keeps what the sheet offers.
+  MqttEndpoint? _lastEndpoint;
 
   DiscoveryArgs get _args =>
       (connectionId: widget.connectionId, base: widget.base);
@@ -119,8 +132,16 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   }
 
   Future<void> _startPairing() async {
-    await setPermitJoin(ref, widget.connectionId, widget.base, enable: true);
+    final MqttManager mgr;
+    try {
+      mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+    } catch (_) {
+      return;
+    }
+    // Closed before the broker was there: pairing never opens.
     if (!mounted) return;
+    final start = permitJoinRequest(widget.base, enable: true);
+    mgr.publish(start.topic, start.payload, '');
     _countdownTimer?.cancel();
     setState(() => _secondsLeft = 254);
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -184,8 +205,14 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
             ieee: ieee,
             join: _Join.failed,
           ),
-          'started' when before == null || before.join == _Join.failed =>
-            _Paired(key: key, name: name, ieee: ieee, join: _Join.interviewing),
+          'started' when before == null || before.join != _Join.ready =>
+            _Paired(
+              key: key,
+              name: name,
+              ieee: ieee,
+              join: _Join.interviewing,
+              interviewed: true,
+            ),
           _ => null,
         };
       case BridgeEventType.deviceJoined:
@@ -199,6 +226,10 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
               ? _Join.ready
               : _Join.interviewing,
         );
+      case BridgeEventType.deviceLeave:
+        // Gone: a rejoin starts over.
+        if (at >= 0) setState(() => _entries.removeAt(at));
+        return;
       default:
         return;
     }
@@ -225,6 +256,15 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
               normalizeIeee(d.ieeeAddress!) == normalizeIeee(ieee),
         )
         .firstOrNull;
+  }
+
+  /// [e], or ready when it joined with no interview and the device list
+  /// now shows it interviewed (a reset relay is dropped from the list on
+  /// leave and back in it a moment after its join).
+  static _Paired _readyNow(_Paired e, List<Z2mDevice>? devices) {
+    if (e.join != _Join.interviewing || e.interviewed) return e;
+    final listed = _listed(e.ieee, devices);
+    return listed != null && pairedBefore(listed) ? e.knownReady() : e;
   }
 
   /// [e] as the device list shows it, else as its interview described it.
@@ -264,32 +304,40 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
-    await _stopPairing();
-    final name = await prepareGateRelay(
-      container,
-      connectionId: widget.connectionId,
-      base: widget.base,
-      device: device,
-      fresh: entry.fresh,
-      defaultName: l10n.gateDefaultName,
-      taken: [for (final d in devices) d.friendlyName],
-      sectionName: l10n.sectionSwitchesCovers,
-    );
-    // Closed meanwhile: the installer left, nothing opens.
-    if (!mounted) return;
-    Navigator.pop(context);
-    unawaited(
-      widget.openSetup(
-        container: container,
-        navigator: navigator,
-        messenger: messenger,
-        notSent: l10n.controlNotSent,
+    try {
+      try {
+        await _stopPairing();
+      } catch (_) {
+        // The broker is gone: leaving the sheet stops pairing again.
+      }
+      final name = await prepareGateRelay(
+        container,
         connectionId: widget.connectionId,
-        ieee: ieee,
-        endpoint: endpoint,
-        expectName: name,
-      ),
-    );
+        base: widget.base,
+        device: device,
+        fresh: entry.fresh,
+        defaultName: l10n.gateDefaultName,
+        taken: [for (final d in devices) d.friendlyName],
+        sectionName: l10n.sectionSwitchesCovers,
+      );
+      // Closed meanwhile: the installer left, nothing opens.
+      if (!mounted) return;
+      Navigator.pop(context);
+      unawaited(
+        widget.openSetup(
+          container: container,
+          navigator: navigator,
+          messenger: messenger,
+          notSent: l10n.controlNotSent,
+          connectionId: widget.connectionId,
+          ieee: ieee,
+          endpoint: endpoint,
+          expectName: name,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -312,15 +360,17 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     final MqttManager? mgr = ref
         .watch(mqttManagerProvider(widget.connectionId))
         .valueOrNull;
-    final atHome = mgr?.activeEndpoint == MqttEndpoint.local;
+    final endpoint = mgr?.activeEndpoint ?? _lastEndpoint;
+    _lastEndpoint = endpoint;
+    final atHome = endpoint == MqttEndpoint.local;
     final gateMode = gateChip && _gateMode;
-    // Away (the relay, or no broker): said once the manager is there.
-    final awayLine = gateMode && mgr != null && !atHome;
+    // Away through the relay; nothing said before the first connection.
+    final awayLine = gateMode && endpoint != null && !atHome;
     final offers = gateChip && atHome;
     final gates = homeGatesNow(ref, widget.connectionId);
 
     final rows = [
-      for (final e in _entries)
+      for (final e in _entries.map((e) => _readyNow(e, devices)))
         (
           entry: e,
           device: e.join == _Join.ready ? _deviceOf(e, devices) : null,

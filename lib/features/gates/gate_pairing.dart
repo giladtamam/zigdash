@@ -52,12 +52,17 @@ String nextGateName(String base, Iterable<String> taken) {
   }
 }
 
+/// After a rename with no answer, how long the device list has to show it.
+const lateRenameWait = Duration(seconds: 2);
+
 /// Before the setup of a relay picked in the pairing sheet: a [fresh] relay
 /// (interviewed in the sheet) still named by its IEEE address gets the next
-/// free [defaultName] among [taken] (a refused rename keeps its name); a
-/// known relay keeps its name. The relay then gets a tile on the Home's
-/// first dashboard, in the section called [sectionName] if there is one,
-/// unless the Home has no dashboard or the relay already has a tile.
+/// free [defaultName] among [taken] (refused, once more with the next
+/// name; refused again, it keeps its name; unanswered, the name the device
+/// list shows); a known relay keeps its name. The relay then gets a tile on
+/// the Home's first dashboard, in the section called [sectionName] if there
+/// is one, unless the Home has no dashboard or the relay already has a
+/// tile.
 /// Returns the name setup waits for. Reads through [container]: the sheet
 /// closes right after.
 Future<String> prepareGateRelay(
@@ -71,14 +76,36 @@ Future<String> prepareGateRelay(
   String? sectionName,
 }) async {
   var name = device.friendlyName;
-  if (fresh && isIeeeName(name)) {
-    final to = nextGateName(defaultName, taken);
+  final ieee = device.ieeeAddress;
+  if (fresh && isIeeeName(name) && ieee != null) {
+    final avoid = [...taken];
     try {
       final mgr = await container.read(
         mqttManagerProvider(connectionId).future,
       );
-      if (await renameDeviceOn(mgr, base, from: name, to: to) == null) {
-        name = to;
+      for (var tries = 0; tries < 2; tries++) {
+        final to = nextGateName(defaultName, avoid);
+        final error = await renameDeviceOn(mgr, base, from: name, to: to);
+        if (error == null) {
+          name = to;
+        } else if (error.isEmpty) {
+          // No answer in time: Zigbee2MQTT may have renamed it anyway, and
+          // the tile needs the name it has.
+          final now = await gateRelayNow(
+            container,
+            connectionId,
+            base,
+            ieee,
+            expectName: to,
+            wait: lateRenameWait,
+          );
+          name = now?.friendlyName ?? name;
+        } else {
+          // Refused: a group may have the name. Once more with the next.
+          avoid.add(to);
+          continue;
+        }
+        break;
       }
     } catch (_) {}
   }

@@ -1,4 +1,6 @@
 import 'package:drift/native.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,10 +105,20 @@ class _KioskOn extends KioskController {
 typedef _Opened = ({String ieee, String? expectName, bool sheetGone});
 
 class _Sheet {
-  _Sheet(this.hub, this.db);
+  _Sheet(this.hub, this.db, this.devices);
   final FakeHub hub;
   final AppDatabase db;
   final opened = <_Opened>[];
+
+  /// The Home's device list as Zigbee2MQTT republishes it.
+  List<Z2mDevice> devices;
+  final _lists = StreamController<List<Z2mDevice>>.broadcast();
+  void list(List<Z2mDevice> now) => _lists.add(devices = now);
+
+  /// Where in [FakeHub.published] the first [topic] message is.
+  int first(String topic, {bool? value}) => hub.published.indexWhere(
+    (m) => m.$1 == topic && (value == null || m.$2['value'] == value),
+  );
 
   int permits(bool enable) => [
     for (final (t, b) in hub.published)
@@ -121,6 +133,8 @@ class _Sheet {
 
 late SharedPreferences _prefs;
 
+String _renamed(String to) => 'ok';
+
 Future<_Sheet> _open(
   WidgetTester tester, {
   List<Z2mDevice> devices = const [],
@@ -129,17 +143,17 @@ Future<_Sheet> _open(
   bool kiosk = false,
   MqttEndpoint endpoint = MqttEndpoint.local,
   bool dashboard = true,
-  String renameStatus = 'ok',
+  String Function(String to) renameAnswer = _renamed,
+  Completer<FakeHub>? slowBroker,
 }) async {
   final hub = FakeHub()..endpoint = endpoint;
   hub.onPublish = (topic, body) {
     if (topic != _rename) return;
+    final status = renameAnswer(body['to'] as String);
     hub.send('zigbee2mqtt/bridge/response/device/rename', {
-      'status': renameStatus,
-      'data': renameStatus == 'ok'
-          ? {'from': body['from'], 'to': body['to']}
-          : {},
-      if (renameStatus != 'ok') 'error': 'friendly_name is in use',
+      'status': status,
+      'data': status == 'ok' ? {'from': body['from'], 'to': body['to']} : {},
+      if (status != 'ok') 'error': 'friendly_name is in use',
     });
   };
   final db = AppDatabase.test(NativeDatabase.memory());
@@ -170,7 +184,7 @@ Future<_Sheet> _open(
       SectionDao(db),
     ).create(dashboardId: id, name: 'Switches and covers');
   }
-  final s = _Sheet(hub, db);
+  final s = _Sheet(hub, db, devices);
   Future<GateSetupResult?> opener({
     required ProviderContainer container,
     required NavigatorState navigator,
@@ -208,10 +222,16 @@ Future<_Sheet> _open(
         appDatabaseProvider.overrideWithValue(db),
         sharedPreferencesProvider.overrideWithValue(_prefs),
         if (kiosk) kioskProvider.overrideWith(_KioskOn.new),
-        mqttManagerProvider.overrideWith((ref, _) async => hub),
+        mqttManagerProvider.overrideWith(
+          (ref, _) => slowBroker?.future ?? Future.value(hub),
+        ),
         connectionsStreamProvider.overrideWith((ref) => Stream.value([home])),
         bridgeDevicesStreamProvider.overrideWith(
-          (ref, _) => Stream.value(devices),
+          (ref, _) => Stream.multi((c) {
+            c.add(s.devices);
+            final sub = s._lists.stream.listen(c.add);
+            c.onCancel = sub.cancel;
+          }),
         ),
         homeGatesProvider.overrideWith(
           (ref, _) => Stream.value(HomeGatesView(gates ?? HomeGates(), {})),
@@ -269,6 +289,7 @@ Future<void> _close(WidgetTester tester, _Sheet s) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump();
   await s.db.close();
+  await s._lists.close();
   s.hub.dispose();
 }
 
@@ -317,6 +338,53 @@ void main() {
       await _send(tester, s.hub, _joined(_relay, name: 'Front gate'));
       expect(find.text('Ready: Front gate'), findsOneWidget);
       await _send(tester, s.hub, _joined(_relay2));
+      expect(find.textContaining('interviewing'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets('a reset relay back in the list after its join is ready', (
+      tester,
+    ) async {
+      // It left: Zigbee2MQTT dropped it from the list; the join comes first.
+      final s = await _open(tester);
+      await _send(tester, s.hub, _joined(_relay));
+      expect(find.textContaining('interviewing'), findsOneWidget);
+      s.list([_listed('Front gate', _relay)]);
+      await _settle(tester);
+      expect(find.text('Ready: Front gate'), findsOneWidget);
+      // Known, so Set up keeps its name.
+      await _gateChip(tester);
+      await tester.tap(find.text('Set up'));
+      await _settle(tester);
+      expect(s.renames(), isEmpty);
+      expect(s.opened.single.expectName, 'Front gate');
+      await _close(tester, s);
+    });
+
+    testWidgets('a device that leaves goes; joining again starts over', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+      await _send(tester, s.hub, {
+        'type': 'device_leave',
+        'data': {'friendly_name': _relay, 'ieee_address': _relay},
+      });
+      expect(find.byType(ListTile), findsNothing);
+      await _send(tester, s.hub, _joined(_relay));
+      expect(find.textContaining('interviewing'), findsOneWidget);
+      // Being interviewed: the list's entry doesn't make it ready.
+      await _send(tester, s.hub, {
+        'type': 'device_interview',
+        'data': {
+          'friendly_name': _relay,
+          'ieee_address': _relay,
+          'status': 'started',
+        },
+      });
+      s.list([_listed(_relay, _relay)]);
+      await _settle(tester);
       expect(find.textContaining('interviewing'), findsOneWidget);
       await _close(tester, s);
     });
@@ -408,6 +476,20 @@ void main() {
       await _close(tester, s);
     });
 
+    testWidgets('a reconnect blip at home keeps the card, says nothing', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      expect(find.text('Set up'), findsOneWidget);
+      s.hub.endpoint = null;
+      await _send(tester, s.hub, _interview('0x0b', exposes: _doorExposes));
+      expect(find.text('At home only'), findsNothing);
+      expect(find.text('Set up'), findsOneWidget);
+      await _close(tester, s);
+    });
+
     testWidgets('no Gate chip through the Zigbee2MQTT page, nor in a kiosk', (
       tester,
     ) async {
@@ -453,8 +535,14 @@ void main() {
       await _gateChip(tester);
       await _send(tester, s.hub, _interview(_relay));
       await setUp(tester);
-      expect(s.permits(false), greaterThanOrEqualTo(1));
       expect(s.renames(), ['$_relay>Gate']);
+      final stopped = s.first(_permitJoin, value: false);
+      expect(stopped, isNot(-1));
+      expect(
+        stopped,
+        lessThan(s.first(_rename)),
+        reason: 'pairing stops before the relay is renamed',
+      );
       expect(find.byType(PairingSheet), findsNothing);
       expect(s.opened, [(ieee: _relay, expectName: 'Gate', sheetGone: true)]);
 
@@ -527,17 +615,58 @@ void main() {
     testWidgets('a refused rename keeps the old name; no dashboard, no tile', (
       tester,
     ) async {
-      final s = await _open(tester, renameStatus: 'error', dashboard: false);
+      final s = await _open(
+        tester,
+        renameAnswer: (_) => 'error',
+        dashboard: false,
+      );
       await _gateChip(tester);
       await _send(tester, s.hub, _interview(_relay));
       await setUp(tester);
-      expect(s.renames(), ['$_relay>Gate']);
+      expect(s.renames(), ['$_relay>Gate', '$_relay>Gate 2']);
       expect(s.opened.single.expectName, _relay);
       expect(
         await DashboardRepo(DashboardDao(s.db)).getByConnection('c1'),
         isEmpty,
         reason: 'no dashboard is made for it',
       );
+      await _close(tester, s);
+    });
+
+    testWidgets('Gate refused (a group has it): Gate 2', (tester) async {
+      final s = await _open(
+        tester,
+        renameAnswer: (to) => to == 'Gate' ? 'error' : 'ok',
+      );
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      await setUp(tester);
+      expect(s.renames(), ['$_relay>Gate', '$_relay>Gate 2']);
+      expect(s.opened.single.expectName, 'Gate 2');
+      await _close(tester, s);
+    });
+
+    testWidgets('a rename with no answer: the name the list shows', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      // Renamed, but the answer was lost.
+      s.hub.onPublish = (topic, body) {
+        if (topic == _rename) s.list([_listed('Gate', _relay)]);
+      };
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      await tester.tap(find.text('Set up'));
+      await tester.pump(const Duration(seconds: 6));
+      await _settle(tester);
+      expect(s.opened.single.expectName, 'Gate');
+      final dashboard = (await DashboardRepo(
+        DashboardDao(s.db),
+      ).getByConnection('c1')).single;
+      final tile = (await PanelRepo(
+        PanelDao(s.db),
+      ).getByDashboard(dashboard.id)).single;
+      expect(tile.topicPrefixOverride, 'zigbee2mqtt/Gate');
       await _close(tester, s);
     });
 
@@ -585,6 +714,32 @@ void main() {
       );
       await _settle(tester);
       expect(find.text('This relay opens a gate'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets('dismissed outside: pairing closes once, from dispose', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      expect(s.permits(false), 0);
+      await tester.tapAt(const Offset(20, 20));
+      await _settle(tester);
+      expect(find.byType(PairingSheet), findsNothing);
+      expect(s.permits(false), 1);
+      await _close(tester, s);
+    });
+
+    testWidgets('dismissed before the broker was there: never opened', (
+      tester,
+    ) async {
+      final broker = Completer<FakeHub>();
+      final s = await _open(tester, slowBroker: broker);
+      await tester.tapAt(const Offset(20, 20));
+      await _settle(tester);
+      expect(find.byType(PairingSheet), findsNothing);
+      broker.complete(s.hub);
+      await _settle(tester);
+      expect(s.permits(true), 0);
       await _close(tester, s);
     });
 

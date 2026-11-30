@@ -33,7 +33,7 @@ class FakeHub extends MqttManager {
   final _acked = <String, Future<void>>{};
   final _received = <String, MqttRxMessage>{};
   final _all = StreamController<MqttRxMessage>.broadcast();
-  MqttEndpoint endpoint = MqttEndpoint.local;
+  MqttEndpoint? endpoint = MqttEndpoint.local;
   Duration ackDelay = Duration.zero;
 
   /// Patterns whose SUBACK never comes.
