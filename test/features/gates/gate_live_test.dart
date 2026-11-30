@@ -69,7 +69,9 @@ void main() {
         );
         expect(
           gateEngineFor(p, GateEngineHeard(report: _report())),
-          GateEngine.checking,
+          p == HubEnginePhase.paused
+              ? GateEngine.notResponding
+              : GateEngine.checking,
           reason: '$p: a retained report alone',
         );
         expect(
@@ -214,6 +216,61 @@ void main() {
       });
     });
 
+    test("a dropped connection is never live: Can't reach home; the app's "
+        'first connection coming up is still Checking…', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now);
+        final watch = GateEngineWatch(hub, now: phone.now);
+        hub.send(EngineTopics.state, _state, at: phone.now());
+        async.elapse(const Duration(seconds: 5));
+        expect(
+          gateEngineFor(HubEnginePhase.running, watch.now),
+          GateEngine.ready,
+        );
+        hub.drop();
+        async.elapse(Duration.zero);
+        expect(watch.now.live, isFalse);
+        expect(watch.now.lost, isTrue);
+        expect(
+          gateEngineFor(HubEnginePhase.running, watch.now),
+          GateEngine.cantReach,
+        );
+        hub.generation = 0; // no connection yet in this session
+        expect(watch.now.lost, isFalse);
+        expect(
+          gateEngineFor(HubEnginePhase.running, watch.now),
+          GateEngine.checking,
+        );
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('a dead Engine: its report kept, silent past 90 s (paused): Not '
+        'responding', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now)
+          ..send(EngineTopics.state, _state, retain: true);
+        final watch = GateEngineWatch(hub, now: phone.now);
+        async.elapse(Duration.zero);
+        // Right after connecting: waiting for its first word.
+        expect(
+          gateEngineFor(HubEnginePhase.running, watch.now),
+          GateEngine.checking,
+        );
+        // engineViewProvider says paused 90 s after the kept report.
+        async.elapse(const Duration(seconds: 91));
+        expect(
+          gateEngineFor(HubEnginePhase.paused, watch.now),
+          GateEngine.notResponding,
+        );
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
     test('away: follows whether the hub is on the relay', () {
       fakeAsync((async) {
         final phone = _Phone(async);
@@ -270,6 +327,30 @@ void main() {
         expect(watch.now.silent, isFalse);
         expect(watch.now.value, false);
         watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('counted from the connection, not the watch: a tile shown again '
+        'never makes a silent sensor fresh', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now)
+          ..connectedSince = phone.now().subtract(const Duration(hours: 4))
+          ..send(topic, {'contact': true}, retain: true);
+        final first = GateSensorWatch(hub, topic, 'contact', now: phone.now);
+        async.elapse(Duration.zero);
+        expect(first.now.silent, isTrue, reason: 'none live in 4 h');
+        first.dispose();
+        final again = GateSensorWatch(hub, topic, 'contact', now: phone.now);
+        async.elapse(Duration.zero);
+        expect(again.now.silent, isTrue);
+        expect(again.now.value, true);
+        // A new connection starts its own count.
+        hub.reconnect();
+        async.elapse(Duration.zero);
+        expect(again.now.silent, isFalse);
+        again.dispose();
         hub.dispose();
       });
     });

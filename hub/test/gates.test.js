@@ -1331,7 +1331,7 @@ test('press: a hub clock set back after the start (NTP) neither makes every pres
 
 const CONTRACT = JSON.parse(fs.readFileSync(path.join(__dirname, '../../test/fixtures/gate_contract.json'), 'utf8'));
 
-test('contract: every why a press can be answered with is one the app maps', () => {
+test('contract: every why a press can be answered with is one the app maps (older ones may stay in the map)', () => {
   const src = fs.readFileSync(path.join(__dirname, '../src/gates.js'), 'utf8');
   const body = (head) => {
     const i = src.indexOf(head);
@@ -1344,7 +1344,8 @@ test('contract: every why a press can be answered with is one the app maps', () 
     for (const m of part.matchAll(/answer\('([a-z_]+)'\)|return '([a-z_]+)'/g)) whys.add(m[1] || m[2]);
   }
   assert.ok(whys.size >= 7, [...whys].join());
-  assert.deepEqual([...whys].sort(), Object.keys(CONTRACT.why).sort());
+  // The fixture may also name answers only older Engines send (unsupported).
+  for (const w of whys) assert.ok(Object.prototype.hasOwnProperty.call(CONTRACT.why, w), `${w} is not in the app's map`);
 });
 
 test('contract: topics and fields as the app sends and reads them', async (t) => {

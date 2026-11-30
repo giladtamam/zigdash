@@ -11,6 +11,7 @@ import 'dart:convert';
 import '../../engine/engine_status.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
+import '../../mqtt/mqtt_status.dart';
 import 'gate_tile_view.dart';
 
 /// What the phone has heard of the Engine on this connection.
@@ -21,6 +22,7 @@ class GateEngineHeard {
     this.live = false,
     this.away = false,
     this.hubOnline,
+    this.lost = false,
   });
 
   /// The Engine's latest report, retained or not.
@@ -38,13 +40,18 @@ class GateEngineHeard {
 
   /// Away: whether the hub is on the relay; null when not known.
   final bool? hubOnline;
+
+  /// Not connected, after a connection that was up (or every try failed):
+  /// nothing reaches home now.
+  final bool lost;
 }
 
 /// The gate tile's Engine word (§4): pressed through only when it says it
 /// handles gates and was heard live within 90 s. Turned off, or not
-/// installed, it is off; stopped after errors, stopped; away with the hub
-/// off the relay, can't reach; a live report without gates, outdated;
-/// anything else is still being checked.
+/// installed, it is off; stopped after errors, stopped; the connection
+/// lost, or away with the hub off the relay, can't reach; a live report
+/// without gates, outdated; a report but silent for over 90 s (the Engine
+/// paused), not responding; else still waiting for its first word.
 GateEngine gateEngineFor(HubEnginePhase? phase, GateEngineHeard heard) {
   switch (phase) {
     case HubEnginePhase.tooOld ||
@@ -59,8 +66,9 @@ GateEngine gateEngineFor(HubEnginePhase? phase, GateEngineHeard heard) {
   }
   final report = heard.report;
   if (report != null && report.stoppedSelf) return GateEngine.stopped;
-  if (heard.away &&
-      (heard.hubOnline == false || phase == HubEnginePhase.unreachable)) {
+  if (heard.lost ||
+      (heard.away &&
+          (heard.hubOnline == false || phase == HubEnginePhase.unreachable))) {
     return GateEngine.cantReach;
   }
   if (report != null && report.supportsGates && heard.live) {
@@ -68,6 +76,9 @@ GateEngine gateEngineFor(HubEnginePhase? phase, GateEngineHeard heard) {
   }
   if (report != null && !report.supportsGates && heard.reportLive) {
     return GateEngine.outdated;
+  }
+  if (report != null && phase == HubEnginePhase.paused) {
+    return GateEngine.notResponding;
   }
   return GateEngine.checking;
 }
@@ -128,12 +139,18 @@ class GateEngineWatch {
 
   GateEngineHeard get now {
     final at = heardAt;
+    final connected = _mgr.isConnected;
     return GateEngineHeard(
       report: _report,
       reportLive: _reportLive && _reportGen == _mgr.connectionGeneration,
-      live: at != null && _now().difference(at) < liveFor,
+      // A dropped connection hears nothing, whatever came before.
+      live: connected && at != null && _now().difference(at) < liveFor,
       away: _mgr.activeEndpoint == MqttEndpoint.relay,
       hubOnline: _mgr.relayLink?.hubOnline,
+      // Not while the app's first connection is still coming up.
+      lost:
+          !connected &&
+          (_mgr.connectionGeneration > 0 || _mgr.status == MqttStatus.error),
     );
   }
 
@@ -207,7 +224,7 @@ class GateSensorWatch {
     this.silentAfter = const Duration(hours: 3),
   }) : _now = now ?? DateTime.now {
     _gen = _mgr.connectionGeneration;
-    _since = _now();
+    _since = _connectionStart();
     _subs = [
       _mgr.subscribe(topic).listen(_onMessage),
       _mgr.status$.listen((_) => _connection()),
@@ -250,11 +267,15 @@ class GateSensorWatch {
     );
   }
 
+  // From when this connection has listened: its start, not this watch's
+  // (rebuilt with the tile), so a remount never makes the sensor fresh.
+  DateTime _connectionStart() => _mgr.connectedAt ?? _now();
+
   void _connection() {
     final gen = _mgr.connectionGeneration;
     if (gen == _gen) return;
     _gen = gen;
-    _since = _now();
+    _since = _connectionStart();
     _lastLive = null;
     _changed();
   }

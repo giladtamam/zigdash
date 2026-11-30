@@ -29,8 +29,9 @@ GatePressResult gatePressResultOf(
     'late' => GatePressResult.late,
     'busy' => GatePressResult.pressedElsewhere,
     // The press may not have arrived (the no-file settle, or no relay
-    // report in time): the same press may work now.
-    'not_pressed' || 'not_ready' => GatePressResult.noAnswer,
+    // report in time), or an Engine from before tile presses answered:
+    // the same press may work now.
+    'not_pressed' || 'not_ready' || 'unsupported' => GatePressResult.noAnswer,
     'stopped' => GatePressResult.engineStopped,
     // `blocked` (not a gate on the hub) and anything newer.
     _ => GatePressResult.missingOnHub,
@@ -163,7 +164,14 @@ class GatePressClient {
       // The hub's clock first: asked at connect, so usually known.
       final known = await _mgr.hubClock.hubTime(from: phoneId, wait: clockWait);
       if (known == null) {
-        return _record(ieee, GatePressResult.noAnswer, keep: keep);
+        // The connection may have gone meanwhile: then it can't reach home.
+        return _record(
+          ieee,
+          _mgr.isConnected
+              ? GatePressResult.noAnswer
+              : GatePressResult.unreachable,
+          keep: keep,
+        );
       }
       // The answer comes once, right after: be subscribed first.
       final left = tapLimit - (_elapsed() - tapAt);
@@ -214,7 +222,7 @@ class GatePressClient {
         return _record(ieee, GatePressResult.noAnswer, id: id, keep: keep);
       }
       final result = gatePressResultOf(got, hold: hold);
-      if (result == GatePressResult.late) _mgr.hubClock.reping();
+      if (result == GatePressResult.late) _mgr.hubClock.late();
       return _record(ieee, result, keep: keep);
     } finally {
       _inFlight.remove(ieee);
@@ -254,7 +262,7 @@ class GatePressClient {
     }
     _sent.remove(id);
     final result = gatePressResultOf(r, hold: sent.hold);
-    if (result == GatePressResult.late) _mgr.hubClock.reping();
+    if (result == GatePressResult.late) _mgr.hubClock.late();
     _record(sent.ieee, result, keep: now.keep);
   }
 

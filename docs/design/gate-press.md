@@ -310,7 +310,12 @@ through the relay (topic added to `remoteCommandAllowed`). The Engine:
   a ping with no pong in 1.5 s counts as lost and is sent again (3 at
   most, then no offset), never two within 1.1 s (the Engine answers one a
   second per `from`); every new connection starts over. The offset is kept
-  on a monotonic stopwatch, so a phone clock that jumps changes nothing.
+  on a monotonic stopwatch; when it and the phone's clock part by over 1 s
+  since the pong (Android's stopwatch stands still while the phone sleeps,
+  or the clock was set) the offset is dropped and asked again, so a press
+  right after the screen comes on waits for the new pong. A round with no
+  pong waits 10 min before the next (a press with no offset still asks
+  at once).
   There is no automatic retry. The retained state's `at` (engine.js:386) is not used: it can
   be 30 s old. The phone also never sends a press more than 3 s after the
   tap (no queue; `autoReconnect` is already off, mqtt_manager.dart:732).
@@ -595,7 +600,10 @@ fail it; `EngineReport.decode` gains the field). A hub whose Engine has no
 `gates` shows "Update the ZigDash Engine" on the gate tile. Retained copies of the state don't count as "heard" (messages with the
 retain flag are ignored for `lastHeardAt`; `MqttRxMessage` and
 `RelayMqttClient._onRelay` gain that flag, which they drop today), so a
-dead Engine fails at once (the tile says "Checking…" and offers nothing). The headless engine keeps the last verdict the app
+dead Engine fails at once: "Not responding" once its kept state is over
+90 s old with no pong, "Can't reach home" when the phone's connection is
+lost or, away, the hub is off the relay; "Checking…" (nothing to press)
+only while the tile waits for the Engine's first word after connecting. The headless engine keeps the last verdict the app
 saw, in shared preferences, and does not subscribe to the state on a cold
 press (the §6 cold bar). It does subscribe to `zigdash/gates/<ieee>` next
 to the device topic it already subscribes to for every

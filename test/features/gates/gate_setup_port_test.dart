@@ -11,7 +11,6 @@ import 'package:zigdash/features/gates/gate_setup.dart';
 import 'package:zigdash/features/gates/gate_setup_port.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
-import 'package:zigdash/mqtt/hub_clock.dart';
 
 import 'fake_hub.dart';
 
@@ -128,8 +127,7 @@ final _devices = jsonEncode([
 /// Disposes [s]'s port and checks every subscription was released.
 void _released(({FakeHub hub, MqttGateSetupPort port}) s) {
   s.port.dispose();
-  // The hub's clock is the connection's (kept until the next one).
-  expect({...s.hub.open}..remove(hubClockPongTopic), isEmpty);
+  expect(s.hub.open, isEmpty);
 }
 
 Map<String, Object?> _pinHash(String pin) {
@@ -612,6 +610,20 @@ void main() {
       expect(s.hub.pings.single['from'], 'phone-a');
       final hubNow = DateTime.now().millisecondsSinceEpoch - 600000;
       expect((body['at']! as int) - hubNow, inInclusiveRange(-2000, 0));
+    });
+
+    test('late: the hub clock is asked again, so a retry is on time', () async {
+      final s = _setup();
+      s.hub.onPublish = (topic, body) => s.hub.send(GateTopics.result(_relay), {
+        'id': body['id'],
+        'why': 'late',
+      });
+      expect(await s.port.press(), isFalse);
+      expect(s.hub.pings, hasLength(1));
+      expect(s.hub.hubClock.hubNow(), isNull, reason: 'the offset is dropped');
+      // Pinged again (1.1 s after the first).
+      await Future<void>.delayed(const Duration(milliseconds: 1300));
+      expect(s.hub.pings, hasLength(2));
     });
 
     test('no answer to the ping: not pressed, nothing sent', () async {

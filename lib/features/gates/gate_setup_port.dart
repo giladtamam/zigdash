@@ -357,6 +357,8 @@ class MqttGateSetupPort implements GateSetupPort {
     final listener = _mgr.subscribe(resultTopic).listen((m) {
       final r = _decode(m.payload);
       if (r == null || r['id'] != id || answer.isCompleted) return;
+      // Late by the hub's clock: ask it again, so a retry is on time.
+      if (r['why'] == 'late') _mgr.hubClock.late();
       answer.complete(r['ok'] == true);
     });
     try {

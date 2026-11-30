@@ -23,7 +23,10 @@ final _contract =
 typedef _Rig = ({FakeHub hub, GatePressClient client});
 
 _Rig _rig(FakeAsync async, {bool clock = true}) {
-  final hub = FakeHub(elapsed: () => async.elapsed);
+  final hub = FakeHub(
+    elapsed: () => async.elapsed,
+    now: () => DateTime(2026, 11, 30, 12).add(async.elapsed),
+  );
   if (clock) hub.answerPings(() => _hub0 + async.elapsed.inMilliseconds);
   hub.setGates({_ieee}, from: 'phone-a');
   final client = GatePressClient(
@@ -156,6 +159,20 @@ void main() {
         expect(r.client.shown(_ieee), GatePressResult.sending);
         async.elapse(const Duration(milliseconds: 1));
         expect(got, GatePressResult.noAnswer);
+        expect(r.hub.published, isEmpty);
+      });
+    });
+
+    test("the connection lost while waiting for the hub clock: Can't reach "
+        'home', () {
+      fakeAsync((async) {
+        final r = _rig(async, clock: false);
+        GatePressResult? got;
+        r.client.press(_gate, hold: false).then((v) => got = v);
+        async.elapse(const Duration(milliseconds: 500));
+        r.hub.drop();
+        async.elapse(const Duration(seconds: 2));
+        expect(got, GatePressResult.unreachable);
         expect(r.hub.published, isEmpty);
       });
     });
@@ -335,6 +352,7 @@ void main() {
       async.elapse(const Duration(seconds: 1));
       expect(r.client.shown(_ieee), GatePressResult.late);
       expect(r.hub.pings, hasLength(pings + 1));
+      expect(r.hub.hubClock.hubNow(), isNotNull, reason: 'measured again');
       expect(_presses(r.hub), hasLength(1), reason: 'no retry');
     });
   });

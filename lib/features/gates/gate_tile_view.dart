@@ -67,10 +67,13 @@ enum GateEngine {
   /// Heard live without gate support.
   outdated,
 
-  /// Not heard live yet (on this connection, or for 90 s).
+  /// Waiting for the Engine's first word on this connection.
   checking,
 
-  /// Away, and the hub isn't on the relay.
+  /// Silent for over 90 s: its report is old and no pong came.
+  notResponding,
+
+  /// The connection is lost, or away and the hub isn't on the relay.
   cantReach,
 }
 
@@ -155,6 +158,8 @@ GateTileView gateTileView(
       return const GateTileView(GateChip.updateEngine, GateAction.none);
     case GateEngine.checking:
       return const GateTileView(GateChip.checking, GateAction.none);
+    case GateEngine.notResponding:
+      return const GateTileView(GateChip.notResponding, GateAction.none);
     case GateEngine.cantReach:
       return const GateTileView(GateChip.cantReach, GateAction.none);
     case GateEngine.ready:

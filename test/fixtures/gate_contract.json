@@ -1,5 +1,5 @@
 {
-  "about": "The gate press contract between the app (lib/features/gates/gate_press_client.dart, lib/mqtt/hub_clock.dart) and the Engine (hub/src/gates.js), docs/design/gate-press.md §3.3. Read by test/features/gates/gate_press_client_test.dart and hub/test/gates.test.js.",
+  "about": "The gate press contract (why: every answer the app maps, including ones only older Engines send, such as unsupported from C6a) between the app (lib/features/gates/gate_press_client.dart, lib/mqtt/hub_clock.dart) and the Engine (hub/src/gates.js), docs/design/gate-press.md §3.3. Read by test/features/gates/gate_press_client_test.dart and hub/test/gates.test.js.",
   "topics": {
     "press": "zigdash/gate/<ieee>/press",
     "result": "zigdash/gate/<ieee>/result",
@@ -22,7 +22,8 @@
     "busy": "pressedElsewhere",
     "may_be_open": "maybeOpen",
     "not_pressed": "noAnswer",
-    "not_home": "missingOnHub"
+    "not_home": "missingOnHub",
+    "unsupported": "noAnswer"
   },
   "dir": {"phone": "c", "hub": "s"}
 }
