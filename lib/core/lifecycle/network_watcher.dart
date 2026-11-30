@@ -30,11 +30,16 @@ Future<NetworkKind?> readNetworkKind({
   Future<List<ConnectivityResult>> Function()? check,
   Duration within = const Duration(milliseconds: 300),
 }) async {
+  final results = await _readResults(check, within);
+  return results == null ? null : networkKindOf(results);
+}
+
+Future<List<ConnectivityResult>?> _readResults(
+  Future<List<ConnectivityResult>> Function()? check,
+  Duration within,
+) async {
   try {
-    final results = await (check ?? Connectivity().checkConnectivity)().timeout(
-      within,
-    );
-    return networkKindOf(results);
+    return await (check ?? Connectivity().checkConnectivity)().timeout(within);
   } catch (_) {
     return null;
   }
@@ -120,12 +125,12 @@ class NetworkWatcher {
   /// The network now, read on a return to the app before reconnecting;
   /// null when it can't be read.
   Future<NetworkKind?> current() async {
-    final kind = await readNetworkKind(
-      check: _check,
-      within: const Duration(seconds: 1),
-    );
-    if (kind != null) _kind = kind;
-    return kind;
+    final results = await _readResults(_check, const Duration(seconds: 1));
+    if (results == null) return null;
+    // The reading counts as heard: the same one queued while away is a
+    // repeat, not a change.
+    _last = results.toSet();
+    return _kind = networkKindOf(results);
   }
 
   void dispose() {

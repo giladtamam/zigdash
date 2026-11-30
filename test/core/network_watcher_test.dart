@@ -184,6 +184,29 @@ void main() {
       });
     });
 
+    test(
+      'a reading on resume counts as heard: the same one queued is a repeat',
+      () {
+        fakeAsync((async) {
+          events = StreamController();
+          registry = _Registry();
+          final w = NetworkWatcher(
+            registry,
+            changes: events.stream,
+            check: () async => mobile,
+          )..start();
+          events.add(wifi);
+          async.flushMicrotasks();
+          w.current(); // changed to mobile while away
+          async.flushMicrotasks();
+          events.add(mobile); // delivered after the resume
+          async.elapse(const Duration(seconds: 1));
+          expect(registry.calls, ['note wifiOrEthernet']);
+          w.dispose();
+        });
+      },
+    );
+
     test('a failed read on resume keeps the network as last heard', () {
       fakeAsync((async) {
         events = StreamController();

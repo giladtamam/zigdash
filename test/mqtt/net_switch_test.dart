@@ -700,12 +700,28 @@ void main() {
           async.elapse(const Duration(milliseconds: 10));
           expect(m.tapSilence, const Duration(seconds: 5));
           now = now.add(const Duration(seconds: 6));
+          ok = null;
           m.readyForTap().then((v) => ok = v);
           async.flushMicrotasks();
           expect(
+            ok,
+            isTrue,
+            reason: '6 s silent after a change: asked, it answered',
+          );
+          expect(fleet.made, hasLength(1));
+          expect(fleet.made.single.probes, hasLength(2));
+
+          fleet.made.single.acks = false;
+          now = now.add(const Duration(seconds: 6));
+          ok = null;
+          m.readyForTap().then((v) => ok = v);
+          async.elapse(const Duration(milliseconds: 999));
+          expect(ok, isNull);
+          async.elapse(const Duration(milliseconds: 1));
+          expect(
             fleet.made,
             hasLength(2),
-            reason: '6 s silent right after a change',
+            reason: 'no answer in 1 s: replaced',
           );
           expect(ok, isTrue);
           now = now.add(const Duration(seconds: 31));
@@ -748,6 +764,160 @@ void main() {
         expect(ok, isNull);
         async.elapse(const Duration(milliseconds: 1));
         expect(ok, isFalse);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+  });
+
+  group('taps after review', () {
+    BrokerConfig local({
+      ConnectionTransport transport = ConnectionTransport.mqtt,
+    }) => BrokerConfig(
+      id: 'conn-1',
+      host: localHost,
+      port: 1883,
+      protocol: MqttProtocol.tcp,
+      transport: transport,
+    );
+
+    test('a resume on the same network keeps a quiet broker for taps', () {
+      fakeAsync((async) {
+        var now = DateTime(2026);
+        final fleet = _Fleet({
+          localHost: [_now, _okAfter(4500)],
+        });
+        final m = MqttManager(
+          config: local(),
+          password: '',
+          clientFactory: fleet.call,
+          now: () => now,
+        );
+        m.noteNetwork(NetworkKind.wifiOrEthernet);
+        m.connect();
+        async.flushMicrotasks();
+        now = now.add(const Duration(seconds: 20));
+        m.reconnectNow(network: NetworkKind.wifiOrEthernet); // the shade
+        async.flushMicrotasks();
+        expect(
+          fleet.made.single.probes,
+          hasLength(1),
+          reason: 'the broker is asked once on resume',
+        );
+        expect(m.tapSilence, isNull, reason: 'no change: no 5 s window');
+        now = now.add(const Duration(seconds: 1));
+        bool? ok;
+        m.readyForTap().then((v) => ok = v);
+        async.elapse(const Duration(seconds: 4));
+        expect(ok, isTrue);
+        expect(fleet.made, hasLength(1));
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a tap during the liveness check waits for it', () {
+      fakeAsync((async) {
+        final fleet = _Fleet({
+          localHost: [_now, _now],
+        });
+        final m = MqttManager(
+          config: local(),
+          password: '',
+          clientFactory: fleet.call,
+        );
+        m.noteNetwork(NetworkKind.wifiOrEthernet);
+        m.connect();
+        async.flushMicrotasks();
+        fleet.made.single.acks = false;
+        m.networkChanged(NetworkKind.mobile);
+        async.elapse(const Duration(milliseconds: 500));
+        bool? ok;
+        m.readyForTap().then((v) => ok = v);
+        async.elapse(const Duration(milliseconds: 1000));
+        expect(ok, isNull, reason: 'not true on the socket being checked');
+        async.elapse(const Duration(milliseconds: 500));
+        expect(fleet.made, hasLength(2));
+        expect(ok, isTrue);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+      'a quiet Zigbee2MQTT page is kept: it has no keep-alive to judge by',
+      () {
+        fakeAsync((async) {
+          var now = DateTime(2026);
+          final fleet = _Fleet({
+            localHost: [_now],
+          });
+          final m = MqttManager(
+            config: local(transport: ConnectionTransport.z2mPage),
+            password: '',
+            clientFactory: fleet.call,
+            now: () => now,
+          );
+          m.connect();
+          async.flushMicrotasks();
+          now = now.add(const Duration(minutes: 5));
+          bool? ok;
+          m.readyForTap().then((v) => ok = v);
+          async.flushMicrotasks();
+          expect(ok, isTrue);
+          expect(fleet.made, hasLength(1));
+          m.dispose();
+          async.flushMicrotasks();
+        });
+      },
+    );
+
+    test('the demo (never asked to connect) never tries', () {
+      fakeAsync((async) {
+        final fleet = _Fleet({
+          'demo.local': [_refuse],
+        });
+        final m = MqttManager(
+          config: const BrokerConfig(
+            id: 'demo',
+            host: 'demo.local',
+            port: 1883,
+            protocol: MqttProtocol.tcp,
+          ),
+          password: '',
+          clientFactory: fleet.call,
+        );
+        bool? ok;
+        m.readyForTap().then((v) => ok = v);
+        async.flushMicrotasks();
+        expect(ok, isFalse, reason: 'at once, not after 4 s');
+        m.networkChanged(NetworkKind.mobile);
+        m.checkConnection();
+        m.reconnectNow(network: NetworkKind.wifiOrEthernet);
+        m.noteNetwork(NetworkKind.unknown);
+        async.elapse(const Duration(seconds: 70));
+        expect(fleet.made, isEmpty);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('offline at launch: the first network heard retries at once', () {
+      fakeAsync((async) {
+        final fleet = _Fleet({
+          localHost: [_refuse, _refuse, _refuse, _now],
+        });
+        final m = MqttManager(
+          config: local(),
+          password: '',
+          clientFactory: fleet.call,
+        );
+        m.connect();
+        async.elapse(const Duration(seconds: 4)); // backoff now at 4 s
+        final before = fleet.made.length;
+        m.noteNetwork(NetworkKind.wifiOrEthernet);
+        async.flushMicrotasks();
+        expect(fleet.made, hasLength(before + 1));
         m.dispose();
         async.flushMicrotasks();
       });

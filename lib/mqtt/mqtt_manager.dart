@@ -164,7 +164,8 @@ class MqttManager {
   /// The network the attempt in flight was planned for, and when it started.
   NetworkKind? _attemptNetwork;
   DateTime? _attemptStartedAt;
-  bool _checking = false;
+  /// The liveness check in flight ([_checkAlive]); a tap waits for it.
+  Future<bool>? _aliveCheck;
 
   void _log(String line) => netLog?.call(
       '[net] ${config.id.length > 4 ? config.id.substring(0, 4) : config.id} $line');
@@ -679,14 +680,21 @@ class MqttManager {
   /// [network] is the network read then; one that changed while away is
   /// handled as a change ([networkChanged]).
   void reconnectNow({NetworkKind? network}) {
-    if (_disposed || _userInitiatedDisconnect) return;
+    // Never asked to connect: the demo stays offline.
+    if (_disposed || _userInitiatedDisconnect || _attempt == 0) return;
     if (network != null && !_old) {
       if (_network != null && network != _network) {
         networkChanged(network);
       } else {
+        // Same network (also every pull of the notification shade): the
+        // socket may still have died while the app was frozen, so a broker
+        // is asked, but taps keep the keep-alive rule; a quiet healthy
+        // home isn't replaced.
         _network = network;
+        if (_status.value == MqttStatus.connected && _canProbe) {
+          unawaited(_checkAlive());
+        }
       }
-      _networkAt = _now();
     }
     unawaited(ensureConnected());
   }
@@ -696,6 +704,15 @@ class MqttManager {
   void noteNetwork(NetworkKind kind) {
     if (_network == null) {
       _network = kind;
+      // Offline at launch, a network by the time it's first heard: retry
+      // now instead of waiting out the backoff.
+      if (!_old &&
+          kind != NetworkKind.none &&
+          _attempt > 0 &&
+          !_connectInFlight &&
+          _status.value != MqttStatus.connected) {
+        reconnectNow();
+      }
     } else if (kind != _network) {
       networkChanged(kind);
     }
@@ -780,32 +797,45 @@ class MqttManager {
   /// How long the broker has to acknowledge the probe in [_checkAlive].
   static const aliveWithin = Duration(seconds: 2);
 
+  /// Whether [_acked] can ask the broker itself: a real broker reached
+  /// directly (the relay seals every publish into a command).
+  bool get _canProbe {
+    final endpoint = _endpoint.valueOrNull;
+    return !config.notBroker &&
+        (endpoint == MqttEndpoint.local || endpoint == MqttEndpoint.remote);
+  }
+
   /// A local connection after a network event: a real broker must
-  /// acknowledge a QoS 1 probe within [aliveWithin]; a Home Assistant or
+  /// acknowledge a QoS 1 probe [within]; a Home Assistant or
   /// Zigbee2MQTT-page connection must have spoken in the last 5 s. Else it's
-  /// dropped and replaced now.
-  Future<void> _checkAlive() async {
+  /// dropped and replaced now. One check at a time; true when alive.
+  Future<bool> _checkAlive({Duration within = aliveWithin}) =>
+      _aliveCheck ??= _runAliveCheck(within).whenComplete(
+        () => _aliveCheck = null,
+      );
+
+  Future<bool> _runAliveCheck(Duration within) async {
     final client = _client;
-    if (client == null || _checking) return;
-    _checking = true;
-    final bool alive;
-    try {
-      alive = config.notBroker
-          ? !_isStale(const Duration(seconds: 5))
-          : await _acked(client);
-    } finally {
-      _checking = false;
-    }
+    if (client == null) return false;
+    final alive = config.notBroker
+        ? !_isStale(const Duration(seconds: 5))
+        : await _acked(client, within);
     _log('local check: ${alive ? 'alive' : 'dead'}');
-    if (alive || _disposed || !identical(client, _client)) return;
-    if (_status.value != MqttStatus.connected) return;
-    _dropDeadConnection();
-    unawaited(ensureConnected());
+    if (alive) return true;
+    if (!_disposed &&
+        identical(client, _client) &&
+        _status.value == MqttStatus.connected) {
+      _dropDeadConnection();
+      unawaited(ensureConnected());
+    }
+    return false;
   }
 
   /// Publishes an empty, non-retained QoS 1 message to
-  /// `zigdash/probe/<clientId>` and waits for the broker's PUBACK.
-  Future<bool> _acked(mc.MqttClient client) async {
+  /// `zigdash/probe/<clientId>` and waits for the broker's PUBACK. A broker
+  /// whose ACL closes the client on a denied publish (HiveMQ, VerneMQ,
+  /// aedes) just reconnects; Mosquitto acknowledges it either way.
+  Future<bool> _acked(mc.MqttClient client, Duration within) async {
     final published = client.published;
     if (published == null) return !_isStale(const Duration(seconds: 5));
     final topic = 'zigdash/probe/$_clientId';
@@ -815,7 +845,7 @@ class MqttManager {
         acked.complete(true);
       }
     });
-    final timer = Timer(aliveWithin, () {
+    final timer = Timer(within, () {
       if (!acked.isCompleted) acked.complete(false);
     });
     try {
@@ -844,16 +874,42 @@ class MqttManager {
   /// For an in-app control tap: waits up to 4 s for a working connection
   /// instead of refusing while reconnecting.
   Future<bool> readyForTap() async {
-    if (_old) return isConnected;
-    final silence = tapSilence;
-    if (isConnected && !_isStale(silence)) return true;
+    // Never asked to connect: the demo, which has no broker.
+    if (_old || _attempt == 0) return isConnected;
     final sw = Stopwatch()..start();
-    final ok = await ensureConnected(
-      timeout: const Duration(seconds: 4),
-      maxSilence: silence,
+    final ok = await _readyForTap().timeout(
+      const Duration(seconds: 4),
+      onTimeout: () => false,
     );
     _log('tap ${ok ? 'sent' : 'refused'} after ${sw.elapsedMilliseconds} ms');
     return ok;
+  }
+
+  Future<bool> _readyForTap() async {
+    // A check in flight (after a network event or a return to the app)
+    // decides first: the socket may be the dead one.
+    final checking = _aliveCheck;
+    if (checking != null) await checking;
+    if (isConnected) {
+      final silence = tapSilence;
+      if (silence == null) {
+        // The keep-alive rule. A Zigbee2MQTT page has no keep-alive, so
+        // its silence says nothing about the socket.
+        if (config.viaZ2mPage || !_isStale()) return true;
+      } else if (!_isStale(silence)) {
+        return true;
+      } else if (_canProbe) {
+        // Quiet just after a change: ask the broker rather than replace a
+        // healthy connection (a reconnect costs the retained burst).
+        if (await _checkAlive(within: const Duration(seconds: 1))) {
+          return true;
+        }
+      }
+    }
+    return ensureConnected(
+      timeout: const Duration(seconds: 4),
+      maxSilence: tapSilence,
+    );
   }
 
   /// Connects now for a command (a shortcut tap) or a return to the app,
