@@ -55,8 +55,8 @@ class ZigDashControlsService : ControlsProviderService() {
                 .setStructure(structure(e))
                 .setDeviceType(deviceType(e))
                 .apply {
-                    // Android's own picker: a gate only the app can press.
-                    if (gate(e) == ShortcutPrefs.GATE_APP_ONLY) {
+                    // Android's own picker: a gate this control can't press.
+                    if (appOnly(e)) {
                         setSubtitle(ShortcutPrefs.word(this@ZigDashControlsService, "appOnly", "App only"))
                     }
                 }
@@ -99,9 +99,13 @@ class ZigDashControlsService : ControlsProviderService() {
                 android.util.Log.i("ZigDashShortcuts", "control ${e.name}: $json")
                 val outcome = try { JSONObject(json).optString("outcome") } catch (_: Exception) { "" }
                 val gate = ShortcutOutcomes.gateOutcomeWord(outcome)
-                // A press already on its way: its own result shows.
-                if (gate == ShortcutOutcomes.Keep) return@done
                 working.remove(id)
+                // A press already on its way: its own result shows; this
+                // tap's "working…" goes.
+                if (gate == ShortcutOutcomes.Keep) {
+                    push(e)
+                    return@done
+                }
                 val problem = when {
                     gate is ShortcutOutcomes.Word -> ShortcutPrefs.word(this, gate.key, gate.fallback)
                     outcome == "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
@@ -119,10 +123,13 @@ class ZigDashControlsService : ControlsProviderService() {
                 push(e)
             }
             when (action) {
-                // A gate's button: its press, never off (C8).
-                is CommandAction -> ShortcutEngine.set(this, e.connectionId, e.ieee, true, done,
-                    tapAt = tapAt, pickedAsGate = gate(e) == ShortcutPrefs.GATE_PRESS)
-                is BooleanAction -> ShortcutEngine.set(this, e.connectionId, e.ieee, action.newState, done)
+                // A gate's button: its "on", never off, and only where that
+                // is the gate's own switch (C8).
+                is CommandAction ->
+                    if (appOnly(e)) done("{\"outcome\":\"gate_refused\"}")
+                    else ShortcutEngine.set(this, e.connectionId, e.ieee, true, done, tapAt = tapAt)
+                is BooleanAction -> ShortcutEngine.set(this, e.connectionId, e.ieee, action.newState, done,
+                    tapAt = tapAt)
                 is FloatAction -> ShortcutEngine.level(this, e.connectionId, e.ieee, action.newValue.roundToInt(), done)
                 else -> done("{}")
             }
@@ -134,6 +141,11 @@ class ZigDashControlsService : ControlsProviderService() {
     }
 
     private fun gate(e: ShortcutPrefs.ControlEntry) = ShortcutPrefs.gate(this, e.connectionId, e.ieee)
+
+    /** A gate device whose control can't press it: step-by-step with no
+     *  sensor, or its "on" is another gang (a garden light beside it). */
+    private fun appOnly(e: ShortcutPrefs.ControlEntry) =
+        gate(e)?.let { !ShortcutOutcomes.controlPresses(it, e.firstSwitch) } ?: false
 
     /** A gate: a button with no state, its line only what a tap did. */
     private fun gateControl(e: ShortcutPrefs.ControlEntry, appOnly: Boolean): Control =
@@ -152,7 +164,7 @@ class ZigDashControlsService : ControlsProviderService() {
             .build()
 
     private fun stateful(e: ShortcutPrefs.ControlEntry): Control {
-        gate(e)?.let { return gateControl(e, appOnly = it == ShortcutPrefs.GATE_APP_ONLY) }
+        if (gate(e) != null) return gateControl(e, appOnly = appOnly(e))
         val s = ShortcutPrefs.state(this, e.connectionId, e.ieee)
         val on = s?.on == true
         val level = (ShortcutPrefs.level(this, e.connectionId, e.ieee) ?: 0).coerceIn(0, 100).toFloat()

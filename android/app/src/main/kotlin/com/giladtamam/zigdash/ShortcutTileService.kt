@@ -47,10 +47,11 @@ abstract class ShortcutTileService : TileService() {
         // On a locked phone, a tap first asks for the unlock (user's choice,
         // 2026-10-10: nobody holding the phone switches lights or opens
         // shutters). Device Controls are guarded by Android's own setting.
-        if (isLocked) unlockAndRun(::handleClick) else handleClick()
+        val tappedAt = SystemClock.elapsedRealtime()
+        if (isLocked) unlockAndRun { handleClick(tappedAt) } else handleClick(tappedAt)
     }
 
-    private fun handleClick() {
+    private fun handleClick(tappedAt: Long) {
         val t = ShortcutPrefs.tile(this, slot)
         if (t != null) ShortcutPrefs.mark(this, "shortcut.used.tile")
         if (t == null) {
@@ -64,20 +65,30 @@ abstract class ShortcutTileService : TileService() {
             openApp(CoverControlActivity.intent(this, t))
             return
         }
+        // A gate is pressed only if the unlock came soon after the tap; the
+        // unlock is then when the tap counts (C8).
+        val tapAt = SystemClock.elapsedRealtime()
+        if (ShortcutPrefs.gate(this, t.connectionId, t.ieee) != null &&
+            !ShortcutOutcomes.unlockedInTime(tappedAt, tapAt)) {
+            showFlash(ShortcutPrefs.word(this, "gatePressAgain", "Press again"))
+            return
+        }
         working = true
         flash = null
         render()
         val tap = System.currentTimeMillis()
-        // After the unlock: that is when the tap counts (gate presses).
-        val tapAt = SystemClock.elapsedRealtime()
         ShortcutEngine.toggle(this, t.connectionId, t.ieee, { json ->
             android.util.Log.i("ZigDashShortcuts",
                 "tile $slot: ${System.currentTimeMillis() - tap} ms $json")
             val outcome = try { JSONObject(json).optString("outcome") } catch (_: Exception) { "error" }
             val gate = ShortcutOutcomes.gateOutcomeWord(outcome)
-            // A press already on its way: its own result shows.
-            if (gate == ShortcutOutcomes.Keep) return@toggle
             working = false
+            // A press already on its way: its own result shows; this tap's
+            // "working…" goes.
+            if (gate == ShortcutOutcomes.Keep) {
+                render()
+                return@toggle
+            }
             flash = when {
                 gate is ShortcutOutcomes.Word -> ShortcutPrefs.word(this, gate.key, gate.fallback)
                 outcome == "confirmed" -> null
@@ -86,12 +97,17 @@ abstract class ShortcutTileService : TileService() {
                 outcome == "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
                 else -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
             }
-            render()
-            // Only the newest word ("Pressed" or a problem) clears itself
-            // after 10 s.
-            main.removeCallbacks(clearFlash)
-            if (flash != null) main.postDelayed(clearFlash, 10_000)
+            showFlash(flash)
         }, tapAt = tapAt, pickedAsGate = t.pickedAsGate, from = "qs")
+    }
+
+    /** Shows [word] ("Pressed" or a problem), cleared after 10 s; only the
+     *  newest one clears itself. */
+    private fun showFlash(word: String?) {
+        flash = word
+        render()
+        main.removeCallbacks(clearFlash)
+        if (flash != null) main.postDelayed(clearFlash, 10_000)
     }
 
     private fun render() {

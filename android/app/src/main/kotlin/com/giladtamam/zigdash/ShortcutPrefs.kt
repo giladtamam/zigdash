@@ -46,6 +46,8 @@ object ShortcutPrefs {
     data class ControlEntry(
         val connectionId: String, val home: String, val ieee: String,
         val name: String, val cls: String, val kind: String, val position: Boolean,
+        /** The property its "on" switches (the first switch), if any. */
+        val firstSwitch: String? = null,
     ) {
         val id: String get() = "$connectionId/$ieee"
     }
@@ -58,7 +60,8 @@ object ShortcutPrefs {
                 val o = list.getJSONObject(i)
                 ControlEntry(o.optString("connectionId"), o.optString("home"),
                     o.optString("ieee"), o.optString("name"), o.optString("class"),
-                    o.optString("kind"), o.optBoolean("position"))
+                    o.optString("kind"), o.optBoolean("position"),
+                    o.optString("switch").ifEmpty { null })
             }
         } catch (_: Exception) { emptyList() }
     }
@@ -82,16 +85,18 @@ object ShortcutPrefs {
             .put("class", e.cls)
         if (e.kind == "cover") o.put("cover", true)
         if (e.position) o.put("position", true)
-        if (gate(ctx, e.connectionId, e.ieee) == GATE_PRESS) o.put("pickedAsGate", true)
+        if (ShortcutOutcomes.pickedAsGate(gate(ctx, e.connectionId, e.ieee))) {
+            o.put("pickedAsGate", true)
+        }
         prefs(ctx).edit().putString("flutter.shortcut.widget.$id", o.toString()).apply()
     }
 
-    const val GATE_PRESS = "1"
-    const val GATE_APP_ONLY = "app"
+    const val GATE_APP_ONLY = ShortcutOutcomes.APP_ONLY
 
     /**
-     * Whether device [ieee] is a gate: [GATE_PRESS], [GATE_APP_ONLY] (step-by-step
-     * with no sensor: only the app presses it), or null. For drawing only.
+     * Whether device [ieee] is a gate: its own switch key, [GATE_APP_ONLY]
+     * (step-by-step with no sensor: only the app presses it), or null. For
+     * drawing and picking only: the hub decides any press.
      */
     fun gate(ctx: Context, connectionId: String, ieee: String): String? =
         prefs(ctx).getString("flutter.shortcut.gate.$connectionId.${ieee.lowercase()}", null)
@@ -132,8 +137,6 @@ object ShortcutPrefs {
         val ieees: List<String>, val scenes: List<String>,
         /** Its section's id (or "dashboard:<id>"), in the picker's list only. */
         val id: String = "",
-        /** Of [ieees], the gates' devices picked as their gate (C8). */
-        val gates: List<String> = emptyList(),
     )
 
     private fun strings(a: org.json.JSONArray?): List<String> =
@@ -156,17 +159,15 @@ object ShortcutPrefs {
     fun groupWidget(ctx: Context, id: Int): GroupEntry? = json(ctx, "shortcut.widget.$id")
         ?.takeIf { it.optString("kind") == "group" }?.let {
             GroupEntry(it.optString("connectionId"), "", "", it.optString("name"),
-                strings(it.optJSONArray("ieees")), strings(it.optJSONArray("scenes")),
-                gates = strings(it.optJSONArray("gates")))
+                strings(it.optJSONArray("ieees")), strings(it.optJSONArray("scenes")))
         }
 
     fun setGroupWidget(ctx: Context, id: Int, g: GroupEntry) {
         val o = JSONObject().put("kind", "group")
             .put("connectionId", g.connectionId).put("name", g.name)
             .put("ieees", org.json.JSONArray(g.ieees)).put("scenes", org.json.JSONArray(g.scenes))
-        // A gate's device in the group is picked as its gate.
-        val gates = g.ieees.filter { gate(ctx, g.connectionId, it) == GATE_PRESS }
-        if (gates.isNotEmpty()) o.put("gates", org.json.JSONArray(gates))
+        // A row is never picked as a gate: a section's devices are not
+        // a pick of its gate (C8).
         prefs(ctx).edit().putString("flutter.shortcut.widget.$id", o.toString()).apply()
     }
 

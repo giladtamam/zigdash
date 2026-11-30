@@ -26,6 +26,37 @@ object ShortcutOutcomes {
      *  what it shows, and the first press's result follows. */
     data object Keep : GateShow
 
+    /** shortcut.gate.<home>.<ieee> for a gate only the app can press; any
+     *  other value is the gate's own switch key (state, state_<endpoint>,
+     *  trigger). */
+    const val APP_ONLY = "app"
+
+    /** Whether a shortcut picked for a device whose gate key is [gate] is
+     *  picked as its gate (a widget or a tile, never Device Controls or a
+     *  group widget's row). */
+    fun pickedAsGate(gate: String?): Boolean = gate != null && gate != APP_ONLY
+
+    /**
+     * Whether a gate device's Device Control (its "on": the device's first
+     * switch, [firstSwitch], or the trigger of a device with none) presses
+     * the gate whose key is [gate]. A control is never picked as a gate: a
+     * garden light on l1 of a relay whose gate is on l2 never opens it.
+     */
+    fun controlPresses(gate: String, firstSwitch: String?): Boolean = when {
+        gate == APP_ONLY -> false
+        firstSwitch == null -> gate == "trigger"
+        // A whole-device gate: every state key is the gate.
+        gate == "state" -> firstSwitch == "state" || firstSwitch.startsWith("state_")
+        else -> firstSwitch == gate
+    }
+
+    /** A locked Quick Settings tap waits this long for the unlock; a gate
+     *  unlocked later is not pressed ("Press again"). */
+    const val UNLOCK_WAIT_MS = 30_000L
+
+    fun unlockedInTime(tapAt: Long, unlockedAt: Long): Boolean =
+        unlockedAt - tapAt <= UNLOCK_WAIT_MS
+
     /** [outcome]'s gate word, or null when it isn't a gate outcome. */
     fun gateOutcomeWord(outcome: String): GateShow? = when (outcome) {
         "gate_pressed" -> Word("gatePressed", "Pressed", ok = true)

@@ -86,7 +86,9 @@ class WidgetActionService : Service() {
             android.util.Log.i("ZigDashShortcuts", "widget $id $action: $json")
             val show = showFor(json)
             if (show == null) {
-                // A press already on its way: its own result shows.
+                // A press already on its way: its own result shows; this
+                // tap's "working…" goes.
+                DeviceWidget.render(this, mgr, id)
                 running--
                 finishSoon(0)
             } else {
@@ -161,7 +163,9 @@ class WidgetActionService : Service() {
             val show = showFor(json)
             running--
             if (show == null) {
-                // A press already on its way: its own result shows.
+                // A press already on its way: its own result shows; this
+                // tap's "working…" goes.
+                GroupWidget.render(this, mgr, id)
                 finishSoon(0)
             } else {
                 val (line, fine) = show
@@ -175,8 +179,9 @@ class WidgetActionService : Service() {
         if (action == ACTION_SCENE) {
             ShortcutEngine.scene(this, g.connectionId, about, done)
         } else {
+            // A row is never picked as a gate (C8).
             ShortcutEngine.toggle(this, g.connectionId, about, done, tapAt = tapAt,
-                pickedAsGate = about in g.gates, from = "widget")
+                from = "widget")
         }
     }
 
