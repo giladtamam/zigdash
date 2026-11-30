@@ -39,6 +39,42 @@ Future<HomeGates> readHomeGates(
   return HomeGates.decode(prefs.getString(homeGatesKey(connectionId)));
 }
 
+/// The Engine's last word on gate presses for one Home (§4): `{"gates":
+/// bool, "at": ms}`, kept by the app so the headless shortcut engine, which
+/// never hears the Engine's report, knows whether to press (C8).
+String gateEngineKey(String connectionId) => 'gate.engine.$connectionId';
+
+/// Keeps [supportsGates] for the Home, written only when it changes.
+Future<void> saveGateEngine(
+  SharedPreferences prefs,
+  String connectionId,
+  bool supportsGates, {
+  DateTime? now,
+}) async {
+  if (_gateEngine(prefs, connectionId) == supportsGates) return;
+  await prefs.setString(
+    gateEngineKey(connectionId),
+    jsonEncode({
+      'gates': supportsGates,
+      'at': (now ?? DateTime.now()).millisecondsSinceEpoch,
+    }),
+  );
+}
+
+/// Whether the Home's Engine last said it presses gates; false when this
+/// phone never heard it (presses stay off).
+bool gateEngineSupports(SharedPreferences prefs, String connectionId) =>
+    _gateEngine(prefs, connectionId) ?? false;
+
+bool? _gateEngine(SharedPreferences prefs, String connectionId) {
+  try {
+    final j = jsonDecode(prefs.getString(gateEngineKey(connectionId)) ?? '');
+    return j is Map && j['gates'] is bool ? j['gates'] as bool : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Gates whose setup was left while the hub still stores an OPEN input the
 /// latest check didn't confirm (GateSetupResult.leftOpenUnconfirmed), each
 /// with the `rev` of the gate copy it was left at: every press on this

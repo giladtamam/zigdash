@@ -2,8 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/engine/engine_providers.dart';
 import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/features/gates/gate_store.dart';
 
-EngineView _running(int rules) => EngineView(
+EngineView _running(int rules, {int gates = 0}) => EngineView(
       phase: HubEnginePhase.running,
       report: EngineReport(
         version: '3.4.1',
@@ -12,6 +13,7 @@ EngineView _running(int rules) => EngineView(
         rulesUnknown: const [],
         stoppedSelf: false,
         at: DateTime(2026, 11, 5),
+        gates: gates,
       ),
     );
 
@@ -51,5 +53,29 @@ void main() {
     await pumpEventQueue();
     expect(engineKnownInstalled(prefs, 'a'), isFalse);
     expect(engineKnownRules(prefs, 'a'), 0);
+  });
+
+  group("the Engine's gate verdict for the headless engine (C8)", () {
+    test('never heard: presses off', () {
+      expect(gateEngineSupports(prefs, 'a'), isFalse);
+    });
+
+    test('kept per Home from the report, and off once the Engine is gone',
+        () async {
+      rememberEngine(prefs, 'a', _running(0, gates: 1));
+      rememberEngine(prefs, 'b', _running(0));
+      await pumpEventQueue();
+      expect(gateEngineSupports(prefs, 'a'), isTrue);
+      expect(gateEngineSupports(prefs, 'b'), isFalse);
+      final kept = prefs.getString(gateEngineKey('a'));
+      // Still checking: the last verdict stays, unwritten.
+      rememberEngine(prefs, 'a', const EngineView(phase: HubEnginePhase.checking));
+      rememberEngine(prefs, 'a', _running(4, gates: 1));
+      await pumpEventQueue();
+      expect(prefs.getString(gateEngineKey('a')), kept);
+      rememberEngine(prefs, 'a', const EngineView(phase: HubEnginePhase.notInstalled));
+      await pumpEventQueue();
+      expect(gateEngineSupports(prefs, 'a'), isFalse);
+    });
   });
 }

@@ -10,6 +10,7 @@ GateEntry _entry({
   bool removed = false,
   String? endpoint,
   String kind = 'relay',
+  bool sensor = true,
 }) => GateEntry.parse(
   '0x1',
   jsonEncode(
@@ -22,6 +23,12 @@ GateEntry _entry({
             'input': input,
             'kind': kind,
             'endpoint': ?endpoint,
+            if (sensor)
+              'sensor': {
+                'ieee': '0x2',
+                'property': 'contact',
+                'closedValue': true,
+              },
           },
   ),
 )!;
@@ -33,13 +40,17 @@ GateShortcutVerdict _v(
   bool suspect = false,
   bool topic = false,
   String? toggleKey = 'state',
+  bool picked = false,
+  bool openUnconfirmed = false,
 }) => gateShortcutVerdict(
   command,
   entry,
   toggleKey: toggleKey,
+  pickedAsGate: picked,
   suspect: suspect,
   topicTargetsGate: topic,
   engineSupportsGates: engine,
+  openUnconfirmed: openUnconfirmed,
 );
 
 void main() {
@@ -130,6 +141,51 @@ void main() {
         _v(null, entry, toggleKey: 'state_l1'),
         GateShortcutVerdict.refuse,
       );
+    });
+
+    test('picked as the gate: a plain toggle presses the gate\'s own gang', () {
+      expect(
+        _v(null, entry, toggleKey: 'state_l1', picked: true),
+        GateShortcutVerdict.pressExpectClosed,
+      );
+      // Picked as the gate never lets a command reach another gang.
+      expect(
+        _v({'state_l1': 'ON'}, entry, picked: true),
+        GateShortcutVerdict.refuse,
+      );
+    });
+
+    test('picked as the gate after it was unmarked: a plain switch', () {
+      expect(
+        _v(
+          null,
+          _entry(endpoint: 'l2', removed: true),
+          toggleKey: 'state_l1',
+          picked: true,
+        ),
+        GateShortcutVerdict.plainSwitch,
+      );
+    });
+  });
+
+  group('a gate with no door sensor (C8)', () {
+    test('step-by-step: a shortcut never presses it', () {
+      final entry = _entry(sensor: false);
+      expect(_v(null, entry), GateShortcutVerdict.refuse);
+      expect(_v({'state': 'ON'}, entry), GateShortcutVerdict.refuse);
+      expect(_v(null, entry, picked: true), GateShortcutVerdict.refuse);
+      expect(gateAppOnly(entry.gate!), isTrue);
+    });
+
+    test('an OPEN input presses, unless this phone treats it as step', () {
+      final entry = _entry(input: 'open', sensor: false);
+      expect(_v(null, entry), GateShortcutVerdict.pressExpectClosed);
+      expect(
+        _v(null, entry, openUnconfirmed: true),
+        GateShortcutVerdict.refuse,
+      );
+      expect(gateAppOnly(entry.gate!), isFalse);
+      expect(gateAppOnly(entry.gate!, openUnconfirmed: true), isTrue);
     });
   });
 

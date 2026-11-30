@@ -13,6 +13,7 @@ import '../mqtt/endpoint.dart';
 import '../mqtt/mqtt_manager.dart';
 import '../mqtt/mqtt_status.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
+import '../features/gates/gate_store.dart' show saveGateEngine;
 import 'engine_installer.dart';
 import 'engine_status.dart';
 
@@ -223,7 +224,8 @@ bool engineKnownInstalled(SharedPreferences prefs, String connectionId) =>
 
 /// Keeps what the dashboard needs before any broker answers: whether this
 /// phone has seen the Engine on the Home's hub, and (3.4.1) how many
-/// Automations it last reported, for `app_started`.
+/// Automations it last reported, for `app_started`; and (C8) whether it
+/// presses gates, for the headless shortcut engine.
 void rememberEngine(SharedPreferences prefs, String connectionId, EngineView v) {
   if (v.installed) {
     unawaited(prefs.setBool(_installedKey(connectionId), true));
@@ -231,9 +233,16 @@ void rememberEngine(SharedPreferences prefs, String connectionId, EngineView v) 
     if (rules != null && prefs.getInt(_rulesKey(connectionId)) != rules) {
       unawaited(prefs.setInt(_rulesKey(connectionId), rules));
     }
+    final report = v.report;
+    if (report != null) {
+      unawaited(saveGateEngine(prefs, connectionId, report.supportsGates));
+    }
   } else if (v.phase == HubEnginePhase.notInstalled || v.phase == HubEnginePhase.needsConsent) {
     unawaited(prefs.remove(_installedKey(connectionId)));
     unawaited(prefs.remove(_rulesKey(connectionId)));
+    unawaited(saveGateEngine(prefs, connectionId, false));
+  } else if (v.phase == HubEnginePhase.tooOld) {
+    unawaited(saveGateEngine(prefs, connectionId, false));
   }
 }
 

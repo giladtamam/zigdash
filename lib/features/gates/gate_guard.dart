@@ -245,22 +245,30 @@ class HomeGateGuard {
   }
 
   /// What a surface may do with [command] on device [ieee] (null command: a
-  /// plain toggle of [toggleKey]). Until the Engine answers that it
+  /// plain toggle of [toggleKey], or of the gate's own switch when the
+  /// shortcut was [pickedAsGate]). Until the Engine answers that it
   /// supports gate presses (C7), a gate is never pressed from here.
+  /// [openUnconfirmed] is this phone's gatesOpenUnconfirmed.
   Future<GateShortcutVerdict> verdict({
     required String ieee,
     required Map<String, Object?>? command,
     required String? toggleKey,
+    bool pickedAsGate = false,
     bool engineSupportsGates = false,
+    Map<String, int> openUnconfirmed = const {},
   }) async {
     final gates = await this.gates();
+    final entry = gates[ieee];
     return gateShortcutVerdict(
       command,
-      gates[ieee],
+      entry,
       toggleKey: toggleKey,
+      pickedAsGate: pickedAsGate,
       suspect: gates.suspect,
       topicTargetsGate: false,
       engineSupportsGates: engineSupportsGates,
+      openUnconfirmed:
+          entry != null && gateOpenUnconfirmed(openUnconfirmed, entry),
     );
   }
 

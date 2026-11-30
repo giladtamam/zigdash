@@ -177,7 +177,7 @@ void main() {
       });
     });
 
-    test('more than 3 s after the tap: Not responding', () {
+    test('more than 3 s after the tap: too late, nothing sent (C8)', () {
       fakeAsync((async) {
         final r = _rig(async);
         r.hub.noAck.add(GateTopics.result(_ieee));
@@ -186,8 +186,35 @@ void main() {
         async.elapse(const Duration(milliseconds: 2999));
         expect(got, isNull);
         async.elapse(const Duration(milliseconds: 1));
-        expect(got, GatePressResult.noAnswer);
+        expect(got, GatePressResult.late);
         expect(r.hub.published, isEmpty);
+        expect(r.hub.pings, hasLength(1), reason: 'no hub clock re-ask');
+      });
+    });
+
+    test('a tighter deadline: sent within it, or late with nothing sent', () {
+      fakeAsync((async) {
+        final r = _rig(async);
+        _answer(r.hub, {'ok': true});
+        r.hub.ackDelay = const Duration(milliseconds: 600);
+        GatePressResult? got;
+        r.client
+            .press(
+              _gate,
+              hold: false,
+              deadline: const Duration(milliseconds: 500),
+            )
+            .then((v) => got = v);
+        async.elapse(const Duration(milliseconds: 500));
+        expect(got, GatePressResult.late);
+        expect(_presses(r.hub), isEmpty);
+        // A deadline already over: refused at once.
+        r.client
+            .press(_gate, hold: false, deadline: Duration.zero)
+            .then((v) => got = v);
+        async.elapse(Duration.zero);
+        expect(got, GatePressResult.late);
+        expect(_presses(r.hub), isEmpty);
       });
     });
   });
