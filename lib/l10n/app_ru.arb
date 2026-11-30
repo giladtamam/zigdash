@@ -1962,6 +1962,8 @@
   "gateSetupStartAgain": "Начать заново",
   "gateSetupStillOpen": "Всё ещё сохранено как вход ОТКРЫТЬ: попробуйте снова",
   "shortcutGateOpenApp": "Откройте ZigDash, чтобы нажать",
+  "shortcutGateJustPressed": "Только что нажато",
+  "shortcutAppOnly": "Только в приложении",
   "scenesGatesSkipped": "Ворота не входят в сцены",
   "controlGateRefused": "Ворота открываются только с их плитки ворот",
   "controlNotSent": "Изменение не отправлено, попробуйте ещё раз",

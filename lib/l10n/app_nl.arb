@@ -1967,6 +1967,8 @@
   "gateSetupStartAgain": "Opnieuw beginnen",
   "gateSetupStillOpen": "Nog opgeslagen als OPEN-ingang: probeer opnieuw",
   "shortcutGateOpenApp": "Open ZigDash om te drukken",
+  "shortcutGateJustPressed": "Net gedrukt",
+  "shortcutAppOnly": "Alleen in de app",
   "scenesGatesSkipped": "Poorten blijven buiten scènes",
   "controlGateRefused": "Poorten open je via hun poorttegel",
   "controlNotSent": "Wijziging niet verzonden, probeer het opnieuw",

@@ -6588,6 +6588,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get shortcutGateOpenApp => 'Apri ZigDash per premere';
 
   @override
+  String get shortcutGateJustPressed => 'Premuto ora';
+
+  @override
+  String get shortcutAppOnly => 'Solo nell\'app';
+
+  @override
   String get scenesGatesSkipped => 'I cancelli sono esclusi dalle scene';
 
   @override

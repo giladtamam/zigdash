@@ -6577,6 +6577,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get shortcutGateOpenApp => 'Otwórz ZigDash, aby nacisnąć';
 
   @override
+  String get shortcutGateJustPressed => 'Właśnie naciśnięto';
+
+  @override
+  String get shortcutAppOnly => 'Tylko w aplikacji';
+
+  @override
   String get scenesGatesSkipped => 'Bramy są pomijane w scenach';
 
   @override

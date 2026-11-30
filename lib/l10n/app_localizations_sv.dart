@@ -6563,6 +6563,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get shortcutGateOpenApp => 'Öppna ZigDash för att trycka';
 
   @override
+  String get shortcutGateJustPressed => 'Nyss tryckt';
+
+  @override
+  String get shortcutAppOnly => 'Bara i appen';
+
+  @override
   String get scenesGatesSkipped => 'Grindar ingår inte i scener';
 
   @override

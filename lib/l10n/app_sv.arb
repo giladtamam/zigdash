@@ -1967,6 +1967,8 @@
   "gateSetupStartAgain": "Börja om",
   "gateSetupStillOpen": "Fortfarande sparad som ÖPPNA-ingång: försök igen",
   "shortcutGateOpenApp": "Öppna ZigDash för att trycka",
+  "shortcutGateJustPressed": "Nyss tryckt",
+  "shortcutAppOnly": "Bara i appen",
   "scenesGatesSkipped": "Grindar ingår inte i scener",
   "controlGateRefused": "Grindar öppnas från sin grindruta",
   "controlNotSent": "Ändringen skickades inte, försök igen",

@@ -989,6 +989,36 @@ class ShortcutUsed extends AnalyticsEvent {
   Map<String, String> get props => {'kind': kind.wire};
 }
 
+/// A gate pressed from a Quick Settings tile, a widget, Device Controls or
+/// an NFC tag (docs/design/gate-press.md §6, C8), noted by the headless
+/// engine and sent when the app next starts: the surface, whether it had
+/// to connect first, the time from the tap to the hub's answer, and what
+/// the hub said. Never the gate or the Home.
+class GatePress extends AnalyticsEvent {
+  const GatePress({
+    required this.from,
+    required this.cold,
+    required this.ms,
+    required this.result,
+  });
+
+  final String from;
+  final bool cold;
+  final int ms;
+  final String result;
+
+  @override
+  String get name => 'gate_press';
+
+  @override
+  Map<String, String> get props => {
+    'from': from,
+    'cold': '$cold',
+    'ms': '$ms',
+    'result': result,
+  };
+}
+
 /// A step of setting alerts up (docs/design/alerts-2.3.md §4).
 enum AlertsSetupStep {
   flowInstalled('flow_installed'),

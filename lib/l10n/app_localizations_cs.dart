@@ -6560,6 +6560,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get shortcutGateOpenApp => 'Otevřete ZigDash a stiskněte';
 
   @override
+  String get shortcutGateJustPressed => 'Právě stisknuto';
+
+  @override
+  String get shortcutAppOnly => 'Jen v aplikaci';
+
+  @override
   String get scenesGatesSkipped => 'Brány se do scén nezahrnují';
 
   @override

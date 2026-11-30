@@ -1967,6 +1967,8 @@
   "gateSetupStartAgain": "Neu beginnen",
   "gateSetupStillOpen": "Noch als AUF-Eingang gespeichert: erneut versuchen",
   "shortcutGateOpenApp": "ZigDash öffnen zum Drücken",
+  "shortcutGateJustPressed": "Gerade gedrückt",
+  "shortcutAppOnly": "Nur in der App",
   "scenesGatesSkipped": "Tore sind von Szenen ausgenommen",
   "controlGateRefused": "Tore öffnest du über ihre Tor-Kachel",
   "controlNotSent": "Änderung nicht gesendet, versuch es noch einmal",

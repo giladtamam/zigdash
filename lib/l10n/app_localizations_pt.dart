@@ -6582,6 +6582,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get shortcutGateOpenApp => 'Abra o ZigDash para premir';
 
   @override
+  String get shortcutGateJustPressed => 'Premido agora mesmo';
+
+  @override
+  String get shortcutAppOnly => 'Só na app';
+
+  @override
   String get scenesGatesSkipped => 'Os portões ficam fora das cenas';
 
   @override

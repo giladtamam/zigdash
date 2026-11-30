@@ -6583,6 +6583,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get shortcutGateOpenApp => 'Open ZigDash om te drukken';
 
   @override
+  String get shortcutGateJustPressed => 'Net gedrukt';
+
+  @override
+  String get shortcutAppOnly => 'Alleen in de app';
+
+  @override
   String get scenesGatesSkipped => 'Poorten blijven buiten scènes';
 
   @override

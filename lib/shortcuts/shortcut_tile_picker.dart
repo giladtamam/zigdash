@@ -10,6 +10,9 @@ import '../data/database/database.dart';
 import '../data/database/tables/panels.dart';
 import '../data/repositories/connection_repo.dart';
 import '../features/panels/models/panel_config.dart';
+import '../features/settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
+import 'add_tile_button.dart' show AppOnlyChip, shortcutAppOnly;
 import 'shortcut_service.dart';
 
 /// A device that a shortcut can switch: a device tile whose class has an
@@ -49,6 +52,7 @@ class ShortcutTilePicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final candidates = ref.watch(shortcutCandidatesProvider);
+    final prefs = ref.watch(sharedPreferencesProvider);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.shortcutPickTitle(slot))),
       body: candidates.when(
@@ -65,6 +69,11 @@ class ShortcutTilePicker extends ConsumerWidget {
                     ListTile(
                       title: Text(c.name),
                       subtitle: Text(c.home),
+                      // A gate no shortcut can press (C8).
+                      enabled: !shortcutAppOnly(prefs, c.connectionId, c.ieee),
+                      trailing: shortcutAppOnly(prefs, c.connectionId, c.ieee)
+                          ? const AppOnlyChip()
+                          : null,
                       onTap: () async {
                         final messenger = ScaffoldMessenger.of(context);
                         await ref.read(shortcutServiceProvider).assignTile(slot,

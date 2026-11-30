@@ -1928,6 +1928,8 @@
   "gateSetupStartAgain": "Começar de novo",
   "gateSetupStillOpen": "Ainda guardado como entrada ABRIR: tente de novo",
   "shortcutGateOpenApp": "Abra o ZigDash para premir",
+  "shortcutGateJustPressed": "Premido agora mesmo",
+  "shortcutAppOnly": "Só na app",
   "scenesGatesSkipped": "Os portões ficam fora das cenas",
   "controlGateRefused": "Os portões abrem pelo seu bloco de portão",
   "controlNotSent": "Alteração não enviada, tente de novo",

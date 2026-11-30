@@ -33,8 +33,8 @@ import '../features/scenes/all_shutters.dart';
 import '../features/panels/widgets/device_tile_panel.dart'
     show decodeDeviceState;
 import '../features/gates/gate_guard.dart';
-import '../features/gates/gate_shortcuts.dart';
 import 'shortcut_commander.dart';
+import 'shortcut_gates.dart';
 import '../mqtt/dropped_connection.dart';
 import 'shortcut_store.dart';
 
@@ -62,6 +62,9 @@ void shortcutEngine() {
           await engine.toggle(
             args['connectionId'] as String,
             args['ieee'] as String,
+            pickedAsGate: args['pickedAsGate'] == true,
+            sinceTapMs: args['sinceTapMs'] as int?,
+            from: args['from'] as String? ?? '',
           ),
         );
       case 'cover':
@@ -86,6 +89,8 @@ void shortcutEngine() {
             args['connectionId'] as String,
             args['ieee'] as String,
             on: args['on'] as bool,
+            pickedAsGate: args['pickedAsGate'] == true,
+            sinceTapMs: args['sinceTapMs'] as int?,
           ),
         );
       case 'level':
@@ -188,21 +193,23 @@ class ShortcutEngine {
   /// relay login change in the app.
   final _managers = <String, ({String key, MqttManager mgr})>{};
 
-  /// Per home, its gates, following the manager they were opened on.
-  final _guards = <String, ({MqttManager mgr, Future<HomeGateGuard> guard})>{};
+  /// Per home, its gates and gate presses, following the manager they were
+  /// opened on.
+  final _gates = <String, ShortcutGates>{};
 
-  Future<HomeGateGuard> _guard(String connectionId, MqttManager mgr) async {
-    final cached = _guards[connectionId];
-    if (cached != null && identical(cached.mgr, mgr)) return cached.guard;
-    if (cached != null) unawaited(cached.guard.then((g) => g.dispose()));
-    final guard = HomeGateGuard.open(
+  Future<ShortcutGates> _gatesOf(String connectionId, MqttManager mgr) async {
+    final cached = _gates[connectionId];
+    if (cached != null && identical(cached.mgr, mgr)) return cached;
+    if (cached != null) unawaited(cached.dispose());
+    return _gates[connectionId] = ShortcutGates.open(
       prefs: await _prefs,
       connectionId: connectionId,
       mgr: mgr,
     );
-    _guards[connectionId] = (mgr: mgr, guard: guard);
-    return guard;
   }
+
+  Future<HomeGateGuard> _guard(String connectionId, MqttManager mgr) async =>
+      (await _gatesOf(connectionId, mgr)).guard;
 
   /// Per home, the setup in progress: two quick taps wait for one setup
   /// instead of each creating a manager.
@@ -260,10 +267,18 @@ class ShortcutEngine {
     );
   }
 
+  /// Switches device [ieee] (a plain toggle, or [command]). A gate is never
+  /// switched: only a hub-checked press opens it (gate-press.md §3.5,
+  /// ShortcutGates). [pickedAsGate]: the shortcut was picked as the
+  /// device's gate. [sinceTapMs]: the time since the tap when the call
+  /// left the native side; [from] the surface, for the gate_press event.
   Future<Map<String, Object?>> toggle(
     String connectionId,
     String ieee, {
     Map<String, Object?>? command,
+    bool pickedAsGate = false,
+    int? sinceTapMs,
+    String from = '',
   }) async {
     final sw = Stopwatch()..start();
     final device = await _device(connectionId, ieee);
@@ -271,25 +286,22 @@ class ShortcutEngine {
     final mgr = await _manager(connectionId);
     final tManager = sw.elapsedMilliseconds;
     if (device == null || mgr == null) return {'outcome': 'removed'};
-    // A gate is never switched from a surface: only a hub-checked press
-    // opens it, and that comes with the Engine's gate presses (§3.5). The
-    // broker is reached first, so the verdict rests on the hub's list, not
-    // only on this phone's cache.
-    if (!await (await _commander()).reach(mgr)) {
-      return {'outcome': ShortcutOutcome.unreachable.name};
-    }
-    final verdict = await (await _guard(connectionId, mgr)).verdict(
+    // The broker is reached inside, while the gate list and the press
+    // answers subscribe, so the verdict rests on the hub's list, not only
+    // on this phone's cache.
+    final gate = await (await _gatesOf(connectionId, mgr)).toggle(
       ieee: ieee,
       command: command,
       toggleKey: device.profile.switches.firstOrNull?.property,
+      pickedAsGate: pickedAsGate,
+      reach: () async => (await _commander()).reach(mgr),
+      from: from,
+      cold: !mgr.isConnected,
+      sinceTap: sinceTapMs == null
+          ? null
+          : () => Duration(milliseconds: sinceTapMs) + sw.elapsed,
     );
-    if (verdict != GateShortcutVerdict.plainSwitch) {
-      return {
-        'outcome': verdict == GateShortcutVerdict.refuse
-            ? 'gate_refused'
-            : 'gate_off',
-      };
-    }
+    if (gate != null) return gate;
     final prefs = await _prefs;
     final key = shortcutStateKey(connectionId, ieee);
     final last = _decode(prefs.getString(key));
@@ -338,13 +350,25 @@ class ShortcutEngine {
   }
 
   /// Device Controls: switch [ieee] [on] or off, or set its [level]
-  /// (a shutter's position, a light's brightness).
+  /// (a shutter's position, a light's brightness). A gate's control
+  /// ([pickedAsGate]) has only "on": the press of the gate's own switch.
   Future<Map<String, Object?>> control(
     String connectionId,
     String ieee, {
     bool? on,
     int? level,
+    bool pickedAsGate = false,
+    int? sinceTapMs,
   }) async {
+    if (pickedAsGate && on == true) {
+      return toggle(
+        connectionId,
+        ieee,
+        pickedAsGate: true,
+        sinceTapMs: sinceTapMs,
+        from: 'controls',
+      );
+    }
     final device = await _device(connectionId, ieee);
     if (device == null) return {'outcome': 'removed'};
     final command = on != null

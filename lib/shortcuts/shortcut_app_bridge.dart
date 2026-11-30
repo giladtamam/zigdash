@@ -81,10 +81,14 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
           .then((_) => service.resyncTiles())
           .then((_) => refreshShortcutTiles()));
       unawaited(service.resyncControls());
+      unawaited(service.resyncGates());
       unawaited(service.resyncScenes());
       unawaited(service.resyncGroups());
       // Uses noted by tiles and Device Controls while the app was closed.
       unawaited(reportShortcutUsage(
+          ref.read(sharedPreferencesProvider), ref.read(analyticsProvider)));
+      // Gate presses from tiles, widgets and tags (gate-press.md §6).
+      unawaited(reportGatePresses(
           ref.read(sharedPreferencesProvider), ref.read(analyticsProvider)));
       // Device Controls and tiles show what's on the dashboards: follow
       // changes.

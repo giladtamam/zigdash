@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/analytics/analytics.dart';
+import 'shortcut_gates.dart' show gatePressEventKeys;
 
 // Shortcuts are used outside the app, where there is no analytics client.
 // The native side notes each use in shared preferences (ShortcutPrefs.kt,
@@ -68,5 +71,27 @@ Future<void> reportShortcutUsage(
       prefs.getString(_controlsAddedReported) == null) {
     analytics.track(const ShortcutAdded(ShortcutEventKind.control));
     await prefs.setString(_controlsAddedReported, '1');
+  }
+}
+
+/// Sends the gate presses the headless engine kept (`gate.press.<ts>`,
+/// ShortcutGates) as `gate_press` events, and removes only those it sent.
+Future<void> reportGatePresses(
+    SharedPreferences prefs, Analytics analytics) async {
+  await prefs.reload(); // the headless engine wrote behind the plugin's cache
+  for (final key in gatePressEventKeys(prefs)) {
+    final raw = prefs.getString(key);
+    await prefs.remove(key);
+    try {
+      final j = jsonDecode(raw ?? '') as Map;
+      analytics.track(GatePress(
+        from: j['from'] as String? ?? '',
+        cold: j['cold'] == true,
+        ms: (j['ms'] as num?)?.round() ?? 0,
+        result: j['result'] as String? ?? '',
+      ));
+    } catch (_) {
+      // Unreadable: dropped.
+    }
   }
 }

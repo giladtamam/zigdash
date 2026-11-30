@@ -11400,6 +11400,18 @@ abstract class AppLocalizations {
   /// **'Open ZigDash to press'**
   String get shortcutGateOpenApp;
 
+  /// Widget, Quick Settings tile, Device Controls or NFC line: the hub refused a press because the gate was pressed moments ago (by another phone or an automation).
+  ///
+  /// In en, this message translates to:
+  /// **'Just pressed'**
+  String get shortcutGateJustPressed;
+
+  /// Chip in the shortcut pickers (Quick Settings tile, widget, NFC tag) on a gate that only the app can press: step-by-step with no door sensor.
+  ///
+  /// In en, this message translates to:
+  /// **'App only'**
+  String get shortcutAppOnly;
+
   /// No description provided for @scenesGatesSkipped.
   ///
   /// In en, this message translates to:

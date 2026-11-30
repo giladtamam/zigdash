@@ -2037,6 +2037,8 @@
   "gateSetupStartAgain": "התחלה מחדש",
   "gateSetupStillOpen": "עדיין שמור ככניסת פתיחה: נסו שוב",
   "shortcutGateOpenApp": "פתחו את ZigDash כדי ללחוץ",
+  "shortcutGateJustPressed": "נלחץ הרגע",
+  "shortcutAppOnly": "רק באפליקציה",
   "scenesGatesSkipped": "שערים לא נכללים בסצנות",
   "controlGateRefused": "שערים נפתחים רק מאריח השער",
   "controlNotSent": "השינוי לא נשלח, נסו שוב",
