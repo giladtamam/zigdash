@@ -14,7 +14,11 @@ List<Map<String, Object?>> _pings(FakeHub hub) => hub.pings;
 
 void main() {
   FakeHub hubIn(FakeAsync async, {DateTime Function()? now}) {
-    final hub = FakeHub(elapsed: () => async.elapsed, now: now);
+    // The phone's clock runs with the stopwatch unless a test moves it.
+    final hub = FakeHub(
+      elapsed: () => async.elapsed,
+      now: now ?? () => DateTime(2026, 11, 30, 12).add(async.elapsed),
+    );
     addTearDown(hub.dispose);
     return hub;
   }
@@ -95,22 +99,74 @@ void main() {
     });
   });
 
-  test(
-    'hub time follows the stopwatch: a phone clock jump changes nothing',
-    () {
-      fakeAsync((async) {
-        var phone = DateTime(2026, 11, 30, 12);
-        final hub = hubIn(async, now: () => phone)
-          ..answerPings(_hubClockOf(async));
-        hub.setGates({'0x1'}, from: 'p');
-        async.elapse(Duration.zero);
-        final before = hub.hubClock.hubNow()!;
-        phone = phone.add(const Duration(hours: 5));
-        async.elapse(const Duration(seconds: 2));
-        expect(hub.hubClock.hubNow(), before + 2000);
-      });
-    },
-  );
+  test('the phone clock moving apart from the stopwatch (asleep, or set) '
+      'drops the offset; a press waits for the new pong', () {
+    fakeAsync((async) {
+      var phone = DateTime(2026, 11, 30, 12);
+      var slept = Duration.zero;
+      final hub = hubIn(async, now: () => phone.add(async.elapsed + slept))
+        // The hub's clock runs with real time, sleep included.
+        ..answerPings(() => _hub0 + (async.elapsed + slept).inMilliseconds);
+      hub.setGates({'0x1'}, from: 'p');
+      async.elapse(Duration.zero);
+      expect(hub.hubClock.hubNow(), _hub0);
+      // A little jitter is fine.
+      slept = const Duration(milliseconds: 900);
+      expect(hub.hubClock.hubNow(), _hub0);
+      // The screen was off for a minute: Android's stopwatch stood still.
+      slept = const Duration(seconds: 60);
+      final pings = hub.pings.length;
+      int? got;
+      hub.hubClock.hubTime(from: 'p').then((t) => got = t);
+      async.elapse(Duration.zero);
+      expect(got, isNull, reason: 'never the old offset');
+      async.elapse(const Duration(milliseconds: 1100));
+      expect(hub.pings, hasLength(pings + 1));
+      expect(got, _hub0 + 60000 + 1100);
+      // The phone's clock set by an hour: asked again too, never wrong.
+      phone = phone.add(const Duration(hours: 1));
+      expect(hub.hubClock.hubNow(), isNull);
+    });
+  });
+
+  test('a round with no answer backs off for 10 min (relay commands '
+      'would start one each)', () {
+    fakeAsync((async) {
+      final hub = hubIn(async)..answerPings(_hubClockOf(async));
+      hub.setGates({'0x1'}, from: 'p');
+      async.elapse(Duration.zero);
+      expect(hub.pings, hasLength(1));
+      // The Engine stops answering.
+      hub.answerPings(_hubClockOf(async), roundTrip: const Duration(days: 1));
+      async.elapse(const Duration(minutes: 10, seconds: 1));
+      expect(hub.hubClock.sealTime(), isNotNull);
+      async.elapse(const Duration(seconds: 5));
+      expect(hub.pings, hasLength(4), reason: 'one round of three');
+      for (var i = 0; i < 50; i++) {
+        hub.hubClock.sealTime();
+        async.elapse(const Duration(seconds: 10));
+      }
+      expect(hub.pings, hasLength(4), reason: 'backed off');
+      async.elapse(const Duration(minutes: 2));
+      hub.hubClock.sealTime();
+      async.elapse(Duration.zero);
+      expect(hub.pings, hasLength(5));
+    });
+  });
+
+  test('late: the offset is dropped and asked again', () {
+    fakeAsync((async) {
+      final hub = hubIn(async)..answerPings(_hubClockOf(async));
+      hub.setGates({'0x1'}, from: 'p');
+      async.elapse(const Duration(seconds: 2));
+      expect(hub.hubClock.hubNow(), isNotNull);
+      hub.hubClock.late();
+      expect(hub.hubClock.hubNow(), isNull);
+      async.elapse(Duration.zero);
+      expect(hub.pings, hasLength(2));
+      expect(hub.hubClock.hubNow(), _hub0 + 2000);
+    });
+  });
 
   test('pings again when asked (resume, a late answer) and after 10 min', () {
     fakeAsync((async) {
@@ -192,6 +248,26 @@ void main() {
       });
     },
   );
+
+  test('asked by a press on a Home without gates: the pong is let go after '
+      'its round', () {
+    fakeAsync((async) {
+      final hub = hubIn(async)..answerPings(_hubClockOf(async));
+      int? got;
+      hub.hubClock.hubTime(from: 'p').then((t) => got = t);
+      async.elapse(Duration.zero);
+      expect(got, _hub0);
+      expect(hub.open, isNot(contains(hubClockPongTopic)));
+      // An old offset isn't used there: the next press asks again.
+      async.elapse(const Duration(minutes: 11));
+      expect(hub.hubClock.hubNow(), isNull);
+      hub.hubClock.hubTime(from: 'p').then((t) => got = t);
+      async.elapse(Duration.zero);
+      expect(got, _hub0 + 660000);
+      expect(hub.pings, hasLength(2));
+      expect(hub.open, isNot(contains(hubClockPongTopic)));
+    });
+  });
 
   test('a press waits up to 2 s for the hub time, asking on demand', () {
     fakeAsync((async) {

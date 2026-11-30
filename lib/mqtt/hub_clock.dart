@@ -32,6 +32,7 @@ class HubClock {
     this.tries = 3,
     this.maxAge = const Duration(minutes: 10),
     this.subackWait = const Duration(seconds: 2),
+    this.maxDrift = const Duration(seconds: 1),
   }) : _now = now ?? DateTime.now,
        _random = random ?? Random.secure() {
     if (elapsed != null) {
@@ -64,22 +65,32 @@ class HubClock {
   /// How long the pong subscription's SUBACK is awaited before the ping.
   final Duration subackWait;
 
+  /// The stopwatch and the phone's clock may part by this much since the
+  /// pong; more, and the offset is dropped: Android's stopwatch stands
+  /// still while the phone sleeps, so after the screen was off it would
+  /// give an old hub time.
+  final Duration maxDrift;
+
   StreamSubscription<MqttStatus>? _status;
   StreamSubscription<MqttRxMessage>? _pongs;
   String? _from;
   var _gates = false;
   // A press asked for the clock on a Home with no gates (setup's check):
-  // pinged on this connection only.
+  // pinged for that round only.
   var _demand = false;
   bool get _wanted => _gates || _demand;
 
   // The connection the offset and the round belong to; -1: none yet.
   int _gen = -1;
-  // The hub's clock was [_hubAtMid] at [_midAt] on the stopwatch, measured
-  // at [_measuredAt].
+  // The hub's clock was [_hubAtMid] at [_midAt] on the stopwatch; it is
+  // asked again [maxAge] after [_measuredAt] (moved on by a round that got
+  // no answer). The pong came at [_pongMono] on the stopwatch and
+  // [_pongWall] on the phone's clock.
   int? _hubAtMid;
   var _midAt = Duration.zero;
   var _measuredAt = Duration.zero;
+  var _pongMono = Duration.zero;
+  var _pongWall = DateTime(0);
 
   // The round in flight: the pings sent, by id, with when each went.
   var _round = false;
@@ -117,7 +128,18 @@ class HubClock {
     final at = _hubAtMid;
     if (at == null || _mgr.connectionGeneration != _gen) return null;
     final e = _elapsed();
-    if (e - _measuredAt > maxAge) reping();
+    final drift = _now().difference(_pongWall) - (e - _pongMono);
+    if (drift.abs() > maxDrift) {
+      // The phone slept (or its clock was set): ask again; a press waits.
+      _hubAtMid = null;
+      reping();
+      return null;
+    }
+    if (e - _measuredAt > maxAge) {
+      // A Home without gates keeps no clock going: a press asks again.
+      if (!_gates) return null;
+      reping();
+    }
     return at + (e - _midAt).inMilliseconds;
   }
 
@@ -150,10 +172,20 @@ class HubClock {
     return hubNow();
   }
 
-  /// Measures again (back in the foreground, after a `late` answer); the
-  /// current offset stays in use meanwhile.
+  /// Measures again (back in the foreground, an old offset); the current
+  /// offset stays in use meanwhile.
   void reping() {
     if (!_wanted || !_mgr.isConnected || _round || _disposed) return;
+    _start();
+  }
+
+  /// The hub answered a press `late`: this offset is wrong (the hub's clock
+  /// was set after boot, or the phone slept). It is dropped and asked
+  /// again, so the next press waits for the new one.
+  void late() {
+    _hubAtMid = null;
+    if (!_mgr.isConnected || _disposed) return;
+    if (!_gates) _demand = true;
     _start();
   }
 
@@ -244,7 +276,11 @@ class HubClock {
       if (_sent < tries) {
         _ping(token);
       } else {
+        // Given up: the next try waits [maxAge] (else every relay command
+        // would start another round).
+        _measuredAt = _elapsed();
         _cancelRound();
+        _demandDone();
       }
     });
   }
@@ -267,10 +303,20 @@ class HubClock {
     _hubAtMid = hub.round();
     _midAt = sent + (now - sent) ~/ 2;
     _measuredAt = now;
-    _pongAt = _now();
+    _pongMono = now;
+    _pongWall = _pongAt = _now();
     _pongGen = _gen;
     _cancelRound();
+    _demandDone();
     if (!_heard.isClosed) _heard.add(null);
+  }
+
+  /// A round asked for by a press on a Home without gates is over: the
+  /// pong isn't followed any more.
+  void _demandDone() {
+    if (!_demand || _gates) return;
+    _demand = false;
+    _unsubscribe();
   }
 
   /// Ends the round in flight (answered, given up or cut off) and wakes

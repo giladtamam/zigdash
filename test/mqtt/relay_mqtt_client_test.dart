@@ -191,7 +191,7 @@ void main() {
             relay: _home,
           ),
           password: '',
-          now: () => phone,
+          now: () => phone.add(async.elapsed),
           elapsed: () => async.elapsed,
           clientFactory: (config, id, {host}) => host == relayCandidateHost
               ? RelayMqttClient(_home, id, transport: (_, _) => transport)
@@ -207,7 +207,7 @@ void main() {
         final ping = transport.opened.last;
         expect(ping['topic'], hubClockPingTopic);
         expect(ping['dir'], 'c');
-        expect(ping['at'], phone.millisecondsSinceEpoch);
+        expect(ping['at'], phone.add(async.elapsed).millisecondsSinceEpoch);
         final id = (jsonDecode(ping['payload']! as String) as Map)['id'];
 
         transport.hubSays({

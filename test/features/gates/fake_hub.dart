@@ -17,7 +17,8 @@ import 'package:zigdash/mqtt/relay_link.dart';
 /// the relay. [refs] counts subscriptions, to check every one is released.
 class FakeHub extends MqttManager {
   FakeHub({super.elapsed, super.now})
-    : super(
+    : _clock = now ?? DateTime.now,
+      super(
         config: const BrokerConfig(
           id: 'c1',
           host: 'x',
@@ -31,11 +32,19 @@ class FakeHub extends MqttManager {
   /// own SUBACKs), [drop] loses it.
   int generation = 1;
   bool connected = true;
+  final DateTime Function() _clock;
+
+  /// When the current connection came up; [reconnect] sets it.
+  DateTime? connectedSince;
+
+  @override
+  DateTime? get connectedAt => connectedSince;
   final statuses = StreamController<MqttStatus>.broadcast();
 
   void reconnect() {
     generation++;
     connected = true;
+    connectedSince = _clock();
     _acked.clear();
     for (final p in [...refs.keys]) {
       if ((refs[p] ?? 0) > 0) _ack(p);

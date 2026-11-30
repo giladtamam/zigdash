@@ -205,6 +205,11 @@ class MqttManager {
 
   int get connectionGeneration => _connectionGeneration;
 
+  /// When the current connection came up (the phone's clock); null before
+  /// the first one.
+  DateTime? get connectedAt => _connectedAt;
+  DateTime? _connectedAt;
+
   static const _initialBackoffMs = 1000;
   // Capped low for a foreground app: a 2-minute ceiling meant that after a few
   // failures the user could open the app and sit disconnected for minutes.
@@ -445,6 +450,7 @@ class MqttManager {
       _lastError = null;
       _lastFailure = null;
       _lastActivity = _now();
+      _connectedAt = _lastActivity;
       // Any sign the broker is there counts: PINGRESP, SUBACK, PUBACK.
       client.pongCallback = () => _lastActivity = _now();
       client.onSubscribed = (topic) {
