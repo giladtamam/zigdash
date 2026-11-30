@@ -18,15 +18,23 @@
 // Answers are {id, ok:true} or {id, why}, never retained, never mirrored.
 // C6a presses only the setup's guided check (check: true); the tile's presses,
 // hub time, the sensor checks and the guards on /set and rules come in C6b/C7.
+//
+// Every change is written to the file first and taken into memory only once
+// the write succeeded, so what is published is always what a restart loads.
+// Nothing here counts toward CRASH_LIMIT: a gate problem never stops the rules.
 
 const GATES_FILE = 'zigdash-gates.json';
 const GATE_SETTLE_MS = 5000; // no file at start: wait for the retained copies
+const GATE_LATE_ADOPT_MS = 60000; // ...and keep adopting late ones this long
 const GATE_REQUEST_QUIET_MS = 2000; // after a (re)subscribe: retained requests are not taps
 const GATE_ID_KEEP_MS = 60000;
 const GATE_ECHO_MS = 60000;
+const GATE_BUMPS_MAX = 10; // reconcile republishes per copy per minute (a second writer)
 const GATE_BUSY_MS = 3000;
 const GATE_ANSWER_MS = 3500; // the app waits 5 s
+const GATE_OWN_OFF_MS = 1500; // an OFF report this soon after the hub's own OFF is its echo
 const GATE_PAIR_MS = 10 * 60000;
+const GATE_WATCH_TRIES = 5;
 const GATE_PIN_ITER = 20000;
 const GATE_PIN_TRIES = 5;
 const GATE_PIN_LOCK_MS = 60000;
@@ -73,16 +81,19 @@ function gatesState(engine) {
       seenRev: new Map(), // topic -> highest rev seen on the broker
       current: new Map(), // topic -> the payload we last published
       recent: new Map(), // topic -> [{s, at}] our payloads of the last minute
+      bumps: new Map(), // topic -> times reconcile republished it
       adopt: new Map(), // no-file settle: ieee -> retained copy seen
+      adoptUntil: 0, // no-file start: late copies are adopted, not tombstoned, until then
       quietUntil: 0,
       ids: new Map(), // request id -> {at, topic, answer}
       wrongPins: [],
       lockedUntil: 0,
       lastPress: new Map(), // ieee -> time of the last accepted press
+      lastOff: new Map(), // ieee -> time the hub last sent OFF
       checks: new Map(), // ieee -> times of ok check presses
       pending: new Map(), // ieee -> the press waiting for its report
-      offTimers: new Map(), // ieee -> the hub's OFF for the last press
-      watch: new Map(), // `${ieee}|${key}` -> {on, timer}
+      offTimers: new Map(), // ieee -> {timer, key}: the hub's OFF for the last press
+      watch: new Map(), // `${ieee}|${key}` -> {on, timer, tries}
       timers: [],
       queue: Promise.resolve(), // /pin and /mark one at a time
     };
@@ -98,34 +109,43 @@ ZigDashEngine.prototype.start = async function () {
   if (loaded) {
     this.gatesLoad(loaded);
     g.ready = true;
-    // Gates before the first state: Zigbee2MQTT's one-time republish of its
-    // retained messages (2 s after it connects) keeps first-publish order.
+    // Gates before the first state, in Zigbee2MQTT's republish list too.
     this.publishGates(true);
   } else {
-    // No file: wait for the retained copies and adopt them. The state is not
-    // held meanwhile: the adopted copies can't reach Zigbee2MQTT's republish
-    // list before the settle ends (5 s), long after its 2 s republish.
+    // No file: wait for the retained copies and adopt them. The first state
+    // is not held back: any copies a phone needs are still retained on the
+    // broker from before, and when the broker lost them there is nothing to
+    // adopt. What keeps "gates before state" afterwards is gatesReconnected:
+    // on every broker (re)connect it publishes the gates, then a fresh state.
     g.timers.push(this.gatesTimeout(() => this.gatesAdopt(), GATE_SETTLE_MS));
   }
   await gateBase.start.call(this);
+  // Before the subscribe: the broker hands retained requests over at once.
+  g.quietUntil = Date.now() + GATE_REQUEST_QUIET_MS;
   for (const filter of [`${ROOT}/gates/#`, `${ROOT}/gate/#`]) {
     const sub = this.mqtt.subscribe(filter);
-    if (sub && typeof sub.catch === 'function') sub.catch((e) => this.caught('subscribe', e));
+    if (sub && typeof sub.catch === 'function') sub.catch((e) => this.log('warning', `gates: subscribe: ${e && e.message}`));
   }
-  g.quietUntil = Date.now() + GATE_REQUEST_QUIET_MS;
   if (g.ready) this.gatesSeedWatch();
 };
 
 ZigDashEngine.prototype.stop = async function () {
   const g = gatesState(this);
+  // Zigbee2MQTT stops its extensions before the Zigbee stack: a press the
+  // hub hasn't ended yet, or a gate left ON, gets its OFF now.
+  try {
+    for (const [ieee, off] of g.offTimers) { clearTimeout(off.timer); this.gatesSend(ieee, off.key, 'OFF'); }
+    for (const [id, w] of g.watch) {
+      clearTimeout(w.timer);
+      if (w.on && !g.offTimers.has(id.split('|')[0])) this.gatesSend(id.split('|')[0], id.split('|')[1], 'OFF');
+    }
+  } catch (e) { this.log('warning', `gates: ${e && e.message}`); }
+  g.offTimers.clear();
+  g.watch.clear();
   g.timers.forEach((t) => clearTimeout(t));
   g.timers = [];
-  g.offTimers.forEach((t) => clearTimeout(t));
-  g.offTimers.clear();
   g.pending.forEach((p) => clearTimeout(p.timer));
   g.pending.clear();
-  g.watch.forEach((w) => clearTimeout(w.timer));
-  g.watch.clear();
   for (const filter of [`${ROOT}/gates/#`, `${ROOT}/gate/#`]) {
     try { await this.mqtt.unsubscribe(filter); } catch (_) {}
   }
@@ -135,7 +155,7 @@ ZigDashEngine.prototype.stop = async function () {
 ZigDashEngine.prototype.onMqtt = function (data) {
   if (data && typeof data.topic === 'string' &&
       (data.topic.startsWith(`${ROOT}/gates/`) || data.topic.startsWith(`${ROOT}/gate/`))) {
-    return this.gatesOnMqtt(data.topic, data.message);
+    try { return this.gatesOnMqtt(data.topic, data.message); } catch (e) { this.log('warning', `gates: ${e && e.message}`); return undefined; }
   }
   return gateBase.onMqtt.call(this, data);
 };
@@ -163,9 +183,11 @@ function gateOnline(payload) {
 }
 
 Object.assign(ZigDashEngine.prototype, {
-  /** setTimeout that never keeps the process alive. */
+  /** setTimeout that never keeps the process alive and never counts as a crash. */
   gatesTimeout(fn, ms) {
-    const t = setTimeout(this.guard('gate timer', fn), ms);
+    const t = setTimeout(() => {
+      try { fn(); } catch (e) { this.log('warning', `gates: ${e && e.message}`); }
+    }, ms);
     if (t && typeof t.unref === 'function') t.unref();
     return t;
   },
@@ -193,8 +215,8 @@ Object.assign(ZigDashEngine.prototype, {
     return null;
   },
 
-  /** Temp file, fsync, rename: a power cut mid-write leaves the old file. */
-  gatesWriteFile() {
+  /** Temp file, fsync, rename: a power cut mid-write leaves the old file. Throws when it can't. */
+  gatesWriteFile(s) {
     const fs = require('fs');
     const g = gatesState(this);
     const file = this.gatesFilePath();
@@ -202,12 +224,7 @@ Object.assign(ZigDashEngine.prototype, {
       try { if (fs.existsSync(file)) fs.renameSync(file, `${file}.bad-${Date.now()}`); } catch (_) {}
       g.badFile = false;
     }
-    const body = JSON.stringify({
-      v: 1,
-      gates: Object.fromEntries(g.gates),
-      removed: Object.fromEntries(g.removed),
-      pin: g.pin,
-    });
+    const body = JSON.stringify({ v: 1, gates: Object.fromEntries(s.gates), removed: Object.fromEntries(s.removed), pin: s.pin });
     const tmp = `${file}.tmp`;
     const fd = fs.openSync(tmp, 'w', 0o600);
     try {
@@ -217,6 +234,26 @@ Object.assign(ZigDashEngine.prototype, {
       fs.closeSync(fd);
     }
     fs.renameSync(tmp, file);
+  },
+
+  /**
+   * One change: [mutate] works on a copy, the copy is written, and only then
+   * becomes the Engine's; then what changed is published. Throws (nothing
+   * changed) when the file can't be written.
+   */
+  gatesCommit(mutate) {
+    const g = gatesState(this);
+    const next = {
+      gates: new Map([...g.gates].map(([k, v]) => [k, { ...v }])),
+      removed: new Map(g.removed),
+      pin: g.pin,
+    };
+    mutate(next);
+    this.gatesWriteFile(next);
+    g.gates = next.gates;
+    g.removed = next.removed;
+    g.pin = next.pin;
+    this.publishGates(false);
   },
 
   gatesLoad(j) {
@@ -232,45 +269,57 @@ Object.assign(ZigDashEngine.prototype, {
   },
 
   /**
-   * The end of the no-file settle: every retained gate copy seen becomes a
-   * step-by-step gate (OPEN needs the guided check again), unreadable and
-   * newer ones too; the PIN is never adopted (deleting the file is the PIN
-   * reset, gate-press.md §3.4b).
+   * A retained copy as an adopted gate: step-by-step (OPEN needs the guided
+   * check again), unreadable and newer copies too. A copy with no readable
+   * endpoint is a whole-device gate: every gang is the gate, the safe side
+   * on a multi-gang relay. A gone device with an unreadable copy keeps an
+   * empty name, which the app reads as "a gate, presses off" (gate.dart):
+   * never a plain switch.
+   */
+  gateAdopted(ieee, raw, rev) {
+    const c = gateParse(raw);
+    const entity = this.gatesEntity(ieee);
+    const readable = c && typeof c === 'object' ? c : {};
+    const endpoint = typeof readable.endpoint === 'string' && GATE_ENDPOINT_RE.test(readable.endpoint) &&
+      readable.endpoint !== 'default' ? readable.endpoint : undefined;
+    return {
+      rev,
+      ieee,
+      ...(endpoint ? { endpoint } : {}),
+      name: entity ? entity.name : (typeof readable.name === 'string' ? readable.name : ''),
+      input: 'step',
+      kind: readable.kind === 'trigger' ? 'trigger' : 'relay',
+      sensor: gateSensor(readable.sensor),
+      pressSeconds: gatePressSeconds(readable.pressSeconds),
+      by: null,
+      at: this.clock().toISOString(),
+    };
+  },
+
+  /**
+   * The end of the no-file settle: every retained gate copy seen is adopted;
+   * the PIN never is (deleting the file is the PIN reset, gate-press.md
+   * §3.4b). Copies that come later (a broker still starting) are adopted
+   * too for a minute, never tombstoned.
    */
   gatesAdopt() {
     const g = gatesState(this);
     if (g.ready) return;
+    const next = { gates: new Map(), removed: new Map(), pin: null };
     for (const [ieee, raw] of g.adopt) {
       const c = gateParse(raw);
-      const topic = `${ROOT}/gates/${ieee}`;
-      const rev = (g.seenRev.get(topic) || 0) + 1;
-      if (c && c.v === 1 && c.removed === true) { g.removed.set(ieee, rev); continue; }
-      const entity = this.gatesEntity(ieee);
-      const readable = c && typeof c === 'object' ? c : {};
-      // A copy with no readable endpoint is a whole-device gate: every gang
-      // is the gate, the safe side on a multi-gang relay. A gone device with
-      // an unreadable copy keeps an empty name, which the app reads as "a
-      // gate, presses off" (gate.dart): never a plain switch.
-      const endpoint = typeof readable.endpoint === 'string' && GATE_ENDPOINT_RE.test(readable.endpoint) &&
-        readable.endpoint !== 'default' ? readable.endpoint : undefined;
-      g.gates.set(ieee, {
-        rev,
-        ieee,
-        ...(endpoint ? { endpoint } : {}),
-        name: entity ? entity.name : (typeof readable.name === 'string' ? readable.name : ''),
-        input: 'step',
-        kind: readable.kind === 'trigger' ? 'trigger' : 'relay',
-        sensor: gateSensor(readable.sensor),
-        pressSeconds: gatePressSeconds(readable.pressSeconds),
-        by: null,
-        at: this.clock().toISOString(),
-      });
+      const rev = (g.seenRev.get(`${ROOT}/gates/${ieee}`) || 0) + 1;
+      if (c && c.v === 1 && c.removed === true) next.removed.set(ieee, rev);
+      else next.gates.set(ieee, this.gateAdopted(ieee, raw, rev));
     }
+    try { this.gatesWriteFile(next); } catch (e) { this.log('warning', `gates: file not written: ${e && e.message}`); }
+    g.gates = next.gates;
+    g.removed = next.removed;
+    g.pin = null;
     g.adopt.clear();
     g.checks.clear();
-    g.pin = null;
     g.ready = true;
-    try { this.gatesWriteFile(); } catch (e) { this.log('warning', `gates: file not written: ${e && e.message}`); }
+    g.adoptUntil = Date.now() + GATE_LATE_ADOPT_MS;
     if (g.gates.size) this.log('info', `gates: adopted ${g.gates.size} gate(s) from the broker as step-by-step, no PIN`);
     this.publishGates(true);
     this.gatesSeedWatch();
@@ -301,10 +350,10 @@ Object.assign(ZigDashEngine.prototype, {
     return JSON.stringify(p ? { v: 1, salt: p.salt, iter: p.iter, hash: p.hash } : { v: 1, none: true });
   },
 
-  /** The next rev for [ieee]: above the file's and anything seen on the broker. */
-  gatesNextRev(ieee) {
+  /** The next rev for [ieee] in state [s]: above its own and anything seen on the broker. */
+  gatesNextRev(ieee, s = gatesState(this)) {
     const g = gatesState(this);
-    const own = g.gates.has(ieee) ? g.gates.get(ieee).rev : g.removed.get(ieee);
+    const own = s.gates.has(ieee) ? s.gates.get(ieee).rev : s.removed.get(ieee);
     return Math.max(Number.isInteger(own) ? own : 0, g.seenRev.get(`${ROOT}/gates/${ieee}`) || 0) + 1;
   },
 
@@ -322,22 +371,30 @@ Object.assign(ZigDashEngine.prototype, {
   /**
    * Every gate, tombstone and the PIN hash; [full] republishes even what
    * hasn't changed (the 30 s pass and each broker connect: a broker that
-   * restarted lost its retained messages and tells the Engine nothing). On
-   * its own try/catch: a gate problem never counts toward CRASH_LIMIT.
+   * restarted lost its retained messages and tells the Engine nothing).
    */
   publishGates(full) {
     const g = gatesState(this);
     if (!g.ready) return;
-    let renamed = false;
+    // A rename in Zigbee2MQTT: stored with a new rev (a device that is gone keeps its last name).
+    const renamed = [...g.gates].filter(([ieee, gate]) => {
+      const entity = this.gatesEntity(ieee);
+      return entity && entity.name !== gate.name;
+    });
+    if (renamed.length) {
+      try {
+        this.gatesCommit((s) => {
+          for (const [ieee] of renamed) {
+            const gate = s.gates.get(ieee);
+            gate.name = this.gatesEntity(ieee).name;
+            gate.rev = this.gatesNextRev(ieee, s);
+          }
+        });
+        if (!full) return; // gatesCommit published what changed
+      } catch (e) { this.log('warning', `gates: rename not saved: ${e && e.message}`); }
+    }
     for (const [ieee, gate] of g.gates) {
       try {
-        const entity = this.gatesEntity(ieee);
-        // A rename in Zigbee2MQTT; a device that is gone keeps its last name.
-        if (entity && entity.name !== gate.name) {
-          gate.name = entity.name;
-          gate.rev = this.gatesNextRev(ieee);
-          renamed = true;
-        }
         const topic = `${ROOT}/gates/${ieee}`;
         const payload = this.gateCopy(gate);
         if (full || g.current.get(topic) !== payload) this.gatesPut(topic, payload);
@@ -355,9 +412,6 @@ Object.assign(ZigDashEngine.prototype, {
       const payload = this.gatePinCopy();
       if (full || g.current.get(topic) !== payload) this.gatesPut(topic, payload);
     } catch (e) { this.log('warning', `gates: pinhash: ${e && e.message}`); }
-    if (renamed) {
-      try { this.gatesWriteFile(); } catch (e) { this.log('warning', `gates: file not written: ${e && e.message}`); }
-    }
   },
 
   /** Each broker (re)connect: retained requests come again (not taps), and the copies go out before the state. */
@@ -368,14 +422,34 @@ Object.assign(ZigDashEngine.prototype, {
     this.publishState();
   },
 
+  /** True while reconcile may still republish [topic] (a second writer would otherwise loop forever). */
+  gatesMayBump(topic) {
+    const g = gatesState(this);
+    const now = Date.now();
+    const times = (g.bumps.get(topic) || []).filter((t) => now - t < 60000);
+    if (times.length >= GATE_BUMPS_MAX) {
+      if (times.length === GATE_BUMPS_MAX) this.log('warning', `gates: ${topic} keeps being overwritten by another client`);
+      times.push(now);
+      g.bumps.set(topic, times);
+      return false;
+    }
+    times.push(now);
+    g.bumps.set(topic, times);
+    return true;
+  },
+
   /** A retained copy on the broker: ours, or one to put right. */
   gatesOnCopy(topic, message) {
     const g = gatesState(this);
     const parsed = gateParse(message);
+    let ieee = null;
+    if (topic.startsWith(`${ROOT}/gates/`)) {
+      ieee = topic.slice(`${ROOT}/gates/`.length);
+      if (!ieee || ieee.includes('/')) return; // not a gate topic
+    }
     if (parsed && Number.isInteger(parsed.rev)) {
       g.seenRev.set(topic, Math.max(g.seenRev.get(topic) || 0, parsed.rev));
     }
-    const ieee = topic.startsWith(`${ROOT}/gates/`) ? topic.slice(`${ROOT}/gates/`.length) : null;
     if (!g.ready) {
       // The settle collects what to adopt; nothing is put right before that.
       if (ieee && message && String(message).length) g.adopt.set(ieee, String(message));
@@ -384,34 +458,48 @@ Object.assign(ZigDashEngine.prototype, {
     }
     const now = Date.now();
     if ((g.recent.get(topic) || []).some((r) => now - r.at < GATE_ECHO_MS && r.s === String(message || ''))) return; // our echo
-    const ours = g.current.get(topic);
-    if (ieee && !g.gates.has(ieee) && !g.removed.has(ieee)) {
-      // A gate the file doesn't have: written by someone else, or left from
-      // before a reset. A live copy gets a tombstone; a tombstone or an empty
-      // message changes nothing.
-      if (!parsed || parsed.removed === true) return;
-      g.removed.set(ieee, this.gatesNextRev(ieee));
-      this.gatesSave();
-      return;
-    }
-    if (ours === undefined) return;
     if (topic === `${ROOT}/gate/pinhash`) {
-      if (gateContent(parsed) !== gateContent(gateParse(ours))) this.gatesPut(topic, ours);
+      const ours = g.current.get(topic);
+      if (ours !== undefined && gateContent(parsed) !== gateContent(gateParse(ours)) && this.gatesMayBump(topic)) this.gatesPut(topic, ours);
       return;
     }
-    // Same content, only a higher rev: noted (above), nothing to put right.
-    if (parsed && gateContent(parsed) === gateContent(gateParse(ours))) return;
-    // Different, or cleared: ours again, with a rev above everything seen,
-    // kept in the file so a restart doesn't go back under it.
-    const rev = this.gatesNextRev(ieee);
-    if (g.gates.has(ieee)) g.gates.get(ieee).rev = rev; else g.removed.set(ieee, rev);
-    this.gatesSave();
-  },
-
-  /** Writes the file, then publishes what changed. */
-  gatesSave() {
-    this.gatesWriteFile();
-    this.publishGates(false);
+    if (!g.gates.has(ieee) && !g.removed.has(ieee)) {
+      // A gate the file doesn't have. A tombstone or an empty message
+      // changes nothing. A live copy: soon after a no-file start it is one
+      // the broker was slow to hand over, adopted; otherwise it was written
+      // by someone else, or left from before a reset: a tombstone.
+      if (!parsed || parsed.removed === true) return;
+      const late = now < g.adoptUntil;
+      try {
+        this.gatesCommit((s) => {
+          if (late) s.gates.set(ieee, this.gateAdopted(ieee, message, this.gatesNextRev(ieee, s)));
+          else s.removed.set(ieee, this.gatesNextRev(ieee, s));
+        });
+        if (late) { this.log('info', `gates: adopted ${ieee} (late copy) as step-by-step`); this.gatesSeedWatch(ieee); }
+      } catch (e) { this.log('warning', `gates: ${ieee}: not saved: ${e && e.message}`); }
+      return;
+    }
+    const ours = g.current.get(topic);
+    if (ours === undefined) return;
+    if (parsed && gateContent(parsed) === gateContent(gateParse(ours))) {
+      // Same content, a higher rev: taken, so a republish never goes back under it.
+      if (Number.isInteger(parsed.rev) && parsed.rev > (gateParse(ours).rev || 0)) {
+        try {
+          this.gatesCommit((s) => {
+            if (s.gates.has(ieee)) s.gates.get(ieee).rev = parsed.rev; else s.removed.set(ieee, parsed.rev);
+          });
+        } catch (e) { this.log('warning', `gates: ${ieee}: not saved: ${e && e.message}`); }
+      }
+      return;
+    }
+    // Different, or cleared: ours again, with a rev above everything seen.
+    if (!this.gatesMayBump(topic)) return;
+    try {
+      this.gatesCommit((s) => {
+        const rev = this.gatesNextRev(ieee, s);
+        if (s.gates.has(ieee)) s.gates.get(ieee).rev = rev; else s.removed.set(ieee, rev);
+      });
+    } catch (e) { this.log('warning', `gates: ${ieee}: not saved: ${e && e.message}`); }
   },
 
   // ----- requests -----
@@ -430,38 +518,40 @@ Object.assign(ZigDashEngine.prototype, {
   /**
    * One request: dropped in the quiet window after a (re)subscribe, answered
    * once per id (a QoS 1 repeat gets the first answer again), /pin and /mark
-   * one at a time.
+   * one at a time. A handler that throws answers `blocked`.
    */
   gatesRequest(topic, answerTopic, message, handle, { sync = false } = {}) {
     const g = gatesState(this);
     const now = Date.now();
-    if (now < g.quietUntil) return;
+    if (now < g.quietUntil) return undefined;
     const r = gateParse(message);
-    if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 64) return;
+    if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 64) return undefined;
     for (const [id, e] of g.ids) if (now - e.at > GATE_ID_KEEP_MS) g.ids.delete(id);
     const seen = g.ids.get(r.id);
     if (seen) {
       if (seen.answer) this.publishFull(seen.topic, seen.answer, false);
-      return;
+      return undefined;
     }
     const entry = { at: now, topic: answerTopic, answer: null };
     g.ids.set(r.id, entry);
     const answer = (why) => {
+      if (entry.answer) return;
       entry.answer = JSON.stringify(why ? { id: r.id, why } : { id: r.id, ok: true });
       this.publishFull(answerTopic, entry.answer, false);
     };
-    if (sync) return handle(r, answer);
-    const run = () => Promise.resolve()
-      .then(() => handle(r))
-      .then((why) => answer(why), (e) => { this.log('warning', `gates: ${topic}: ${e && e.message}`); answer('blocked'); });
+    const failed = (e) => { this.log('warning', `gates: ${topic}: ${e && e.message}`); answer('blocked'); };
+    if (sync) {
+      try { handle(r, answer); } catch (e) { failed(e); }
+      return undefined;
+    }
+    const run = () => Promise.resolve().then(() => handle(r)).then((why) => answer(why), failed);
     g.queue = g.queue.then(run, run);
     return g.queue;
   },
 
   /** Wrong PINs from /pin and /mark together: 5 in 60 s lock checks for 60 s. */
   gatesLocked() {
-    const g = gatesState(this);
-    return Date.now() < g.lockedUntil;
+    return Date.now() < gatesState(this).lockedUntil;
   },
 
   gatesWrongPin() {
@@ -498,8 +588,7 @@ Object.assign(ZigDashEngine.prototype, {
     const salt = require('crypto').randomBytes(16);
     const hash = await gatePbkdf2(r.new, salt, GATE_PIN_ITER);
     if (this.stoppedSelf) return 'stopped';
-    g.pin = { salt: salt.toString('base64'), iter: GATE_PIN_ITER, hash: hash.toString('base64') };
-    this.gatesSave();
+    this.gatesCommit((s) => { s.pin = { salt: salt.toString('base64'), iter: GATE_PIN_ITER, hash: hash.toString('base64') }; });
     this.log('info', 'gates: gate PIN set');
     return null;
   },
@@ -518,16 +607,17 @@ Object.assign(ZigDashEngine.prototype, {
     if (r.removed === true) {
       // The safe direction: stored even when the device is gone or renamed.
       if (existing) {
-        const rev = this.gatesNextRev(ieee); // before the delete: above the gate's own rev
-        g.gates.delete(ieee);
-        g.removed.set(ieee, rev);
+        this.gatesCommit((s) => {
+          const rev = this.gatesNextRev(ieee, s); // before the delete: above the gate's own rev
+          s.gates.delete(ieee);
+          s.removed.set(ieee, rev);
+        });
         g.checks.delete(ieee);
         // The press waiting for an answer is dropped; its OFF still fires
         // (always the safe direction).
         const p = g.pending.get(ieee);
         if (p) { clearTimeout(p.timer); g.pending.delete(ieee); }
         this.gatesStopWatch(ieee);
-        this.gatesSave();
         this.log('info', `gates: ${existing.name || ieee} is no longer a gate`);
       }
       return null;
@@ -551,21 +641,21 @@ Object.assign(ZigDashEngine.prototype, {
       const ok = (g.checks.get(ieee) || []).filter((t) => now - t < GATE_PAIR_MS);
       if (ok.length < 2) return 'check_expired';
     }
-    const gate = {
-      rev: this.gatesNextRev(ieee),
-      ieee,
-      ...(endpoint ? { endpoint } : {}),
-      name: entity.name,
-      input,
-      kind: 'relay',
-      sensor: gateSensor(asked.sensor),
-      pressSeconds: gatePressSeconds(asked.pressSeconds),
-      by: typeof r.from === 'string' ? r.from.slice(0, 64) : null,
-      at: this.clock().toISOString(),
-    };
-    g.gates.set(ieee, gate);
-    g.removed.delete(ieee);
-    this.gatesSave();
+    this.gatesCommit((s) => {
+      s.gates.set(ieee, {
+        rev: this.gatesNextRev(ieee, s),
+        ieee,
+        ...(endpoint ? { endpoint } : {}),
+        name: entity.name,
+        input,
+        kind: 'relay',
+        sensor: gateSensor(asked.sensor),
+        pressSeconds: gatePressSeconds(asked.pressSeconds),
+        by: typeof r.from === 'string' ? r.from.slice(0, 64) : null,
+        at: this.clock().toISOString(),
+      });
+      s.removed.delete(ieee);
+    });
     this.gatesSeedWatch(ieee);
     this.log('info', `gates: ${entity.name} marked (${input})`);
     return null;
@@ -574,7 +664,8 @@ Object.assign(ZigDashEngine.prototype, {
   /**
    * True when a loaded rule sends to the device, by ieee or by a /set topic
    * under its name or ieee (with or without an endpoint), or a Zigbee group
-   * contains it. Marking waits until they are removed.
+   * contains it. Marking waits until they are removed. Groups that can't be
+   * read count as "in a group" (blocked), never as "none".
    */
   gatesUsedBy(ieee, name) {
     const base = this.base();
@@ -598,9 +689,12 @@ Object.assign(ZigDashEngine.prototype, {
     try {
       const it = this.zigbee && typeof this.zigbee.groupsIterator === 'function' ? this.zigbee.groupsIterator() : [];
       for (const group of it) {
-        if (chatGroupMembers(group).some((m) => String(m).toLowerCase() === lower)) return true;
+        if (gateGroupMembers(group).some((m) => String(m).toLowerCase() === lower)) return true;
       }
-    } catch (_) { /* the app checks groups too */ }
+    } catch (e) {
+      this.log('warning', `gates: groups unreadable: ${e && e.message}`);
+      return true;
+    }
     return false;
   },
 
@@ -618,11 +712,10 @@ Object.assign(ZigDashEngine.prototype, {
     if (now - (g.lastPress.get(ieee) || 0) < GATE_BUSY_MS) return answer('busy');
     g.lastPress.set(ieee, now);
     const key = gate.endpoint ? `state_${gate.endpoint}` : 'state';
-    const topic = `${this.base()}/${entity.name}/set`;
+    // A press still waiting (3.0–3.5 s old) gets its answer now.
     const old = g.pending.get(ieee);
-    if (old) clearTimeout(old.timer);
+    if (old) old.answer('not_pressed');
     const pending = {
-      gate,
       offSent: false,
       answer: (why) => {
         clearTimeout(pending.timer);
@@ -638,23 +731,28 @@ Object.assign(ZigDashEngine.prototype, {
     pending.timer = this.gatesTimeout(() => pending.answer('not_pressed'), GATE_ANSWER_MS);
     g.pending.set(ieee, pending);
     // Layer 3: one OFF per gate, replaced by each press, whatever the answer.
-    clearTimeout(g.offTimers.get(ieee));
-    g.offTimers.set(ieee, this.gatesTimeout(() => {
-      g.offTimers.delete(ieee);
-      pending.offSent = true;
-      this.gatesSend(ieee, key, 'OFF');
-    }, (gate.pressSeconds + 1) * 1000));
+    const prev = g.offTimers.get(ieee);
+    if (prev) clearTimeout(prev.timer);
+    g.offTimers.set(ieee, {
+      key,
+      timer: this.gatesTimeout(() => {
+        g.offTimers.delete(ieee);
+        pending.offSent = true;
+        this.gatesSend(ieee, key, 'OFF');
+      }, (gate.pressSeconds + 1) * 1000),
+    });
     // Its own path, not send(): the rule guards (C6b) never block a press.
     // Plain ON: on_time waits for the bench (layers 1 and 3 end the press).
-    this.mqtt.onMessage(topic, Buffer.from(JSON.stringify({ [key]: 'ON' })));
+    this.mqtt.onMessage(`${this.base()}/${entity.name}/set`, Buffer.from(JSON.stringify({ [key]: 'ON' })));
     this.log('info', `gates: ${entity.name} pressed (guided check)`);
     return undefined;
   },
 
-  /** Switches [key] of the gate's device. */
+  /** Switches [key] of the gate's device; an OFF is remembered so its report isn't taken for a press. */
   gatesSend(ieee, key, value) {
     const entity = this.gatesEntity(ieee);
     if (!entity) return;
+    if (value === 'OFF') gatesState(this).lastOff.set(ieee, Date.now());
     this.mqtt.onMessage(`${this.base()}/${entity.name}/set`, Buffer.from(JSON.stringify({ [key]: value })));
   },
 
@@ -684,31 +782,44 @@ Object.assign(ZigDashEngine.prototype, {
     const p = g.pending.get(entity.ieeeAddr);
     if (p) {
       const values = keys.map((k) => String(payload[k]).toUpperCase());
-      // ON at any time; OFF only before our own OFF went out, so its echo
-      // never answers a press that didn't land.
-      if (values.includes('ON') || (values.includes('OFF') && !p.offSent)) p.answer(null);
+      // ON at any time; OFF only before this press's own OFF went out and
+      // not right after any hub OFF (a previous press's, or the watchdog's),
+      // so the echo of an OFF never answers a press that didn't land.
+      const ownOffEcho = Date.now() - (g.lastOff.get(entity.ieeeAddr) || -Infinity) < GATE_OWN_OFF_MS;
+      if (values.includes('ON') || (values.includes('OFF') && !p.offSent && !ownOffEcho)) p.answer(null);
     }
     for (const k of keys) this.gatesWatch(gate, k, String(payload[k]).toUpperCase());
   },
 
-  /** Layer 3 for every ON: a change to ON starts one timer; OFF clears it. */
+  /**
+   * Layer 3 for every ON: a change to ON starts one timer (a repeated ON
+   * doesn't restart it); OFF clears it. When it fires the hub sends OFF and
+   * keeps sending it, every pressSeconds + 2 s, until an OFF report comes
+   * (an OFF lost on a busy mesh is sent again), up to 5 times.
+   */
   gatesWatch(gate, key, value) {
     const g = gatesState(this);
     const id = `${gate.ieee}|${key}`;
-    const w = g.watch.get(id) || { on: false, timer: null };
+    const w = g.watch.get(id) || { on: false, timer: null, tries: 0 };
     g.watch.set(id, w);
+    const every = (gate.pressSeconds + 2) * 1000;
+    const fire = () => {
+      w.timer = null;
+      const now = g.gates.get(gate.ieee);
+      if (!now || !w.on) return;
+      w.tries += 1;
+      this.log('warning', `gates: ${now.name || gate.ieee}: press stuck, ended by the hub${w.tries > 1 ? ` (try ${w.tries})` : ''}`);
+      this.gatesSend(gate.ieee, key, 'OFF');
+      if (w.tries < GATE_WATCH_TRIES) w.timer = this.gatesTimeout(fire, every);
+    };
     if (value === 'ON') {
       if (w.on) return; // a repeated ON doesn't restart it
       w.on = true;
-      w.timer = this.gatesTimeout(() => {
-        w.timer = null;
-        const now = g.gates.get(gate.ieee);
-        if (!now) return;
-        this.log('warning', `gates: ${now.name || gate.ieee}: press stuck, ended by the hub`);
-        this.gatesSend(gate.ieee, key, 'OFF');
-      }, (gate.pressSeconds + 2) * 1000);
+      w.tries = 0;
+      w.timer = this.gatesTimeout(fire, every);
     } else if (value === 'OFF') {
       w.on = false;
+      w.tries = 0;
       clearTimeout(w.timer);
       w.timer = null;
     }
@@ -738,6 +849,17 @@ Object.assign(ZigDashEngine.prototype, {
     }
   },
 });
+
+/** IEEE addresses of a Zigbee2MQTT group's member devices (throws when the group can't be read). */
+function gateGroupMembers(group) {
+  const out = [];
+  const members = group && group.zh && Array.isArray(group.zh.members) ? group.zh.members : [];
+  for (const ep of members) {
+    const ieee = typeof ep.getDevice === 'function' ? ep.getDevice().ieeeAddr : ep.deviceIeeeAddress;
+    if (typeof ieee === 'string' && !out.includes(ieee)) out.push(ieee);
+  }
+  return out;
+}
 
 function gateSensor(s) {
   if (!s || typeof s !== 'object' || typeof s.ieee !== 'string' || typeof s.property !== 'string') return null;
