@@ -609,7 +609,9 @@ void main() {
       // In the hub's clock, after a ping from this phone.
       expect(s.hub.pings.single['from'], 'phone-a');
       final hubNow = DateTime.now().millisecondsSinceEpoch - 600000;
-      expect((body['at']! as int) - hubNow, inInclusiveRange(-2000, 0));
+      // Within the round trip (the fake stamps its answer when it sends it,
+      // not at the midpoint), never the phone's clock 10 min ahead.
+      expect((body['at']! as int) - hubNow, inInclusiveRange(-2000, 1000));
     });
 
     test('late: the hub clock is asked again, so a retry is on time', () async {
