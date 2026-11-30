@@ -12,14 +12,28 @@ import '../../../mqtt/providers/mqtt_manager_provider.dart';
 /// broker is connected (a tap waits up to 4 s for a reconnect, e.g. after
 /// leaving Wi-Fi); otherwise a heavier haptic + a "Not connected" snackbar
 /// and NO publish (so a silently-dropped tap is visible to the user).
+/// Another tap on the same control while one waits is dropped: both would
+/// be sent once connected (two TOGGLEs cancel out).
+/// The controls (connection, the tile's context) with a tap waiting.
+final _waiting = <(String, BuildContext)>{};
+
 Future<void> runControlAction(
   BuildContext context,
   WidgetRef ref,
   String connectionId,
   void Function(MqttManager mgr) publish,
 ) async {
-  final mgr = await ref.read(mqttManagerProvider(connectionId).future);
-  if (await mgr.readyForTap()) {
+  final key = (connectionId, context);
+  if (!_waiting.add(key)) return;
+  final bool ready;
+  final MqttManager mgr;
+  try {
+    mgr = await ref.read(mqttManagerProvider(connectionId).future);
+    ready = await mgr.readyForTap();
+  } finally {
+    _waiting.remove(key);
+  }
+  if (ready) {
     // Fire-and-forget: haptics are best-effort; no need to block on them.
     unawaited(HapticFeedback.selectionClick());
     publish(mgr);

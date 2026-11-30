@@ -45,7 +45,7 @@ class ScenesScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final sent = await runScene(ref, connectionId, scene);
-    if (!context.mounted) return;
+    if (sent == null || !context.mounted) return;
     messenger.showSnackBar(SnackBar(
       content: Text(
         sent > 0 ? l10n.scenesActivated(scene.name) : l10n.scenesActivateOffline,
