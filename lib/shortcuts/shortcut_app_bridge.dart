@@ -163,6 +163,8 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
   void _handle(Object? args) {
     if (args is! Map) return;
     if (args['action'] == 'assignTile') {
+      // Picking a tile's device isn't part of the ZigGate view.
+      if (ref.read(zigGateHomeProvider) != null) return;
       final slot = args['slot'] as int? ?? 1;
       _open(Routes.shortcutTile(slot));
     } else if (args['action'] == 'shareText') {

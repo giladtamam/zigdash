@@ -86,6 +86,7 @@ class NetworkWatcher {
     _kind = kind;
     if (changed && !_kinds.isClosed) _kinds.add(kind);
   }
+
   Set<ConnectivityResult>? _last;
   NetworkKind? _pending;
   DateTime? _since;
@@ -158,10 +159,18 @@ class NetworkWatcher {
 
 /// The network the phone is on, as the watcher last took it: null until it
 /// is first heard.
-final networkKindProvider = StreamProvider<NetworkKind?>((ref) async* {
+final networkKindProvider = StreamProvider<NetworkKind?>((ref) {
   final watcher = ref.watch(networkWatcherProvider);
-  yield watcher.kind;
-  yield* watcher.kinds;
+  final out = StreamController<NetworkKind?>();
+  // Changes are followed before the current kind is read, so none falls in
+  // between.
+  final sub = watcher.kinds.listen(out.add);
+  out.add(watcher.kind);
+  ref.onDispose(() {
+    sub.cancel();
+    out.close();
+  });
+  return out.stream;
 });
 
 final networkWatcherProvider = Provider<NetworkWatcher>((ref) {

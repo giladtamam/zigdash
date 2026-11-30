@@ -826,6 +826,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(rig.location, '/home/c1/ziggate');
         expect(rig.router.canPop(), isFalse);
+        // Nor does an empty Quick Settings tile's picker.
+        await _fromAndroid({'action': 'assignTile', 'slot': 1});
+        await tester.pumpAndSettle();
+        expect(rig.location, '/home/c1/ziggate');
+        expect(rig.router.canPop(), isFalse);
         await _done(tester);
       } finally {
         debugDefaultTargetPlatformOverride = null;
