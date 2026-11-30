@@ -726,3 +726,15 @@ test('file: no file: a broker that connects only later still gets a minute of la
   assert.equal(z.copy('0xgate').input, 'step');
   assert.ok(z.file().gates['0xgate']);
 });
+
+test('file: no file, broker already connected: a reconnect days later opens no adopt window', async (t) => {
+  mocked(t);
+  const z = fakeZ2m(t);
+  await z.engine.start();
+  z.z2mPublished('zigbee2mqtt/bridge/state', 'online');
+  t.mock.timers.tick(5001);
+  t.mock.timers.tick(120000);
+  z.z2mPublished('zigbee2mqtt/bridge/state', 'online');
+  z.mqttIn('zigdash/gates/0xgate', JSON.stringify({ v: 1, rev: 4, ieee: '0xgate', name: 'Gate', input: 'step' }));
+  assert.deepEqual(z.copy('0xgate'), { v: 1, rev: 5, removed: true });
+});

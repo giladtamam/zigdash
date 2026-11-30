@@ -1817,7 +1817,9 @@ Object.assign(ZigDashEngine.prototype, {
     g.checks.clear();
     g.ready = true;
     g.adoptUntil = Date.now() + GATE_LATE_ADOPT_MS;
-    g.adoptOnline = true; // a broker that connects only later gets its minute too
+    // A broker not connected yet gets its minute when it connects; one that
+    // already was needs nothing more (the file is the truth after that).
+    g.adoptOnline = !g.sawOnline;
     if (g.gates.size) this.log('info', `gates: adopted ${g.gates.size} gate(s) from the broker as step-by-step, no PIN`);
     this.publishGates(true);
     this.gatesSeedWatch();
@@ -1916,6 +1918,7 @@ Object.assign(ZigDashEngine.prototype, {
   gatesReconnected() {
     const g = gatesState(this);
     g.quietUntil = Date.now() + GATE_REQUEST_QUIET_MS;
+    g.sawOnline = true;
     if (g.adoptOnline) {
       g.adoptOnline = false;
       g.adoptUntil = Math.max(g.adoptUntil, Date.now() + GATE_LATE_ADOPT_MS);
