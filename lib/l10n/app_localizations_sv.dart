@@ -4531,6 +4531,38 @@ class AppLocalizationsSv extends AppLocalizations {
       'ZigDash når inte hemmets broker just nu. Automationer ställs in hemma, med anslutning.';
 
   @override
+  String get engineCheckNoBrokerTitle => 'Hubbens broker går inte att nå';
+
+  @override
+  String get engineCheckNoBrokerBody =>
+      'ZigDash kan inte ansluta till din broker. Är du på ditt wifi hemma? Borta hemifrån behöver automationer fjärrstyrning.';
+
+  @override
+  String get engineCheckNoZ2mTitle => 'Zigbee2MQTT svarar inte';
+
+  @override
+  String engineCheckNoZ2mBody(String base) {
+    return 'ZigDash är anslutet till din broker men hör inget från Zigbee2MQTT på \"$base\". Kontrollera att Zigbee2MQTT körs och använder den här brokern, och starta sedan om det.';
+  }
+
+  @override
+  String get engineCheckNoExtensionsTitle => 'Zigbee2MQTT svarade inte färdigt';
+
+  @override
+  String get engineCheckNoExtensionsBody =>
+      'Starta om Zigbee2MQTT och försök igen. Händer det igen, uppdatera Zigbee2MQTT.';
+
+  @override
+  String get engineCheckNoAnswerTitle => 'Din hubb svarade inte';
+
+  @override
+  String get engineCheckNoAnswerBody =>
+      'Starta om Zigbee2MQTT och försök igen.';
+
+  @override
+  String get engineCheckBrokerSettings => 'Brokerinställningar';
+
+  @override
   String get engineRestarting =>
       'Startar om Zigbee2MQTT… Dina enheter är tillbaka om cirka 30 sekunder.';
 
@@ -5767,78 +5799,6 @@ class AppLocalizationsSv extends AppLocalizations {
       'ZigDash Pro: längre historik, fler automatiseringar och mer.';
 
   @override
-  String get chatEarlyTitle => 'Chatta med ditt hem';
-
-  @override
-  String chatEarlyBody(int count) {
-    return 'Skicka ett meddelande som \"stäng persiennen på kontoret\" eller \"är bakdörren öppen?\" så svarar ditt hem. Nu tillgängligt för dig som har ZigDash Pro. De första $count som anmäler sig får en grundarkod: gratis i 3 månader, fjärråtkomst ingår.';
-  }
-
-  @override
-  String get chatEarlyTelegram => 'Anmäl dig på Telegram';
-
-  @override
-  String get chatEarlyEmail => 'Anmäl dig via e-post';
-
-  @override
-  String get chatEarlyNotForMe => 'Inte för mig';
-
-  @override
-  String get chatEarlyClose => 'Stäng';
-
-  @override
-  String get chatEarlyEmailHint => 'Din e-post';
-
-  @override
-  String get chatEarlyBadEmail => 'Det ser inte ut som en e-postadress.';
-
-  @override
-  String get chatEarlyEmailUse =>
-      'Vi använder den bara för att bjuda in dig till betan och berätta priset.';
-
-  @override
-  String get chatEarlyPrivacy => 'Integritet';
-
-  @override
-  String get chatEarlySend => 'Skicka';
-
-  @override
-  String get chatEarlyFailed =>
-      'Det gick inte att skicka. Prova Telegram, eller senare.';
-
-  @override
-  String chatEarlyInFirst(int position, int count) {
-    return 'Du är nr $position på listan: bland de första $count. Du får en grundarkod: chatt och fjärråtkomst, gratis i 3 månader.';
-  }
-
-  @override
-  String chatEarlyAfterFirst(int position, int count) {
-    return 'Du är nr $position på listan. De första $count platserna är tagna. Chatt finns nu för dig som har ZigDash Pro.';
-  }
-
-  @override
-  String get chatEarlyListed => 'Den här e-postadressen finns redan på listan.';
-
-  @override
-  String get chatEarlyPrice =>
-      'Skulle 2,49 € i månaden vara okej efter de gratis månaderna?';
-
-  @override
-  String get chatEarlyYes => 'Ja';
-
-  @override
-  String get chatEarlyMaybe => 'Kanske';
-
-  @override
-  String get chatEarlyNo => 'Nej';
-
-  @override
-  String get chatEarlyThanks => 'Tack, noterat.';
-
-  @override
-  String get settingsChatEarlySubtitle => 'Tidig åtkomst: anmäl dig';
-
-  @override
   String get historyOnTitle => 'Se ditt hem över flera dagar';
 
   @override
@@ -6081,19 +6041,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get chatAuditNotSent => 'skickades inte';
-
-  @override
-  String get chatHereTitle => 'Chatt med ditt hem är här';
-
-  @override
-  String get chatHereBody =>
-      'Länka ditt Telegram-konto och fråga ditt hem \"är bakdörren öppen?\" eller be det stänga en rullgardin. Ingår i Pro, gratis under betan.';
-
-  @override
-  String get chatHereSetUp => 'Konfigurera';
-
-  @override
-  String get chatHereNotNow => 'Inte nu';
 
   @override
   String get chatLinkNew => 'Länka ett Telegram-konto';
@@ -6604,6 +6551,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get shortcutGateOpenApp => 'Öppna ZigDash för att trycka';
+
+  @override
+  String get shortcutGateJustPressed => 'Nyss tryckt';
+
+  @override
+  String get shortcutAppOnly => 'Bara i appen';
 
   @override
   String get scenesGatesSkipped => 'Grindar ingår inte i scener';

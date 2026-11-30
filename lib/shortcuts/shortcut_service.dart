@@ -18,6 +18,8 @@ import '../features/scenes/all_shutters.dart';
 import '../l10n/app_localizations.dart';
 import '../features/devices/device_profile.dart';
 import '../core/analytics/analytics.dart' show ShortcutFrom;
+import '../features/gates/gate_store.dart'
+    show gatesOpenUnconfirmed, readHomeGates;
 import 'shortcut_store.dart';
 import 'shortcut_usage.dart' show notePinFrom;
 import 'dart:convert';
@@ -89,7 +91,24 @@ class ShortcutService {
             name: name,
             cover: cover,
             position: cover && device?.profile.position != null,
-            deviceClass: device?.profile.deviceClass.name));
+            deviceClass: device?.profile.deviceClass.name,
+            // A gate's device is picked as its gate (C8).
+            pickedAsGate:
+                shortcutGatePickable(shortcutGateOf(_prefs, connectionId, ieee))));
+  }
+
+  /// Whether tile [slot] was picked as [ieee]'s gate: kept when the tile
+  /// is rewritten, never guessed.
+  bool _pickedAsGate(int slot, String connectionId, String ieee) {
+    try {
+      final j = jsonDecode(_prefs.getString(shortcutTileKey(slot)) ?? '');
+      return j is Map &&
+          j['connectionId'] == connectionId &&
+          j['ieee'] == ieee &&
+          j['pickedAsGate'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Rewrites what every tile reads from the database: run at app start,
@@ -119,7 +138,23 @@ class ShortcutService {
               name: device.name,
               cover: cover,
               position: cover && device.profile.position != null,
-              deviceClass: device.profile.deviceClass.name));
+              deviceClass: device.profile.deviceClass.name,
+              pickedAsGate:
+                  _pickedAsGate(slot, row.connectionId, targets.first)));
+    }
+  }
+
+  /// Writes which devices are gates (shortcutGateKey) from each Home's
+  /// cached gate list, for the native side to draw; at app start, before
+  /// any broker answers.
+  Future<void> resyncGates() async {
+    for (final conn in await _db.select(_db.connections).get()) {
+      await syncShortcutGates(
+        _prefs,
+        conn.id,
+        await readHomeGates(_prefs, conn.id),
+        gatesOpenUnconfirmed(_prefs, conn.id),
+      );
     }
   }
 
@@ -391,6 +426,11 @@ class ShortcutService {
         'notConfirmed': l10n.shortcutNotConfirmed,
         'removed': l10n.shortcutRemoved,
         'gateOpenApp': l10n.shortcutGateOpenApp,
+        'gatePressed': l10n.gateActionPressed,
+        'gatePressAgain': l10n.gateSetupPressAgain,
+        'gateJustPressed': l10n.shortcutGateJustPressed,
+        'gateNoAnswer': l10n.gateChipNotResponding,
+        'appOnly': l10n.shortcutAppOnly,
         'gatesSkipped': l10n.scenesGatesSkipped,
         'chooseDevice': l10n.shortcutChooseDevice,
         'open': l10n.panelCoverOpen,

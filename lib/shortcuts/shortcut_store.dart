@@ -1,9 +1,14 @@
 import 'dart:convert';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../data/database/daos/device_registry_dao.dart';
 import '../data/database/database.dart';
 import '../data/database/tables/panels.dart';
 import '../features/devices/device_profile.dart';
+import '../features/gates/gate.dart';
+import '../features/gates/gate_shortcuts.dart' show gateAppOnly;
+import '../features/gates/gate_store.dart' show gateOpenUnconfirmed;
 import '../features/panels/models/panel_config.dart';
 import '../features/panels/providers/panel_value_provider.dart'
     show composeTopic;
@@ -18,8 +23,82 @@ import 'shortcut_commander.dart';
 String shortcutStateKey(String connectionId, String ieee) =>
     'shortcut.state.$connectionId.$ieee';
 
-/// `{"connectionId", "ieee", "name"}`: the device a tile slot controls.
+/// `{"connectionId", "ieee", "name"}`: the device a tile slot controls;
+/// `"pickedAsGate": true` when it was picked as the device's gate.
 String shortcutTileKey(int slot) => 'shortcut.tile.$slot';
+
+/// A device that is a gate, for drawing only (docs/design/gate-press.md
+/// §3.5, C8): the gate's own switch key (Gate.ownKey: `state`,
+/// `state_<endpoint>` or `trigger`) when a shortcut picked as the gate may
+/// press it, [shortcutGateAppOnly] when only the app can (step-by-step with
+/// no sensor, or a gate this app can't read). Device Controls, which are
+/// never picked as a gate, press only when the device's first switch is
+/// that key. One key per device: the app writes the Home's from its gate
+/// list, the headless engine its device's after a gate outcome, so the two
+/// never rewrite each other's entries. It never lets anything press: the
+/// hub's list decides that at each tap.
+String shortcutGateKey(String connectionId, String ieee) =>
+    'shortcut.gate.$connectionId.${normalizeIeee(ieee)}';
+const shortcutGateAppOnly = 'app';
+
+/// Whether a shortcut picked for a device whose [shortcutGateKey] is
+/// [value] is picked as its gate.
+bool shortcutGatePickable(String? value) =>
+    value != null && value != shortcutGateAppOnly;
+
+/// [shortcutGateKey]'s value for [entry] (a gate), with this phone's
+/// [openUnconfirmed] gates.
+String shortcutGateValue(GateEntry entry, Map<String, int> openUnconfirmed) {
+  final gate = entry.gate;
+  if (gate == null ||
+      gateAppOnly(
+        gate,
+        openUnconfirmed: gateOpenUnconfirmed(openUnconfirmed, entry),
+      )) {
+    return shortcutGateAppOnly;
+  }
+  return gate.ownKey;
+}
+
+/// Writes [shortcutGateKey] for each of the Home's gates and drops it for
+/// devices that are no longer one. A suspect list (every device may be a
+/// gate) changes nothing.
+Future<void> syncShortcutGates(
+  SharedPreferences prefs,
+  String connectionId,
+  HomeGates gates,
+  Map<String, int> openUnconfirmed,
+) async {
+  if (gates.suspect) return;
+  // The headless engine writes these too.
+  await prefs.reload();
+  final want = {
+    for (final e in gates.gates)
+      shortcutGateKey(connectionId, e.ieee): shortcutGateValue(
+        e,
+        openUnconfirmed,
+      ),
+  };
+  final prefix = 'shortcut.gate.$connectionId.';
+  for (final key in prefs.getKeys().toList()) {
+    if (key.startsWith(prefix) && !want.containsKey(key)) {
+      await prefs.remove(key);
+    }
+  }
+  for (final e in want.entries) {
+    if (prefs.getString(e.key) != e.value) {
+      await prefs.setString(e.key, e.value);
+    }
+  }
+}
+
+/// The [shortcutGateKey] value of [ieee], re-read: null when it is not
+/// known as a gate.
+String? shortcutGateOf(
+  SharedPreferences prefs,
+  String connectionId,
+  String ieee,
+) => prefs.getString(shortcutGateKey(connectionId, ieee));
 
 /// The devices offered to Android's Device Controls, a JSON list of
 /// [encodeControl] maps.
@@ -50,6 +129,9 @@ Map<String, Object?> encodeControl(
     'class': profile.deviceClass.name,
     'kind': kind,
     if (cover && profile.position != null) 'position': true,
+    // What its "on" switches: a gate's control presses only on its own
+    // switch (C8).
+    if (profile.switches.isNotEmpty) 'switch': profile.switches.first.property,
   };
 }
 
@@ -84,7 +166,8 @@ String encodeTileAssignment(
         required String name,
         bool cover = false,
         bool position = false,
-        String? deviceClass}) =>
+        String? deviceClass,
+        bool pickedAsGate = false}) =>
     jsonEncode({
       'connectionId': connectionId,
       'ieee': ieee,
@@ -92,6 +175,7 @@ String encodeTileAssignment(
       if (deviceClass != null) 'class': deviceClass,
       if (cover) 'cover': true,
       if (position) 'position': true,
+      if (pickedAsGate) 'pickedAsGate': true,
     });
 
 /// The device [ieee] in [connectionId], from its dashboard tile (which

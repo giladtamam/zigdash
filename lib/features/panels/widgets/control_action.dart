@@ -11,9 +11,18 @@ import '../../gates/gate_guard.dart';
 import '../../gates/gates_providers.dart';
 import '../../scenes/scenes_providers.dart' show homeBaseTopicFrom;
 
-/// Runs a control action with feedback: light haptic + [publish] when the
-/// broker is connected; otherwise a heavier haptic + a "Not connected"
-/// snackbar and NO publish (so a silently-dropped tap is visible to the user).
+/// The controls (connection, the tile's context) with a tap waiting for
+/// the connection, and the topic and command the latest tap there asked for.
+final _waiting =
+    <(String, BuildContext), (String, void Function(MqttManager mgr))>{};
+
+/// Runs a control action with feedback: light haptic + [publish] once the
+/// broker is connected (a tap waits up to 4 s for a reconnect, e.g. after
+/// leaving Wi-Fi); otherwise a heavier haptic + a "Not connected" snackbar
+/// and NO publish (so a silently-dropped tap is visible to the user).
+/// A newer tap on the same control while one waits replaces its command:
+/// only the latest is sent (Open then Stop stops; two TOGGLEs don't cancel
+/// out), and the replaced tap says nothing.
 ///
 /// [topic] is where [publish] sends. Anything that could switch a gate
 /// (its device by any name, a group with it, the bridge) is refused with
@@ -38,11 +47,26 @@ Future<void> runControlAction(
     ).showSnackBar(SnackBar(content: Text(text(context))));
   }
 
-  final mgr = await container.read(mqttManagerProvider(connectionId).future);
-  if (!mgr.isConnected) {
+  final key = (connectionId, context);
+  if (_waiting.containsKey(key)) {
+    _waiting[key] = (topic, publish);
+    return;
+  }
+  _waiting[key] = (topic, publish);
+  var latest = (topic, publish);
+  final bool ready;
+  final MqttManager mgr;
+  try {
+    mgr = await container.read(mqttManagerProvider(connectionId).future);
+    ready = await mgr.readyForTap();
+  } finally {
+    latest = _waiting.remove(key) ?? latest;
+  }
+  if (!ready) {
     refuse((c) => c.l10n.controlNotConnected);
     return;
   }
+  final (sendTopic, send) = latest;
   final HomeGateGuard guard;
   try {
     guard = await container.read(homeGateGuardProvider(connectionId).future);
@@ -57,7 +81,7 @@ Future<void> runControlAction(
   final gates = await guard.gates();
   if (!gates.isEmpty &&
       await guard.targetsGate(
-        topic,
+        sendTopic,
         base: await homeBaseTopicFrom(container.read, connectionId) ?? '',
       )) {
     // An unreadable cache refuses every device until the hub's list comes,
@@ -73,7 +97,7 @@ Future<void> runControlAction(
   }
   // Fire-and-forget: haptics are best-effort; no need to block on them.
   unawaited(HapticFeedback.selectionClick());
-  publish(mgr);
+  send(mgr);
 }
 
 /// The snackbar for a hub-run tile the gate check refused, or null.

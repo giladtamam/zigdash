@@ -8,11 +8,28 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../engine/engine_status.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../../mqtt/mqtt_status.dart';
+import 'gate_store.dart' show saveGateEngine;
 import 'gate_tile_view.dart';
+
+/// Keeps whether the Home's Engine presses gates for the headless shortcut
+/// engine (gate_store.dart, C8), from a report heard live on this
+/// connection only: a retained or saved report may be an Engine since
+/// replaced or removed.
+Future<void> rememberGateEngine(
+  SharedPreferences prefs,
+  String connectionId,
+  GateEngineHeard heard,
+) async {
+  final report = heard.report;
+  if (report == null || !heard.reportLive) return;
+  await saveGateEngine(prefs, connectionId, report.supportsGates);
+}
 
 /// What the phone has heard of the Engine on this connection.
 class GateEngineHeard {

@@ -11,7 +11,9 @@ import '../features/devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../features/settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import '../mqtt/endpoint.dart';
 import '../mqtt/mqtt_manager.dart';
+import '../mqtt/mqtt_status.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
+import '../features/gates/gate_store.dart' show saveGateEngine;
 import 'engine_installer.dart';
 import 'engine_status.dart';
 
@@ -58,6 +60,7 @@ class EngineView {
     this.declined = false,
     this.away = false,
     this.heardExtensions = false,
+    this.connected = false,
   });
 
   /// Reached through the relay (3.1.7): installing, reinstalling and
@@ -77,6 +80,11 @@ class EngineView {
   /// `bridge/extensions` arrived (3.6.2): with [hub], tells a hub check
   /// that timed out apart (no info, or info but no extensions).
   final bool heardExtensions;
+
+  /// 3.8.8: the Home's broker connection is up. A hub check that timed out
+  /// without it never reached Zigbee2MQTT at all (no connection, not no
+  /// info).
+  final bool connected;
 
   bool get installed =>
       phase == HubEnginePhase.running ||
@@ -107,6 +115,7 @@ final engineViewProvider =
   DateTime? heardAt;
   var clockOff = false;
   var updateTried = false;
+  var connected = mgr.status == MqttStatus.connected;
   final startedAt = DateTime.now();
   bool viaRelay() => mgr.activeEndpoint == MqttEndpoint.relay;
 
@@ -132,6 +141,7 @@ final engineViewProvider =
       declined: engineDeclined(prefs, connectionId),
       away: away,
       heardExtensions: extensions != null,
+      connected: connected,
     );
   }
   void emit() {
@@ -164,12 +174,20 @@ final engineViewProvider =
       emit();
     }),
   ];
+  // 3.8.8: whether the broker is connected, emitted only when it flips (a
+  // retrying connection doesn't re-save the Engine's state each time).
+  final statusSub = mgr.status$.listen((s) {
+    if ((s == MqttStatus.connected) == connected) return;
+    connected = s == MqttStatus.connected;
+    emit();
+  });
   final ticker = Timer.periodic(const Duration(seconds: 15), (_) => emit());
   // Through the relay, the wait for the Engine ends on time, not on a tick.
   final gaveUpTimer = Timer(relayWait + const Duration(milliseconds: 100), emit);
   ref.onDispose(() {
     ticker.cancel();
     gaveUpTimer.cancel();
+    unawaited(statusSub.cancel());
     for (final s in subs) {
       unawaited(s.cancel());
     }
@@ -206,7 +224,9 @@ bool engineKnownInstalled(SharedPreferences prefs, String connectionId) =>
 
 /// Keeps what the dashboard needs before any broker answers: whether this
 /// phone has seen the Engine on the Home's hub, and (3.4.1) how many
-/// Automations it last reported, for `app_started`.
+/// Automations it last reported, for `app_started`; and (C8) that an
+/// Engine that is gone presses no gates (the headless shortcut engine reads
+/// it; a live report says it does, rememberGateEngine).
 void rememberEngine(SharedPreferences prefs, String connectionId, EngineView v) {
   if (v.installed) {
     unawaited(prefs.setBool(_installedKey(connectionId), true));
@@ -217,6 +237,9 @@ void rememberEngine(SharedPreferences prefs, String connectionId, EngineView v) 
   } else if (v.phase == HubEnginePhase.notInstalled || v.phase == HubEnginePhase.needsConsent) {
     unawaited(prefs.remove(_installedKey(connectionId)));
     unawaited(prefs.remove(_rulesKey(connectionId)));
+    unawaited(saveGateEngine(prefs, connectionId, false));
+  } else if (v.phase == HubEnginePhase.tooOld) {
+    unawaited(saveGateEngine(prefs, connectionId, false));
   }
 }
 

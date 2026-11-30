@@ -9,6 +9,11 @@ const relayCandidateHost = 'zigdash-relay';
 /// A relay connect is TLS over WebSocket to a server on the internet.
 const int relayConnectTimeoutMs = 10000;
 
+/// The relay joins the race when the broker's own address hasn't taken a
+/// TCP connect within this: away from home it never will. Once TCP is up
+/// the broker keeps its full budget (a slow hub broker takes over 3 s).
+const int relayGateMs = 1500;
+
 /// One ordered connect attempt: a host and the timeout to give it.
 typedef MqttCandidate = ({MqttEndpoint kind, String host, int timeoutMs});
 

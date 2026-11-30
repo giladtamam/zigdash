@@ -7956,6 +7956,60 @@ abstract class AppLocalizations {
   /// **'ZigDash can\'t reach this Home\'s broker right now. Automations are set up while connected at home.'**
   String get engineNoConnection;
 
+  /// No description provided for @engineCheckNoBrokerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach your hub\'s broker'**
+  String get engineCheckNoBrokerTitle;
+
+  /// No description provided for @engineCheckNoBrokerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash can\'t connect to your broker. Are you on your home Wi-Fi? Away from home, Automations need Remote control.'**
+  String get engineCheckNoBrokerBody;
+
+  /// No description provided for @engineCheckNoZ2mTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT isn\'t answering'**
+  String get engineCheckNoZ2mTitle;
+
+  /// No description provided for @engineCheckNoZ2mBody.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash is connected to your broker but hears nothing from Zigbee2MQTT on \"{base}\". Check that Zigbee2MQTT is running and uses this broker, then restart it.'**
+  String engineCheckNoZ2mBody(String base);
+
+  /// No description provided for @engineCheckNoExtensionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT didn\'t finish answering'**
+  String get engineCheckNoExtensionsTitle;
+
+  /// No description provided for @engineCheckNoExtensionsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart Zigbee2MQTT, then try again. If it happens again, update Zigbee2MQTT.'**
+  String get engineCheckNoExtensionsBody;
+
+  /// No description provided for @engineCheckNoAnswerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your hub didn\'t answer'**
+  String get engineCheckNoAnswerTitle;
+
+  /// No description provided for @engineCheckNoAnswerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart Zigbee2MQTT, then try again.'**
+  String get engineCheckNoAnswerBody;
+
+  /// No description provided for @engineCheckBrokerSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Broker settings'**
+  String get engineCheckBrokerSettings;
+
   /// No description provided for @engineRestarting.
   ///
   /// In en, this message translates to:
@@ -10020,132 +10074,6 @@ abstract class AppLocalizations {
   /// **'ZigDash Pro: longer history, more automations, and more.'**
   String get saleCardHomeAssistant;
 
-  /// Chat with your home early-access card and Settings row (3.5.4, docs/design/assistant-early-access.md).
-  ///
-  /// In en, this message translates to:
-  /// **'Chat with your home'**
-  String get chatEarlyTitle;
-
-  /// No description provided for @chatEarlyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Send a message like \"close the office shutter\" or \"is the back door open?\" and your home answers. It\'s out now for ZigDash Pro owners. The first {count} to join get a founder\'s code: free for 3 months, remote access included.'**
-  String chatEarlyBody(int count);
-
-  /// No description provided for @chatEarlyTelegram.
-  ///
-  /// In en, this message translates to:
-  /// **'Join on Telegram'**
-  String get chatEarlyTelegram;
-
-  /// No description provided for @chatEarlyEmail.
-  ///
-  /// In en, this message translates to:
-  /// **'Join by email'**
-  String get chatEarlyEmail;
-
-  /// No description provided for @chatEarlyNotForMe.
-  ///
-  /// In en, this message translates to:
-  /// **'Not for me'**
-  String get chatEarlyNotForMe;
-
-  /// No description provided for @chatEarlyClose.
-  ///
-  /// In en, this message translates to:
-  /// **'Close'**
-  String get chatEarlyClose;
-
-  /// No description provided for @chatEarlyEmailHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Your email'**
-  String get chatEarlyEmailHint;
-
-  /// No description provided for @chatEarlyBadEmail.
-  ///
-  /// In en, this message translates to:
-  /// **'That doesn\'t look like an email address.'**
-  String get chatEarlyBadEmail;
-
-  /// No description provided for @chatEarlyEmailUse.
-  ///
-  /// In en, this message translates to:
-  /// **'We\'ll only use this to invite you to the beta and tell you its price.'**
-  String get chatEarlyEmailUse;
-
-  /// No description provided for @chatEarlyPrivacy.
-  ///
-  /// In en, this message translates to:
-  /// **'Privacy policy'**
-  String get chatEarlyPrivacy;
-
-  /// No description provided for @chatEarlySend.
-  ///
-  /// In en, this message translates to:
-  /// **'Send'**
-  String get chatEarlySend;
-
-  /// No description provided for @chatEarlyFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t send. Try Telegram, or later.'**
-  String get chatEarlyFailed;
-
-  /// No description provided for @chatEarlyInFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re #{position} on the list: one of the first {count}. You\'ll get a founder\'s code: Chat and remote access, free for 3 months.'**
-  String chatEarlyInFirst(int position, int count);
-
-  /// No description provided for @chatEarlyAfterFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re #{position} on the list. The first {count} places are taken. Chat is out now for ZigDash Pro owners.'**
-  String chatEarlyAfterFirst(int position, int count);
-
-  /// No description provided for @chatEarlyListed.
-  ///
-  /// In en, this message translates to:
-  /// **'This email is already on the list.'**
-  String get chatEarlyListed;
-
-  /// No description provided for @chatEarlyPrice.
-  ///
-  /// In en, this message translates to:
-  /// **'After the free months, would €2.49 a month be OK?'**
-  String get chatEarlyPrice;
-
-  /// No description provided for @chatEarlyYes.
-  ///
-  /// In en, this message translates to:
-  /// **'Yes'**
-  String get chatEarlyYes;
-
-  /// No description provided for @chatEarlyMaybe.
-  ///
-  /// In en, this message translates to:
-  /// **'Maybe'**
-  String get chatEarlyMaybe;
-
-  /// No description provided for @chatEarlyNo.
-  ///
-  /// In en, this message translates to:
-  /// **'No'**
-  String get chatEarlyNo;
-
-  /// No description provided for @chatEarlyThanks.
-  ///
-  /// In en, this message translates to:
-  /// **'Thanks, noted.'**
-  String get chatEarlyThanks;
-
-  /// No description provided for @settingsChatEarlySubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Early access: join the list'**
-  String get settingsChatEarlySubtitle;
-
   /// Turn on History card (3.6, docs/design/pro-trial-360.md §2).
   ///
   /// In en, this message translates to:
@@ -10553,30 +10481,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'couldn\'t send'**
   String get chatAuditNotSent;
-
-  /// No description provided for @chatHereTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Chat with your home is here'**
-  String get chatHereTitle;
-
-  /// No description provided for @chatHereBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Link your Telegram account, then ask your home \"is the back door open?\" or tell it to close a shutter. Part of Pro, free during the beta.'**
-  String get chatHereBody;
-
-  /// No description provided for @chatHereSetUp.
-  ///
-  /// In en, this message translates to:
-  /// **'Set up'**
-  String get chatHereSetUp;
-
-  /// No description provided for @chatHereNotNow.
-  ///
-  /// In en, this message translates to:
-  /// **'Not now'**
-  String get chatHereNotNow;
 
   /// No description provided for @chatLinkNew.
   ///
@@ -11477,6 +11381,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open ZigDash to press'**
   String get shortcutGateOpenApp;
+
+  /// Widget, Quick Settings tile, Device Controls or NFC line: the hub refused a press because the gate was pressed moments ago (by another phone or an automation).
+  ///
+  /// In en, this message translates to:
+  /// **'Just pressed'**
+  String get shortcutGateJustPressed;
+
+  /// Chip in the shortcut pickers (Quick Settings tile, widget, NFC tag) on a gate that only the app can press: step-by-step with no door sensor.
+  ///
+  /// In en, this message translates to:
+  /// **'App only'**
+  String get shortcutAppOnly;
 
   /// No description provided for @scenesGatesSkipped.
   ///

@@ -11,6 +11,8 @@ import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/data/database/tables/shortcuts.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/shortcuts/shortcut_service.dart';
@@ -65,6 +67,12 @@ void main() {
     final words = jsonDecode(prefs.getString(shortcutStringsKey)!) as Map;
     expect(words.keys, containsAll(
         ['working', 'cantReach', 'notConfirmed', 'removed', 'chooseDevice']));
+    // The gate words (C8).
+    expect(words['gatePressed'], 'Pressed');
+    expect(words['gatePressAgain'], 'Press again');
+    expect(words['gateJustPressed'], 'Just pressed');
+    expect(words['gateNoAnswer'], 'Not responding');
+    expect(words['appOnly'], 'App only');
     expect(words['cantReach'], "Can't reach home");
   });
 
@@ -140,7 +148,83 @@ void main() {
       expect(list.first, {
         'connectionId': 'home', 'home': 'Home', 'ieee': '0x1',
         'name': 'אור חדר שרות', 'class': 'light', 'kind': 'dimmer',
+        'switch': 'state',
       });
+      expect(list.last, isNot(contains('switch')), reason: 'a sensor');
+    });
+
+    test("a gate's tile is picked as the gate, and stays so when rewritten",
+        () async {
+      await dashboard('d1', 'Main');
+      await tile('p1', 'd1', '0x2', 'Gate', plug);
+      await tile('p2', 'd1', '0x1', 'Lamp', plug);
+      await prefs.setString(shortcutGateKey('home', '0x2'), 'state');
+      await service.assignTile(1, connectionId: 'home', ieee: '0x2', name: 'Gate');
+      await service.assignTile(2, connectionId: 'home', ieee: '0x1', name: 'Lamp');
+      expect(jsonDecode(prefs.getString(shortcutTileKey(1))!)['pickedAsGate'],
+          isTrue);
+      expect(jsonDecode(prefs.getString(shortcutTileKey(2))!),
+          isNot(contains('pickedAsGate')));
+      await service.resyncTiles();
+      expect(jsonDecode(prefs.getString(shortcutTileKey(1))!)['pickedAsGate'],
+          isTrue);
+      expect(jsonDecode(prefs.getString(shortcutTileKey(2))!),
+          isNot(contains('pickedAsGate')));
+    });
+
+    test('a gate only the app presses is never picked as the gate', () async {
+      await dashboard('d1', 'Main');
+      await tile('p1', 'd1', '0x2', 'Gate', plug);
+      await prefs.setString(
+          shortcutGateKey('home', '0x2'), shortcutGateAppOnly);
+      await service.assignTile(1, connectionId: 'home', ieee: '0x2', name: 'Gate');
+      expect(jsonDecode(prefs.getString(shortcutTileKey(1))!),
+          isNot(contains('pickedAsGate')));
+    });
+  });
+
+  group('which devices are gates, for drawing (C8)', () {
+    HomeGates gates(Map<String, Map<String, Object?>> copies,
+            {bool suspect = false}) {
+      final g = HomeGates();
+      for (final e in copies.entries) {
+        g.apply(GateTopics.gate(e.key), jsonEncode(e.value));
+      }
+      return suspect ? g.asSuspect() : g;
+    }
+
+    const open = {'v': 1, 'rev': 1, 'name': 'Gate', 'input': 'open'};
+    const step = {'v': 1, 'rev': 1, 'name': 'Door', 'input': 'step'};
+
+    test('written per device, app-only marked, dropped when unmarked',
+        () async {
+      await syncShortcutGates(
+          prefs, 'home', gates({'0xA': open, '0xB': step}), const {});
+      expect(prefs.getString(shortcutGateKey('home', '0xa')), 'state');
+      expect(prefs.getString(shortcutGateKey('home', '0xb')),
+          shortcutGateAppOnly);
+      await syncShortcutGates(prefs, 'home',
+          gates({'0xA': open, '0xB': {'v': 1, 'rev': 2, 'removed': true}}),
+          const {});
+      expect(prefs.getString(shortcutGateKey('home', '0xb')), isNull);
+      // An OPEN input this phone treats as step-by-step.
+      await syncShortcutGates(
+          prefs, 'home', gates({'0xA': open}), const {'0xa': 1});
+      expect(prefs.getString(shortcutGateKey('home', '0xa')),
+          shortcutGateAppOnly);
+    });
+
+    test('a suspect list changes nothing', () async {
+      await syncShortcutGates(prefs, 'home', gates({'0xA': open}), const {});
+      await syncShortcutGates(prefs, 'home', gates({}, suspect: true), const {});
+      expect(prefs.getString(shortcutGateKey('home', '0xa')), 'state');
+    });
+
+    test('at app start, from each Home\'s cached list', () async {
+      await prefs.setString(
+          homeGatesKey('home'), gates({'0xC': open}).encode());
+      await service.resyncGates();
+      expect(prefs.getString(shortcutGateKey('home', '0xc')), 'state');
     });
   });
 

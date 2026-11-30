@@ -87,7 +87,8 @@ class GatePressClient {
   /// How long a press waits for the hub's clock.
   final Duration clockWait;
 
-  /// A press never goes out later than this after the tap (no queue).
+  /// A press never goes out later than this after [press] starts (no
+  /// queue); a surface can pass a tighter `deadline`.
   final Duration tapLimit;
 
   /// How long a sent press waits for its answer (the Engine answers
@@ -143,41 +144,59 @@ class GatePressClient {
   /// Presses [gate]: a hold ([hold]) may stop or close it, a tap asks the
   /// hub to press only a closed gate. Null when a press on this gate is
   /// already on its way (the tap is ignored). [keep] goes with the result.
+  /// The press is sent within [deadline] of this call ([tapLimit] when
+  /// null), or not at all: [GatePressResult.late] (gate-press.md §3.3).
   Future<GatePressResult?> press(
     Gate gate, {
     required bool hold,
     Object? keep,
+    Duration? deadline,
   }) async {
     final ieee = normalizeIeee(gate.ieee);
     if (_disposed || _inFlight.contains(ieee)) return null;
     final tapAt = _elapsed();
+    final limit = deadline ?? tapLimit;
+    Duration left() => limit - (_elapsed() - tapAt);
     if (!_mgr.isConnected || _mgr.relayLink?.hubOnline == false) {
       return _record(ieee, GatePressResult.unreachable, keep: keep);
+    }
+    if (left() <= Duration.zero) {
+      return _record(ieee, GatePressResult.late, keep: keep);
     }
     _inFlight.add(ieee);
     _record(ieee, GatePressResult.sending, keep: keep);
     final id = _newId();
     final gen = _mgr.connectionGeneration;
     final resultTopic = GateTopics.result(ieee);
-    _follow(ieee, resultTopic);
+    follow(ieee);
     try {
       // The hub's clock first: asked at connect, so usually known.
-      final known = await _mgr.hubClock.hubTime(from: phoneId, wait: clockWait);
+      final known = await _mgr.hubClock.hubTime(
+        from: phoneId,
+        wait: clockWait < limit ? clockWait : limit,
+      );
       if (known == null) {
-        // The connection may have gone meanwhile: then it can't reach home.
+        // The connection may have gone meanwhile: then it can't reach home;
+        // a surface's deadline that ran out first is the phone's lateness.
         return _record(
           ieee,
-          _mgr.isConnected
-              ? GatePressResult.noAnswer
-              : GatePressResult.unreachable,
+          !_mgr.isConnected
+              ? GatePressResult.unreachable
+              : left() <= Duration.zero
+              ? GatePressResult.late
+              : GatePressResult.noAnswer,
           keep: keep,
         );
       }
-      // The answer comes once, right after: be subscribed first.
-      final left = tapLimit - (_elapsed() - tapAt);
+      // The answer comes once, right after: be subscribed first. Past the
+      // deadline nothing is sent: the phone was too late, not the hub.
+      if (left() <= Duration.zero) {
+        return _record(ieee, GatePressResult.late, keep: keep);
+      }
       try {
-        if (left <= Duration.zero) throw TimeoutException('tap limit');
-        await _mgr.subscribedOn(resultTopic).timeout(left);
+        await _mgr.subscribedOn(resultTopic).timeout(left());
+      } on TimeoutException {
+        return _record(ieee, GatePressResult.late, keep: keep);
       } catch (_) {
         return _record(ieee, GatePressResult.noAnswer, keep: keep);
       }
@@ -185,10 +204,11 @@ class GatePressClient {
         return _record(ieee, GatePressResult.unreachable, keep: keep);
       }
       final at = _mgr.hubClock.hubNow();
-      if (_mgr.connectionGeneration != gen ||
-          at == null ||
-          _elapsed() - tapAt > tapLimit) {
+      if (_mgr.connectionGeneration != gen || at == null) {
         return _record(ieee, GatePressResult.noAnswer, keep: keep);
+      }
+      if (left() <= Duration.zero) {
+        return _record(ieee, GatePressResult.late, keep: keep);
       }
       final answer = Completer<Map<String, Object?>?>();
       _waiting[id] = answer;
@@ -230,10 +250,13 @@ class GatePressClient {
   }
 
   /// Follows gate [ieee]'s answers for the client's life (they name the
-  /// press by id, so another phone's and a replayed one are dropped).
-  void _follow(String ieee, String topic) {
-    if (_results.containsKey(ieee)) return;
-    _results[ieee] = _mgr.subscribe(topic).listen(_onResult);
+  /// press by id, so another phone's and a replayed one are dropped). A
+  /// shortcut calls it before the connection is up, so the SUBACK is in
+  /// by the time it presses.
+  void follow(String ieee) {
+    final key = normalizeIeee(ieee);
+    if (_disposed || _results.containsKey(key)) return;
+    _results[key] = _mgr.subscribe(GateTopics.result(key)).listen(_onResult);
   }
 
   void _onResult(MqttRxMessage m) {

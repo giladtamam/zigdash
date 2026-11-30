@@ -5,15 +5,18 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.controls.Control
 import android.service.controls.ControlsProviderService
 import android.service.controls.DeviceTypes
 import android.service.controls.actions.BooleanAction
+import android.service.controls.actions.CommandAction
 import android.service.controls.actions.ControlAction
 import android.service.controls.actions.FloatAction
 import android.service.controls.templates.ControlButton
 import android.service.controls.templates.ControlTemplate
 import android.service.controls.templates.RangeTemplate
+import android.service.controls.templates.StatelessTemplate
 import android.service.controls.templates.ToggleRangeTemplate
 import android.service.controls.templates.ToggleTemplate
 import androidx.annotation.RequiresApi
@@ -26,9 +29,10 @@ import kotlin.math.roundToInt
  * Android's Device Controls (docs/design/roadmap-post-2.0.md, 2.1 §4): every
  * device on a dashboard, one control each, in a "ZigDash · <Home>"
  * structure. Lights, plugs and switches toggle; dimmable lights and shutters
- * get Android's slider; sensors show their reading. Commands and state go
- * through [ShortcutEngine], like the tiles; the app writes the device list
- * (shortcut.controls).
+ * get Android's slider; sensors show their reading. A gate is a button
+ * with no on or off: a tap is its press (gate-press.md §3.5, C8). Commands
+ * and state go through [ShortcutEngine], like the tiles; the app writes the
+ * device list (shortcut.controls).
  */
 @RequiresApi(30)
 class ZigDashControlsService : ControlsProviderService() {
@@ -50,6 +54,12 @@ class ZigDashControlsService : ControlsProviderService() {
                 .setTitle(e.name)
                 .setStructure(structure(e))
                 .setDeviceType(deviceType(e))
+                .apply {
+                    // Android's own picker: a gate this control can't press.
+                    if (appOnly(e)) {
+                        setSubtitle(ShortcutPrefs.word(this@ZigDashControlsService, "appOnly", "App only"))
+                    }
+                }
                 .build()
         }
         return Flow.Publisher { s ->
@@ -80,32 +90,46 @@ class ZigDashControlsService : ControlsProviderService() {
         }
         consumer.accept(ControlAction.RESPONSE_OK)
         ShortcutPrefs.mark(this, "shortcut.used.control")
+        val tapAt = SystemClock.elapsedRealtime()
         main.post {
             working.add(id)
             flash.remove(id)
             push(e)
-            val done = { json: String ->
+            val done = done@{ json: String ->
                 android.util.Log.i("ZigDashShortcuts", "control ${e.name}: $json")
-                working.remove(id)
                 val outcome = try { JSONObject(json).optString("outcome") } catch (_: Exception) { "" }
-                val problem = when (outcome) {
-                    "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
-                    "unconfirmed" -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
-                    "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
-                    "gate_refused", "gate_off" -> ShortcutPrefs.word(this, "gateOpenApp", "Open ZigDash to press")
+                val gate = ShortcutOutcomes.gateOutcomeWord(outcome)
+                working.remove(id)
+                // A press already on its way: its own result shows; this
+                // tap's "working…" goes.
+                if (gate == ShortcutOutcomes.Keep) {
+                    push(e)
+                    return@done
+                }
+                val problem = when {
+                    gate is ShortcutOutcomes.Word -> ShortcutPrefs.word(this, gate.key, gate.fallback)
+                    outcome == "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
+                    outcome == "unconfirmed" -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
+                    outcome == "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
                     else -> null
                 }
                 if (problem != null) {
                     flash[id] = problem
-                    // Only the newest problem clears itself after 10 s.
+                    // Only the newest word clears itself after 10 s.
                     main.removeCallbacksAndMessages(id.intern())
                     main.postAtTime({ flash.remove(id); push(e) }, id.intern(),
-                        android.os.SystemClock.uptimeMillis() + 10_000)
+                        SystemClock.uptimeMillis() + 10_000)
                 }
                 push(e)
             }
             when (action) {
-                is BooleanAction -> ShortcutEngine.set(this, e.connectionId, e.ieee, action.newState, done)
+                // A gate's button: its "on", never off, and only where that
+                // is the gate's own switch (C8).
+                is CommandAction ->
+                    if (appOnly(e)) done("{\"outcome\":\"gate_refused\"}")
+                    else ShortcutEngine.set(this, e.connectionId, e.ieee, true, done, tapAt = tapAt)
+                is BooleanAction -> ShortcutEngine.set(this, e.connectionId, e.ieee, action.newState, done,
+                    tapAt = tapAt)
                 is FloatAction -> ShortcutEngine.level(this, e.connectionId, e.ieee, action.newValue.roundToInt(), done)
                 else -> done("{}")
             }
@@ -116,7 +140,31 @@ class ZigDashControlsService : ControlsProviderService() {
         for (s in live.toList()) s.update("${e.connectionId}.${e.ieee}")
     }
 
+    private fun gate(e: ShortcutPrefs.ControlEntry) = ShortcutPrefs.gate(this, e.connectionId, e.ieee)
+
+    /** A gate device whose control can't press it: step-by-step with no
+     *  sensor, or its "on" is another gang (a garden light beside it). */
+    private fun appOnly(e: ShortcutPrefs.ControlEntry) =
+        gate(e)?.let { !ShortcutOutcomes.controlPresses(it, e.firstSwitch) } ?: false
+
+    /** A gate: a button with no state, its line only what a tap did. */
+    private fun gateControl(e: ShortcutPrefs.ControlEntry, appOnly: Boolean): Control =
+        Control.StatefulBuilder(e.id, openIntent(e))
+            .setTitle(e.name)
+            .setStructure(structure(e))
+            .setDeviceType(DeviceTypes.TYPE_GATE)
+            .setStatus(Control.STATUS_OK)
+            .setStatusText(when {
+                e.id in working -> ShortcutPrefs.word(this, "working", "working…")
+                flash[e.id] != null -> flash[e.id]!!
+                appOnly -> ShortcutPrefs.word(this, "appOnly", "App only")
+                else -> ""
+            })
+            .setControlTemplate(StatelessTemplate(e.id))
+            .build()
+
     private fun stateful(e: ShortcutPrefs.ControlEntry): Control {
+        if (gate(e) != null) return gateControl(e, appOnly = appOnly(e))
         val s = ShortcutPrefs.state(this, e.connectionId, e.ieee)
         val on = s?.on == true
         val level = (ShortcutPrefs.level(this, e.connectionId, e.ieee) ?: 0).coerceIn(0, 100).toFloat()
@@ -155,7 +203,7 @@ class ZigDashControlsService : ControlsProviderService() {
 
     private fun structure(e: ShortcutPrefs.ControlEntry) ="ZigDash · ${e.home}"
 
-    private fun deviceType(e: ShortcutPrefs.ControlEntry) = when (e.cls) {
+    private fun deviceType(e: ShortcutPrefs.ControlEntry) = if (gate(e) != null) DeviceTypes.TYPE_GATE else when (e.cls) {
         "light", "colorLight" -> DeviceTypes.TYPE_LIGHT
         "switchPlug" -> DeviceTypes.TYPE_OUTLET
         "cover" -> DeviceTypes.TYPE_BLINDS

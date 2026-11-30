@@ -11,6 +11,7 @@ import '../../remote/remote_setup.dart';
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../discovery/providers/discovery_provider.dart';
 import '../settings/providers/settings_controller.dart';
+import '../../shortcuts/shortcut_store.dart' show syncShortcutGates;
 import 'gate.dart';
 import 'gate_guard.dart';
 import 'gate_live.dart';
@@ -26,12 +27,27 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
   connectionId,
 ) async {
   final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+  final prefs = ref.watch(sharedPreferencesProvider);
   final guard = await HomeGateGuard.open(
-    prefs: ref.watch(sharedPreferencesProvider),
+    prefs: prefs,
     connectionId: connectionId,
     mgr: mgr,
   );
-  ref.onDispose(guard.dispose);
+  // Widgets, tiles and Device Controls draw a gate as a gate (C8).
+  final drawn = guard.watch().listen(
+    (v) => unawaited(
+      syncShortcutGates(
+        prefs,
+        connectionId,
+        v.gates,
+        gatesOpenUnconfirmed(prefs, connectionId),
+      ),
+    ),
+  );
+  ref.onDispose(() {
+    unawaited(drawn.cancel());
+    unawaited(guard.dispose());
+  });
   return guard;
 });
 
@@ -140,9 +156,14 @@ final gatePressChangesProvider = StreamProvider.autoDispose
 final gateEngineHeardProvider = StreamProvider.autoDispose
     .family<GateEngineHeard, String>((ref, connectionId) async* {
       final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+      final prefs = ref.watch(sharedPreferencesProvider);
       final watch = GateEngineWatch(mgr, now: ref.watch(gateNowProvider));
       ref.onDispose(watch.dispose);
-      yield* watch.states;
+      await for (final heard in watch.states) {
+        // For tiles and widgets: the Engine's word as heard live (C8).
+        unawaited(rememberGateEngine(prefs, connectionId, heard));
+        yield heard;
+      }
     });
 
 /// The gate tiles' Engine word for a Home (gateEngineFor).

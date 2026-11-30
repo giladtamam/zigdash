@@ -4550,6 +4550,40 @@ class AppLocalizationsEs extends AppLocalizations {
       'ZigDash no llega ahora al broker de este hogar. Las automatizaciones se configuran con conexión en casa.';
 
   @override
+  String get engineCheckNoBrokerTitle =>
+      'No se puede llegar al broker de tu hub';
+
+  @override
+  String get engineCheckNoBrokerBody =>
+      'ZigDash no puede conectarse a tu broker. ¿Estás en el Wi-Fi de casa? Fuera de casa, las automatizaciones necesitan el control remoto.';
+
+  @override
+  String get engineCheckNoZ2mTitle => 'Zigbee2MQTT no responde';
+
+  @override
+  String engineCheckNoZ2mBody(String base) {
+    return 'ZigDash está conectado a tu broker pero no oye nada de Zigbee2MQTT en «$base». Comprueba que Zigbee2MQTT está en marcha y usa este broker, y luego reinícialo.';
+  }
+
+  @override
+  String get engineCheckNoExtensionsTitle =>
+      'Zigbee2MQTT no terminó de responder';
+
+  @override
+  String get engineCheckNoExtensionsBody =>
+      'Reinicia Zigbee2MQTT e inténtalo de nuevo. Si vuelve a pasar, actualiza Zigbee2MQTT.';
+
+  @override
+  String get engineCheckNoAnswerTitle => 'Tu hub no respondió';
+
+  @override
+  String get engineCheckNoAnswerBody =>
+      'Reinicia Zigbee2MQTT e inténtalo de nuevo.';
+
+  @override
+  String get engineCheckBrokerSettings => 'Ajustes del broker';
+
+  @override
   String get engineRestarting =>
       'Reiniciando Zigbee2MQTT… Los dispositivos vuelven en unos 30 segundos.';
 
@@ -5785,78 +5819,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'ZigDash Pro: historial más largo, más automatizaciones y más.';
 
   @override
-  String get chatEarlyTitle => 'Chatea con tu casa';
-
-  @override
-  String chatEarlyBody(int count) {
-    return 'Envía un mensaje como «cierra la persiana de la oficina» o «¿está abierta la puerta de atrás?» y tu casa responde. Ya está disponible para quienes tienen ZigDash Pro. Los primeros $count en apuntarse reciben un código de fundador: gratis 3 meses, acceso remoto incluido.';
-  }
-
-  @override
-  String get chatEarlyTelegram => 'Apuntarme en Telegram';
-
-  @override
-  String get chatEarlyEmail => 'Apuntarme por correo';
-
-  @override
-  String get chatEarlyNotForMe => 'No es para mí';
-
-  @override
-  String get chatEarlyClose => 'Cerrar';
-
-  @override
-  String get chatEarlyEmailHint => 'Tu correo';
-
-  @override
-  String get chatEarlyBadEmail => 'Eso no parece una dirección de correo.';
-
-  @override
-  String get chatEarlyEmailUse =>
-      'Solo lo usaremos para invitarte a la beta y decirte su precio.';
-
-  @override
-  String get chatEarlyPrivacy => 'Privacidad';
-
-  @override
-  String get chatEarlySend => 'Enviar';
-
-  @override
-  String get chatEarlyFailed =>
-      'No se pudo enviar. Prueba con Telegram o más tarde.';
-
-  @override
-  String chatEarlyInFirst(int position, int count) {
-    return 'Eres el n.º $position de la lista: entre los primeros $count. Recibirás un código de fundador: chat y acceso remoto, gratis 3 meses.';
-  }
-
-  @override
-  String chatEarlyAfterFirst(int position, int count) {
-    return 'Eres el n.º $position de la lista. Las primeras $count plazas están ocupadas. El chat ya está disponible para quienes tienen ZigDash Pro.';
-  }
-
-  @override
-  String get chatEarlyListed => 'Este correo ya está en la lista.';
-
-  @override
-  String get chatEarlyPrice =>
-      'Después de los meses gratis, ¿te parecería bien 2,49 € al mes?';
-
-  @override
-  String get chatEarlyYes => 'Sí';
-
-  @override
-  String get chatEarlyMaybe => 'Quizás';
-
-  @override
-  String get chatEarlyNo => 'No';
-
-  @override
-  String get chatEarlyThanks => 'Gracias, anotado.';
-
-  @override
-  String get settingsChatEarlySubtitle => 'Acceso anticipado: apúntate';
-
-  @override
   String get historyOnTitle => 'Mira tu casa a lo largo de los días';
 
   @override
@@ -6101,19 +6063,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chatAuditNotSent => 'no se pudo enviar';
-
-  @override
-  String get chatHereTitle => 'El chat con tu casa ya está aquí';
-
-  @override
-  String get chatHereBody =>
-      'Vincula tu cuenta de Telegram y pregúntale a tu casa \"¿está abierta la puerta trasera?\" o pídele que cierre una persiana. Incluido en Pro, gratis durante la beta.';
-
-  @override
-  String get chatHereSetUp => 'Configurar';
-
-  @override
-  String get chatHereNotNow => 'Ahora no';
 
   @override
   String get chatLinkNew => 'Vincular una cuenta de Telegram';
@@ -6629,6 +6578,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get shortcutGateOpenApp => 'Abre ZigDash para pulsar';
+
+  @override
+  String get shortcutGateJustPressed => 'Pulsado hace un momento';
+
+  @override
+  String get shortcutAppOnly => 'Solo en la app';
 
   @override
   String get scenesGatesSkipped => 'Las puertas quedan fuera de las escenas';

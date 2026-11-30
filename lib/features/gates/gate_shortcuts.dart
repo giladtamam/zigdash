@@ -5,7 +5,9 @@
 /// `control` builds one with ShortcutCommander.switchTo or levelTo), so the
 /// verdict is decided from that command, not from the method that was
 /// called: for a gate, only "open" survives, and only as a hub-checked
-/// press. A device with a gate is a gate on every gang.
+/// press. A device with a gate is a gate on every gang: a plain toggle
+/// presses only when it is the gate's own switch, or the shortcut was
+/// picked as the gate (C8).
 library;
 
 import 'gate.dart';
@@ -29,19 +31,24 @@ enum GateShortcutVerdict {
 /// The verdict for [command] on the device whose gate entry is [entry]
 /// (null = not a gate). A null [command] is a plain toggle of the device's
 /// first switch, whose key the caller passes as [toggleKey]
-/// (`profile.switches.first.property`; null when it has none). [suspect]
+/// (`profile.switches.first.property`; null when it has none), or of the
+/// gate's own switch when the shortcut was [pickedAsGate] (its picker
+/// wrote that; the gate's current key, from [entry]). [suspect]
 /// is the Home's cache state (HomeGates.suspect): every device may be a
 /// gate. [topicTargetsGate] is GateMatcher's answer for the topic the
 /// command goes to (an own tile, 3.8.7, publishes to a free topic).
 /// [engineSupportsGates] is the last capability verdict this phone saw
-/// (§4). All are required, so no caller can skip one.
+/// (§4). [openUnconfirmed]: this phone treats the gate as step-by-step
+/// (gateOpenUnconfirmed). All are required, so no caller can skip one.
 GateShortcutVerdict gateShortcutVerdict(
   Map<String, Object?>? command,
   GateEntry? entry, {
   required String? toggleKey,
+  required bool pickedAsGate,
   required bool suspect,
   required bool topicTargetsGate,
   required bool engineSupportsGates,
+  required bool openUnconfirmed,
 }) {
   final isGate = entry?.isGate ?? false;
   if (!suspect && !topicTargetsGate && !isGate) {
@@ -49,7 +56,7 @@ GateShortcutVerdict gateShortcutVerdict(
   }
   final gate = isGate ? entry!.gate : null;
   final key = command == null
-      ? (toggleKey ?? gate?.ownKey)
+      ? ((pickedAsGate ? gate?.ownKey : null) ?? toggleKey ?? gate?.ownKey)
       : (command.length == 1 ? command.keys.single : null);
   final opens =
       key != null &&
@@ -61,8 +68,19 @@ GateShortcutVerdict gateShortcutVerdict(
       !engineSupportsGates) {
     return GateShortcutVerdict.pressesOff;
   }
+  // A one-tap press expects a closed gate, which a step-by-step gate with
+  // no sensor can never prove: the app only (a hold).
+  if (gateAppOnly(gate, openUnconfirmed: openUnconfirmed)) {
+    return GateShortcutVerdict.refuse;
+  }
   return GateShortcutVerdict.pressExpectClosed;
 }
+
+/// A gate no shortcut can press: step-by-step (or an OPEN input this phone
+/// treats as step-by-step, [openUnconfirmed]) with no door sensor, so the
+/// hub can never see it closed. Pickers show it as "App only".
+bool gateAppOnly(Gate gate, {bool openUnconfirmed = false}) =>
+    gate.sensor == null && (gate.input == GateInput.step || openUnconfirmed);
 
 bool _isSwitchKey(String key) =>
     key == 'state' || key.startsWith('state_') || key == 'trigger';

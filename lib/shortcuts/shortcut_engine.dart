@@ -9,7 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart' show PlatformDispatcher;
+import 'package:flutter/foundation.dart'
+    show PlatformDispatcher, debugPrint, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/l10n/app_l10n.dart';
@@ -19,8 +20,12 @@ import '../data/database/daos/dashboard_dao.dart';
 import '../data/database/daos/scene_dao.dart';
 import '../data/database/database.dart';
 import '../features/scenes/models/scene.dart';
+import '../core/lifecycle/network_watcher.dart';
 import '../mqtt/broker_config.dart';
+import '../mqtt/client_factory.dart' show probeHome;
 import '../mqtt/mqtt_manager.dart';
+import '../mqtt/net_switch.dart';
+import '../remote/remote_home.dart';
 import '../features/devices/device_profile.dart';
 import '../features/devices/device_tiles.dart' show z2mBase;
 import '../features/discovery/models/z2m_device.dart';
@@ -28,8 +33,8 @@ import '../features/scenes/all_shutters.dart';
 import '../features/panels/widgets/device_tile_panel.dart'
     show decodeDeviceState;
 import '../features/gates/gate_guard.dart';
-import '../features/gates/gate_shortcuts.dart';
 import 'shortcut_commander.dart';
+import 'shortcut_gates.dart';
 import '../mqtt/dropped_connection.dart';
 import 'shortcut_store.dart';
 
@@ -45,6 +50,7 @@ void shortcutEngine() {
   // and mqtt_client reports it as an uncaught error; the next tap reconnects
   // (ensureConnected). Other errors still surface.
   PlatformDispatcher.instance.onError = ignoreDroppedConnection;
+  netLog = debugPrint;
   DartPluginRegistrant.ensureInitialized();
   final engine = ShortcutEngine();
   const channel = MethodChannel('zigdash/shortcuts');
@@ -56,6 +62,9 @@ void shortcutEngine() {
           await engine.toggle(
             args['connectionId'] as String,
             args['ieee'] as String,
+            pickedAsGate: args['pickedAsGate'] == true,
+            sinceTapMs: args['sinceTapMs'] as int?,
+            from: args['from'] as String? ?? '',
           ),
         );
       case 'cover':
@@ -80,6 +89,7 @@ void shortcutEngine() {
             args['connectionId'] as String,
             args['ieee'] as String,
             on: args['on'] as bool,
+            sinceTapMs: args['sinceTapMs'] as int?,
           ),
         );
       case 'level':
@@ -110,8 +120,51 @@ void shortcutEngine() {
   channel.invokeMethod('ready');
 }
 
+/// The broker as the app sees it, the relay login included.
+@visibleForTesting
+BrokerConfig shortcutBrokerConfig(Connection conn, RemoteHome? relay) =>
+    BrokerConfig(
+      id: conn.id,
+      host: conn.host,
+      port: conn.port,
+      protocol: conn.protocol,
+      username: conn.username,
+      keepAliveSeconds: conn.keepAliveSeconds,
+      remoteHost: conn.remoteHost,
+      transport: transportOf(conn.transport),
+      relay: relay,
+    );
+
+/// What the cached manager was built from: a change rebuilds it, so adding
+/// or removing Remote takes effect at the next tap.
+@visibleForTesting
+String shortcutManagerKey(
+  Connection conn,
+  String password,
+  RemoteHome? relay,
+) => [
+  conn.host,
+  conn.port,
+  conn.protocol.name,
+  conn.username,
+  conn.keepAliveSeconds,
+  conn.remoteHost,
+  transportOf(conn.transport).name,
+  password,
+  relay?.homeId,
+  relay?.username,
+].join('|');
+
 class ShortcutEngine {
+  ShortcutEngine({
+    @visibleForTesting Future<AppDatabase>? database,
+    @visibleForTesting Future<MqttManager?> Function(String connectionId)?
+    manager,
+  }) : _db = database,
+       _managerOverride = manager;
+
   Future<AppDatabase>? _db;
+  final Future<MqttManager?> Function(String connectionId)? _managerOverride;
 
   /// The app's database, read-only: the app may be running (and migrating
   /// after an update) at the same time.
@@ -143,31 +196,35 @@ class ShortcutEngine {
     return prefs;
   }
 
-  /// One manager per home, rebuilt when the home's settings or password
-  /// change in the app.
+  /// One manager per home, rebuilt when the home's settings, password or
+  /// relay login change in the app.
   final _managers = <String, ({String key, MqttManager mgr})>{};
 
-  /// Per home, its gates, following the manager they were opened on.
-  final _guards = <String, ({MqttManager mgr, Future<HomeGateGuard> guard})>{};
+  /// Per home, its gates and gate presses, following the manager they were
+  /// opened on.
+  final _gates = <String, ShortcutGates>{};
 
-  Future<HomeGateGuard> _guard(String connectionId, MqttManager mgr) async {
-    final cached = _guards[connectionId];
-    if (cached != null && identical(cached.mgr, mgr)) return cached.guard;
-    if (cached != null) unawaited(cached.guard.then((g) => g.dispose()));
-    final guard = HomeGateGuard.open(
+  Future<ShortcutGates> _gatesOf(String connectionId, MqttManager mgr) async {
+    final cached = _gates[connectionId];
+    if (cached != null && identical(cached.mgr, mgr)) return cached;
+    if (cached != null) unawaited(cached.dispose());
+    return _gates[connectionId] = ShortcutGates.open(
       prefs: await _prefs,
       connectionId: connectionId,
       mgr: mgr,
     );
-    _guards[connectionId] = (mgr: mgr, guard: guard);
-    return guard;
   }
+
+  Future<HomeGateGuard> _guard(String connectionId, MqttManager mgr) async =>
+      (await _gatesOf(connectionId, mgr)).guard;
 
   /// Per home, the setup in progress: two quick taps wait for one setup
   /// instead of each creating a manager.
   final _setups = <String, Future<MqttManager?>>{};
 
   Future<MqttManager?> _manager(String connectionId) {
+    final override = _managerOverride;
+    if (override != null) return override(connectionId);
     final previous = _setups[connectionId] ?? Future<MqttManager?>.value();
     final next = previous
         .catchError((Object _) => null)
@@ -181,33 +238,31 @@ class ShortcutEngine {
     final conn = await ConnectionDao(db).getById(connectionId);
     if (conn == null) return null;
     final password = await createSecureStore().readPassword(connectionId) ?? '';
-    final key = [
-      conn.host,
-      conn.port,
-      conn.protocol.name,
-      conn.username,
-      conn.keepAliveSeconds,
-      conn.remoteHost,
-      transportOf(conn.transport).name,
-      password,
-    ].join('|');
+    // Away from home a widget, tile or NFC tag goes through the relay too.
+    RemoteHome? relay;
+    if (!netSwitchOld) {
+      try {
+        relay = await createRemoteHomeStore().read(connectionId);
+      } catch (_) {}
+    }
+    final key = shortcutManagerKey(conn, password, relay);
     final cached = _managers[connectionId];
-    if (cached != null && cached.key == key) return cached.mgr;
-    unawaited(cached?.mgr.dispose()); // settings changed: stop the old one
-    final mgr = MqttManager(
-      config: BrokerConfig(
-        id: conn.id,
-        host: conn.host,
-        port: conn.port,
-        protocol: conn.protocol,
-        username: conn.username,
-        keepAliveSeconds: conn.keepAliveSeconds,
-        remoteHost: conn.remoteHost,
-        transport: transportOf(conn.transport),
-      ),
-      password: password,
-    );
-    _managers[connectionId] = (key: key, mgr: mgr);
+    final MqttManager mgr;
+    if (cached != null && cached.key == key) {
+      mgr = cached.mgr;
+    } else {
+      unawaited(cached?.mgr.dispose()); // settings changed: stop the old one
+      mgr = MqttManager(
+        config: shortcutBrokerConfig(conn, relay),
+        password: password,
+        homeProbe: relay == null ? null : probeHome,
+      );
+      _managers[connectionId] = (key: key, mgr: mgr);
+    }
+    // Every tap: the attempt is planned for the network the phone is on,
+    // and one that changed since the last tap is handled as a change.
+    final network = netSwitchOld ? null : await readNetworkKind();
+    if (network != null) mgr.noteNetwork(network);
     return mgr;
   }
 
@@ -221,10 +276,18 @@ class ShortcutEngine {
     );
   }
 
+  /// Switches device [ieee] (a plain toggle, or [command]). A gate is never
+  /// switched: only a hub-checked press opens it (gate-press.md §3.5,
+  /// ShortcutGates). [pickedAsGate]: the shortcut was picked as the
+  /// device's gate. [sinceTapMs]: the time since the tap when the call
+  /// left the native side; [from] the surface, for the gate_press event.
   Future<Map<String, Object?>> toggle(
     String connectionId,
     String ieee, {
     Map<String, Object?>? command,
+    bool pickedAsGate = false,
+    int? sinceTapMs,
+    String from = '',
   }) async {
     final sw = Stopwatch()..start();
     final device = await _device(connectionId, ieee);
@@ -232,25 +295,22 @@ class ShortcutEngine {
     final mgr = await _manager(connectionId);
     final tManager = sw.elapsedMilliseconds;
     if (device == null || mgr == null) return {'outcome': 'removed'};
-    // A gate is never switched from a surface: only a hub-checked press
-    // opens it, and that comes with the Engine's gate presses (§3.5). The
-    // broker is reached first, so the verdict rests on the hub's list, not
-    // only on this phone's cache.
-    if (!await (await _commander()).reach(mgr)) {
-      return {'outcome': ShortcutOutcome.unreachable.name};
-    }
-    final verdict = await (await _guard(connectionId, mgr)).verdict(
+    // The broker is reached inside, while the gate list and the press
+    // answers subscribe, so the verdict rests on the hub's list, not only
+    // on this phone's cache.
+    final gate = await (await _gatesOf(connectionId, mgr)).toggle(
       ieee: ieee,
       command: command,
       toggleKey: device.profile.switches.firstOrNull?.property,
+      pickedAsGate: pickedAsGate,
+      reach: () async => (await _commander()).reach(mgr),
+      from: from,
+      cold: !mgr.isConnected,
+      sinceTap: sinceTapMs == null
+          ? null
+          : () => Duration(milliseconds: sinceTapMs) + sw.elapsed,
     );
-    if (verdict != GateShortcutVerdict.plainSwitch) {
-      return {
-        'outcome': verdict == GateShortcutVerdict.refuse
-            ? 'gate_refused'
-            : 'gate_off',
-      };
-    }
+    if (gate != null) return gate;
     final prefs = await _prefs;
     final key = shortcutStateKey(connectionId, ieee);
     final last = _decode(prefs.getString(key));
@@ -299,20 +359,53 @@ class ShortcutEngine {
   }
 
   /// Device Controls: switch [ieee] [on] or off, or set its [level]
-  /// (a shutter's position, a light's brightness).
+  /// (a shutter's position, a light's brightness). A Device Control is
+  /// never picked as a gate: its "on" is the device's first switch ON (a
+  /// press only when that is the gate's own switch), never a toggle.
   Future<Map<String, Object?>> control(
     String connectionId,
     String ieee, {
     bool? on,
     int? level,
+    int? sinceTapMs,
   }) async {
+    final sw = Stopwatch()..start();
     final device = await _device(connectionId, ieee);
     if (device == null) return {'outcome': 'removed'};
+    if (on == true &&
+        device.profile.switches.isEmpty &&
+        device.profile.deviceClass != DeviceClass.cover) {
+      // No switch to turn on: a gate controller's trigger is its press,
+      // anything else has nothing to do.
+      final mgr = await _manager(connectionId);
+      if (mgr == null) return {'outcome': 'removed'};
+      return await (await _gatesOf(connectionId, mgr)).toggle(
+            ieee: ieee,
+            command: null,
+            toggleKey: null,
+            pickedAsGate: false,
+            reach: () async => (await _commander()).reach(mgr),
+            from: 'controls',
+            cold: !mgr.isConnected,
+            sinceTap: sinceTapMs == null
+                ? null
+                : () => Duration(milliseconds: sinceTapMs) + sw.elapsed,
+          ) ??
+          {'outcome': 'removed'};
+    }
     final command = on != null
         ? ShortcutCommander.switchTo(device, on: on)
         : ShortcutCommander.levelTo(device, level ?? 0);
     if (command == null) return {'outcome': 'removed'};
-    return toggle(connectionId, ieee, command: command);
+    return toggle(
+      connectionId,
+      ieee,
+      command: command,
+      sinceTapMs: sinceTapMs == null
+          ? null
+          : sinceTapMs + sw.elapsedMilliseconds,
+      from: 'controls',
+    );
   }
 
   /// Device Controls or the shutter pop-up opened: asks [ieees] for their

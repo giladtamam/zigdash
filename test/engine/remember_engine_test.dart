@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/engine/engine_providers.dart';
 import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/features/gates/gate_live.dart';
+import 'package:zigdash/features/gates/gate_store.dart';
 
-EngineView _running(int rules) => EngineView(
+EngineView _running(int rules, {int gates = 0}) => EngineView(
       phase: HubEnginePhase.running,
       report: EngineReport(
         version: '3.4.1',
@@ -12,6 +14,7 @@ EngineView _running(int rules) => EngineView(
         rulesUnknown: const [],
         stoppedSelf: false,
         at: DateTime(2026, 11, 5),
+        gates: gates,
       ),
     );
 
@@ -51,5 +54,53 @@ void main() {
     await pumpEventQueue();
     expect(engineKnownInstalled(prefs, 'a'), isFalse);
     expect(engineKnownRules(prefs, 'a'), 0);
+  });
+
+  group("the Engine's gate verdict for the headless engine (C8)", () {
+    EngineReport report(int gates) => EngineReport(
+          version: '3.9.0',
+          runningOn: 'z2m',
+          rulesLoaded: 0,
+          rulesUnknown: const [],
+          stoppedSelf: false,
+          at: DateTime(2026, 12, 1),
+          gates: gates,
+        );
+
+    test('never heard: presses off', () {
+      expect(gateEngineSupports(prefs, 'a'), isFalse);
+    });
+
+    test('a retained or saved report writes nothing, a live one does',
+        () async {
+      await rememberGateEngine(
+          prefs, 'a', GateEngineHeard(report: report(1)));
+      expect(prefs.getString(gateEngineKey('a')), isNull);
+      // A running Engine's view (any report) no longer says it either.
+      rememberEngine(prefs, 'a', _running(0, gates: 1));
+      await pumpEventQueue();
+      expect(gateEngineSupports(prefs, 'a'), isFalse);
+      await rememberGateEngine(
+          prefs, 'a', GateEngineHeard(report: report(1), reportLive: true));
+      expect(gateEngineSupports(prefs, 'a'), isTrue);
+      await rememberGateEngine(
+          prefs, 'b', GateEngineHeard(report: report(0), reportLive: true));
+      expect(gateEngineSupports(prefs, 'b'), isFalse);
+      expect(prefs.getString(gateEngineKey('b')), isNotNull);
+    });
+
+    test('kept while checking, off once the Engine is gone', () async {
+      await rememberGateEngine(
+          prefs, 'a', GateEngineHeard(report: report(1), reportLive: true));
+      final kept = prefs.getString(gateEngineKey('a'));
+      rememberEngine(prefs, 'a', const EngineView(phase: HubEnginePhase.checking));
+      await rememberGateEngine(
+          prefs, 'a', GateEngineHeard(report: report(1), reportLive: true));
+      await pumpEventQueue();
+      expect(prefs.getString(gateEngineKey('a')), kept, reason: 'unchanged: not rewritten');
+      rememberEngine(prefs, 'a', const EngineView(phase: HubEnginePhase.notInstalled));
+      await pumpEventQueue();
+      expect(gateEngineSupports(prefs, 'a'), isFalse);
+    });
   });
 }

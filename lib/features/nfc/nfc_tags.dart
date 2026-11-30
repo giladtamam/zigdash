@@ -8,6 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
+import '../../shortcuts/shortcut_store.dart'
+    show shortcutGateOf, shortcutGatePickable;
+import '../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
 import 'nfc_tag_store.dart';
 
 /// NFC tags (3.3): a tag runs a scene or toggles a device when the phone
@@ -32,6 +36,7 @@ String nfcTagUri({
   required NfcTagAction action,
   required String target,
   String? id,
+  bool pickedAsGate = false,
 }) => Uri(
   scheme: 'zigdash',
   host: 'tag',
@@ -42,6 +47,8 @@ String nfcTagUri({
     // The tag's own id for the list of tags: some stickers report a new
     // serial number at every read (a MIFARE Classic on the S24 FE).
     'i': ?id,
+    // Written for a gate's device: the tag presses the gate (C8).
+    if (pickedAsGate) 'g': '1',
   },
 ).toString();
 
@@ -133,6 +140,11 @@ Future<void> showWriteNfcTag(
   // outside the sheet closed it before "Tag ready" showed (S24 FE).
   isDismissible: false,
   enableDrag: false,
+  // Sized to its content, and scrolls when that is taller than the screen
+  // allows (large text: the buttons were cut off, S24 FE).
+  isScrollControlled: true,
+  // Grown to full height it must stay below the status bar.
+  useSafeArea: true,
   builder: (_) => WriteNfcTagSheet(
     connectionId: connectionId,
     action: action,
@@ -200,6 +212,15 @@ class _WriteNfcTagSheetState extends ConsumerState<WriteNfcTagSheet> {
         action: widget.action,
         target: widget.target,
         id: id,
+        pickedAsGate:
+            widget.action == NfcTagAction.toggle &&
+            shortcutGatePickable(
+              shortcutGateOf(
+                ref.read(sharedPreferencesProvider),
+                widget.connectionId,
+                widget.target,
+              ),
+            ),
       ),
     );
     if (r.outcome == NfcWriteOutcome.written) {
@@ -263,48 +284,50 @@ class _WriteNfcTagSheetState extends ConsumerState<WriteNfcTagSheet> {
         _outcome != NfcWriteOutcome.written &&
         _outcome != NfcWriteOutcome.cancelled;
     return SafeArea(
-      child: Padding(
-        key: const Key('nfc-sheet'),
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: theme.colorScheme.primary),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(body, textAlign: TextAlign.center),
-            if (_waiting) ...[
-              const SizedBox(height: 16),
-              const LinearProgressIndicator(),
-            ],
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                if (retry || _outcome == NfcWriteOutcome.written)
-                  FilledButton.tonal(
-                    key: const Key('nfc-again'),
-                    onPressed: _start,
-                    child: Text(retry ? l10n.retry : l10n.nfcWriteAnother),
-                  ),
-                TextButton(
-                  key: const Key('nfc-close'),
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    _waiting
-                        ? MaterialLocalizations.of(context).cancelButtonLabel
-                        : MaterialLocalizations.of(context).closeButtonLabel,
-                  ),
-                ),
+      child: SingleChildScrollView(
+        child: Padding(
+          key: const Key('nfc-sheet'),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 48, color: theme.colorScheme.primary),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                style: theme.textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(body, textAlign: TextAlign.center),
+              if (_waiting) ...[
+                const SizedBox(height: 16),
+                const LinearProgressIndicator(),
               ],
-            ),
-          ],
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (retry || _outcome == NfcWriteOutcome.written)
+                    FilledButton.tonal(
+                      key: const Key('nfc-again'),
+                      onPressed: _start,
+                      child: Text(retry ? l10n.retry : l10n.nfcWriteAnother),
+                    ),
+                  TextButton(
+                    key: const Key('nfc-close'),
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(
+                      _waiting
+                          ? MaterialLocalizations.of(context).cancelButtonLabel
+                          : MaterialLocalizations.of(context).closeButtonLabel,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
