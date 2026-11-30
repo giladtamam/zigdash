@@ -9,7 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart' show PlatformDispatcher;
+import 'package:flutter/foundation.dart'
+    show PlatformDispatcher, debugPrint, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/l10n/app_l10n.dart';
@@ -19,8 +20,12 @@ import '../data/database/daos/dashboard_dao.dart';
 import '../data/database/daos/scene_dao.dart';
 import '../data/database/database.dart';
 import '../features/scenes/models/scene.dart';
+import '../core/lifecycle/network_watcher.dart';
 import '../mqtt/broker_config.dart';
+import '../mqtt/client_factory.dart' show probeHome;
 import '../mqtt/mqtt_manager.dart';
+import '../mqtt/net_switch.dart';
+import '../remote/remote_home.dart';
 import '../features/devices/device_profile.dart';
 import '../features/devices/device_tiles.dart' show z2mBase;
 import '../features/discovery/models/z2m_device.dart';
@@ -45,6 +50,7 @@ void shortcutEngine() {
   // and mqtt_client reports it as an uncaught error; the next tap reconnects
   // (ensureConnected). Other errors still surface.
   PlatformDispatcher.instance.onError = ignoreDroppedConnection;
+  netLog = debugPrint;
   DartPluginRegistrant.ensureInitialized();
   final engine = ShortcutEngine();
   const channel = MethodChannel('zigdash/shortcuts');
@@ -110,6 +116,41 @@ void shortcutEngine() {
   channel.invokeMethod('ready');
 }
 
+/// The broker as the app sees it, the relay login included.
+@visibleForTesting
+BrokerConfig shortcutBrokerConfig(Connection conn, RemoteHome? relay) =>
+    BrokerConfig(
+      id: conn.id,
+      host: conn.host,
+      port: conn.port,
+      protocol: conn.protocol,
+      username: conn.username,
+      keepAliveSeconds: conn.keepAliveSeconds,
+      remoteHost: conn.remoteHost,
+      transport: transportOf(conn.transport),
+      relay: relay,
+    );
+
+/// What the cached manager was built from: a change rebuilds it, so adding
+/// or removing Remote takes effect at the next tap.
+@visibleForTesting
+String shortcutManagerKey(
+  Connection conn,
+  String password,
+  RemoteHome? relay,
+) => [
+  conn.host,
+  conn.port,
+  conn.protocol.name,
+  conn.username,
+  conn.keepAliveSeconds,
+  conn.remoteHost,
+  transportOf(conn.transport).name,
+  password,
+  relay?.homeId,
+  relay?.username,
+].join('|');
+
 class ShortcutEngine {
   Future<AppDatabase>? _db;
 
@@ -143,8 +184,8 @@ class ShortcutEngine {
     return prefs;
   }
 
-  /// One manager per home, rebuilt when the home's settings or password
-  /// change in the app.
+  /// One manager per home, rebuilt when the home's settings, password or
+  /// relay login change in the app.
   final _managers = <String, ({String key, MqttManager mgr})>{};
 
   /// Per home, its gates, following the manager they were opened on.
@@ -181,33 +222,31 @@ class ShortcutEngine {
     final conn = await ConnectionDao(db).getById(connectionId);
     if (conn == null) return null;
     final password = await createSecureStore().readPassword(connectionId) ?? '';
-    final key = [
-      conn.host,
-      conn.port,
-      conn.protocol.name,
-      conn.username,
-      conn.keepAliveSeconds,
-      conn.remoteHost,
-      transportOf(conn.transport).name,
-      password,
-    ].join('|');
+    // Away from home a widget, tile or NFC tag goes through the relay too.
+    RemoteHome? relay;
+    if (!netSwitchOld) {
+      try {
+        relay = await createRemoteHomeStore().read(connectionId);
+      } catch (_) {}
+    }
+    final key = shortcutManagerKey(conn, password, relay);
     final cached = _managers[connectionId];
-    if (cached != null && cached.key == key) return cached.mgr;
-    unawaited(cached?.mgr.dispose()); // settings changed: stop the old one
-    final mgr = MqttManager(
-      config: BrokerConfig(
-        id: conn.id,
-        host: conn.host,
-        port: conn.port,
-        protocol: conn.protocol,
-        username: conn.username,
-        keepAliveSeconds: conn.keepAliveSeconds,
-        remoteHost: conn.remoteHost,
-        transport: transportOf(conn.transport),
-      ),
-      password: password,
-    );
-    _managers[connectionId] = (key: key, mgr: mgr);
+    final MqttManager mgr;
+    if (cached != null && cached.key == key) {
+      mgr = cached.mgr;
+    } else {
+      unawaited(cached?.mgr.dispose()); // settings changed: stop the old one
+      mgr = MqttManager(
+        config: shortcutBrokerConfig(conn, relay),
+        password: password,
+        homeProbe: relay == null ? null : probeHome,
+      );
+      _managers[connectionId] = (key: key, mgr: mgr);
+    }
+    // Every tap: the attempt is planned for the network the phone is on,
+    // and one that changed since the last tap is handled as a change.
+    final network = netSwitchOld ? null : await readNetworkKind();
+    if (network != null) mgr.noteNetwork(network);
     return mgr;
   }
 

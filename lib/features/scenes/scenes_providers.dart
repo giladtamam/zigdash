@@ -211,11 +211,22 @@ Future<String?> homeBaseTopicFrom(
 typedef SceneRun = ({int sent, int skipped});
 
 /// Runs [scene] as the Scenes tab and the scene tile do. `sent` is 0 when
-/// disconnected or, for a built-in, when no shutter is known or included.
-Future<SceneRun> runScene(WidgetRef ref, String connectionId, Scene scene) async {
-  ref.read(analyticsProvider).track(const FeatureUsed(Feature.sceneRun));
-  return activateScene(ref, connectionId, await resolveSceneActions(ref, connectionId, scene));
+/// disconnected or, for a built-in, when no shutter is known or included;
+/// null when the same scene is already waiting for the connection (it
+/// would run twice once connected).
+Future<SceneRun?> runScene(WidgetRef ref, String connectionId, Scene scene) async {
+  final key = (connectionId, scene.id);
+  if (!_scenesWaiting.add(key)) return null;
+  try {
+    ref.read(analyticsProvider).track(const FeatureUsed(Feature.sceneRun));
+    return await activateScene(ref, connectionId, await resolveSceneActions(ref, connectionId, scene));
+  } finally {
+    _scenesWaiting.remove(key);
+  }
 }
+
+/// The scenes (connection, scene id) being run.
+final _scenesWaiting = <(String, String)>{};
 
 /// Asks each device to report its current state by publishing a Z2M `/get`
 /// request for its gettable+settable properties. Many Z2M setups don't retain
@@ -239,7 +250,8 @@ Future<void> requestDeviceStates(
 /// Activates a scene: publishes each action's payload to its `/set` topic,
 /// lightly sequenced so the broker isn't flooded, leaving out any action
 /// that could switch a gate. Returns the actions published and the gate
-/// actions left out. A no-op (0 sent) when the manager is disconnected.
+/// actions left out. A no-op (0 sent) when the manager is still
+/// disconnected after a tap's wait ([MqttManager.readyForTap]).
 Future<SceneRun> activateScene(
   WidgetRef ref,
   String connectionId,
@@ -247,7 +259,7 @@ Future<SceneRun> activateScene(
   Duration gap = const Duration(milliseconds: 60),
 }) async {
   final mgr = await ref.read(mqttManagerProvider(connectionId).future);
-  if (!mgr.isConnected) return (sent: 0, skipped: 0);
+  if (!await mgr.readyForTap()) return (sent: 0, skipped: 0);
   // A scene never presses a gate (docs/design/gate-press.md §3.3).
   final guard = await ref.read(homeGateGuardProvider(connectionId).future);
   final runnable = (await guard.gates()).isEmpty
