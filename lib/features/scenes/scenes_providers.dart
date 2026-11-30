@@ -228,7 +228,8 @@ Future<void> requestDeviceStates(
 
 /// Activates a scene: publishes each action's payload to its `/set` topic,
 /// lightly sequenced so the broker isn't flooded. Returns the number of
-/// actions published. A no-op (returns 0) when the manager is disconnected.
+/// actions published. A no-op (returns 0) when the manager is still
+/// disconnected after a tap's wait ([MqttManager.readyForTap]).
 Future<int> activateScene(
   WidgetRef ref,
   String connectionId,
@@ -236,7 +237,7 @@ Future<int> activateScene(
   Duration gap = const Duration(milliseconds: 60),
 }) async {
   final mgr = await ref.read(mqttManagerProvider(connectionId).future);
-  if (!mgr.isConnected) return 0;
+  if (!await mgr.readyForTap()) return 0;
   var sent = 0;
   for (final action in actions) {
     // payload is the full JSON; publish it verbatim ({value} is unused).
