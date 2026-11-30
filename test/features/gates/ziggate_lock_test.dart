@@ -76,6 +76,9 @@ class _Rig {
   final pin = StreamController<GatePinKnown>();
   final status = StreamController<MqttStatus>();
 
+  /// The Homes the store itself has.
+  final stored = <String>{};
+
   String? get viewHome => container.read(zigGateHomeProvider);
   ZigGateViewState get setting => container.read(zigGateViewProvider);
 }
@@ -91,6 +94,7 @@ Future<_Rig> _rig(Map<String, Object> initial) async {
       homeGatesProvider.overrideWith((ref, _) => rig.gates.stream),
       gatePinKnownProvider.overrideWith((ref, _) => rig.pin.stream),
       connectionStatusProvider.overrideWith((ref, _) => rig.status.stream),
+      connectionRepoProvider.overrideWith((ref) => _Repo(() => rig.stored)),
     ],
   );
   rig = _Rig(prefs, container);
@@ -98,6 +102,18 @@ Future<_Rig> _rig(Map<String, Object> initial) async {
   // Keep the router's view of it alive, as the router does.
   container.listen(zigGateHomeProvider, (_, __) {});
   return rig;
+}
+
+class _Repo implements ConnectionRepo {
+  _Repo(this.stored);
+  final Set<String> Function() stored;
+
+  @override
+  Future<Connection?> getById(String id) async =>
+      stored().contains(id) ? _home(id) : null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Lets streams deliver and the setting's own writes run.
@@ -259,6 +275,26 @@ void main() {
   });
 
   group('a shared view (zg)', () {
+    test('joining: a list that still lacks the new Home keeps it', () async {
+      final rig = await _rig({
+        zigGateViewKey: 'new',
+        'ziggate_view_waiting': true,
+        'onboarding_complete': true,
+      });
+      rig.stored.add('new');
+      // The list from before the join, then the one with the new Home.
+      rig.homes.add(const []);
+      await _settle();
+      expect(rig.viewHome, isNull);
+      expect(rig.setting.connectionId, 'new', reason: 'the store has it');
+      rig.homes.add([_home('new')]);
+      rig.gates.add(_view(_gates()));
+      rig.pin.add(const GatePinNone());
+      await _settle();
+      expect(rig.viewHome, 'new');
+      expect(rig.prefs.getString(zigGateViewKey), 'new');
+    });
+
     test('waits for the gates and the gate PIN, then turns on', () async {
       final rig = await _rig(_waiting);
       rig.homes.add([_home('c1')]);
@@ -401,6 +437,39 @@ void main() {
     });
   });
 
+  group('kiosk', () {
+    const kiosk = {'kiosk_connection': 'c1', 'kiosk_dashboard': 'd1'};
+
+    test('both set: kiosk wins, no loop', () async {
+      final rig = await _rig({
+        ..._on,
+        ...kiosk,
+        homeGatesKey('c1'): _gates().encode(),
+      });
+      rig.homes.add([_home('c1')]);
+      await _settle();
+      expect(rig.viewHome, isNull);
+      final dashboards = Routes.homeDashboards('c1');
+      expect(rig.container.read(_redirect(dashboards)), isNull);
+      for (final location in ['/home/c1/ziggate', '/settings']) {
+        final to = rig.container.read(_redirect(location));
+        expect(to, dashboards, reason: location);
+        expect(rig.container.read(_redirect(to!)), isNull, reason: 'no loop');
+      }
+    });
+
+    test('nothing turns the view on while kiosk is on', () async {
+      final rig = await _rig({...kiosk, 'onboarding_complete': true});
+      final setting = rig.container.read(zigGateViewProvider.notifier);
+      await setting.turnOn('c1');
+      expect(rig.setting.on, isFalse);
+      await setting.turnOnWhenReady('c1');
+      await setting.ready('c1');
+      expect(rig.setting.waiting, isTrue);
+      expect(rig.viewHome, isNull);
+    });
+  });
+
   group('turning on and leaving', () {
     test('turned on only with a gate and the gate PIN heard', () {
       final set = GatePinKnown.fromJson(_pinHash);
@@ -431,7 +500,7 @@ void main() {
       RemoteHome? login,
       String? remoteHost,
       MqttStatus status = MqttStatus.error,
-      bool atHome = false,
+      bool awayKnown = true,
     }) async {
       final container = ProviderContainer(
         overrides: [
@@ -442,7 +511,7 @@ void main() {
           connectionStatusProvider.overrideWith(
             (ref, _) => Stream.value(status),
           ),
-          atHomeProvider.overrideWith((ref, _) => atHome),
+          if (awayKnown) gateAwayKnownProvider.overrideWith((ref, _) => true),
         ],
       );
       addTearDown(container.dispose);
@@ -451,12 +520,12 @@ void main() {
       return container.read(gateAtHomeOnlyProvider('c1'));
     }
 
-    test('away without a remote login: At home only', () async {
+    test('certainly away, without a remote login: At home only', () async {
       expect(await atHomeOnly(), isTrue);
     });
 
-    test("at home it stays Can't reach home", () async {
-      expect(await atHomeOnly(atHome: true), isFalse);
+    test("not known to be away (as yet always): Can't reach home", () async {
+      expect(await atHomeOnly(awayKnown: false), isFalse);
     });
 
     test('a remote login or the home\'s own remote address: not', () async {

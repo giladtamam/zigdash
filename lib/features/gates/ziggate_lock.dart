@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/connection_repo.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../kiosk/kiosk.dart';
 import '../settings/providers/settings_controller.dart';
 import 'gate.dart';
 import 'gate_store.dart';
@@ -45,7 +46,8 @@ class ZigGateLock {
   /// The Home of the setting, or null when off.
   final String? connectionId;
 
-  /// The connection list has loaded without it: the setting goes.
+  /// The connection list has loaded without it: the setting goes once the
+  /// store confirms it.
   final bool gone;
 
   /// It has a gate (a cache not yet trusted counts).
@@ -71,6 +73,8 @@ final zigGateLockProvider = Provider<ZigGateLock>((ref) {
   final setting = ref.watch(zigGateViewProvider);
   final id = setting.connectionId;
   if (id == null) return const ZigGateLock();
+  // Kiosk holds the screen: the view waits until it ends.
+  if (ref.watch(kioskProvider).on) return ZigGateLock(connectionId: id);
   final homes = ref.watch(connectionsStreamProvider);
   // Only once the list has loaded: a cold start keeps the view.
   if (homes.hasValue && !homes.requireValue.any((c) => c.id == id)) {
@@ -104,11 +108,19 @@ final zigGateHomeProvider = Provider<String?>((ref) {
     if (id == null) return;
     final setting = ref.read(zigGateViewProvider.notifier);
     if (lock.gone) {
-      scheduleMicrotask(() {
-        if (ref.read(zigGateViewProvider).connectionId == id) {
-          unawaited(setting.turnOff());
+      // The list can lag a Home just added (joining a shared home): only
+      // the store itself saying it's gone drops the setting.
+      unawaited(() async {
+        try {
+          final home = await ref.read(connectionRepoProvider).getById(id);
+          if (home == null &&
+              ref.read(zigGateViewProvider).connectionId == id) {
+            await setting.turnOff();
+          }
+        } catch (_) {
+          // Not known: kept.
         }
-      });
+      }());
     } else if (lock.waiting && lock.ready) {
       scheduleMicrotask(() => unawaited(setting.ready(id)));
     }

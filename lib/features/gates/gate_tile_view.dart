@@ -246,10 +246,10 @@ GateTileView gateTileView(
 /// The ZigGate view's "At home only" (docs/design/gate-press.md §3.4b):
 /// this phone has no way to the home from away ([reachesFromAway]: a
 /// remote login, or the home's own remote address), isn't connected, and
-/// isn't at home. Away while disconnected looks the same as a hub that is
-/// off at home, so out of reach without a way in from away says this.
+/// is known to be away ([awayKnown]). Unknown (a hub off at home looks the
+/// same as away) stays "Can't reach home".
 bool gateAtHomeOnly({
   required bool reachesFromAway,
   required bool connected,
-  required bool atHome,
-}) => !reachesFromAway && !connected && !atHome;
+  required bool awayKnown,
+}) => !reachesFromAway && !connected && awayKnown;

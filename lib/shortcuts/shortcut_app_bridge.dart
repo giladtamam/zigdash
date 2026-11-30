@@ -15,6 +15,7 @@ import '../core/router/app_router.dart';
 import '../core/router/routes.dart';
 import '../data/database/daos/shortcut_dao.dart';
 import '../data/database/database.dart';
+import '../features/gates/ziggate_lock.dart';
 import '../features/gates/ziggate_setting.dart';
 import '../features/onboarding/setup/ha_handover.dart';
 import '../features/onboarding/setup/ha_link.dart' show haLinksProvider;
@@ -141,7 +142,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
   /// Opens [location] over the current screen (zigGateOpen).
   void _open(String location) => zigGateOpen(
       ref.read(routerProvider), location,
-      on: ref.read(zigGateViewProvider).on);
+      on: ref.read(zigGateHomeProvider) != null);
 
   Future<void> _openFromAlert((String, String?, String) tap) async {
     final (id, ieee, name) = tap;
@@ -164,7 +165,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
       // Another app shared text to ZigDash (ha-share-paste.md): a Home
       // Assistant address, handed over instead of typed. Not into the
       // ZigGate view.
-      if (ref.read(zigGateViewProvider).on) return;
+      if (ref.read(zigGateHomeProvider) != null) return;
       openSharedHaText(
         ref.read(routerProvider),
         ref.read(analyticsProvider),

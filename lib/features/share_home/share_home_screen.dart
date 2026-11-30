@@ -12,10 +12,7 @@ import '../../data/repositories/connection_repo.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
-import '../gates/gate_store.dart' show gatePinSetKey;
 import '../gates/gates_providers.dart';
-import '../settings/providers/settings_controller.dart'
-    show sharedPreferencesProvider;
 import 'home_share.dart';
 
 /// Share this home (3.1.7): shows, on a tap, the QR code another phone at
@@ -40,8 +37,8 @@ class _ShareHomeScreenState extends ConsumerState<ShareHomeScreen> {
   var _busy = false;
   var _failed = false;
 
-  /// The ZigGate view chip, once changed here.
-  bool? _zigGate;
+  /// The ZigGate view chip: off until the installer turns it on.
+  var _zigGate = false;
 
   @override
   void dispose() {
@@ -118,19 +115,12 @@ class _ShareHomeScreenState extends ConsumerState<ShareHomeScreen> {
         ?.where((c) => c.id == widget.connectionId)
         .firstOrNull;
     final invite = _invite;
-    // A Home with gates hands its ZigGate view on with the code: by default
-    // from the phone that set the gate PIN (the installer's).
+    // A Home with gates can hand its ZigGate view on with the code.
     final gates =
         home != null &&
         canShareHome(home) &&
         homeGatesIfAny(ref, home.id).gates.isNotEmpty;
-    final zigGate =
-        gates &&
-        (_zigGate ??
-            ref
-                    .watch(sharedPreferencesProvider)
-                    .getBool(gatePinSetKey(widget.connectionId)) ==
-                true);
+    final zigGate = gates && _zigGate;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.shareHomeTitle)),
       body: home == null

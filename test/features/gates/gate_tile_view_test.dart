@@ -246,21 +246,39 @@ void main() {
       );
     });
 
-    test('At home only: no remote login or address, not connected, away', () {
+    test('At home only: no remote login or address, not connected, '
+        'certainly away', () {
       expect(
-        gateAtHomeOnly(reachesFromAway: false, connected: false, atHome: false),
+        gateAtHomeOnly(
+          reachesFromAway: false,
+          connected: false,
+          awayKnown: true,
+        ),
         isTrue,
       );
       expect(
-        gateAtHomeOnly(reachesFromAway: true, connected: false, atHome: false),
+        gateAtHomeOnly(
+          reachesFromAway: false,
+          connected: false,
+          awayKnown: false,
+        ),
+        isFalse,
+        reason: "not known to be away: Can't reach home",
+      );
+      expect(
+        gateAtHomeOnly(
+          reachesFromAway: true,
+          connected: false,
+          awayKnown: true,
+        ),
         isFalse,
       );
       expect(
-        gateAtHomeOnly(reachesFromAway: false, connected: true, atHome: false),
-        isFalse,
-      );
-      expect(
-        gateAtHomeOnly(reachesFromAway: false, connected: false, atHome: true),
+        gateAtHomeOnly(
+          reachesFromAway: false,
+          connected: true,
+          awayKnown: true,
+        ),
         isFalse,
       );
     });

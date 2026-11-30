@@ -71,22 +71,24 @@ SliderPreset? _parseSliderPreset(String? s) => switch (s) {
 };
 
 /// The router's redirects, in order: first run, the ZigGate view, kiosk.
+/// A kiosk on wins over the view, so the two never send each other back.
 String? appRedirect(Ref ref, String location) {
   final needsSetup = ref.read(onboardingProvider).needsOnboarding;
+  final kiosk = ref.read(kioskProvider);
   return firstRunRedirect(
         needsSetup: needsSetup,
         location: location,
         startLocation: ref.read(lastDashboardStoreProvider).startLocation,
       ) ??
       // The ZigGate view (gate-press.md §3.4b): one screen of gates.
-      (needsSetup
+      (needsSetup || kiosk.on
           ? null
           : zigGateRedirect(
               viewHome: ref.read(zigGateHomeProvider),
               location: location,
             )) ??
       // Kiosk (kiosk-2.6.md): nothing leaves the pinned Home's dashboards.
-      kioskRedirect(kiosk: ref.read(kioskProvider), location: location);
+      kioskRedirect(kiosk: kiosk, location: location);
 }
 
 /// Fires when the ZigGate view turns on or off without a tap in the app

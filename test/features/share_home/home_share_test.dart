@@ -149,12 +149,6 @@ void main() {
         isFalse,
         reason: 'a phone with its own Home ignores zg',
       );
-      // Joining a Home it already has, its only one: taken.
-      expect(takesSharedZigGateView(zg, [_home('c1')], joined: 'c1'), isTrue);
-      expect(
-        takesSharedZigGateView(zg, [_home('c1'), _home('c2')], joined: 'c1'),
-        isFalse,
-      );
       expect(takesSharedZigGateView(withView(false), const []), isFalse);
     });
 
@@ -200,12 +194,11 @@ void main() {
       return prefs;
     }
 
-    testWidgets('joining the only Home it has: the view waits for its gates', (
+    testWidgets('a Home it already has, even its only one: never taken', (
       tester,
     ) async {
       final prefs = await openExisting(tester, [_home('c1')]);
-      expect(prefs.getString(zigGateViewKey), 'c1');
-      expect(prefs.getBool('ziggate_view_waiting'), isTrue);
+      expect(prefs.getString(zigGateViewKey), isNull);
     });
 
     Future<SharedPreferences> join(

@@ -65,13 +65,17 @@ HomeGatesView homeGatesNow(
 }
 
 /// A Home's gates for a screen that only shows something when it has one
-/// (Settings, Share this home): this phone's cached list first, so a Home
-/// without gates isn't connected for it; with a gate, [homeGatesNow].
+/// (Settings, Share this home), without connecting a Home for it: the
+/// live list when this session already follows the Home (its dashboard
+/// opened it) or this phone's cache has a gate, else the cache. Watched,
+/// so a gate heard while the screen is open shows at once.
 HomeGates homeGatesIfAny(WidgetRef ref, String connectionId) {
   final cached = HomeGates.decode(
     ref.watch(sharedPreferencesProvider).getString(homeGatesKey(connectionId)),
   );
-  if (cached.gates.isEmpty) return cached;
+  if (cached.gates.isEmpty && !ref.exists(homeGatesProvider(connectionId))) {
+    return cached;
+  }
   return homeGatesNow(ref, connectionId).gates;
 }
 
@@ -253,6 +257,14 @@ final gateAtHomeOnlyProvider = Provider.autoDispose.family<bool, String>((
     reachesFromAway:
         login.value != null || (home.remoteHost?.isNotEmpty ?? false),
     connected: status == MqttStatus.connected,
-    atHome: ref.watch(atHomeProvider(connectionId)),
+    awayKnown: ref.watch(gateAwayKnownProvider(connectionId)),
   );
 });
+
+/// Whether this phone is certainly away from a Home's network (not on
+/// its Wi-Fi). Not known yet, so false: out of reach says "Can't reach
+/// home". To be wired to the network watcher's mobile-data state once
+/// fix/net-switch is merged.
+final gateAwayKnownProvider = Provider.autoDispose.family<bool, String>(
+  (ref, connectionId) => false,
+);

@@ -138,20 +138,7 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () async {
-                if (takesSharedZigGateView(
-                  invite,
-                  homes,
-                  joined: existing.id,
-                )) {
-                  await ref
-                      .read(zigGateViewProvider.notifier)
-                      .turnOnWhenReady(existing.id);
-                }
-                if (context.mounted) {
-                  context.go(Routes.homeDashboards(existing.id));
-                }
-              },
+              onPressed: () => context.go(Routes.homeDashboards(existing.id)),
               child: Text(l10n.joinHomeOpen),
             ),
           ] else ...[

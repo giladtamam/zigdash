@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/router/routes.dart';
 import '../../remote/remote_pairing.dart' show RemotePairing;
+import '../kiosk/kiosk.dart';
 import '../settings/providers/settings_controller.dart';
 
 const zigGateViewKey = 'ziggate_view';
@@ -49,8 +50,12 @@ class ZigGateViewController extends Notifier<ZigGateViewState> {
 
   SharedPreferences get _prefs => ref.read(sharedPreferencesProvider);
 
+  // Kiosk holds the screen: nothing turns the view on meanwhile.
+  bool get _kiosk => ref.read(kioskProvider).on;
+
   /// On for [connectionId] now (the Home settings switch).
   Future<void> turnOn(String connectionId) async {
+    if (_kiosk) return;
     await _prefs.setString(zigGateViewKey, connectionId);
     await _prefs.remove(_kWaiting);
     state = ZigGateViewState(connectionId: connectionId);
@@ -67,7 +72,9 @@ class ZigGateViewController extends Notifier<ZigGateViewState> {
 
   /// The waiting view's Home is ready: on.
   Future<void> ready(String connectionId) async {
-    if (state.connectionId != connectionId || !state.waiting) return;
+    if (state.connectionId != connectionId || !state.waiting || _kiosk) {
+      return;
+    }
     await _prefs.remove(_kWaiting);
     state = ZigGateViewState(connectionId: connectionId);
   }
@@ -103,9 +110,9 @@ String? zigGateRedirect({required String? viewHome, required String location}) {
   return view;
 }
 
-/// Opens [location] over the current screen, or with the ZigGate view
-/// [on], which every address leads back to, in its place, so no copies of
-/// the view stack up (shortcuts, widgets, notification taps).
+/// Opens [location] over the current screen, or, while the ZigGate view
+/// shows ([on]: every address leads back to it), in its place, so no
+/// copies of the view stack up (shortcuts, widgets, notification taps).
 void zigGateOpen(GoRouter router, String location, {required bool on}) {
   if (on) {
     router.go(location);

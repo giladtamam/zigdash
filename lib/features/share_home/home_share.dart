@@ -132,16 +132,9 @@ Connection? sameHome(Iterable<Connection> homes, HomeInvite invite) => homes
     .where((h) => h.host == invite.host && h.port == invite.port)
     .firstOrNull;
 
-/// A shared home's ZigGate view is taken only by a phone with no Home of
-/// its own (the fresh family phone at handover; the demo doesn't count),
-/// or whose only Home is this one, so an invite never locks a phone that
-/// has other Homes. [homes] are this phone's Homes before joining.
-bool takesSharedZigGateView(
-  HomeInvite invite,
-  Iterable<Connection> homes, {
-  String? joined,
-}) {
-  if (!invite.zigGateView) return false;
-  final own = homes.where((h) => !isDemoConnection(h.host)).toList();
-  return own.isEmpty || (own.length == 1 && own.single.id == joined);
-}
+/// A shared home's ZigGate view is taken only when joining adds the Home
+/// to a phone with no Home of its own (the fresh family phone at handover;
+/// the demo doesn't count), so an invite never locks a phone that has a
+/// Home. [homes] are this phone's Homes before joining.
+bool takesSharedZigGateView(HomeInvite invite, Iterable<Connection> homes) =>
+    invite.zigGateView && homes.every((h) => isDemoConnection(h.host));

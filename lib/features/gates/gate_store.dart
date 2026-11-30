@@ -30,10 +30,6 @@ String gatePhoneId(SharedPreferences prefs) {
 /// The cached [HomeGates] of one Home (HomeGates.encode).
 String homeGatesKey(String connectionId) => 'gates.$connectionId';
 
-/// Set once this phone set the Home's gate PIN (the installer's phone, at
-/// setup): "Share this home" then hands the ZigGate view on by default.
-String gatePinSetKey(String connectionId) => 'gate.pin.set.$connectionId';
-
 /// The cached gates, re-read: the app and the headless engine both write.
 Future<HomeGates> readHomeGates(
   SharedPreferences prefs,
