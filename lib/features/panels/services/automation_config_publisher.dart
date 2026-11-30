@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
-import '../widgets/control_action.dart' show hubTileReachesGate;
+import '../../gates/gate_hub_tiles.dart';
 import '../models/panel_config.dart';
 
 /// What publishing a hub-run tile's config did.
@@ -61,13 +61,16 @@ class AutomationConfigPublisher {
     required String name,
     required String target,
     required ScheduleConfig config,
+    bool gateChecked = false,
   }) async {
     final mgr = await _ref.read(mqttManagerProvider(connectionId).future);
     if (!mgr.isConnected) return HubConfigPublish.offline;
     // Node-RED switches the target with no app in the loop, so a config
     // that could switch a gate never reaches the hub (gate-press.md §3.3).
-    // Turning one off always goes: it stops the hub acting.
-    if (config.enabled) {
+    // Turning one off always goes: it stops the hub acting. [gateChecked]:
+    // the caller checked [target] just before (the tile editor, before it
+    // saves the tile), so the hub and the tile can't disagree.
+    if (config.enabled && !gateChecked) {
       final reaches = await hubTileReachesGate(
         _ref.read,
         _ref.invalidate,

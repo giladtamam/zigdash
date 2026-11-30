@@ -134,6 +134,8 @@ class _AutomationEditorScreenState extends ConsumerState<AutomationEditorScreen>
       devices.where((d) => d.ieeeAddress == ieee).firstOrNull;
 
   Future<void> _save(List<Z2mDevice> devices, List<Scene> scenes) async {
+    // A second tap before the button redraws as saving.
+    if (_saving) return;
     final l10n = context.l10n;
     final ml = MaterialLocalizations.of(context);
     final AutomationTrigger trigger;
@@ -184,17 +186,23 @@ class _AutomationEditorScreenState extends ConsumerState<AutomationEditorScreen>
               excludedShutters(ref.read(sharedPreferencesProvider), widget.connectionId))
           : SceneAction.decodeList(scene.actions);
       // The rule keeps the scene's commands, so a gate an older scene has is
-      // left out here, as when the scene runs (gate-press.md §3.3).
-      final List<SceneAction> kept;
+      // left out here, as when the scene runs (gate-press.md §3.3). Saving
+      // shows from here: the check may wait for the hub's lists.
+      setState(() => _saving = true);
+      final container = ProviderScope.containerOf(context, listen: false);
+      final base = _base;
+      List<SceneAction>? kept;
       try {
-        final guard = await ref.read(homeGateGuardProvider(widget.connectionId).future);
-        kept = await guard.sceneActions(actions, base: _base);
+        final guard = await container.read(homeGateGuardProvider(widget.connectionId).future);
+        kept = await guard.sceneActionsToKeep(actions, base: base);
       } catch (_) {
-        ref.invalidate(homeGateGuardProvider(widget.connectionId));
-        return setState(() => _error = l10n.controlNotSent);
+        container.invalidate(homeGateGuardProvider(widget.connectionId));
       }
       if (!mounted) return;
-      final commands = sceneCommands(kept, devices, _base);
+      // Set again below, in the same frame, once the rule is built.
+      setState(() => _saving = false);
+      if (kept == null) return setState(() => _error = l10n.controlNotSent);
+      final commands = sceneCommands(kept, devices, base);
       if (commands.isEmpty) return setState(() => _error = l10n.autoErrEmptyScene);
       action = AutomationAction(
           kind: ActionKind.scene, commands: commands, offAfter: _offAfter, sceneId: scene.id, label: scene.name);

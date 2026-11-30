@@ -267,6 +267,24 @@ class HomeGateGuard {
     ];
   }
 
+  /// As [sceneActions], for a copy the hub keeps (a rule that runs a
+  /// scene): null when the Home has gates and its device or group list
+  /// couldn't be read, so the caller says so instead of saving a rule with
+  /// every unknown action dropped.
+  Future<List<SceneAction>?> sceneActionsToKeep(
+    List<SceneAction> actions, {
+    required String base,
+    Duration listWait = const Duration(seconds: 3),
+  }) async {
+    final matcher = await _matcher(base, listWait);
+    if (matcher == null) return actions;
+    if (matcher.ieeeByName == null || matcher.groups == null) return null;
+    return [
+      for (final a in actions)
+        if (!matcher.targetsGate(a.setTopic)) a,
+    ];
+  }
+
   /// Whether publishing to [topic] could switch a gate: the in-app check
   /// before any tile, sheet or own tile sends (§3.3). A gate is pressed
   /// only through the hub, so every command to a gate's device is refused,

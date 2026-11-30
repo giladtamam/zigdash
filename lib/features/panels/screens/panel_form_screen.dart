@@ -13,8 +13,8 @@ import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
 import '../../gates/gate_matcher.dart';
 import '../../gates/gates_providers.dart' show homeGatesNow;
-import '../widgets/control_action.dart'
-    show hubConfigRefusal, hubTileReachesGate;
+import '../../gates/gate_hub_tiles.dart';
+import '../widgets/control_action.dart' show hubConfigRefusal;
 import '../widgets/device_tile_panel.dart' show deviceClassIcon;
 import '../widgets/signal_tile.dart' show QuickActionChip;
 import '../../../core/theme/signal_icons.dart';
@@ -770,6 +770,7 @@ class _State extends ConsumerState<PanelFormScreen> {
             name: _name.text.trim(),
             target: target,
             config: _buildConfig() as ScheduleConfig,
+            gateChecked: true,
           ),
           l10n.panelScheduleSavedOffline,
         );
@@ -790,6 +791,7 @@ class _State extends ConsumerState<PanelFormScreen> {
             triggerTopic: triggerTopic,
             target: target,
             config: cfg,
+            gateChecked: true,
           ),
           l10n.panelAutoCloseSavedOffline,
         );

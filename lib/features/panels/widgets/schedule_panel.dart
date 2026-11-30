@@ -8,7 +8,8 @@ import '../../../mqtt/json_path.dart';
 import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
 import '../services/automation_config_publisher.dart';
-import 'control_action.dart' show hubConfigRefusal, hubTileReachesGate;
+import '../../gates/gate_hub_tiles.dart';
+import 'control_action.dart' show hubConfigRefusal;
 
 /// Dashboard tile for a server-side daily schedule. Shows the open/close
 /// times and an enable switch; reflects the Node-RED flow's reported

@@ -11,7 +11,8 @@ import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
 import '../services/auto_close_config_publisher.dart';
 import '../services/automation_config_publisher.dart' show HubConfigPublish;
-import 'control_action.dart' show hubConfigRefusal, hubTileReachesGate;
+import '../../gates/gate_hub_tiles.dart';
+import 'control_action.dart' show hubConfigRefusal;
 
 /// Dashboard tile for a server-side auto-close rule. Shows an enable switch
 /// and a single status line driven by the Node-RED flow's published state
