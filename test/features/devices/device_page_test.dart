@@ -2,6 +2,11 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/repositories/dashboard_repo.dart';
@@ -30,6 +35,11 @@ Widget _app({List<Z2mDevice> devices = const [_door], String ieee = '0x03'}) {
   final db = AppDatabase.test(NativeDatabase.memory());
   return ProviderScope(
     overrides: [
+      // No gates in these Homes; the cached list is read from prefs.
+      homeGateGuardProvider.overrideWith(
+        (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+      ),
+      sharedPreferencesProvider.overrideWithValue(_gatePrefs),
       appDatabaseProvider.overrideWith((ref) {
         ref.onDispose(db.close);
         return db;
@@ -59,7 +69,13 @@ Widget _app({List<Z2mDevice> devices = const [_door], String ieee = '0x03'}) {
   );
 }
 
+late SharedPreferences _gatePrefs;
+
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _gatePrefs = await SharedPreferences.getInstance();
+  });
   testWidgets('card titles are headings; low battery and readings shown',
       (tester) async {
     // 2.7 added the History card; a tall view keeps every card built.

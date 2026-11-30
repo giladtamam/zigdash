@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../gates/gates_providers.dart';
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../data/database/database.dart';
 import '../../../data/database/tables/panels.dart';
@@ -224,6 +225,9 @@ class PanelTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Opens the Home's gate guard with its dashboard: each connection's gate
+    // list is then awaited at connect time, not at the first tap.
+    ref.watch(homeGateGuardProvider(connectionId));
     final effectivePrefix = panel.topicPrefixOverride ?? topicPrefix;
     final publishTopic = composeTopic(effectivePrefix, panel.topic);
     final subscribeTopic = composeTopic(

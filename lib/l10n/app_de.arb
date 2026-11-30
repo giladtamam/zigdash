@@ -1982,5 +1982,6 @@
   "gateSetupStillOpen": "Noch als AUF-Eingang gespeichert: erneut versuchen",
   "shortcutGateOpenApp": "ZigDash öffnen zum Drücken",
   "scenesGatesSkipped": "Tore sind von Szenen ausgenommen",
-  "controlGateRefused": "Tore öffnest du über ihre Tor-Kachel"
+  "controlGateRefused": "Tore öffnest du über ihre Tor-Kachel",
+  "controlNotSent": "Änderung nicht gesendet, versuch es noch einmal"
 }

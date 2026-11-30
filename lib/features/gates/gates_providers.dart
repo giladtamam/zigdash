@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../settings/providers/settings_controller.dart';
+import 'gate.dart';
 import 'gate_guard.dart';
+import 'gate_store.dart';
 
 /// A Home's gate guard in the app, for the session (as its MQTT manager):
 /// in-app scenes, and later the tiles, ask it before switching anything.
@@ -29,3 +31,17 @@ final homeGatesProvider = StreamProvider.family<HomeGatesView, String>((
   final guard = await ref.watch(homeGateGuardProvider(connectionId).future);
   yield* guard.watch();
 });
+
+/// The gates the dashboard draws: [homeGatesProvider], or this phone's
+/// cached list while that is still opening, so a known gate never shows a
+/// plain switch for a frame.
+HomeGatesView homeGatesNow(WidgetRef ref, String connectionId) =>
+    ref.watch(homeGatesProvider(connectionId)).valueOrNull ??
+    HomeGatesView(
+      HomeGates.decode(
+        ref
+            .watch(sharedPreferencesProvider)
+            .getString(homeGatesKey(connectionId)),
+      ),
+      const {},
+    );

@@ -6632,4 +6632,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get controlGateRefused => 'Poorten open je via hun poorttegel';
+
+  @override
+  String get controlNotSent => 'Wijziging niet verzonden, probeer het opnieuw';
 }

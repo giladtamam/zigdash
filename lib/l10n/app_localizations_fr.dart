@@ -6660,4 +6660,7 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get controlGateRefused =>
       'Les portails s\'ouvrent depuis leur tuile portail';
+
+  @override
+  String get controlNotSent => 'Modification non envoyée, réessayez';
 }

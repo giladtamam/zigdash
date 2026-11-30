@@ -356,6 +356,7 @@ List<Override> _overrides() => [
   homeGateGuardProvider.overrideWith(
     (ref, _) async => HomeGateGuard.fixed(HomeGates()),
   ),
+  sharedPreferencesProvider.overrideWithValue(_prefs),
   sectionsForDashboardProvider.overrideWith(
     (ref, _) => Stream.value(_sections),
   ),
@@ -473,7 +474,6 @@ List<Override> _shellOverrides({bool editing = false}) => [
     ref.onDispose(db.close);
     return db;
   }),
-  sharedPreferencesProvider.overrideWithValue(_prefs),
   editModeProvider.overrideWith(editing ? _Editing.new : _Idle.new),
   connectionsStreamProvider.overrideWith((ref) => Stream.value(_homes)),
   connectionByIdProvider.overrideWith((ref, _) async => _homes.single),

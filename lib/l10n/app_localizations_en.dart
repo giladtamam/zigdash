@@ -6603,4 +6603,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get controlGateRefused => 'Gates open from their gate tile';
+
+  @override
+  String get controlNotSent => 'Change not sent, try again';
 }

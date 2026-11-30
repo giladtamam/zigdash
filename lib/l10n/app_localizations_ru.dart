@@ -6618,4 +6618,7 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get controlGateRefused =>
       'Ворота открываются только с их плитки ворот';
+
+  @override
+  String get controlNotSent => 'Изменение не отправлено, попробуйте ещё раз';
 }

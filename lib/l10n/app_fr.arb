@@ -1908,5 +1908,6 @@
   "gateSetupStillOpen": "Toujours enregistré en entrée OUVERTURE : réessayez",
   "shortcutGateOpenApp": "Ouvrez ZigDash pour appuyer",
   "scenesGatesSkipped": "Les portails sont exclus des scènes",
-  "controlGateRefused": "Les portails s'ouvrent depuis leur tuile portail"
+  "controlGateRefused": "Les portails s'ouvrent depuis leur tuile portail",
+  "controlNotSent": "Modification non envoyée, réessayez"
 }

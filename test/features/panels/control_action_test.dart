@@ -82,13 +82,16 @@ Future<void> _tap(
   required HomeGates gates,
   required String topic,
   required VoidCallback onPublish,
+  bool guardFails = false,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         mqttManagerProvider('c1').overrideWith((ref) async => mgr),
         homeGateGuardProvider.overrideWith(
-          (ref, _) async => HomeGateGuard.fixed(gates, mgr: mgr),
+          (ref, _) async => guardFails
+              ? throw StateError('prefs')
+              : HomeGateGuard.fixed(gates, mgr: mgr),
         ),
         connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
         baseTopicOverrideProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
@@ -202,6 +205,37 @@ void main() {
       onPublish: () => published = true,
     );
     expect(published, isTrue);
+  });
+
+  testWidgets("no guard: nothing is sent, and it says so", (tester) async {
+    final mgr = _Broker(lists: _lists);
+    addTearDown(mgr.dispose);
+    var published = false;
+    await _tap(
+      tester,
+      mgr: mgr,
+      gates: HomeGates(),
+      topic: 'zigbee2mqtt/Lamp/set',
+      onPublish: () => published = true,
+      guardFails: true,
+    );
+    expect(published, isFalse);
+    expect(find.text('Change not sent, try again'), findsOneWidget);
+  });
+
+  testWidgets('disconnected in a gate Home: "Not connected" at once', (
+    tester,
+  ) async {
+    final mgr = _Broker(connected: false);
+    addTearDown(mgr.dispose);
+    await _tap(
+      tester,
+      mgr: mgr,
+      gates: _withGate(),
+      topic: 'zigbee2mqtt/Lamp/set',
+      onPublish: () {},
+    );
+    expect(find.text('Not connected — change not sent'), findsOneWidget);
   });
 
   testWidgets('a gate Home with no device list refuses an unknown target', (

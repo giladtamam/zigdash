@@ -1898,5 +1898,6 @@
   "gateSetupStillOpen": "Ancora salvato come ingresso APRE: riprova",
   "shortcutGateOpenApp": "Apri ZigDash per premere",
   "scenesGatesSkipped": "I cancelli sono esclusi dalle scene",
-  "controlGateRefused": "I cancelli si aprono dal loro riquadro cancello"
+  "controlGateRefused": "I cancelli si aprono dal loro riquadro cancello",
+  "controlNotSent": "Modifica non inviata, riprova"
 }

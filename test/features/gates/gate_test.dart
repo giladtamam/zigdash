@@ -409,8 +409,20 @@ void main() {
       expect(matcher.targetsGate('zigbee2mqtt/Lamp/availability'), isTrue);
       expect(matcher.targetsGate('zigbee2mqtt/Lamp/get'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/Lamp/get/state'), isFalse);
-      expect(matcher.targetsGate('other/Front/Gate/set'), isFalse);
+      // Another Zigbee2MQTT on the same broker: other names pass.
+      expect(matcher.targetsGate('other/Lamp/set'), isFalse);
+      expect(matcher.targetsGate('other/Front/Gate/state'), isFalse);
       expect(matcher.targetsGate('zigbee2mqtt/bridgeX/Lamp/set'), isFalse);
+    });
+
+    test("a gate's command under another base is refused", () {
+      final matcher = m(byName: devices, g: groups);
+      // The gate's Zigbee2MQTT may not be the base of the Home's first
+      // dashboard (two on one broker).
+      expect(matcher.targetsGate('other/Front/Gate/set'), isTrue);
+      expect(matcher.targetsGate('z2m_b/Front/Gate/l1/set'), isTrue);
+      expect(matcher.targetsGate('z2m_b/Front/Gate/set/state'), isTrue);
+      expect(matcher.targetsGate('z2m_b/${_ieee.toUpperCase()}/set'), isTrue);
     });
 
     test('an unknown target, or a missing list, is refused', () {

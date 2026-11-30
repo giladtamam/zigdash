@@ -2,6 +2,9 @@ import 'package:alchemist/alchemist.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/database.dart';
@@ -90,6 +93,11 @@ Object? _valueFor(String topic) {
 }
 
 List<Override> _dashboardOverrides() => [
+  // No gates in these Homes.
+  homeGateGuardProvider.overrideWith(
+    (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+  ),
+  sharedPreferencesProvider.overrideWithValue(_prefs),
   sectionsForDashboardProvider.overrideWith(
     (ref, _) => Stream<List<Section>>.value(const []),
   ),

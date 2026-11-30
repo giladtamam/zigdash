@@ -185,13 +185,19 @@ Future<List<SceneAction>> resolveSceneActions(
 /// The Home's base topic, waiting for the homes and dashboards to load:
 /// [homeBaseTopicProvider]'s rule, usable from a tap handler where nothing
 /// may be watching that provider.
-Future<String?> homeBaseTopic(WidgetRef ref, String connectionId) async {
+Future<String?> homeBaseTopic(WidgetRef ref, String connectionId) =>
+    homeBaseTopicFrom(ref.read, connectionId);
+
+/// [homeBaseTopic] through any reader: a ProviderContainer's outlives the
+/// widget that started a tap.
+Future<String?> homeBaseTopicFrom(
+    T Function<T>(ProviderListenable<T> provider) read,
+    String connectionId) async {
   try {
-    await ref.read(connectionsStreamProvider.future).timeout(shutterListTimeout);
-    final set = ref.read(baseTopicOverrideProvider(connectionId));
+    await read(connectionsStreamProvider.future).timeout(shutterListTimeout);
+    final set = read(baseTopicOverrideProvider(connectionId));
     if (set != null) return set;
-    final first = (await ref
-            .read(dashboardsForConnectionProvider(connectionId).future)
+    final first = (await read(dashboardsForConnectionProvider(connectionId).future)
             .timeout(shutterListTimeout))
         .firstOrNull;
     return first == null ? null : z2mBase(first.topicPrefix);

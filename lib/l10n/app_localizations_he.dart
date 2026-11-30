@@ -6523,4 +6523,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get controlGateRefused => 'שערים נפתחים רק מאריח השער';
+
+  @override
+  String get controlNotSent => 'השינוי לא נשלח, נסו שוב';
 }

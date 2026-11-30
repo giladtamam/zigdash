@@ -6657,4 +6657,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get controlGateRefused => 'Tore öffnest du über ihre Tor-Kachel';
+
+  @override
+  String get controlNotSent =>
+      'Änderung nicht gesendet, versuch es noch einmal';
 }

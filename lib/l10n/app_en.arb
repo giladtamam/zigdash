@@ -2324,5 +2324,7 @@
   "shortcutGateOpenApp": "Open ZigDash to press",
   "scenesGatesSkipped": "Gates are left out of scenes",
   "controlGateRefused": "Gates open from their gate tile",
-  "@controlGateRefused": {"description": "Snackbar when a tap in the app would switch a relay marked as a gate: gates are pressed only from their gate tile."}
+  "@controlGateRefused": {"description": "Snackbar when a tap in the app would switch a relay marked as a gate: gates are pressed only from their gate tile."},
+  "controlNotSent": "Change not sent, try again",
+  "@controlNotSent": {"description": "Snackbar when the app could not check whether a tap reaches a gate, so it sent nothing."}
 }

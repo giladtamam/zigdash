@@ -21,7 +21,16 @@ import 'gate_store.dart';
 class HomeGateGuard {
   HomeGateGuard._(this._mgr, this._follower, this._lanQuiet, this._cap)
     : _fixed = null,
-      _generation = -1;
+      _generation = -1 {
+    // Each new connection's list is awaited when it connects, not at the
+    // first tap, and a view is redrawn on every status or endpoint change
+    // ([missingOnHub] depends on both).
+    final mgr = _mgr!;
+    _connection = [
+      mgr.status$.listen((_) => _connectionChanged()),
+      mgr.endpoint$.listen((_) => _connectionChanged()),
+    ];
+  }
 
   /// A guard that answers at once with [gates] and reads no lists (tests).
   @visibleForTesting
@@ -97,8 +106,17 @@ class HomeGateGuard {
   // The Home's retained device and group lists, followed from the first
   // check that needs them (a gate Home's taps and scenes) until [dispose].
   final _lists = <String, _RetainedList>{};
-  // Wakes [watch] when the list wait ends ([missingOnHub] may change).
+  // Wakes [watch] when the list wait ends or the connection changes
+  // ([missingOnHub] may change).
   final _listEnded = StreamController<void>.broadcast();
+  var _connection = const <StreamSubscription<Object?>>[];
+  var _disposed = false;
+
+  void _connectionChanged() {
+    if (_disposed) return;
+    unawaited(gates());
+    if (!_listEnded.isClosed) _listEnded.add(null);
+  }
 
   /// The Home's gates once this connection's list is known
   /// (docs/design/gate-press.md §3.1): the broker sends the retained gate
@@ -184,8 +202,8 @@ class HomeGateGuard {
 
   /// The gates as the dashboard draws them: at once from what is known (the
   /// cache, then each hub copy as it arrives), again on every change. A
-  /// listen starts this connection's list wait, so [missingOnHub] fills in
-  /// once it is known. Drawing never waits: what a tap may send is decided
+  /// guard awaits each connection's list as it connects, so [missingOnHub]
+  /// fills in once it is known. Drawing never waits: what a tap may send is decided
   /// by [targetsGate] and [verdict], which do.
   Stream<HomeGatesView> watch() {
     final follower = _follower;
@@ -194,19 +212,12 @@ class HomeGateGuard {
     }
     return Stream.multi((out) {
       HomeGatesView view() => HomeGatesView(follower.gates, missingOnHub);
-      void changed(_) {
-        // A reconnect since: wait for the new connection's list too.
-        unawaited(gates());
-        out.add(view());
-      }
-
       final subs = [
-        follower.changes.listen(changed),
+        follower.changes.listen((_) => out.add(view())),
         _listEnded.stream.listen((_) => out.add(view())),
       ];
       out.onCancel = () => Future.wait([for (final s in subs) s.cancel()]);
       out.add(view());
-      unawaited(gates());
     });
   }
 
@@ -283,8 +294,12 @@ class HomeGateGuard {
   /// A retained list's latest payload, or null when none arrived within
   /// [wait] of the first ask. Followed from then on, so later taps don't
   /// fetch it again.
-  Future<String?> _retained(String topic, Duration wait) =>
-      _lists.putIfAbsent(topic, () => _RetainedList(_mgr!, topic)).read(wait);
+  Future<String?> _retained(String topic, Duration wait) async {
+    if (_disposed) return null;
+    return _lists
+        .putIfAbsent(topic, () => _RetainedList(_mgr!, topic))
+        .read(wait);
+  }
 
   static Map<String, String>? _ieeeByName(String payload) {
     try {
@@ -298,6 +313,10 @@ class HomeGateGuard {
   }
 
   Future<void> dispose() async {
+    _disposed = true;
+    for (final s in _connection) {
+      await s.cancel();
+    }
     for (final l in _lists.values) {
       await l.close();
     }
@@ -344,14 +363,19 @@ class _RetainedList {
   late final StreamSubscription<MqttRxMessage> _sub;
   final _first = Completer<void>();
   String? _latest;
+  // The first wait has run out: later asks answer at once (still null
+  // until the hub sends the list), so a gate Home with Zigbee2MQTT down
+  // doesn't make every tap wait again.
+  var _waited = false;
 
   Future<String?> read(Duration wait) async {
-    if (_latest != null) return _latest;
+    if (_latest != null || _waited) return _latest;
     try {
       await _first.future.timeout(wait);
     } on TimeoutException {
       // Nothing yet: the caller treats the list as missing.
     }
+    _waited = true;
     return _latest;
   }
 

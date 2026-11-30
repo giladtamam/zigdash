@@ -85,10 +85,7 @@ class DeviceSheet extends ConsumerWidget {
     final ieee = panel.deviceIeee;
     // A gate is pressed from its tile: its switches here would only be
     // refused (gate-press.md §3.3).
-    final gate = ref
-        .watch(homeGatesProvider(connectionId))
-        .valueOrNull
-        ?.gateOf(ieee);
+    final gate = homeGatesNow(ref, connectionId).gateOf(ieee);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -121,13 +118,13 @@ class DeviceSheet extends ConsumerWidget {
                 },
               ),
             ),
-          if (gate == null)
-            DeviceControls(
-              connectionId: connectionId,
-              publishTopic: publishTopic,
-              profile: profile,
-              state: state,
-            ),
+          DeviceControls(
+            connectionId: connectionId,
+            publishTopic: publishTopic,
+            profile: profile,
+            state: state,
+            controls: gate == null,
+          ),
           // 2.7: the history of what the tile shows (kiosk guests too).
           if (ieee != null)
             for (final f in historyShownOnDeviceTile(profile))
@@ -159,7 +156,8 @@ class DeviceSheet extends ConsumerWidget {
 /// endpoint), brightness, white, colour, cover actions and position, the
 /// writable exposes of a generic device, then readings and battery. With
 /// [readings] false only the controls are drawn (the device page lists
-/// values in its own card).
+/// values in its own card); with [controls] false only the readings (a
+/// gate: its commands would only be refused, gate-press.md §3.3).
 class DeviceControls extends ConsumerWidget {
   const DeviceControls({
     super.key,
@@ -168,6 +166,7 @@ class DeviceControls extends ConsumerWidget {
     required this.profile,
     required this.state,
     this.readings = true,
+    this.controls = true,
   });
 
   final String connectionId;
@@ -175,6 +174,7 @@ class DeviceControls extends ConsumerWidget {
   final DeviceProfile profile;
   final DeviceState state;
   final bool readings;
+  final bool controls;
 
   /// Whether [DeviceControls] draws anything besides readings for [profile].
   static bool hasControls(DeviceProfile profile) =>
@@ -402,6 +402,8 @@ class DeviceControls extends ConsumerWidget {
           );
       }
     }
+
+    if (!controls) children.clear();
 
     if (!readings) {
       return Column(

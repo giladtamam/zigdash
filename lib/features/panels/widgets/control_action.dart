@@ -7,8 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../mqtt/mqtt_manager.dart';
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../gates/gate_guard.dart';
 import '../../gates/gates_providers.dart';
-import '../../scenes/scenes_providers.dart' show homeBaseTopic;
+import '../../scenes/scenes_providers.dart' show homeBaseTopicFrom;
 
 /// Runs a control action with feedback: light haptic + [publish] when the
 /// broker is connected; otherwise a heavier haptic + a "Not connected"
@@ -26,30 +27,46 @@ Future<void> runControlAction(
   String topic,
   void Function(MqttManager mgr) publish,
 ) async {
-  final mgr = await ref.read(mqttManagerProvider(connectionId).future);
-  final guard = await ref.read(homeGateGuardProvider(connectionId).future);
+  // The checks below can outlast the widget (a sheet closed right after a
+  // tap): read through the scope's container, which doesn't.
+  final container = ProviderScope.containerOf(context, listen: false);
+  void refuse(String Function(BuildContext) text) {
+    unawaited(HapticFeedback.heavyImpact());
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(text(context))));
+  }
+
+  final mgr = await container.read(mqttManagerProvider(connectionId).future);
+  if (!mgr.isConnected) {
+    refuse((c) => c.l10n.controlNotConnected);
+    return;
+  }
+  final HomeGateGuard guard;
+  try {
+    guard = await container.read(homeGateGuardProvider(connectionId).future);
+  } catch (_) {
+    // Can't tell a gate from a lamp: send nothing, and open it again on the
+    // next tap.
+    container.invalidate(homeGateGuardProvider(connectionId));
+    refuse((c) => c.l10n.controlNotSent);
+    return;
+  }
   // A Home with no gates (most) reads nothing more.
   if (!(await guard.gates()).isEmpty &&
       await guard.targetsGate(
         topic,
-        base: await homeBaseTopic(ref, connectionId) ?? '',
+        base: await homeBaseTopicFrom(container.read, connectionId) ?? '',
       )) {
-    unawaited(HapticFeedback.heavyImpact());
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.l10n.controlGateRefused)));
+    refuse((c) => c.l10n.controlGateRefused);
     return;
   }
-  if (mgr.isConnected) {
-    // Fire-and-forget: haptics are best-effort; no need to block on them.
-    unawaited(HapticFeedback.selectionClick());
-    publish(mgr);
-  } else {
-    unawaited(HapticFeedback.heavyImpact());
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.l10n.controlNotConnected)));
+  if (!mgr.isConnected) {
+    refuse((c) => c.l10n.controlNotConnected);
+    return;
   }
+  // Fire-and-forget: haptics are best-effort; no need to block on them.
+  unawaited(HapticFeedback.selectionClick());
+  publish(mgr);
 }

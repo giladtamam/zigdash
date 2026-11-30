@@ -296,10 +296,7 @@ class _DeviceBody extends ConsumerWidget {
     final state = DeviceState(profile, health.state ?? const {});
     final on = profile.switches.any((f) => state.isOn(f) == true);
     // A gate's switches would only be refused (gate-press.md §3.3).
-    final gate = ref
-        .watch(homeGatesProvider(connectionId))
-        .valueOrNull
-        ?.gateOf(device.ieeeAddress);
+    final gate = homeGatesNow(ref, connectionId).gateOf(device.ieeeAddress);
     final controls = !health.unsupported &&
         gate == null &&
         DeviceControls.hasControls(profile);

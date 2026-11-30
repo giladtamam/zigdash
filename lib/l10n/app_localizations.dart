@@ -11495,6 +11495,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gates open from their gate tile'**
   String get controlGateRefused;
+
+  /// Snackbar when the app could not check whether a tap reaches a gate, so it sent nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Change not sent, try again'**
+  String get controlNotSent;
 }
 
 class _AppLocalizationsDelegate

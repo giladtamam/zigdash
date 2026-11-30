@@ -6639,4 +6639,7 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get controlGateRefused =>
       'I cancelli si aprono dal loro riquadro cancello';
+
+  @override
+  String get controlNotSent => 'Modifica non inviata, riprova';
 }

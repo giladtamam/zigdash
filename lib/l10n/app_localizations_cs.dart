@@ -6611,4 +6611,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get controlGateRefused => 'Brány se otevírají z jejich dlaždice brány';
+
+  @override
+  String get controlNotSent => 'Změna nebyla odeslána, zkuste to znovu';
 }

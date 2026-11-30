@@ -6614,4 +6614,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get controlGateRefused => 'Grindar öppnas från sin grindruta';
+
+  @override
+  String get controlNotSent => 'Ändringen skickades inte, försök igen';
 }

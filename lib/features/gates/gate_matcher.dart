@@ -116,10 +116,10 @@ class GateMatcher {
       final pattern = _baseRegExp('^$base/(.*)\$');
       if (pattern == null) return true; // not a valid pattern: can't tell
       final m = pattern.firstMatch(topic);
-      if (m == null) return false;
+      if (m == null) return _gateUnderOtherBase(topic);
       rest = m[1]!;
     } else {
-      return false;
+      return _gateUnderOtherBase(topic);
     }
     final byName = ieeeByName ?? _gateNames();
     final byIeee = {for (final i in byName.values) normalizeIeee(i)};
@@ -150,6 +150,35 @@ class GateMatcher {
     // need it.
     return !(rest.endsWith('/get') || rest.contains('/get/'));
   }
+
+  /// A topic outside the base that still ends in a gate's own command:
+  /// `<prefix>/<gate name or ieee>/set` or `…/<endpoint>/set`. One broker
+  /// can serve two Zigbee2MQTTs, and the gate's may not be the base this
+  /// phone took from the Home's first dashboard, so any prefix counts. Its
+  /// groups and other names are only known under the base.
+  bool _gateUnderOtherBase(String topic) {
+    final lower = topic.toLowerCase();
+    for (final e in gates.gates) {
+      for (final (key, haystack) in [
+        (normalizeIeee(e.ieee), lower),
+        if (e.gate?.name case final name? when name.isNotEmpty) (name, topic),
+      ]) {
+        final needle = '/$key/';
+        for (
+          var i = haystack.indexOf(needle);
+          i >= 0;
+          i = haystack.indexOf(needle, i + 1)
+        ) {
+          if (_commandTail.hasMatch(haystack.substring(i + needle.length))) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  static final _commandTail = RegExp(r'^([^/]+/)?set(/|$)');
 
   bool _entityTargetsGate(
     String entity,

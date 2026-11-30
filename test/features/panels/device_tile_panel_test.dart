@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
 import 'package:zigdash/features/gates/gates_providers.dart';
@@ -80,6 +82,8 @@ Widget _wrap(Panel panel,
         {Object? state, _Recorder? mgr, bool animations = true}) =>
     ProviderScope(
       overrides: [
+        // No gates in these Homes; the cached list is read from prefs.
+        sharedPreferencesProvider.overrideWithValue(_gatePrefs),
         // No gates in these Homes.
         homeGateGuardProvider.overrideWith(
           (ref, _) async => HomeGateGuard.fixed(HomeGates()),
@@ -124,7 +128,13 @@ Widget _wrap(Panel panel,
 Finder _text(String s) => find.byWidgetPredicate((w) =>
     w is Text && w.data?.replaceAll(RegExp('[\u2066-\u2069]'), '') == s);
 
+late SharedPreferences _gatePrefs;
+
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _gatePrefs = await SharedPreferences.getInstance();
+  });
   testWidgets('color light shows state, brightness and kelvin; icon toggles',
       (tester) async {
     final mgr = _Recorder();

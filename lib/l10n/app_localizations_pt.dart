@@ -6631,4 +6631,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get controlGateRefused => 'Os portões abrem pelo seu bloco de portão';
+
+  @override
+  String get controlNotSent => 'Alteração não enviada, tente de novo';
 }

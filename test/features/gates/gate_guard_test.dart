@@ -12,6 +12,7 @@ import 'package:zigdash/features/scenes/models/scene.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
+import 'package:zigdash/mqtt/mqtt_status.dart';
 
 const _gateIeee = '0x00124b0012345678';
 const _lampIeee = '0x00124b00aaaaaaaa';
@@ -54,9 +55,21 @@ class _Broker extends MqttManager {
       if (m.topic.startsWith(prefix)) m,
   ];
 
+  final statuses = StreamController<MqttStatus>.broadcast();
+  final endpoints = StreamController<MqttEndpoint?>.broadcast();
+  var acksAsked = 0;
+
   @override
-  Future<void> subscribedOn(String pattern) =>
-      ack?.future ?? Future<void>.value();
+  Stream<MqttStatus> get status$ => statuses.stream;
+
+  @override
+  Stream<MqttEndpoint?> get endpoint$ => endpoints.stream;
+
+  @override
+  Future<void> subscribedOn(String pattern) {
+    acksAsked++;
+    return ack?.future ?? Future<void>.value();
+  }
 
   final subscribed = <String>[];
 
@@ -338,6 +351,46 @@ void main() {
     await guard.gates();
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(guard.missingOnHub, isEmpty);
+    await guard.dispose();
+  });
+
+  test(
+    "a reconnect's list is awaited when it connects, not at a tap",
+    () async {
+      final broker = _Broker();
+      final guard = await _guard(prefs, broker);
+      await guard.gates();
+      final before = broker.acksAsked;
+      broker.generation = 2;
+      broker.statuses.add(MqttStatus.connected);
+      await Future<void>.delayed(Duration.zero);
+      expect(broker.acksAsked, before + 1);
+      // A tap after the quiet time answers at once from that list.
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      final sw = Stopwatch()..start();
+      await guard.gates();
+      expect(sw.elapsedMilliseconds, lessThan(15));
+      expect(broker.acksAsked, before + 1);
+      await guard.dispose();
+    },
+  );
+
+  test('home, then the relay: "missing" is drawn away at once', () async {
+    await _cacheGate(prefs);
+    final broker = _Broker();
+    final guard = await _guard(prefs, broker);
+    final views = <HomeGatesView>[];
+    final sub = guard.watch().listen(views.add);
+    await guard.gates();
+    await Future<void>.delayed(Duration.zero);
+    expect(views.last.missingOnHub, {_gateIeee});
+    broker
+      ..endpoint = MqttEndpoint.relay
+      ..generation = 2;
+    broker.endpoints.add(MqttEndpoint.relay);
+    await Future<void>.delayed(Duration.zero);
+    expect(views.last.missingOnHub, isEmpty);
+    await sub.cancel();
     await guard.dispose();
   });
 

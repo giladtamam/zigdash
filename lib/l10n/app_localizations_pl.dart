@@ -6626,4 +6626,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get controlGateRefused => 'Bramy otwiera się z ich kafelka bramy';
+
+  @override
+  String get controlNotSent => 'Zmiana nie została wysłana, spróbuj ponownie';
 }

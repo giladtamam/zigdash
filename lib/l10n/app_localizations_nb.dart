@@ -6606,4 +6606,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get controlGateRefused => 'Porter åpnes fra porteflisen sin';
+
+  @override
+  String get controlNotSent => 'Endringen ble ikke sendt, prøv igjen';
 }

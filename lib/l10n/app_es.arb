@@ -1982,5 +1982,6 @@
   "gateSetupStillOpen": "Aún guardado como entrada ABRIR: inténtalo de nuevo",
   "shortcutGateOpenApp": "Abre ZigDash para pulsar",
   "scenesGatesSkipped": "Las puertas quedan fuera de las escenas",
-  "controlGateRefused": "Las puertas se abren desde su tarjeta de puerta"
+  "controlGateRefused": "Las puertas se abren desde su tarjeta de puerta",
+  "controlNotSent": "Cambio no enviado, inténtalo de nuevo"
 }

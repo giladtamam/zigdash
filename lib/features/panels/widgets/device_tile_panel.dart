@@ -111,14 +111,14 @@ class DeviceTilePanel extends ConsumerWidget {
         );
 
     // A gate is never a plain switch (gate-press.md §3.4).
-    final gates = ref.watch(homeGatesProvider(connectionId)).valueOrNull;
-    final gate = gates?.gateOf(panel.deviceIeee);
+    final gates = homeGatesNow(ref, connectionId);
+    final gate = gates.gateOf(panel.deviceIeee);
     if (gate != null) {
       return GateDeviceTile(
         connectionId: connectionId,
         name: panel.name,
         entry: gate,
-        missingOnHub: gates!.missingOnHub.contains(gate.ieee),
+        missingOnHub: gates.missingOnHub.contains(gate.ieee),
         onOpenDetails: openSheet,
       );
     }

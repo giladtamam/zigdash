@@ -6640,4 +6640,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get controlGateRefused =>
       'Las puertas se abren desde su tarjeta de puerta';
+
+  @override
+  String get controlNotSent => 'Cambio no enviado, inténtalo de nuevo';
 }
