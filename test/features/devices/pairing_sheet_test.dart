@@ -1,0 +1,630 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/data/database/daos/dashboard_dao.dart';
+import 'package:zigdash/data/database/daos/panel_dao.dart';
+import 'package:zigdash/data/database/daos/section_dao.dart';
+import 'package:zigdash/data/database/database.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/database/tables/panels.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/data/repositories/dashboard_repo.dart';
+import 'package:zigdash/data/repositories/panel_repo.dart';
+import 'package:zigdash/data/repositories/section_repo.dart';
+import 'package:zigdash/features/devices/device_profile.dart';
+import 'package:zigdash/features/devices/screens/pairing_sheet.dart';
+import 'package:zigdash/features/discovery/models/z2m_device.dart';
+import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_pairing.dart';
+import 'package:zigdash/features/gates/gate_setup_screen.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/kiosk/kiosk.dart';
+import 'package:zigdash/features/panels/models/panel_config.dart';
+import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
+import 'package:zigdash/features/panels/widgets/device_sheet.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/mqtt/endpoint.dart';
+import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+
+import '../gates/fake_hub.dart';
+
+const _relay = '0x00124b0012345678';
+const _relay2 = '0x00124b0087654321';
+const _door = '0x00124b00dddddddd';
+const _event = 'zigbee2mqtt/bridge/event';
+const _permitJoin = 'zigbee2mqtt/bridge/request/permit_join';
+const _rename = 'zigbee2mqtt/bridge/request/device/rename';
+
+const _relayExposes = [
+  {
+    'type': 'switch',
+    'features': [
+      {
+        'type': 'binary',
+        'name': 'state',
+        'property': 'state',
+        'access': 7,
+        'value_on': 'ON',
+        'value_off': 'OFF',
+      },
+    ],
+  },
+];
+const _doorExposes = [
+  {'type': 'binary', 'name': 'contact', 'property': 'contact', 'access': 1},
+];
+
+Map<String, Object?> _interview(
+  String ieee, {
+  String status = 'successful',
+  List<Object?> exposes = _relayExposes,
+}) => {
+  'type': 'device_interview',
+  'data': {
+    'friendly_name': ieee,
+    'ieee_address': ieee,
+    'status': status,
+    if (status == 'successful')
+      'definition': {
+        'model': 'ZBMINI-L2',
+        'vendor': 'SONOFF',
+        'description': 'Zigbee smart switch',
+        'exposes': exposes,
+      },
+  },
+};
+
+Map<String, Object?> _joined(String ieee, {String? name}) => {
+  'type': 'device_joined',
+  'data': {'friendly_name': name ?? ieee, 'ieee_address': ieee},
+};
+
+Z2mDevice _listed(String name, String ieee, {List<Object?>? exposes}) =>
+    Z2mDevice(
+      friendlyName: name,
+      type: 'Router',
+      vendor: 'SONOFF',
+      model: 'ZBMINI-L2',
+      ieeeAddress: ieee,
+      rawExposes: exposes ?? _relayExposes,
+      interviewState: 'SUCCESSFUL',
+    );
+
+class _KioskOn extends KioskController {
+  @override
+  KioskState build() => const KioskState(connectionId: 'c1', dashboardId: 'd1');
+}
+
+typedef _Opened = ({String ieee, String? expectName, bool sheetGone});
+
+class _Sheet {
+  _Sheet(this.hub, this.db);
+  final FakeHub hub;
+  final AppDatabase db;
+  final opened = <_Opened>[];
+
+  int permits(bool enable) => [
+    for (final (t, b) in hub.published)
+      if (t == _permitJoin && b['value'] == enable) b,
+  ].length;
+
+  List<String> renames() => [
+    for (final (t, b) in hub.published)
+      if (t == _rename) '${b['from']}>${b['to']}',
+  ];
+}
+
+late SharedPreferences _prefs;
+
+Future<_Sheet> _open(
+  WidgetTester tester, {
+  List<Z2mDevice> devices = const [],
+  HomeGates? gates,
+  ConnectionTransport transport = ConnectionTransport.mqtt,
+  bool kiosk = false,
+  MqttEndpoint endpoint = MqttEndpoint.local,
+  bool dashboard = true,
+  String renameStatus = 'ok',
+}) async {
+  final hub = FakeHub()..endpoint = endpoint;
+  hub.onPublish = (topic, body) {
+    if (topic != _rename) return;
+    hub.send('zigbee2mqtt/bridge/response/device/rename', {
+      'status': renameStatus,
+      'data': renameStatus == 'ok'
+          ? {'from': body['from'], 'to': body['to']}
+          : {},
+      if (renameStatus != 'ok') 'error': 'friendly_name is in use',
+    });
+  };
+  final db = AppDatabase.test(NativeDatabase.memory());
+  final now = DateTime(2026, 11, 30);
+  await db
+      .into(db.connections)
+      .insert(
+        ConnectionsCompanion.insert(
+          id: 'c1',
+          name: 'Home',
+          host: 'h',
+          port: 1883,
+          protocol: MqttProtocol.tcp,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+  if (dashboard) {
+    final repo = DashboardRepo(DashboardDao(db));
+    final id = await repo.create(
+      connectionId: 'c1',
+      name: 'Home',
+      topicPrefix: 'zigbee2mqtt',
+      colorSeed: 0,
+      iconCodepoint: 0,
+    );
+    await SectionRepo(
+      SectionDao(db),
+    ).create(dashboardId: id, name: 'Switches and covers');
+  }
+  final s = _Sheet(hub, db);
+  Future<GateSetupResult?> opener({
+    required ProviderContainer container,
+    required NavigatorState navigator,
+    required ScaffoldMessengerState messenger,
+    required String notSent,
+    required String connectionId,
+    required String ieee,
+    String? endpoint,
+    String? expectName,
+  }) async {
+    s.opened.add((
+      ieee: ieee,
+      expectName: expectName,
+      // The sheet's route is gone before setup opens.
+      sheetGone: !navigator.canPop(),
+    ));
+    return null;
+  }
+
+  final home = Connection(
+    transport: transport,
+    id: 'c1',
+    name: 'Home',
+    host: 'h',
+    port: 1883,
+    protocol: MqttProtocol.tcp,
+    keepAliveSeconds: 60,
+    autoConnect: true,
+    createdAt: now,
+    updatedAt: now,
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        sharedPreferencesProvider.overrideWithValue(_prefs),
+        if (kiosk) kioskProvider.overrideWith(_KioskOn.new),
+        mqttManagerProvider.overrideWith((ref, _) async => hub),
+        connectionsStreamProvider.overrideWith((ref) => Stream.value([home])),
+        bridgeDevicesStreamProvider.overrideWith(
+          (ref, _) => Stream.value(devices),
+        ),
+        homeGatesProvider.overrideWith(
+          (ref, _) => Stream.value(HomeGatesView(gates ?? HomeGates(), {})),
+        ),
+        homeGateGuardProvider.overrideWith(
+          (ref, _) async => HomeGateGuard.fixed(gates ?? HomeGates()),
+        ),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => PairingSheet(
+                  connectionId: 'c1',
+                  base: 'zigbee2mqtt',
+                  openSetup: opener,
+                ),
+              ),
+              child: const Text('pair'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('pair'));
+  await _settle(tester);
+  return s;
+}
+
+Future<void> _send(WidgetTester tester, FakeHub hub, Object event) async {
+  hub.send(_event, event);
+  await _settle(tester);
+}
+
+Future<void> _gateChip(WidgetTester tester) async {
+  await tester.tap(find.widgetWithText(ChoiceChip, 'Gate'));
+  await _settle(tester);
+}
+
+/// The sheet spins while it waits: pumpAndSettle never ends.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+/// Leaves the sheet and the app, and lets the hub and the database go.
+Future<void> _close(WidgetTester tester, _Sheet s) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump();
+  await s.db.close();
+  s.hub.dispose();
+}
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
+
+  group('which devices are ready', () {
+    testWidgets('a successful interview; a bare announce is ignored', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      expect(s.permits(true), 1);
+      await _send(tester, s.hub, {
+        'type': 'device_announce',
+        'data': {'friendly_name': 'Lamp', 'ieee_address': '0x0a'},
+      });
+      expect(find.byType(ListTile), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      await _send(tester, s.hub, _joined(_relay));
+      expect(find.textContaining('interviewing'), findsOneWidget);
+      await _send(tester, s.hub, _interview(_relay));
+      expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets('a known relay joining again is ready with no interview', (
+      tester,
+    ) async {
+      final s = await _open(
+        tester,
+        devices: [
+          _listed('Front gate', _relay),
+          // In the list, still being interviewed: not ready.
+          Z2mDevice(
+            friendlyName: _relay2,
+            type: 'Router',
+            ieeeAddress: _relay2,
+            interviewState: 'IN_PROGRESS',
+          ),
+        ],
+      );
+      await _send(tester, s.hub, _joined(_relay, name: 'Front gate'));
+      expect(find.text('Ready: Front gate'), findsOneWidget);
+      await _send(tester, s.hub, _joined(_relay2));
+      expect(find.textContaining('interviewing'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets('a failed interview: Pairing failed, Try again', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _send(tester, s.hub, _joined(_relay));
+      await _send(tester, s.hub, _interview(_relay, status: 'failed'));
+      expect(find.text('Pairing failed'), findsOneWidget);
+      expect(s.permits(true), 1);
+      await tester.tap(find.text('Try again'));
+      await _settle(tester);
+      expect(s.permits(true), 2, reason: 'pairing opens again');
+      expect(find.text('Pairing failed'), findsNothing);
+      await _close(tester, s);
+    });
+  });
+
+  group('the Gate chip', () {
+    testWidgets('a relay: its card; a gate; a sensor; two relays', (
+      tester,
+    ) async {
+      final s = await _open(
+        tester,
+        devices: [_listed('Old gate', _door, exposes: _relayExposes)],
+        gates: HomeGates({
+          _door: GateEntry.parse(
+            _door,
+            '{"v":1,"rev":1,"name":"Old gate","input":"step"}',
+          )!,
+        }),
+      );
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      expect(find.text('Set up'), findsOneWidget);
+      expect(find.text('Zigbee smart switch 5678'), findsOneWidget);
+      expect(find.text('SONOFF ZBMINI-L2'), findsOneWidget);
+
+      await _send(tester, s.hub, _joined(_door, name: 'Old gate'));
+      expect(find.text('Already a gate'), findsOneWidget);
+
+      await _send(tester, s.hub, _interview('0x0b', exposes: _doorExposes));
+      expect(find.text('Not a relay ZigDash can use'), findsOneWidget);
+
+      await _send(tester, s.hub, _interview(_relay2));
+      expect(find.text('Set up'), findsNWidgets(2));
+      expect(s.opened, isEmpty, reason: 'never taken without a tap');
+      await _close(tester, s);
+    });
+
+    testWidgets('switching chips sorts again without a new permit_join', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _send(tester, s.hub, _interview('0x0b', exposes: _doorExposes));
+      await _send(tester, s.hub, _interview(_relay));
+      final tiles = find.byType(ListTile);
+      expect(tiles, findsNWidgets(2));
+      expect(find.text('Set up'), findsNothing);
+
+      await _gateChip(tester);
+      expect(find.text('Set up'), findsOneWidget);
+      // The relay's card comes first.
+      expect(
+        tester.getTopLeft(find.byType(Card)).dy,
+        lessThan(tester.getTopLeft(find.byType(ListTile)).dy),
+      );
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Device'));
+      await _settle(tester);
+      expect(find.byType(Card), findsNothing);
+      expect(s.permits(true), 1);
+      await _close(tester, s);
+    });
+
+    testWidgets('away: at home only, nothing offered; devices still pair', (
+      tester,
+    ) async {
+      final s = await _open(tester, endpoint: MqttEndpoint.relay);
+      await _gateChip(tester);
+      expect(find.text('At home only'), findsOneWidget);
+      await _send(tester, s.hub, _interview(_relay));
+      expect(find.text('Set up'), findsNothing);
+      expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Device'));
+      await _settle(tester);
+      expect(find.widgetWithText(TextButton, 'Gate'), findsNothing);
+      await _close(tester, s);
+    });
+
+    testWidgets('no Gate chip through the Zigbee2MQTT page, nor in a kiosk', (
+      tester,
+    ) async {
+      for (final page in [true, false]) {
+        final s = await _open(
+          tester,
+          transport: page
+              ? ConnectionTransport.z2mPage
+              : ConnectionTransport.mqtt,
+          kiosk: !page,
+        );
+        expect(find.byType(ChoiceChip), findsNothing);
+        await _send(tester, s.hub, _interview(_relay));
+        expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+        expect(find.widgetWithText(TextButton, 'Gate'), findsNothing);
+        await _close(tester, s);
+      }
+    });
+
+    testWidgets('Device mode: a ready relay has a Gate action', (tester) async {
+      final s = await _open(tester);
+      await _send(tester, s.hub, _interview('0x0b', exposes: _doorExposes));
+      await _send(tester, s.hub, _interview(_relay));
+      expect(find.widgetWithText(TextButton, 'Gate'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Gate'));
+      await _settle(tester);
+      expect(s.opened.single.ieee, _relay);
+      expect(s.opened.single.expectName, 'Gate');
+      await _close(tester, s);
+    });
+  });
+
+  group('Set up', () {
+    Future<void> setUp(WidgetTester tester) async {
+      await tester.tap(find.text('Set up'));
+      await _settle(tester);
+    }
+
+    testWidgets('a new relay: pairing stops, named Gate, a tile, setup opens', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      await setUp(tester);
+      expect(s.permits(false), greaterThanOrEqualTo(1));
+      expect(s.renames(), ['$_relay>Gate']);
+      expect(find.byType(PairingSheet), findsNothing);
+      expect(s.opened, [(ieee: _relay, expectName: 'Gate', sheetGone: true)]);
+
+      final dashboards = await DashboardRepo(
+        DashboardDao(s.db),
+      ).getByConnection('c1');
+      final tiles = await PanelRepo(
+        PanelDao(s.db),
+      ).getByDashboard(dashboards.single.id);
+      final tile = tiles.single;
+      expect(tile.name, 'Gate');
+      expect(tile.deviceIeee, _relay);
+      expect(tile.topicPrefixOverride, 'zigbee2mqtt/Gate');
+      final sections = await SectionRepo(
+        SectionDao(s.db),
+      ).getByDashboard(dashboards.single.id);
+      expect(tile.sectionId, sections.single.id);
+      await _close(tester, s);
+    });
+
+    testWidgets('Gate and gate 2 are taken: Gate 3, avoiding every name', (
+      tester,
+    ) async {
+      final s = await _open(
+        tester,
+        devices: [
+          _listed('Gate', '0x01', exposes: _doorExposes),
+          _listed('gate 2', '0x02', exposes: _doorExposes),
+        ],
+      );
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      await setUp(tester);
+      expect(s.renames(), ['$_relay>Gate 3']);
+      expect(s.opened.single.expectName, 'Gate 3');
+      await _close(tester, s);
+    });
+
+    testWidgets('a known relay keeps its name; its tile is not doubled', (
+      tester,
+    ) async {
+      final s = await _open(tester, devices: [_listed('Front gate', _relay)]);
+      final dashboard = (await DashboardRepo(
+        DashboardDao(s.db),
+      ).getByConnection('c1')).single;
+      await PanelRepo(PanelDao(s.db)).create(
+        dashboardId: dashboard.id,
+        name: 'Front gate',
+        type: PanelType.device,
+        topic: 'set',
+        subscribeTopic: '',
+        topicPrefixOverride: 'zigbee2mqtt/Front gate',
+        width: PanelWidth.small,
+        sortOrder: 0,
+        deviceIeee: _relay.toUpperCase(),
+        config: DeviceTileConfig(profile: classifyExposes(_relayExposes)),
+      );
+      await _gateChip(tester);
+      await _send(tester, s.hub, _joined(_relay, name: 'Front gate'));
+      await setUp(tester);
+      expect(s.renames(), isEmpty);
+      expect(s.opened.single.expectName, 'Front gate');
+      expect(
+        await PanelRepo(PanelDao(s.db)).getByDashboard(dashboard.id),
+        hasLength(1),
+      );
+      await _close(tester, s);
+    });
+
+    testWidgets('a refused rename keeps the old name; no dashboard, no tile', (
+      tester,
+    ) async {
+      final s = await _open(tester, renameStatus: 'error', dashboard: false);
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      await setUp(tester);
+      expect(s.renames(), ['$_relay>Gate']);
+      expect(s.opened.single.expectName, _relay);
+      expect(
+        await DashboardRepo(DashboardDao(s.db)).getByConnection('c1'),
+        isEmpty,
+        reason: 'no dashboard is made for it',
+      );
+      await _close(tester, s);
+    });
+
+    testWidgets('left mid-setup: its tile still offers the gate setup', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      await setUp(tester);
+      // The setup was left at once: the relay is no gate.
+      final dashboard = (await DashboardRepo(
+        DashboardDao(s.db),
+      ).getByConnection('c1')).single;
+      final tile = (await PanelRepo(
+        PanelDao(s.db),
+      ).getByDashboard(dashboard.id)).single;
+      final config = PanelConfig.decode(tile.type, tile.config);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(_prefs),
+            homeGatesProvider.overrideWith(
+              (ref, _) => Stream.value(HomeGatesView(HomeGates(), {})),
+            ),
+            panelValueProvider.overrideWith(
+              (ref, _) => Stream.value('{"state":"OFF"}'),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: DeviceSheet(
+                connectionId: 'c1',
+                publishTopic: 'zigbee2mqtt/Gate/set',
+                subscribeTopic: 'zigbee2mqtt/Gate',
+                panel: tile,
+                config: config as DeviceTileConfig,
+              ),
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.text('This relay opens a gate'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets('leaving the sheet closes pairing', (tester) async {
+      final s = await _open(tester);
+      await tester.tap(find.text('Stop'));
+      await _settle(tester);
+      expect(find.byType(PairingSheet), findsNothing);
+      expect(s.permits(false), greaterThanOrEqualTo(1));
+      expect(s.opened, isEmpty);
+      await _close(tester, s);
+    });
+  });
+
+  test('gate names and offers', () {
+    expect(nextGateName('Gate', const []), 'Gate');
+    expect(nextGateName('Gate', const ['Lamp', 'GATE']), 'Gate 2');
+    expect(nextGateName('Tor', const ['Tor', 'Tor 2', 'Tor 4']), 'Tor 3');
+    expect(
+      gatePairOffer(_listed('x', _relay), isGate: false),
+      GatePairOffer.setUp,
+    );
+    expect(
+      gatePairOffer(_listed('x', _relay), isGate: true),
+      GatePairOffer.alreadyGate,
+    );
+    expect(
+      gatePairOffer(_listed('x', _door, exposes: _doorExposes), isGate: false),
+      GatePairOffer.notRelay,
+    );
+    expect(pairedBefore(_listed('x', _relay)), isTrue);
+    expect(
+      pairedBefore(
+        const Z2mDevice(
+          friendlyName: 'x',
+          type: 'Router',
+          interviewState: 'FAILED',
+        ),
+      ),
+      isFalse,
+    );
+  });
+}

@@ -283,8 +283,17 @@ Future<String?> renameDevice(
   String base, {
   required String from,
   required String to,
+}) async =>
+    renameDeviceOn(await ref.read(mqttManagerProvider(connectionId).future),
+        base, from: from, to: to);
+
+/// [renameDevice] over [mgr] (for a caller whose widget may be gone).
+Future<String?> renameDeviceOn(
+  MqttManager mgr,
+  String base, {
+  required String from,
+  required String to,
 }) async {
-  final mgr = await ref.read(mqttManagerProvider(connectionId).future);
   final responseTopic = '$base/bridge/response/device/rename';
   final answer = Completer<String?>();
   final since = DateTime.now();

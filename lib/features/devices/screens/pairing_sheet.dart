@@ -1,0 +1,566 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/l10n/l10n_ext.dart';
+import '../../../core/theme/signal_colors.dart';
+import '../../../data/database/tables/connections.dart';
+import '../../../data/repositories/connection_repo.dart'
+    show connectionsStreamProvider;
+import '../../../mqtt/endpoint.dart';
+import '../../../mqtt/mqtt_manager.dart';
+import '../../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../discovery/models/z2m_device.dart';
+import '../../discovery/providers/discovery_provider.dart';
+import '../../gates/gate.dart' show normalizeIeee;
+import '../../gates/gate_pairing.dart';
+import '../../gates/gate_setup_entry.dart';
+import '../../gates/gate_setup_screen.dart' show GateSetupResult;
+import '../../gates/gates_providers.dart';
+import '../../kiosk/kiosk.dart';
+import '../device_profile.dart';
+import '../device_tiles.dart' show deviceModelLabel, isIeeeName;
+import '../devices_providers.dart';
+import '../z2m_bridge.dart';
+
+/// How the sheet opens a relay's gate setup ([openGateSetup]).
+typedef GateSetupOpener =
+    Future<GateSetupResult?> Function({
+      required ProviderContainer container,
+      required NavigatorState navigator,
+      required ScaffoldMessengerState messenger,
+      required String notSent,
+      required String connectionId,
+      required String ieee,
+      String? endpoint,
+      String? expectName,
+    });
+
+/// Devices tab → Add device: Zigbee2MQTT lets devices join while it is
+/// open. The Gate chip (C5g) offers a relay that joins as a gate: its card,
+/// Set up, and the gate setup opens.
+Future<void> showPairingSheet(
+  BuildContext context, {
+  required String connectionId,
+  required String base,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => PairingSheet(connectionId: connectionId, base: base),
+);
+
+class PairingSheet extends ConsumerStatefulWidget {
+  const PairingSheet({
+    super.key,
+    required this.connectionId,
+    required this.base,
+    this.openSetup = openGateSetup,
+  });
+
+  final String connectionId;
+  final String base;
+  final GateSetupOpener openSetup;
+
+  @override
+  ConsumerState<PairingSheet> createState() => _PairingSheetState();
+}
+
+enum _Join { interviewing, ready, failed }
+
+/// A device that joined while the sheet was open, by IEEE address (its
+/// name changes when it is renamed).
+class _Paired {
+  const _Paired({
+    required this.key,
+    required this.name,
+    this.ieee,
+    required this.join,
+    this.fresh = false,
+    this.definition,
+  });
+
+  final String key;
+  final String name;
+  final String? ieee;
+  final _Join join;
+
+  /// Interviewed in this sheet: a new device, not one that rejoined.
+  final bool fresh;
+
+  /// From its interview, until the device list has it.
+  final Map<String, Object?>? definition;
+}
+
+class _PairingSheetState extends ConsumerState<PairingSheet> {
+  Timer? _countdownTimer;
+  int _secondsLeft = 254;
+  final List<_Paired> _entries = [];
+  var _gateMode = false;
+  var _busy = false;
+  StreamSubscription<MqttEndpoint?>? _endpoint;
+  MqttManager? _mgr;
+
+  DiscoveryArgs get _args =>
+      (connectionId: widget.connectionId, base: widget.base);
+
+  @override
+  void initState() {
+    super.initState();
+    _startPairing();
+    // At home or away decides what the Gate chip offers.
+    ref.listenManual(mqttManagerProvider(widget.connectionId), (_, next) {
+      _endpoint?.cancel();
+      _mgr = next.valueOrNull;
+      _endpoint = _mgr?.endpoint$.listen((_) {
+        if (mounted) setState(() {});
+      });
+    }, fireImmediately: true);
+  }
+
+  Future<void> _startPairing() async {
+    await setPermitJoin(ref, widget.connectionId, widget.base, enable: true);
+    if (!mounted) return;
+    _countdownTimer?.cancel();
+    setState(() => _secondsLeft = 254);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_secondsLeft > 0) _secondsLeft--;
+      });
+    });
+  }
+
+  Future<void> _stopPairing() async {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    await setPermitJoin(ref, widget.connectionId, widget.base, enable: false);
+  }
+
+  /// Try again after a failed interview: those entries go, pairing opens
+  /// again.
+  void _tryAgain() {
+    setState(() => _entries.removeWhere((e) => e.join == _Join.failed));
+    unawaited(_startPairing());
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    unawaited(_endpoint?.cancel());
+    // Leaving closes pairing too. Through the manager kept from initState:
+    // ref can't be read in dispose.
+    final stop = permitJoinRequest(widget.base, enable: false);
+    _mgr?.publish(stop.topic, stop.payload, '');
+    super.dispose();
+  }
+
+  /// Ready: its interview succeeded, or it joined as a device the Home's
+  /// list already shows interviewed (Zigbee2MQTT skips the interview of a
+  /// reset relay). A bare announce is ignored: mains relays announce on
+  /// every power cycle.
+  void _handleEvent(BridgeEvent event) {
+    final ieee = event.ieee;
+    final name = event.friendlyName ?? ieee;
+    if (name == null) return;
+    final key = ieee == null ? name : normalizeIeee(ieee);
+    final at = _entries.indexWhere((e) => e.key == key);
+    final before = at < 0 ? null : _entries[at];
+    _Paired? next;
+    switch (event.type) {
+      case BridgeEventType.deviceInterview:
+        next = switch (event.interviewStatus) {
+          'successful' => _Paired(
+            key: key,
+            name: name,
+            ieee: ieee,
+            join: _Join.ready,
+            fresh: true,
+            definition: event.definition,
+          ),
+          'failed' => _Paired(
+            key: key,
+            name: name,
+            ieee: ieee,
+            join: _Join.failed,
+          ),
+          'started' when before == null || before.join == _Join.failed =>
+            _Paired(key: key, name: name, ieee: ieee, join: _Join.interviewing),
+          _ => null,
+        };
+      case BridgeEventType.deviceJoined:
+        if (before != null && before.join != _Join.failed) return;
+        final known = _listed(ieee, _devices());
+        next = _Paired(
+          key: key,
+          name: name,
+          ieee: ieee,
+          join: known != null && pairedBefore(known)
+              ? _Join.ready
+              : _Join.interviewing,
+        );
+      default:
+        return;
+    }
+    if (next == null) return;
+    final entry = next;
+    setState(() {
+      if (at >= 0) {
+        _entries[at] = entry;
+      } else {
+        _entries.add(entry);
+      }
+    });
+  }
+
+  List<Z2mDevice>? _devices() =>
+      ref.read(bridgeDevicesStreamProvider(_args)).valueOrNull;
+
+  static Z2mDevice? _listed(String? ieee, List<Z2mDevice>? devices) {
+    if (ieee == null) return null;
+    return devices
+        ?.where(
+          (d) =>
+              d.ieeeAddress != null &&
+              normalizeIeee(d.ieeeAddress!) == normalizeIeee(ieee),
+        )
+        .firstOrNull;
+  }
+
+  /// [e] as the device list shows it, else as its interview described it.
+  static Z2mDevice? _deviceOf(_Paired e, List<Z2mDevice>? devices) {
+    final listed = _listed(e.ieee, devices);
+    final def = e.definition;
+    if (e.ieee == null ||
+        def == null ||
+        (listed?.rawExposes.isNotEmpty ?? false)) {
+      return listed;
+    }
+    String? text(String k) => def[k] is String ? def[k] as String : null;
+    final exposes = def['exposes'];
+    return Z2mDevice(
+      friendlyName: listed?.friendlyName ?? e.name,
+      type: listed?.type ?? 'Router',
+      vendor: text('vendor'),
+      model: text('model'),
+      ieeeAddress: e.ieee,
+      rawExposes: exposes is List ? exposes.cast<Object?>() : const [],
+      description: text('description'),
+    );
+  }
+
+  /// Set up: pairing stops, a new relay is named and gets a tile, then the
+  /// sheet closes and the gate setup opens through what was captured here.
+  Future<void> _setUp(
+    _Paired entry,
+    Z2mDevice device,
+    String? endpoint,
+    List<Z2mDevice> devices,
+  ) async {
+    final ieee = device.ieeeAddress;
+    if (_busy || ieee == null) return;
+    final l10n = context.l10n;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() => _busy = true);
+    await _stopPairing();
+    final name = await prepareGateRelay(
+      container,
+      connectionId: widget.connectionId,
+      base: widget.base,
+      device: device,
+      fresh: entry.fresh,
+      defaultName: l10n.gateDefaultName,
+      taken: [for (final d in devices) d.friendlyName],
+      sectionName: l10n.sectionSwitchesCovers,
+    );
+    // Closed meanwhile: the installer left, nothing opens.
+    if (!mounted) return;
+    Navigator.pop(context);
+    unawaited(
+      widget.openSetup(
+        container: container,
+        navigator: navigator,
+        messenger: messenger,
+        notSent: l10n.controlNotSent,
+        connectionId: widget.connectionId,
+        ieee: ieee,
+        endpoint: endpoint,
+        expectName: name,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+
+    ref.listen(bridgeEventsProvider(_args), (_, next) {
+      next.whenData(_handleEvent);
+    });
+
+    final devices = ref.watch(bridgeDevicesStreamProvider(_args)).valueOrNull;
+    final homes = ref.watch(connectionsStreamProvider).valueOrNull;
+    final home = homes?.where((c) => c.id == widget.connectionId).firstOrNull;
+    // No gate on a kiosk, nor through Zigbee2MQTT's page (no Engine there).
+    final gateChip =
+        homes != null &&
+        transportOf(home?.transport) != ConnectionTransport.z2mPage &&
+        !ref.watch(kioskProvider).on;
+    final MqttManager? mgr = ref
+        .watch(mqttManagerProvider(widget.connectionId))
+        .valueOrNull;
+    final atHome = mgr?.activeEndpoint == MqttEndpoint.local;
+    final gateMode = gateChip && _gateMode;
+    final offers = gateChip && atHome;
+    final gates = homeGatesNow(ref, widget.connectionId);
+
+    final rows = [
+      for (final e in _entries)
+        (
+          entry: e,
+          device: e.join == _Join.ready ? _deviceOf(e, devices) : null,
+        ),
+    ];
+    GatePairOffer offerOf(Z2mDevice? d) => d == null
+        ? GatePairOffer.notRelay
+        : gatePairOffer(d, isGate: gates.gateOf(d.ieeeAddress) != null);
+    // The Gate chip puts the relays to set up first.
+    if (gateMode && offers) {
+      final cards = [
+        for (final r in rows)
+          if (offerOf(r.device) == GatePairOffer.setUp) r,
+      ];
+      rows
+        ..removeWhere(cards.contains)
+        ..insertAll(0, cards);
+    }
+
+    Widget entryRow(_Paired e, Z2mDevice? device) {
+      final offer = e.join == _Join.ready ? offerOf(device) : null;
+      if (gateMode && offers && offer == GatePairOffer.setUp) {
+        return _GateCard(
+          key: ValueKey('gate-pair-${e.key}'),
+          device: device!,
+          busy: _busy,
+          onSetUp: (endpoint) =>
+              _setUp(e, device, endpoint, devices ?? const []),
+        );
+      }
+      final String? line = switch (e.join) {
+        _Join.failed => l10n.pairFailed,
+        _Join.ready when gateMode && offers => switch (offer) {
+          GatePairOffer.alreadyGate => l10n.gatePairAlreadyGate,
+          GatePairOffer.notRelay => l10n.gatePairNotRelay,
+          _ => null,
+        },
+        _ => null,
+      };
+      final name = device?.displayName ?? e.name;
+      return _PairedEntryTile(
+        key: ValueKey('paired-${e.key}'),
+        join: e.join,
+        name: name,
+        line: line,
+        // An installer who forgot the Gate chip.
+        gateAction:
+            !gateMode && offers && offer == GatePairOffer.setUp && !_busy
+            ? () => _setUp(
+                e,
+                device!,
+                gateRelayEndpoints(classifyExposes(device.rawExposes)).first,
+                devices ?? const [],
+              )
+            : null,
+      );
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.devicesPairingTitle,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await _stopPairing();
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  child: Text(l10n.devicesPairingStop),
+                ),
+              ],
+            ),
+            if (gateChip)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: Text(l10n.pairChipDevice),
+                      selected: !_gateMode,
+                      onSelected: (_) => setState(() => _gateMode = false),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.pairChipGate),
+                      selected: _gateMode,
+                      onSelected: (_) => setState(() => _gateMode = true),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.devicesPairingHint(_secondsLeft),
+              style: theme.textTheme.bodySmall,
+            ),
+            if (gateMode && !atHome)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  l10n.gateChipAtHomeOnly,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: SignalColors.of(context).onAttention,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            if (_entries.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Divider(),
+              for (final r in rows) entryRow(r.entry, r.device),
+              if (_entries.any((e) => e.join == _Join.failed))
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : _tryAgain,
+                    child: Text(l10n.setupTryAgain),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(l10n.devicesPairedHint, style: theme.textTheme.bodySmall),
+            ] else if (!(gateMode && !atHome)) ...[
+              const SizedBox(height: 24),
+              const Center(child: CircularProgressIndicator()),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A relay ready to become a gate: its name and model, Set up.
+class _GateCard extends StatelessWidget {
+  const _GateCard({
+    super.key,
+    required this.device,
+    required this.busy,
+    required this.onSetUp,
+  });
+
+  final Z2mDevice device;
+  final bool busy;
+  final void Function(String? endpoint) onSetUp;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final model = deviceModelLabel(device);
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.fence),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isIeeeName(device.friendlyName)
+                        ? device.displayName
+                        : device.friendlyName,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  if (model != null)
+                    Text(model, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            for (final endpoint in gateRelayEndpoints(
+              classifyExposes(device.rawExposes),
+            ))
+              FilledButton(
+                onPressed: busy ? null : () => onSetUp(endpoint),
+                child: Text([l10n.gatePairSetUp, ?endpoint].join(' · ')),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PairedEntryTile extends StatelessWidget {
+  const _PairedEntryTile({
+    super.key,
+    required this.join,
+    required this.name,
+    this.line,
+    this.gateAction,
+  });
+
+  final _Join join;
+  final String name;
+  final String? line;
+  final VoidCallback? gateAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final roles = SignalColors.of(context);
+    return ListTile(
+      contentPadding: EdgeInsetsDirectional.zero,
+      leading: Icon(switch (join) {
+        _Join.ready => Icons.check_circle,
+        _Join.failed => Icons.error_outline,
+        _Join.interviewing => Icons.hourglass_top,
+      }, color: join == _Join.ready ? roles.onHealthy : roles.onAttention),
+      title: Text(switch (join) {
+        _Join.ready => l10n.devicesPaired(name),
+        _Join.failed => name,
+        _Join.interviewing => '$name — interviewing…',
+      }),
+      subtitle: line == null ? null : Text(line!),
+      trailing: gateAction == null
+          ? null
+          : TextButton.icon(
+              icon: const Icon(Icons.fence),
+              label: Text(l10n.pairChipGate),
+              onPressed: gateAction,
+            ),
+    );
+  }
+}

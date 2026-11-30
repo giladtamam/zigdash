@@ -17,6 +17,7 @@ import 'package:zigdash/features/devices/screens/device_page.dart';
 import 'package:zigdash/features/devices/z2m_bridge.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
+import 'package:zigdash/features/kiosk/kiosk.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
 const _door = Z2mDevice(
@@ -31,14 +32,42 @@ const _door = Z2mDevice(
   ],
 );
 
-Widget _app({List<Z2mDevice> devices = const [_door], String ieee = '0x03'}) {
+const _relay = Z2mDevice(
+  friendlyName: 'Gate relay',
+  type: 'Router',
+  ieeeAddress: '0x04',
+  rawExposes: [
+    {
+      'type': 'switch',
+      'features': [
+        {'type': 'binary', 'name': 'state', 'property': 'state', 'access': 7, 'value_on': 'ON', 'value_off': 'OFF'},
+      ],
+    },
+  ],
+);
+
+class _KioskOn extends KioskController {
+  @override
+  KioskState build() => const KioskState(connectionId: 'c1', dashboardId: 'd1');
+}
+
+Widget _app({
+  List<Z2mDevice> devices = const [_door],
+  String ieee = '0x03',
+  HomeGates? gates,
+  bool kiosk = false,
+}) {
   final db = AppDatabase.test(NativeDatabase.memory());
   return ProviderScope(
     overrides: [
       // No gates in these Homes; the cached list is read from prefs.
       homeGateGuardProvider.overrideWith(
-        (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+        (ref, _) async => HomeGateGuard.fixed(gates ?? HomeGates()),
       ),
+      homeGatesProvider.overrideWith(
+        (ref, _) => Stream.value(HomeGatesView(gates ?? HomeGates(), const {})),
+      ),
+      if (kiosk) kioskProvider.overrideWith(_KioskOn.new),
       sharedPreferencesProvider.overrideWithValue(_gatePrefs),
       appDatabaseProvider.overrideWith((ref) {
         ref.onDispose(db.close);
@@ -97,6 +126,40 @@ void main() {
     expect(find.text('Off in Zigbee2MQTT'), findsOneWidget);
     expect(find.text('Dismiss'), findsOneWidget, reason: 'a new device');
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('This relay opens a gate', () {
+    Future<void> open(WidgetTester tester, {HomeGates? gates, bool kiosk = false, Z2mDevice device = _relay}) async {
+      await tester.pumpWidget(_app(
+          devices: [device], ieee: device.ieeeAddress!, gates: gates, kiosk: kiosk));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('on a relay; with no hub the setup says so', (tester) async {
+      await open(tester);
+      expect(find.text('This relay opens a gate'), findsOneWidget);
+      await tester.tap(find.text('This relay opens a gate'));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(find.text('Change not sent, try again'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('not on a gate, in a kiosk, or on a sensor', (tester) async {
+      await open(tester,
+          gates: HomeGates({
+            '0x04': GateEntry.parse('0x04', '{"v":1,"rev":1,"name":"Gate","input":"step"}')!,
+          }));
+      expect(find.text('This relay opens a gate'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, kiosk: true);
+      expect(find.text('This relay opens a gate'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, device: _door);
+      expect(find.text('This relay opens a gate'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   testWidgets('a device no longer in Zigbee2MQTT says so', (tester) async {
