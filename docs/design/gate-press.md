@@ -193,7 +193,9 @@ and for an Engine state on this connection, so the Engine must publish its
 gates before its state also right after every broker (re)connect, not only
 on the 30 s pass. A `/mark` back to `input: "step"` never needs the guided
 check (it only takes one-tap away), so a setup left with OPEN unconfirmed
-can be fixed from any phone.
+can be fixed from any phone. Every stored `/mark` publishes its copy with
+a new `rev` (the app confirms a mark, and ends a phone's unconfirmed-OPEN
+hold, by a changed `rev`).
 
 ### 3.2 Three layers, so a press can never stick
 

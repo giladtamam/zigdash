@@ -94,8 +94,14 @@ Future<bool> rememberGateSetupResult(
   int? rev,
 ) async {
   switch (result) {
-    case GateSetupResult.leftOpenUnconfirmed when rev != null:
-      await setGateOpenUnconfirmed(prefs, connectionId, ieee, rev);
+    case GateSetupResult.leftOpenUnconfirmed:
+      // No copy heard (the answer came, the copy didn't): hold anyway.
+      await setGateOpenUnconfirmed(
+        prefs,
+        connectionId,
+        ieee,
+        rev ?? gateRevUnknown,
+      );
       return true;
     case GateSetupResult.saved:
       await setGateOpenUnconfirmed(prefs, connectionId, ieee, null);

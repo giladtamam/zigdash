@@ -65,11 +65,17 @@ Future<void> setGateOpenUnconfirmed(
   await prefs.setString(gatesOpenUnconfirmedKey(connectionId), jsonEncode(map));
 }
 
+/// Kept for a setup left before any copy of the gate was heard: the hold
+/// lasts until setup is saved on this phone.
+const int gateRevUnknown = -1;
+
 /// Whether [entry] is still the copy its setup was left at with OPEN
 /// unconfirmed.
-bool gateOpenUnconfirmed(Map<String, int> kept, GateEntry entry) =>
-    entry.gate?.input == GateInput.open &&
-    kept[normalizeIeee(entry.ieee)] == entry.rev;
+bool gateOpenUnconfirmed(Map<String, int> kept, GateEntry entry) {
+  final rev = kept[normalizeIeee(entry.ieee)];
+  return entry.gate?.input == GateInput.open &&
+      (rev == entry.rev || rev == gateRevUnknown);
+}
 
 /// Gates the user chose to "Forget on this phone" (a JSON list of ieees):
 /// saves by any follower drop them, until the hub sends that gate again.

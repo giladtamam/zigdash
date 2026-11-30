@@ -35,6 +35,9 @@ class FakeHub extends MqttManager {
   final _all = StreamController<MqttRxMessage>.broadcast();
   MqttEndpoint endpoint = MqttEndpoint.local;
   Duration ackDelay = Duration.zero;
+
+  /// Patterns whose SUBACK never comes.
+  final noAck = <String>{};
   void Function(String topic, Map<String, Object?> body)? onPublish;
 
   /// Subscriptions not released.
@@ -72,10 +75,12 @@ class FakeHub extends MqttManager {
   }
 
   /// A message from the broker; [retain] also keeps it for new subscribers.
-  void send(String topic, Object payload, {bool retain = false}) {
+  /// [gen] -1 is a value saved from an earlier session, 0 an earlier
+  /// connection.
+  void send(String topic, Object payload, {bool retain = false, int gen = 1}) {
     final text = payload is String ? payload : jsonEncode(payload);
     if (retain) retained[topic] = text;
-    _deliver(topic, text);
+    _deliver(topic, text, gen: gen);
   }
 
   @override
@@ -114,8 +119,9 @@ class FakeHub extends MqttManager {
   }
 
   @override
-  Future<void> subscribedOn(String pattern) =>
-      _acked[pattern] ?? Completer<void>().future;
+  Future<void> subscribedOn(String pattern) => noAck.contains(pattern)
+      ? Completer<void>().future
+      : _acked[pattern] ?? Completer<void>().future;
 
   @override
   Stream<MqttRxMessage> get messages => _all.stream;

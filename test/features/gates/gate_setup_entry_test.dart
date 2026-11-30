@@ -107,6 +107,27 @@ void main() {
     expect(gatesOpenUnconfirmed(prefs, 'c1'), isEmpty);
   });
 
+  test('left before any copy was heard: held until saved', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const ieee = '0x00124b0012345678';
+    await rememberGateSetupResult(
+      prefs,
+      'c1',
+      ieee,
+      GateSetupResult.leftOpenUnconfirmed,
+      null,
+    );
+    final kept = gatesOpenUnconfirmed(prefs, 'c1');
+    for (final rev in [0, 7]) {
+      final copy = GateEntry.parse(
+        ieee,
+        jsonEncode({'v': 1, 'rev': rev, 'name': 'Gate', 'input': 'open'}),
+      )!;
+      expect(gateOpenUnconfirmed(kept, copy), isTrue);
+    }
+  });
+
   test("the Engine says it handles gates with gates: 1", () {
     expect(
       EngineReport.decode('{"engine":"3.9.0","gates":1}')!.supportsGates,

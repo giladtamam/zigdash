@@ -63,6 +63,12 @@ enum GateSetupResult {
   saved,
 }
 
+/// [GateSetupPort.checkPin] found the Home's PIN in a format only a newer
+/// ZigDash reads.
+class GatePinFormatNewer implements Exception {
+  const GatePinFormatNewer();
+}
+
 /// What the setup needs from the Home (MQTT and the Engine), so the
 /// screens can be tested without a hub. Only for a relay that is not a gate
 /// yet: changing a gate's input or sensor is its own flow. Wired in C5. The order follows
@@ -650,15 +656,20 @@ class _PinStepState extends State<_PinStep> {
     setState(() => _checking = true);
     widget.onBusy(true);
     bool? ok;
+    var newer = false;
     try {
       ok = await widget.port.checkPin(pin);
+    } on GatePinFormatNewer {
+      newer = true;
     } catch (_) {}
     widget.onBusy(false);
     if (!mounted) return;
     final l10n = context.l10n;
     setState(() {
       _checking = false;
-      _error = ok == null
+      _error = newer
+          ? l10n.gateChipUpdateApp
+          : ok == null
           ? l10n.gateSetupErrNoAnswer
           : (ok ? null : l10n.gatePinWrong);
     });

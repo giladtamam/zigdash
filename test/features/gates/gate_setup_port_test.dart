@@ -236,7 +236,17 @@ void main() {
       s.hub.send(GateTopics.pinHash, {'v': 2, 'x': 1}, retain: true);
       await pumpEventQueue();
       expect(await s.port.blockers(), {GateSetupBlocker.appOutdated});
-      await expectLater(s.port.checkPin('2468'), throwsStateError);
+      await expectLater(
+        s.port.checkPin('2468'),
+        throwsA(isA<GatePinFormatNewer>()),
+      );
+    });
+
+    test('rules whose SUBACK never comes clear nothing', () async {
+      final s = _setup();
+      s.hub.noAck.add('zigdash/automations/rules/+');
+      // The screen says the hub didn't answer, for any error.
+      await expectLater(s.port.blockers(), throwsA(isA<ParallelWaitError>()));
     });
 
     test('without the device list nothing is cleared', () async {
@@ -517,6 +527,29 @@ void main() {
     test('not before this connection has heard the Engine', () async {
       final s = _setup(engineStated: false);
       await expectLater(s.port.testPress(1), throwsA(isA<TimeoutException>()));
+      expect(s.hub.published, isEmpty);
+    });
+
+    test('an Engine state from an earlier connection is not enough', () async {
+      final s = _setup(engineStated: false);
+      s.hub.send(EngineTopics.state, {'engine': '3.9.0', 'gates': 1}, gen: 0);
+      await expectLater(s.port.testPress(1), throwsA(isA<TimeoutException>()));
+      expect(s.hub.published, isEmpty);
+    });
+
+    test('marked by another phone while waiting: nothing is sent', () async {
+      final s = _setup();
+      final press = s.port.testPress(1);
+      // The copy comes while the port waits out the relay's stored state.
+      s.hub.send(GateTopics.gate(_relay), {
+        'v': 1,
+        'rev': 1,
+        'ieee': _relay,
+        'name': 'Gate relay',
+        'input': 'step',
+        'kind': 'relay',
+      }, retain: true);
+      await expectLater(press, throwsStateError);
       expect(s.hub.published, isEmpty);
     });
 

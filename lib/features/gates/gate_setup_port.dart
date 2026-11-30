@@ -175,6 +175,28 @@ class MqttGateSetupPort implements GateSetupPort {
   @override
   bool get isGate => _gateCopy?.isGate ?? false;
 
+  /// [isGate], also from the manager's newest message on the gate's topic
+  /// (set before any listener runs, so it doesn't hang on which stream
+  /// delivered first).
+  bool get _gateNow {
+    final topic = GateTopics.gate(ieee);
+    for (final m in _mgr.liveUnder(topic)) {
+      if (m.topic == topic &&
+          (GateEntry.parse(ieee, m.payload)?.isGate ?? false)) {
+        return true;
+      }
+    }
+    return isGate;
+  }
+
+  /// Right before each direct relay command: still at home, still not a
+  /// gate.
+  void _stillFree() {
+    if (!_atHome || _gateNow) {
+      throw StateError('direct relay commands: not a gate, at home only');
+    }
+  }
+
   @override
   Future<bool> checkPin(String pin) async {
     if (!_pinHashHeard) {
@@ -184,8 +206,8 @@ class MqttGateSetupPort implements GateSetupPort {
           .timeout(answerWait)
           .whenComplete(() => _mgr.unsubscribe(GateTopics.pinHash));
     }
-    // A newer hash format: the blockers screen says to update ZigDash.
-    if (GatePinHash.isNewer(_pinHash)) throw StateError('newer PIN format');
+    // A newer hash format: the PIN step says to update ZigDash.
+    if (GatePinHash.isNewer(_pinHash)) throw const GatePinFormatNewer();
     return _verify(_pinHash, pin);
   }
 
@@ -332,13 +354,14 @@ class MqttGateSetupPort implements GateSetupPort {
   /// values); throws when the relay sent none.
   @override
   Future<Map<String, Object?>> writeRelaySettings(num pressSeconds) async {
-    await _refuseUnlessFree();
     await _ready(_stateTopic);
+    await _refuseUnlessFree();
     Map<String, Object?>? last;
     final report = _waitForState((s) {
       last = s;
       return gateRelaySettingsReadBack(s);
     }, listWait);
+    _stillFree();
     _mgr.publish(
       '$_stateTopic/set',
       jsonEncode(gateRelaySettings(pressSeconds)),
@@ -353,8 +376,8 @@ class MqttGateSetupPort implements GateSetupPort {
   Future<({DateTime? onAt, DateTime? offAt})> testPress(
     num pressSeconds,
   ) async {
-    await _refuseUnlessFree();
     await _ready(_stateTopic);
+    await _refuseUnlessFree();
     final limit = Duration(milliseconds: ((pressSeconds + 1) * 1000).round());
     DateTime? onAt;
     DateTime? offAt;
@@ -383,6 +406,7 @@ class MqttGateSetupPort implements GateSetupPort {
     try {
       // A direct ON with no on_time and no hub OFF: the relay isn't a gate
       // yet, and the wire to the board is off (§3.2 layer 1).
+      _stillFree();
       _mgr.publish('$_stateTopic/set', jsonEncode({_switchKey: 'ON'}), '');
       arm();
       await done.future;
@@ -409,9 +433,10 @@ class MqttGateSetupPort implements GateSetupPort {
     await _mgr.subscribedOn(GateTopics.gate(ieee)).timeout(listWait);
     await Future<void>.delayed(quiet);
     await _engineStatedNow();
-    if (isGate || await _knownGate() || !_atHome) {
+    if (await _knownGate()) {
       throw StateError('direct relay commands: not on a gate');
     }
+    _stillFree();
   }
 
   /// Waits for an Engine state from this connection (not one saved from
@@ -572,9 +597,10 @@ class MqttGateSetupPort implements GateSetupPort {
       seen++;
     });
     try {
-      try {
-        await _mgr.subscribedOn(pattern).timeout(listWait);
-      } catch (_) {}
+      // No SUBACK, or the broker dropped: the list can't be told (a rule
+      // missed here would be cleared).
+      await _mgr.subscribedOn(pattern).timeout(listWait);
+      if (!_mgr.isConnected) throw StateError('disconnected: $pattern');
       // A quiet time with nothing new, at most twice [listWait] in all.
       final rounds = max(
         1,
