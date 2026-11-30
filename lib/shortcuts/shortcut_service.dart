@@ -93,8 +93,8 @@ class ShortcutService {
             position: cover && device?.profile.position != null,
             deviceClass: device?.profile.deviceClass.name,
             // A gate's device is picked as its gate (C8).
-            pickedAsGate: shortcutGateOf(_prefs, connectionId, ieee) ==
-                shortcutGatePress));
+            pickedAsGate:
+                shortcutGatePickable(shortcutGateOf(_prefs, connectionId, ieee))));
   }
 
   /// Whether tile [slot] was picked as [ieee]'s gate: kept when the tile

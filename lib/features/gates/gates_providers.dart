@@ -118,9 +118,14 @@ final gatePressChangesProvider = StreamProvider.autoDispose
 final gateEngineHeardProvider = StreamProvider.autoDispose
     .family<GateEngineHeard, String>((ref, connectionId) async* {
       final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+      final prefs = ref.watch(sharedPreferencesProvider);
       final watch = GateEngineWatch(mgr, now: ref.watch(gateNowProvider));
       ref.onDispose(watch.dispose);
-      yield* watch.states;
+      await for (final heard in watch.states) {
+        // For tiles and widgets: the Engine's word as heard live (C8).
+        unawaited(rememberGateEngine(prefs, connectionId, heard));
+        yield heard;
+      }
     });
 
 /// The gate tiles' Engine word for a Home (gateEngineFor).

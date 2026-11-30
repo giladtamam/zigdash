@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
 import '../../shortcuts/shortcut_store.dart'
-    show shortcutGateOf, shortcutGatePress;
+    show shortcutGateOf, shortcutGatePickable;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import 'nfc_tag_store.dart';
@@ -214,12 +214,13 @@ class _WriteNfcTagSheetState extends ConsumerState<WriteNfcTagSheet> {
         id: id,
         pickedAsGate:
             widget.action == NfcTagAction.toggle &&
-            shortcutGateOf(
-                  ref.read(sharedPreferencesProvider),
-                  widget.connectionId,
-                  widget.target,
-                ) ==
-                shortcutGatePress,
+            shortcutGatePickable(
+              shortcutGateOf(
+                ref.read(sharedPreferencesProvider),
+                widget.connectionId,
+                widget.target,
+              ),
+            ),
       ),
     );
     if (r.outcome == NfcWriteOutcome.written) {

@@ -60,8 +60,21 @@ String? _eventResult(GatePressResult result) => switch (result) {
   GatePressResult.none || GatePressResult.sending => null,
 };
 
+/// The `gate_press` event's time from the tap to the hub's answer, in
+/// ranges (§6's bars: 3 s warm, 6 s cold, 8 s the limit).
+String gatePressTime(Duration d) {
+  final ms = d.inMilliseconds;
+  if (ms < 1000) return '<1s';
+  if (ms < 2000) return '1-2s';
+  if (ms < 3000) return '2-3s';
+  if (ms < 6000) return '3-6s';
+  if (ms <= 8000) return '6-8s';
+  return '>8s';
+}
+
 /// One press from a surface, kept for the app's next start (it sends them
-/// as `gate_press` events): `{from, cold, ms, result}`. Each under its own
+/// as `gate_press` events): `{from, cold, ms, result}`, `ms` in the ranges
+/// of [gatePressTime]. Each under its own
 /// key, so the app removing the ones it sent never loses one written
 /// meanwhile by this engine.
 const gatePressEventPrefix = 'gate.press.';
@@ -234,7 +247,7 @@ class ShortcutGates {
       await _keepPressEvent(_prefs, {
         'from': from,
         'cold': cold,
-        'ms': (sinceTap?.call() ?? watch.elapsed).inMilliseconds,
+        'ms': gatePressTime(sinceTap?.call() ?? watch.elapsed),
         'result': wire,
       }, now: _now());
     }

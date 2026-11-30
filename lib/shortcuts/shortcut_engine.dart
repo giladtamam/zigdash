@@ -89,7 +89,6 @@ void shortcutEngine() {
             args['connectionId'] as String,
             args['ieee'] as String,
             on: args['on'] as bool,
-            pickedAsGate: args['pickedAsGate'] == true,
             sinceTapMs: args['sinceTapMs'] as int?,
           ),
         );
@@ -157,7 +156,15 @@ String shortcutManagerKey(
 ].join('|');
 
 class ShortcutEngine {
+  ShortcutEngine({
+    @visibleForTesting Future<AppDatabase>? database,
+    @visibleForTesting Future<MqttManager?> Function(String connectionId)?
+    manager,
+  }) : _db = database,
+       _managerOverride = manager;
+
   Future<AppDatabase>? _db;
+  final Future<MqttManager?> Function(String connectionId)? _managerOverride;
 
   /// The app's database, read-only: the app may be running (and migrating
   /// after an update) at the same time.
@@ -216,6 +223,8 @@ class ShortcutEngine {
   final _setups = <String, Future<MqttManager?>>{};
 
   Future<MqttManager?> _manager(String connectionId) {
+    final override = _managerOverride;
+    if (override != null) return override(connectionId);
     final previous = _setups[connectionId] ?? Future<MqttManager?>.value();
     final next = previous
         .catchError((Object _) => null)
@@ -350,27 +359,40 @@ class ShortcutEngine {
   }
 
   /// Device Controls: switch [ieee] [on] or off, or set its [level]
-  /// (a shutter's position, a light's brightness). A gate's control
-  /// ([pickedAsGate]) has only "on": the press of the gate's own switch.
+  /// (a shutter's position, a light's brightness). A Device Control is
+  /// never picked as a gate: its "on" is the device's first switch ON (a
+  /// press only when that is the gate's own switch), never a toggle.
   Future<Map<String, Object?>> control(
     String connectionId,
     String ieee, {
     bool? on,
     int? level,
-    bool pickedAsGate = false,
     int? sinceTapMs,
   }) async {
-    if (pickedAsGate && on == true) {
-      return toggle(
-        connectionId,
-        ieee,
-        pickedAsGate: true,
-        sinceTapMs: sinceTapMs,
-        from: 'controls',
-      );
-    }
+    final sw = Stopwatch()..start();
     final device = await _device(connectionId, ieee);
     if (device == null) return {'outcome': 'removed'};
+    if (on == true &&
+        device.profile.switches.isEmpty &&
+        device.profile.deviceClass != DeviceClass.cover) {
+      // No switch to turn on: a gate controller's trigger is its press,
+      // anything else has nothing to do.
+      final mgr = await _manager(connectionId);
+      if (mgr == null) return {'outcome': 'removed'};
+      return await (await _gatesOf(connectionId, mgr)).toggle(
+            ieee: ieee,
+            command: null,
+            toggleKey: null,
+            pickedAsGate: false,
+            reach: () async => (await _commander()).reach(mgr),
+            from: 'controls',
+            cold: !mgr.isConnected,
+            sinceTap: sinceTapMs == null
+                ? null
+                : () => Duration(milliseconds: sinceTapMs) + sw.elapsed,
+          ) ??
+          {'outcome': 'removed'};
+    }
     final command = on != null
         ? ShortcutCommander.switchTo(device, on: on)
         : ShortcutCommander.levelTo(device, level ?? 0);
@@ -379,7 +401,9 @@ class ShortcutEngine {
       connectionId,
       ieee,
       command: command,
-      sinceTapMs: sinceTapMs,
+      sinceTapMs: sinceTapMs == null
+          ? null
+          : sinceTapMs + sw.elapsedMilliseconds,
       from: 'controls',
     );
   }

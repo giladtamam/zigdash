@@ -28,28 +28,36 @@ String shortcutStateKey(String connectionId, String ieee) =>
 String shortcutTileKey(int slot) => 'shortcut.tile.$slot';
 
 /// A device that is a gate, for drawing only (docs/design/gate-press.md
-/// §3.5, C8): [shortcutGatePress] when a shortcut may press it,
-/// [shortcutGateAppOnly] when only the app can (step-by-step, no sensor).
-/// One key per device: the app writes the Home's from its gate list, the
-/// headless engine its device's after a gate outcome, so the two never
-/// rewrite each other's entries. It never lets anything press: the hub's
-/// list decides that at each tap.
+/// §3.5, C8): the gate's own switch key (Gate.ownKey: `state`,
+/// `state_<endpoint>` or `trigger`) when a shortcut picked as the gate may
+/// press it, [shortcutGateAppOnly] when only the app can (step-by-step with
+/// no sensor, or a gate this app can't read). Device Controls, which are
+/// never picked as a gate, press only when the device's first switch is
+/// that key. One key per device: the app writes the Home's from its gate
+/// list, the headless engine its device's after a gate outcome, so the two
+/// never rewrite each other's entries. It never lets anything press: the
+/// hub's list decides that at each tap.
 String shortcutGateKey(String connectionId, String ieee) =>
     'shortcut.gate.$connectionId.${normalizeIeee(ieee)}';
-const shortcutGatePress = '1';
 const shortcutGateAppOnly = 'app';
+
+/// Whether a shortcut picked for a device whose [shortcutGateKey] is
+/// [value] is picked as its gate.
+bool shortcutGatePickable(String? value) =>
+    value != null && value != shortcutGateAppOnly;
 
 /// [shortcutGateKey]'s value for [entry] (a gate), with this phone's
 /// [openUnconfirmed] gates.
 String shortcutGateValue(GateEntry entry, Map<String, int> openUnconfirmed) {
   final gate = entry.gate;
-  return gate != null &&
-          gateAppOnly(
-            gate,
-            openUnconfirmed: gateOpenUnconfirmed(openUnconfirmed, entry),
-          )
-      ? shortcutGateAppOnly
-      : shortcutGatePress;
+  if (gate == null ||
+      gateAppOnly(
+        gate,
+        openUnconfirmed: gateOpenUnconfirmed(openUnconfirmed, entry),
+      )) {
+    return shortcutGateAppOnly;
+  }
+  return gate.ownKey;
 }
 
 /// Writes [shortcutGateKey] for each of the Home's gates and drops it for
@@ -121,6 +129,9 @@ Map<String, Object?> encodeControl(
     'class': profile.deviceClass.name,
     'kind': kind,
     if (cover && profile.position != null) 'position': true,
+    // What its "on" switches: a gate's control presses only on its own
+    // switch (C8).
+    if (profile.switches.isNotEmpty) 'switch': profile.switches.first.property,
   };
 }
 

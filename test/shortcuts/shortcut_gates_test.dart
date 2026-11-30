@@ -278,7 +278,7 @@ void main() {
         expect(_run(async, _tap(r.gates, toggleKey: 'state_l1')), {
           'outcome': 'gate_refused',
         });
-        expect(prefs.getString(shortcutGateKey('c1', _gate)), shortcutGatePress);
+        expect(prefs.getString(shortcutGateKey('c1', _gate)), 'state_l2');
         expect(_run(async, _tap(r.gates, toggleKey: 'state_l1')), {
           'outcome': 'gate_refused',
         });
@@ -307,7 +307,7 @@ void main() {
         unawaited(prefs.setString(shortcutTileKey(1), tile));
         final r = _rig(async, prefs);
         _run(async, _tap(r.gates, toggleKey: 'state_l1'));
-        expect(prefs.getString(shortcutGateKey('c1', _gate)), shortcutGatePress);
+        expect(prefs.getString(shortcutGateKey('c1', _gate)), 'state_l2');
         expect(prefs.getString(shortcutTileKey(1)), tile);
         expect(
           prefs.getKeys().where(
@@ -502,6 +502,14 @@ void main() {
   });
 
   group('the gate_press event (§7)', () {
+    test('the time in ranges', () {
+      expect(
+        [0, 999, 1000, 2500, 3000, 5999, 6000, 8000, 8001]
+            .map((ms) => gatePressTime(Duration(milliseconds: ms))),
+        ['<1s', '<1s', '1-2s', '2-3s', '3-6s', '3-6s', '6-8s', '6-8s', '>8s'],
+      );
+    });
+
     test('each press under its own key, sent at the next start and removed',
         () async {
       late Map<String, Object?> kept;
@@ -517,7 +525,7 @@ void main() {
       expect(kept, {
         'from': 'qs',
         'cold': false,
-        'ms': isA<int>(),
+        'ms': '<1s',
         'result': 'ok',
       });
       final sink = _Sink();
@@ -527,7 +535,7 @@ void main() {
       expect(props, {
         'from': 'qs',
         'cold': 'false',
-        'ms': '${kept['ms']}',
+        'ms': '<1s',
         'result': 'ok',
       });
       expect(gatePressEventKeys(prefs), isEmpty);

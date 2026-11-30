@@ -992,8 +992,9 @@ class ShortcutUsed extends AnalyticsEvent {
 /// A gate pressed from a Quick Settings tile, a widget, Device Controls or
 /// an NFC tag (docs/design/gate-press.md §6, C8), noted by the headless
 /// engine and sent when the app next starts: the surface, whether it had
-/// to connect first, the time from the tap to the hub's answer, and what
-/// the hub said. Never the gate or the Home.
+/// to connect first, the time from the tap to the hub's answer (in ranges:
+/// <1s, 1-2s, 2-3s, 3-6s, 6-8s, >8s), and what the hub said. Never the gate
+/// or the Home.
 class GatePress extends AnalyticsEvent {
   const GatePress({
     required this.from,
@@ -1004,7 +1005,7 @@ class GatePress extends AnalyticsEvent {
 
   final String from;
   final bool cold;
-  final int ms;
+  final String ms;
   final String result;
 
   @override
@@ -1014,7 +1015,7 @@ class GatePress extends AnalyticsEvent {
   Map<String, String> get props => {
     'from': from,
     'cold': '$cold',
-    'ms': '$ms',
+    'ms': ms,
     'result': result,
   };
 }

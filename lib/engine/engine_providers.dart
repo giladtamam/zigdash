@@ -224,18 +224,15 @@ bool engineKnownInstalled(SharedPreferences prefs, String connectionId) =>
 
 /// Keeps what the dashboard needs before any broker answers: whether this
 /// phone has seen the Engine on the Home's hub, and (3.4.1) how many
-/// Automations it last reported, for `app_started`; and (C8) whether it
-/// presses gates, for the headless shortcut engine.
+/// Automations it last reported, for `app_started`; and (C8) that an
+/// Engine that is gone presses no gates (the headless shortcut engine reads
+/// it; a live report says it does, rememberGateEngine).
 void rememberEngine(SharedPreferences prefs, String connectionId, EngineView v) {
   if (v.installed) {
     unawaited(prefs.setBool(_installedKey(connectionId), true));
     final rules = v.report?.rulesLoaded;
     if (rules != null && prefs.getInt(_rulesKey(connectionId)) != rules) {
       unawaited(prefs.setInt(_rulesKey(connectionId), rules));
-    }
-    final report = v.report;
-    if (report != null) {
-      unawaited(saveGateEngine(prefs, connectionId, report.supportsGates));
     }
   } else if (v.phase == HubEnginePhase.notInstalled || v.phase == HubEnginePhase.needsConsent) {
     unawaited(prefs.remove(_installedKey(connectionId)));

@@ -87,7 +87,7 @@ Future<void> reportGatePresses(
       analytics.track(GatePress(
         from: j['from'] as String? ?? '',
         cold: j['cold'] == true,
-        ms: (j['ms'] as num?)?.round() ?? 0,
+        ms: j['ms'] as String? ?? '',
         result: j['result'] as String? ?? '',
       ));
     } catch (_) {

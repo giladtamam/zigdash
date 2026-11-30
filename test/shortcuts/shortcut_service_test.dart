@@ -148,7 +148,9 @@ void main() {
       expect(list.first, {
         'connectionId': 'home', 'home': 'Home', 'ieee': '0x1',
         'name': 'אור חדר שרות', 'class': 'light', 'kind': 'dimmer',
+        'switch': 'state',
       });
+      expect(list.last, isNot(contains('switch')), reason: 'a sensor');
     });
 
     test("a gate's tile is picked as the gate, and stays so when rewritten",
@@ -156,7 +158,7 @@ void main() {
       await dashboard('d1', 'Main');
       await tile('p1', 'd1', '0x2', 'Gate', plug);
       await tile('p2', 'd1', '0x1', 'Lamp', plug);
-      await prefs.setString(shortcutGateKey('home', '0x2'), shortcutGatePress);
+      await prefs.setString(shortcutGateKey('home', '0x2'), 'state');
       await service.assignTile(1, connectionId: 'home', ieee: '0x2', name: 'Gate');
       await service.assignTile(2, connectionId: 'home', ieee: '0x1', name: 'Lamp');
       expect(jsonDecode(prefs.getString(shortcutTileKey(1))!)['pickedAsGate'],
@@ -198,7 +200,7 @@ void main() {
         () async {
       await syncShortcutGates(
           prefs, 'home', gates({'0xA': open, '0xB': step}), const {});
-      expect(prefs.getString(shortcutGateKey('home', '0xa')), shortcutGatePress);
+      expect(prefs.getString(shortcutGateKey('home', '0xa')), 'state');
       expect(prefs.getString(shortcutGateKey('home', '0xb')),
           shortcutGateAppOnly);
       await syncShortcutGates(prefs, 'home',
@@ -215,14 +217,14 @@ void main() {
     test('a suspect list changes nothing', () async {
       await syncShortcutGates(prefs, 'home', gates({'0xA': open}), const {});
       await syncShortcutGates(prefs, 'home', gates({}, suspect: true), const {});
-      expect(prefs.getString(shortcutGateKey('home', '0xa')), shortcutGatePress);
+      expect(prefs.getString(shortcutGateKey('home', '0xa')), 'state');
     });
 
     test('at app start, from each Home\'s cached list', () async {
       await prefs.setString(
           homeGatesKey('home'), gates({'0xC': open}).encode());
       await service.resyncGates();
-      expect(prefs.getString(shortcutGateKey('home', '0xc')), shortcutGatePress);
+      expect(prefs.getString(shortcutGateKey('home', '0xc')), 'state');
     });
   });
 
