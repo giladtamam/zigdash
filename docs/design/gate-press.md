@@ -318,7 +318,9 @@ through the relay (topic added to `remoteCommandAllowed`). The Engine:
   at once).
   There is no automatic retry. The retained state's `at` (engine.js:386) is not used: it can
   be 30 s old. The phone also never sends a press more than 3 s after the
-  tap (no queue; `autoReconnect` is already off, mqtt_manager.dart:732).
+  press starts, and from a widget, tile, NFC tag or shortcut never more
+  than 8 s after the tap (a cold start fits the ≤ 6 s bar in §6; no queue;
+  `autoReconnect` is already off, mqtt_manager.dart:732).
 - **drops replays.** A sealed press is decided inside `remoteDown` and never
   republished to the local broker (today `remoteDown` republishes non-device
   topics with `publishFull`), so the IV and `dir` checks run on the one
@@ -498,25 +500,37 @@ per method. On a one-gang gate only the gate's own `state_<endpoint>`
 presses; the device's other gangs are refused, never plain switches (a
 garden-light widget on the same relay must not open the gate). So every native surface is covered in one file, and none of them
 can close a step-by-step gate. When the hub refuses ("gate may be open"), the
-surface says "Open ZigDash to press". NFC tags: the NFC screen gets the line
+surface says "Open ZigDash to press". A plain toggle presses only when it is
+the gate's own switch, or when the shortcut was picked as the gate (its
+picker writes `pickedAsGate`; the gate's current key is pressed, and once the
+device is unmarked the flag is ignored). A step-by-step gate with no sensor
+can never pass `expect: "closed"`: every surface refuses it and the pickers
+show it "App only" (C8). NFC tags: the NFC screen gets the line
 the website's gate page already has (OPEN-input gates, not where the phone
 rests).
 
 ### 3.6 Fast from a closed app
 
-For Homes that have a gate, and for presses from shortcuts and the car, the
-app starts the second candidate (the remote address or the relay) 1 s after
-the LAN connect if the LAN hasn't answered, and keeps whichever connects
-first. Other Homes and the normal app start keep today's order until the race
-has a week of clean analytics. This is what makes the cold-start bar (§6)
-reachable inside the shortcut's 8 s limit. A shortcut panel, the Android Auto
-screen or the app opening also warms the connection and sends the ping.
-mqtt_manager.dart keeps one `_client` with attempt and generation guards
-(lines 324–432), so the race runs the two attempts as separate throwaway
-clients and hands the winner over; connect-order tests cover LAN wins, second
-wins, both fail, LAN answers late, and a disconnect during the handover, and
-one end-to-end test runs a shortcut press through the race, the 2 s ping wait
-and the shortcut's 8 s `connectWithin` against the ≤ 6 s cold bar.
+For every Home and every start (the app, a shortcut, the car), the
+connection races the broker's own addresses against the relay (the
+network-switch fix, 3.8.10): the relay starts at once on mobile data, else
+1.5 s after the LAN connect if the broker's address hasn't taken a TCP
+connect by then (1.5 s, not 1 s, keeps a slow hub broker winning at home:
+once its TCP is up it keeps its full budget), and at the latest when the
+broker's addresses all failed. The first to connect wins; a later one is
+closed when its connect ends, before anything is wired to it. This is what
+makes the cold-start bar (§6) reachable inside the shortcut's 8 s limit. A
+shortcut panel, the Android Auto screen or the app opening also warms the
+connection and sends the ping. mqtt_manager.dart runs each candidate on its
+own throwaway client and hands the winner over (`_adopt`); one hub clock is
+kept per manager and each relay candidate is sealed with it before it
+connects. test/mqtt/net_switch_test.dart covers LAN wins, the relay wins,
+both fail, the LAN answering late, network changes, and (C8) a press over
+the race: the relay wins, the press is sealed in hub time, the ping goes on
+the winner, and the late LAN loser changes neither status nor generation.
+A shortcut's press itself (ShortcutGates) subscribes to the gate list and
+the press answers while the race runs, and goes out within min(3 s, 8 s
+since the tap) or not at all.
 
 ### 3.7 Android Auto
 
