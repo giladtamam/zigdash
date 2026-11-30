@@ -282,6 +282,19 @@ void main() {
     },
   );
 
+  test('an answer after Not responding stopped showing is dropped', () {
+    fakeAsync((async) {
+      final r = _rig(async);
+      r.client.press(_gate, hold: false);
+      async.elapse(const Duration(seconds: 7 + 10));
+      expect(r.client.shown(_ieee), GatePressResult.none);
+      final id = _presses(r.hub).single['id'];
+      r.hub.send(GateTopics.result(_ieee), {'id': id, 'ok': true});
+      async.elapse(Duration.zero);
+      expect(r.client.shown(_ieee), GatePressResult.none);
+    });
+  });
+
   test('a late answer does not replace a newer press', () {
     fakeAsync((async) {
       final r = _rig(async);

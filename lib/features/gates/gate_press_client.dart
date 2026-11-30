@@ -109,6 +109,8 @@ class GatePressClient {
   final _waiting = <String, Completer<Map<String, Object?>?>>{};
   final _results = <String, StreamSubscription<MqttRxMessage>>{};
   final _expiry = <String, Timer>{};
+  // Gates whose last result is no longer shown.
+  final _expired = <String>{};
   final _changes = StreamController<String>.broadcast();
   var _disposed = false;
 
@@ -124,16 +126,16 @@ class GatePressClient {
   GatePressResult shown(String ieee, {Object? keep}) {
     final r = record(ieee);
     if (r == null) return GatePressResult.none;
-    final age = _elapsed() - r.at;
     switch (r.result) {
       case GatePressResult.sending:
         return r.result;
       case GatePressResult.engineStopped || GatePressResult.missingOnHub:
         return r.keep == keep ? r.result : GatePressResult.none;
-      case GatePressResult.pressed || GatePressResult.pressedHold:
-        return age < pressedFor ? r.result : GatePressResult.none;
       default:
-        return age < shownFor ? r.result : GatePressResult.none;
+        // Timed by its timer, so a redraw and the answer agree.
+        return _expired.contains(normalizeIeee(ieee))
+            ? GatePressResult.none
+            : r.result;
     }
   }
 
@@ -246,6 +248,7 @@ class GatePressClient {
     if (now == null ||
         now.id != id ||
         now.result != GatePressResult.noAnswer ||
+        _expired.contains(sent.ieee) ||
         _elapsed() - sent.at > idKeep) {
       return;
     }
@@ -266,6 +269,7 @@ class GatePressClient {
     _forgetOldIds();
     // Redraw when the result stops being shown.
     _expiry.remove(ieee)?.cancel();
+    _expired.remove(ieee);
     final until = switch (result) {
       GatePressResult.pressed || GatePressResult.pressedHold => pressedFor,
       GatePressResult.sending ||
@@ -276,6 +280,7 @@ class GatePressClient {
     if (until != null) {
       _expiry[ieee] = Timer(until, () {
         _expiry.remove(ieee);
+        _expired.add(ieee);
         if (!_changes.isClosed) _changes.add(ieee);
       });
     }

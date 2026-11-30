@@ -1,0 +1,298 @@
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/features/gates/gate_live.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
+import 'package:zigdash/mqtt/endpoint.dart';
+
+import 'fake_hub.dart';
+
+EngineReport _report({int gates = 1, bool stopped = false}) => EngineReport(
+  version: '3.9.0',
+  runningOn: 'hub',
+  rulesLoaded: 0,
+  rulesUnknown: const [],
+  stoppedSelf: stopped,
+  at: null,
+  gates: gates,
+);
+
+const _state = {'engine': '3.9.0', 'gates': 1};
+
+/// A fake clock for the phone, moved with fake time.
+class _Phone {
+  _Phone(this.async);
+  final FakeAsync async;
+  final start = DateTime(2026, 11, 30, 12);
+  DateTime now() => start.add(async.elapsed);
+}
+
+void main() {
+  group('the Engine word (gate-press.md §4)', () {
+    test('off, stopped, and the rest by what was heard', () {
+      for (final p in [
+        HubEnginePhase.tooOld,
+        HubEnginePhase.notInstalled,
+        HubEnginePhase.needsConsent,
+        HubEnginePhase.needsBroker,
+      ]) {
+        expect(
+          gateEngineFor(p, GateEngineHeard(report: _report(), live: true)),
+          GateEngine.off,
+          reason: '$p',
+        );
+      }
+      expect(
+        gateEngineFor(HubEnginePhase.stoppedSelf, const GateEngineHeard()),
+        GateEngine.stopped,
+      );
+      expect(
+        gateEngineFor(
+          HubEnginePhase.running,
+          GateEngineHeard(report: _report(stopped: true), live: true),
+        ),
+        GateEngine.stopped,
+      );
+    });
+
+    test('ready only with gates and heard live', () {
+      for (final p in [
+        null,
+        HubEnginePhase.checking,
+        HubEnginePhase.running,
+        HubEnginePhase.paused,
+      ]) {
+        expect(
+          gateEngineFor(p, GateEngineHeard(report: _report(), live: true)),
+          GateEngine.ready,
+          reason: '$p',
+        );
+        expect(
+          gateEngineFor(p, GateEngineHeard(report: _report())),
+          GateEngine.checking,
+          reason: '$p: a retained report alone',
+        );
+        expect(
+          gateEngineFor(p, const GateEngineHeard(live: true)),
+          GateEngine.checking,
+          reason: '$p: no report yet',
+        );
+      }
+    });
+
+    test('a live report without gates is outdated; a retained one checks', () {
+      expect(
+        gateEngineFor(
+          HubEnginePhase.running,
+          GateEngineHeard(report: _report(gates: 0), reportLive: true),
+        ),
+        GateEngine.outdated,
+      );
+      expect(
+        gateEngineFor(
+          HubEnginePhase.running,
+          GateEngineHeard(report: _report(gates: 0)),
+        ),
+        GateEngine.checking,
+      );
+    });
+
+    test("away: the hub off the relay, or no word from it, can't reach", () {
+      expect(
+        gateEngineFor(
+          HubEnginePhase.running,
+          GateEngineHeard(
+            report: _report(),
+            live: true,
+            away: true,
+            hubOnline: false,
+          ),
+        ),
+        GateEngine.cantReach,
+      );
+      expect(
+        gateEngineFor(
+          HubEnginePhase.unreachable,
+          const GateEngineHeard(away: true),
+        ),
+        GateEngine.cantReach,
+      );
+      expect(
+        gateEngineFor(
+          HubEnginePhase.running,
+          GateEngineHeard(
+            report: _report(),
+            live: true,
+            away: true,
+            hubOnline: true,
+          ),
+        ),
+        GateEngine.ready,
+      );
+    });
+  });
+
+  group('the Engine heard live', () {
+    test('a retained report alone is not live', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now)
+          ..send(EngineTopics.state, _state, retain: true);
+        final watch = GateEngineWatch(hub, now: phone.now);
+        async.elapse(Duration.zero);
+        expect(watch.now.report?.supportsGates, isTrue);
+        expect(watch.now.live, isFalse);
+        expect(watch.now.reportLive, isFalse);
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('a live report is live for 90 s, then not', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now);
+        final watch = GateEngineWatch(hub, now: phone.now);
+        final seen = <bool>[];
+        watch.states.listen((h) => seen.add(h.live));
+        hub.send(EngineTopics.state, _state, at: phone.now());
+        async.elapse(const Duration(seconds: 89));
+        expect(watch.now.live, isTrue);
+        expect(watch.now.reportLive, isTrue);
+        async.elapse(const Duration(seconds: 1));
+        expect(watch.now.live, isFalse);
+        expect(seen.last, isFalse, reason: 'told when the window ended');
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('saved or from an earlier connection: not live', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now);
+        final watch = GateEngineWatch(hub, now: phone.now);
+        hub.send(EngineTopics.state, _state, gen: -1, at: phone.now());
+        async.elapse(Duration.zero);
+        expect(watch.now.live, isFalse);
+        hub.send(EngineTopics.state, _state, at: phone.now());
+        async.elapse(Duration.zero);
+        expect(watch.now.live, isTrue);
+        hub.reconnect();
+        async.elapse(Duration.zero);
+        expect(watch.now.live, isFalse);
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('a pong counts: live at once, no 30 s state pass needed; '
+        'with no report after it, not live after 90 s', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now, elapsed: () => async.elapsed)
+          ..send(EngineTopics.state, _state, retain: true)
+          ..answerPings(() => 1);
+        final watch = GateEngineWatch(hub, now: phone.now);
+        async.elapse(Duration.zero);
+        expect(watch.now.live, isFalse);
+        hub.setGates({'0x1'}, from: 'p');
+        async.elapse(Duration.zero);
+        expect(watch.now.live, isTrue);
+        expect(
+          gateEngineFor(HubEnginePhase.running, watch.now),
+          GateEngine.ready,
+        );
+        async.elapse(const Duration(seconds: 90));
+        expect(watch.now.live, isFalse);
+        expect(
+          gateEngineFor(HubEnginePhase.running, watch.now),
+          GateEngine.checking,
+        );
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('away: follows whether the hub is on the relay', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final relay = FakeRelayLink(hubOnline: true);
+        final hub = FakeHub(now: phone.now)
+          ..endpoint = MqttEndpoint.relay
+          ..relay = relay;
+        final watch = GateEngineWatch(hub, now: phone.now);
+        final seen = <bool?>[];
+        watch.states.listen((h) => seen.add(h.hubOnline));
+        async.elapse(Duration.zero);
+        expect(watch.now.away, isTrue);
+        relay.say(false);
+        async.elapse(Duration.zero);
+        expect(seen.last, isFalse);
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+  });
+
+  group('the door sensor', () {
+    const topic = 'zigbee2mqtt/Gate door';
+
+    test('a kept closed value is offered at once; kept messages alone '
+        'never make it fresh or silent', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now)
+          // Kept on the broker for hours.
+          ..send(
+            topic,
+            {'contact': true},
+            retain: true,
+            at: phone.now().subtract(const Duration(hours: 5)),
+          );
+        final watch = GateSensorWatch(hub, topic, 'contact', now: phone.now);
+        async.elapse(Duration.zero);
+        expect(watch.now.value, true);
+        expect(watch.now.silent, isFalse, reason: 'only 0 s of connection');
+        async.elapse(const Duration(hours: 3));
+        expect(watch.now.silent, isFalse);
+        final seen = <bool>[];
+        watch.states.listen((s) => seen.add(s.silent));
+        async.elapse(const Duration(milliseconds: 2));
+        expect(watch.now.silent, isTrue, reason: 'none live in 3 h');
+        expect(seen.last, isTrue, reason: 'told when it went silent');
+        // A replay of the kept value (a later subscriber) changes nothing.
+        hub.send(topic, {'contact': true}, handedOver: true, at: phone.now());
+        async.elapse(Duration.zero);
+        expect(watch.now.silent, isTrue);
+        hub.send(topic, {'contact': false}, at: phone.now());
+        async.elapse(Duration.zero);
+        expect(watch.now.silent, isFalse);
+        expect(watch.now.value, false);
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('silent 3 h after its last live message; a new connection starts '
+        'over', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now);
+        final watch = GateSensorWatch(hub, topic, 'contact', now: phone.now);
+        async.elapse(const Duration(hours: 2));
+        hub.send(topic, {'battery': 90}, at: phone.now());
+        async.elapse(const Duration(hours: 3));
+        expect(watch.now.silent, isFalse);
+        expect(watch.now.value, isNull, reason: 'no contact reading yet');
+        async.elapse(const Duration(minutes: 1));
+        expect(watch.now.silent, isTrue);
+        hub.reconnect();
+        async.elapse(Duration.zero);
+        expect(watch.now.silent, isFalse);
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+  });
+}

@@ -1,10 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../engine/engine_providers.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../devices/devices_providers.dart' show homeBaseTopicProvider;
+import '../discovery/providers/discovery_provider.dart';
 import '../settings/providers/settings_controller.dart';
 import 'gate.dart';
 import 'gate_guard.dart';
+import 'gate_live.dart';
+import 'gate_press_client.dart';
 import 'gate_store.dart';
+import 'gate_tile_view.dart';
 
 /// A Home's gate guard in the app, for the session (as its MQTT manager):
 /// in-app scenes, and later the tiles, ask it before switching anything.
@@ -57,3 +65,139 @@ final gatesOpenUnconfirmedProvider = Provider.family<Map<String, int>, String>(
   (ref, connectionId) =>
       gatesOpenUnconfirmed(ref.watch(sharedPreferencesProvider), connectionId),
 );
+
+/// The phone's clock as the gate tiles read it (tests replace it).
+final gateNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// A Home's gate presses, shared by every surface for the session (one
+/// press per gate at a time).
+final gatePressClientProvider = FutureProvider.family<GatePressClient, String>((
+  ref,
+  connectionId,
+) async {
+  final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+  final client = GatePressClient(
+    mgr: mgr,
+    phoneId: gatePhoneId(ref.watch(sharedPreferencesProvider)),
+  );
+  ref.onDispose(client.dispose);
+  return client;
+});
+
+/// Bumps on every change of gate [ieee]'s press, so its tile redraws.
+final gatePressChangesProvider = StreamProvider.autoDispose
+    .family<int, ({String connectionId, String ieee})>((ref, key) async* {
+      final client = await ref.watch(
+        gatePressClientProvider(key.connectionId).future,
+      );
+      final ieee = normalizeIeee(key.ieee);
+      var n = 0;
+      yield n;
+      await for (final changed in client.changes) {
+        if (changed == ieee) yield ++n;
+      }
+    });
+
+/// What a Home's gate tiles have heard of its Engine (gate_live.dart).
+final gateEngineHeardProvider = StreamProvider.autoDispose
+    .family<GateEngineHeard, String>((ref, connectionId) async* {
+      final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+      final watch = GateEngineWatch(mgr, now: ref.watch(gateNowProvider));
+      ref.onDispose(watch.dispose);
+      yield* watch.states;
+    });
+
+/// The gate tiles' Engine word for a Home (gateEngineFor).
+final gateEngineProvider = Provider.autoDispose.family<GateEngine, String>((
+  ref,
+  connectionId,
+) {
+  final phase = ref.watch(engineViewProvider(connectionId)).valueOrNull?.phase;
+  final heard =
+      ref.watch(gateEngineHeardProvider(connectionId)).valueOrNull ??
+      const GateEngineHeard();
+  return gateEngineFor(phase, heard);
+});
+
+/// A gate's door sensor ([ieee], [property]) on its tile: found by its
+/// ieee in the Home's device list (at home the live one, away the one this
+/// phone kept), then followed under its Zigbee2MQTT name.
+final gateSensorProvider = StreamProvider.autoDispose
+    .family<
+      GateSensorState,
+      ({String connectionId, String ieee, String property})
+    >((ref, key) async* {
+      final base = ref.watch(homeBaseTopicProvider(key.connectionId));
+      if (base == null) return;
+      final devices = await ref.watch(
+        bridgeDevicesStreamProvider((
+          connectionId: key.connectionId,
+          base: base,
+        )).future,
+      );
+      final ieee = normalizeIeee(key.ieee);
+      final name = devices
+          .where(
+            (d) =>
+                d.ieeeAddress != null && normalizeIeee(d.ieeeAddress!) == ieee,
+          )
+          .firstOrNull
+          ?.friendlyName;
+      if (name == null) return;
+      final mgr = await ref.watch(mqttManagerProvider(key.connectionId).future);
+      final watch = GateSensorWatch(
+        mgr,
+        '$base/$name',
+        key.property,
+        now: ref.watch(gateNowProvider),
+      );
+      ref.onDispose(watch.dispose);
+      yield* watch.states;
+    });
+
+/// What a gate's tile (or its ZigGate view button) draws from the hub, and
+/// how it presses: [press] is null until the Home's press client is up.
+typedef GateTileLive = ({
+  GateEngine engine,
+  GateSensorState? sensor,
+  GatePressResult last,
+  void Function({required bool hold})? press,
+});
+
+/// [GateTileLive] for [entry], watched from a build.
+GateTileLive gateTileLive(WidgetRef ref, String connectionId, GateEntry entry) {
+  final engine = ref.watch(gateEngineProvider(connectionId));
+  final report = ref
+      .watch(gateEngineHeardProvider(connectionId))
+      .valueOrNull
+      ?.report;
+  final gate = entry.gate;
+  final sensor = gate?.sensor;
+  final sensorState = sensor == null
+      ? null
+      : ref
+            .watch(
+              gateSensorProvider((
+                connectionId: connectionId,
+                ieee: sensor.ieee,
+                property: sensor.property,
+              )),
+            )
+            .valueOrNull;
+  ref.watch(
+    gatePressChangesProvider((connectionId: connectionId, ieee: entry.ieee)),
+  );
+  final client = ref.watch(gatePressClientProvider(connectionId)).valueOrNull;
+  // "Engine stopped" and "Settings missing" stay until the Engine's report
+  // or this gate copy changes.
+  final keep = (report?.version, report?.stoppedSelf, report?.gates, entry.rev);
+  return (
+    engine: engine,
+    sensor: sensorState,
+    last: client?.shown(entry.ieee, keep: keep) ?? GatePressResult.none,
+    press: client == null || gate == null
+        ? null
+        : ({required bool hold}) =>
+              unawaited(client.press(gate, hold: hold, keep: keep)),
+  );
+}

@@ -4,11 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/core/theme/app_theme.dart';
+import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_pin.dart';
+import 'package:zigdash/features/gates/gate_press_client.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/features/gates/ziggate_view.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
+
+import 'fake_hub.dart';
 
 // Node: crypto.pbkdf2Sync('2468', salt, 20000, 32, 'sha256').
 final _pinHash = GatePinHash.fromJson({
@@ -487,6 +491,50 @@ void main() {
 
   test('the real check runs through compute', () async {
     expect(await compute(_verifyForTest, '2468'), isTrue);
+  });
+
+  testWidgets('its buttons press through the Home\'s press client (C7)', (
+    tester,
+  ) async {
+    final hub = FakeHub()
+      ..answerPings(() => DateTime.now().millisecondsSinceEpoch);
+    final client = GatePressClient(mgr: hub, phoneId: 'phone-a');
+    addTearDown(() {
+      client.dispose();
+      hub.dispose();
+    });
+    const gates = [
+      Gate(ieee: '0x01', name: 'Front'),
+      Gate(ieee: '0x02', name: 'Back'),
+    ];
+    await tester.pumpWidget(
+      _app(
+        ZigGateView(
+          gates: const [
+            (name: 'Front', view: _closed),
+            (name: 'Back', view: _open),
+          ],
+          homeOnline: true,
+          onPress: (i) => client.press(gates[i], hold: false),
+          onHoldPress: (i) => client.press(gates[i], hold: true),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open gate'));
+    final hold = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 1100));
+    await hold.up();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    expect(
+      {for (final (t, b) in hub.published) t: b['expect']},
+      {GateTopics.press('0x01'): 'closed', GateTopics.press('0x02'): 'any'},
+    );
+    // Nothing answers: the waits and the shown results end first.
+    await tester.pump(const Duration(seconds: 20));
   });
 }
 

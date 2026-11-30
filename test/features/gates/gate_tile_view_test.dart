@@ -211,6 +211,17 @@ void main() {
       );
     });
 
+    test("not heard live yet: Checking…; away, hub off: Can't reach", () {
+      expect(
+        _v(g, value: true, engine: GateEngine.checking),
+        const GateTileView(GateChip.checking, GateAction.none),
+      );
+      expect(
+        _v(g, value: true, engine: GateEngine.cantReach),
+        const GateTileView(GateChip.cantReach, GateAction.none),
+      );
+    });
+
     test('settings missing on the hub, or written by a newer Engine', () {
       expect(
         _v(g, value: true, missing: true),
@@ -220,6 +231,38 @@ void main() {
         _v(_gate(v: 2), value: true),
         const GateTileView(GateChip.updateApp, GateAction.none),
       );
+    });
+  });
+
+  group('C7 press results', () {
+    test('Pressing… while a press waits, over the state chip', () {
+      expect(
+        _v(_gate(), value: true, last: GatePressResult.sending),
+        const GateTileView(GateChip.closed, GateAction.pressing),
+      );
+      expect(
+        _v(_gate(sensor: false), last: GatePressResult.sending),
+        const GateTileView(GateChip.noSensor, GateAction.pressing),
+      );
+    });
+
+    test('Engine stopped and Settings missing: nothing to press', () {
+      expect(
+        _v(_gate(), value: true, last: GatePressResult.engineStopped),
+        const GateTileView(GateChip.engineStopped, GateAction.none),
+      );
+      expect(
+        _v(_gate(), value: true, last: GatePressResult.missingOnHub),
+        const GateTileView(GateChip.missingOnHub, GateAction.none),
+      );
+    });
+
+    test('a kept closed value the phone does not know silent: one tap', () {
+      expect(
+        _v(_gate(), value: true),
+        const GateTileView(GateChip.closed, GateAction.tap),
+      );
+      expect(_v(_gate(), value: true, fresh: false).action, GateAction.hold);
     });
   });
 }

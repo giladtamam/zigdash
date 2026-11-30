@@ -19,16 +19,29 @@ import 'gate_store.dart';
 /// so a cold tap never treats a gate as a plain relay
 /// (docs/design/gate-press.md §3.3, §3.5).
 class HomeGateGuard {
-  HomeGateGuard._(this._mgr, this._follower, this._lanQuiet, this._cap)
-    : _fixed = null,
+  HomeGateGuard._(
+    this._mgr,
+    this._follower,
+    this._lanQuiet,
+    this._cap,
+    String phoneId,
+  ) : _fixed = null,
+      _phoneId = phoneId,
       _generation = -1 {
     // Each new connection's list is awaited when it connects, not at the
     // first tap, and a view is redrawn on every status or endpoint change
     // ([missingOnHub] depends on both).
     final mgr = _mgr!;
+    final follower = _follower!;
+    // With any gate the manager asks the hub's clock on every connection
+    // (gate-press.md §3.3).
+    void tell(HomeGates g) =>
+        mgr.setGates({for (final e in g.gates) e.ieee}, from: phoneId);
+    tell(follower.gates);
     _connection = [
       mgr.status$.listen((_) => _connectionChanged()),
       mgr.endpoint$.listen((_) => _connectionChanged()),
+      follower.changes.listen(tell),
     ];
   }
 
@@ -38,6 +51,7 @@ class HomeGateGuard {
     : _mgr = mgr,
       _follower = null,
       _fixed = gates,
+      _phoneId = '',
       _lanQuiet = Duration.zero,
       _cap = Duration.zero,
       _generation = 0;
@@ -67,7 +81,7 @@ class HomeGateGuard {
       quiet: _quietFor(mgr, quiet),
       cap: cap,
     );
-    return HomeGateGuard._(mgr, follower, quiet, cap);
+    return HomeGateGuard._(mgr, follower, quiet, cap, gatePhoneId(prefs));
   }
 
   static Stream<MqttRxMessage> _seeded(
@@ -90,6 +104,7 @@ class HomeGateGuard {
   final MqttManager? _mgr;
   final HomeGatesFollower? _follower;
   final HomeGates? _fixed;
+  final String _phoneId;
   final Duration _lanQuiet;
   final Duration _cap;
 
@@ -350,6 +365,7 @@ class HomeGateGuard {
     await _listEnded.close();
     final follower = _follower;
     if (follower == null) return;
+    _mgr?.setGates(const {}, from: _phoneId);
     await follower.dispose();
     _mgr?.unsubscribe(GateTopics.gatesFilter);
   }
