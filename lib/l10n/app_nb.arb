@@ -1983,5 +1983,6 @@
   "shortcutGateOpenApp": "Åpne ZigDash for å trykke",
   "scenesGatesSkipped": "Porter er utelatt fra scener",
   "controlGateRefused": "Porter åpnes fra porteflisen sin",
-  "controlNotSent": "Endringen ble ikke sendt, prøv igjen"
+  "controlNotSent": "Endringen ble ikke sendt, prøv igjen",
+  "panelFormGateTopic": "Dette topicet kan styre en port"
 }

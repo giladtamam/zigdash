@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
 import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/data/database/database.dart' show Connection, Scene;
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
@@ -172,7 +175,11 @@ class _Setup {
     this.tilesDelay,
     this.live = const {},
     this.base = 'zigbee2mqtt',
-  });
+    HomeGates? gates,
+  }) : gates = gates ?? HomeGates();
+
+  /// The Home's gates (none in most tests), also cached on this phone.
+  final HomeGates gates;
 
   /// The Home's own base topic setting.
   final String base;
@@ -193,12 +200,16 @@ Future<void> _pump(WidgetTester tester, _Setup s) async {
   tester.view.physicalSize = const Size(1200, 9000);
   tester.view.devicePixelRatio = 1.5;
   addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({
+    homeGatesKey('c1'): s.gates.encode(),
+  });
+  final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        // No gates in these Homes.
+        sharedPreferencesProvider.overrideWithValue(prefs),
         homeGateGuardProvider.overrideWith(
-          (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+          (ref, _) async => HomeGateGuard.fixed(s.gates),
         ),
         connectionsStreamProvider.overrideWith(
           (ref) => Stream.value(const <Connection>[]),
@@ -266,6 +277,80 @@ const _homeOnly =
 
 void main() {
   final lamp = _device('lamp', '0xlamp', ['state', 'brightness']);
+
+  group('gates', () {
+    final relay = _device('Gate', '0xgate', ['state']);
+    HomeGates gates() => HomeGates({
+      '0xgate': const GateEntry(
+        ieee: '0xgate',
+        status: GateStatus.active,
+        gate: Gate(ieee: '0xgate', name: 'Gate'),
+      ),
+    });
+
+    testWidgets('a new scene offers no gate, as a device or a tile', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _Setup(
+          devices: [lamp, relay],
+          gates: gates(),
+          tiles: SceneTiles(
+            tiles: [
+              _plug,
+              _tile(
+                'gateTile',
+                'Gate switch',
+                const ToggleConfig(),
+                'zigbee2mqtt/Gate/set',
+                ieee: '0xgate',
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(find.text('lamp'), findsOneWidget);
+      expect(find.text('Gate'), findsNothing);
+      expect(find.text('Tasmota plug'), findsOneWidget);
+      expect(find.text('Gate switch'), findsNothing);
+    });
+
+    testWidgets('a scene saved with the gate lists it, to take it out', (
+      tester,
+    ) async {
+      final s = _Setup(
+        scene: _scene(const [
+          SceneAction(
+            setTopic: 'zigbee2mqtt/Gate/set',
+            payload: '{"state":"ON"}',
+          ),
+          SceneAction(
+            setTopic: 'zigbee2mqtt/lamp/set',
+            payload: '{"state":"ON"}',
+          ),
+        ]),
+        devices: [lamp, relay],
+        gates: gates(),
+      );
+      await _pump(tester, s);
+      expect(_ticked(tester, 'Gate'), isTrue);
+      await tester.tap(find.text('Gate'));
+      await _settle(tester);
+      expect(
+        find.text('Gate'),
+        findsNothing,
+        reason: 'unticked: no longer offered',
+      );
+      await _save(tester);
+      expect(s.repo.updates.single, const [
+        SceneAction(
+          setTopic: 'zigbee2mqtt/lamp/set',
+          payload: '{"state":"ON"}',
+        ),
+      ]);
+    });
+  });
 
   testWidgets('a new scene lists a custom tile and saves what it sends', (
     tester,

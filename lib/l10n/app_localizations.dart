@@ -11501,6 +11501,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change not sent, try again'**
   String get controlNotSent;
+
+  /// Snackbar when saving an own tile whose MQTT topic could switch a gate (a gate opens only from its gate tile).
+  ///
+  /// In en, this message translates to:
+  /// **'This topic can switch a gate'**
+  String get panelFormGateTopic;
 }
 
 class _AppLocalizationsDelegate

@@ -35,13 +35,18 @@ final homeGatesProvider = StreamProvider.family<HomeGatesView, String>((
 /// The gates the dashboard draws: [homeGatesProvider], or this phone's
 /// cached list while that is still opening, so a known gate never shows a
 /// plain switch for a frame.
-HomeGatesView homeGatesNow(WidgetRef ref, String connectionId) =>
-    ref.watch(homeGatesProvider(connectionId)).valueOrNull ??
-    HomeGatesView(
-      HomeGates.decode(
-        ref
-            .watch(sharedPreferencesProvider)
-            .getString(homeGatesKey(connectionId)),
-      ),
-      const {},
-    );
+/// [listen] false reads without watching, outside build.
+HomeGatesView homeGatesNow(
+  WidgetRef ref,
+  String connectionId, {
+  bool listen = true,
+}) {
+  T get<T>(ProviderListenable<T> p) => listen ? ref.watch(p) : ref.read(p);
+  return get(homeGatesProvider(connectionId)).valueOrNull ??
+      HomeGatesView(
+        HomeGates.decode(
+          get(sharedPreferencesProvider).getString(homeGatesKey(connectionId)),
+        ),
+        const {},
+      );
+}

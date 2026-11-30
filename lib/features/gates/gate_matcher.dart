@@ -85,27 +85,7 @@ class GateMatcher {
     if (gates.isEmpty) return false;
     // No base topic known: any topic could be a gate's.
     if (base.isEmpty) return true;
-    // ZigDash's own topics (`zigdash/gates/…`, `zigdash/gate/…`, rules under
-    // `zigdash/automations/…`) are the Engine's and the app's, never a
-    // scene's or a tile's: a forged tombstone or rule would undo a gate.
-    if (topic.startsWith('zigdash/')) return true;
-    // Anything under `<base>/bridge/` is refused while the Home has gates.
-    // 2.x requests: raw ZCL `bridge/request/action` switches a relay,
-    // `extension/save` and `converter/save` run code on the hub, device
-    // bind/rename/group requests re-route a gate. Zigbee2MQTT 1.x's legacy
-    // API (on by default) does the same through `bridge/bind/<remote>`,
-    // `bridge/group/<g>/add` and `bridge/config/rename`. Its regexes are
-    // unanchored, so the bridge path counts anywhere in a topic; matching
-    // every letter case is deliberately broader than Zigbee2MQTT (which
-    // only lower-cases the request name). Scenes and tiles never publish
-    // to the bridge, so nothing they need is lost.
-    if (topic.toLowerCase().contains('${base.toLowerCase()}/bridge/')) {
-      return true;
-    }
-    if (_regexChars.hasMatch(base)) {
-      final bridge = _baseRegExp('$base/bridge/');
-      if (bridge == null || bridge.hasMatch(topic)) return true;
-    }
+    if (reservedTopic(topic)) return true;
     // Zigbee2MQTT builds its topic regex from the base unescaped, so a base
     // with regex characters (`home.z2m`) also matches other topics.
     final String rest;
@@ -149,6 +129,33 @@ class GateMatcher {
     // could make an auto-close rule switch a gate). Scenes and tiles never
     // need it.
     return !(rest.endsWith('/get') || rest.contains('/get/'));
+  }
+
+  /// ZigDash's own topics and the bridge's, refused in a Home with gates
+  /// whatever the lists say (also when an own tile is saved, §3.3).
+  bool reservedTopic(String topic) {
+    // ZigDash's own topics (`zigdash/gates/…`, `zigdash/gate/…`, rules under
+    // `zigdash/automations/…`) are the Engine's and the app's, never a
+    // scene's or a tile's: a forged tombstone or rule would undo a gate.
+    if (topic.startsWith('zigdash/')) return true;
+    // Anything under `<base>/bridge/` is refused while the Home has gates.
+    // 2.x requests: raw ZCL `bridge/request/action` switches a relay,
+    // `extension/save` and `converter/save` run code on the hub, device
+    // bind/rename/group requests re-route a gate. Zigbee2MQTT 1.x's legacy
+    // API (on by default) does the same through `bridge/bind/<remote>`,
+    // `bridge/group/<g>/add` and `bridge/config/rename`. Its regexes are
+    // unanchored, so the bridge path counts anywhere in a topic; matching
+    // every letter case is deliberately broader than Zigbee2MQTT (which
+    // only lower-cases the request name). Scenes and tiles never publish
+    // to the bridge, so nothing they need is lost.
+    if (topic.toLowerCase().contains('${base.toLowerCase()}/bridge/')) {
+      return true;
+    }
+    if (_regexChars.hasMatch(base)) {
+      final bridge = _baseRegExp('$base/bridge/');
+      if (bridge == null || bridge.hasMatch(topic)) return true;
+    }
+    return false;
   }
 
   /// A topic outside the base that still ends in a gate's own command:

@@ -6617,4 +6617,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get controlNotSent => 'Ändringen skickades inte, försök igen';
+
+  @override
+  String get panelFormGateTopic => 'Det här topicet kan styra en grind';
 }

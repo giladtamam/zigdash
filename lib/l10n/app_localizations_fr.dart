@@ -6663,4 +6663,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get controlNotSent => 'Modification non envoyée, réessayez';
+
+  @override
+  String get panelFormGateTopic => 'Ce topic peut actionner un portail';
 }

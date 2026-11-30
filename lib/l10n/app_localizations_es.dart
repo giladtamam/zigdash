@@ -6643,4 +6643,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get controlNotSent => 'Cambio no enviado, inténtalo de nuevo';
+
+  @override
+  String get panelFormGateTopic => 'Este topic puede accionar una puerta';
 }

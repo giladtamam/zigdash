@@ -6642,4 +6642,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get controlNotSent => 'Modifica non inviata, riprova';
+
+  @override
+  String get panelFormGateTopic => 'Questo topic può azionare un cancello';
 }

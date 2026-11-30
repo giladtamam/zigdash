@@ -1899,5 +1899,6 @@
   "shortcutGateOpenApp": "Otevřete ZigDash a stiskněte",
   "scenesGatesSkipped": "Brány se do scén nezahrnují",
   "controlGateRefused": "Brány se otevírají z jejich dlaždice brány",
-  "controlNotSent": "Změna nebyla odeslána, zkuste to znovu"
+  "controlNotSent": "Změna nebyla odeslána, zkuste to znovu",
+  "panelFormGateTopic": "Toto téma může přepnout bránu"
 }

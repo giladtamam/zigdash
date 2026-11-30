@@ -1978,5 +1978,6 @@
   "shortcutGateOpenApp": "Откройте ZigDash, чтобы нажать",
   "scenesGatesSkipped": "Ворота не входят в сцены",
   "controlGateRefused": "Ворота открываются только с их плитки ворот",
-  "controlNotSent": "Изменение не отправлено, попробуйте ещё раз"
+  "controlNotSent": "Изменение не отправлено, попробуйте ещё раз",
+  "panelFormGateTopic": "Этот топик может переключить ворота"
 }

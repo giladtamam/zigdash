@@ -1983,5 +1983,6 @@
   "shortcutGateOpenApp": "ZigDash öffnen zum Drücken",
   "scenesGatesSkipped": "Tore sind von Szenen ausgenommen",
   "controlGateRefused": "Tore öffnest du über ihre Tor-Kachel",
-  "controlNotSent": "Änderung nicht gesendet, versuch es noch einmal"
+  "controlNotSent": "Änderung nicht gesendet, versuch es noch einmal",
+  "panelFormGateTopic": "Dieses Topic kann ein Tor schalten"
 }

@@ -1899,5 +1899,6 @@
   "shortcutGateOpenApp": "Apri ZigDash per premere",
   "scenesGatesSkipped": "I cancelli sono esclusi dalle scene",
   "controlGateRefused": "I cancelli si aprono dal loro riquadro cancello",
-  "controlNotSent": "Modifica non inviata, riprova"
+  "controlNotSent": "Modifica non inviata, riprova",
+  "panelFormGateTopic": "Questo topic può azionare un cancello"
 }

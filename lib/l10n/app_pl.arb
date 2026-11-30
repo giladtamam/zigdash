@@ -1978,5 +1978,6 @@
   "shortcutGateOpenApp": "Otwórz ZigDash, aby nacisnąć",
   "scenesGatesSkipped": "Bramy są pomijane w scenach",
   "controlGateRefused": "Bramy otwiera się z ich kafelka bramy",
-  "controlNotSent": "Zmiana nie została wysłana, spróbuj ponownie"
+  "controlNotSent": "Zmiana nie została wysłana, spróbuj ponownie",
+  "panelFormGateTopic": "Ten temat może przełączyć bramę"
 }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
@@ -10,8 +12,13 @@ import 'package:zigdash/data/repositories/dashboard_repo.dart';
 import 'package:zigdash/data/repositories/panel_repo.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/screens/panel_form_screen.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
@@ -83,9 +90,11 @@ void main() {
       updatedAt: stamp,
     );
 
-    Widget app(Panel p) => ProviderScope(
+    Widget app(Panel p, {_Panels? panels, List<Override> extra = const []}) =>
+        ProviderScope(
           overrides: [
-            panelRepoProvider.overrideWithValue(_Panels(p)),
+            ...extra,
+            panelRepoProvider.overrideWithValue(panels ?? _Panels(p)),
             dashboardRepoProvider.overrideWithValue(_Dashboards(dashboard)),
             connectionsStreamProvider
                 .overrideWith((ref) => Stream.value(const <Connection>[])),
@@ -97,13 +106,27 @@ void main() {
                       friendlyName: 'Porch light',
                       type: 'Router',
                       ieeeAddress: '0x01'),
+                  Z2mDevice(
+                      friendlyName: 'Gate', type: 'Router', ieeeAddress: '0x02'),
                 ])),
           ],
-          child: MaterialApp(
+          // The form pops through go_router after a save.
+          child: MaterialApp.router(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: PanelFormScreen(
-                connectionId: 'c1', dashboardId: 'd1', panelId: p.id),
+            routerConfig: GoRouter(initialLocation: '/form', routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, __) => const Text('Dashboard'),
+                routes: [
+                  GoRoute(
+                    path: 'form',
+                    builder: (_, __) => PanelFormScreen(
+                        connectionId: 'c1', dashboardId: 'd1', panelId: p.id),
+                  ),
+                ],
+              ),
+            ]),
           ),
         );
 
@@ -127,6 +150,74 @@ void main() {
           reason: 'Advanced stays folded when unused');
     });
 
+    group('in a Home with a gate', () {
+      late SharedPreferences prefs;
+      final gates = HomeGates({
+        '0x02': const GateEntry(
+          ieee: '0x02',
+          status: GateStatus.active,
+          gate: Gate(ieee: '0x02', name: 'Gate'),
+        ),
+      });
+      setUp(() async {
+        SharedPreferences.setMockInitialValues(
+            {homeGatesKey('c1'): gates.encode()});
+        prefs = await SharedPreferences.getInstance();
+      });
+      List<Override> gateHome() => [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            homeGateGuardProvider.overrideWith(
+                (ref, _) async => HomeGateGuard.fixed(gates)),
+          ];
+      Panel tile(PanelType type, String topic) => panel().copyWith(
+            type: type,
+            topic: topic,
+            config: switch (type) {
+              PanelType.schedule => const ScheduleConfig().encode(),
+              _ => const ToggleConfig().encode(),
+            },
+          );
+      Future<_Panels> save(WidgetTester tester, Panel p) async {
+        final panels = _Panels(p);
+        await tester.pumpWidget(app(p, panels: panels, extra: gateHome()));
+        await settle(tester);
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+        return panels;
+      }
+
+      testWidgets('Pick a device offers no gate', (tester) async {
+        await tester.pumpWidget(app(panel(), extra: gateHome()));
+        await settle(tester);
+        await tester.tap(find.text('Pick a device'));
+        await settle(tester);
+        expect(find.text('Porch light'), findsOneWidget);
+        expect(find.text('Gate'), findsNothing);
+      });
+
+      testWidgets('a tile that sends to the bridge is not saved',
+          (tester) async {
+        final panels =
+            await save(tester, tile(PanelType.button, 'bridge/request/permit_join'));
+        expect(find.text('This topic can switch a gate'), findsOneWidget);
+        expect(panels.saved, isEmpty);
+      });
+
+      testWidgets('a schedule that switches the gate is not saved',
+          (tester) async {
+        final panels = await save(tester, tile(PanelType.schedule, 'Gate/set'));
+        expect(find.text('This topic can switch a gate'), findsOneWidget);
+        expect(panels.saved, isEmpty);
+      });
+
+      testWidgets('a lamp toggle is saved', (tester) async {
+        final panels = await save(tester, tile(PanelType.toggle, 'lamp/set'));
+        expect(find.text('Dashboard'), findsOneWidget, reason: 'saved and closed');
+        expect(find.text('This topic can switch a gate'), findsNothing);
+        expect(panels.saved, contains(#update));
+      });
+    });
+
     testWidgets('a tile using a prefix override opens Advanced',
         (tester) async {
       await tester.pumpWidget(app(panel(prefixOverride: 'z2m', qos: 0)));
@@ -144,10 +235,17 @@ Finder _field(String text) => find.byWidgetPredicate(
 class _Panels implements PanelRepo {
   _Panels(this.panel);
   final Panel panel;
+  final saved = <Symbol>[];
   @override
   Future<Panel?> getById(String id) async => panel;
   @override
-  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+  dynamic noSuchMethod(Invocation i) {
+    if (i.memberName == #update || i.memberName == #setDevice) {
+      saved.add(i.memberName);
+      return Future<void>.value();
+    }
+    return super.noSuchMethod(i);
+  }
 }
 
 class _Dashboards implements DashboardRepo {

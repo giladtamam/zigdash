@@ -6635,4 +6635,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get controlNotSent => 'Wijziging niet verzonden, probeer het opnieuw';
+
+  @override
+  String get panelFormGateTopic => 'Dit topic kan een poort schakelen';
 }

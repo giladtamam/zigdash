@@ -6,6 +6,7 @@ import '../data/database/database.dart' show Scene;
 import '../features/devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../features/discovery/models/z2m_device.dart';
 import '../features/discovery/providers/discovery_provider.dart';
+import '../features/gates/gates_providers.dart' show homeGatesNow;
 import '../features/scenes/all_shutters.dart';
 import '../features/scenes/models/scene.dart';
 import '../features/scenes/scene_capture.dart' show engineCanSend;
@@ -163,7 +164,10 @@ class _AutomationEditorScreenState extends ConsumerState<AutomationEditorScreen>
     final AutomationAction action;
     if (_actionKind == ActionKind.device) {
       final dev = _byIeee(devices, _aIeee);
-      if (dev == null) return setState(() => _error = l10n.autoErrPickAction);
+      // A rule saved before the relay became a gate: pick another target.
+      if (dev == null || homeGatesNow(ref, widget.connectionId, listen: false).gateOf(dev.ieeeAddress) != null) {
+        return setState(() => _error = l10n.autoErrPickAction);
+      }
       action = AutomationAction(
         kind: ActionKind.device,
         commands: [EngineCommand(ieee: dev.ieeeAddress!, payload: {'state': _aState})],
@@ -552,7 +556,13 @@ class _AutomationEditorScreenState extends ConsumerState<AutomationEditorScreen>
   }
 
   List<Widget> _actionFields(AppLocalizations l10n, List<Z2mDevice> devices, List<Scene> scenes) {
-    final targets = [for (final d in devices) if (actionStatesFor(d).isNotEmpty) d];
+    // A gate is never a rule's target: the Engine refuses such a rule
+    // (docs/design/gate-press.md §3.3). Triggers and conditions may read it.
+    final gates = homeGatesNow(ref, widget.connectionId);
+    final targets = [
+      for (final d in devices)
+        if (actionStatesFor(d).isNotEmpty && gates.gateOf(d.ieeeAddress) == null) d,
+    ];
     final target = _byIeee(targets, _aIeee);
     final canTurnOff = _actionKind == ActionKind.scene || _aState == 'ON';
     return [

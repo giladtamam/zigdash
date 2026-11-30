@@ -6629,4 +6629,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get controlNotSent => 'Zmiana nie została wysłana, spróbuj ponownie';
+
+  @override
+  String get panelFormGateTopic => 'Ten temat może przełączyć bramę';
 }

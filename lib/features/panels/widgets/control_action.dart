@@ -75,3 +75,25 @@ Future<void> runControlAction(
   unawaited(HapticFeedback.selectionClick());
   publish(mgr);
 }
+
+/// For an own tile that switches [topic] without the app (an auto-close or
+/// schedule, run by Node-RED on the hub): true when it could switch a gate,
+/// null when that can't be told (the guard couldn't open).
+Future<bool?> hubTileReachesGate(
+  ProviderContainer container,
+  String connectionId,
+  String topic,
+) async {
+  final HomeGateGuard guard;
+  try {
+    guard = await container.read(homeGateGuardProvider(connectionId).future);
+  } catch (_) {
+    container.invalidate(homeGateGuardProvider(connectionId));
+    return null;
+  }
+  if ((await guard.gates()).isEmpty) return false;
+  return guard.targetsGate(
+    topic,
+    base: await homeBaseTopicFrom(container.read, connectionId) ?? '',
+  );
+}

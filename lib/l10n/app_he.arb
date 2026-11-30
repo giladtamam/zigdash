@@ -2053,5 +2053,6 @@
   "shortcutGateOpenApp": "פתחו את ZigDash כדי ללחוץ",
   "scenesGatesSkipped": "שערים לא נכללים בסצנות",
   "controlGateRefused": "שערים נפתחים רק מאריח השער",
-  "controlNotSent": "השינוי לא נשלח, נסו שוב"
+  "controlNotSent": "השינוי לא נשלח, נסו שוב",
+  "panelFormGateTopic": "ה-topic הזה יכול להפעיל שער"
 }

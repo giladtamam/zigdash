@@ -6526,4 +6526,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get controlNotSent => 'השינוי לא נשלח, נסו שוב';
+
+  @override
+  String get panelFormGateTopic => 'ה-topic הזה יכול להפעיל שער';
 }

@@ -6614,4 +6614,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get controlNotSent => 'Změna nebyla odeslána, zkuste to znovu';
+
+  @override
+  String get panelFormGateTopic => 'Toto téma může přepnout bránu';
 }

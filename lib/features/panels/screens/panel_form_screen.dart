@@ -11,6 +11,9 @@ import '../../devices/device_tiles.dart';
 import '../../devices/devices_providers.dart';
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
+import '../../gates/gate_matcher.dart';
+import '../../gates/gates_providers.dart' show homeGatesNow;
+import '../widgets/control_action.dart' show hubTileReachesGate;
 import '../widgets/device_tile_panel.dart' show deviceClassIcon;
 import '../widgets/signal_tile.dart' show QuickActionChip;
 import '../../../core/theme/signal_icons.dart';
@@ -658,6 +661,42 @@ class _State extends ConsumerState<PanelFormScreen> {
     }
   }
 
+  /// Where this tile sends, as a full topic: an auto-close tile's topic is
+  /// the state it watches, and it closes through `<topic>/set`.
+  String _commandTarget(String? prefixOverride) {
+    final topic = composeTopic(prefixOverride ?? _topicPrefixHint, _topic.text);
+    return _type == PanelType.autoClose ? '$topic/set' : topic;
+  }
+
+  /// The gate check on save (docs/design/gate-press.md §3.3), null when the
+  /// tile may be saved. In a Home with gates no tile sends to ZigDash's own
+  /// or the bridge's topics; an auto-close or schedule tile, which the hub
+  /// runs without the app, never targets a gate (a tap is checked when it
+  /// happens).
+  Future<String Function(BuildContext)?> _gateRefusal(String target) async {
+    if (_isReadOnly) return null;
+    if (_type == PanelType.schedule || _type == PanelType.autoClose) {
+      final reaches = await hubTileReachesGate(
+        ProviderScope.containerOf(context, listen: false),
+        widget.connectionId,
+        target,
+      );
+      return switch (reaches) {
+        false => null,
+        true => (BuildContext c) => c.l10n.panelFormGateTopic,
+        null => (BuildContext c) => c.l10n.controlNotSent,
+      };
+    }
+    final gates = homeGatesNow(ref, widget.connectionId, listen: false).gates;
+    final base =
+        ref.read(homeBaseTopicProvider(widget.connectionId)) ?? 'zigbee2mqtt';
+    if (gates.isEmpty ||
+        !GateMatcher(base: base, gates: gates).reservedTopic(target)) {
+      return null;
+    }
+    return (BuildContext c) => c.l10n.panelFormGateTopic;
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -668,6 +707,14 @@ class _State extends ConsumerState<PanelFormScreen> {
         ? null
         : _topicPrefixOverride.text.trim();
     try {
+      final refusal = await _gateRefusal(_commandTarget(prefixOverride));
+      if (refusal != null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(refusal(context))));
+        }
+        return;
+      }
       String panelId;
       if (_isEdit) {
         await repo.update(
@@ -701,8 +748,7 @@ class _State extends ConsumerState<PanelFormScreen> {
             .track(FeatureUsed(Feature.tileAdded, tile: _type));
       }
       if (_type == PanelType.schedule) {
-        final effectivePrefix = prefixOverride ?? _topicPrefixHint;
-        final target = composeTopic(effectivePrefix, _topic.text);
+        final target = _commandTarget(prefixOverride);
         final ok =
             await ref.read(automationConfigPublisherProvider).publishConfig(
                   connectionId: widget.connectionId,
@@ -718,12 +764,12 @@ class _State extends ConsumerState<PanelFormScreen> {
         }
       }
       if (_type == PanelType.autoClose) {
-        final effectivePrefix = prefixOverride ?? _topicPrefixHint;
-        final triggerTopic = composeTopic(effectivePrefix, _topic.text);
+        final triggerTopic =
+            composeTopic(prefixOverride ?? _topicPrefixHint, _topic.text);
         // Default target = triggerTopic + '/set' (Z2M convention). The v1
         // form does not expose a separate target override; the wire contract
         // supports it but the v1 UX assumes the Z2M target convention.
-        final target = '$triggerTopic/set';
+        final target = _commandTarget(prefixOverride);
         final cfg = _buildConfig() as AutoCloseConfig;
         final ok =
             await ref.read(autoCloseConfigPublisherProvider).publishConfig(

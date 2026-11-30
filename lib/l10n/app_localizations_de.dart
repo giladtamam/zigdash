@@ -6661,4 +6661,7 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get controlNotSent =>
       'Änderung nicht gesendet, versuch es noch einmal';
+
+  @override
+  String get panelFormGateTopic => 'Dieses Topic kann ein Tor schalten';
 }

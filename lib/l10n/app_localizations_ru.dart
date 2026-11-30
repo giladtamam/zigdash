@@ -6621,4 +6621,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get controlNotSent => 'Изменение не отправлено, попробуйте ещё раз';
+
+  @override
+  String get panelFormGateTopic => 'Этот топик может переключить ворота';
 }

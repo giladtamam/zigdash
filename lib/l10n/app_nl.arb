@@ -1983,5 +1983,6 @@
   "shortcutGateOpenApp": "Open ZigDash om te drukken",
   "scenesGatesSkipped": "Poorten blijven buiten scènes",
   "controlGateRefused": "Poorten open je via hun poorttegel",
-  "controlNotSent": "Wijziging niet verzonden, probeer het opnieuw"
+  "controlNotSent": "Wijziging niet verzonden, probeer het opnieuw",
+  "panelFormGateTopic": "Dit topic kan een poort schakelen"
 }

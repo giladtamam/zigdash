@@ -1983,5 +1983,6 @@
   "shortcutGateOpenApp": "Abre ZigDash para pulsar",
   "scenesGatesSkipped": "Las puertas quedan fuera de las escenas",
   "controlGateRefused": "Las puertas se abren desde su tarjeta de puerta",
-  "controlNotSent": "Cambio no enviado, inténtalo de nuevo"
+  "controlNotSent": "Cambio no enviado, inténtalo de nuevo",
+  "panelFormGateTopic": "Este topic puede accionar una puerta"
 }

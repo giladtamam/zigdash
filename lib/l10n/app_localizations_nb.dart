@@ -6609,4 +6609,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get controlNotSent => 'Endringen ble ikke sendt, prøv igjen';
+
+  @override
+  String get panelFormGateTopic => 'Dette topicet kan styre en port';
 }
