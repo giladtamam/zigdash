@@ -375,7 +375,13 @@ class ShortcutEngine {
         ? ShortcutCommander.switchTo(device, on: on)
         : ShortcutCommander.levelTo(device, level ?? 0);
     if (command == null) return {'outcome': 'removed'};
-    return toggle(connectionId, ieee, command: command);
+    return toggle(
+      connectionId,
+      ieee,
+      command: command,
+      sinceTapMs: sinceTapMs,
+      from: 'controls',
+    );
   }
 
   /// Device Controls or the shutter pop-up opened: asks [ieees] for their

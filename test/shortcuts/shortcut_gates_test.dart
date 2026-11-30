@@ -375,6 +375,22 @@ void main() {
       });
     });
 
+    test('an OPEN input left unconfirmed in the app since the last tap: '
+        'step-by-step here, refused', () {
+      fakeAsync((async) {
+        final r = _rig(async, prefs, copy: _copy(sensor: false));
+        expect(_run(async, _tap(r.gates)), {'outcome': 'gate_pressed'});
+        unawaited(setGateOpenUnconfirmed(prefs, 'c1', _gate, 1));
+        async.elapse(Duration.zero);
+        expect(_run(async, _tap(r.gates)), {'outcome': 'gate_refused'});
+        expect(_presses(r.hub), hasLength(1));
+        expect(
+          prefs.getString(shortcutGateKey('c1', _gate)),
+          shortcutGateAppOnly,
+        );
+      });
+    });
+
     test('off, level, cover and position stay refused', () {
       fakeAsync((async) {
         final r = _rig(async, prefs);

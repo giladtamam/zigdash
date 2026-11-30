@@ -162,12 +162,21 @@ class ShortcutGates {
       _prefs.getString(homeGatesKey(connectionId)),
     );
     final known = cached.suspect ? null : cached[ieee];
-    final open = gatesOpenUnconfirmed(_prefs, connectionId);
     if (known != null && known.isGate) {
       final gate = known.gate;
       if (known.status == GateStatus.active &&
           gate != null &&
-          gateAppOnly(gate, openUnconfirmed: gateOpenUnconfirmed(open, known))) {
+          gateAppOnly(
+            gate,
+            openUnconfirmed: gateOpenUnconfirmed(
+              gatesOpenUnconfirmed(_prefs, connectionId),
+              known,
+            ),
+          )) {
+        await _prefs.setString(
+          shortcutGateKey(connectionId, ieee),
+          shortcutGateAppOnly,
+        );
         return {'outcome': 'gate_refused'};
       }
       client.follow(ieee);
@@ -175,6 +184,11 @@ class ShortcutGates {
       client.follow(ieee);
     }
     if (!await reach()) return {'outcome': ShortcutOutcome.unreachable.name};
+    // Read again: the app may have changed them since this engine last
+    // read (gate setup left with OPEN unconfirmed makes it step-by-step
+    // here, the Engine's verdict).
+    await _prefs.reload();
+    final open = gatesOpenUnconfirmed(_prefs, connectionId);
     final guard = await this.guard;
     final verdict = await guard.verdict(
       ieee: ieee,
