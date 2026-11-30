@@ -314,6 +314,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         .valueOrNull;
     final atHome = mgr?.activeEndpoint == MqttEndpoint.local;
     final gateMode = gateChip && _gateMode;
+    // Away (the relay, or no broker): said once the manager is there.
+    final awayLine = gateMode && mgr != null && !atHome;
     final offers = gateChip && atHome;
     final gates = homeGatesNow(ref, widget.connectionId);
 
@@ -430,7 +432,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
               l10n.devicesPairingHint(_secondsLeft),
               style: theme.textTheme.bodySmall,
             ),
-            if (gateMode && !atHome)
+            if (awayLine)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
@@ -455,7 +457,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
                 ),
               const SizedBox(height: 8),
               Text(l10n.devicesPairedHint, style: theme.textTheme.bodySmall),
-            ] else if (!(gateMode && !atHome)) ...[
+            ] else if (!awayLine) ...[
               const SizedBox(height: 24),
               const Center(child: CircularProgressIndicator()),
               const SizedBox(height: 8),
