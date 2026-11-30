@@ -199,6 +199,8 @@ void main() {
     (tester) async {
       tester.view.physicalSize = const Size(720, 1280);
       tester.view.devicePixelRatio = 2;
+      // A status bar: grown to full height, the sheet stays below it.
+      tester.view.padding = const FakeViewPadding(top: 48);
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -240,6 +242,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull, reason: 'no overflow');
+      expect(
+        tester.getTopLeft(find.byKey(const Key('nfc-sheet'))).dy,
+        greaterThanOrEqualTo(24),
+        reason: 'below the status bar',
+      );
       await tester.ensureVisible(find.byKey(const Key('nfc-close')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('nfc-close')));

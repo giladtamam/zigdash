@@ -136,6 +136,8 @@ Future<void> showWriteNfcTag(
   // Sized to its content, and scrolls when that is taller than the screen
   // allows (large text: the buttons were cut off, S24 FE).
   isScrollControlled: true,
+  // Grown to full height it must stay below the status bar.
+  useSafeArea: true,
   builder: (_) => WriteNfcTagSheet(
     connectionId: connectionId,
     action: action,
