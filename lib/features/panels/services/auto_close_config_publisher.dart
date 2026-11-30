@@ -59,9 +59,10 @@ class AutoCloseConfigPublisher {
     if (!mgr.isConnected) return HubConfigPublish.offline;
     // Node-RED switches the target with no app in the loop, so a config
     // that could switch a gate never reaches the hub (gate-press.md §3.3).
-    // Turning one off always goes: it stops the hub acting. [gateChecked]:
-    // the caller checked [target] just before (the tile editor, before it
-    // saves the tile), so the hub and the tile can't disagree.
+    // Turning one off always goes: it stops the hub acting. [gateChecked]
+    // is only for a caller that ran hubTileReachesGate on this same
+    // [target] just before and got false (the tile editor, before it saves
+    // the tile), so the hub and the tile can't disagree.
     if (config.enabled && !gateChecked) {
       final reaches = await hubTileReachesGate(
         _ref.read,
