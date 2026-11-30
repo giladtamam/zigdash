@@ -41,8 +41,14 @@ class _FakePort implements GateSetupPort {
   @override
   Future<Set<GateSetupBlocker>> blockers() async => blocked;
 
+  /// The Home's PIN is in a format only a newer ZigDash reads.
+  bool pinNewer = false;
+
   @override
-  Future<bool> checkPin(String pin) async => pin == rightPin;
+  Future<bool> checkPin(String pin) async {
+    if (pinNewer) throw const GatePinFormatNewer();
+    return pin == rightPin;
+  }
 
   @override
   Future<Map<String, Object?>> writeRelaySettings(num pressSeconds) async =>
@@ -349,6 +355,16 @@ void main() {
     await _enterPin(tester, again: '2469');
     expect(find.text('The PINs differ'), findsOneWidget);
     expect(_mainButton(tester), isNull);
+  });
+
+  testWidgets('a PIN in a newer format: update ZigDash', (tester) async {
+    final port = _FakePort(homeHasPin: true)..pinNewer = true;
+    await _open(tester, port);
+    await tester.enterText(find.byType(TextField), '2468');
+    await tester.pump();
+    await _tap(tester, 'Next');
+    expect(find.text('Update ZigDash'), findsOneWidget);
+    expect(find.text('Enter the gate PIN'), findsOneWidget);
   });
 
   testWidgets('a second gate asks for the Home PIN and sets none', (
