@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../engine/automations_repo.dart' show automationsProvider;
 import '../../engine/engine_providers.dart' show engineViewProvider;
 import '../../engine/engine_status.dart' show HubEnginePhase;
 import '../../mqtt/providers/mqtt_manager_provider.dart';
@@ -23,24 +22,28 @@ import 'gate_setup_screen.dart';
 import 'gate_store.dart';
 import 'gates_providers.dart';
 
-/// The gangs of a relay that can become a gate: each non-light switch, by
-/// its endpoint (null for the whole device). Empty for a garage or gate
-/// controller (`trigger`): it makes its own pulse, so the relay's timed
-/// press and its test don't apply, and its setup comes later.
+/// The gangs of a relay that can become a gate, by endpoint (null for the
+/// whole device). For now only a one-gang relay, as the whole device: the
+/// timed-press settings (inching, power-on) are written to the device, and
+/// on a multi-gang relay they are per gang or would change the other
+/// gangs. Empty for a garage or gate controller (`trigger`): it makes its
+/// own pulse, so the relay's timed press and its test don't apply.
 List<String?> gateRelayEndpoints(DeviceProfile profile) {
   if (profile.gateTrigger != null) return const [];
-  return [
+  final relays = [
     for (final f in profile.switches)
-      if (f.parent != 'light')
-        f.property.startsWith('state_') ? f.property.substring(6) : null,
+      if (f.parent != 'light') f,
   ];
+  return relays.length == 1 && relays.single.property == 'state'
+      ? const [null]
+      : const [];
 }
 
 /// Opens the setup for gang [endpoint] of the relay [ieee] and keeps its
-/// result: a gate left with an OPEN input the check didn't confirm is
-/// pressed with a hold on this phone until setup is saved. Reads and shows
-/// through what the caller captured, since the sheet that started it is
-/// closed by then. Null when setup couldn't open (the snackbar says so).
+/// result. A loading screen shows at once while the hub is reached; when
+/// it can't be, the screen closes and the snackbar says so. Reads and
+/// shows through what the caller captured, since the sheet that started it
+/// is closed by then.
 Future<GateSetupResult?> openGateSetup({
   required ProviderContainer container,
   required NavigatorState navigator,
@@ -50,65 +53,29 @@ Future<GateSetupResult?> openGateSetup({
   required String ieee,
   String? endpoint,
 }) async {
-  MqttGateSetupPort? port;
-  try {
-    final mgr = await container
-        .read(mqttManagerProvider(connectionId).future)
-        .timeout(const Duration(seconds: 6));
-    final base = await homeBaseTopicFrom(container.read, connectionId);
-    if (base != null) {
-      // The topics use Zigbee2MQTT's name, not the tile's.
-      final devices = await _value(
-        container,
-        bridgeDevicesStreamProvider((connectionId: connectionId, base: base)),
-        (_) => true,
-        const Duration(seconds: 4),
-      );
-      final device = devices
-          .where(
-            (d) => normalizeIeee(d.ieeeAddress ?? '') == normalizeIeee(ieee),
-          )
-          .firstOrNull;
-      if (device != null) {
-        port = MqttGateSetupPort(
-          mgr: mgr,
-          base: base,
-          ieee: ieee,
-          name: device.friendlyName,
-          endpoint: endpoint,
-          engine: () => _value(
-            container,
-            engineViewProvider(connectionId),
-            (v) => v.phase != HubEnginePhase.checking,
-            const Duration(seconds: 6),
-          ),
-          rules: () => _value(
-            container,
-            automationsProvider(connectionId),
-            (_) => true,
-            const Duration(seconds: 4),
-          ),
-        );
-      }
-    }
-  } catch (_) {}
-  if (port == null) {
+  MqttGateSetupPort? opened;
+  var failed = false;
+  final result = await navigator.push<GateSetupResult>(
+    MaterialPageRoute(
+      builder: (_) => _GateSetupOpening(
+        open: () => _openPort(container, connectionId, ieee, endpoint),
+        onFailed: () => failed = true,
+        onOpened: (port) => opened = port,
+      ),
+    ),
+  );
+  if (failed) {
     messenger.showSnackBar(SnackBar(content: Text(notSent)));
     return null;
-  }
-  final GateSetupResult? result;
-  try {
-    result = await navigator.push<GateSetupResult>(
-      MaterialPageRoute(builder: (_) => GateSetupScreen(port: port!)),
-    );
-  } finally {
-    port.dispose();
   }
   if (await rememberGateSetupResult(
     container.read(sharedPreferencesProvider),
     connectionId,
     ieee,
     result,
+    // The copy the setup was left at (read after the route is gone: the
+    // port keeps it after dispose).
+    opened?.gateRev,
   )) {
     container.invalidate(gatesOpenUnconfirmedProvider(connectionId));
   }
@@ -116,27 +83,134 @@ Future<GateSetupResult?> openGateSetup({
 }
 
 /// Keeps what this phone needs from how setup ended: left with an OPEN
-/// input the check didn't confirm, every press is a hold here until setup
-/// is saved again. True when the kept list may have changed.
+/// input the check didn't confirm, every press is a hold here while the
+/// hub's gate copy is still [rev]; saved, that ends. True when the kept
+/// list may have changed.
 Future<bool> rememberGateSetupResult(
   SharedPreferences prefs,
   String connectionId,
   String ieee,
   GateSetupResult? result,
+  int? rev,
 ) async {
-  final unconfirmed = switch (result) {
-    GateSetupResult.leftOpenUnconfirmed => true,
-    GateSetupResult.saved => false,
-    _ => null,
-  };
-  if (unconfirmed == null) return false;
-  await setGateOpenUnconfirmed(
-    prefs,
-    connectionId,
-    ieee,
-    unconfirmed: unconfirmed,
-  );
-  return true;
+  switch (result) {
+    case GateSetupResult.leftOpenUnconfirmed when rev != null:
+      await setGateOpenUnconfirmed(prefs, connectionId, ieee, rev);
+      return true;
+    case GateSetupResult.saved:
+      await setGateOpenUnconfirmed(prefs, connectionId, ieee, null);
+      return true;
+    default:
+      return false;
+  }
+}
+
+Future<MqttGateSetupPort?> _openPort(
+  ProviderContainer container,
+  String connectionId,
+  String ieee,
+  String? endpoint,
+) async {
+  try {
+    final mgr = await container
+        .read(mqttManagerProvider(connectionId).future)
+        .timeout(const Duration(seconds: 6));
+    final base = await homeBaseTopicFrom(container.read, connectionId);
+    if (base == null) return null;
+    // The topics use Zigbee2MQTT's name, not the tile's.
+    final devices = await _value(
+      container,
+      bridgeDevicesStreamProvider((connectionId: connectionId, base: base)),
+      (_) => true,
+      const Duration(seconds: 4),
+    );
+    final device = devices
+        .where((d) => normalizeIeee(d.ieeeAddress ?? '') == normalizeIeee(ieee))
+        .firstOrNull;
+    if (device == null) return null;
+    return MqttGateSetupPort(
+      mgr: mgr,
+      base: base,
+      ieee: ieee,
+      name: device.friendlyName,
+      endpoint: endpoint,
+      engine: () => _value(
+        container,
+        engineViewProvider(connectionId),
+        (v) => v.phase != HubEnginePhase.checking,
+        const Duration(seconds: 6),
+      ),
+      // This phone's cache: while it can't be read, every relay is a gate.
+      knownGate: () async {
+        final guard = await container.read(
+          homeGateGuardProvider(connectionId).future,
+        );
+        return (await guard.gates()).isGate(ieee);
+      },
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The setup's route: a loading screen until the port opens, then the
+/// setup. Disposes the port when the route goes.
+class _GateSetupOpening extends StatefulWidget {
+  const _GateSetupOpening({
+    required this.open,
+    required this.onFailed,
+    required this.onOpened,
+  });
+
+  final Future<MqttGateSetupPort?> Function() open;
+  final VoidCallback onFailed;
+  final void Function(MqttGateSetupPort port) onOpened;
+
+  @override
+  State<_GateSetupOpening> createState() => _GateSetupOpeningState();
+}
+
+class _GateSetupOpeningState extends State<_GateSetupOpening> {
+  MqttGateSetupPort? _port;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_open());
+  }
+
+  Future<void> _open() async {
+    final port = await widget.open();
+    if (!mounted) {
+      port?.dispose();
+      return;
+    }
+    if (port == null) {
+      widget.onFailed();
+      Navigator.of(context).pop();
+      return;
+    }
+    widget.onOpened(port);
+    setState(() => _port = port);
+  }
+
+  @override
+  void dispose() {
+    _port?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final port = _port;
+    if (port == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    return GateSetupScreen(port: port);
+  }
 }
 
 /// [provider]'s first value that passes [ok], kept alive while waiting.

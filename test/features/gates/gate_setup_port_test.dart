@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mqtt_client/mqtt_client.dart' as mc;
-import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/engine/automation.dart';
 import 'package:zigdash/engine/engine_providers.dart';
 import 'package:zigdash/engine/engine_status.dart';
@@ -12,114 +10,13 @@ import 'package:zigdash/features/gates/gate_pin.dart';
 import 'package:zigdash/features/gates/gate_setup.dart';
 import 'package:zigdash/features/gates/gate_setup_port.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
-import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
-import 'package:zigdash/mqtt/mqtt_manager.dart';
+
+import 'fake_hub.dart';
 
 const _relay = '0x00124b0012345678';
 const _lamp = '0x00124b00aaaaaaaa';
 const _door = '0x00124b00dddddddd';
-
-/// A broker with retained messages that the port's requests reach: [onPublish]
-/// plays the Engine or the relay.
-class _Hub extends MqttManager {
-  _Hub()
-    : super(
-        config: const BrokerConfig(
-          id: 'c1',
-          host: 'x',
-          port: 1883,
-          protocol: MqttProtocol.tcp,
-        ),
-        password: '',
-      );
-
-  final published = <(String, Map<String, Object?>)>[];
-  final retained = <String, String>{};
-  final _streams = <String, StreamController<MqttRxMessage>>{};
-  final _all = StreamController<MqttRxMessage>.broadcast();
-  MqttEndpoint endpoint = MqttEndpoint.local;
-  void Function(String topic, Map<String, Object?> body)? onPublish;
-
-  static bool matches(String pattern, String topic) {
-    final p = pattern.split('/');
-    final t = topic.split('/');
-    for (var i = 0; i < p.length; i++) {
-      if (p[i] == '#') return true;
-      if (i >= t.length) return false;
-      if (p[i] != '+' && p[i] != t[i]) return false;
-    }
-    return p.length == t.length;
-  }
-
-  MqttRxMessage _msg(String topic, String payload) => MqttRxMessage(
-    topic: topic,
-    payload: payload,
-    receivedAt: DateTime.now(),
-    connectionGeneration: 1,
-  );
-
-  /// A message from the broker; [retain] also keeps it for new subscribers.
-  void send(String topic, Object payload, {bool retain = false}) {
-    final text = payload is String ? payload : jsonEncode(payload);
-    if (retain) retained[topic] = text;
-    final m = _msg(topic, text);
-    for (final e in _streams.entries) {
-      if (matches(e.key, topic)) e.value.add(m);
-    }
-    _all.add(m);
-  }
-
-  @override
-  Stream<MqttRxMessage> subscribe(String pattern) {
-    final live = _streams.putIfAbsent(
-      pattern,
-      StreamController<MqttRxMessage>.broadcast,
-    );
-    return Stream.multi((c) {
-      for (final e in retained.entries) {
-        if (matches(pattern, e.key)) c.add(_msg(e.key, e.value));
-      }
-      final sub = live.stream.listen(c.add);
-      c.onCancel = sub.cancel;
-    });
-  }
-
-  @override
-  void unsubscribe(String pattern) {}
-
-  @override
-  Future<void> subscribedOn(String pattern) => Future.value();
-
-  @override
-  Stream<MqttRxMessage> get messages => _all.stream;
-
-  @override
-  List<MqttRxMessage> liveUnder(String prefix) => [
-    for (final e in retained.entries)
-      if (e.key.startsWith(prefix)) _msg(e.key, e.value),
-  ];
-
-  @override
-  MqttEndpoint? get activeEndpoint => endpoint;
-
-  @override
-  bool get isConnected => true;
-
-  @override
-  void publish(
-    String topic,
-    String template,
-    Object value, {
-    mc.MqttQos qos = mc.MqttQos.atLeastOnce,
-    bool retain = false,
-  }) {
-    final body = Map<String, Object?>.from(jsonDecode(template) as Map);
-    published.add((topic, body));
-    final handler = onPublish;
-    if (handler != null) scheduleMicrotask(() => handler(topic, body));
-  }
-}
 
 EngineView _engine({
   HubEnginePhase phase = HubEnginePhase.running,
@@ -175,29 +72,48 @@ final _devices = jsonEncode([
   ]),
 ]);
 
-({_Hub hub, MqttGateSetupPort port}) _setup({
+({FakeHub hub, MqttGateSetupPort port}) _setup({
   EngineView? engine,
   List<Automation> rules = const [],
   bool lists = true,
+  bool engineStated = true,
+  bool knownGate = false,
+  String? endpoint,
+  Duration ack = Duration.zero,
 }) {
-  final hub = _Hub();
+  final hub = FakeHub()..ackDelay = ack;
   if (lists) {
     hub.retained['zigbee2mqtt/bridge/devices'] = _devices;
     hub.retained['zigbee2mqtt/bridge/groups'] = '[]';
+  }
+  for (final r in rules) {
+    hub.retained[EngineTopics.rule(r.id)] = r.encode();
+  }
+  // The Engine stated itself on this connection.
+  if (engineStated) {
+    hub.send(EngineTopics.state, {'engine': '3.9.0', 'gates': 1});
   }
   final port = MqttGateSetupPort(
     mgr: hub,
     base: 'zigbee2mqtt',
     ieee: _relay,
     name: 'Gate relay',
+    endpoint: endpoint,
     engine: () async => engine ?? _engine(),
-    rules: () async => rules,
+    knownGate: () async => knownGate,
     answerWait: const Duration(milliseconds: 400),
-    listWait: const Duration(milliseconds: 200),
+    listWait: const Duration(milliseconds: 300),
+    quiet: const Duration(milliseconds: 30),
+    engineStateWait: const Duration(milliseconds: 300),
   );
-  addTearDown(port.dispose);
   addTearDown(hub.dispose);
   return (hub: hub, port: port);
+}
+
+/// Disposes [s]'s port and checks every subscription was released.
+void _released(({FakeHub hub, MqttGateSetupPort port}) s) {
+  s.port.dispose();
+  expect(s.hub.open, isEmpty);
 }
 
 Map<String, Object?> _pinHash(String pin) {
@@ -294,6 +210,33 @@ void main() {
         GateSetupBlocker.usedByRule,
         GateSetupBlocker.inGroup,
       });
+    });
+
+    test('rules the phone has not seen yet this session', () async {
+      final rule = Automation(
+        id: 'r1',
+        name: 'Night',
+        enabled: true,
+        trigger: const TimeTrigger(at: '22:00', days: [1]),
+        action: const AutomationAction(
+          kind: ActionKind.device,
+          commands: [
+            EngineCommand(ieee: _relay, payload: {'state': 'ON'}),
+          ],
+        ),
+      );
+      // A slow broker: the rules come only after their SUBACK.
+      final s = _setup(rules: [rule], ack: const Duration(milliseconds: 100));
+      expect(s.hub.liveUnder('zigdash/automations/rules/'), isEmpty);
+      expect(await s.port.blockers(), {GateSetupBlocker.usedByRule});
+    });
+
+    test('a PIN in a newer format: update ZigDash', () async {
+      final s = _setup();
+      s.hub.send(GateTopics.pinHash, {'v': 2, 'x': 1}, retain: true);
+      await pumpEventQueue();
+      expect(await s.port.blockers(), {GateSetupBlocker.appOutdated});
+      await expectLater(s.port.checkPin('2468'), throwsStateError);
     });
 
     test('without the device list nothing is cleared', () async {
@@ -422,6 +365,48 @@ void main() {
       );
     });
 
+    test('a copy that already showed it is no answer when refused', () async {
+      final s = _setup();
+      s.hub.send(GateTopics.gate(_relay), {
+        'v': 1,
+        'rev': 4,
+        'ieee': _relay,
+        'name': 'Gate relay',
+        'input': 'step',
+        'kind': 'relay',
+      }, retain: true);
+      await pumpEventQueue();
+      s.hub.onPublish = (topic, body) {
+        // The Engine's 30 s pass republishes the same copy, then refuses.
+        s.hub.send(
+          GateTopics.gate(_relay),
+          s.hub.retained[GateTopics.gate(_relay)]!,
+        );
+        s.hub.send(GateTopics.result(_relay), {
+          'id': body['id'],
+          'why': 'wrong_pin',
+        });
+      };
+      expect(
+        await s.port.mark(input: GateInput.step, sensor: null, pin: '0000'),
+        GateSetupError.wrongPin,
+      );
+    });
+
+    test("another gang's copy is not this gang's answer", () async {
+      final s = _setup();
+      s.hub.onPublish = (topic, body) => s.hub.send(GateTopics.gate(_relay), {
+        ...(body['gate']! as Map),
+        'endpoint': 'l2',
+        'v': 1,
+        'rev': 1,
+      }, retain: true);
+      expect(
+        await s.port.mark(input: GateInput.step, sensor: null, pin: '2468'),
+        GateSetupError.noAnswer,
+      );
+    });
+
     test('refused with a reason', () async {
       final s = _setup();
       s.hub.onPublish = (topic, body) => s.hub.send(GateTopics.result(_relay), {
@@ -514,39 +499,57 @@ void main() {
       ]);
     });
 
-    test('a stored OFF is not the relay ending the press', () async {
-      final s = _setup();
-      s.hub.send('zigbee2mqtt/Gate relay', {'state': 'OFF'}, retain: true);
-      s.hub.onPublish = (topic, body) {
-        if (body['state'] == 'ON') {
-          s.hub.send('zigbee2mqtt/Gate relay', {'state': 'ON'});
-        }
-      };
-      final r = await s.port.testPress(0.2);
-      expect(r.onAt, isNotNull);
-      expect(r.offAt, isNull);
-      // It didn't end the press itself: switched off here.
-      expect(s.hub.published.map((p) => p.$2), [
-        {'state': 'ON'},
-        {'state': 'OFF'},
-      ]);
+    test('a gang of a two-gang relay', () async {
+      final s = _setup(endpoint: 'l2');
+      await s.port.testPress(0.1);
+      expect(s.hub.published.first.$2, {'state_l2': 'ON'});
     });
 
-    test('a gang of a two-gang relay', () async {
-      final hub = _Hub();
-      addTearDown(hub.dispose);
+    test('a stored ON is not the relay answering', () async {
+      final s = _setup();
+      s.hub.send('zigbee2mqtt/Gate relay', {'state': 'ON'}, retain: true);
+      // The relay never answers the ON.
+      final r = await s.port.testPress(0.1);
+      expect(r.onAt, isNull, reason: 'judged no answer, not a stuck relay');
+      expect(s.hub.published.last.$2, {'state': 'OFF'});
+    });
+
+    test('not before this connection has heard the Engine', () async {
+      final s = _setup(engineStated: false);
+      await expectLater(s.port.testPress(1), throwsA(isA<TimeoutException>()));
+      expect(s.hub.published, isEmpty);
+    });
+
+    test("not on a relay this phone's cache counts as a gate", () async {
+      final s = _setup(knownGate: true);
+      await expectLater(s.port.writeRelaySettings(1), throwsStateError);
+      expect(s.hub.published, isEmpty);
+    });
+
+    test("waits for the relay's retained copy, however slow", () async {
+      final s = _setup();
+      s.hub.ackDelay = const Duration(milliseconds: 150);
+      s.hub.retained[GateTopics.gate(_relay)] = jsonEncode({
+        'v': 1,
+        'rev': 1,
+        'ieee': _relay,
+        'name': 'Gate relay',
+        'input': 'step',
+        'kind': 'relay',
+      });
+      // A port opened while the broker is slow to answer.
       final port = MqttGateSetupPort(
-        mgr: hub,
+        mgr: s.hub,
         base: 'zigbee2mqtt',
         ieee: _relay,
         name: 'Gate relay',
-        endpoint: 'l2',
         engine: () async => _engine(),
-        rules: () async => const [],
+        knownGate: () async => false,
+        quiet: const Duration(milliseconds: 30),
       );
       addTearDown(port.dispose);
-      await port.testPress(0.1);
-      expect(hub.published.first.$2, {'state_l2': 'ON'});
+      await expectLater(port.testPress(1), throwsStateError);
+      expect(s.hub.published, isEmpty);
     });
 
     test('never on a relay that is a gate, nor away', () async {
@@ -578,11 +581,42 @@ void main() {
     final got = <Object?>[];
     final sub = s.port.sensorReadings(door).listen(got.add);
     addTearDown(sub.cancel);
-    await pumpEventQueue();
+    // The broker's stored value again (a returning subscription), then the
+    // quiet time: none of it is a new reading.
+    s.hub.send('zigbee2mqtt/Gate door', {'contact': true});
+    await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(got, isEmpty, reason: 'the stored value is not a new reading');
     s.hub.send('zigbee2mqtt/Gate door', {'contact': false});
     s.hub.send('zigbee2mqtt/Gate door', {'battery': 90});
     await pumpEventQueue();
     expect(got, [false]);
+  });
+
+  test('every subscription is released', () async {
+    final s = _setup();
+    s.hub.onPublish = (topic, body) {
+      if (body['id'] != null) {
+        s.hub.send(
+          topic == GateTopics.pin
+              ? gatePinResultTopic
+              : GateTopics.result(_relay),
+          {'id': body['id'], 'ok': true},
+        );
+      }
+      if (body['state'] == 'ON') {
+        s.hub.send('zigbee2mqtt/Gate relay', {'state': 'ON'});
+        s.hub.send('zigbee2mqtt/Gate relay', {'state': 'OFF'});
+      }
+      if (body.containsKey('power_on_behavior')) {
+        s.hub.send('zigbee2mqtt/Gate relay', {'power_on_behavior': 'off'});
+      }
+    };
+    await s.port.blockers();
+    await s.port.writeRelaySettings(1);
+    await s.port.testPress(0.1);
+    await s.port.setPin('2468');
+    await s.port.mark(input: GateInput.step, sensor: null, pin: '2468');
+    await s.port.press();
+    _released(s);
   });
 }

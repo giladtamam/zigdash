@@ -14,7 +14,13 @@ import 'package:zigdash/engine/engine_status.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_device_tile.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/devices/devices_providers.dart'
+    show baseTopicOverrideProvider;
+import 'package:zigdash/features/discovery/models/z2m_device.dart';
+import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
@@ -30,6 +36,8 @@ import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+
+import 'fake_hub.dart';
 
 const _ieee = '0x00124b0012345678';
 
@@ -129,9 +137,25 @@ Widget _wrap({
   HubEnginePhase phase = HubEnginePhase.running,
   bool kiosk = false,
   List<Object?> exposes = _relay,
+  FakeHub? hub,
 }) => ProviderScope(
   overrides: [
     if (kiosk) kioskProvider.overrideWith(_Kiosk.new),
+    if (hub != null) ...[
+      mqttManagerProvider.overrideWith((ref, _) async => hub),
+      connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
+      baseTopicOverrideProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
+      bridgeDevicesStreamProvider.overrideWith(
+        (ref, _) => Stream.value([
+          Z2mDevice(
+            friendlyName: 'Gate relay',
+            type: 'Router',
+            ieeeAddress: _ieee,
+            rawExposes: exposes,
+          ),
+        ]),
+      ),
+    ],
     homeGatesProvider.overrideWith((ref, _) => gates),
     homeGateGuardProvider.overrideWith(
       (ref, _) async => HomeGateGuard.fixed(_gates()),
@@ -305,7 +329,7 @@ void main() {
       expect(find.text('Change not sent, try again'), findsOneWidget);
     });
 
-    testWidgets('one per gang of a two-gang relay', (tester) async {
+    testWidgets('not on a two-gang relay yet', (tester) async {
       await tester.pumpWidget(
         _wrap(
           gates: Stream.value(HomeGatesView(HomeGates(), const {})),
@@ -314,8 +338,38 @@ void main() {
         ),
       );
       await openSheet(tester);
-      expect(find.text('This relay opens a gate · l1'), findsOneWidget);
-      expect(find.text('This relay opens a gate · l2'), findsOneWidget);
+      expect(find.textContaining('This relay opens a gate'), findsNothing);
+    });
+
+    testWidgets('opens the setup at once, and closing it lets go of the hub', (
+      tester,
+    ) async {
+      final hub = FakeHub()
+        ..retained['zigbee2mqtt/bridge/devices'] = '[]'
+        ..retained['zigbee2mqtt/bridge/groups'] = '[]';
+      addTearDown(hub.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          gates: Stream.value(HomeGatesView(HomeGates(), const {})),
+          prefs: prefs,
+          hub: hub,
+        ),
+      );
+      await openSheet(tester);
+      await tester.tap(find.text('This relay opens a gate'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(GateSetupScreen), findsOneWidget);
+      // The relay's own copy is followed under its ieee.
+      expect(hub.open, contains(GateTopics.gate(_ieee)));
+
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(GateSetupScreen), findsNothing);
+      expect(find.text('Change not sent, try again'), findsNothing);
+      expect(hub.open, isEmpty);
     });
 
     testWidgets('not in a kiosk', (tester) async {
@@ -331,10 +385,10 @@ void main() {
     });
   });
 
-  testWidgets('left with OPEN unconfirmed: the tile reads the flag', (
+  testWidgets('left with OPEN unconfirmed: kept at its gate copy', (
     tester,
   ) async {
-    await setGateOpenUnconfirmed(prefs, 'c1', _ieee, unconfirmed: true);
+    await setGateOpenUnconfirmed(prefs, 'c1', _ieee, 3);
     late WidgetRef seen;
     await tester.pumpWidget(
       ProviderScope(
@@ -347,7 +401,7 @@ void main() {
         ),
       ),
     );
-    expect(seen.read(gatesOpenUnconfirmedProvider('c1')), {_ieee});
+    expect(seen.read(gatesOpenUnconfirmedProvider('c1')), {_ieee: 3});
   });
 }
 

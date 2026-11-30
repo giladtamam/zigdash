@@ -12,6 +12,7 @@ import '../../engine/engine_providers.dart';
 import '../../engine/engine_status.dart';
 import '../kiosk/kiosk.dart';
 import 'gate.dart';
+import 'gate_store.dart' show gateOpenUnconfirmed;
 import 'gate_tile.dart';
 import 'gate_tile_view.dart';
 import 'gates_providers.dart';
@@ -53,9 +54,10 @@ class GateDeviceTile extends ConsumerWidget {
         .valueOrNull
         ?.phase;
     final kiosk = ref.watch(kioskProvider).on;
-    final openUnconfirmed = ref
-        .watch(gatesOpenUnconfirmedProvider(connectionId))
-        .contains(normalizeIeee(entry.ieee));
+    final openUnconfirmed = gateOpenUnconfirmed(
+      ref.watch(gatesOpenUnconfirmedProvider(connectionId)),
+      entry,
+    );
     return GateTile(
       name: name,
       // The sensor and the press come with the hub's gate support (C7).

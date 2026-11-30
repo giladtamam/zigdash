@@ -183,9 +183,17 @@ second gang of a gate's device); the app reads any other `why` as
 `blocked` and stops setup, never as no answer. The retained copies are the
 durable answer: a `/mark` counts as stored once `zigdash/gates/<ieee>`
 shows the asked input and sensor, a `/pin` once `pinhash` verifies the new
-PIN, so a lost answer is not sent again. The app knows the Engine handles
-gates from `gates: 1` in its retained state (§4); without it setup stops at
-"Update the ZigDash Engine".
+PIN, so a lost answer is not sent again (only a copy that changed after
+the request, or one already showing it when no answer comes in 5 s). The
+app knows the Engine handles gates from `gates: 1` in its retained state
+(§4); without it setup stops at "Update the ZigDash Engine". Before its
+direct relay commands (the settings and the layer-1 test press) the app
+waits for this connection's copy of the relay (SUBACK and the quiet time)
+and for an Engine state on this connection, so the Engine must publish its
+gates before its state also right after every broker (re)connect, not only
+on the 30 s pass. A `/mark` back to `input: "step"` never needs the guided
+check (it only takes one-tap away), so a setup left with OPEN unconfirmed
+can be fixed from any phone.
 
 ### 3.2 Three layers, so a press can never stick
 

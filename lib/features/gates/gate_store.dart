@@ -5,6 +5,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,30 +25,51 @@ Future<HomeGates> readHomeGates(
 }
 
 /// Gates whose setup was left while the hub still stores an OPEN input the
-/// latest check didn't confirm (GateSetupResult.leftOpenUnconfirmed): every
-/// press on this phone is a hold until setup is run again and saved.
+/// latest check didn't confirm (GateSetupResult.leftOpenUnconfirmed), each
+/// with the `rev` of the gate copy it was left at: every press on this
+/// phone is a hold while the hub's copy is still that one (a changed copy,
+/// a re-mark from any phone or a removal, ends it), or until setup is saved
+/// on this phone.
 String gatesOpenUnconfirmedKey(String connectionId) =>
     'gates.openUnconfirmed.$connectionId';
 
-Set<String> gatesOpenUnconfirmed(
+/// ieee → rev.
+Map<String, int> gatesOpenUnconfirmed(
   SharedPreferences prefs,
   String connectionId,
-) => {...?prefs.getStringList(gatesOpenUnconfirmedKey(connectionId))};
+) {
+  try {
+    final raw = prefs.getString(gatesOpenUnconfirmedKey(connectionId));
+    final json = raw == null ? null : jsonDecode(raw);
+    if (json is! Map) return const {};
+    return {
+      for (final e in json.entries)
+        if (e.value is int) '${e.key}': e.value as int,
+    };
+  } catch (_) {
+    return const {};
+  }
+}
 
+/// Keeps [ieee] at [rev], or drops it when [rev] is null.
 Future<void> setGateOpenUnconfirmed(
   SharedPreferences prefs,
   String connectionId,
-  String ieee, {
-  required bool unconfirmed,
-}) async {
-  final set = gatesOpenUnconfirmed(prefs, connectionId);
+  String ieee,
+  int? rev,
+) async {
+  final map = {...gatesOpenUnconfirmed(prefs, connectionId)};
   final key = normalizeIeee(ieee);
-  if (!(unconfirmed ? set.add(key) : set.remove(key))) return;
-  await prefs.setStringList(
-    gatesOpenUnconfirmedKey(connectionId),
-    set.toList()..sort(),
-  );
+  if (rev == null ? map.remove(key) == null : map[key] == rev) return;
+  if (rev != null) map[key] = rev;
+  await prefs.setString(gatesOpenUnconfirmedKey(connectionId), jsonEncode(map));
 }
+
+/// Whether [entry] is still the copy its setup was left at with OPEN
+/// unconfirmed.
+bool gateOpenUnconfirmed(Map<String, int> kept, GateEntry entry) =>
+    entry.gate?.input == GateInput.open &&
+    kept[normalizeIeee(entry.ieee)] == entry.rev;
 
 /// Gates the user chose to "Forget on this phone" (a JSON list of ieees):
 /// saves by any follower drop them, until the hub sends that gate again.

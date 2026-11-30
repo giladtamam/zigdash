@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/engine/engine_status.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
+import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_setup_entry.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
@@ -26,7 +29,7 @@ void main() {
       expect(gateRelayEndpoints(classifyExposes([_switch('switch')])), [null]);
     });
 
-    test('a two-gang relay: each gang', () {
+    test('a two-gang relay: none yet (its settings are per gang)', () {
       expect(
         gateRelayEndpoints(
           classifyExposes([
@@ -34,7 +37,7 @@ void main() {
             _switch('switch', ep: 'l2'),
           ]),
         ),
-        ['l1', 'l2'],
+        isEmpty,
       );
     });
 
@@ -58,10 +61,14 @@ void main() {
     });
   });
 
-  test('how setup ended is kept for this phone', () async {
+  test('how setup ended is kept for this phone, at its gate copy', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     const ieee = '0x00124B0012345678';
+    GateEntry copy({int rev = 3, String input = 'open'}) => GateEntry.parse(
+      ieee,
+      jsonEncode({'v': 1, 'rev': rev, 'name': 'Gate', 'input': input}),
+    )!;
 
     expect(
       await rememberGateSetupResult(
@@ -69,20 +76,32 @@ void main() {
         'c1',
         ieee,
         GateSetupResult.leftOpenUnconfirmed,
+        3,
       ),
       isTrue,
     );
-    expect(gatesOpenUnconfirmed(prefs, 'c1'), {ieee.toLowerCase()});
+    final kept = gatesOpenUnconfirmed(prefs, 'c1');
+    expect(kept, {ieee.toLowerCase(): 3});
     expect(gatesOpenUnconfirmed(prefs, 'c2'), isEmpty);
+    expect(gateOpenUnconfirmed(kept, copy()), isTrue);
+    // Re-marked from any phone, set back to step-by-step, or removed: over.
+    expect(gateOpenUnconfirmed(kept, copy(rev: 4)), isFalse);
+    expect(gateOpenUnconfirmed(kept, copy(input: 'step')), isFalse);
 
     // Leaving again without saving changes nothing.
     for (final r in [GateSetupResult.left, GateSetupResult.leftAsGate, null]) {
-      expect(await rememberGateSetupResult(prefs, 'c1', ieee, r), isFalse);
+      expect(await rememberGateSetupResult(prefs, 'c1', ieee, r, 5), isFalse);
     }
-    expect(gatesOpenUnconfirmed(prefs, 'c1'), {ieee.toLowerCase()});
+    expect(gatesOpenUnconfirmed(prefs, 'c1'), {ieee.toLowerCase(): 3});
 
     expect(
-      await rememberGateSetupResult(prefs, 'c1', ieee, GateSetupResult.saved),
+      await rememberGateSetupResult(
+        prefs,
+        'c1',
+        ieee,
+        GateSetupResult.saved,
+        6,
+      ),
       isTrue,
     );
     expect(gatesOpenUnconfirmed(prefs, 'c1'), isEmpty);

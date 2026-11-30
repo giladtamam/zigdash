@@ -18,6 +18,9 @@ typedef GateSensorChoice = ({String ieee, String name, String property});
 enum GateSetupBlocker {
   engineOff,
   engineOutdated,
+
+  /// The Home's gate PIN is in a format only a newer ZigDash reads.
+  appOutdated,
   notHome,
   usedByRule,
   inGroup,
@@ -573,6 +576,7 @@ class _BlockersStepState extends State<_BlockersStep> {
             _Status(switch (b) {
               GateSetupBlocker.engineOff => l10n.gateSetupBlockEngineOff,
               GateSetupBlocker.engineOutdated => l10n.gateChipUpdateEngine,
+              GateSetupBlocker.appOutdated => l10n.gateChipUpdateApp,
               GateSetupBlocker.notHome => l10n.gateSetupBlockNotHome,
               GateSetupBlocker.usedByRule => l10n.gateSetupBlockRule,
               GateSetupBlocker.inGroup => l10n.gateSetupBlockGroup,

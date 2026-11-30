@@ -2,18 +2,20 @@
 /// the Engine, which owns gates and the gate PIN
 /// (docs/design/gate-press.md §3.1, §3.2, §3.4b). The Engine answers a
 /// `/mark` on the gate's `result` topic and a `/pin` on `pin/result`,
-/// `{id, ok: true}` or `{id, why}`, never retained; the retained copies
-/// (`zigdash/gates/<ieee>`, `zigdash/gate/pinhash`) also count as the answer,
-/// so a request whose answer was lost isn't repeated.
+/// `{id, ok: true}` or `{id, why}`, never retained; a retained copy that
+/// changes after the request and shows what was asked
+/// (`zigdash/gates/<ieee>`, `zigdash/gate/pinhash`) also counts as the
+/// answer, so a request whose answer was lost isn't repeated.
 library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 
 import '../../engine/automation.dart';
 import '../../engine/engine_providers.dart' show EngineView;
-import '../../engine/engine_status.dart' show HubEnginePhase;
+import '../../engine/engine_status.dart' show EngineTopics, HubEnginePhase;
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../devices/device_profile.dart';
@@ -47,6 +49,8 @@ GateSetupError gateSetupErrorOf(Object? why) => switch (why) {
 
 /// [GateSetupPort] for the relay [ieee] (friendly name [name], gang
 /// [endpoint], null for the whole device) under the Zigbee2MQTT [base].
+/// [knownGate] is this phone's own answer (the guard's cache, which counts
+/// every device while it can't be read).
 class MqttGateSetupPort implements GateSetupPort {
   MqttGateSetupPort({
     required MqttManager mgr,
@@ -55,15 +59,17 @@ class MqttGateSetupPort implements GateSetupPort {
     required this.name,
     this.endpoint,
     required Future<EngineView> Function() engine,
-    required Future<List<Automation>> Function() rules,
+    required Future<bool> Function() knownGate,
     DateTime Function() now = DateTime.now,
     Random? random,
     this.answerWait = const Duration(seconds: 5),
     this.listWait = const Duration(seconds: 3),
+    this.quiet = const Duration(milliseconds: 300),
+    this.engineStateWait = const Duration(seconds: 35),
   }) : _mgr = mgr,
        ieee = normalizeIeee(ieee),
        _engine = engine,
-       _rules = rules,
+       _knownGate = knownGate,
        _now = now,
        _random = random ?? Random.secure() {
     _follow(GateTopics.gate(this.ieee), (m) {
@@ -85,22 +91,28 @@ class MqttGateSetupPort implements GateSetupPort {
   final String name;
   final String? endpoint;
   final Future<EngineView> Function() _engine;
-  final Future<List<Automation>> Function() _rules;
+  final Future<bool> Function() _knownGate;
   final DateTime Function() _now;
   final Random _random;
 
   /// How long the Engine has to answer a request.
   final Duration answerWait;
 
-  /// How long a retained list (devices, groups, configs) may take.
+  /// How long a retained list (devices, groups, configs, rules) may take.
   final Duration listWait;
 
+  /// No new retained message for this long: the list has all come.
+  final Duration quiet;
+
+  /// The Engine states every 30 s, each after its gates (§3.1).
+  final Duration engineStateWait;
+
   final _subs = <StreamSubscription<Object?>>[];
+  final _topics = <String>[];
+  var _disposed = false;
 
   /// Fires after a retained gate copy or PIN hash was taken in.
   final _copies = StreamController<void>.broadcast();
-  final _topics = <String>[];
-  var _disposed = false;
 
   GateEntry? _gateCopy;
   Object? _pinHash;
@@ -111,10 +123,31 @@ class MqttGateSetupPort implements GateSetupPort {
   String get _switchKey => endpoint == null ? 'state' : 'state_$endpoint';
   bool get _atHome => _mgr.activeEndpoint == MqttEndpoint.local;
 
+  /// The `rev` of the gate copy last heard, for what the phone keeps when
+  /// setup ends.
+  int? get gateRev => _gateCopy?.rev;
+
   void _follow(String topic, void Function(MqttRxMessage) onMessage) {
+    // A check still running when setup closed opens nothing new.
+    if (_disposed) return;
     _topics.add(topic);
     _subs.add(_mgr.subscribe(topic).listen(onMessage));
   }
+
+  /// Follows [topic] for the port's life and completes once the broker
+  /// has sent what it keeps for it (SUBACK, then the quiet time): only
+  /// messages after that are the device answering.
+  Future<void> _ready(String topic) => _readyTopics.putIfAbsent(topic, () {
+    _follow(topic, (_) {});
+    return () async {
+      try {
+        await _mgr.subscribedOn(topic).timeout(listWait);
+      } catch (_) {}
+      await Future<void>.delayed(quiet);
+    }();
+  });
+
+  final _readyTopics = <String, Future<void>>{};
 
   /// This session's new messages on [topic] only: never a replay of a
   /// stored one (a stale OFF would pass a relay that never moved).
@@ -151,7 +184,16 @@ class MqttGateSetupPort implements GateSetupPort {
           .timeout(answerWait)
           .whenComplete(() => _mgr.unsubscribe(GateTopics.pinHash));
     }
-    return GatePinHash.fromJson(_pinHash)?.verify(pin) ?? false;
+    // A newer hash format: the blockers screen says to update ZigDash.
+    if (GatePinHash.isNewer(_pinHash)) throw StateError('newer PIN format');
+    return _verify(_pinHash, pin);
+  }
+
+  /// PBKDF2 (20,000 rounds on the Engine) off the UI thread.
+  static Future<bool> _verify(Object? json, String pin) async {
+    final hash = GatePinHash.fromJson(json);
+    if (hash == null) return false;
+    return Isolate.run(() => hash.verify(pin));
   }
 
   @override
@@ -161,7 +203,8 @@ class MqttGateSetupPort implements GateSetupPort {
       topic: GateTopics.pin,
       resultTopic: gatePinResultTopic,
       body: {'new': pin},
-      stored: () => GatePinHash.fromJson(_pinHash)?.verify(pin) ?? false,
+      version: () => jsonEncode(_pinHash),
+      stored: () => _verify(_pinHash, pin),
     );
   }
 
@@ -183,10 +226,13 @@ class MqttGateSetupPort implements GateSetupPort {
       topic: GateTopics.mark(ieee),
       resultTopic: GateTopics.result(ieee),
       body: {'gate': gate.toJson(), 'pin': pin},
-      stored: () {
-        final now = _gateCopy?.gate;
+      version: () => _gateCopy?.rev,
+      stored: () async {
+        final copy = _gateCopy;
+        final now = copy?.gate;
         return now != null &&
-            _gateCopy!.status == GateStatus.active &&
+            copy!.status == GateStatus.active &&
+            now.endpoint == endpoint &&
             now.input == input &&
             jsonEncode(now.sensor?.toJson()) == jsonEncode(sensor?.toJson());
       },
@@ -194,12 +240,15 @@ class MqttGateSetupPort implements GateSetupPort {
   }
 
   /// Sends [body] with a fresh id and waits for the Engine's answer with
-  /// that id, or for [stored] to turn true from a retained copy.
+  /// that id, or for the retained copy to change ([version]) to what was
+  /// asked ([stored]). With neither in time, a copy that already shows it
+  /// counts too (the answer was lost; the hub has what was asked).
   Future<GateSetupError?> _ask({
     required String topic,
     required String resultTopic,
     required Map<String, Object?> body,
-    required bool Function() stored,
+    required Object? Function() version,
+    required Future<bool> Function() stored,
   }) async {
     final id = _newId();
     final answer = Completer<GateSetupError?>();
@@ -207,41 +256,36 @@ class MqttGateSetupPort implements GateSetupPort {
       if (!answer.isCompleted) answer.complete(e);
     }
 
-    final results = _mgr.subscribe(resultTopic);
+    final before = version();
     final subs = [
-      results.listen((m) {
+      _mgr.subscribe(resultTopic).listen((m) {
         final r = _decode(m.payload);
         // Another phone's request, or one this phone has given up on.
         if (r == null || r['id'] != id) return;
         settle(r['ok'] == true ? null : gateSetupErrorOf(r['why']));
       }),
-      _copies.stream.listen((_) {
-        if (stored()) settle(null);
+      _copies.stream.listen((_) async {
+        if (version() != before && await stored()) settle(null);
       }),
     ];
     try {
       // The answer comes once, right after the request: be subscribed
       // first.
-      await _mgr.subscribedOn(resultTopic).timeout(listWait);
-    } catch (_) {}
-    if (!_mgr.isConnected) {
-      for (final s in subs) {
-        await s.cancel();
+      try {
+        await _mgr.subscribedOn(resultTopic).timeout(listWait);
+      } catch (_) {}
+      if (!_mgr.isConnected) return GateSetupError.noAnswer;
+      _mgr.publish(topic, jsonEncode({'id': id, ...body}), '');
+      try {
+        return await answer.future.timeout(answerWait);
+      } on TimeoutException {
+        return await stored() ? null : GateSetupError.noAnswer;
       }
-      _mgr.unsubscribe(resultTopic);
-      return GateSetupError.noAnswer;
-    }
-    _mgr.publish(topic, jsonEncode({'id': id, ...body}), '');
-    try {
-      return await answer.future.timeout(
-        answerWait,
-        onTimeout: () => stored() ? null : GateSetupError.noAnswer,
-      );
     } finally {
-      for (final s in subs) {
-        await s.cancel();
-      }
       _mgr.unsubscribe(resultTopic);
+      for (final s in subs) {
+        unawaited(s.cancel());
+      }
     }
   }
 
@@ -252,9 +296,8 @@ class MqttGateSetupPort implements GateSetupPort {
     if (!_atHome) return false;
     final id = _newId();
     final resultTopic = GateTopics.result(ieee);
-    final sub = _mgr.subscribe(resultTopic);
     final answer = Completer<bool>();
-    final listener = sub.listen((m) {
+    final listener = _mgr.subscribe(resultTopic).listen((m) {
       final r = _decode(m.payload);
       if (r == null || r['id'] != id || answer.isCompleted) return;
       answer.complete(r['ok'] == true);
@@ -277,8 +320,8 @@ class MqttGateSetupPort implements GateSetupPort {
       );
       return await answer.future.timeout(answerWait, onTimeout: () => false);
     } finally {
-      await listener.cancel();
       _mgr.unsubscribe(resultTopic);
+      unawaited(listener.cancel());
     }
   }
 
@@ -289,7 +332,8 @@ class MqttGateSetupPort implements GateSetupPort {
   /// values); throws when the relay sent none.
   @override
   Future<Map<String, Object?>> writeRelaySettings(num pressSeconds) async {
-    _refuseIfGate();
+    await _refuseUnlessFree();
+    await _ready(_stateTopic);
     Map<String, Object?>? last;
     final report = _waitForState((s) {
       last = s;
@@ -309,16 +353,28 @@ class MqttGateSetupPort implements GateSetupPort {
   Future<({DateTime? onAt, DateTime? offAt})> testPress(
     num pressSeconds,
   ) async {
-    _refuseIfGate();
+    await _refuseUnlessFree();
+    await _ready(_stateTopic);
     final limit = Duration(milliseconds: ((pressSeconds + 1) * 1000).round());
     DateTime? onAt;
     DateTime? offAt;
     final done = Completer<void>();
-    _topics.add(_stateTopic);
-    final keep = _mgr.subscribe(_stateTopic).listen((_) {});
+    Timer? deadline;
+    // Up to the limit for ON to come, then the limit again from ON (timers
+    // run on the monotonic clock: a clock step changes nothing).
+    void arm() {
+      deadline?.cancel();
+      deadline = Timer(limit, () {
+        if (!done.isCompleted) done.complete();
+      });
+    }
+
     final sub = _live(_stateTopic).listen((m) {
       final v = _decode(m.payload)?[_switchKey];
-      if (v == 'ON') onAt ??= _now();
+      if (v == 'ON' && onAt == null) {
+        onAt = _now();
+        arm();
+      }
       if (v == 'OFF' && onAt != null) {
         offAt ??= _now();
         if (!done.isCompleted) done.complete();
@@ -328,24 +384,11 @@ class MqttGateSetupPort implements GateSetupPort {
       // A direct ON with no on_time and no hub OFF: the relay isn't a gate
       // yet, and the wire to the board is off (§3.2 layer 1).
       _mgr.publish('$_stateTopic/set', jsonEncode({_switchKey: 'ON'}), '');
-      final sent = _now();
-      while (!done.isCompleted) {
-        final started = onAt ?? sent;
-        // Waiting for ON: as long as a press may take; then the limit.
-        final left = limit - _now().difference(started);
-        if (left <= Duration.zero) break;
-        await Future.any([
-          done.future,
-          Future<void>.delayed(
-            left > const Duration(milliseconds: 200)
-                ? const Duration(milliseconds: 200)
-                : left,
-          ),
-        ]);
-      }
+      arm();
+      await done.future;
     } finally {
+      deadline?.cancel();
       await sub.cancel();
-      await keep.cancel();
     }
     if (offAt == null) {
       // It didn't end the press itself: end it here (safe with the wire
@@ -355,32 +398,49 @@ class MqttGateSetupPort implements GateSetupPort {
     return (onAt: onAt, offAt: offAt);
   }
 
-  /// The direct relay commands are for a relay that isn't a gate yet, at
-  /// home only (§3.1, §3.2).
-  void _refuseIfGate() {
-    if (isGate || !_atHome) {
-      throw StateError('direct relay commands: not a gate, at home only');
+  /// The direct relay commands are only for a relay that is surely not a
+  /// gate, at home (§3.1, §3.2): this connection's retained copy of it has
+  /// had its chance to arrive (SUBACK, then the quiet time), the Engine
+  /// has stated itself on this connection (it sends its gates before each
+  /// state, so a broker that lost them has them again), and neither that
+  /// copy nor this phone's cache says gate.
+  Future<void> _refuseUnlessFree() async {
+    if (!_atHome) throw StateError('direct relay commands: at home only');
+    await _mgr.subscribedOn(GateTopics.gate(ieee)).timeout(listWait);
+    await Future<void>.delayed(quiet);
+    await _engineStatedNow();
+    if (isGate || await _knownGate() || !_atHome) {
+      throw StateError('direct relay commands: not on a gate');
+    }
+  }
+
+  /// Waits for an Engine state from this connection (not one saved from
+  /// an earlier session); throws after [engineStateWait].
+  Future<void> _engineStatedNow() async {
+    final gen = _mgr.connectionGeneration;
+    bool current(MqttRxMessage m) =>
+        m.topic == EngineTopics.state && m.connectionGeneration == gen;
+    if (_mgr.liveUnder(EngineTopics.state).any(current)) return;
+    final keep = _mgr.subscribe(EngineTopics.state).listen((_) {});
+    try {
+      await _mgr.messages.firstWhere(current).timeout(engineStateWait);
+    } finally {
+      _mgr.unsubscribe(EngineTopics.state);
+      unawaited(keep.cancel());
     }
   }
 
   /// The relay's next live state report that passes [test], or null.
+  /// (The state topic is followed by [_ready].)
   Future<Map<String, Object?>?> _waitForState(
     bool Function(Map<String, Object?>) test,
     Duration wait,
-  ) async {
-    _topics.add(_stateTopic);
-    final keep = _mgr.subscribe(_stateTopic).listen((_) {});
-    try {
-      return await _live(_stateTopic)
-          .map((m) => _decode(m.payload))
-          .where((s) => s != null && test(s))
-          .cast<Map<String, Object?>?>()
-          .first
-          .timeout(wait, onTimeout: () => null);
-    } finally {
-      await keep.cancel();
-    }
-  }
+  ) => _live(_stateTopic)
+      .map((m) => _decode(m.payload))
+      .where((s) => s != null && test(s))
+      .cast<Map<String, Object?>?>()
+      .first
+      .timeout(wait, onTimeout: () => null);
 
   // Door sensors ------------------------------------------------------------
 
@@ -389,26 +449,27 @@ class MqttGateSetupPort implements GateSetupPort {
 
   @override
   Object? sensorValueNow(GateSensorChoice sensor) {
-    for (final m in _mgr.liveUnder('$base/${sensor.name}')) {
-      if (m.topic == '$base/${sensor.name}') {
-        return _decode(m.payload)?[sensor.property];
-      }
+    final topic = '$base/${sensor.name}';
+    for (final m in _mgr.liveUnder(topic)) {
+      if (m.topic == topic) return _decode(m.payload)?[sensor.property];
     }
     return null;
   }
 
   @override
-  Stream<Object?> sensorReadings(GateSensorChoice sensor) =>
-      _live('$base/${sensor.name}')
-          .map((m) => _decode(m.payload))
-          .where((s) => s != null && s.containsKey(sensor.property))
-          .map((s) => s![sensor.property]);
+  Stream<Object?> sensorReadings(GateSensorChoice sensor) async* {
+    final topic = '$base/${sensor.name}';
+    await _ready(topic);
+    yield* _live(topic)
+        .map((m) => _decode(m.payload))
+        .where((s) => s != null && s.containsKey(sensor.property))
+        .map((s) => s![sensor.property]);
+  }
 
   // What blocks setup -------------------------------------------------------
 
-  /// Throws when the Engine, the device or group list, or the rules can't
-  /// be read: the screen then says the hub didn't answer, and nothing is
-  /// cleared.
+  /// Throws when the Engine, the device or group list can't be read: the
+  /// screen then says the hub didn't answer, and nothing is cleared.
   @override
   Future<Set<GateSetupBlocker>> blockers() async {
     final out = <GateSetupBlocker>{};
@@ -420,18 +481,17 @@ class MqttGateSetupPort implements GateSetupPort {
     } else {
       out.add(GateSetupBlocker.engineOff);
     }
+    if (GatePinHash.isNewer(_pinHash)) out.add(GateSetupBlocker.appOutdated);
 
-    final (devicesRaw, groupsRaw) = await (
+    final (devicesRaw, groupsRaw, autoCloses, schedules, rules) = await (
       _retained('$base/bridge/devices'),
       _retained('$base/bridge/groups'),
+      _retainedUnder(AutoCloseConfigPublisher.configTopic('+')),
+      _retainedUnder(AutomationConfigPublisher.configTopic('+')),
+      _retainedUnder(EngineTopics.rule('+')),
     ).wait;
     final devices = devicesRaw == null ? null : parseBridgeDevices(devicesRaw);
     final groups = groupsRaw == null ? null : parseBridgeGroups(groupsRaw);
-    final (autoCloses, schedules, rules) = await (
-      _configs(AutoCloseConfigPublisher.configTopic('+')),
-      _configs(AutomationConfigPublisher.configTopic('+')),
-      _rules(),
-    ).wait;
     final uses = relayUses(
       ieee: ieee,
       name: name,
@@ -443,9 +503,19 @@ class MqttGateSetupPort implements GateSetupPort {
                 if (d.ieeeAddress != null) d.friendlyName: d.ieeeAddress!,
             },
       groups: groups,
-      rules: rules,
-      autoCloses: autoCloses,
-      schedules: schedules,
+      rules: [
+        for (final e in rules.entries)
+          if (Automation.decode(e.key.split('/').last, e.value) case final r?)
+            r,
+      ],
+      autoCloses: [
+        for (final p in autoCloses.values)
+          if (parseAutomationConfig(p) case final c?) c,
+      ],
+      schedules: [
+        for (final p in schedules.values)
+          if (parseAutomationConfig(p) case final c?) c,
+      ],
     );
     if (uses == null) throw StateError('the device or group list is missing');
     if (uses.usedByRule) out.add(GateSetupBlocker.usedByRule);
@@ -463,20 +533,17 @@ class MqttGateSetupPort implements GateSetupPort {
         choices.add((ieee: dIeee, name: d.friendlyName, property: f.property));
       }
     }
+    // Followed for the sensor step: its value now and its new readings.
     for (final c in choices) {
-      final topic = '$base/${c.name}';
-      if (_topics.contains(topic)) continue;
-      // Followed for the sensor step: its value now and its new readings.
-      _follow(topic, (_) {});
+      unawaited(_ready('$base/${c.name}'));
     }
     _sensors = choices;
   }
 
   /// A retained message's payload, or null when none comes in [listWait].
   Future<String?> _retained(String topic) async {
-    final stream = _mgr.subscribe(topic);
     try {
-      final m = await stream.first.timeout(listWait);
+      final m = await _mgr.subscribe(topic).first.timeout(listWait);
       return m.payload;
     } on TimeoutException {
       return null;
@@ -485,36 +552,45 @@ class MqttGateSetupPort implements GateSetupPort {
     }
   }
 
-  /// Every retained config under a `…/+/config` [pattern]: what has come by
-  /// the subscription's SUBACK plus a quiet time.
-  Future<List<({String name, String target})>> _configs(String pattern) async {
-    final payloads = <String, String>{};
-    final prefix = pattern.substring(0, pattern.indexOf('+'));
-    for (final m in _mgr.liveUnder(prefix)) {
-      if (m.topic.endsWith('/config')) payloads[m.topic] = m.payload;
-    }
-    var last = _now();
+  /// Every retained message under a `…/+/…` [pattern], by topic: this
+  /// session's, then what comes by the subscription's SUBACK plus [quiet]
+  /// (at most [listWait] twice). Empty payloads are deletions.
+  Future<Map<String, String>> _retainedUnder(String pattern) async {
+    final plus = pattern.indexOf('+');
+    final prefix = pattern.substring(0, plus);
+    final match = RegExp(
+      '^${RegExp.escape(prefix)}[^/]+'
+      '${RegExp.escape(pattern.substring(plus + 1))}\$',
+    );
+    final payloads = <String, String>{
+      for (final m in _mgr.liveUnder(prefix))
+        if (match.hasMatch(m.topic)) m.topic: m.payload,
+    };
+    var seen = 0;
     final sub = _mgr.subscribe(pattern).listen((m) {
       payloads[m.topic] = m.payload;
-      last = _now();
+      seen++;
     });
     try {
       try {
         await _mgr.subscribedOn(pattern).timeout(listWait);
       } catch (_) {}
-      last = _now();
-      const quiet = Duration(milliseconds: 300);
-      while (_now().difference(last) < quiet) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+      // A quiet time with nothing new, at most twice [listWait] in all.
+      final rounds = max(
+        1,
+        (listWait * 2).inMicroseconds ~/ max(1, quiet.inMicroseconds),
+      );
+      for (var i = 0; i < rounds; i++) {
+        final before = seen;
+        await Future<void>.delayed(quiet);
+        if (seen == before) break;
       }
     } finally {
-      await sub.cancel();
       _mgr.unsubscribe(pattern);
+      unawaited(sub.cancel());
     }
-    return [
-      for (final p in payloads.values)
-        if (parseAutomationConfig(p) case final c?) c,
-    ];
+    payloads.removeWhere((_, p) => p.isEmpty);
+    return payloads;
   }
 
   // -------------------------------------------------------------------------
