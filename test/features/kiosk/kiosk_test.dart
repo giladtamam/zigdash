@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/gates/ziggate_setting.dart';
 import 'package:zigdash/features/kiosk/kiosk.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 
@@ -119,6 +120,18 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(container.read(kioskProvider).hasPin, isTrue);
     });
+
+    test(
+      'starting kiosk removes the ZigGate view (the newer lock wins)',
+      () async {
+        await build({'ziggate_view': 'c1', 'ziggate_view_waiting': true});
+        expect(container.read(zigGateViewProvider).on, isTrue);
+        await container.read(kioskProvider.notifier).start('c1', 'd1');
+        expect(container.read(zigGateViewProvider).on, isFalse);
+        expect(prefs.getString('ziggate_view'), isNull);
+        expect(prefs.getBool('ziggate_view_waiting'), isNull);
+      },
+    );
 
     test('OS pinning is a stored choice', () async {
       await build();

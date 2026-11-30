@@ -184,6 +184,7 @@ String gateChipText(GateChip c, AppLocalizations l10n) => switch (c) {
   GateChip.updateApp => l10n.gateChipUpdateApp,
   GateChip.missingOnHub => l10n.gateChipMissingOnHub,
   GateChip.checking => l10n.gateChipChecking,
+  GateChip.atHomeOnly => l10n.gateChipAtHomeOnly,
 };
 
 /// A gate's one-line state, coloured by what it means.

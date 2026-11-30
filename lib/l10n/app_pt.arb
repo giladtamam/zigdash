@@ -1885,6 +1885,7 @@
   "zigGateLeave": "Sair",
   "zigGatePinUnknown": "Ainda não é possível verificar o PIN do portão. Tente de novo em casa.",
   "zigGateUpdateToLeave": "Atualize o ZigDash para sair desta vista",
+  "zigGateViewSetting": "Vista ZigGate",
   "gateSetupStep": "Passo {step} de {total}",
   "gateSetupBack": "Voltar",
   "gateSetupNext": "Seguinte",

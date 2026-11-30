@@ -6443,6 +6443,9 @@ class AppLocalizationsIt extends AppLocalizations {
       'Aggiorna ZigDash per uscire da questa vista';
 
   @override
+  String get zigGateViewSetting => 'Vista ZigGate';
+
+  @override
   String gateSetupStep(int step, int total) {
     return 'Passo $step di $total';
   }

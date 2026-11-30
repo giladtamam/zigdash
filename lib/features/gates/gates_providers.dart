@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/repositories/connection_repo.dart';
 import '../../engine/engine_providers.dart';
+import '../../mqtt/mqtt_status.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../remote/remote_setup.dart';
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../discovery/providers/discovery_provider.dart';
 import '../settings/providers/settings_controller.dart';
@@ -13,6 +17,7 @@ import 'gate_live.dart';
 import 'gate_press_client.dart';
 import 'gate_store.dart';
 import 'gate_tile_view.dart';
+import 'ziggate_view.dart' show GatePinKnown, GatePinUnknown;
 
 /// A Home's gate guard in the app, for the session (as its MQTT manager):
 /// in-app scenes, and later the tiles, ask it before switching anything.
@@ -57,6 +62,17 @@ HomeGatesView homeGatesNow(
         ),
         const {},
       );
+}
+
+/// A Home's gates for a screen that only shows something when it has one
+/// (Settings, Share this home): this phone's cached list first, so a Home
+/// without gates isn't connected for it; with a gate, [homeGatesNow].
+HomeGates homeGatesIfAny(WidgetRef ref, String connectionId) {
+  final cached = HomeGates.decode(
+    ref.watch(sharedPreferencesProvider).getString(homeGatesKey(connectionId)),
+  );
+  if (cached.gates.isEmpty) return cached;
+  return homeGatesNow(ref, connectionId).gates;
 }
 
 /// This phone's gates left with an unconfirmed OPEN input
@@ -201,3 +217,42 @@ GateTileLive gateTileLive(WidgetRef ref, String connectionId, GateEntry entry) {
               unawaited(client.press(gate, hold: hold, keep: keep)),
   );
 }
+
+/// What this phone knows of a Home's gate PIN (`zigdash/gate/pinhash`,
+/// retained): the copy kept from an earlier session (the last-known
+/// store) until the hub's own arrives, then every change.
+final gatePinKnownProvider = StreamProvider.autoDispose
+    .family<GatePinKnown, String>((ref, connectionId) async* {
+      final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+      ref.onDispose(() => mgr.unsubscribe(GateTopics.pinHash));
+      yield* mgr.subscribe(GateTopics.pinHash).map((m) {
+        if (m.payload.isEmpty) return const GatePinUnknown();
+        try {
+          return GatePinKnown.fromJson(jsonDecode(m.payload));
+        } catch (_) {
+          return const GatePinUnknown();
+        }
+      });
+    });
+
+/// Whether a Home's gates out of reach say "At home only" on this phone
+/// (gateAtHomeOnly); false until its remote login and address are read.
+final gateAtHomeOnlyProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  connectionId,
+) {
+  final login = ref.watch(remoteHomeProvider(connectionId));
+  final home = ref
+      .watch(connectionsStreamProvider)
+      .valueOrNull
+      ?.where((c) => c.id == connectionId)
+      .firstOrNull;
+  if (!login.hasValue || home == null) return false;
+  final status = ref.watch(connectionStatusProvider(connectionId)).valueOrNull;
+  return gateAtHomeOnly(
+    reachesFromAway:
+        login.value != null || (home.remoteHost?.isNotEmpty ?? false),
+    connected: status == MqttStatus.connected,
+    atHome: ref.watch(atHomeProvider(connectionId)),
+  );
+});

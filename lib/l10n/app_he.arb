@@ -1994,6 +1994,7 @@
   "zigGateLeave": "יציאה",
   "zigGatePinUnknown": "עדיין אי אפשר לבדוק את קוד השער. נסו שוב בבית.",
   "zigGateUpdateToLeave": "עדכנו את ZigDash כדי לצאת מהתצוגה",
+  "zigGateViewSetting": "תצוגת ZigGate",
   "gateSetupStep": "שלב {step} מתוך {total}",
   "gateSetupBack": "חזרה",
   "gateSetupNext": "הבא",

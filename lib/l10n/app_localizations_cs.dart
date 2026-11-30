@@ -6419,6 +6419,9 @@ class AppLocalizationsCs extends AppLocalizations {
       'Aktualizujte ZigDash, abyste zobrazení opustili';
 
   @override
+  String get zigGateViewSetting => 'Zobrazení ZigGate';
+
+  @override
   String gateSetupStep(int step, int total) {
     return 'Krok $step z $total';
   }

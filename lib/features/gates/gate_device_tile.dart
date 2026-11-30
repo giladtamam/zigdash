@@ -45,6 +45,9 @@ class GateDeviceTile extends ConsumerWidget {
         entry,
         engine: live.engine,
         missingOnHub: missingOnHub,
+        atHomeOnly:
+            live.engine == GateEngine.cantReach &&
+            ref.watch(gateAtHomeOnlyProvider(connectionId)),
         sensorValue: live.sensor?.value,
         sensorFresh: !(live.sensor?.silent ?? false),
         last: live.last,

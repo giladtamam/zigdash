@@ -41,6 +41,9 @@ import '../analytics/analytics_events.dart'
 import '../../features/settings/screens/home_settings_screen.dart';
 import '../../features/settings/screens/language_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
+import '../../features/gates/ziggate_lock.dart';
+import '../../features/gates/ziggate_screen.dart';
+import '../../features/gates/ziggate_setting.dart';
 import '../../features/kiosk/kiosk.dart';
 import 'first_run_redirect.dart';
 import 'last_dashboard_store.dart';
@@ -67,6 +70,35 @@ SliderPreset? _parseSliderPreset(String? s) => switch (s) {
   _ => null,
 };
 
+/// The router's redirects, in order: first run, the ZigGate view, kiosk.
+String? appRedirect(Ref ref, String location) {
+  final needsSetup = ref.read(onboardingProvider).needsOnboarding;
+  return firstRunRedirect(
+        needsSetup: needsSetup,
+        location: location,
+        startLocation: ref.read(lastDashboardStoreProvider).startLocation,
+      ) ??
+      // The ZigGate view (gate-press.md §3.4b): one screen of gates.
+      (needsSetup
+          ? null
+          : zigGateRedirect(
+              viewHome: ref.read(zigGateHomeProvider),
+              location: location,
+            )) ??
+      // Kiosk (kiosk-2.6.md): nothing leaves the pinned Home's dashboards.
+      kioskRedirect(kiosk: ref.read(kioskProvider), location: location);
+}
+
+/// Fires when the ZigGate view turns on or off without a tap in the app
+/// (its Home's gates come and go, a shared view turns on once ready), so
+/// the router runs [appRedirect] again.
+Listenable zigGateRefresh(Ref ref) {
+  final home = ValueNotifier<String?>(ref.read(zigGateHomeProvider));
+  ref.listen<String?>(zigGateHomeProvider, (_, next) => home.value = next);
+  ref.onDispose(home.dispose);
+  return home;
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   // Read once: the app opens on the last-used home's dashboards.
   final startLocation = ref.read(lastDashboardStoreProvider).startLocation;
@@ -74,20 +106,11 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: rootKey,
     initialLocation: startLocation,
+    refreshListenable: zigGateRefresh(ref),
     // First run lives in the router (not in MaterialApp's builder) so its
     // screens can navigate with context.go — an InheritedGoRouter is only
     // available below the Router.
-    redirect: (context, state) =>
-        firstRunRedirect(
-          needsSetup: ref.read(onboardingProvider).needsOnboarding,
-          location: state.matchedLocation,
-          startLocation: ref.read(lastDashboardStoreProvider).startLocation,
-        ) ??
-        // Kiosk (kiosk-2.6.md): nothing leaves the pinned Home's dashboards.
-        kioskRedirect(
-          kiosk: ref.read(kioskProvider),
-          location: state.matchedLocation,
-        ),
+    redirect: (context, state) => appRedirect(ref, state.matchedLocation),
     routes: [
       // Retired carousel address; the redirect above always leaves it.
       GoRoute(path: Routes.onboarding, redirect: (_, __) => Routes.setup),
@@ -103,6 +126,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.haLink,
         redirect: (_, state) => ref.read(haLinksProvider).route(state.uri),
+      ),
+      GoRoute(
+        path: '/home/:id/ziggate',
+        builder: (_, state) =>
+            ZigGateScreen(connectionId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/pair-phone',

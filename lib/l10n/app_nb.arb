@@ -1924,6 +1924,7 @@
   "zigGateLeave": "Forlat",
   "zigGatePinUnknown": "Portens PIN kan ikke sjekkes ennå. Prøv igjen hjemme.",
   "zigGateUpdateToLeave": "Oppdater ZigDash for å forlate visningen",
+  "zigGateViewSetting": "ZigGate-visning",
   "gateSetupStep": "Trinn {step} av {total}",
   "gateSetupBack": "Tilbake",
   "gateSetupNext": "Neste",

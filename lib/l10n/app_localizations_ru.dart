@@ -6424,6 +6424,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Обновите ZigDash, чтобы выйти из этого режима';
 
   @override
+  String get zigGateViewSetting => 'Режим ZigGate';
+
+  @override
   String gateSetupStep(int step, int total) {
     return 'Шаг $step из $total';
   }

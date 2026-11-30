@@ -1924,6 +1924,7 @@
   "zigGateLeave": "Salir",
   "zigGatePinUnknown": "Aún no se puede comprobar el PIN de la puerta. Inténtalo de nuevo en casa.",
   "zigGateUpdateToLeave": "Actualiza ZigDash para salir de esta vista",
+  "zigGateViewSetting": "Vista ZigGate",
   "gateSetupStep": "Paso {step} de {total}",
   "gateSetupBack": "Atrás",
   "gateSetupNext": "Siguiente",

@@ -1924,6 +1924,7 @@
   "zigGateLeave": "Verlassen",
   "zigGatePinUnknown": "Die Tor-PIN kann noch nicht geprüft werden. Zu Hause erneut versuchen.",
   "zigGateUpdateToLeave": "ZigDash aktualisieren, um die Ansicht zu verlassen",
+  "zigGateViewSetting": "ZigGate-Ansicht",
   "gateSetupStep": "Schritt {step} von {total}",
   "gateSetupBack": "Zurück",
   "gateSetupNext": "Weiter",

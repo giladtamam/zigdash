@@ -2233,6 +2233,8 @@
   "zigGateLeave": "Leave",
   "zigGatePinUnknown": "Can't check the gate PIN yet. Try again at home.",
   "zigGateUpdateToLeave": "Update ZigDash to leave this view",
+  "zigGateViewSetting": "ZigGate view",
+  "@zigGateViewSetting": {"description": "Home settings switch and Share this home chip: this phone shows only the Home's gates (the ZigGate view)."},
   "@gatePinDots": {
     "description": "Screen-reader label of the gate PIN dots.",
     "placeholders": {

@@ -1924,6 +1924,7 @@
   "zigGateLeave": "Verlaten",
   "zigGatePinUnknown": "De poortpincode kan nog niet worden gecontroleerd. Probeer het thuis opnieuw.",
   "zigGateUpdateToLeave": "Werk ZigDash bij om deze weergave te verlaten",
+  "zigGateViewSetting": "ZigGate-weergave",
   "gateSetupStep": "Stap {step} van {total}",
   "gateSetupBack": "Terug",
   "gateSetupNext": "Volgende",

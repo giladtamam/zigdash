@@ -1840,6 +1840,7 @@
   "zigGateLeave": "Esci",
   "zigGatePinUnknown": "Non è ancora possibile verificare il PIN del cancello. Riprova a casa.",
   "zigGateUpdateToLeave": "Aggiorna ZigDash per uscire da questa vista",
+  "zigGateViewSetting": "Vista ZigGate",
   "gateSetupStep": "Passo {step} di {total}",
   "gateSetupBack": "Indietro",
   "gateSetupNext": "Avanti",

@@ -31,10 +31,12 @@ GateTileView _v(
   bool fresh = true,
   GatePressResult last = GatePressResult.none,
   bool openUnconfirmed = false,
+  bool atHomeOnly = false,
 }) => gateTileView(
   e,
   engine: engine,
   missingOnHub: missing,
+  atHomeOnly: atHomeOnly,
   sensorValue: value,
   sensorFresh: fresh,
   last: last,
@@ -219,6 +221,47 @@ void main() {
       expect(
         _v(g, value: true, engine: GateEngine.cantReach),
         const GateTileView(GateChip.cantReach, GateAction.none),
+      );
+    });
+
+    test('out of reach on a phone that reaches the home only there: '
+        'At home only, nothing to press', () {
+      expect(
+        _v(g, value: true, engine: GateEngine.cantReach, atHomeOnly: true),
+        const GateTileView(GateChip.atHomeOnly, GateAction.none),
+      );
+      // Only for out of reach: a press that didn't arrive stays itself.
+      expect(
+        _v(
+          g,
+          value: true,
+          atHomeOnly: true,
+          last: GatePressResult.unreachable,
+        ).chip,
+        GateChip.cantReach,
+      );
+      expect(
+        _v(g, value: true, engine: GateEngine.checking, atHomeOnly: true),
+        const GateTileView(GateChip.checking, GateAction.none),
+      );
+    });
+
+    test('At home only: no remote login or address, not connected, away', () {
+      expect(
+        gateAtHomeOnly(reachesFromAway: false, connected: false, atHome: false),
+        isTrue,
+      );
+      expect(
+        gateAtHomeOnly(reachesFromAway: true, connected: false, atHome: false),
+        isFalse,
+      );
+      expect(
+        gateAtHomeOnly(reachesFromAway: false, connected: true, atHome: false),
+        isFalse,
+      );
+      expect(
+        gateAtHomeOnly(reachesFromAway: false, connected: false, atHome: true),
+        isFalse,
       );
     });
 

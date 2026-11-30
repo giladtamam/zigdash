@@ -1924,6 +1924,7 @@
   "zigGateLeave": "Lämna",
   "zigGatePinUnknown": "Grindens PIN kan inte kontrolleras ännu. Försök igen hemma.",
   "zigGateUpdateToLeave": "Uppdatera ZigDash för att lämna vyn",
+  "zigGateViewSetting": "ZigGate-vy",
   "gateSetupStep": "Steg {step} av {total}",
   "gateSetupBack": "Tillbaka",
   "gateSetupNext": "Nästa",

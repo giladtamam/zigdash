@@ -20,6 +20,7 @@ import '../../../data/repositories/connection_repo.dart';
 import '../../../data/repositories/dashboard_repo.dart';
 import '../home_rename.dart';
 import '../../devices/devices_providers.dart';
+import '../../gates/ziggate_screen.dart' show ZigGateViewSettingRow;
 import '../../hub_backup/hub_backup_providers.dart';
 
 /// One home's page in Settings (devices-tablet-1.13.md §6): its name, its
@@ -96,6 +97,8 @@ class HomeSettingsScreen extends ConsumerWidget {
                 ),
               // 3.7.0: ZigDash Chat, Play build with Pro only.
               ChatSettingsRow(connectionId: home.id),
+              // gate-press.md §3.4b: this phone shows only the gates.
+              ZigGateViewSettingRow(connectionId: home.id),
               ListTile(
                 leading: const Icon(Icons.bolt_outlined),
                 title: Text(l10n.automationsTitle),

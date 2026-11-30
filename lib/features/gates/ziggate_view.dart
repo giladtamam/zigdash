@@ -176,11 +176,18 @@ class _BigGate extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
       ),
-      GateAction.turnOnEngine => OutlinedButton(
-        onPressed: onTurnOnEngine,
-        style: OutlinedButton.styleFrom(fixedSize: size, shape: circle),
-        child: Text(l10n.gateActionTurnOnEngine, textAlign: TextAlign.center),
-      ),
+      // Only where the Engine's setup can be reached; the chip says why.
+      GateAction.turnOnEngine =>
+        onTurnOnEngine == null
+            ? null
+            : OutlinedButton(
+                onPressed: onTurnOnEngine,
+                style: OutlinedButton.styleFrom(fixedSize: size, shape: circle),
+                child: Text(
+                  l10n.gateActionTurnOnEngine,
+                  textAlign: TextAlign.center,
+                ),
+              ),
       GateAction.none => null,
     };
     return Column(

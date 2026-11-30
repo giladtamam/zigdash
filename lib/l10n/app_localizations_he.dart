@@ -6337,6 +6337,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get zigGateUpdateToLeave => 'עדכנו את ZigDash כדי לצאת מהתצוגה';
 
   @override
+  String get zigGateViewSetting => 'תצוגת ZigGate';
+
+  @override
   String gateSetupStep(int step, int total) {
     return 'שלב $step מתוך $total';
   }

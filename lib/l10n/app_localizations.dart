@@ -11142,6 +11142,12 @@ abstract class AppLocalizations {
   /// **'Update ZigDash to leave this view'**
   String get zigGateUpdateToLeave;
 
+  /// Home settings switch and Share this home chip: this phone shows only the Home's gates (the ZigGate view).
+  ///
+  /// In en, this message translates to:
+  /// **'ZigGate view'**
+  String get zigGateViewSetting;
+
   /// No description provided for @gateSetupStep.
   ///
   /// In en, this message translates to:

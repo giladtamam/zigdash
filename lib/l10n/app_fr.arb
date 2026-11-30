@@ -1850,6 +1850,7 @@
   "zigGateLeave": "Quitter",
   "zigGatePinUnknown": "Impossible de vérifier le code du portail pour l'instant. Réessayez à la maison.",
   "zigGateUpdateToLeave": "Mettez à jour ZigDash pour quitter cette vue",
+  "zigGateViewSetting": "Vue ZigGate",
   "gateSetupStep": "Étape {step} sur {total}",
   "gateSetupBack": "Retour",
   "gateSetupNext": "Suivant",

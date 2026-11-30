@@ -15,6 +15,7 @@ import '../core/router/app_router.dart';
 import '../core/router/routes.dart';
 import '../data/database/daos/shortcut_dao.dart';
 import '../data/database/database.dart';
+import '../features/gates/ziggate_setting.dart';
 import '../features/onboarding/setup/ha_handover.dart';
 import '../features/onboarding/setup/ha_link.dart' show haLinksProvider;
 import '../features/settings/providers/settings_controller.dart'
@@ -137,6 +138,11 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     });
   }
 
+  /// Opens [location] over the current screen (zigGateOpen).
+  void _open(String location) => zigGateOpen(
+      ref.read(routerProvider), location,
+      on: ref.read(zigGateViewProvider).on);
+
   Future<void> _openFromAlert((String, String?, String) tap) async {
     final (id, ieee, name) = tap;
     if (ieee == null) return;
@@ -146,17 +152,19 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
         homes.where((c) => c.name == name).firstOrNull ??
         (homes.length == 1 ? homes.single : null);
     if (home == null || !mounted) return;
-    ref.read(routerProvider).push(Routes.homeDevice(home.id, ieee));
+    _open(Routes.homeDevice(home.id, ieee));
   }
 
   void _handle(Object? args) {
     if (args is! Map) return;
     if (args['action'] == 'assignTile') {
       final slot = args['slot'] as int? ?? 1;
-      ref.read(routerProvider).push(Routes.shortcutTile(slot));
+      _open(Routes.shortcutTile(slot));
     } else if (args['action'] == 'shareText') {
       // Another app shared text to ZigDash (ha-share-paste.md): a Home
-      // Assistant address, handed over instead of typed.
+      // Assistant address, handed over instead of typed. Not into the
+      // ZigGate view.
+      if (ref.read(zigGateViewProvider).on) return;
       openSharedHaText(
         ref.read(routerProvider),
         ref.read(analyticsProvider),
@@ -167,7 +175,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
       final home = args['connectionId'] as String?;
       final ieee = args['ieee'] as String?;
       if (home != null && ieee != null) {
-        ref.read(routerProvider).push(Routes.homeDevice(home, ieee));
+        _open(Routes.homeDevice(home, ieee));
       }
     }
   }

@@ -6420,6 +6420,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get zigGateUpdateToLeave => 'Uppdatera ZigDash för att lämna vyn';
 
   @override
+  String get zigGateViewSetting => 'ZigGate-vy';
+
+  @override
   String gateSetupStep(int step, int total) {
     return 'Steg $step av $total';
   }

@@ -1919,6 +1919,7 @@
   "zigGateLeave": "Wyjdź",
   "zigGatePinUnknown": "Nie można jeszcze sprawdzić PIN-u bramy. Spróbuj ponownie w domu.",
   "zigGateUpdateToLeave": "Zaktualizuj ZigDash, aby wyjść z tego widoku",
+  "zigGateViewSetting": "Widok ZigGate",
   "gateSetupStep": "Krok {step} z {total}",
   "gateSetupBack": "Wstecz",
   "gateSetupNext": "Dalej",

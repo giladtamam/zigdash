@@ -1919,6 +1919,7 @@
   "zigGateLeave": "Выйти",
   "zigGatePinUnknown": "Пока не удаётся проверить PIN ворот. Попробуйте снова дома.",
   "zigGateUpdateToLeave": "Обновите ZigDash, чтобы выйти из этого режима",
+  "zigGateViewSetting": "Режим ZigGate",
   "gateSetupStep": "Шаг {step} из {total}",
   "gateSetupBack": "Назад",
   "gateSetupNext": "Далее",

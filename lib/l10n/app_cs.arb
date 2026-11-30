@@ -1840,6 +1840,7 @@
   "zigGateLeave": "Opustit",
   "zigGatePinUnknown": "PIN brány zatím nelze ověřit. Zkuste to znovu doma.",
   "zigGateUpdateToLeave": "Aktualizujte ZigDash, abyste zobrazení opustili",
+  "zigGateViewSetting": "Zobrazení ZigGate",
   "gateSetupStep": "Krok {step} z {total}",
   "gateSetupBack": "Zpět",
   "gateSetupNext": "Další",

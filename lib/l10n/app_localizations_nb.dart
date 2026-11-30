@@ -6414,6 +6414,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get zigGateUpdateToLeave => 'Oppdater ZigDash for å forlate visningen';
 
   @override
+  String get zigGateViewSetting => 'ZigGate-visning';
+
+  @override
   String gateSetupStep(int step, int total) {
     return 'Trinn $step av $total';
   }

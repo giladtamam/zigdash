@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/l10n/l10n_ext.dart';
 import '../core/router/routes.dart';
 import '../data/repositories/connection_repo.dart';
+import '../features/gates/ziggate_lock.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
 import 'remote_pairing.dart';
 import 'remote_setup.dart';
@@ -21,11 +22,13 @@ class PairPhoneScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final login = RemotePairing.fromCode(code);
     // Only homes the relay can serve (3.4.4): a remote login given to a
-    // home carried by Home Assistant would never be used.
+    // home carried by Home Assistant would never be used. In the ZigGate
+    // view, only its Home (the family phone's way to remote).
+    final view = ref.watch(zigGateHomeProvider);
     final homes = ref
         .watch(connectionsStreamProvider)
         .valueOrNull
-        ?.where(remoteFits)
+        ?.where((h) => remoteFits(h) && (view == null || h.id == view))
         .toList();
     return Scaffold(
       appBar: AppBar(

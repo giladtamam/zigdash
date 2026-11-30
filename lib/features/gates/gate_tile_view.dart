@@ -28,6 +28,10 @@ enum GateChip {
 
   /// Waiting to hear the Engine live before anything is pressed (§4).
   checking,
+
+  /// Out of reach, and this phone can't reach the home from away (no
+  /// remote login, no remote address): nothing to press until it's back.
+  atHomeOnly,
 }
 
 /// The tile's one action.
@@ -133,10 +137,13 @@ class GateTileView {
 /// plain switch: a gate whose presses are off still draws as a gate, with
 /// nothing to press. A removed entry is never passed here (the caller draws
 /// a plain switch for it); an unreadable or newer one shows "Update ZigDash".
+/// [atHomeOnly]: this phone reaches the home only there ([gateAtHomeOnly]),
+/// so out of reach says "At home only".
 GateTileView gateTileView(
   GateEntry entry, {
   required GateEngine engine,
   bool missingOnHub = false,
+  bool atHomeOnly = false,
   Object? sensorValue,
   required bool sensorFresh,
   GatePressResult last = GatePressResult.none,
@@ -161,7 +168,10 @@ GateTileView gateTileView(
     case GateEngine.notResponding:
       return const GateTileView(GateChip.notResponding, GateAction.none);
     case GateEngine.cantReach:
-      return const GateTileView(GateChip.cantReach, GateAction.none);
+      return GateTileView(
+        atHomeOnly ? GateChip.atHomeOnly : GateChip.cantReach,
+        GateAction.none,
+      );
     case GateEngine.ready:
       break;
   }
@@ -232,3 +242,14 @@ GateTileView gateTileView(
   if (tapSafe) return const GateTileView(GateChip.closed, GateAction.tap);
   return hold(stateChip(), GateWarning.mayClose);
 }
+
+/// The ZigGate view's "At home only" (docs/design/gate-press.md §3.4b):
+/// this phone has no way to the home from away ([reachesFromAway]: a
+/// remote login, or the home's own remote address), isn't connected, and
+/// isn't at home. Away while disconnected looks the same as a hub that is
+/// off at home, so out of reach without a way in from away says this.
+bool gateAtHomeOnly({
+  required bool reachesFromAway,
+  required bool connected,
+  required bool atHome,
+}) => !reachesFromAway && !connected && !atHome;

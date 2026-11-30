@@ -6437,6 +6437,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'Werk ZigDash bij om deze weergave te verlaten';
 
   @override
+  String get zigGateViewSetting => 'ZigGate-weergave';
+
+  @override
   String gateSetupStep(int step, int total) {
     return 'Stap $step van $total';
   }
