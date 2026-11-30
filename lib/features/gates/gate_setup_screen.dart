@@ -296,7 +296,8 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       if (err == GateSetupError.pinExists || err == GateSetupError.wrongPin) {
         _pinExists = true;
       }
-      // Sent without a PIN: the Home has one this phone didn't know of.
+      // Sent without a PIN: the Home has one this phone didn't know of (an
+      // Engine before pin_exists on /mark said wrong_pin).
       _pinMessage = _errorText(
         err == GateSetupError.wrongPin && _pin == null
             ? GateSetupError.pinExists

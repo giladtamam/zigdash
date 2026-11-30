@@ -588,8 +588,9 @@ void main() {
   testWidgets('the hub has a PIN this phone missed: the mark asks for it', (
     tester,
   ) async {
-    // Its hash not heard yet: the mark goes without one and is refused.
-    final port = _FakePort()..markErrors.add(GateSetupError.wrongPin);
+    // Its hash not heard yet: the mark goes without one; the Engine says
+    // the Home has one (pin_exists).
+    final port = _FakePort()..markErrors.add(GateSetupError.pinExists);
     await _open(tester, port);
     expect(find.text('Step 1 of 3'), findsOneWidget);
     await _tap(tester, 'Wire is off: Test');

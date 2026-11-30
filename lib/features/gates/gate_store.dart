@@ -30,6 +30,12 @@ String gatePhoneId(SharedPreferences prefs) {
 /// The cached [HomeGates] of one Home (HomeGates.encode).
 String homeGatesKey(String connectionId) => 'gates.$connectionId';
 
+final _cacheWrites = StreamController<String>.broadcast();
+
+/// The connection id of each Home whose cached gates this isolate just
+/// wrote, so screens that read the cache follow it.
+Stream<String> get homeGatesCacheWrites => _cacheWrites.stream;
+
 /// The cached gates, re-read: the app and the headless engine both write.
 Future<HomeGates> readHomeGates(
   SharedPreferences prefs,
@@ -122,6 +128,7 @@ class HomeGatesFollower {
     Duration quiet = const Duration(milliseconds: 300),
     Duration cap = const Duration(seconds: 3),
   }) : _prefs = prefs,
+       _connectionId = connectionId,
        _key = homeGatesKey(connectionId),
        _forgottenKey = forgottenGatesKey(connectionId),
        _gates = initial,
@@ -140,6 +147,7 @@ class HomeGatesFollower {
   }
 
   final SharedPreferences _prefs;
+  final String _connectionId;
   final String _key;
   final String _forgottenKey;
   Duration _quiet;
@@ -309,6 +317,7 @@ class HomeGatesFollower {
       dropped = true;
     }
     await _prefs.setString(_key, _gates.encode());
+    _cacheWrites.add(_connectionId);
     if (dropped) _emit();
   }
 

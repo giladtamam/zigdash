@@ -64,15 +64,33 @@ HomeGatesView homeGatesNow(
       );
 }
 
+/// This phone's cached gates of a Home, again after each write of them.
+final homeGatesCachedProvider = StreamProvider.autoDispose
+    .family<HomeGates, String>((ref, connectionId) async* {
+      final prefs = ref.watch(sharedPreferencesProvider);
+      HomeGates read() =>
+          HomeGates.decode(prefs.getString(homeGatesKey(connectionId)));
+      yield read();
+      await for (final _ in homeGatesCacheWrites.where(
+        (id) => id == connectionId,
+      )) {
+        yield read();
+      }
+    });
+
 /// A Home's gates for a screen that only shows something when it has one
-/// (Settings, Share this home), without connecting a Home for it: the
-/// live list when this session already follows the Home (its dashboard
-/// opened it) or this phone's cache has a gate, else the cache. Watched,
-/// so a gate heard while the screen is open shows at once.
+/// (Settings, Share this home), without connecting a Home for it: this
+/// phone's cache, followed as it is written; once it has a gate, or this
+/// session already follows the Home (its dashboard opened it), the live
+/// list.
 HomeGates homeGatesIfAny(WidgetRef ref, String connectionId) {
-  final cached = HomeGates.decode(
-    ref.watch(sharedPreferencesProvider).getString(homeGatesKey(connectionId)),
-  );
+  final cached =
+      ref.watch(homeGatesCachedProvider(connectionId)).valueOrNull ??
+      HomeGates.decode(
+        ref
+            .watch(sharedPreferencesProvider)
+            .getString(homeGatesKey(connectionId)),
+      );
   if (cached.gates.isEmpty && !ref.exists(homeGatesProvider(connectionId))) {
     return cached;
   }

@@ -26,6 +26,7 @@ import 'package:zigdash/features/gates/ziggate_view.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/share_home/share_home_screen.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/pair_phone_screen.dart';
 import 'package:zigdash/remote/remote_home.dart';
@@ -580,6 +581,72 @@ void main() {
       live.add(HomeGatesView(_gates(), const {}));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('home-ziggate-view')), findsOneWidget);
+    });
+
+    testWidgets('Settings first, the dashboard\'s live list after: the row '
+        'appears', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final live = StreamController<HomeGatesView>.broadcast();
+      addTearDown(live.close);
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          homeGatesProvider.overrideWith((ref, _) => live.stream),
+          gatePinKnownProvider.overrideWith(
+            (ref, _) => Stream.value(const GatePinNone()),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: ZigGateViewSettingRow(connectionId: 'c1')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home-ziggate-view')), findsNothing);
+      expect(container.exists(homeGatesProvider('c1')), isFalse);
+
+      // The dashboard opens: the Home's gates are followed, and the hub's
+      // copy is written to this phone's cache.
+      final messages = StreamController<MqttRxMessage>();
+      final follower = HomeGatesFollower(
+        prefs: prefs,
+        connectionId: 'c1',
+        initial: HomeGates(),
+        messages: messages.stream,
+        quiet: const Duration(milliseconds: 10),
+      );
+      container.listen(homeGatesProvider('c1'), (_, __) {});
+      messages.add(
+        MqttRxMessage(
+          topic: GateTopics.gate(_ieee),
+          payload: jsonEncode({
+            'v': 1,
+            'rev': 1,
+            'name': 'Gate',
+            'input': 'step',
+          }),
+          receivedAt: DateTime(2026, 11, 30),
+          connectionGeneration: 1,
+          retained: true,
+        ),
+      );
+      live.add(HomeGatesView(_gates(), const {}));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+      expect(prefs.getString(homeGatesKey('c1')), isNotNull);
+      expect(find.byKey(const Key('home-ziggate-view')), findsOneWidget);
+      await tester.runAsync(() async {
+        await follower.dispose();
+        await messages.close();
+      });
     });
 
     testWidgets('turns on only once the gate PIN is heard', (tester) async {
