@@ -6629,4 +6629,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Poorten blijven buiten scènes';
+
+  @override
+  String get controlGateRefused => 'Poorten open je via hun poorttegel';
 }

@@ -6614,4 +6614,8 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Ворота не входят в сцены';
+
+  @override
+  String get controlGateRefused =>
+      'Ворота открываются только с их плитки ворот';
 }

@@ -6603,4 +6603,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Porter er utelatt fra scener';
+
+  @override
+  String get controlGateRefused => 'Porter åpnes fra porteflisen sin';
 }

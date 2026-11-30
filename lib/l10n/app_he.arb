@@ -2051,5 +2051,6 @@
   "gateSetupStartAgain": "התחלה מחדש",
   "gateSetupStillOpen": "עדיין שמור ככניסת פתיחה: נסו שוב",
   "shortcutGateOpenApp": "פתחו את ZigDash כדי ללחוץ",
-  "scenesGatesSkipped": "שערים לא נכללים בסצנות"
+  "scenesGatesSkipped": "שערים לא נכללים בסצנות",
+  "controlGateRefused": "שערים נפתחים רק מאריח השער"
 }

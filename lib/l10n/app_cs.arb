@@ -1897,5 +1897,6 @@
   "gateSetupStartAgain": "Začít znovu",
   "gateSetupStillOpen": "Stále uloženo jako vstup OTEVŘÍT: zkuste znovu",
   "shortcutGateOpenApp": "Otevřete ZigDash a stiskněte",
-  "scenesGatesSkipped": "Brány se do scén nezahrnují"
+  "scenesGatesSkipped": "Brány se do scén nezahrnují",
+  "controlGateRefused": "Brány se otevírají z jejich dlaždice brány"
 }

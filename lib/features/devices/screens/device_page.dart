@@ -25,6 +25,7 @@ import '../../panels/widgets/device_tile_panel.dart'
     show deviceClassIcon, formatReading, ltr;
 import '../../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import '../device_health.dart';
+import '../../gates/gates_providers.dart';
 import '../../../alerts/alert_editor_screen.dart' show alertKindFor;
 import '../device_profile.dart';
 import '../device_registry.dart';
@@ -294,7 +295,14 @@ class _DeviceBody extends ConsumerWidget {
     final profile = classifyExposes(device.rawExposes);
     final state = DeviceState(profile, health.state ?? const {});
     final on = profile.switches.any((f) => state.isOn(f) == true);
-    final controls = !health.unsupported && DeviceControls.hasControls(profile);
+    // A gate's switches would only be refused (gate-press.md §3.3).
+    final gate = ref
+        .watch(homeGatesProvider(connectionId))
+        .valueOrNull
+        ?.gateOf(device.ieeeAddress);
+    final controls = !health.unsupported &&
+        gate == null &&
+        DeviceControls.hasControls(profile);
     final readings = _readings(profile);
 
     return ListView(

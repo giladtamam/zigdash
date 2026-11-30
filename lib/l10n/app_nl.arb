@@ -1981,5 +1981,6 @@
   "gateSetupStartAgain": "Opnieuw beginnen",
   "gateSetupStillOpen": "Nog opgeslagen als OPEN-ingang: probeer opnieuw",
   "shortcutGateOpenApp": "Open ZigDash om te drukken",
-  "scenesGatesSkipped": "Poorten blijven buiten scènes"
+  "scenesGatesSkipped": "Poorten blijven buiten scènes",
+  "controlGateRefused": "Poorten open je via hun poorttegel"
 }

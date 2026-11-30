@@ -11489,6 +11489,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gates are left out of scenes'**
   String get scenesGatesSkipped;
+
+  /// Snackbar when a tap in the app would switch a relay marked as a gate: gates are pressed only from their gate tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Gates open from their gate tile'**
+  String get controlGateRefused;
 }
 
 class _AppLocalizationsDelegate

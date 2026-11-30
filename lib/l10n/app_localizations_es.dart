@@ -6636,4 +6636,8 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Las puertas quedan fuera de las escenas';
+
+  @override
+  String get controlGateRefused =>
+      'Las puertas se abren desde su tarjeta de puerta';
 }

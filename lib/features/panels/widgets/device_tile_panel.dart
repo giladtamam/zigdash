@@ -15,6 +15,8 @@ import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../devices/device_profile.dart';
 import '../../devices/device_state_refresher.dart';
 import '../../devices/device_state.dart';
+import '../../gates/gate_device_tile.dart';
+import '../../gates/gates_providers.dart';
 import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
 import 'control_action.dart';
@@ -35,7 +37,8 @@ Map<String, Object?> decodeDeviceState(Object? payload) {
   }
 }
 
-/// Publishes a `/set` command for a device tile.
+/// Publishes a `/set` command for a device tile (refused for a gate:
+/// runControlAction).
 Future<void> sendDeviceCommand(
   BuildContext context,
   WidgetRef ref,
@@ -47,6 +50,7 @@ Future<void> sendDeviceCommand(
       context,
       ref,
       connectionId,
+      publishTopic,
       (mgr) => mgr.publish(publishTopic, json.encode(command), ''),
     );
 
@@ -105,6 +109,19 @@ class DeviceTilePanel extends ConsumerWidget {
           panel: panel,
           config: config,
         );
+
+    // A gate is never a plain switch (gate-press.md §3.4).
+    final gates = ref.watch(homeGatesProvider(connectionId)).valueOrNull;
+    final gate = gates?.gateOf(panel.deviceIeee);
+    if (gate != null) {
+      return GateDeviceTile(
+        connectionId: connectionId,
+        name: panel.name,
+        entry: gate,
+        missingOnHub: gates!.missingOnHub.contains(gate.ieee),
+        onOpenDetails: openSheet,
+      );
+    }
 
     Future<void> toggle(DeviceFeature f) => sendDeviceCommand(
         context, ref, connectionId, publishTopic,

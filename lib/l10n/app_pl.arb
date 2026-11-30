@@ -1976,5 +1976,6 @@
   "gateSetupStartAgain": "Zacznij od nowa",
   "gateSetupStillOpen": "Nadal zapisane jako wejście OTWÓRZ: spróbuj ponownie",
   "shortcutGateOpenApp": "Otwórz ZigDash, aby nacisnąć",
-  "scenesGatesSkipped": "Bramy są pomijane w scenach"
+  "scenesGatesSkipped": "Bramy są pomijane w scenach",
+  "controlGateRefused": "Bramy otwiera się z ich kafelka bramy"
 }

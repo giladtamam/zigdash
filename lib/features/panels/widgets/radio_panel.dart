@@ -24,7 +24,7 @@ class RadioPanel extends ConsumerWidget {
   final OptionsConfig config;
 
   Future<void> _publish(BuildContext context, WidgetRef ref, SelectOption opt) async {
-    await runControlAction(context, ref, connectionId, (mgr) => mgr.publish(
+    await runControlAction(context, ref, connectionId, publishTopic, (mgr) => mgr.publish(
       publishTopic,
       opt.payload,
       '',

@@ -6628,4 +6628,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Os portões ficam fora das cenas';
+
+  @override
+  String get controlGateRefused => 'Os portões abrem pelo seu bloco de portão';
 }

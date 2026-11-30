@@ -7,6 +7,7 @@ import '../../../core/router/routes.dart';
 import '../../../data/database/database.dart';
 import '../../devices/device_profile.dart';
 import '../../devices/device_state.dart';
+import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
 import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
@@ -82,6 +83,12 @@ class DeviceSheet extends ConsumerWidget {
         .valueOrNull;
     final state = DeviceState(profile, decodeDeviceState(payload));
     final ieee = panel.deviceIeee;
+    // A gate is pressed from its tile: its switches here would only be
+    // refused (gate-press.md §3.3).
+    final gate = ref
+        .watch(homeGatesProvider(connectionId))
+        .valueOrNull
+        ?.gateOf(ieee);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -114,12 +121,13 @@ class DeviceSheet extends ConsumerWidget {
                 },
               ),
             ),
-          DeviceControls(
-            connectionId: connectionId,
-            publishTopic: publishTopic,
-            profile: profile,
-            state: state,
-          ),
+          if (gate == null)
+            DeviceControls(
+              connectionId: connectionId,
+              publishTopic: publishTopic,
+              profile: profile,
+              state: state,
+            ),
           // 2.7: the history of what the tile shows (kiosk guests too).
           if (ieee != null)
             for (final f in historyShownOnDeviceTile(profile))

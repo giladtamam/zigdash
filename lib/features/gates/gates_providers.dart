@@ -19,3 +19,13 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
   ref.onDispose(guard.dispose);
   return guard;
 });
+
+/// A Home's gates as the dashboard draws them (HomeGateGuard.watch): the
+/// cached list at once, then every hub copy as it arrives.
+final homeGatesProvider = StreamProvider.family<HomeGatesView, String>((
+  ref,
+  connectionId,
+) async* {
+  final guard = await ref.watch(homeGateGuardProvider(connectionId).future);
+  yield* guard.watch();
+});

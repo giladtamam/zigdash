@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/alerts/alerts_service.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
@@ -349,6 +352,10 @@ final _dashboard = Dashboard(
 );
 
 List<Override> _overrides() => [
+  // No gates in these Homes.
+  homeGateGuardProvider.overrideWith(
+    (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+  ),
   sectionsForDashboardProvider.overrideWith(
     (ref, _) => Stream.value(_sections),
   ),

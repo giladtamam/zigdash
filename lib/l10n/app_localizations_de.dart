@@ -6654,4 +6654,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Tore sind von Szenen ausgenommen';
+
+  @override
+  String get controlGateRefused => 'Tore öffnest du über ihre Tor-Kachel';
 }

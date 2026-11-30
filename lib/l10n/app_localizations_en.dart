@@ -6600,4 +6600,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Gates are left out of scenes';
+
+  @override
+  String get controlGateRefused => 'Gates open from their gate tile';
 }

@@ -92,6 +92,13 @@ class HomeGateGuard {
   // moment waits for the same SUBACK, never only for the follower's first
   // quiet time.
   Future<void>? _listWait;
+  // That wait has ended for [_generation] (SUBACK or cap, then the quiet).
+  var _listKnown = false;
+  // The Home's retained device and group lists, followed from the first
+  // check that needs them (a gate Home's taps and scenes) until [dispose].
+  final _lists = <String, _RetainedList>{};
+  // Wakes [watch] when the list wait ends ([missingOnHub] may change).
+  final _listEnded = StreamController<void>.broadcast();
 
   /// The Home's gates once this connection's list is known
   /// (docs/design/gate-press.md §3.1): the broker sends the retained gate
@@ -139,6 +146,7 @@ class HomeGateGuard {
   Future<void> _waitForList(int gen) async {
     final follower = _follower!;
     final mgr = _mgr!;
+    _listKnown = false;
     try {
       await mgr.subscribedOn(GateTopics.gatesFilter).timeout(_cap);
       _acked = mgr.connectionGeneration == gen;
@@ -151,6 +159,55 @@ class HomeGateGuard {
       ..quiet = _quietFor(mgr, _lanQuiet)
       ..subscribed();
     await follower.settled;
+    if (_generation == gen) _listKnown = true;
+    if (!_listEnded.isClosed) _listEnded.add(null);
+  }
+
+  /// Gates this phone has that the hub didn't send in this connection's
+  /// list ("Gate settings missing on the hub", §3.1). Empty until that list
+  /// is known (SUBACK, then a full quiet time, on a direct connection that
+  /// is still the same one), so a slow burst never reads as missing.
+  Set<String> get missingOnHub {
+    final follower = _follower;
+    final mgr = _mgr;
+    if (follower == null ||
+        mgr == null ||
+        !_acked ||
+        !_listKnown ||
+        !mgr.isConnected ||
+        mgr.activeEndpoint == MqttEndpoint.relay ||
+        mgr.connectionGeneration != _generation) {
+      return const {};
+    }
+    return follower.missingOnHub;
+  }
+
+  /// The gates as the dashboard draws them: at once from what is known (the
+  /// cache, then each hub copy as it arrives), again on every change. A
+  /// listen starts this connection's list wait, so [missingOnHub] fills in
+  /// once it is known. Drawing never waits: what a tap may send is decided
+  /// by [targetsGate] and [verdict], which do.
+  Stream<HomeGatesView> watch() {
+    final follower = _follower;
+    if (follower == null) {
+      return Stream.value(HomeGatesView(_fixed!, const {}));
+    }
+    return Stream.multi((out) {
+      HomeGatesView view() => HomeGatesView(follower.gates, missingOnHub);
+      void changed(_) {
+        // A reconnect since: wait for the new connection's list too.
+        unawaited(gates());
+        out.add(view());
+      }
+
+      final subs = [
+        follower.changes.listen(changed),
+        _listEnded.stream.listen((_) => out.add(view())),
+      ];
+      out.onCancel = () => Future.wait([for (final s in subs) s.cancel()]);
+      out.add(view());
+      unawaited(gates());
+    });
   }
 
   /// What a surface may do with [command] on device [ieee] (null command: a
@@ -183,40 +240,51 @@ class HomeGateGuard {
     required String base,
     Duration listWait = const Duration(seconds: 3),
   }) async {
-    final gates = await this.gates();
-    if (gates.isEmpty) return actions;
-    final (devices, groups) = base.isEmpty || _mgr == null
-        ? (null, null)
-        : await (
-            _retained('$base/bridge/devices', listWait),
-            _retained('$base/bridge/groups', listWait),
-          ).wait;
-    final matcher = GateMatcher(
-      base: base,
-      gates: gates,
-      ieeeByName: devices == null ? null : _ieeeByName(devices),
-      groups: groups == null ? null : parseBridgeGroups(groups),
-    );
+    final matcher = await _matcher(base, listWait);
+    if (matcher == null) return actions;
     return [
       for (final a in actions)
         if (!matcher.targetsGate(a.setTopic)) a,
     ];
   }
 
-  /// A retained list's payload, or null when none arrives within [wait].
-  Future<String?> _retained(String topic, Duration wait) async {
-    try {
-      final m = await _mgr!
-          .subscribe(topic)
-          .firstWhere((m) => m.payload.isNotEmpty)
-          .timeout(wait);
-      return m.payload;
-    } catch (_) {
-      return null;
-    } finally {
-      _mgr!.unsubscribe(topic);
-    }
+  /// Whether publishing to [topic] could switch a gate: the in-app check
+  /// before any tile, sheet or own tile sends (§3.3). A gate is pressed
+  /// only through the hub, so every command to a gate's device is refused,
+  /// its other gangs and settings too. Matched as [sceneActions] matches.
+  Future<bool> targetsGate(
+    String topic, {
+    required String base,
+    Duration listWait = const Duration(seconds: 3),
+  }) async {
+    final matcher = await _matcher(base, listWait);
+    return matcher != null && matcher.targetsGate(topic);
   }
+
+  /// The matcher for this connection's gates, or null when the Home has
+  /// none (nothing to match, no lists read).
+  Future<GateMatcher?> _matcher(String base, Duration listWait) async {
+    final gates = await this.gates();
+    if (gates.isEmpty) return null;
+    final (devices, groups) = base.isEmpty || _mgr == null
+        ? (null, null)
+        : await (
+            _retained('$base/bridge/devices', listWait),
+            _retained('$base/bridge/groups', listWait),
+          ).wait;
+    return GateMatcher(
+      base: base,
+      gates: gates,
+      ieeeByName: devices == null ? null : _ieeeByName(devices),
+      groups: groups == null ? null : parseBridgeGroups(groups),
+    );
+  }
+
+  /// A retained list's latest payload, or null when none arrived within
+  /// [wait] of the first ask. Followed from then on, so later taps don't
+  /// fetch it again.
+  Future<String?> _retained(String topic, Duration wait) =>
+      _lists.putIfAbsent(topic, () => _RetainedList(_mgr!, topic)).read(wait);
 
   static Map<String, String>? _ieeeByName(String payload) {
     try {
@@ -230,9 +298,65 @@ class HomeGateGuard {
   }
 
   Future<void> dispose() async {
+    for (final l in _lists.values) {
+      await l.close();
+    }
+    _lists.clear();
+    await _listEnded.close();
     final follower = _follower;
     if (follower == null) return;
     await follower.dispose();
     _mgr?.unsubscribe(GateTopics.gatesFilter);
+  }
+}
+
+/// A Home's gates for drawing: [gates] is the guard's live list (read it
+/// during the build that this view triggered); [missingOnHub] as
+/// [HomeGateGuard.missingOnHub] was when it was made. A new object on every
+/// change, so a provider over [HomeGateGuard.watch] always notifies.
+class HomeGatesView {
+  HomeGatesView(this.gates, this.missingOnHub);
+
+  final HomeGates gates;
+  final Set<String> missingOnHub;
+
+  /// The gate entry of device [ieee], or null when it isn't a gate.
+  GateEntry? gateOf(String? ieee) {
+    if (ieee == null) return null;
+    final e = gates[ieee];
+    return e != null && e.isGate ? e : null;
+  }
+}
+
+/// A retained list followed for the guard's life: its latest non-empty
+/// payload, kept current as the hub republishes it.
+class _RetainedList {
+  _RetainedList(this._mgr, this._topic) {
+    _sub = _mgr.subscribe(_topic).listen((m) {
+      if (m.payload.isEmpty) return;
+      _latest = m.payload;
+      if (!_first.isCompleted) _first.complete();
+    }, onError: (Object _) {});
+  }
+
+  final MqttManager _mgr;
+  final String _topic;
+  late final StreamSubscription<MqttRxMessage> _sub;
+  final _first = Completer<void>();
+  String? _latest;
+
+  Future<String?> read(Duration wait) async {
+    if (_latest != null) return _latest;
+    try {
+      await _first.future.timeout(wait);
+    } on TimeoutException {
+      // Nothing yet: the caller treats the list as missing.
+    }
+    return _latest;
+  }
+
+  Future<void> close() async {
+    await _sub.cancel();
+    _mgr.unsubscribe(_topic);
   }
 }

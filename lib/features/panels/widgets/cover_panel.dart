@@ -57,6 +57,7 @@ class _CoverPanelState extends ConsumerState<CoverPanel> {
       context,
       ref,
       widget.connectionId,
+      widget.publishTopic,
       (mgr) => mgr.publish(
         widget.publishTopic,
         payload,
@@ -72,6 +73,7 @@ class _CoverPanelState extends ConsumerState<CoverPanel> {
       context,
       ref,
       widget.connectionId,
+      widget.publishTopic,
       (mgr) => mgr.publish(
         widget.publishTopic,
         widget.config.positionTemplate,

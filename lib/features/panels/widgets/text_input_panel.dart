@@ -36,7 +36,8 @@ class _TextInputPanelState extends ConsumerState<TextInputPanel> {
 
   Future<void> _send() async {
     final text = _controller.text;
-    await runControlAction(context, ref, widget.connectionId, (mgr) {
+    await runControlAction(
+        context, ref, widget.connectionId, widget.publishTopic, (mgr) {
       mgr.publish(
         widget.publishTopic,
         widget.config.template,

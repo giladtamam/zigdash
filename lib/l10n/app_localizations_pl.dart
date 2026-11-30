@@ -6623,4 +6623,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Bramy są pomijane w scenach';
+
+  @override
+  String get controlGateRefused => 'Bramy otwiera się z ich kafelka bramy';
 }

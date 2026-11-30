@@ -6520,4 +6520,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'שערים לא נכללים בסצנות';
+
+  @override
+  String get controlGateRefused => 'שערים נפתחים רק מאריח השער';
 }

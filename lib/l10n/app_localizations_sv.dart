@@ -6611,4 +6611,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Grindar ingår inte i scener';
+
+  @override
+  String get controlGateRefused => 'Grindar öppnas från sin grindruta';
 }

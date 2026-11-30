@@ -6608,4 +6608,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Brány se do scén nezahrnují';
+
+  @override
+  String get controlGateRefused => 'Brány se otevírají z jejich dlaždice brány';
 }

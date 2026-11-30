@@ -6635,4 +6635,8 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'I cancelli sono esclusi dalle scene';
+
+  @override
+  String get controlGateRefused =>
+      'I cancelli si aprono dal loro riquadro cancello';
 }

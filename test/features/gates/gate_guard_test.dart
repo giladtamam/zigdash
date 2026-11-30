@@ -58,8 +58,11 @@ class _Broker extends MqttManager {
   Future<void> subscribedOn(String pattern) =>
       ack?.future ?? Future<void>.value();
 
+  final subscribed = <String>[];
+
   @override
   Stream<MqttRxMessage> subscribe(String pattern) {
+    subscribed.add(pattern);
     if (pattern == GateTopics.gatesFilter) return gates.stream;
     final payload = retainedLists[pattern];
     if (payload == null) return const Stream.empty();
@@ -249,6 +252,93 @@ void main() {
       await guard.verdict(ieee: _gateIeee, command: null, toggleKey: 'state'),
       isNot(GateShortcutVerdict.plainSwitch),
     );
+  });
+
+  test('a tap check reads the lists once and follows them after', () async {
+    final broker = _Broker()
+      ..retainedLists['zigbee2mqtt/bridge/devices'] = jsonEncode([
+        {'friendly_name': 'Lamp', 'ieee_address': _lampIeee, 'type': 'Router'},
+        {'friendly_name': 'Gate', 'ieee_address': _gateIeee, 'type': 'Router'},
+      ])
+      ..retainedLists['zigbee2mqtt/bridge/groups'] = jsonEncode([]);
+    final guard = await _guard(prefs, broker);
+    scheduleMicrotask(() => broker.retained(_gateIeee, _gate));
+    expect(
+      await guard.targetsGate('zigbee2mqtt/Gate/set', base: 'zigbee2mqtt'),
+      isTrue,
+    );
+    expect(
+      await guard.targetsGate('zigbee2mqtt/Lamp/set', base: 'zigbee2mqtt'),
+      isFalse,
+    );
+    expect(
+      broker.subscribed.where((t) => t.endsWith('/bridge/devices')),
+      hasLength(1),
+    );
+    await guard.dispose();
+    expect(
+      broker.unsubscribed,
+      containsAll([
+        'zigbee2mqtt/bridge/devices',
+        'zigbee2mqtt/bridge/groups',
+        GateTopics.gatesFilter,
+      ]),
+    );
+  });
+
+  test('a Home with no gates checks no topic and reads no list', () async {
+    final broker = _Broker();
+    final guard = await _guard(prefs, broker);
+    expect(
+      await guard.targetsGate('zigbee2mqtt/Gate/set', base: 'zigbee2mqtt'),
+      isFalse,
+    );
+    expect(broker.subscribed, [GateTopics.gatesFilter]);
+  });
+
+  test('watch: the cache at once, then each hub copy', () async {
+    final broker = _Broker();
+    final guard = await _guard(prefs, broker);
+    final views = <HomeGatesView>[];
+    final sub = guard.watch().listen(views.add);
+    await Future<void>.delayed(Duration.zero);
+    expect(views, isNotEmpty);
+    expect(views.last.gateOf(_gateIeee), isNull);
+    broker.retained(_gateIeee, _gate);
+    await Future<void>.delayed(Duration.zero);
+    expect(views.last.gateOf(_gateIeee), isNotNull);
+    await sub.cancel();
+    await guard.dispose();
+  });
+
+  test('missing on the hub only once the SUBACK-timed list is known', () async {
+    await _cacheGate(prefs);
+    final broker = _Broker()..ack = Completer<void>();
+    final guard = await _guard(prefs, broker);
+    final views = <HomeGatesView>[];
+    final sub = guard.watch().listen(views.add);
+    // Well past the follower's own quiet time, but no SUBACK yet: a slow
+    // burst is never read as missing.
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(guard.missingOnHub, isEmpty);
+    expect(views.every((v) => v.missingOnHub.isEmpty), isTrue);
+    broker.ack!.complete();
+    await guard.gates();
+    await Future<void>.delayed(Duration.zero);
+    expect(guard.missingOnHub, {_gateIeee});
+    expect(views.last.missingOnHub, {_gateIeee});
+    await sub.cancel();
+    await guard.dispose();
+  });
+
+  test('missing on the hub: never over the relay', () async {
+    await _cacheGate(prefs);
+    final broker = _Broker()..endpoint = MqttEndpoint.relay;
+    final guard = await _guard(prefs, broker);
+    await guard.gates();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(guard.missingOnHub, isEmpty);
+    await guard.dispose();
   });
 
   test('dispose unsubscribes', () async {

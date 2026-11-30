@@ -6656,4 +6656,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scenesGatesSkipped => 'Les portails sont exclus des scènes';
+
+  @override
+  String get controlGateRefused =>
+      'Les portails s\'ouvrent depuis leur tuile portail';
 }
