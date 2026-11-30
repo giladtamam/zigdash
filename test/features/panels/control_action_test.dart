@@ -38,7 +38,7 @@ class _SlowClient extends mc.MqttClient {
 void main() {
   late _SlowClient client;
   late MqttManager mgr;
-  late int published;
+  late List<String> sent;
 
   Future<void> pumpTapButton(WidgetTester tester) async {
     client = _SlowClient();
@@ -54,7 +54,7 @@ void main() {
     );
     addTearDown(mgr.dispose);
     mgr.connect(); // as the provider does
-    published = 0;
+    sent = [];
     await tester.pumpWidget(
       ProviderScope(
         overrides: [mqttManagerProvider('c1').overrideWith((ref) async => mgr)],
@@ -63,17 +63,20 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Consumer(
             builder: (context, ref, _) {
+              // One context for every button, as a cover panel's Open,
+              // Stop and Close share their State's.
+              Widget button(String label) => ElevatedButton(
+                onPressed: () => runControlAction(
+                  context,
+                  ref,
+                  'c1',
+                  (_) => sent.add(label),
+                ),
+                child: Text(label),
+              );
               return Scaffold(
-                body: Center(
-                  child: ElevatedButton(
-                    onPressed: () => runControlAction(
-                      context,
-                      ref,
-                      'c1',
-                      (_) => published++,
-                    ),
-                    child: const Text('tap'),
-                  ),
+                body: Column(
+                  children: [button('tap'), button('Open'), button('Stop')],
                 ),
               );
             },
@@ -89,11 +92,11 @@ void main() {
     await pumpTapButton(tester);
     await tester.tap(find.text('tap'));
     await tester.pump(const Duration(seconds: 2));
-    expect(published, 0);
+    expect(sent, isEmpty);
     client.answer.complete();
     await tester.pump();
     await tester.pump();
-    expect(published, 1);
+    expect(sent, ['tap']);
     expect(find.text('Not connected — change not sent'), findsNothing);
   });
 
@@ -106,14 +109,14 @@ void main() {
     expect(find.text('Not connected — change not sent'), findsNothing);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
-    expect(published, 0);
+    expect(sent, isEmpty);
     expect(find.text('Not connected — change not sent'), findsOneWidget);
     client.answer.complete(); // connected after all: no timer left behind
     await tester.pump(const Duration(seconds: 10));
-    expect(published, 0, reason: 'a refused tap is not sent later');
+    expect(sent, isEmpty, reason: 'a refused tap is not sent later');
   });
 
-  testWidgets('a second tap while the first waits is dropped, not sent twice', (
+  testWidgets('the same command tapped twice while waiting is sent once', (
     tester,
   ) async {
     await pumpTapButton(tester);
@@ -124,9 +127,55 @@ void main() {
     client.answer.complete();
     await tester.pump();
     await tester.pump();
-    expect(published, 1);
+    expect(sent, ['tap'], reason: 'two TOGGLEs would cancel out');
     await tester.tap(find.text('tap'));
     await tester.pump();
-    expect(published, 2, reason: 'connected: the next tap goes through');
+    expect(sent, [
+      'tap',
+      'tap',
+    ], reason: 'connected: the next tap goes through');
+  });
+
+  testWidgets('Open then Stop while waiting: only Stop is sent', (
+    tester,
+  ) async {
+    await pumpTapButton(tester);
+    await tester.tap(find.text('Open'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Stop'));
+    await tester.pump(const Duration(seconds: 1));
+    client.answer.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(sent, ['Stop']);
+    expect(find.text('Not connected — change not sent'), findsNothing);
+  });
+
+  testWidgets('option A then B while waiting: only B is sent', (tester) async {
+    await pumpTapButton(tester);
+    await tester.tap(find.text('Stop'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Open'));
+    await tester.pump(const Duration(milliseconds: 300));
+    client.answer.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(sent, ['Open']);
+  });
+
+  testWidgets('a replaced tap says nothing; the latest gets the refusal', (
+    tester,
+  ) async {
+    await pumpTapButton(tester);
+    await tester.tap(find.text('Open'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Stop'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(sent, isEmpty);
+    expect(find.text('Not connected — change not sent'), findsOneWidget);
+    client.answer.complete();
+    await tester.pump(const Duration(seconds: 10));
+    expect(sent, isEmpty);
   });
 }
