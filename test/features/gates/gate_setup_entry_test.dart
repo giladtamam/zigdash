@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/engine/engine_providers.dart' show EngineView;
 import 'package:zigdash/engine/engine_status.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/gates/gate.dart';
@@ -134,5 +135,45 @@ void main() {
       isTrue,
     );
     expect(EngineReport.decode('{"engine":"3.8.0"}')!.supportsGates, isFalse);
+  });
+
+  group('engineSettled (the Engine as setup reads it)', () {
+    const report = EngineReport(
+      version: '3.9.0',
+      runningOn: 'hub',
+      rulesLoaded: 0,
+      rulesUnknown: [],
+      stoppedSelf: false,
+      at: null,
+      gates: 1,
+    );
+    test('the extension list before the report is not an answer yet', () {
+      expect(
+        engineSettled(const EngineView(phase: HubEnginePhase.paused)),
+        isFalse,
+      );
+      expect(
+        engineSettled(const EngineView(phase: HubEnginePhase.checking)),
+        isFalse,
+      );
+    });
+    test('a report, or a phase with no Engine, is', () {
+      expect(
+        engineSettled(
+          const EngineView(phase: HubEnginePhase.running, report: report),
+        ),
+        isTrue,
+      );
+      expect(
+        engineSettled(
+          const EngineView(phase: HubEnginePhase.paused, report: report),
+        ),
+        isTrue,
+      );
+      expect(
+        engineSettled(const EngineView(phase: HubEnginePhase.notInstalled)),
+        isTrue,
+      );
+    });
   });
 }

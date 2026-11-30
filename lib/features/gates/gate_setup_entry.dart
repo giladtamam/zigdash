@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../engine/engine_providers.dart' show engineViewProvider;
+import '../../engine/engine_providers.dart' show EngineView, engineViewProvider;
 import '../../engine/engine_status.dart' show HubEnginePhase;
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../devices/device_profile.dart';
@@ -143,8 +143,9 @@ Future<MqttGateSetupPort?> _openPort(
       engine: () => _value(
         container,
         engineViewProvider(connectionId),
-        (v) => v.phase != HubEnginePhase.checking,
+        engineSettled,
         const Duration(seconds: 6),
+        orLast: true,
       ),
       // This phone's cache: while it can't be read, every relay is a gate.
       knownGate: () async {
@@ -158,6 +159,15 @@ Future<MqttGateSetupPort?> _openPort(
     return null;
   }
 }
+
+/// Whether [v] is the Engine's settled phase for setup. The hub's extension
+/// list comes a moment before the Engine's own report, and in between the
+/// phase reads `paused`: a running Engine would look off. So `paused` with
+/// no report yet is not an answer (the wait ends on the report, or keeps
+/// the last view when the time runs out).
+bool engineSettled(EngineView v) =>
+    v.phase != HubEnginePhase.checking &&
+    !(v.phase == HubEnginePhase.paused && v.report == null);
 
 /// The setup's route: a loading screen until the port opens, then the
 /// setup. Disposes the port when the route goes.
@@ -220,19 +230,32 @@ class _GateSetupOpeningState extends State<_GateSetupOpening> {
 }
 
 /// [provider]'s first value that passes [ok], kept alive while waiting.
+/// With [orLast], the last value seen when the time runs out (if any).
 Future<T> _value<T>(
   ProviderContainer container,
   ProviderListenable<AsyncValue<T>> provider,
   bool Function(T) ok,
-  Duration wait,
-) {
+  Duration wait, {
+  bool orLast = false,
+}) {
   final done = Completer<T>();
+  T? last;
+  var seen = false;
   final sub = container.listen<AsyncValue<T>>(provider, (_, next) {
-    if (next case AsyncData(:final value) when ok(value)) {
-      if (!done.isCompleted) done.complete(value);
+    if (next case AsyncData(:final value)) {
+      last = value;
+      seen = true;
+      if (ok(value) && !done.isCompleted) done.complete(value);
     } else if (next case AsyncError(:final error)) {
       if (!done.isCompleted) done.completeError(error);
     }
   }, fireImmediately: true);
-  return done.future.timeout(wait).whenComplete(sub.close);
+  return done.future
+      .timeout(
+        wait,
+        onTimeout: () => orLast && seen
+            ? last as T
+            : throw TimeoutException('no value', wait),
+      )
+      .whenComplete(sub.close);
 }
