@@ -50,6 +50,8 @@ class LastKnownStore {
       // History's day records (2.7) are read fresh from the broker each
       // time; caching them would push device values out of this store.
       !m.topic.startsWith('zigdash/history/') &&
+      // Gate answers and hub time are for the moment they came (§3.3).
+      !m.topic.startsWith('zigdash/gate/') &&
       !m.topic.contains('/bridge/') &&
       !m.topic.endsWith('/bridge') &&
       !m.topic.endsWith('/set') &&

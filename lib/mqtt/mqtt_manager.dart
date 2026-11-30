@@ -9,7 +9,9 @@ import 'broker_config.dart';
 import 'client_factory.dart';
 import 'endpoint.dart';
 import 'connection_failure.dart';
+import 'hub_clock.dart';
 import 'mqtt_status.dart';
+import 'relay_link.dart';
 import 'topic_matcher.dart';
 
 class MqttRxMessage {
@@ -18,11 +20,17 @@ class MqttRxMessage {
     required this.payload,
     required this.receivedAt,
     required this.connectionGeneration,
+    this.retained = false,
   });
   final String topic;
   final String payload;
   final DateTime receivedAt;
   final int connectionGeneration;
+
+  /// The broker handed it over as kept (on a subscribe), not as it was
+  /// published: it says nothing about whether the sender is there now
+  /// (docs/design/gate-press.md §4).
+  final bool retained;
 }
 
 class _SubEntry {
@@ -68,7 +76,9 @@ class MqttManager {
     Now? now,
     Future<bool> Function(String host, int port)? homeProbe,
     Duration homeProbeEvery = const Duration(seconds: 60),
+    Duration Function()? elapsed,
   }) : _homeProbe = homeProbe,
+       _elapsed = elapsed,
        _homeProbeEvery = homeProbeEvery,
        _clientIdOverride = clientIdOverride,
        _clientId = clientIdOverride ?? _shortClientId(config.id),
@@ -142,6 +152,24 @@ class MqttManager {
   /// failures (3.8.5); the real one is [watchBadCert].
   final BadCertWatcher _watchCert;
   final Now _now;
+
+  /// The hub's clock for this connection (gate presses, the relay's seal
+  /// time), made on first use (docs/design/gate-press.md §3.3).
+  HubClock get hubClock =>
+      _hubClock ??= HubClock(this, now: _now, elapsed: _elapsed);
+  HubClock? _hubClock;
+  final Duration Function()? _elapsed;
+
+  /// The Home's gates ([ieees]) and this phone's gate id: with any gate,
+  /// the hub's clock is asked on every connection.
+  void setGates(Set<String> ieees, {required String from}) =>
+      hubClock.setGates(ieees.isNotEmpty, from: from);
+
+  /// The relay connection, while that is the one in use.
+  RelayLink? get relayLink => switch (_client) {
+    final RelayLink link => link,
+    _ => null,
+  };
 
   mc.MqttClient? _client;
   StreamSubscription<List<mc.MqttReceivedMessage<mc.MqttMessage>>>? _updatesSub;
@@ -501,6 +529,8 @@ class MqttManager {
   void reconnectNow() {
     if (_disposed || _userInitiatedDisconnect) return;
     unawaited(ensureConnected());
+    // Back in the foreground: the hub's clock may have moved (§3.3).
+    _hubClock?.reping();
   }
 
   /// Connects now for a command (a shortcut tap) or a return to the app,
@@ -582,6 +612,7 @@ class MqttManager {
   Future<void> dispose() async {
     _homeProbeTimer?.cancel();
     _disposed = true;
+    _hubClock?.dispose();
     _hungTimer?.cancel();
     _ackSub?.cancel();
     for (final w in _connectedWaiters) {
@@ -616,8 +647,11 @@ class MqttManager {
       pending.release!.cancel();
       pending.release = null;
     }
-    final entry = _subs.putIfAbsent(pattern, () {
-      final e = _SubEntry(pattern);
+    var entry = _subs[pattern];
+    if (entry == null) {
+      // In the map before the SUBSCRIBE: the relay acknowledges it at once,
+      // inside client.subscribe, and the SUBACK must find its entry.
+      final e = entry = _subs[pattern] = _SubEntry(pattern);
       final client = _client;
       if (client?.connectionStatus?.state == mc.MqttConnectionState.connected) {
         try {
@@ -633,8 +667,7 @@ class MqttManager {
       // devices are asked for state once per connection, stayed empty.
       final saved = _latest[pattern] ?? (_replayable(pattern) ? _lastKnown[pattern] : null);
       if (saved != null) e.subject.add(saved);
-      return e;
-    });
+    }
     entry.refs++;
     return entry.subject.stream;
   }
@@ -773,6 +806,8 @@ class MqttManager {
 
   mc.MqttClient _buildClient(String host, int timeoutMs) {
     final client = _clientFactory(config, _clientId, host: host);
+    // Through the relay every command is sealed in hub time once known.
+    if (client case final RelayLink link) link.sealTime = hubClock.sealTime;
     client.logging(on: false);
     // CONNECT says MQTT 3.1 (connectAsV31); every other packet follows
     // 3.1.1 rules, so topics may hold any language.
@@ -806,6 +841,7 @@ class MqttManager {
           payload: payload,
           receivedAt: _now(),
           connectionGeneration: connectionGeneration,
+          retained: pub.header?.retain ?? false,
         ),
       );
     }

@@ -50,9 +50,10 @@ class _FakeClient extends mc.MqttClient {
   /// What watchBadCert would call, set by the manager's watcher.
   void Function()? onBad;
 
-  void emit(String topic, String payload) {
+  void emit(String topic, String payload, {bool retain = false}) {
     final message = mc.MqttPublishMessage();
     message.payload.message.addAll(utf8.encode(payload));
+    if (retain) message.setRetain(state: true);
     _updates.add([mc.MqttReceivedMessage(topic, message)]);
   }
 
@@ -95,8 +96,14 @@ class _FakeClient extends mc.MqttClient {
   Stream<List<mc.MqttReceivedMessage<mc.MqttMessage>>>? get updates =>
       _updates.stream;
 
+  /// Acknowledges a SUBSCRIBE inside the call, as the relay client does.
+  bool ackAtOnce = false;
+
   @override
-  mc.Subscription? subscribe(String topic, mc.MqttQos qosLevel) => null;
+  mc.Subscription? subscribe(String topic, mc.MqttQos qosLevel) {
+    if (ackAtOnce) onSubscribed?.call(topic);
+    return null;
+  }
 
   final unsubscribed = <String>[];
 
@@ -645,6 +652,28 @@ void main() {
     });
   });
 
+  test('a retained message says so; a live one does not (gate-press §4)', () {
+    fakeAsync((async) {
+      late _FakeClient client;
+      final manager = MqttManager(
+        config: configWithRemote(),
+        password: '',
+        clientFactory: (config, clientId, {host}) =>
+            client = _FakeClient(host ?? config.host, _Behavior.succeed),
+      );
+      final received = <MqttRxMessage>[];
+      manager.subscribe('zigdash/automations/state').listen(received.add);
+      manager.connect();
+      async.flushMicrotasks();
+      client.emit('zigdash/automations/state', '{"gates":1}', retain: true);
+      client.emit('zigdash/automations/state', '{"gates":1}');
+      async.flushMicrotasks();
+      expect([for (final m in received) m.retained], [true, false]);
+      manager.dispose();
+      async.flushMicrotasks();
+    });
+  });
+
   test(
     'failed reconnect candidate does not increment connection generation',
     () {
@@ -1111,6 +1140,29 @@ void main() {
         async.flushMicrotasks();
         expect(acked, isFalse);
         made.last.onSubscribed!(pattern);
+        async.flushMicrotasks();
+        expect(acked, isTrue);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a SUBACK given inside the SUBSCRIBE (the relay) is recorded', () {
+      fakeAsync((async) {
+        final made = <_FakeClient>[];
+        final m = MqttManager(
+          config: local,
+          password: '',
+          clientFactory: sequence([_Behavior.succeed], made),
+        );
+        m.connect();
+        async.flushMicrotasks();
+        made.single.ackAtOnce = true;
+        // Subscribed while connected: the entry must exist when the
+        // acknowledgement comes back from client.subscribe.
+        m.subscribe('zigdash/gate/pong');
+        var acked = false;
+        m.subscribedOn('zigdash/gate/pong').then((_) => acked = true);
         async.flushMicrotasks();
         expect(acked, isTrue);
         m.dispose();
