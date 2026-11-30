@@ -626,7 +626,8 @@ Object.assign(ZigDashEngine.prototype, {
     for (const [id, e] of g.ids) if (now - e.at > GATE_ID_KEEP_MS) g.ids.delete(id);
     const reply = (to, body) => (sealed ? this.remoteSendLive(to, body) : this.publishFull(to, body, false));
     const seen = g.ids.get(r.id);
-    if (!sealed && now < g.quietUntil) {
+    // A clock set back would leave `quietUntil` far ahead: the window is never longer than its 2 s.
+    if (!sealed && now < g.quietUntil && g.quietUntil - now <= GATE_REQUEST_QUIET_MS) {
       if (!seen) g.ids.set(r.id, { at: now, topic: answerTopic, answer: null });
       return undefined;
     }
@@ -826,8 +827,13 @@ Object.assign(ZigDashEngine.prototype, {
     if (!entity) return answer('blocked');
     const now = Date.now();
     const at = r.at;
-    if (typeof at !== 'number' || !Number.isFinite(at) || now - at > GATE_LATE_MS || at - now > GATE_AHEAD_MS || at < g.startedAt) return answer('late');
-    if (now - (g.lastPress.get(ieee) || 0) < GATE_BUSY_MS) return answer('busy');
+    // Before this Engine started is late, unless the hub clock itself has
+    // since been set back (NTP correcting a fast clock): then `now` is
+    // before the start too, and only the age rules apply.
+    const beforeStart = at < g.startedAt && now >= g.startedAt;
+    if (typeof at !== 'number' || !Number.isFinite(at) || now - at > GATE_LATE_MS || at - now > GATE_AHEAD_MS || beforeStart) return answer('late');
+    const sinceLast = now - (g.lastPress.get(ieee) || 0);
+    if (sinceLast >= 0 && sinceLast < GATE_BUSY_MS) return answer('busy');
     if (r.expect !== 'any' && gate.input !== 'open') {
       const why = this.gatesSensorWhy(gate);
       if (why) return answer(why);
@@ -903,7 +909,7 @@ Object.assign(ZigDashEngine.prototype, {
     const r = gateParse(message);
     if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 64) return;
     const now = Date.now();
-    g.pings = g.pings.filter((p) => now - p.at < 1000);
+    g.pings = g.pings.filter((p) => now - p.at < 1000 && now >= p.at); // a clock set back clears the window
     if (g.pings.length >= GATE_PINGS_PER_SECOND) return;
     const from = typeof r.from === 'string' && r.from ? r.from.slice(0, 64) : null;
     if (from && g.pings.some((p) => p.from === from)) return;
@@ -1033,8 +1039,11 @@ Object.assign(ZigDashEngine.prototype, {
   /** The gate a rule or Chat command ({ieee} (a name or group id too) or {topic}) would switch, or null. */
   gatesCommandHit(c) {
     if (!c || typeof c !== 'object' || !gatesState(this).gates.size) return null;
-    if (typeof c.ieee === 'string' && c.ieee) {
-      const hit = this.gatesOf(c.ieee);
+    // send() takes any truthy `ieee` (command() → resolveEntity, which also
+    // resolves a number as a group id and an object as its device), so
+    // every truthy `ieee` is resolved here too, not only strings.
+    if (c.ieee) {
+      const hit = typeof c.ieee === 'string' ? this.gatesOf(c.ieee) : null;
       if (hit) return hit;
       const entity = this.gatesResolve(c.ieee);
       if (entity === gateResolveFailed) return this.gatesAny();

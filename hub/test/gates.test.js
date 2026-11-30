@@ -79,7 +79,8 @@ function fakeZ2m(t, { file, cache = {}, groups = [], retained = {} } = {}) {
   };
   const zigbee = {
     // Names, ieee addresses and group ids, as Zigbee2MQTT's resolveEntity.
-    resolveEntity: (k) => devices[k] || Object.values(devices).find((d) => d.name === k) ||
+    resolveEntity: (k) => (k && typeof k === 'object' ? devices[k.ieeeAddr] : undefined) ||
+      devices[k] || Object.values(devices).find((d) => d.name === k) ||
       (Array.isArray(groups) ? groups.find((g) => g.name === k || String(g.ID) === String(k)) : undefined),
     groupsIterator: () => groups,
   };
@@ -810,7 +811,8 @@ test('resolver: a rule or Chat command {ieee} given as a name, a group id or in 
   assert.equal(hit({ ieee: '0xgate' }), '0xgate');
   assert.equal(hit({ ieee: '0xGATE' }), '0xgate');
   assert.equal(hit({ ieee: 'Gate' }), '0xgate', 'a name');
-  assert.equal(hit({ ieee: 7 }), null, 'not a string: send() would not take it either');
+  assert.ok(hit({ ieee: 7 }), 'a group id: send() resolves it through resolveEntity');
+  assert.ok(hit({ ieee: { ieeeAddr: '0xgate' } }), 'an object: resolveEntity takes it as that device');
   assert.equal(hit({ ieee: '7' }), '0xgate', 'a group id');
   assert.equal(hit({ ieee: 'Outside' }), '0xgate', 'a group name');
   assert.equal(hit({ ieee: '0xlamp' }), null);
@@ -1292,4 +1294,31 @@ test('away: remoteCommandAllowed takes a press and the ping, never /mark, /pin o
   for (const topic of ['zigdash/gate/0xgate/mark', 'zigdash/gate/pin', 'zigdash/gate/0xgate/result', 'zigdash/gate/pong', 'zigdash/gates/0xgate', 'zigdash/gate/+/press']) {
     assert.equal(H.remoteCommandAllowed('zigbee2mqtt', topic), false, topic);
   }
+});
+
+// ---------- review (C6b 8/10) ----------
+
+test('guards: a rule naming the gate by a group id number or a device object is refused and never sent', async (t) => {
+  const groups = [group('Outside', 7, [member('0xgate')])];
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate') }, { groups });
+  for (const [id, ieee] of [['r1', 7], ['r2', { ieeeAddr: '0xgate' }]]) {
+    z.mqttIn(`zigdash/automations/rules/${id}`, JSON.stringify({ v: 1, enabled: true, conditions: [], trigger: { type: 'time', at: '07:00' }, action: { type: 'device', commands: [{ ieee, payload: { state: 'ON' } }] } }));
+    assert.equal(z.engine.unknown[id], 'gate', id);
+    assert.ok(!z.engine.rules.has(id), id);
+    assert.equal(z.engine.send({ ieee, payload: { state: 'ON' } }), false, `${id}: send() refuses too`);
+  }
+  assert.deepEqual(z.injected.filter((i) => i.payload && i.payload.state === 'ON'), []);
+});
+
+test('press: a hub clock set back after the start (NTP) neither makes every press late nor busy', async (t) => {
+  const z = await withGate(t);
+  press(z, 'c1');
+  z.device('0xgate', { state: 'ON' });
+  t.mock.timers.tick(5000);
+  // The hub clock jumps back 10 minutes.
+  t.mock.timers.setTime(Date.now() - 10 * 60000);
+  z.mqttIn('zigdash/gate/0xgate/press', JSON.stringify({ id: 'p2', at: Date.now(), expect: 'any', from: 'phone' }));
+  z.device('0xgate', { state: 'ON' });
+  const { hub, ...answer } = result(z);
+  assert.deepEqual(answer, { id: 'p2', ok: true }, 'pressed, not late or busy');
 });
