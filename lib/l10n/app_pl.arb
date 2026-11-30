@@ -1990,5 +1990,6 @@
   "gateDefaultName": "Brama",
   "gateEngineTurnOn": "Włącz",
   "gateEngineUpdate": "Zaktualizuj",
-  "gateChipAtHomeOnly": "Tylko w domu"
+  "gateChipAtHomeOnly": "Tylko w domu",
+  "gateOpenAutomations": "Otwórz Automatyzacje"
 }

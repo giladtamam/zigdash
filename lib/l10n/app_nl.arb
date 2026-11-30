@@ -1995,5 +1995,6 @@
   "gateDefaultName": "Poort",
   "gateEngineTurnOn": "Aanzetten",
   "gateEngineUpdate": "Bijwerken",
-  "gateChipAtHomeOnly": "Alleen thuis"
+  "gateChipAtHomeOnly": "Alleen thuis",
+  "gateOpenAutomations": "Automatiseringen openen"
 }

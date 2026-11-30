@@ -6645,4 +6645,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get gateChipAtHomeOnly => 'Bare hjemme';
+
+  @override
+  String get gateOpenAutomations => 'Åpne Automasjoner';
 }

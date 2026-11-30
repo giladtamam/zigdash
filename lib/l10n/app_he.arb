@@ -2065,5 +2065,6 @@
   "gateDefaultName": "שער",
   "gateEngineTurnOn": "הפעלה",
   "gateEngineUpdate": "עדכון",
-  "gateChipAtHomeOnly": "רק בבית"
+  "gateChipAtHomeOnly": "רק בבית",
+  "gateOpenAutomations": "פתיחת אוטומציות"
 }

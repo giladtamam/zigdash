@@ -6562,4 +6562,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateChipAtHomeOnly => 'רק בבית';
+
+  @override
+  String get gateOpenAutomations => 'פתיחת אוטומציות';
 }

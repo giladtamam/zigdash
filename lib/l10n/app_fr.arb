@@ -1921,5 +1921,6 @@
   "gateDefaultName": "Portail",
   "gateEngineTurnOn": "Allumer",
   "gateEngineUpdate": "Mettre à jour",
-  "gateChipAtHomeOnly": "À la maison uniquement"
+  "gateChipAtHomeOnly": "À la maison uniquement",
+  "gateOpenAutomations": "Ouvrir Automatisations"
 }

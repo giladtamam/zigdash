@@ -1956,5 +1956,6 @@
   "gateDefaultName": "Portão",
   "gateEngineTurnOn": "Ligar",
   "gateEngineUpdate": "Atualizar",
-  "gateChipAtHomeOnly": "Só em casa"
+  "gateChipAtHomeOnly": "Só em casa",
+  "gateOpenAutomations": "Abrir Automações"
 }

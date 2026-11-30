@@ -7,8 +7,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/router/routes.dart';
 import '../../engine/engine_providers.dart'
     show EngineView, engineSourceProvider, engineViewProvider;
 import '../../engine/engine_status.dart' show HubEnginePhase;
@@ -16,6 +18,7 @@ import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../devices/device_profile.dart';
 import '../discovery/models/z2m_device.dart';
 import '../discovery/providers/discovery_provider.dart';
+import '../kiosk/kiosk.dart';
 import '../scenes/scenes_providers.dart' show homeBaseTopicFrom;
 import '../settings/providers/settings_controller.dart';
 import 'gate.dart';
@@ -59,9 +62,15 @@ Future<GateSetupResult?> openGateSetup({
 }) async {
   MqttGateSetupPort? opened;
   var failed = false;
+  // Where the Engine is turned on when setup can't (not in a kiosk).
+  final router = GoRouter.maybeOf(navigator.context);
+  final automations = router == null || container.read(kioskProvider).on
+      ? null
+      : () => router.go(Routes.homeAutomations(connectionId));
   final result = await navigator.push<GateSetupResult>(
     MaterialPageRoute(
       builder: (_) => _GateSetupOpening(
+        onOpenAutomations: automations,
         open: () => _openPort(
           container,
           connectionId,
@@ -221,9 +230,11 @@ class _GateSetupOpening extends StatefulWidget {
     required this.open,
     required this.onFailed,
     required this.onOpened,
+    this.onOpenAutomations,
   });
 
   final Future<MqttGateSetupPort?> Function() open;
+  final VoidCallback? onOpenAutomations;
   final VoidCallback onFailed;
   final void Function(MqttGateSetupPort port) onOpened;
 
@@ -270,7 +281,10 @@ class _GateSetupOpeningState extends State<_GateSetupOpening> {
         body: const Center(child: CircularProgressIndicator()),
       );
     }
-    return GateSetupScreen(port: port);
+    return GateSetupScreen(
+      port: port,
+      onOpenAutomations: widget.onOpenAutomations,
+    );
   }
 }
 

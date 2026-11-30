@@ -1911,5 +1911,6 @@
   "gateDefaultName": "Brána",
   "gateEngineTurnOn": "Zapnout",
   "gateEngineUpdate": "Aktualizovat",
-  "gateChipAtHomeOnly": "Jen doma"
+  "gateChipAtHomeOnly": "Jen doma",
+  "gateOpenAutomations": "Otevřít Automatizace"
 }

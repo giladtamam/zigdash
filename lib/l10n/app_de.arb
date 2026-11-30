@@ -1995,5 +1995,6 @@
   "gateDefaultName": "Tor",
   "gateEngineTurnOn": "Einschalten",
   "gateEngineUpdate": "Aktualisieren",
-  "gateChipAtHomeOnly": "Nur zu Hause"
+  "gateChipAtHomeOnly": "Nur zu Hause",
+  "gateOpenAutomations": "Automationen öffnen"
 }

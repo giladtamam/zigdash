@@ -1990,5 +1990,6 @@
   "gateDefaultName": "Ворота",
   "gateEngineTurnOn": "Включить",
   "gateEngineUpdate": "Обновить",
-  "gateChipAtHomeOnly": "Только дома"
+  "gateChipAtHomeOnly": "Только дома",
+  "gateOpenAutomations": "Открыть Автоматизации"
 }

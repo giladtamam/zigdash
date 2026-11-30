@@ -1995,5 +1995,6 @@
   "gateDefaultName": "Puerta",
   "gateEngineTurnOn": "Encender",
   "gateEngineUpdate": "Actualizar",
-  "gateChipAtHomeOnly": "Solo en casa"
+  "gateChipAtHomeOnly": "Solo en casa",
+  "gateOpenAutomations": "Abrir Automatizaciones"
 }

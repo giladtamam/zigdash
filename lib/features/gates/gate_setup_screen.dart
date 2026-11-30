@@ -107,6 +107,11 @@ abstract interface class GateSetupPort {
   /// after the Engine runs with gates (or a wait), so the next check sees it.
   Future<GateEngineInstall> installEngine();
 
+  /// Whether [installEngine] can be sent, as the last [blockers] found: at
+  /// home, an Engine phase it can save over, and no rules waiting for a
+  /// first install. Otherwise the Engine is turned on from Automations.
+  bool get engineInstallable;
+
   /// Checks [pin] against the Home's gate PIN; throws when the hub doesn't
   /// answer.
   Future<bool> checkPin(String pin);
@@ -155,11 +160,16 @@ class GateSetupScreen extends StatefulWidget {
     required this.port,
     this.pressSeconds = 1,
     this.now = DateTime.now,
+    this.onOpenAutomations,
   });
 
   final GateSetupPort port;
   final num pressSeconds;
   final DateTime Function() now;
+
+  /// After the setup has closed: where the Engine is turned on when it
+  /// can't be from here. Null hides the way (a kiosk).
+  final VoidCallback? onOpenAutomations;
 
   @override
   State<GateSetupScreen> createState() => _GateSetupScreenState();
@@ -211,21 +221,29 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
     if (mounted && busy != _busy) setState(() => _busy = busy);
   }
 
+  GateSetupResult get _leftAs => !_marked && !widget.port.isGate
+      ? GateSetupResult.left
+      : _openUnconfirmed
+      ? GateSetupResult.leftOpenUnconfirmed
+      : GateSetupResult.leftAsGate;
+
   void _back() {
     if (_busy) return;
     if (_step <= 0 || (_marked && _step <= 2)) {
       // Already a gate: never back to the direct test press (§3.2 layer
       // 1 is for relays that aren't gates yet).
-      Navigator.of(context).pop(
-        !_marked && !widget.port.isGate
-            ? GateSetupResult.left
-            : _openUnconfirmed
-            ? GateSetupResult.leftOpenUnconfirmed
-            : GateSetupResult.leftAsGate,
-      );
+      Navigator.of(context).pop(_leftAs);
     } else {
       _go(_step - 1);
     }
+  }
+
+  /// Leaves setup as Back would, then opens Automations.
+  void _openAutomations() {
+    final open = widget.onOpenAutomations;
+    if (_busy || open == null) return;
+    Navigator.of(context).pop(_leftAs);
+    open();
   }
 
   /// After the test press works: the PIN (once), then a step-by-step mark,
@@ -300,6 +318,9 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       -1 => _BlockersStep(
         port: port,
         engineBlocked: _engineBlocked,
+        onOpenAutomations: widget.onOpenAutomations == null
+            ? null
+            : _openAutomations,
         onClear: _from(-1, () {
           _engineBlocked = false;
           // Back to the step the Engine refused, unless the PIN is still
@@ -531,9 +552,11 @@ class _BlockersStep extends StatefulWidget {
     required this.port,
     required this.engineBlocked,
     required this.onClear,
+    this.onOpenAutomations,
   });
 
   final GateSetupPort port;
+  final VoidCallback? onOpenAutomations;
 
   /// The Engine refused the mark: stay here even if the check finds
   /// nothing, so it can't loop back silently.
@@ -594,9 +617,16 @@ class _BlockersStepState extends State<_BlockersStep> {
       result = await widget.port.installEngine();
     } catch (_) {}
     if (!mounted) return;
-    setState(() => _installing = false);
+    setState(() {
+      _installing = false;
+      _toAutomations = result != GateEngineInstall.installed;
+    });
     if (result == GateEngineInstall.installed) await _check();
   }
+
+  /// The install can't be sent from here (consent, waiting rules, an old
+  /// Zigbee2MQTT) or wasn't taken: Automations instead.
+  var _toAutomations = false;
 
   @override
   Widget build(BuildContext context) {
@@ -629,17 +659,26 @@ class _BlockersStepState extends State<_BlockersStep> {
             if ((b == GateSetupBlocker.engineOff ||
                     b == GateSetupBlocker.engineOutdated) &&
                 !blockers.contains(GateSetupBlocker.notHome))
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton(
-                  onPressed: _installing ? null : _install,
-                  child: Text(
-                    b == GateSetupBlocker.engineOff
-                        ? l10n.gateEngineTurnOn
-                        : l10n.gateEngineUpdate,
+              if (!_toAutomations && widget.port.engineInstallable)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton(
+                    onPressed: _installing ? null : _install,
+                    child: Text(
+                      b == GateSetupBlocker.engineOff
+                          ? l10n.gateEngineTurnOn
+                          : l10n.gateEngineUpdate,
+                    ),
+                  ),
+                )
+              else if (widget.onOpenAutomations != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton(
+                    onPressed: _installing ? null : widget.onOpenAutomations,
+                    child: Text(l10n.gateOpenAutomations),
                   ),
                 ),
-              ),
           ],
         if (_installing) ...[
           const SizedBox(height: 12),

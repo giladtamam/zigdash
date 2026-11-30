@@ -569,11 +569,26 @@ class MqttGateSetupPort implements GateSetupPort {
       ],
     );
     if (uses == null) throw StateError('the device or group list is missing');
+    _engineInstallable =
+        _atHome &&
+        switch (view.phase) {
+          HubEnginePhase.running ||
+          HubEnginePhase.paused ||
+          HubEnginePhase.stoppedSelf => true,
+          // 3.6.2: rules waiting for the Engine are asked about first.
+          HubEnginePhase.notInstalled => rules.isEmpty,
+          _ => false,
+        };
     if (uses.usedByRule) out.add(GateSetupBlocker.usedByRule);
     if (uses.inGroup) out.add(GateSetupBlocker.inGroup);
     _listSensors(devices!);
     return out;
   }
+
+  var _engineInstallable = false;
+
+  @override
+  bool get engineInstallable => _engineInstallable;
 
   /// Saves the Engine this app ships over Zigbee2MQTT's bridge (it
   /// installs, updates and restarts it), then waits for it to run with

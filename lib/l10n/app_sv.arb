@@ -1995,5 +1995,6 @@
   "gateDefaultName": "Grind",
   "gateEngineTurnOn": "Slå på",
   "gateEngineUpdate": "Uppdatera",
-  "gateChipAtHomeOnly": "Bara hemma"
+  "gateChipAtHomeOnly": "Bara hemma",
+  "gateOpenAutomations": "Öppna Automationer"
 }

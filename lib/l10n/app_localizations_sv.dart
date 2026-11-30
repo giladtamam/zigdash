@@ -6653,4 +6653,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateChipAtHomeOnly => 'Bara hemma';
+
+  @override
+  String get gateOpenAutomations => 'Öppna Automationer';
 }

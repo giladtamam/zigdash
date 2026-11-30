@@ -6650,4 +6650,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateChipAtHomeOnly => 'Jen doma';
+
+  @override
+  String get gateOpenAutomations => 'Otevřít Automatizace';
 }

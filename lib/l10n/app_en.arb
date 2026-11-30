@@ -2350,5 +2350,7 @@
   "gateEngineUpdate": "Update",
   "@gateEngineUpdate": {"description": "Button under \"Update the Engine\" on the gate setup blockers screen."},
   "gateChipAtHomeOnly": "At home only",
-  "@gateChipAtHomeOnly": {"description": "Line in the pairing sheet in Gate mode when the phone is away from home."}
+  "@gateChipAtHomeOnly": {"description": "Line in the pairing sheet in Gate mode when the phone is away from home."},
+  "gateOpenAutomations": "Open Automations",
+  "@gateOpenAutomations": {"description": "Button on the gate setup blockers screen when the Engine is turned on from Automations (consent, waiting rules, an old Zigbee2MQTT)."}
 }

@@ -1911,5 +1911,6 @@
   "gateDefaultName": "Cancello",
   "gateEngineTurnOn": "Accendi",
   "gateEngineUpdate": "Aggiorna",
-  "gateChipAtHomeOnly": "Solo a casa"
+  "gateChipAtHomeOnly": "Solo a casa",
+  "gateOpenAutomations": "Apri Automazioni"
 }

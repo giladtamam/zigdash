@@ -11573,6 +11573,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'At home only'**
   String get gateChipAtHomeOnly;
+
+  /// Button on the gate setup blockers screen when the Engine is turned on from Automations (consent, waiting rules, an old Zigbee2MQTT).
+  ///
+  /// In en, this message translates to:
+  /// **'Open Automations'**
+  String get gateOpenAutomations;
 }
 
 class _AppLocalizationsDelegate

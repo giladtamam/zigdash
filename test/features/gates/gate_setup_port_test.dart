@@ -296,6 +296,43 @@ void main() {
         if (t == save) b['code'] as String,
     ];
 
+    test('whether it can be sent, as the blockers found', () async {
+      Future<bool> installable(
+        EngineView engine, {
+        List<Automation> rules = const [],
+        bool away = false,
+      }) async {
+        final s = _setup(engine: engine, rules: rules);
+        if (away) s.hub.endpoint = MqttEndpoint.relay;
+        await s.port.blockers();
+        return s.port.engineInstallable;
+      }
+
+      expect(await installable(_engine(gates: 0)), isTrue);
+      expect(
+        await installable(_engine(phase: HubEnginePhase.stoppedSelf)),
+        isTrue,
+      );
+      expect(
+        await installable(_engine(phase: HubEnginePhase.notInstalled)),
+        isTrue,
+      );
+      expect(
+        await installable(
+          _engine(phase: HubEnginePhase.notInstalled),
+          rules: [rule],
+        ),
+        isFalse,
+        reason: 'rules waiting: asked in Automations',
+      );
+      expect(
+        await installable(_engine(phase: HubEnginePhase.needsConsent)),
+        isFalse,
+      );
+      expect(await installable(_engine(phase: HubEnginePhase.tooOld)), isFalse);
+      expect(await installable(_engine(gates: 0), away: true), isFalse);
+    });
+
     test('a first install waits for the Engine running with gates', () async {
       final views = StreamController<EngineView>.broadcast();
       addTearDown(views.close);

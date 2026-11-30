@@ -6670,4 +6670,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gateChipAtHomeOnly => 'Só em casa';
+
+  @override
+  String get gateOpenAutomations => 'Abrir Automações';
 }

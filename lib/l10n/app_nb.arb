@@ -1995,5 +1995,6 @@
   "gateDefaultName": "Port",
   "gateEngineTurnOn": "Slå på",
   "gateEngineUpdate": "Oppdater",
-  "gateChipAtHomeOnly": "Bare hjemme"
+  "gateChipAtHomeOnly": "Bare hjemme",
+  "gateOpenAutomations": "Åpne Automasjoner"
 }

@@ -47,6 +47,9 @@ class _FakePort implements GateSetupPort {
   var installs = 0;
 
   @override
+  bool engineInstallable = true;
+
+  @override
   Future<GateEngineInstall> installEngine() async {
     installs++;
     if (install == GateEngineInstall.installed) blocked = blockedAfterInstall;
@@ -116,6 +119,7 @@ Future<List<GateSetupResult?>> _open(
   _FakePort port, {
   Locale locale = const Locale('en'),
   double textScale = 1,
+  VoidCallback? onOpenAutomations,
 }) async {
   _clock = DateTime.utc(2026, 11, 29, 12);
   final results = <GateSetupResult?>[];
@@ -140,7 +144,11 @@ Future<List<GateSetupResult?>> _open(
           onPressed: () async => results.add(
             await Navigator.of(context).push<GateSetupResult>(
               MaterialPageRoute(
-                builder: (_) => GateSetupScreen(port: port, now: () => _clock),
+                builder: (_) => GateSetupScreen(
+                  port: port,
+                  now: () => _clock,
+                  onOpenAutomations: onOpenAutomations,
+                ),
               ),
             ),
           ),
@@ -404,6 +412,52 @@ void main() {
       expect(find.text('Before you start'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('turned on from Automations: Open Automations leaves setup', (
+    tester,
+  ) async {
+    var opened = 0;
+    final port = _FakePort()
+      ..blocked = {GateSetupBlocker.engineOff}
+      ..engineInstallable = false;
+    final results = await _open(
+      tester,
+      port,
+      onOpenAutomations: () => opened++,
+    );
+    expect(find.text('Turn on'), findsNothing);
+    await _tap(tester, 'Open Automations');
+    expect(port.installs, 0);
+    expect(opened, 1);
+    expect(results, [GateSetupResult.left]);
+  });
+
+  testWidgets('Turn on not taken: Open Automations instead', (tester) async {
+    for (final r in [GateEngineInstall.needsUser, GateEngineInstall.notSent]) {
+      var opened = 0;
+      final port = _FakePort()
+        ..blocked = {GateSetupBlocker.engineOff}
+        ..install = r;
+      await _open(tester, port, onOpenAutomations: () => opened++);
+      await _tap(tester, 'Turn on');
+      expect(find.text('Turn on'), findsNothing);
+      await _tap(tester, 'Open Automations');
+      expect(opened, 1);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('no way to Automations (a kiosk): no button at all', (
+    tester,
+  ) async {
+    final port = _FakePort()
+      ..blocked = {GateSetupBlocker.engineOff}
+      ..engineInstallable = false;
+    await _open(tester, port);
+    expect(find.text('Turn on'), findsNothing);
+    expect(find.text('Open Automations'), findsNothing);
+    expect(find.text('Turn on the ZigDash Engine'), findsOneWidget);
   });
 
   testWidgets('away: no Turn on (installing is at home only)', (tester) async {

@@ -6658,4 +6658,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateChipAtHomeOnly => 'Только дома';
+
+  @override
+  String get gateOpenAutomations => 'Открыть Автоматизации';
 }
