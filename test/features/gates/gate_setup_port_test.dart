@@ -81,6 +81,7 @@ final _devices = jsonEncode([
   bool knownGate = false,
   String? endpoint,
   Duration ack = Duration.zero,
+  void Function()? onPinSet,
 }) {
   final hub = FakeHub()..ackDelay = ack;
   if (lists) {
@@ -108,6 +109,7 @@ final _devices = jsonEncode([
     engineSource: () async => 'engine source',
     knownGate: () async => knownGate,
     phoneId: 'phone-a',
+    onPinSet: onPinSet,
     answerWait: const Duration(milliseconds: 400),
     listWait: const Duration(milliseconds: 300),
     quiet: const Duration(milliseconds: 30),
@@ -471,6 +473,26 @@ void main() {
 
       s.hub.onPublish = null;
       expect(await s.port.setPin('1357'), GateSetupError.noAnswer);
+    });
+
+    test('onPinSet: only once the hub has the PIN', () async {
+      var set = 0;
+      final s = _setup(onPinSet: () => set++);
+      s.hub.onPublish = (topic, body) => s.hub.send(gatePinResultTopic, {
+        'id': body['id'],
+        'why': 'pin_exists',
+      });
+      expect(await s.port.setPin('2468'), GateSetupError.pinExists);
+      s.hub.onPublish = null;
+      expect(await s.port.setPin('2468'), GateSetupError.noAnswer);
+      s.hub.endpoint = MqttEndpoint.remote;
+      expect(await s.port.setPin('2468'), GateSetupError.notHome);
+      expect(set, 0);
+      s.hub.endpoint = MqttEndpoint.local;
+      s.hub.onPublish = (topic, body) =>
+          s.hub.send(gatePinResultTopic, {'id': body['id'], 'ok': true});
+      expect(await s.port.setPin('2468'), isNull);
+      expect(set, 1);
     });
 
     test('away, nothing is sent', () async {

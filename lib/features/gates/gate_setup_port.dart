@@ -74,6 +74,7 @@ class MqttGateSetupPort implements GateSetupPort {
     engineUntil,
     required Future<String> Function() engineSource,
     required this.phoneId,
+    this.onPinSet,
     DateTime Function() now = DateTime.now,
     Random? random,
     this.answerWait = const Duration(seconds: 5),
@@ -141,6 +142,9 @@ class MqttGateSetupPort implements GateSetupPort {
   /// This phone's gate id (gatePhoneId): the `from` of its pings and
   /// presses.
   final String phoneId;
+
+  /// Called once [setPin] stored the PIN on the hub from this phone.
+  final void Function()? onPinSet;
 
   final _subs = <StreamSubscription<Object?>>[];
   final _topics = <String>[];
@@ -262,7 +266,10 @@ class MqttGateSetupPort implements GateSetupPort {
       body: {'new': pin},
       version: () => jsonEncode(_pinHash),
       stored: () => _verify(_pinHash, pin),
-    );
+    ).then((err) {
+      if (err == null) onPinSet?.call();
+      return err;
+    });
   }
 
   @override

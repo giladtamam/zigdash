@@ -1,0 +1,580 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/core/router/app_router.dart';
+import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/data/database/database.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_live.dart';
+import 'package:zigdash/features/gates/gate_store.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/gates/ziggate_screen.dart';
+import 'package:zigdash/features/gates/ziggate_setting.dart';
+import 'package:zigdash/features/gates/ziggate_view.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/features/share_home/share_home_screen.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+import 'package:zigdash/remote/pair_phone_screen.dart';
+import 'package:zigdash/remote/remote_home.dart';
+import 'package:zigdash/remote/remote_pairing.dart';
+import 'package:zigdash/shortcuts/shortcut_service.dart' show appChannel;
+
+import 'fake_hub.dart';
+
+const _ieee = '0x00124b0012345678';
+
+// Node: crypto.pbkdf2Sync('2468', salt, 20000, 32, 'sha256').
+final _pinSet = GatePinKnown.fromJson({
+  'v': 1,
+  'salt': 'AAECAwQFBgcICQoLDA0ODw==',
+  'iter': 20000,
+  'hash': 'h0MGIi0q5Yg6v8canuFhgJi3oz+VBM6j4iE3OcidUnU=',
+});
+
+HomeGates _gates({bool removed = false, String name = 'Gate'}) =>
+    HomeGates()..apply(
+      GateTopics.gate(_ieee),
+      jsonEncode(
+        removed
+            ? {'v': 1, 'removed': true}
+            : {'v': 1, 'rev': 1, 'name': name, 'input': 'step'},
+      ),
+    );
+
+HomeGates _two() => _gates(name: 'Yard')
+  ..apply(
+    GateTopics.gate('0x00124b00aaaaaaaa'),
+    jsonEncode({'v': 1, 'rev': 1, 'name': 'Driveway', 'input': 'step'}),
+  );
+
+Connection _home(String id, {String host = '192.168.68.64'}) => Connection(
+  transport: ConnectionTransport.mqtt,
+  id: id,
+  name: 'Home $id',
+  host: host,
+  port: 1883,
+  protocol: MqttProtocol.tcp,
+  keepAliveSeconds: 60,
+  autoConnect: true,
+  createdAt: DateTime(2026, 11, 30),
+  updatedAt: DateTime(2026, 11, 30),
+);
+
+final _engine = StateProvider<GateEngine>((ref) => GateEngine.ready);
+final _atHomeOnly = StateProvider<bool>((ref) => false);
+
+/// The app's routes that matter here, with the app's own redirect and
+/// refresh (app_router.dart).
+final _router = Provider<GoRouter>((ref) {
+  Widget page(String text) => Scaffold(body: Text(text));
+  return GoRouter(
+    initialLocation: Routes.homeDashboards('c1'),
+    refreshListenable: zigGateRefresh(ref),
+    redirect: (_, state) => appRedirect(ref, state.matchedLocation),
+    routes: [
+      GoRoute(
+        path: '/home/:id/ziggate',
+        builder: (_, s) => ZigGateScreen(connectionId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/connections/:id/dashboards',
+        builder: (_, s) => page('dashboards ${s.pathParameters['id']}'),
+      ),
+      GoRoute(
+        path: '/connections/:id/devices/:ieee',
+        builder: (_, s) => page('device ${s.pathParameters['ieee']}'),
+      ),
+      GoRoute(path: '/settings', builder: (_, __) => page('settings')),
+      GoRoute(path: '/join', builder: (_, __) => page('join')),
+      GoRoute(
+        path: '/pair-phone',
+        builder: (_, s) => PairPhoneScreen(code: s.uri.queryParameters['c']),
+      ),
+    ],
+  );
+});
+
+class _Rig {
+  _Rig(this.prefs, this.container, this.hub);
+  final SharedPreferences prefs;
+  final ProviderContainer container;
+  final FakeHub hub;
+  final gates = StreamController<HomeGatesView>.broadcast();
+  final pin = StreamController<GatePinKnown>.broadcast();
+  final calls = <String>[];
+
+  GoRouter get router => container.read(_router);
+  String get location =>
+      router.routerDelegate.currentConfiguration.uri.toString();
+  set engine(GateEngine e) => container.read(_engine.notifier).state = e;
+  set atHomeOnly(bool on) => container.read(_atHomeOnly.notifier).state = on;
+}
+
+Future<_Rig> _pump(
+  WidgetTester tester, {
+  HomeGates? gates,
+  GatePinKnown? pin,
+  List<Connection>? homes,
+  Map<String, Object> prefs = const {},
+}) async {
+  SharedPreferences.setMockInitialValues({
+    'onboarding_complete': true,
+    zigGateViewKey: 'c1',
+    homeGatesKey('c1'): (gates ?? _gates()).encode(),
+    ...prefs,
+  });
+  final p = await SharedPreferences.getInstance();
+  final hub = FakeHub();
+  addTearDown(hub.dispose);
+  late _Rig rig;
+  final container = ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(p),
+      connectionsStreamProvider.overrideWith(
+        (ref) => Stream.value(homes ?? [_home('c1')]),
+      ),
+      mqttManagerProvider.overrideWith((ref, _) async => hub),
+      homeGatesProvider.overrideWith((ref, _) => rig.gates.stream),
+      gatePinKnownProvider.overrideWith((ref, _) async* {
+        if (pin != null) yield pin;
+        yield* rig.pin.stream;
+      }),
+      gateEngineProvider.overrideWith((ref, _) => ref.watch(_engine)),
+      gateEngineHeardProvider.overrideWith(
+        (ref, _) => Stream.value(const GateEngineHeard()),
+      ),
+      gateAtHomeOnlyProvider.overrideWith((ref, _) => ref.watch(_atHomeOnly)),
+    ],
+  );
+  addTearDown(container.dispose);
+  rig = _Rig(p, container, hub);
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(appChannel, (
+    call,
+  ) async {
+    rig.calls.add(call.method);
+    return true;
+  });
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      appChannel,
+      null,
+    ),
+  );
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(
+        routerConfig: container.read(_router),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return rig;
+}
+
+Future<void> _digits(WidgetTester tester, String digits) async {
+  for (final d in digits.split('')) {
+    await tester.tap(find.text(d));
+    await tester.pump();
+  }
+}
+
+/// Lets the real PIN checks (off the UI thread) finish.
+Future<void> _settleChecks(WidgetTester tester) async {
+  for (var i = 0; i < 8; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump();
+  }
+}
+
+/// Takes the app down and lets released subscriptions go.
+Future<void> _done(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 5));
+}
+
+void main() {
+  group('the view, mounted', () {
+    testWidgets('every address leads to the view', (tester) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      expect(rig.location, '/home/c1/ziggate');
+      expect(find.byType(ZigGateView), findsOneWidget);
+      for (final location in [
+        '/settings',
+        Routes.homeDevice('c1', '0x1'),
+        '/join?c=x',
+      ]) {
+        rig.router.go(location);
+        await tester.pumpAndSettle();
+        expect(rig.location, '/home/c1/ziggate', reason: location);
+      }
+      await _done(tester);
+    });
+
+    testWidgets('its gates in name order, pressed like the tile', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, gates: _two(), pin: _pinSet);
+      final names = tester
+          .widget<ZigGateView>(find.byType(ZigGateView))
+          .gates
+          .map((g) => g.name);
+      expect(names, ['Driveway', 'Yard']);
+      expect(find.text('Hold to press'), findsNWidgets(2));
+      expect(rig.location, '/home/c1/ziggate');
+      await _done(tester);
+    });
+
+    testWidgets('home online is the buttons\' own word', (tester) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      expect(find.text('Home online'), findsOneWidget);
+      rig.engine = GateEngine.checking;
+      await tester.pumpAndSettle();
+      expect(find.text('Home online'), findsOneWidget);
+      rig.engine = GateEngine.cantReach;
+      await tester.pumpAndSettle();
+      expect(find.text('Home online'), findsNothing);
+      // The pill and the chip.
+      expect(find.text("Can't reach home"), findsNWidgets(2));
+      expect(find.text('Hold to press'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('away without a way in from away: At home only', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      rig
+        ..engine = GateEngine.cantReach
+        ..atHomeOnly = true;
+      await tester.pumpAndSettle();
+      expect(find.text('At home only'), findsOneWidget);
+      expect(find.text("Can't reach home"), findsOneWidget, reason: 'pill');
+      expect(find.text('Hold to press'), findsNothing);
+      // Reachable again: the button, whatever the phone thought.
+      rig.engine = GateEngine.ready;
+      await tester.pumpAndSettle();
+      expect(find.text('At home only'), findsNothing);
+      expect(find.text('Hold to press'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('Engine off: no Turn on the Engine in the view', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      rig.engine = GateEngine.off;
+      await tester.pumpAndSettle();
+      expect(find.text('Engine off'), findsOneWidget);
+      expect(find.text('Turn on the Engine'), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('Back sends ZigDash to the background; the view stays', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(rig.calls, ['moveTaskToBack']);
+      expect(rig.location, '/home/c1/ziggate');
+      expect(find.byType(ZigGateView), findsOneWidget);
+      await _done(tester);
+    });
+  });
+
+  group('leaving', () {
+    testWidgets('the right gate PIN: off, and the dashboards', (tester) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gate PIN'), findsOneWidget);
+      await _digits(tester, '2468');
+      await _settleChecks(tester);
+      await tester.pumpAndSettle();
+      expect(rig.location, Routes.homeDashboards('c1'));
+      expect(find.text('dashboards c1'), findsOneWidget);
+      expect(rig.prefs.getString(zigGateViewKey), isNull);
+      await _done(tester);
+    });
+
+    testWidgets('a wrong one: the view stays', (tester) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      await _digits(tester, '135791');
+      await _settleChecks(tester);
+      expect(find.text('Wrong PIN'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(rig.location, '/home/c1/ziggate');
+      expect(find.byType(ZigGateView), findsOneWidget);
+      expect(rig.prefs.getString(zigGateViewKey), 'c1');
+      await _done(tester);
+    });
+
+    testWidgets('no gate and no PIN known: a plain confirm', (tester) async {
+      // A cache that can't be read keeps the view, with nothing in it.
+      final rig = await _pump(tester, gates: HomeGates.decode('garbled'));
+      expect(rig.location, '/home/c1/ziggate');
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave the gate view?'), findsOneWidget);
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(rig.location, Routes.homeDashboards('c1'));
+      expect(rig.prefs.getString(zigGateViewKey), isNull);
+      await _done(tester);
+    });
+
+    testWidgets('gates but no PIN heard: it stays until heard', (tester) async {
+      final rig = await _pump(tester);
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text("Can't check the gate PIN yet. Try again at home."),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(rig.location, '/home/c1/ziggate');
+      await _done(tester);
+    });
+  });
+
+  group('the router follows', () {
+    testWidgets('0 gates: the dashboards; a gate back: the view', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      rig.gates.add(HomeGatesView(_gates(removed: true), const {}));
+      await tester.pumpAndSettle();
+      expect(rig.location, Routes.homeDashboards('c1'));
+      expect(rig.prefs.getString(zigGateViewKey), 'c1');
+      rig.router.go('/settings');
+      await tester.pumpAndSettle();
+      expect(rig.location, '/settings', reason: 'suspended, not locked');
+      rig.gates.add(HomeGatesView(_gates(), const {}));
+      await tester.pumpAndSettle();
+      expect(rig.location, '/home/c1/ziggate');
+      await _done(tester);
+    });
+
+    testWidgets('the setting turned off and on', (tester) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      final setting = rig.container.read(zigGateViewProvider.notifier);
+      await setting.turnOff();
+      await tester.pumpAndSettle();
+      expect(rig.location, Routes.homeDashboards('c1'));
+      await setting.turnOn('c1');
+      await tester.pumpAndSettle();
+      expect(rig.location, '/home/c1/ziggate');
+      await _done(tester);
+    });
+
+    testWidgets('a shared view turns on once its PIN is heard', (tester) async {
+      final rig = await _pump(tester, prefs: {'ziggate_view_waiting': true});
+      expect(rig.location, Routes.homeDashboards('c1'));
+      rig.pin.add(_pinSet);
+      await tester.pumpAndSettle();
+      expect(rig.location, '/home/c1/ziggate');
+      expect(rig.prefs.getBool('ziggate_view_waiting'), isNull);
+      await _done(tester);
+    });
+
+    testWidgets('shortcuts and taps open in place of the view, not over it', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, pin: _pinSet);
+      zigGateOpen(rig.router, Routes.homeDevice('c1', '0x1'), on: true);
+      await tester.pumpAndSettle();
+      expect(rig.location, '/home/c1/ziggate');
+      expect(rig.router.canPop(), isFalse, reason: 'no second view stacked');
+      // Off: over the current screen, as before.
+      await rig.container.read(zigGateViewProvider.notifier).turnOff();
+      await tester.pumpAndSettle();
+      zigGateOpen(rig.router, Routes.homeDevice('c1', '0x1'), on: false);
+      await tester.pumpAndSettle();
+      expect(find.text('device 0x1'), findsOneWidget);
+      expect(rig.router.canPop(), isTrue);
+      await _done(tester);
+    });
+
+    testWidgets("another phone's Add a phone code: only the view's Home", (
+      tester,
+    ) async {
+      final rig = await _pump(
+        tester,
+        pin: _pinSet,
+        homes: [
+          _home('c1'),
+          _home('c2', host: '10.0.0.2'),
+        ],
+      );
+      final link = RemotePairing.link(
+        RemoteHome(
+          homeId: 'h1',
+          url: 'wss://relay.zigdash.app/mqtt',
+          username: 'u',
+          password: 'p',
+          key: Uint8List(32),
+        ),
+      );
+      rig.router.go('/pair-phone?c=${Uri.parse(link).queryParameters['c']}');
+      await tester.pumpAndSettle();
+      expect(rig.location, startsWith('/pair-phone'));
+      expect(find.byKey(const Key('pair-home-c1')), findsOneWidget);
+      expect(find.byKey(const Key('pair-home-c2')), findsNothing);
+      // Closing it: back to the view.
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(rig.location, '/home/c1/ziggate');
+      await _done(tester);
+    });
+  });
+
+  group('Home settings switch', () {
+    Future<SharedPreferences> row(
+      WidgetTester tester, {
+      HomeGates? gates,
+      GatePinKnown? pin,
+    }) async {
+      SharedPreferences.setMockInitialValues({
+        if (gates != null) homeGatesKey('c1'): gates.encode(),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(
+        ProviderScope(
+          // A new scope for each case.
+          key: UniqueKey(),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            homeGatesProvider.overrideWith(
+              (ref, _) =>
+                  Stream.value(HomeGatesView(gates ?? HomeGates(), const {})),
+            ),
+            gatePinKnownProvider.overrideWith(
+              (ref, _) =>
+                  pin == null ? const Stream.empty() : Stream.value(pin),
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: ZigGateViewSettingRow(connectionId: 'c1')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return prefs;
+    }
+
+    SwitchListTile tile(WidgetTester tester) =>
+        tester.widget(find.byKey(const Key('home-ziggate-view')));
+
+    testWidgets('only for a Home with a gate', (tester) async {
+      await row(tester);
+      expect(find.byKey(const Key('home-ziggate-view')), findsNothing);
+      await row(tester, gates: _gates(removed: true), pin: _pinSet);
+      expect(find.byKey(const Key('home-ziggate-view')), findsNothing);
+      await row(tester, gates: _gates(), pin: _pinSet);
+      expect(find.text('ZigGate view'), findsOneWidget);
+    });
+
+    testWidgets('turns on only once the gate PIN is heard', (tester) async {
+      await row(tester, gates: _gates());
+      expect(tile(tester).value, isFalse);
+      expect(tile(tester).onChanged, isNull);
+      await row(tester, gates: _gates(), pin: const GatePinUnknown());
+      expect(tile(tester).onChanged, isNull);
+      final prefs = await row(
+        tester,
+        gates: _gates(),
+        pin: const GatePinNone(),
+      );
+      expect(tile(tester).onChanged, isNotNull);
+      await tester.tap(find.byKey(const Key('home-ziggate-view')));
+      await tester.pumpAndSettle();
+      expect(prefs.getString(zigGateViewKey), 'c1');
+      expect(tile(tester).value, isTrue);
+    });
+  });
+
+  group('Share this home chip', () {
+    Future<void> share(
+      WidgetTester tester, {
+      bool gates = true,
+      bool pinSetHere = false,
+    }) async {
+      SharedPreferences.setMockInitialValues({
+        if (gates) homeGatesKey('c1'): _gates().encode(),
+        if (pinSetHere) gatePinSetKey('c1'): true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(
+        ProviderScope(
+          // A new scope for each case.
+          key: UniqueKey(),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            connectionsStreamProvider.overrideWith(
+              (ref) => Stream.value([_home('c1')]),
+            ),
+            homeGatesProvider.overrideWith(
+              (ref, _) => Stream.value(
+                HomeGatesView(gates ? _gates() : HomeGates(), const {}),
+              ),
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ShareHomeScreen(connectionId: 'c1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    FilterChip chip(WidgetTester tester) =>
+        tester.widget(find.byKey(const Key('share-home-ziggate')));
+
+    testWidgets('on by default on the phone that set the gate PIN', (
+      tester,
+    ) async {
+      await share(tester, pinSetHere: true);
+      expect(chip(tester).selected, isTrue);
+      await tester.tap(find.byKey(const Key('share-home-ziggate')));
+      await tester.pumpAndSettle();
+      expect(chip(tester).selected, isFalse);
+    });
+
+    testWidgets('off on any other phone', (tester) async {
+      await share(tester);
+      expect(chip(tester).selected, isFalse);
+    });
+
+    testWidgets('none for a Home without gates', (tester) async {
+      await share(tester, gates: false, pinSetHere: true);
+      expect(find.byKey(const Key('share-home-ziggate')), findsNothing);
+      expect(find.byKey(const Key('share-home-show')), findsOneWidget);
+    });
+  });
+}

@@ -201,6 +201,12 @@ Future<MqttGateSetupPort?> _openPort(
         orLast: true,
       ),
       engineSource: () => container.read(engineSourceProvider.future),
+      // The installer's phone: "Share this home" hands the view on.
+      onPinSet: () => unawaited(
+        container
+            .read(sharedPreferencesProvider)
+            .setBool(gatePinSetKey(connectionId), true),
+      ),
       // This phone's cache: while it can't be read, every relay is a gate.
       knownGate: () async {
         final guard = await container.read(

@@ -7,9 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
+import '../../data/database/database.dart' show Connection;
 import '../../data/repositories/backup_service.dart';
 import '../../data/repositories/connection_repo.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../gates/ziggate_setting.dart';
 import '../onboarding/first_run.dart';
 import '../onboarding/setup/setup_completed_at.dart';
 import '../settings/providers/settings_controller.dart'
@@ -35,7 +37,7 @@ class JoinHomeScreen extends ConsumerStatefulWidget {
 class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
   var _joining = false;
 
-  Future<void> _join(HomeInvite invite) async {
+  Future<void> _join(HomeInvite invite, List<Connection> homes) async {
     setState(() => _joining = true);
     final analytics = ref.read(analyticsProvider);
     final messenger = ScaffoldMessenger.of(context);
@@ -52,6 +54,11 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
           remoteHost: invite.remoteHost,
         );
     analytics.track(const HomeShareEvent(HomeShareStep.joined));
+    // The family phone at handover: the ZigGate view, once its gates and
+    // gate PIN are heard (until then the dashboards).
+    if (takesSharedZigGateView(invite, homes)) {
+      await ref.read(zigGateViewProvider.notifier).turnOnWhenReady(id);
+    }
     analytics.track(
       SetupStep(
         SetupStepKind.complete,
@@ -131,7 +138,20 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () => context.go(Routes.homeDashboards(existing.id)),
+              onPressed: () async {
+                if (takesSharedZigGateView(
+                  invite,
+                  homes,
+                  joined: existing.id,
+                )) {
+                  await ref
+                      .read(zigGateViewProvider.notifier)
+                      .turnOnWhenReady(existing.id);
+                }
+                if (context.mounted) {
+                  context.go(Routes.homeDashboards(existing.id));
+                }
+              },
               child: Text(l10n.joinHomeOpen),
             ),
           ] else ...[
@@ -144,7 +164,7 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
             const SizedBox(height: 24),
             FilledButton(
               key: const Key('join-home-add'),
-              onPressed: _joining ? null : () => _join(invite),
+              onPressed: _joining ? null : () => _join(invite, homes),
               child: _joining
                   ? const SizedBox.square(
                       dimension: 18,
