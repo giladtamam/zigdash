@@ -16,6 +16,7 @@ import 'package:zigdash/features/devices/devices_providers.dart' show homeBaseTo
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
+import 'package:zigdash/mqtt/net_switch.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/data/database/tables/connections.dart' show MqttProtocol;
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -88,7 +89,7 @@ class _Manager extends MqttManager {
         );
   var reconnects = 0;
   @override
-  void reconnectNow() => reconnects++;
+  void reconnectNow({NetworkKind? network}) => reconnects++;
 }
 
 /// 3.8.8: a live view the test drives. Each build of the view (the first
