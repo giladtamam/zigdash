@@ -178,8 +178,9 @@ gate's `zigdash/gate/<ieee>/result` and a `/pin` on
 `zigdash/gate/pin/result`, `{id, ok: true}` or `{id, why}`, on the same
 non-retained up path as press results. `why` is one of `wrong_pin`,
 `not_home` (arrived sealed), `stopped` (self-stopped), `check_expired`
-(OPEN without the guided pair in the last 10 min), `pin_exists` (a first
-PIN when one is set), `not_ready` (the no-file settle; the app asks again),
+(OPEN without the guided pair in the last 10 min), `pin_exists` (a
+`/mark` without a pin, or a `/pin` without `old`, while the Home has a
+PIN; never a strike toward the lockout), `not_ready` (the no-file settle; the app asks again),
 `blocked` (a rule, auto-close, schedule or group uses the relay, or a
 second gang of a gate's device); the app reads any other `why` as
 `blocked` and stops setup, never as no answer. The retained copies are the
@@ -460,16 +461,20 @@ gate PIN** (owner decision 2026-11-30, simpler): setup never creates one,
 marking and unmarking need none, and leaving the view is a plain confirm.
 A gate PIN set earlier (a bench hub), or later by a future option, is still
 honoured everywhere: setup asks for it, the Engine refuses a `/mark`
-without it (with the lockout), and leaving the view asks for it. The rest
-of this section describes that PIN. The gate PIN
+without it (`pin_exists`) or with a wrong one (`wrong_pin`, with the
+lockout), and leaving the view asks for it. The rest of this section
+describes that PIN. Risk accepted for v1: with no PIN, any client on the
+home broker can unmark a gate, which lifts the away, rules and Chat guard
+for that relay (at home, broker access could already switch it). The gate PIN
 is the Home's, not the phone's: the Engine keeps its salted hash with the
 gates (file and a retained copy), so every phone of the Home, however it
 joined, asks for the same PIN, and a change reaches them all. The Engine
 checks it on every `/mark` and `/pin` while one is set; a phone checks it locally to leave the view.
 **Lifecycle:** `zigdash/gate/pin {id, old?, new}` sets it, at home only
-(same rules as `/mark`); nothing in the v1 app sends it. A first PIN (no
-`old`) is accepted whenever the Engine has no PIN hash; changing it needs
-`old`. With no hash, `/mark` takes no PIN.
+(same rules as `/mark`); nothing in the v1 app sends it. Changing it needs
+`old`. With no hash, a first PIN is refused (`blocked`: v1 has no way to
+set one, and any client on the home broker could otherwise set one and
+lock the owner out), and `/mark` takes no PIN.
 The hash is kept in the Engine's file and published retained at
 `zigdash/gate/pinhash` (mirrored to away phones, so the view can be left
 away too). A forgotten PIN is reset on the hub: delete `zigdash-gates.json`

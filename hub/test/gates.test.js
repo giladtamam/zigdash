@@ -135,11 +135,12 @@ async function ready(t, opts = {}) {
   return z;
 }
 
+/** The gate PIN 2468 (gate_pin_test.dart's vector), as a file keeps it. */
+const PIN_2468 = { salt: 'AAECAwQFBgcICQoLDA0ODw==', iter: 20000, hash: 'h0MGIi0q5Yg6v8canuFhgJi3oz+VBM6j4iE3OcidUnU=' };
+
+/** A started Engine whose Home has the gate PIN 2468, set before v1 (which sets none). */
 async function withPin(t, opts) {
-  const z = await ready(t, opts);
-  await z.ask('zigdash/gate/pin', { id: 'p1', new: '2468' });
-  assert.deepEqual(z.answer('zigdash/gate/pin/result'), { id: 'p1', ok: true });
-  return z;
+  return ready(t, { file: { ...EMPTY, pin: PIN_2468 }, ...opts });
 }
 
 async function withGate(t, opts) {
@@ -162,8 +163,22 @@ test('pin: the hash is the one the app checks (gate_pin_test.dart vectors)', asy
   assert.equal((await G.gatePbkdf2('135790', salt, 20000)).toString('base64'), 'HeWVzVDpBdVP0na31E/kAn11BnZttIW0AVJSyL+3iPk=');
 });
 
-test('pin: a first PIN is set and published in the format the app reads; a second first PIN is refused', async (t) => {
+test('pin: v1 has no way to set a PIN: a first one is refused, pinhash stays none', async (t) => {
+  const z = await ready(t);
+  for (const [id, body] of [['p1', { new: '2468' }], ['p2', { old: '1357', new: '2468' }]]) {
+    await z.ask('zigdash/gate/pin', { id, ...body });
+    assert.deepEqual(z.answer('zigdash/gate/pin/result'), { id, why: 'blocked' });
+  }
+  assert.deepEqual(JSON.parse(z.at('zigdash/gate/pinhash')), { v: 1, none: true });
+  assert.equal(z.file().pin, null);
+  t.mock.timers.tick(30000);
+  assert.deepEqual(JSON.parse(z.at('zigdash/gate/pinhash')), { v: 1, none: true });
+});
+
+test('pin: a PIN set earlier is published in the format the app reads; a first PIN over it is refused', async (t) => {
   const z = await withPin(t);
+  await z.ask('zigdash/gate/pin', { id: 'p1', old: '2468', new: '2468' });
+  assert.deepEqual(z.answer('zigdash/gate/pin/result'), { id: 'p1', ok: true });
   const ph = JSON.parse(z.at('zigdash/gate/pinhash'));
   assert.equal(ph.v, 1);
   assert.equal(ph.iter, 20000);
@@ -202,27 +217,28 @@ test('pin: five wrong PINs (pin and mark together) lock checks for 60 s, answere
 
 test('requests: a repeated id gets the first answer again and is never acted on twice', async (t) => {
   const z = await withPin(t);
-  await z.ask('zigdash/gate/pin', { id: 'p1', new: '1357' });
+  await z.ask('zigdash/gate/pin', { id: 'p1', old: '2468', new: '1357' });
+  await z.ask('zigdash/gate/pin', { id: 'p1', old: '1357', new: '9999' });
   assert.deepEqual(z.answers('zigdash/gate/pin/result'), [{ id: 'p1', ok: true }, { id: 'p1', ok: true }]);
   const ph = JSON.parse(z.at('zigdash/gate/pinhash'));
-  assert.equal(crypto.pbkdf2Sync('2468', Buffer.from(ph.salt, 'base64'), 20000, 32, 'sha256').toString('base64'), ph.hash, 'still the first PIN');
+  assert.equal(crypto.pbkdf2Sync('1357', Buffer.from(ph.salt, 'base64'), 20000, 32, 'sha256').toString('base64'), ph.hash, 'changed once');
   assert.ok(z.all('zigdash/gate/pin/result').every((p) => !p.retain), 'answers are never retained');
 });
 
 test('requests: dropped for 2 s after the subscribe and after each broker reconnect, both bridge/state formats', async (t) => {
   mocked(t);
-  const z = fakeZ2m(t, { file: EMPTY });
+  const z = fakeZ2m(t, { file: { ...EMPTY, pin: PIN_2468 } });
   await z.engine.start();
-  await z.ask('zigdash/gate/pin', { id: 'early', new: '2468' });
+  await z.ask('zigdash/gate/pin', { id: 'early', old: '2468', new: '2468' });
   assert.equal(z.all('zigdash/gate/pin/result').length, 0, 'a retained request at subscribe is not a tap');
   t.mock.timers.tick(2001);
   for (const [i, online] of [JSON.stringify({ state: 'online' }), 'online'].entries()) {
     z.z2mPublished('zigbee2mqtt/bridge/state', online);
-    await z.ask('zigdash/gate/pin', { id: `re${i}`, new: '2468' });
+    await z.ask('zigdash/gate/pin', { id: `re${i}`, old: '2468', new: '2468' });
     assert.equal(z.all('zigdash/gate/pin/result').length, 0, 'replayed on resubscribe');
     t.mock.timers.tick(2001);
   }
-  await z.ask('zigdash/gate/pin', { id: 'late', new: '2468' });
+  await z.ask('zigdash/gate/pin', { id: 'late', old: '2468', new: '2468' });
   assert.deepEqual(z.answer('zigdash/gate/pin/result'), { id: 'late', ok: true });
 });
 
@@ -253,26 +269,38 @@ test('mark: no PIN set, mark and unmark need none', async (t) => {
 });
 
 test('mark: a PIN set: mark and unmark without it, or with a wrong one, are refused', async (t) => {
-  const z = await ready(t);
-  await z.ask('zigdash/gate/pin', { id: 'p1', new: '2468' });
+  const z = await withPin(t);
   await z.ask('zigdash/gate/0xgate/mark', { id: 'm1', gate: { input: 'step' } });
-  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'm1', why: 'wrong_pin' });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'm1', why: 'pin_exists' });
   await z.ask('zigdash/gate/0xgate/mark', { id: 'm2', pin: '1357', gate: { input: 'step' } });
   assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'm2', why: 'wrong_pin' });
   await z.ask('zigdash/gate/0xgate/mark', { id: 'm3', pin: '2468', gate: { input: 'step' } });
   assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'm3', ok: true });
   await z.ask('zigdash/gate/0xgate/mark', { id: 'u1', removed: true });
-  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'u1', why: 'wrong_pin' });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'u1', why: 'pin_exists' });
   await z.ask('zigdash/gate/0xgate/mark', { id: 'u2', pin: '0000', removed: true });
   assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'u2', why: 'wrong_pin' });
   assert.equal(z.file().gates['0xgate'].input, 'step', 'still a gate');
 });
 
+test('mark: no pin sent while a PIN is set: pin_exists, never a strike toward the lockout', async (t) => {
+  const z = await withPin(t);
+  for (let i = 0; i < 6; i++) {
+    await z.ask('zigdash/gate/0xgate/mark', { id: `n${i}`, gate: { input: 'step' } });
+    assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: `n${i}`, why: 'pin_exists' });
+  }
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'ok', pin: '2468', gate: { input: 'step' } });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'ok', ok: true }, 'not locked');
+  // A wrong pin still strikes: five lock.
+  for (let i = 0; i < 5; i++) await z.ask('zigdash/gate/0xgate/mark', { id: `w${i}`, pin: '0000', removed: true });
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'right', pin: '2468', removed: true });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'right', why: 'not_ready' });
+});
+
 test('mark: refusals in order (wrong PIN, device, endpoint, kind, rules, groups)', async (t) => {
   const groups = [{ name: 'Outside', zh: { members: [{ getDevice: () => ({ ieeeAddr: '0xlamp' }) }] } }];
-  const z = await ready(t, { groups });
+  const z = await withPin(t, { groups });
   const mark = async (ieee, body) => { await z.ask(`zigdash/gate/${ieee}/mark`, { id: crypto.randomUUID(), pin: '2468', ...body }); return z.answer(`zigdash/gate/${ieee}/result`).why; };
-  await z.ask('zigdash/gate/pin', { id: 'p1', new: '2468' });
   assert.equal(await mark('0xgate', { pin: '9999', gate: { input: 'step' } }), 'wrong_pin');
   assert.equal(await mark('0xnone', { gate: { input: 'step' } }), 'blocked', 'not a device');
   assert.equal(await mark('0xtwo', { gate: { input: 'step', endpoint: '1' } }), 'blocked', 'numeric endpoint');
@@ -430,7 +458,7 @@ test('file: no file: requests wait, then the retained copies are adopted as step
   assert.equal(z.file().pin, null);
   assert.deepEqual(Object.keys(z.file().gates).sort(), ['0xgate', '0xtwo']);
   await z.ask('zigdash/gate/pin', { id: 'p2', new: '1357' });
-  assert.deepEqual(z.answer('zigdash/gate/pin/result'), { id: 'p2', ok: true }, 'a first PIN again');
+  assert.deepEqual(z.answer('zigdash/gate/pin/result'), { id: 'p2', why: 'blocked' }, 'no first PIN in v1');
 });
 
 test('file: an unreadable or newer file is kept aside, never overwritten; the write leaves no temp file', async (t) => {

@@ -678,18 +678,19 @@ Object.assign(ZigDashEngine.prototype, {
     return want.length === got.length && require('crypto').timingSafeEqual(want, got);
   },
 
-  /** zigdash/gate/pin {id, old?, new}: a first PIN, or a change with the old one. */
+  /**
+   * zigdash/gate/pin {id, old, new}: a change of the Home's PIN with the old
+   * one. v1 sets no PIN and has no way to: a first PIN is refused, or any
+   * client on the home broker could set one and lock the owner out.
+   */
   async gatesPin(r) {
     const g = gatesState(this);
     if (!g.ready || this.gatesLocked()) return 'not_ready';
     if (this.stoppedSelf) return 'stopped';
+    if (!g.pin) return 'blocked';
     if (typeof r.new !== 'string' || !GATE_PIN_RE.test(r.new)) return 'blocked';
-    if (g.pin) {
-      if (r.old == null) return 'pin_exists';
-      if (!(await this.gatesPinMatches(r.old))) { this.gatesWrongPin(); return 'wrong_pin'; }
-    } else if (r.old != null) {
-      return 'wrong_pin';
-    }
+    if (r.old == null) return 'pin_exists';
+    if (!(await this.gatesPinMatches(r.old))) { this.gatesWrongPin(); return 'wrong_pin'; }
     const salt = require('crypto').randomBytes(16);
     const hash = await gatePbkdf2(r.new, salt, GATE_PIN_ITER);
     if (this.stoppedSelf) return 'stopped';
@@ -703,11 +704,15 @@ Object.assign(ZigDashEngine.prototype, {
     const g = gatesState(this);
     if (!g.ready || this.gatesLocked()) return 'not_ready';
     if (this.stoppedSelf) return 'stopped';
-    // v1 sets no gate PIN: with none, marks need none; a PIN set earlier
-    // (or later) is always asked, with the lockout.
-    if (g.pin && !(await this.gatesPinMatches(r.pin))) {
-      this.gatesWrongPin();
-      return 'wrong_pin';
+    // v1 sets no gate PIN: with none, marks need none. A PIN set earlier
+    // is always asked: none sent says the Home has one (no strike, it is
+    // no guess); a wrong one counts toward the lockout.
+    if (g.pin) {
+      if (r.pin == null) return 'pin_exists';
+      if (!(await this.gatesPinMatches(r.pin))) {
+        this.gatesWrongPin();
+        return 'wrong_pin';
+      }
     }
     if (this.stoppedSelf) return 'stopped';
     const existing = g.gates.get(ieee);
