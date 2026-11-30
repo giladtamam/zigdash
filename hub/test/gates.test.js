@@ -240,11 +240,38 @@ test('mark: a gate is stored as step with a new rev, its copy retained with skip
   assert.equal(JSON.parse(z.at('zigdash/automations/state')).gates, 1);
 });
 
-test('mark: refusals in order (no PIN, wrong PIN, device, endpoint, kind, rules, groups)', async (t) => {
+test('mark: no PIN set, mark and unmark need none', async (t) => {
+  const z = await ready(t);
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm1', gate: { input: 'step' } });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'm1', ok: true });
+  assert.equal(z.file().gates['0xgate'].input, 'step');
+  assert.deepEqual(JSON.parse(z.at('zigdash/gate/pinhash')), { v: 1, none: true });
+  // Whatever pin comes along is ignored while the Home has none.
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'u1', pin: '9999', removed: true });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'u1', ok: true });
+  assert.deepEqual(z.file().gates, {});
+});
+
+test('mark: a PIN set: mark and unmark without it, or with a wrong one, are refused', async (t) => {
+  const z = await ready(t);
+  await z.ask('zigdash/gate/pin', { id: 'p1', new: '2468' });
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm1', gate: { input: 'step' } });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'm1', why: 'wrong_pin' });
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm2', pin: '1357', gate: { input: 'step' } });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'm2', why: 'wrong_pin' });
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm3', pin: '2468', gate: { input: 'step' } });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'm3', ok: true });
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'u1', removed: true });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'u1', why: 'wrong_pin' });
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'u2', pin: '0000', removed: true });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'u2', why: 'wrong_pin' });
+  assert.equal(z.file().gates['0xgate'].input, 'step', 'still a gate');
+});
+
+test('mark: refusals in order (wrong PIN, device, endpoint, kind, rules, groups)', async (t) => {
   const groups = [{ name: 'Outside', zh: { members: [{ getDevice: () => ({ ieeeAddr: '0xlamp' }) }] } }];
   const z = await ready(t, { groups });
   const mark = async (ieee, body) => { await z.ask(`zigdash/gate/${ieee}/mark`, { id: crypto.randomUUID(), pin: '2468', ...body }); return z.answer(`zigdash/gate/${ieee}/result`).why; };
-  assert.equal(await mark('0xgate', { gate: { input: 'step' } }), 'wrong_pin', 'no PIN set yet');
   await z.ask('zigdash/gate/pin', { id: 'p1', new: '2468' });
   assert.equal(await mark('0xgate', { pin: '9999', gate: { input: 'step' } }), 'wrong_pin');
   assert.equal(await mark('0xnone', { gate: { input: 'step' } }), 'blocked', 'not a device');

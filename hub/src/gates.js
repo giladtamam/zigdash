@@ -698,13 +698,15 @@ Object.assign(ZigDashEngine.prototype, {
     return null;
   },
 
-  /** zigdash/gate/<ieee>/mark {id, gate | removed:true, pin}. */
+  /** zigdash/gate/<ieee>/mark {id, gate | removed:true, pin?}: pin when the Home has one. */
   async gatesMark(ieee, r) {
     const g = gatesState(this);
     if (!g.ready || this.gatesLocked()) return 'not_ready';
     if (this.stoppedSelf) return 'stopped';
-    if (!g.pin || !(await this.gatesPinMatches(r.pin))) {
-      if (g.pin) this.gatesWrongPin();
+    // v1 sets no gate PIN: with none, marks need none; a PIN set earlier
+    // (or later) is always asked, with the lockout.
+    if (g.pin && !(await this.gatesPinMatches(r.pin))) {
+      this.gatesWrongPin();
       return 'wrong_pin';
     }
     if (this.stoppedSelf) return 'stopped';
