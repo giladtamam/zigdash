@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/core/lifecycle/network_watcher.dart';
 import 'package:zigdash/core/router/app_router.dart';
 import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/data/database/database.dart';
@@ -21,6 +22,7 @@ import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
+import 'package:zigdash/mqtt/net_switch.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/remote/remote_setup.dart';
@@ -500,7 +502,7 @@ void main() {
       RemoteHome? login,
       String? remoteHost,
       MqttStatus status = MqttStatus.error,
-      bool awayKnown = true,
+      NetworkKind? network = NetworkKind.mobile,
     }) async {
       final container = ProviderContainer(
         overrides: [
@@ -511,7 +513,8 @@ void main() {
           connectionStatusProvider.overrideWith(
             (ref, _) => Stream.value(status),
           ),
-          if (awayKnown) gateAwayKnownProvider.overrideWith((ref, _) => true),
+          // The network watcher's reading.
+          networkKindProvider.overrideWith((ref) => Stream.value(network)),
         ],
       );
       addTearDown(container.dispose);
@@ -520,12 +523,23 @@ void main() {
       return container.read(gateAtHomeOnlyProvider('c1'));
     }
 
-    test('certainly away, without a remote login: At home only', () async {
+    test('on mobile data, without a remote login: At home only', () async {
       expect(await atHomeOnly(), isTrue);
     });
 
-    test("not known to be away (as yet always): Can't reach home", () async {
-      expect(await atHomeOnly(awayKnown: false), isFalse);
+    test("on Wi-Fi (maybe the home's, its hub off): Can't reach home",
+        () async {
+      expect(await atHomeOnly(network: NetworkKind.wifiOrEthernet), isFalse);
+    });
+
+    test("a VPN, no network or not read yet: Can't reach home", () async {
+      for (final n in [NetworkKind.unknown, NetworkKind.none, null]) {
+        expect(await atHomeOnly(network: n), isFalse, reason: '$n');
+      }
+    });
+
+    test('on mobile data but connected (a remote way in): not', () async {
+      expect(await atHomeOnly(status: MqttStatus.connected), isFalse);
     });
 
     test('a remote login or the home\'s own remote address: not', () async {

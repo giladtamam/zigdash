@@ -72,6 +72,20 @@ class NetworkWatcher {
 
   StreamSubscription<List<ConnectivityResult>>? _sub;
   NetworkKind? _kind;
+  final _kinds = StreamController<NetworkKind>.broadcast();
+
+  /// The network as last taken (first reading, a settled change, or a read
+  /// on return to the app); null until then.
+  NetworkKind? get kind => _kind;
+
+  /// [kind] on every change.
+  Stream<NetworkKind> get kinds => _kinds.stream;
+
+  void _take(NetworkKind kind) {
+    final changed = kind != _kind;
+    _kind = kind;
+    if (changed && !_kinds.isClosed) _kinds.add(kind);
+  }
   Set<ConnectivityResult>? _last;
   NetworkKind? _pending;
   DateTime? _since;
@@ -97,7 +111,7 @@ class NetworkWatcher {
       ' = ${kind.name}',
     );
     if (_kind == null) {
-      _kind = kind;
+      _take(kind);
       if (!_old) _registry.noteNetwork(kind);
       return;
     }
@@ -112,7 +126,7 @@ class NetworkWatcher {
     final since = _since!;
     _since = null;
     final changed = kind != _kind;
-    _kind = kind;
+    _take(kind);
     netLog?.call('[net] settled ${kind.name}${changed ? '' : ' (same)'}');
     if (_old) return;
     if (changed) {
@@ -130,15 +144,25 @@ class NetworkWatcher {
     // The reading counts as heard: the same one queued while away is a
     // repeat, not a change.
     _last = results.toSet();
-    return _kind = networkKindOf(results);
+    _take(networkKindOf(results));
+    return _kind;
   }
 
   void dispose() {
     _settle?.cancel();
+    unawaited(_kinds.close());
     _sub?.cancel();
     _sub = null;
   }
 }
+
+/// The network the phone is on, as the watcher last took it: null until it
+/// is first heard.
+final networkKindProvider = StreamProvider<NetworkKind?>((ref) async* {
+  final watcher = ref.watch(networkWatcherProvider);
+  yield watcher.kind;
+  yield* watcher.kinds;
+});
 
 final networkWatcherProvider = Provider<NetworkWatcher>((ref) {
   final watcher = NetworkWatcher(ref.watch(mqttManagerRegistryProvider))
