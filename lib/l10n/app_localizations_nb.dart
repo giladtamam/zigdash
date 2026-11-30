@@ -6615,4 +6615,34 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Dette releet åpner en port';
+
+  @override
+  String get pairChipDevice => 'Enhet';
+
+  @override
+  String get pairChipGate => 'Port';
+
+  @override
+  String get gatePairSetUp => 'Sett opp';
+
+  @override
+  String get gatePairAlreadyGate => 'Allerede en port';
+
+  @override
+  String get gatePairNotRelay => 'Ikke et relé ZigDash kan bruke';
+
+  @override
+  String get pairFailed => 'Paring mislyktes';
+
+  @override
+  String get gateDefaultName => 'Port';
+
+  @override
+  String get gateEngineTurnOn => 'Slå på';
+
+  @override
+  String get gateEngineUpdate => 'Oppdater';
+
+  @override
+  String get gateChipAtHomeOnly => 'Bare hjemme';
 }

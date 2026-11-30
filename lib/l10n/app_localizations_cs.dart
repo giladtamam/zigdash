@@ -6620,4 +6620,34 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Toto relé otevírá bránu';
+
+  @override
+  String get pairChipDevice => 'Zařízení';
+
+  @override
+  String get pairChipGate => 'Brána';
+
+  @override
+  String get gatePairSetUp => 'Nastavit';
+
+  @override
+  String get gatePairAlreadyGate => 'Už je to brána';
+
+  @override
+  String get gatePairNotRelay => 'Není to relé, které ZigDash umí použít';
+
+  @override
+  String get pairFailed => 'Párování selhalo';
+
+  @override
+  String get gateDefaultName => 'Brána';
+
+  @override
+  String get gateEngineTurnOn => 'Zapnout';
+
+  @override
+  String get gateEngineUpdate => 'Aktualizovat';
+
+  @override
+  String get gateChipAtHomeOnly => 'Jen doma';
 }

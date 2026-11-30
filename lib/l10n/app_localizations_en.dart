@@ -6612,4 +6612,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'This relay opens a gate';
+
+  @override
+  String get pairChipDevice => 'Device';
+
+  @override
+  String get pairChipGate => 'Gate';
+
+  @override
+  String get gatePairSetUp => 'Set up';
+
+  @override
+  String get gatePairAlreadyGate => 'Already a gate';
+
+  @override
+  String get gatePairNotRelay => 'Not a relay ZigDash can use';
+
+  @override
+  String get pairFailed => 'Pairing failed';
+
+  @override
+  String get gateDefaultName => 'Gate';
+
+  @override
+  String get gateEngineTurnOn => 'Turn on';
+
+  @override
+  String get gateEngineUpdate => 'Update';
+
+  @override
+  String get gateChipAtHomeOnly => 'At home only';
 }

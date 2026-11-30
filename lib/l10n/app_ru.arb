@@ -1980,5 +1980,15 @@
   "controlGateRefused": "Ворота открываются только с их плитки ворот",
   "controlNotSent": "Изменение не отправлено, попробуйте ещё раз",
   "panelFormGateTopic": "Этот топик может переключить ворота",
-  "gateSetupEntry": "Это реле открывает ворота"
+  "gateSetupEntry": "Это реле открывает ворота",
+  "pairChipDevice": "Устройство",
+  "pairChipGate": "Ворота",
+  "gatePairSetUp": "Настроить",
+  "gatePairAlreadyGate": "Уже ворота",
+  "gatePairNotRelay": "Это не реле, которое может использовать ZigDash",
+  "pairFailed": "Сопряжение не удалось",
+  "gateDefaultName": "Ворота",
+  "gateEngineTurnOn": "Включить",
+  "gateEngineUpdate": "Обновить",
+  "gateChipAtHomeOnly": "Только дома"
 }

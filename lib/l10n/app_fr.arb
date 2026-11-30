@@ -1911,5 +1911,15 @@
   "controlGateRefused": "Les portails s'ouvrent depuis leur tuile portail",
   "controlNotSent": "Modification non envoyée, réessayez",
   "panelFormGateTopic": "Ce topic peut actionner un portail",
-  "gateSetupEntry": "Ce relais ouvre un portail"
+  "gateSetupEntry": "Ce relais ouvre un portail",
+  "pairChipDevice": "Appareil",
+  "pairChipGate": "Portail",
+  "gatePairSetUp": "Configurer",
+  "gatePairAlreadyGate": "Déjà un portail",
+  "gatePairNotRelay": "Pas un relais utilisable par ZigDash",
+  "pairFailed": "Échec de l'appairage",
+  "gateDefaultName": "Portail",
+  "gateEngineTurnOn": "Allumer",
+  "gateEngineUpdate": "Mettre à jour",
+  "gateChipAtHomeOnly": "À la maison uniquement"
 }

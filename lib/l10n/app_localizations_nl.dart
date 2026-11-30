@@ -6641,4 +6641,34 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Dit relais opent een poort';
+
+  @override
+  String get pairChipDevice => 'Apparaat';
+
+  @override
+  String get pairChipGate => 'Poort';
+
+  @override
+  String get gatePairSetUp => 'Instellen';
+
+  @override
+  String get gatePairAlreadyGate => 'Al een poort';
+
+  @override
+  String get gatePairNotRelay => 'Geen relais dat ZigDash kan gebruiken';
+
+  @override
+  String get pairFailed => 'Koppelen mislukt';
+
+  @override
+  String get gateDefaultName => 'Poort';
+
+  @override
+  String get gateEngineTurnOn => 'Aanzetten';
+
+  @override
+  String get gateEngineUpdate => 'Bijwerken';
+
+  @override
+  String get gateChipAtHomeOnly => 'Alleen thuis';
 }

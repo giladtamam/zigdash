@@ -9,10 +9,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../engine/engine_providers.dart' show EngineView, engineViewProvider;
+import '../../engine/engine_providers.dart'
+    show EngineView, engineSourceProvider, engineViewProvider;
 import '../../engine/engine_status.dart' show HubEnginePhase;
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../devices/device_profile.dart';
+import '../discovery/models/z2m_device.dart';
 import '../discovery/providers/discovery_provider.dart';
 import '../scenes/scenes_providers.dart' show homeBaseTopicFrom;
 import '../settings/providers/settings_controller.dart';
@@ -43,7 +45,8 @@ List<String?> gateRelayEndpoints(DeviceProfile profile) {
 /// result. A loading screen shows at once while the hub is reached; when
 /// it can't be, the screen closes and the snackbar says so. Reads and
 /// shows through what the caller captured, since the sheet that started it
-/// is closed by then.
+/// is closed by then. [expectName]: the relay was just renamed, and setup
+/// uses that name once the device list shows it ([gateRelayNow]).
 Future<GateSetupResult?> openGateSetup({
   required ProviderContainer container,
   required NavigatorState navigator,
@@ -52,13 +55,20 @@ Future<GateSetupResult?> openGateSetup({
   required String connectionId,
   required String ieee,
   String? endpoint,
+  String? expectName,
 }) async {
   MqttGateSetupPort? opened;
   var failed = false;
   final result = await navigator.push<GateSetupResult>(
     MaterialPageRoute(
       builder: (_) => _GateSetupOpening(
-        open: () => _openPort(container, connectionId, ieee, endpoint),
+        open: () => _openPort(
+          container,
+          connectionId,
+          ieee,
+          endpoint,
+          expectName: expectName,
+        ),
         onFailed: () => failed = true,
         onOpened: (port) => opened = port,
       ),
@@ -111,12 +121,41 @@ Future<bool> rememberGateSetupResult(
   }
 }
 
+/// The relay [ieee] in the Home's device list, for its Zigbee2MQTT name:
+/// the first list, or with [expectName] the first that shows that name (a
+/// rename takes a moment to reach the list) and, when [wait] runs out, the
+/// newest list. Null when the relay isn't in it.
+@visibleForTesting
+Future<Z2mDevice?> gateRelayNow(
+  ProviderContainer container,
+  String connectionId,
+  String base,
+  String ieee, {
+  String? expectName,
+  Duration wait = const Duration(seconds: 6),
+}) async {
+  Z2mDevice? of(List<Z2mDevice> devices) => devices
+      .where((d) => normalizeIeee(d.ieeeAddress ?? '') == normalizeIeee(ieee))
+      .firstOrNull;
+  final devices = await _value(
+    container,
+    bridgeDevicesStreamProvider((connectionId: connectionId, base: base)),
+    expectName == null
+        ? (_) => true
+        : (List<Z2mDevice> l) => of(l)?.friendlyName == expectName,
+    expectName == null ? const Duration(seconds: 4) : wait,
+    orLast: expectName != null,
+  );
+  return of(devices);
+}
+
 Future<MqttGateSetupPort?> _openPort(
   ProviderContainer container,
   String connectionId,
   String ieee,
-  String? endpoint,
-) async {
+  String? endpoint, {
+  String? expectName,
+}) async {
   try {
     final mgr = await container
         .read(mqttManagerProvider(connectionId).future)
@@ -124,15 +163,13 @@ Future<MqttGateSetupPort?> _openPort(
     final base = await homeBaseTopicFrom(container.read, connectionId);
     if (base == null) return null;
     // The topics use Zigbee2MQTT's name, not the tile's.
-    final devices = await _value(
+    final device = await gateRelayNow(
       container,
-      bridgeDevicesStreamProvider((connectionId: connectionId, base: base)),
-      (_) => true,
-      const Duration(seconds: 4),
+      connectionId,
+      base,
+      ieee,
+      expectName: expectName,
     );
-    final device = devices
-        .where((d) => normalizeIeee(d.ieeeAddress ?? '') == normalizeIeee(ieee))
-        .firstOrNull;
     if (device == null) return null;
     return MqttGateSetupPort(
       mgr: mgr,
@@ -147,6 +184,14 @@ Future<MqttGateSetupPort?> _openPort(
         const Duration(seconds: 6),
         orLast: true,
       ),
+      engineUntil: (ok, wait) => _value(
+        container,
+        engineViewProvider(connectionId),
+        ok,
+        wait,
+        orLast: true,
+      ),
+      engineSource: () => container.read(engineSourceProvider.future),
       // This phone's cache: while it can't be read, every relay is a gate.
       knownGate: () async {
         final guard = await container.read(

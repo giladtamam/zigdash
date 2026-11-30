@@ -1980,5 +1980,15 @@
   "controlGateRefused": "Bramy otwiera się z ich kafelka bramy",
   "controlNotSent": "Zmiana nie została wysłana, spróbuj ponownie",
   "panelFormGateTopic": "Ten temat może przełączyć bramę",
-  "gateSetupEntry": "Ten przekaźnik otwiera bramę"
+  "gateSetupEntry": "Ten przekaźnik otwiera bramę",
+  "pairChipDevice": "Urządzenie",
+  "pairChipGate": "Brama",
+  "gatePairSetUp": "Skonfiguruj",
+  "gatePairAlreadyGate": "To już brama",
+  "gatePairNotRelay": "To nie przekaźnik, którego ZigDash może użyć",
+  "pairFailed": "Parowanie nie powiodło się",
+  "gateDefaultName": "Brama",
+  "gateEngineTurnOn": "Włącz",
+  "gateEngineUpdate": "Zaktualizuj",
+  "gateChipAtHomeOnly": "Tylko w domu"
 }

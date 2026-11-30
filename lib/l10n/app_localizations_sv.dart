@@ -6623,4 +6623,34 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Det här reläet öppnar en grind';
+
+  @override
+  String get pairChipDevice => 'Enhet';
+
+  @override
+  String get pairChipGate => 'Grind';
+
+  @override
+  String get gatePairSetUp => 'Konfigurera';
+
+  @override
+  String get gatePairAlreadyGate => 'Redan en grind';
+
+  @override
+  String get gatePairNotRelay => 'Inte ett relä som ZigDash kan använda';
+
+  @override
+  String get pairFailed => 'Parkopplingen misslyckades';
+
+  @override
+  String get gateDefaultName => 'Grind';
+
+  @override
+  String get gateEngineTurnOn => 'Slå på';
+
+  @override
+  String get gateEngineUpdate => 'Uppdatera';
+
+  @override
+  String get gateChipAtHomeOnly => 'Bara hemma';
 }

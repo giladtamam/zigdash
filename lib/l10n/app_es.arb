@@ -1985,5 +1985,15 @@
   "controlGateRefused": "Las puertas se abren desde su tarjeta de puerta",
   "controlNotSent": "Cambio no enviado, inténtalo de nuevo",
   "panelFormGateTopic": "Este topic puede accionar una puerta",
-  "gateSetupEntry": "Este relé abre una puerta"
+  "gateSetupEntry": "Este relé abre una puerta",
+  "pairChipDevice": "Dispositivo",
+  "pairChipGate": "Puerta",
+  "gatePairSetUp": "Configurar",
+  "gatePairAlreadyGate": "Ya es una puerta",
+  "gatePairNotRelay": "No es un relé que ZigDash pueda usar",
+  "pairFailed": "Falló el emparejamiento",
+  "gateDefaultName": "Puerta",
+  "gateEngineTurnOn": "Encender",
+  "gateEngineUpdate": "Actualizar",
+  "gateChipAtHomeOnly": "Solo en casa"
 }

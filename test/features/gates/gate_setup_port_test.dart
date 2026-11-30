@@ -74,6 +74,7 @@ final _devices = jsonEncode([
 
 ({FakeHub hub, MqttGateSetupPort port}) _setup({
   EngineView? engine,
+  Stream<EngineView>? views,
   List<Automation> rules = const [],
   bool lists = true,
   bool engineStated = true,
@@ -100,11 +101,18 @@ final _devices = jsonEncode([
     name: 'Gate relay',
     endpoint: endpoint,
     engine: () async => engine ?? _engine(),
+    // The Engine's views after an install: the first that passes.
+    engineUntil: (ok, wait) => (views ?? Stream.value(engine ?? _engine()))
+        .firstWhere(ok)
+        .timeout(wait),
+    engineSource: () async => 'engine source',
     knownGate: () async => knownGate,
     answerWait: const Duration(milliseconds: 400),
     listWait: const Duration(milliseconds: 300),
     quiet: const Duration(milliseconds: 30),
     engineStateWait: const Duration(milliseconds: 300),
+    installWait: const Duration(milliseconds: 300),
+    engineUpWait: const Duration(milliseconds: 500),
   );
   addTearDown(hub.dispose);
   return (hub: hub, port: port);
@@ -254,6 +262,120 @@ void main() {
         _setup(lists: false).port.blockers(),
         throwsA(isA<StateError>()),
       );
+    });
+  });
+
+  group('installEngine (Turn on / Update)', () {
+    const save = 'zigbee2mqtt/bridge/request/extension/save';
+    final rule = Automation(
+      id: 'r1',
+      name: 'Night',
+      enabled: true,
+      trigger: const TimeTrigger(at: '22:00', days: [1]),
+      action: const AutomationAction(
+        kind: ActionKind.device,
+        commands: [
+          EngineCommand(ieee: _lamp, payload: {'state': 'ON'}),
+        ],
+      ),
+    );
+
+    /// Zigbee2MQTT answering the Engine's save with [status].
+    void answer(FakeHub hub, {String status = 'ok'}) =>
+        hub.onPublish = (topic, body) {
+          if (topic != save) return;
+          hub.send('zigbee2mqtt/bridge/response/extension/save', {
+            'status': status,
+            'transaction': body['transaction'],
+            if (status != 'ok') 'error': 'nope',
+          });
+        };
+
+    List<String> saves(FakeHub hub) => [
+      for (final (t, b) in hub.published)
+        if (t == save) b['code'] as String,
+    ];
+
+    test('a first install waits for the Engine running with gates', () async {
+      final views = StreamController<EngineView>.broadcast();
+      addTearDown(views.close);
+      final s = _setup(
+        engine: _engine(phase: HubEnginePhase.notInstalled),
+        views: views.stream,
+      );
+      answer(s.hub);
+      GateEngineInstall? result;
+      final done = s.port.installEngine().then((r) => result = r);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(saves(s.hub), ['engine source']);
+      // Still the phase from before the save, then running without gates.
+      views
+        ..add(_engine(phase: HubEnginePhase.notInstalled))
+        ..add(_engine(gates: 0));
+      await pumpEventQueue();
+      expect(result, isNull, reason: 'the check would still see it off');
+      views.add(_engine());
+      await done;
+      expect(result, GateEngineInstall.installed);
+      _released(s);
+    });
+
+    test('an update: the outdated Engine is saved again', () async {
+      final s = _setup(engine: _engine(gates: 0), rules: [rule]);
+      answer(s.hub);
+      expect(await s.port.installEngine(), GateEngineInstall.installed);
+      expect(saves(s.hub), hasLength(1));
+    });
+
+    test('the Engine not up in time: the check says what is left', () async {
+      final s = _setup(
+        engine: _engine(phase: HubEnginePhase.stoppedSelf),
+        views: const Stream.empty(),
+      );
+      answer(s.hub);
+      expect(await s.port.installEngine(), GateEngineInstall.installed);
+    });
+
+    test(
+      'rules waiting for the Engine: asked in Automations, nothing installed',
+      () async {
+        final s = _setup(
+          engine: _engine(phase: HubEnginePhase.notInstalled),
+          rules: [rule],
+        );
+        answer(s.hub);
+        expect(await s.port.installEngine(), GateEngineInstall.needsUser);
+        expect(saves(s.hub), isEmpty);
+        _released(s);
+      },
+    );
+
+    test('external JavaScript off, too old, away: nothing sent', () async {
+      for (final phase in [
+        HubEnginePhase.needsConsent,
+        HubEnginePhase.tooOld,
+        HubEnginePhase.needsBroker,
+        HubEnginePhase.unreachable,
+      ]) {
+        final s = _setup(engine: _engine(phase: phase));
+        answer(s.hub);
+        expect(await s.port.installEngine(), GateEngineInstall.notSent);
+        expect(saves(s.hub), isEmpty);
+      }
+      final s = _setup(engine: _engine(phase: HubEnginePhase.notInstalled));
+      s.hub.endpoint = MqttEndpoint.relay;
+      answer(s.hub);
+      expect(await s.port.installEngine(), GateEngineInstall.notSent);
+      expect(saves(s.hub), isEmpty);
+    });
+
+    test('refused or unanswered: not sent', () async {
+      final s = _setup(engine: _engine(phase: HubEnginePhase.notInstalled));
+      answer(s.hub, status: 'error');
+      expect(await s.port.installEngine(), GateEngineInstall.notSent);
+      final quiet = _setup(engine: _engine(phase: HubEnginePhase.paused));
+      expect(await quiet.port.installEngine(), GateEngineInstall.notSent);
+      expect(saves(quiet.hub), hasLength(1));
     });
   });
 
@@ -577,6 +699,8 @@ void main() {
         ieee: _relay,
         name: 'Gate relay',
         engine: () async => _engine(),
+        engineUntil: (ok, wait) async => _engine(),
+        engineSource: () async => '',
         knownGate: () async => false,
         quiet: const Duration(milliseconds: 30),
       );

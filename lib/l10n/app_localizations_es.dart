@@ -6649,4 +6649,34 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Este relé abre una puerta';
+
+  @override
+  String get pairChipDevice => 'Dispositivo';
+
+  @override
+  String get pairChipGate => 'Puerta';
+
+  @override
+  String get gatePairSetUp => 'Configurar';
+
+  @override
+  String get gatePairAlreadyGate => 'Ya es una puerta';
+
+  @override
+  String get gatePairNotRelay => 'No es un relé que ZigDash pueda usar';
+
+  @override
+  String get pairFailed => 'Falló el emparejamiento';
+
+  @override
+  String get gateDefaultName => 'Puerta';
+
+  @override
+  String get gateEngineTurnOn => 'Encender';
+
+  @override
+  String get gateEngineUpdate => 'Actualizar';
+
+  @override
+  String get gateChipAtHomeOnly => 'Solo en casa';
 }

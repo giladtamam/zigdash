@@ -11513,6 +11513,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This relay opens a gate'**
   String get gateSetupEntry;
+
+  /// Chip in the pairing sheet: pair any device.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get pairChipDevice;
+
+  /// Chip in the pairing sheet: the device pairing now is a gate relay.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate'**
+  String get pairChipGate;
+
+  /// Button on the card of a joined relay in the pairing sheet: starts the gate setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get gatePairSetUp;
+
+  /// Line on a joined device in the pairing sheet that is already a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Already a gate'**
+  String get gatePairAlreadyGate;
+
+  /// Line on a joined device in the pairing sheet that cannot become a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a relay ZigDash can use'**
+  String get gatePairNotRelay;
+
+  /// Line on a device whose Zigbee2MQTT interview failed while pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing failed'**
+  String get pairFailed;
+
+  /// Name a new gate relay gets in Zigbee2MQTT; a second one becomes "Gate 2".
+  ///
+  /// In en, this message translates to:
+  /// **'Gate'**
+  String get gateDefaultName;
+
+  /// Button under "Turn on the ZigDash Engine" on the gate setup blockers screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get gateEngineTurnOn;
+
+  /// Button under "Update the Engine" on the gate setup blockers screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get gateEngineUpdate;
+
+  /// Line in the pairing sheet in Gate mode when the phone is away from home.
+  ///
+  /// In en, this message translates to:
+  /// **'At home only'**
+  String get gateChipAtHomeOnly;
 }
 
 class _AppLocalizationsDelegate

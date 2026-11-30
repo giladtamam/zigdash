@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/engine/engine_providers.dart' show EngineView;
 import 'package:zigdash/engine/engine_status.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
+import 'package:zigdash/features/discovery/models/z2m_device.dart';
+import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_setup_entry.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
@@ -59,6 +63,87 @@ void main() {
         ),
         isEmpty,
       );
+    });
+  });
+
+  group('the relay as setup opens it (gateRelayNow)', () {
+    const ieee = '0x00124b0012345678';
+    Z2mDevice relay(String name) =>
+        Z2mDevice(friendlyName: name, type: 'Router', ieeeAddress: ieee);
+    const lamp = Z2mDevice(
+      friendlyName: 'Lamp',
+      type: 'Router',
+      ieeeAddress: '0x2',
+    );
+
+    ProviderContainer container(StreamController<List<Z2mDevice>> lists) {
+      final c = ProviderContainer(
+        overrides: [
+          bridgeDevicesStreamProvider.overrideWith((ref, _) => lists.stream),
+        ],
+      );
+      addTearDown(c.dispose);
+      addTearDown(lists.close);
+      return c;
+    }
+
+    test('just renamed: waits for the list that shows the new name', () async {
+      final lists = StreamController<List<Z2mDevice>>();
+      final c = container(lists);
+      Z2mDevice? got;
+      final done = gateRelayNow(
+        c,
+        'c1',
+        'zigbee2mqtt',
+        ieee.toUpperCase(),
+        expectName: 'Gate',
+      ).then((d) => got = d);
+      lists.add([relay(ieee), lamp]);
+      await pumpEventQueue();
+      expect(got, isNull, reason: 'the list from before the rename');
+      lists.add([relay('Gate'), lamp]);
+      await done;
+      expect(got?.friendlyName, 'Gate');
+    });
+
+    test('the name never shows: the newest list\'s name', () async {
+      final lists = StreamController<List<Z2mDevice>>();
+      final c = container(lists);
+      final done = gateRelayNow(
+        c,
+        'c1',
+        'zigbee2mqtt',
+        ieee,
+        expectName: 'Gate',
+        wait: const Duration(milliseconds: 200),
+      );
+      lists
+        ..add([relay(ieee)])
+        ..add([relay('Front gate')]);
+      expect((await done)?.friendlyName, 'Front gate');
+    });
+
+    test('not in the list: none', () async {
+      final lists = StreamController<List<Z2mDevice>>();
+      final c = container(lists);
+      final done = gateRelayNow(
+        c,
+        'c1',
+        'zigbee2mqtt',
+        ieee,
+        expectName: 'Gate',
+        wait: const Duration(milliseconds: 100),
+      );
+      lists.add([lamp]);
+      expect(await done, isNull);
+    });
+
+    test('no name expected: the first list', () async {
+      final lists = StreamController<List<Z2mDevice>>();
+      final c = container(lists);
+      final done = gateRelayNow(c, 'c1', 'zigbee2mqtt', ieee);
+      lists.add([relay('Old')]);
+      expect((await done)?.friendlyName, 'Old');
     });
   });
 

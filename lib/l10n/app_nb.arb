@@ -1985,5 +1985,15 @@
   "controlGateRefused": "Porter åpnes fra porteflisen sin",
   "controlNotSent": "Endringen ble ikke sendt, prøv igjen",
   "panelFormGateTopic": "Dette topicet kan styre en port",
-  "gateSetupEntry": "Dette releet åpner en port"
+  "gateSetupEntry": "Dette releet åpner en port",
+  "pairChipDevice": "Enhet",
+  "pairChipGate": "Port",
+  "gatePairSetUp": "Sett opp",
+  "gatePairAlreadyGate": "Allerede en port",
+  "gatePairNotRelay": "Ikke et relé ZigDash kan bruke",
+  "pairFailed": "Paring mislyktes",
+  "gateDefaultName": "Port",
+  "gateEngineTurnOn": "Slå på",
+  "gateEngineUpdate": "Oppdater",
+  "gateChipAtHomeOnly": "Bare hjemme"
 }

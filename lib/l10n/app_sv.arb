@@ -1985,5 +1985,15 @@
   "controlGateRefused": "Grindar öppnas från sin grindruta",
   "controlNotSent": "Ändringen skickades inte, försök igen",
   "panelFormGateTopic": "Det här topicet kan styra en grind",
-  "gateSetupEntry": "Det här reläet öppnar en grind"
+  "gateSetupEntry": "Det här reläet öppnar en grind",
+  "pairChipDevice": "Enhet",
+  "pairChipGate": "Grind",
+  "gatePairSetUp": "Konfigurera",
+  "gatePairAlreadyGate": "Redan en grind",
+  "gatePairNotRelay": "Inte ett relä som ZigDash kan använda",
+  "pairFailed": "Parkopplingen misslyckades",
+  "gateDefaultName": "Grind",
+  "gateEngineTurnOn": "Slå på",
+  "gateEngineUpdate": "Uppdatera",
+  "gateChipAtHomeOnly": "Bara hemma"
 }

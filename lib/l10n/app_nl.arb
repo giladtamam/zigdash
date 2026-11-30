@@ -1985,5 +1985,15 @@
   "controlGateRefused": "Poorten open je via hun poorttegel",
   "controlNotSent": "Wijziging niet verzonden, probeer het opnieuw",
   "panelFormGateTopic": "Dit topic kan een poort schakelen",
-  "gateSetupEntry": "Dit relais opent een poort"
+  "gateSetupEntry": "Dit relais opent een poort",
+  "pairChipDevice": "Apparaat",
+  "pairChipGate": "Poort",
+  "gatePairSetUp": "Instellen",
+  "gatePairAlreadyGate": "Al een poort",
+  "gatePairNotRelay": "Geen relais dat ZigDash kan gebruiken",
+  "pairFailed": "Koppelen mislukt",
+  "gateDefaultName": "Poort",
+  "gateEngineTurnOn": "Aanzetten",
+  "gateEngineUpdate": "Bijwerken",
+  "gateChipAtHomeOnly": "Alleen thuis"
 }

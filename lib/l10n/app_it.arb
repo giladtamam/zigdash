@@ -1901,5 +1901,15 @@
   "controlGateRefused": "I cancelli si aprono dal loro riquadro cancello",
   "controlNotSent": "Modifica non inviata, riprova",
   "panelFormGateTopic": "Questo topic può azionare un cancello",
-  "gateSetupEntry": "Questo relè apre un cancello"
+  "gateSetupEntry": "Questo relè apre un cancello",
+  "pairChipDevice": "Dispositivo",
+  "pairChipGate": "Cancello",
+  "gatePairSetUp": "Configura",
+  "gatePairAlreadyGate": "È già un cancello",
+  "gatePairNotRelay": "Non è un relè che ZigDash può usare",
+  "pairFailed": "Abbinamento non riuscito",
+  "gateDefaultName": "Cancello",
+  "gateEngineTurnOn": "Accendi",
+  "gateEngineUpdate": "Aggiorna",
+  "gateChipAtHomeOnly": "Solo a casa"
 }

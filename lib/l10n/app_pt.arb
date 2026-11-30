@@ -1946,5 +1946,15 @@
   "controlGateRefused": "Os portões abrem pelo seu bloco de portão",
   "controlNotSent": "Alteração não enviada, tente de novo",
   "panelFormGateTopic": "Este tópico pode acionar um portão",
-  "gateSetupEntry": "Este relé abre um portão"
+  "gateSetupEntry": "Este relé abre um portão",
+  "pairChipDevice": "Dispositivo",
+  "pairChipGate": "Portão",
+  "gatePairSetUp": "Configurar",
+  "gatePairAlreadyGate": "Já é um portão",
+  "gatePairNotRelay": "Não é um relé que o ZigDash possa usar",
+  "pairFailed": "Falha no pareamento",
+  "gateDefaultName": "Portão",
+  "gateEngineTurnOn": "Ligar",
+  "gateEngineUpdate": "Atualizar",
+  "gateChipAtHomeOnly": "Só em casa"
 }

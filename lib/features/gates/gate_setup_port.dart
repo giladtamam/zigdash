@@ -14,7 +14,8 @@ import 'dart:isolate';
 import 'dart:math';
 
 import '../../engine/automation.dart';
-import '../../engine/engine_providers.dart' show EngineView;
+import '../../engine/engine_installer.dart';
+import '../../engine/engine_providers.dart' show EngineView, MqttHubLink;
 import '../../engine/engine_status.dart' show EngineTopics, HubEnginePhase;
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
@@ -47,10 +48,16 @@ GateSetupError gateSetupErrorOf(Object? why) => switch (why) {
   _ => GateSetupError.blocked,
 };
 
+/// The Engine as gates need it: running, and saying it handles gates.
+bool engineRunsGates(EngineView v) =>
+    v.phase == HubEnginePhase.running && (v.report?.supportsGates ?? false);
+
 /// [GateSetupPort] for the relay [ieee] (friendly name [name], gang
 /// [endpoint], null for the whole device) under the Zigbee2MQTT [base].
 /// [knownGate] is this phone's own answer (the guard's cache, which counts
-/// every device while it can't be read).
+/// every device while it can't be read). [engineUntil] is the Home's first
+/// Engine view that passes a test within a wait (else the last one, or it
+/// throws); [engineSource] the Engine this app ships.
 class MqttGateSetupPort implements GateSetupPort {
   MqttGateSetupPort({
     required MqttManager mgr,
@@ -60,15 +67,25 @@ class MqttGateSetupPort implements GateSetupPort {
     this.endpoint,
     required Future<EngineView> Function() engine,
     required Future<bool> Function() knownGate,
+    required Future<EngineView> Function(
+      bool Function(EngineView) ok,
+      Duration wait,
+    )
+    engineUntil,
+    required Future<String> Function() engineSource,
     DateTime Function() now = DateTime.now,
     Random? random,
     this.answerWait = const Duration(seconds: 5),
     this.listWait = const Duration(seconds: 3),
     this.quiet = const Duration(milliseconds: 300),
     this.engineStateWait = const Duration(seconds: 35),
+    this.installWait = const Duration(seconds: 10),
+    this.engineUpWait = const Duration(seconds: 20),
   }) : _mgr = mgr,
        ieee = normalizeIeee(ieee),
        _engine = engine,
+       _engineUntil = engineUntil,
+       _engineSource = engineSource,
        _knownGate = knownGate,
        _now = now,
        _random = random ?? Random.secure() {
@@ -91,6 +108,9 @@ class MqttGateSetupPort implements GateSetupPort {
   final String name;
   final String? endpoint;
   final Future<EngineView> Function() _engine;
+  final Future<EngineView> Function(bool Function(EngineView), Duration)
+  _engineUntil;
+  final Future<String> Function() _engineSource;
   final Future<bool> Function() _knownGate;
   final DateTime Function() _now;
   final Random _random;
@@ -106,6 +126,12 @@ class MqttGateSetupPort implements GateSetupPort {
 
   /// The Engine states every 30 s, each after its gates (§3.1).
   final Duration engineStateWait;
+
+  /// How long Zigbee2MQTT has to answer the Engine's save.
+  final Duration installWait;
+
+  /// After the save, how long the Engine has to run with gates.
+  final Duration engineUpWait;
 
   final _subs = <StreamSubscription<Object?>>[];
   final _topics = <String>[];
@@ -547,6 +573,46 @@ class MqttGateSetupPort implements GateSetupPort {
     if (uses.inGroup) out.add(GateSetupBlocker.inGroup);
     _listSensors(devices!);
     return out;
+  }
+
+  /// Saves the Engine this app ships over Zigbee2MQTT's bridge (it
+  /// installs, updates and restarts it), then waits for it to run with
+  /// gates: the blockers' own 6 s wait would still see the old phase. A
+  /// first install while rules wait for the Engine is the 3.6.2 question,
+  /// asked in Automations; a hub with external JavaScript off needs the
+  /// consent there too.
+  @override
+  Future<GateEngineInstall> installEngine() async {
+    if (!_atHome || !_mgr.isConnected) return GateEngineInstall.notSent;
+    try {
+      final view = await _engine();
+      switch (view.phase) {
+        case HubEnginePhase.notInstalled:
+          final rules = await _retainedUnder(EngineTopics.rule('+'));
+          if (rules.isNotEmpty) return GateEngineInstall.needsUser;
+        case HubEnginePhase.running ||
+            HubEnginePhase.paused ||
+            HubEnginePhase.stoppedSelf:
+          break;
+        default:
+          return GateEngineInstall.notSent;
+      }
+      final installer = EngineInstaller(
+        MqttHubLink(_mgr),
+        base: base,
+        answerWithin: installWait,
+      );
+      final (answer, _) = await installer.install(await _engineSource());
+      if (answer != HubAnswer.ok) return GateEngineInstall.notSent;
+    } catch (_) {
+      return GateEngineInstall.notSent;
+    }
+    try {
+      await _engineUntil(engineRunsGates, engineUpWait);
+    } catch (_) {
+      // Not up yet: the check says what is left.
+    }
+    return GateEngineInstall.installed;
   }
 
   void _listSensors(List<Z2mDevice> devices) {

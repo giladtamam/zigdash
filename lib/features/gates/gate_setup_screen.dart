@@ -63,6 +63,20 @@ enum GateSetupResult {
   saved,
 }
 
+/// How [GateSetupPort.installEngine] ended.
+enum GateEngineInstall {
+  /// The hub took the Engine: the blockers are checked again.
+  installed,
+
+  /// Rules wait for the Engine (3.6.2): asked about in Automations, not
+  /// here.
+  needsUser,
+
+  /// Not sent or not taken: away, external JavaScript off, refused or no
+  /// answer.
+  notSent,
+}
+
 /// [GateSetupPort.checkPin] found the Home's PIN in a format only a newer
 /// ZigDash reads.
 class GatePinFormatNewer implements Exception {
@@ -87,6 +101,11 @@ abstract interface class GateSetupPort {
 
   /// What blocks setup now; empty when nothing does.
   Future<Set<GateSetupBlocker>> blockers();
+
+  /// Installs, updates or restarts the Engine for [GateSetupBlocker.engineOff]
+  /// and [GateSetupBlocker.engineOutdated]; once the hub took it, returns
+  /// after the Engine runs with gates (or a wait), so the next check sees it.
+  Future<GateEngineInstall> installEngine();
 
   /// Checks [pin] against the Home's gate PIN; throws when the hub doesn't
   /// answer.
@@ -563,6 +582,22 @@ class _BlockersStepState extends State<_BlockersStep> {
     });
   }
 
+  var _installing = false;
+
+  /// Turn on / Update: once the hub took the Engine, checks again; else the
+  /// line stays (rules waiting for it are asked about in Automations).
+  Future<void> _install() async {
+    if (_installing || _checking) return;
+    setState(() => _installing = true);
+    var result = GateEngineInstall.notSent;
+    try {
+      result = await widget.port.installEngine();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _installing = false);
+    if (result == GateEngineInstall.installed) await _check();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -572,13 +607,16 @@ class _BlockersStepState extends State<_BlockersStep> {
     }
     return _StepLayout(
       title: l10n.gateSetupBlockersTitle,
-      action: _MainButton(label: l10n.gateSetupCheckAgain, onPressed: _check),
+      action: _MainButton(
+        label: l10n.gateSetupCheckAgain,
+        onPressed: _installing ? null : _check,
+      ),
       children: [
         if (_noAnswer) _Status(l10n.gateSetupErrNoAnswer),
         if (widget.engineBlocked && blockers.isEmpty)
           _Status(l10n.gateSetupBlockRule),
         for (final b in GateSetupBlocker.values)
-          if (blockers.contains(b))
+          if (blockers.contains(b)) ...[
             _Status(switch (b) {
               GateSetupBlocker.engineOff => l10n.gateSetupBlockEngineOff,
               GateSetupBlocker.engineOutdated => l10n.gateChipUpdateEngine,
@@ -587,6 +625,26 @@ class _BlockersStepState extends State<_BlockersStep> {
               GateSetupBlocker.usedByRule => l10n.gateSetupBlockRule,
               GateSetupBlocker.inGroup => l10n.gateSetupBlockGroup,
             }),
+            // Installing goes over Zigbee2MQTT's bridge: at home only.
+            if ((b == GateSetupBlocker.engineOff ||
+                    b == GateSetupBlocker.engineOutdated) &&
+                !blockers.contains(GateSetupBlocker.notHome))
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton(
+                  onPressed: _installing ? null : _install,
+                  child: Text(
+                    b == GateSetupBlocker.engineOff
+                        ? l10n.gateEngineTurnOn
+                        : l10n.gateEngineUpdate,
+                  ),
+                ),
+              ),
+          ],
+        if (_installing) ...[
+          const SizedBox(height: 12),
+          const LinearProgressIndicator(),
+        ],
       ],
     );
   }

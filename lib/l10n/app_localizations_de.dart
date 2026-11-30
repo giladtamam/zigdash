@@ -6667,4 +6667,34 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Dieses Relais öffnet ein Tor';
+
+  @override
+  String get pairChipDevice => 'Gerät';
+
+  @override
+  String get pairChipGate => 'Tor';
+
+  @override
+  String get gatePairSetUp => 'Einrichten';
+
+  @override
+  String get gatePairAlreadyGate => 'Schon ein Tor';
+
+  @override
+  String get gatePairNotRelay => 'Kein Relais, das ZigDash nutzen kann';
+
+  @override
+  String get pairFailed => 'Koppeln fehlgeschlagen';
+
+  @override
+  String get gateDefaultName => 'Tor';
+
+  @override
+  String get gateEngineTurnOn => 'Einschalten';
+
+  @override
+  String get gateEngineUpdate => 'Aktualisieren';
+
+  @override
+  String get gateChipAtHomeOnly => 'Nur zu Hause';
 }

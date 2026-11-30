@@ -6532,4 +6532,34 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'הממסר הזה פותח שער';
+
+  @override
+  String get pairChipDevice => 'התקן';
+
+  @override
+  String get pairChipGate => 'שער';
+
+  @override
+  String get gatePairSetUp => 'הגדרה';
+
+  @override
+  String get gatePairAlreadyGate => 'כבר שער';
+
+  @override
+  String get gatePairNotRelay => 'לא ממסר ש-ZigDash יכול להשתמש בו';
+
+  @override
+  String get pairFailed => 'הצימוד נכשל';
+
+  @override
+  String get gateDefaultName => 'שער';
+
+  @override
+  String get gateEngineTurnOn => 'הפעלה';
+
+  @override
+  String get gateEngineUpdate => 'עדכון';
+
+  @override
+  String get gateChipAtHomeOnly => 'רק בבית';
 }

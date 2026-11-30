@@ -1901,5 +1901,15 @@
   "controlGateRefused": "Brány se otevírají z jejich dlaždice brány",
   "controlNotSent": "Změna nebyla odeslána, zkuste to znovu",
   "panelFormGateTopic": "Toto téma může přepnout bránu",
-  "gateSetupEntry": "Toto relé otevírá bránu"
+  "gateSetupEntry": "Toto relé otevírá bránu",
+  "pairChipDevice": "Zařízení",
+  "pairChipGate": "Brána",
+  "gatePairSetUp": "Nastavit",
+  "gatePairAlreadyGate": "Už je to brána",
+  "gatePairNotRelay": "Není to relé, které ZigDash umí použít",
+  "pairFailed": "Párování selhalo",
+  "gateDefaultName": "Brána",
+  "gateEngineTurnOn": "Zapnout",
+  "gateEngineUpdate": "Aktualizovat",
+  "gateChipAtHomeOnly": "Jen doma"
 }

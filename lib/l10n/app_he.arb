@@ -2055,5 +2055,15 @@
   "controlGateRefused": "שערים נפתחים רק מאריח השער",
   "controlNotSent": "השינוי לא נשלח, נסו שוב",
   "panelFormGateTopic": "ה-topic הזה יכול להפעיל שער",
-  "gateSetupEntry": "הממסר הזה פותח שער"
+  "gateSetupEntry": "הממסר הזה פותח שער",
+  "pairChipDevice": "התקן",
+  "pairChipGate": "שער",
+  "gatePairSetUp": "הגדרה",
+  "gatePairAlreadyGate": "כבר שער",
+  "gatePairNotRelay": "לא ממסר ש-ZigDash יכול להשתמש בו",
+  "pairFailed": "הצימוד נכשל",
+  "gateDefaultName": "שער",
+  "gateEngineTurnOn": "הפעלה",
+  "gateEngineUpdate": "עדכון",
+  "gateChipAtHomeOnly": "רק בבית"
 }

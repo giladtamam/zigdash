@@ -6669,4 +6669,34 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Ce relais ouvre un portail';
+
+  @override
+  String get pairChipDevice => 'Appareil';
+
+  @override
+  String get pairChipGate => 'Portail';
+
+  @override
+  String get gatePairSetUp => 'Configurer';
+
+  @override
+  String get gatePairAlreadyGate => 'Déjà un portail';
+
+  @override
+  String get gatePairNotRelay => 'Pas un relais utilisable par ZigDash';
+
+  @override
+  String get pairFailed => 'Échec de l\'appairage';
+
+  @override
+  String get gateDefaultName => 'Portail';
+
+  @override
+  String get gateEngineTurnOn => 'Allumer';
+
+  @override
+  String get gateEngineUpdate => 'Mettre à jour';
+
+  @override
+  String get gateChipAtHomeOnly => 'À la maison uniquement';
 }

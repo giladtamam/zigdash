@@ -6648,4 +6648,34 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Questo relè apre un cancello';
+
+  @override
+  String get pairChipDevice => 'Dispositivo';
+
+  @override
+  String get pairChipGate => 'Cancello';
+
+  @override
+  String get gatePairSetUp => 'Configura';
+
+  @override
+  String get gatePairAlreadyGate => 'È già un cancello';
+
+  @override
+  String get gatePairNotRelay => 'Non è un relè che ZigDash può usare';
+
+  @override
+  String get pairFailed => 'Abbinamento non riuscito';
+
+  @override
+  String get gateDefaultName => 'Cancello';
+
+  @override
+  String get gateEngineTurnOn => 'Accendi';
+
+  @override
+  String get gateEngineUpdate => 'Aggiorna';
+
+  @override
+  String get gateChipAtHomeOnly => 'Solo a casa';
 }

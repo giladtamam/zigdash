@@ -41,6 +41,18 @@ class _FakePort implements GateSetupPort {
   @override
   Future<Set<GateSetupBlocker>> blockers() async => blocked;
 
+  /// What installEngine answers, and the blockers left after it.
+  GateEngineInstall install = GateEngineInstall.installed;
+  Set<GateSetupBlocker> blockedAfterInstall = {};
+  var installs = 0;
+
+  @override
+  Future<GateEngineInstall> installEngine() async {
+    installs++;
+    if (install == GateEngineInstall.installed) blocked = blockedAfterInstall;
+    return install;
+  }
+
   /// The Home's PIN is in a format only a newer ZigDash reads.
   bool pinNewer = false;
 
@@ -348,6 +360,58 @@ void main() {
     port.blocked = {};
     await _tap(tester, 'Check again');
     expect(find.text('Choose a gate PIN'), findsOneWidget);
+  });
+
+  testWidgets('Engine off: Turn on installs it, then checks again', (
+    tester,
+  ) async {
+    final port = _FakePort()..blocked = {GateSetupBlocker.engineOff};
+    await _open(tester, port);
+    expect(find.text('Turn on the ZigDash Engine'), findsOneWidget);
+    await _tap(tester, 'Turn on');
+    expect(port.installs, 1);
+    expect(find.text('Choose a gate PIN'), findsOneWidget);
+  });
+
+  testWidgets('an outdated Engine: Update; what is left stays', (tester) async {
+    final port = _FakePort()
+      ..blocked = {GateSetupBlocker.engineOutdated}
+      ..blockedAfterInstall = {GateSetupBlocker.usedByRule};
+    await _open(tester, port);
+    expect(find.text('Turn on'), findsNothing);
+    await _tap(tester, 'Update');
+    expect(port.installs, 1);
+    expect(find.text('Update the Engine'), findsNothing);
+    expect(
+      find.text(
+        'Remove the rules, schedules and auto-close that use this relay',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('rules waiting, or not sent: the line stays, no check', (
+    tester,
+  ) async {
+    for (final r in [GateEngineInstall.needsUser, GateEngineInstall.notSent]) {
+      final port = _FakePort()
+        ..blocked = {GateSetupBlocker.engineOff}
+        ..install = r;
+      await _open(tester, port);
+      await _tap(tester, 'Turn on');
+      expect(port.installs, 1);
+      expect(find.text('Turn on the ZigDash Engine'), findsOneWidget);
+      expect(find.text('Before you start'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('away: no Turn on (installing is at home only)', (tester) async {
+    final port = _FakePort()
+      ..blocked = {GateSetupBlocker.engineOff, GateSetupBlocker.notHome};
+    await _open(tester, port);
+    expect(find.text('Turn on the ZigDash Engine'), findsOneWidget);
+    expect(find.text('Turn on'), findsNothing);
   });
 
   testWidgets('PINs that differ keep Next off', (tester) async {

@@ -6635,4 +6635,34 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Ten przekaźnik otwiera bramę';
+
+  @override
+  String get pairChipDevice => 'Urządzenie';
+
+  @override
+  String get pairChipGate => 'Brama';
+
+  @override
+  String get gatePairSetUp => 'Skonfiguruj';
+
+  @override
+  String get gatePairAlreadyGate => 'To już brama';
+
+  @override
+  String get gatePairNotRelay => 'To nie przekaźnik, którego ZigDash może użyć';
+
+  @override
+  String get pairFailed => 'Parowanie nie powiodło się';
+
+  @override
+  String get gateDefaultName => 'Brama';
+
+  @override
+  String get gateEngineTurnOn => 'Włącz';
+
+  @override
+  String get gateEngineUpdate => 'Zaktualizuj';
+
+  @override
+  String get gateChipAtHomeOnly => 'Tylko w domu';
 }

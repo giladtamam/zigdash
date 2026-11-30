@@ -6627,4 +6627,35 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateSetupEntry => 'Это реле открывает ворота';
+
+  @override
+  String get pairChipDevice => 'Устройство';
+
+  @override
+  String get pairChipGate => 'Ворота';
+
+  @override
+  String get gatePairSetUp => 'Настроить';
+
+  @override
+  String get gatePairAlreadyGate => 'Уже ворота';
+
+  @override
+  String get gatePairNotRelay =>
+      'Это не реле, которое может использовать ZigDash';
+
+  @override
+  String get pairFailed => 'Сопряжение не удалось';
+
+  @override
+  String get gateDefaultName => 'Ворота';
+
+  @override
+  String get gateEngineTurnOn => 'Включить';
+
+  @override
+  String get gateEngineUpdate => 'Обновить';
+
+  @override
+  String get gateChipAtHomeOnly => 'Только дома';
 }

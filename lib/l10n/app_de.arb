@@ -1985,5 +1985,15 @@
   "controlGateRefused": "Tore öffnest du über ihre Tor-Kachel",
   "controlNotSent": "Änderung nicht gesendet, versuch es noch einmal",
   "panelFormGateTopic": "Dieses Topic kann ein Tor schalten",
-  "gateSetupEntry": "Dieses Relais öffnet ein Tor"
+  "gateSetupEntry": "Dieses Relais öffnet ein Tor",
+  "pairChipDevice": "Gerät",
+  "pairChipGate": "Tor",
+  "gatePairSetUp": "Einrichten",
+  "gatePairAlreadyGate": "Schon ein Tor",
+  "gatePairNotRelay": "Kein Relais, das ZigDash nutzen kann",
+  "pairFailed": "Koppeln fehlgeschlagen",
+  "gateDefaultName": "Tor",
+  "gateEngineTurnOn": "Einschalten",
+  "gateEngineUpdate": "Aktualisieren",
+  "gateChipAtHomeOnly": "Nur zu Hause"
 }
