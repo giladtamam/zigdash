@@ -77,23 +77,34 @@ Future<void> runControlAction(
 }
 
 /// For an own tile that switches [topic] without the app (an auto-close or
-/// schedule, run by Node-RED on the hub): true when it could switch a gate,
-/// null when that can't be told (the guard couldn't open).
+/// schedule, run by Node-RED on the hub, so no tap is ever checked): true
+/// when it could switch a gate, null when that can't be told (the guard
+/// couldn't open). [read] and [invalidate] are a widget's container or a
+/// provider's ref.
 Future<bool?> hubTileReachesGate(
-  ProviderContainer container,
+  T Function<T>(ProviderListenable<T> provider) read,
+  void Function(ProviderOrFamily provider) invalidate,
   String connectionId,
   String topic,
 ) async {
   final HomeGateGuard guard;
   try {
-    guard = await container.read(homeGateGuardProvider(connectionId).future);
+    guard = await read(homeGateGuardProvider(connectionId).future);
   } catch (_) {
-    container.invalidate(homeGateGuardProvider(connectionId));
+    invalidate(homeGateGuardProvider(connectionId));
     return null;
   }
   if ((await guard.gates()).isEmpty) return false;
   return guard.targetsGate(
     topic,
-    base: await homeBaseTopicFrom(container.read, connectionId) ?? '',
+    base: await homeBaseTopicFrom(read, connectionId) ?? '',
   );
 }
+
+/// The snackbar for a hub-run tile the gate check refused, or null.
+String Function(BuildContext)? hubConfigRefusal(bool? reachesGate) =>
+    switch (reachesGate) {
+      false => null,
+      true => (BuildContext c) => c.l10n.panelFormGateTopic,
+      null => (BuildContext c) => c.l10n.controlNotSent,
+    };

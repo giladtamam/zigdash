@@ -6,7 +6,7 @@ import '../data/database/database.dart' show Scene;
 import '../features/devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../features/discovery/models/z2m_device.dart';
 import '../features/discovery/providers/discovery_provider.dart';
-import '../features/gates/gates_providers.dart' show homeGatesNow;
+import '../features/gates/gates_providers.dart' show homeGateGuardProvider, homeGatesNow;
 import '../features/scenes/all_shutters.dart';
 import '../features/scenes/models/scene.dart';
 import '../features/scenes/scene_capture.dart' show engineCanSend;
@@ -165,8 +165,9 @@ class _AutomationEditorScreenState extends ConsumerState<AutomationEditorScreen>
     if (_actionKind == ActionKind.device) {
       final dev = _byIeee(devices, _aIeee);
       // A rule saved before the relay became a gate: pick another target.
-      if (dev == null || homeGatesNow(ref, widget.connectionId, listen: false).gateOf(dev.ieeeAddress) != null) {
-        return setState(() => _error = l10n.autoErrPickAction);
+      if (dev == null) return setState(() => _error = l10n.autoErrPickAction);
+      if (homeGatesNow(ref, widget.connectionId, listen: false).gateOf(dev.ieeeAddress) != null) {
+        return setState(() => _error = l10n.controlGateRefused);
       }
       action = AutomationAction(
         kind: ActionKind.device,
@@ -182,7 +183,18 @@ class _AutomationEditorScreenState extends ConsumerState<AutomationEditorScreen>
           ? shutterActions(shutter, _base, devices,
               excludedShutters(ref.read(sharedPreferencesProvider), widget.connectionId))
           : SceneAction.decodeList(scene.actions);
-      final commands = sceneCommands(actions, devices, _base);
+      // The rule keeps the scene's commands, so a gate an older scene has is
+      // left out here, as when the scene runs (gate-press.md §3.3).
+      final List<SceneAction> kept;
+      try {
+        final guard = await ref.read(homeGateGuardProvider(widget.connectionId).future);
+        kept = await guard.sceneActions(actions, base: _base);
+      } catch (_) {
+        ref.invalidate(homeGateGuardProvider(widget.connectionId));
+        return setState(() => _error = l10n.controlNotSent);
+      }
+      if (!mounted) return;
+      final commands = sceneCommands(kept, devices, _base);
       if (commands.isEmpty) return setState(() => _error = l10n.autoErrEmptyScene);
       action = AutomationAction(
           kind: ActionKind.scene, commands: commands, offAfter: _offAfter, sceneId: scene.id, label: scene.name);

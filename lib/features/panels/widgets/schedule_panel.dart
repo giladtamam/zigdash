@@ -8,6 +8,7 @@ import '../../../mqtt/json_path.dart';
 import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
 import '../services/automation_config_publisher.dart';
+import 'control_action.dart' show hubConfigRefusal, hubTileReachesGate;
 
 /// Dashboard tile for a server-side daily schedule. Shows the open/close
 /// times and an enable switch; reflects the Node-RED flow's reported
@@ -39,7 +40,23 @@ class _SchedulePanelState extends ConsumerState<SchedulePanel> {
     setState(() => _busy = true);
     final panel = widget.panel;
     final next = widget.config.copyWith(enabled: v);
+    void say(String Function(BuildContext) text) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(text(context))));
+    }
+
     try {
+      // Turning on a tile whose target could switch a gate: refused before
+      // anything changes (the hub runs it with no tap to check).
+      if (v) {
+        final container = ProviderScope.containerOf(context, listen: false);
+        final refusal = hubConfigRefusal(await hubTileReachesGate(
+            container.read, container.invalidate, widget.connectionId,
+            widget.target));
+        if (refusal != null) return say(refusal);
+        if (!mounted) return;
+      }
       await ref.read(panelRepoProvider).update(
             id: panel.id,
             name: panel.name,
@@ -51,7 +68,7 @@ class _SchedulePanelState extends ConsumerState<SchedulePanel> {
             width: panel.width,
             config: next,
           );
-      final ok =
+      final result =
           await ref.read(automationConfigPublisherProvider).publishConfig(
                 connectionId: widget.connectionId,
                 panelId: panel.id,
@@ -59,10 +76,15 @@ class _SchedulePanelState extends ConsumerState<SchedulePanel> {
                 target: widget.target,
                 config: next,
               );
-      if (!ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.l10n.panelScheduleSavedOffline),
-        ));
+      switch (result) {
+        case HubConfigPublish.sent:
+          break;
+        case HubConfigPublish.offline:
+          say((c) => c.l10n.panelScheduleSavedOffline);
+        case HubConfigPublish.reachesGate:
+          say(hubConfigRefusal(true)!);
+        case HubConfigPublish.notChecked:
+          say(hubConfigRefusal(null)!);
       }
     } finally {
       if (mounted) setState(() => _busy = false);

@@ -153,7 +153,7 @@ void main() {
         extra: [_engineRunning], gates: _lightIsAGate());
     await tester.tap(find.byKey(const Key('auto-save')));
     await tester.pumpAndSettle();
-    final error = find.text(lookupAppLocalizations(const Locale('en')).autoErrPickAction);
+    final error = find.text(lookupAppLocalizations(const Locale('en')).controlGateRefused);
     await tester.dragUntilVisible(error, find.byType(ListView), const Offset(0, -300));
     expect(error, findsOneWidget);
     expect(mgr.published.where((p) => p.$1.startsWith('zigdash/automations/rules/')), isEmpty);
@@ -292,6 +292,30 @@ void main() {
     expect((jsonDecode(rule.$2) as Map)['action']['commands'], [
       {'ieee': '0xlight', 'payload': {'state': 'ON'}},
     ]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a scene rule leaves out a gate the scene has', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(tester.view.reset);
+    final mgr = await _pump(tester, const AutomationEditorScreen(connectionId: 'c1', existing: sceneRule),
+        gates: _lightIsAGate(),
+        extra: [
+          _engineRunning,
+          scenesForConnectionProvider.overrideWith((ref, _) => Stream.value([
+                sceneOf(const [
+                  SceneAction(setTopic: 'zigbee2mqtt/Hallway light/set', payload: '{"state":"ON"}'),
+                ]),
+              ])),
+        ]);
+    await tester.tap(find.byKey(const Key('auto-save')));
+    await tester.pumpAndSettle();
+    // The gate was all the scene had: nothing to send.
+    final error = find.text(lookupAppLocalizations(const Locale('en')).autoErrEmptyScene);
+    await tester.dragUntilVisible(error, find.byType(ListView), const Offset(0, -300));
+    expect(error, findsOneWidget);
+    expect(mgr.published.where((p) => p.$1.startsWith('zigdash/automations/rules/')), isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 4));
   });

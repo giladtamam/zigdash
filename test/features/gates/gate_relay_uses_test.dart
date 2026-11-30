@@ -24,16 +24,17 @@ RelayUses _uses({
   Iterable<({String name, String target})> autoCloses = const [],
   Iterable<({String name, String target})> schedules = const [],
   List<Z2mGroup> groups = const [],
+  String base = 'zigbee2mqtt',
 }) => relayUses(
   ieee: _relay,
   name: 'Gate',
-  base: 'zigbee2mqtt',
+  base: base,
   ieeeByName: {'Gate': _relay.toLowerCase(), 'Lamp': _lamp},
   groups: groups,
   rules: rules,
   autoCloses: autoCloses,
   schedules: schedules,
-);
+)!;
 
 void main() {
   test('a rule that switches the relay by ieee, name or gang blocks it', () {
@@ -75,36 +76,101 @@ void main() {
     expect(uses.inGroup, isFalse);
   });
 
-  test(
-    'a rule that runs a scene, or a topic the Engine never sends, does not block',
-    () {
-      final uses = _uses(
-        rules: [
-          _rule(
-            'Scene',
-            const EngineCommand(ieee: _relay, payload: {'state': 'ON'}),
-            kind: ActionKind.scene,
+  test('a rule that runs a scene with the relay blocks it too', () {
+    // The hub keeps the scene's commands in the rule.
+    final uses = _uses(
+      rules: [
+        _rule(
+          'Scene',
+          const EngineCommand(ieee: _relay, payload: {'state': 'ON'}),
+          kind: ActionKind.scene,
+        ),
+        _rule(
+          'Lamp scene',
+          const EngineCommand(ieee: _lamp, payload: {'state': 'ON'}),
+          kind: ActionKind.scene,
+        ),
+      ],
+    );
+    expect(uses.rules, ['Scene']);
+  });
+
+  test('a topic the Engine never sends does not block', () {
+    final uses = _uses(
+      rules: [
+        _rule(
+          'Not set',
+          const EngineCommand(
+            topic: 'zigbee2mqtt/Gate',
+            payload: {'state': 'ON'},
           ),
-          _rule(
-            'Not set',
-            const EngineCommand(
-              topic: 'zigbee2mqtt/Gate',
-              payload: {'state': 'ON'},
-            ),
+        ),
+        _rule(
+          'Other base',
+          const EngineCommand(
+            topic: 'other/Gate/set',
+            payload: {'state': 'ON'},
           ),
-          _rule(
-            'Other base',
-            const EngineCommand(
-              topic: 'other/Lamp/set',
-              payload: {'state': 'ON'},
-            ),
-          ),
-        ],
-      );
-      expect(uses.rules, isEmpty);
-      expect(uses.usedByRule, isFalse);
-    },
-  );
+        ),
+      ],
+    );
+    expect(uses.rules, isEmpty);
+    expect(uses.usedByRule, isFalse);
+  });
+
+  test('an ieee field the Engine resolves as a name or group counts', () {
+    final uses = _uses(
+      groups: [
+        Z2mGroup(
+          id: 7,
+          friendlyName: 'Outside',
+          memberIeees: {_relay.toLowerCase()},
+        ),
+      ],
+      rules: [
+        _rule(
+          'Name',
+          const EngineCommand(ieee: 'Gate', payload: {'state': 'ON'}),
+        ),
+        _rule(
+          'Group',
+          const EngineCommand(ieee: 'Outside', payload: {'state': 'ON'}),
+        ),
+        _rule(
+          'Lamp',
+          const EngineCommand(ieee: 'Lamp', payload: {'state': 'ON'}),
+        ),
+      ],
+    );
+    expect(uses.rules, ['Name', 'Group']);
+  });
+
+  test('with no base known, every topic rule counts', () {
+    final uses = _uses(
+      base: '',
+      rules: [
+        _rule(
+          'Topic',
+          const EngineCommand(topic: 'z2m/Lamp/set', payload: {'state': 'ON'}),
+        ),
+      ],
+    );
+    expect(uses.rules, ['Topic']);
+  });
+
+  test('without the device or group list it can not be told', () {
+    RelayUses? uses({Map<String, String>? byName, List<Z2mGroup>? groups}) =>
+        relayUses(
+          ieee: _relay,
+          name: 'Gate',
+          base: 'zigbee2mqtt',
+          ieeeByName: byName,
+          groups: groups,
+        );
+    expect(uses(groups: const []), isNull);
+    expect(uses(byName: const {}), isNull);
+    expect(uses(byName: const {}, groups: const []), isNotNull);
+  });
 
   test('an auto-close or schedule that switches the relay blocks it', () {
     final uses = _uses(
@@ -163,7 +229,14 @@ void main() {
   );
 
   test('nothing uses a relay alone', () {
-    final uses = _uses();
+    final uses = _uses(
+      rules: [
+        _rule(
+          'Lamp',
+          const EngineCommand(ieee: _lamp, payload: {'state': 'ON'}),
+        ),
+      ],
+    );
     expect(uses.usedByRule, isFalse);
     expect(uses.inGroup, isFalse);
   });

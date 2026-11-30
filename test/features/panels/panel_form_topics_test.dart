@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
@@ -20,6 +22,9 @@ import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/screens/panel_form_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/mqtt/broker_config.dart';
+import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
 void main() {
@@ -90,7 +95,10 @@ void main() {
       updatedAt: stamp,
     );
 
-    Widget app(Panel p, {_Panels? panels, List<Override> extra = const []}) =>
+    Widget app(Panel p,
+            {_Panels? panels,
+            List<Override> extra = const [],
+            MqttManager? mgr}) =>
         ProviderScope(
           overrides: [
             ...extra,
@@ -100,7 +108,8 @@ void main() {
                 .overrideWith((ref) => Stream.value(const <Connection>[])),
             dashboardsForConnectionProvider
                 .overrideWith((ref, _) => Stream.value([dashboard])),
-            mqttManagerProvider.overrideWith((ref, _) => Completer<Never>().future),
+            mqttManagerProvider.overrideWith((ref, _) =>
+                mgr == null ? Completer<Never>().future : Future.value(mgr)),
             bridgeDevicesStreamProvider.overrideWith((ref, _) => Stream.value(const [
                   Z2mDevice(
                       friendlyName: 'Porch light',
@@ -164,22 +173,29 @@ void main() {
             {homeGatesKey('c1'): gates.encode()});
         prefs = await SharedPreferences.getInstance();
       });
-      List<Override> gateHome() => [
+      List<Override> gateHome(
+              {HomeGates? home, MqttManager? mgr, bool guardFails = false}) =>
+          [
             sharedPreferencesProvider.overrideWithValue(prefs),
-            homeGateGuardProvider.overrideWith(
-                (ref, _) async => HomeGateGuard.fixed(gates)),
+            homeGateGuardProvider.overrideWith((ref, _) async => guardFails
+                ? throw StateError('prefs')
+                : HomeGateGuard.fixed(home ?? gates, mgr: mgr)),
           ];
-      Panel tile(PanelType type, String topic) => panel().copyWith(
+      Panel tile(PanelType type, String topic, {String? prefixOverride}) =>
+          panel(prefixOverride: prefixOverride).copyWith(
             type: type,
             topic: topic,
             config: switch (type) {
               PanelType.schedule => const ScheduleConfig().encode(),
+              PanelType.autoClose => AutoCloseConfig().encode(),
               _ => const ToggleConfig().encode(),
             },
           );
-      Future<_Panels> save(WidgetTester tester, Panel p) async {
+      Future<_Panels> save(WidgetTester tester, Panel p,
+          {List<Override>? home, MqttManager? mgr}) async {
         final panels = _Panels(p);
-        await tester.pumpWidget(app(p, panels: panels, extra: gateHome()));
+        await tester.pumpWidget(
+            app(p, panels: panels, extra: home ?? gateHome(), mgr: mgr));
         await settle(tester);
         await tester.tap(find.text('Save'));
         await settle(tester);
@@ -208,6 +224,50 @@ void main() {
         final panels = await save(tester, tile(PanelType.schedule, 'Gate/set'));
         expect(find.text('This topic can switch a gate'), findsOneWidget);
         expect(panels.saved, isEmpty);
+      });
+
+      testWidgets('a tile that sends to ZigDash topics is not saved',
+          (tester) async {
+        final panels = await save(tester,
+            tile(PanelType.button, 'gates/0x02', prefixOverride: 'zigdash'));
+        expect(find.text('This topic can switch a gate'), findsOneWidget);
+        expect(panels.saved, isEmpty);
+      });
+
+      testWidgets('an auto-close that would close the gate is not saved',
+          (tester) async {
+        // Its topic is the state it watches; it closes through `<topic>/set`.
+        final panels = await save(tester, tile(PanelType.autoClose, 'Gate'));
+        expect(find.text('This topic can switch a gate'), findsOneWidget);
+        expect(panels.saved, isEmpty);
+      });
+
+      testWidgets('a schedule the gate check can not clear is not saved',
+          (tester) async {
+        final panels = await save(tester, tile(PanelType.schedule, 'Lamp/set'),
+            home: gateHome(guardFails: true));
+        expect(find.text('Change not sent, try again'), findsOneWidget);
+        expect(panels.saved, isEmpty);
+      });
+
+      testWidgets('a lamp schedule is saved and sent', (tester) async {
+        final mgr = _Broker();
+        addTearDown(mgr.dispose);
+        final panels = await save(tester, tile(PanelType.schedule, 'Lamp/set'),
+            home: gateHome(mgr: mgr), mgr: mgr);
+        expect(panels.saved, contains(#update));
+        expect(mgr.published, ['zigdash/automation/schedule/p1/config']);
+        expect(find.text('Dashboard'), findsOneWidget);
+      });
+
+      testWidgets('in a Home without gates, a schedule is saved and sent',
+          (tester) async {
+        final mgr = _Broker();
+        addTearDown(mgr.dispose);
+        final panels = await save(tester, tile(PanelType.schedule, 'Gate/set'),
+            home: gateHome(home: HomeGates(), mgr: mgr), mgr: mgr);
+        expect(panels.saved, contains(#update));
+        expect(mgr.published, ['zigdash/automation/schedule/p1/config']);
       });
 
       testWidgets('a lamp toggle is saved', (tester) async {
@@ -255,4 +315,46 @@ class _Dashboards implements DashboardRepo {
   Future<Dashboard?> getById(String id) async => dashboard;
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// Connected; replays the Home's retained lists; records publishes.
+class _Broker extends MqttManager {
+  _Broker()
+      : super(
+          config: const BrokerConfig(
+              id: 'c1', host: 'x', port: 1883, protocol: MqttProtocol.tcp),
+          password: '',
+        );
+
+  final published = <String>[];
+
+  static final _lists = {
+    'zigbee2mqtt/bridge/devices': jsonEncode([
+      {'friendly_name': 'Lamp', 'ieee_address': '0x01', 'type': 'Router'},
+      {'friendly_name': 'Gate', 'ieee_address': '0x02', 'type': 'Router'},
+    ]),
+    'zigbee2mqtt/bridge/groups': jsonEncode([]),
+  };
+
+  @override
+  bool get isConnected => true;
+
+  @override
+  Stream<MqttRxMessage> subscribe(String pattern) {
+    final payload = _lists[pattern];
+    if (payload == null) return const Stream.empty();
+    return Stream.value(MqttRxMessage(
+        topic: pattern,
+        payload: payload,
+        receivedAt: DateTime(2026, 11, 30),
+        connectionGeneration: 1));
+  }
+
+  @override
+  void unsubscribe(String pattern) {}
+
+  @override
+  void publish(String topic, String template, Object value,
+          {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
+      published.add(topic);
 }
