@@ -48,7 +48,7 @@
 
 'use strict';
 
-const ENGINE_VERSION = '3.7.1';
+const ENGINE_VERSION = '3.9.0';
 const ROOT = 'zigdash';
 const PREFIX = 'automations';
 const REMOTE_RETRY_MS = 15000;
@@ -382,8 +382,17 @@ class ZigDashEngine {
       stopped_self: this.stoppedSelf,
       remote: this.remote ? { connected: !!this.remote.connected, error: this.remote.error || undefined } : undefined,
       flows: Object.fromEntries(Object.entries(this.flowState).map(([n, f]) => [n, f.active ? 'active' : 'passive'])),
+      // ZigGate (hub/src/gates.js): the gate format this Engine handles.
+      gates: 1,
+      gates_stopped: this.stoppedSelf,
       at: this.clock().toISOString(),
     }), true);
+  }
+
+  /** The 30 s pass: the gates (gates.js) right before the state, so a state a phone hears follows them. */
+  statePass() {
+    if (typeof this.publishGates === 'function') this.publishGates(true);
+    this.publishState();
   }
 
   publishRecent() { this.publish('recent', JSON.stringify(this.recent), true); }
@@ -431,7 +440,7 @@ class ZigDashEngine {
     this.timers.push(setInterval(this.guard('flow takeover', this.checkTakeover), 5000));
     const saved = this.readRemoteConfig();
     if (saved) this.startRemote(saved);
-    this.timers.push(setInterval(this.guard('state timer', this.publishState), STATE_EVERY_MS));
+    this.timers.push(setInterval(this.guard('state timer', this.statePass), STATE_EVERY_MS));
     this.timers.push(setInterval(this.guard('clock timer', this.onTick), TICK_MS));
     this.publishState();
   }
