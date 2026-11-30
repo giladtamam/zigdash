@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** the day ZigDash 3.8.9 is published (replaces the policy published with ZigDash 3.8.8)
+**Effective date:** the day ZigDash 3.8.10 is published (replaces the policy published with ZigDash 3.8.8)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -137,7 +137,11 @@ Android, that permission also lets it talk to a hub on your home network; from
 3.6.3 it no longer asks for Android 17's separate **local network**
 permission, which Android gives apps like ZigDash with it. On iPhone and iPad, iOS
 asks for **Local Network** access the first time ZigDash looks for your hub,
-for the same reason.
+for the same reason. From 3.8.10, on Android, ZigDash also uses the
+**network state** permission to notice when your phone switches between
+Wi-Fi and mobile data, so it can reconnect at once; it reads only the kind of
+network (Wi-Fi, mobile or none), never its name, and nothing of it leaves
+your phone.
 
 ## Alerts
 
