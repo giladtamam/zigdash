@@ -493,7 +493,7 @@ test('press: an unmark drops the waiting answer; its OFF still fires', async (t)
   press(z, 'c1');
   await z.ask('zigdash/gate/0xgate/mark', { id: 'u1', pin: '2468', removed: true });
   z.device('0xgate', { state: 'ON' });
-  assert.deepEqual(result(z), { id: 'u1', ok: true }, 'no answer to the press after the unmark');
+  assert.deepEqual(z.answers('zigdash/gate/0xgate/result').slice(-2), [{ id: 'c1', why: 'not_pressed' }, { id: 'u1', ok: true }]);
   t.mock.timers.tick(2000);
   assert.deepEqual(sets(z).at(-1), { state: 'OFF' });
 });
@@ -562,8 +562,8 @@ test('requests: a handler that throws answers blocked and never counts toward th
 test('file: a write that fails changes nothing: refused, nothing published, the next pass neither', async (t) => {
   const z = await withPin(t);
   const n = z.published.length;
-  fs.chmodSync(z.dir, 0o500);
-  t.after(() => fs.chmodSync(z.dir, 0o700));
+  // A full or read-only disk (a stub: chmod means nothing to root in CI).
+  z.engine.gatesWriteFile = () => { throw new Error('ENOSPC'); };
   await z.ask('zigdash/gate/0xgate/mark', { id: 'm1', pin: '2468', gate: { input: 'step' } });
   assert.deepEqual(result(z), { id: 'm1', why: 'blocked' });
   assert.equal(z.engine.gates.gates.size, 0);
@@ -680,4 +680,49 @@ test('copies: a topic below a gate topic is not a gate', async (t) => {
   z.mqttIn('zigdash/gates/0xgate/extra', JSON.stringify({ v: 1, rev: 1, name: 'x' }));
   assert.equal(z.all('zigdash/gates/0xgate/extra').length, 0);
   assert.deepEqual(z.file().removed, {});
+});
+
+// ---------- review 2 (C6a 8/10) ----------
+
+test('watchdog: out of tries, the next ON report (a relay back on the mesh) starts over', async (t) => {
+  const z = await withGate(t);
+  z.device('0xgate', { state: 'ON' });
+  for (let i = 0; i < 20; i++) t.mock.timers.tick(3000);
+  assert.equal(sets(z).length, 5);
+  z.device('0xgate', { state: 'ON' });
+  t.mock.timers.tick(3000);
+  assert.equal(sets(z).length, 6);
+});
+
+test('copies: an absurd or far-off rev is never taken or counted from', async (t) => {
+  const z = await withGate(t);
+  z.mqttIn('zigdash/gates/0xgate', JSON.stringify({ ...z.copy('0xgate'), rev: 1e300 }));
+  z.mqttIn('zigdash/gates/0xgate', JSON.stringify({ ...z.copy('0xgate'), rev: 5000 }));
+  assert.equal(z.file().gates['0xgate'].rev, 1);
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm2', pin: '2468', gate: { input: 'step', pressSeconds: 2 } });
+  assert.equal(z.copy('0xgate').rev, 5001, 'above the sane rev seen');
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm3', pin: '2468', gate: { input: 'step', pressSeconds: 1 } });
+  assert.equal(z.copy('0xgate').rev, 5002, 'still counting');
+});
+
+test('stop: a whole-device gate with one press pending still gets OFF on its other gang left ON', async (t) => {
+  const z = await withPin(t);
+  await z.ask('zigdash/gate/0xtwo/mark', { id: 'm1', pin: '2468', gate: { input: 'step' } });
+  z.device('0xtwo', { state_l2: 'ON' });
+  z.mqttIn('zigdash/gate/0xtwo/press', JSON.stringify({ id: 'c1', check: true, expect: 'any', at: Date.now() }));
+  await z.engine.stop();
+  const two = z.injected.filter((i) => i.topic === 'zigbee2mqtt/Two gang/set').map((i) => i.payload);
+  assert.deepEqual(two, [{ state: 'ON' }, { state: 'OFF' }, { state_l2: 'OFF' }]);
+});
+
+test('file: no file: a broker that connects only later still gets a minute of late adopts', async (t) => {
+  mocked(t);
+  const z = fakeZ2m(t);
+  await z.engine.start();
+  t.mock.timers.tick(5001);
+  t.mock.timers.tick(90000); // broker still away
+  z.z2mPublished('zigbee2mqtt/bridge/state', 'online');
+  z.mqttIn('zigdash/gates/0xgate', JSON.stringify({ v: 1, rev: 4, ieee: '0xgate', name: 'Gate', input: 'step' }));
+  assert.equal(z.copy('0xgate').input, 'step');
+  assert.ok(z.file().gates['0xgate']);
 });

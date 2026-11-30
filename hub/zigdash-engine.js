@@ -1632,7 +1632,9 @@ ZigDashEngine.prototype.stop = async function () {
     for (const [ieee, off] of g.offTimers) { clearTimeout(off.timer); this.gatesSend(ieee, off.key, 'OFF'); }
     for (const [id, w] of g.watch) {
       clearTimeout(w.timer);
-      if (w.on && !g.offTimers.has(id.split('|')[0])) this.gatesSend(id.split('|')[0], id.split('|')[1], 'OFF');
+      const [ieee, key] = id.split('|');
+      const off = g.offTimers.get(ieee);
+      if (w.on && !(off && off.key === key)) this.gatesSend(ieee, key, 'OFF');
     }
   } catch (e) { this.log('warning', `gates: ${e && e.message}`); }
   g.offTimers.clear();
@@ -1815,6 +1817,7 @@ Object.assign(ZigDashEngine.prototype, {
     g.checks.clear();
     g.ready = true;
     g.adoptUntil = Date.now() + GATE_LATE_ADOPT_MS;
+    g.adoptOnline = true; // a broker that connects only later gets its minute too
     if (g.gates.size) this.log('info', `gates: adopted ${g.gates.size} gate(s) from the broker as step-by-step, no PIN`);
     this.publishGates(true);
     this.gatesSeedWatch();
@@ -1913,6 +1916,10 @@ Object.assign(ZigDashEngine.prototype, {
   gatesReconnected() {
     const g = gatesState(this);
     g.quietUntil = Date.now() + GATE_REQUEST_QUIET_MS;
+    if (g.adoptOnline) {
+      g.adoptOnline = false;
+      g.adoptUntil = Math.max(g.adoptUntil, Date.now() + GATE_LATE_ADOPT_MS);
+    }
     this.publishGates(true);
     this.publishState();
   },
@@ -1942,7 +1949,9 @@ Object.assign(ZigDashEngine.prototype, {
       ieee = topic.slice(`${ROOT}/gates/`.length);
       if (!ieee || ieee.includes('/')) return; // not a gate topic
     }
-    if (parsed && Number.isInteger(parsed.rev)) {
+    // Only revs that +1 keeps counting (a rev of 1e300 would make every
+    // later rev the same, and phones confirm a change by a new rev).
+    if (parsed && gateRevOk(parsed.rev)) {
       g.seenRev.set(topic, Math.max(g.seenRev.get(topic) || 0, parsed.rev));
     }
     if (!g.ready) {
@@ -1977,8 +1986,10 @@ Object.assign(ZigDashEngine.prototype, {
     const ours = g.current.get(topic);
     if (ours === undefined) return;
     if (parsed && gateContent(parsed) === gateContent(gateParse(ours))) {
-      // Same content, a higher rev: taken, so a republish never goes back under it.
-      if (Number.isInteger(parsed.rev) && parsed.rev > (gateParse(ours).rev || 0)) {
+      // Same content, a higher rev: taken, so a republish never goes back
+      // under it (a sane one only, and as rarely as any other put-right).
+      const own = gateParse(ours).rev || 0;
+      if (gateRevOk(parsed.rev) && parsed.rev > own && parsed.rev <= own + 1000 && this.gatesMayBump(topic)) {
         try {
           this.gatesCommit((s) => {
             if (s.gates.has(ieee)) s.gates.get(ieee).rev = parsed.rev; else s.removed.set(ieee, parsed.rev);
@@ -2108,10 +2119,10 @@ Object.assign(ZigDashEngine.prototype, {
           s.removed.set(ieee, rev);
         });
         g.checks.delete(ieee);
-        // The press waiting for an answer is dropped; its OFF still fires
-        // (always the safe direction).
+        // The press waiting for an answer gets not_pressed now (the pair
+        // is gone anyway); its OFF still fires (always the safe direction).
         const p = g.pending.get(ieee);
-        if (p) { clearTimeout(p.timer); g.pending.delete(ieee); }
+        if (p) p.answer('not_pressed');
         this.gatesStopWatch(ieee);
         this.log('info', `gates: ${existing.name || ieee} is no longer a gate`);
       }
@@ -2290,7 +2301,8 @@ Object.assign(ZigDashEngine.prototype, {
    * Layer 3 for every ON: a change to ON starts one timer (a repeated ON
    * doesn't restart it); OFF clears it. When it fires the hub sends OFF and
    * keeps sending it, every pressSeconds + 2 s, until an OFF report comes
-   * (an OFF lost on a busy mesh is sent again), up to 5 times.
+   * (an OFF lost on a busy mesh is sent again), up to 5 times; after that
+   * the next ON report starts it all again.
    */
   gatesWatch(gate, key, value) {
     const g = gatesState(this);
@@ -2306,6 +2318,7 @@ Object.assign(ZigDashEngine.prototype, {
       this.log('warning', `gates: ${now.name || gate.ieee}: press stuck, ended by the hub${w.tries > 1 ? ` (try ${w.tries})` : ''}`);
       this.gatesSend(gate.ieee, key, 'OFF');
       if (w.tries < GATE_WATCH_TRIES) w.timer = this.gatesTimeout(fire, every);
+      else w.on = false; // out of tries: the next ON report (a relay back on the mesh) starts over
     };
     if (value === 'ON') {
       if (w.on) return; // a repeated ON doesn't restart it
@@ -2354,6 +2367,11 @@ function gateGroupMembers(group) {
     if (typeof ieee === 'string' && !out.includes(ieee)) out.push(ieee);
   }
   return out;
+}
+
+/** A rev that +1 still changes: a safe integer well below 2^53. */
+function gateRevOk(rev) {
+  return Number.isSafeInteger(rev) && rev >= 0 && rev < 2 ** 52;
 }
 
 function gateSensor(s) {
