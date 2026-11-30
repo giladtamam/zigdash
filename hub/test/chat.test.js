@@ -43,6 +43,9 @@ const NAMES = {
 const newChatFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zigdash-chat-file-')), C.CHAT_FILE);
 
 function fakeZ2m({ chatFile = newChatFile() } = {}) {
+  // An Engine with a gates file (no gates): without one, ZigGate's 5 s no-file
+  // settle drops every rule command and Chat write (hub/test/gates.test.js).
+  fs.writeFileSync(path.join(process.env.ZIGBEE2MQTT_DATA, 'zigdash-gates.json'), JSON.stringify({ v: 1, gates: {}, removed: {}, pin: null }));
   const listeners = { mqtt: [], entity: [], published: [] };
   const published = [];
   const subscribed = [];

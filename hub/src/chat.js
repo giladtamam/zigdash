@@ -37,8 +37,10 @@
 // the Engine's time so the service can correct a drifting hub clock.
 //
 // Control: only devices on the client's control list change, never a lock, a
-// valve or a siren (found from Zigbee2MQTT's exposes, whatever the name), and
-// only everyday properties (state, brightness, colour, position, setpoints).
+// valve or a siren (found from Zigbee2MQTT's exposes, whatever the name), never
+// a gate (gates.js, 3.9.0: also no group with one, nothing during its no-file
+// settle), and only everyday properties (state, brightness, colour, position,
+// setpoints).
 
 const CHAT_PREFIX = `${ROOT}/chat`;
 const CHAT_WINDOW_MS = 120000;
@@ -567,6 +569,8 @@ Object.assign(ZigDashEngine.prototype, {
 
   /** 'control', or why this client can't change the device. */
   chatControl(client, entity) {
+    // A gate is pressed only through its own checks (gates.js; command() refuses it too).
+    if (typeof this.gatesIsGate === 'function' && this.gatesIsGate(entity.ieeeAddr)) return 'read only: gate';
     const ro = chatReadOnlyKind(entity.definition);
     if (ro) return `read only: ${ro}`;
     if (client.scope !== 'control') return 'read only: this chat can only read';
@@ -779,10 +783,16 @@ Object.assign(ZigDashEngine.prototype, {
     }
     if (blocked.length) return refuse(`not every device in the group can change from chat. ${CHAT_OPEN_APP}`, { blocked });
     if (dry) return chatResult({ dry_run: true, group: chatText(group.name), would_change: members.map((m) => chatText(m.name)), refused: [] });
+    const topic = `${this.base()}/${group.name}/set`;
+    // The second guard (gates.js wraps no method this sends through): a group
+    // with a gate, members it can't read, or the no-file settle.
+    const gate = typeof this.gatesRefuseLog === 'function' ? this.gatesRefuseLog({ topic }, `chat set_group ${group.name}`) : null;
+    if (gate === 'settle') return refuse(`the hub is starting; try again in a few seconds. ${CHAT_OPEN_APP}`);
+    if (gate) return refuse(`a gate may be in this group. ${CHAT_OPEN_APP}`);
     const rate = this.chatRateProblem(clientId, members.map((m) => m.ieeeAddr));
     if (rate) return refuse(rate);
     this.chatNoteWrite(clientId, members.map((m) => m.ieeeAddr));
-    this.mqtt.onMessage(`${this.base()}/${group.name}/set`, Buffer.from(JSON.stringify(args.command)));
+    this.mqtt.onMessage(topic, Buffer.from(JSON.stringify(args.command)));
     this.chatAudit(clientId, 'set_group', group.name, `sent ${chatText(JSON.stringify(args.command), 80)} to ${members.length} devices`);
     return chatResult({ sent: members.map((m) => chatText(m.name)), group: chatText(group.name), command: args.command, refused: [] });
   },

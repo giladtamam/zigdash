@@ -35,6 +35,9 @@
 // A refused login (3.7.1, docs/design/founders-pass.md: a founder's pass that
 // ended, a disabled client) retries 15 s, then doubling to 5 minutes, back to
 // 15 s once connected; the state says remote.error "refused".
+// ZigGate (3.9.0, hub/src/gates.js): the hub's seals carry dir "s"; gates.js puts
+// its checks in front of remoteDown (replayed seals, dir, gate presses and pings
+// answered sealed and never retained, no /set to a gate).
 //
 // Chat (3.7.0, docs/design/chat-linking.md): hub/src/chat.js is appended by the
 // build. It stays dormant, subscribed to zigdash/chat/clients/+ only, until a
@@ -241,13 +244,18 @@ function opaqueId(key, topic) {
   return require('crypto').createHmac('sha256', key).update(topic).digest('hex').slice(0, 24);
 }
 
-/** Commands a phone may send from away: device set/get under [base], and automation rules. */
+/**
+ * Commands a phone may send from away: device set/get under [base], automation
+ * rules, and (3.9.0) a gate press and the hub-time ping, which gates.js decides
+ * itself and never republishes on the home broker.
+ */
 function remoteCommandAllowed(base, topic) {
   if (typeof topic !== 'string' || topic.includes('#') || topic.includes('+')) return false;
   if (topic.startsWith(`${base}/`) && !topic.startsWith(`${base}/bridge/`)) {
     return topic.endsWith('/set') || topic.endsWith('/get');
   }
-  return /^zigdash\/automations\/rules\/[A-Za-z0-9_-]+$/.test(topic) || topic === 'zigdash/automations/control';
+  return /^zigdash\/automations\/rules\/[A-Za-z0-9_-]+$/.test(topic) || topic === 'zigdash/automations/control' ||
+    /^zigdash\/gate\/[^/]+\/press$/.test(topic) || topic === 'zigdash/gate/ping';
 }
 
 /**
@@ -819,18 +827,37 @@ class ZigDashEngine {
     this.remoteSend(r, topic, payload);
   }
 
+  // The hub's seals say `dir: 's'` (3.9.0): a phone drops a hub seal that says
+  // 'c', and the Engine drops a command that says 's' (a hub copy fed back in).
   remoteSend(r, topic, payload) {
-    const body = seal(r.key, { topic, payload, at: Date.now() });
+    const body = seal(r.key, { topic, payload, at: Date.now(), dir: 's' });
     const up = `${r.prefix}/s/${opaqueId(r.key, topic)}`;
     r.sent.add(up);
     r.client.publish(up, body, { qos: 0, retain: true });
   }
 
-  /** A sealed command from a phone away from home. */
-  remoteDown(payload) {
+  /**
+   * An answer to a phone away (3.9.0, gate results and pongs): sealed under
+   * the same opaque id scheme, never retained, never kept for a reconnect
+   * (not in `pending`, `mirrored` or `sent`), so nothing is replayed later.
+   * Dropped while the relay is away.
+   */
+  remoteSendLive(topic, payload) {
     const r = this.remote;
-    const msg = unseal(r.key, payload);
+    if (!r || !r.client || !r.connected) return;
+    const body = seal(r.key, { topic, payload, at: Date.now(), dir: 's' });
+    r.client.publish(`${r.prefix}/s/${opaqueId(r.key, topic)}`, body, { qos: 1, retain: false });
+  }
+
+  /** A sealed command from a phone away from home (gates.js replaces this with its checks in front). */
+  remoteDown(payload) {
+    const msg = unseal(this.remote.key, payload);
     if (!msg || typeof msg.at !== 'number' || Math.abs(Date.now() - msg.at) > REMOTE_MAX_AGE_MS) return;
+    this.remoteApply(msg);
+  }
+
+  /** An opened command, past the age check: applied as the phone would at home. */
+  remoteApply(msg) {
     const base = this.base();
     // A paired phone away from home may switch remote control off (never on,
     // never a new login): that is how "Turn off" works from the relay.
@@ -841,6 +868,8 @@ class ZigDashEngine {
       return;
     }
     if (!remoteCommandAllowed(base, msg.topic)) return;
+    // Gate presses and pings are decided in gates.js, never republished here.
+    if (msg.topic.startsWith(`${ROOT}/gate/`)) return;
     const body = typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload ?? '');
     if (msg.topic.startsWith(`${base}/`)) {
       this.mqtt.onMessage(msg.topic, Buffer.from(body));

@@ -36,6 +36,9 @@
 // A refused login (3.7.1, docs/design/founders-pass.md: a founder's pass that
 // ended, a disabled client) retries 15 s, then doubling to 5 minutes, back to
 // 15 s once connected; the state says remote.error "refused".
+// ZigGate (3.9.0, hub/src/gates.js): the hub's seals carry dir "s"; gates.js puts
+// its checks in front of remoteDown (replayed seals, dir, gate presses and pings
+// answered sealed and never retained, no /set to a gate).
 //
 // Chat (3.7.0, docs/design/chat-linking.md): hub/src/chat.js is appended by the
 // build. It stays dormant, subscribed to zigdash/chat/clients/+ only, until a
@@ -847,13 +850,18 @@ function opaqueId(key, topic) {
   return require('crypto').createHmac('sha256', key).update(topic).digest('hex').slice(0, 24);
 }
 
-/** Commands a phone may send from away: device set/get under [base], and automation rules. */
+/**
+ * Commands a phone may send from away: device set/get under [base], automation
+ * rules, and (3.9.0) a gate press and the hub-time ping, which gates.js decides
+ * itself and never republishes on the home broker.
+ */
 function remoteCommandAllowed(base, topic) {
   if (typeof topic !== 'string' || topic.includes('#') || topic.includes('+')) return false;
   if (topic.startsWith(`${base}/`) && !topic.startsWith(`${base}/bridge/`)) {
     return topic.endsWith('/set') || topic.endsWith('/get');
   }
-  return /^zigdash\/automations\/rules\/[A-Za-z0-9_-]+$/.test(topic) || topic === 'zigdash/automations/control';
+  return /^zigdash\/automations\/rules\/[A-Za-z0-9_-]+$/.test(topic) || topic === 'zigdash/automations/control' ||
+    /^zigdash\/gate\/[^/]+\/press$/.test(topic) || topic === 'zigdash/gate/ping';
 }
 
 /**
@@ -1425,18 +1433,37 @@ class ZigDashEngine {
     this.remoteSend(r, topic, payload);
   }
 
+  // The hub's seals say `dir: 's'` (3.9.0): a phone drops a hub seal that says
+  // 'c', and the Engine drops a command that says 's' (a hub copy fed back in).
   remoteSend(r, topic, payload) {
-    const body = seal(r.key, { topic, payload, at: Date.now() });
+    const body = seal(r.key, { topic, payload, at: Date.now(), dir: 's' });
     const up = `${r.prefix}/s/${opaqueId(r.key, topic)}`;
     r.sent.add(up);
     r.client.publish(up, body, { qos: 0, retain: true });
   }
 
-  /** A sealed command from a phone away from home. */
-  remoteDown(payload) {
+  /**
+   * An answer to a phone away (3.9.0, gate results and pongs): sealed under
+   * the same opaque id scheme, never retained, never kept for a reconnect
+   * (not in `pending`, `mirrored` or `sent`), so nothing is replayed later.
+   * Dropped while the relay is away.
+   */
+  remoteSendLive(topic, payload) {
     const r = this.remote;
-    const msg = unseal(r.key, payload);
+    if (!r || !r.client || !r.connected) return;
+    const body = seal(r.key, { topic, payload, at: Date.now(), dir: 's' });
+    r.client.publish(`${r.prefix}/s/${opaqueId(r.key, topic)}`, body, { qos: 1, retain: false });
+  }
+
+  /** A sealed command from a phone away from home (gates.js replaces this with its checks in front). */
+  remoteDown(payload) {
+    const msg = unseal(this.remote.key, payload);
     if (!msg || typeof msg.at !== 'number' || Math.abs(Date.now() - msg.at) > REMOTE_MAX_AGE_MS) return;
+    this.remoteApply(msg);
+  }
+
+  /** An opened command, past the age check: applied as the phone would at home. */
+  remoteApply(msg) {
     const base = this.base();
     // A paired phone away from home may switch remote control off (never on,
     // never a new login): that is how "Turn off" works from the relay.
@@ -1447,6 +1474,8 @@ class ZigDashEngine {
       return;
     }
     if (!remoteCommandAllowed(base, msg.topic)) return;
+    // Gate presses and pings are decided in gates.js, never republished here.
+    if (msg.topic.startsWith(`${ROOT}/gate/`)) return;
     const body = typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload ?? '');
     if (msg.topic.startsWith(`${base}/`)) {
       this.mqtt.onMessage(msg.topic, Buffer.from(body));
@@ -1493,12 +1522,12 @@ ZigDashEngine.FLOWS = FLOWS;
 ZigDashEngine.helpers = { seal, unseal, opaqueId, remoteCommandAllowed, topicMatches, outputsOf,  localParts, withinHours, sunTimeUtc, triggerTime, matchesValue, deviceTriggerFires, validateRule, offPayload, toMinutes, fromMinutes };
 module.exports = ZigDashEngine;
 
-// ---------- ZigGate: the Engine owns the gates (C6a: setup) ----------
+// ---------- ZigGate: the Engine owns the gates (C6a: setup; C6b: guards and presses) ----------
 //
 // Appended to hub/src/engine.js by hub/build.mjs (before chat.js); it shares
 // that file's scope (ROOT, ZigDashEngine) and adds itself by wrapping a few of
 // the class's methods, as chat.js does. Spec: docs/design/gate-press.md §3.1–
-// §3.4b; what this step builds and leaves to C6b: the C6a scope (v3.1).
+// §3.4b; what each step builds: the C6a scope (v3.1) and the C6b scope (v2).
 //
 // The file zigdash-gates.json in the data folder is the truth:
 //   {v:1, gates:{<ieee>: gate}, removed:{<ieee>: rev}, pin:{salt, iter, hash}|null}
@@ -1506,13 +1535,18 @@ module.exports = ZigDashEngine;
 //   zigdash/gates/<ieee>   {v:1, rev, ieee, endpoint?, name, input, kind, sensor, pressSeconds, by, at}
 //                          or a tombstone {v:1, rev, removed:true}
 //   zigdash/gate/pinhash   {v:1, salt, iter, hash} (base64) or {v:1, none:true}
-// Phones ask, at home only (remoteDown never forwards zigdash/gate/*):
-//   zigdash/gate/pin           {id, old?, new}        -> zigdash/gate/pin/result
-//   zigdash/gate/<ieee>/mark   {id, gate|removed, pin} -> zigdash/gate/<ieee>/result
-//   zigdash/gate/<ieee>/press  {id, at, expect, check} -> zigdash/gate/<ieee>/result
-// Answers are {id, ok:true} or {id, why}, never retained, never mirrored.
-// C6a presses only the setup's guided check (check: true); the tile's presses,
-// hub time, the sensor checks and the guards on /set and rules come in C6b/C7.
+// Phones ask:
+//   zigdash/gate/pin           {id, old?, new}        -> zigdash/gate/pin/result        at home only
+//   zigdash/gate/<ieee>/mark   {id, gate|removed, pin} -> zigdash/gate/<ieee>/result     at home only
+//   zigdash/gate/<ieee>/press  {id, at, expect, check?, from?} -> zigdash/gate/<ieee>/result
+//   zigdash/gate/ping          {id, from}             -> zigdash/gate/pong {id, hub}
+// Answers are {id, ok:true} or {id, why} (a press's with `hub`, the hub's
+// clock), never retained, never mirrored; a request that came sealed through
+// the relay is answered sealed (remoteSendLive), a /mark or /pin with not_home.
+// A press is pressed only through the Engine's own path (§3.3): every other
+// way to a gate is refused, whatever sends it: sealed /set (remoteDown),
+// rules (loaded and at run time), Chat. Only a phone on the home network
+// sending the relay's /set itself gets past (layers 1 and 3 still end it).
 //
 // Every change is written to the file first and taken into memory only once
 // the write succeeded, so what is published is always what a restart loads.
@@ -1535,6 +1569,15 @@ const GATE_PIN_TRIES = 5;
 const GATE_PIN_LOCK_MS = 60000;
 const GATE_ENDPOINT_RE = /^[a-z][a-z0-9_]*$/;
 const GATE_PIN_RE = /^[0-9]{4,6}$/;
+const GATE_LATE_MS = 10000; // a press whose `at` (hub time) is older than this is late
+const GATE_AHEAD_MS = 2000; // ...and one this far ahead of the hub's clock too
+const GATE_IV_KEEP_MS = 10 * 60000; // sealed commands' IVs, against replays
+const GATE_IV_MAX = 5000;
+const GATE_PINGS_PER_SECOND = 10; // in all; one a second per phone (`from`)
+const GATE_SENSOR_MS = 3 * 3600000; // a sensor is fresh this long after the hub last heard it (DIY)
+// Approved sensor models: Zigbee2MQTT model id -> fresh window in ms (2x the
+// check-in interval H0 measures for each). Empty until H0 has measured them.
+const GATE_SENSOR_WINDOWS = {};
 
 const gateBase = {
   start: ZigDashEngine.prototype.start,
@@ -1542,6 +1585,8 @@ const gateBase = {
   onMqtt: ZigDashEngine.prototype.onMqtt,
   onDevice: ZigDashEngine.prototype.onDevice,
   onPublished: ZigDashEngine.prototype.onPublished,
+  command: ZigDashEngine.prototype.command,
+  send: ZigDashEngine.prototype.send,
 };
 
 /** [obj] with its keys sorted at every level, so two copies compare by content. */
@@ -1589,6 +1634,11 @@ function gatesState(engine) {
       pending: new Map(), // ieee -> the press waiting for its report
       offTimers: new Map(), // ieee -> {timer, key}: the hub's OFF for the last press
       watch: new Map(), // `${ieee}|${key}` -> {on, timer, tries}
+      startedAt: 0, // a press sealed (`at`) before this Engine started is late
+      ivs: new Map(), // IV (hex) of every sealed command opened -> when, oldest first
+      pings: [], // {at, from} answered in the last second
+      sensors: new Map(), // `${ieee}|${property}` -> a gate sensor's last value
+      refused: new Map(), // rule id -> a rule kept out because it sends to a gate
       timers: [],
       queue: Promise.resolve(), // /pin and /mark one at a time
     };
@@ -1598,6 +1648,7 @@ function gatesState(engine) {
 
 ZigDashEngine.prototype.start = async function () {
   const g = gatesState(this);
+  g.startedAt = Date.now();
   // The gates come from the file before anything is subscribed, so nothing
   // reaches a gate before the Engine knows it is one (gate-press.md §3.3).
   const loaded = this.gatesReadFile();
@@ -1654,7 +1705,44 @@ ZigDashEngine.prototype.onMqtt = function (data) {
       (data.topic.startsWith(`${ROOT}/gates/`) || data.topic.startsWith(`${ROOT}/gate/`))) {
     try { return this.gatesOnMqtt(data.topic, data.message); } catch (e) { this.log('warning', `gates: ${e && e.message}`); return undefined; }
   }
-  return gateBase.onMqtt.call(this, data);
+  const out = gateBase.onMqtt.call(this, data);
+  // A rule the base just loaded that sends to a gate is kept out (validateRule
+  // is a module function with no Engine to ask). A bad rule threw above and
+  // changed nothing.
+  const rules = `${ROOT}/${PREFIX}/rules/`;
+  if (data && typeof data.topic === 'string' && data.topic.startsWith(rules)) {
+    try { this.gatesCheckRule(data.topic.slice(rules.length)); } catch (e) { this.log('warning', `gates: rule: ${e && e.message}`); }
+  }
+  return out;
+};
+
+// The guards on the way to Zigbee2MQTT: rules (send() and command(), their
+// offAfter timers too) and Chat's set_device (command()). A command to a gate
+// is never sent; during the no-file settle nothing is (dropped, not held: a
+// late delivery is worse than a lost one). The run counts it unsent.
+ZigDashEngine.prototype.command = function (ieee, payload) {
+  if (this.gatesRefuseLog({ ieee }, `command to ${ieee}`)) return false;
+  return gateBase.command.call(this, ieee, payload);
+};
+
+ZigDashEngine.prototype.send = function (c) {
+  if (c && !c.ieee && this.gatesRefuseLog({ topic: c.topic }, `command to ${c.topic}`)) return false;
+  return gateBase.send.call(this, c); // by ieee: through command() above
+};
+
+/**
+ * A sealed command from a phone away, with the gate checks in front of
+ * engine.js's own (gate-press.md §3.3): a replayed seal, a hub seal fed back,
+ * the hub-time ping (exempt from the 5-minute age check: it changes nothing),
+ * gate requests decided right here, then the guards on /set. Anything that
+ * passes goes on as before. A check that throws drops the command.
+ */
+ZigDashEngine.prototype.remoteDown = function (payload) {
+  const msg = unseal(this.remote.key, payload);
+  if (!msg || typeof msg !== 'object') return;
+  let go = false;
+  try { go = this.gatesDown(msg, payload); } catch (e) { this.log('warning', `gates: remote: ${e && e.message}`); }
+  if (go) this.remoteApply(msg);
 };
 
 // The gate parts run before the base, whose stoppedSelf return would skip
@@ -1751,6 +1839,7 @@ Object.assign(ZigDashEngine.prototype, {
     g.removed = next.removed;
     g.pin = next.pin;
     this.publishGates(false);
+    this.gatesRecheckRules();
   },
 
   gatesLoad(j) {
@@ -1823,6 +1912,7 @@ Object.assign(ZigDashEngine.prototype, {
     if (g.gates.size) this.log('info', `gates: adopted ${g.gates.size} gate(s) from the broker as step-by-step, no PIN`);
     this.publishGates(true);
     this.gatesSeedWatch();
+    this.gatesRecheckRules(); // the rules loaded during the settle
     this.publishState();
   },
 
@@ -1857,7 +1947,12 @@ Object.assign(ZigDashEngine.prototype, {
     return Math.max(Number.isInteger(own) ? own : 0, g.seenRev.get(`${ROOT}/gates/${ieee}`) || 0) + 1;
   },
 
-  /** Publishes one retained copy with skipReceive off (else Zigbee2MQTT would drop every later message on it). */
+  /**
+   * Publishes one retained copy with skipReceive off (else Zigbee2MQTT would
+   * drop every later message on it), and mirrors it to away phones: only our
+   * own copies (never one heard from someone else), only when it changed (the
+   * 30 s pass doesn't resend it), kept in `mirrored` so a reconnect does.
+   */
   gatesPut(topic, payload) {
     const g = gatesState(this);
     g.current.set(topic, payload);
@@ -1866,6 +1961,10 @@ Object.assign(ZigDashEngine.prototype, {
     recent.push({ s: payload, at: now });
     g.recent.set(topic, recent);
     this.publishFull(topic, payload, true, true);
+    if (this.mirrored.get(topic) !== payload) {
+      this.mirrored.set(topic, payload);
+      this.remoteForward(topic, payload);
+    }
   },
 
   /**
@@ -2013,40 +2112,60 @@ Object.assign(ZigDashEngine.prototype, {
 
   // ----- requests -----
 
+  /** A request from a phone at home (or one of our own answers and copies, heard back). */
   gatesOnMqtt(topic, message) {
     if (topic.startsWith(`${ROOT}/gates/`) || topic === `${ROOT}/gate/pinhash`) return this.gatesOnCopy(topic, message);
-    if (topic === `${ROOT}/gate/pin`) return this.gatesRequest(topic, `${ROOT}/gate/pin/result`, message, (r) => this.gatesPin(r));
+    if (topic === `${ROOT}/gate/ping`) return this.gatesPing(message, false);
+    return this.gatesAsk(topic, message, false);
+  },
+
+  /** /pin, /mark and /press, at home or [sealed] through the relay (where /pin and /mark answer not_home). */
+  gatesAsk(topic, message, sealed) {
+    const opts = { sealed };
+    if (topic === `${ROOT}/gate/pin`) {
+      return this.gatesRequest(topic, `${ROOT}/gate/pin/result`, message, (r) => (sealed ? 'not_home' : this.gatesPin(r)), opts);
+    }
     const m = /^zigdash\/gate\/([^/]+)\/(mark|press)$/.exec(topic);
-    if (!m) return undefined; // results (ours), ping (C7) and anything else
+    if (!m) return undefined; // results and pongs (ours) and anything else
     const ieee = m[1];
     const answerTopic = `${ROOT}/gate/${ieee}/result`;
-    if (m[2] === 'mark') return this.gatesRequest(topic, answerTopic, message, (r) => this.gatesMark(ieee, r));
-    return this.gatesRequest(topic, answerTopic, message, (r, answer) => this.gatesPress(ieee, r, answer), { sync: true });
+    if (m[2] === 'mark') return this.gatesRequest(topic, answerTopic, message, (r) => (sealed ? 'not_home' : this.gatesMark(ieee, r)), opts);
+    return this.gatesRequest(topic, answerTopic, message, (r, answer) => this.gatesPress(ieee, r, answer, sealed), { ...opts, sync: true, hub: true });
   },
 
   /**
-   * One request: dropped in the quiet window after a (re)subscribe, answered
-   * once per id (a QoS 1 repeat gets the first answer again), /pin and /mark
-   * one at a time. A handler that throws answers `blocked`.
+   * One request: answered once per id (a QoS 1 repeat gets the first answer
+   * again, the way the repeat came), /pin and /mark one at a time. A handler
+   * that throws answers `blocked`. In the quiet window after a (re)subscribe
+   * a request at home is a retained one handed over again, not a tap: dropped,
+   * its id kept so the same request played later still does nothing. Sealed
+   * requests are never retained and skip it; their answers go back sealed.
+   * [hub]: answers carry the hub's clock (press results).
    */
-  gatesRequest(topic, answerTopic, message, handle, { sync = false } = {}) {
+  gatesRequest(topic, answerTopic, message, handle, { sync = false, sealed = false, hub = false } = {}) {
     const g = gatesState(this);
     const now = Date.now();
-    if (now < g.quietUntil) return undefined;
     const r = gateParse(message);
     if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 64) return undefined;
     for (const [id, e] of g.ids) if (now - e.at > GATE_ID_KEEP_MS) g.ids.delete(id);
+    const reply = (to, body) => (sealed ? this.remoteSendLive(to, body) : this.publishFull(to, body, false));
     const seen = g.ids.get(r.id);
+    if (!sealed && now < g.quietUntil) {
+      if (!seen) g.ids.set(r.id, { at: now, topic: answerTopic, answer: null });
+      return undefined;
+    }
     if (seen) {
-      if (seen.answer) this.publishFull(seen.topic, seen.answer, false);
+      if (seen.answer) reply(seen.topic, seen.answer);
       return undefined;
     }
     const entry = { at: now, topic: answerTopic, answer: null };
     g.ids.set(r.id, entry);
     const answer = (why) => {
       if (entry.answer) return;
-      entry.answer = JSON.stringify(why ? { id: r.id, why } : { id: r.id, ok: true });
-      this.publishFull(answerTopic, entry.answer, false);
+      const body = why ? { id: r.id, why } : { id: r.id, ok: true };
+      if (hub) body.hub = Date.now();
+      entry.answer = JSON.stringify(body);
+      reply(answerTopic, entry.answer);
     };
     const failed = (e) => { this.log('warning', `gates: ${topic}: ${e && e.message}`); answer('blocked'); };
     if (sync) {
@@ -2207,10 +2326,22 @@ Object.assign(ZigDashEngine.prototype, {
     return false;
   },
 
-  /** zigdash/gate/<ieee>/press: C6a takes the setup's guided check only. */
-  gatesPress(ieee, r, answer) {
+  /**
+   * zigdash/gate/<ieee>/press {id, at, expect, check?}: a tile press, or the
+   * setup's guided check (`check: true`, at home only). Refusals in order
+   * (gate-press.md §3.3; the quiet window and a repeated id came before):
+   * not_ready (the no-file settle), stopped, blocked (not a relay gate),
+   * late (`at` in hub time: older than 10 s, over 2 s ahead, or before this
+   * Engine started), busy (a press on this gate < 3 s ago), may_be_open.
+   * Only `expect: 'any'` skips the sensor check (the app sends it for a hold,
+   * the car's confirm and the guided check; the Engine can't tell them from
+   * a tap); anything else, or none, counts as 'closed'. On an OPEN-input gate
+   * a press only opens, so `expect` isn't checked there.
+   */
+  gatesPress(ieee, r, answer, sealed) {
     const g = gatesState(this);
-    if (r.check !== true) return answer('unsupported');
+    const check = r.check === true;
+    if (check && sealed) return answer('not_home');
     if (!g.ready) return answer('not_ready');
     if (this.stoppedSelf) return answer('stopped');
     const gate = g.gates.get(ieee);
@@ -2218,7 +2349,14 @@ Object.assign(ZigDashEngine.prototype, {
     const entity = this.gatesEntity(ieee);
     if (!entity) return answer('blocked');
     const now = Date.now();
+    const at = r.at;
+    if (typeof at !== 'number' || !Number.isFinite(at) || now - at > GATE_LATE_MS || at - now > GATE_AHEAD_MS || at < g.startedAt) return answer('late');
     if (now - (g.lastPress.get(ieee) || 0) < GATE_BUSY_MS) return answer('busy');
+    if (r.expect !== 'any' && gate.input !== 'open') {
+      const why = this.gatesSensorWhy(gate);
+      if (why) return answer(why);
+    }
+    // Only an accepted press counts for busy: a may_be_open tap followed by a hold presses.
     g.lastPress.set(ieee, now);
     const key = gate.endpoint ? `state_${gate.endpoint}` : 'state';
     // A press still waiting (3.0–3.5 s old) gets its answer now.
@@ -2229,7 +2367,7 @@ Object.assign(ZigDashEngine.prototype, {
       answer: (why) => {
         clearTimeout(pending.timer);
         if (g.pending.get(ieee) === pending) g.pending.delete(ieee);
-        if (!why) {
+        if (!why && check) {
           const checks = (g.checks.get(ieee) || []).filter((t) => Date.now() - t < GATE_PAIR_MS);
           checks.push(Date.now());
           g.checks.set(ieee, checks);
@@ -2253,8 +2391,243 @@ Object.assign(ZigDashEngine.prototype, {
     // Its own path, not send(): the rule guards (C6b) never block a press.
     // Plain ON: on_time waits for the bench (layers 1 and 3 end the press).
     this.mqtt.onMessage(`${this.base()}/${entity.name}/set`, Buffer.from(JSON.stringify({ [key]: 'ON' })));
-    this.log('info', `gates: ${entity.name} pressed (guided check)`);
+    this.log('info', `gates: ${entity.name} pressed${check ? ' (guided check)' : ''}${sealed ? ' from away' : ''}`);
     return undefined;
+  },
+
+  /** Why a press expecting a closed step-by-step gate can't go now, or null: the sensor reads closed and is fresh. */
+  gatesSensorWhy(gate) {
+    const s = gate.sensor;
+    if (!s) return 'may_be_open';
+    const v = gatesState(this).sensors.get(`${s.ieee}|${s.property}`);
+    if (v === undefined || v === null || v !== s.closedValue) return 'may_be_open';
+    if (!this.gatesSensorFresh(s.ieee)) return 'may_be_open';
+    return null;
+  },
+
+  /**
+   * True when the hub heard the sensor within its window: 0 <= now - lastSeen
+   * (Zigbee2MQTT's own, every message the hub receives from it) <= window.
+   * A clock that jumped back, or no lastSeen, reads stale.
+   */
+  gatesSensorFresh(ieee) {
+    let entity = null;
+    try { entity = this.zigbee.resolveEntity(ieee); } catch (_) { return false; }
+    const last = entity && entity.zh ? entity.zh.lastSeen : undefined;
+    if (typeof last !== 'number' || !Number.isFinite(last)) return false;
+    const model = entity.definition && typeof entity.definition.model === 'string' ? entity.definition.model : null;
+    const windowMs = model && Object.prototype.hasOwnProperty.call(GATE_SENSOR_WINDOWS, model) ? GATE_SENSOR_WINDOWS[model] : GATE_SENSOR_MS;
+    const age = Date.now() - last;
+    return age >= 0 && age <= windowMs;
+  },
+
+  /** zigdash/gate/ping {id, from}: the hub's clock, at once, also in the quiet window (it changes nothing). */
+  gatesPing(message, sealed) {
+    const g = gatesState(this);
+    const r = gateParse(message);
+    if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 64) return;
+    const now = Date.now();
+    g.pings = g.pings.filter((p) => now - p.at < 1000);
+    if (g.pings.length >= GATE_PINGS_PER_SECOND) return;
+    const from = typeof r.from === 'string' && r.from ? r.from.slice(0, 64) : null;
+    if (from && g.pings.some((p) => p.from === from)) return;
+    g.pings.push({ at: now, from });
+    const body = JSON.stringify({ id: r.id, hub: now });
+    if (sealed) this.remoteSendLive(`${ROOT}/gate/pong`, body);
+    else this.publishFull(`${ROOT}/gate/pong`, body, false);
+  },
+
+  // ----- away -----
+
+  /**
+   * The gate part of a sealed command (see remoteDown above); true when it
+   * goes on to engine.js's remoteApply. Every IV that opens is kept 10 min
+   * (at most 5,000, oldest out) before anything is decided, so a seal played
+   * again is dropped whatever happened to the first copy.
+   */
+  gatesDown(msg, payload) {
+    const g = gatesState(this);
+    const now = Date.now();
+    const iv = Buffer.from(payload).subarray(0, 12).toString('hex');
+    for (const [k, at] of g.ivs) {
+      if (now - at <= GATE_IV_KEEP_MS) break; // kept oldest first
+      g.ivs.delete(k);
+    }
+    if (g.ivs.has(iv)) { this.log('warning', 'gates: a sealed command played again, dropped'); return false; }
+    g.ivs.set(iv, now);
+    while (g.ivs.size > GATE_IV_MAX) g.ivs.delete(g.ivs.keys().next().value);
+    if (msg.dir === 's') return false; // a hub seal fed back in
+    const topic = msg.topic;
+    if (typeof topic !== 'string') return false;
+    const body = typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload ?? '');
+    if (topic === `${ROOT}/gate/ping`) { this.gatesPing(body, true); return false; }
+    if (typeof msg.at !== 'number' || Math.abs(now - msg.at) > REMOTE_MAX_AGE_MS) return false;
+    if (topic.startsWith(`${ROOT}/gate/`) || topic.startsWith(`${ROOT}/gates/`)) {
+      // Decided here, never republished on the home broker. A press needs a phone's seal.
+      if (/^zigdash\/gate\/[^/]+\/press$/.test(topic) && msg.dir !== 'c') {
+        this.log('warning', 'gates: a sealed press without dir c, dropped');
+        return false;
+      }
+      this.gatesAsk(topic, body, true);
+      return false;
+    }
+    const base = this.base();
+    if (topic.startsWith(`${base}/`)) {
+      const t = gateTopic(base, topic);
+      if (!g.ready && !(t && t.type === 'get')) {
+        this.log('warning', `gates: not ready yet, sealed command to ${topic} dropped`);
+        return false;
+      }
+      if (this.gatesHit(topic)) {
+        this.log('warning', `gates: sealed command to a gate refused (${topic})`);
+        return false;
+      }
+    }
+    return true;
+  },
+
+  // ----- the guards -----
+
+  /** True when [ieee] is a gate (any case). */
+  gatesIsGate(ieee) {
+    return !!this.gatesOf(ieee);
+  },
+
+  /** The gate's ieee as the file keeps it, for an address in any case, or null. */
+  gatesOf(ieee) {
+    if (typeof ieee !== 'string') return null;
+    const lower = ieee.toLowerCase();
+    for (const k of gatesState(this).gates.keys()) if (k.toLowerCase() === lower) return k;
+    return null;
+  },
+
+  /** Any gate: what a hit that can't name one (bridge requests, unreadable groups) returns. */
+  gatesAny() {
+    return gatesState(this).gates.keys().next().value || null;
+  },
+
+  /**
+   * The gate a Zigbee2MQTT entity would switch: a device that is a gate (any
+   * key: one gate per device), or a group with a gate among its members. A
+   * group whose members can't be read is a hit (fails closed).
+   */
+  gatesEntityHit(entity) {
+    if (!entity || typeof entity !== 'object') return null;
+    if (typeof entity.isDevice === 'function' && entity.isDevice()) return this.gatesOf(entity.ieeeAddr);
+    try {
+      const members = entity.zh && entity.zh.members;
+      if (!Array.isArray(members)) return this.gatesAny();
+      for (const ep of members) {
+        const ieee = typeof ep.getDevice === 'function' ? ep.getDevice().ieeeAddr : ep.deviceIeeeAddress;
+        if (typeof ieee !== 'string') return this.gatesAny();
+        const hit = this.gatesOf(ieee);
+        if (hit) return hit;
+      }
+    } catch (_) { return this.gatesAny(); }
+    return null;
+  },
+
+  /** zigbee.resolveEntity: an entity, null when there is none, or gateResolveFailed when it threw. */
+  gatesResolve(id) {
+    try { return this.zigbee.resolveEntity(id) || null; } catch (_) { return gateResolveFailed; }
+  },
+
+  /**
+   * The gate a command on [topic] would switch, or null, read as Zigbee2MQTT
+   * reads it: the first /set or /get wins (so `<base>/Gate/set/x/get` is a
+   * set); a set's entity is resolved like resolveEntityAndEndpoint (the
+   * whole, else all but the last segment, the last being the endpoint, named
+   * or numeric). Anything unresolvable isn't a hit (Zigbee2MQTT drops it too).
+   * A bridge request (any case, anywhere under the base) is a hit whenever
+   * there is a gate: 2.x's bridge/request/action names a device by ieee,
+   * 1.x's bind and group requests re-route one.
+   */
+  gatesHit(topic) {
+    if (!gatesState(this).gates.size) return null;
+    const t = gateTopic(this.base(), topic);
+    if (!t) return null;
+    if (t.bridge) return this.gatesAny();
+    if (t.type !== 'set') return null;
+    let entity = this.gatesResolve(t.id);
+    if (!entity && t.id.includes('/')) entity = this.gatesResolve(t.id.slice(0, t.id.lastIndexOf('/')));
+    if (entity === gateResolveFailed) return this.gatesAny();
+    return this.gatesEntityHit(entity);
+  },
+
+  /** The gate a rule or Chat command ({ieee} (a name or group id too) or {topic}) would switch, or null. */
+  gatesCommandHit(c) {
+    if (!c || typeof c !== 'object' || !gatesState(this).gates.size) return null;
+    if (typeof c.ieee === 'string' && c.ieee) {
+      const hit = this.gatesOf(c.ieee);
+      if (hit) return hit;
+      const entity = this.gatesResolve(c.ieee);
+      if (entity === gateResolveFailed) return this.gatesAny();
+      if (entity) return this.gatesEntityHit(entity);
+    }
+    return typeof c.topic === 'string' ? this.gatesHit(c.topic) : null;
+  },
+
+  /** Why [c] must not be sent: 'settle' (the no-file settle), 'gate', or null. */
+  gatesRefuse(c) {
+    if (!gatesState(this).ready) return 'settle';
+    return this.gatesCommandHit(c) ? 'gate' : null;
+  },
+
+  /** gatesRefuse, logged; never throws (a check that fails refuses). */
+  gatesRefuseLog(c, what) {
+    let why;
+    try { why = this.gatesRefuse(c); } catch (e) { why = 'gate'; this.log('warning', `gates: ${e && e.message}`); }
+    if (why === 'settle') this.log('warning', `gates: not ready yet, ${what} dropped`);
+    else if (why) this.log('warning', `gates: ${what} refused: it reaches a gate`);
+    return why || null;
+  },
+
+  /** True when one of [rule]'s commands reaches a gate. */
+  gatesRuleHits(rule) {
+    const commands = rule && rule.action && Array.isArray(rule.action.commands) ? rule.action.commands : [];
+    return commands.some((c) => this.gatesCommandHit(c));
+  },
+
+  /** A rule the base just loaded, changed or deleted: kept out (unknown, `gate`) when it sends to a gate. */
+  gatesCheckRule(id) {
+    const g = gatesState(this);
+    g.refused.delete(id); // a new version or a delete replaces what was kept out
+    const rule = this.rules.get(id);
+    if (!g.ready || !rule || !this.gatesRuleHits(rule)) return;
+    this.rules.delete(id);
+    this.unknown[id] = 'gate';
+    g.refused.set(id, rule);
+    this.log('warning', `gates: rule ${id} sends to a gate, not loaded`);
+    this.publishState();
+  },
+
+  /**
+   * Every loaded rule again (after a mark, an unmark, the adopt and a late
+   * adopt): one that now reaches a gate is kept out; one kept out that no
+   * longer does comes back.
+   */
+  gatesRecheckRules() {
+    const g = gatesState(this);
+    if (!g.ready) return;
+    let changed = false;
+    for (const [id, rule] of [...this.rules]) {
+      if (!this.gatesRuleHits(rule)) continue;
+      this.rules.delete(id);
+      this.unknown[id] = 'gate';
+      g.refused.set(id, rule);
+      this.log('warning', `gates: rule ${id} sends to a gate, not loaded`);
+      changed = true;
+    }
+    for (const [id, rule] of [...g.refused]) {
+      if (this.rules.has(id) || this.unknown[id] !== 'gate') { g.refused.delete(id); continue; }
+      if (this.gatesRuleHits(rule)) continue;
+      g.refused.delete(id);
+      delete this.unknown[id];
+      this.rules.set(id, rule);
+      this.seedLastValues(rule);
+      changed = true;
+    }
+    if (changed) this.publishState();
   },
 
   /** Switches [key] of the gate's device; an OFF is remembered so its report isn't taken for a press. */
@@ -2283,9 +2656,11 @@ Object.assign(ZigDashEngine.prototype, {
     const g = gatesState(this);
     const entity = data && data.entity;
     if (!entity || typeof entity.isDevice !== 'function' || !entity.isDevice()) return;
-    const gate = g.gates.get(entity.ieeeAddr);
     const payload = data.payload;
-    if (!gate || !payload || typeof payload !== 'object') return;
+    if (!payload || typeof payload !== 'object') return;
+    this.gatesNoteSensor(entity.ieeeAddr, payload);
+    const gate = g.gates.get(entity.ieeeAddr);
+    if (!gate) return;
     const keys = this.gateKeys(gate, payload).filter((k) => k in payload);
     if (!keys.length) return;
     const p = g.pending.get(entity.ieeeAddr);
@@ -2343,11 +2718,34 @@ Object.assign(ZigDashEngine.prototype, {
     }
   },
 
-  /** A gate key already ON in Zigbee2MQTT's state cache starts the watchdog (at start, adopt, mark). */
+  /** A gate sensor's report: its value is kept (from the event payload, what this report says). */
+  gatesNoteSensor(ieee, values) {
+    const g = gatesState(this);
+    for (const gate of g.gates.values()) {
+      const s = gate.sensor;
+      if (s && s.ieee === ieee && s.property in values) g.sensors.set(`${s.ieee}|${s.property}`, values[s.property]);
+    }
+  },
+
+  /**
+   * From Zigbee2MQTT's state cache (at start, adopt, mark): a gate key
+   * already ON starts the watchdog, and each gate sensor's last value is
+   * taken (the cache is at least as new as any report seen), so a one-tap
+   * press works at once after a restart when the sensor is fresh.
+   */
   gatesSeedWatch(only) {
     const g = gatesState(this);
     for (const [ieee, gate] of g.gates) {
       if (only && ieee !== only) continue;
+      const s = gate.sensor;
+      if (s) {
+        let seen;
+        try {
+          const sensor = this.zigbee.resolveEntity(s.ieee);
+          if (sensor && this.stateCache && typeof this.stateCache.get === 'function') seen = this.stateCache.get(sensor);
+        } catch (_) { seen = undefined; }
+        if (seen && typeof seen === 'object' && s.property in seen) g.sensors.set(`${s.ieee}|${s.property}`, seen[s.property]);
+      }
       let cached;
       try {
         const entity = this.gatesEntity(ieee);
@@ -2360,6 +2758,23 @@ Object.assign(ZigDashEngine.prototype, {
     }
   },
 });
+
+/** What gatesResolve returns when resolveEntity threw (a hit: fails closed). */
+const gateResolveFailed = Symbol('resolve failed');
+
+/**
+ * Zigbee2MQTT's reading of [topic]: {bridge: true} for a bridge request (any
+ * case, any segment under the base), {type: 'get'|'set', id} for a device or
+ * group command (its topic regex, `^<base>/(?!bridge)(.+?)/(get|set)(?:/(.+))?$`),
+ * or null for anything it doesn't take as a command.
+ */
+function gateTopic(base, topic) {
+  if (typeof topic !== 'string' || !topic.startsWith(`${base}/`)) return null;
+  const rest = topic.slice(base.length + 1);
+  if (rest.split('/').some((part) => part.toLowerCase() === 'bridge')) return { bridge: true };
+  const m = /^(?!bridge)(.+?)\/(get|set)(?:\/(.+))?$/.exec(rest);
+  return m ? { type: m[2], id: m[1] } : null;
+}
 
 /** IEEE addresses of a Zigbee2MQTT group's member devices (throws when the group can't be read). */
 function gateGroupMembers(group) {
@@ -2394,7 +2809,7 @@ function gatePbkdf2(pin, salt, iter) {
   });
 }
 
-ZigDashEngine.gates = { GATES_FILE, gateCanonical, gateOnline, gatePbkdf2 };
+ZigDashEngine.gates = { GATES_FILE, GATE_SENSOR_WINDOWS, gateCanonical, gateOnline, gatePbkdf2, gateTopic };
 
 // ---------- ZigDash Chat (release Engine, 3.7.0; dormant until linked) ----------
 //
@@ -2435,8 +2850,10 @@ ZigDashEngine.gates = { GATES_FILE, gateCanonical, gateOnline, gatePbkdf2 };
 // the Engine's time so the service can correct a drifting hub clock.
 //
 // Control: only devices on the client's control list change, never a lock, a
-// valve or a siren (found from Zigbee2MQTT's exposes, whatever the name), and
-// only everyday properties (state, brightness, colour, position, setpoints).
+// valve or a siren (found from Zigbee2MQTT's exposes, whatever the name), never
+// a gate (gates.js, 3.9.0: also no group with one, nothing during its no-file
+// settle), and only everyday properties (state, brightness, colour, position,
+// setpoints).
 
 const CHAT_PREFIX = `${ROOT}/chat`;
 const CHAT_WINDOW_MS = 120000;
@@ -2965,6 +3382,8 @@ Object.assign(ZigDashEngine.prototype, {
 
   /** 'control', or why this client can't change the device. */
   chatControl(client, entity) {
+    // A gate is pressed only through its own checks (gates.js; command() refuses it too).
+    if (typeof this.gatesIsGate === 'function' && this.gatesIsGate(entity.ieeeAddr)) return 'read only: gate';
     const ro = chatReadOnlyKind(entity.definition);
     if (ro) return `read only: ${ro}`;
     if (client.scope !== 'control') return 'read only: this chat can only read';
@@ -3177,10 +3596,16 @@ Object.assign(ZigDashEngine.prototype, {
     }
     if (blocked.length) return refuse(`not every device in the group can change from chat. ${CHAT_OPEN_APP}`, { blocked });
     if (dry) return chatResult({ dry_run: true, group: chatText(group.name), would_change: members.map((m) => chatText(m.name)), refused: [] });
+    const topic = `${this.base()}/${group.name}/set`;
+    // The second guard (gates.js wraps no method this sends through): a group
+    // with a gate, members it can't read, or the no-file settle.
+    const gate = typeof this.gatesRefuseLog === 'function' ? this.gatesRefuseLog({ topic }, `chat set_group ${group.name}`) : null;
+    if (gate === 'settle') return refuse(`the hub is starting; try again in a few seconds. ${CHAT_OPEN_APP}`);
+    if (gate) return refuse(`a gate may be in this group. ${CHAT_OPEN_APP}`);
     const rate = this.chatRateProblem(clientId, members.map((m) => m.ieeeAddr));
     if (rate) return refuse(rate);
     this.chatNoteWrite(clientId, members.map((m) => m.ieeeAddr));
-    this.mqtt.onMessage(`${this.base()}/${group.name}/set`, Buffer.from(JSON.stringify(args.command)));
+    this.mqtt.onMessage(topic, Buffer.from(JSON.stringify(args.command)));
     this.chatAudit(clientId, 'set_group', group.name, `sent ${chatText(JSON.stringify(args.command), 80)} to ${members.length} devices`);
     return chatResult({ sent: members.map((m) => chatText(m.name)), group: chatText(group.name), command: args.command, refused: [] });
   },
