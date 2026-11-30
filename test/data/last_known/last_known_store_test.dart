@@ -59,6 +59,7 @@ void main() {
     expect(LastKnownStore.keeps(_m('zigdash/gate/pong', '{}', now)), isFalse);
     expect(LastKnownStore.keeps(_m('zigdash/gate/0xa1/result', '{}', now)),
         isFalse);
+    expect(LastKnownStore.keeps(_m('zigdash/gate/pinhash', '{}', now)), isTrue);
     expect(LastKnownStore.keeps(_m('zigbee2mqtt/lamp', '{}', now)), isTrue);
   });
 

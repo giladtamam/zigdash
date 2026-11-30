@@ -595,8 +595,7 @@ fail it; `EngineReport.decode` gains the field). A hub whose Engine has no
 `gates` shows "Update the ZigDash Engine" on the gate tile. Retained copies of the state don't count as "heard" (messages with the
 retain flag are ignored for `lastHeardAt`; `MqttRxMessage` and
 `RelayMqttClient._onRelay` gain that flag, which they drop today), so a
-dead Engine fails at once
-("Not responding"). The headless engine keeps the last verdict the app
+dead Engine fails at once (the tile says "Checking…" and offers nothing). The headless engine keeps the last verdict the app
 saw, in shared preferences, and does not subscribe to the state on a cold
 press (the §6 cold bar). It does subscribe to `zigdash/gates/<ieee>` next
 to the device topic it already subscribes to for every
