@@ -6637,4 +6637,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Este tópico pode acionar um portão';
+
+  @override
+  String get gateSetupEntry => 'Este relé abre um portão';
 }

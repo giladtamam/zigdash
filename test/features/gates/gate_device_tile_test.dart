@@ -15,9 +15,11 @@ import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_device_tile.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/kiosk/kiosk.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/panel_tile.dart';
@@ -61,6 +63,12 @@ class _Recorder extends MqttManager {
   }
 }
 
+/// Kiosk mode on this phone.
+class _Kiosk extends KioskController {
+  @override
+  KioskState build() => const KioskState(connectionId: 'c1', dashboardId: 'd1');
+}
+
 const _relay = [
   {
     'type': 'switch',
@@ -78,7 +86,7 @@ const _relay = [
   },
 ];
 
-Panel _panel() => Panel(
+Panel _panel([List<Object?> exposes = _relay]) => Panel(
   id: 'p1',
   dashboardId: 'd1',
   name: 'Gate',
@@ -90,7 +98,7 @@ Panel _panel() => Panel(
   retain: false,
   width: PanelWidth.wide,
   sortOrder: 0,
-  config: DeviceTileConfig(profile: classifyExposes(_relay)).encode(),
+  config: DeviceTileConfig(profile: classifyExposes(exposes)).encode(),
   mergeFlags: 0,
   createdAt: DateTime(2026, 11, 30),
   updatedAt: DateTime(2026, 11, 30),
@@ -119,8 +127,11 @@ Widget _wrap({
   required SharedPreferences prefs,
   _Recorder? mgr,
   HubEnginePhase phase = HubEnginePhase.running,
+  bool kiosk = false,
+  List<Object?> exposes = _relay,
 }) => ProviderScope(
   overrides: [
+    if (kiosk) kioskProvider.overrideWith(_Kiosk.new),
     homeGatesProvider.overrideWith((ref, _) => gates),
     homeGateGuardProvider.overrideWith(
       (ref, _) async => HomeGateGuard.fixed(_gates()),
@@ -157,7 +168,7 @@ Widget _wrap({
           connectionId: 'c1',
           dashboardId: 'd1',
           topicPrefix: 'zigbee2mqtt',
-          panel: _panel(),
+          panel: _panel(exposes),
           locked: true,
         ),
       ),
@@ -267,8 +278,98 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.text('This relay opens a gate'), findsNothing);
+  });
+
+  group('This relay opens a gate', () {
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gate').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+    }
+
+    testWidgets("in a relay's sheet; with no hub it says so", (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          gates: Stream.value(HomeGatesView(HomeGates(), const {})),
+          prefs: prefs,
+        ),
+      );
+      await openSheet(tester);
+      await tester.tap(find.text('This relay opens a gate'));
+      // The opener gives up on a hub it can't reach.
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Change not sent, try again'), findsOneWidget);
+    });
+
+    testWidgets('one per gang of a two-gang relay', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          gates: Stream.value(HomeGatesView(HomeGates(), const {})),
+          prefs: prefs,
+          exposes: _twoGang,
+        ),
+      );
+      await openSheet(tester);
+      expect(find.text('This relay opens a gate · l1'), findsOneWidget);
+      expect(find.text('This relay opens a gate · l2'), findsOneWidget);
+    });
+
+    testWidgets('not in a kiosk', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          gates: Stream.value(HomeGatesView(HomeGates(), const {})),
+          prefs: prefs,
+          kiosk: true,
+        ),
+      );
+      await openSheet(tester);
+      expect(find.text('This relay opens a gate'), findsNothing);
+    });
+  });
+
+  testWidgets('left with OPEN unconfirmed: the tile reads the flag', (
+    tester,
+  ) async {
+    await setGateOpenUnconfirmed(prefs, 'c1', _ieee, unconfirmed: true);
+    late WidgetRef seen;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: Consumer(
+          builder: (context, ref, _) {
+            seen = ref;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(seen.read(gatesOpenUnconfirmedProvider('c1')), {_ieee});
   });
 }
+
+List<Object?> _gang(String ep) => [
+  {
+    'type': 'switch',
+    'endpoint': ep,
+    'features': [
+      {
+        'type': 'binary',
+        'name': 'state',
+        'property': 'state_$ep',
+        'endpoint': ep,
+        'access': 7,
+        'value_on': 'ON',
+        'value_off': 'OFF',
+      },
+    ],
+  },
+];
+
+final _twoGang = [..._gang('l1'), ..._gang('l2')];
 
 const _gateJson = {
   'v': 1,

@@ -1984,5 +1984,6 @@
   "scenesGatesSkipped": "Grindar ingår inte i scener",
   "controlGateRefused": "Grindar öppnas från sin grindruta",
   "controlNotSent": "Ändringen skickades inte, försök igen",
-  "panelFormGateTopic": "Det här topicet kan styra en grind"
+  "panelFormGateTopic": "Det här topicet kan styra en grind",
+  "gateSetupEntry": "Det här reläet öppnar en grind"
 }

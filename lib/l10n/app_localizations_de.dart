@@ -6664,4 +6664,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Dieses Topic kann ein Tor schalten';
+
+  @override
+  String get gateSetupEntry => 'Dieses Relais öffnet ein Tor';
 }

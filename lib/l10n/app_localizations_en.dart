@@ -6609,4 +6609,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'This topic can switch a gate';
+
+  @override
+  String get gateSetupEntry => 'This relay opens a gate';
 }

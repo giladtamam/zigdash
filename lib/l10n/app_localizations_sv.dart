@@ -6620,4 +6620,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Det här topicet kan styra en grind';
+
+  @override
+  String get gateSetupEntry => 'Det här reläet öppnar en grind';
 }

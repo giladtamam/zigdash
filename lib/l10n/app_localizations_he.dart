@@ -6529,4 +6529,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'ה-topic הזה יכול להפעיל שער';
+
+  @override
+  String get gateSetupEntry => 'הממסר הזה פותח שער';
 }

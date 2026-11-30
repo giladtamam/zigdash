@@ -1979,5 +1979,6 @@
   "scenesGatesSkipped": "Bramy są pomijane w scenach",
   "controlGateRefused": "Bramy otwiera się z ich kafelka bramy",
   "controlNotSent": "Zmiana nie została wysłana, spróbuj ponownie",
-  "panelFormGateTopic": "Ten temat może przełączyć bramę"
+  "panelFormGateTopic": "Ten temat może przełączyć bramę",
+  "gateSetupEntry": "Ten przekaźnik otwiera bramę"
 }

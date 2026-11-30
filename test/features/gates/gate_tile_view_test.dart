@@ -30,6 +30,7 @@ GateTileView _v(
   Object? value,
   bool fresh = true,
   GatePressResult last = GatePressResult.none,
+  bool openUnconfirmed = false,
 }) => gateTileView(
   e,
   engine: engine,
@@ -37,9 +38,33 @@ GateTileView _v(
   sensorValue: value,
   sensorFresh: fresh,
   last: last,
+  openUnconfirmed: openUnconfirmed,
 );
 
 void main() {
+  group('setup left with OPEN unconfirmed (this phone)', () {
+    test('an OPEN gate is a hold, never one tap', () {
+      final v = _v(_gate(input: 'open', sensor: false), openUnconfirmed: true);
+      expect(v.action, GateAction.hold);
+      expect(v.warning, GateWarning.opensStopsCloses);
+    });
+
+    test('even with the sensor closed and fresh', () {
+      final v = _v(_gate(input: 'open'), value: true, openUnconfirmed: true);
+      expect(v.action, GateAction.hold);
+    });
+
+    test('a retry after no answer is a hold too', () {
+      final v = _v(
+        _gate(input: 'open'),
+        value: true,
+        last: GatePressResult.noAnswer,
+        openUnconfirmed: true,
+      );
+      expect(v.action, GateAction.hold);
+    });
+  });
+
   group('step-by-step gate with a sensor', () {
     final g = _gate();
 

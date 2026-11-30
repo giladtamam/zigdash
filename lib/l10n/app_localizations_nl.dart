@@ -6638,4 +6638,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Dit topic kan een poort schakelen';
+
+  @override
+  String get gateSetupEntry => 'Dit relais opent een poort';
 }

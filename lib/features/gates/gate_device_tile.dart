@@ -14,6 +14,7 @@ import '../kiosk/kiosk.dart';
 import 'gate.dart';
 import 'gate_tile.dart';
 import 'gate_tile_view.dart';
+import 'gates_providers.dart';
 
 /// The gate tile's Engine word from the Home's Engine phase. Not installed,
 /// blocked or too old reads as off ("Turn on the Engine"); stopped after
@@ -52,6 +53,9 @@ class GateDeviceTile extends ConsumerWidget {
         .valueOrNull
         ?.phase;
     final kiosk = ref.watch(kioskProvider).on;
+    final openUnconfirmed = ref
+        .watch(gatesOpenUnconfirmedProvider(connectionId))
+        .contains(normalizeIeee(entry.ieee));
     return GateTile(
       name: name,
       // The sensor and the press come with the hub's gate support (C7).
@@ -60,6 +64,7 @@ class GateDeviceTile extends ConsumerWidget {
         engine: gateEngineOf(phase),
         missingOnHub: missingOnHub,
         sensorFresh: false,
+        openUnconfirmed: openUnconfirmed,
       ),
       onOpenDetails: onOpenDetails,
       // The Engine's setup lives on the Automations tab, outside a kiosk.

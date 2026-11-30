@@ -6632,4 +6632,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Ten temat może przełączyć bramę';
+
+  @override
+  String get gateSetupEntry => 'Ten przekaźnik otwiera bramę';
 }

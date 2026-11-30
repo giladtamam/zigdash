@@ -50,3 +50,10 @@ HomeGatesView homeGatesNow(
         const {},
       );
 }
+
+/// This phone's gates left with an unconfirmed OPEN input
+/// (gatesOpenUnconfirmed); invalidated when setup changes the list.
+final gatesOpenUnconfirmedProvider = Provider.family<Set<String>, String>(
+  (ref, connectionId) =>
+      gatesOpenUnconfirmed(ref.watch(sharedPreferencesProvider), connectionId),
+);

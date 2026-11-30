@@ -6645,4 +6645,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Questo topic può azionare un cancello';
+
+  @override
+  String get gateSetupEntry => 'Questo relè apre un cancello';
 }

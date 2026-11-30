@@ -1900,5 +1900,6 @@
   "scenesGatesSkipped": "Brány se do scén nezahrnují",
   "controlGateRefused": "Brány se otevírají z jejich dlaždice brány",
   "controlNotSent": "Změna nebyla odeslána, zkuste to znovu",
-  "panelFormGateTopic": "Toto téma může přepnout bránu"
+  "panelFormGateTopic": "Toto téma může přepnout bránu",
+  "gateSetupEntry": "Toto relé otevírá bránu"
 }

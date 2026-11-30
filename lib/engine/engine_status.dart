@@ -30,6 +30,7 @@ class EngineReport {
     this.flows = const {},
     this.remoteConnected,
     this.remoteError,
+    this.gates = 0,
   });
 
   final String version;
@@ -54,6 +55,13 @@ class EngineReport {
   /// The relay refused the hub's login.
   bool get remoteRefused => remoteError == 'refused';
 
+  /// The gate format the Engine handles (`gates: 1` in its state,
+  /// docs/design/gate-press.md §4); 0 before gate support.
+  final int gates;
+
+  /// The Engine owns gates: marking, the gate PIN and hub presses.
+  bool get supportsGates => gates >= 1;
+
   /// The hub's clock when it reported.
   final DateTime? at;
 
@@ -75,6 +83,7 @@ class EngineReport {
           final String e when e.isNotEmpty => e,
           _ => null,
         },
+        gates: (j['gates'] as num?)?.toInt() ?? 0,
       );
     } catch (_) {
       return null;

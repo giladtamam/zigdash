@@ -2328,5 +2328,7 @@
   "controlNotSent": "Change not sent, try again",
   "@controlNotSent": {"description": "Snackbar when the app could not check whether a tap reaches a gate, so it sent nothing."},
   "panelFormGateTopic": "This topic can switch a gate",
-  "@panelFormGateTopic": {"description": "Snackbar when saving an own tile whose MQTT topic could switch a gate (a gate opens only from its gate tile)."}
+  "@panelFormGateTopic": {"description": "Snackbar when saving an own tile whose MQTT topic could switch a gate (a gate opens only from its gate tile)."},
+  "gateSetupEntry": "This relay opens a gate",
+  "@gateSetupEntry": {"description": "Button in a relay's device sheet that starts the gate setup (the relay is wired to a gate board)."}
 }

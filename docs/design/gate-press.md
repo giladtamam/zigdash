@@ -170,6 +170,23 @@ switch while the broker reconnects. The Engine adds `zigdash/gates/#` and
 the gates to away phones with the same `onMqtt` handling rules have
 (engine.js:458–482), not only by adding it to `remoteMirrored`.
 
+**Answers to `/mark` and `/pin`** (fixed in C5e, the app's setup port;
+the Engine implements them in C6): the Engine answers a `/mark` on the
+gate's `zigdash/gate/<ieee>/result` and a `/pin` on
+`zigdash/gate/pin/result`, `{id, ok: true}` or `{id, why}`, on the same
+non-retained up path as press results. `why` is one of `wrong_pin`,
+`not_home` (arrived sealed), `stopped` (self-stopped), `check_expired`
+(OPEN without the guided pair in the last 10 min), `pin_exists` (a first
+PIN when one is set), `not_ready` (the no-file settle; the app asks again),
+`blocked` (a rule, auto-close, schedule or group uses the relay, or a
+second gang of a gate's device); the app reads any other `why` as
+`blocked` and stops setup, never as no answer. The retained copies are the
+durable answer: a `/mark` counts as stored once `zigdash/gates/<ieee>`
+shows the asked input and sensor, a `/pin` once `pinhash` verifies the new
+PIN, so a lost answer is not sent again. The app knows the Engine handles
+gates from `gates: 1` in its retained state (§4); without it setup stops at
+"Update the ZigDash Engine".
+
 ### 3.2 Three layers, so a press can never stick
 
 0. **The input type is confirmed, not guessed.** Marking starts as

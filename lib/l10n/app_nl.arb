@@ -1984,5 +1984,6 @@
   "scenesGatesSkipped": "Poorten blijven buiten scènes",
   "controlGateRefused": "Poorten open je via hun poorttegel",
   "controlNotSent": "Wijziging niet verzonden, probeer het opnieuw",
-  "panelFormGateTopic": "Dit topic kan een poort schakelen"
+  "panelFormGateTopic": "Dit topic kan een poort schakelen",
+  "gateSetupEntry": "Dit relais opent een poort"
 }

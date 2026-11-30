@@ -106,6 +106,7 @@ GateTileView gateTileView(
   Object? sensorValue,
   required bool sensorFresh,
   GatePressResult last = GatePressResult.none,
+  bool openUnconfirmed = false,
 }) {
   final gate = entry.gate;
   if (entry.status != GateStatus.active || gate == null) {
@@ -126,13 +127,17 @@ GateTileView gateTileView(
   }
 
   final sensor = gate.sensor;
-  final openInput = gate.input == GateInput.open;
+  // [openUnconfirmed]: setup was left while the hub keeps an OPEN input the
+  // latest check didn't confirm, so this phone treats it as step-by-step
+  // and never offers one tap until setup is saved again.
+  final openInput = gate.input == GateInput.open && !openUnconfirmed;
   final bool? closed = sensor == null || sensorValue == null
       ? null
       : sensorValue == sensor.closedValue;
   // What one tap may do: on an OPEN input always; on a step-by-step gate
   // only when the sensor says closed and is fresh.
-  final tapSafe = openInput || (closed == true && sensorFresh);
+  final tapSafe =
+      !openUnconfirmed && (openInput || (closed == true && sensorFresh));
 
   GateChip stateChip() {
     if (sensor == null) return GateChip.noSensor;

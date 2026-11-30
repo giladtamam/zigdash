@@ -1945,5 +1945,6 @@
   "scenesGatesSkipped": "Os portões ficam fora das cenas",
   "controlGateRefused": "Os portões abrem pelo seu bloco de portão",
   "controlNotSent": "Alteração não enviada, tente de novo",
-  "panelFormGateTopic": "Este tópico pode acionar um portão"
+  "panelFormGateTopic": "Este tópico pode acionar um portão",
+  "gateSetupEntry": "Este relé abre um portão"
 }

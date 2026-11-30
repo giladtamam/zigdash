@@ -6666,4 +6666,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Ce topic peut actionner un portail';
+
+  @override
+  String get gateSetupEntry => 'Ce relais ouvre un portail';
 }

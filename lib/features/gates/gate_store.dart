@@ -23,6 +23,32 @@ Future<HomeGates> readHomeGates(
   return HomeGates.decode(prefs.getString(homeGatesKey(connectionId)));
 }
 
+/// Gates whose setup was left while the hub still stores an OPEN input the
+/// latest check didn't confirm (GateSetupResult.leftOpenUnconfirmed): every
+/// press on this phone is a hold until setup is run again and saved.
+String gatesOpenUnconfirmedKey(String connectionId) =>
+    'gates.openUnconfirmed.$connectionId';
+
+Set<String> gatesOpenUnconfirmed(
+  SharedPreferences prefs,
+  String connectionId,
+) => {...?prefs.getStringList(gatesOpenUnconfirmedKey(connectionId))};
+
+Future<void> setGateOpenUnconfirmed(
+  SharedPreferences prefs,
+  String connectionId,
+  String ieee, {
+  required bool unconfirmed,
+}) async {
+  final set = gatesOpenUnconfirmed(prefs, connectionId);
+  final key = normalizeIeee(ieee);
+  if (!(unconfirmed ? set.add(key) : set.remove(key))) return;
+  await prefs.setStringList(
+    gatesOpenUnconfirmedKey(connectionId),
+    set.toList()..sort(),
+  );
+}
+
 /// Gates the user chose to "Forget on this phone" (a JSON list of ieees):
 /// saves by any follower drop them, until the hub sends that gate again.
 String forgottenGatesKey(String connectionId) =>

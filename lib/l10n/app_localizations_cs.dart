@@ -6617,4 +6617,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Toto téma může přepnout bránu';
+
+  @override
+  String get gateSetupEntry => 'Toto relé otevírá bránu';
 }

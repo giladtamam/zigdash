@@ -6624,4 +6624,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Этот топик может переключить ворота';
+
+  @override
+  String get gateSetupEntry => 'Это реле открывает ворота';
 }

@@ -11507,6 +11507,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This topic can switch a gate'**
   String get panelFormGateTopic;
+
+  /// Button in a relay's device sheet that starts the gate setup (the relay is wired to a gate board).
+  ///
+  /// In en, this message translates to:
+  /// **'This relay opens a gate'**
+  String get gateSetupEntry;
 }
 
 class _AppLocalizationsDelegate

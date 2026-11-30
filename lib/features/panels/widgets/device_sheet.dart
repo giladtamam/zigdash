@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,7 @@ import '../../../core/router/routes.dart';
 import '../../../data/database/database.dart';
 import '../../devices/device_profile.dart';
 import '../../devices/device_state.dart';
+import '../../gates/gate_setup_entry.dart';
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
 import '../models/panel_config.dart';
@@ -118,6 +121,41 @@ class DeviceSheet extends ConsumerWidget {
                 },
               ),
             ),
+          // "This relay opens a gate" (gate-press.md §3.1), outside a
+          // kiosk: setup lists what blocks it (the Engine, the phone at
+          // home, rules and groups) before anything changes.
+          if (ieee != null && gate == null && !ref.watch(kioskProvider).on)
+            for (final endpoint in gateRelayEndpoints(profile))
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.fence),
+                  label: Text([l10n.gateSetupEntry, ?endpoint].join(' · ')),
+                  onPressed: () {
+                    final navigator = Navigator.of(
+                      context,
+                      rootNavigator: true,
+                    );
+                    final messenger = ScaffoldMessenger.of(context);
+                    final container = ProviderScope.containerOf(
+                      context,
+                      listen: false,
+                    );
+                    Navigator.pop(context);
+                    unawaited(
+                      openGateSetup(
+                        container: container,
+                        navigator: navigator,
+                        messenger: messenger,
+                        notSent: l10n.controlNotSent,
+                        connectionId: connectionId,
+                        ieee: ieee,
+                        endpoint: endpoint,
+                      ),
+                    );
+                  },
+                ),
+              ),
           DeviceControls(
             connectionId: connectionId,
             publishTopic: publishTopic,

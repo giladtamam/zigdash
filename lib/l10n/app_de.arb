@@ -1984,5 +1984,6 @@
   "scenesGatesSkipped": "Tore sind von Szenen ausgenommen",
   "controlGateRefused": "Tore öffnest du über ihre Tor-Kachel",
   "controlNotSent": "Änderung nicht gesendet, versuch es noch einmal",
-  "panelFormGateTopic": "Dieses Topic kann ein Tor schalten"
+  "panelFormGateTopic": "Dieses Topic kann ein Tor schalten",
+  "gateSetupEntry": "Dieses Relais öffnet ein Tor"
 }

@@ -6612,4 +6612,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get panelFormGateTopic => 'Dette topicet kan styre en port';
+
+  @override
+  String get gateSetupEntry => 'Dette releet åpner en port';
 }
