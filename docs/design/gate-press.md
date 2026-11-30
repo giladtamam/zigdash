@@ -318,7 +318,9 @@ through the relay (topic added to `remoteCommandAllowed`). The Engine:
   at once).
   There is no automatic retry. The retained state's `at` (engine.js:386) is not used: it can
   be 30 s old. The phone also never sends a press more than 3 s after the
-  tap (no queue; `autoReconnect` is already off, mqtt_manager.dart:732).
+  press starts, and from a widget, tile, NFC tag or shortcut never more
+  than 8 s after the tap (a cold start fits the ≤ 6 s bar in §6; no queue;
+  `autoReconnect` is already off, mqtt_manager.dart:732).
 - **drops replays.** A sealed press is decided inside `remoteDown` and never
   republished to the local broker (today `remoteDown` republishes non-device
   topics with `publishFull`), so the IV and `dir` checks run on the one
