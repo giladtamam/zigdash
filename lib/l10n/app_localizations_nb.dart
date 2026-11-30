@@ -6431,23 +6431,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateSetupDone => 'Ferdig';
 
   @override
-  String get gateSetupChoosePin => 'Velg en PIN for porten';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 sifre. Gi den til eieren. Bare huben kan nullstille den.';
-
-  @override
   String get gateSetupEnterPin => 'Skriv inn portens PIN';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Igjen';
-
-  @override
-  String get gateSetupPinsDiffer => 'PIN-kodene er ulike';
 
   @override
   String get gateSetupTestTitle => 'Test releet';

@@ -113,10 +113,11 @@ bench one Tuya controller in H0 as the all-in-one option.
 user from the tile's settings). **The Engine owns the gates; gate mode needs
 the Engine** (a hub with external JS off gets no gate mode, only today's
 switch). A phone changes a gate only by asking the Engine, at home:
-`zigdash/gate/<ieee>/mark {id, gate | removed: true, pin}`. The app offers
+`zigdash/gate/<ieee>/mark {id, gate | removed: true, pin?}` (`pin` only
+when the Home has one; v1 sets none, §3.4b). The app offers
 marking only while its active endpoint is the local one, and the Engine
 refuses a `/mark` that arrives sealed through the relay (it can't tell a
-LAN client from one on the remote address, so that is the app's rule). The Engine checks it (the PIN, §3.4b; a new gate is always stored as
+LAN client from one on the remote address, so that is the app's rule). The Engine checks it (the PIN when one is set, §3.4b; a new gate is always stored as
 `input: "step"`, and `pressSeconds` is clamped to 0.5–3 s; a change from step-by-step to OPEN input
 only if it handled the §3.2 guided-check press pair, two presses tagged
 `check: true`, on that gate in the
@@ -162,7 +163,7 @@ check again), keeps its sensor, and the PIN hash is never adopted (so
 deleting the file is also the PIN reset, §3.4b); it also publishes
 `zigdash/gate/pinhash` = `{v: 1, none: true}` (not an empty message, which
 would just delete it), so phones drop the old PIN; with no PIN set, the
-view is left with a plain confirm and the app asks for a PIN first.
+view is left with a plain confirm and marking needs none.
 `kind: trigger` is a garage/gate controller (§2b) that makes its own pulse.
 Every phone of the home, the Engine, shortcuts, NFC and the car read the
 gates; the app caches them per Home, so a gate tile never draws as a plain
@@ -454,25 +455,26 @@ A per-Home "ZigGate view" (set by the installer or owner, at home) replaces
 the Home's dashboard with one screen: each gate as a big button with the
 §3.4 states and its sensor, the hub's online state, and nothing else (no
 devices, no setup, no Zigbee words). It is built as a variant of the
-existing kiosk mode (lib/features/kiosk: router lock and PIN), so gate
-settings (marking, input type, sensor) and leaving the view sit behind a
-**gate PIN** that the installer sets and leaves with the owner. The gate PIN
+existing kiosk mode (lib/features/kiosk: router lock and PIN). **v1 sets no
+gate PIN** (owner decision 2026-11-30, simpler): setup never creates one,
+marking and unmarking need none, and leaving the view is a plain confirm.
+A gate PIN set earlier (a bench hub), or later by a future option, is still
+honoured everywhere: setup asks for it, the Engine refuses a `/mark`
+without it (with the lockout), and leaving the view asks for it. The rest
+of this section describes that PIN. The gate PIN
 is the Home's, not the phone's: the Engine keeps its salted hash with the
 gates (file and a retained copy), so every phone of the Home, however it
 joined, asks for the same PIN, and a change reaches them all. The Engine
-checks it on every `/mark` and `/pin`; a phone checks it locally to leave the view.
+checks it on every `/mark` and `/pin` while one is set; a phone checks it locally to leave the view.
 **Lifecycle:** `zigdash/gate/pin {id, old?, new}` sets it, at home only
-(same rules as `/mark`). A first PIN (no `old`) is accepted whenever the
-Engine has no PIN hash, and every `/mark` is refused until one is set, so
-marking the first gate, and the first mark after a reset, start with
-"Choose a gate PIN" (DIY homes too; there is no gate without a PIN);
-changing it needs `old`.
+(same rules as `/mark`); nothing in the v1 app sends it. A first PIN (no
+`old`) is accepted whenever the Engine has no PIN hash; changing it needs
+`old`. With no hash, `/mark` takes no PIN.
 The hash is kept in the Engine's file and published retained at
 `zigdash/gate/pinhash` (mirrored to away phones, so the view can be left
 away too). A forgotten PIN is reset on the hub: delete `zigdash-gates.json`
 from the Engine's data folder and restart Zigbee2MQTT (a documented
-installer step); the gates come back as step-by-step with no PIN (and `pinhash` = `{none: true}` makes phones forget the old one), and the app asks for
-a new one before any change. The Engine ignores its own `pinhash` copy
+installer step); the gates come back as step-by-step with no PIN (and `pinhash` = `{none: true}` makes phones forget the old one). The Engine ignores its own `pinhash` copy
 and republishes it if someone overwrites it, as it does for gates.
 The kiosk's own per-phone PIN (kiosk.dart, plaintext `kiosk_pin`) stays as
 it is for wall tablets and is not used for gates. A 4–6 digit PIN guards

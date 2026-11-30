@@ -29,7 +29,6 @@ class _FakePort implements GateSetupPort {
   Object? sensorNow;
   final sensorFeed = StreamController<Object?>.broadcast();
   final marks = <Map<String, Object?>>[];
-  final pins = <String>[];
   final markErrors = <GateSetupError?>[];
   Completer<GateSetupError?>? markGate;
 
@@ -73,16 +72,10 @@ class _FakePort implements GateSetupPort {
   Future<({DateTime? onAt, DateTime? offAt})> testPress(num s) async => test();
 
   @override
-  Future<GateSetupError?> setPin(String pin) async {
-    pins.add(pin);
-    return null;
-  }
-
-  @override
   Future<GateSetupError?> mark({
     required GateInput input,
     required GateSensor? sensor,
-    required String pin,
+    String? pin,
   }) async {
     marks.add({
       'input': input,
@@ -162,9 +155,9 @@ Future<List<GateSetupResult?>> _open(
   return results;
 }
 
-Future<void> _enterPin(WidgetTester tester, {String again = '2468'}) async {
-  await tester.enterText(find.byType(TextField).at(0), '2468');
-  await tester.enterText(find.byType(TextField).at(1), again);
+/// Enters the Home's gate PIN on step 1 (a Home that has one).
+Future<void> _enterPin(WidgetTester tester, [String pin = '2468']) async {
+  await tester.enterText(find.byType(TextField), pin);
   await tester.pump();
 }
 
@@ -174,8 +167,6 @@ Future<void> _tap(WidgetTester tester, String text) async {
 }
 
 Future<void> _throughTest(WidgetTester tester) async {
-  await _enterPin(tester);
-  await _tap(tester, 'Next');
   await _tap(tester, 'Wire is off: Test');
   await _tap(tester, 'Next');
 }
@@ -200,23 +191,18 @@ void main() {
   ) async {
     final port = _FakePort();
     final results = await _open(tester, port);
-    expect(find.text('Step 1 of 4'), findsOneWidget);
-    expect(find.text('Choose a gate PIN'), findsOneWidget);
-    await _enterPin(tester);
-    await _tap(tester, 'Next');
-    expect(port.pins, isEmpty);
-
+    // No PIN on the Home: no PIN step, none chosen (v1, §3.4b).
+    expect(find.text('Step 1 of 3'), findsOneWidget);
     expect(find.text('Test the relay'), findsOneWidget);
     await _tap(tester, 'Wire is off: Test');
     expect(find.text('Works: off by itself after 1.0 s'), findsOneWidget);
     await _tap(tester, 'Next');
-    // The PIN, then a step-by-step mark, before any guided press.
-    expect(port.pins, ['2468']);
+    // A step-by-step mark, with no PIN, before any guided press.
     expect(port.marks.single, {
       'input': GateInput.step,
       'sensor': null,
       'closed': null,
-      'pin': '2468',
+      'pin': null,
     });
 
     expect(find.text('Press twice'), findsOneWidget);
@@ -248,7 +234,7 @@ void main() {
       'input': GateInput.step,
       'sensor': '0xs',
       'closed': true,
-      'pin': '2468',
+      'pin': null,
     });
     expect(results, [GateSetupResult.saved]);
   });
@@ -307,7 +293,7 @@ void main() {
       'input': GateInput.open,
       'sensor': null,
       'closed': null,
-      'pin': '2468',
+      'pin': null,
     });
   });
 
@@ -333,8 +319,6 @@ void main() {
   testWidgets('Back is off while the hub is saving', (tester) async {
     final port = _FakePort()..markGate = Completer();
     final results = await _open(tester, port);
-    await _enterPin(tester);
-    await _tap(tester, 'Next');
     await _tap(tester, 'Wire is off: Test');
     await tester.tap(find.text('Next'));
     await tester.pump();
@@ -367,7 +351,7 @@ void main() {
     );
     port.blocked = {};
     await _tap(tester, 'Check again');
-    expect(find.text('Choose a gate PIN'), findsOneWidget);
+    expect(find.text('Test the relay'), findsOneWidget);
   });
 
   testWidgets('Engine off: Turn on installs it, then checks again', (
@@ -378,7 +362,7 @@ void main() {
     expect(find.text('Turn on the ZigDash Engine'), findsOneWidget);
     await _tap(tester, 'Turn on');
     expect(port.installs, 1);
-    expect(find.text('Choose a gate PIN'), findsOneWidget);
+    expect(find.text('Test the relay'), findsOneWidget);
   });
 
   testWidgets('an outdated Engine: Update; what is left stays', (tester) async {
@@ -468,13 +452,6 @@ void main() {
     expect(find.text('Turn on'), findsNothing);
   });
 
-  testWidgets('PINs that differ keep Next off', (tester) async {
-    await _open(tester, _FakePort());
-    await _enterPin(tester, again: '2469');
-    expect(find.text('The PINs differ'), findsOneWidget);
-    expect(_mainButton(tester), isNull);
-  });
-
   testWidgets('a PIN in a newer format: update ZigDash', (tester) async {
     final port = _FakePort(homeHasPin: true)..pinNewer = true;
     await _open(tester, port);
@@ -490,6 +467,8 @@ void main() {
   ) async {
     final port = _FakePort(homeHasPin: true);
     await _open(tester, port);
+    // A PIN set earlier is still asked.
+    expect(find.text('Step 1 of 4'), findsOneWidget);
     expect(find.text('Enter the gate PIN'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), '1111');
@@ -501,7 +480,6 @@ void main() {
     await _tap(tester, 'Next');
     await _tap(tester, 'Wire is off: Test');
     await _tap(tester, 'Next');
-    expect(port.pins, isEmpty);
     expect(port.marks.single['pin'], '2468');
   });
 
@@ -511,8 +489,6 @@ void main() {
     final port = _FakePort()
       ..test = () => (onAt: DateTime.utc(2026), offAt: null);
     await _open(tester, port);
-    await _enterPin(tester);
-    await _tap(tester, 'Next');
     await _tap(tester, 'Wire is off: Test');
     expect(
       find.text("The relay didn't end the press by itself"),
@@ -528,8 +504,6 @@ void main() {
   ) async {
     final port = _FakePort()..state = {'power_on_behavior': 'previous'};
     await _open(tester, port);
-    await _enterPin(tester);
-    await _tap(tester, 'Next');
     await _tap(tester, 'Wire is off: Test');
     expect(
       find.text("The relay didn't keep its power settings"),
@@ -580,14 +554,22 @@ void main() {
     expect(results, isEmpty);
   });
 
-  testWidgets('Back goes one step back; on step 1 it leaves as left', (
+  testWidgets('no PIN: Back on the test leaves as left', (tester) async {
+    final results = await _open(tester, _FakePort());
+    expect(find.text('Test the relay'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(results, [GateSetupResult.left]);
+  });
+
+  testWidgets('a PIN: Back goes one step back; on step 1 it leaves', (
     tester,
   ) async {
-    final results = await _open(tester, _FakePort());
+    final results = await _open(tester, _FakePort(homeHasPin: true));
     await _enterPin(tester);
     await _tap(tester, 'Next');
     await _tap(tester, 'Back');
-    expect(find.text('Choose a gate PIN'), findsOneWidget);
+    expect(find.text('Enter the gate PIN'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(results, [GateSetupResult.left]);
@@ -603,13 +585,16 @@ void main() {
     expect(results, [GateSetupResult.leftAsGate]);
   });
 
-  testWidgets('another phone set the PIN: step 1 asks for it', (tester) async {
-    final port = _PinExistsPort();
+  testWidgets('the hub has a PIN this phone missed: the mark asks for it', (
+    tester,
+  ) async {
+    // Its hash not heard yet: the mark goes without one and is refused.
+    final port = _FakePort()..markErrors.add(GateSetupError.wrongPin);
     await _open(tester, port);
-    await _enterPin(tester);
-    await _tap(tester, 'Next');
+    expect(find.text('Step 1 of 3'), findsOneWidget);
     await _tap(tester, 'Wire is off: Test');
     await _tap(tester, 'Next');
+    expect(port.marks.single['pin'], isNull);
     expect(find.text('Enter the gate PIN'), findsOneWidget);
     expect(
       find.text('This home already has a gate PIN: enter it'),
@@ -621,7 +606,8 @@ void main() {
     await _tap(tester, 'Wire is off: Test');
     await _tap(tester, 'Next');
     expect(find.text('Press twice'), findsOneWidget);
-    expect(port.marks.single['pin'], '2468');
+    expect(port.marks.last['pin'], '2468');
+    expect(port.marks, hasLength(2));
   });
 
   testWidgets('the hub refused for a rule the check cannot see', (
@@ -661,10 +647,6 @@ void main() {
   testWidgets('Hebrew at text size 2: every step lays out', (tester) async {
     final port = _FakePort();
     await _open(tester, port, locale: const Locale('he'), textScale: 2);
-    expect(find.text('בחירת קוד לשער'), findsOneWidget);
-    await _enterPin(tester);
-    await tester.tap(find.text('הבא'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('החוט מנותק: בדיקה'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('הבא'));
@@ -672,20 +654,6 @@ void main() {
     expect(find.text('שתי לחיצות'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('pinExists with a late PIN message: enter it, no loop', (
-    tester,
-  ) async {
-    final port = _LatePinPort();
-    await _open(tester, port);
-    await _throughTest(tester);
-    expect(find.text('Enter the gate PIN'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '2468');
-    await tester.pump();
-    await _tap(tester, 'Next');
-    expect(port.pins, ['2468']);
-    expect(find.text('Test the relay'), findsOneWidget);
-  });
-
   testWidgets('the OPEN mark refused for the PIN: enter it, back to step 3', (
     tester,
   ) async {
@@ -700,7 +668,11 @@ void main() {
     port.markErrors.add(GateSetupError.wrongPin);
     await _tap(tester, 'Next');
     expect(find.text('Enter the gate PIN'), findsOneWidget);
-    expect(find.text('Wrong PIN'), findsOneWidget);
+    // Sent without one: the Home has a PIN this phone didn't know of.
+    expect(
+      find.text('This home already has a gate PIN: enter it'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField), '2468');
     await tester.pump();
     await _tap(tester, 'Next');
@@ -785,8 +757,6 @@ void main() {
   testWidgets('a double tap on Next sends one mark', (tester) async {
     final port = _FakePort()..markGate = Completer();
     await _open(tester, port);
-    await _enterPin(tester);
-    await _tap(tester, 'Next');
     await _tap(tester, 'Wire is off: Test');
     await tester.tap(find.text('Next'));
     await tester.tap(find.text('Next'), warnIfMissed: false);
@@ -903,29 +873,6 @@ void main() {
     await _tap(tester, 'Check again');
     expect(find.text('Door sensor'), findsOneWidget);
   });
-}
-
-/// A port where another phone sets the PIN just before this one tries.
-class _PinExistsPort extends _FakePort {
-  var _set = false;
-
-  @override
-  bool get homeHasPin => _set;
-
-  @override
-  Future<GateSetupError?> setPin(String pin) async {
-    _set = true;
-    return GateSetupError.pinExists;
-  }
-}
-
-/// The Engine says a PIN exists, but its retained hash hasn't arrived.
-class _LatePinPort extends _FakePort {
-  @override
-  Future<GateSetupError?> setPin(String pin) async {
-    pins.add(pin);
-    return GateSetupError.pinExists;
-  }
 }
 
 /// A hub press that answers only when released.

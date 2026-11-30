@@ -443,42 +443,6 @@ void main() {
       await pumpEventQueue();
       expect(s.port.homeHasPin, isFalse);
     });
-
-    test('setPin: the Engine\'s answer with our id', () async {
-      final s = _setup();
-      s.hub.onPublish = (topic, body) {
-        if (topic != GateTopics.pin) return;
-        // Another phone's answer first: ignored.
-        s.hub.send(gatePinResultTopic, {'id': 'other', 'why': 'wrong_pin'});
-        s.hub.send(gatePinResultTopic, {'id': body['id'], 'ok': true});
-      };
-      expect(await s.port.setPin('2468'), isNull);
-      expect(s.hub.published.single.$1, GateTopics.pin);
-      expect(s.hub.published.single.$2['new'], '2468');
-    });
-
-    test('setPin: refused, or the answer lost but the hash shows it', () async {
-      final s = _setup();
-      s.hub.onPublish = (topic, body) => s.hub.send(gatePinResultTopic, {
-        'id': body['id'],
-        'why': 'pin_exists',
-      });
-      expect(await s.port.setPin('2468'), GateSetupError.pinExists);
-
-      s.hub.onPublish = (topic, body) =>
-          s.hub.send(GateTopics.pinHash, _pinHash('2468'), retain: true);
-      expect(await s.port.setPin('2468'), isNull);
-
-      s.hub.onPublish = null;
-      expect(await s.port.setPin('1357'), GateSetupError.noAnswer);
-    });
-
-    test('away, nothing is sent', () async {
-      final s = _setup();
-      s.hub.endpoint = MqttEndpoint.remote;
-      expect(await s.port.setPin('2468'), GateSetupError.notHome);
-      expect(s.hub.published, isEmpty);
-    });
   });
 
   group('mark', () {
@@ -507,6 +471,26 @@ void main() {
         'sensor': sensor.toJson(),
         'pressSeconds': 1,
       });
+    });
+
+    test('no PIN on the Home: the mark carries none', () async {
+      final s = _setup();
+      s.hub.onPublish = (topic, body) =>
+          s.hub.send(GateTopics.result(_relay), {'id': body['id'], 'ok': true});
+      expect(await s.port.mark(input: GateInput.step, sensor: null), isNull);
+      final (_, body) = s.hub.published.single;
+      expect(body.containsKey('pin'), isFalse);
+      expect(body['gate'], isNotNull);
+    });
+
+    test('away, nothing is sent', () async {
+      final s = _setup();
+      s.hub.endpoint = MqttEndpoint.remote;
+      expect(
+        await s.port.mark(input: GateInput.step, sensor: null),
+        GateSetupError.notHome,
+      );
+      expect(s.hub.published, isEmpty);
     });
 
     test('the answer lost, the retained copy shows it: stored', () async {
@@ -825,12 +809,7 @@ void main() {
     final s = _setup();
     s.hub.onPublish = (topic, body) {
       if (body['id'] != null) {
-        s.hub.send(
-          topic == GateTopics.pin
-              ? gatePinResultTopic
-              : GateTopics.result(_relay),
-          {'id': body['id'], 'ok': true},
-        );
+        s.hub.send(GateTopics.result(_relay), {'id': body['id'], 'ok': true});
       }
       if (body['state'] == 'ON') {
         s.hub.send('zigbee2mqtt/Gate relay', {'state': 'ON'});
@@ -843,7 +822,6 @@ void main() {
     await s.port.blockers();
     await s.port.writeRelaySettings(1);
     await s.port.testPress(0.1);
-    await s.port.setPin('2468');
     await s.port.mark(input: GateInput.step, sensor: null, pin: '2468');
     await s.port.press();
     _released(s);

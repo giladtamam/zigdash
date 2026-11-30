@@ -271,14 +271,14 @@ class GatePinSet extends GatePinKnown {
   final GatePinHash hash;
 }
 
-/// The hub says the Home has no PIN (none set yet, or reset on the hub):
+/// The hub says the Home has no PIN (v1 sets none, or reset on the hub):
 /// a plain confirm.
 class GatePinNone extends GatePinKnown {
   const GatePinNone();
 }
 
-/// Not heard yet, or garbled: every Home with a gate has a PIN, so the
-/// view stays until the phone hears it (at home).
+/// Not heard yet, or garbled: the view stays until the phone hears
+/// whether the Home has a PIN (at home).
 class GatePinUnknown extends GatePinKnown {
   const GatePinUnknown();
 }

@@ -6454,23 +6454,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateSetupDone => 'Klaar';
 
   @override
-  String get gateSetupChoosePin => 'Kies een poortpincode';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 cijfers. Geef hem aan de eigenaar. Alleen de hub kan hem resetten.';
-
-  @override
   String get gateSetupEnterPin => 'Voer de poortpincode in';
 
   @override
   String get gateSetupPinLabel => 'Pincode';
-
-  @override
-  String get gateSetupPinAgain => 'Nogmaals';
-
-  @override
-  String get gateSetupPinsDiffer => 'De pincodes verschillen';
 
   @override
   String get gateSetupTestTitle => 'Test het relais';

@@ -6448,23 +6448,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateSetupDone => 'Gotowe';
 
   @override
-  String get gateSetupChoosePin => 'Wybierz PIN bramy';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 cyfr. Przekaż go właścicielowi. Tylko hub może go zresetować.';
-
-  @override
   String get gateSetupEnterPin => 'Wpisz PIN bramy';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Powtórz';
-
-  @override
-  String get gateSetupPinsDiffer => 'PIN-y się różnią';
 
   @override
   String get gateSetupTestTitle => 'Test przekaźnika';

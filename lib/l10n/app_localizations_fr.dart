@@ -6481,23 +6481,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateSetupDone => 'Terminé';
 
   @override
-  String get gateSetupChoosePin => 'Choisir un code du portail';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4 à 6 chiffres. À remettre au propriétaire. Seul le hub peut le réinitialiser.';
-
-  @override
   String get gateSetupEnterPin => 'Saisir le code du portail';
 
   @override
   String get gateSetupPinLabel => 'Code';
-
-  @override
-  String get gateSetupPinAgain => 'Encore';
-
-  @override
-  String get gateSetupPinsDiffer => 'Les codes diffèrent';
 
   @override
   String get gateSetupTestTitle => 'Tester le relais';

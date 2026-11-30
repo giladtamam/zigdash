@@ -125,14 +125,12 @@ abstract interface class GateSetupPort {
   /// then the port has switched it off).
   Future<({DateTime? onAt, DateTime? offAt})> testPress(num pressSeconds);
 
-  /// Sets the Home's first gate PIN (`zigdash/gate/pin`, no `old`).
-  Future<GateSetupError?> setPin(String pin);
-
-  /// `zigdash/gate/<ieee>/mark` with [pin]; null when the Engine stored it.
+  /// `zigdash/gate/<ieee>/mark`, with [pin] when the Home has one (v1
+  /// sets none, §3.4b); null when the Engine stored it.
   Future<GateSetupError?> mark({
     required GateInput input,
     required GateSensor? sensor,
-    required String pin,
+    String? pin,
   });
 
   /// A guided press through the hub (`check: true`, `expect: any`); true
@@ -179,8 +177,8 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   // -1: what blocks setup.
   var _step = -1;
   var _busy = false;
+  // The Home's gate PIN, entered on step 1 when it has one.
   String? _pin;
-  var _pinSet = false;
   // The Engine stored the step-by-step mark.
   var _marked = false;
   // The input the Engine has stored for this relay now, and the one the
@@ -193,7 +191,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   // Set when the Engine refused: why step 1 or the blockers screen shows.
   String? _pinMessage;
   var _engineBlocked = false;
-  // The Engine said the Home has a PIN, even if the retained hash is late.
+  // The Engine asked for a PIN, even if the retained hash is late.
   var _pinExists = false;
   // The step to return to after the PIN or blockers screen.
   int? _resume;
@@ -201,11 +199,13 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   String? _inputMessage;
   GateInput? _input;
 
-  void _go(int step) => setState(
+  void _go(int step) => setState(() {
+    // No PIN on the Home: no PIN step (v1 sets none, §3.4b).
+    if (step == 0 && !_pinKnown) step = 1;
     // Once the relay is a gate, never the direct test press again (§3.2
     // layer 1), whatever route asks for it.
-    () => _step = _marked && step == 1 ? 2 : step,
-  );
+    _step = _marked && step == 1 ? 2 : step;
+  });
 
   /// [fn] only while step [step] is the one shown: a late answer from a
   /// step that has been left (a double tap) moves nothing.
@@ -229,7 +229,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
 
   void _back() {
     if (_busy) return;
-    if (_step <= 0 || (_marked && _step <= 2)) {
+    if (_step <= 0 || (_step == 1 && !_pinKnown) || (_marked && _step <= 2)) {
       // Already a gate: never back to the direct test press (§3.2 layer
       // 1 is for relays that aren't gates yet).
       Navigator.of(context).pop(_leftAs);
@@ -246,18 +246,13 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
     open();
   }
 
-  /// After the test press works: the PIN (once), then a step-by-step mark,
-  /// so the guided presses go through the gate path.
+  /// After the test press works: a step-by-step mark, so the guided
+  /// presses go through the gate path. No PIN is ever set here.
   Future<GateSetupError?> _markStep() async {
-    if (!_pinKnown) {
-      final err = await widget.port.setPin(_pin!);
-      if (err != null) return err;
-      _pinSet = true;
-    }
     var err = await widget.port.mark(
       input: GateInput.step,
       sensor: null,
-      pin: _pin!,
+      pin: _pin,
     );
     // Stored, but the answer was lost: the retained copy says so.
     if (err == GateSetupError.noAnswer && widget.port.isGate) err = null;
@@ -274,13 +269,14 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   Future<GateSetupError?> _markInput(GateInput input) async {
     _wanted = input;
     if (input == _stored) return null;
-    final err = await widget.port.mark(input: input, sensor: null, pin: _pin!);
+    final err = await widget.port.mark(input: input, sensor: null, pin: _pin);
     if (err == null) _stored = input;
     return err;
   }
 
-  /// Step 1 asks for the Home's PIN once one exists, however it came.
-  bool get _pinKnown => widget.port.homeHasPin || _pinSet || _pinExists;
+  /// Step 1 asks for the Home's PIN only when it has one (set earlier),
+  /// however this phone learnt it.
+  bool get _pinKnown => widget.port.homeHasPin || _pinExists;
 
   /// Whether the Engine's [err] sends setup to the PIN or blockers screen.
   static bool _reroutes(GateSetupError err) =>
@@ -297,8 +293,16 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       _engineBlocked = true;
       _go(-1);
     } else {
-      if (err == GateSetupError.pinExists) _pinExists = true;
-      _pinMessage = _errorText(err, context);
+      if (err == GateSetupError.pinExists || err == GateSetupError.wrongPin) {
+        _pinExists = true;
+      }
+      // Sent without a PIN: the Home has one this phone didn't know of.
+      _pinMessage = _errorText(
+        err == GateSetupError.wrongPin && _pin == null
+            ? GateSetupError.pinExists
+            : err,
+        context,
+      );
       _go(0);
     }
   }
@@ -330,7 +334,6 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       ),
       0 => _PinStep(
         port: port,
-        existing: _pinKnown,
         message: _pinMessage,
         onBusy: _setBusy,
         onDone: _fromV(0, (String pin) {
@@ -366,7 +369,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         input: _input!,
         onBusy: _setBusy,
         onSave: (sensor) =>
-            port.mark(input: _input!, sensor: sensor, pin: _pin!),
+            port.mark(input: _input!, sensor: sensor, pin: _pin),
         onRefused: _fromV(3, (GateSetupError err) {
           if (err == GateSetupError.checkExpired) {
             // OPEN needs the guided presses again.
@@ -400,7 +403,11 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
                       child: _step < 0
                           ? const SizedBox.shrink()
                           : Text(
-                              l10n.gateSetupStep(_step + 1, 4),
+                              // Without a PIN step: 3 steps.
+                              l10n.gateSetupStep(
+                                _step + (_pinKnown ? 1 : 0),
+                                _pinKnown ? 4 : 3,
+                              ),
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: SignalColors.of(context).onStale,
                               ),
@@ -694,7 +701,6 @@ class _BlockersStepState extends State<_BlockersStep> {
 class _PinStep extends StatefulWidget {
   const _PinStep({
     required this.port,
-    required this.existing,
     required this.message,
     required this.onBusy,
     required this.onDone,
@@ -702,10 +708,7 @@ class _PinStep extends StatefulWidget {
 
   final GateSetupPort port;
 
-  /// The Home has a PIN: enter it rather than choose one.
-  final bool existing;
-
-  /// Why setup came back here (the Engine refused the PIN).
+  /// Why setup came back here (the Engine asked for the PIN).
   final String? message;
   final ValueChanged<bool> onBusy;
   final ValueChanged<String> onDone;
@@ -714,9 +717,10 @@ class _PinStep extends StatefulWidget {
   State<_PinStep> createState() => _PinStepState();
 }
 
+/// The Home's gate PIN, set earlier: entered and checked here. v1 never
+/// chooses one (§3.4b).
 class _PinStepState extends State<_PinStep> {
-  final _first = TextEditingController();
-  final _again = TextEditingController();
+  final _pin = TextEditingController();
   late String? _error = widget.message;
   var _checking = false;
   // Text edits only: focus and cursor moves notify too.
@@ -725,31 +729,24 @@ class _PinStepState extends State<_PinStep> {
   @override
   void initState() {
     super.initState();
-    _first.addListener(_changed);
-    _again.addListener(_changed);
+    _pin.addListener(_changed);
   }
 
   void _changed() {
-    final now = '${_first.text}|${_again.text}';
-    if (now == _seen) return;
-    _seen = now;
+    if (_pin.text == _seen) return;
+    _seen = _pin.text;
     setState(() => _error = null);
   }
 
   @override
   void dispose() {
-    _first.dispose();
-    _again.dispose();
+    _pin.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (_checking) return;
-    final pin = _first.text;
-    if (!widget.existing) {
-      widget.onDone(pin);
-      return;
-    }
+    final pin = _pin.text;
     setState(() => _checking = true);
     widget.onBusy(true);
     bool? ok;
@@ -776,28 +773,15 @@ class _PinStepState extends State<_PinStep> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final existing = widget.existing;
-    final valid = isValidGatePin(_first.text);
-    final differ =
-        !existing &&
-        _again.text.length >= _first.text.length &&
-        _again.text.isNotEmpty &&
-        _again.text != _first.text;
-    final ready = valid && (existing || _again.text == _first.text);
+    final ready = isValidGatePin(_pin.text);
     return _StepLayout(
-      title: existing ? l10n.gateSetupEnterPin : l10n.gateSetupChoosePin,
-      body: existing ? null : l10n.gateSetupChoosePinBody,
+      title: l10n.gateSetupEnterPin,
       action: _MainButton(
         label: l10n.gateSetupNext,
         onPressed: ready && !_checking ? _submit : null,
       ),
       children: [
-        _PinField(label: l10n.gateSetupPinLabel, controller: _first),
-        if (!existing) ...[
-          const SizedBox(height: 16),
-          _PinField(label: l10n.gateSetupPinAgain, controller: _again),
-          if (differ) _Status(l10n.gateSetupPinsDiffer),
-        ],
+        _PinField(label: l10n.gateSetupPinLabel, controller: _pin),
         if (_checking) const LinearProgressIndicator(),
         if (_error != null) _Status(_error!),
       ],

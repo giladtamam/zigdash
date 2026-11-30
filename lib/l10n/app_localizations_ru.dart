@@ -6441,23 +6441,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateSetupDone => 'Готово';
 
   @override
-  String get gateSetupChoosePin => 'Выберите PIN ворот';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 цифр. Передайте владельцу. Сбросить его может только хаб.';
-
-  @override
   String get gateSetupEnterPin => 'Введите PIN ворот';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Ещё раз';
-
-  @override
-  String get gateSetupPinsDiffer => 'PIN не совпадают';
 
   @override
   String get gateSetupTestTitle => 'Проверка реле';

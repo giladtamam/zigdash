@@ -6436,23 +6436,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateSetupDone => 'Hotovo';
 
   @override
-  String get gateSetupChoosePin => 'Zvolte PIN brány';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 číslic. Předejte ho majiteli. Resetovat ho může jen hub.';
-
-  @override
   String get gateSetupEnterPin => 'Zadejte PIN brány';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Znovu';
-
-  @override
-  String get gateSetupPinsDiffer => 'PINy se liší';
 
   @override
   String get gateSetupTestTitle => 'Test relé';

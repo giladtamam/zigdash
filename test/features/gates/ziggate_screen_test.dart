@@ -346,6 +346,21 @@ void main() {
       await _done(tester);
     });
 
+    testWidgets('a Home without a gate PIN (v1): a plain confirm', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, pin: const GatePinNone());
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gate PIN'), findsNothing);
+      expect(find.text('Leave the gate view?'), findsOneWidget);
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(rig.location, Routes.homeDashboards('c1'));
+      expect(rig.prefs.getString(zigGateViewKey), isNull);
+      await _done(tester);
+    });
+
     testWidgets('a wrong one: the view stays', (tester) async {
       final rig = await _pump(tester, pin: _pinSet);
       await tester.tap(find.text('More'));

@@ -6460,23 +6460,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gateSetupDone => 'Hecho';
 
   @override
-  String get gateSetupChoosePin => 'Elige un PIN de la puerta';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 dígitos. Dáselo al propietario. Solo el hub puede restablecerlo.';
-
-  @override
   String get gateSetupEnterPin => 'Introduce el PIN de la puerta';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Otra vez';
-
-  @override
-  String get gateSetupPinsDiffer => 'Los PIN no coinciden';
 
   @override
   String get gateSetupTestTitle => 'Prueba el relé';

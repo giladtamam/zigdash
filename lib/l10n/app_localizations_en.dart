@@ -6427,23 +6427,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateSetupDone => 'Done';
 
   @override
-  String get gateSetupChoosePin => 'Choose a gate PIN';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 digits. Give it to the owner. Only the hub can reset it.';
-
-  @override
   String get gateSetupEnterPin => 'Enter the gate PIN';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Again';
-
-  @override
-  String get gateSetupPinsDiffer => 'The PINs differ';
 
   @override
   String get gateSetupTestTitle => 'Test the relay';

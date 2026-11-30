@@ -6453,23 +6453,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateSetupDone => 'Concluído';
 
   @override
-  String get gateSetupChoosePin => 'Escolha um PIN do portão';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 dígitos. Entregue-o ao proprietário. Só o hub o pode repor.';
-
-  @override
   String get gateSetupEnterPin => 'Introduza o PIN do portão';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Outra vez';
-
-  @override
-  String get gateSetupPinsDiffer => 'Os PIN são diferentes';
 
   @override
   String get gateSetupTestTitle => 'Testar o relé';

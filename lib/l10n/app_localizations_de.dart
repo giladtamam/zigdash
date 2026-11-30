@@ -6478,23 +6478,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateSetupDone => 'Fertig';
 
   @override
-  String get gateSetupChoosePin => 'Tor-PIN wählen';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 Ziffern. Dem Besitzer geben. Nur der Hub kann sie zurücksetzen.';
-
-  @override
   String get gateSetupEnterPin => 'Tor-PIN eingeben';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Wiederholen';
-
-  @override
-  String get gateSetupPinsDiffer => 'Die PINs sind verschieden';
 
   @override
   String get gateSetupTestTitle => 'Relais testen';

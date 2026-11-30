@@ -6437,23 +6437,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateSetupDone => 'Klar';
 
   @override
-  String get gateSetupChoosePin => 'Välj en PIN för grinden';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 siffror. Ge den till ägaren. Bara hubben kan återställa den.';
-
-  @override
   String get gateSetupEnterPin => 'Ange grindens PIN';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Igen';
-
-  @override
-  String get gateSetupPinsDiffer => 'PIN-koderna skiljer sig';
 
   @override
   String get gateSetupTestTitle => 'Testa reläet';

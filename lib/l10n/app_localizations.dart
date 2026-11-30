@@ -11172,18 +11172,6 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get gateSetupDone;
 
-  /// No description provided for @gateSetupChoosePin.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a gate PIN'**
-  String get gateSetupChoosePin;
-
-  /// No description provided for @gateSetupChoosePinBody.
-  ///
-  /// In en, this message translates to:
-  /// **'4–6 digits. Give it to the owner. Only the hub can reset it.'**
-  String get gateSetupChoosePinBody;
-
   /// No description provided for @gateSetupEnterPin.
   ///
   /// In en, this message translates to:
@@ -11195,18 +11183,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'PIN'**
   String get gateSetupPinLabel;
-
-  /// No description provided for @gateSetupPinAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Again'**
-  String get gateSetupPinAgain;
-
-  /// No description provided for @gateSetupPinsDiffer.
-  ///
-  /// In en, this message translates to:
-  /// **'The PINs differ'**
-  String get gateSetupPinsDiffer;
 
   /// No description provided for @gateSetupTestTitle.
   ///

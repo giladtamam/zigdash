@@ -6354,23 +6354,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateSetupDone => 'סיום';
 
   @override
-  String get gateSetupChoosePin => 'בחירת קוד לשער';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 ספרות. מסרו אותו לבעלים. רק הרכזת יכולה לאפס אותו.';
-
-  @override
   String get gateSetupEnterPin => 'הזינו את קוד השער';
 
   @override
   String get gateSetupPinLabel => 'קוד';
-
-  @override
-  String get gateSetupPinAgain => 'שוב';
-
-  @override
-  String get gateSetupPinsDiffer => 'הקודים שונים';
 
   @override
   String get gateSetupTestTitle => 'בדיקת הממסר';

@@ -30,9 +30,6 @@ import 'gate_relay_uses.dart';
 import 'gate_setup.dart';
 import 'gate_setup_screen.dart';
 
-/// Where the Engine answers a `/pin` (it has no gate of its own).
-const String gatePinResultTopic = 'zigdash/gate/pin/result';
-
 /// The Engine's `why` on a refused `/mark` or `/pin`. Anything this app
 /// doesn't know stops setup at the blockers screen, never reads as "no
 /// answer" (which invites another try).
@@ -254,22 +251,10 @@ class MqttGateSetupPort implements GateSetupPort {
   }
 
   @override
-  Future<GateSetupError?> setPin(String pin) {
-    if (!_atHome) return Future.value(GateSetupError.notHome);
-    return _ask(
-      topic: GateTopics.pin,
-      resultTopic: gatePinResultTopic,
-      body: {'new': pin},
-      version: () => jsonEncode(_pinHash),
-      stored: () => _verify(_pinHash, pin),
-    );
-  }
-
-  @override
   Future<GateSetupError?> mark({
     required GateInput input,
     required GateSensor? sensor,
-    required String pin,
+    String? pin,
   }) {
     if (!_atHome) return Future.value(GateSetupError.notHome);
     final gate = Gate(
@@ -282,7 +267,7 @@ class MqttGateSetupPort implements GateSetupPort {
     return _ask(
       topic: GateTopics.mark(ieee),
       resultTopic: GateTopics.result(ieee),
-      body: {'gate': gate.toJson(), 'pin': pin},
+      body: {'gate': gate.toJson(), 'pin': ?pin},
       version: () => _gateCopy?.rev,
       stored: () async {
         final copy = _gateCopy;

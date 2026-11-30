@@ -6460,23 +6460,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get gateSetupDone => 'Fatto';
 
   @override
-  String get gateSetupChoosePin => 'Scegli un PIN del cancello';
-
-  @override
-  String get gateSetupChoosePinBody =>
-      '4–6 cifre. Consegnalo al proprietario. Solo l\'hub può reimpostarlo.';
-
-  @override
   String get gateSetupEnterPin => 'Inserisci il PIN del cancello';
 
   @override
   String get gateSetupPinLabel => 'PIN';
-
-  @override
-  String get gateSetupPinAgain => 'Di nuovo';
-
-  @override
-  String get gateSetupPinsDiffer => 'I PIN sono diversi';
 
   @override
   String get gateSetupTestTitle => 'Prova il relè';
