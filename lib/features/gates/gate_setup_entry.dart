@@ -181,6 +181,7 @@ Future<MqttGateSetupPort?> _openPort(
     if (device == null) return null;
     return MqttGateSetupPort(
       mgr: mgr,
+      phoneId: gatePhoneId(container.read(sharedPreferencesProvider)),
       base: base,
       ieee: ieee,
       name: device.friendlyName,

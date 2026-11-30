@@ -6386,6 +6386,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateChipMissingOnHub => 'Einstellungen fehlen';
 
   @override
+  String get gateChipChecking => 'Wird geprüft…';
+
+  @override
   String get gateActionOpen => 'Tor öffnen';
 
   @override
@@ -6399,6 +6402,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'Engine einschalten';
+
+  @override
+  String get gateActionPressing => 'Wird gedrückt…';
 
   @override
   String get gateWarnMayClose => 'Kann das Tor stoppen oder schließen';

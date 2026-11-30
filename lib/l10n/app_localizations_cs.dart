@@ -6343,6 +6343,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateChipMissingOnHub => 'Chybí nastavení';
 
   @override
+  String get gateChipChecking => 'Ověřuji…';
+
+  @override
   String get gateActionOpen => 'Otevřít bránu';
 
   @override
@@ -6356,6 +6359,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'Zapnout Engine';
+
+  @override
+  String get gateActionPressing => 'Mačkám…';
 
   @override
   String get gateWarnMayClose => 'Může bránu zastavit nebo zavřít';

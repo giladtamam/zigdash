@@ -6,11 +6,26 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../mqtt/mqtt_manager.dart' show MqttRxMessage;
 import 'gate.dart';
+
+/// This phone's id in gate pings and presses (their `from`), the same for
+/// every Home; the headless engine (C8) reads the same key.
+const gatePhoneIdKey = 'gate.phone.id';
+
+/// [gatePhoneIdKey]'s value: 16 random hex characters, made once.
+String gatePhoneId(SharedPreferences prefs) {
+  final known = prefs.getString(gatePhoneIdKey);
+  if (known != null && known.isNotEmpty) return known;
+  final r = Random.secure();
+  final id = List.generate(16, (_) => r.nextInt(16).toRadixString(16)).join();
+  unawaited(prefs.setString(gatePhoneIdKey, id));
+  return id;
+}
 
 /// The cached [HomeGates] of one Home (HomeGates.encode).
 String homeGatesKey(String connectionId) => 'gates.$connectionId';

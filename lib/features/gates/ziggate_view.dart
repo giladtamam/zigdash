@@ -162,14 +162,19 @@ class _BigGate extends StatelessWidget {
         semanticLabel: l10n.gateHoldSemantics(warning ?? ''),
         onHeld: onHoldPress,
       ),
-      GateAction.pressed => FilledButton(
+      GateAction.pressed || GateAction.pressing => FilledButton(
         onPressed: null,
         style: FilledButton.styleFrom(
           fixedSize: size,
           shape: circle,
           textStyle: label,
         ),
-        child: Text(l10n.gateActionPressed),
+        child: Text(
+          view.action == GateAction.pressed
+              ? l10n.gateActionPressed
+              : l10n.gateActionPressing,
+          textAlign: TextAlign.center,
+        ),
       ),
       GateAction.turnOnEngine => OutlinedButton(
         onPressed: onTurnOnEngine,

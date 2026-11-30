@@ -25,6 +25,9 @@ enum GateChip {
   updateEngine,
   updateApp,
   missingOnHub,
+
+  /// Waiting to hear the Engine live before anything is pressed (§4).
+  checking,
 }
 
 /// The tile's one action.
@@ -37,6 +40,9 @@ enum GateAction {
 
   /// Just pressed: nothing to do for the 3 s gap.
   pressed,
+
+  /// A press on its way, waiting for the hub's answer: "Pressing…".
+  pressing,
 
   /// The press didn't arrive or wasn't answered: tap again (a checked press).
   tryAgain,
@@ -52,7 +58,21 @@ enum GateAction {
 enum GateWarning { mayClose, opensStopsCloses, maybeOpen }
 
 /// The Engine as the gate press needs it (gate-press.md §4, capability).
-enum GateEngine { ready, off, stopped, outdated }
+enum GateEngine {
+  /// Says it handles gates and was heard live within 90 s.
+  ready,
+  off,
+  stopped,
+
+  /// Heard live without gate support.
+  outdated,
+
+  /// Not heard live yet (on this connection, or for 90 s).
+  checking,
+
+  /// Away, and the hub isn't on the relay.
+  cantReach,
+}
 
 /// The last press's outcome, shown until the next one (or until it is old).
 enum GatePressResult {
@@ -70,6 +90,16 @@ enum GatePressResult {
   unreachable,
   noAnswer,
   pressedElsewhere,
+
+  /// Sent, waiting for the hub's answer.
+  sending,
+
+  /// The hub's Engine stopped itself: presses are refused until it runs.
+  engineStopped,
+
+  /// The hub doesn't have this gate as the phone has it (or refused the
+  /// press for a reason this app doesn't know): retrying won't help.
+  missingOnHub,
 }
 
 class GateTileView {
@@ -94,8 +124,9 @@ class GateTileView {
 }
 
 /// The tile for [entry]. [sensorValue] is the sensor's last reported value
-/// for its property (null: none yet), [sensorFresh] whether the hub heard it
-/// within its window (no default: only the caller knows). Never returns a
+/// for its property (null: none yet), [sensorFresh] false when the phone
+/// knows the sensor is silent (no default: only the caller knows; the hub
+/// checks freshness itself on every one-tap press). Never returns a
 /// plain switch: a gate whose presses are off still draws as a gate, with
 /// nothing to press. A removed entry is never passed here (the caller draws
 /// a plain switch for it); an unreadable or newer one shows "Update ZigDash".
@@ -122,6 +153,10 @@ GateTileView gateTileView(
       return const GateTileView(GateChip.engineStopped, GateAction.none);
     case GateEngine.outdated:
       return const GateTileView(GateChip.updateEngine, GateAction.none);
+    case GateEngine.checking:
+      return const GateTileView(GateChip.checking, GateAction.none);
+    case GateEngine.cantReach:
+      return const GateTileView(GateChip.cantReach, GateAction.none);
     case GateEngine.ready:
       break;
   }
@@ -149,6 +184,12 @@ GateTileView gateTileView(
       GateTileView(chip, GateAction.hold, warning);
 
   switch (last) {
+    case GatePressResult.sending:
+      return GateTileView(stateChip(), GateAction.pressing);
+    case GatePressResult.engineStopped:
+      return const GateTileView(GateChip.engineStopped, GateAction.none);
+    case GatePressResult.missingOnHub:
+      return const GateTileView(GateChip.missingOnHub, GateAction.none);
     case GatePressResult.pressed:
       return const GateTileView(GateChip.opening, GateAction.pressed);
     case GatePressResult.pressedHold:

@@ -6336,6 +6336,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateChipMissingOnHub => 'Settings missing';
 
   @override
+  String get gateChipChecking => 'Checking…';
+
+  @override
   String get gateActionOpen => 'Open gate';
 
   @override
@@ -6349,6 +6352,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'Turn on the Engine';
+
+  @override
+  String get gateActionPressing => 'Pressing…';
 
   @override
   String get gateWarnMayClose => 'May stop or close the gate';

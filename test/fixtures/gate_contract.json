@@ -1,0 +1,28 @@
+{
+  "about": "The gate press contract between the app (lib/features/gates/gate_press_client.dart, lib/mqtt/hub_clock.dart) and the Engine (hub/src/gates.js), docs/design/gate-press.md §3.3. Read by test/features/gates/gate_press_client_test.dart and hub/test/gates.test.js.",
+  "topics": {
+    "press": "zigdash/gate/<ieee>/press",
+    "result": "zigdash/gate/<ieee>/result",
+    "ping": "zigdash/gate/ping",
+    "pong": "zigdash/gate/pong"
+  },
+  "fields": {
+    "press": ["id", "at", "expect", "from"],
+    "result_ok": ["id", "ok", "hub"],
+    "result_why": ["id", "why", "hub"],
+    "ping": ["id", "from"],
+    "pong": ["id", "hub"]
+  },
+  "expect": ["closed", "any"],
+  "why": {
+    "not_ready": "noAnswer",
+    "stopped": "engineStopped",
+    "blocked": "missingOnHub",
+    "late": "late",
+    "busy": "pressedElsewhere",
+    "may_be_open": "maybeOpen",
+    "not_pressed": "noAnswer",
+    "not_home": "missingOnHub"
+  },
+  "dir": {"phone": "c", "hub": "s"}
+}

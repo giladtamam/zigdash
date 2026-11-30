@@ -33,7 +33,8 @@ class GateTile extends StatelessWidget {
   final String name;
   final GateTileView view;
 
-  /// A one-tap press (Open gate, Try again): the hub opens only a closed gate.
+  /// A one-tap press (Open gate, Try again): the hub opens only a closed
+  /// gate. Disabled while a press is on its way ("Pressing…").
   final VoidCallback? onPress;
 
   /// A press after a 1 s hold: may stop or close the gate.
@@ -137,10 +138,15 @@ class GateTile extends StatelessWidget {
           onHeld: onHoldPress,
         );
       case GateAction.pressed:
+      case GateAction.pressing:
         return FilledButton(
           onPressed: null,
           style: FilledButton.styleFrom(minimumSize: size, shape: shape),
-          child: Text(l10n.gateActionPressed),
+          child: Text(
+            view.action == GateAction.pressed
+                ? l10n.gateActionPressed
+                : l10n.gateActionPressing,
+          ),
         );
       case GateAction.turnOnEngine:
         return OutlinedButton(
@@ -177,6 +183,7 @@ String gateChipText(GateChip c, AppLocalizations l10n) => switch (c) {
   GateChip.updateEngine => l10n.gateChipUpdateEngine,
   GateChip.updateApp => l10n.gateChipUpdateApp,
   GateChip.missingOnHub => l10n.gateChipMissingOnHub,
+  GateChip.checking => l10n.gateChipChecking,
 };
 
 /// A gate's one-line state, coloured by what it means.

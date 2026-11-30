@@ -10,10 +10,7 @@ const _hub0 = 1764504000000; // the hub's clock at the start of each test
 int Function() _hubClockOf(FakeAsync async) =>
     () => _hub0 + async.elapsed.inMilliseconds;
 
-List<Map<String, Object?>> _pings(FakeHub hub) => [
-  for (final (t, b) in hub.published)
-    if (t == hubClockPingTopic) b,
-];
+List<Map<String, Object?>> _pings(FakeHub hub) => hub.pings;
 
 void main() {
   FakeHub hubIn(FakeAsync async, {DateTime Function()? now}) {
@@ -98,19 +95,22 @@ void main() {
     });
   });
 
-  test('hub time follows the stopwatch: a phone clock jump changes nothing', () {
-    fakeAsync((async) {
-      var phone = DateTime(2026, 11, 30, 12);
-      final hub = hubIn(async, now: () => phone)
-        ..answerPings(_hubClockOf(async));
-      hub.setGates({'0x1'}, from: 'p');
-      async.elapse(Duration.zero);
-      final before = hub.hubClock.hubNow()!;
-      phone = phone.add(const Duration(hours: 5));
-      async.elapse(const Duration(seconds: 2));
-      expect(hub.hubClock.hubNow(), before + 2000);
-    });
-  });
+  test(
+    'hub time follows the stopwatch: a phone clock jump changes nothing',
+    () {
+      fakeAsync((async) {
+        var phone = DateTime(2026, 11, 30, 12);
+        final hub = hubIn(async, now: () => phone)
+          ..answerPings(_hubClockOf(async));
+        hub.setGates({'0x1'}, from: 'p');
+        async.elapse(Duration.zero);
+        final before = hub.hubClock.hubNow()!;
+        phone = phone.add(const Duration(hours: 5));
+        async.elapse(const Duration(seconds: 2));
+        expect(hub.hubClock.hubNow(), before + 2000);
+      });
+    },
+  );
 
   test('pings again when asked (resume, a late answer) and after 10 min', () {
     fakeAsync((async) {
@@ -171,24 +171,27 @@ void main() {
     });
   });
 
-  test('starts when the first gate appears mid-connection, stops with none', () {
-    fakeAsync((async) {
-      final hub = hubIn(async)..answerPings(_hubClockOf(async));
-      hub.hubClock; // made, connected, no gates
-      async.elapse(const Duration(seconds: 5));
-      expect(_pings(hub), isEmpty);
-      expect(hub.open, isNot(contains(hubClockPongTopic)));
-      hub.setGates({'0x1'}, from: 'p');
-      async.elapse(Duration.zero);
-      expect(_pings(hub), hasLength(1));
-      hub.setGates({}, from: 'p');
-      expect(hub.open, isNot(contains(hubClockPongTopic)));
-      // No gates: a reconnect pings nothing.
-      hub.reconnect();
-      async.elapse(const Duration(seconds: 5));
-      expect(_pings(hub), hasLength(1));
-    });
-  });
+  test(
+    'starts when the first gate appears mid-connection, stops with none',
+    () {
+      fakeAsync((async) {
+        final hub = hubIn(async)..answerPings(_hubClockOf(async));
+        hub.hubClock; // made, connected, no gates
+        async.elapse(const Duration(seconds: 5));
+        expect(_pings(hub), isEmpty);
+        expect(hub.open, isNot(contains(hubClockPongTopic)));
+        hub.setGates({'0x1'}, from: 'p');
+        async.elapse(Duration.zero);
+        expect(_pings(hub), hasLength(1));
+        hub.setGates({}, from: 'p');
+        expect(hub.open, isNot(contains(hubClockPongTopic)));
+        // No gates: a reconnect pings nothing.
+        hub.reconnect();
+        async.elapse(const Duration(seconds: 5));
+        expect(_pings(hub), hasLength(1));
+      });
+    },
+  );
 
   test('a press waits up to 2 s for the hub time, asking on demand', () {
     fakeAsync((async) {

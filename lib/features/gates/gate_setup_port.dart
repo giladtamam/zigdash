@@ -73,6 +73,7 @@ class MqttGateSetupPort implements GateSetupPort {
     )
     engineUntil,
     required Future<String> Function() engineSource,
+    required this.phoneId,
     DateTime Function() now = DateTime.now,
     Random? random,
     this.answerWait = const Duration(seconds: 5),
@@ -81,6 +82,7 @@ class MqttGateSetupPort implements GateSetupPort {
     this.engineStateWait = const Duration(seconds: 35),
     this.installWait = const Duration(seconds: 10),
     this.engineUpWait = const Duration(seconds: 20),
+    this.clockWait = const Duration(seconds: 2),
   }) : _mgr = mgr,
        ieee = normalizeIeee(ieee),
        _engine = engine,
@@ -132,6 +134,13 @@ class MqttGateSetupPort implements GateSetupPort {
 
   /// After the save, how long the Engine has to run with gates.
   final Duration engineUpWait;
+
+  /// How long the guided press waits for the hub's clock (§3.3).
+  final Duration clockWait;
+
+  /// This phone's gate id (gatePhoneId): the `from` of its pings and
+  /// presses.
+  final String phoneId;
 
   final _subs = <StreamSubscription<Object?>>[];
   final _topics = <String>[];
@@ -355,14 +364,22 @@ class MqttGateSetupPort implements GateSetupPort {
         await _mgr.subscribedOn(resultTopic).timeout(listWait);
       } catch (_) {}
       if (!_mgr.isConnected) return false;
-      // `at` is the phone's clock until C7 brings hub time (ping/pong).
+      // In the hub's clock, as every press (§3.3): no answer to the ping,
+      // no press; never the phone's clock.
+      if (await _mgr.hubClock.hubTime(from: phoneId, wait: clockWait) ==
+          null) {
+        return false;
+      }
+      final at = _mgr.hubClock.hubNow();
+      if (at == null || !_mgr.isConnected) return false;
       _mgr.publish(
         GateTopics.press(ieee),
         jsonEncode({
           'id': id,
-          'at': _now().millisecondsSinceEpoch,
+          'at': at,
           'expect': 'any',
           'check': true,
+          'from': phoneId,
         }),
         '',
       );

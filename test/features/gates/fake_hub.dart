@@ -7,6 +7,7 @@ import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
+import 'package:zigdash/mqtt/relay_link.dart';
 
 /// A broker for the gate setup tests, close to [MqttManager]: a pattern's
 /// first subscribe gets the broker's retained messages after its SUBACK
@@ -50,17 +51,25 @@ class FakeHub extends MqttManager {
   @override
   Stream<MqttStatus> get status$ => statuses.stream;
 
-  /// Answers every gate ping with [hubNow] after [roundTrip] (null: no
-  /// answer), as the Engine does.
-  void answerPings(int Function() hubNow, {Duration roundTrip = Duration.zero}) {
-    final before = onPublish;
-    onPublish = (topic, body) {
-      before?.call(topic, body);
-      if (topic != 'zigdash/gate/ping') return;
-      Timer(roundTrip, () {
-        send('zigdash/gate/pong', {'id': body['id'], 'hub': hubNow()});
-      });
-    };
+  /// The relay connection, when away through it.
+  FakeRelayLink? relay;
+
+  @override
+  RelayLink? get relayLink => relay;
+
+  /// Gate pings sent (kept apart from [published]).
+  final pings = <Map<String, Object?>>[];
+  int Function()? _pingClock;
+  var _pingRoundTrip = Duration.zero;
+
+  /// Answers every gate ping with [hubNow] after [roundTrip], as the Engine
+  /// does (until then pings go unanswered).
+  void answerPings(
+    int Function() hubNow, {
+    Duration roundTrip = Duration.zero,
+  }) {
+    _pingClock = hubNow;
+    _pingRoundTrip = roundTrip;
   }
 
   final published = <(String, Map<String, Object?>)>[];
@@ -206,8 +215,38 @@ class FakeHub extends MqttManager {
   }) {
     if (!connected) return;
     final body = Map<String, Object?>.from(jsonDecode(template) as Map);
+    if (topic == 'zigdash/gate/ping') {
+      pings.add(body);
+      final clock = _pingClock;
+      if (clock != null) {
+        Timer(_pingRoundTrip, () {
+          send('zigdash/gate/pong', {'id': body['id'], 'hub': clock()});
+        });
+      }
+      return;
+    }
     published.add((topic, body));
     final handler = onPublish;
     if (handler != null) scheduleMicrotask(() => handler(topic, body));
   }
+}
+
+/// The relay as [FakeHub.relayLink]: whether the hub is on it.
+class FakeRelayLink implements RelayLink {
+  FakeRelayLink({this.hubOnline});
+
+  @override
+  bool? hubOnline;
+  final online = StreamController<bool>.broadcast();
+
+  @override
+  Stream<bool> get hubOnline$ => online.stream;
+
+  void say(bool on) {
+    hubOnline = on;
+    online.add(on);
+  }
+
+  @override
+  set sealTime(int Function()? now) {}
 }

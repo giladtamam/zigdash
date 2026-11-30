@@ -6368,6 +6368,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get gateChipMissingOnHub => 'Impostazioni mancanti';
 
   @override
+  String get gateChipChecking => 'Verifica…';
+
+  @override
   String get gateActionOpen => 'Apri cancello';
 
   @override
@@ -6381,6 +6384,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'Accendi l\'Engine';
+
+  @override
+  String get gateActionPressing => 'Premendo…';
 
   @override
   String get gateWarnMayClose => 'Può fermare o chiudere il cancello';

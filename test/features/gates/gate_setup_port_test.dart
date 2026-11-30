@@ -11,6 +11,7 @@ import 'package:zigdash/features/gates/gate_setup.dart';
 import 'package:zigdash/features/gates/gate_setup_port.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
+import 'package:zigdash/mqtt/hub_clock.dart';
 
 import 'fake_hub.dart';
 
@@ -107,12 +108,18 @@ final _devices = jsonEncode([
         .timeout(wait),
     engineSource: () async => 'engine source',
     knownGate: () async => knownGate,
+    phoneId: 'phone-a',
     answerWait: const Duration(milliseconds: 400),
     listWait: const Duration(milliseconds: 300),
     quiet: const Duration(milliseconds: 30),
     engineStateWait: const Duration(milliseconds: 300),
     installWait: const Duration(milliseconds: 300),
     engineUpWait: const Duration(milliseconds: 500),
+    clockWait: const Duration(milliseconds: 300),
+  );
+  // The Engine answers the hub-time ping, its clock 10 min behind ours.
+  hub.answerPings(
+    () => DateTime.now().millisecondsSinceEpoch - 600000,
   );
   addTearDown(hub.dispose);
   return (hub: hub, port: port);
@@ -121,7 +128,8 @@ final _devices = jsonEncode([
 /// Disposes [s]'s port and checks every subscription was released.
 void _released(({FakeHub hub, MqttGateSetupPort port}) s) {
   s.port.dispose();
-  expect(s.hub.open, isEmpty);
+  // The hub's clock is the connection's (kept until the next one).
+  expect({...s.hub.open}..remove(hubClockPongTopic), isEmpty);
 }
 
 Map<String, Object?> _pinHash(String pin) {
@@ -599,7 +607,19 @@ void main() {
       expect(topic, GateTopics.press(_relay));
       expect(body['expect'], 'any');
       expect(body['check'], true);
-      expect(body['at'], isA<int>());
+      expect(body['from'], 'phone-a');
+      // In the hub's clock, after a ping from this phone.
+      expect(s.hub.pings.single['from'], 'phone-a');
+      final hubNow = DateTime.now().millisecondsSinceEpoch - 600000;
+      expect((body['at']! as int) - hubNow, inInclusiveRange(-2000, 0));
+    });
+
+    test('no answer to the ping: not pressed, nothing sent', () async {
+      final s = _setup();
+      s.hub.answerPings(() => 0, roundTrip: const Duration(seconds: 30));
+      expect(await s.port.press(), isFalse);
+      expect(s.hub.pings, isNotEmpty);
+      expect(s.hub.published, isEmpty);
     });
 
     test('refused, unanswered or away: false', () async {
@@ -739,6 +759,7 @@ void main() {
         engineUntil: (ok, wait) async => _engine(),
         engineSource: () async => '',
         knownGate: () async => false,
+        phoneId: 'phone-a',
         quiet: const Duration(milliseconds: 30),
       );
       addTearDown(port.dispose);

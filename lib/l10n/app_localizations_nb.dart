@@ -6340,6 +6340,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateChipMissingOnHub => 'Innstillinger mangler';
 
   @override
+  String get gateChipChecking => 'Sjekker…';
+
+  @override
   String get gateActionOpen => 'Åpne porten';
 
   @override
@@ -6353,6 +6356,9 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'Slå på Engine';
+
+  @override
+  String get gateActionPressing => 'Trykker…';
 
   @override
   String get gateWarnMayClose => 'Kan stoppe eller lukke porten';

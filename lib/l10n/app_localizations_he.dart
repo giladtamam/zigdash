@@ -6263,6 +6263,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateChipMissingOnHub => 'ההגדרות חסרות';
 
   @override
+  String get gateChipChecking => 'בודק…';
+
+  @override
   String get gateActionOpen => 'פתיחת השער';
 
   @override
@@ -6276,6 +6279,9 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'הפעלת ZigDash Engine';
+
+  @override
+  String get gateActionPressing => 'לוחץ…';
 
   @override
   String get gateWarnMayClose => 'עלול לעצור או לסגור את השער';

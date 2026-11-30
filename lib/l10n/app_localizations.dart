@@ -11016,6 +11016,12 @@ abstract class AppLocalizations {
   /// **'Settings missing'**
   String get gateChipMissingOnHub;
 
+  /// No description provided for @gateChipChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get gateChipChecking;
+
   /// No description provided for @gateActionOpen.
   ///
   /// In en, this message translates to:
@@ -11045,6 +11051,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn on the Engine'**
   String get gateActionTurnOnEngine;
+
+  /// No description provided for @gateActionPressing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressing…'**
+  String get gateActionPressing;
 
   /// No description provided for @gateWarnMayClose.
   ///

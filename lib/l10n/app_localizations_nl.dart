@@ -6362,6 +6362,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateChipMissingOnHub => 'Instellingen ontbreken';
 
   @override
+  String get gateChipChecking => 'Controleren…';
+
+  @override
   String get gateActionOpen => 'Poort openen';
 
   @override
@@ -6375,6 +6378,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'Engine aanzetten';
+
+  @override
+  String get gateActionPressing => 'Bezig met drukken…';
 
   @override
   String get gateWarnMayClose => 'Kan de poort stoppen of sluiten';

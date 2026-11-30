@@ -6346,6 +6346,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateChipMissingOnHub => 'Inställningar saknas';
 
   @override
+  String get gateChipChecking => 'Kontrollerar…';
+
+  @override
   String get gateActionOpen => 'Öppna grinden';
 
   @override
@@ -6359,6 +6362,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'Slå på Engine';
+
+  @override
+  String get gateActionPressing => 'Trycker…';
 
   @override
   String get gateWarnMayClose => 'Kan stoppa eller stänga grinden';

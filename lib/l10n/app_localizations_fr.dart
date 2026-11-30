@@ -6388,6 +6388,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateChipMissingOnHub => 'Réglages manquants';
 
   @override
+  String get gateChipChecking => 'Vérification…';
+
+  @override
   String get gateActionOpen => 'Ouvrir le portail';
 
   @override
@@ -6401,6 +6404,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'Allumer l\'Engine';
+
+  @override
+  String get gateActionPressing => 'Appui en cours…';
 
   @override
   String get gateWarnMayClose => 'Peut arrêter ou fermer le portail';

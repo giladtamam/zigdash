@@ -29,7 +29,9 @@ class _Transport extends mc.MqttClient {
 
   final _status = mc.MqttClientConnectionStatus();
   final _updates =
-      StreamController<List<mc.MqttReceivedMessage<mc.MqttMessage>>>.broadcast();
+      StreamController<
+        List<mc.MqttReceivedMessage<mc.MqttMessage>>
+      >.broadcast();
   final sent = <(String, Uint8List)>[];
 
   /// What the phone sealed, opened with the Home's key.
@@ -95,13 +97,18 @@ class _Unreachable extends mc.MqttClient {
   void disconnect() {}
 }
 
-typed.Uint8Buffer _bytes(String s) => typed.Uint8Buffer()..addAll(utf8.encode(s));
+typed.Uint8Buffer _bytes(String s) =>
+    typed.Uint8Buffer()..addAll(utf8.encode(s));
 
 void main() {
   group('the relay client', () {
     test("commands are sealed with dir 'c' and the seal time", () async {
       final transport = _Transport();
-      final client = RelayMqttClient(_home, 'cid', transport: (_, _) => transport);
+      final client = RelayMqttClient(
+        _home,
+        'cid',
+        transport: (_, _) => transport,
+      );
       await client.connect();
       client.publishMessage(
         'zigbee2mqtt/Lamp/set',
@@ -114,7 +121,10 @@ void main() {
         mc.MqttQos.atLeastOnce,
         _bytes('{"state":"OFF"}'),
       );
-      expect(transport.sent.map((s) => s.$1), everyElement('${_home.prefix}/c'));
+      expect(
+        transport.sent.map((s) => s.$1),
+        everyElement('${_home.prefix}/c'),
+      );
       final [first, second] = transport.opened;
       expect(first['dir'], 'c');
       expect(
@@ -132,7 +142,11 @@ void main() {
 
     test("a hub seal saying 'c' is dropped; the retain flag is kept", () async {
       final transport = _Transport();
-      final client = RelayMqttClient(_home, 'cid', transport: (_, _) => transport);
+      final client = RelayMqttClient(
+        _home,
+        'cid',
+        transport: (_, _) => transport,
+      );
       await client.connect();
       final got = <mc.MqttReceivedMessage<mc.MqttMessage>>[];
       client.updates!.listen(got.addAll);
@@ -147,14 +161,17 @@ void main() {
       transport.hubSays(inner('zigdash/gate/pong', 's'));
       transport.hubSays(inner('zigbee2mqtt/Old'));
       await Future<void>.delayed(Duration.zero);
-      expect([for (final m in got) m.topic], [
-        'zigbee2mqtt/Lamp',
-        'zigdash/gate/pong',
-        'zigbee2mqtt/Old',
-      ]);
-      expect([
-        for (final m in got) (m.payload as mc.MqttPublishMessage).header!.retain,
-      ], [true, false, false]);
+      expect(
+        [for (final m in got) m.topic],
+        ['zigbee2mqtt/Lamp', 'zigdash/gate/pong', 'zigbee2mqtt/Old'],
+      );
+      expect(
+        [
+          for (final m in got)
+            (m.payload as mc.MqttPublishMessage).header!.retain,
+        ],
+        [true, false, false],
+      );
     });
   });
 

@@ -6355,6 +6355,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateChipMissingOnHub => 'Brak ustawień';
 
   @override
+  String get gateChipChecking => 'Sprawdzam…';
+
+  @override
   String get gateActionOpen => 'Otwórz bramę';
 
   @override
@@ -6368,6 +6371,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get gateActionTurnOnEngine => 'Włącz Engine';
+
+  @override
+  String get gateActionPressing => 'Naciskam…';
 
   @override
   String get gateWarnMayClose => 'Może zatrzymać lub zamknąć bramę';
