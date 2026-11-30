@@ -305,6 +305,12 @@ through the relay (topic added to `remoteCommandAllowed`). The Engine:
   Every result carries the hub's clock; on `late` the phone shows "Too
   late, press again" and re-pings in the background (a hub without a clock
   chip can jump when NTP sets it after boot), so the next tap is on time.
+  The phone also re-pings when the app comes back to the foreground and
+  when its offset is more than 10 min old (keeping the old one meanwhile);
+  a ping with no pong in 1.5 s counts as lost and is sent again (3 at
+  most, then no offset), never two within 1.1 s (the Engine answers one a
+  second per `from`); every new connection starts over. The offset is kept
+  on a monotonic stopwatch, so a phone clock that jumps changes nothing.
   There is no automatic retry. The retained state's `at` (engine.js:386) is not used: it can
   be 30 s old. The phone also never sends a press more than 3 s after the
   tap (no queue; `autoReconnect` is already off, mqtt_manager.dart:732).
@@ -579,7 +585,10 @@ P1, then P2b, and **P2a + P1 + P2b + P3 go out as one Android release**.
 
 **Capability check.** The app uses the hub press only when the Engine's
 retained state says `gates >= 1` **and** the Engine was heard recently: the phone received its state
-within 90 s (`lastHeardAt`, the phone's receive time), never the hub's `at`
+within 90 s (`lastHeardAt`, the phone's receive time), or a pong to its
+own ping on this connection (its arrival counts toward the same 90 s, so a
+tile is ready about a second after connecting instead of waiting for the
+30 s state pass; after that the live states keep it ready), never the hub's `at`
 against the phone's clock, so a phone whose clock is wrong still passes
 (`EngineHealth.phase` compares `now − report.at` with 10 min and would
 fail it; `EngineReport.decode` gains the field). A hub whose Engine has no

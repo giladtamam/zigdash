@@ -1322,3 +1322,46 @@ test('press: a hub clock set back after the start (NTP) neither makes every pres
   const { hub, ...answer } = result(z);
   assert.deepEqual(answer, { id: 'p2', ok: true }, 'pressed, not late or busy');
 });
+
+// ---------- the contract shared with the app (C7) ----------
+//
+// test/fixtures/gate_contract.json is read by the app's tests too
+// (test/features/gates/gate_press_client_test.dart): topics, fields and the
+// why strings a press can be answered with, each mapped by the app.
+
+const CONTRACT = JSON.parse(fs.readFileSync(path.join(__dirname, '../../test/fixtures/gate_contract.json'), 'utf8'));
+
+test('contract: every why a press can be answered with is one the app maps', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../src/gates.js'), 'utf8');
+  const body = (head) => {
+    const i = src.indexOf(head);
+    assert.ok(i >= 0, head);
+    return src.slice(i, src.indexOf('\n  },', i));
+  };
+  const whys = new Set();
+  // A press's own refusals, the request wrapper's (a throwing handler), the sensor check's.
+  for (const part of [body('gatesPress(ieee, r, answer, sealed) {'), body('gatesRequest(topic, answerTopic, message, handle'), body('gatesSensorWhy(gate) {')]) {
+    for (const m of part.matchAll(/answer\('([a-z_]+)'\)|return '([a-z_]+)'/g)) whys.add(m[1] || m[2]);
+  }
+  assert.ok(whys.size >= 7, [...whys].join());
+  assert.deepEqual([...whys].sort(), Object.keys(CONTRACT.why).sort());
+});
+
+test('contract: topics and fields as the app sends and reads them', async (t) => {
+  const z = await withGate(t);
+  const of = (topic) => topic.replace('<ieee>', '0xgate');
+  z.mqttIn(CONTRACT.topics.ping, JSON.stringify({ id: 'k1', from: 'phone-a' }));
+  assert.deepEqual(CONTRACT.fields.ping.slice().sort(), ['from', 'id']);
+  assert.deepEqual(Object.keys(z.answer(CONTRACT.topics.pong)).sort(), CONTRACT.fields.pong.slice().sort());
+  const sent = { id: 't1', at: Date.now(), expect: 'any', from: 'phone-a' };
+  assert.deepEqual(Object.keys(sent).sort(), CONTRACT.fields.press.slice().sort());
+  assert.ok(CONTRACT.expect.includes(sent.expect) && CONTRACT.expect.includes('closed'));
+  z.mqttIn(of(CONTRACT.topics.press), JSON.stringify(sent));
+  z.device('0xgate', { state: 'ON' });
+  assert.deepEqual(Object.keys(z.answer(of(CONTRACT.topics.result))).sort(), CONTRACT.fields.result_ok.slice().sort());
+  z.mqttIn(of(CONTRACT.topics.press), JSON.stringify({ ...sent, id: 't2' }));
+  const busy = z.answer(of(CONTRACT.topics.result));
+  assert.equal(busy.why, 'busy');
+  assert.deepEqual(Object.keys(busy).sort(), CONTRACT.fields.result_why.slice().sort());
+  assert.deepEqual(CONTRACT.dir, { phone: 'c', hub: 's' });
+});
