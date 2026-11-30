@@ -23,9 +23,10 @@ NetworkKind networkKindOf(List<ConnectivityResult> results) {
   return NetworkKind.unknown;
 }
 
-/// The network the phone is on now; unknown when it can't be read in time
-/// (a shortcut tap never waits on it).
-Future<NetworkKind> readNetworkKind({
+/// The network the phone is on now; null when it can't be read in time (a
+/// shortcut tap never waits on it). Not unknown: that would read as a
+/// change at the next tap and reconnect a working relay connection.
+Future<NetworkKind?> readNetworkKind({
   Future<List<ConnectivityResult>> Function()? check,
   Duration within = const Duration(milliseconds: 300),
 }) async {
@@ -35,7 +36,7 @@ Future<NetworkKind> readNetworkKind({
     );
     return networkKindOf(results);
   } catch (_) {
-    return NetworkKind.unknown;
+    return null;
   }
 }
 
@@ -116,13 +117,14 @@ class NetworkWatcher {
     }
   }
 
-  /// The network now, read on a return to the app before reconnecting.
-  Future<NetworkKind> current() async {
+  /// The network now, read on a return to the app before reconnecting;
+  /// null when it can't be read.
+  Future<NetworkKind?> current() async {
     final kind = await readNetworkKind(
       check: _check,
       within: const Duration(seconds: 1),
     );
-    _kind = kind;
+    if (kind != null) _kind = kind;
     return kind;
   }
 

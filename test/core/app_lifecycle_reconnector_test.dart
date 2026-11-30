@@ -109,6 +109,33 @@ void main() {
     expect(registry.reconnectAllCalls, 1);
   });
 
+  testWidgets('a network that can\'t be read on resume is not passed on', (
+    tester,
+  ) async {
+    final registry = _RecordingRegistry();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          mqttManagerRegistryProvider.overrideWithValue(registry),
+          networkWatcherProvider.overrideWith(
+            (ref) => NetworkWatcher(
+              registry,
+              changes: const Stream.empty(),
+              check: () => Future.error(StateError('no plugin')),
+            ),
+          ),
+        ],
+        child: const AppLifecycleReconnector(child: SizedBox()),
+      ),
+    );
+    registry.kind = NetworkKind.unknown;
+    await _setLifecycle(tester, AppLifecycleState.inactive);
+    await _setLifecycle(tester, AppLifecycleState.resumed);
+    await tester.pump();
+    expect(registry.reconnectAllCalls, 1);
+    expect(registry.kind, isNull, reason: 'reconnect as before, no change');
+  });
+
   testWidgets('resume reads the network first and passes it on', (
     tester,
   ) async {

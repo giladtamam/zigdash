@@ -227,7 +227,8 @@ class ShortcutEngine {
     }
     // Every tap: the attempt is planned for the network the phone is on,
     // and one that changed since the last tap is handled as a change.
-    if (!netSwitchOld) mgr.noteNetwork(await readNetworkKind());
+    final network = netSwitchOld ? null : await readNetworkKind();
+    if (network != null) mgr.noteNetwork(network);
     return mgr;
   }
 

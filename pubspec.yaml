@@ -79,6 +79,9 @@ dependencies:
   pointycastle: ^3.9.1
   # QR code for adding a phone to remote control (3.1); pure Dart.
   qr_flutter: ^4.1.0
+  # The network type only (ACCESS_NETWORK_STATE), for the fast Wi-Fi ⇄
+  # mobile switch; no Google services, so the foss build keeps it.
+  # 7.3.2 doesn't resolve against the current constraints.
   connectivity_plus: ^7.3.1
 
 dev_dependencies:

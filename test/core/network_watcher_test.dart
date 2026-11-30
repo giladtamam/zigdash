@@ -164,22 +164,51 @@ void main() {
       });
     });
 
-    test(
-      'current() reads the network, and a reading that fails is unknown',
-      () async {
-        final registry = _Registry();
+    test('current() reads the network', () async {
+      final w = NetworkWatcher(_Registry(), check: () async => mobile);
+      expect(await w.current(), NetworkKind.mobile);
+    });
+
+    test('a reading that fails or is late is no reading, not unknown', () {
+      fakeAsync((async) {
         expect(
-          await NetworkWatcher(registry, check: () async => mobile).current(),
-          NetworkKind.mobile,
+          readNetworkKind(check: () => Future.error(StateError('no plugin'))),
+          completion(isNull),
         );
-        expect(
-          await NetworkWatcher(
-            registry,
-            check: () => Future.error(StateError('no plugin')),
-          ).current(),
-          NetworkKind.unknown,
-        );
-      },
-    );
+        NetworkKind? late = NetworkKind.unknown;
+        readNetworkKind(
+          check: () => Completer<List<ConnectivityResult>>().future,
+        ).then((k) => late = k);
+        async.elapse(const Duration(milliseconds: 300));
+        expect(late, isNull, reason: 'a tap waits 300 ms at most');
+      });
+    });
+
+    test('a failed read on resume keeps the network as last heard', () {
+      fakeAsync((async) {
+        events = StreamController();
+        registry = _Registry();
+        final w = NetworkWatcher(
+          registry,
+          changes: events.stream,
+          check: () => Future.error(StateError('no plugin')),
+        )..start();
+        events.add(wifi);
+        async.flushMicrotasks();
+        NetworkKind? read = NetworkKind.unknown;
+        w.current().then((k) => read = k);
+        async.flushMicrotasks();
+        expect(read, isNull);
+        events.add(mobile);
+        async.elapse(const Duration(milliseconds: 100));
+        events.add(wifi);
+        async.elapse(const Duration(seconds: 1));
+        expect(registry.calls, [
+          'note wifiOrEthernet',
+          'check',
+        ], reason: 'still Wi-Fi: no change from a failed read');
+        w.dispose();
+      });
+    });
   });
 }

@@ -56,7 +56,7 @@ class _AppLifecycleReconnectorState
     final registry = ref.read(mqttManagerRegistryProvider);
     if (netSwitchOld) return registry.reconnectAll();
     final kind = await ref.read(networkWatcherProvider).current();
-    netLog?.call('[net] resumed on ${kind.name}');
+    netLog?.call('[net] resumed on ${kind?.name ?? 'an unread network'}');
     if (!mounted) return;
     registry.reconnectAll(kind);
   }
