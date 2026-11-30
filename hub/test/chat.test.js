@@ -42,10 +42,13 @@ const NAMES = {
 /** A Chat data file of its own for each Engine (one per test, or shared to model a restart). */
 const newChatFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zigdash-chat-file-')), C.CHAT_FILE);
 
-function fakeZ2m({ chatFile = newChatFile() } = {}) {
-  // An Engine with a gates file (no gates): without one, ZigGate's 5 s no-file
-  // settle drops every rule command and Chat write (hub/test/gates.test.js).
-  fs.writeFileSync(path.join(process.env.ZIGBEE2MQTT_DATA, 'zigdash-gates.json'), JSON.stringify({ v: 1, gates: {}, removed: {}, pin: null }));
+function fakeZ2m({ chatFile = newChatFile(), gates = {} } = {}) {
+  // An Engine with a gates file ([gates]: ieee -> gate; none by default):
+  // without one (gates: null), ZigGate's 5 s no-file settle drops every rule
+  // command and Chat write (hub/test/gates.test.js).
+  const gatesFile = path.join(process.env.ZIGBEE2MQTT_DATA, 'zigdash-gates.json');
+  if (gates) fs.writeFileSync(gatesFile, JSON.stringify({ v: 1, gates, removed: {}, pin: null }));
+  else fs.rmSync(gatesFile, { force: true });
   const listeners = { mqtt: [], entity: [], published: [] };
   const published = [];
   const subscribed = [];
@@ -112,8 +115,8 @@ const newId = () => crypto.randomBytes(9).toString('base64url');
 const sealReq = (body, key = KEY) => H.seal(key, body).toString('base64');
 const request = (tool, args = {}, over = {}) => ({ id: newId(), at: Date.now(), token: TOKEN, tool, args, ...over });
 
-async function home(t, over) {
-  const z = fakeZ2m();
+async function home(t, over, z2m) {
+  const z = fakeZ2m(z2m);
   await z.engine.start();
   t.after(() => z.engine.stop());
   z.mqttIn('zigdash/chat/clients/tg1', clientConfig(over));
@@ -383,6 +386,41 @@ test('chat: a group changes only when every member may change', async (t) => {
   assert.equal(kitchen.ok, false);
   assert.deepEqual(kitchen.result.blocked.map((b) => b.device), ['Freezer plug']);
   assert.equal(z.injected.length, 1, 'the freezer stays on');
+});
+
+// ZigGate (gates.js, 3.9.0): a gate is pressed only through its own checks.
+const GATE = { '0xlamp': { rev: 1, ieee: '0xlamp', name: 'Desk lamp', input: 'step', kind: 'relay', sensor: null, pressSeconds: 1, by: null, at: '2026-11-30T12:00:00.000Z' } };
+
+test('chat: a gate is read only: set_device and set_group with it are refused, nothing sent', async (t) => {
+  const { z, ask, audit } = await home(t, {}, { gates: GATE });
+  const one = ask('set_device', { devices: ['Desk lamp', 'Hallway light'], command: { state: 'ON' } });
+  assert.deepEqual(one.result.sent, ['Hallway light']);
+  assert.match(one.result.refused[0].reason, /^read only: gate/);
+  const lamps = ask('set_group', { group: 'Lamps', command: { state: 'OFF' } });
+  assert.equal(lamps.ok, false);
+  assert.deepEqual(lamps.result.blocked.map((b) => [b.device, b.reason]), [['Desk lamp', 'read only: gate']]);
+  assert.deepEqual(z.injected, [{ topic: 'zigbee2mqtt/Hallway light/set', payload: { state: 'ON' } }]);
+  assert.equal(ask('get_device', { device: 'Desk lamp' }).result.chat, 'read only: gate');
+  assert.ok(audit().some((a) => a.device === 'Desk lamp' && /refused: read only: gate/.test(a.result)));
+});
+
+test('chat: the second guards: command() and the group topic refuse a gate even if the control check let it through', async (t) => {
+  const { z, ask } = await home(t, {}, { gates: GATE });
+  z.engine.chatControl = () => 'control';
+  const one = ask('set_device', { device: 'Desk lamp', command: { state: 'ON' } });
+  assert.equal(one.ok, false);
+  assert.deepEqual(one.result.sent, []);
+  const lamps = ask('set_group', { group: 'Lamps', command: { state: 'OFF' } });
+  assert.equal(lamps.ok, false);
+  assert.match(lamps.result.refused, /a gate may be in this group/);
+  assert.deepEqual(z.injected, []);
+});
+
+test("chat: writes during ZigGate's no-file settle are dropped (not held)", async (t) => {
+  const { z, ask } = await home(t, {}, { gates: null });
+  assert.deepEqual(ask('set_device', { device: 'Hallway light', command: { state: 'ON' } }).result.sent, []);
+  assert.match(ask('set_group', { group: 'Lamps', command: { state: 'OFF' } }).result.refused, /starting/);
+  assert.deepEqual(z.injected, []);
 });
 
 test('chat: writes are rate-limited per device', async (t) => {

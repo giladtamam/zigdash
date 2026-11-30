@@ -744,3 +744,552 @@ test('file: no file, broker already connected: a reconnect days later opens no a
   z.mqttIn('zigdash/gates/0xgate', JSON.stringify({ v: 1, rev: 4, ieee: '0xgate', name: 'Gate', input: 'step' }));
   assert.deepEqual(z.copy('0xgate'), { v: 1, rev: 5, removed: true });
 });
+
+// ---------- C6b: the guards, hub time, tile presses, away ----------
+
+const AT = '2026-11-30T12:00:00.000Z';
+const gateRow = (ieee, name, over = {}) => ({ rev: 1, ieee, name, input: 'step', kind: 'relay', sensor: null, pressSeconds: 1, by: null, at: AT, ...over });
+const SENSOR = { ieee: '0xdoor', property: 'contact', closedValue: true };
+const member = (ieee) => ({ getDevice: () => ({ ieeeAddr: ieee }) });
+const group = (name, ID, members) => ({ name, ID, isDevice: () => false, isGroup: () => true, zh: { members } });
+
+/** A started Engine whose file already holds [gates] (ieee -> row), past the quiet window. */
+async function withGates(t, gates, opts = {}) {
+  return ready(t, { file: { v: 1, gates, removed: {}, pin: null }, ...opts });
+}
+
+const ruleWith = (command, trigger = { type: 'time', at: '07:00' }) => JSON.stringify({
+  v: 1, enabled: true, conditions: [], trigger, action: { type: 'device', commands: [{ ...command, payload: { state: 'ON' } }] },
+});
+const state = (z) => JSON.parse(z.at('zigdash/automations/state'));
+const tile = (z, id, extra = {}) => z.mqttIn('zigdash/gate/0xgate/press', JSON.stringify({ id, at: Date.now(), expect: 'closed', ...extra }));
+const why = (z) => result(z).why;
+
+// ----- the resolver -----
+
+test('resolver: name, ieee, endpoint forms, a name with a slash, set/x/get; get and unknown names are not hits', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate'), '0xtwo': gateRow('0xtwo', 'Two gang', { endpoint: 'l2' }), '0xyard': gateRow('0xyard', 'Yard/Gate') });
+  const hit = (topic) => z.engine.gatesHit(topic);
+  assert.equal(hit('zigbee2mqtt/Gate/set'), '0xgate', 'name');
+  assert.equal(hit('zigbee2mqtt/0xgate/set'), '0xgate', 'ieee');
+  assert.equal(hit('zigbee2mqtt/Gate/set/state'), '0xgate', 'an attribute after set');
+  assert.equal(hit('zigbee2mqtt/Two gang/l2/set'), '0xtwo', 'named endpoint');
+  assert.equal(hit('zigbee2mqtt/Two gang/l1/set'), '0xtwo', 'any key: one gate per device');
+  assert.equal(hit('zigbee2mqtt/Two gang/1/set'), '0xtwo', 'numeric endpoint');
+  assert.equal(hit('zigbee2mqtt/Yard/Gate/set'), '0xyard', 'a name with a slash');
+  assert.equal(hit('zigbee2mqtt/Yard/Gate/l1/set'), '0xyard', 'a name with a slash, and an endpoint');
+  assert.equal(hit('zigbee2mqtt/Gate/set/x/get'), '0xgate', 'the first set or get wins');
+  assert.equal(hit('zigbee2mqtt/Gate/get'), null);
+  assert.equal(hit('zigbee2mqtt/Gate/get/x/set'), null, 'a get, as Zigbee2MQTT reads it');
+  assert.equal(hit('zigbee2mqtt/Lamp/set'), null);
+  assert.equal(hit('zigbee2mqtt/Nobody/set'), null, 'Zigbee2MQTT drops it too');
+  assert.equal(hit('other/Gate/set'), null, 'not under the base');
+});
+
+test('resolver: a group with a gate and an unreadable group hit; bridge requests hit only while there are gates', async (t) => {
+  const groups = [group('Outside', 7, [member('0xlamp'), member('0xGATE')]), group('Lamps', 8, [member('0xlamp')]),
+    group('Broken', 9, undefined), group('Throws', 10, [{ getDevice: () => { throw new Error('gone'); } }])];
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate') }, { groups });
+  const hit = (topic) => z.engine.gatesHit(topic);
+  assert.equal(hit('zigbee2mqtt/Outside/set'), '0xgate', 'a member in another case');
+  assert.equal(hit('zigbee2mqtt/7/set'), '0xgate', 'by group id');
+  assert.equal(hit('zigbee2mqtt/Lamps/set'), null);
+  assert.equal(hit('zigbee2mqtt/Broken/set'), '0xgate', 'members unreadable: fails closed');
+  assert.equal(hit('zigbee2mqtt/Throws/set'), '0xgate');
+  for (const topic of ['zigbee2mqtt/bridge/request/action', 'zigbee2mqtt/Bridge/request/device/rename', 'zigbee2mqtt/BRIDGE/bind/x/set', 'zigbee2mqtt/Gate/bridge/set']) {
+    assert.equal(hit(topic), '0xgate', topic);
+  }
+  z.engine.gates.gates.clear();
+  assert.equal(hit('zigbee2mqtt/bridge/request/action'), null, 'no gates: nothing to guard');
+});
+
+test('resolver: a rule or Chat command {ieee} given as a name, a group id or in another case', async (t) => {
+  const groups = [group('Outside', 7, [member('0xgate')])];
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate') }, { groups });
+  const hit = (c) => z.engine.gatesCommandHit(c);
+  assert.equal(hit({ ieee: '0xgate' }), '0xgate');
+  assert.equal(hit({ ieee: '0xGATE' }), '0xgate');
+  assert.equal(hit({ ieee: 'Gate' }), '0xgate', 'a name');
+  assert.equal(hit({ ieee: 7 }), null, 'not a string: send() would not take it either');
+  assert.equal(hit({ ieee: '7' }), '0xgate', 'a group id');
+  assert.equal(hit({ ieee: 'Outside' }), '0xgate', 'a group name');
+  assert.equal(hit({ ieee: '0xlamp' }), null);
+  assert.equal(hit({ topic: 'zigbee2mqtt/Gate/set' }), '0xgate');
+  assert.equal(hit({ topic: 'zigbee2mqtt/bridge/request/action' }), '0xgate');
+});
+
+// ----- the guards -----
+
+test('guards: a rule that sends to a gate is not loaded and is listed (every form); an unmark brings it back', async (t) => {
+  const groups = [group('Outside', 7, [])];
+  const z = await withGate(t, { groups });
+  groups[0].zh.members.push(member('0xgate')); // after the mark, which refuses a relay in a group
+  const forms = [{ ieee: '0xgate' }, { ieee: 'Gate' }, { ieee: '7' }, { topic: 'zigbee2mqtt/Gate/set' }, { topic: 'zigbee2mqtt/Gate/l1/set' },
+    { topic: 'zigbee2mqtt/Outside/set' }, { topic: 'zigbee2mqtt/bridge/request/action' }];
+  for (const [i, command] of forms.entries()) z.mqttIn(`zigdash/automations/rules/r${i}`, ruleWith(command));
+  z.mqttIn('zigdash/automations/rules/ok', ruleWith({ ieee: '0xlamp' }));
+  assert.deepEqual([...z.engine.rules.keys()], ['ok']);
+  assert.deepEqual(state(z).rules_unknown.sort(), forms.map((_, i) => `r${i}`).sort());
+  assert.equal(z.engine.unknown.r0, 'gate');
+  assert.ok(z.logs.some((l) => l.includes('rule r0 sends to a gate')));
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'u1', pin: '2468', removed: true });
+  assert.equal(z.engine.rules.size, forms.length + 1, 'no gate any more: loaded again');
+  assert.deepEqual(state(z).rules_unknown, []);
+  // A deleted rule stays deleted.
+  z.mqttIn('zigdash/automations/rules/r0', '');
+  assert.equal(z.engine.rules.has('r0'), false);
+});
+
+test('guards: a rule loaded during the no-file settle is re-checked (moved to unknown) at the adopt', async (t) => {
+  mocked(t);
+  const z = fakeZ2m(t, { retained: { 'zigdash/gates/0xgate': JSON.stringify(gateRow('0xgate', 'Gate', { v: 1 })) } });
+  await z.engine.start();
+  z.mqttIn('zigdash/automations/rules/r1', ruleWith({ ieee: '0xgate' }));
+  assert.equal(z.engine.rules.size, 1, 'no gates known yet');
+  t.mock.timers.tick(5001);
+  assert.equal(z.engine.rules.size, 0);
+  assert.equal(z.engine.unknown.r1, 'gate');
+  assert.deepEqual(state(z).rules_unknown, ['r1']);
+});
+
+test('guards: a rule re-checked on a late adopt', async (t) => {
+  mocked(t);
+  const z = fakeZ2m(t);
+  await z.engine.start();
+  t.mock.timers.tick(5001);
+  z.mqttIn('zigdash/automations/rules/r1', ruleWith({ topic: 'zigbee2mqtt/Gate/set' }));
+  assert.equal(z.engine.rules.size, 1);
+  z.mqttIn('zigdash/gates/0xgate', JSON.stringify({ v: 1, ...gateRow('0xgate', 'Gate', { rev: 3 }) }));
+  assert.equal(z.engine.unknown.r1, 'gate');
+});
+
+test('guards: send() at run time drops a command to a group a gate joined after the rule loaded; the run counts it unsent', async (t) => {
+  const groups = [group('Outside', 7, [member('0xlamp')])];
+  const z = await withGate(t, { groups });
+  z.mqttIn('zigdash/automations/rules/r1', JSON.stringify({ v: 1, enabled: true, conditions: [],
+    trigger: { type: 'device', ieee: '0xdoor', property: 'contact', equals: false },
+    action: { type: 'scene', commands: [{ topic: 'zigbee2mqtt/Outside/set', payload: { state: 'ON' } }, { ieee: '0xlamp', payload: { state: 'ON' } }] } }));
+  assert.equal(z.engine.rules.size, 1, 'no gate in the group yet');
+  groups[0].zh.members.push(member('0xgate'));
+  z.device('0xdoor', { contact: false });
+  assert.deepEqual(z.injected.map((i) => i.topic), ['zigbee2mqtt/Lamp/set']);
+  assert.equal(JSON.parse(z.at('zigdash/automations/recent'))[0].commands, 1);
+  assert.ok(z.logs.some((l) => l.includes('command to zigbee2mqtt/Outside/set refused')));
+});
+
+test('guards: command() (rules by ieee, offAfter, Chat) never reaches a gate, also on a self-stopped Engine', async (t) => {
+  const z = await withGate(t);
+  z.engine.stoppedSelf = true;
+  assert.equal(z.engine.command('0xgate', { state: 'ON' }), false);
+  assert.equal(z.engine.command('Gate', { state: 'ON' }), false);
+  assert.equal(z.engine.send({ topic: 'zigbee2mqtt/Gate/set', payload: { state: 'ON' } }), false);
+  assert.equal(z.engine.command('0xlamp', { state: 'ON' }), true);
+  assert.deepEqual(z.injected.map((i) => i.topic), ['zigbee2mqtt/Lamp/set']);
+});
+
+test('guards: the no-file settle drops rule commands (not held), then they go again', async (t) => {
+  mocked(t);
+  const z = fakeZ2m(t);
+  await z.engine.start();
+  z.mqttIn('zigdash/automations/rules/r1', JSON.stringify({ v: 1, enabled: true, conditions: [],
+    trigger: { type: 'device', ieee: '0xdoor', property: 'contact', equals: false }, action: { type: 'device', commands: [{ ieee: '0xlamp', payload: { state: 'ON' } }] } }));
+  z.device('0xdoor', { contact: false });
+  assert.deepEqual(z.injected, []);
+  assert.ok(z.logs.some((l) => l.includes('not ready yet, command to 0xlamp dropped')));
+  t.mock.timers.tick(5001);
+  assert.deepEqual(z.injected, [], 'dropped, never delivered late');
+  z.device('0xdoor', { contact: true });
+  z.device('0xdoor', { contact: false });
+  assert.deepEqual(z.injected.map((i) => i.topic), ['zigbee2mqtt/Lamp/set']);
+});
+
+// ----- hub time -----
+
+test('ping: answered at once with the hub clock, never retained, also in the quiet window', async (t) => {
+  mocked(t);
+  const z = fakeZ2m(t, { file: EMPTY });
+  await z.engine.start();
+  z.mqttIn('zigdash/gate/ping', JSON.stringify({ id: 'k1', from: 'phone-a' }));
+  assert.deepEqual(z.answer('zigdash/gate/pong'), { id: 'k1', hub: T0 });
+  assert.equal(z.all('zigdash/gate/pong')[0].retain, false);
+  z.mqttIn('zigdash/gate/ping', '{not json');
+  z.mqttIn('zigdash/gate/ping', JSON.stringify({ from: 'phone-b' }));
+  assert.equal(z.all('zigdash/gate/pong').length, 1, 'no id: no answer');
+});
+
+test('ping: one answer a second per phone, ten a second in all', async (t) => {
+  const z = await ready(t);
+  const ping = (id, from) => z.mqttIn('zigdash/gate/ping', JSON.stringify(from ? { id, from } : { id }));
+  const pongs = () => z.answers('zigdash/gate/pong').map((p) => p.id);
+  ping('a1', 'a');
+  ping('a2', 'a');
+  assert.deepEqual(pongs(), ['a1']);
+  t.mock.timers.tick(1000);
+  ping('a3', 'a');
+  assert.deepEqual(pongs(), ['a1', 'a3']);
+  t.mock.timers.tick(1000);
+  for (let i = 0; i < 3; i++) ping(`n${i}`);
+  assert.equal(pongs().length, 5, 'no from: only the cap');
+  for (let i = 0; i < 12; i++) ping(`p${i}`, `phone${i}`);
+  assert.equal(pongs().length, 12, '10 in a second in all');
+  t.mock.timers.tick(1000);
+  ping('p99', 'phone0');
+  assert.equal(pongs().at(-1), 'p99');
+});
+
+// ----- tile presses -----
+
+test('tile press: refusals in order: not_ready, stopped, blocked, late, busy, may_be_open; a repeated id first', async (t) => {
+  // not_ready (the settle) before late; its id answers the same once ready.
+  mocked(t);
+  const z0 = fakeZ2m(t, { retained: { 'zigdash/gates/0xgate': JSON.stringify(gateRow('0xgate', 'Gate', { v: 1 })) } });
+  await z0.engine.start();
+  t.mock.timers.tick(2001);
+  tile(z0, 's1', { at: 'late' });
+  assert.equal(why(z0), 'not_ready');
+  t.mock.timers.tick(3000);
+  tile(z0, 's1', { expect: 'any' });
+  assert.deepEqual(z0.answers('zigdash/gate/0xgate/result').map((a) => a.why), ['not_ready', 'not_ready'], 'the first answer again');
+  assert.equal(sets(z0).length, 0);
+  t.mock.timers.reset();
+
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }), '0xtrig': gateRow('0xtrig', 'Trigger', { kind: 'trigger' }) });
+  z.engine.stoppedSelf = true;
+  tile(z, 'a1', { at: 0 });
+  assert.equal(why(z), 'stopped');
+  z.engine.stoppedSelf = false;
+  z.mqttIn('zigdash/gate/0xlamp/press', JSON.stringify({ id: 'a2', at: 0 }));
+  assert.equal(z.answer('zigdash/gate/0xlamp/result').why, 'blocked', 'not a gate, before late');
+  z.mqttIn('zigdash/gate/0xtrig/press', JSON.stringify({ id: 'a3', at: Date.now(), expect: 'any' }));
+  assert.equal(z.answer('zigdash/gate/0xtrig/result').why, 'blocked', 'trigger gates: not in C6b');
+  delete z.devices['0xgate'];
+  tile(z, 'a4', { at: 0 });
+  assert.equal(why(z), 'blocked', 'the device is gone');
+  z.devices['0xgate'] = { name: 'Gate', ieeeAddr: '0xgate', isDevice: () => true, isGroup: () => false };
+  for (const [i, at] of [undefined, 'now', Date.now() - 10001, Date.now() + 2001, T0 - 1, NaN].entries()) {
+    tile(z, `l${i}`, { at, expect: 'any' });
+    assert.equal(why(z), 'late', String(at));
+  }
+  t.mock.timers.tick(20000);
+  tile(z, 'ok1', { at: Date.now() - 10000, expect: 'any' });
+  assert.equal(sets(z).length, 1, '10 s old is still on time');
+  tile(z, 'l9', { at: 0 });
+  assert.equal(why(z), 'late', 'late before busy');
+  tile(z, 'b1', { at: Date.now() + 2000 });
+  assert.equal(why(z), 'busy', 'busy before may_be_open');
+  t.mock.timers.tick(3000);
+  tile(z, 'm1');
+  assert.equal(why(z), 'may_be_open', 'the sensor never reported');
+  tile(z, 'm2', { expect: 'any' });
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result(z).ok, true, 'a may_be_open refusal is not a press: the hold right after it is not busy');
+});
+
+test('tile press: answers carry the hub clock; repeated ids get the first answer with its clock', async (t) => {
+  const z = await withGate(t);
+  tile(z, 'h1', { expect: 'any' });
+  z.device('0xgate', { state: 'ON' });
+  const first = z.answer('zigdash/gate/0xgate/result');
+  assert.deepEqual(first, { id: 'h1', ok: true, hub: Date.now() });
+  t.mock.timers.tick(500);
+  tile(z, 'h1', { expect: 'any' });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), first);
+  tile(z, 'h2', { expect: 'any' });
+  assert.deepEqual(z.answer('zigdash/gate/0xgate/result'), { id: 'h2', why: 'busy', hub: Date.now() });
+  assert.ok(z.all('zigdash/gate/0xgate/result').every((p) => !p.retain));
+});
+
+test('tile press: a step gate presses on expect closed only with the sensor closed and fresh', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) });
+  const door = z.devices['0xdoor'];
+  let n = 0;
+  // A tap, then the relay's report (it answers a press; a refusal has none waiting).
+  const tap = (extra) => {
+    t.mock.timers.tick(3001);
+    tile(z, `t${n++}`, extra);
+    z.device('0xgate', { state: 'ON' });
+    z.device('0xgate', { state: 'OFF' });
+    return result(z).ok ? 'pressed' : why(z);
+  };
+  door.zh.lastSeen = Date.now();
+  assert.equal(tap(), 'may_be_open', 'value unknown');
+  z.device('0xdoor', { contact: false });
+  assert.equal(tap(), 'may_be_open', 'open');
+  z.device('0xdoor', { battery: 90 }, { battery: 90, contact: true });
+  assert.equal(tap(), 'may_be_open', "the cached state isn't a report");
+  z.device('0xdoor', { contact: true });
+  door.zh.lastSeen = Date.now();
+  assert.equal(tap(), 'pressed', 'closed and fresh');
+  door.zh.lastSeen = Date.now();
+  assert.equal(tap({ expect: 'whatever' }), 'pressed', 'anything but any counts as closed');
+  door.zh.lastSeen = Date.now() - 3 * 3600000;
+  assert.equal(tap({ expect: undefined }), 'may_be_open', 'over 3 h: stale (no expect counts as closed)');
+  door.zh.lastSeen = Date.now() - 3 * 3600000 + 3002;
+  assert.equal(tap(), 'pressed', 'just inside 3 h');
+  door.zh.lastSeen = Date.now() + 60000;
+  assert.equal(tap(), 'may_be_open', 'lastSeen in the future (a clock that jumped back): stale');
+  delete door.zh.lastSeen;
+  assert.equal(tap(), 'may_be_open', 'no lastSeen');
+  assert.equal(tap({ expect: 'any' }), 'pressed', 'a hold skips the check');
+  // An approved model has its own window.
+  G.GATE_SENSOR_WINDOWS['SNZB-04'] = 60000;
+  t.after(() => { delete G.GATE_SENSOR_WINDOWS['SNZB-04']; });
+  door.zh.lastSeen = Date.now() - 3001 - 60001;
+  assert.equal(tap(), 'may_be_open', 'outside the model window');
+  door.zh.lastSeen = Date.now();
+  assert.equal(tap(), 'pressed');
+});
+
+test('tile press: a step gate without a sensor refuses expect closed; an OPEN gate ignores expect', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate'), '0xtwo': gateRow('0xtwo', 'Two gang', { input: 'open', endpoint: 'l2' }) });
+  tile(z, 's1');
+  assert.equal(why(z), 'may_be_open');
+  z.mqttIn('zigdash/gate/0xtwo/press', JSON.stringify({ id: 'o1', at: Date.now(), expect: 'closed' }));
+  assert.equal(z.answer('zigdash/gate/0xtwo/result'), undefined, 'waiting for the report');
+  z.device('0xtwo', { state_l2: 'ON' });
+  assert.equal(z.answer('zigdash/gate/0xtwo/result').ok, true);
+  assert.deepEqual(z.injected[0], { topic: 'zigbee2mqtt/Two gang/set', payload: { state_l2: 'ON' } });
+});
+
+test('tile press: the sensor seeded from the state cache at start presses at once', async (t) => {
+  const cache = { '0xdoor': { contact: true, battery: 80 } };
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) }, { cache });
+  z.devices['0xdoor'].zh.lastSeen = Date.now() - 60000;
+  tile(z, 'c1');
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result(z).ok, true);
+});
+
+test('tile press: tile presses never count toward the OPEN pair', async (t) => {
+  const z = await withGate(t);
+  for (const id of ['t1', 't2']) { tile(z, id, { expect: 'any' }); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(4000); }
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm2', pin: '2468', gate: { input: 'open' } });
+  assert.deepEqual(result(z), { id: 'm2', why: 'check_expired' });
+});
+
+test('check press: late too', async (t) => {
+  const z = await withGate(t);
+  press(z, 'c1', { at: Date.now() - 10001 });
+  assert.equal(why(z), 'late');
+  press(z, 'c2', { at: undefined });
+  assert.equal(why(z), 'late');
+  assert.equal(sets(z).length, 0);
+});
+
+test('press: a press dropped in the quiet window is not pressed when its id comes again later', async (t) => {
+  const z = await withGate(t);
+  z.z2mPublished('zigbee2mqtt/bridge/state', 'online'); // a reconnect: retained requests come again
+  tile(z, 'q1', { expect: 'any' });
+  assert.equal(z.all('zigdash/gate/0xgate/result').filter((p) => JSON.parse(p.payload).id === 'q1').length, 0);
+  t.mock.timers.tick(2001);
+  tile(z, 'q1', { expect: 'any' });
+  assert.equal(sets(z).length, 0, 'never pressed');
+  assert.equal(z.all('zigdash/gate/0xgate/result').filter((p) => JSON.parse(p.payload).id === 'q1').length, 0, 'and never answered');
+});
+
+// ----- away -----
+
+function fakeRelay() {
+  const client = new EventEmitter();
+  client.published = [];
+  client.subscribed = [];
+  client.publish = (topic, payload, opts) => client.published.push({ topic, payload, opts });
+  client.subscribe = (topic, opts) => client.subscribed.push({ topic, opts });
+  client.end = () => { client.ended = true; };
+  return client;
+}
+
+const homeKey = crypto.randomBytes(32);
+const remoteCfg = { url: 'mqtts://relay.example:8883', homeId: 'h1', username: 'hub-h1', password: 'pw', key: homeKey.toString('base64') };
+
+/** Remote on for [z]'s Engine; returns the relay and helpers to send sealed commands and read what went up. */
+function withRelay(z) {
+  const relay = fakeRelay();
+  z.engine.mqttConnect = () => relay;
+  z.mqttIn('zigdash/remote/set', JSON.stringify(remoteCfg));
+  relay.emit('connect');
+  const sealedOf = (obj) => H.seal(homeKey, { at: Date.now(), dir: 'c', ...obj });
+  return {
+    relay,
+    sealedOf,
+    /** Sends a sealed command (or an already sealed buffer) down; returns the buffer. */
+    down: (objOrBuf) => { const buf = Buffer.isBuffer(objOrBuf) ? objOrBuf : sealedOf(objOrBuf); relay.emit('message', 'homes/h1/c', buf); return buf; },
+    /** What went up on [topic]'s opaque id, opened. */
+    up: (topic) => relay.published.filter((p) => p.topic === `homes/h1/s/${H.opaqueId(homeKey, topic)}` && p.payload && p.payload.length)
+      .map((p) => ({ ...H.unseal(homeKey, p.payload), retain: p.opts.retain })),
+  };
+}
+
+test('away: a sealed /set to a gate is dropped in every form; /get and other devices pass', async (t) => {
+  const groups = [group('Outside', 7, [member('0xgate')]), group('Broken', 9, undefined)];
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate'), '0xtwo': gateRow('0xtwo', 'Two gang', { endpoint: 'l2' }), '0xyard': gateRow('0xyard', 'Yard/Gate') }, { groups });
+  const { down } = withRelay(z);
+  const forms = ['zigbee2mqtt/Gate/set', 'zigbee2mqtt/0xgate/set', 'zigbee2mqtt/Two gang/l2/set', 'zigbee2mqtt/Two gang/1/set',
+    'zigbee2mqtt/Yard/Gate/set', 'zigbee2mqtt/Gate/set/x/get', 'zigbee2mqtt/Outside/set', 'zigbee2mqtt/7/set', 'zigbee2mqtt/Broken/set',
+    'zigbee2mqtt/Bridge/request/action/set'];
+  for (const topic of forms) down({ topic, payload: { state: 'ON' } });
+  assert.deepEqual(z.injected, []);
+  assert.equal(z.logs.filter((l) => l.includes('sealed command to a gate refused')).length, forms.length);
+  down({ topic: 'zigbee2mqtt/Gate/get', payload: { state: '' } });
+  down({ topic: 'zigbee2mqtt/Lamp/set', payload: { state: 'ON' } });
+  assert.deepEqual(z.injected.map((i) => i.topic), ['zigbee2mqtt/Gate/get', 'zigbee2mqtt/Lamp/set']);
+});
+
+test('away: the no-file settle drops sealed /set (not held), lets /get through', async (t) => {
+  mocked(t);
+  const z = fakeZ2m(t);
+  await z.engine.start();
+  const { down } = withRelay(z);
+  down({ topic: 'zigbee2mqtt/Lamp/set', payload: { state: 'ON' } });
+  down({ topic: 'zigbee2mqtt/Lamp/get', payload: { state: '' } });
+  assert.deepEqual(z.injected.map((i) => i.topic), ['zigbee2mqtt/Lamp/get']);
+  t.mock.timers.tick(5001);
+  assert.equal(z.injected.length, 1, 'never delivered late');
+  down({ topic: 'zigbee2mqtt/Lamp/set', payload: { state: 'ON' } });
+  assert.equal(z.injected.at(-1).topic, 'zigbee2mqtt/Lamp/set');
+});
+
+test('away: a replayed seal (same IV) is dropped, whatever the first copy did', async (t) => {
+  const z = await withGate(t);
+  const { down, sealedOf } = withRelay(z);
+  const buf = down({ topic: 'zigbee2mqtt/Lamp/set', payload: { state: 'ON' } });
+  down(buf);
+  assert.equal(z.injected.length, 1);
+  // A seal refused the first time is not pressed when played again.
+  const refused = sealedOf({ topic: 'zigdash/gate/0xgate/press', payload: { id: 'r1', at: Date.now() - 20000, expect: 'any' } });
+  down(refused);
+  assert.equal(z.engine.gates.ids.get('r1') && JSON.parse(z.engine.gates.ids.get('r1').answer).why, 'late');
+  z.engine.gates.ids.clear(); // the id alone would catch it too: the IV must
+  down(refused);
+  assert.equal(z.engine.gates.ids.has('r1'), false);
+  assert.equal(sets(z).length, 0);
+  assert.ok(z.logs.some((l) => l.includes('played again')));
+});
+
+test('away: the IV store keeps 10 minutes and at most 5,000, oldest out', async (t) => {
+  const z = await withGate(t);
+  const { down, sealedOf } = withRelay(z);
+  const first = down({ topic: 'zigbee2mqtt/Lamp/get', payload: {} });
+  for (let i = 0; i < 5000; i++) down({ topic: 'zigdash/gate/ping', payload: { id: `p${i}` } });
+  assert.equal(z.engine.gates.ivs.size, 5000);
+  down(first);
+  assert.equal(z.injected.length, 2, 'pushed out: the outer age check is what stops it now');
+  const later = sealedOf({ topic: 'zigbee2mqtt/Lamp/get', payload: {} });
+  t.mock.timers.tick(10 * 60000 + 1);
+  down({ topic: 'zigdash/gate/ping', payload: { id: 'x' } });
+  assert.equal(z.engine.gates.ivs.size, 1, 'older than 10 min: gone');
+  down(later); // over 5 min old: the age check drops it
+  assert.equal(z.injected.length, 2);
+});
+
+test("away: a sealed press needs dir 'c'; a seal with dir 's' (a hub copy fed back) is dropped", async (t) => {
+  const z = await withGate(t);
+  const { down, up } = withRelay(z);
+  down({ topic: 'zigdash/gate/0xgate/press', payload: { id: 'n1', at: Date.now(), expect: 'any' }, dir: undefined });
+  down({ topic: 'zigdash/gate/0xgate/press', payload: { id: 'n2', at: Date.now(), expect: 'any' }, dir: 's' });
+  down({ topic: 'zigbee2mqtt/Lamp/set', payload: { state: 'ON' }, dir: 's' });
+  down({ topic: 'zigdash/automations/rules/a1', payload: ruleWith({ ieee: '0xlamp' }), dir: 's' });
+  assert.deepEqual(z.injected, []);
+  assert.equal(up('zigdash/gate/0xgate/result').length, 0);
+  assert.equal(z.all('zigdash/automations/rules/a1').length, 0);
+  // No dir: still taken for other commands (old phones).
+  down({ topic: 'zigbee2mqtt/Lamp/set', payload: { state: 'ON' }, dir: undefined });
+  assert.equal(z.injected.length, 1);
+});
+
+test('away: a sealed press is decided here, answered sealed and never retained, never on the home broker', async (t) => {
+  const z = await withGate(t);
+  const { down, up, relay } = withRelay(z);
+  const n = z.published.length;
+  down({ topic: 'zigdash/gate/0xgate/press', payload: { id: 'w1', at: Date.now(), expect: 'any' } });
+  assert.deepEqual(sets(z), [{ state: 'ON' }]);
+  z.device('0xgate', { state: 'ON' });
+  const answers = up('zigdash/gate/0xgate/result');
+  assert.equal(answers.length, 1);
+  assert.deepEqual(JSON.parse(answers[0].payload), { id: 'w1', ok: true, hub: Date.now() });
+  assert.equal(answers[0].retain, false);
+  assert.equal(answers[0].dir, 's');
+  assert.ok(!z.published.slice(n).some((p) => p.topic.startsWith('zigdash/gate/0xgate/')), 'nothing republished at home');
+  // A repeated id: the first answer again, sealed.
+  t.mock.timers.tick(4000);
+  down({ topic: 'zigdash/gate/0xgate/press', payload: { id: 'w1', at: Date.now(), expect: 'any' } });
+  assert.equal(up('zigdash/gate/0xgate/result').length, 2);
+  assert.equal(sets(z).filter((s) => s.state === 'ON').length, 1);
+  // Not pending: an answer while the relay is away is lost, never sent on reconnect.
+  t.mock.timers.tick(4000);
+  down({ topic: 'zigdash/gate/0xgate/press', payload: { id: 'w2', at: Date.now(), expect: 'any' } });
+  relay.emit('close');
+  z.device('0xgate', { state: 'ON' });
+  relay.emit('connect');
+  assert.equal(up('zigdash/gate/0xgate/result').length, 2);
+  assert.equal(z.engine.remote.pending.size, 0);
+  assert.ok(!z.engine.mirrored.has('zigdash/gate/0xgate/result'));
+});
+
+test('away: a sealed ping is answered sealed and non-retained, even with an old outer at', async (t) => {
+  const z = await withGate(t);
+  const { down, up } = withRelay(z);
+  down({ topic: 'zigdash/gate/ping', payload: { id: 'k1', from: 'phone-a' }, at: Date.now() - 60 * 60000 });
+  const pong = up('zigdash/gate/pong');
+  assert.equal(pong.length, 1);
+  assert.deepEqual(JSON.parse(pong[0].payload), { id: 'k1', hub: Date.now() });
+  assert.equal(pong[0].retain, false);
+  assert.equal(z.all('zigdash/gate/pong').length, 0, 'not on the home broker');
+  down({ topic: 'zigdash/gate/ping', payload: { id: 'k2', from: 'phone-a' } });
+  assert.equal(up('zigdash/gate/pong').length, 1, 'one a second per phone, sealed or not');
+});
+
+test('away: a sealed /mark or /pin answers not_home and changes nothing; a sealed check press is refused', async (t) => {
+  const z = await withGate(t);
+  const { down, up } = withRelay(z);
+  const rev = z.copy('0xgate').rev;
+  down({ topic: 'zigdash/gate/0xgate/mark', payload: { id: 'm9', pin: '2468', gate: { input: 'step', pressSeconds: 3 } } });
+  down({ topic: 'zigdash/gate/pin', payload: { id: 'p9', old: '2468', new: '1357' } });
+  await z.engine.gates.queue;
+  assert.deepEqual(JSON.parse(up('zigdash/gate/0xgate/result')[0].payload), { id: 'm9', why: 'not_home' });
+  assert.deepEqual(JSON.parse(up('zigdash/gate/pin/result')[0].payload), { id: 'p9', why: 'not_home' });
+  assert.equal(z.copy('0xgate').rev, rev);
+  assert.equal(z.file().gates['0xgate'].pressSeconds, 1);
+  down({ topic: 'zigdash/gate/0xgate/press', payload: { id: 'c9', at: Date.now(), expect: 'any', check: true } });
+  assert.equal(JSON.parse(up('zigdash/gate/0xgate/result').at(-1).payload).why, 'not_home');
+  assert.equal(sets(z).length, 0);
+});
+
+test("away: the Engine's own gate copies go up on change only, and again on reconnect; a foreign copy never", async (t) => {
+  const z = await withGate(t);
+  const { up, relay } = withRelay(z);
+  const copies = () => up('zigdash/gates/0xgate');
+  assert.equal(copies().length, 1, 'sent on connect');
+  assert.equal(copies()[0].retain, true);
+  assert.equal(copies()[0].dir, 's');
+  assert.equal(JSON.parse(copies()[0].payload).rev, 1);
+  assert.equal(up('zigdash/gate/pinhash').length, 1);
+  t.mock.timers.tick(30000);
+  t.mock.timers.tick(30000);
+  assert.equal(copies().length, 1, 'the 30 s pass resends nothing unchanged');
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm2', pin: '2468', gate: { input: 'step', pressSeconds: 2 } });
+  assert.equal(copies().length, 2);
+  assert.equal(JSON.parse(copies()[1].payload).pressSeconds, 2);
+  relay.emit('close');
+  relay.emit('connect');
+  assert.equal(copies().length, 3, 'a reconnect sends them again');
+  // Someone else's copy: never forwarded (ours, a tombstone, goes up instead).
+  const foreign = JSON.stringify({ v: 1, rev: 3, ieee: '0xlamp', name: 'Lamp', input: 'open' });
+  z.mqttIn('zigdash/gates/0xlamp', foreign);
+  assert.deepEqual(up('zigdash/gates/0xlamp').map((c) => JSON.parse(c.payload)), [{ v: 1, rev: 4, removed: true }]);
+  assert.ok(!relay.published.some((p) => p.payload && p.payload.length && (H.unseal(homeKey, p.payload) || {}).payload === foreign));
+});
+
+test('away: hub seals say dir s', async (t) => {
+  const z = await withGate(t);
+  const { up } = withRelay(z);
+  assert.equal(up('zigdash/automations/state').at(-1).dir, 's');
+});
+
+test('away: remoteCommandAllowed takes a press and the ping, never /mark, /pin or results', () => {
+  assert.equal(H.remoteCommandAllowed('zigbee2mqtt', 'zigdash/gate/0xgate/press'), true);
+  assert.equal(H.remoteCommandAllowed('zigbee2mqtt', 'zigdash/gate/ping'), true);
+  for (const topic of ['zigdash/gate/0xgate/mark', 'zigdash/gate/pin', 'zigdash/gate/0xgate/result', 'zigdash/gate/pong', 'zigdash/gates/0xgate', 'zigdash/gate/+/press']) {
+    assert.equal(H.remoteCommandAllowed('zigbee2mqtt', topic), false, topic);
+  }
+});
