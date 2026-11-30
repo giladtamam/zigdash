@@ -44,28 +44,31 @@ class DeviceWidget : AppWidgetProvider() {
             }
         }
 
-        /** Draws widget [id]; [working] or [problem] replace the state line. */
+        /**
+         * Draws widget [id]; [working] or [problem] replace the state line,
+         * drawn as good news when [fine] (a gate "Pressed").
+         */
         fun render(ctx: Context, mgr: AppWidgetManager, id: Int,
-                   working: Boolean = false, problem: String? = null) {
+                   working: Boolean = false, problem: String? = null, fine: Boolean = false) {
             val t = ShortcutPrefs.widget(ctx, id)
             val views = if (Build.VERSION.SDK_INT >= 31) {
                 RemoteViews(mapOf(
-                    SizeF(110f, 40f) to views(ctx, id, t, strip = true, working, problem),
-                    SizeF(110f, 100f) to views(ctx, id, t, strip = false, working, problem),
+                    SizeF(110f, 40f) to views(ctx, id, t, strip = true, working, problem, fine),
+                    SizeF(110f, 100f) to views(ctx, id, t, strip = false, working, problem, fine),
                 ))
             } else {
                 val h = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-                views(ctx, id, t, strip = h in 1..99, working, problem)
+                views(ctx, id, t, strip = h in 1..99, working, problem, fine)
             }
             mgr.updateAppWidget(id, views)
         }
 
         /** How a widget for device [t] looks, for the launcher's "Add?" prompt. */
         fun preview(ctx: Context, t: ShortcutPrefs.Tile): RemoteViews =
-            views(ctx, 0, t, strip = false, working = false, problem = null)
+            views(ctx, 0, t, strip = false, working = false, problem = null, fine = false)
 
         private fun views(ctx: Context, id: Int, t: ShortcutPrefs.Tile?, strip: Boolean,
-                          working: Boolean, problem: String?): RemoteViews {
+                          working: Boolean, problem: String?, fine: Boolean): RemoteViews {
             if (t == null) {
                 // Not set up (the picker was left): tapping opens it again.
                 val v = RemoteViews(ctx.packageName,
@@ -81,7 +84,9 @@ class DeviceWidget : AppWidgetProvider() {
                 return v
             }
             val s = ShortcutPrefs.state(ctx, t.connectionId, t.ieee)
-            val on = s?.on == true
+            // A gate has no on or off: it is pressed, and drawn idle (C8).
+            val gate = ShortcutPrefs.gate(ctx, t.connectionId, t.ieee) != null
+            val on = s?.on == true && !gate
             val shutter = t.cover && t.position
             val v = RemoteViews(ctx.packageName, when {
                 shutter && strip -> R.layout.widget_cover_strip
@@ -95,6 +100,7 @@ class DeviceWidget : AppWidgetProvider() {
                 // Beside three buttons only the position fits.
                 shutter && strip -> ShortcutPrefs.position(ctx, t.connectionId, t.ieee)
                     ?.let { "$it%" } ?: withAge(s?.line, s?.at) ?: ""
+                gate -> ""
                 else -> withAge(s?.line, s?.at) ?: ""
             }
             v.setTextViewText(R.id.w_name, t.name)
@@ -108,7 +114,8 @@ class DeviceWidget : AppWidgetProvider() {
             val ink = ctx.getColor(if (amber) R.color.w_on_amber else R.color.w_ink)
             val ink2 = ctx.getColor(if (amber) R.color.w_on_amber2 else R.color.w_ink2)
             v.setTextColor(R.id.w_name, ink)
-            v.setTextColor(R.id.w_line, if (problem != null) ctx.getColor(R.color.w_problem) else ink2)
+            v.setTextColor(R.id.w_line,
+                if (problem != null && !fine) ctx.getColor(R.color.w_problem) else ink2)
             if (!(shutter && strip)) v.setInt(R.id.w_icon, "setColorFilter", ink)
             if (shutter) {
                 if (!strip) {

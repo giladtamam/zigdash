@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.text.format.DateUtils
@@ -67,24 +68,30 @@ abstract class ShortcutTileService : TileService() {
         flash = null
         render()
         val tap = System.currentTimeMillis()
-        ShortcutEngine.toggle(this, t.connectionId, t.ieee) { json ->
+        // After the unlock: that is when the tap counts (gate presses).
+        val tapAt = SystemClock.elapsedRealtime()
+        ShortcutEngine.toggle(this, t.connectionId, t.ieee, { json ->
             android.util.Log.i("ZigDashShortcuts",
                 "tile $slot: ${System.currentTimeMillis() - tap} ms $json")
-            working = false
             val outcome = try { JSONObject(json).optString("outcome") } catch (_: Exception) { "error" }
-            flash = when (outcome) {
-                "confirmed" -> null
-                "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
-                "unconfirmed" -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
-                "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
-                "gate_refused", "gate_off" -> ShortcutPrefs.word(this, "gateOpenApp", "Open ZigDash to press")
+            val gate = ShortcutOutcomes.gateOutcomeWord(outcome)
+            // A press already on its way: its own result shows.
+            if (gate == ShortcutOutcomes.Keep) return@toggle
+            working = false
+            flash = when {
+                gate is ShortcutOutcomes.Word -> ShortcutPrefs.word(this, gate.key, gate.fallback)
+                outcome == "confirmed" -> null
+                outcome == "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
+                outcome == "unconfirmed" -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
+                outcome == "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
                 else -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
             }
             render()
-            // Only the newest problem clears itself after 10 s.
+            // Only the newest word ("Pressed" or a problem) clears itself
+            // after 10 s.
             main.removeCallbacks(clearFlash)
             if (flash != null) main.postDelayed(clearFlash, 10_000)
-        }
+        }, tapAt = tapAt, pickedAsGate = t.pickedAsGate, from = "qs")
     }
 
     private fun render() {
@@ -99,14 +106,17 @@ abstract class ShortcutTileService : TileService() {
             return
         }
         val s = ShortcutPrefs.state(this, t.connectionId, t.ieee)
+        // A gate has no on or off: it is pressed, and drawn idle (C8).
+        val gate = ShortcutPrefs.gate(this, t.connectionId, t.ieee) != null
         tile.label = t.name
         tile.icon = ShortcutIcons.forTile(this, t)
         setSubtitle(tile, when {
             working -> ShortcutPrefs.word(this, "working", "working…")
             flash != null -> flash
+            gate -> null
             else -> withAge(s?.line, s?.at)
         })
-        tile.state = if (s?.on == true) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.state = if (s?.on == true && !gate) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()
     }
 

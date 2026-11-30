@@ -10,6 +10,8 @@ import org.json.JSONObject
  * - shortcut.widget.<id>: a device widget's device, or {"kind":"scene",…}
  * - shortcut.scenes: the scenes a scene widget can run
  * - shortcut.state.<connectionId>.<ieee>: {"line","on","at"}
+ * - shortcut.gate.<connectionId>.<ieee>: "1" for a gate, "app" for a gate
+ *   only the app can press (drawing only; the hub decides any press)
  * - shortcut.strings: the native side's words, in the app's language.
  */
 object ShortcutPrefs {
@@ -25,6 +27,8 @@ object ShortcutPrefs {
         val connectionId: String, val ieee: String, val name: String,
         val cover: Boolean = false, val position: Boolean = false,
         val deviceClass: String = "",
+        /** Picked as the device's gate: a tap presses the gate (C8). */
+        val pickedAsGate: Boolean = false,
     ) {
         /** The tile and widget icon for this kind of device. */
         val icon: Int get() = when (deviceClass) {
@@ -64,18 +68,33 @@ object ShortcutPrefs {
         // Only a device widget's pref; scene and group widgets name a kind.
         ?.takeIf { it.optString("kind").let { k -> k.isEmpty() || k == "device" } }?.let {
         Tile(it.optString("connectionId"), it.optString("ieee"), it.optString("name"),
-            it.optBoolean("cover"), it.optBoolean("position"), it.optString("class"))
+            it.optBoolean("cover"), it.optBoolean("position"), it.optString("class"),
+            it.optBoolean("pickedAsGate"))
     }
 
-    /** Assigns [e] to widget [id], in the same format as a tile slot. */
+    /**
+     * Assigns [e] to widget [id], in the same format as a tile slot. A
+     * gate's device is picked as its gate (the only place this is written).
+     */
     fun setWidget(ctx: Context, id: Int, e: ControlEntry) {
         val o = JSONObject()
             .put("connectionId", e.connectionId).put("ieee", e.ieee).put("name", e.name)
             .put("class", e.cls)
         if (e.kind == "cover") o.put("cover", true)
         if (e.position) o.put("position", true)
+        if (gate(ctx, e.connectionId, e.ieee) == GATE_PRESS) o.put("pickedAsGate", true)
         prefs(ctx).edit().putString("flutter.shortcut.widget.$id", o.toString()).apply()
     }
+
+    const val GATE_PRESS = "1"
+    const val GATE_APP_ONLY = "app"
+
+    /**
+     * Whether device [ieee] is a gate: [GATE_PRESS], [GATE_APP_ONLY] (step-by-step
+     * with no sensor: only the app presses it), or null. For drawing only.
+     */
+    fun gate(ctx: Context, connectionId: String, ieee: String): String? =
+        prefs(ctx).getString("flutter.shortcut.gate.$connectionId.${ieee.lowercase()}", null)
 
     /** A scene offered to the scene widget's picker (shortcut.scenes). */
     data class SceneEntry(
@@ -113,6 +132,8 @@ object ShortcutPrefs {
         val ieees: List<String>, val scenes: List<String>,
         /** Its section's id (or "dashboard:<id>"), in the picker's list only. */
         val id: String = "",
+        /** Of [ieees], the gates' devices picked as their gate (C8). */
+        val gates: List<String> = emptyList(),
     )
 
     private fun strings(a: org.json.JSONArray?): List<String> =
@@ -135,13 +156,17 @@ object ShortcutPrefs {
     fun groupWidget(ctx: Context, id: Int): GroupEntry? = json(ctx, "shortcut.widget.$id")
         ?.takeIf { it.optString("kind") == "group" }?.let {
             GroupEntry(it.optString("connectionId"), "", "", it.optString("name"),
-                strings(it.optJSONArray("ieees")), strings(it.optJSONArray("scenes")))
+                strings(it.optJSONArray("ieees")), strings(it.optJSONArray("scenes")),
+                gates = strings(it.optJSONArray("gates")))
         }
 
     fun setGroupWidget(ctx: Context, id: Int, g: GroupEntry) {
         val o = JSONObject().put("kind", "group")
             .put("connectionId", g.connectionId).put("name", g.name)
             .put("ieees", org.json.JSONArray(g.ieees)).put("scenes", org.json.JSONArray(g.scenes))
+        // A gate's device in the group is picked as its gate.
+        val gates = g.ieees.filter { gate(ctx, g.connectionId, it) == GATE_PRESS }
+        if (gates.isNotEmpty()) o.put("gates", org.json.JSONArray(gates))
         prefs(ctx).edit().putString("flutter.shortcut.widget.$id", o.toString()).apply()
     }
 
@@ -172,7 +197,8 @@ object ShortcutPrefs {
 
     fun tile(ctx: Context, slot: Int): Tile? = json(ctx, "shortcut.tile.$slot")?.let {
         Tile(it.optString("connectionId"), it.optString("ieee"), it.optString("name"),
-            it.optBoolean("cover"), it.optBoolean("position"), it.optString("class"))
+            it.optBoolean("cover"), it.optBoolean("position"), it.optString("class"),
+            it.optBoolean("pickedAsGate"))
     }
 
     /** The shutter position (0–100) in the stored state payload, if any. */

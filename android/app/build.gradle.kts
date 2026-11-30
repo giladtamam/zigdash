@@ -107,6 +107,8 @@ dependencies {
     "playImplementation"("com.google.android.play:app-update:2.1.0")
     // A connect link opened before installing (ha-link.md), Play build only.
     "playImplementation"("com.android.installreferrer:installreferrer:2.2")
+    // Plain JVM tests of the native side's pure code (src/test).
+    testImplementation("junit:junit:4.13.2")
 }
 
 kotlin {
