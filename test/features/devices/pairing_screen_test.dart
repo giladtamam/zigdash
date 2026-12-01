@@ -296,6 +296,22 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
+  testWidgets('the largest ring (1.55 × 160) fits under the app bar', (
+    tester,
+  ) async {
+    await _open(tester);
+    final radar = tester.getRect(
+      find.byWidgetPredicate(
+        (w) => w is SizedBox && w.width == 160 && w.height == 160,
+      ),
+    );
+    final reach = 160 * (1.55 - 1) / 2;
+    expect(
+      radar.top - reach,
+      greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+    );
+  });
+
   testWidgets('with animations off the radar never pulses', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);

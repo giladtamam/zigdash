@@ -1,9 +1,10 @@
 # Facts about using ZigDash with a connected home
 
 ## Dashboards and tiles
-- Five tabs: **Dashboards**, **Devices**, **Scenes**, **Automations**, **Settings**. A home's own settings: Settings › **Homes** › tap the home. A dashboard's ⋮ menu: **Wall display**, **Add dashboard**, **Export dashboards**, **Import dashboards** (the dashboards' backup).
+- Tabs: **Dashboards**, **Devices**, **Scenes**, **Automations**. **Settings**: the gear, or on the dashboards ⋯ › **Settings**. A home's own settings: Settings › **Homes** › tap the home.
+- From 3.9 the dashboards' **+**: **Add device**, **Add scene**, **Add automation**, **Add dashboard**, **Share this home**, **Add a home**. **⋯**: **Edit dashboard**, **Wall display**, **Export and import** (backup), **Settings**.
 - Add a tile: **Add tile** on the dashboard lists the home's devices (**Not on a dashboard** first, then **All devices**), plus **Reading** and **Custom MQTT tile**. Pick one, set **Name**, **Section**, **Size** (**Small**, **Wide**, **Full**), tap **Add**. The Devices tab has **Add to a dashboard** per device.
-- Edit mode: the pencil (**Edit dashboard**); it does nothing while the dashboard's **Edit lock** is on. It shows **Add tile**, **Add section**, **Dashboard** (its form) and **Done**; tiles get **Move earlier** / **Move later**; sections **Rename section** / **Delete section**.
+- Edit mode: ⋯ › **Edit dashboard** (the pencil before 3.9). With **Edit lock** on it opens the form. It shows **Add tile**, **Add section**, **Dashboard** (its form) and **Done**; tiles get **Move earlier** / **Move later**; sections **Rename section** / **Delete section**.
 - Long-press a tile for **Tile options**: **Edit tile** (rename under **Name**, change size), **Move to section**, **Device details**, **Add to home screen**, **Add to Quick Settings**, **Write to NFC tag**, **Remove from dashboard** (with **Undo**).
 
 ## The Devices tab
@@ -11,7 +12,7 @@
 - Needs attention: **Battery low** (20% or less), **Offline**, **Not responding**, **Pairing didn't finish**, **Not supported by Zigbee2MQTT**. A **Weak** link is shown but never counted.
 - **Not responding**: the device has never sent a state and ZigDash's request for one went unanswered. **Online** / **Offline** come only from Zigbee2MQTT's availability feature, for devices it tracks; ZigDash never guesses them. Availability is turned on in Zigbee2MQTT's own settings, not in ZigDash; **How to turn it on** opens Get help.
 - A device that shows wrong or does not respond: check it on Zigbee2MQTT's web page first, then **Link quality** and **Battery** under **Health** on its page. Works in Zigbee2MQTT but not in ZigDash: **Report a problem**.
-- Pairing: **Add device** turns on Zigbee2MQTT's permit join ("Pairing — press the device's button", a countdown, **Stop**); then **Add tile**. ZigDash does not remove devices from the network; that happens on Zigbee2MQTT's page.
+- Pairing: **Add device** (**+**, or the Devices tab) turns on Zigbee2MQTT's permit join. From 3.9 a full screen, a card per device: **Ready** with **Add to dashboard**, or **Pairing failed** / **Nothing joined** with **Try again**. ZigDash does not remove devices from the network; that happens on Zigbee2MQTT's page.
 - Device page: **Rename** (in Zigbee2MQTT itself), **Control**, **Readings** (tap one for **History**), **Health**, **Notify me…** (an alert).
 
 ## Scenes
@@ -35,7 +36,7 @@
 - The relay needs ZigDash Engine (installed under Automations) and a home connected to its broker; **Turn on remote control** at home. **Your hub is connected to the relay** is the good status (else **Reconnect the hub** at home). **Add a phone** shows a code to scan at home; **Save a key backup** with a passphrase moves it to a new phone. Away, the chip reads **Connected · Away via ZigDash**. A Home Assistant home works away whenever its Home Assistant address does, no relay needed.
 
 ## Wall tablet and kiosk
-- ⋮ › **Wall display**: **Keep the screen on and hide the bars**, **Fullscreen**, **When no one touches it** (**After** some minutes show **Dimmed**, **Clock**, **Black** or **Readings**), **Wake on motion**, **Alarms take over the screen**, **Night**, **Record history on this device**, and **Kiosk lock** with an optional 4-digit **PIN** and **Also pin ZigDash on Android**. Readings on the clock, wake on motion, night and alarms are Pro.
+- ⋯ › **Wall display**: **Keep the screen on and hide the bars**, **Fullscreen**, **When no one touches it** (**After** some minutes show **Dimmed**, **Clock**, **Black** or **Readings**), **Wake on motion**, **Alarms take over the screen**, **Night**, **Record history on this device**, and **Kiosk lock** with an optional 4-digit **PIN** and **Also pin ZigDash on Android**. Readings on the clock, wake on motion, night and alarms are Pro.
 
 ## Hub backup, Share this home, shortcuts
 - Settings › Homes › the home › **Hub backup** (from 3.3): Zigbee2MQTT's settings, Zigbee network and device names, taken once a day at home and with **Back up now**; the last 7 kept on this phone, encrypted. **Save a copy** writes Zigbee2MQTT's own zip; **Restore** writes a backup back and restarts Zigbee2MQTT.

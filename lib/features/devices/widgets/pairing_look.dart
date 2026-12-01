@@ -64,6 +64,17 @@ class PairingRadar extends StatefulWidget {
   State<PairingRadar> createState() => _PairingRadarState();
 }
 
+/// The radar's size, and how far its largest ring reaches past it.
+const _radar = 160.0;
+const _ringFrom = 0.55;
+const _ringTo = 1.55;
+const _ringReach = _radar * (_ringTo - 1) / 2;
+
+/// Above the radar: with the 16 dp the pairing sets above it, room for
+/// the largest ring under the app bar, uncut.
+@visibleForTesting
+const pairRadarTop = _ringReach - 16;
+
 class _PairingRadarState extends State<PairingRadar>
     with SingleTickerProviderStateMixin {
   // One ring's pulse; the rings follow each other through it.
@@ -127,7 +138,7 @@ class _PairingRadarState extends State<PairingRadar>
     );
 
     final radar = SizedBox.square(
-      dimension: 160,
+      dimension: _radar,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
@@ -141,7 +152,10 @@ class _PairingRadarState extends State<PairingRadar>
                     final t = (_pulse.value + i / rings) % 1;
                     return Opacity(
                       opacity: 0.85 * (1 - t),
-                      child: Transform.scale(scale: 0.55 + t, child: child),
+                      child: Transform.scale(
+                        scale: _ringFrom + (_ringTo - _ringFrom) * t,
+                        child: child,
+                      ),
                     );
                   },
                   child: DecoratedBox(
@@ -180,7 +194,7 @@ class _PairingRadarState extends State<PairingRadar>
       width: double.infinity,
       child: Column(
         children: [
-          const SizedBox(height: 2),
+          const SizedBox(height: pairRadarTop),
           radar,
           const SizedBox(height: 14),
           if (_open) ...[
