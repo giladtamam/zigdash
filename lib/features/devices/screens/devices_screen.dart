@@ -566,4 +566,3 @@ class _AvailabilityNote extends StatelessWidget {
     );
   }
 }
-
