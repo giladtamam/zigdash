@@ -126,7 +126,7 @@ abstract interface class GateSetupPort {
   Future<({DateTime? onAt, DateTime? offAt})> testPress(num pressSeconds);
 
   /// `zigdash/gate/<ieee>/mark`, with [pin] when the Home has one (v1
-  /// sets none, §3.4b); null when the Engine stored it.
+  /// sets none, §3.4c); null when the Engine stored it.
   Future<GateSetupError?> mark({
     required GateInput input,
     required GateSensor? sensor,
@@ -200,7 +200,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   GateInput? _input;
 
   void _go(int step) => setState(() {
-    // No PIN on the Home: no PIN step (v1 sets none, §3.4b).
+    // No PIN on the Home: no PIN step (v1 sets none, §3.4c).
     if (step == 0 && !_pinKnown) step = 1;
     // Once the relay is a gate, never the direct test press again (§3.2
     // layer 1), whatever route asks for it.
@@ -719,7 +719,7 @@ class _PinStep extends StatefulWidget {
 }
 
 /// The Home's gate PIN, set earlier: entered and checked here. v1 never
-/// chooses one (§3.4b).
+/// chooses one (§3.4c).
 class _PinStepState extends State<_PinStep> {
   final _pin = TextEditingController();
   late String? _error = widget.message;

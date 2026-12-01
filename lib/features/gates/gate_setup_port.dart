@@ -1,6 +1,6 @@
 /// The setup's link to the Home (GateSetupPort): the relay over MQTT, and
 /// the Engine, which owns gates and the gate PIN
-/// (docs/design/gate-press.md §3.1, §3.2, §3.4b). The Engine answers a
+/// (docs/design/gate-press.md §3.1, §3.2, §3.4c). The Engine answers a
 /// `/mark` on the gate's `result` topic and a `/pin` on `pin/result`,
 /// `{id, ok: true}` or `{id, why}`, never retained; a retained copy that
 /// changes after the request and shows what was asked

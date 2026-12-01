@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 /// The Home's gate PIN as the Engine publishes it at `zigdash/gate/pinhash`
-/// (docs/design/gate-press.md §3.4b): PBKDF2-HMAC-SHA256 of the PIN's
+/// (docs/design/gate-press.md §3.4c): PBKDF2-HMAC-SHA256 of the PIN's
 /// digits, the Engine's salt and iteration count, 32 bytes, base64 —
 /// Node's `crypto.pbkdf2Sync(pin, salt, iter, 32, 'sha256')`. It guards
 /// against accidents, not attacks (anyone with the broker login can try

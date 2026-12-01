@@ -191,7 +191,7 @@ void main() {
   ) async {
     final port = _FakePort();
     final results = await _open(tester, port);
-    // No PIN on the Home: no PIN step, none chosen (v1, §3.4b).
+    // No PIN on the Home: no PIN step, none chosen (v1, §3.4c).
     expect(find.text('Step 1 of 3'), findsOneWidget);
     expect(find.text('Test the relay'), findsOneWidget);
     await _tap(tester, 'Wire is off: Test');

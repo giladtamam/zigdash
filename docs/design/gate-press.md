@@ -114,10 +114,10 @@ user from the tile's settings). **The Engine owns the gates; gate mode needs
 the Engine** (a hub with external JS off gets no gate mode, only today's
 switch). A phone changes a gate only by asking the Engine, at home:
 `zigdash/gate/<ieee>/mark {id, gate | removed: true, pin?}` (`pin` only
-when the Home has one; v1 sets none, §3.4b). The app offers
+when the Home has one; v1 sets none, §3.4c). The app offers
 marking only while its active endpoint is the local one, and the Engine
 refuses a `/mark` that arrives sealed through the relay (it can't tell a
-LAN client from one on the remote address, so that is the app's rule). The Engine checks it (the PIN when one is set, §3.4b; a new gate is always stored as
+LAN client from one on the remote address, so that is the app's rule). The Engine checks it (the PIN when one is set, §3.4c; a new gate is always stored as
 `input: "step"`, and `pressSeconds` is clamped to 0.5–3 s; a change from step-by-step to OPEN input
 only if it handled the §3.2 guided-check press pair, two presses tagged
 `check: true`, on that gate in the
@@ -160,7 +160,7 @@ not held: a late delivery is worse than a lost one), then adopts the retained
 gates it saw, but distrusts them (any broker client can write a `rev`):
 each adopted gate is forced to `input: "step"` (OPEN needs the guided
 check again), keeps its sensor, and the PIN hash is never adopted (so
-deleting the file is also the PIN reset, §3.4b); it also publishes
+deleting the file is also the PIN reset, §3.4c); it also publishes
 `zigdash/gate/pinhash` = `{v: 1, none: true}` (not an empty message, which
 would just delete it), so phones drop the old PIN; with no PIN set, the
 view is left with a plain confirm and marking needs none.
@@ -452,41 +452,43 @@ added to a group later.
 No automatic opening (geofence, the car's Bluetooth, arriving home). Not in
 this plan.
 
-### 3.4b ZigGate view (installed customers)
+### 3.4b ZigGate view (installed customers): dropped
 
 **Dropped 2026-12-01 (owner): one app; gates are dashboard devices.** The
 view, its per-phone setting (`ziggate_view`, removed at app start where an
 earlier build left it), its route, the Home settings switch and the share
-chip are gone from the app. The gate PIN described below still holds for
-the Engine and gate setup; what it says about leaving the view does not.
-The original text is kept below for the record.
+chip are gone from the app. The gate PIN it used is now §3.4c. What the
+view was, for the record: a per-Home setting (by the installer or owner,
+at home) that replaced the Home's dashboard with one screen, each gate as
+a big button with the §3.4 states and its sensor, the hub's online state
+and nothing else; a variant of kiosk mode, kept per phone and handed to
+family phones with "Share this home" (`zg: 1`); leaving it asked for the
+gate PIN, or a plain confirm with none. It used the tile's press path.
 
-A per-Home "ZigGate view" (set by the installer or owner, at home) replaces
-the Home's dashboard with one screen: each gate as a big button with the
-§3.4 states and its sensor, the hub's online state, and nothing else (no
-devices, no setup, no Zigbee words). It is built as a variant of the
-existing kiosk mode (lib/features/kiosk: router lock and PIN). **v1 sets no
-gate PIN** (owner decision 2026-11-30, simpler): setup never creates one,
-marking and unmarking need none, and leaving the view is a plain confirm.
+### 3.4c Gate PIN
+
+**v1 sets no gate PIN** (owner decision 2026-11-30, simpler): setup never
+creates one, and marking and unmarking need none.
 A gate PIN set earlier (a bench hub), or later by a future option, is still
-honoured everywhere: setup asks for it, the Engine refuses a `/mark`
+honoured everywhere: setup asks for it, and the Engine refuses a `/mark`
 without it (`pin_exists`) or with a wrong one (`wrong_pin`, with the
-lockout), and leaving the view asks for it. The rest of this section
-describes that PIN. Risk accepted for v1: with no PIN, any client on the
+lockout). The rest of this section describes that PIN. Risk accepted for
+v1: with no PIN, any client on the
 home broker can unmark a gate, which lifts the away, rules and Chat guard
 for that relay (at home, broker access could already switch it). The gate PIN
 is the Home's, not the phone's: the Engine keeps its salted hash with the
 gates (file and a retained copy), so every phone of the Home, however it
 joined, asks for the same PIN, and a change reaches them all. The Engine
-checks it on every `/mark` and `/pin` while one is set; a phone checks it locally to leave the view.
+checks it on every `/mark` and `/pin` while one is set; a phone checks it
+locally before gate settings.
 **Lifecycle:** `zigdash/gate/pin {id, old?, new}` sets it, at home only
 (same rules as `/mark`); nothing in the v1 app sends it. Changing it needs
 `old`. With no hash, a first PIN is refused (`blocked`: v1 has no way to
 set one, and any client on the home broker could otherwise set one and
 lock the owner out), and `/mark` takes no PIN.
 The hash is kept in the Engine's file and published retained at
-`zigdash/gate/pinhash` (mirrored to away phones, so the view can be left
-away too). A forgotten PIN is reset on the hub: delete `zigdash-gates.json`
+`zigdash/gate/pinhash` (mirrored to away phones). A forgotten PIN is reset
+on the hub: delete `zigdash-gates.json`
 from the Engine's data folder and restart Zigbee2MQTT (a documented
 installer step); the gates come back as step-by-step with no PIN (and `pinhash` = `{none: true}` makes phones forget the old one). The Engine ignores its own `pinhash` copy
 and republishes it if someone overwrites it, as it does for gates.
@@ -495,11 +497,7 @@ it is for wall tablets and is not used for gates. A 4–6 digit PIN guards
 against accidents (a family member unmarking a gate or switching it to
 OPEN input), not attacks: anyone with the broker login could try every
 PIN against the hash. Switching a gate to OPEN input always re-runs the
-§3.2 guided check. The view is kept per
-phone and goes to family phones with "Share this home" at handover. Away
-without Pro it shows the gate as at home only, with the Pro line the remote
-tab already uses (installs come with Pro, §3.9). It uses the same press
-path as the tile, so it adds no new way to press.
+§3.2 guided check.
 
 ### 3.5 The other ways to press
 

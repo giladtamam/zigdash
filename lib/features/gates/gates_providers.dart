@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/connection_repo.dart';
@@ -87,57 +86,6 @@ HomeGatesView homeGatesNow(
         ),
         const {},
       );
-}
-
-/// This phone's cached gates of a Home, again after each write of them,
-/// and re-read on coming back to the app: the headless shortcut engine
-/// writes them from its own isolate, which this one never hears.
-final homeGatesCachedProvider = StreamProvider.autoDispose
-    .family<HomeGates, String>((ref, connectionId) {
-      final prefs = ref.watch(sharedPreferencesProvider);
-      HomeGates read() =>
-          HomeGates.decode(prefs.getString(homeGatesKey(connectionId)));
-      final out = StreamController<HomeGates>();
-      out.add(read());
-      final writes = homeGatesCacheWrites
-          .where((id) => id == connectionId)
-          .listen((_) => out.add(read()));
-      AppLifecycleListener? life;
-      try {
-        life = AppLifecycleListener(
-          onResume: () async {
-            await reloadShared(prefs);
-            if (!out.isClosed) out.add(read());
-          },
-        );
-      } catch (_) {
-        // No Flutter binding (plain unit tests): no resume to listen to.
-      }
-      ref.onDispose(() {
-        unawaited(writes.cancel());
-        life?.dispose();
-        unawaited(out.close());
-      });
-      return out.stream;
-    });
-
-/// A Home's gates for a screen that only shows something when it has one
-/// (Settings, Share this home), without connecting a Home for it: this
-/// phone's cache, followed as it is written; once it has a gate, or this
-/// session already follows the Home (its dashboard opened it), the live
-/// list.
-HomeGates homeGatesIfAny(WidgetRef ref, String connectionId) {
-  final cached =
-      ref.watch(homeGatesCachedProvider(connectionId)).valueOrNull ??
-      HomeGates.decode(
-        ref
-            .watch(sharedPreferencesProvider)
-            .getString(homeGatesKey(connectionId)),
-      );
-  if (cached.gates.isEmpty && !ref.exists(homeGatesProvider(connectionId))) {
-    return cached;
-  }
-  return homeGatesNow(ref, connectionId).gates;
 }
 
 /// This phone's gates left with an unconfirmed OPEN input
