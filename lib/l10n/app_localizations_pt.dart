@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4829,7 +4828,8 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other:
           '$count ações desta cena só funcionam a partir deste celular em casa, não pelas Automações.',
-      one: '1 ação desta cena só funciona a partir deste celular em casa, não pelas Automações.',
+      one:
+          '1 ação desta cena só funciona a partir deste celular em casa, não pelas Automações.',
     );
     return '$_temp0';
   }
