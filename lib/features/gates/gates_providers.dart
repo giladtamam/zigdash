@@ -16,6 +16,7 @@ import '../../shortcuts/shortcut_store.dart' show syncShortcutGates;
 import 'gate.dart';
 import 'gate_guard.dart';
 import 'gate_live.dart';
+import 'gate_phone.dart';
 import 'gate_press_client.dart';
 import 'gate_store.dart';
 import 'gate_tile_view.dart';
@@ -111,9 +112,11 @@ final gatePressClientProvider = FutureProvider.family<GatePressClient, String>((
   connectionId,
 ) async {
   final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+  final prefs = ref.watch(sharedPreferencesProvider);
   final client = GatePressClient(
     mgr: mgr,
-    phoneId: gatePhoneId(ref.watch(sharedPreferencesProvider)),
+    phoneId: gatePhoneId(prefs),
+    phoneName: () => gatePhoneName(prefs),
   );
   ref.onDispose(client.dispose);
   return client;
@@ -232,8 +235,9 @@ GateTileLive gateTileLive(WidgetRef ref, String connectionId, GateEntry entry) {
     last: client?.shown(entry.ieee, keep: keep) ?? GatePressResult.none,
     press: client == null || gate == null
         ? null
-        : ({required bool hold}) =>
-              unawaited(client.press(gate, hold: hold, keep: keep)),
+        : ({required bool hold}) => unawaited(
+            client.press(gate, hold: hold, how: GateHow.app, keep: keep),
+          ),
   );
 }
 

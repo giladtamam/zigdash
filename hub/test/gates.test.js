@@ -2399,7 +2399,7 @@ test('contract: topics and fields as the app sends and reads them', async (t) =>
   z.mqttIn(CONTRACT.topics.ping, JSON.stringify({ id: 'k1', from: 'phone-a' }));
   assert.deepEqual(CONTRACT.fields.ping.slice().sort(), ['from', 'id']);
   assert.deepEqual(Object.keys(z.answer(CONTRACT.topics.pong)).sort(), CONTRACT.fields.pong.slice().sort());
-  const sent = { id: 't1', at: Date.now(), expect: 'any', from: 'phone-a' };
+  const sent = { id: 't1', at: Date.now(), expect: 'any', from: 'phone-a', n: 'Dana', h: 'app' };
   assert.deepEqual(Object.keys(sent).sort(), CONTRACT.fields.press.slice().sort());
   assert.ok(CONTRACT.expect.includes(sent.expect) && CONTRACT.expect.includes('closed'));
   z.mqttIn(of(CONTRACT.topics.press), JSON.stringify(sent));
@@ -2488,7 +2488,7 @@ test('contract: the history topics and fields as the app reads and sends them', 
   assert.ok(CONTRACT.phones_why.includes(refused.why));
   assert.deepEqual(Object.keys(notice).sort(), f.notice.slice().sort());
   assert.ok(CONTRACT.notice_kinds.includes(notice.kind));
-  assert.deepEqual(f.press_optional.slice().sort(), ['h', 'n']);
+  assert.ok(f.press.includes('n') && f.press.includes('h'));
   assert.equal(state(z).gates, CONTRACT.capability.gates);
 });
 

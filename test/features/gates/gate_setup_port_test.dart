@@ -114,6 +114,7 @@ final _devices = jsonEncode([
     engineSource: () async => 'engine source',
     knownGate: () async => knownGate,
     phoneId: 'phone-a',
+    phoneName: 'Dana',
     answerWait: const Duration(milliseconds: 400),
     listWait: const Duration(milliseconds: 300),
     quiet: const Duration(milliseconds: 30),
@@ -618,6 +619,8 @@ void main() {
       expect(body['expect'], 'any');
       expect(body['check'], true);
       expect(body['from'], 'phone-a');
+      // Named in the gate history as any press from the app.
+      expect((body['n'], body['h']), ('Dana', 'app'));
       // In the hub's clock, after a ping from this phone.
       expect(s.hub.pings.single['from'], 'phone-a');
       final hubNow = DateTime.now().millisecondsSinceEpoch - 600000;

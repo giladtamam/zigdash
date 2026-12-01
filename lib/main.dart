@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // Keeps the headless shortcut entrypoint in the build (2.1 §1).
 // ignore: unused_import
 import 'shortcuts/shortcut_engine.dart';
@@ -19,6 +21,7 @@ import 'core/analytics/analytics.dart' show readTestDevice, testDeviceProvider;
 import 'mqtt/dropped_connection.dart';
 import 'mqtt/net_switch.dart';
 import 'core/theme/font_licenses.dart';
+import 'features/gates/gate_phone.dart' show rememberGatePhoneModel;
 import 'features/gates/gate_store.dart' show forgetZigGateView;
 import 'features/settings/providers/settings_controller.dart';
 
@@ -41,6 +44,8 @@ Future<void> main([List<String> args = const []]) async {
   registerFontLicenses();
   final prefs = await SharedPreferences.getInstance();
   await forgetZigGateView(prefs);
+  // Gate presses carry the phone's model as its name until one is typed.
+  unawaited(rememberGatePhoneModel(prefs));
   await AlertPush.init(prefs, background: false);
   final testDevice = await readTestDevice();
   runApp(

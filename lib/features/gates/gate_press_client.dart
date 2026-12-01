@@ -1,7 +1,9 @@
 /// A Home's gate presses through its Engine (docs/design/gate-press.md
 /// §3.3, §3.4): the phone sends `zigdash/gate/<ieee>/press` `{id, at, expect,
-/// from}` in hub time, at home or sealed through the relay, and the Engine
-/// answers `{id, ok | why, hub}` on the gate's result topic, never retained.
+/// from, n, h}` in hub time (`n` this phone's name and `h` how it came, for
+/// the gate history: ziggate-history.md §2.1), at home or sealed through
+/// the relay, and the Engine answers `{id, ok | why, hub}` on the gate's
+/// result topic, never retained.
 /// One client per Home, shared by every gate tile of the Home: one press
 /// per gate at a time, and no automatic retry.
 library;
@@ -12,6 +14,7 @@ import 'dart:math';
 
 import '../../mqtt/mqtt_manager.dart';
 import 'gate.dart';
+import 'gate_phone.dart';
 import 'gate_tile_view.dart';
 
 /// What the tile shows for the Engine's answer [answer] to a press (a hold
@@ -59,6 +62,7 @@ class GatePressClient {
   GatePressClient({
     required MqttManager mgr,
     required this.phoneId,
+    this.phoneName,
     Duration Function()? elapsed,
     Random? random,
     this.clockWait = const Duration(seconds: 2),
@@ -81,6 +85,10 @@ class GatePressClient {
 
   /// This phone's gate id (gatePhoneId): the presses' `from`.
   final String phoneId;
+
+  /// This phone's name (gatePhoneName), read at each press so a rename in
+  /// Settings applies at once: the presses' `n`, none while null.
+  final String? Function()? phoneName;
   final Random _random;
   late final Duration Function() _elapsed;
 
@@ -144,11 +152,13 @@ class GatePressClient {
   /// Presses [gate]: a hold ([hold]) may stop or close it, a tap asks the
   /// hub to press only a closed gate. Null when a press on this gate is
   /// already on its way (the tap is ignored). [keep] goes with the result.
+  /// [how] is the surface, the press's `h` (none when null).
   /// The press is sent within [deadline] of this call ([tapLimit] when
   /// null), or not at all: [GatePressResult.late] (gate-press.md §3.3).
   Future<GatePressResult?> press(
     Gate gate, {
     required bool hold,
+    required GateHow? how,
     Object? keep,
     Duration? deadline,
   }) async {
@@ -220,6 +230,7 @@ class GatePressClient {
           if (!answer.isCompleted) answer.complete(null);
         }
       });
+      final name = phoneName?.call();
       _mgr.publish(
         GateTopics.press(ieee),
         jsonEncode({
@@ -227,6 +238,8 @@ class GatePressClient {
           'at': at,
           'expect': hold ? 'any' : 'closed',
           'from': phoneId,
+          if (name != null && name.isNotEmpty) 'n': name,
+          'h': ?how?.name,
         }),
         '',
       );

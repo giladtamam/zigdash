@@ -25,6 +25,7 @@ import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
 import 'package:zigdash/features/gates/gate_page.dart';
 import 'package:zigdash/features/gates/gate_page_rows.dart';
+import 'package:zigdash/features/gates/gate_phone.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
@@ -395,6 +396,7 @@ void main() {
 
     testWidgets("one press client: the tile's press while the page's is on "
         'its way is dropped; both then say Pressed', (tester) async {
+      await prefs.setString(gatePhoneNameKey, 'Dana');
       await show(tester, _gates(sensor: true), withTile: true);
       await engineLive(tester);
       hub.send(_doorTopic, {'contact': true}, at: now);
@@ -415,6 +417,9 @@ void main() {
       tilePress!();
       await settle(tester);
       expect(presses(), hasLength(1));
+      // The app's press: this phone's name and how (ziggate-history.md
+      // §2.1); no model read in tests, so the name typed in Settings.
+      expect((presses().single['n'], presses().single['h']), ('Dana', 'app'));
       hub.send(GateTopics.result(_ieee), {
         'id': presses().single['id'],
         'ok': true,
