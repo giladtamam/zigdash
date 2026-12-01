@@ -341,6 +341,17 @@ void main() {
           )
           .first;
       expect(leftOpen.style?.color, roles.onAttention);
+      // Opened shows an open door, not the closed front door.
+      expect(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (w) =>
+                w is GateHistoryRowTile && w.row.kind == GateRowKind.opened,
+          ),
+          matching: find.byIcon(Icons.meeting_room),
+        ),
+        findsOneWidget,
+      );
       expect(
         leftOpen.style?.color,
         dark ? SignalPalette.onAttentionDark : SignalPalette.onAttentionLight,

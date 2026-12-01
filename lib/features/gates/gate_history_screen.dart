@@ -237,8 +237,9 @@ class GateHistoryRowTile extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final detail = gateRowDetail(row, l10n);
     final (icon, fill, onFill, outline) = switch (row.kind) {
+      // An open door (the board's door_open, not in the font subset).
       GateRowKind.opened => (
-        Icons.door_front_door,
+        Icons.meeting_room,
         roles.active,
         roles.onActive,
         false,
