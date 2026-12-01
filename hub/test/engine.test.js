@@ -447,7 +447,7 @@ test('the Engine subscribes to everything the app sends it, the relay login incl
   const z = fakeZ2m();
   await z.engine.start();
   // 3.7.0: Chat, dormant, listens only for a client's config (hub/test/chat.test.js).
-  // 3.9.0: ZigGate's copies and requests (hub/test/gates.test.js).
+  // 3.10.0: ZigGate's copies and requests (hub/test/gates.test.js).
   assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
   await z.engine.stop();
 });
@@ -538,7 +538,7 @@ test('remote: turning off deletes the sealed copies on the relay, older ones inc
   z.mqttIn('zigdash/remote/set', JSON.stringify({ off: true }));
   const cleared = () => relay.published.filter((p) => p.payload === '' && p.opts.retain).map((p) => p.topic);
   const state = `homes/h1/s/${H.opaqueId(remoteKey, 'zigdash/automations/state')}`;
-  const pinhash = `homes/h1/s/${H.opaqueId(remoteKey, 'zigdash/gate/pinhash')}`; // ZigGate's copies go up too (3.9.0)
+  const pinhash = `homes/h1/s/${H.opaqueId(remoteKey, 'zigdash/gate/pinhash')}`; // ZigGate's copies go up too (3.10.0)
   assert.deepEqual(cleared().sort(), ['homes/h1/hub', lamp, state, pinhash].sort());
   assert.ok(relay.subscribed.some((s) => s.topic === 'homes/h1/s/#'));
   assert.ok(!relay.ended, 'stays a moment to hear older copies');

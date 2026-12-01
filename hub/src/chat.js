@@ -38,7 +38,7 @@
 //
 // Control: only devices on the client's control list change, never a lock, a
 // valve or a siren (found from Zigbee2MQTT's exposes, whatever the name), never
-// a gate (gates.js, 3.9.0: also no group with one, nothing during its no-file
+// a gate (gates.js, 3.10.0: also no group with one, nothing during its no-file
 // settle), and only everyday properties (state, brightness, colour, position,
 // setpoints).
 
