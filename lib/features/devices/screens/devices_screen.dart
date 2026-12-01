@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/analytics/analytics_events.dart' show HelpFrom;
 import '../../../core/l10n/l10n_ext.dart';
+import '../../../core/router/last_dashboard_store.dart';
 import '../../../core/router/routes.dart';
 import '../../../data/repositories/connection_repo.dart' show connectionRepoProvider;
 import '../../discovery/models/z2m_device.dart';
@@ -26,7 +27,6 @@ import '../device_registry.dart';
 import '../device_state.dart';
 import '../devices_providers.dart';
 import '../z2m_bridge.dart';
-import 'pairing_sheet.dart';
 
 /// Which devices the list shows.
 enum DeviceFilter { all, attention, unassigned }
@@ -69,8 +69,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     ref.invalidate(deviceHealthProvider(args));
   }
 
-  void _openPairing() =>
-      showPairingSheet(context, connectionId: widget.connectionId, base: _base);
+  /// Add device; its Add to dashboard adds to the dashboard used last.
+  void _openPairing() => context.push(Routes.homePair(widget.connectionId,
+      dashboardId: ref
+          .read(lastDashboardStoreProvider)
+          .lastDashboardOf(widget.connectionId)));
 
   void _open(Z2mDevice d) {
     final ieee = d.ieeeAddress;

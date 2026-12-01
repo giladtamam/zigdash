@@ -26,7 +26,6 @@ import '../../../mqtt/mqtt_status.dart';
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../devices/device_registry.dart';
 import '../../devices/devices_providers.dart';
-import '../../devices/screens/pairing_sheet.dart';
 import '../../home/home_shell.dart';
 import '../edit_mode.dart';
 import '../../onboarding/demo_banner.dart';
@@ -262,6 +261,7 @@ class _DashboardsTabbed extends ConsumerWidget {
                                 RemoteDoor(connectionId: connectionId),
                                 _AddMenu(
                                   connectionId: connectionId,
+                                  current: current,
                                   demo: demo,
                                 ),
                                 _MoreMenu(
@@ -676,9 +676,16 @@ Future<void> openCustomTilePicker(
 /// home. Add tile stays the dashboard's own button: it adds to the
 /// dashboard on screen.
 class _AddMenu extends ConsumerWidget {
-  const _AddMenu({required this.connectionId, required this.demo});
+  const _AddMenu({
+    required this.connectionId,
+    required this.current,
+    required this.demo,
+  });
 
   final String connectionId;
+
+  /// The dashboard on screen: where Add device's Add to dashboard adds.
+  final Dashboard Function() current;
 
   /// The demo home (demo_home.dart): nothing to share.
   final bool demo;
@@ -687,12 +694,7 @@ class _AddMenu extends ConsumerWidget {
     ref.read(analyticsProvider).track(AddMenuEvent(item));
     switch (item) {
       case AddMenuItem.device:
-        // A3 swaps this for the full-screen pairing.
-        showPairingSheet(
-          context,
-          connectionId: connectionId,
-          base: ref.read(homeBaseTopicProvider(connectionId)) ?? 'zigbee2mqtt',
-        );
+        context.push(Routes.homePair(connectionId, dashboardId: current().id));
       case AddMenuItem.scene:
         // Above the Dashboards tab: Back comes here.
         context.push('/connections/$connectionId/scenes/new');
