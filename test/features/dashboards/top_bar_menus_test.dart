@@ -594,6 +594,21 @@ void main() {
     expect(find.byType(AutomationEditorScreen), findsNothing);
   });
 
+  testWidgets('a list that fails with nothing to count: the flag is dropped, '
+      'no editor past the free limit', (tester) async {
+    final h = await _pump(
+      tester,
+      rulesStream: () => Stream<List<Automation>>.error(StateError('broker')),
+    );
+    await _open(tester, 'add-menu');
+    await tester.tap(find.byKey(const Key('add-menu-automation')));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(h.location, Routes.homeAutomations('c1'));
+    expect(find.byType(AutomationEditorScreen), findsNothing);
+  });
+
   testWidgets('an Engine check that never ends: the flag is dropped with the '
       'check, no editor', (tester) async {
     final h = await _pump(

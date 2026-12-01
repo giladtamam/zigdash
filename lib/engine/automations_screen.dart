@@ -100,6 +100,8 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     if (widget.startNew && !old.startNew) {
       _startNewTaken = false;
       _startNewGaveUp = false;
+      _startNewWait?.cancel();
+      _startNewWait = null;
     }
   }
 
@@ -355,7 +357,9 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
       });
       return;
     }
-    if (_startNewGaveUp) canAdd = false;
+    // Gave up, or the list failed with nothing to count: no editor past
+    // the free limit.
+    if (_startNewGaveUp || (rules.hasError && !rules.hasValue)) canAdd = false;
     _startNewWait?.cancel();
     _startNewTaken = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
