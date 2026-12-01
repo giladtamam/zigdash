@@ -114,8 +114,10 @@ abstract interface class GateSetupPort {
   /// whose answer was lost still counts).
   bool get isGate;
 
-  /// What blocks setup now; empty when nothing does.
-  Future<Set<GateSetupBlocker>> blockers();
+  /// What blocks setup now; empty when nothing does. [hubOnly] (the gear's
+  /// Turn on / Set up): only the Engine, the PIN format and being at home
+  /// matter, so a missing device or group list doesn't make it fail.
+  Future<Set<GateSetupBlocker>> blockers({bool hubOnly = false});
 
   /// Installs, updates or restarts the Engine for [GateSetupBlocker.engineOff]
   /// and [GateSetupBlocker.engineOutdated]; once the hub took it, returns
@@ -659,7 +661,7 @@ class _BlockersStepState extends State<_BlockersStep> {
     });
     Set<GateSetupBlocker>? found;
     try {
-      found = await widget.port.blockers();
+      found = await widget.port.blockers(hubOnly: widget.hubOnly);
       if (widget.hubOnly) found = found.intersection(_hubBlockers);
     } catch (_) {}
     if (!mounted) return;

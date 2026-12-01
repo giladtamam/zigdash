@@ -124,9 +124,7 @@ final _devices = jsonEncode([
     clockWait: const Duration(milliseconds: 300),
   );
   // The Engine answers the hub-time ping, its clock 10 min behind ours.
-  hub.answerPings(
-    () => DateTime.now().millisecondsSinceEpoch - 600000,
-  );
+  hub.answerPings(() => DateTime.now().millisecondsSinceEpoch - 600000);
   addTearDown(hub.dispose);
   return (hub: hub, port: port);
 }
@@ -275,6 +273,22 @@ void main() {
         _setup(lists: false).port.blockers(),
         throwsA(isA<StateError>()),
       );
+    });
+
+    test("the gear's Turn on (hub only): no device list is no failure; the "
+        'Engine is still answered and its install can be sent', () async {
+      final s = _setup(
+        lists: false,
+        engine: _engine(phase: HubEnginePhase.stoppedSelf),
+      );
+      expect(await s.port.blockers(hubOnly: true), {
+        GateSetupBlocker.engineOff,
+      });
+      expect(s.port.engineInstallable, isTrue);
+      final outdated = _setup(lists: false, engine: _engine(gates: 0));
+      expect(await outdated.port.blockers(hubOnly: true), {
+        GateSetupBlocker.engineOutdated,
+      });
     });
   });
 

@@ -365,8 +365,7 @@ class MqttGateSetupPort implements GateSetupPort {
       if (!_mgr.isConnected) return false;
       // In the hub's clock, as every press (§3.3): no answer to the ping,
       // no press; never the phone's clock.
-      if (await _mgr.hubClock.hubTime(from: phoneId, wait: clockWait) ==
-          null) {
+      if (await _mgr.hubClock.hubTime(from: phoneId, wait: clockWait) == null) {
         return false;
       }
       final at = _mgr.hubClock.hubNow();
@@ -538,9 +537,11 @@ class MqttGateSetupPort implements GateSetupPort {
   // What blocks setup -------------------------------------------------------
 
   /// Throws when the Engine, the device or group list can't be read: the
-  /// screen then says the hub didn't answer, and nothing is cleared.
+  /// screen then says the hub didn't answer, and nothing is cleared. With
+  /// [hubOnly] a missing list is no failure: the Engine's question can
+  /// still be answered and its install sent.
   @override
-  Future<Set<GateSetupBlocker>> blockers() async {
+  Future<Set<GateSetupBlocker>> blockers({bool hubOnly = false}) async {
     final out = <GateSetupBlocker>{};
     if (!_atHome) out.add(GateSetupBlocker.notHome);
     // The Home's PIN hash as the broker keeps it, before setup goes on: a
@@ -592,7 +593,9 @@ class MqttGateSetupPort implements GateSetupPort {
           if (parseAutomationConfig(p) case final c?) c,
       ],
     );
-    if (uses == null) throw StateError('the device or group list is missing');
+    if (uses == null && !hubOnly) {
+      throw StateError('the device or group list is missing');
+    }
     _engineInstallable =
         _atHome &&
         switch (view.phase) {
@@ -603,9 +606,9 @@ class MqttGateSetupPort implements GateSetupPort {
           HubEnginePhase.notInstalled => rules.isEmpty,
           _ => false,
         };
-    if (uses.usedByRule) out.add(GateSetupBlocker.usedByRule);
-    if (uses.inGroup) out.add(GateSetupBlocker.inGroup);
-    _listSensors(devices!);
+    if (uses != null && uses.usedByRule) out.add(GateSetupBlocker.usedByRule);
+    if (uses != null && uses.inGroup) out.add(GateSetupBlocker.inGroup);
+    if (devices != null) _listSensors(devices);
     return out;
   }
 

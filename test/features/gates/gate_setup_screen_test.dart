@@ -38,7 +38,13 @@ class _FakePort implements GateSetupPort {
   bool get isGate => storedAsGate;
 
   @override
-  Future<Set<GateSetupBlocker>> blockers() async => blocked;
+  Future<Set<GateSetupBlocker>> blockers({bool hubOnly = false}) async {
+    blockerCalls.add(hubOnly);
+    return blocked;
+  }
+
+  /// Each blockers() call's hubOnly.
+  final blockerCalls = <bool>[];
 
   /// What installEngine answers, and the blockers left after it.
   GateEngineInstall install = GateEngineInstall.installed;
@@ -937,6 +943,8 @@ void main() {
           );
           expect(p.installs, 1, reason: '$b');
           expect(results, [GateSetupResult.leftAsGate], reason: '$b');
+          // Asked as hub only: a missing device list doesn't fail it.
+          expect(p.blockerCalls, everyElement(isTrue));
           expect(find.text('Press twice'), findsNothing);
           expect(p.marks, isEmpty);
           expect(p.pressCount, 0);
