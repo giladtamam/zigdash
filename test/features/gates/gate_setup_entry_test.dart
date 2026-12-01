@@ -276,6 +276,49 @@ void main() {
       }
     });
 
+    test('an older step-by-step copy (the cache, or the copy before the '
+        'OPEN mark) keeps it', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await setGateOpenUnconfirmed(prefs, 'c1', ieee, 3);
+      for (final rev in [2, 3]) {
+        expect(
+          await releaseGateHolds(
+            prefs,
+            'c1',
+            home(
+              jsonEncode({'v': 1, 'rev': rev, 'name': 'G', 'input': 'step'}),
+            ),
+          ),
+          isFalse,
+        );
+      }
+      expect(gatesOpenUnconfirmed(prefs, 'c1'), {ieee: 3});
+      // The OPEN copy it was kept at arrives: held.
+      expect(
+        gateOpenUnconfirmed(gatesOpenUnconfirmed(prefs, 'c1'), copy(3)),
+        isTrue,
+      );
+    });
+
+    test('a hold kept before any copy was heard ends only by setup saved '
+        'here', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await setGateOpenUnconfirmed(prefs, 'c1', ieee, gateRevUnknown);
+      for (final payload in [
+        jsonEncode({'v': 1, 'rev': 1, 'name': 'G', 'input': 'step'}),
+        jsonEncode({'v': 1, 'rev': 9, 'name': 'G', 'input': 'step'}),
+        jsonEncode({'v': 1, 'rev': 9, 'removed': true}),
+      ]) {
+        expect(await releaseGateHolds(prefs, 'c1', home(payload)), isFalse);
+      }
+      expect(
+        gateOpenUnconfirmed(gatesOpenUnconfirmed(prefs, 'c1'), copy(2)),
+        isTrue,
+      );
+    });
+
     test('a gate not in the list, or in a newer format, keeps it', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
