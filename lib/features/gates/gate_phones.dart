@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../alerts/alert_push.dart';
+import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../settings/providers/settings_controller.dart';
@@ -111,3 +112,19 @@ final gatePhoneNameSyncProvider = Provider.autoDispose.family<void, String>((
   if (mgr == null) return;
   unawaited(gatePhonesSet(mgr, prefs, {'n': name}));
 });
+
+/// After a rename in Settings: each Home in [managers] that this phone
+/// reaches at home now gets the new name in its phones map, without
+/// waiting (one it doesn't reach gets it from its gate page later,
+/// [gatePhoneNameSyncProvider]).
+void sendGatePhoneName(
+  SharedPreferences prefs,
+  Iterable<MqttManager> managers,
+) {
+  final name = gatePhoneName(prefs);
+  if (name == null) return;
+  for (final mgr in managers) {
+    if (!mgr.isConnected || mgr.activeEndpoint == MqttEndpoint.relay) continue;
+    unawaited(gatePhonesSet(mgr, prefs, {'n': name}));
+  }
+}
