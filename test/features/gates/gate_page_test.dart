@@ -923,6 +923,33 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('once the phones map agrees, the map draws the switch again: '
+        'a later change there shows', (tester) async {
+      await prefs.setString('alerts.phone.id', 'p1');
+      await showWith(tester, alerts: alertsWith(['p1']));
+      await engineKeepsLog(tester);
+      final me = gatePhoneId(prefs);
+      hub.onPublish = (topic, body) {
+        if (topic != GateTopics.phonesSet) return;
+        hub.send(GateTopics.phonesResult, {'id': body['id'], 'ok': true});
+        hub.send(GateTopics.phones, {
+          me: {'n': 'Dana', 'alerts': 'p1', 'notify': true},
+        }, retain: true);
+      };
+      bool value() =>
+          tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+      await tester.tap(find.byType(SwitchListTile));
+      await settle(tester);
+      expect(value(), isTrue);
+      // Turned off elsewhere (the entry aged out of a full map).
+      hub.send(GateTopics.phones, {
+        me: {'n': 'Dana', 'alerts': 'p1', 'notify': false},
+      }, retain: true);
+      await settle(tester);
+      expect(value(), isFalse);
+      await _done(tester);
+    });
+
     testWidgets("the phones map's notify draws the switch on", (tester) async {
       await prefs.setString('alerts.phone.id', 'p1');
       await showWith(tester, alerts: alertsWith(['p1']));

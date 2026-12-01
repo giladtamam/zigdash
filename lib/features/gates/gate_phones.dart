@@ -18,6 +18,7 @@ import '../../mqtt/mqtt_manager.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../settings/providers/settings_controller.dart';
 import 'gate.dart';
+import 'gate_history.dart' show GatePhone;
 import 'gate_phone.dart';
 import 'gate_store.dart' show gatePhoneId;
 import 'gates_providers.dart';
@@ -61,12 +62,32 @@ Future<String?> gatePhonesSet(
   }
 }
 
+/// Whether this phone's phones map entry [mine] has gate notices on for
+/// the Alerts id [alertsId].
+bool gateNoticesOn(GatePhone? mine, String? alertsId) =>
+    mine != null &&
+    mine.notify &&
+    mine.alerts != null &&
+    mine.alerts == alertsId;
+
 /// The Gate notifications switch's own word while its write is on its way
-/// or taken (null: the phones map's): turned on or off here. A refusal or
-/// no answer puts it back, quietly.
+/// (null: the phones map's): turned on or off here. It gives way to the
+/// map as soon as the map agrees, so a later change there shows; a
+/// refusal or no answer puts it back, quietly.
 class GateNoticeWanted extends AutoDisposeFamilyNotifier<bool?, String> {
   @override
-  bool? build(String connectionId) => null;
+  bool? build(String connectionId) {
+    ref.listen(gatePhonesProvider(connectionId), (_, next) {
+      final wanted = state;
+      if (wanted == null) return;
+      final prefs = ref.read(sharedPreferencesProvider);
+      final mine = next.valueOrNull?[gatePhoneId(prefs)];
+      if (gateNoticesOn(mine, AlertPush.knownPhoneId(prefs)) == wanted) {
+        state = null;
+      }
+    });
+    return null;
+  }
 
   /// Turns gate notices for this phone [on], with its name and its Alerts
   /// id for the Home. At home only (the switch is disabled away).

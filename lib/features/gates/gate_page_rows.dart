@@ -56,12 +56,7 @@ GateNoticeRow gateNoticeRowFor({
   }
   if (inAlerts == null) return GateNoticeRow.hidden;
   if (!inAlerts) return GateNoticeRow.setUp;
-  final on =
-      wanted ??
-      (mine != null &&
-          mine.notify &&
-          mine.alerts != null &&
-          mine.alerts == alertsId);
+  final on = wanted ?? gateNoticesOn(mine, alertsId);
   return on ? GateNoticeRow.on : GateNoticeRow.off;
 }
 
