@@ -398,7 +398,6 @@
 
   "devicesTitle": "Dispositivos",
   "devicesAddButton": "Añadir dispositivo",
-  "devicesPairingTitle": "Emparejando: pulsa el botón del dispositivo",
   "devicesPairingHint": "Buscando nuevos dispositivos… {seconds}s",
   "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Detener",
@@ -412,7 +411,6 @@
   "devicesOffline": "Desconectado",
   "devicesPaired": "Listo: {name}",
   "@devicesPaired": { "placeholders": { "name": {} } },
-  "devicesPairedHint": "Añadido a tu red. Para ponerlo en un tablero, usa «Añadir desde un dispositivo» en ese tablero.",
   "scenesTitle": "Escenas",
   "scenesNone": "Aún no hay escenas. Configura tus dispositivos como quieras y luego captúralos como escena.",
   "scenesNewButton": "Nueva escena",

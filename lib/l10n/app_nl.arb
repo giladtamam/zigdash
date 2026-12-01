@@ -398,7 +398,6 @@
 
   "devicesTitle": "Apparaten",
   "devicesAddButton": "Apparaat toevoegen",
-  "devicesPairingTitle": "Koppelen — druk op de knop van het apparaat",
   "devicesPairingHint": "Zoeken naar nieuwe apparaten… {seconds}s",
   "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Stoppen",
@@ -412,7 +411,6 @@
   "devicesOffline": "Offline",
   "devicesPaired": "Klaar: {name}",
   "@devicesPaired": { "placeholders": { "name": {} } },
-  "devicesPairedHint": "Toegevoegd aan je netwerk. Om het op een dashboard te zetten, gebruik je op dat dashboard „Toevoegen vanaf een apparaat”.",
   "scenesTitle": "Scènes",
   "scenesNone": "Nog geen scènes. Zet je apparaten naar wens en leg ze daarna vast als scène.",
   "scenesNewButton": "Nieuwe scène",

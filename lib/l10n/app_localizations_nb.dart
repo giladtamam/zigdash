@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1103,9 +1102,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String get devicesAddButton => 'Legg til enhet';
 
   @override
-  String get devicesPairingTitle => 'Parer – trykk på enhetens knapp';
-
-  @override
   String devicesPairingHint(int seconds) {
     return 'Søker etter nye enheter… ${seconds}s';
   }
@@ -1143,10 +1139,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Klar: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Lagt til i nettverket ditt. For å sette den på et dashbord, bruk „Legg til fra en enhet” på det dashbordet.';
 
   @override
   String get scenesTitle => 'Scener';

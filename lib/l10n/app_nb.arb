@@ -398,7 +398,6 @@
 
   "devicesTitle": "Enheter",
   "devicesAddButton": "Legg til enhet",
-  "devicesPairingTitle": "Parer – trykk på enhetens knapp",
   "devicesPairingHint": "Søker etter nye enheter… {seconds}s",
   "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Stopp",
@@ -412,7 +411,6 @@
   "devicesOffline": "Offline",
   "devicesPaired": "Klar: {name}",
   "@devicesPaired": { "placeholders": { "name": {} } },
-  "devicesPairedHint": "Lagt til i nettverket ditt. For å sette den på et dashbord, bruk „Legg til fra en enhet” på det dashbordet.",
   "scenesTitle": "Scener",
   "scenesNone": "Ingen scener ennå. Still inn enhetene dine slik du vil, og lagre dem deretter som en scene.",
   "scenesNewButton": "Ny scene",

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1093,9 +1092,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get devicesAddButton => 'הוספת התקן';
 
   @override
-  String get devicesPairingTitle => 'צימוד — לחץ על כפתור ההתקן';
-
-  @override
   String devicesPairingHint(int seconds) {
     return 'מחפש התקנים חדשים… $secondsש׳';
   }
@@ -1133,10 +1129,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'מוכן: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'נוסף לרשת. כדי להוסיף ללוח, השתמש ב\'הוספה מהתקן\' בלוח.';
 
   @override
   String get scenesTitle => 'סצנות';

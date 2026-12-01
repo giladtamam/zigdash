@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1104,9 +1103,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get devicesAddButton => 'Přidat zařízení';
 
   @override
-  String get devicesPairingTitle => 'Párování — stiskni tlačítko na zařízení';
-
-  @override
   String devicesPairingHint(int seconds) {
     return 'Hledám nová zařízení… $seconds s';
   }
@@ -1144,10 +1140,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Připraveno: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Přidáno do tvé sítě. Pokud ho chceš dát na nástěnku, použij na té nástěnce „Přidat ze zařízení“.';
 
   @override
   String get scenesTitle => 'Scény';

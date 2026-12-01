@@ -392,7 +392,6 @@
 
   "devicesTitle": "Устройства",
   "devicesAddButton": "Добавить устройство",
-  "devicesPairingTitle": "Сопряжение — нажмите кнопку на устройстве",
   "devicesPairingHint": "Поиск новых устройств… {seconds} с",
   "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Стоп",
@@ -406,7 +405,6 @@
   "devicesOffline": "Офлайн",
   "devicesPaired": "Готово: {name}",
   "@devicesPaired": { "placeholders": { "name": {} } },
-  "devicesPairedHint": "Устройство добавлено в сеть. Чтобы разместить его на дашборде, используйте «Добавить из устройства» на этом дашборде.",
   "scenesTitle": "Сцены",
   "scenesNone": "Сцен пока нет. Настройте устройства как нужно и сохраните их состояние как сцену.",
   "scenesNewButton": "Новая сцена",

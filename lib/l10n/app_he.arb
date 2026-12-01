@@ -425,7 +425,6 @@
   },
   "devicesTitle": "התקנים",
   "devicesAddButton": "הוספת התקן",
-  "devicesPairingTitle": "צימוד — לחץ על כפתור ההתקן",
   "devicesPairingHint": "מחפש התקנים חדשים… {seconds}ש׳",
   "@devicesPairingHint": {
     "placeholders": {
@@ -449,7 +448,6 @@
       "name": {}
     }
   },
-  "devicesPairedHint": "נוסף לרשת. כדי להוסיף ללוח, השתמש ב'הוספה מהתקן' בלוח.",
   "scenesTitle": "סצנות",
   "scenesNone": "אין עדיין סצנות. הגדירו את ההתקנים כרצונכם ולאחר מכן שמרו אותם כסצנה.",
   "scenesNewButton": "סצנה חדשה",

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1112,10 +1111,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get devicesAddButton => 'Ajouter un appareil';
 
   @override
-  String get devicesPairingTitle =>
-      'Appairage — appuyez sur le bouton de l\'appareil';
-
-  @override
   String devicesPairingHint(int seconds) {
     return 'Recherche de nouveaux appareils… $seconds s';
   }
@@ -1153,10 +1148,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Prêt : $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Ajouté à votre réseau. Pour le placer sur un tableau de bord, utilisez « Ajouter depuis un appareil » sur ce tableau de bord.';
 
   @override
   String get scenesTitle => 'Scènes';

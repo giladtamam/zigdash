@@ -2112,12 +2112,6 @@ abstract class AppLocalizations {
   /// **'Add device'**
   String get devicesAddButton;
 
-  /// No description provided for @devicesPairingTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing — press the device\'s button'**
-  String get devicesPairingTitle;
-
   /// No description provided for @devicesPairingHint.
   ///
   /// In en, this message translates to:
@@ -2183,12 +2177,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ready: {name}'**
   String devicesPaired(Object name);
-
-  /// No description provided for @devicesPairedHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Added to your network. To put it on a dashboard, use \'Add from a device\' on that dashboard.'**
-  String get devicesPairedHint;
 
   /// No description provided for @scenesTitle.
   ///

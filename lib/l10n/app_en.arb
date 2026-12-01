@@ -393,7 +393,6 @@
 
   "devicesTitle": "Devices",
   "devicesAddButton": "Add device",
-  "devicesPairingTitle": "Pairing — press the device's button",
   "devicesPairingHint": "Searching for new devices… {seconds}s",
   "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Stop",
@@ -407,7 +406,6 @@
   "devicesOffline": "Offline",
   "devicesPaired": "Ready: {name}",
   "@devicesPaired": { "placeholders": { "name": {} } },
-  "devicesPairedHint": "Added to your network. To put it on a dashboard, use 'Add from a device' on that dashboard.",
   "scenesTitle": "Scenes",
   "scenesNone": "No scenes yet. Set your devices the way you like, then capture them as a scene.",
   "scenesNewButton": "New scene",

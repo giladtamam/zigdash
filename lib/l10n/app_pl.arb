@@ -392,7 +392,6 @@
 
   "devicesTitle": "Urządzenia",
   "devicesAddButton": "Dodaj urządzenie",
-  "devicesPairingTitle": "Parowanie — naciśnij przycisk urządzenia",
   "devicesPairingHint": "Wyszukiwanie nowych urządzeń… {seconds} s",
   "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Zatrzymaj",
@@ -406,7 +405,6 @@
   "devicesOffline": "Offline",
   "devicesPaired": "Gotowe: {name}",
   "@devicesPaired": { "placeholders": { "name": {} } },
-  "devicesPairedHint": "Dodano do sieci. Aby umieścić je na dashboardzie, użyj „Dodaj z urządzenia…” na tym dashboardzie.",
   "scenesTitle": "Sceny",
   "scenesNone": "Brak scen. Ustaw urządzenia tak, jak lubisz, a potem zapisz je jako scenę.",
   "scenesNewButton": "Nowa scena",

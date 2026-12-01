@@ -25,19 +25,10 @@ import '../z2m_bridge.dart';
 import '../../../core/theme/signal_icons.dart';
 import '../widgets/pairing_look.dart';
 
-/// Devices tab → Add device: Zigbee2MQTT lets devices join while it is
-/// open. The Gate chip (C5g) offers a relay that joins as a gate: its card,
-/// Set up, and the gate setup opens.
-Future<void> showPairingSheet(
-  BuildContext context, {
-  required String connectionId,
-  required String base,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  builder: (_) => PairingSheet(connectionId: connectionId, base: base),
-);
-
+/// The pairing inside the Add device screen (pairing_screen.dart):
+/// Zigbee2MQTT lets devices join while it is open. The Gate chip (C5g)
+/// offers a relay that joins as a gate: its card, Set up, and the gate
+/// setup opens.
 class PairingSheet extends ConsumerStatefulWidget {
   const PairingSheet({
     super.key,

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1108,9 +1107,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get devicesAddButton => 'Добавить устройство';
 
   @override
-  String get devicesPairingTitle => 'Сопряжение — нажмите кнопку на устройстве';
-
-  @override
   String devicesPairingHint(int seconds) {
     return 'Поиск новых устройств… $seconds с';
   }
@@ -1148,10 +1144,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Готово: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Устройство добавлено в сеть. Чтобы разместить его на дашборде, используйте «Добавить из устройства» на этом дашборде.';
 
   @override
   String get scenesTitle => 'Сцены';

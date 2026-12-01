@@ -398,7 +398,6 @@
 
   "devicesTitle": "Geräte",
   "devicesAddButton": "Gerät hinzufügen",
-  "devicesPairingTitle": "Koppeln – drücke die Taste am Gerät",
   "devicesPairingHint": "Suche nach neuen Geräten… {seconds}s",
   "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Stopp",
@@ -412,7 +411,6 @@
   "devicesOffline": "Offline",
   "devicesPaired": "Bereit: {name}",
   "@devicesPaired": { "placeholders": { "name": {} } },
-  "devicesPairedHint": "Zu deinem Netzwerk hinzugefügt. Um es auf ein Dashboard zu legen, verwende auf diesem Dashboard „Von einem Gerät hinzufügen“.",
   "scenesTitle": "Szenen",
   "scenesNone": "Noch keine Szenen. Stelle deine Geräte wie gewünscht ein und speichere sie dann als Szene.",
   "scenesNewButton": "Neue Szene",

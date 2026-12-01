@@ -398,7 +398,6 @@
 
   "devicesTitle": "Enheter",
   "devicesAddButton": "Lägg till enhet",
-  "devicesPairingTitle": "Parar – tryck på enhetens knapp",
   "devicesPairingHint": "Söker efter nya enheter… {seconds}s",
   "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Stopp",
@@ -412,7 +411,6 @@
   "devicesOffline": "Offline",
   "devicesPaired": "Redo: {name}",
   "@devicesPaired": { "placeholders": { "name": {} } },
-  "devicesPairedHint": "Tillagd i ditt nätverk. För att sätta den på en dashboard, använd „Lägg till från en enhet” på den dashboarden.",
   "scenesTitle": "Scener",
   "scenesNone": "Inga scener ännu. Ställ in dina enheter som du vill och spara dem sedan som en scen.",
   "scenesNewButton": "Ny scen",
