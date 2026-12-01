@@ -393,8 +393,8 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('one press client: a press on the page and then on the tile '
-        'sends one press, and both say Pressed', (tester) async {
+    testWidgets("one press client: the tile's press while the page's is on "
+        'its way is dropped; both then say Pressed', (tester) async {
       await show(tester, _gates(sensor: true), withTile: true);
       await engineLive(tester);
       hub.send(_doorTopic, {'contact': true}, at: now);
@@ -404,7 +404,15 @@ void main() {
       await tester.tap(find.text('Open gate').last);
       await settle(tester);
       expect(find.text('Pressing…'), findsNWidgets(2));
-      await tester.tap(find.text('Pressing…').first, warnIfMissed: false);
+      // Past the disabled button: the tile's own press callback, called
+      // while the page's press waits for the hub. One client per Home, so
+      // it is dropped (a second client would send it).
+      final tilePress = tester
+          .widgetList<GateActionButton>(find.byType(GateActionButton))
+          .first
+          .onPress;
+      expect(tilePress, isNotNull);
+      tilePress!();
       await settle(tester);
       expect(presses(), hasLength(1));
       hub.send(GateTopics.result(_ieee), {
@@ -895,27 +903,50 @@ void main() {
     await _done(tester);
   });
 
+  List<Override> devicePageOverrides() {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    return [
+      appDatabaseProvider.overrideWith((ref) {
+        ref.onDispose(db.close);
+        return db;
+      }),
+      dashboardsForConnectionProvider.overrideWith(
+        (ref, _) => Stream.value(const []),
+      ),
+      deviceHealthProvider.overrideWith((ref, _) => Stream.value(const [])),
+      availabilityConfigProvider.overrideWith(
+        (ref, _) => Stream.value(AvailabilityConfig.unknown),
+      ),
+      unassignedDevicesProvider.overrideWith(
+        (ref, _) => const AsyncValue.data([]),
+      ),
+    ];
+  }
+
+  testWidgets("the gates can't be read: the device page, no endless wait", (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app([
+        ..._overrides(gates: HomeGates(), prefs: prefs),
+        homeGatesProvider.overrideWith(
+          (ref, _) => Stream<HomeGatesView>.error(StateError('no guard')),
+        ),
+        ...devicePageOverrides(),
+      ]),
+    );
+    await settle(tester);
+    expect(find.byType(DevicePage), findsOneWidget);
+    await _done(tester);
+  });
+
   testWidgets('a gate unmarked while its page is open: the device page', (
     tester,
   ) async {
-    final db = AppDatabase.test(NativeDatabase.memory());
     await tester.pumpWidget(
       _app([
         ..._overrides(gates: _gates(removed: true), prefs: prefs),
-        appDatabaseProvider.overrideWith((ref) {
-          ref.onDispose(db.close);
-          return db;
-        }),
-        dashboardsForConnectionProvider.overrideWith(
-          (ref, _) => Stream.value(const []),
-        ),
-        deviceHealthProvider.overrideWith((ref, _) => Stream.value(const [])),
-        availabilityConfigProvider.overrideWith(
-          (ref, _) => Stream.value(AvailabilityConfig.unknown),
-        ),
-        unassignedDevicesProvider.overrideWith(
-          (ref, _) => const AsyncValue.data([]),
-        ),
+        ...devicePageOverrides(),
       ]),
     );
     await settle(tester);

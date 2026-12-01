@@ -50,15 +50,15 @@ class GatePage extends ConsumerStatefulWidget {
 
 class _GatePageState extends ConsumerState<GatePage> {
   // "Sensor · 5 min ago" moves on by itself.
-  late final Timer _tick = Timer.periodic(const Duration(minutes: 1), (_) {
-    if (mounted) setState(() {});
-  });
+  late final Timer _tick;
   var _opening = false;
 
   @override
   void initState() {
     super.initState();
-    _tick;
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -108,8 +108,10 @@ class _GatePageState extends ConsumerState<GatePage> {
     );
     if (controls == null) {
       // Not in this phone's cached list: wait for the hub's before calling
-      // it a plain device (a cold start straight to this page).
-      if (!ref.watch(homeGatesProvider(widget.connectionId)).hasValue) {
+      // it a plain device (a cold start straight to this page); a list that
+      // can't be read gives the device page, not an endless wait.
+      final gates = ref.watch(homeGatesProvider(widget.connectionId));
+      if (!gates.hasValue && !gates.hasError) {
         return Scaffold(
           appBar: AppBar(),
           body: const Center(child: CircularProgressIndicator()),
