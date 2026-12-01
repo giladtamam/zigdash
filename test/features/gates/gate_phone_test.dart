@@ -25,19 +25,22 @@ void main() {
     expect(gatePhoneName(prefs), 'Pixel 8', reason: 'cleared: the model');
   });
 
-  test('the model is read once; a failed read keeps nothing', () async {
-    var reads = 0;
-    Future<String?> read() async {
-      reads++;
-      return null;
-    }
+  test('the phone\'s own name is read at every start; a failed read keeps '
+      'what was kept; a typed name always wins', () async {
+    Future<String?> fails() async => null;
 
-    await rememberGatePhoneModel(prefs, read: read);
+    await rememberGatePhoneModel(prefs, read: fails);
     expect(prefs.containsKey(gatePhoneModelKey), isFalse);
     await rememberGatePhoneModel(prefs, read: () async => 'Galaxy S24 FE');
-    await rememberGatePhoneModel(prefs, read: read);
-    expect(reads, 1, reason: 'not read again once known');
-    expect(gatePhoneName(prefs), 'Galaxy S24 FE');
+    await rememberGatePhoneModel(prefs, read: fails);
+    expect(gatePhoneName(prefs), 'Galaxy S24 FE', reason: 'kept on a failure');
+    // Renamed in Android's settings (or restored from another phone).
+    await rememberGatePhoneModel(prefs, read: () async => 'Dana\'s S24');
+    expect(gatePhoneName(prefs), "Dana's S24");
+    await setGatePhoneName(prefs, 'Dana');
+    await rememberGatePhoneModel(prefs, read: () async => 'Pixel 9');
+    expect(gatePhoneName(prefs), 'Dana', reason: 'typed: never overwritten');
+    expect(prefs.getString(gatePhoneNameKey), 'Dana');
   });
 
   test('cleaned as the hub keeps it (gates.js gateName): 24 UTF-16 units, '

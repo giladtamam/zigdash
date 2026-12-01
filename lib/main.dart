@@ -21,6 +21,7 @@ import 'core/analytics/analytics.dart' show readTestDevice, testDeviceProvider;
 import 'mqtt/dropped_connection.dart';
 import 'mqtt/net_switch.dart';
 import 'core/theme/font_licenses.dart';
+import 'core/storage/install_binding.dart';
 import 'features/gates/gate_phone.dart' show rememberGatePhoneModel;
 import 'features/gates/gate_store.dart' show forgetZigGateView;
 import 'features/settings/providers/settings_controller.dart';
@@ -44,6 +45,12 @@ Future<void> main([List<String> args = const []]) async {
   registerFontLicenses();
   final prefs = await SharedPreferences.getInstance();
   await forgetZigGateView(prefs);
+  // Before anything reads this phone's ids: a restored backup's are
+  // another phone's.
+  await bindPhoneIdsToInstall(prefs).timeout(
+    const Duration(seconds: 2),
+    onTimeout: () => false,
+  );
   // Gate presses carry the phone's own name until one is typed.
   unawaited(rememberGatePhoneModel(prefs));
   await AlertPush.init(prefs, background: false);

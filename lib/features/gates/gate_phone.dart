@@ -68,17 +68,20 @@ String gatePhoneNameClean(String name) {
 
 final _controls = RegExp('[\u0000-\u001f\u007f-\u009f\u2028\u2029]');
 
-/// Reads the phone's model once and keeps it ([gatePhoneModelKey]); a
-/// failed read keeps nothing (presses then carry no name until the next
-/// start). [read] stands in for the platform (tests).
+/// Reads the phone's own name at every app start and keeps it
+/// ([gatePhoneModelKey]), so a renamed phone, or one restored from another
+/// phone's backup, carries its own. A failed read keeps what was kept. A
+/// name typed in Settings is another key and always wins.
+/// [read] stands in for the platform (tests).
 Future<void> rememberGatePhoneModel(
   SharedPreferences prefs, {
   Future<String?> Function() read = phoneDefaultName,
 }) async {
-  if ((prefs.getString(gatePhoneModelKey) ?? '').isNotEmpty) return;
   final model = (await read())?.trim();
   if (model == null || model.isEmpty) return;
-  await prefs.setString(gatePhoneModelKey, gatePhoneNameClean(model));
+  final clean = gatePhoneNameClean(model);
+  if (clean.isEmpty || prefs.getString(gatePhoneModelKey) == clean) return;
+  await prefs.setString(gatePhoneModelKey, clean);
 }
 
 /// "Galaxy S24 FE", "iPhone 15 Pro"; null when it can't be read.
