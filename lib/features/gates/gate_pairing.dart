@@ -56,10 +56,11 @@ String nextGateName(String base, Iterable<String> taken) {
 const lateRenameWait = Duration(seconds: 2);
 
 /// Before the setup of a relay picked in the pairing sheet: a [fresh] relay
-/// (interviewed in the sheet) still named by its IEEE address gets the next
-/// free [defaultName] among [taken] (refused, once more with the next
-/// name; refused again, it keeps its name; unanswered, the name the device
-/// list shows); a known relay keeps its name. The relay then gets a tile on
+/// (interviewed in the sheet) still named by its IEEE address gets
+/// [preferredName] (the name its card showed) when that is still free,
+/// else the next free [defaultName] among [taken] (refused, once more with
+/// the next name; refused again, it keeps its name; unanswered, the name
+/// the device list shows); a known relay keeps its name. The relay then gets a tile on
 /// the Home's first dashboard, in the section called [sectionName] if there
 /// is one, unless the Home has no dashboard or the relay already has a
 /// tile.
@@ -73,6 +74,7 @@ Future<String> prepareGateRelay(
   required bool fresh,
   required String defaultName,
   required Iterable<String> taken,
+  String? preferredName,
   String? sectionName,
 }) async {
   var name = device.friendlyName;
@@ -84,7 +86,12 @@ Future<String> prepareGateRelay(
         mqttManagerProvider(connectionId).future,
       );
       for (var tries = 0; tries < 2; tries++) {
-        final to = nextGateName(defaultName, avoid);
+        final free =
+            preferredName != null &&
+            !avoid.any(
+              (t) => t.trim().toLowerCase() == preferredName.toLowerCase(),
+            );
+        final to = free ? preferredName : nextGateName(defaultName, avoid);
         final error = await renameDeviceOn(mgr, base, from: name, to: to);
         if (error == null) {
           name = to;

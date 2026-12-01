@@ -2016,7 +2016,7 @@
   "gatePairSetUp": "הגדרה",
   "gatePairSettingUp": "מגדירים…",
   "gatePairAlreadyGate": "כבר שער",
-  "gatePairNotRelay": "לא מתג לשער",
+  "gatePairNotRelay": "המתג לא מתאים לשער",
   "pairFailed": "הצימוד נכשל",
   "pairNothingJoined": "שום דבר לא הצטרף",
   "gateDefaultName": "שער",

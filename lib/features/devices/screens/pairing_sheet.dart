@@ -497,8 +497,9 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     _Paired entry,
     Z2mDevice device,
     String? endpoint,
-    List<Z2mDevice> devices,
-  ) async {
+    List<Z2mDevice> devices, {
+    String? shownName,
+  }) async {
     final ieee = device.ieeeAddress;
     if (_busy || ieee == null) return;
     final l10n = context.l10n;
@@ -532,6 +533,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         device: device,
         fresh: entry.fresh,
         defaultName: l10n.gateDefaultName,
+        // The name its card showed, when it is still free.
+        preferredName: shownName,
         taken: [for (final d in devices) d.friendlyName],
         sectionName: l10n.sectionSwitchesCovers,
       );
@@ -640,8 +643,13 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
           title: gateTitles[e.key] ?? _shownName(device.displayName, l10n),
           busy: _busy,
           settingUp: _settingUp == e.key,
-          onSetUp: (endpoint) =>
-              _setUp(e, device, endpoint, devices ?? const []),
+          onSetUp: (endpoint) => _setUp(
+            e,
+            device,
+            endpoint,
+            devices ?? const [],
+            shownName: gateTitles[e.key],
+          ),
         );
       }
       final String? line = switch (e.join) {
@@ -961,6 +969,8 @@ class _PairedEntryTile extends StatelessWidget {
   }
 }
 
-/// [name], or "Device" for a raw IEEE address (0x…): never shown.
-String _shownName(String name, AppLocalizations l10n) =>
-    isIeeeName(name) ? l10n.pairChipDevice : name;
+/// [name], or for a raw IEEE address (0x…, never shown) "Device 5678":
+/// its last four, so unnamed devices stay apart.
+String _shownName(String name, AppLocalizations l10n) => isIeeeName(name)
+    ? '${l10n.pairChipDevice} ${name.substring(name.length - 4)}'
+    : name;

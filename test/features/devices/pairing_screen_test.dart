@@ -423,7 +423,7 @@ void main() {
     final s = await _open(tester);
     await _send(tester, s.hub, _interview(_relay, definition: false));
     // Never the raw address.
-    expect(find.text('Ready: Device'), findsOneWidget);
+    expect(find.text('Ready: Device 5678'), findsOneWidget);
     expect(find.textContaining('0x'), findsNothing);
     expect(find.text('Add to dashboard'), findsNothing);
     expect(find.text('On a dashboard'), findsNothing);
@@ -453,12 +453,9 @@ void main() {
     final s = await _open(tester);
     await _send(tester, s.hub, _interview(_relay, status: 'failed'));
     expect(find.text('Pairing failed'), findsOneWidget);
-    // The card's title: "Device", never the address (the chip is the
-    // other "Device").
-    expect(
-      find.descendant(of: find.byType(PairCard), matching: find.text('Device')),
-      findsOneWidget,
-    );
+    // The card's title: "Device" and the address's last four, never the
+    // address.
+    expect(find.text('Device 5678'), findsOneWidget);
     expect(find.textContaining('0x'), findsNothing);
     await tester.tap(find.text('Try again'));
     await _settle(tester);
@@ -701,7 +698,7 @@ void main() {
       ],
     );
     await _send(tester, s.hub, _interview(_relay, definition: false));
-    expect(find.text('Ready: Device'), findsOneWidget);
+    expect(find.text('Ready: Device 5678'), findsOneWidget);
     expect(find.text('Add to dashboard'), findsNothing);
   });
 

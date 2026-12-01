@@ -733,6 +733,22 @@ void main() {
       await _close(tester, s);
     });
 
+    testWidgets('Set up on the second card names it as its card did (Gate '
+        '2), not by the order it was set up in', (tester) async {
+      final s = await _open(tester);
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      await _send(tester, s.hub, _interview(_relay2));
+      expect(
+        [for (final c in tester.widgetList<PairCard>(_gateCard)) c.title],
+        ['Gate', 'Gate 2'],
+      );
+      await tester.tap(find.text('Set up').last);
+      await _settle(tester);
+      expect(s.renames(), ['$_relay2>Gate 2']);
+      await _close(tester, s);
+    });
+
     testWidgets('the chosen chip is filled in the text colour', (tester) async {
       final s = await _open(tester);
       final scheme = Theme.of(

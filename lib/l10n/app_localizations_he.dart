@@ -6415,7 +6415,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gatePairAlreadyGate => 'כבר שער';
 
   @override
-  String get gatePairNotRelay => 'לא מתג לשער';
+  String get gatePairNotRelay => 'המתג לא מתאים לשער';
 
   @override
   String get pairFailed => 'הצימוד נכשל';
