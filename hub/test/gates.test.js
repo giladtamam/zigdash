@@ -2066,3 +2066,105 @@ test('contract: topics and fields as the app sends and reads them', async (t) =>
   assert.deepEqual(Object.keys(busy).sort(), CONTRACT.fields.result_why.slice().sort());
   assert.deepEqual(CONTRACT.dir, { phone: 'c', hub: 's' });
 });
+
+// ----- H1: the history part of the contract (H2 tests the app against it) -----
+
+/** The day the fixture's example log was written by the Engine (below): rows for the app's history screen. */
+async function exampleHistory(t) {
+  const z = await withGates(t, {
+    '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }),
+    '0xtwo': gateRow('0xtwo', 'Two gang', { endpoint: 'l2', input: 'open' }),
+  });
+  z.devices['0xdoor'].zh.lastSeen = Date.now();
+  const n = await withNotices(z);
+  const { down } = withRelay(z);
+  const pressTwo = (id, extra) => z.mqttIn('zigdash/gate/0xtwo/press', JSON.stringify({ id, at: Date.now(), expect: 'closed', ...extra }));
+  door(z, true);
+  // Day 1: Dana opens it from a widget; it closes; the remote opens it and it is left open.
+  tap(z, 'x1');
+  relayOn(z);
+  t.mock.timers.tick(4000);
+  door(z, false);
+  t.mock.timers.tick(1);
+  const notice = n.pushes[0].payload;
+  t.mock.timers.tick(40000);
+  door(z, true);
+  t.mock.timers.tick(10 * 60000);
+  door(z, false);
+  t.mock.timers.tick(MIN5);
+  t.mock.timers.tick(120000);
+  door(z, true);
+  // Day 2: Eli opens it from away; Dana's NFC press gets no answer; a tap
+  // while the remote has it open is refused; Dana presses the sensorless gate from the car.
+  t.mock.timers.tick(24 * 3600000);
+  down({ topic: 'zigdash/gate/0xgate/press', payload: { id: 'x2', at: Date.now(), expect: 'any', from: 'phone-b', n: 'Eli', h: 'app' } });
+  relayOn(z);
+  door(z, false);
+  t.mock.timers.tick(30000);
+  door(z, true);
+  t.mock.timers.tick(60000);
+  tap(z, 'x3', { h: 'nfc' });
+  t.mock.timers.tick(3500);
+  t.mock.timers.tick(60000);
+  door(z, false);
+  t.mock.timers.tick(5000);
+  tile(z, 'x4', { from: 'phone-b', n: 'Eli', h: 'qs' });
+  door(z, true);
+  t.mock.timers.tick(60000);
+  pressTwo('x5', { from: 'phone-a', n: 'Dana', h: 'car' });
+  z.device('0xtwo', { state_l2: 'ON' });
+  await n.sent(t);
+  pub(t);
+  return { z, notice };
+}
+
+test('contract: the history topics and fields as the app reads and sends them', async (t) => {
+  const { z, notice } = await exampleHistory(t);
+  const f = CONTRACT.fields;
+  const log = JSON.parse(z.at(CONTRACT.topics.log));
+  assert.deepEqual(Object.keys(log).sort(), f.log.slice().sort());
+  assert.equal(log.v, CONTRACT.log.v);
+  for (const e of log.e) {
+    assert.ok(CONTRACT.log.kinds[e.k], e.k);
+    for (const k of Object.keys(e)) assert.ok(CONTRACT.log.kinds[e.k].includes(k), `${e.k}.${k}`);
+    if (e.w) assert.ok(CONTRACT.log.w[e.k].includes(e.w), `${e.k}.w ${e.w}`);
+    if (e.h) assert.ok(CONTRACT.how.includes(e.h), e.h);
+  }
+  for (const k of Object.keys(CONTRACT.log.kinds)) assert.ok(log.e.some((e) => e.k === k), `the example has a ${k}`);
+  const phones = JSON.parse(z.at(CONTRACT.topics.phones));
+  for (const p of Object.values(phones)) for (const k of Object.keys(p)) assert.ok(f.phones_entry.includes(k), k);
+  const set = { id: 'c1', from: 'phone-a', n: 'Dana', alerts: 'p1', notify: true };
+  assert.deepEqual(Object.keys(set).sort(), f.phones_set.slice().sort());
+  await z.ask(CONTRACT.topics.phones_set, set);
+  assert.deepEqual(Object.keys(z.answer(CONTRACT.topics.phones_result)).sort(), f.phones_result_ok.slice().sort());
+  await z.ask(CONTRACT.topics.phones_set, { id: 'c2', from: 'phone-a', notify: 'yes' });
+  const refused = z.answer(CONTRACT.topics.phones_result);
+  assert.deepEqual(Object.keys(refused).sort(), f.phones_result_why.slice().sort());
+  assert.ok(CONTRACT.phones_why.includes(refused.why));
+  assert.deepEqual(Object.keys(notice).sort(), f.notice.slice().sort());
+  assert.ok(CONTRACT.notice_kinds.includes(notice.kind));
+  assert.deepEqual(f.press_optional.slice().sort(), ['h', 'n']);
+  assert.equal(state(z).gates, CONTRACT.capability.gates);
+});
+
+test('contract: every phones/set answer and notice kind the Engine can give is in the fixture; the limits are the Engine\'s', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../src/gates.js'), 'utf8');
+  const body = (head) => { const i = src.indexOf(head); assert.ok(i >= 0, head); return src.slice(i, src.indexOf('\n  },', i)); };
+  const whys = new Set(['not_home']);
+  for (const m of body('gatesPhonesSet(r) {').matchAll(/return '([a-z_]+)'/g)) whys.add(m[1]);
+  assert.deepEqual([...whys].sort(), CONTRACT.phones_why.slice().sort());
+  const kinds = new Set([...src.matchAll(/gatesNotice\('([A-Za-z]+)'/g)].map((m) => m[1]));
+  assert.deepEqual([...kinds].sort(), CONTRACT.notice_kinds.slice().sort());
+  const constant = (name) => Number(new Function(`return ${new RegExp(`const ${name} = ([^;]+);`).exec(src)[1]}`)());
+  assert.deepEqual(CONTRACT.limits, {
+    log: constant('GATE_LOG_MAX'), phones: constant('GATE_PHONES_MAX'), name: constant('GATE_NAME_MAX'),
+    left_open_ms: constant('GATE_LEFT_OPEN_MS'), opened_by_ms: constant('GATE_OPENED_BY_MS'),
+  });
+});
+
+test('contract: the example log, phones and notice in the fixture are what the Engine writes', async (t) => {
+  const { z, notice } = await exampleHistory(t);
+  const got = { log: JSON.parse(z.at(CONTRACT.topics.log)), phones: JSON.parse(z.at(CONTRACT.topics.phones)), notice };
+  if (process.env.GATE_CONTRACT_PRINT) console.log(JSON.stringify(got));
+  assert.deepEqual(got, CONTRACT.example);
+});
