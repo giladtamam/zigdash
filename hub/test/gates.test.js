@@ -2336,6 +2336,17 @@ test('history: each batched write has its own temp file; one that wakes after st
   assert.deepEqual(fs.readdirSync(z.dir).filter((f) => f.includes('.tmp')), [], 'its temp file is removed');
 });
 
+test('stop: a press still waiting for its report is answered not_pressed and logged, after its OFF', async (t) => {
+  const z = await withSensorGate(t);
+  tap(z, 'w1');
+  assert.equal(z.engine.gates.pending.size, 1);
+  await z.engine.stop();
+  assert.deepEqual(result(z), { id: 'w1', why: 'not_pressed' });
+  assert.deepEqual(sets(z), [{ state: 'ON' }, { state: 'OFF' }]);
+  assert.equal(z.engine.gates.pending.size, 0);
+  assert.deepEqual(logFile(z).e.map(({ t: _t, ...e }) => e), [{ g: '0xgate', k: 'p', i: 1, f: 'phone-a', n: 'Dana', h: 'widget', w: 'no_answer' }]);
+});
+
 test('state: gates 2 (history and notices)', async (t) => {
   const z = await withSensorGate(t);
   assert.equal(state(z).gates, 2);

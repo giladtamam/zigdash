@@ -234,7 +234,11 @@ ZigDashEngine.prototype.stop = async function () {
   g.watch.clear();
   g.timers.forEach((t) => clearTimeout(t));
   g.timers = [];
-  g.pending.forEach((p) => clearTimeout(p.timer));
+  // A press still waiting for its relay's report gets its answer now (its
+  // OFF went out above), before history halts, so its row is logged.
+  for (const p of [...g.pending.values()]) {
+    try { p.answer('not_pressed'); } catch (e) { this.log('warning', `gates: ${e && e.message}`); }
+  }
   g.pending.clear();
   try { this.gatesHaltHistory(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
   for (const filter of [`${ROOT}/gates/#`, `${ROOT}/gate/#`]) {
