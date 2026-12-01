@@ -118,6 +118,16 @@ All data stays on your device:
 - **Wall display** — per dashboard: the idle screen, the readings it
   shows, the sensors that wake the screen, the night hours and whether
   alarms take over, kept in the app's own storage on that tablet (2.9).
+- **Gates** (from 3.10) — for each Home with a gate, a copy of its gate
+  settings (see [Gates](#gates-from-310)), so the gate's tile and shortcuts
+  can press it; a random id the app makes for this phone; and this phone's
+  name for gate history (**Settings › This phone's name**). Until you type
+  one, the name is the one your phone gives itself: on Android the device
+  name under Settings › About phone (which may be one you chose), else the
+  model, such as "Galaxy S24 FE"; on iPhone the model. Presses from a Quick
+  Settings tile, a widget, Device Controls or an NFC tag wait here, at most
+  50, until the app next starts and counts them (see `gate_press` below);
+  they are then deleted, whether usage data is on or off.
 
 This data is never uploaded to the developer. You can remove it at any time by
 deleting a connection (which removes its dashboards, panels, and saved password or Home Assistant sign-in)
@@ -168,6 +178,8 @@ When you do:
   broker. "Hide device names" leaves the names out on both paths.
 - **Recent alerts** (the last 20) are kept retained on your broker by the hub,
   not by any server of ours.
+- **Gate alerts** (from 3.10) use the same push; see
+  [Gates](#gates-from-310).
 
 ## Anonymous usage data
 
@@ -238,6 +250,7 @@ never from anything you typed or anything your broker sent.
 | `more_menu` | From 3.9: a row of the ⋯ menu on the dashboards was used | which row: edit dashboard, wall display, export and import, or Settings |
 | `settings_opened` | From 3.9: Settings was opened | from where: the gear on the Devices, Scenes or Automations tab (or a home with no dashboards), the ⋯ menu on the dashboards, or Manage homes in the home switcher |
 | `pair` | From 3.9: the Add device (pairing) screen was left | how it ended only: a device was ready; none was ready and one failed to pair; the time ran out with none ready or failed (one may still have been joining); or it was left before that. And whether Add to dashboard was used on it. Never a device's name, model or address |
+| `gate_press` | From 3.10: a gate was pressed from a Quick Settings tile, a widget, Device Controls or an NFC tag (kept on the phone and sent when the app next starts) | where from (Quick Settings tile, widget, Device Controls, NFC tag); whether ZigDash had to connect to the hub first; the time from the tap to the hub's answer (under 1 s, 1–2 s, 2–3 s, 3–6 s, 6–8 s, over 8 s); and how it ended (pressed, not pressed because the gate may be open, too late to send, no answer, hub not reachable, pressed moments ago from another phone, or ZigDash Engine stopped or the gate missing on the hub). Never the gate, its name, the phone's name or the Home |
 | `review_prompt` | From 2.6.5: the app asked Google Play (or, on iPhone and iPad, the App Store) to show its "rate this app" dialog, at most once in 90 days and only from the second day of use. From 3.6.1 at one of three moments: a device you control answered, a home with sensors only after four days of use, or closing History after a week or month chart | whether the dialog was requested, or could not be because the review flow is not available on the device, and which of the three moments it was. Nothing about whether you rated, or what |
 
 **Never sent:** broker addresses, ports, usernames or passwords; the address you type into setup; MQTT topics or
@@ -331,7 +344,8 @@ says about the devices it asks about. Link it only if that is fine for you.
   states and their recorded history. Read and control: also switch the
   lights, covers, switches, plugs and thermostats chosen on the Chat screen.
   It never opens, closes or changes locks, valves or sirens, whatever the
-  setting, and never changes automations, alerts or settings.
+  setting, never presses a gate (from 3.10), and never changes automations,
+  alerts or settings.
 - **Linking.** At home, the app creates a Chat client for that one Telegram
   account on your hub, over your home network: a random token (the hub keeps
   only its SHA-256 hash), a key made on your phone for this link only (not
@@ -450,9 +464,9 @@ or no, nothing else.
 
 ## Automations and ZigDash Engine (from 3.0)
 
-If you set up automations, alerts or history, ZigDash installs ZigDash Engine
-on your hub: one JavaScript file that Zigbee2MQTT saves in its own data folder
-and runs as an extension. ZigDash sends it through your own broker; nothing is
+If you set up automations, alerts, history or (from 3.10) a gate, ZigDash
+installs ZigDash Engine on your hub: one JavaScript file that Zigbee2MQTT
+saves in its own data folder and runs as an extension. ZigDash sends it through your own broker; nothing is
 downloaded from anywhere else. ZigDash Engine runs your automations, alerts and
 history recorder on your hub, inside your network. Your automations (which
 devices, what they do, when), the Home's time zone and, if you use sunrise or
@@ -470,6 +484,56 @@ From 3.7.0 ZigDash Engine also contains the code for
 hub up to date by itself, every hub with ZigDash Engine gets this code, but it
 stays dormant: until a Telegram account is linked for that Home, it only
 listens on your own broker for a Chat setup and sends nothing anywhere.
+
+## Gates (from 3.10)
+
+A relay you set up as a gate (the relay wired to your gate's control
+board) is pressed only through ZigDash Engine on your hub. What the gates
+need is kept on your own hub and broker, not by the developer:
+
+- **Gate settings.** For each gate: the relay, its name, how the gate
+  board's input works, its door sensor and the reading that means closed,
+  how long a press lasts, and when it was set up. ZigDash Engine keeps
+  them in `zigdash-gates.json` in Zigbee2MQTT's data folder and publishes
+  read-only retained copies on your broker.
+- **Gate history.** ZigDash Engine keeps the last 300 gate events of your
+  hub in `zigdash-gate-log.json` in the same folder, with a retained copy
+  on your broker (`zigdash/gate/log`), so every phone of the Home shows the
+  same history. An event holds the hub's time, which gate, and what
+  happened: pressed, not pressed because the gate may be open, opened,
+  closed, or left open for 5 minutes. A press also holds the pressing
+  phone's random id and name, how it was pressed (the app, a widget, a
+  Quick Settings tile, an NFC tag, a shortcut or Device Controls) and
+  whether it came from away through the relay. An opening notes the press
+  it followed, or that no ZigDash press came before it (a remote or the
+  gate's own button). The history screen shows who pressed and whether
+  from away; how is kept on the hub only. Older events drop off as new ones
+  come.
+- **Phones.** Each press, and each change of Gate alerts, carries this
+  phone's name and its random id to your hub. The hub keeps, for up to 50
+  phones, each one's name, its id in the Home's Alerts, whether Gate alerts
+  are on, and when it was last seen, as a retained message on your broker
+  (`zigdash/gate/phones`). A phone's name shows in the history and in the
+  gate alerts of everyone who uses the Home; a press without a name shows
+  as "a phone". As with everything on your broker, anyone with its login
+  can read these.
+- **Gate alerts** (Android). If you turn on **Gate alerts** on a gate's
+  page (this needs Alerts set up for the Home on that phone), your hub
+  notifies that phone when a gate is opened by a ZigDash press, pressed (a
+  gate without a door sensor), or left open for 5 minutes. They go through
+  the same end-to-end encrypted push as other alerts (see
+  [Alerts](#alerts)) and hold the Home's name, the gate's name, the time,
+  the name of the phone that pressed, and the ids the phone needs to open
+  the gate's history. They never go to the phone that pressed, nor to ntfy
+  or Pushover. A gate opened by a remote or its own
+  button appears in the history only.
+- **Away from home.** With Remote control on, presses, the gate settings,
+  the history and the phones list pass through the relay sealed, like your
+  device states and automations (see [Remote control](#remote-control-from-31)):
+  the relay keeps the latest sealed copy and cannot read it.
+
+Nothing of this is sent to the developer, apart from the anonymous
+`gate_press` count described under [Anonymous usage data](#anonymous-usage-data).
 
 ## Optional automation panels
 
@@ -577,7 +641,9 @@ you turn it on:
   sealed data, its size and timing, and whether your hub is online. From
   3.1.7 the same applies to your automations: their rules, whether ZigDash
   Engine is running, and its last runs travel sealed the same way, so a phone
-  away from home can show and change them.
+  away from home can show and change them. From 3.10 so do gate presses,
+  gate settings, gate history and the gate phones list (see
+  [Gates](#gates-from-310)).
 - **Checking Pro.** When you turn it on, the app sends the proof of your Pro
   purchase to the relay: on Android the Google Play purchase token, and the
   relay asks Google Play whether it is a completed purchase of Pro; on iPhone
@@ -591,8 +657,9 @@ you turn it on:
   purchase token and when the Home was created; logins for the hub and for up
   to five phones (random user names, with passwords kept only as salted
   hashes, and the date each phone was added); and the latest sealed state of
-  each device, of your automations and of ZigDash Engine, and whether the hub
-  is online, so a phone sees them at once.
+  each device, of your automations, of ZigDash Engine and (from 3.10) of
+  your gates, their history and phones list, and whether the hub is online,
+  so a phone sees them at once.
 - **A founder's pass** (from 3.7.0, Google Play version) gives one Home
   remote control and Chat for 90 days from the day its code is entered.
   The app sends the code in place of the purchase, at home, and the relay
