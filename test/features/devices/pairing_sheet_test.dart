@@ -756,10 +756,10 @@ void main() {
       await _close(tester, s);
     });
 
-    testWidgets('away: at home only, nothing offered; devices still pair', (
-      tester,
-    ) async {
-      final s = await _open(tester, endpoint: MqttEndpoint.relay);
+    testWidgets('away at the broker\'s own remote address: at home only, '
+        'nothing offered; devices still pair', (tester) async {
+      final s = await _open(tester, endpoint: MqttEndpoint.remote);
+      expect(s.permits(true), 1);
       await _gateChip(tester);
       expect(find.text('At home only'), findsOneWidget);
       await _send(tester, s.hub, _interview(_relay));
@@ -768,6 +768,37 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'Device'));
       await _settle(tester);
       expect(find.widgetWithText(OutlinedButton, 'Gate'), findsNothing);
+      await _close(tester, s);
+    });
+
+    testWidgets('through the relay: no pairing (the Engine passes on no '
+        'Zigbee2MQTT command), At home only; it opens once home', (
+      tester,
+    ) async {
+      final s = await _open(tester, endpoint: MqttEndpoint.relay);
+      expect(s.permits(true), 0);
+      expect(find.text('At home only'), findsOneWidget);
+      expect(find.textContaining('Searching'), findsNothing);
+      await _gateChip(tester);
+      expect(find.text('At home only'), findsOneWidget, reason: 'said once');
+      s.hub.endpoint = MqttEndpoint.local;
+      await _settle(tester);
+      expect(s.permits(true), 1);
+      expect(find.text('At home only'), findsNothing);
+      expect(find.textContaining('Searching'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets('moved to the relay while open: leaving sends no stop that '
+        'would vanish', (tester) async {
+      final s = await _open(tester);
+      expect(s.permits(true), 1);
+      s.hub.endpoint = MqttEndpoint.relay;
+      await _settle(tester);
+      await tester.tapAt(const Offset(20, 20));
+      await _settle(tester);
+      expect(find.byType(PairingSheet), findsNothing);
+      expect(s.permits(false), 0);
       await _close(tester, s);
     });
 

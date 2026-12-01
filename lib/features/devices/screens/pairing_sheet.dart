@@ -108,6 +108,12 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   Timer? _slowTimer;
   static const _slowAfter = Duration(seconds: 18);
 
+  /// Connected through the ZigDash relay: the Engine there passes on no
+  /// Zigbee2MQTT command from an away phone (engine.js
+  /// remoteCommandAllowed), so permit_join would vanish. Pairing waits for
+  /// home and says At home only.
+  var _relayOnly = false;
+
   /// Completes when the screen goes: ends a wait for the connection.
   final _gone = Completer<void>();
   PairingProgress? _reported;
@@ -159,6 +165,10 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         _forget?.cancel();
         _forget = null;
         _lastEndpoint = endpoint;
+        // Home again after waiting on the relay: pairing opens now.
+        if (_relayOnly && endpoint != MqttEndpoint.relay) {
+          unawaited(_startPairing());
+        }
       } else {
         // Down for longer than a blip: nothing is offered until it's back.
         _forget ??= Timer(_blipFor, () {
@@ -206,6 +216,10 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       if (!await _ready(mgr)) return;
     }
     if (!mounted) return;
+    if (mgr.activeEndpoint == MqttEndpoint.relay) {
+      setState(() => _relayOnly = true);
+      return;
+    }
     final start = permitJoinRequest(widget.base, enable: true);
     mgr.publish(start.topic, start.payload, '');
     _stopSent = false;
@@ -213,6 +227,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     setState(() {
       _opened = true;
       _slow = false;
+      _relayOnly = false;
       _secondsLeft = 254;
     });
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -291,6 +306,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   Future<bool> _sendStop(MqttManager mgr, String base) async {
     if (_stopSent) return true;
     if (!await mgr.readyForTap()) return false;
+    // Through the relay it would vanish (see [_relayOnly]).
+    if (mgr.activeEndpoint == MqttEndpoint.relay) return false;
     if (_stopSent) return true;
     _stopSent = true;
     _countdownTimer?.cancel();
@@ -535,7 +552,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     final atHome = endpoint == MqttEndpoint.local;
     final gateMode = gateChip && _gateMode;
     // Away through the relay; nothing said before the first connection.
-    final awayLine = gateMode && endpoint != null && !atHome;
+    // Waiting on the relay, the radar says it instead.
+    final awayLine = gateMode && endpoint != null && !atHome && !_relayOnly;
     final offers = gateChip && atHome;
     final gates = homeGatesNow(ref, widget.connectionId);
 
@@ -647,7 +665,11 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
               secondsLeft: _secondsLeft,
               joined: _entries.isNotEmpty,
               connecting: !_opened,
-              connectingLine: _slow ? l10n.statusCantReach : null,
+              connectingLine: _relayOnly
+                  ? l10n.gateChipAtHomeOnly
+                  : _slow
+                  ? l10n.statusCantReach
+                  : null,
               // Away, the Gate chip offers nothing to press for.
               searching: !awayLine,
               // Closes at once, even before the broker is there; dispose
