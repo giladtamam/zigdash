@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/core/theme/app_theme.dart';
+import 'package:zigdash/core/theme/signal_colors.dart';
+import 'package:zigdash/core/theme/tokens.dart';
 import 'package:zigdash/engine/engine_status.dart';
 import 'package:zigdash/features/gates/gate_history.dart';
 import 'package:zigdash/features/gates/gate_history_screen.dart';
@@ -261,6 +264,89 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
   });
+
+  for (final dark in [false, true]) {
+    testWidgets('every kind\'s title reads on its card '
+        '(${dark ? 'dark' : 'light'})', (tester) async {
+      final at = DateTime(2026, 12, 1, 12, 15);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ListView(
+              children: [
+                for (final kind in GateRowKind.values)
+                  GateHistoryRowTile(GateRow(kind, at, who: 'Dana')),
+              ],
+            ),
+          ),
+        ),
+      );
+      final context = tester.element(find.byType(ListView));
+      final theme = Theme.of(context);
+      final roles = SignalColors.of(context);
+      final card = theme.colorScheme.surfaceContainer;
+      double luminance(Color c) => c.computeLuminance();
+      double contrast(Color a, Color b) {
+        final (hi, lo) = luminance(a) > luminance(b)
+            ? (luminance(a), luminance(b))
+            : (luminance(b), luminance(a));
+        return (hi + 0.05) / (lo + 0.05);
+      }
+
+      for (final kind in GateRowKind.values) {
+        final tile = find.byWidgetPredicate(
+          (w) => w is GateHistoryRowTile && w.row.kind == kind,
+        );
+        final fill =
+            ((tester
+                            .widgetList<Container>(
+                              find.descendant(
+                                of: tile,
+                                matching: find.byType(Container),
+                              ),
+                            )
+                            .first
+                            .decoration!
+                        as BoxDecoration)
+                    .color)!;
+        final title = tester
+            .widgetList<Text>(
+              find.descendant(of: tile, matching: find.byType(Text)),
+            )
+            .first;
+        final color =
+            title.style?.color ?? DefaultTextStyle.of(context).style.color!;
+        expect(color, isNot(fill), reason: '$kind title in its icon fill');
+        expect(
+          contrast(color, card),
+          greaterThanOrEqualTo(4.5),
+          reason: '$kind title on its card',
+        );
+      }
+      final leftOpen = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byWidgetPredicate(
+                (w) =>
+                    w is GateHistoryRowTile &&
+                    w.row.kind == GateRowKind.leftOpen,
+              ),
+              matching: find.byType(Text),
+            ),
+          )
+          .first;
+      expect(leftOpen.style?.color, roles.onAttention);
+      expect(
+        leftOpen.style?.color,
+        dark ? SignalPalette.onAttentionDark : SignalPalette.onAttentionLight,
+      );
+    });
+  }
 
   testWidgets('Hebrew at text size 2: right to left, nothing overflows', (
     tester,

@@ -271,7 +271,8 @@ class GateHistoryRowTile extends StatelessWidget {
     };
     final titleColor = switch (row.kind) {
       GateRowKind.notResponding || GateRowKind.notPressed => muted,
-      GateRowKind.leftOpen => roles.attention,
+      // The content role, never the chip's fill (it read as blank).
+      GateRowKind.leftOpen => roles.onAttention,
       _ => null,
     };
     return Row(
