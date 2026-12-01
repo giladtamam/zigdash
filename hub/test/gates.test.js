@@ -2363,6 +2363,32 @@ test('stop: a press still waiting for its report is answered not_pressed and log
   assert.deepEqual(logFile(z).e.map(({ t: _t, ...e }) => e), [{ g: '0xgate', k: 'p', i: 1, f: 'phone-a', n: 'Dana', h: 'widget', w: 'no_answer' }]);
 });
 
+test('history: a rename issued before stop lands first; stop\'s write goes over it, never under it', async (t) => {
+  const z = await withSensorGate(t);
+  const h = z.engine.gates.hist;
+  const fsp = fs.promises;
+  const rename = fsp.rename;
+  let release = null;
+  // The batched write's rename is slow to land.
+  fsp.rename = (...args) => new Promise((resolve, reject) => { release = () => rename(...args).then(resolve, reject); });
+  t.after(() => { fsp.rename = rename; });
+  door(z, true);
+  door(z, false);
+  t.mock.timers.tick(60000);
+  await until(() => release);
+  door(z, true); // after the batched write took its body
+  const hung = h.writing;
+  const stopping = z.engine.stop();
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  t.mock.timers.tick(3000); // stop gives up waiting for the write
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  assert.ok(h.renaming, 'stop waits for the rename it can\'t take back');
+  release();
+  await stopping;
+  await hung;
+  assert.deepEqual(logFile(z).e.map((e) => e.k), ['o', 'c'], 'the last write is stop\'s');
+});
+
 test('state: gates 2 (history and notices)', async (t) => {
   const z = await withSensorGate(t);
   assert.equal(state(z).gates, 2);

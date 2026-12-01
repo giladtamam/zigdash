@@ -1680,6 +1680,7 @@ function gatesState(engine) {
         stopped: false, // stop() began: nothing here arms a timer or sends any more
         version: 0, // counts changes, so a write knows whether one came in meanwhile
         writing: null, // the async write in flight (stop waits for it)
+        renaming: null, // its rename, once issued: stop always lets it land before its own write
         writes: 0, // numbers each async write's own temp file
         gen: 0, // a batched write renames only if this is unchanged since it began (start and stop's last write move it on)
         takenBy: { log: null, phones: null }, // 'copy' or 'timer'
@@ -3039,7 +3040,15 @@ Object.assign(ZigDashEngine.prototype, {
       // A write that hung past stop's 3 s wakes after the final write (or
       // after a new start): dropped, never renamed over the newer file.
       if (h.gen !== gen) { await fsp.unlink(tmp).catch(() => {}); return; }
-      await fsp.rename(tmp, file);
+      // Checked and issued in one turn: stop moves the generation on before
+      // it waits for this rename, so none can be issued after its check.
+      const renaming = fsp.rename(tmp, file);
+      h.renaming = renaming;
+      try {
+        await renaming;
+      } finally {
+        if (h.renaming === renaming) h.renaming = null;
+      }
       if (h.version === version) h.dirty = false;
     };
     const writing = (h.writing || Promise.resolve()).then(run).catch((e) => this.log('warning', `gates: ${GATE_LOG_FILE} not written: ${e && e.message}`));
@@ -3451,6 +3460,8 @@ Object.assign(ZigDashEngine.prototype, {
       }
     }
     h.gen += 1; // a write in flight that wakes later never renames over this one
+    // A rename already issued lands first, then this write goes over it.
+    if (h.renaming) await h.renaming.catch(() => {});
     this.gatesWriteLog();
   },
 });
