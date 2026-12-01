@@ -1110,11 +1110,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get devicesAddButton => 'Gerät hinzufügen';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'Suche nach neuen Geräten… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stopp';
 
   @override
@@ -6563,7 +6558,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gatePairAlreadyGate => 'Schon ein Tor';
 
   @override
-  String get gatePairNotRelay => 'Kein Relais, das ZigDash nutzen kann';
+  String get gatePairNotRelay => 'Kein Torschalter';
 
   @override
   String get pairFailed => 'Koppeln fehlgeschlagen';
@@ -6681,6 +6676,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pairJoining => 'Wird gekoppelt…';
+
+  @override
+  String get pairSearching => 'Suche…';
 
   @override
   String get pairAddToDashboard => 'Zum Dashboard hinzufügen';

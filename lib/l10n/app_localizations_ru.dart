@@ -1107,11 +1107,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get devicesAddButton => 'Добавить устройство';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'Поиск новых устройств… $seconds с';
-  }
-
-  @override
   String get devicesPairingStop => 'Стоп';
 
   @override
@@ -6520,8 +6515,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gatePairAlreadyGate => 'Уже ворота';
 
   @override
-  String get gatePairNotRelay =>
-      'Это не реле, которое может использовать ZigDash';
+  String get gatePairNotRelay => 'Не выключатель ворот';
 
   @override
   String get pairFailed => 'Сопряжение не удалось';
@@ -6639,6 +6633,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pairJoining => 'Подключается…';
+
+  @override
+  String get pairSearching => 'Поиск…';
 
   @override
   String get pairAddToDashboard => 'Добавить на дашборд';

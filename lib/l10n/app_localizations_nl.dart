@@ -1107,11 +1107,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get devicesAddButton => 'Apparaat toevoegen';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'Zoeken naar nieuwe apparaten… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stoppen';
 
   @override
@@ -6537,7 +6532,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gatePairAlreadyGate => 'Al een poort';
 
   @override
-  String get gatePairNotRelay => 'Geen relais dat ZigDash kan gebruiken';
+  String get gatePairNotRelay => 'Geen poortschakelaar';
 
   @override
   String get pairFailed => 'Koppelen mislukt';
@@ -6656,6 +6651,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get pairJoining => 'Koppelen…';
+
+  @override
+  String get pairSearching => 'Zoeken…';
 
   @override
   String get pairAddToDashboard => 'Aan dashboard toevoegen';

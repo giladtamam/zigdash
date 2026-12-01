@@ -1102,11 +1102,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String get devicesAddButton => 'Legg til enhet';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'Søker etter nye enheter… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stopp';
 
   @override
@@ -6511,7 +6506,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gatePairAlreadyGate => 'Allerede en port';
 
   @override
-  String get gatePairNotRelay => 'Ikke et relé ZigDash kan bruke';
+  String get gatePairNotRelay => 'Ikke en portbryter';
 
   @override
   String get pairFailed => 'Paring mislyktes';
@@ -6629,6 +6624,9 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get pairJoining => 'Kobler til…';
+
+  @override
+  String get pairSearching => 'Søker…';
 
   @override
   String get pairAddToDashboard => 'Legg til på dashbordet';

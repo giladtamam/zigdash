@@ -398,8 +398,6 @@
 
   "devicesTitle": "Apparaten",
   "devicesAddButton": "Apparaat toevoegen",
-  "devicesPairingHint": "Zoeken naar nieuwe apparaten… {seconds}s",
-  "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Stoppen",
   "devicesNone": "Geen apparaten gevonden.",
   "devicesListMissing": "Zigbee2MQTT heeft zijn apparatenlijst niet verstuurd. Dat kan gebeuren nadat de MQTT-broker opnieuw is gestart.",
@@ -1956,7 +1954,7 @@
   "gatePairSetUp": "Instellen",
   "gatePairSettingUp": "Instellen…",
   "gatePairAlreadyGate": "Al een poort",
-  "gatePairNotRelay": "Geen relais dat ZigDash kan gebruiken",
+  "gatePairNotRelay": "Geen poortschakelaar",
   "pairFailed": "Koppelen mislukt",
   "pairNothingJoined": "Niets gekoppeld",
   "gateDefaultName": "Poort",
@@ -1992,6 +1990,7 @@
   "topBarCloseMenu": "Menu sluiten",
   "pairPressButton": "Druk op de knop van het apparaat",
   "pairJoining": "Koppelen…",
+  "pairSearching": "Zoeken…",
   "pairAddToDashboard": "Aan dashboard toevoegen",
   "pairAdded": "Toegevoegd",
   "pairOnDashboard": "Op een dashboard"

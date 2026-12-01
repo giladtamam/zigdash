@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/theme/signal_colors.dart';
 import '../../../data/database/tables/connections.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../data/repositories/connection_repo.dart'
     show connectionsStreamProvider;
 import '../../../mqtt/endpoint.dart';
@@ -160,15 +161,17 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
 
   void _onEndpoint(MqttEndpoint? endpoint) {
     if (!mounted) return;
+    // Home again after waiting on the relay: pairing opens now (after this
+    // frame's state, never from inside it).
+    final reopen =
+        endpoint != null && _relayOnly && endpoint != MqttEndpoint.relay;
     setState(() {
       if (endpoint != null) {
         _forget?.cancel();
         _forget = null;
         _lastEndpoint = endpoint;
-        // Home again after waiting on the relay: pairing opens now.
-        if (_relayOnly && endpoint != MqttEndpoint.relay) {
-          unawaited(_startPairing());
-        }
+        // At home now: the wait that follows says its own word.
+        if (reopen) _relayOnly = false;
       } else {
         // Down for longer than a blip: nothing is offered until it's back.
         _forget ??= Timer(_blipFor, () {
@@ -180,6 +183,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         });
       }
     });
+    if (reopen) unawaited(_startPairing());
   }
 
   Future<void> _startPairing() async {
@@ -209,7 +213,9 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     final demo = await _isDemo();
     if (!mounted) return;
     if (!demo) {
+      // Every wait starts quiet: Can't reach is this wait's word only.
       _slowTimer?.cancel();
+      if (_slow) setState(() => _slow = false);
       _slowTimer = Timer(_slowAfter, () {
         if (mounted && !_opened) setState(() => _slow = true);
       });
@@ -471,13 +477,17 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     );
   }
 
-  /// [action], with Add to dashboard waiting while a Set up works.
+  /// [action], with Add to dashboard waiting while a Set up works: dimmed,
+  /// untappable, and out of a screen reader's reach (never read as a
+  /// button that works).
   PairCardAction? _waiting(PairCardAction? action) {
     final below = action?.below;
     if (action == null || below == null || !_busy) return action;
     return (
       beside: action.beside,
-      below: IgnorePointer(child: Opacity(opacity: 0.38, child: below)),
+      below: IgnorePointer(
+        child: ExcludeSemantics(child: Opacity(opacity: 0.38, child: below)),
+      ),
     );
   }
 
@@ -600,12 +610,34 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         ..insertAll(0, cards);
     }
 
+    // The name Set up gives a new relay (prepareGateRelay): Gate, then
+    // Gate 2… for the next card, as they would be set up in this order.
+    final gateTitles = <String, String>{};
+    if (gateMode && offers) {
+      final taken = [
+        for (final d in devices ?? const <Z2mDevice>[]) d.friendlyName,
+      ];
+      for (final r in rows) {
+        final d = r.device;
+        if (d == null ||
+            offerOf(d) != GatePairOffer.setUp ||
+            !r.entry.fresh ||
+            !isIeeeName(d.friendlyName)) {
+          continue;
+        }
+        final name = nextGateName(l10n.gateDefaultName, taken);
+        gateTitles[r.entry.key] = name;
+        taken.add(name);
+      }
+    }
+
     Widget entryRow(_Paired e, Z2mDevice? device) {
       final offer = e.join == _Join.ready ? offerOf(device) : null;
       if (gateMode && offers && offer == GatePairOffer.setUp) {
         return _GateCard(
           key: ValueKey('gate-pair-${e.key}'),
           device: device!,
+          title: gateTitles[e.key] ?? _shownName(device.displayName, l10n),
           busy: _busy,
           settingUp: _settingUp == e.key,
           onSetUp: (endpoint) =>
@@ -621,7 +653,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         },
         _ => null,
       };
-      final name = device?.displayName ?? e.name;
+      final name = _shownName(device?.displayName ?? e.name, l10n);
       return _PairedEntryTile(
         key: ValueKey('paired-${e.key}'),
         device: device,
@@ -686,7 +718,9 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
             PairingRadar(
               secondsLeft: _secondsLeft,
               joined: _entries.isNotEmpty,
-              connecting: !_opened,
+              // Waiting for home on the relay (also after a Try again on a
+              // failed card, while pairing stays open): At home only, still.
+              connecting: !_opened || _relayOnly,
               connectingLine: _relayOnly
                   ? l10n.gateChipAtHomeOnly
                   : _slow
@@ -767,18 +801,21 @@ class _ModeChip extends StatelessWidget {
 }
 
 /// A relay ready to become a gate, on the Gate chip: a card like the other
-/// joined devices', with the fence, its name and model, and Set up under
-/// them (never beside the name, where Added / On a dashboard go).
+/// joined devices', with the fence, [title] (the name it will have: Gate)
+/// and Set up under it (never beside the name, where Added / On a dashboard
+/// go).
 class _GateCard extends StatelessWidget {
   const _GateCard({
     super.key,
     required this.device,
+    required this.title,
     required this.busy,
     this.settingUp = false,
     required this.onSetUp,
   });
 
   final Z2mDevice device;
+  final String title;
   final bool busy;
 
   /// This card's Set up is under way: Setting up…, still amber.
@@ -792,10 +829,7 @@ class _GateCard extends StatelessWidget {
     final endpoints = gateRelayEndpoints(classifyExposes(device.rawExposes));
     return PairCard(
       leading: Icon(Icons.fence, color: scheme.onSurface),
-      title: isIeeeName(device.friendlyName)
-          ? device.displayName
-          : device.friendlyName,
-      subtitle: pairModelLine(device),
+      title: title,
       below: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -913,7 +947,8 @@ class _PairedEntryTile extends StatelessWidget {
       },
       subtitle: switch (join) {
         _Join.ready => line ?? pairModelLine(device),
-        _Join.interviewing => name,
+        // Its name, once it has one (never a raw address).
+        _Join.interviewing => isIeeeName(name) ? null : name,
         _Join.failed => line,
       },
       subtitleColor: join == _Join.failed ? roles.onAttention : null,
@@ -925,3 +960,7 @@ class _PairedEntryTile extends StatelessWidget {
     );
   }
 }
+
+/// [name], or "Device" for a raw IEEE address (0x…): never shown.
+String _shownName(String name, AppLocalizations l10n) =>
+    isIeeeName(name) ? l10n.pairChipDevice : name;

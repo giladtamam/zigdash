@@ -1111,11 +1111,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get devicesAddButton => 'Ajouter un appareil';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'Recherche de nouveaux appareils… $seconds s';
-  }
-
-  @override
   String get devicesPairingStop => 'Arrêter';
 
   @override
@@ -6564,7 +6559,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gatePairAlreadyGate => 'Déjà un portail';
 
   @override
-  String get gatePairNotRelay => 'Pas un relais utilisable par ZigDash';
+  String get gatePairNotRelay => 'Pas un interrupteur de portail';
 
   @override
   String get pairFailed => 'Échec de l\'appairage';
@@ -6682,6 +6677,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get pairJoining => 'Appairage…';
+
+  @override
+  String get pairSearching => 'Recherche…';
 
   @override
   String get pairAddToDashboard => 'Ajouter au tableau de bord';

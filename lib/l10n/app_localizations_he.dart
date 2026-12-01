@@ -1092,11 +1092,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get devicesAddButton => 'הוספת התקן';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'מחפש התקנים חדשים… $secondsש׳';
-  }
-
-  @override
   String get devicesPairingStop => 'עצור';
 
   @override
@@ -6428,7 +6423,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gatePairAlreadyGate => 'כבר שער';
 
   @override
-  String get gatePairNotRelay => 'לא ממסר ש-ZigDash יכול להשתמש בו';
+  String get gatePairNotRelay => 'לא מתג לשער';
 
   @override
   String get pairFailed => 'הצימוד נכשל';
@@ -6546,6 +6541,9 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get pairJoining => 'מצטרף…';
+
+  @override
+  String get pairSearching => 'מחפש…';
 
   @override
   String get pairAddToDashboard => 'הוספה ללוח';

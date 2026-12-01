@@ -398,8 +398,6 @@
 
   "devicesTitle": "Geräte",
   "devicesAddButton": "Gerät hinzufügen",
-  "devicesPairingHint": "Suche nach neuen Geräten… {seconds}s",
-  "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Stopp",
   "devicesNone": "Keine Geräte gefunden.",
   "devicesListMissing": "Zigbee2MQTT hat seine Geräteliste nicht gesendet. Das kann nach einem Neustart des MQTT-Brokers passieren.",
@@ -1956,7 +1954,7 @@
   "gatePairSetUp": "Einrichten",
   "gatePairSettingUp": "Wird eingerichtet…",
   "gatePairAlreadyGate": "Schon ein Tor",
-  "gatePairNotRelay": "Kein Relais, das ZigDash nutzen kann",
+  "gatePairNotRelay": "Kein Torschalter",
   "pairFailed": "Koppeln fehlgeschlagen",
   "pairNothingJoined": "Nichts gekoppelt",
   "gateDefaultName": "Tor",
@@ -1992,6 +1990,7 @@
   "topBarCloseMenu": "Menü schließen",
   "pairPressButton": "Drücke die Taste am Gerät",
   "pairJoining": "Wird gekoppelt…",
+  "pairSearching": "Suche…",
   "pairAddToDashboard": "Zum Dashboard hinzufügen",
   "pairAdded": "Hinzugefügt",
   "pairOnDashboard": "Auf einem Dashboard"

@@ -1110,11 +1110,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get devicesAddButton => 'Dodaj urządzenie';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'Wyszukiwanie nowych urządzeń… $seconds s';
-  }
-
-  @override
   String get devicesPairingStop => 'Zatrzymaj';
 
   @override
@@ -6531,7 +6526,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gatePairAlreadyGate => 'To już brama';
 
   @override
-  String get gatePairNotRelay => 'To nie przekaźnik, którego ZigDash może użyć';
+  String get gatePairNotRelay => 'To nie przełącznik bramy';
 
   @override
   String get pairFailed => 'Parowanie nie powiodło się';
@@ -6649,6 +6644,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get pairJoining => 'Dołączanie…';
+
+  @override
+  String get pairSearching => 'Wyszukiwanie…';
 
   @override
   String get pairAddToDashboard => 'Dodaj do dashboardu';

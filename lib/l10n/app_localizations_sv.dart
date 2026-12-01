@@ -1102,11 +1102,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get devicesAddButton => 'Lägg till enhet';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'Söker efter nya enheter… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stopp';
 
   @override
@@ -6519,7 +6514,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gatePairAlreadyGate => 'Redan en grind';
 
   @override
-  String get gatePairNotRelay => 'Inte ett relä som ZigDash kan använda';
+  String get gatePairNotRelay => 'Inte en grindbrytare';
 
   @override
   String get pairFailed => 'Parkopplingen misslyckades';
@@ -6637,6 +6632,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get pairJoining => 'Ansluter…';
+
+  @override
+  String get pairSearching => 'Söker…';
 
   @override
   String get pairAddToDashboard => 'Lägg till på dashboard';

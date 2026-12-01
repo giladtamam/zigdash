@@ -337,10 +337,13 @@ void main() {
         'data': {'friendly_name': 'Lamp', 'ieee_address': '0x0a'},
       });
       expect(find.byType(PairCard), findsNothing);
-      expect(find.textContaining('Searching for new devices'), findsOneWidget);
+      // No countdown: Zigbee2MQTT's time still ends it.
+      expect(find.text('Searching…'), findsOneWidget);
 
       await _send(tester, s.hub, _joined(_relay));
       expect(find.text('Joining…'), findsOneWidget);
+      // Never the raw address while it joins.
+      expect(find.textContaining('0x'), findsNothing);
       await _send(tester, s.hub, _interview(_relay));
       expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
       await _close(tester, s);
@@ -519,13 +522,20 @@ void main() {
       await tester.pump(const Duration(seconds: 254));
       await _settle(tester);
       expect(find.text('Nothing joined'), findsOneWidget);
-      expect(find.textContaining('Searching for new devices'), findsNothing);
+      expect(find.text('Searching…'), findsNothing);
       expect(find.text('Stop'), findsNothing);
       await tester.tap(find.text('Try again'));
       await _settle(tester);
       expect(s.permits(true), 2, reason: 'pairing opens again');
       expect(find.text('Nothing joined'), findsNothing);
-      expect(find.text('Searching for new devices… 253s'), findsOneWidget);
+      expect(find.text('Searching…'), findsOneWidget);
+      // The new time runs out again on Zigbee2MQTT's 254 s.
+      await tester.pump(const Duration(seconds: 240));
+      await _settle(tester);
+      expect(find.text('Nothing joined'), findsNothing);
+      await tester.pump(const Duration(seconds: 14));
+      await _settle(tester);
+      expect(find.text('Nothing joined'), findsOneWidget);
       await _close(tester, s);
     });
 
@@ -609,8 +619,9 @@ void main() {
       final card = _gateCard;
       expect(card, findsOneWidget);
       final pairCard = tester.widget<PairCard>(card);
-      expect(pairCard.title, 'Zigbee smart switch 5678');
-      expect(pairCard.subtitle, 'SONOFF ZBMINI-L2');
+      // The name it will get, no model line.
+      expect(pairCard.title, 'Gate');
+      expect(pairCard.subtitle, isNull);
       // Set up under the name, never in the trailing slot.
       expect(pairCard.trailing, isNull);
       final setUp = find.descendant(
@@ -620,7 +631,13 @@ void main() {
       expect(setUp, findsOneWidget);
       expect(
         tester.getTopLeft(setUp).dy,
-        greaterThan(tester.getBottomLeft(find.text('SONOFF ZBMINI-L2')).dy),
+        greaterThan(
+          tester
+              .getBottomLeft(
+                find.descendant(of: card, matching: find.text('Gate')),
+              )
+              .dy,
+        ),
       );
       expect(
         find.descendant(of: card, matching: find.byIcon(Icons.fence)),
@@ -668,12 +685,9 @@ void main() {
             .onPressed,
         isNull,
       );
-      // The countdown runs on meanwhile.
-      String countdown() =>
-          tester.widget<Text>(find.textContaining('Searching')).data!;
-      final before = countdown();
+      // Still searching meanwhile.
       await tester.pump(const Duration(seconds: 2));
-      expect(countdown(), isNot(before));
+      expect(find.text('Searching…'), findsOneWidget);
       // Busy until the rename's answer times out and the device list had
       // its time to show the name.
       await tester.pump(renameAnswerWait + lateRenameWait);
@@ -698,17 +712,23 @@ void main() {
       await _gateChip(tester);
       await _send(tester, s.hub, _interview(_relay));
       expect(find.text('Set up'), findsOneWidget);
-      expect(find.text('Zigbee smart switch 5678'), findsOneWidget);
-      expect(find.text('SONOFF ZBMINI-L2'), findsOneWidget);
+      expect(find.text('Gate'), findsWidgets);
+      expect(find.text('Zigbee smart switch 5678'), findsNothing);
+      expect(find.text('SONOFF ZBMINI-L2'), findsNothing);
 
       await _send(tester, s.hub, _joined(_door, name: 'Old gate'));
       expect(find.text('Already a gate'), findsOneWidget);
 
       await _send(tester, s.hub, _interview('0x0b', exposes: _doorExposes));
-      expect(find.text('Not a relay ZigDash can use'), findsOneWidget);
+      expect(find.text('Not a gate switch'), findsOneWidget);
 
       await _send(tester, s.hub, _interview(_relay2));
       expect(find.text('Set up'), findsNWidgets(2));
+      // Each the name it will get, in order.
+      expect(
+        [for (final c in tester.widgetList<PairCard>(_gateCard)) c.title],
+        ['Gate', 'Gate 2'],
+      );
       expect(s.opened, isEmpty, reason: 'never taken without a tap');
       await _close(tester, s);
     });
@@ -792,6 +812,58 @@ void main() {
       expect(s.permits(true), 1);
       expect(find.text('At home only'), findsNothing);
       expect(find.textContaining('Searching'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets("a failed card's Try again on the relay: At home only, "
+        'still, no Searching…; it opens again once home', (tester) async {
+      final s = await _open(tester);
+      expect(s.permits(true), 1);
+      await _send(tester, s.hub, _interview(_relay, status: 'failed'));
+      s.hub.endpoint = MqttEndpoint.relay;
+      await _settle(tester);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Try again'));
+      await _settle(tester);
+      expect(s.permits(true), 1, reason: 'nothing over the relay');
+      expect(find.text('At home only'), findsOneWidget);
+      expect(find.text('Searching…'), findsNothing);
+      expect(find.text("Press the device's button"), findsNothing);
+      expect(tester.hasRunningAnimations, isFalse);
+      s.hub.endpoint = MqttEndpoint.local;
+      await _settle(tester);
+      expect(s.permits(true), 2);
+      expect(find.text('At home only'), findsNothing);
+      expect(find.text('Searching…'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets("every wait starts quiet: an earlier wait's Can't reach is "
+        'not the next one\'s', (tester) async {
+      final s = await _open(
+        tester,
+        endpoint: MqttEndpoint.relay,
+        before: (hub) => hub.drop(),
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      // Back, through the relay: no pairing, At home only.
+      s.hub.reconnect();
+      await _settle(tester);
+      expect(find.text('At home only'), findsOneWidget);
+      // Home, the broker not there yet: a new wait, Connecting…
+      s.hub.drop();
+      s.hub.endpoint = MqttEndpoint.local;
+      await _settle(tester);
+      expect(find.text('Connecting…'), findsOneWidget);
+      expect(find.text("Can't reach your broker"), findsNothing);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.text("Can't reach your broker"), findsOneWidget);
+      s.hub.reconnect();
+      await _settle(tester);
+      expect(s.permits(true), 1);
       await _close(tester, s);
     });
 
@@ -1229,6 +1301,11 @@ void main() {
       await tester.tap(find.text('Add to dashboard'), warnIfMissed: false);
       await tester.pump();
       expect(adds, 0);
+      // Never read out as a button that works.
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      expect(find.bySemanticsLabel('Add to dashboard'), findsNothing);
+      semantics.dispose();
       await tester.pump(renameAnswerWait + lateRenameWait);
       await _settle(tester);
       await _close(tester, s);

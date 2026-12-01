@@ -398,8 +398,6 @@
 
   "devicesTitle": "Enheter",
   "devicesAddButton": "Lägg till enhet",
-  "devicesPairingHint": "Söker efter nya enheter… {seconds}s",
-  "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Stopp",
   "devicesNone": "Inga enheter hittades.",
   "devicesListMissing": "Zigbee2MQTT har inte skickat sin enhetslista. Det kan hända när MQTT-brokern har startats om.",
@@ -1956,7 +1954,7 @@
   "gatePairSetUp": "Konfigurera",
   "gatePairSettingUp": "Konfigurerar…",
   "gatePairAlreadyGate": "Redan en grind",
-  "gatePairNotRelay": "Inte ett relä som ZigDash kan använda",
+  "gatePairNotRelay": "Inte en grindbrytare",
   "pairFailed": "Parkopplingen misslyckades",
   "pairNothingJoined": "Inget anslöt",
   "gateDefaultName": "Grind",
@@ -1992,6 +1990,7 @@
   "topBarCloseMenu": "Stäng menyn",
   "pairPressButton": "Tryck på enhetens knapp",
   "pairJoining": "Ansluter…",
+  "pairSearching": "Söker…",
   "pairAddToDashboard": "Lägg till på dashboard",
   "pairAdded": "Tillagd",
   "pairOnDashboard": "På en dashboard"

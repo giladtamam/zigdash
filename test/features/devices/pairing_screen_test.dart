@@ -297,14 +297,15 @@ Future<void> _leave(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('searching: Add device, the instruction, the countdown and '
-      'Stop; pairing opened once', (tester) async {
+  testWidgets('searching: Add device, the instruction, Searching… (no '
+      'countdown) and Stop; pairing opened once', (tester) async {
     final s = await _open(tester, dashboardId: 'd1');
     expect(s.location, '/connections/c1/pair?dashboard=d1');
     expect(Routes.homePair('c1'), '/connections/c1/pair');
     expect(find.text('Add device'), findsOneWidget);
     expect(find.text("Press the device's button"), findsOneWidget);
-    expect(find.textContaining('Searching for new devices'), findsOneWidget);
+    expect(find.text('Searching…'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d+ ?s\b')), findsNothing);
     expect(find.text('Stop'), findsOneWidget);
     expect(find.byType(PairCard), findsNothing);
     expect(s.hub.permits(true), 1);
@@ -344,14 +345,16 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('a device joins: Joining…, the instruction goes', (tester) async {
+  testWidgets('a device joins: Joining…, no address, the instruction goes', (
+    tester,
+  ) async {
     final s = await _open(tester);
     await _send(tester, s.hub, {
       'type': 'device_joined',
       'data': {'friendly_name': _relay, 'ieee_address': _relay},
     });
     expect(find.text('Joining…'), findsOneWidget);
-    expect(find.text(_relay), findsOneWidget);
+    expect(find.textContaining('0x'), findsNothing);
     expect(find.text("Press the device's button"), findsNothing);
     expect(find.text('Stop'), findsOneWidget);
   });
@@ -419,7 +422,9 @@ void main() {
   ) async {
     final s = await _open(tester);
     await _send(tester, s.hub, _interview(_relay, definition: false));
-    expect(find.text('Ready: $_relay'), findsOneWidget);
+    // Never the raw address.
+    expect(find.text('Ready: Device'), findsOneWidget);
+    expect(find.textContaining('0x'), findsNothing);
     expect(find.text('Add to dashboard'), findsNothing);
     expect(find.text('On a dashboard'), findsNothing);
     expect(find.text('Added'), findsNothing);
@@ -432,7 +437,7 @@ void main() {
     await _settle(tester);
     expect(find.text('Nothing joined'), findsOneWidget);
     expect(find.text('Stop'), findsNothing);
-    expect(find.textContaining('Searching for new devices'), findsNothing);
+    expect(find.text('Searching…'), findsNothing);
     await tester.tap(find.text('Try again'));
     await _settle(tester);
     expect(s.hub.permits(true), 2);
@@ -448,7 +453,13 @@ void main() {
     final s = await _open(tester);
     await _send(tester, s.hub, _interview(_relay, status: 'failed'));
     expect(find.text('Pairing failed'), findsOneWidget);
-    expect(find.text(_relay), findsOneWidget);
+    // The card's title: "Device", never the address (the chip is the
+    // other "Device").
+    expect(
+      find.descendant(of: find.byType(PairCard), matching: find.text('Device')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('0x'), findsNothing);
     await tester.tap(find.text('Try again'));
     await _settle(tester);
     expect(s.hub.permits(true), 2);
@@ -625,7 +636,7 @@ void main() {
     final s = await _open(tester, brokerHangs: true);
     expect(find.text('Connecting…'), findsOneWidget);
     expect(find.text("Press the device's button"), findsNothing);
-    expect(find.textContaining('Searching for new devices'), findsNothing);
+    expect(find.text('Searching…'), findsNothing);
     expect(tester.hasRunningAnimations, isFalse);
     await tester.pump(const Duration(seconds: 5));
     expect(find.text('Connecting…'), findsOneWidget);
@@ -690,7 +701,7 @@ void main() {
       ],
     );
     await _send(tester, s.hub, _interview(_relay, definition: false));
-    expect(find.text('Ready: $_relay'), findsOneWidget);
+    expect(find.text('Ready: Device'), findsOneWidget);
     expect(find.text('Add to dashboard'), findsNothing);
   });
 
@@ -712,7 +723,7 @@ void main() {
       ),
     );
     expect(find.text("Press the device's button"), findsNothing);
-    expect(find.text('Searching for new devices… 200s'), findsOneWidget);
+    expect(find.text('Searching…'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
   });

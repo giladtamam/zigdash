@@ -425,14 +425,6 @@
   },
   "devicesTitle": "התקנים",
   "devicesAddButton": "הוספת התקן",
-  "devicesPairingHint": "מחפש התקנים חדשים… {seconds}ש׳",
-  "@devicesPairingHint": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "devicesPairingStop": "עצור",
   "devicesNone": "לא נמצאו התקנים.",
   "devicesListMissing": "Zigbee2MQTT לא שלח את רשימת המכשירים. זה יכול לקרות אחרי הפעלה מחדש של ה-broker של MQTT.",
@@ -2026,7 +2018,7 @@
   "gatePairSetUp": "הגדרה",
   "gatePairSettingUp": "מגדירים…",
   "gatePairAlreadyGate": "כבר שער",
-  "gatePairNotRelay": "לא ממסר ש-ZigDash יכול להשתמש בו",
+  "gatePairNotRelay": "לא מתג לשער",
   "pairFailed": "הצימוד נכשל",
   "pairNothingJoined": "שום דבר לא הצטרף",
   "gateDefaultName": "שער",
@@ -2062,6 +2054,7 @@
   "topBarCloseMenu": "סגירת התפריט",
   "pairPressButton": "לחץ על כפתור ההתקן",
   "pairJoining": "מצטרף…",
+  "pairSearching": "מחפש…",
   "pairAddToDashboard": "הוספה ללוח",
   "pairAdded": "נוסף",
   "pairOnDashboard": "בלוח"

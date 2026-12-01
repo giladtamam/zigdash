@@ -9,7 +9,7 @@ import '../../discovery/models/z2m_device.dart';
 import '../device_tiles.dart' show deviceModelLabel;
 
 /// The pairing's look from 3.9 (add-menu-device-pages.md §3, the canvas's
-/// Add device screen): a radar with the countdown and Stop, and a card per
+/// Add device screen): a radar with Searching… and Stop, and a card per
 /// device that joins. The pairing logic stays in pairing_sheet.dart.
 
 /// What a pairing session showed so far, for the `pair` event: a device
@@ -31,8 +31,9 @@ String? pairModelLine(Z2mDevice? device) =>
 
 /// The radar above the cards. Until the broker took permit_join:
 /// Connecting…, still, and Stop. While it searches: rings, "Press the
-/// device's button" until a device joins, the countdown and Stop. When
-/// the time ran out: Nothing joined (if nothing did) and [onTryAgain].
+/// device's button" until a device joins, Searching… (no countdown: the
+/// time is Zigbee2MQTT's) and Stop. When the time ran out: Nothing joined
+/// (if nothing did) and [onTryAgain].
 class PairingRadar extends StatefulWidget {
   const PairingRadar({
     super.key,
@@ -213,7 +214,7 @@ class _PairingRadarState extends State<PairingRadar>
             Text(
               widget.connecting
                   ? widget.connectingLine ?? l10n.connectionConnecting
-                  : l10n.devicesPairingHint(widget.secondsLeft),
+                  : l10n.pairSearching,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),

@@ -2112,12 +2112,6 @@ abstract class AppLocalizations {
   /// **'Add device'**
   String get devicesAddButton;
 
-  /// No description provided for @devicesPairingHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Searching for new devices… {seconds}s'**
-  String devicesPairingHint(int seconds);
-
   /// No description provided for @devicesPairingStop.
   ///
   /// In en, this message translates to:
@@ -11337,7 +11331,7 @@ abstract class AppLocalizations {
   /// Line on a joined device in the pairing sheet that cannot become a gate.
   ///
   /// In en, this message translates to:
-  /// **'Not a relay ZigDash can use'**
+  /// **'Not a gate switch'**
   String get gatePairNotRelay;
 
   /// Line on a device whose Zigbee2MQTT interview failed while pairing.
@@ -11549,6 +11543,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Joining…'**
   String get pairJoining;
+
+  /// Add device: under the radar while Zigbee2MQTT lets devices join (no countdown).
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get pairSearching;
 
   /// Button on a ready device's card on the pairing screen: opens the sheet that puts the device on a dashboard as a tile.
   ///

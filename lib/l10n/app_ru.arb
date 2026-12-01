@@ -392,8 +392,6 @@
 
   "devicesTitle": "Устройства",
   "devicesAddButton": "Добавить устройство",
-  "devicesPairingHint": "Поиск новых устройств… {seconds} с",
-  "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Стоп",
   "devicesNone": "Устройства не найдены.",
   "devicesListMissing": "Zigbee2MQTT не прислал список устройств. Так бывает после перезапуска MQTT-брокера.",
@@ -1951,7 +1949,7 @@
   "gatePairSetUp": "Настроить",
   "gatePairSettingUp": "Настройка…",
   "gatePairAlreadyGate": "Уже ворота",
-  "gatePairNotRelay": "Это не реле, которое может использовать ZigDash",
+  "gatePairNotRelay": "Не выключатель ворот",
   "pairFailed": "Сопряжение не удалось",
   "pairNothingJoined": "Ничего не подключилось",
   "gateDefaultName": "Ворота",
@@ -1987,6 +1985,7 @@
   "topBarCloseMenu": "Закрыть меню",
   "pairPressButton": "Нажмите кнопку на устройстве",
   "pairJoining": "Подключается…",
+  "pairSearching": "Поиск…",
   "pairAddToDashboard": "Добавить на дашборд",
   "pairAdded": "Добавлено",
   "pairOnDashboard": "На дашборде"

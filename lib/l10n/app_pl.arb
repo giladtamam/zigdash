@@ -392,8 +392,6 @@
 
   "devicesTitle": "Urządzenia",
   "devicesAddButton": "Dodaj urządzenie",
-  "devicesPairingHint": "Wyszukiwanie nowych urządzeń… {seconds} s",
-  "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Zatrzymaj",
   "devicesNone": "Nie znaleziono urządzeń.",
   "devicesListMissing": "Zigbee2MQTT nie przesłał listy urządzeń. Może się to zdarzyć po ponownym uruchomieniu brokera MQTT.",
@@ -1951,7 +1949,7 @@
   "gatePairSetUp": "Skonfiguruj",
   "gatePairSettingUp": "Konfigurowanie…",
   "gatePairAlreadyGate": "To już brama",
-  "gatePairNotRelay": "To nie przekaźnik, którego ZigDash może użyć",
+  "gatePairNotRelay": "To nie przełącznik bramy",
   "pairFailed": "Parowanie nie powiodło się",
   "pairNothingJoined": "Nic nie dołączyło",
   "gateDefaultName": "Brama",
@@ -1987,6 +1985,7 @@
   "topBarCloseMenu": "Zamknij menu",
   "pairPressButton": "Naciśnij przycisk urządzenia",
   "pairJoining": "Dołączanie…",
+  "pairSearching": "Wyszukiwanie…",
   "pairAddToDashboard": "Dodaj do dashboardu",
   "pairAdded": "Dodano",
   "pairOnDashboard": "Na dashboardzie"

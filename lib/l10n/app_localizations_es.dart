@@ -1108,11 +1108,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get devicesAddButton => 'Añadir dispositivo';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'Buscando nuevos dispositivos… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Detener';
 
   @override
@@ -6544,7 +6539,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gatePairAlreadyGate => 'Ya es una puerta';
 
   @override
-  String get gatePairNotRelay => 'No es un relé que ZigDash pueda usar';
+  String get gatePairNotRelay => 'No es un interruptor de puerta';
 
   @override
   String get pairFailed => 'Falló el emparejamiento';
@@ -6663,6 +6658,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get pairJoining => 'Uniéndose…';
+
+  @override
+  String get pairSearching => 'Buscando…';
 
   @override
   String get pairAddToDashboard => 'Añadir al panel';

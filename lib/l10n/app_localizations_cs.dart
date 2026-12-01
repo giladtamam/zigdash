@@ -1103,11 +1103,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get devicesAddButton => 'Přidat zařízení';
 
   @override
-  String devicesPairingHint(int seconds) {
-    return 'Hledám nová zařízení… $seconds s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stop';
 
   @override
@@ -6514,7 +6509,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gatePairAlreadyGate => 'Už je to brána';
 
   @override
-  String get gatePairNotRelay => 'Není to relé, které ZigDash umí použít';
+  String get gatePairNotRelay => 'Není spínač brány';
 
   @override
   String get pairFailed => 'Párování selhalo';
@@ -6632,6 +6627,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get pairJoining => 'Připojuje se…';
+
+  @override
+  String get pairSearching => 'Hledám…';
 
   @override
   String get pairAddToDashboard => 'Přidat na nástěnku';

@@ -398,8 +398,6 @@
 
   "devicesTitle": "Dispositivos",
   "devicesAddButton": "Añadir dispositivo",
-  "devicesPairingHint": "Buscando nuevos dispositivos… {seconds}s",
-  "@devicesPairingHint": { "placeholders": { "seconds": { "type": "int" } } },
   "devicesPairingStop": "Detener",
   "devicesNone": "No se encontraron dispositivos.",
   "devicesListMissing": "Zigbee2MQTT no ha enviado su lista de dispositivos. Puede pasar después de reiniciar el bróker MQTT.",
@@ -1956,7 +1954,7 @@
   "gatePairSetUp": "Configurar",
   "gatePairSettingUp": "Configurando…",
   "gatePairAlreadyGate": "Ya es una puerta",
-  "gatePairNotRelay": "No es un relé que ZigDash pueda usar",
+  "gatePairNotRelay": "No es un interruptor de puerta",
   "pairFailed": "Falló el emparejamiento",
   "pairNothingJoined": "No se unió nada",
   "gateDefaultName": "Puerta",
@@ -1992,6 +1990,7 @@
   "topBarCloseMenu": "Cerrar menú",
   "pairPressButton": "Pulsa el botón del dispositivo",
   "pairJoining": "Uniéndose…",
+  "pairSearching": "Buscando…",
   "pairAddToDashboard": "Añadir al panel",
   "pairAdded": "Añadido",
   "pairOnDashboard": "En un panel"
