@@ -287,6 +287,9 @@ Future<String?> renameDevice(
     renameDeviceOn(await ref.read(mqttManagerProvider(connectionId).future),
         base, from: from, to: to);
 
+/// How long [renameDeviceOn] waits for Zigbee2MQTT's answer.
+const renameAnswerWait = Duration(seconds: 5);
+
 /// [renameDevice] over [mgr] (for a caller whose widget may be gone).
 Future<String?> renameDeviceOn(
   MqttManager mgr,
@@ -314,7 +317,7 @@ Future<String?> renameDeviceOn(
     final request = renameRequest(base, from, to);
     mgr.publish(request.topic, request.payload, '');
     return await answer.future
-        .timeout(const Duration(seconds: 5), onTimeout: () => '');
+        .timeout(renameAnswerWait, onTimeout: () => '');
   } finally {
     unawaited(sub.cancel());
     mgr.unsubscribe(responseTopic);

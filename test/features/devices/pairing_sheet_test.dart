@@ -16,6 +16,8 @@ import 'package:zigdash/data/repositories/dashboard_repo.dart';
 import 'package:zigdash/data/repositories/panel_repo.dart';
 import 'package:zigdash/data/repositories/section_repo.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
+import 'package:zigdash/features/devices/devices_providers.dart'
+    show renameAnswerWait;
 import 'package:zigdash/features/devices/screens/pairing_sheet.dart';
 import 'package:zigdash/features/devices/widgets/pair_add_to_dashboard.dart';
 import 'package:zigdash/features/devices/widgets/pairing_look.dart';
@@ -575,7 +577,9 @@ void main() {
             .onPressed,
         isNull,
       );
-      await tester.pump(const Duration(seconds: 10));
+      // Busy until the rename's answer times out and the device list had
+      // its time to show the name.
+      await tester.pump(renameAnswerWait + lateRenameWait);
       await _settle(tester);
       expect(s.opened.single.ieee, _relay);
       await _close(tester, s);
