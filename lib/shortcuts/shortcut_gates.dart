@@ -123,7 +123,9 @@ class ShortcutGates {
   ) : client = GatePressClient(
         mgr: mgr,
         phoneId: phoneId,
-        // Re-read with the rest of the preferences at each tap.
+        // Re-read with the rest of the preferences at each tap: the app may
+        // have renewed the id (a restored phone) since this engine opened.
+        phoneIdNow: () => gatePhoneId(_prefs),
         phoneName: () => gatePhoneName(_prefs),
       );
 

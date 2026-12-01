@@ -63,7 +63,8 @@ class GatePressRecord {
 class GatePressClient {
   GatePressClient({
     required MqttManager mgr,
-    required this.phoneId,
+    required String phoneId,
+    String Function()? phoneIdNow,
     this.phoneName,
     Duration Function()? elapsed,
     Random? random,
@@ -74,6 +75,8 @@ class GatePressClient {
     this.shownFor = const Duration(seconds: 10),
     this.pressedFor = const Duration(seconds: 3),
   }) : _mgr = mgr,
+       _phoneId = phoneId,
+       _phoneIdNow = phoneIdNow,
        _random = random ?? Random.secure() {
     if (elapsed != null) {
       _elapsed = elapsed;
@@ -85,8 +88,19 @@ class GatePressClient {
 
   final MqttManager _mgr;
 
-  /// This phone's gate id (gatePhoneId): the presses' `from`.
-  final String phoneId;
+  final String _phoneId;
+  final String Function()? _phoneIdNow;
+
+  /// This phone's gate id (gatePhoneId): the presses' and pings' `from`,
+  /// read at each press when [phoneIdNow] is given (a long-lived headless
+  /// engine sees an id renewed since, install_binding.dart).
+  String get phoneId {
+    try {
+      return _phoneIdNow?.call() ?? _phoneId;
+    } catch (_) {
+      return _phoneId;
+    }
+  }
 
   /// This phone's name (gatePhoneName), read at each press so a rename in
   /// Settings applies at once: the presses' `n`, none while null.
@@ -183,8 +197,9 @@ class GatePressClient {
     follow(ieee);
     try {
       // The hub's clock first: asked at connect, so usually known.
+      final from = phoneId;
       final known = await _mgr.hubClock.hubTime(
-        from: phoneId,
+        from: from,
         wait: clockWait < limit ? clockWait : limit,
       );
       if (known == null) {
@@ -247,7 +262,7 @@ class GatePressClient {
           'id': id,
           'at': at,
           'expect': hold ? 'any' : 'closed',
-          'from': phoneId,
+          'from': from,
           if (name != null && name.isNotEmpty) 'n': name,
           'h': ?how?.name,
         }),

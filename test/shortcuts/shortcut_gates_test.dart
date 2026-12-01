@@ -174,6 +174,21 @@ void main() {
     });
   });
 
+  test('the id read at each tap: one the app renewed since this engine '
+      'opened (a restored phone) is the one sent', () {
+    fakeAsync((async) {
+      unawaited(prefs.setString(gatePhoneIdKey, 'aaaaaaaaaaaaaaaa'));
+      final r = _rig(async, prefs);
+      _run(async, _tap(r.gates));
+      expect(_presses(r.hub).last['from'], 'aaaaaaaaaaaaaaaa');
+      // The app's start renews it (install_binding.dart).
+      unawaited(prefs.setString(gatePhoneIdKey, 'bbbbbbbbbbbbbbbb'));
+      async.elapse(const Duration(seconds: 5));
+      _run(async, _tap(r.gates));
+      expect(_presses(r.hub).last['from'], 'bbbbbbbbbbbbbbbb');
+    });
+  });
+
   group('who and how: n and h on every surface (ziggate-history.md §2.1)', () {
     for (final from in ['widget', 'qs', 'nfc', 'controls']) {
       test(from, () {
