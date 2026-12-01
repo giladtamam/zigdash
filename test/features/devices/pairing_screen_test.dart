@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,10 +10,13 @@ import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/data/database/daos/dashboard_dao.dart';
+import 'package:zigdash/data/database/daos/panel_dao.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/repositories/dashboard_repo.dart';
+import 'package:zigdash/data/repositories/panel_repo.dart';
 import 'package:zigdash/features/devices/device_registry.dart';
 import 'package:zigdash/features/devices/devices_providers.dart';
 import 'package:zigdash/features/devices/screens/pairing_screen.dart';
@@ -21,10 +25,13 @@ import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_setup_entry.dart';
+import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
+import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
@@ -65,6 +72,17 @@ class _Hub extends MqttManager {
         ),
         password: '',
       );
+
+  /// Where it connects; null: as the manager says (nowhere yet). At home
+  /// the Gate chip offers Set up.
+  MqttEndpoint? at;
+
+  @override
+  MqttEndpoint? get activeEndpoint => at ?? super.activeEndpoint;
+
+  @override
+  Stream<MqttEndpoint?> get endpoint$ =>
+      at == null ? super.endpoint$ : Stream.value(at);
 
   final published = <(String, Map<String, Object?>)>[];
   final _topics = <String, StreamController<MqttRxMessage>>{};
@@ -181,8 +199,11 @@ Future<_Screen> _open(
   List<Z2mDevice> devices = const [],
   bool brokerHangs = false,
   bool deepLink = false,
+  MqttEndpoint? at,
+  AppDatabase? db,
+  GateSetupOpener openSetup = openGateSetup,
 }) async {
-  final hub = _Hub();
+  final hub = _Hub()..at = at;
   final sink = _Sink();
   final opened = <_Opened>[];
   // The gate side's chips read the homes, the prefs and the gates.
@@ -215,6 +236,7 @@ Future<_Screen> _open(
                 opened.add((dashboardId: dashboardId, device: device));
                 return addSheetResult;
               },
+          openSetup: openSetup,
         ),
       ),
     ],
@@ -224,6 +246,7 @@ Future<_Screen> _open(
     ProviderScope(
       overrides: [
         analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
+        if (db != null) appDatabaseProvider.overrideWithValue(db),
         sharedPreferencesProvider.overrideWithValue(prefs),
         connectionsStreamProvider.overrideWith(
           (ref) => Stream<List<Connection>>.value(const []),
@@ -483,6 +506,90 @@ void main() {
     expect(s.sink.named('pair'), [
       {'outcome': 'stopped', 'added': 'no'},
     ]);
+  });
+
+  testWidgets('the Gate chip\'s Set up: leaves through the screen\'s close, '
+      'opens the gate setup once; its tile is no Add to dashboard: added '
+      'no', (tester) async {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    await db
+        .into(db.connections)
+        .insert(
+          ConnectionsCompanion.insert(
+            id: 'c1',
+            name: 'Home',
+            host: 'h',
+            port: 1883,
+            protocol: MqttProtocol.tcp,
+            createdAt: _stamp,
+            updatedAt: _stamp,
+          ),
+        );
+    final dashboard = await DashboardRepo(DashboardDao(db)).create(
+      connectionId: 'c1',
+      name: 'Home',
+      topicPrefix: 'zigbee2mqtt',
+      colorSeed: 0,
+      iconCodepoint: 0,
+    );
+    final setups = <({String ieee, String? expectName})>[];
+    final s = await _open(
+      tester,
+      at: MqttEndpoint.local,
+      db: db,
+      // A relay the Home knows: it keeps its name, no rename to wait on.
+      devices: const [
+        Z2mDevice(
+          friendlyName: 'Front gate',
+          type: 'Router',
+          vendor: 'SONOFF',
+          model: 'ZBMINI-L2',
+          ieeeAddress: _relay,
+          rawExposes: _relayExposes,
+          interviewState: 'SUCCESSFUL',
+        ),
+      ],
+      openSetup:
+          ({
+            required container,
+            required navigator,
+            required messenger,
+            required notSent,
+            required connectionId,
+            required ieee,
+            endpoint,
+            expectName,
+            existing,
+            start = GateSetupStart.input,
+            openUnconfirmed = false,
+          }) async {
+            setups.add((ieee: ieee, expectName: expectName));
+            return null;
+          },
+    );
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Gate'));
+    await _settle(tester);
+    await _send(tester, s.hub, {
+      'type': 'device_joined',
+      'data': {'friendly_name': 'Front gate', 'ieee_address': _relay},
+    });
+    await tester.tap(find.text('Set up'));
+    await _settle(tester);
+
+    expect(find.byType(PairingScreen), findsNothing);
+    expect(s.location, '/home');
+    expect(setups, [(ieee: _relay, expectName: 'Front gate')]);
+    expect(s.hub.permits(false), 1);
+    expect(s.opened, isEmpty, reason: 'Add to dashboard was not used');
+    // The gate's tile is there, made by the Set up itself.
+    final tiles = await PanelRepo(PanelDao(db)).getByDashboard(dashboard);
+    expect(tiles.single.deviceIeee, _relay);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'joined', 'added': 'no'},
+    ]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await db.close();
   });
 
   testWidgets('the broker never answers: Connecting…, still, no countdown; '

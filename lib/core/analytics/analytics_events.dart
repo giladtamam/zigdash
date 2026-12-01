@@ -1820,7 +1820,8 @@ enum PairOutcome {
 }
 
 /// The full-screen pairing (3.9, §3–4) was left: once per screen, with
-/// [added] whether its Add to dashboard made a tile.
+/// [added] whether its Add to dashboard made a tile. A gate's Set up makes
+/// a tile without it: no.
 class PairEvent extends AnalyticsEvent {
   const PairEvent({required this.outcome, required this.added});
 

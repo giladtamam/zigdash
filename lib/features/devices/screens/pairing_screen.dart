@@ -7,6 +7,7 @@ import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/router/routes.dart';
 import '../../../data/repositories/dashboard_repo.dart';
 import '../../discovery/models/z2m_device.dart';
+import '../../gates/gate_setup_entry.dart' show GateSetupOpener, openGateSetup;
 import '../../panels/screens/add_tile_screen.dart' show showAddDeviceSheet;
 import '../device_registry.dart' show linkedIeeesProvider;
 import '../devices_providers.dart' show homeBaseTopicProvider;
@@ -58,6 +59,7 @@ class PairingScreen extends ConsumerStatefulWidget {
     required this.connectionId,
     this.dashboardId,
     this.openAddSheet = showAddDeviceSheet,
+    this.openSetup = openGateSetup,
   });
 
   final String connectionId;
@@ -67,6 +69,9 @@ class PairingScreen extends ConsumerStatefulWidget {
   /// since: the sheet's own choice (it makes one when the home has none).
   final String? dashboardId;
   final AddDeviceSheetOpener openAddSheet;
+
+  /// The Gate chip's Set up: the gate setup, as from a gate tile.
+  final GateSetupOpener openSetup;
 
   @override
   ConsumerState<PairingScreen> createState() => _PairingScreenState();
@@ -81,7 +86,10 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
   // Kept for dispose, where ref can't be read.
   late final Analytics _analytics;
 
-  /// Devices given a tile here, by IEEE.
+  /// Devices given a tile here by Add to dashboard, by IEEE. A gate's Set
+  /// up makes its tile itself (prepareGateRelay): not counted, so the
+  /// `pair` event's added stays what PRIVACY.md says, Add to dashboard
+  /// used.
   final _added = <String>{};
   var _adding = false;
 
@@ -189,6 +197,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
             base: _base,
             onProgress: _progress,
             onClose: _close,
+            openSetup: widget.openSetup,
             readyAction: (context, device) {
               final ieee = device?.ieeeAddress;
               final key = ieee == null ? null : _key(ieee);
