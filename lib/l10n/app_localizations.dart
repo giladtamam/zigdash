@@ -10877,6 +10877,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export and import'**
   String get moreMenuExportImport;
+
+  /// Screen-reader label and tooltip of the × that closes the open Add (+) or ⋯ menu in the dashboards top bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Close menu'**
+  String get topBarCloseMenu;
 }
 
 class _AppLocalizationsDelegate

@@ -1879,5 +1879,6 @@
   "addMenuScene": "Scène toevoegen",
   "addMenuAutomation": "Automatisering toevoegen",
   "addMenuShareHome": "Dit huis delen",
-  "moreMenuExportImport": "Exporteren en importeren"
+  "moreMenuExportImport": "Exporteren en importeren",
+  "topBarCloseMenu": "Menu sluiten"
 }

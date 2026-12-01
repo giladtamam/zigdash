@@ -2192,5 +2192,7 @@
   "addMenuShareHome": "Share this home",
   "@addMenuShareHome": {"description": "Row of the Add (+) menu: opens the screen that shares this home with another phone (QR code)."},
   "moreMenuExportImport": "Export and import",
-  "@moreMenuExportImport": {"description": "Row of the ⋯ menu: opens a choice between exporting and importing this home's dashboards."}
+  "@moreMenuExportImport": {"description": "Row of the ⋯ menu: opens a choice between exporting and importing this home's dashboards."},
+  "topBarCloseMenu": "Close menu",
+  "@topBarCloseMenu": {"description": "Screen-reader label and tooltip of the × that closes the open Add (+) or ⋯ menu in the dashboards top bar."}
 }

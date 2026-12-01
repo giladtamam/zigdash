@@ -29,8 +29,14 @@ import 'package:zigdash/features/devices/device_state_refresher.dart';
 import 'package:zigdash/features/devices/devices_providers.dart';
 import 'package:zigdash/features/devices/screens/pairing_sheet.dart';
 import 'package:zigdash/features/home/home_shell.dart';
+import 'package:zigdash/features/home/list_detail.dart';
 import 'package:zigdash/features/kiosk/wall_display_sheet.dart';
-import 'package:zigdash/features/pro/pro_trial.dart' show proAccessProvider;
+import 'package:zigdash/core/theme/signal_icons.dart';
+import 'package:zigdash/features/devices/device_health.dart';
+import 'package:zigdash/features/devices/z2m_bridge.dart';
+import 'package:zigdash/features/discovery/models/z2m_device.dart';
+import 'package:zigdash/features/onboarding/demo_service.dart' show demoHost;
+import 'package:zigdash/features/pro/pro_trial.dart';
 import 'package:zigdash/features/scenes/scenes_providers.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/support/help_bubble.dart';
@@ -111,6 +117,15 @@ class _Sink implements AnalyticsSink {
   ];
 }
 
+/// A trial that runs: records what was used.
+class _Trial extends ProTrialController {
+  final used_ = <ProTrialUse>[];
+  @override
+  ProTrial build() => const ProTrial(loaded: true);
+  @override
+  Future<void> used(ProTrialUse what) async => used_.add(what);
+}
+
 class _Harness {
   _Harness({
     required this.router,
@@ -128,11 +143,8 @@ class _Harness {
       router.routerDelegate.currentConfiguration.uri.toString();
 }
 
-Widget _stub(String label, {bool gear = false}) => Scaffold(
-  appBar: AppBar(
-    title: Text('$label page'),
-    actions: [if (gear) const SettingsAction()],
-  ),
+Widget _stub(String label) => Scaffold(
+  appBar: AppBar(title: Text('$label page')),
   body: Text(label),
 );
 
@@ -145,12 +157,16 @@ Future<_Harness> _pump(
   int homes = 1,
   Locale? locale,
   Size size = const Size(412, 915),
+  Map<String, Object> prefs = const {},
+  Stream<List<Automation>> Function()? rulesStream,
+  String host = '192.168.1.5',
+  _Trial? trial,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+  SharedPreferences.setMockInitialValues(prefs);
+  final preferences = await SharedPreferences.getInstance();
   final sink = _Sink();
   final builds = <int>[0];
   final rootKey = GlobalKey<NavigatorState>();
@@ -187,13 +203,15 @@ Future<_Harness> _pump(
           ),
           GoRoute(
             path: '/connections/:id/devices',
-            pageBuilder: (_, s) =>
-                NoTransitionPage(child: _stub('devices', gear: true)),
+            pageBuilder: (_, s) => NoTransitionPage(
+              child: DevicesDestination(connectionId: s.pathParameters['id']!),
+            ),
           ),
           GoRoute(
             path: '/connections/:id/scenes',
-            pageBuilder: (_, s) =>
-                NoTransitionPage(child: _stub('scenes', gear: true)),
+            pageBuilder: (_, s) => NoTransitionPage(
+              child: ScenesDestination(connectionId: s.pathParameters['id']!),
+            ),
             routes: [onRoot('new', 'new scene')],
           ),
           GoRoute(
@@ -216,15 +234,16 @@ Future<_Harness> _pump(
     ],
   );
   addTearDown(router.dispose);
+  final home = _home.copyWith(host: host);
   final all = [
-    _home,
+    home,
     for (var i = 1; i < homes; i++)
       _home.copyWith(id: 'c${i + 1}', name: 'Home ${i + 1}'),
   ];
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
+        sharedPreferencesProvider.overrideWithValue(preferences),
         analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
         appDatabaseProvider.overrideWith((ref) {
           final db = AppDatabase.test(NativeDatabase.memory());
@@ -232,7 +251,7 @@ Future<_Harness> _pump(
           return db;
         }),
         connectionsStreamProvider.overrideWith((ref) => Stream.value(all)),
-        connectionByIdProvider.overrideWith((ref, _) async => _home),
+        connectionByIdProvider.overrideWith((ref, _) async => home),
         dashboardsForConnectionProvider.overrideWith(
           (ref, _) => Stream.value(
             dashboards ?? [_dash('d1', 'Living'), _dash('d2', 'Garden')],
@@ -270,8 +289,21 @@ Future<_Harness> _pump(
         }),
         automationsProvider.overrideWith(
           (ref, _) =>
+              rulesStream?.call() ??
               Stream.value([for (var i = 0; i < rules; i++) _rule('$i')]),
         ),
+        // The real Devices and Scenes tabs, quiet.
+        deviceHealthProvider.overrideWith(
+          (ref, _) => Stream.value(deviceHealthFrom(const <Z2mDevice>[])),
+        ),
+        availabilityConfigProvider.overrideWith(
+          (ref, _) => Stream.value(AvailabilityConfig.unknown),
+        ),
+        linkedIeeesProvider.overrideWith((ref, _) => Stream.value(const {})),
+        unassignedDevicesProvider.overrideWith(
+          (ref, _) => const AsyncValue.data([]),
+        ),
+        if (trial != null) proTrialProvider.overrideWith(() => trial),
         automationRunsProvider.overrideWith((ref, _) => Stream.value(const [])),
         proAccessProvider.overrideWithValue(pro),
       ],
@@ -316,19 +348,22 @@ void main() {
     expect(find.byType(HelpBubble), findsOneWidget);
   });
 
-  testWidgets('the other tabs keep their gear, and it says so', (tester) async {
+  testWidgets('the real Devices, Scenes and Automations tabs keep their '
+      'gear, and each counts as the gear', (tester) async {
     final h = await _pump(tester);
     for (final tab in ['Devices', 'Scenes', 'Automations']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.settings_outlined), findsOneWidget, reason: tab);
+      expect(find.byType(SettingsAction), findsOneWidget, reason: tab);
       expect(find.byKey(const Key('add-menu')), findsNothing, reason: tab);
+      await tester.tap(find.byType(SettingsAction));
+      await tester.pumpAndSettle();
+      expect(find.text('settings'), findsOneWidget, reason: tab);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
     }
-    await tester.tap(find.byIcon(Icons.settings_outlined));
-    await tester.pumpAndSettle();
-    expect(find.text('settings'), findsOneWidget);
     expect(h.sink.named('settings_opened'), [
-      {'from': 'gear'},
+      for (var i = 0; i < 3; i++) {'from': 'gear'},
     ]);
   });
 
@@ -347,8 +382,21 @@ void main() {
     final tops = [for (final r in rows) tester.getTopLeft(find.text(r)).dy];
     expect(tops, [...tops]..sort());
     expect(tester.getSize(find.byKey(const Key('add-menu-device'))).height, 60);
-    expect(find.byTooltip('Close'), findsOneWidget);
-    expect(find.byIcon(Icons.share_outlined), findsOneWidget);
+    expect(find.byTooltip('Close menu'), findsOneWidget);
+    expect(find.byIcon(Symbols.share), findsOneWidget);
+    // Named for screen readers, as Flutter's popup menus are.
+    final menu = tester.widget<Semantics>(
+      find
+          .ancestor(
+            of: find.byKey(const Key('add-menu-card')),
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.scopesRoute == true,
+            ),
+          )
+          .first,
+    );
+    expect(menu.properties.label, 'Add');
+    expect(menu.properties.namesRoute, isTrue);
 
     await tester.tapAt(const Offset(200, 800));
     await tester.pumpAndSettle();
@@ -357,16 +405,44 @@ void main() {
 
     // × closes it too.
     await _open(tester, 'add-menu');
-    await tester.tap(find.byTooltip('Close'));
+    await tester.tap(find.byTooltip('Close menu'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('add-menu-card')), findsNothing);
     expect(h.location, Routes.homeDashboards('c1'));
   });
 
-  testWidgets('opening ⊕ never builds the Engine view', (tester) async {
+  testWidgets('opening ⊕ starts no Engine view of its own', (tester) async {
     final h = await _pump(tester);
     await _open(tester, 'add-menu');
     expect(h.engineViewBuilds.single, 0);
+  });
+
+  testWidgets('with the Engine known here the banner keeps one view; ⊕ adds '
+      'none', (tester) async {
+    final h = await _pump(tester, prefs: {'engine.installed.c1': true});
+    expect(h.engineViewBuilds.single, 1, reason: 'the paused banner');
+    await _open(tester, 'add-menu');
+    await tester.tapAt(const Offset(200, 800));
+    await tester.pumpAndSettle();
+    expect(h.engineViewBuilds.single, 1);
+  });
+
+  testWidgets('a rotation closes an open menu', (tester) async {
+    await _pump(tester);
+    await _open(tester, 'more-menu');
+    expect(find.byKey(const Key('more-menu-card')), findsOneWidget);
+    tester.view.physicalSize = const Size(915, 412);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('more-menu-card')), findsNothing);
+  });
+
+  testWidgets('the demo home has no Share this home', (tester) async {
+    // Wide: the demo's banner needs the room with the test font.
+    await _pump(tester, host: demoHost, size: const Size(1000, 900));
+    await _open(tester, 'add-menu');
+    expect(find.text('Share this home'), findsNothing);
+    expect(find.text('Add a home'), findsOneWidget);
+    expect(find.text('Add automation'), findsOneWidget);
   });
 
   testWidgets('⊕ Add device opens pairing for this home', (tester) async {
@@ -450,6 +526,90 @@ void main() {
     await _pick(tester, 'add-menu', 'add-menu-automation');
     expect(find.byKey(const Key('auto-ceiling-pro')), findsOneWidget);
     expect(find.byType(AutomationEditorScreen), findsNothing);
+  });
+
+  /// The list arrives after the screen opens, as it does from the broker.
+  Stream<List<Automation>> Function() late3() =>
+      () => Stream.fromFuture(
+        Future.delayed(const Duration(milliseconds: 400), () {
+          return [for (var i = 0; i < freeAutomations; i++) _rule('$i')];
+        }),
+      );
+
+  testWidgets('the free limit holds when the Engine view is ready before the '
+      'list (the banner keeps it alive)', (tester) async {
+    final h = await _pump(
+      tester,
+      prefs: {'engine.installed.c1': true},
+      rulesStream: late3(),
+    );
+    expect(h.engineViewBuilds.single, 1, reason: 'kept by the banner');
+    await _open(tester, 'add-menu');
+    await tester.tap(find.byKey(const Key('add-menu-automation')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(AutomationEditorScreen), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('auto-ceiling-pro')), findsOneWidget);
+    expect(find.byType(AutomationEditorScreen), findsNothing);
+    expect(h.location, Routes.homeAutomations('c1'));
+  });
+
+  testWidgets('at the limit with the trial running: the editor, and the '
+      'trial counts it', (tester) async {
+    final trial = _Trial();
+    await _pump(
+      tester,
+      prefs: {'engine.installed.c1': true},
+      rulesStream: late3(),
+      pro: true,
+      trial: trial,
+    );
+    await _open(tester, 'add-menu');
+    await tester.tap(find.byKey(const Key('add-menu-automation')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.byType(AutomationEditorScreen), findsOneWidget);
+    expect(trial.used_, [ProTrialUse.automation]);
+  });
+
+  testWidgets('a list that never comes (a dead manager): the flag is dropped '
+      'after the check wait, no editor', (tester) async {
+    final h = await _pump(
+      tester,
+      rulesStream: () => StreamController<List<Automation>>().stream,
+    );
+    await _open(tester, 'add-menu');
+    await tester.tap(find.byKey(const Key('add-menu-automation')));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(h.location, Routes.homeAutomationsNew('c1'), reason: 'waiting');
+    expect(find.byType(AutomationEditorScreen), findsNothing);
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    await tester.pump();
+    expect(h.location, Routes.homeAutomations('c1'));
+    expect(find.byType(AutomationEditorScreen), findsNothing);
+  });
+
+  testWidgets('an Engine check that never ends: the flag is dropped with the '
+      'check, no editor', (tester) async {
+    final h = await _pump(
+      tester,
+      engine: const EngineView(phase: HubEnginePhase.checking),
+    );
+    await _open(tester, 'add-menu');
+    await tester.tap(find.byKey(const Key('add-menu-automation')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(h.location, Routes.homeAutomationsNew('c1'), reason: 'checking');
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump();
+    await tester.pump();
+    expect(h.location, Routes.homeAutomations('c1'));
+    expect(find.byType(AutomationEditorScreen), findsNothing);
+    expect(find.byKey(const Key('engine-check-again')), findsOneWidget);
   });
 
   testWidgets('⊕ Add automation where the Engine cannot take one shows the '

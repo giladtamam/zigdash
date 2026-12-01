@@ -260,7 +260,10 @@ class _DashboardsTabbed extends ConsumerWidget {
                                 // 3.9 (add-menu-device-pages.md §1–2): the
                                 // pencil and the gear moved into ⋯.
                                 RemoteDoor(connectionId: connectionId),
-                                _AddMenu(connectionId: connectionId),
+                                _AddMenu(
+                                  connectionId: connectionId,
+                                  demo: demo,
+                                ),
                                 _MoreMenu(
                                   connectionId: connectionId,
                                   current: current,
@@ -673,9 +676,12 @@ Future<void> openCustomTilePicker(
 /// home. Add tile stays the dashboard's own button: it adds to the
 /// dashboard on screen.
 class _AddMenu extends ConsumerWidget {
-  const _AddMenu({required this.connectionId});
+  const _AddMenu({required this.connectionId, required this.demo});
 
   final String connectionId;
+
+  /// The demo home (demo_home.dart): nothing to share.
+  final bool demo;
 
   void _picked(BuildContext context, WidgetRef ref, AddMenuItem item) {
     ref.read(analyticsProvider).track(AddMenuEvent(item));
@@ -737,18 +743,19 @@ class _AddMenu extends ConsumerWidget {
           label: l10n.dashAddDashboard,
           icon: Symbols.dashboard,
         ),
-        // Not in the Symbols subset yet: the built-in outlined glyphs.
-        TopBarMenuRow(
-          key: const Key('add-menu-share'),
-          value: AddMenuItem.shareHome,
-          label: l10n.addMenuShareHome,
-          icon: Icons.share_outlined,
-        ),
+        // The demo has no broker login to share.
+        if (!demo)
+          TopBarMenuRow(
+            key: const Key('add-menu-share'),
+            value: AddMenuItem.shareHome,
+            label: l10n.addMenuShareHome,
+            icon: Symbols.share,
+          ),
         TopBarMenuRow(
           key: const Key('add-menu-home'),
           value: AddMenuItem.addHome,
           label: l10n.homeAdd,
-          icon: Icons.add_home_outlined,
+          icon: Symbols.addHome,
         ),
       ],
     );
@@ -812,7 +819,7 @@ class _MoreMenu extends ConsumerWidget {
           key: const Key('more-menu-export-import'),
           value: MoreMenuItem.exportImport,
           label: l10n.moreMenuExportImport,
-          icon: Icons.swap_vert,
+          icon: Symbols.swapVert,
         ),
         TopBarMenuRow(
           key: const Key('more-menu-settings'),

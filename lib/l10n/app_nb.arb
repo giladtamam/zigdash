@@ -1879,5 +1879,6 @@
   "addMenuScene": "Legg til scene",
   "addMenuAutomation": "Legg til automasjon",
   "addMenuShareHome": "Del dette hjemmet",
-  "moreMenuExportImport": "Eksport og import"
+  "moreMenuExportImport": "Eksport og import",
+  "topBarCloseMenu": "Lukk menyen"
 }

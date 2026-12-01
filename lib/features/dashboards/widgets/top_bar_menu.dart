@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/theme/signal_colors.dart';
 import '../../../core/theme/signal_icons.dart';
 import '../../../core/theme/tokens.dart';
@@ -37,6 +38,8 @@ class TopBarMenuButton<T> extends StatelessWidget {
   });
 
   final IconData icon;
+
+  /// The button's tooltip, and the open menu's name for screen readers.
   final String tooltip;
   final List<TopBarMenuRow<T>> rows;
   final ValueChanged<T> onSelected;
@@ -54,9 +57,7 @@ class TopBarMenuButton<T> extends StatelessWidget {
     required bool open,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final tip = open
-        ? MaterialLocalizations.of(context).closeButtonTooltip
-        : tooltip;
+    final tip = open ? context.l10n.topBarCloseMenu : tooltip;
     if (amber) {
       return IconButton.filled(
         tooltip: tip,
@@ -91,6 +92,7 @@ class TopBarMenuButton<T> extends StatelessWidget {
         anchor: anchor,
         screen: MediaQuery.sizeOf(context),
         rows: rows,
+        label: tooltip,
         menuKey: menuKey,
         closeButton: (routeContext) => _button(
           routeContext,
@@ -117,6 +119,7 @@ class _TopBarMenuRoute<T> extends PopupRoute<T> {
     required this.anchor,
     required this.screen,
     required this.rows,
+    required this.label,
     required this.closeButton,
     required this.barrierLabel,
     required this.themes,
@@ -130,6 +133,9 @@ class _TopBarMenuRoute<T> extends PopupRoute<T> {
   /// would point at where the button was.
   final Size screen;
   final List<TopBarMenuRow<T>> rows;
+
+  /// The menu's name, as Flutter's popup menus name theirs.
+  final String label;
   final WidgetBuilder closeButton;
   final CapturedThemes themes;
   final Key? menuKey;
@@ -185,46 +191,52 @@ class _TopBarMenuRoute<T> extends PopupRoute<T> {
                 constraints: BoxConstraints(
                   maxHeight: math.max(0, size.height - top - bottom),
                 ),
-                child: Material(
-                  key: menuKey,
-                  color: signal.raised,
-                  elevation: 8,
-                  shadowColor: Colors.black,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(SignalRadii.button),
-                    side: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final (i, row) in rows.indexed) ...[
-                          if (i > 0)
-                            Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: scheme.outlineVariant,
+                child: Semantics(
+                  scopesRoute: true,
+                  namesRoute: true,
+                  explicitChildNodes: true,
+                  label: label,
+                  child: Material(
+                    key: menuKey,
+                    color: signal.raised,
+                    elevation: 8,
+                    shadowColor: Colors.black,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(SignalRadii.button),
+                      side: BorderSide(color: scheme.outlineVariant),
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final (i, row) in rows.indexed) ...[
+                            if (i > 0)
+                              Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: scheme.outlineVariant,
+                              ),
+                            ListTile(
+                              key: row.key,
+                              minTileHeight: 60,
+                              contentPadding: const EdgeInsetsDirectional.only(
+                                start: 20,
+                                end: 16,
+                              ),
+                              title: Text(
+                                row.label,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              trailing: Icon(
+                                row.icon,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              onTap: () => Navigator.of(context).pop(row.value),
                             ),
-                          ListTile(
-                            key: row.key,
-                            minTileHeight: 60,
-                            contentPadding: const EdgeInsetsDirectional.only(
-                              start: 20,
-                              end: 16,
-                            ),
-                            title: Text(
-                              row.label,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            trailing: Icon(
-                              row.icon,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            onTap: () => Navigator.of(context).pop(row.value),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

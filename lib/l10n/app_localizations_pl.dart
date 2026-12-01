@@ -6281,4 +6281,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get moreMenuExportImport => 'Eksport i import';
+
+  @override
+  String get topBarCloseMenu => 'Zamknij menu';
 }

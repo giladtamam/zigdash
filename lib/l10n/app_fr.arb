@@ -1805,5 +1805,6 @@
   "addMenuScene": "Ajouter une scène",
   "addMenuAutomation": "Ajouter une automatisation",
   "addMenuShareHome": "Partager cette maison",
-  "moreMenuExportImport": "Exporter et importer"
+  "moreMenuExportImport": "Exporter et importer",
+  "topBarCloseMenu": "Fermer le menu"
 }

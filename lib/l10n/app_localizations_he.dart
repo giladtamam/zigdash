@@ -6187,4 +6187,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get moreMenuExportImport => 'יצוא ויבוא';
+
+  @override
+  String get topBarCloseMenu => 'סגירת התפריט';
 }

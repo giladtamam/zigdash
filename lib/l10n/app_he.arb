@@ -1949,5 +1949,6 @@
   "addMenuScene": "הוספת סצנה",
   "addMenuAutomation": "הוספת אוטומציה",
   "addMenuShareHome": "שיתוף הבית הזה",
-  "moreMenuExportImport": "יצוא ויבוא"
+  "moreMenuExportImport": "יצוא ויבוא",
+  "topBarCloseMenu": "סגירת התפריט"
 }

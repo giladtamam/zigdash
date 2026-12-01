@@ -117,4 +117,7 @@ abstract final class Symbols {
   static const sensorsOff = IconData(0xe51f, fontFamily: 'MaterialSymbolsRounded');
   static const humidityPercentage = IconData(0xf87e, fontFamily: 'MaterialSymbolsRounded');
   static const bolt = IconData(0xea0b, fontFamily: 'MaterialSymbolsRounded');
+  static const share = IconData(0xe80d, fontFamily: 'MaterialSymbolsRounded');
+  static const addHome = IconData(0xf8eb, fontFamily: 'MaterialSymbolsRounded');
+  static const swapVert = IconData(0xe8d5, fontFamily: 'MaterialSymbolsRounded');
 }

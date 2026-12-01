@@ -6271,4 +6271,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get moreMenuExportImport => 'Экспорт и импорт';
+
+  @override
+  String get topBarCloseMenu => 'Закрыть меню';
 }

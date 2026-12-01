@@ -6267,4 +6267,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get moreMenuExportImport => 'Export a import';
+
+  @override
+  String get topBarCloseMenu => 'Zavřít nabídku';
 }

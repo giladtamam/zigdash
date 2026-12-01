@@ -1879,5 +1879,6 @@
   "addMenuScene": "Añadir escena",
   "addMenuAutomation": "Añadir automatización",
   "addMenuShareHome": "Compartir esta casa",
-  "moreMenuExportImport": "Exportar e importar"
+  "moreMenuExportImport": "Exportar e importar",
+  "topBarCloseMenu": "Cerrar menú"
 }

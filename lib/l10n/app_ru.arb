@@ -1874,5 +1874,6 @@
   "addMenuScene": "Добавить сцену",
   "addMenuAutomation": "Добавить автоматизацию",
   "addMenuShareHome": "Поделиться этим домом",
-  "moreMenuExportImport": "Экспорт и импорт"
+  "moreMenuExportImport": "Экспорт и импорт",
+  "topBarCloseMenu": "Закрыть меню"
 }

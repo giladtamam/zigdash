@@ -77,6 +77,12 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
   /// [AutomationsScreen.startNew] was acted on (or is being).
   bool _startNewTaken = false;
 
+  /// The free limit needs the Automations themselves: [startNew] waits for
+  /// them, at most [engineCheckWait]; past it (a dead manager) the flag is
+  /// dropped without a start.
+  Timer? _startNewWait;
+  bool _startNewGaveUp = false;
+
   @override
   void initState() {
     super.initState();
@@ -91,12 +97,16 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
   @override
   void didUpdateWidget(AutomationsScreen old) {
     super.didUpdateWidget(old);
-    if (widget.startNew && !old.startNew) _startNewTaken = false;
+    if (widget.startNew && !old.startNew) {
+      _startNewTaken = false;
+      _startNewGaveUp = false;
+    }
   }
 
   @override
   void dispose() {
     _checkTimer?.cancel();
+    _startNewWait?.cancel();
     _rules.close();
     super.dispose();
   }
@@ -334,9 +344,19 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
   /// the location loses the flag first, so a rebuild, a rotation or coming
   /// back never starts another; then a new automation starts where the
   /// button shows. Elsewhere the screen already is the Engine's prompt.
-  void _takeStartNew(AsyncValue<EngineView> view, bool canAdd) {
+  void _takeStartNew(AsyncValue<EngineView> view, bool canAdd, AsyncValue<List<Automation>> rules) {
     if (!widget.startNew || _startNewTaken) return;
     if (!_timedOut && (view.isLoading || _stillChecking(view))) return;
+    // The view can be ready first (the dashboard's banner keeps it alive):
+    // without the list, the free limit would count none.
+    if (canAdd && !rules.hasValue && !rules.hasError && !_startNewGaveUp) {
+      _startNewWait ??= Timer(engineCheckWait, () {
+        if (mounted && !_startNewTaken) setState(() => _startNewGaveUp = true);
+      });
+      return;
+    }
+    if (_startNewGaveUp) canAdd = false;
+    _startNewWait?.cancel();
     _startNewTaken = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -359,7 +379,8 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     final installed = view.valueOrNull?.installed ?? false;
     final v = view.valueOrNull;
     final waiting = v != null && _withoutEngine(v);
-    _takeStartNew(view, (installed || waiting) && _busy == _Busy.none && !_timedOut);
+    _takeStartNew(view, (installed || waiting) && _busy == _Busy.none && !_timedOut,
+        ref.watch(automationsProvider(widget.connectionId)));
     return Scaffold(
       floatingActionButton: (installed || waiting) && _busy == _Busy.none
           ? FloatingActionButton.extended(

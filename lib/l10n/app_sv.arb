@@ -1879,5 +1879,6 @@
   "addMenuScene": "Lägg till scen",
   "addMenuAutomation": "Lägg till automation",
   "addMenuShareHome": "Dela det här hemmet",
-  "moreMenuExportImport": "Export och import"
+  "moreMenuExportImport": "Export och import",
+  "topBarCloseMenu": "Stäng menyn"
 }

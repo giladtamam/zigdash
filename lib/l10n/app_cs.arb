@@ -1795,5 +1795,6 @@
   "addMenuScene": "Přidat scénu",
   "addMenuAutomation": "Přidat automatizaci",
   "addMenuShareHome": "Sdílet tento domov",
-  "moreMenuExportImport": "Export a import"
+  "moreMenuExportImport": "Export a import",
+  "topBarCloseMenu": "Zavřít nabídku"
 }
