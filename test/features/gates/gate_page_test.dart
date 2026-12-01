@@ -478,7 +478,7 @@ void main() {
     });
 
     testWidgets("Engine off: Can't reach the gate, nothing to press, and no "
-        '"Sensor · …" even with a live sensor', (tester) async {
+        '"Last seen" even with a live sensor', (tester) async {
       await show(
         tester,
         _gates(sensor: true),
@@ -1101,8 +1101,8 @@ void main() {
         await showWith(tester, alerts: alertsWith(['p1']));
         await engineKeepsLog(tester);
         expect(find.text('History'), findsOneWidget);
-        expect(find.text('Gate notifications'), findsNothing);
-        expect(find.text('Set up notifications'), findsNothing);
+        expect(find.text('Gate alerts'), findsNothing);
+        expect(find.text('Set up alerts'), findsNothing);
         await _done(tester);
       } finally {
         debugDefaultTargetPlatformOverride = null;

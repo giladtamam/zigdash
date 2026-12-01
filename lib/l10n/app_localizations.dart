@@ -11298,7 +11298,7 @@ abstract class AppLocalizations {
   /// **'Gate'**
   String get pairChipGate;
 
-  /// Button on the card of a joined relay in the pairing sheet: starts the gate setup.
+  /// Button on the card of a joined relay in the pairing sheet (starts the gate setup), and beside "Hub needs setting up" in a gate page's gear sheet.
   ///
   /// In en, this message translates to:
   /// **'Set up'**
@@ -11400,13 +11400,13 @@ abstract class AppLocalizations {
   /// **'Gate closed, nobody near it.'**
   String get gateSetupInputBodyAgain;
 
-  /// Button under "Turn on the ZigDash Engine" on the gate setup blockers screen.
+  /// Button beside "Hub is off" in a gate page's gear sheet, and under "Turn on the ZigDash Engine" on the gate setup blockers screen.
   ///
   /// In en, this message translates to:
   /// **'Turn on'**
   String get gateEngineTurnOn;
 
-  /// Button under "Update the Engine" on the gate setup blockers screen.
+  /// Button beside "Hub needs an update": in a gate page's gear sheet (opens Automations) and on the gate setup blockers screen.
   ///
   /// In en, this message translates to:
   /// **'Update'**
@@ -11448,7 +11448,7 @@ abstract class AppLocalizations {
   /// **'Remote or gate button'**
   String get gateHistoryRemote;
 
-  /// Gate history: why a press was not pressed, after who and how.
+  /// Gate history: why a press was not pressed, after who pressed.
   ///
   /// In en, this message translates to:
   /// **'Gate may be open'**

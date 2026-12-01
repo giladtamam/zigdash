@@ -311,7 +311,7 @@ final gateAtHomeOnlyProvider = Provider.autoDispose.family<bool, String>((
 /// Whether this phone is certainly away from a Home's network: on mobile
 /// data, with no Wi-Fi (the network watcher). On Wi-Fi (maybe the home's,
 /// its hub off), with a VPN or not yet known: false, and out of reach says
-/// "Can't reach home".
+/// "Can't reach the gate".
 final gateAwayKnownProvider = Provider.autoDispose.family<bool, String>(
   (ref, connectionId) =>
       ref.watch(networkKindProvider).valueOrNull == NetworkKind.mobile,

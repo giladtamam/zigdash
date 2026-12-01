@@ -144,7 +144,7 @@ class GatePhone {
 /// What a history row says (§1).
 enum GateRowKind {
   /// The sensor saw it open: after a ZigDash press ([GateRow.remote]
-  /// false, who and how from the press), or with none.
+  /// false, who from the press), or with none.
   opened,
   closed,
   leftOpen,

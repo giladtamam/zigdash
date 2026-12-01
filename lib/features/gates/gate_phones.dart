@@ -70,7 +70,7 @@ bool gateNoticesOn(GatePhone? mine, String? alertsId) =>
     mine.alerts != null &&
     mine.alerts == alertsId;
 
-/// The Gate notifications switch's own word while its write is on its way
+/// The Gate alerts switch's own word while its write is on its way
 /// (null: the phones map's): turned on or off here. It gives way to the
 /// map as soon as the map agrees, so a later change there shows; a
 /// refusal or no answer puts it back, quietly.

@@ -68,13 +68,13 @@ void main() {
     });
 
     test(
-      "on Wi-Fi (maybe the home's, its hub off): Can't reach home",
+      "on Wi-Fi (maybe the home's, its hub off): Can't reach the gate",
       () async {
         expect(await atHomeOnly(network: NetworkKind.wifiOrEthernet), isFalse);
       },
     );
 
-    test("a VPN, no network or not read yet: Can't reach home", () async {
+    test("a VPN, no network or not read yet: Can't reach the gate", () async {
       for (final n in [NetworkKind.unknown, NetworkKind.none, null]) {
         expect(await atHomeOnly(network: n), isFalse, reason: '$n');
       }

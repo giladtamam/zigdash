@@ -226,7 +226,7 @@ void main() {
       });
     });
 
-    test("a dropped connection is never live: Can't reach home; the app's "
+    test("a dropped connection is never live: Can't reach the gate; the app's "
         'first connection coming up is still Checking…', () {
       fakeAsync((async) {
         final phone = _Phone(async);
@@ -260,7 +260,7 @@ void main() {
       });
     });
 
-    test("a quick reconnect (home to relay) never says Can't reach home", () {
+    test("a quick reconnect never says Can't reach the gate", () {
       fakeAsync((async) {
         final phone = _Phone(async);
         final hub = FakeHub(now: phone.now);

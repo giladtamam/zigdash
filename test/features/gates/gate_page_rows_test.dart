@@ -15,7 +15,8 @@ void main() {
       expect(gateHistoryRowFor(null, reportLive: true), GateHistoryRow.hidden);
     });
 
-    test('an Engine without the gate log, heard live: Update the Engine', () {
+    test('an Engine without the gate log, heard live: updateEngine (the row '
+        'hidden, the gear says Hub needs an update)', () {
       for (final gates in [null, 1]) {
         expect(
           gateHistoryRowFor(_report(gates), reportLive: true).kind,
@@ -46,7 +47,7 @@ void main() {
     });
   });
 
-  group('the Gate notifications row (§2.2)', () {
+  group('the Gate alerts row (§2.2)', () {
     GateNoticeRow row({
       bool available = true,
       int gates = 2,
@@ -77,7 +78,7 @@ void main() {
       );
     });
 
-    test("without this phone's Alerts on the Home: Set up notifications", () {
+    test("without this phone's Alerts on the Home: Set up alerts", () {
       expect(row(inAlerts: false), GateNoticeRow.setUp);
       expect(row(inAlerts: null), GateNoticeRow.hidden, reason: 'not read');
     });

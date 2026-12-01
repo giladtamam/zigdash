@@ -255,7 +255,7 @@ class GateSensorState {
   final bool silent;
 
   /// When it last reported live on this connection (the gate page's
-  /// "Sensor · 5 min ago"); null before its first live report, whatever
+  /// "Last seen 3 h ago" once it is silent); null before its first live report, whatever
   /// value was kept from before.
   final DateTime? heardAt;
 }

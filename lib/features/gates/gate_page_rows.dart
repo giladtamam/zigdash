@@ -1,5 +1,5 @@
 /// The gate page's two rows from the gate history (ziggate-history.md §1,
-/// §2.1–2.2): Gate notifications and History. Each is one provider that
+/// §2.1–2.2): Gate alerts and History. Each is one provider that
 /// says what the row shows, so the page never draws a control whose action
 /// doesn't exist (an Engine without the log, a phone without Alerts).
 library;
@@ -16,13 +16,13 @@ import 'gate_store.dart' show gatePhoneId;
 import 'gates_providers.dart';
 import 'gate_phones.dart';
 
-/// The Gate notifications row, for this phone and Home.
+/// The Gate alerts row, for this phone and Home.
 enum GateNoticeRow {
   /// Not shown: an iPhone (no gate notices), an Engine without them, or
   /// not known yet.
   hidden,
 
-  /// This phone has no Alerts on the Home yet: "Set up notifications",
+  /// This phone has no Alerts on the Home yet: "Set up alerts",
   /// which opens Alerts.
   setUp,
 
@@ -39,7 +39,7 @@ final gateNoticesAvailableProvider = Provider<bool>(
   (ref) => AlertPush.available,
 );
 
-/// The Gate notifications row for [report] (the Engine's), this phone's
+/// The Gate alerts row for [report] (the Engine's), this phone's
 /// Alerts registration on the Home ([inAlerts]: its id is in the Home's
 /// config; null while that is read) and its phones map entry ([mine]);
 /// [wanted] is the switch's own word while its write is on its way.
@@ -60,7 +60,7 @@ GateNoticeRow gateNoticeRowFor({
   return on ? GateNoticeRow.on : GateNoticeRow.off;
 }
 
-/// The Gate notifications row of Home [connectionId] (the phones map says
+/// The Gate alerts row of Home [connectionId] (the phones map says
 /// it per phone, not per gate).
 final gateNoticeRowProvider = Provider.autoDispose
     .family<GateNoticeRow, String>((ref, connectionId) {
@@ -97,7 +97,8 @@ final gateNoticeRowProvider = Provider.autoDispose
 enum GateHistoryKind {
   hidden,
 
-  /// The Engine keeps no gate log yet: "Update the Engine".
+  /// The Engine keeps no gate log yet: the row is hidden, and the gate
+  /// page's gear says "Hub needs an update".
   updateEngine,
 
   /// History, with a preview of the newest row.
@@ -134,8 +135,8 @@ bool gateLogSupported(EngineReport report) => report.gates >= 2;
 
 /// The History card for the Engine's [report]: History on any report that
 /// keeps the log (a kept one too: the log comes retained, also away);
-/// "Update the Engine" only on a report that came live on this connection
-/// ([reportLive]) without it, since a kept one may be an Engine since
+/// [GateHistoryKind.updateEngine] (the gear's "Hub needs an update") only
+/// on a report that came live on this connection ([reportLive]) without it, since a kept one may be an Engine since
 /// updated; else hidden.
 GateHistoryRow gateHistoryRowFor(
   EngineReport? report, {
