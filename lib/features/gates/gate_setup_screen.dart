@@ -375,7 +375,6 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     final port = widget.port;
     final body = switch (_step) {
       -1 => _BlockersStep(
@@ -462,20 +461,9 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: _step < 0
-                          ? const SizedBox.shrink()
-                          : Text(
-                              // Without a PIN step: 3 steps.
-                              l10n.gateSetupStep(
-                                _step + (_pinKnown ? 1 : 0),
-                                _pinKnown ? 4 : 3,
-                              ),
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: SignalColors.of(context).onStale,
-                              ),
-                            ),
-                    ),
+                    // No step counter: the blockers and PIN screens come and
+                    // go, so any count would be wrong.
+                    const Spacer(),
                     TextButton(
                       onPressed: _busy ? null : _back,
                       style: TextButton.styleFrom(

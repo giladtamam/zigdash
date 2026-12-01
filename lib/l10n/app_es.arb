@@ -1887,7 +1887,6 @@
   "gateWarnMayClose": "Puede parar o cerrar la puerta",
   "gateHoldSemantics": "Mantén pulsado para accionar la puerta. {warning}",
   "gatePinWrong": "PIN incorrecto",
-  "gateSetupStep": "Paso {step} de {total}",
   "gateSetupBack": "Atrás",
   "gateSetupNext": "Siguiente",
   "gateSetupDone": "Hecho",

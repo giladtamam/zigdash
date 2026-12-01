@@ -1951,7 +1951,6 @@
   "gateWarnMayClose": "עלול לעצור או לסגור את השער",
   "gateHoldSemantics": "לחיצה ארוכה מפעילה את השער. {warning}",
   "gatePinWrong": "קוד שגוי",
-  "gateSetupStep": "שלב {step} מתוך {total}",
   "gateSetupBack": "חזרה",
   "gateSetupNext": "הבא",
   "gateSetupDone": "סיום",

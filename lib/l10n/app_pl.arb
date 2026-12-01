@@ -1882,7 +1882,6 @@
   "gateWarnMayClose": "Może zatrzymać lub zamknąć bramę",
   "gateHoldSemantics": "Przytrzymaj, aby uruchomić bramę. {warning}",
   "gatePinWrong": "Błędny PIN",
-  "gateSetupStep": "Krok {step} z {total}",
   "gateSetupBack": "Wstecz",
   "gateSetupNext": "Dalej",
   "gateSetupDone": "Gotowe",

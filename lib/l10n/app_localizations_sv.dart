@@ -6295,11 +6295,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gatePinWrong => 'Fel PIN';
 
   @override
-  String gateSetupStep(int step, int total) {
-    return 'Steg $step av $total';
-  }
-
-  @override
   String get gateSetupBack => 'Tillbaka';
 
   @override

@@ -6312,11 +6312,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gatePinWrong => 'Verkeerde pincode';
 
   @override
-  String gateSetupStep(int step, int total) {
-    return 'Stap $step van $total';
-  }
-
-  @override
   String get gateSetupBack => 'Terug';
 
   @override

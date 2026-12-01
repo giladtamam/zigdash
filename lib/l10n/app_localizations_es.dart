@@ -6317,11 +6317,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gatePinWrong => 'PIN incorrecto';
 
   @override
-  String gateSetupStep(int step, int total) {
-    return 'Paso $step de $total';
-  }
-
-  @override
   String get gateSetupBack => 'Atrás';
 
   @override

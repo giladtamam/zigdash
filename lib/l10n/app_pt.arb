@@ -1848,7 +1848,6 @@
   "gateWarnMayClose": "Pode parar ou fechar o portão",
   "gateHoldSemantics": "Toque longo para acionar o portão. {warning}",
   "gatePinWrong": "PIN errado",
-  "gateSetupStep": "Passo {step} de {total}",
   "gateSetupBack": "Voltar",
   "gateSetupNext": "Seguinte",
   "gateSetupDone": "Concluído",

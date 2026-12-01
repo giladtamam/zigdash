@@ -1804,7 +1804,6 @@
   "gateWarnMayClose": "Může bránu zastavit nebo zavřít",
   "gateHoldSemantics": "Dlouhým stiskem ovládáte bránu. {warning}",
   "gatePinWrong": "Špatný PIN",
-  "gateSetupStep": "Krok {step} z {total}",
   "gateSetupBack": "Zpět",
   "gateSetupNext": "Další",
   "gateSetupDone": "Hotovo",

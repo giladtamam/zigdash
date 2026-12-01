@@ -1882,7 +1882,6 @@
   "gateWarnMayClose": "Может остановить или закрыть ворота",
   "gateHoldSemantics": "Долгое нажатие запускает ворота. {warning}",
   "gatePinWrong": "Неверный PIN",
-  "gateSetupStep": "Шаг {step} из {total}",
   "gateSetupBack": "Назад",
   "gateSetupNext": "Далее",
   "gateSetupDone": "Готово",

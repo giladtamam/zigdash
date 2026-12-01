@@ -6338,11 +6338,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gatePinWrong => 'Code incorrect';
 
   @override
-  String gateSetupStep(int step, int total) {
-    return 'Étape $step sur $total';
-  }
-
-  @override
   String get gateSetupBack => 'Retour';
 
   @override

@@ -1887,7 +1887,6 @@
   "gateWarnMayClose": "Kann das Tor stoppen oder schließen",
   "gateHoldSemantics": "Lange drücken, um das Tor auszulösen. {warning}",
   "gatePinWrong": "Falsche PIN",
-  "gateSetupStep": "Schritt {step} von {total}",
   "gateSetupBack": "Zurück",
   "gateSetupNext": "Weiter",
   "gateSetupDone": "Fertig",

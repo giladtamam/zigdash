@@ -1804,7 +1804,6 @@
   "gateWarnMayClose": "Può fermare o chiudere il cancello",
   "gateHoldSemantics": "Pressione lunga per azionare il cancello. {warning}",
   "gatePinWrong": "PIN errato",
-  "gateSetupStep": "Passo {step} di {total}",
   "gateSetupBack": "Indietro",
   "gateSetupNext": "Avanti",
   "gateSetupDone": "Fatto",

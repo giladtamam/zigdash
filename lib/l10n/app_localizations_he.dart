@@ -6212,11 +6212,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gatePinWrong => 'קוד שגוי';
 
   @override
-  String gateSetupStep(int step, int total) {
-    return 'שלב $step מתוך $total';
-  }
-
-  @override
   String get gateSetupBack => 'חזרה';
 
   @override

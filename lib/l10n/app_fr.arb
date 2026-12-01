@@ -1814,7 +1814,6 @@
   "gateWarnMayClose": "Peut arrêter ou fermer le portail",
   "gateHoldSemantics": "Appui long pour actionner le portail. {warning}",
   "gatePinWrong": "Code incorrect",
-  "gateSetupStep": "Étape {step} sur {total}",
   "gateSetupBack": "Retour",
   "gateSetupNext": "Suivant",
   "gateSetupDone": "Terminé",

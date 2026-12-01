@@ -6289,11 +6289,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gatePinWrong => 'Feil PIN';
 
   @override
-  String gateSetupStep(int step, int total) {
-    return 'Trinn $step av $total';
-  }
-
-  @override
   String get gateSetupBack => 'Tilbake';
 
   @override

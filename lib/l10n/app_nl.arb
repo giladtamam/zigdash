@@ -1887,7 +1887,6 @@
   "gateWarnMayClose": "Kan de poort stoppen of sluiten",
   "gateHoldSemantics": "Lang indrukken om de poort te bedienen. {warning}",
   "gatePinWrong": "Verkeerde pincode",
-  "gateSetupStep": "Stap {step} van {total}",
   "gateSetupBack": "Terug",
   "gateSetupNext": "Volgende",
   "gateSetupDone": "Klaar",

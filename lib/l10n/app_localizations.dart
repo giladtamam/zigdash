@@ -10926,12 +10926,6 @@ abstract class AppLocalizations {
   /// **'Wrong PIN'**
   String get gatePinWrong;
 
-  /// No description provided for @gateSetupStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Step {step} of {total}'**
-  String gateSetupStep(int step, int total);
-
   /// No description provided for @gateSetupBack.
   ///
   /// In en, this message translates to:

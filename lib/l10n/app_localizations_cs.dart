@@ -6292,11 +6292,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gatePinWrong => 'Špatný PIN';
 
   @override
-  String gateSetupStep(int step, int total) {
-    return 'Krok $step z $total';
-  }
-
-  @override
   String get gateSetupBack => 'Zpět';
 
   @override

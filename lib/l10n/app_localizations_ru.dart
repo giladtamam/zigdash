@@ -6296,11 +6296,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gatePinWrong => 'Неверный PIN';
 
   @override
-  String gateSetupStep(int step, int total) {
-    return 'Шаг $step из $total';
-  }
-
-  @override
   String get gateSetupBack => 'Назад';
 
   @override

@@ -6306,11 +6306,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gatePinWrong => 'Błędny PIN';
 
   @override
-  String gateSetupStep(int step, int total) {
-    return 'Krok $step z $total';
-  }
-
-  @override
   String get gateSetupBack => 'Wstecz';
 
   @override

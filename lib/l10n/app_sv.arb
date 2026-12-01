@@ -1887,7 +1887,6 @@
   "gateWarnMayClose": "Kan stoppa eller stänga grinden",
   "gateHoldSemantics": "Långt tryck för att styra grinden. {warning}",
   "gatePinWrong": "Fel PIN",
-  "gateSetupStep": "Steg {step} av {total}",
   "gateSetupBack": "Tillbaka",
   "gateSetupNext": "Nästa",
   "gateSetupDone": "Klar",

@@ -204,8 +204,9 @@ void main() {
   ) async {
     final port = _FakePort();
     final results = await _open(tester, port);
-    // No PIN on the Home: no PIN step, none chosen (v1, §3.4c).
-    expect(find.text('Step 1 of 3'), findsOneWidget);
+    // No PIN on the Home: no PIN step, none chosen (v1, §3.4c). No step
+    // counter: the screens before it would make any count wrong.
+    expect(find.textContaining(RegExp(r'Step \d')), findsNothing);
     expect(find.text('Test the relay'), findsOneWidget);
     await _tap(tester, 'Wire is off: Test');
     expect(find.text('Works: off by itself after 1.0 s'), findsOneWidget);
@@ -481,7 +482,6 @@ void main() {
     final port = _FakePort(homeHasPin: true);
     await _open(tester, port);
     // A PIN set earlier is still asked.
-    expect(find.text('Step 1 of 4'), findsOneWidget);
     expect(find.text('Enter the gate PIN'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), '1111');
@@ -605,7 +605,7 @@ void main() {
     // the Home has one (pin_exists).
     final port = _FakePort()..markErrors.add(GateSetupError.pinExists);
     await _open(tester, port);
-    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(find.text('Test the relay'), findsOneWidget);
     await _tap(tester, 'Wire is off: Test');
     await _tap(tester, 'Next');
     expect(port.marks.single['pin'], isNull);
@@ -1022,7 +1022,6 @@ void main() {
         'the kept sensor first', (tester) async {
       final p = port();
       final results = await _open(tester, p, existing: gate());
-      expect(find.text('Step 2 of 3'), findsOneWidget);
       expect(find.text('Press twice'), findsOneWidget);
       expect(find.text('Gate closed, nobody near it.'), findsOneWidget);
       expect(find.textContaining('Connect the wire'), findsNothing);
@@ -1069,7 +1068,6 @@ void main() {
         existing: gate(),
         start: GateSetupStart.sensor,
       );
-      expect(find.text('Step 3 of 3'), findsOneWidget);
       expect(find.text('Door sensor'), findsOneWidget);
       await _tap(tester, 'Back');
       expect(results, [GateSetupResult.leftAsGate]);
@@ -1124,7 +1122,7 @@ void main() {
         await _enterPin(tester);
         await _tap(tester, 'Next');
         if (start == GateSetupStart.input) {
-          expect(find.text('Step 3 of 4'), findsOneWidget);
+          expect(find.text('Press twice'), findsOneWidget);
           await _pressTwice(tester);
           await _tap(tester, 'Stopped or turned back');
           await _tap(tester, 'Next');

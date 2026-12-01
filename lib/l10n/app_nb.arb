@@ -1887,7 +1887,6 @@
   "gateWarnMayClose": "Kan stoppe eller lukke porten",
   "gateHoldSemantics": "Langt trykk for å styre porten. {warning}",
   "gatePinWrong": "Feil PIN",
-  "gateSetupStep": "Trinn {step} av {total}",
   "gateSetupBack": "Tilbake",
   "gateSetupNext": "Neste",
   "gateSetupDone": "Ferdig",
