@@ -107,6 +107,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   /// has "This relay opens a gate", or it joins again after a reset.
   final List<_Paired> _entries = [];
   var _gateMode = false;
+
   /// The entry whose Set up is under way: its button says Setting up…,
   /// and every other button waits.
   String? _settingUp;
@@ -625,8 +626,8 @@ class _ModeChip extends StatelessWidget {
       side: selected ? BorderSide(color: scheme.onSurface) : null,
       labelStyle: (theme.chipTheme.labelStyle ?? theme.textTheme.labelLarge)
           ?.copyWith(
-        color: selected ? scheme.surface : scheme.onSurfaceVariant,
-      ),
+            color: selected ? scheme.surface : scheme.onSurfaceVariant,
+          ),
     );
   }
 }

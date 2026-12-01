@@ -669,9 +669,7 @@ void main() {
       await _close(tester, s);
     });
 
-    testWidgets('the chosen chip is filled in the text colour', (
-      tester,
-    ) async {
+    testWidgets('the chosen chip is filled in the text colour', (tester) async {
       final s = await _open(tester);
       final scheme = Theme.of(
         tester.element(find.byType(PairingSheet)),
@@ -895,10 +893,7 @@ void main() {
       await _settle(tester);
       expect(s.permits(false), 1);
       expect(s.renames(), ['$_relay>Gate']);
-      expect(
-        s.first(_permitJoin, value: false),
-        lessThan(s.first(_rename)),
-      );
+      expect(s.first(_permitJoin, value: false), lessThan(s.first(_rename)));
       expect(s.opened, [(ieee: _relay, expectName: 'Gate', sheetGone: true)]);
       await _close(tester, s);
       expect(s.permits(false), 1);
