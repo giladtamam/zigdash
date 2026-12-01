@@ -83,7 +83,8 @@ const _gateDevice = Z2mDevice(
 
 /// The Home's gates: the relay above marked as a gate, with a door
 /// [sensor] (closed when its contact is true) or none.
-HomeGates _gates({bool sensor = false}) => HomeGates()
+HomeGates _gates({bool sensor = false, String sensorIeee = '0x00124b00dddddddd'}) =>
+    HomeGates()
   ..apply(
     GateTopics.gate(_gateIeee),
     jsonEncode({
@@ -95,7 +96,7 @@ HomeGates _gates({bool sensor = false}) => HomeGates()
       'kind': 'relay',
       if (sensor)
         'sensor': {
-          'ieee': '0x00124b00dddddddd',
+          'ieee': sensorIeee,
           'property': 'contact',
           'closedValue': true,
         },
@@ -126,6 +127,8 @@ Widget _app({
   GateSensorState? sensor,
   GateEngine engine = GateEngine.ready,
   bool kiosk = false,
+  int doorBattery = 8,
+  bool doorOffline = false,
 }) {
   final devices = [
     _deskDevice,
@@ -139,13 +142,16 @@ Widget _app({
       'desk': (payload: '{"state":"ON","linkquality":80}', at: _stamp),
       'hall': (payload: '{"state":"OFF","linkquality":60}', at: _stamp),
       'back door': (
-        payload: '{"contact":true,"battery":8,"linkquality":90}',
+        payload: '{"contact":true,"battery":$doorBattery,"linkquality":90}',
         at: _stamp
       ),
       if (relay && relayHealth != 'noAnswer')
         'Gate': (payload: '{"state":"OFF","linkquality":150}', at: _stamp),
     },
-    availability: {if (relayHealth == 'offline') 'Gate': 'offline'},
+    availability: {
+      if (relayHealth == 'offline') 'Gate': 'offline',
+      if (doorOffline) 'back door': 'offline',
+    },
     tracked: (_) => true,
     notResponding: {if (relayHealth == 'noAnswer') 'Gate'},
   );
@@ -365,6 +371,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add to a dashboard'), findsOneWidget);
     expect(find.text('Dismiss'), findsOneWidget);
+  });
+
+  group("a gate's door sensor belongs to its gate", () {
+    List<String> names(WidgetTester tester) => [
+          for (final r in tester
+              .widgetList<DeviceHealthRow>(find.byType(DeviceHealthRow)))
+            r.health.friendlyName,
+        ];
+
+    testWidgets('fine: its row leaves the list, the gate says its word',
+        (tester) async {
+      await tester.pumpWidget(_app(
+        relay: true,
+        gates: _gates(sensor: true, sensorIeee: '0x3'),
+        sensor: const GateSensorState(true),
+        doorBattery: 100,
+      ));
+      await tester.pumpAndSettle();
+      expect(names(tester), isNot(contains('back door')));
+      expect(names(tester), contains('Gate'));
+      expect(find.text('Closed'), findsOneWidget);
+      // Not counted under a filter either.
+      expect(find.textContaining('Needs attention'), findsNothing);
+    });
+
+    for (final (what, battery, offline) in [
+      ('battery low', 8, false),
+      ('offline', 100, true),
+    ]) {
+      testWidgets('$what: its row stays, with its problem', (tester) async {
+        await tester.pumpWidget(_app(
+          relay: true,
+          gates: _gates(sensor: true, sensorIeee: '0x3'),
+          availability: const AvailabilityConfig(enabled: true),
+          doorBattery: battery,
+          doorOffline: offline,
+        ));
+        await tester.pumpAndSettle();
+        expect(names(tester), contains('back door'));
+        expect(find.text('Needs attention · 1'), findsOneWidget);
+        if (offline) {
+          expect(find.text('Offline'), findsOneWidget);
+        } else {
+          // Labelled, never a bare "8%".
+          expect(find.text('Battery 8%'), findsOneWidget);
+          expect(find.text('Closed · Battery 8%'), findsOneWidget);
+          expect(find.textContaining(RegExp(r'(?<!Battery )8%')), findsNothing);
+        }
+      });
+    }
+
+    testWidgets('a sensor that belongs to no gate keeps its row and its '
+        'bare percent', (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates(sensor: true)));
+      await tester.pumpAndSettle();
+      expect(names(tester), contains('back door'));
+      expect(find.textContaining('8%'), findsWidgets);
+      expect(find.textContaining('Battery'), findsNothing);
+    });
   });
 
   group('a gate in the list (gate-press.md §3.4)', () {

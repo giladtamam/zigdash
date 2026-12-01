@@ -13,6 +13,7 @@ import '../../../core/router/routes.dart';
 import '../../../data/repositories/connection_repo.dart' show connectionRepoProvider;
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
+import '../../gates/gate.dart' show normalizeIeee;
 import '../../gates/gate_controls.dart' show gateListWord;
 import '../../gates/gate_tile.dart' show gateChipText;
 import '../../gates/gate_tile_view.dart' show GateChip;
@@ -156,6 +157,18 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final all = healthAsync.valueOrNull ?? const <DeviceHealth>[];
     final searchable = all.length >= 8;
     final gates = homeGatesNow(ref, widget.connectionId);
+    // A gate's door sensor belongs to its gate: the gate's row says its
+    // word (Closed, Open, Unknown), and the sensor's own row leaves the
+    // list, back only while it has a problem (offline, not responding,
+    // battery low) or when a search names it.
+    final gateSensors = {
+      for (final e in gates.gates.gates)
+        if (e.gate?.sensor case final sensor?) normalizeIeee(sensor.ieee),
+    };
+    bool gateSensor(DeviceHealth h) =>
+        h.device.ieeeAddress != null &&
+        gateSensors.contains(normalizeIeee(h.device.ieeeAddress!));
+    bool folded(DeviceHealth h) => gateSensor(h) && !h.needsAttention;
 
     return Scaffold(
       appBar: AppBar(
@@ -216,7 +229,8 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               h.device.ieeeAddress != null &&
               !linked.contains(h.device.ieeeAddress);
           final attention = rows.where((h) => h.needsAttention).length;
-          final notOn = rows.where(unassigned).length;
+          final notOn =
+              rows.where((h) => unassigned(h) && !folded(h)).length;
           final filter = switch (_filter) {
             DeviceFilter.attention when attention == 0 => DeviceFilter.all,
             DeviceFilter.unassigned when notOn == 0 => DeviceFilter.all,
@@ -227,6 +241,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 health: h,
                 gate: gate,
                 gateWord: word,
+                gateSensor: gateSensor(h),
                 onDashboard: !unassigned(h),
                 selected: h.device.ieeeAddress != null &&
                     h.device.ieeeAddress == widget.selectedIeee,
@@ -237,7 +252,8 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           final q = _query?.trim().toLowerCase() ?? '';
           final shown = [
             for (final h in rows)
-              if ((filter == DeviceFilter.all ||
+              if ((q.isNotEmpty || !folded(h)) &&
+                  (filter == DeviceFilter.all ||
                       (filter == DeviceFilter.attention && h.needsAttention) ||
                       (filter == DeviceFilter.unassigned && unassigned(h))) &&
                   (q.isEmpty || h.friendlyName.toLowerCase().contains(q)))
@@ -329,6 +345,7 @@ class DeviceHealthRow extends StatelessWidget {
     required this.onDashboard,
     this.gate = false,
     this.gateWord,
+    this.gateSensor = false,
     this.selected = false,
     this.onTap,
     this.onLongPress,
@@ -344,6 +361,10 @@ class DeviceHealthRow extends StatelessWidget {
   /// Update ZigDash for a copy this app can't read); null: the relay's own
   /// line.
   final GateChip? gateWord;
+
+  /// A gate's door sensor (shown while it has a problem): its battery says
+  /// "Battery 15%", never a bare "15%".
+  final bool gateSensor;
   final bool selected;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -362,6 +383,7 @@ class DeviceHealthRow extends StatelessWidget {
       health,
       state,
       gate: word == null ? null : gateChipText(word, l10n),
+      batteryWord: gateSensor,
     );
     final signal = _signal(context);
 
@@ -435,8 +457,15 @@ class DeviceHealthRow extends StatelessWidget {
         );
     if (health.lowBattery) {
       final b = health.battery;
-      return chip(Icons.battery_alert, b == null ? l10n.deviceBatteryLow : ltr('$b%'),
-          scheme.errorContainer, scheme.onErrorContainer);
+      return chip(
+          Icons.battery_alert,
+          b == null
+              ? l10n.deviceBatteryLow
+              : gateSensor
+                  ? l10n.deviceBattery(b)
+                  : ltr('$b%'),
+          scheme.errorContainer,
+          scheme.onErrorContainer);
     }
     if (health.notResponding || health.offline) {
       return Icon(Icons.cloud_off, size: 20, color: scheme.error);
@@ -452,9 +481,10 @@ class DeviceHealthRow extends StatelessWidget {
 /// The line under a device's name: why it needs attention, else its state
 /// with the age when the value is not fresh; a gate's sensor word
 /// ([gate], from [gateListWord]) in place of its relay's state.
+/// [batteryWord]: the battery as "Battery 100%" (a gate's door sensor).
 String deviceHealthLine(
     BuildContext context, DeviceHealth health, DeviceState state,
-    {String? gate}) {
+    {String? gate, bool batteryWord = false}) {
   final l10n = context.l10n;
   if (health.unsupported) return l10n.deviceUnsupported;
   if (health.device.interviewFailed) return l10n.deviceInterviewFailed;
@@ -462,7 +492,7 @@ String deviceHealthLine(
   if (health.notResponding) return l10n.deviceNotResponding;
   if (gate != null) return gate;
   if (!state.hasReported) return l10n.deviceNoReport;
-  final line = deviceStateLine(state, l10n);
+  final line = deviceStateLine(state, l10n, batteryWord: batteryWord);
   final at = health.lastHeard;
   if (!health.stale || at == null) return line;
   return '$line · ${formatValueAge(context, at, DateTime.now())}';

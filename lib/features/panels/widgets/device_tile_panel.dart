@@ -302,6 +302,7 @@ String deviceStateLine(
   DeviceState state,
   AppLocalizations l10n, {
   bool notResponding = false,
+  bool batteryWord = false,
 }) {
   if (!state.hasReported) {
     return notResponding ? l10n.deviceNotResponding : l10n.deviceWaiting;
@@ -384,7 +385,8 @@ String deviceStateLine(
       }
   }
   final b = state.battery;
-  if (b != null) parts.add(ltr('$b%'));
+  // [batteryWord]: "Battery 100%" where a bare "100%" could be anything.
+  if (b != null) parts.add(batteryWord ? l10n.deviceBattery(b) : ltr('$b%'));
   return parts.isEmpty ? '—' : parts.join(' · ');
 }
 
