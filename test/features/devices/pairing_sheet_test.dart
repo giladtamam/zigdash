@@ -668,6 +668,12 @@ void main() {
             .onPressed,
         isNull,
       );
+      // The countdown runs on meanwhile.
+      String countdown() =>
+          tester.widget<Text>(find.textContaining('Searching')).data!;
+      final before = countdown();
+      await tester.pump(const Duration(seconds: 2));
+      expect(countdown(), isNot(before));
       // Busy until the rename's answer times out and the device list had
       // its time to show the name.
       await tester.pump(renameAnswerWait + lateRenameWait);
@@ -1149,6 +1155,82 @@ void main() {
       );
       await _settle(tester);
       expect(find.text('This relay opens a gate'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets('Set up raced by Back: pairing closes once, no setup', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      // The rename is never answered: Set up is still at work.
+      s.hub.onPublish = (_, _) {};
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      await tester.tap(find.text('Set up'));
+      await tester.pump(const Duration(milliseconds: 100));
+      // Back (the sheet fills the window: no outside to tap).
+      Navigator.of(tester.element(find.byType(PairingSheet))).pop();
+      await _settle(tester);
+      expect(find.byType(PairingSheet), findsNothing);
+      await tester.pump(renameAnswerWait + lateRenameWait);
+      await _settle(tester);
+      expect(find.byType(PairingSheet), findsNothing);
+      expect(s.permits(false), 1);
+      expect(s.opened, isEmpty);
+      await _close(tester, s);
+    });
+
+    testWidgets('Stop while Connecting…, then the connection returns: '
+        'pairing never opens, no stop', (tester) async {
+      final s = await _open(tester, before: (hub) => hub.drop());
+      await tester.tap(find.text('Stop'));
+      await _settle(tester);
+      expect(find.byType(PairingSheet), findsNothing);
+      s.hub.reconnect();
+      await _settle(tester);
+      expect(s.permits(true), 0);
+      expect(s.permits(false), 0);
+      await _close(tester, s);
+    });
+
+    testWidgets('time ran out, Try again while the connection is down: '
+        'Connecting…, then one permit_join', (tester) async {
+      final s = await _open(tester);
+      await tester.pump(const Duration(seconds: 255));
+      await _settle(tester);
+      s.hub.drop();
+      await tester.tap(find.text('Try again'));
+      await _settle(tester);
+      expect(find.text('Connecting…'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      s.hub.reconnect();
+      await _settle(tester);
+      expect(s.permits(true), 2);
+      expect(find.textContaining('Searching'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets('Add to dashboard waits while a Set up works', (tester) async {
+      var adds = 0;
+      final s = await _open(
+        tester,
+        readyAction: (_, device) => pairAddToDashboard(
+          added: false,
+          onDashboard: false,
+          onAdd: () => adds++,
+        ),
+      );
+      s.hub.onPublish = (_, _) {};
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_door, exposes: _doorExposes));
+      await _send(tester, s.hub, _interview(_relay));
+      await tester.tap(find.text('Set up'));
+      await tester.pump();
+      await tester.tap(find.text('Add to dashboard'), warnIfMissed: false);
+      await tester.pump();
+      expect(adds, 0);
+      await tester.pump(renameAnswerWait + lateRenameWait);
+      await _settle(tester);
       await _close(tester, s);
     });
 

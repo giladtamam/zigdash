@@ -220,6 +220,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       setState(() => _relayOnly = true);
       return;
     }
+    // A Set up began meanwhile: it stops pairing, never reopens it.
+    if (_busy) return;
     final start = permitJoinRequest(widget.base, enable: true);
     mgr.publish(start.topic, start.payload, '');
     _stopSent = false;
@@ -309,9 +311,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     // Through the relay it would vanish (see [_relayOnly]).
     if (mgr.activeEndpoint == MqttEndpoint.relay) return false;
     if (_stopSent) return true;
+    // The countdown runs on until the screen goes (Setting up…).
     _stopSent = true;
-    _countdownTimer?.cancel();
-    _countdownTimer = null;
     final stop = permitJoinRequest(base, enable: false);
     mgr.publish(stop.topic, stop.payload, '');
     return true;
@@ -320,7 +321,15 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   /// Try again after a failed interview, or when nothing joined: failed
   /// entries go, pairing opens again.
   void _tryAgain() {
-    setState(() => _entries.removeWhere((e) => e.join == _Join.failed));
+    setState(() {
+      _entries.removeWhere((e) => e.join == _Join.failed);
+      // The time ran out (Zigbee2MQTT closed pairing): Connecting… until
+      // it opens again. Time left (a failed card): it stays open.
+      if (_secondsLeft == 0) {
+        _opened = false;
+        _secondsLeft = 254;
+      }
+    });
     unawaited(_startPairing());
   }
 
@@ -344,7 +353,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     // Leaving closes pairing too, unless Set up did. Through the manager
     // kept from initState: ref can't be read in dispose.
     final mgr = _mgr;
-    if (mgr != null) unawaited(_sendStop(mgr, widget.base));
+    // Never opened (left while Connecting…): nothing to close.
+    if (mgr != null && _opened) unawaited(_sendStop(mgr, widget.base));
     super.dispose();
   }
 
@@ -461,6 +471,16 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     );
   }
 
+  /// [action], with Add to dashboard waiting while a Set up works.
+  PairCardAction? _waiting(PairCardAction? action) {
+    final below = action?.below;
+    if (action == null || below == null || !_busy) return action;
+    return (
+      beside: action.beside,
+      below: IgnorePointer(child: Opacity(opacity: 0.38, child: below)),
+    );
+  }
+
   /// Set up: pairing stops, a new relay is named and gets a tile, then the
   /// sheet closes and the gate setup opens through what was captured here.
   Future<void> _setUp(
@@ -491,6 +511,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       if (!mounted) return;
       if (!sent) {
         messenger.showSnackBar(SnackBar(content: Text(l10n.controlNotSent)));
+        // Tapped while Try again waited: that wait gave way to Set up.
+        if (!_opened) unawaited(_startPairing());
         return;
       }
       final name = await prepareGateRelay(
@@ -604,7 +626,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         key: ValueKey('paired-${e.key}'),
         device: device,
         action: e.join == _Join.ready
-            ? widget.readyAction?.call(context, device)
+            ? _waiting(widget.readyAction?.call(context, device))
             : null,
         onTryAgain: _busy ? null : _tryAgain,
         join: e.join,
