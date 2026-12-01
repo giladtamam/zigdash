@@ -42,7 +42,9 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
   // ZigGate view's phone offers only its gates there.
   final drawn = guard.watch().listen((v) {
     final view = ref.read(zigGateViewProvider);
-    final service = view.connectionId == connectionId && !view.waiting
+    // A suspect list writes nothing (and re-reads nothing): no resync.
+    final service =
+        view.connectionId == connectionId && !view.waiting && !v.gates.suspect
         ? ref.read(shortcutServiceProvider)
         : null;
     unawaited(
