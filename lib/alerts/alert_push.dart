@@ -144,6 +144,11 @@ abstract final class AlertPush {
     return (id, prefs.getString('alerts.home.$id'));
   }
 
+  /// This phone's id in a Home's config if it has one yet (never makes
+  /// one: a phone without it is in no Home's config).
+  static String? knownPhoneId(SharedPreferences prefs) =>
+      prefs.getString(_phoneIdKey);
+
   /// This phone's id in a Home's config, made once.
   static String phoneId(SharedPreferences prefs) {
     var id = prefs.getString(_phoneIdKey);

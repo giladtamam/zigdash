@@ -28,6 +28,7 @@ import '../../features/discovery/models/device_panel_suggestion.dart';
 import '../../features/discovery/screens/device_picker_screen.dart';
 import '../../features/panels/screens/add_tile_screen.dart';
 import '../../features/devices/screens/device_page.dart';
+import '../../features/gates/gate_history_screen.dart';
 import '../../features/gates/gate_page.dart';
 import '../../features/devices/screens/pairing_screen.dart';
 import '../../features/home/home_shell.dart';
@@ -360,6 +361,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: ':id/gates/:ieee',
             builder: (_, state) => GatePage(
+              connectionId: state.pathParameters['id']!,
+              ieee: state.pathParameters['ieee']!,
+            ),
+          ),
+          // Its history: a route of its own, not a child, so a push from
+          // the page stacks one page on it (and a notice tap pushes both).
+          GoRoute(
+            path: ':id/gates/:ieee/history',
+            builder: (_, state) => GateHistoryScreen(
               connectionId: state.pathParameters['id']!,
               ieee: state.pathParameters['ieee']!,
             ),

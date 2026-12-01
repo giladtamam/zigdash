@@ -1,0 +1,197 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/features/gates/gate_history.dart';
+import 'package:zigdash/features/gates/gate_history_screen.dart';
+import 'package:zigdash/features/gates/gate_live.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+
+import 'fake_hub.dart';
+
+final _example =
+    (jsonDecode(File('test/fixtures/gate_contract.json').readAsStringSync())
+            as Map)['example']
+        as Map;
+
+GateEngineHeard _heard(int gates, {bool live = true}) => GateEngineHeard(
+  report: EngineReport.decode(jsonEncode({'engine': '3.10.0', 'gates': gates})),
+  reportLive: live,
+  live: live,
+);
+
+void main() {
+  late SharedPreferences prefs;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+  });
+
+  Future<void> show(
+    WidgetTester tester, {
+    GateLog? log,
+    Map<String, GatePhone> phones = const {},
+    GateEngineHeard heard = const GateEngineHeard(),
+    bool atHomeOnly = false,
+    String ieee = '0xgate',
+    Locale locale = const Locale('en'),
+    double textScale = 1,
+  }) async {
+    final hub = FakeHub();
+    addTearDown(hub.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          mqttManagerProvider.overrideWith((ref, _) async => hub),
+          gateEngineHeardProvider.overrideWith((ref, _) => Stream.value(heard)),
+          gateLogProvider.overrideWith(
+            (ref, _) => log == null
+                ? Completer<GateLog>().future.asStream()
+                : Stream.value(log),
+          ),
+          gatePhonesProvider.overrideWith((ref, _) => Stream.value(phones)),
+          gateAtHomeOnlyProvider.overrideWith((ref, _) => atHomeOnly),
+          gateAtHomeProvider.overrideWith((ref, _) => true),
+        ],
+        child: MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: GateHistoryScreen(connectionId: 'c1', ieee: ieee),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  final log = GateLog.decode(jsonEncode(_example['log']))!;
+  final phones = GatePhone.decodeMap(jsonEncode(_example['phones']));
+
+  testWidgets('the example log: one row per entry the hub kept, merged, '
+      'under its days', (tester) async {
+    await show(tester, log: log, phones: phones, heard: _heard(2));
+    final rows = tester
+        .widgetList<GateHistoryRowTile>(
+          find.byType(GateHistoryRowTile, skipOffstage: false),
+        )
+        .map((t) => t.row.kind)
+        .toList();
+    expect(rows, [
+      GateRowKind.closed,
+      GateRowKind.notPressed,
+      GateRowKind.opened,
+      GateRowKind.notResponding,
+      GateRowKind.closed,
+      GateRowKind.opened,
+      GateRowKind.closed,
+      GateRowKind.leftOpen,
+      GateRowKind.opened,
+      GateRowKind.closed,
+      GateRowKind.opened,
+    ]);
+    expect(find.text('Eli (Quick tile) · Gate may be open'), findsOneWidget);
+    expect(find.text('Eli (App, away)'), findsOneWidget);
+    expect(find.text('Dana (NFC)'), findsOneWidget);
+    expect(find.text('Not responding'), findsOneWidget);
+    expect(find.text('Not pressed'), findsOneWidget);
+    // Two days in the log: a header each, newest first.
+    final days = {
+      for (final e in log.entries)
+        if (e.g == '0xgate')
+          DateUtils.dateOnly(DateTime.fromMillisecondsSinceEpoch(e.t)),
+    }.toList()..sort((a, b) => b.compareTo(a));
+    for (final d in days) {
+      expect(
+        find.text(
+          '${DateFormat.MMMd('en').format(d)} '
+          '(${DateFormat.EEEE('en').format(d)})',
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(days, hasLength(2));
+    expect(find.byType(ElevatedButton), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(TextButton), findsNothing);
+  });
+
+  testWidgets('a sensorless gate: its Pressed rows only', (tester) async {
+    await show(
+      tester,
+      log: log,
+      phones: phones,
+      heard: _heard(2),
+      ieee: '0xtwo',
+    );
+    expect(find.byType(GateHistoryRowTile), findsOneWidget);
+    expect(find.text('Pressed'), findsOneWidget);
+    expect(find.text('Dana (Car)'), findsOneWidget);
+  });
+
+  testWidgets('nothing for this gate yet: Nothing yet', (tester) async {
+    await show(tester, log: const GateLog([]), heard: _heard(2));
+    expect(find.text('Nothing yet'), findsOneWidget);
+  });
+
+  testWidgets('an Engine without the log, heard live: Update the Engine', (
+    tester,
+  ) async {
+    await show(tester, heard: _heard(1));
+    expect(find.text('Update the Engine'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('no log yet: a wait', (tester) async {
+    await show(tester, heard: _heard(2));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('no log, out of reach with no remote: At home only', (
+    tester,
+  ) async {
+    await show(tester, atHomeOnly: true);
+    expect(find.text('At home only'), findsOneWidget);
+  });
+
+  testWidgets('Hebrew at text size 2: right to left, nothing overflows', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      log: log,
+      phones: phones,
+      heard: _heard(2),
+      locale: const Locale('he'),
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('נפתח'), findsWidgets);
+    final tile = find.byType(GateHistoryRowTile).first;
+    expect(Directionality.of(tester.element(tile)), TextDirection.rtl);
+    // The icon sits at the start: on the right.
+    final icon = tester.getRect(
+      find.descendant(of: tile, matching: find.byType(Icon)).first,
+    );
+    final card = tester.getRect(tile);
+    expect(icon.right, closeTo(card.right, 1));
+  });
+}
