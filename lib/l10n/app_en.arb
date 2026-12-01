@@ -2300,7 +2300,7 @@
   "pairChipDevice": "Device",
   "@pairChipDevice": {"description": "Chip in the pairing sheet: pair any device."},
   "pairChipGate": "Gate",
-  "@pairChipGate": {"description": "Chip in the pairing sheet: the device pairing now is a gate relay."},
+  "@pairChipGate": {"description": "Chip in the pairing sheet: the device pairing now is a gate relay. Also the device kind shown for a gate relay in Add tile (\"Gate · SONOFF MINI-ZBD\") and as the title of its add sheet."},
   "gatePairSetUp": "Set up",
   "@gatePairSetUp": {"description": "Button on the card of a joined relay in the pairing sheet: starts the gate setup."},
   "gatePairAlreadyGate": "Already a gate",

@@ -11370,7 +11370,7 @@ abstract class AppLocalizations {
   /// **'Device'**
   String get pairChipDevice;
 
-  /// Chip in the pairing sheet: the device pairing now is a gate relay.
+  /// Chip in the pairing sheet: the device pairing now is a gate relay. Also the device kind shown for a gate relay in Add tile ("Gate · SONOFF MINI-ZBD") and as the title of its add sheet.
   ///
   /// In en, this message translates to:
   /// **'Gate'**
