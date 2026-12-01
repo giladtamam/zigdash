@@ -220,6 +220,12 @@ class GatePressClient {
       if (left() <= Duration.zero) {
         return _record(ieee, GatePressResult.late, keep: keep);
       }
+      // Read before anything is registered for the answer: a name that
+      // can't be read sends none, and never leaves a wait behind.
+      String? name;
+      try {
+        name = phoneName?.call();
+      } catch (_) {}
       final answer = Completer<Map<String, Object?>?>();
       _waiting[id] = answer;
       _sent[id] = (ieee: ieee, hold: hold, at: _elapsed());
@@ -230,7 +236,6 @@ class GatePressClient {
           if (!answer.isCompleted) answer.complete(null);
         }
       });
-      final name = phoneName?.call();
       _mgr.publish(
         GateTopics.press(ieee),
         jsonEncode({

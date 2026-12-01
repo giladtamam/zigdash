@@ -136,9 +136,7 @@ void main() {
         r.client.press(_gate, hold: true, how: GateHow.nfc);
         async.elapse(const Duration(seconds: 4));
         expect(
-          [
-            for (final p in _presses(r.hub)) (p['n'], p['h']),
-          ],
+          [for (final p in _presses(r.hub)) (p['n'], p['h'])],
           [('Dana', 'widget'), ('Dana S24', 'nfc')],
         );
       });
@@ -154,6 +152,36 @@ void main() {
         expect(press.containsKey('n'), isFalse);
         expect(press.containsKey('h'), isFalse);
         expect(press.keys, unorderedEquals(['id', 'at', 'expect', 'from']));
+      });
+    });
+
+    test('a name that can\'t be read: the press goes without one, and the '
+        'next press still works', () {
+      fakeAsync((async) {
+        final hub = FakeHub(elapsed: () => async.elapsed);
+        hub.answerPings(() => _hub0 + async.elapsed.inMilliseconds);
+        var throws = true;
+        final client = GatePressClient(
+          mgr: hub,
+          phoneId: 'phone-a',
+          phoneName: () => throws ? throw StateError('prefs') : 'Dana',
+          elapsed: () => async.elapsed,
+        );
+        addTearDown(() {
+          client.dispose();
+          hub.dispose();
+        });
+        async.elapse(Duration.zero);
+        _answer(hub, {'ok': true});
+        GatePressResult? got;
+        client.press(_gate, hold: false, how: GateHow.app).then((v) => got = v);
+        async.elapse(const Duration(seconds: 4));
+        expect(got, GatePressResult.pressed);
+        expect(_presses(hub).single.containsKey('n'), isFalse);
+        throws = false;
+        client.press(_gate, hold: false, how: GateHow.app);
+        async.elapse(const Duration(seconds: 4));
+        expect(_presses(hub).last['n'], 'Dana');
       });
     });
 
