@@ -104,8 +104,8 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     _router = GoRouter.maybeOf(context);
   }
 
-  /// Stop and the back arrow: back where it was opened, or, opened by a
-  /// link with nothing under it, the Home's dashboards.
+  /// Stop, the back arrow and the system Back: back where it was opened,
+  /// or, opened by a link with nothing under it, the Home's dashboards.
   void _close() {
     if (context.canPop()) {
       context.pop();
@@ -171,29 +171,37 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
               const <String>{})
         _key(ieee),
     };
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: _close),
-        title: Text(context.l10n.devicesAddButton),
-      ),
-      body: SingleChildScrollView(
-        child: PairingSheet(
-          connectionId: widget.connectionId,
-          base: _base,
-          onProgress: _progress,
-          onClose: _close,
-          readyAction: (context, device) {
-            final ieee = device?.ieeeAddress;
-            final key = ieee == null ? null : _key(ieee);
-            return pairAddToDashboard(
-              added: _added.contains(key),
-              onDashboard: linked.contains(key),
-              // Without exposes there is no tile to make.
-              onAdd: device != null && device.rawExposes.isNotEmpty
-                  ? () => _add(device)
-                  : null,
-            );
-          },
+    // Android's Back too: as Stop, never a bare pop (opened by a link,
+    // there is nothing under it to pop to).
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: BackButton(onPressed: _close),
+          title: Text(context.l10n.devicesAddButton),
+        ),
+        body: SingleChildScrollView(
+          child: PairingSheet(
+            connectionId: widget.connectionId,
+            base: _base,
+            onProgress: _progress,
+            onClose: _close,
+            readyAction: (context, device) {
+              final ieee = device?.ieeeAddress;
+              final key = ieee == null ? null : _key(ieee);
+              return pairAddToDashboard(
+                added: _added.contains(key),
+                onDashboard: linked.contains(key),
+                // Without exposes there is no tile to make.
+                onAdd: device != null && device.rawExposes.isNotEmpty
+                    ? () => _add(device)
+                    : null,
+              );
+            },
+          ),
         ),
       ),
     );

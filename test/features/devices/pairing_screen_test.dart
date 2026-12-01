@@ -457,6 +457,34 @@ void main() {
     expect(s.hub.permits(false), 1);
     expect(s.sink.named('pair'), hasLength(1));
   });
+
+  testWidgets('Android\'s Back closes as Stop does: back where it was '
+      'opened; pairing closes once; stopped', (tester) async {
+    final s = await _open(tester);
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(find.byType(PairingScreen), findsNothing);
+    expect(s.location, '/home');
+    expect(s.hub.permits(false), 1);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'stopped', 'added': 'no'},
+    ]);
+  });
+
+  testWidgets('opened by a link with nothing under it: Android\'s Back goes '
+      'to the Home\'s dashboards, as Stop', (tester) async {
+    final s = await _open(tester, deepLink: true, dashboardId: 'd1');
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(find.byType(PairingScreen), findsNothing);
+    expect(s.location, '/connections/c1/dashboards');
+    expect(find.text('dashboards'), findsOneWidget);
+    expect(s.hub.permits(false), 1);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'stopped', 'added': 'no'},
+    ]);
+  });
+
   testWidgets('the broker never answers: Connecting…, still, no countdown; '
       'Stop still leaves', (tester) async {
     final s = await _open(tester, brokerHangs: true);
