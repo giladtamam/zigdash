@@ -140,6 +140,33 @@ void main() {
     expect(find.byType(TextButton), findsNothing);
   });
 
+  testWidgets('300 entries (the log\'s bound): built as they scroll in, '
+      'down to the oldest', (tester) async {
+    final t0 = DateTime(2026, 11, 1, 8).millisecondsSinceEpoch;
+    final full = GateLog([
+      for (var i = 0; i < 300; i++)
+        GateLogEntry(
+          t: t0 + i * 3 * 3600000, // eight a day: about 38 days
+          g: '0xgate',
+          k: i.isEven ? 'o' : 'c',
+          z: i.isEven,
+        ),
+    ]);
+    await show(tester, log: full, heard: _heard(2));
+    final built = tester
+        .widgetList(find.byType(GateHistoryRowTile, skipOffstage: false))
+        .length;
+    expect(built, greaterThan(0));
+    expect(built, lessThan(40), reason: 'only what is on screen and near');
+    final oldest = DateTime.fromMillisecondsSinceEpoch(t0);
+    await tester.scrollUntilVisible(
+      find.text(gateDayHeader(DateUtils.dateOnly(oldest), 'en')),
+      2000,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a sensorless gate: its Pressed rows only', (tester) async {
     await show(
       tester,

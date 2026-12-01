@@ -112,8 +112,10 @@ class _Empty extends StatelessWidget {
   }
 }
 
-/// The rows under their day headers: a new header wherever the day
-/// changes from the row before (the log's order, never sorted).
+/// The rows under their day headers, one lazy list (300 rows at most): a
+/// new header wherever the day changes from the row before (the log's
+/// order, never sorted). Each row draws its own piece of the day's thin
+/// timeline.
 class _Timeline extends StatelessWidget {
   const _Timeline(this.rows);
 
@@ -121,38 +123,56 @@ class _Timeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final days = <(DateTime, List<GateRow>)>[];
-    for (final row in rows) {
-      final day = DateTime(row.at.year, row.at.month, row.at.day);
-      if (days.isEmpty || days.last.$1 != day) days.add((day, []));
-      days.last.$2.add(row);
+    // A header (its day) or a row, with where it sits in its day.
+    final items = <({DateTime? day, GateRow? row, bool first, bool last})>[];
+    DateTime? day;
+    for (final (i, row) in rows.indexed) {
+      final d = DateTime(row.at.year, row.at.month, row.at.day);
+      final first = d != day;
+      if (first) items.add((day: d, row: null, first: false, last: false));
+      day = d;
+      final next = i + 1 < rows.length ? rows[i + 1].at : null;
+      final last =
+          next == null || DateTime(next.year, next.month, next.day) != d;
+      items.add((day: null, row: row, first: first, last: last));
     }
     final locale = context.l10n.localeName;
     final theme = Theme.of(context);
+    final line = SignalColors.of(context).hairline;
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
         child: ListView.builder(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          itemCount: days.length,
+          itemCount: items.length,
           itemBuilder: (context, i) {
-            final (day, dayRows) = days[i];
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(top: i == 0 ? 6 : 20, bottom: 10),
-                  child: Text(
-                    gateDayHeader(day, locale),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
+            final item = items[i];
+            if (item.row == null) {
+              return Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 6 : 20, bottom: 10),
+                child: Text(
+                  gateDayHeader(item.day!, locale),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                _Day(dayRows),
-              ],
+              );
+            }
+            const gap = 8.0;
+            return CustomPaint(
+              painter: _Line(
+                color: line,
+                first: item.first,
+                last: item.last,
+                gap: item.last ? 0 : gap,
+                rtl: Directionality.of(context) == TextDirection.rtl,
+              ),
+              child: Padding(
+                padding: EdgeInsets.only(bottom: item.last ? 0 : gap),
+                child: GateHistoryRowTile(item.row!),
+              ),
             );
           },
         ),
@@ -161,36 +181,45 @@ class _Timeline extends StatelessWidget {
   }
 }
 
-/// One day's rows on its thin timeline.
-class _Day extends StatelessWidget {
-  const _Day(this.rows);
+/// A row's piece of the timeline, through the middle of its icon: from
+/// the icon up unless it is its day's first, down through the gap below
+/// unless it is its day's last.
+class _Line extends CustomPainter {
+  const _Line({
+    required this.color,
+    required this.first,
+    required this.last,
+    required this.gap,
+    required this.rtl,
+  });
 
-  final List<GateRow> rows;
+  final Color color;
+  final bool first;
+  final bool last;
+  final double gap;
+  final bool rtl;
 
   @override
-  Widget build(BuildContext context) {
-    final roles = SignalColors.of(context);
-    return Stack(
-      children: [
-        PositionedDirectional(
-          start: 15,
-          top: 20,
-          bottom: 20,
-          width: 2,
-          child: ColoredBox(color: roles.hairline),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, row) in rows.indexed) ...[
-              if (i > 0) const SizedBox(height: 8),
-              GateHistoryRowTile(row),
-            ],
-          ],
-        ),
-      ],
+  void paint(Canvas canvas, Size size) {
+    if (first && last) return;
+    final x = rtl ? size.width - 16 : 16.0;
+    final middle = (size.height - gap) / 2;
+    canvas.drawLine(
+      Offset(x, first ? middle : 0),
+      Offset(x, last ? middle : size.height),
+      Paint()
+        ..color = color
+        ..strokeWidth = 2,
     );
   }
+
+  @override
+  bool shouldRepaint(_Line old) =>
+      old.color != color ||
+      old.first != first ||
+      old.last != last ||
+      old.gap != gap ||
+      old.rtl != rtl;
 }
 
 /// One row: its icon on the timeline, then a card with the bold first line,
