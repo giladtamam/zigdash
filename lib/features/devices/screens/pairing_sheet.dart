@@ -341,7 +341,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       try {
         await _stopPairing();
       } catch (_) {
-        // The broker is gone: leaving the sheet stops pairing again.
+        // The broker is gone. Nothing is sent again (dispose has no
+        // manager left): Zigbee2MQTT closes pairing when its time runs out.
       }
       final name = await prepareGateRelay(
         container,
@@ -357,6 +358,9 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       if (!mounted) return;
       // As Stop: a deep-linked screen goes to the dashboards.
       (widget.onClose ?? () => Navigator.pop(context))();
+      // After the close's frame: a go() to the dashboards puts new pages
+      // in, and a setup pushed before them would go with the old ones.
+      await WidgetsBinding.instance.endOfFrame;
       unawaited(
         widget.openSetup(
           container: container,

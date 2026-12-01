@@ -508,89 +508,117 @@ void main() {
     ]);
   });
 
-  testWidgets('the Gate chip\'s Set up: leaves through the screen\'s close, '
-      'opens the gate setup once; its tile is no Add to dashboard: added '
-      'no', (tester) async {
-    final db = AppDatabase.test(NativeDatabase.memory());
-    await db
-        .into(db.connections)
-        .insert(
-          ConnectionsCompanion.insert(
-            id: 'c1',
-            name: 'Home',
-            host: 'h',
-            port: 1883,
-            protocol: MqttProtocol.tcp,
-            createdAt: _stamp,
-            updatedAt: _stamp,
-          ),
+  // Opened by a link, the close is a go() to the dashboards: the setup
+  // opens after it, or the new pages would drop the setup's route.
+  for (final (deepLink, back, under) in [
+    (false, '/home', 'home'),
+    (true, '/connections/c1/dashboards', 'dashboards'),
+  ]) {
+    testWidgets(
+      'the Gate chip\'s Set up${deepLink ? ', opened by a link' : ''}: '
+      'leaves through the screen\'s close, the gate setup opens once and '
+      'stays; its tile is no Add to dashboard: added no',
+      (tester) async {
+        final db = AppDatabase.test(NativeDatabase.memory());
+        await db
+            .into(db.connections)
+            .insert(
+              ConnectionsCompanion.insert(
+                id: 'c1',
+                name: 'Home',
+                host: 'h',
+                port: 1883,
+                protocol: MqttProtocol.tcp,
+                createdAt: _stamp,
+                updatedAt: _stamp,
+              ),
+            );
+        final dashboard = await DashboardRepo(DashboardDao(db)).create(
+          connectionId: 'c1',
+          name: 'Home',
+          topicPrefix: 'zigbee2mqtt',
+          colorSeed: 0,
+          iconCodepoint: 0,
         );
-    final dashboard = await DashboardRepo(DashboardDao(db)).create(
-      connectionId: 'c1',
-      name: 'Home',
-      topicPrefix: 'zigbee2mqtt',
-      colorSeed: 0,
-      iconCodepoint: 0,
-    );
-    final setups = <({String ieee, String? expectName})>[];
-    final s = await _open(
-      tester,
-      at: MqttEndpoint.local,
-      db: db,
-      // A relay the Home knows: it keeps its name, no rename to wait on.
-      devices: const [
-        Z2mDevice(
-          friendlyName: 'Front gate',
-          type: 'Router',
-          vendor: 'SONOFF',
-          model: 'ZBMINI-L2',
-          ieeeAddress: _relay,
-          rawExposes: _relayExposes,
-          interviewState: 'SUCCESSFUL',
-        ),
-      ],
-      openSetup:
-          ({
-            required container,
-            required navigator,
-            required messenger,
-            required notSent,
-            required connectionId,
-            required ieee,
-            endpoint,
-            expectName,
-            existing,
-            start = GateSetupStart.input,
-            openUnconfirmed = false,
-          }) async {
-            setups.add((ieee: ieee, expectName: expectName));
-            return null;
-          },
-    );
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Gate'));
-    await _settle(tester);
-    await _send(tester, s.hub, {
-      'type': 'device_joined',
-      'data': {'friendly_name': 'Front gate', 'ieee_address': _relay},
-    });
-    await tester.tap(find.text('Set up'));
-    await _settle(tester);
+        final setups = <({String ieee, String? expectName})>[];
+        final s = await _open(
+          tester,
+          deepLink: deepLink,
+          at: MqttEndpoint.local,
+          db: db,
+          // A relay the Home knows: it keeps its name, no rename to wait on.
+          devices: const [
+            Z2mDevice(
+              friendlyName: 'Front gate',
+              type: 'Router',
+              vendor: 'SONOFF',
+              model: 'ZBMINI-L2',
+              ieeeAddress: _relay,
+              rawExposes: _relayExposes,
+              interviewState: 'SUCCESSFUL',
+            ),
+          ],
+          openSetup:
+              ({
+                required container,
+                required navigator,
+                required messenger,
+                required notSent,
+                required connectionId,
+                required ieee,
+                endpoint,
+                expectName,
+                existing,
+                start = GateSetupStart.input,
+                openUnconfirmed = false,
+              }) async {
+                setups.add((ieee: ieee, expectName: expectName));
+                // A route of its own, as the real setup.
+                unawaited(
+                  navigator.push(
+                    MaterialPageRoute<GateSetupResult>(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(),
+                        body: const Text('gate setup'),
+                      ),
+                    ),
+                  ),
+                );
+                return null;
+              },
+        );
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Gate'));
+        await _settle(tester);
+        await _send(tester, s.hub, {
+          'type': 'device_joined',
+          'data': {'friendly_name': 'Front gate', 'ieee_address': _relay},
+        });
+        await tester.tap(find.text('Set up'));
+        await _settle(tester);
 
-    expect(find.byType(PairingScreen), findsNothing);
-    expect(s.location, '/home');
-    expect(setups, [(ieee: _relay, expectName: 'Front gate')]);
-    expect(s.hub.permits(false), 1);
-    expect(s.opened, isEmpty, reason: 'Add to dashboard was not used');
-    // The gate's tile is there, made by the Set up itself.
-    final tiles = await PanelRepo(PanelDao(db)).getByDashboard(dashboard);
-    expect(tiles.single.deviceIeee, _relay);
-    expect(s.sink.named('pair'), [
-      {'outcome': 'joined', 'added': 'no'},
-    ]);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-    await db.close();
-  });
+        expect(find.byType(PairingScreen), findsNothing);
+        expect(s.location, back);
+        expect(find.text('gate setup'), findsOneWidget);
+        expect(setups, [(ieee: _relay, expectName: 'Front gate')]);
+        expect(s.hub.permits(false), 1);
+        expect(s.opened, isEmpty, reason: 'Add to dashboard was not used');
+        // The gate's tile is there, made by the Set up itself.
+        final tiles = await PanelRepo(PanelDao(db)).getByDashboard(dashboard);
+        expect(tiles.single.deviceIeee, _relay);
+        expect(s.sink.named('pair'), [
+          {'outcome': 'joined', 'added': 'no'},
+        ]);
+        // Leaving the setup: what the screen was opened over.
+        await tester.pageBack();
+        await _settle(tester);
+        expect(find.text('gate setup'), findsNothing);
+        expect(find.text(under), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await db.close();
+      },
+    );
+  }
 
   testWidgets('the broker never answers: Connecting…, still, no countdown; '
       'Stop still leaves', (tester) async {
