@@ -6641,17 +6641,17 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String alertGateOpened(String name, String by) {
-    return '$name åpnet av $by';
+    return '🚪 $name åpnet av $by';
   }
 
   @override
   String alertGatePressed(String name, String by) {
-    return '$name trykket av $by';
+    return '🚪 $name trykket av $by';
   }
 
   @override
   String alertGateLeftOpen(String name) {
-    return '$name står åpen';
+    return '🚪 $name står åpen';
   }
 
   @override

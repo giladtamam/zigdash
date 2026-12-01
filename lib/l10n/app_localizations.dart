@@ -11571,19 +11571,19 @@ abstract class AppLocalizations {
   /// Notification: gate {name} was opened by a press from {by} (a phone's name, or "a phone").
   ///
   /// In en, this message translates to:
-  /// **'{name} opened by {by}'**
+  /// **'🚪 {name} opened by {by}'**
   String alertGateOpened(String name, String by);
 
   /// Notification: gate {name} (no door sensor) was pressed by {by}.
   ///
   /// In en, this message translates to:
-  /// **'{name} pressed by {by}'**
+  /// **'🚪 {name} pressed by {by}'**
   String alertGatePressed(String name, String by);
 
   /// Notification: gate {name} has been open for 5 minutes.
   ///
   /// In en, this message translates to:
-  /// **'{name} left open'**
+  /// **'🚪 {name} left open'**
   String alertGateLeftOpen(String name);
 
   /// Tooltip of the amber + button in the dashboards top bar; it opens the Add menu (device, scene, automation, dashboard, share, home).

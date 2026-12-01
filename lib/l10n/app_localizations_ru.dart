@@ -6595,7 +6595,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateHistoryOpened => 'Открыто';
 
   @override
-  String get gateHistoryLeftOpen => 'Остались открытыми';
+  String get gateHistoryLeftOpen => 'Осталось открытым';
 
   @override
   String gateHistoryMinutes(int minutes) {
@@ -6652,17 +6652,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String alertGateOpened(String name, String by) {
-    return '$name: открыл(а) $by';
+    return '🚪 $name открыто: $by';
   }
 
   @override
   String alertGatePressed(String name, String by) {
-    return '$name: нажал(а) $by';
+    return '🚪 $name нажато: $by';
   }
 
   @override
   String alertGateLeftOpen(String name) {
-    return '$name: остались открытыми';
+    return '🚪 $name: осталось открытым';
   }
 
   @override

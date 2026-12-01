@@ -6644,17 +6644,17 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String alertGateOpened(String name, String by) {
-    return '$name: otevřel(a) $by';
+    return '🚪 $name: otevřel(a) $by';
   }
 
   @override
   String alertGatePressed(String name, String by) {
-    return '$name: stiskl(a) $by';
+    return '🚪 $name: stiskl(a) $by';
   }
 
   @override
   String alertGateLeftOpen(String name) {
-    return '$name: zůstala otevřená';
+    return '🚪 $name: zůstala otevřená';
   }
 
   @override

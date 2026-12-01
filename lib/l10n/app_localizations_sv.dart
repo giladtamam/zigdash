@@ -6649,17 +6649,17 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String alertGateOpened(String name, String by) {
-    return '$name öppnad av $by';
+    return '🚪 $name öppnad av $by';
   }
 
   @override
   String alertGatePressed(String name, String by) {
-    return '$name tryckt av $by';
+    return '🚪 $name tryckt av $by';
   }
 
   @override
   String alertGateLeftOpen(String name) {
-    return '$name står öppen';
+    return '🚪 $name står öppen';
   }
 
   @override

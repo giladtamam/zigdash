@@ -6639,17 +6639,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String alertGateOpened(String name, String by) {
-    return '$name opened by $by';
+    return '🚪 $name opened by $by';
   }
 
   @override
   String alertGatePressed(String name, String by) {
-    return '$name pressed by $by';
+    return '🚪 $name pressed by $by';
   }
 
   @override
   String alertGateLeftOpen(String name) {
-    return '$name left open';
+    return '🚪 $name left open';
   }
 
   @override

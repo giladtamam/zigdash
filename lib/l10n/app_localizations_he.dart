@@ -6558,17 +6558,17 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String alertGateOpened(String name, String by) {
-    return '$name נפתח על ידי $by';
+    return '🚪 $name נפתח על ידי $by';
   }
 
   @override
   String alertGatePressed(String name, String by) {
-    return '$name נלחץ על ידי $by';
+    return '🚪 $name נלחץ על ידי $by';
   }
 
   @override
   String alertGateLeftOpen(String name) {
-    return '$name נשאר פתוח';
+    return '🚪 $name נשאר פתוח';
   }
 
   @override

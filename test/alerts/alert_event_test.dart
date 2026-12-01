@@ -50,7 +50,7 @@ void main() {
       expect(e.by, 'Dana');
       expect(e.device, '0xgate');
       expect(e.connectionId, 'c1');
-      expect(e.text(l10n, oneHome: true), 'Gate opened by Dana');
+      expect(e.text(l10n, oneHome: true), '🚪 Gate opened by Dana');
       expect(e.toJson()['by'], 'Dana');
     });
 
@@ -59,12 +59,12 @@ void main() {
           kind: kind, connectionId: 'c1', device: '0xgate', name: 'Gate',
           home: 'Home', cleared: false, at: DateTime(2026), by: by);
       expect(ev('gateOpened', by: 'Eli').text(l10n, oneHome: true),
-          'Gate opened by Eli');
+          '🚪 Gate opened by Eli');
       expect(ev('gateOpened').text(l10n, oneHome: true),
-          'Gate opened by a phone');
+          '🚪 Gate opened by a phone');
       expect(ev('gatePressed', by: 'Eli').text(l10n, oneHome: true),
-          'Gate pressed by Eli');
-      expect(ev('gateLeftOpen').text(l10n), 'Gate left open (Home)');
+          '🚪 Gate pressed by Eli');
+      expect(ev('gateLeftOpen').text(l10n), '🚪 Gate left open (Home)');
       final kinds = (jsonDecode(
         File('test/fixtures/gate_contract.json').readAsStringSync(),
       ) as Map)['notice_kinds'] as List;
