@@ -795,6 +795,8 @@ void main() {
       await _send(tester, s.hub, _interview(_relay));
       await setUp(tester);
       expect(s.renames(), ['$_relay>Gate']);
+      // Once: the screen's close sends no second one.
+      expect(s.permits(false), 1);
       final stopped = s.first(_permitJoin, value: false);
       expect(stopped, isNot(-1));
       expect(
@@ -819,6 +821,61 @@ void main() {
         SectionDao(s.db),
       ).getByDashboard(dashboards.single.id);
       expect(tile.sectionId, sections.single.id);
+      await _close(tester, s);
+    });
+
+    testWidgets('the connection being replaced: Set up waits for it, then '
+        'pairing off once and the rename', (tester) async {
+      final s = await _open(tester);
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      // Just back in the app: the socket is replaced. A publish now is lost.
+      s.hub.drop();
+      await tester.tap(find.text('Set up'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(s.permits(false), 0);
+      expect(s.renames(), isEmpty);
+      expect(s.opened, isEmpty);
+      s.hub.reconnect();
+      await _settle(tester);
+      expect(s.permits(false), 1);
+      expect(s.renames(), ['$_relay>Gate']);
+      expect(
+        s.first(_permitJoin, value: false),
+        lessThan(s.first(_rename)),
+      );
+      expect(s.opened, [(ieee: _relay, expectName: 'Gate', sheetGone: true)]);
+      await _close(tester, s);
+      expect(s.permits(false), 1);
+    });
+
+    testWidgets('no connection: nothing sent, the screen stays, Set up again', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      s.hub.drop();
+      await tester.tap(find.text('Set up'));
+      await tester.pump(const Duration(seconds: 5));
+      await _settle(tester);
+      expect(s.permits(false), 0);
+      expect(s.renames(), isEmpty);
+      expect(s.opened, isEmpty);
+      expect(find.text('Change not sent, try again'), findsOneWidget);
+      expect(find.byType(PairingSheet), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Set up'))
+            .onPressed,
+        isNotNull,
+      );
+      // Back: this time it goes, once.
+      s.hub.reconnect();
+      await setUp(tester);
+      expect(s.permits(false), 1);
+      expect(s.renames(), ['$_relay>Gate']);
+      expect(s.opened.single.ieee, _relay);
       await _close(tester, s);
     });
 

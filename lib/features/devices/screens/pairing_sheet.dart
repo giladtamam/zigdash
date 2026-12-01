@@ -111,6 +111,9 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   StreamSubscription<MqttEndpoint?>? _endpoint;
   MqttManager? _mgr;
 
+  /// permit_join off went out: once per screen, from Set up or on leaving.
+  var _stopSent = false;
+
   /// The connection's last endpoint: a reconnect blip (none for a moment)
   /// keeps what the sheet offers, for [_blipFor].
   MqttEndpoint? _lastEndpoint;
@@ -163,6 +166,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     if (!mounted) return;
     final start = permitJoinRequest(widget.base, enable: true);
     mgr.publish(start.topic, start.payload, '');
+    _stopSent = false;
     _countdownTimer?.cancel();
     setState(() {
       _opened = true;
@@ -178,12 +182,22 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     });
   }
 
-  Future<void> _stopPairing() async {
+  /// Pairing off, once per screen. Sent when the connection is ready for a
+  /// tap ([MqttManager.readyForTap]): just back in the app, the socket may
+  /// be a dead one for a moment, and a publish into it (or while it is
+  /// replaced) is lost without a word. False when it couldn't go: then
+  /// Zigbee2MQTT closes pairing when its time runs out. Needs no ref or
+  /// widget (it runs from dispose).
+  Future<bool> _sendStop(MqttManager mgr, String base) async {
+    if (_stopSent) return true;
+    if (!await mgr.readyForTap()) return false;
+    if (_stopSent) return true;
+    _stopSent = true;
     _countdownTimer?.cancel();
     _countdownTimer = null;
-    // Closed here: dispose has nothing left to close.
-    _mgr = null;
-    await setPermitJoin(ref, widget.connectionId, widget.base, enable: false);
+    final stop = permitJoinRequest(base, enable: false);
+    mgr.publish(stop.topic, stop.payload, '');
+    return true;
   }
 
   /// Try again after a failed interview, or when nothing joined: failed
@@ -208,10 +222,10 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     _countdownTimer?.cancel();
     _forget?.cancel();
     unawaited(_endpoint?.cancel());
-    // Leaving closes pairing too. Through the manager kept from initState:
-    // ref can't be read in dispose.
-    final stop = permitJoinRequest(widget.base, enable: false);
-    _mgr?.publish(stop.topic, stop.payload, '');
+    // Leaving closes pairing too, unless Set up did. Through the manager
+    // kept from initState: ref can't be read in dispose.
+    final mgr = _mgr;
+    if (mgr != null) unawaited(_sendStop(mgr, widget.base));
     super.dispose();
   }
 
@@ -344,11 +358,21 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     try {
+      // Pairing stops first, and only over a working connection: a lost
+      // stop left pairing open, and the rename after it waited out its
+      // answer for nothing. No connection: nothing is sent, the screen
+      // stays, and Set up can be tapped again.
+      var sent = false;
       try {
-        await _stopPairing();
-      } catch (_) {
-        // The broker is gone. Nothing is sent again (dispose has no
-        // manager left): Zigbee2MQTT closes pairing when its time runs out.
+        final mgr = await container.read(
+          mqttManagerProvider(widget.connectionId).future,
+        );
+        sent = await _sendStop(mgr, widget.base);
+      } catch (_) {}
+      if (!mounted) return;
+      if (!sent) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.controlNotSent)));
+        return;
       }
       final name = await prepareGateRelay(
         container,
@@ -521,9 +545,9 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
               connecting: !_opened,
               // Away, the Gate chip offers nothing to press for.
               searching: !awayLine,
-              // Closes at once, even before the broker is there.
+              // Closes at once, even before the broker is there; dispose
+              // turns pairing off.
               onStop: () {
-                unawaited(_stopPairing());
                 final close = widget.onClose;
                 if (close != null) {
                   close();
