@@ -6294,7 +6294,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateChipUnknown => 'Inconnu';
 
   @override
-  String get gateChipNotPressed => 'Non appuyé';
+  String get gateChipNotPressed => 'Non actionné';
 
   @override
   String get gateChipCantReach => 'Portail injoignable';
@@ -6315,7 +6315,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateActionHold => 'Maintenir pour appuyer';
 
   @override
-  String get gateActionPressed => 'Appuyé';
+  String get gateActionPressed => 'Actionné';
 
   @override
   String get gateActionTryAgain => 'Réessayer';
@@ -6332,7 +6332,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get gatePinWrong => 'Code incorrect';
+  String get gatePinWrong => 'Code PIN incorrect';
 
   @override
   String get gateSetupBack => 'Retour';
@@ -6344,10 +6344,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateSetupDone => 'Terminé';
 
   @override
-  String get gateSetupEnterPin => 'Saisir le code du portail';
+  String get gateSetupEnterPin => 'Saisir le code PIN du portail';
 
   @override
-  String get gateSetupPinLabel => 'Code';
+  String get gateSetupPinLabel => 'Code PIN';
 
   @override
   String get gateSetupTestTitle => 'Tester le relais';
@@ -6364,12 +6364,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String gateSetupTestWorks(String seconds) {
-    return 'Fonctionne : coupé seul après $seconds s';
+    return 'Fonctionne : coupé tout seul après $seconds s';
   }
 
   @override
   String get gateSetupTestDidNotEnd =>
-      'Le relais n\'a pas terminé l\'appui seul';
+      'Le relais n\'a pas mis fin à l\'appui tout seul';
 
   @override
   String get gateSetupTestNoAnswer => 'Pas de réponse du relais';
@@ -6456,21 +6456,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateSetupCheckAgain => 'Vérifier à nouveau';
 
   @override
-  String get gateSetupBlockEngineOff => 'Allumez le ZigDash Engine';
+  String get gateSetupBlockEngineOff => 'Activez ZigDash Engine';
 
   @override
   String get gateSetupBlockNotHome => 'Connectez-vous au Wi-Fi de la maison';
 
   @override
   String get gateSetupBlockRule =>
-      'Retirez les règles, horaires et fermetures auto qui utilisent ce relais';
+      'Retirez les règles, programmations et arrêts auto qui utilisent ce relais';
 
   @override
   String get gateSetupBlockGroup => 'Retirez ce relais de ses groupes Zigbee';
 
   @override
   String get gateSetupErrExpired =>
-      'Trop de temps depuis les appuis : appuyez encore deux fois';
+      'Trop de temps écoulé : appuyez encore deux fois';
 
   @override
   String get gateSetupErrNoAnswer => 'Le hub n\'a pas répondu';
@@ -6501,7 +6501,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateSetupErrPinExists =>
-      'Cette maison a déjà un code du portail : saisissez-le';
+      'Cette maison a déjà un code PIN de portail : saisissez-le';
 
   @override
   String get gateSetupStartAgain => 'Recommencer';
@@ -6514,10 +6514,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shortcutGateOpenApp => 'Ouvrez ZigDash pour appuyer';
 
   @override
-  String get shortcutGateJustPressed => 'Appuyé à l\'instant';
+  String get shortcutGateJustPressed => 'Actionné à l\'instant';
 
   @override
-  String get shortcutAppOnly => 'Dans l\'app uniquement';
+  String get shortcutAppOnly => 'App uniquement';
 
   @override
   String get scenesGatesSkipped => 'Les portails sont exclus des scènes';
@@ -6563,7 +6563,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateDefaultName => 'Portail';
 
   @override
-  String get gatePageSetup => 'Réglages du portail';
+  String get gatePageSetup => 'Configuration du portail';
 
   @override
   String get gatePageSettings => 'Réglages du portail';
@@ -6595,7 +6595,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateSetupInputBodyAgain => 'Portail fermé, personne à côté.';
 
   @override
-  String get gateEngineTurnOn => 'Allumer';
+  String get gateEngineTurnOn => 'Activer';
 
   @override
   String get gateEngineUpdate => 'Mettre à jour';

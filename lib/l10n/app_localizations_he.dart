@@ -6171,7 +6171,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateChipNotPressed => 'לא נלחץ';
 
   @override
-  String get gateChipCantReach => 'אין גישה לשער';
+  String get gateChipCantReach => 'אין חיבור לשער';
 
   @override
   String get gateChipNotResponding => 'לא מגיב';
@@ -6295,7 +6295,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateSetupInputOpen => 'כניסת פתיחה: נגיעה אחת פותחת';
 
   @override
-  String get gateSetupInputStep => 'כניסת צעד-אחר-צעד';
+  String get gateSetupInputStep => 'כניסת צעד אחר צעד';
 
   @override
   String get gateSetupSensorTitle => 'חיישן דלת';
@@ -6339,13 +6339,13 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateSetupErrExpired =>
-      'עבר יותר מדי זמן מהלחיצות: לחצו פעמיים שוב';
+      'עבר יותר מדי זמן מהלחיצות: לחצו שוב פעמיים';
 
   @override
   String get gateSetupErrNoAnswer => 'הרכזת לא ענתה';
 
   @override
-  String get gateSetupRewire => 'בדקו את החיווט, ואז לחצו פעמיים שוב.';
+  String get gateSetupRewire => 'בדקו את החיווט, ואז לחצו שוב פעמיים.';
 
   @override
   String get gateSetupFullyOpenPress => 'נפתח עד הסוף: לחיצה';
@@ -6400,7 +6400,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateSetupEntry => 'הממסר הזה פותח שער';
 
   @override
-  String get pairChipDevice => 'התקן';
+  String get pairChipDevice => 'מכשיר';
 
   @override
   String get pairChipGate => 'שער';
@@ -6412,16 +6412,16 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gatePairSettingUp => 'מגדירים…';
 
   @override
-  String get gatePairAlreadyGate => 'כבר שער';
+  String get gatePairAlreadyGate => 'כבר מוגדר כשער';
 
   @override
-  String get gatePairNotRelay => 'המתג לא מתאים לשער';
+  String get gatePairNotRelay => 'לא מתאים לשער';
 
   @override
   String get pairFailed => 'הצימוד נכשל';
 
   @override
-  String get pairNothingJoined => 'שום דבר לא הצטרף';
+  String get pairNothingJoined => 'אף מכשיר לא הצטרף';
 
   @override
   String get gateDefaultName => 'שער';
@@ -6468,7 +6468,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateChipAtHomeOnly => 'רק בבית';
 
   @override
-  String get gateOpenAutomations => 'פתיחת אוטומציות';
+  String get gateOpenAutomations => 'מעבר לאוטומציות';
 
   @override
   String get gateHistoryOpened => 'נפתח';
@@ -6485,7 +6485,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateHistoryRemote => 'שלט או כפתור השער';
 
   @override
-  String get gateHistoryMayBeOpen => 'השער אולי פתוח';
+  String get gateHistoryMayBeOpen => 'ייתכן שהשער פתוח';
 
   @override
   String gateHistoryNameAway(String name) {
@@ -6535,7 +6535,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get topBarCloseMenu => 'סגירת התפריט';
 
   @override
-  String get pairPressButton => 'לחץ על כפתור ההתקן';
+  String get pairPressButton => 'לחצו על הכפתור במכשיר';
 
   @override
   String get pairJoining => 'מצטרף…';
@@ -6550,5 +6550,5 @@ class AppLocalizationsHe extends AppLocalizations {
   String get pairAdded => 'נוסף';
 
   @override
-  String get pairOnDashboard => 'בלוח';
+  String get pairOnDashboard => 'כבר בלוח';
 }

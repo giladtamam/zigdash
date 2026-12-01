@@ -6233,10 +6233,10 @@ class AppLocalizationsCs extends AppLocalizations {
       'Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit.';
 
   @override
-  String get gateChipClosed => 'Zavřeno';
+  String get gateChipClosed => 'Zavřená';
 
   @override
-  String get gateChipOpen => 'Otevřeno';
+  String get gateChipOpen => 'Otevřená';
 
   @override
   String get gateChipOpening => 'Otevírá se';
@@ -6318,7 +6318,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String gateSetupTestWorks(String seconds) {
-    return 'Funguje: samo vypnulo po $seconds s';
+    return 'Funguje: samo se vyplo po $seconds s';
   }
 
   @override
@@ -6411,7 +6411,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateSetupBlockEngineOff => 'Zapněte ZigDash Engine';
 
   @override
-  String get gateSetupBlockNotHome => 'Připojte se k Wi-Fi domova';
+  String get gateSetupBlockNotHome => 'Připojte se k domácí Wi-Fi';
 
   @override
   String get gateSetupBlockRule =>
@@ -6449,7 +6449,7 @@ class AppLocalizationsCs extends AppLocalizations {
       'Senzor nesouhlasil. Zavřete bránu úplně a začněte znovu.';
 
   @override
-  String get gateSetupSensorNoReading => 'Ze senzoru zatím není hodnota';
+  String get gateSetupSensorNoReading => 'Senzor zatím nic nehlásil';
 
   @override
   String get gateSetupErrPinExists => 'Tento domov už má PIN brány: zadejte ho';
@@ -6513,7 +6513,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateDefaultName => 'Brána';
 
   @override
-  String get gatePageSetup => 'Nastavení brány';
+  String get gatePageSetup => 'Konfigurace brány';
 
   @override
   String get gatePageSettings => 'Nastavení brány';
@@ -6557,7 +6557,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateOpenAutomations => 'Otevřít Automatizace';
 
   @override
-  String get gateHistoryOpened => 'Otevřeno';
+  String get gateHistoryOpened => 'Otevřena';
 
   @override
   String get gateHistoryLeftOpen => 'Zůstala otevřená';
@@ -6586,12 +6586,12 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String alertGateOpened(String name, String by) {
-    return '🚪 $name: otevřel(a) $by';
+    return '🚪 $name: otevřeno ($by)';
   }
 
   @override
   String alertGatePressed(String name, String by) {
-    return '🚪 $name: stiskl(a) $by';
+    return '🚪 $name: stisknuto ($by)';
   }
 
   @override

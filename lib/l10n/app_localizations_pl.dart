@@ -6259,7 +6259,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateChipNoSensor => 'Brak czujnika';
 
   @override
-  String get gateChipUnknown => 'Nieznany';
+  String get gateChipUnknown => 'Stan nieznany';
 
   @override
   String get gateChipNotPressed => 'Nie naciśnięto';
@@ -6388,7 +6388,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateSetupAfterFullyOpen => 'Po tym naciśnięciu brama…';
 
   @override
-  String get gateSetupStayedOpen => 'Została otwarta';
+  String get gateSetupStayedOpen => 'Pozostała otwarta';
 
   @override
   String get gateSetupInputOpen => 'Wejście OTWÓRZ: jedno dotknięcie otwiera';
@@ -6416,7 +6416,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateSetupSensorReady => 'Gotowy';
 
   @override
-  String get gateSetupSaveFailed => 'Nie udało się zapisać w hubie';
+  String get gateSetupSaveFailed => 'Nie udało się zapisać na hubie';
 
   @override
   String get gateSetupBlockersTitle => 'Zanim zaczniesz';
@@ -6428,14 +6428,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateSetupBlockEngineOff => 'Włącz ZigDash Engine';
 
   @override
-  String get gateSetupBlockNotHome => 'Połącz się z Wi-Fi domu';
+  String get gateSetupBlockNotHome => 'Połącz się z domowym Wi-Fi';
 
   @override
   String get gateSetupBlockRule =>
       'Usuń reguły, harmonogramy i auto-zamykanie, które używają tego przekaźnika';
 
   @override
-  String get gateSetupBlockGroup => 'Wyjmij ten przekaźnik z jego grup Zigbee';
+  String get gateSetupBlockGroup => 'Usuń ten przekaźnik z jego grup Zigbee';
 
   @override
   String get gateSetupErrExpired =>
@@ -6530,7 +6530,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateDefaultName => 'Brama';
 
   @override
-  String get gatePageSetup => 'Ustawienia bramy';
+  String get gatePageSetup => 'Konfiguracja bramy';
 
   @override
   String get gatePageSettings => 'Ustawienia bramy';
@@ -6543,7 +6543,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String gateLastSeen(String age) {
-    return 'Ostatnio widziany $age';
+    return 'Ostatni odczyt $age';
   }
 
   @override
@@ -6574,7 +6574,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateOpenAutomations => 'Otwórz Automatyzacje';
 
   @override
-  String get gateHistoryOpened => 'Otwarta';
+  String get gateHistoryOpened => 'Otwarto';
 
   @override
   String get gateHistoryLeftOpen => 'Pozostała otwarta';
@@ -6603,12 +6603,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String alertGateOpened(String name, String by) {
-    return '🚪 $name: otworzył(a) $by';
+    return '🚪 $name: otwarto ($by)';
   }
 
   @override
   String alertGatePressed(String name, String by) {
-    return '🚪 $name: nacisnął(-ęła) $by';
+    return '🚪 $name: naciśnięto ($by)';
   }
 
   @override

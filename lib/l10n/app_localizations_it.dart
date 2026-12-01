@@ -6436,14 +6436,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String get gateSetupCheckAgain => 'Verifica di nuovo';
 
   @override
-  String get gateSetupBlockEngineOff => 'Accendi lo ZigDash Engine';
+  String get gateSetupBlockEngineOff => 'Attiva ZigDash Engine';
 
   @override
   String get gateSetupBlockNotHome => 'Collegati al Wi-Fi di casa';
 
   @override
   String get gateSetupBlockRule =>
-      'Rimuovi regole, programmazioni e chiusura automatica che usano questo relè';
+      'Rimuovi regole, programmi e chiusura automatica che usano questo relè';
 
   @override
   String get gateSetupBlockGroup => 'Togli questo relè dai suoi gruppi Zigbee';
@@ -6493,7 +6493,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get shortcutGateOpenApp => 'Apri ZigDash per premere';
 
   @override
-  String get shortcutGateJustPressed => 'Premuto ora';
+  String get shortcutGateJustPressed => 'Appena premuto';
 
   @override
   String get shortcutAppOnly => 'Solo nell\'app';
@@ -6575,7 +6575,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get gateSetupInputBodyAgain => 'Cancello chiuso, nessuno vicino.';
 
   @override
-  String get gateEngineTurnOn => 'Accendi';
+  String get gateEngineTurnOn => 'Attiva';
 
   @override
   String get gateEngineUpdate => 'Aggiorna';

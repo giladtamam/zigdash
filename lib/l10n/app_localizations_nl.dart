@@ -1454,7 +1454,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get pairingEnabled =>
-      'Koppelen is ingeschakeld. Druk op de koppelknop van uw apparaat.';
+      'Koppelen is ingeschakeld. Druk op de koppelknop van je apparaat.';
 
   @override
   String get continueToDashboard => 'Naar dashboard';
@@ -6268,7 +6268,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateChipUnknown => 'Onbekend';
 
   @override
-  String get gateChipNotPressed => 'Niet gedrukt';
+  String get gateChipNotPressed => 'Niet ingedrukt';
 
   @override
   String get gateChipCantReach => 'Poort niet bereikbaar';
@@ -6289,13 +6289,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateActionHold => 'Ingedrukt houden';
 
   @override
-  String get gateActionPressed => 'Gedrukt';
+  String get gateActionPressed => 'Ingedrukt';
 
   @override
   String get gateActionTryAgain => 'Opnieuw';
 
   @override
-  String get gateActionPressing => 'Bezig met drukken…';
+  String get gateActionPressing => 'Drukken…';
 
   @override
   String get gateWarnMayClose => 'Kan de poort stoppen of sluiten';
@@ -6350,7 +6350,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateSetupTestSettings =>
-      'Het relais hield zijn stroominstellingen niet vast';
+      'Het relais behield zijn stroominstellingen niet';
 
   @override
   String get gateSetupInputTitle => 'Twee keer drukken';
@@ -6372,29 +6372,29 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateSetupPress1Done =>
-      'Druk 1: gedrukt. Druk nogmaals terwijl hij beweegt.';
+      'Druk 1: ingedrukt. Druk nogmaals terwijl hij beweegt.';
 
   @override
-  String get gateSetupAfterSecond => 'Na de tweede druk ging de poort…';
+  String get gateSetupAfterSecond => 'Na de tweede druk is de poort…';
 
   @override
-  String get gateSetupStopped => 'Stoppen of terug';
+  String get gateSetupStopped => 'Gestopt of teruggegaan';
 
   @override
-  String get gateSetupKeptOpening => 'Verder open';
+  String get gateSetupKeptOpening => 'Verder opengegaan';
 
   @override
-  String get gateSetupDidNotMove => 'Niet bewegen: controleer de bedrading';
+  String get gateSetupDidNotMove => 'Niet bewogen: controleer de bedrading';
 
   @override
   String get gateSetupFullyOpenBody =>
       'Wacht tot hij helemaal open is en druk dan nog één keer.';
 
   @override
-  String get gateSetupAfterFullyOpen => 'Na die druk bleef de poort…';
+  String get gateSetupAfterFullyOpen => 'Na die druk is de poort…';
 
   @override
-  String get gateSetupStayedOpen => 'Open';
+  String get gateSetupStayedOpen => 'Open gebleven';
 
   @override
   String get gateSetupInputOpen => 'OPEN-ingang: één tik opent';
@@ -6415,7 +6415,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateSetupNoSensorStep => 'Elke druk vraagt 1 s vasthouden';
 
   @override
-  String get gateSetupSensorWaiting => 'Wacht';
+  String get gateSetupSensorWaiting => 'Wachten';
 
   @override
   String get gateSetupSensorReady => 'Klaar';
@@ -6444,7 +6444,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateSetupErrExpired =>
-      'Te lang geleden sinds het drukken: druk opnieuw twee keer';
+      'Te lang geleden gedrukt: druk opnieuw twee keer';
 
   @override
   String get gateSetupErrNoAnswer => 'De hub antwoordde niet';
@@ -6488,7 +6488,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get shortcutGateOpenApp => 'Open ZigDash om te drukken';
 
   @override
-  String get shortcutGateJustPressed => 'Net gedrukt';
+  String get shortcutGateJustPressed => 'Net ingedrukt';
 
   @override
   String get shortcutAppOnly => 'Alleen in de app';
@@ -6536,7 +6536,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateDefaultName => 'Poort';
 
   @override
-  String get gatePageSetup => 'Poortinstellingen';
+  String get gatePageSetup => 'Poort instellen';
 
   @override
   String get gatePageSettings => 'Poortinstellingen';
@@ -6584,7 +6584,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateHistoryOpened => 'Geopend';
 
   @override
-  String get gateHistoryLeftOpen => 'Open blijven staan';
+  String get gateHistoryLeftOpen => 'Bleef open staan';
 
   @override
   String gateHistoryMinutes(int minutes) {

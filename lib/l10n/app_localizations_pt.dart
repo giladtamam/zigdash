@@ -6259,7 +6259,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateChipOpen => 'Aberto';
 
   @override
-  String get gateChipOpening => 'A abrir';
+  String get gateChipOpening => 'Abrindo';
 
   @override
   String get gateChipNoSensor => 'Sem sensor';
@@ -6268,7 +6268,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateChipUnknown => 'Desconhecido';
 
   @override
-  String get gateChipNotPressed => 'Não premido';
+  String get gateChipNotPressed => 'Não pressionado';
 
   @override
   String get gateChipCantReach => 'Portão inacessível';
@@ -6280,22 +6280,22 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateChipUpdateApp => 'Atualize o ZigDash';
 
   @override
-  String get gateChipChecking => 'A verificar…';
+  String get gateChipChecking => 'Verificando…';
 
   @override
   String get gateActionOpen => 'Abrir portão';
 
   @override
-  String get gateActionHold => 'Manter para premir';
+  String get gateActionHold => 'Segure para pressionar';
 
   @override
-  String get gateActionPressed => 'Premido';
+  String get gateActionPressed => 'Pressionado';
 
   @override
   String get gateActionTryAgain => 'Tentar de novo';
 
   @override
-  String get gateActionPressing => 'A premir…';
+  String get gateActionPressing => 'Pressionando…';
 
   @override
   String get gateWarnMayClose => 'Pode parar ou fechar o portão';
@@ -6306,19 +6306,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get gatePinWrong => 'PIN errado';
+  String get gatePinWrong => 'PIN incorreto';
 
   @override
   String get gateSetupBack => 'Voltar';
 
   @override
-  String get gateSetupNext => 'Seguinte';
+  String get gateSetupNext => 'Próximo';
 
   @override
   String get gateSetupDone => 'Concluído';
 
   @override
-  String get gateSetupEnterPin => 'Introduza o PIN do portão';
+  String get gateSetupEnterPin => 'Digite o PIN do portão';
 
   @override
   String get gateSetupPinLabel => 'PIN';
@@ -6328,10 +6328,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gateSetupTestBody =>
-      'Primeiro desligue o fio do relé da placa do portão.';
+      'Primeiro desconecte o fio do relé da placa do portão.';
 
   @override
-  String get gateSetupTestButton => 'Fio desligado: testar';
+  String get gateSetupTestButton => 'Fio desconectado: testar';
 
   @override
   String get gateSetupTestAgain => 'Testar de novo';
@@ -6349,29 +6349,29 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gateSetupTestSettings =>
-      'O relé não manteve as definições de energia';
+      'O relé não manteve as configurações de energia';
 
   @override
-  String get gateSetupInputTitle => 'Prima duas vezes';
+  String get gateSetupInputTitle => 'Pressione duas vezes';
 
   @override
   String get gateSetupInputBody =>
-      'Ligue o fio. Portão fechado, ninguém por perto.';
+      'Conecte o fio. Portão fechado, ninguém por perto.';
 
   @override
-  String get gateSetupPress => 'Premir';
+  String get gateSetupPress => 'Pressionar';
 
   @override
-  String get gateSetupPressAgain => 'Premir outra vez';
+  String get gateSetupPressAgain => 'Pressionar de novo';
 
   @override
   String gateSetupPressAgainIn(int seconds) {
-    return 'Premir outra vez em $seconds s';
+    return 'Pressionar de novo em $seconds s';
   }
 
   @override
   String get gateSetupPress1Done =>
-      'Impulso 1: feito. Prima outra vez enquanto se move.';
+      'Impulso 1: feito. Pressione de novo enquanto ele se move.';
 
   @override
   String get gateSetupAfterSecond => 'Após o segundo impulso, o portão…';
@@ -6380,14 +6380,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateSetupStopped => 'Parou ou voltou para trás';
 
   @override
-  String get gateSetupKeptOpening => 'Continuou a abrir';
+  String get gateSetupKeptOpening => 'Continuou abrindo';
 
   @override
-  String get gateSetupDidNotMove => 'Não se mexeu: verifique a ligação';
+  String get gateSetupDidNotMove => 'Não se mexeu: verifique a fiação';
 
   @override
   String get gateSetupFullyOpenBody =>
-      'Espere até estar totalmente aberto e prima mais uma vez.';
+      'Espere até abrir totalmente e pressione mais uma vez.';
 
   @override
   String get gateSetupAfterFullyOpen => 'Após esse impulso, o portão…';
@@ -6405,23 +6405,22 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateSetupSensorTitle => 'Sensor de porta';
 
   @override
-  String get gateSetupSensorBody =>
-      'Espere até o portão estar totalmente fechado.';
+  String get gateSetupSensorBody => 'Espere até o portão fechar totalmente.';
 
   @override
   String get gateSetupNoSensor => 'Sem sensor';
 
   @override
-  String get gateSetupNoSensorStep => 'Cada impulso precisa de 1 s premido';
+  String get gateSetupNoSensorStep => 'Cada impulso precisa de 1 s pressionado';
 
   @override
-  String get gateSetupSensorWaiting => 'À espera';
+  String get gateSetupSensorWaiting => 'Aguardando';
 
   @override
   String get gateSetupSensorReady => 'Pronto';
 
   @override
-  String get gateSetupSaveFailed => 'Não foi possível guardar no hub';
+  String get gateSetupSaveFailed => 'Não foi possível salvar no hub';
 
   @override
   String get gateSetupBlockersTitle => 'Antes de começar';
@@ -6433,35 +6432,35 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateSetupBlockEngineOff => 'Ligue o ZigDash Engine';
 
   @override
-  String get gateSetupBlockNotHome => 'Ligue-se ao Wi-Fi de casa';
+  String get gateSetupBlockNotHome => 'Conecte-se ao Wi-Fi de casa';
 
   @override
   String get gateSetupBlockRule =>
-      'Remova regras, horários e fecho automático que usam este relé';
+      'Remova regras, agendamentos e fechamento automático que usam este relé';
 
   @override
   String get gateSetupBlockGroup => 'Retire este relé dos seus grupos Zigbee';
 
   @override
   String get gateSetupErrExpired =>
-      'Passou demasiado tempo desde os impulsos: prima duas vezes de novo';
+      'Passou muito tempo desde os impulsos: pressione duas vezes de novo';
 
   @override
   String get gateSetupErrNoAnswer => 'O hub não respondeu';
 
   @override
   String get gateSetupRewire =>
-      'Verifique a ligação e prima duas vezes de novo.';
+      'Verifique a fiação e pressione duas vezes de novo.';
 
   @override
-  String get gateSetupFullyOpenPress => 'Totalmente aberto: premir';
+  String get gateSetupFullyOpenPress => 'Totalmente aberto: pressionar';
 
   @override
   String get gateSetupSensorClosedButton => 'Totalmente fechado';
 
   @override
   String get gateSetupSensorCycle =>
-      'Agora abra-o e feche-o de novo com o seu próprio comando.';
+      'Agora abra e feche o portão de novo com o controle remoto dele.';
 
   @override
   String get gateSetupSensorClosedAgain => 'Fechado de novo';
@@ -6475,23 +6474,23 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gateSetupErrPinExists =>
-      'Esta casa já tem um PIN do portão: introduza-o';
+      'Esta casa já tem um PIN do portão: digite-o';
 
   @override
   String get gateSetupStartAgain => 'Começar de novo';
 
   @override
   String get gateSetupStillOpen =>
-      'Ainda guardado como entrada ABRIR: tente de novo';
+      'Ainda salvo como entrada ABRIR: tente de novo';
 
   @override
-  String get shortcutGateOpenApp => 'Abra o ZigDash para premir';
+  String get shortcutGateOpenApp => 'Abra o ZigDash para pressionar';
 
   @override
-  String get shortcutGateJustPressed => 'Premido agora mesmo';
+  String get shortcutGateJustPressed => 'Pressionado agora mesmo';
 
   @override
-  String get shortcutAppOnly => 'Só na app';
+  String get shortcutAppOnly => 'Só no app';
 
   @override
   String get scenesGatesSkipped => 'Os portões ficam fora das cenas';
@@ -6536,10 +6535,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateDefaultName => 'Portão';
 
   @override
-  String get gatePageSetup => 'Configuração do portão';
+  String get gatePageSetup => 'Configurar o portão';
 
   @override
-  String get gatePageSettings => 'Definições do portão';
+  String get gatePageSettings => 'Configurações do portão';
 
   @override
   String get gateNotifications => 'Alertas do portão';
@@ -6559,10 +6558,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateCauseHubOutdated => 'O hub precisa de uma atualização';
 
   @override
-  String get gateCauseHubNotSetUp => 'O hub precisa de ser configurado';
+  String get gateCauseHubNotSetUp => 'O hub precisa ser configurado';
 
   @override
-  String get gateCauseSettingsMissing => 'Definições do portão em falta no hub';
+  String get gateCauseSettingsMissing =>
+      'Configurações do portão ausentes no hub';
 
   @override
   String get gateSetupInputBodyAgain => 'Portão fechado, ninguém por perto.';
@@ -6591,10 +6591,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryRemote => 'Comando ou botão do portão';
+  String get gateHistoryRemote => 'Controle remoto ou botão do portão';
 
   @override
-  String get gateHistoryMayBeOpen => 'Portão talvez aberto';
+  String get gateHistoryMayBeOpen => 'O portão pode estar aberto';
 
   @override
   String gateHistoryNameAway(String name) {

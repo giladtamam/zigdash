@@ -6315,14 +6315,14 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String gateSetupTestWorks(String seconds) {
-    return 'Virker: av av seg selv etter $seconds s';
+    return 'Virker: slår seg av selv etter $seconds s';
   }
 
   @override
   String get gateSetupTestDidNotEnd => 'Releet avsluttet ikke trykket selv';
 
   @override
-  String get gateSetupTestNoAnswer => 'Ikke svar fra releet';
+  String get gateSetupTestNoAnswer => 'Ingen svar fra releet';
 
   @override
   String get gateSetupTestSettings => 'Releet beholdt ikke strøminnstillingene';
@@ -6387,7 +6387,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateSetupNoSensor => 'Ingen sensor';
 
   @override
-  String get gateSetupNoSensorStep => 'Hvert trykk krever 1 s hold';
+  String get gateSetupNoSensorStep => 'Hvert trykk må holdes i 1 s';
 
   @override
   String get gateSetupSensorWaiting => 'Venter';
@@ -6419,7 +6419,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get gateSetupErrExpired =>
-      'For lenge siden trykkene: trykk to ganger igjen';
+      'For lenge siden du trykket: trykk to ganger igjen';
 
   @override
   String get gateSetupErrNoAnswer => 'Huben svarte ikke';
@@ -6471,7 +6471,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get scenesGatesSkipped => 'Porter er utelatt fra scener';
 
   @override
-  String get controlGateRefused => 'Porter åpnes fra porteflisen sin';
+  String get controlGateRefused => 'Porter åpnes fra portflisen sin';
 
   @override
   String get controlNotSent => 'Endringen ble ikke sendt, prøv igjen';
@@ -6557,7 +6557,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateHistoryOpened => 'Åpnet';
 
   @override
-  String get gateHistoryLeftOpen => 'Stått åpen';
+  String get gateHistoryLeftOpen => 'Sto åpen';
 
   @override
   String gateHistoryMinutes(int minutes) {
@@ -6627,7 +6627,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get pairSearching => 'Søker…';
 
   @override
-  String get pairAddToDashboard => 'Legg til på dashbordet';
+  String get pairAddToDashboard => 'Legg til på dashbord';
 
   @override
   String get pairAdded => 'Lagt til';

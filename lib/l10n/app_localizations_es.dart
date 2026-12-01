@@ -6276,7 +6276,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gateChipNotPressed => 'No pulsado';
 
   @override
-  String get gateChipCantReach => 'No se llega a la puerta';
+  String get gateChipCantReach => 'Sin conexión con la puerta';
 
   @override
   String get gateChipNotResponding => 'No responde';
@@ -6383,7 +6383,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gateSetupAfterSecond => 'Tras la segunda pulsación, la puerta…';
 
   @override
-  String get gateSetupStopped => 'Se paró o dio la vuelta';
+  String get gateSetupStopped => 'Se paró o retrocedió';
 
   @override
   String get gateSetupKeptOpening => 'Siguió abriéndose';
@@ -6436,21 +6436,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gateSetupCheckAgain => 'Comprobar de nuevo';
 
   @override
-  String get gateSetupBlockEngineOff => 'Enciende el ZigDash Engine';
+  String get gateSetupBlockEngineOff => 'Activa ZigDash Engine';
 
   @override
   String get gateSetupBlockNotHome => 'Conéctate al Wi-Fi de casa';
 
   @override
   String get gateSetupBlockRule =>
-      'Quita las reglas, horarios y cierre automático que usan este relé';
+      'Quita las reglas, programaciones y cierre automático que usan este relé';
 
   @override
   String get gateSetupBlockGroup => 'Saca este relé de sus grupos Zigbee';
 
   @override
   String get gateSetupErrExpired =>
-      'Ha pasado demasiado desde las pulsaciones: pulsa dos veces de nuevo';
+      'Pasó demasiado tiempo: pulsa dos veces de nuevo';
 
   @override
   String get gateSetupErrNoAnswer => 'El hub no respondió';
@@ -6503,8 +6503,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get scenesGatesSkipped => 'Las puertas quedan fuera de las escenas';
 
   @override
-  String get controlGateRefused =>
-      'Las puertas se abren desde su tarjeta de puerta';
+  String get controlGateRefused => 'Las puertas se abren desde su mosaico';
 
   @override
   String get controlNotSent => 'Cambio no enviado, inténtalo de nuevo';
@@ -6576,7 +6575,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gateSetupInputBodyAgain => 'Puerta cerrada, nadie cerca.';
 
   @override
-  String get gateEngineTurnOn => 'Encender';
+  String get gateEngineTurnOn => 'Activar';
 
   @override
   String get gateEngineUpdate => 'Actualizar';
@@ -6661,11 +6660,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pairSearching => 'Buscando…';
 
   @override
-  String get pairAddToDashboard => 'Añadir al panel';
+  String get pairAddToDashboard => 'Añadir al tablero';
 
   @override
   String get pairAdded => 'Añadido';
 
   @override
-  String get pairOnDashboard => 'En un panel';
+  String get pairOnDashboard => 'En un tablero';
 }

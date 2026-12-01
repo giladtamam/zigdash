@@ -6237,13 +6237,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Пропуск основателя для этого дома закончился, поэтому новый аккаунт Telegram привязать нельзя.';
 
   @override
-  String get gateChipClosed => 'Закрыто';
+  String get gateChipClosed => 'Закрыты';
 
   @override
-  String get gateChipOpen => 'Открыто';
+  String get gateChipOpen => 'Открыты';
 
   @override
-  String get gateChipOpening => 'Открывается';
+  String get gateChipOpening => 'Открываются';
 
   @override
   String get gateChipNoSensor => 'Нет датчика';
@@ -6279,7 +6279,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateActionTryAgain => 'Ещё раз';
 
   @override
-  String get gateActionPressing => 'Нажимаю…';
+  String get gateActionPressing => 'Нажатие…';
 
   @override
   String get gateWarnMayClose => 'Может остановить или закрыть ворота';
@@ -6416,7 +6416,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateSetupBlockEngineOff => 'Включите ZigDash Engine';
 
   @override
-  String get gateSetupBlockNotHome => 'Подключитесь к Wi-Fi дома';
+  String get gateSetupBlockNotHome => 'Подключитесь к домашнему Wi-Fi';
 
   @override
   String get gateSetupBlockRule =>
@@ -6427,7 +6427,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateSetupErrExpired =>
-      'Слишком давно были нажатия: нажмите дважды ещё раз';
+      'Прошло слишком много времени: нажмите дважды снова';
 
   @override
   String get gateSetupErrNoAnswer => 'Хаб не ответил';
@@ -6450,7 +6450,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateSetupSensorMismatch =>
-      'Датчик не совпал. Полностью закройте ворота и начните заново.';
+      'Показания датчика не совпали. Полностью закройте ворота и начните заново.';
 
   @override
   String get gateSetupSensorNoReading => 'Пока нет показаний датчика';
@@ -6532,7 +6532,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String gateLastSeen(String age) {
-    return 'Последний раз $age';
+    return 'Последние данные $age';
   }
 
   @override
@@ -6560,13 +6560,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateChipAtHomeOnly => 'Только дома';
 
   @override
-  String get gateOpenAutomations => 'Открыть Автоматизации';
+  String get gateOpenAutomations => 'Открыть «Автоматизации»';
 
   @override
-  String get gateHistoryOpened => 'Открыто';
+  String get gateHistoryOpened => 'Открыты';
 
   @override
-  String get gateHistoryLeftOpen => 'Осталось открытым';
+  String get gateHistoryLeftOpen => 'Остались открытыми';
 
   @override
   String gateHistoryMinutes(int minutes) {
@@ -6592,17 +6592,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String alertGateOpened(String name, String by) {
-    return '🚪 $name открыто: $by';
+    return '🚪 $name: открыто ($by)';
   }
 
   @override
   String alertGatePressed(String name, String by) {
-    return '🚪 $name нажато: $by';
+    return '🚪 $name: нажато ($by)';
   }
 
   @override
   String alertGateLeftOpen(String name) {
-    return '🚪 $name: осталось открытым';
+    return '🚪 $name: всё ещё открыто';
   }
 
   @override

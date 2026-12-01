@@ -6248,7 +6248,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateChipNoSensor => 'Ingen sensor';
 
   @override
-  String get gateChipUnknown => 'Okänt';
+  String get gateChipUnknown => 'Okänd';
 
   @override
   String get gateChipNotPressed => 'Inte tryckt';
@@ -6321,7 +6321,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String gateSetupTestWorks(String seconds) {
-    return 'Fungerar: av av sig själv efter $seconds s';
+    return 'Fungerar: stängs av själv efter $seconds s';
   }
 
   @override
@@ -6394,7 +6394,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateSetupNoSensor => 'Ingen sensor';
 
   @override
-  String get gateSetupNoSensorStep => 'Varje tryck kräver 1 s håll';
+  String get gateSetupNoSensorStep => 'Varje tryck kräver 1 s intryckt';
 
   @override
   String get gateSetupSensorWaiting => 'Väntar';
@@ -6426,7 +6426,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateSetupErrExpired =>
-      'För länge sedan trycken: tryck två gånger igen';
+      'För länge sedan du tryckte: tryck två gånger igen';
 
   @override
   String get gateSetupErrNoAnswer => 'Hubben svarade inte';
@@ -6518,7 +6518,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateDefaultName => 'Grind';
 
   @override
-  String get gatePageSetup => 'Grindinställningar';
+  String get gatePageSetup => 'Konfigurera grinden';
 
   @override
   String get gatePageSettings => 'Grindinställningar';
@@ -6527,7 +6527,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateNotifications => 'Grindlarm';
 
   @override
-  String get gateNotificationsSetUp => 'Konfigurera larm';
+  String get gateNotificationsSetUp => 'Ställ in larm';
 
   @override
   String gateLastSeen(String age) {

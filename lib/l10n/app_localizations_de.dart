@@ -1457,7 +1457,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pairingEnabled =>
-      'Pairing ist aktiviert. Drücken Sie die Pairing-Taste an Ihrem Gerät.';
+      'Pairing ist aktiviert. Drücke die Pairing-Taste an deinem Gerät.';
 
   @override
   String get continueToDashboard => 'Zum Dashboard';
@@ -6310,7 +6310,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateActionOpen => 'Tor öffnen';
 
   @override
-  String get gateActionHold => 'Halten zum Drücken';
+  String get gateActionHold => 'Zum Drücken halten';
 
   @override
   String get gateActionPressed => 'Gedrückt';
@@ -6362,12 +6362,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String gateSetupTestWorks(String seconds) {
-    return 'Funktioniert: nach $seconds s selbst aus';
+    return 'Funktioniert: nach $seconds s von selbst aus';
   }
 
   @override
   String get gateSetupTestDidNotEnd =>
-      'Das Relais hat den Druck nicht selbst beendet';
+      'Das Relais hat den Druck nicht von selbst beendet';
 
   @override
   String get gateSetupTestNoAnswer => 'Keine Antwort vom Relais';
@@ -6399,16 +6399,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Druck 1: gedrückt. Nochmal drücken, während es fährt.';
 
   @override
-  String get gateSetupAfterSecond => 'Nach dem zweiten Druck hat das Tor…';
+  String get gateSetupAfterSecond =>
+      'Was hat das Tor nach dem zweiten Druck gemacht?';
 
   @override
-  String get gateSetupStopped => 'angehalten oder umgekehrt';
+  String get gateSetupStopped => 'Angehalten oder umgekehrt';
 
   @override
-  String get gateSetupKeptOpening => 'weiter geöffnet';
+  String get gateSetupKeptOpening => 'Weiter aufgegangen';
 
   @override
-  String get gateSetupDidNotMove => 'sich nicht bewegt: Verkabelung prüfen';
+  String get gateSetupDidNotMove => 'Nicht bewegt: Verkabelung prüfen';
 
   @override
   String get gateSetupFullyOpenBody =>
@@ -6418,13 +6419,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateSetupAfterFullyOpen => 'Nach diesem Druck ist das Tor…';
 
   @override
-  String get gateSetupStayedOpen => 'offen geblieben';
+  String get gateSetupStayedOpen => 'Offen geblieben';
 
   @override
   String get gateSetupInputOpen => 'AUF-Eingang: ein Tippen öffnet';
 
   @override
-  String get gateSetupInputStep => 'Schrittfolge-Eingang';
+  String get gateSetupInputStep => 'Impulseingang (Schrittbetrieb)';
 
   @override
   String get gateSetupSensorTitle => 'Türsensor';
@@ -6436,7 +6437,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateSetupNoSensor => 'Kein Sensor';
 
   @override
-  String get gateSetupNoSensorStep => 'Jeder Druck braucht 1 s Halten';
+  String get gateSetupNoSensorStep => 'Jeden Druck 1 s halten';
 
   @override
   String get gateSetupSensorWaiting => 'Wartet';
@@ -6448,7 +6449,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateSetupSaveFailed => 'Speichern auf dem Hub fehlgeschlagen';
 
   @override
-  String get gateSetupBlockersTitle => 'Bevor Sie beginnen';
+  String get gateSetupBlockersTitle => 'Vor dem Start';
 
   @override
   String get gateSetupCheckAgain => 'Erneut prüfen';
@@ -6457,7 +6458,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateSetupBlockEngineOff => 'ZigDash Engine einschalten';
 
   @override
-  String get gateSetupBlockNotHome => 'Mit dem WLAN des Zuhauses verbinden';
+  String get gateSetupBlockNotHome => 'Mit dem WLAN zu Hause verbinden';
 
   @override
   String get gateSetupBlockRule =>
@@ -6469,7 +6470,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateSetupErrExpired =>
-      'Zu lange her seit den Drücken: nochmal zweimal drücken';
+      'Zu lange gewartet: nochmal zweimal drücken';
 
   @override
   String get gateSetupErrNoAnswer => 'Der Hub hat nicht geantwortet';
@@ -6510,7 +6511,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Noch als AUF-Eingang gespeichert: erneut versuchen';
 
   @override
-  String get shortcutGateOpenApp => 'ZigDash öffnen zum Drücken';
+  String get shortcutGateOpenApp => 'Zum Drücken ZigDash öffnen';
 
   @override
   String get shortcutGateJustPressed => 'Gerade gedrückt';
