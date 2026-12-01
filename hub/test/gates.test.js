@@ -2224,6 +2224,71 @@ test('copies: our echoes are known by a hash, never kept as whole copies', async
   assert.equal(z.logs.filter((l) => l.includes('another client')).length, 0, 'our echo is known');
 });
 
+// ----- re-review (H1 9/10) -----
+
+/** Starts stop() with the unsubscribe of [filter] held; resolves to {release, stopping} once stop() waits on it. */
+async function stopHeldAt(z, filter) {
+  const orig = z.engine.mqtt.unsubscribe;
+  let release = null;
+  z.engine.mqtt.unsubscribe = (f) => (f === filter ? new Promise((r) => { release = r; }) : orig(f));
+  const stopping = z.engine.stop();
+  for (let i = 0; i < 20 && !release; i++) await new Promise((r) => setImmediate(r));
+  z.engine.mqtt.unsubscribe = orig;
+  assert.ok(release, `stop() is awaiting ${filter}`);
+  return { release, stopping };
+}
+
+for (const [where, filter] of [["chat's unsubscribe, the very start", 'zigdash/chat/clients/+'], ["the gates' unsubscribe", 'zigdash/gates/#']]) {
+  test(`stop: a press, a guided check and a phones/set while stop() awaits ${where} are answered stopped, never pressed`, async (t) => {
+    const z = await withGate(t);
+    const { release, stopping } = await stopHeldAt(z, filter);
+    try {
+      tile(z, 'sp1', { expect: 'any' });
+      assert.equal(why(z), 'stopped');
+      press(z, 'sp2');
+      assert.equal(why(z), 'stopped', 'a guided check press too');
+      await z.ask('zigdash/gate/phones/set', { id: 'sp3', from: 'phone-a', n: 'Dana' });
+      assert.deepEqual(z.answer('zigdash/gate/phones/result'), { id: 'sp3', why: 'stopped' });
+      assert.deepEqual(sets(z), [], 'no ON');
+    } finally {
+      release();
+    }
+    await stopping;
+    t.mock.timers.tick(10000);
+    assert.deepEqual(sets(z), []);
+  });
+}
+
+test('stop: the OFFs go out before stop() awaits anything of its own', async (t) => {
+  const z = await withGate(t);
+  tile(z, 'o1', { expect: 'any' });
+  relayOn(z);
+  const { release, stopping } = await stopHeldAt(z, 'zigdash/gates/#');
+  assert.deepEqual(sets(z), [{ state: 'ON' }, { state: 'OFF' }]);
+  assert.equal(z.engine.gates.offTimers.size, 0);
+  assert.equal(z.engine.gates.timers.length, 0);
+  release();
+  await stopping;
+});
+
+test('stop: a batched write that hangs is given up after 3 s; the file is written all the same', async (t) => {
+  const z = await withSensorGate(t);
+  door(z, true);
+  door(z, false);
+  const h = z.engine.gates.hist;
+  h.writing = new Promise(() => {}); // an fsync that never returns
+  const stopping = z.engine.stop();
+  let done = false;
+  stopping.then(() => { done = true; });
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(done, false, 'waiting for the write in flight');
+  t.mock.timers.tick(3000);
+  await stopping;
+  assert.deepEqual(logFile(z).e.map((e) => e.k), ['o']);
+  assert.equal(h.final, true, 'a write that wakes later never renames over it');
+  assert.equal(z.logs.filter((l) => l.includes('did not end in 3 s')).length, 1);
+});
+
 test('state: gates 2 (history and notices)', async (t) => {
   const z = await withSensorGate(t);
   assert.equal(state(z).gates, 2);

@@ -228,6 +228,9 @@ ZigDashEngine.prototype.start = async function () {
 };
 
 ZigDashEngine.prototype.stop = async function () {
+  // ZigGate (gates.js): no press or phone setting is taken from here on, also
+  // while the awaits below run.
+  if (typeof this.gatesStopBegin === 'function') this.gatesStopBegin();
   const chat = chatState(this);
   for (const filter of chat.subscribed.splice(0)) {
     try { await this.mqtt.unsubscribe(filter); } catch (_) {}

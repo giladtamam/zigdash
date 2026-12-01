@@ -69,6 +69,7 @@ const GATE_LOG_PUBLISH_MS = 2000; // the retained log at most every 2 s
 const GATE_LOG_PASS_EVERY = 10; // the unchanged log in every 10th 30 s pass (~5 min); a change or a broker connect sends it at once
 const GATE_LOG_LATE_MS = 10000; // a copy from before that comes this long after the 2 s window is still taken back
 const GATE_REFUSED_ROW_MS = 10000; // one may_be_open row per gate and phone in this long
+const GATE_STOP_WRITE_MS = 3000; // stop() waits this long at most for a batched write in flight (a hung fsync)
 const GATE_LOG_SEALED_MAX = 60 * 1024; // the retained log once sealed: under the relay's 64 KB
 const GATE_OPENED_BY_MS = 60000; // an opening this soon after a press is that press's
 const GATE_LEFT_OPEN_MS = 5 * 60000; // D3: fixed
@@ -164,6 +165,7 @@ function gatesState(engine) {
       offTimers: new Map(), // ieee -> {timer, key}: the hub's OFF for the last press
       watch: new Map(), // `${ieee}|${key}` -> {on, timer, tries}
       startedAt: 0, // a press sealed (`at`) before this Engine started is late
+      stopping: false, // stop() began (gatesStopBegin): presses and phones/set answer stopped
       ivs: new Map(), // IV (hex) of every sealed command opened -> when, oldest first
       pings: [], // {at, from} answered in the last second
       sensors: new Map(), // `${ieee}|${property}` -> a gate sensor's last value
@@ -178,6 +180,7 @@ function gatesState(engine) {
 ZigDashEngine.prototype.start = async function () {
   const g = gatesState(this);
   g.startedAt = Date.now();
+  g.stopping = false;
   try { this.gatesReadLog(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
   // The gates come from the file before anything is subscribed, so nothing
   // reaches a gate before the Engine knows it is one (gate-press.md §3.3).
@@ -208,8 +211,12 @@ ZigDashEngine.prototype.start = async function () {
   if (g.ready) this.gatesSeedWatch();
 };
 
+// Everything up to the first await is synchronous: the OFFs, then every
+// timer, then history's (gatesHaltHistory); the last file write waits until
+// after the unsubscribes, at most 3 s for a write in flight.
 ZigDashEngine.prototype.stop = async function () {
   const g = gatesState(this);
+  this.gatesStopBegin(); // chat.js's stop() already did, before its own await
   // Zigbee2MQTT stops its extensions before the Zigbee stack: a press the
   // hub hasn't ended yet, or a gate left ON, gets its OFF now.
   try {
@@ -221,16 +228,17 @@ ZigDashEngine.prototype.stop = async function () {
       if (w.on && !(off && off.key === key)) this.gatesSend(ieee, key, 'OFF');
     }
   } catch (e) { this.log('warning', `gates: ${e && e.message}`); }
-  try { await this.gatesStopHistory(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
   g.offTimers.clear();
   g.watch.clear();
   g.timers.forEach((t) => clearTimeout(t));
   g.timers = [];
   g.pending.forEach((p) => clearTimeout(p.timer));
   g.pending.clear();
+  try { this.gatesHaltHistory(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
   for (const filter of [`${ROOT}/gates/#`, `${ROOT}/gate/#`]) {
     try { await this.mqtt.unsubscribe(filter); } catch (_) {}
   }
+  try { await this.gatesStopHistory(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
   return gateBase.stop.call(this);
 };
 
@@ -302,6 +310,16 @@ function gateOnline(payload) {
 }
 
 Object.assign(ZigDashEngine.prototype, {
+  /**
+   * The very start of stop() (chat.js's stop() calls it before its first
+   * await): from here a press or a phones/set is answered `stopped`, never
+   * acted on, while stop() still awaits its unsubscribes and the listeners
+   * are still there.
+   */
+  gatesStopBegin() {
+    gatesState(this).stopping = true;
+  },
+
   /** setTimeout that never keeps the process alive and never counts as a crash. */
   gatesTimeout(fn, ms) {
     const t = setTimeout(() => {
@@ -919,7 +937,7 @@ Object.assign(ZigDashEngine.prototype, {
     const check = r.check === true;
     if (check && sealed) return answer('not_home');
     if (!g.ready) return answer('not_ready');
-    if (this.stoppedSelf) return answer('stopped');
+    if (this.stoppedSelf || g.stopping) return answer('stopped');
     const gate = g.gates.get(ieee);
     if (!gate || gate.kind !== 'relay') return answer('blocked');
     const entity = this.gatesEntity(ieee);
@@ -1430,6 +1448,7 @@ Object.assign(ZigDashEngine.prototype, {
     h.refusedAt.clear();
     h.foreign = false;
     h.stopped = false;
+    h.final = false;
   },
 
   gateLogBody() {
@@ -1473,7 +1492,7 @@ Object.assign(ZigDashEngine.prototype, {
       if (h.stopped || !h.dirty) return;
       const fsp = require('fs').promises;
       const file = this.gatesLogPath();
-      const tmp = `${file}.tmp`;
+      const tmp = `${file}.tmp-w`; // not stop's: a write stop gave up on never touches its temp file
       const version = h.version;
       const body = this.gateLogBody();
       const fd = await fsp.open(tmp, 'w', 0o600);
@@ -1483,6 +1502,8 @@ Object.assign(ZigDashEngine.prototype, {
       } finally {
         await fd.close();
       }
+      // A write that hung past stop's 3 s wakes after the final write: dropped.
+      if (h.final) { await fsp.unlink(tmp).catch(() => {}); return; }
       await fsp.rename(tmp, file);
       if (h.version === version) h.dirty = false;
     };
@@ -1842,6 +1863,7 @@ Object.assign(ZigDashEngine.prototype, {
    */
   gatesPhonesSet(r) {
     const h = gatesState(this).hist;
+    if (gatesState(this).stopping) return 'stopped';
     const from = gatePhoneId(r.from);
     if (!from) return 'blocked';
     if (r.n !== undefined && typeof r.n !== 'string') return 'blocked';
@@ -1859,12 +1881,11 @@ Object.assign(ZigDashEngine.prototype, {
   },
 
   /**
-   * Stop: from here on nothing in history arms a timer, writes or sends (a
-   * report can still come while stop() awaits the unsubscribes); the timers
-   * end, the write in flight is awaited, and the file is written if anything
-   * changed since.
+   * Stop's synchronous part: from here on nothing in history arms a timer,
+   * adds a row, writes or sends (a report can still come while stop()
+   * awaits the unsubscribes), and its timers end.
    */
-  async gatesStopHistory() {
+  gatesHaltHistory() {
     const h = gatesState(this).hist;
     h.stopped = true;
     clearTimeout(h.pubTimer);
@@ -1873,7 +1894,28 @@ Object.assign(ZigDashEngine.prototype, {
     h.writeTimer = null;
     h.leftOpen.forEach((t) => clearTimeout(t));
     h.leftOpen.clear();
-    if (h.writing) await h.writing;
+  },
+
+  /**
+   * Stop's last part: the write in flight is awaited (3 s at most: a hung
+   * fsync never hangs stop), then the file is written if anything changed
+   * since. A write still in flight after that never renames over it.
+   */
+  async gatesStopHistory() {
+    const h = gatesState(this).hist;
+    this.gatesHaltHistory();
+    if (h.writing) {
+      let timer;
+      const late = new Promise((resolve) => { timer = setTimeout(() => resolve('late'), GATE_STOP_WRITE_MS); });
+      if (timer && typeof timer.unref === 'function') timer.unref();
+      const won = await Promise.race([h.writing.then(() => 'done'), late]);
+      clearTimeout(timer);
+      if (won === 'late') {
+        this.log('warning', `gates: ${GATE_LOG_FILE}: the write in flight did not end in 3 s; written again`);
+        h.writing = null; // given up: a second stop() never waits for it again
+      }
+    }
+    h.final = true;
     this.gatesWriteLog();
   },
 });
