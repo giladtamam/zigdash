@@ -45,12 +45,10 @@ Future<void> main([List<String> args = const []]) async {
   registerFontLicenses();
   final prefs = await SharedPreferences.getInstance();
   await forgetZigGateView(prefs);
-  // Before anything reads this phone's ids: a restored backup's are
-  // another phone's.
-  await bindPhoneIdsToInstall(prefs).timeout(
-    const Duration(seconds: 2),
-    onTimeout: () => false,
-  );
+  // Before anything reads this phone's ids (a restored backup's are
+  // another phone's): awaited in full, a small file read on the usual
+  // start, so nothing reads an id it is about to renew.
+  await bindPhoneIdsToInstall(prefs);
   // Gate presses carry the phone's own name until one is typed.
   unawaited(rememberGatePhoneModel(prefs));
   await AlertPush.init(prefs, background: false);

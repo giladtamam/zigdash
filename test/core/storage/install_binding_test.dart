@@ -11,7 +11,9 @@ class _Disk {
   bool failRead = false;
   bool failWrite = false;
   int writes = 0;
+  int keeps = 0;
   late final marker = InstallMarker(
+    keep: () async => keeps++,
     read: () async {
       if (failRead) throw const FileSystemException('busy');
       return token;
@@ -54,6 +56,7 @@ void main() {
     // The next start matches: nothing happens.
     expect(await bindPhoneIdsToInstall(prefs, marker: disk.marker), isFalse);
     expect(disk.writes, 1);
+    expect(disk.keeps, 1, reason: 'kept out of backups at every start');
     expect(prefs.getString('gate.phone.id'), 'aaaaaaaaaaaaaaaa');
   });
 

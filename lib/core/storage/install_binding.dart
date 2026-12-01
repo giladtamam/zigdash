@@ -37,11 +37,14 @@ const _alertsEndpointPrefix = 'alerts.endpoint.';
 const _alertsFailedPrefix = 'alerts.failed.';
 
 /// Reads and writes the marker; tests replace it. [read] gives null when
-/// there is no marker and throws when it can't tell.
+/// there is no marker and throws when it can't tell. [keep] marks it out
+/// of backups again (iOS), at every start: idempotent, and a mark lost by
+/// an earlier failure or an OS change is put back.
 class InstallMarker {
-  const InstallMarker({required this.read, required this.write});
+  const InstallMarker({required this.read, required this.write, this.keep});
   final Future<String?> Function() read;
   final Future<void> Function(String token) write;
+  final Future<void> Function()? keep;
 
   static Future<File> _file() async => File(
     p.join((await getApplicationDocumentsDirectory()).path, installMarkerFileName),
@@ -58,15 +61,23 @@ class InstallMarker {
     write: (token) async {
       final f = await _file();
       await f.writeAsString(token, flush: true);
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-        try {
-          await _noBackup.invokeMethod<bool>('exclude', f.path);
-        } catch (_) {
-          // Backed up after all: a restore then keeps the ids, as before.
-        }
-      }
+      await _exclude(f);
+    },
+    keep: () async {
+      final f = await _file();
+      if (await f.exists()) await _exclude(f);
     },
   );
+
+  /// iOS only (Android excludes it in its backup rules).
+  static Future<void> _exclude(File f) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    try {
+      await _noBackup.invokeMethod<bool>('exclude', f.path);
+    } catch (_) {
+      // Backed up after all: a restore then keeps the ids, as before.
+    }
+  }
 }
 
 /// Run once at app start, before anything reads the ids. Returns whether
@@ -85,7 +96,10 @@ Future<bool> bindPhoneIdsToInstall(
   try {
     final saved = prefs.getString(installMarkerKey);
     final onDisk = await m.read();
-    if (saved != null && onDisk == saved) return false;
+    if (saved != null && onDisk == saved) {
+      await m.keep?.call();
+      return false;
+    }
     final restored = saved != null;
     if (restored) {
       if (prefs.containsKey(_gatePhoneIdKey)) {
