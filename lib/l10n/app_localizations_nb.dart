@@ -6551,6 +6551,23 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateDefaultName => 'Port';
 
   @override
+  String get gatePageSetup => 'Portoppsett';
+
+  @override
+  String get gateNotifications => 'Portvarsler';
+
+  @override
+  String get gateNotificationsSetUp => 'Sett opp varsler';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Porten lukket, ingen i nærheten.';
+
+  @override
   String get gateEngineTurnOn => 'Slå på';
 
   @override

@@ -6571,6 +6571,23 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateDefaultName => 'Brama';
 
   @override
+  String get gatePageSetup => 'Ustawienia bramy';
+
+  @override
+  String get gateNotifications => 'Powiadomienia bramy';
+
+  @override
+  String get gateNotificationsSetUp => 'Skonfiguruj powiadomienia';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Czujnik · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Brama zamknięta, nikogo w pobliżu.';
+
+  @override
   String get gateEngineTurnOn => 'Włącz';
 
   @override

@@ -6559,6 +6559,23 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateDefaultName => 'Grind';
 
   @override
+  String get gatePageSetup => 'Grindinställningar';
+
+  @override
+  String get gateNotifications => 'Grindaviseringar';
+
+  @override
+  String get gateNotificationsSetUp => 'Konfigurera aviseringar';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Grinden stängd, ingen i närheten.';
+
+  @override
   String get gateEngineTurnOn => 'Slå på';
 
   @override

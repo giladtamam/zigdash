@@ -6578,6 +6578,23 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateDefaultName => 'Portão';
 
   @override
+  String get gatePageSetup => 'Configuração do portão';
+
+  @override
+  String get gateNotifications => 'Notificações do portão';
+
+  @override
+  String get gateNotificationsSetUp => 'Configurar notificações';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Portão fechado, ninguém por perto.';
+
+  @override
   String get gateEngineTurnOn => 'Ligar';
 
   @override

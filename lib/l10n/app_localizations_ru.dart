@@ -6562,6 +6562,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateDefaultName => 'Ворота';
 
   @override
+  String get gatePageSetup => 'Настройка ворот';
+
+  @override
+  String get gateNotifications => 'Уведомления ворот';
+
+  @override
+  String get gateNotificationsSetUp => 'Настроить уведомления';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Датчик · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Ворота закрыты, рядом никого.';
+
+  @override
   String get gateEngineTurnOn => 'Включить';
 
   @override

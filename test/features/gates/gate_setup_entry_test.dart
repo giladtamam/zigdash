@@ -13,6 +13,19 @@ import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_setup_entry.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
+import 'package:flutter/material.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/engine/engine_providers.dart' show engineViewProvider;
+import 'package:zigdash/features/devices/devices_providers.dart'
+    show baseTopicOverrideProvider;
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+
+import 'fake_hub.dart';
 
 Map<String, Object?> _switch(String type, {String? ep}) => {
   'type': type,
@@ -170,8 +183,9 @@ void main() {
     expect(kept, {ieee.toLowerCase(): 3});
     expect(gatesOpenUnconfirmed(prefs, 'c2'), isEmpty);
     expect(gateOpenUnconfirmed(kept, copy()), isTrue);
-    // Re-marked from any phone, set back to step-by-step, or removed: over.
-    expect(gateOpenUnconfirmed(kept, copy(rev: 4)), isFalse);
+    // Re-marked from another phone, still OPEN: still held here.
+    expect(gateOpenUnconfirmed(kept, copy(rev: 4)), isTrue);
+    // Set back to step-by-step: nothing to hold.
     expect(gateOpenUnconfirmed(kept, copy(input: 'step')), isFalse);
 
     // Leaving again without saving changes nothing.
@@ -191,6 +205,259 @@ void main() {
       isTrue,
     );
     expect(gatesOpenUnconfirmed(prefs, 'c1'), isEmpty);
+  });
+
+  group('a hold ends only here, or when the gate stops being OPEN', () {
+    const ieee = '0x00124b0012345678';
+    GateEntry copy(int rev, {String input = 'open'}) => GateEntry.parse(
+      ieee,
+      jsonEncode({'v': 1, 'rev': rev, 'name': 'Gate', 'input': input}),
+    )!;
+    HomeGates home(String payload) =>
+        HomeGates()..apply(GateTopics.gate(ieee), payload);
+
+    test("another phone saves a sensor (OPEN, no check): this phone's hold "
+        'stays', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      // Phone A: its check said step-by-step, the re-mark failed at rev 3.
+      await rememberGateSetupResult(
+        prefs,
+        'c1',
+        ieee,
+        GateSetupResult.leftOpenUnconfirmed,
+        3,
+      );
+      // Phone B's Door sensor row re-marks OPEN with a sensor: rev 4.
+      final afterB = HomeGates()
+        ..apply(
+          GateTopics.gate(ieee),
+          jsonEncode({
+            'v': 1,
+            'rev': 4,
+            'name': 'Gate',
+            'input': 'open',
+            'sensor': {
+              'ieee': '0xd',
+              'property': 'contact',
+              'closedValue': true,
+            },
+          }),
+        );
+      expect(await releaseGateHolds(prefs, 'c1', afterB), isFalse);
+      final kept = gatesOpenUnconfirmed(prefs, 'c1');
+      expect(gateOpenUnconfirmed(kept, afterB[ieee]!), isTrue);
+      // Phone A's tile still holds: no one tap on an OPEN input.
+      final view = gateTileView(
+        afterB[ieee]!,
+        engine: GateEngine.ready,
+        sensorValue: true,
+        sensorFresh: true,
+        openUnconfirmed: gateOpenUnconfirmed(kept, afterB[ieee]!),
+      );
+      expect(view.action, GateAction.hold);
+    });
+
+    test('a copy that is step-by-step or removed ends it for good', () async {
+      for (final payload in [
+        jsonEncode({'v': 1, 'rev': 5, 'name': 'Gate', 'input': 'step'}),
+        jsonEncode({'v': 1, 'rev': 5, 'removed': true}),
+      ]) {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        await setGateOpenUnconfirmed(prefs, 'c1', ieee, 3);
+        expect(await releaseGateHolds(prefs, 'c1', home(payload)), isTrue);
+        expect(gatesOpenUnconfirmed(prefs, 'c1'), isEmpty);
+        // OPEN again later (another phone's checked setup): not held.
+        expect(
+          gateOpenUnconfirmed(gatesOpenUnconfirmed(prefs, 'c1'), copy(6)),
+          isFalse,
+        );
+      }
+    });
+
+    test('an older step-by-step copy (the cache, or the copy before the '
+        'OPEN mark) keeps it', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await setGateOpenUnconfirmed(prefs, 'c1', ieee, 3);
+      for (final rev in [2, 3]) {
+        expect(
+          await releaseGateHolds(
+            prefs,
+            'c1',
+            home(
+              jsonEncode({'v': 1, 'rev': rev, 'name': 'G', 'input': 'step'}),
+            ),
+          ),
+          isFalse,
+        );
+      }
+      expect(gatesOpenUnconfirmed(prefs, 'c1'), {ieee: 3});
+      // The OPEN copy it was kept at arrives: held.
+      expect(
+        gateOpenUnconfirmed(gatesOpenUnconfirmed(prefs, 'c1'), copy(3)),
+        isTrue,
+      );
+    });
+
+    test('a hold kept before any copy was heard ends only by setup saved '
+        'here', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await setGateOpenUnconfirmed(prefs, 'c1', ieee, gateRevUnknown);
+      for (final payload in [
+        jsonEncode({'v': 1, 'rev': 1, 'name': 'G', 'input': 'step'}),
+        jsonEncode({'v': 1, 'rev': 9, 'name': 'G', 'input': 'step'}),
+        jsonEncode({'v': 1, 'rev': 9, 'removed': true}),
+      ]) {
+        expect(await releaseGateHolds(prefs, 'c1', home(payload)), isFalse);
+      }
+      expect(
+        gateOpenUnconfirmed(gatesOpenUnconfirmed(prefs, 'c1'), copy(2)),
+        isTrue,
+      );
+    });
+
+    test('a gate not in the list, or in a newer format, keeps it', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await setGateOpenUnconfirmed(prefs, 'c1', ieee, 3);
+      expect(await releaseGateHolds(prefs, 'c1', HomeGates()), isFalse);
+      expect(
+        await releaseGateHolds(
+          prefs,
+          'c1',
+          home(jsonEncode({'v': 2, 'rev': 5, 'name': 'Gate'})),
+        ),
+        isFalse,
+      );
+      expect(gatesOpenUnconfirmed(prefs, 'c1'), {ieee: 3});
+    });
+  });
+
+  testWidgets('run again on a gate: the port marks with its endpoint and '
+      'press length', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const ieee = '0x00124b0012345678';
+    final relayExposes = [
+      _switch('switch', ep: 'l1'),
+      _switch('switch', ep: 'l2'),
+    ];
+    final hub = FakeHub()
+      ..retained['zigbee2mqtt/bridge/devices'] = jsonEncode([
+        {
+          'friendly_name': 'Gate relay',
+          'ieee_address': ieee,
+          'type': 'Router',
+          'supported': true,
+          'definition': {'exposes': relayExposes},
+        },
+      ])
+      ..retained['zigbee2mqtt/bridge/groups'] = '[]';
+    addTearDown(hub.dispose);
+    hub.onPublish = (topic, body) {
+      if (topic == GateTopics.mark(ieee)) {
+        hub.send(GateTopics.result(ieee), {'id': body['id'], 'ok': true});
+      }
+    };
+    final gates = HomeGates()
+      ..apply(
+        GateTopics.gate(ieee),
+        jsonEncode({
+          'v': 1,
+          'rev': 2,
+          'name': 'Gate relay',
+          'endpoint': 'l2',
+          'input': 'step',
+          'pressSeconds': 1.5,
+        }),
+      );
+    final existing = gates[ieee]!.gate!;
+    final results = <GateSetupResult?>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          mqttManagerProvider.overrideWith((ref, _) async => hub),
+          connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
+          baseTopicOverrideProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
+          bridgeDevicesStreamProvider.overrideWith(
+            (ref, _) => Stream.value([
+              Z2mDevice(
+                friendlyName: 'Gate relay',
+                type: 'Router',
+                ieeeAddress: ieee,
+                rawExposes: relayExposes,
+              ),
+            ]),
+          ),
+          homeGateGuardProvider.overrideWith(
+            (ref, _) async => HomeGateGuard.fixed(gates),
+          ),
+          engineViewProvider.overrideWith(
+            (ref, _) => Stream.value(
+              EngineView(
+                phase: HubEnginePhase.running,
+                report: EngineReport.decode('{"engine":"3.9.0","gates":1}'),
+              ),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => results.add(
+                await openGateSetup(
+                  container: ProviderScope.containerOf(context),
+                  navigator: Navigator.of(context),
+                  messenger: ScaffoldMessenger.of(context),
+                  notSent: 'not sent',
+                  connectionId: 'c1',
+                  ieee: ieee,
+                  // A caller's other gang never reaches the hub.
+                  endpoint: 'l1',
+                  existing: existing,
+                  start: GateSetupStart.sensor,
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    // Fake time for the port's waits, and a real turn now and then: a
+    // stream's `first` completes on its cancel, a root-zone future.
+    Future<void> run(int steps) async {
+      for (var i = 0; i < steps; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      }
+    }
+
+    await tester.tap(find.text('open'));
+    await run(40);
+    // No sensor listed and none kept: No sensor is chosen, Done saves.
+    expect(find.text('Door sensor'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await run(20);
+    final marks = [
+      for (final (t, b) in hub.published)
+        if (t == GateTopics.mark(ieee)) b,
+    ];
+    final gate = marks.single['gate']! as Map;
+    expect(gate['endpoint'], 'l2');
+    expect(gate['pressSeconds'], 1.5);
+    expect(gate['input'], 'step');
+    expect(results, [GateSetupResult.leftAsGate]);
+    // No direct relay command on a gate.
+    expect(hub.published.where((p) => p.$1.endsWith('/set')), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 
   test('left before any copy was heard: held until saved', () async {

@@ -6584,6 +6584,23 @@ class AppLocalizationsIt extends AppLocalizations {
   String get gateDefaultName => 'Cancello';
 
   @override
+  String get gatePageSetup => 'Configurazione del cancello';
+
+  @override
+  String get gateNotifications => 'Notifiche del cancello';
+
+  @override
+  String get gateNotificationsSetUp => 'Configura le notifiche';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensore · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Cancello chiuso, nessuno vicino.';
+
+  @override
   String get gateEngineTurnOn => 'Accendi';
 
   @override

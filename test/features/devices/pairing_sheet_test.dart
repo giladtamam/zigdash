@@ -197,6 +197,9 @@ Future<_Sheet> _open(
     required String ieee,
     String? endpoint,
     String? expectName,
+    Gate? existing,
+    GateSetupStart start = GateSetupStart.input,
+    bool openUnconfirmed = false,
   }) async {
     s.opened.add((
       ieee: ieee,

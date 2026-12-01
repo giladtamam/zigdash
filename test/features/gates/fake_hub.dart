@@ -126,6 +126,9 @@ class FakeHub extends MqttManager {
   });
   Duration ackDelay = Duration.zero;
 
+  /// [ackDelay] for one pattern.
+  final ackDelays = <String, Duration>{};
+
   /// Patterns whose SUBACK never comes.
   final noAck = <String>{};
   void Function(String topic, Map<String, Object?> body)? onPublish;
@@ -210,7 +213,7 @@ class FakeHub extends MqttManager {
 
   /// The SUBACK after [ackDelay], then the retained messages.
   void _ack(String pattern) {
-    final ack = Future<void>.delayed(ackDelay);
+    final ack = Future<void>.delayed(ackDelays[pattern] ?? ackDelay);
     _acked[pattern] = ack;
     unawaited(
       ack.then((_) {

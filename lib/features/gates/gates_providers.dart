@@ -33,16 +33,21 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
     connectionId: connectionId,
     mgr: mgr,
   );
-  // Widgets, tiles and Device Controls draw a gate as a gate (C8).
+  // Widgets, tiles and Device Controls draw a gate as a gate (C8), after
+  // the holds whose gate is no longer OPEN have ended.
+  var disposed = false;
   final drawn = guard.watch().listen(
-    (v) => unawaited(
-      syncShortcutGates(
+    (v) => unawaited(() async {
+      if (await releaseGateHolds(prefs, connectionId, v.gates) && !disposed) {
+        ref.invalidate(gatesOpenUnconfirmedProvider(connectionId));
+      }
+      await syncShortcutGates(
         prefs,
         connectionId,
         v.gates,
         gatesOpenUnconfirmed(prefs, connectionId),
-      ),
-    ),
+      );
+    }()),
   );
   // The Engine's word for the headless engine, from a live report, for as
   // long as the Home is followed: its gate tiles may be off screen (C8).
@@ -51,6 +56,7 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
     (h) => unawaited(rememberGateEngine(prefs, connectionId, h)),
   );
   ref.onDispose(() {
+    disposed = true;
     unawaited(drawn.cancel());
     unawaited(heard.cancel());
     engine.dispose();

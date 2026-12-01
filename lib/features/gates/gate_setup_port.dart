@@ -62,6 +62,7 @@ class MqttGateSetupPort implements GateSetupPort {
     required String ieee,
     required this.name,
     this.endpoint,
+    this.pressSeconds = 1,
     required Future<EngineView> Function() engine,
     required Future<bool> Function() knownGate,
     required Future<EngineView> Function(
@@ -106,6 +107,10 @@ class MqttGateSetupPort implements GateSetupPort {
   final String ieee;
   final String name;
   final String? endpoint;
+
+  /// The press length every mark carries: a gate's own when setup is run
+  /// again (the Engine stores what the mark says), else the default 1 s.
+  final num pressSeconds;
   final Future<EngineView> Function() _engine;
   final Future<EngineView> Function(bool Function(EngineView), Duration)
   _engineUntil;
@@ -263,6 +268,7 @@ class MqttGateSetupPort implements GateSetupPort {
       endpoint: endpoint,
       input: input,
       sensor: sensor,
+      pressSeconds: pressSeconds,
     );
     return _ask(
       topic: GateTopics.mark(ieee),
@@ -529,6 +535,11 @@ class MqttGateSetupPort implements GateSetupPort {
   Future<Set<GateSetupBlocker>> blockers() async {
     final out = <GateSetupBlocker>{};
     if (!_atHome) out.add(GateSetupBlocker.notHome);
+    // The Home's PIN hash as the broker keeps it, before setup goes on: a
+    // hash heard late would send the first mark without the PIN, and the
+    // refusal back through the PIN step (a run on a gate would then press
+    // twice again).
+    final pinHash = _ready(GateTopics.pinHash);
     final view = await _engine();
     final report = view.report;
     if (view.phase == HubEnginePhase.running && report != null) {
@@ -536,6 +547,7 @@ class MqttGateSetupPort implements GateSetupPort {
     } else {
       out.add(GateSetupBlocker.engineOff);
     }
+    await pinHash;
     if (GatePinHash.isNewer(_pinHash)) out.add(GateSetupBlocker.appOutdated);
 
     final (devicesRaw, groupsRaw, autoCloses, schedules, rules) = await (

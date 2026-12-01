@@ -80,9 +80,14 @@ final _devices = jsonEncode([
   bool engineStated = true,
   bool knownGate = false,
   String? endpoint,
+  num pressSeconds = 1,
   Duration ack = Duration.zero,
+  Map<String, Object?>? pinHash,
+  Duration? pinAck,
 }) {
   final hub = FakeHub()..ackDelay = ack;
+  if (pinHash != null) hub.retained[GateTopics.pinHash] = jsonEncode(pinHash);
+  if (pinAck != null) hub.ackDelays[GateTopics.pinHash] = pinAck;
   if (lists) {
     hub.retained['zigbee2mqtt/bridge/devices'] = _devices;
     hub.retained['zigbee2mqtt/bridge/groups'] = '[]';
@@ -100,6 +105,7 @@ final _devices = jsonEncode([
     ieee: _relay,
     name: 'Gate relay',
     endpoint: endpoint,
+    pressSeconds: pressSeconds,
     engine: () async => engine ?? _engine(),
     // The Engine's views after an install: the first that passes.
     engineUntil: (ok, wait) => (views ?? Stream.value(engine ?? _engine()))
@@ -422,6 +428,17 @@ void main() {
     });
   });
 
+  test('blockers wait for the PIN hash the broker keeps', () async {
+    // Its SUBACK (and so the kept hash) comes after the device lists'.
+    final s = _setup(
+      pinHash: _pinHash('2468'),
+      pinAck: const Duration(milliseconds: 250),
+    );
+    expect(s.port.homeHasPin, isFalse);
+    expect(await s.port.blockers(), isEmpty);
+    expect(s.port.homeHasPin, isTrue);
+  });
+
   group('the gate PIN', () {
     test('checked against the retained hash; none yet is no answer', () async {
       final s = _setup();
@@ -471,6 +488,17 @@ void main() {
         'sensor': sensor.toJson(),
         'pressSeconds': 1,
       });
+    });
+
+    test('run again on a gate: its endpoint and press length', () async {
+      final s = _setup(endpoint: 'l2', pressSeconds: 1.5);
+      s.hub.onPublish = (topic, body) =>
+          s.hub.send(GateTopics.result(_relay), {'id': body['id'], 'ok': true});
+      expect(await s.port.mark(input: GateInput.step, sensor: sensor), isNull);
+      final (_, body) = s.hub.published.single;
+      final gate = body['gate']! as Map;
+      expect(gate['endpoint'], 'l2');
+      expect(gate['pressSeconds'], 1.5);
     });
 
     test('no PIN on the Home: the mark carries none', () async {

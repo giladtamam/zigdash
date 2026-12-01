@@ -6554,6 +6554,23 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateDefaultName => 'Brána';
 
   @override
+  String get gatePageSetup => 'Nastavení brány';
+
+  @override
+  String get gateNotifications => 'Oznámení brány';
+
+  @override
+  String get gateNotificationsSetUp => 'Nastavit oznámení';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Senzor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Brána zavřená, nikdo poblíž.';
+
+  @override
   String get gateEngineTurnOn => 'Zapnout';
 
   @override

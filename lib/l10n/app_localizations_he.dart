@@ -6468,6 +6468,23 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateDefaultName => 'שער';
 
   @override
+  String get gatePageSetup => 'הגדרות השער';
+
+  @override
+  String get gateNotifications => 'התראות שער';
+
+  @override
+  String get gateNotificationsSetUp => 'הגדרת התראות';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'חיישן · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'השער סגור ואין איש לידו.';
+
+  @override
   String get gateEngineTurnOn => 'הפעלה';
 
   @override

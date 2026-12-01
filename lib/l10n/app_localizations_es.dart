@@ -6586,6 +6586,23 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gateDefaultName => 'Puerta';
 
   @override
+  String get gatePageSetup => 'Configuración de la puerta';
+
+  @override
+  String get gateNotifications => 'Avisos de la puerta';
+
+  @override
+  String get gateNotificationsSetUp => 'Configurar avisos';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Puerta cerrada, nadie cerca.';
+
+  @override
   String get gateEngineTurnOn => 'Encender';
 
   @override

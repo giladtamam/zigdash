@@ -88,27 +88,47 @@ class GateTile extends StatelessWidget {
           ),
           if (view.action != GateAction.none) ...[
             const SizedBox(height: 14),
-            _action(context, l10n, warning),
+            GateActionButton(
+              view: view,
+              onPress: onPress,
+              onHoldPress: onHoldPress,
+              onTurnOnEngine: onTurnOnEngine,
+            ),
           ],
           if (warning != null) ...[
             const SizedBox(height: 8),
-            // Read once, inside the hold button's label.
-            ExcludeSemantics(
-              child: Text(
-                warning,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: SignalColors.of(context).onAttention,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+            GateWarningLine(warning),
           ],
         ],
       ),
     );
   }
+}
 
-  Widget _action(BuildContext context, AppLocalizations l10n, String? warning) {
+/// A gate's one action as [view] says (gate-press.md §3.4): Open gate, Try
+/// again, the hold button, Pressing… / Pressed, or Turn on the Engine. The
+/// tile and the gate's page both draw it; the callbacks send nothing
+/// themselves.
+class GateActionButton extends StatelessWidget {
+  const GateActionButton({
+    super.key,
+    required this.view,
+    this.onPress,
+    this.onHoldPress,
+    this.onTurnOnEngine,
+  });
+
+  final GateTileView view;
+  final VoidCallback? onPress;
+  final VoidCallback? onHoldPress;
+  final VoidCallback? onTurnOnEngine;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final warning = view.warning == null
+        ? null
+        : gateWarningText(view.warning!, l10n);
     final roles = SignalColors.of(context);
     const size = Size.fromHeight(56);
     const shape = RoundedRectangleBorder(
@@ -160,6 +180,25 @@ class GateTile extends StatelessWidget {
   }
 }
 
+/// The line under a hold button ([gateWarningText]), read once inside the
+/// button's own label.
+class GateWarningLine extends StatelessWidget {
+  const GateWarningLine(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        color: SignalColors.of(context).onAttention,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
 String gateWarningText(GateWarning w, AppLocalizations l10n) => switch (w) {
   GateWarning.mayClose => l10n.gateWarnMayClose,
   GateWarning.opensStopsCloses => l10n.gateWarnOpensStopsCloses,
@@ -189,9 +228,12 @@ String gateChipText(GateChip c, AppLocalizations l10n) => switch (c) {
 
 /// A gate's one-line state, coloured by what it means.
 class GateChipLabel extends StatelessWidget {
-  const GateChipLabel(this.chip, {super.key});
+  const GateChipLabel(this.chip, {super.key, this.large = false});
 
   final GateChip chip;
+
+  /// The gate page's hero: a larger chip (board 5).
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -212,10 +254,19 @@ class GateChipLabel extends StatelessWidget {
         borderRadius: const BorderRadius.all(Radius.circular(SignalRadii.chip)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: large
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Text(
           gateChipText(chip, context.l10n),
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: fg),
+          style:
+              (large
+                      ? Theme.of(context).textTheme.titleMedium
+                      : Theme.of(context).textTheme.labelLarge)
+                  ?.copyWith(
+                    color: fg,
+                    fontWeight: large ? FontWeight.w600 : null,
+                  ),
         ),
       ),
     );

@@ -16,7 +16,6 @@ import '../../discovery/providers/discovery_provider.dart';
 import '../../gates/gate.dart' show normalizeIeee;
 import '../../gates/gate_pairing.dart';
 import '../../gates/gate_setup_entry.dart';
-import '../../gates/gate_setup_screen.dart' show GateSetupResult;
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
 import '../device_profile.dart';
@@ -25,19 +24,6 @@ import '../devices_providers.dart';
 import '../z2m_bridge.dart';
 import '../../../core/theme/signal_icons.dart';
 import '../widgets/pairing_look.dart';
-
-/// How the sheet opens a relay's gate setup ([openGateSetup]).
-typedef GateSetupOpener =
-    Future<GateSetupResult?> Function({
-      required ProviderContainer container,
-      required NavigatorState navigator,
-      required ScaffoldMessengerState messenger,
-      required String notSent,
-      required String connectionId,
-      required String ieee,
-      String? endpoint,
-      String? expectName,
-    });
 
 /// Devices tab → Add device: Zigbee2MQTT lets devices join while it is
 /// open. The Gate chip (C5g) offers a relay that joins as a gate: its card,

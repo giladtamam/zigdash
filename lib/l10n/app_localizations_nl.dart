@@ -6578,6 +6578,23 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateDefaultName => 'Poort';
 
   @override
+  String get gatePageSetup => 'Poortinstellingen';
+
+  @override
+  String get gateNotifications => 'Poortmeldingen';
+
+  @override
+  String get gateNotificationsSetUp => 'Meldingen instellen';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Poort dicht, niemand in de buurt.';
+
+  @override
   String get gateEngineTurnOn => 'Aanzetten';
 
   @override

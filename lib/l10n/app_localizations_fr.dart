@@ -6605,6 +6605,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateDefaultName => 'Portail';
 
   @override
+  String get gatePageSetup => 'Réglages du portail';
+
+  @override
+  String get gateNotifications => 'Notifications du portail';
+
+  @override
+  String get gateNotificationsSetUp => 'Configurer les notifications';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Capteur · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Portail fermé, personne à côté.';
+
+  @override
   String get gateEngineTurnOn => 'Allumer';
 
   @override

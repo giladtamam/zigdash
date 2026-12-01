@@ -6603,6 +6603,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateDefaultName => 'Tor';
 
   @override
+  String get gatePageSetup => 'Tor einrichten';
+
+  @override
+  String get gateNotifications => 'Tor-Benachrichtigungen';
+
+  @override
+  String get gateNotificationsSetUp => 'Benachrichtigungen einrichten';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Tor zu, niemand in der Nähe.';
+
+  @override
   String get gateEngineTurnOn => 'Einschalten';
 
   @override

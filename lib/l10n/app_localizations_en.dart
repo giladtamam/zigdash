@@ -6549,6 +6549,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateDefaultName => 'Gate';
 
   @override
+  String get gatePageSetup => 'Gate setup';
+
+  @override
+  String get gateNotifications => 'Gate notifications';
+
+  @override
+  String get gateNotificationsSetUp => 'Set up notifications';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Gate closed, nobody near it.';
+
+  @override
   String get gateEngineTurnOn => 'Turn on';
 
   @override

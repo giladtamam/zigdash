@@ -6,6 +6,7 @@ import '../../../core/theme/signal_colors.dart';
 import '../../../core/theme/signal_icons.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../data/database/database.dart';
@@ -15,8 +16,11 @@ import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../devices/device_profile.dart';
 import '../../devices/device_state_refresher.dart';
 import '../../devices/device_state.dart';
-import '../../gates/gate_device_tile.dart';
-import '../../gates/gates_providers.dart';
+import '../../../core/router/routes.dart';
+import '../../gates/gate_controls.dart';
+import '../../gates/gate_tile.dart';
+import '../../gates/gates_providers.dart' show homeGatesNow;
+import '../../kiosk/kiosk.dart';
 import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
 import 'control_action.dart';
@@ -110,16 +114,36 @@ class DeviceTilePanel extends ConsumerWidget {
           config: config,
         );
 
-    // A gate is never a plain switch (gate-press.md §3.4).
-    final gates = homeGatesNow(ref, connectionId);
-    final gate = gates.gateOf(panel.deviceIeee);
-    if (gate != null) {
-      return GateDeviceTile(
-        connectionId: connectionId,
-        name: panel.name,
-        entry: gate,
-        missingOnHub: gates.missingOnHub.contains(gate.ieee),
-        onOpenDetails: openSheet,
+    // A gate is never a plain switch (gate-press.md §3.4). Its press, Engine
+    // and sensor are watched by a Consumer of its own, so they redraw the
+    // gate, not this whole tile.
+    if (homeGatesNow(ref, connectionId).gateOf(panel.deviceIeee) != null) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final gate = gateControls(
+            ref,
+            connectionId,
+            panel.deviceIeee,
+            navigate: (to) => context.push(to),
+          );
+          // The same list in the same frame; one gone in between redraws
+          // this tile as a plain one on its next build.
+          if (gate == null) return const SizedBox.shrink();
+          return GateTile(
+            name: panel.name,
+            view: gate.view,
+            onPress: gate.onPress,
+            onHoldPress: gate.onHoldPress,
+            onTurnOnEngine: gate.onTurnOnEngine,
+            // The gate's page; a kiosk keeps the sheet (pages are outside
+            // it).
+            onOpenDetails: ref.watch(kioskProvider).on
+                ? openSheet
+                : () => context.push(
+                      Routes.homeGate(connectionId, gate.entry.ieee),
+                    ),
+          );
+        },
       );
     }
 
