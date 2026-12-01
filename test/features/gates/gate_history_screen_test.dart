@@ -265,98 +265,120 @@ void main() {
     });
   });
 
-  for (final dark in [false, true]) {
-    testWidgets('every kind\'s title reads on its card '
-        '(${dark ? 'dark' : 'light'})', (tester) async {
-      final at = DateTime(2026, 12, 1, 12, 15);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: ListView(
-              children: [
-                for (final kind in GateRowKind.values)
-                  GateHistoryRowTile(GateRow(kind, at, who: 'Dana')),
-              ],
+  // Material You: a wallpaper scheme with the roles harmonized to it.
+  ColorScheme wallpaper(Color seed, Brightness b) =>
+      ColorScheme.fromSeed(seedColor: seed, brightness: b);
+  for (final (dark, seed) in [
+    (false, null),
+    (true, null),
+    (false, const Color(0xFF3B82F6)),
+    (true, const Color(0xFF3B82F6)),
+    (false, const Color(0xFF2E7D32)),
+    (true, const Color(0xFF2E7D32)),
+  ]) {
+    testWidgets(
+      'every kind\'s title reads on its card '
+      '(${dark ? 'dark' : 'light'}'
+      '${seed == null ? '' : ', Material You ${seed.toARGB32().toRadixString(16)}'})',
+      (tester) async {
+        final at = DateTime(2026, 12, 1, 12, 15);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(
+              dynamic: seed == null ? null : wallpaper(seed, Brightness.light),
+            ),
+            darkTheme: AppTheme.dark(
+              dynamic: seed == null ? null : wallpaper(seed, Brightness.dark),
+            ),
+            themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ListView(
+                children: [
+                  for (final kind in GateRowKind.values)
+                    GateHistoryRowTile(GateRow(kind, at, who: 'Dana')),
+                ],
+              ),
             ),
           ),
-        ),
-      );
-      final context = tester.element(find.byType(ListView));
-      final theme = Theme.of(context);
-      final roles = SignalColors.of(context);
-      final card = theme.colorScheme.surfaceContainer;
-      double luminance(Color c) => c.computeLuminance();
-      double contrast(Color a, Color b) {
-        final (hi, lo) = luminance(a) > luminance(b)
-            ? (luminance(a), luminance(b))
-            : (luminance(b), luminance(a));
-        return (hi + 0.05) / (lo + 0.05);
-      }
-
-      for (final kind in GateRowKind.values) {
-        final tile = find.byWidgetPredicate(
-          (w) => w is GateHistoryRowTile && w.row.kind == kind,
         );
-        final fill =
-            ((tester
-                            .widgetList<Container>(
-                              find.descendant(
-                                of: tile,
-                                matching: find.byType(Container),
-                              ),
-                            )
-                            .first
-                            .decoration!
-                        as BoxDecoration)
-                    .color)!;
-        final title = tester
+        final context = tester.element(find.byType(ListView));
+        final theme = Theme.of(context);
+        final roles = SignalColors.of(context);
+        final card = theme.colorScheme.surfaceContainer;
+        double luminance(Color c) => c.computeLuminance();
+        double contrast(Color a, Color b) {
+          final (hi, lo) = luminance(a) > luminance(b)
+              ? (luminance(a), luminance(b))
+              : (luminance(b), luminance(a));
+          return (hi + 0.05) / (lo + 0.05);
+        }
+
+        for (final kind in GateRowKind.values) {
+          final tile = find.byWidgetPredicate(
+            (w) => w is GateHistoryRowTile && w.row.kind == kind,
+          );
+          final fill =
+              ((tester
+                          .widgetList<Container>(
+                            find.descendant(
+                              of: tile,
+                              matching: find.byType(Container),
+                            ),
+                          )
+                          .first
+                          .decoration!
+                      as BoxDecoration)
+                  .color)!;
+          final title = tester
+              .widgetList<Text>(
+                find.descendant(of: tile, matching: find.byType(Text)),
+              )
+              .first;
+          final color =
+              title.style?.color ?? DefaultTextStyle.of(context).style.color!;
+          expect(color, isNot(fill), reason: '$kind title in its icon fill');
+          expect(
+            contrast(color, card),
+            greaterThanOrEqualTo(4.5),
+            reason: '$kind title on its card',
+          );
+        }
+        final leftOpen = tester
             .widgetList<Text>(
-              find.descendant(of: tile, matching: find.byType(Text)),
+              find.descendant(
+                of: find.byWidgetPredicate(
+                  (w) =>
+                      w is GateHistoryRowTile &&
+                      w.row.kind == GateRowKind.leftOpen,
+                ),
+                matching: find.byType(Text),
+              ),
             )
             .first;
-        final color =
-            title.style?.color ?? DefaultTextStyle.of(context).style.color!;
-        expect(color, isNot(fill), reason: '$kind title in its icon fill');
+        expect(leftOpen.style?.color, roles.onAttention);
+        // Opened shows an open door, not the closed front door.
         expect(
-          contrast(color, card),
-          greaterThanOrEqualTo(4.5),
-          reason: '$kind title on its card',
-        );
-      }
-      final leftOpen = tester
-          .widgetList<Text>(
-            find.descendant(
-              of: find.byWidgetPredicate(
-                (w) =>
-                    w is GateHistoryRowTile &&
-                    w.row.kind == GateRowKind.leftOpen,
-              ),
-              matching: find.byType(Text),
+          find.descendant(
+            of: find.byWidgetPredicate(
+              (w) =>
+                  w is GateHistoryRowTile && w.row.kind == GateRowKind.opened,
             ),
-          )
-          .first;
-      expect(leftOpen.style?.color, roles.onAttention);
-      // Opened shows an open door, not the closed front door.
-      expect(
-        find.descendant(
-          of: find.byWidgetPredicate(
-            (w) =>
-                w is GateHistoryRowTile && w.row.kind == GateRowKind.opened,
+            matching: find.byIcon(Icons.meeting_room),
           ),
-          matching: find.byIcon(Icons.meeting_room),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        leftOpen.style?.color,
-        dark ? SignalPalette.onAttentionDark : SignalPalette.onAttentionLight,
-      );
-    });
+          findsOneWidget,
+        );
+        if (seed == null) {
+          expect(
+            leftOpen.style?.color,
+            dark
+                ? SignalPalette.onAttentionDark
+                : SignalPalette.onAttentionLight,
+          );
+        }
+      },
+    );
   }
 
   testWidgets('Hebrew at text size 2: right to left, nothing overflows', (
