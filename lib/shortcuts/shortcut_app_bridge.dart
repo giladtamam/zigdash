@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../alerts/alert_event.dart';
 import '../alerts/alert_push.dart';
 import '../alerts/alerts_service.dart';
 import 'dart:convert';
@@ -25,6 +26,20 @@ import 'shortcut_commander.dart';
 import 'shortcut_service.dart';
 import 'shortcut_store.dart';
 import 'shortcut_usage.dart';
+
+/// Where a tap on an alert of [kind] about device [ieee] of Home
+/// [connectionId] goes, pushed in order: a gate notice opens the gate's
+/// history over its page (Back is the gate), any other the device.
+List<String> alertTapLocations(
+  String connectionId,
+  String ieee,
+  String? kind,
+) => AlertEvent.gateKinds.contains(kind)
+    ? [
+        Routes.homeGate(connectionId, ieee),
+        Routes.homeGateHistory(connectionId, ieee),
+      ]
+    : [Routes.homeDevice(connectionId, ieee)];
 
 /// Connects the running app to its shortcuts: opens the tile picker when an
 /// unassigned tile is tapped, writes the native side's words in the app's
@@ -141,8 +156,8 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     });
   }
 
-  Future<void> _openFromAlert((String, String?, String) tap) async {
-    final (id, ieee, name) = tap;
+  Future<void> _openFromAlert(AlertTap tap) async {
+    final AlertTap(connectionId: id, :ieee, home: name, :kind) = tap;
     if (ieee == null) return;
     // The id is the writing phone's Home id; find ours by it, else by name.
     final homes = await ref.read(appDatabaseProvider).select(ref.read(appDatabaseProvider).connections).get();
@@ -150,7 +165,10 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
         homes.where((c) => c.name == name).firstOrNull ??
         (homes.length == 1 ? homes.single : null);
     if (home == null || !mounted) return;
-    ref.read(routerProvider).push(Routes.homeDevice(home.id, ieee));
+    final router = ref.read(routerProvider);
+    for (final to in alertTapLocations(home.id, ieee, kind)) {
+      router.push(to);
+    }
   }
 
   void _handle(Object? args) {
