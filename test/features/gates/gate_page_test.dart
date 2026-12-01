@@ -784,6 +784,8 @@ void main() {
       expect(find.text('History'), findsOneWidget);
       // The phone's 12 h clock (the test's default).
       expect(find.text('Closed · 6:21 PM'), findsOneWidget);
+      // Its icon in the title's ink.
+      expect(tester.widget<Icon>(find.byIcon(Icons.history)).color, isNull);
       await _done(tester);
     });
   });
@@ -1159,6 +1161,12 @@ void main() {
       );
       await settle(tester);
       expect(find.text('History'), findsNothing);
+      // The icon greyed (the board's muted ink), the title as it was.
+      final icon = find.byIcon(Icons.history);
+      expect(
+        tester.widget<Icon>(icon).color,
+        Theme.of(tester.element(icon)).colorScheme.onSurfaceVariant,
+      );
       await tester.tap(find.text('Update the Engine'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
