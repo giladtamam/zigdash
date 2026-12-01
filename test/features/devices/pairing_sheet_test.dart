@@ -283,6 +283,16 @@ Future<void> _send(WidgetTester tester, FakeHub hub, Object event) async {
   await _settle(tester);
 }
 
+/// The Gate chip's card for a relay to set up.
+final _gateCard = find.descendant(
+  of: find.byWidgetPredicate(
+    (w) =>
+        w.key is ValueKey<String> &&
+        (w.key! as ValueKey<String>).value.startsWith('gate-pair-'),
+  ),
+  matching: find.byType(PairCard),
+);
+
 Future<void> _gateChip(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(ChoiceChip, 'Gate'));
   await _settle(tester);
@@ -494,6 +504,83 @@ void main() {
   });
 
   group('the Gate chip', () {
+    testWidgets('a relay as a gate: Joining…, Pairing failed + Try again, '
+        'then a card like the others with Set up under its name', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _gateChip(tester);
+      await _send(tester, s.hub, _joined(_relay));
+      expect(find.text('Joining…'), findsOneWidget);
+      expect(find.byType(PairCard), findsOneWidget);
+      expect(find.text('Set up'), findsNothing);
+
+      await _send(tester, s.hub, _interview(_relay, status: 'failed'));
+      expect(find.text('Pairing failed'), findsOneWidget);
+      final again = find.widgetWithText(OutlinedButton, 'Try again');
+      expect(again, findsOneWidget);
+      expect(tester.widget<OutlinedButton>(again).onPressed, isNotNull);
+      await tester.tap(again);
+      await _settle(tester);
+      expect(s.permits(true), 2);
+      expect(find.text('Pairing failed'), findsNothing);
+
+      await _send(tester, s.hub, _interview(_relay));
+      final card = _gateCard;
+      expect(card, findsOneWidget);
+      final pairCard = tester.widget<PairCard>(card);
+      expect(pairCard.title, 'Zigbee smart switch 5678');
+      expect(pairCard.subtitle, 'SONOFF ZBMINI-L2');
+      // Set up under the name, never in the trailing slot.
+      expect(pairCard.trailing, isNull);
+      final setUp = find.descendant(
+        of: card,
+        matching: find.widgetWithText(FilledButton, 'Set up'),
+      );
+      expect(setUp, findsOneWidget);
+      expect(
+        tester.getTopLeft(setUp).dy,
+        greaterThan(tester.getBottomLeft(find.text('SONOFF ZBMINI-L2')).dy),
+      );
+      expect(
+        find.descendant(of: card, matching: find.byIcon(Icons.fence)),
+        findsOneWidget,
+      );
+      expect(s.opened, isEmpty, reason: 'never taken without a tap');
+      expect(s.renames(), isEmpty);
+      await _close(tester, s);
+    });
+
+    testWidgets('while Set up works: Set up and a failed card\'s Try again '
+        'wait', (tester) async {
+      final s = await _open(tester);
+      // The rename is never answered: Set up stays busy for a while.
+      s.hub.onPublish = (_, _) {};
+      await _gateChip(tester);
+      await _send(tester, s.hub, _interview(_relay2, status: 'failed'));
+      await _send(tester, s.hub, _interview(_relay));
+      await tester.tap(find.text('Set up'));
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Set up'))
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Try again'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.pump(const Duration(seconds: 10));
+      await _settle(tester);
+      expect(s.opened.single.ieee, _relay);
+      await _close(tester, s);
+    });
+
     testWidgets('a relay: its card; a gate; a sensor; two relays', (
       tester,
     ) async {
@@ -539,12 +626,15 @@ void main() {
       expect(find.text('Set up'), findsOneWidget);
       // The relay's card comes first.
       expect(
-        tester.getTopLeft(find.byType(Card)).dy,
-        lessThan(tester.getTopLeft(find.byType(PairCard)).dy),
+        tester.getTopLeft(_gateCard).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey('paired-0x0b'))).dy,
+        ),
       );
       await tester.tap(find.widgetWithText(ChoiceChip, 'Device'));
       await _settle(tester);
-      expect(find.byType(Card), findsNothing);
+      expect(_gateCard, findsNothing);
+      expect(find.text('Set up'), findsNothing);
       expect(s.permits(true), 1);
       await _close(tester, s);
     });

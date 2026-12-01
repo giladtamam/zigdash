@@ -19,7 +19,7 @@ import '../../gates/gate_setup_entry.dart';
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
 import '../device_profile.dart';
-import '../device_tiles.dart' show deviceModelLabel, isIeeeName;
+import '../device_tiles.dart' show isIeeeName;
 import '../devices_providers.dart';
 import '../z2m_bridge.dart';
 import '../../../core/theme/signal_icons.dart';
@@ -558,7 +558,9 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   }
 }
 
-/// A relay ready to become a gate: its name and model, Set up.
+/// A relay ready to become a gate, on the Gate chip: a card like the other
+/// joined devices', with the fence, its name and model, and Set up under
+/// them (never beside the name, where Added / On a dashboard go).
 class _GateCard extends StatelessWidget {
   const _GateCard({
     super.key,
@@ -574,40 +576,31 @@ class _GateCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final model = deviceModelLabel(device);
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            const Icon(Icons.fence),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isIeeeName(device.friendlyName)
-                        ? device.displayName
-                        : device.friendlyName,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  if (model != null)
-                    Text(model, style: theme.textTheme.bodySmall),
-                ],
+    final scheme = Theme.of(context).colorScheme;
+    final endpoints = gateRelayEndpoints(classifyExposes(device.rawExposes));
+    return PairCard(
+      leading: Icon(Icons.fence, color: scheme.onSurface),
+      title: isIeeeName(device.friendlyName)
+          ? device.displayName
+          : device.friendlyName,
+      subtitle: pairModelLine(device),
+      below: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          for (final endpoint in endpoints)
+            // The ⊕ amber, as Add to dashboard.
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: scheme.primaryContainer,
+                foregroundColor: scheme.onPrimaryContainer,
+                minimumSize: const Size.fromHeight(44),
               ),
+              onPressed: busy ? null : () => onSetUp(endpoint),
+              child: Text([l10n.gatePairSetUp, ?endpoint].join(' · ')),
             ),
-            for (final endpoint in gateRelayEndpoints(
-              classifyExposes(device.rawExposes),
-            ))
-              FilledButton(
-                onPressed: busy ? null : () => onSetUp(endpoint),
-                child: Text([l10n.gatePairSetUp, ?endpoint].join(' · ')),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
