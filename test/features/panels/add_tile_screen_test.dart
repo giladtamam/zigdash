@@ -182,20 +182,32 @@ void main() {
         ),
       );
 
-  testWidgets('Reading and Custom MQTT tile come first, above a long device list',
-      (tester) async {
+  testWidgets('devices first; Reading and Custom MQTT tile at the bottom, '
+      'under Other', (tester) async {
     await tester.pumpWidget(app([
       for (var i = 0; i < 54; i++) _dev('device $i', '0x${i + 100}'),
     ]));
     await tester.pumpAndSettle();
-    // Visible without scrolling, and above the first device.
-    expect(find.text('Custom MQTT tile').hitTestable(), findsOneWidget);
-    expect(find.text('Reading').hitTestable(), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Custom MQTT tile')).dy,
-        lessThan(tester.getTopLeft(find.text('device 0').first).dy));
+    expect(find.text('device 0').hitTestable(), findsWidgets);
+    expect(find.text('Custom MQTT tile').hitTestable(), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Custom MQTT tile'),
+      500,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    double y(Finder f) => tester.getTopLeft(f).dy;
+    expect(y(find.text('Other')), lessThan(y(find.text('Reading'))));
+    expect(y(find.text('Reading')), lessThan(y(find.text('Custom MQTT tile'))));
+    expect(y(find.text('device 53').last), lessThan(y(find.text('Other'))));
   });
 
-  testWidgets('devices not on a dashboard come first; custom stays visible',
+  testWidgets('devices not on a dashboard come first; Other last',
       (tester) async {
     await tester.pumpWidget(app(
       [_dev('desk_lamp', '0x1'), _dev('hall', '0x2')],
@@ -209,6 +221,11 @@ void main() {
     expect(find.text('desk_lamp'), findsOneWidget);
     expect(y(find.text('hall').first), lessThan(y(find.text('All devices'))));
     expect(find.text('Custom MQTT tile'), findsOneWidget);
+    expect(y(find.text('desk_lamp')), lessThan(y(find.text('Other'))));
+    expect(
+      tester.getSemantics(find.text('Other')).flagsCollection.isHeader,
+      isTrue,
+    );
   });
 
   testWidgets('a dashboard with no topic prefix still lists Zigbee2MQTT devices',

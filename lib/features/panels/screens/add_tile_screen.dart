@@ -21,7 +21,8 @@ import '../../gates/gates_providers.dart' show homeGatesNow;
 import '../widgets/device_tile_panel.dart' show deviceClassIcon;
 
 /// Add tile, device-first (docs/design/dashboard-1.12.md §8): devices not on
-/// any dashboard first, then all devices; Reading and Custom MQTT tile below.
+/// any dashboard first, then all devices; Reading and Custom MQTT tile at
+/// the bottom, under Other.
 class AddTileScreen extends ConsumerStatefulWidget {
   const AddTileScreen({
     super.key,
@@ -99,28 +100,6 @@ class _AddTileScreenState extends ConsumerState<AddTileScreen> {
         ),
       ),
     ];
-    // Reading and Custom MQTT tile first: below a long device list nobody
-    // finds them (a 54-device home missed the Custom tile, 3.7.0).
-    children.addAll([
-      ListTile(
-        key: const Key('add-tile-reading'),
-        leading: const Icon(Icons.speed),
-        title: Text(l10n.addTileReading),
-        subtitle: Text(l10n.addTileReadingSubtitle),
-        onTap: () => context.pushReplacement(
-          '/connections/${widget.connectionId}/dashboards/'
-          '${widget.dashboardId}/panels/new?type=reading',
-        ),
-      ),
-      ListTile(
-        key: const Key('add-tile-custom'),
-        leading: const Icon(Icons.settings_ethernet),
-        title: Text(l10n.addTileCustom),
-        subtitle: Text(l10n.addTileCustomSubtitle),
-        onTap: () => widget.onCustomTile(context),
-      ),
-      const Divider(height: 16),
-    ]);
     void section(String title) => children.add(
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -153,6 +132,29 @@ class _AddTileScreenState extends ConsumerState<AddTileScreen> {
       section(l10n.addTileAllDevices);
       children.addAll(devices.map(row));
     }
+
+    // Devices first; Reading and Custom MQTT tile under Other at the bottom
+    // (the owner's call in 3.9, reversing 3.7.0's top placement).
+    section(l10n.sectionOther);
+    children.addAll([
+      ListTile(
+        key: const Key('add-tile-reading'),
+        leading: const Icon(Icons.speed),
+        title: Text(l10n.addTileReading),
+        subtitle: Text(l10n.addTileReadingSubtitle),
+        onTap: () => context.pushReplacement(
+          '/connections/${widget.connectionId}/dashboards/'
+          '${widget.dashboardId}/panels/new?type=reading',
+        ),
+      ),
+      ListTile(
+        key: const Key('add-tile-custom'),
+        leading: const Icon(Icons.settings_ethernet),
+        title: Text(l10n.addTileCustom),
+        subtitle: Text(l10n.addTileCustomSubtitle),
+        onTap: () => widget.onCustomTile(context),
+      ),
+    ]);
 
     children.add(const SizedBox(height: 24));
 
