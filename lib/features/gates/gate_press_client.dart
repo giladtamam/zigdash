@@ -2,8 +2,8 @@
 /// §3.3, §3.4): the phone sends `zigdash/gate/<ieee>/press` `{id, at, expect,
 /// from}` in hub time, at home or sealed through the relay, and the Engine
 /// answers `{id, ok | why, hub}` on the gate's result topic, never retained.
-/// One client per Home, shared by every surface (the tile, the ZigGate
-/// view): one press per gate at a time, and no automatic retry.
+/// One client per Home, shared by every gate tile of the Home: one press
+/// per gate at a time, and no automatic retry.
 library;
 
 import 'dart:async';

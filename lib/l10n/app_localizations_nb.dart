@@ -6322,46 +6322,7 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
-  String get zigGateHomeOnline => 'Hjemmet er tilkoblet';
-
-  @override
-  String get zigGateMore => 'Mer';
-
-  @override
-  String get gatePinTitle => 'Portens PIN';
-
-  @override
   String get gatePinWrong => 'Feil PIN';
-
-  @override
-  String gatePinDots(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count sifre skrevet inn',
-      one: '1 siffer skrevet inn',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get gatePinDelete => 'Slett siffer';
-
-  @override
-  String get zigGateLeaveTitle => 'Forlate portvisningen?';
-
-  @override
-  String get zigGateLeave => 'Forlat';
-
-  @override
-  String get zigGatePinUnknown =>
-      'Portens PIN kan ikke sjekkes ennå. Prøv igjen hjemme.';
-
-  @override
-  String get zigGateUpdateToLeave => 'Oppdater ZigDash for å forlate visningen';
-
-  @override
-  String get zigGateViewSetting => 'ZigGate-visning';
 
   @override
   String gateSetupStep(int step, int total) {

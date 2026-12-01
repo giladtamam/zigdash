@@ -19,6 +19,7 @@ import 'core/analytics/analytics.dart' show readTestDevice, testDeviceProvider;
 import 'mqtt/dropped_connection.dart';
 import 'mqtt/net_switch.dart';
 import 'core/theme/font_licenses.dart';
+import 'features/gates/gate_store.dart' show forgetZigGateView;
 import 'features/settings/providers/settings_controller.dart';
 
 Future<void> main([List<String> args = const []]) async {
@@ -39,6 +40,7 @@ Future<void> main([List<String> args = const []]) async {
   }
   registerFontLicenses();
   final prefs = await SharedPreferences.getInstance();
+  await forgetZigGateView(prefs);
   await AlertPush.init(prefs, background: false);
   final testDevice = await readTestDevice();
   runApp(

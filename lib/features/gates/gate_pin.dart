@@ -8,8 +8,8 @@ import 'package:crypto/crypto.dart';
 /// digits, the Engine's salt and iteration count, 32 bytes, base64 —
 /// Node's `crypto.pbkdf2Sync(pin, salt, iter, 32, 'sha256')`. It guards
 /// against accidents, not attacks (anyone with the broker login can try
-/// every PIN), so the phone only checks it to leave the ZigGate view and to
-/// open gate settings; the Engine checks it again on every `/mark`.
+/// every PIN), so the phone only checks it to open gate settings; the
+/// Engine checks it again on every `/mark`.
 class GatePinHash {
   const GatePinHash({
     required this.salt,

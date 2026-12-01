@@ -15,8 +15,6 @@ import '../core/router/app_router.dart';
 import '../core/router/routes.dart';
 import '../data/database/daos/shortcut_dao.dart';
 import '../data/database/database.dart';
-import '../features/gates/ziggate_lock.dart';
-import '../features/gates/ziggate_setting.dart';
 import '../features/onboarding/setup/ha_handover.dart';
 import '../features/onboarding/setup/ha_link.dart' show haLinksProvider;
 import '../features/settings/providers/settings_controller.dart'
@@ -70,14 +68,6 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
       if (call.method == 'action') _handle(call.arguments);
       return null;
     });
-    // The ZigGate view's phone offers only its gates outside the app too.
-    ref.listenManual(
-      zigGateViewProvider.select((v) => (v.connectionId, v.waiting)),
-      (_, _) => unawaited(ref
-          .read(shortcutServiceProvider)
-          .resyncControls()
-          .catchError((Object _) {})),
-    );
     // ZigDash is in other apps' share sheets only until a home exists
     // (ha-share-paste.md); Android's list of share targets follows.
     ref.listenManual(haShareTargetProvider, (_, next) {
@@ -151,11 +141,6 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     });
   }
 
-  /// Opens [location] over the current screen (zigGateOpen).
-  void _open(String location) => zigGateOpen(
-      ref.read(routerProvider), location,
-      on: ref.read(zigGateHomeProvider) != null);
-
   Future<void> _openFromAlert((String, String?, String) tap) async {
     final (id, ieee, name) = tap;
     if (ieee == null) return;
@@ -165,21 +150,17 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
         homes.where((c) => c.name == name).firstOrNull ??
         (homes.length == 1 ? homes.single : null);
     if (home == null || !mounted) return;
-    _open(Routes.homeDevice(home.id, ieee));
+    ref.read(routerProvider).push(Routes.homeDevice(home.id, ieee));
   }
 
   void _handle(Object? args) {
     if (args is! Map) return;
     if (args['action'] == 'assignTile') {
-      // Picking a tile's device isn't part of the ZigGate view.
-      if (ref.read(zigGateHomeProvider) != null) return;
       final slot = args['slot'] as int? ?? 1;
-      _open(Routes.shortcutTile(slot));
+      ref.read(routerProvider).push(Routes.shortcutTile(slot));
     } else if (args['action'] == 'shareText') {
       // Another app shared text to ZigDash (ha-share-paste.md): a Home
-      // Assistant address, handed over instead of typed. Not into the
-      // ZigGate view.
-      if (ref.read(zigGateHomeProvider) != null) return;
+      // Assistant address, handed over instead of typed.
       openSharedHaText(
         ref.read(routerProvider),
         ref.read(analyticsProvider),
@@ -190,7 +171,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
       final home = args['connectionId'] as String?;
       final ieee = args['ieee'] as String?;
       if (home != null && ieee != null) {
-        _open(Routes.homeDevice(home, ieee));
+        ref.read(routerProvider).push(Routes.homeDevice(home, ieee));
       }
     }
   }

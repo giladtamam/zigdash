@@ -10986,71 +10986,11 @@ abstract class AppLocalizations {
   /// **'Long-press to press the gate. {warning}'**
   String gateHoldSemantics(String warning);
 
-  /// No description provided for @zigGateHomeOnline.
-  ///
-  /// In en, this message translates to:
-  /// **'Home online'**
-  String get zigGateHomeOnline;
-
-  /// No description provided for @zigGateMore.
-  ///
-  /// In en, this message translates to:
-  /// **'More'**
-  String get zigGateMore;
-
-  /// No description provided for @gatePinTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Gate PIN'**
-  String get gatePinTitle;
-
   /// No description provided for @gatePinWrong.
   ///
   /// In en, this message translates to:
   /// **'Wrong PIN'**
   String get gatePinWrong;
-
-  /// Screen-reader label of the gate PIN dots.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 digit entered} other{{count} digits entered}}'**
-  String gatePinDots(int count);
-
-  /// No description provided for @gatePinDelete.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete digit'**
-  String get gatePinDelete;
-
-  /// No description provided for @zigGateLeaveTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave the gate view?'**
-  String get zigGateLeaveTitle;
-
-  /// No description provided for @zigGateLeave.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave'**
-  String get zigGateLeave;
-
-  /// No description provided for @zigGatePinUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'Can\'t check the gate PIN yet. Try again at home.'**
-  String get zigGatePinUnknown;
-
-  /// No description provided for @zigGateUpdateToLeave.
-  ///
-  /// In en, this message translates to:
-  /// **'Update ZigDash to leave this view'**
-  String get zigGateUpdateToLeave;
-
-  /// Home settings switch and Share this home chip: this phone shows only the Home's gates (the ZigGate view).
-  ///
-  /// In en, this message translates to:
-  /// **'ZigGate view'**
-  String get zigGateViewSetting;
 
   /// No description provided for @gateSetupStep.
   ///

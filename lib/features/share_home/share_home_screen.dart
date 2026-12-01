@@ -12,7 +12,6 @@ import '../../data/repositories/connection_repo.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
-import '../gates/gates_providers.dart';
 import 'home_share.dart';
 
 /// Share this home (3.1.7): shows, on a tap, the QR code another phone at
@@ -37,9 +36,6 @@ class _ShareHomeScreenState extends ConsumerState<ShareHomeScreen> {
   var _busy = false;
   var _failed = false;
 
-  /// The ZigGate view chip: off until the installer turns it on.
-  var _zigGate = false;
-
   @override
   void dispose() {
     _clear();
@@ -57,7 +53,7 @@ class _ShareHomeScreenState extends ConsumerState<ShareHomeScreen> {
     _invite = null;
   }
 
-  Future<void> _show(Connection home, {required bool zigGateView}) async {
+  Future<void> _show(Connection home) async {
     setState(() {
       _busy = true;
       _failed = false;
@@ -77,7 +73,6 @@ class _ShareHomeScreenState extends ConsumerState<ShareHomeScreen> {
         home,
         password: password,
         code: newShareCode(),
-        zigGateView: zigGateView,
       );
       // The template is only the placeholder: a tile's own "{value}" in the
       // export must reach the other phone unchanged.
@@ -115,12 +110,6 @@ class _ShareHomeScreenState extends ConsumerState<ShareHomeScreen> {
         ?.where((c) => c.id == widget.connectionId)
         .firstOrNull;
     final invite = _invite;
-    // A Home with gates can hand its ZigGate view on with the code.
-    final gates =
-        home != null &&
-        canShareHome(home) &&
-        homeGatesIfAny(ref, home.id).gates.isNotEmpty;
-    final zigGate = gates && _zigGate;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.shareHomeTitle)),
       body: home == null
@@ -139,20 +128,9 @@ class _ShareHomeScreenState extends ConsumerState<ShareHomeScreen> {
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 16),
-                    if (gates) ...[
-                      FilterChip(
-                        key: const Key('share-home-ziggate'),
-                        label: Text(l10n.zigGateViewSetting),
-                        selected: zigGate,
-                        onSelected: (on) => setState(() => _zigGate = on),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
                     FilledButton.icon(
                       key: const Key('share-home-show'),
-                      onPressed: _busy
-                          ? null
-                          : () => _show(home, zigGateView: zigGate),
+                      onPressed: _busy ? null : () => _show(home),
                       icon: const Icon(Icons.qr_code_2),
                       label: Text(l10n.shareHomeShow),
                     ),

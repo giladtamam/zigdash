@@ -6330,48 +6330,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get zigGateHomeOnline => 'Дом в сети';
-
-  @override
-  String get zigGateMore => 'Ещё';
-
-  @override
-  String get gatePinTitle => 'PIN ворот';
-
-  @override
   String get gatePinWrong => 'Неверный PIN';
-
-  @override
-  String gatePinDots(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Введено $count цифр',
-      few: 'Введено $count цифры',
-      one: 'Введена $count цифра',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get gatePinDelete => 'Удалить цифру';
-
-  @override
-  String get zigGateLeaveTitle => 'Выйти из режима ворот?';
-
-  @override
-  String get zigGateLeave => 'Выйти';
-
-  @override
-  String get zigGatePinUnknown =>
-      'Пока не удаётся проверить PIN ворот. Попробуйте снова дома.';
-
-  @override
-  String get zigGateUpdateToLeave =>
-      'Обновите ZigDash, чтобы выйти из этого режима';
-
-  @override
-  String get zigGateViewSetting => 'Режим ZigGate';
 
   @override
   String gateSetupStep(int step, int total) {

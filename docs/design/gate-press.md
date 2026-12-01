@@ -414,7 +414,9 @@ through the relay (topic added to `remoteCommandAllowed`). The Engine:
 - **Shared phones.** "Share this home" goes through the home broker (on the
   LAN or the remote address, never the relay; share_home_screen.dart), so a
   new phone reads the retained `zigdash/gates/#` before its first press.
-  Only the ZigGate view flag goes in the `zigdash/share/<code>` payload.
+  Nothing about gates goes in the `zigdash/share/<code>` payload (the
+  ZigGate view flag `zg` is dropped with the view, §3.4b; an old invite
+  carrying it still joins, the flag ignored).
   On every Home (with or without the Engine), a relay tap from a phone
   that has just connected waits until the retained `zigdash/gates/#` burst
   has arrived (300 ms with no new message after the subscribe, at most 3 s);
@@ -451,6 +453,13 @@ No automatic opening (geofence, the car's Bluetooth, arriving home). Not in
 this plan.
 
 ### 3.4b ZigGate view (installed customers)
+
+**Dropped 2026-12-01 (owner): one app; gates are dashboard devices.** The
+view, its per-phone setting (`ziggate_view`, removed at app start where an
+earlier build left it), its route, the Home settings switch and the share
+chip are gone from the app. The gate PIN described below still holds for
+the Engine and gate setup; what it says about leaving the view does not.
+The original text is kept below for the record.
 
 A per-Home "ZigGate view" (set by the installer or owner, at home) replaces
 the Home's dashboard with one screen: each gate as a big button with the

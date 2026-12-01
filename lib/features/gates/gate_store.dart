@@ -27,6 +27,15 @@ String gatePhoneId(SharedPreferences prefs) {
   return id;
 }
 
+/// Removes the ZigGate view's per-phone setting, which an earlier build of
+/// the gate branch kept (dropped 2026-12-01: gates are dashboard devices).
+/// Run at every app start; it writes only when a key is still there.
+Future<void> forgetZigGateView(SharedPreferences prefs) async {
+  for (final key in const ['ziggate_view', 'ziggate_view_waiting']) {
+    if (prefs.containsKey(key)) await prefs.remove(key);
+  }
+}
+
 /// The cached [HomeGates] of one Home (HomeGates.encode).
 String homeGatesKey(String connectionId) => 'gates.$connectionId';
 

@@ -2204,26 +2204,7 @@
   "gateWarnMaybeOpen": "Gate may be open: may close it",
   "gateHoldSemantics": "Long-press to press the gate. {warning}",
   "@gateHoldSemantics": {"description": "Screen-reader label of a gate tile's hold button; warning is the line shown under it.", "placeholders": {"warning": {"type": "String"}}},
-  "zigGateHomeOnline": "Home online",
-  "zigGateMore": "More",
-  "gatePinTitle": "Gate PIN",
   "gatePinWrong": "Wrong PIN",
-  "gatePinDots": "{count, plural, =1{1 digit entered} other{{count} digits entered}}",
-  "gatePinDelete": "Delete digit",
-  "zigGateLeaveTitle": "Leave the gate view?",
-  "zigGateLeave": "Leave",
-  "zigGatePinUnknown": "Can't check the gate PIN yet. Try again at home.",
-  "zigGateUpdateToLeave": "Update ZigDash to leave this view",
-  "zigGateViewSetting": "ZigGate view",
-  "@zigGateViewSetting": {"description": "Home settings switch and Share this home chip: this phone shows only the Home's gates (the ZigGate view)."},
-  "@gatePinDots": {
-    "description": "Screen-reader label of the gate PIN dots.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "gateSetupStep": "Step {step} of {total}",
   "gateSetupBack": "Back",
   "gateSetupNext": "Next",

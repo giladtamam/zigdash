@@ -6346,47 +6346,7 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get zigGateHomeOnline => 'Thuis online';
-
-  @override
-  String get zigGateMore => 'Meer';
-
-  @override
-  String get gatePinTitle => 'Poortpincode';
-
-  @override
   String get gatePinWrong => 'Verkeerde pincode';
-
-  @override
-  String gatePinDots(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count cijfers ingevoerd',
-      one: '1 cijfer ingevoerd',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get gatePinDelete => 'Cijfer wissen';
-
-  @override
-  String get zigGateLeaveTitle => 'Poortweergave verlaten?';
-
-  @override
-  String get zigGateLeave => 'Verlaten';
-
-  @override
-  String get zigGatePinUnknown =>
-      'De poortpincode kan nog niet worden gecontroleerd. Probeer het thuis opnieuw.';
-
-  @override
-  String get zigGateUpdateToLeave =>
-      'Werk ZigDash bij om deze weergave te verlaten';
-
-  @override
-  String get zigGateViewSetting => 'ZigGate-weergave';
 
   @override
   String gateSetupStep(int step, int total) {

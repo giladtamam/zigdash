@@ -6325,48 +6325,7 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get zigGateHomeOnline => 'Domov online';
-
-  @override
-  String get zigGateMore => 'Více';
-
-  @override
-  String get gatePinTitle => 'PIN brány';
-
-  @override
   String get gatePinWrong => 'Špatný PIN';
-
-  @override
-  String gatePinDots(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Zadáno $count číslic',
-      few: 'Zadány $count číslice',
-      one: 'Zadána 1 číslice',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get gatePinDelete => 'Smazat číslici';
-
-  @override
-  String get zigGateLeaveTitle => 'Opustit zobrazení brány?';
-
-  @override
-  String get zigGateLeave => 'Opustit';
-
-  @override
-  String get zigGatePinUnknown =>
-      'PIN brány zatím nelze ověřit. Zkuste to znovu doma.';
-
-  @override
-  String get zigGateUpdateToLeave =>
-      'Aktualizujte ZigDash, abyste zobrazení opustili';
-
-  @override
-  String get zigGateViewSetting => 'Zobrazení ZigGate';
 
   @override
   String gateSetupStep(int step, int total) {

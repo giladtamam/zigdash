@@ -6372,48 +6372,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get zigGateHomeOnline => 'Maison en ligne';
-
-  @override
-  String get zigGateMore => 'Plus';
-
-  @override
-  String get gatePinTitle => 'Code du portail';
-
-  @override
   String get gatePinWrong => 'Code incorrect';
-
-  @override
-  String gatePinDots(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count chiffres saisis',
-      one: '1 chiffre saisi',
-      zero: 'Aucun chiffre saisi',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get gatePinDelete => 'Effacer un chiffre';
-
-  @override
-  String get zigGateLeaveTitle => 'Quitter la vue portail ?';
-
-  @override
-  String get zigGateLeave => 'Quitter';
-
-  @override
-  String get zigGatePinUnknown =>
-      'Impossible de vérifier le code du portail pour l\'instant. Réessayez à la maison.';
-
-  @override
-  String get zigGateUpdateToLeave =>
-      'Mettez à jour ZigDash pour quitter cette vue';
-
-  @override
-  String get zigGateViewSetting => 'Vue ZigGate';
 
   @override
   String gateSetupStep(int step, int total) {

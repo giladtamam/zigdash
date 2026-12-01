@@ -6328,46 +6328,7 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get zigGateHomeOnline => 'Hemmet online';
-
-  @override
-  String get zigGateMore => 'Mer';
-
-  @override
-  String get gatePinTitle => 'Grindens PIN';
-
-  @override
   String get gatePinWrong => 'Fel PIN';
-
-  @override
-  String gatePinDots(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count siffror angivna',
-      one: '1 siffra angiven',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get gatePinDelete => 'Radera siffra';
-
-  @override
-  String get zigGateLeaveTitle => 'Lämna grindvyn?';
-
-  @override
-  String get zigGateLeave => 'Lämna';
-
-  @override
-  String get zigGatePinUnknown =>
-      'Grindens PIN kan inte kontrolleras ännu. Försök igen hemma.';
-
-  @override
-  String get zigGateUpdateToLeave => 'Uppdatera ZigDash för att lämna vyn';
-
-  @override
-  String get zigGateViewSetting => 'ZigGate-vy';
 
   @override
   String gateSetupStep(int step, int total) {

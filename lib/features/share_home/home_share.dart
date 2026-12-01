@@ -3,7 +3,6 @@ import 'dart:math';
 
 import '../../data/database/database.dart';
 import '../../data/database/tables/connections.dart';
-import '../onboarding/demo_service.dart' show isDemoConnection;
 
 /// "Share this home" (3.1.7): another phone at home joins a Home with one
 /// QR code. The code carries the broker's address and login; the
@@ -19,7 +18,6 @@ class HomeInvite {
     this.username,
     this.password,
     this.remoteHost,
-    this.zigGateView = false,
   });
 
   final String name;
@@ -29,10 +27,6 @@ class HomeInvite {
   final String? username;
   final String? password;
   final String? remoteHost;
-
-  /// The ZigGate view comes with it (gate-press.md §3.4b, `zg: 1`): the
-  /// family phone at handover. Older apps ignore it.
-  final bool zigGateView;
 
   /// The one-time code: the dashboards wait under [dashboardsTopic].
   final String code;
@@ -53,7 +47,6 @@ class HomeInvite {
       if (password != null && password!.isNotEmpty) 'pass': password,
       if (remoteHost != null && remoteHost!.isNotEmpty) 'remote': remoteHost,
       'code': code,
-      if (zigGateView) 'zg': 1,
     };
     final c = base64Url.encode(utf8.encode(jsonEncode(j))).replaceAll('=', '');
     return 'zigdash://home$linkPath?c=$c';
@@ -86,7 +79,6 @@ class HomeInvite {
         password: j['pass'] as String?,
         remoteHost: j['remote'] as String?,
         code: code,
-        zigGateView: j['zg'] == 1,
       );
     } catch (_) {
       return null;
@@ -97,7 +89,6 @@ class HomeInvite {
     Connection home, {
     String? password,
     required String code,
-    bool zigGateView = false,
   }) => HomeInvite(
     name: home.name,
     host: home.host,
@@ -107,7 +98,6 @@ class HomeInvite {
     password: password,
     remoteHost: home.remoteHost,
     code: code,
-    zigGateView: zigGateView,
   );
 }
 
@@ -131,10 +121,3 @@ bool canShareHome(Connection home) =>
 Connection? sameHome(Iterable<Connection> homes, HomeInvite invite) => homes
     .where((h) => h.host == invite.host && h.port == invite.port)
     .firstOrNull;
-
-/// A shared home's ZigGate view is taken only when joining adds the Home
-/// to a phone with no Home of its own (the fresh family phone at handover;
-/// the demo doesn't count), so an invite never locks a phone that has a
-/// Home. [homes] are this phone's Homes before joining.
-bool takesSharedZigGateView(HomeInvite invite, Iterable<Connection> homes) =>
-    invite.zigGateView && homes.every((h) => isDemoConnection(h.host));

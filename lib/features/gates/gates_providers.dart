@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +13,6 @@ import '../../remote/remote_setup.dart';
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../discovery/providers/discovery_provider.dart';
 import '../settings/providers/settings_controller.dart';
-import '../../shortcuts/shortcut_service.dart' show shortcutServiceProvider;
 import '../../shortcuts/shortcut_store.dart' show syncShortcutGates;
 import 'gate.dart';
 import 'gate_guard.dart';
@@ -22,8 +20,6 @@ import 'gate_live.dart';
 import 'gate_press_client.dart';
 import 'gate_store.dart';
 import 'gate_tile_view.dart';
-import 'ziggate_setting.dart' show zigGateViewProvider;
-import 'ziggate_view.dart' show GatePinKnown, GatePinUnknown;
 
 /// A Home's gate guard in the app, for the session (as its MQTT manager):
 /// in-app scenes, and later the tiles, ask it before switching anything.
@@ -38,26 +34,17 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
     connectionId: connectionId,
     mgr: mgr,
   );
-  // Widgets, tiles and Device Controls draw a gate as a gate (C8); the
-  // ZigGate view's phone offers only its gates there.
-  final drawn = guard.watch().listen((v) {
-    final view = ref.read(zigGateViewProvider);
-    // A suspect list writes nothing (and re-reads nothing): no resync.
-    final service =
-        view.connectionId == connectionId && !view.waiting && !v.gates.suspect
-        ? ref.read(shortcutServiceProvider)
-        : null;
-    unawaited(
+  // Widgets, tiles and Device Controls draw a gate as a gate (C8).
+  final drawn = guard.watch().listen(
+    (v) => unawaited(
       syncShortcutGates(
         prefs,
         connectionId,
         v.gates,
         gatesOpenUnconfirmed(prefs, connectionId),
-      )
-          .then((_) => service?.resyncControls(reloaded: true))
-          .catchError((Object _) {}),
-    );
-  });
+      ),
+    ),
+  );
   // The Engine's word for the headless engine, from a live report, for as
   // long as the Home is followed: its gate tiles may be off screen (C8).
   final engine = GateEngineWatch(mgr, now: ref.watch(gateNowProvider));
@@ -249,8 +236,8 @@ final gateSensorProvider = StreamProvider.autoDispose
       yield* watch.states;
     });
 
-/// What a gate's tile (or its ZigGate view button) draws from the hub, and
-/// how it presses: [press] is null until the Home's press client is up.
+/// What a gate's tile draws from the hub, and how it presses: [press] is
+/// null until the Home's press client is up.
 typedef GateTileLive = ({
   GateEngine engine,
   GateSensorState? sensor,
@@ -295,23 +282,6 @@ GateTileLive gateTileLive(WidgetRef ref, String connectionId, GateEntry entry) {
               unawaited(client.press(gate, hold: hold, keep: keep)),
   );
 }
-
-/// What this phone knows of a Home's gate PIN (`zigdash/gate/pinhash`,
-/// retained): the copy kept from an earlier session (the last-known
-/// store) until the hub's own arrives, then every change.
-final gatePinKnownProvider = StreamProvider.autoDispose
-    .family<GatePinKnown, String>((ref, connectionId) async* {
-      final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
-      ref.onDispose(() => mgr.unsubscribe(GateTopics.pinHash));
-      yield* mgr.subscribe(GateTopics.pinHash).map((m) {
-        if (m.payload.isEmpty) return const GatePinUnknown();
-        try {
-          return GatePinKnown.fromJson(jsonDecode(m.payload));
-        } catch (_) {
-          return const GatePinUnknown();
-        }
-      });
-    });
 
 /// Whether a Home's gates out of reach say "At home only" on this phone
 /// (gateAtHomeOnly); false until its remote login and address are read.

@@ -150,8 +150,4 @@ class Routes {
   /// The dashboards of home (connection) [connectionId].
   static String homeDashboards(String connectionId) =>
       '/connections/$connectionId/dashboards';
-
-  /// The ZigGate view of home [connectionId] (gate-press.md §3.4b): its
-  /// gates on one screen, in place of the dashboards.
-  static String homeZigGate(String connectionId) => '/home/$connectionId/ziggate';
 }

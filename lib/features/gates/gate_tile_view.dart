@@ -243,11 +243,11 @@ GateTileView gateTileView(
   return hold(stateChip(), GateWarning.mayClose);
 }
 
-/// The ZigGate view's "At home only" (docs/design/gate-press.md §3.4b):
-/// this phone has no way to the home from away ([reachesFromAway]: a
-/// remote login, or the home's own remote address), isn't connected, and
-/// is known to be away ([awayKnown]). Unknown (a hub off at home looks the
-/// same as away) stays "Can't reach home".
+/// A gate tile's "At home only": this phone has no way to the home from
+/// away ([reachesFromAway]: a remote login, or the home's own remote
+/// address), isn't connected, and is known to be away ([awayKnown]).
+/// Unknown (a hub off at home looks the same as away) stays "Can't reach
+/// home".
 bool gateAtHomeOnly({
   required bool reachesFromAway,
   required bool connected,

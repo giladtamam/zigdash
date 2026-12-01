@@ -6339,48 +6339,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get zigGateHomeOnline => 'Dom online';
-
-  @override
-  String get zigGateMore => 'Więcej';
-
-  @override
-  String get gatePinTitle => 'PIN bramy';
-
-  @override
   String get gatePinWrong => 'Błędny PIN';
-
-  @override
-  String gatePinDots(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Wpisano $count cyfr',
-      few: 'Wpisano $count cyfry',
-      one: 'Wpisano 1 cyfrę',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get gatePinDelete => 'Usuń cyfrę';
-
-  @override
-  String get zigGateLeaveTitle => 'Wyjść z widoku bramy?';
-
-  @override
-  String get zigGateLeave => 'Wyjdź';
-
-  @override
-  String get zigGatePinUnknown =>
-      'Nie można jeszcze sprawdzić PIN-u bramy. Spróbuj ponownie w domu.';
-
-  @override
-  String get zigGateUpdateToLeave =>
-      'Zaktualizuj ZigDash, aby wyjść z tego widoku';
-
-  @override
-  String get zigGateViewSetting => 'Widok ZigGate';
 
   @override
   String gateSetupStep(int step, int total) {

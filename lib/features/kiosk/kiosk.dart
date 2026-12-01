@@ -3,7 +3,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/router/routes.dart';
-import '../gates/ziggate_setting.dart';
 import '../settings/providers/settings_controller.dart';
 
 /// Kiosk lock (kiosk-2.6.md): one dashboard of one Home is pinned on
@@ -97,9 +96,6 @@ class KioskController extends Notifier<KioskState> {
   }
 
   Future<void> start(String connectionId, String dashboardId) async {
-    // The newer lock wins: kiosk is reached only while the ZigGate view
-    // waits or has no gate to show.
-    await ref.read(zigGateViewProvider.notifier).turnOff();
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setString(_kConnection, connectionId);
     await prefs.setString(_kDashboard, dashboardId);

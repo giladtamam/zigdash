@@ -6245,46 +6245,7 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
-  String get zigGateHomeOnline => 'הבית מחובר';
-
-  @override
-  String get zigGateMore => 'עוד';
-
-  @override
-  String get gatePinTitle => 'קוד השער';
-
-  @override
   String get gatePinWrong => 'קוד שגוי';
-
-  @override
-  String gatePinDots(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'הוקלדו $count ספרות',
-      one: 'הוקלדה ספרה אחת',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get gatePinDelete => 'מחיקת ספרה';
-
-  @override
-  String get zigGateLeaveTitle => 'לצאת מתצוגת השער?';
-
-  @override
-  String get zigGateLeave => 'יציאה';
-
-  @override
-  String get zigGatePinUnknown =>
-      'עדיין אי אפשר לבדוק את קוד השער. נסו שוב בבית.';
-
-  @override
-  String get zigGateUpdateToLeave => 'עדכנו את ZigDash כדי לצאת מהתצוגה';
-
-  @override
-  String get zigGateViewSetting => 'תצוגת ZigGate';
 
   @override
   String gateSetupStep(int step, int total) {

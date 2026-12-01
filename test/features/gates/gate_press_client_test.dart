@@ -255,7 +255,7 @@ void main() {
       final r = _rig(async);
       final results = <GatePressResult?>[];
       r.client.press(_gate, hold: false).then(results.add);
-      // The ZigGate view, a moment later.
+      // Another tile of the same gate, a moment later.
       r.client.press(_gate, hold: true).then(results.add);
       async.elapse(Duration.zero);
       expect(results, [null]);

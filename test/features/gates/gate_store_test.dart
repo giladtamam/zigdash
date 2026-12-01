@@ -618,4 +618,22 @@ void main() {
       expect(cached.isGate(y), isFalse);
     },
   );
+
+  test(
+    'the ZigGate view setting left from an earlier build is removed',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'ziggate_view': 'c1',
+        'ziggate_view_waiting': true,
+        gatePhoneIdKey: 'abc',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await forgetZigGateView(prefs);
+      expect(prefs.containsKey('ziggate_view'), isFalse);
+      expect(prefs.containsKey('ziggate_view_waiting'), isFalse);
+      expect(prefs.getString(gatePhoneIdKey), 'abc');
+      // Nothing left: nothing to do.
+      await forgetZigGateView(prefs);
+    },
+  );
 }

@@ -6369,47 +6369,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get zigGateHomeOnline => 'Zuhause online';
-
-  @override
-  String get zigGateMore => 'Mehr';
-
-  @override
-  String get gatePinTitle => 'Tor-PIN';
-
-  @override
   String get gatePinWrong => 'Falsche PIN';
-
-  @override
-  String gatePinDots(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Ziffern eingegeben',
-      one: '1 Ziffer eingegeben',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get gatePinDelete => 'Ziffer löschen';
-
-  @override
-  String get zigGateLeaveTitle => 'Toransicht verlassen?';
-
-  @override
-  String get zigGateLeave => 'Verlassen';
-
-  @override
-  String get zigGatePinUnknown =>
-      'Die Tor-PIN kann noch nicht geprüft werden. Zu Hause erneut versuchen.';
-
-  @override
-  String get zigGateUpdateToLeave =>
-      'ZigDash aktualisieren, um die Ansicht zu verlassen';
-
-  @override
-  String get zigGateViewSetting => 'ZigGate-Ansicht';
 
   @override
   String gateSetupStep(int step, int total) {

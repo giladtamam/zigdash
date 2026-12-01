@@ -30,9 +30,6 @@ class MainActivity : FlutterActivity() {
         ch.setMethodCallHandler { call, result ->
             when (call.method) {
                 "takeAction" -> result.success(takeAction(intent))
-                // The ZigGate view (gate-press.md §3.4b): Back leaves the
-                // app as on a home screen, the view stays on top.
-                "moveTaskToBack" -> result.success(moveTaskToBack(true))
                 // ZigDash in other apps' share sheets (ha-share-paste.md):
                 // only until a home exists, so it is switched here.
                 "setShareTarget" -> {
