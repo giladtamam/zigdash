@@ -6589,43 +6589,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateHistoryMayBeOpen => 'Brama może być otwarta';
 
   @override
-  String gateHistoryBy(String name, String how) {
-    return '$name ($how)';
-  }
-
-  @override
-  String gateHistoryByAway(String name, String how) {
-    return '$name ($how, poza domem)';
-  }
-
-  @override
   String gateHistoryNameAway(String name) {
-    return '$name (poza domem)';
+    return '$name · poza domem';
   }
 
   @override
   String get gateHistoryAPhone => 'telefon';
-
-  @override
-  String get gateHowApp => 'Aplikacja';
-
-  @override
-  String get gateHowWidget => 'Widżet';
-
-  @override
-  String get gateHowQs => 'Szybki kafelek';
-
-  @override
-  String get gateHowNfc => 'NFC';
-
-  @override
-  String get gateHowShortcut => 'Skrót';
-
-  @override
-  String get gateHowControls => 'Sterowanie urządzeniami';
-
-  @override
-  String get gateHowCar => 'Samochód';
 
   @override
   String get settingsPhoneName => 'Nazwa tego telefonu';

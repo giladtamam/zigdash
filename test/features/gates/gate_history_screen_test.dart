@@ -116,9 +116,10 @@ void main() {
       GateRowKind.closed,
       GateRowKind.opened,
     ]);
-    expect(find.text('Eli (Quick tile) · Gate may be open'), findsOneWidget);
-    expect(find.text('Eli (App, away)'), findsOneWidget);
-    expect(find.text('Dana (NFC)'), findsOneWidget);
+    expect(find.text('Eli · Gate may be open'), findsOneWidget);
+    expect(find.text('Eli · away'), findsOneWidget);
+    expect(find.text('Dana'), findsWidgets);
+    expect(find.textContaining('NFC'), findsNothing);
     expect(find.text('Not responding'), findsOneWidget);
     expect(find.text('Not pressed'), findsOneWidget);
     // Two days in the log: a header each, newest first.
@@ -180,7 +181,7 @@ void main() {
     );
     expect(find.byType(GateHistoryRowTile), findsOneWidget);
     expect(find.text('Pressed'), findsOneWidget);
-    expect(find.text('Dana (Car)'), findsOneWidget);
+    expect(find.text('Dana'), findsOneWidget);
   });
 
   for (final h24 in [true, false]) {

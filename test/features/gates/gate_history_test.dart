@@ -41,28 +41,24 @@ void main() {
       'them', () {
     expect(gateRows(log, '0xgate', phones: phones).map(_said).toList(), [
       (GateRowKind.closed, 1796127624502, null),
-      (
-        GateRowKind.notPressed,
-        1796127624502,
-        'Eli (Quick tile) · Gate may be open',
-      ),
+      (GateRowKind.notPressed, 1796127624502, 'Eli · Gate may be open'),
       // Dana's NFC press got no answer; the opening 63 s later was not hers.
       (GateRowKind.opened, 1796127619502, 'Remote or gate button'),
-      (GateRowKind.notResponding, 1796127556002, 'Dana (NFC)'),
+      (GateRowKind.notResponding, 1796127556002, 'Dana'),
       (GateRowKind.closed, 1796127496002, null),
       // The press that opened it is part of the Opened row, at its time.
-      (GateRowKind.opened, 1796127466002, 'Eli (App, away)'),
+      (GateRowKind.opened, 1796127466002, 'Eli · away'),
       (GateRowKind.closed, 1796041066002, null),
       (GateRowKind.leftOpen, 1796040946002, '5 min'),
       (GateRowKind.opened, 1796040646002, 'Remote or gate button'),
       (GateRowKind.closed, 1796040046002, null),
-      (GateRowKind.opened, 1796040006001, 'Dana (Widget)'),
+      (GateRowKind.opened, 1796040006001, 'Dana'),
     ]);
   });
 
   test('a sensorless gate: Pressed rows only, in the same log', () {
     expect(gateRows(log, '0xTWO', phones: phones).map(_said).toList(), [
-      (GateRowKind.pressed, 1796127684502, 'Dana (Car)'),
+      (GateRowKind.pressed, 1796127684502, 'Dana'),
     ]);
   });
 
@@ -72,26 +68,47 @@ void main() {
       'phone-a': const GatePhone(n: 'Mom', alerts: 'p1', notify: true),
     };
     final rows = gateRows(log, '0xgate', phones: renamed);
-    expect(gateRowDetail(rows.last, l10n), 'Mom (Widget)');
+    expect(gateRowDetail(rows.last, l10n), 'Mom');
     expect(
       gateRowDetail(gateRows(log, '0xgate').last, l10n),
-      'Dana (Widget)',
+      'Dana',
       reason: 'no map: the press says it',
     );
   });
 
-  test('no name anywhere: "a phone"; no how: the name alone; a how this '
-      'app does not know: the name alone', () {
-    GateRow row({String? h, bool a = false}) => gateRows(
+  test('who only, never how: "a phone", "Dana · away"; the hub keeps '
+      'how', () {
+    GateRow row({String? n, String? h, bool a = false}) => gateRows(
       GateLog([
-        GateLogEntry(t: 1, g: '0xg', k: 'p', i: 1, f: 'p9', h: h, a: a),
+        GateLogEntry(t: 1, g: '0xg', k: 'p', i: 1, f: 'p9', n: n, h: h, a: a),
       ]),
       '0xg',
     ).single;
-    expect(gateRowDetail(row(h: 'qs'), l10n), 'a phone (Quick tile)');
-    expect(gateRowDetail(row(), l10n), 'a phone');
-    expect(gateRowDetail(row(a: true), l10n), 'a phone (away)');
-    expect(gateRowDetail(row(h: 'watch'), l10n), 'a phone');
+    for (final h in [null, 'app', 'widget', 'qs', 'nfc', 'car', 'watch']) {
+      expect(gateRowDetail(row(h: h), l10n), 'a phone', reason: '$h');
+      expect(gateRowDetail(row(h: h, a: true), l10n), 'a phone · away');
+      expect(gateRowDetail(row(n: 'Dana', h: h), l10n), 'Dana');
+      expect(gateRowDetail(row(n: 'Dana', h: h, a: true), l10n), 'Dana · away');
+    }
+    expect(row(h: 'nfc').how, 'nfc', reason: 'read, not shown');
+  });
+
+  test('a press the hub names as the opening (r) is that Opened row, never '
+      'a Pressed row too; one it did not name stays its own row', () {
+    final rows = gateRows(
+      GateLog([
+        const GateLogEntry(t: 1000, g: '0xg', k: 'p', i: 4, n: 'Dana'),
+        const GateLogEntry(t: 9000, g: '0xg', k: 'o', r: 4),
+        const GateLogEntry(t: 20000, g: '0xg', k: 'p', i: 5, n: 'Eli'),
+        const GateLogEntry(t: 30000, g: '0xg', k: 'o', z: true),
+      ]),
+      '0xg',
+    );
+    expect(rows.map((r) => (r.kind, gateRowDetail(r, l10n))), [
+      (GateRowKind.opened, 'Remote or gate button'),
+      (GateRowKind.pressed, 'Eli'),
+      (GateRowKind.opened, 'Dana'),
+    ]);
   });
 
   test('an opening whose press left the log still names no one wrongly', () {

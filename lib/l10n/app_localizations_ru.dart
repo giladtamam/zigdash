@@ -6579,43 +6579,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateHistoryMayBeOpen => 'Ворота, возможно, открыты';
 
   @override
-  String gateHistoryBy(String name, String how) {
-    return '$name ($how)';
-  }
-
-  @override
-  String gateHistoryByAway(String name, String how) {
-    return '$name ($how, не дома)';
-  }
-
-  @override
   String gateHistoryNameAway(String name) {
-    return '$name (не дома)';
+    return '$name · не дома';
   }
 
   @override
   String get gateHistoryAPhone => 'телефон';
-
-  @override
-  String get gateHowApp => 'Приложение';
-
-  @override
-  String get gateHowWidget => 'Виджет';
-
-  @override
-  String get gateHowQs => 'Быстрая плитка';
-
-  @override
-  String get gateHowNfc => 'NFC';
-
-  @override
-  String get gateHowShortcut => 'Ярлык';
-
-  @override
-  String get gateHowControls => 'Управление устройствами';
-
-  @override
-  String get gateHowCar => 'Авто';
 
   @override
   String get settingsPhoneName => 'Имя этого телефона';

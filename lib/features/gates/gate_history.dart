@@ -13,7 +13,6 @@ import 'package:intl/intl.dart';
 
 import '../../l10n/app_localizations.dart';
 import 'gate.dart';
-import 'gate_phone.dart';
 
 /// The log format this app reads.
 const gateLogVersion = 1;
@@ -180,6 +179,7 @@ class GateRow {
   final String? who;
 
   /// How the press came, the wire word (`widget`); null when not said.
+  /// Kept as the hub logs it, never shown.
   final String? how;
   final bool away;
 
@@ -279,8 +279,8 @@ String gateRowTitle(GateRow row, AppLocalizations l10n) => switch (row.kind) {
   GateRowKind.notPressed => l10n.gateChipNotPressed,
 };
 
-/// A row's second line (who and how, "Remote or gate button", "5 min");
-/// null for none (Closed).
+/// A row's second line (who, "Remote or gate button", "5 min"); null for
+/// none (Closed).
 String? gateRowDetail(GateRow row, AppLocalizations l10n) {
   switch (row.kind) {
     case GateRowKind.closed:
@@ -296,29 +296,12 @@ String? gateRowDetail(GateRow row, AppLocalizations l10n) {
   }
 }
 
-/// "Dana (Widget)", "Dana (App, away)", "a phone (NFC)".
+/// Who pressed, never how (the hub keeps how): "Dana", "Dana · away", "a
+/// phone".
 String gateRowWho(GateRow row, AppLocalizations l10n) {
   final name = row.who ?? l10n.gateHistoryAPhone;
-  final how = gateHowWord(row.how, l10n);
-  if (how == null) return row.away ? l10n.gateHistoryNameAway(name) : name;
-  return row.away
-      ? l10n.gateHistoryByAway(name, how)
-      : l10n.gateHistoryBy(name, how);
+  return row.away ? l10n.gateHistoryNameAway(name) : name;
 }
-
-/// The word for how a press came; null for none or one this app doesn't
-/// know (a newer surface).
-String? gateHowWord(String? how, AppLocalizations l10n) =>
-    switch (how == null ? null : gateHowOf(how)) {
-      GateHow.app => l10n.gateHowApp,
-      GateHow.widget => l10n.gateHowWidget,
-      GateHow.qs => l10n.gateHowQs,
-      GateHow.nfc => l10n.gateHowNfc,
-      GateHow.shortcut => l10n.gateHowShortcut,
-      GateHow.controls => l10n.gateHowControls,
-      GateHow.car => l10n.gateHowCar,
-      null => null,
-    };
 
 /// The gate page's History preview: the newest row's title and its time
 /// as [time] writes it (the phone's 12 or 24 h: "Closed · 18:21"), or its

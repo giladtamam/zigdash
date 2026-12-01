@@ -6572,43 +6572,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateHistoryMayBeOpen => 'Brána možná otevřená';
 
   @override
-  String gateHistoryBy(String name, String how) {
-    return '$name ($how)';
-  }
-
-  @override
-  String gateHistoryByAway(String name, String how) {
-    return '$name ($how, mimo domov)';
-  }
-
-  @override
   String gateHistoryNameAway(String name) {
-    return '$name (mimo domov)';
+    return '$name · mimo domov';
   }
 
   @override
   String get gateHistoryAPhone => 'telefon';
-
-  @override
-  String get gateHowApp => 'Aplikace';
-
-  @override
-  String get gateHowWidget => 'Widget';
-
-  @override
-  String get gateHowQs => 'Rychlá dlaždice';
-
-  @override
-  String get gateHowNfc => 'NFC';
-
-  @override
-  String get gateHowShortcut => 'Zkratka';
-
-  @override
-  String get gateHowControls => 'Ovládání zařízení';
-
-  @override
-  String get gateHowCar => 'Auto';
 
   @override
   String get settingsPhoneName => 'Název tohoto telefonu';

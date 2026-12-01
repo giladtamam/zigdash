@@ -6622,43 +6622,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateHistoryMayBeOpen => 'Portail peut-être ouvert';
 
   @override
-  String gateHistoryBy(String name, String how) {
-    return '$name ($how)';
-  }
-
-  @override
-  String gateHistoryByAway(String name, String how) {
-    return '$name ($how, à distance)';
-  }
-
-  @override
   String gateHistoryNameAway(String name) {
-    return '$name (à distance)';
+    return '$name · à distance';
   }
 
   @override
   String get gateHistoryAPhone => 'un téléphone';
-
-  @override
-  String get gateHowApp => 'Appli';
-
-  @override
-  String get gateHowWidget => 'Widget';
-
-  @override
-  String get gateHowQs => 'Réglage rapide';
-
-  @override
-  String get gateHowNfc => 'NFC';
-
-  @override
-  String get gateHowShortcut => 'Raccourci';
-
-  @override
-  String get gateHowControls => 'Commandes des appareils';
-
-  @override
-  String get gateHowCar => 'Voiture';
 
   @override
   String get settingsPhoneName => 'Nom de ce téléphone';

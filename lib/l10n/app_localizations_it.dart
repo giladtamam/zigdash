@@ -6601,43 +6601,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get gateHistoryMayBeOpen => 'Cancello forse aperto';
 
   @override
-  String gateHistoryBy(String name, String how) {
-    return '$name ($how)';
-  }
-
-  @override
-  String gateHistoryByAway(String name, String how) {
-    return '$name ($how, fuori casa)';
-  }
-
-  @override
   String gateHistoryNameAway(String name) {
-    return '$name (fuori casa)';
+    return '$name · fuori casa';
   }
 
   @override
   String get gateHistoryAPhone => 'un telefono';
-
-  @override
-  String get gateHowApp => 'App';
-
-  @override
-  String get gateHowWidget => 'Widget';
-
-  @override
-  String get gateHowQs => 'Riquadro rapido';
-
-  @override
-  String get gateHowNfc => 'NFC';
-
-  @override
-  String get gateHowShortcut => 'Scorciatoia';
-
-  @override
-  String get gateHowControls => 'Controlli dispositivi';
-
-  @override
-  String get gateHowCar => 'Auto';
 
   @override
   String get settingsPhoneName => 'Nome di questo telefono';

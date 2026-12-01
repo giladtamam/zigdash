@@ -6595,43 +6595,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateHistoryMayBeOpen => 'Poort misschien open';
 
   @override
-  String gateHistoryBy(String name, String how) {
-    return '$name ($how)';
-  }
-
-  @override
-  String gateHistoryByAway(String name, String how) {
-    return '$name ($how, onderweg)';
-  }
-
-  @override
   String gateHistoryNameAway(String name) {
-    return '$name (onderweg)';
+    return '$name · onderweg';
   }
 
   @override
   String get gateHistoryAPhone => 'een telefoon';
-
-  @override
-  String get gateHowApp => 'App';
-
-  @override
-  String get gateHowWidget => 'Widget';
-
-  @override
-  String get gateHowQs => 'Snelle tegel';
-
-  @override
-  String get gateHowNfc => 'NFC';
-
-  @override
-  String get gateHowShortcut => 'Snelkoppeling';
-
-  @override
-  String get gateHowControls => 'Apparaatbediening';
-
-  @override
-  String get gateHowCar => 'Auto';
 
   @override
   String get settingsPhoneName => 'Naam van deze telefoon';

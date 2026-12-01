@@ -6486,43 +6486,12 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateHistoryMayBeOpen => 'השער אולי פתוח';
 
   @override
-  String gateHistoryBy(String name, String how) {
-    return '$name ($how)';
-  }
-
-  @override
-  String gateHistoryByAway(String name, String how) {
-    return '$name ($how, מרחוק)';
-  }
-
-  @override
   String gateHistoryNameAway(String name) {
-    return '$name (מרחוק)';
+    return '$name · מרחוק';
   }
 
   @override
   String get gateHistoryAPhone => 'טלפון';
-
-  @override
-  String get gateHowApp => 'אפליקציה';
-
-  @override
-  String get gateHowWidget => 'ווידג׳ט';
-
-  @override
-  String get gateHowQs => 'אריח מהיר';
-
-  @override
-  String get gateHowNfc => 'NFC';
-
-  @override
-  String get gateHowShortcut => 'קיצור דרך';
-
-  @override
-  String get gateHowControls => 'פקדי מכשירים';
-
-  @override
-  String get gateHowCar => 'רכב';
 
   @override
   String get settingsPhoneName => 'שם הטלפון הזה';

@@ -1,6 +1,6 @@
 /// A gate's history (canvas board 6, ziggate-history.md §1): one list,
 /// newest first, under day headers, with a thin timeline and one icon per
-/// row; a bold first line, who and how under it, the time at the end. No
+/// row; a bold first line, who under it, the time at the end. No
 /// buttons. Opened from the gate page's History row and from a gate
 /// notice.
 library;

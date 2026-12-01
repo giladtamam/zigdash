@@ -6621,43 +6621,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateHistoryMayBeOpen => 'Tor evtl. offen';
 
   @override
-  String gateHistoryBy(String name, String how) {
-    return '$name ($how)';
-  }
-
-  @override
-  String gateHistoryByAway(String name, String how) {
-    return '$name ($how, unterwegs)';
-  }
-
-  @override
   String gateHistoryNameAway(String name) {
-    return '$name (unterwegs)';
+    return '$name · unterwegs';
   }
 
   @override
   String get gateHistoryAPhone => 'ein Telefon';
-
-  @override
-  String get gateHowApp => 'App';
-
-  @override
-  String get gateHowWidget => 'Widget';
-
-  @override
-  String get gateHowQs => 'Schnellkachel';
-
-  @override
-  String get gateHowNfc => 'NFC';
-
-  @override
-  String get gateHowShortcut => 'Verknüpfung';
-
-  @override
-  String get gateHowControls => 'Gerätesteuerung';
-
-  @override
-  String get gateHowCar => 'Auto';
 
   @override
   String get settingsPhoneName => 'Name dieses Telefons';

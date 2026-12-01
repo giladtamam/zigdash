@@ -6577,43 +6577,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateHistoryMayBeOpen => 'Grinden kan vara öppen';
 
   @override
-  String gateHistoryBy(String name, String how) {
-    return '$name ($how)';
-  }
-
-  @override
-  String gateHistoryByAway(String name, String how) {
-    return '$name ($how, borta)';
-  }
-
-  @override
   String gateHistoryNameAway(String name) {
-    return '$name (borta)';
+    return '$name · borta';
   }
 
   @override
   String get gateHistoryAPhone => 'en telefon';
-
-  @override
-  String get gateHowApp => 'App';
-
-  @override
-  String get gateHowWidget => 'Widget';
-
-  @override
-  String get gateHowQs => 'Snabbruta';
-
-  @override
-  String get gateHowNfc => 'NFC';
-
-  @override
-  String get gateHowShortcut => 'Genväg';
-
-  @override
-  String get gateHowControls => 'Enhetsstyrning';
-
-  @override
-  String get gateHowCar => 'Bil';
 
   @override
   String get settingsPhoneName => 'Den här telefonens namn';

@@ -11442,22 +11442,10 @@ abstract class AppLocalizations {
   /// **'Gate may be open'**
   String get gateHistoryMayBeOpen;
 
-  /// Gate history: who pressed and how, e.g. "Dana (Widget)".
+  /// Gate history: who pressed, from away through the relay, e.g. "Dana · away".
   ///
   /// In en, this message translates to:
-  /// **'{name} ({how})'**
-  String gateHistoryBy(String name, String how);
-
-  /// Gate history: who pressed and how, from away through the relay, e.g. "Dana (App, away)".
-  ///
-  /// In en, this message translates to:
-  /// **'{name} ({how}, away)'**
-  String gateHistoryByAway(String name, String how);
-
-  /// Gate history: who pressed from away, when the press did not say how.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} (away)'**
+  /// **'{name} · away'**
   String gateHistoryNameAway(String name);
 
   /// Who pressed a gate when the phone sent no name (gate history and gate notifications).
@@ -11465,48 +11453,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'a phone'**
   String get gateHistoryAPhone;
-
-  /// Gate history: pressed in the ZigDash app.
-  ///
-  /// In en, this message translates to:
-  /// **'App'**
-  String get gateHowApp;
-
-  /// Gate history: pressed from a home-screen widget.
-  ///
-  /// In en, this message translates to:
-  /// **'Widget'**
-  String get gateHowWidget;
-
-  /// Gate history: pressed from a Quick Settings tile.
-  ///
-  /// In en, this message translates to:
-  /// **'Quick tile'**
-  String get gateHowQs;
-
-  /// Gate history: pressed with an NFC tag.
-  ///
-  /// In en, this message translates to:
-  /// **'NFC'**
-  String get gateHowNfc;
-
-  /// Gate history: pressed from a shortcut.
-  ///
-  /// In en, this message translates to:
-  /// **'Shortcut'**
-  String get gateHowShortcut;
-
-  /// Gate history: pressed from Android's Device Controls.
-  ///
-  /// In en, this message translates to:
-  /// **'Device Controls'**
-  String get gateHowControls;
-
-  /// Gate history: pressed from the car.
-  ///
-  /// In en, this message translates to:
-  /// **'Car'**
-  String get gateHowCar;
 
   /// Settings row and its dialog's title: the name this phone's gate presses carry (gate history and gate notifications).
   ///
