@@ -155,6 +155,8 @@ function gatesState(engine) {
         stopped: false, // stop() began: nothing here arms a timer or sends any more
         version: 0, // counts changes, so a write knows whether one came in meanwhile
         writing: null, // the async write in flight (stop waits for it)
+        writes: 0, // numbers each async write's own temp file
+        gen: 0, // a batched write renames only if this is unchanged since it began (start and stop's last write move it on)
         takenBy: { log: null, phones: null }, // 'copy' or 'timer'
         lateUntil: 0, // taken by the timer: a copy from before still merges until then
         passes: 0,
@@ -1448,7 +1450,7 @@ Object.assign(ZigDashEngine.prototype, {
     h.refusedAt.clear();
     h.foreign = false;
     h.stopped = false;
-    h.final = false;
+    h.gen += 1;
   },
 
   gateLogBody() {
@@ -1492,8 +1494,11 @@ Object.assign(ZigDashEngine.prototype, {
       if (h.stopped || !h.dirty) return;
       const fsp = require('fs').promises;
       const file = this.gatesLogPath();
-      const tmp = `${file}.tmp-w`; // not stop's: a write stop gave up on never touches its temp file
+      // Its own temp file: a write stop gave up on never touches stop's, nor a later write's.
+      h.writes += 1;
+      const tmp = `${file}.tmp-w-${h.writes}`;
       const version = h.version;
+      const gen = h.gen;
       const body = this.gateLogBody();
       const fd = await fsp.open(tmp, 'w', 0o600);
       try {
@@ -1502,8 +1507,9 @@ Object.assign(ZigDashEngine.prototype, {
       } finally {
         await fd.close();
       }
-      // A write that hung past stop's 3 s wakes after the final write: dropped.
-      if (h.final) { await fsp.unlink(tmp).catch(() => {}); return; }
+      // A write that hung past stop's 3 s wakes after the final write (or
+      // after a new start): dropped, never renamed over the newer file.
+      if (h.gen !== gen) { await fsp.unlink(tmp).catch(() => {}); return; }
       await fsp.rename(tmp, file);
       if (h.version === version) h.dirty = false;
     };
@@ -1915,7 +1921,7 @@ Object.assign(ZigDashEngine.prototype, {
         h.writing = null; // given up: a second stop() never waits for it again
       }
     }
-    h.final = true;
+    h.gen += 1; // a write in flight that wakes later never renames over this one
     this.gatesWriteLog();
   },
 });

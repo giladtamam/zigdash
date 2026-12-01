@@ -2120,7 +2120,7 @@ test('stop: a batched write in flight is awaited before the last write; a change
   await z.engine.stop();
   assert.deepEqual(logFile(z).e.map((e) => e.k), ['o', 'c']);
   assert.equal(z.engine.gates.hist.dirty, false);
-  assert.equal(fs.existsSync(`${logPath(z)}.tmp`), false);
+  assert.deepEqual(fs.readdirSync(z.dir).filter((f) => f.includes('.tmp')), [], 'no temp file left');
 });
 
 test('left open: a sensor not heard from lately (a dead one whose cached open armed it at start) logs and sends nothing', async (t) => {
@@ -2277,6 +2277,7 @@ test('stop: a batched write that hangs is given up after 3 s; the file is writte
   door(z, false);
   const h = z.engine.gates.hist;
   h.writing = new Promise(() => {}); // an fsync that never returns
+  const gen = h.gen;
   const stopping = z.engine.stop();
   let done = false;
   stopping.then(() => { done = true; });
@@ -2285,8 +2286,54 @@ test('stop: a batched write that hangs is given up after 3 s; the file is writte
   t.mock.timers.tick(3000);
   await stopping;
   assert.deepEqual(logFile(z).e.map((e) => e.k), ['o']);
-  assert.equal(h.final, true, 'a write that wakes later never renames over it');
+  assert.ok(h.gen > gen, 'a write that wakes later never renames over it');
   assert.equal(z.logs.filter((l) => l.includes('did not end in 3 s')).length, 1);
+});
+
+/** Real file I/O under mocked timers: spins the event loop until [done] or 2000 turns. */
+async function until(done) {
+  for (let i = 0; i < 2000 && !done(); i++) await new Promise((r) => setImmediate(r));
+  assert.ok(done());
+}
+
+test('history: each batched write has its own temp file; one that wakes after stop gave up on it never renames over the last write', async (t) => {
+  const z = await withSensorGate(t);
+  const h = z.engine.gates.hist;
+  const fsp = fs.promises;
+  const open = fsp.open;
+  const temps = [];
+  let wake = null;
+  // The second batched write hangs in its fsync until woken.
+  fsp.open = async (p, ...rest) => {
+    temps.push(path.basename(p));
+    const fd = await open(p, ...rest);
+    if (temps.length === 2) {
+      const sync = fd.sync.bind(fd);
+      const held = new Promise((r) => { wake = r; });
+      fd.sync = async () => { await held; return sync(); };
+    }
+    return fd;
+  };
+  t.after(() => { fsp.open = open; });
+  door(z, true);
+  door(z, false);
+  t.mock.timers.tick(60000);
+  await written(z);
+  door(z, true);
+  t.mock.timers.tick(60000);
+  await until(() => wake);
+  const hung = h.writing;
+  const stopping = z.engine.stop();
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); // stop() waits for the write in flight
+  t.mock.timers.tick(3000);
+  await stopping;
+  const last = fs.readFileSync(logPath(z), 'utf8');
+  assert.deepEqual(JSON.parse(last).e.map((e) => e.k), ['o', 'c'], 'stop wrote the last one');
+  wake();
+  await hung;
+  assert.equal(fs.readFileSync(logPath(z), 'utf8'), last, 'the write that woke later is dropped');
+  assert.deepEqual(temps, [`${G.GATE_LOG_FILE}.tmp-w-1`, `${G.GATE_LOG_FILE}.tmp-w-2`]);
+  assert.deepEqual(fs.readdirSync(z.dir).filter((f) => f.includes('.tmp')), [], 'its temp file is removed');
 });
 
 test('state: gates 2 (history and notices)', async (t) => {
