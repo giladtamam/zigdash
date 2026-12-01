@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/repositories/dashboard_repo.dart';
@@ -13,6 +18,13 @@ import 'package:zigdash/features/devices/screens/devices_screen.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/devices/z2m_bridge.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_press_client.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/kiosk/kiosk.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
 final _stamp = DateTime(2026, 9, 26);
@@ -45,12 +57,68 @@ const _doorDevice = Z2mDevice(
     ieeeAddress: '0x3',
     rawExposes: _door);
 
+const _gateIeee = '0x00124b0012345678';
+const _relay = [
+  {
+    'type': 'switch',
+    'features': [
+      {
+        'type': 'binary',
+        'name': 'state',
+        'property': 'state',
+        'access': 7,
+        'value_on': 'ON',
+        'value_off': 'OFF',
+      },
+    ],
+  },
+];
+const _gateDevice = Z2mDevice(
+    friendlyName: 'Gate',
+    type: 'Router',
+    model: 'MINI-ZBD',
+    ieeeAddress: _gateIeee,
+    rawExposes: _relay);
+
+/// The Home's gates: the relay above marked as a gate, without a sensor.
+HomeGates _gates() => HomeGates()
+  ..apply(
+    GateTopics.gate(_gateIeee),
+    jsonEncode({
+      'v': 1,
+      'rev': 1,
+      'ieee': _gateIeee,
+      'name': 'Gate',
+      'input': 'step',
+      'kind': 'relay',
+    }),
+  );
+
+/// Kiosk mode on this phone.
+class _Kiosk extends KioskController {
+  @override
+  KioskState build() => const KioskState(connectionId: 'c1', dashboardId: 'd1');
+}
+
+late SharedPreferences _prefs;
+
+/// The Devices tab under a router whose device and gate pages are stubs.
+/// [relay] adds the relay [_gateDevice]; [gates] says which are gates.
 Widget _app({
   AvailabilityConfig availability = AvailabilityConfig.unknown,
   ValueChanged<String>? onSelect,
+  bool relay = false,
+  HomeGates? gates,
+  bool kiosk = false,
 }) {
+  final devices = [
+    _deskDevice,
+    _hallDevice,
+    _doorDevice,
+    if (relay) _gateDevice,
+  ];
   final rows = deviceHealthFrom(
-    [_deskDevice, _hallDevice, _doorDevice],
+    devices,
     states: {
       'desk': (payload: '{"state":"ON","linkquality":80}', at: _stamp),
       'hall': (payload: '{"state":"OFF","linkquality":60}', at: _stamp),
@@ -58,10 +126,27 @@ Widget _app({
         payload: '{"contact":true,"battery":8,"linkquality":90}',
         at: _stamp
       ),
+      if (relay)
+        'Gate': (payload: '{"state":"OFF","linkquality":150}', at: _stamp),
     },
   );
+  final home = gates ?? HomeGates();
   return ProviderScope(
     overrides: [
+      sharedPreferencesProvider.overrideWithValue(_prefs),
+      homeGateGuardProvider
+          .overrideWith((ref, _) async => HomeGateGuard.fixed(home)),
+      homeGatesProvider.overrideWith(
+          (ref, _) => Stream.value(HomeGatesView(home, const {}))),
+      // A gate's word with the Engine ready and nothing pressed yet; its
+      // press client never comes up.
+      gateEngineProvider.overrideWith((ref, _) => GateEngine.ready),
+      gateEngineHeardProvider.overrideWith((ref, _) => const Stream.empty()),
+      gatePressClientProvider
+          .overrideWith((ref, _) => Completer<GatePressClient>().future),
+      gatePressChangesProvider.overrideWith((ref, _) => const Stream.empty()),
+      gateAtHomeOnlyProvider.overrideWith((ref, _) => false),
+      if (kiosk) kioskProvider.overrideWith(_Kiosk.new),
       connectionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
       dashboardsForConnectionProvider.overrideWith((ref, _) => Stream.value([
             Dashboard(
@@ -77,8 +162,8 @@ Widget _app({
               updatedAt: _stamp,
             ),
           ])),
-      bridgeDevicesStreamProvider.overrideWith(
-          (ref, _) => Stream.value([_deskDevice, _hallDevice, _doorDevice])),
+      bridgeDevicesStreamProvider
+          .overrideWith((ref, _) => Stream.value(devices)),
       deviceHealthProvider.overrideWith((ref, _) => Stream.value(rows)),
       availabilityConfigProvider
           .overrideWith((ref, _) => Stream.value(availability)),
@@ -90,10 +175,26 @@ Widget _app({
       panelsForDashboardProvider
           .overrideWith((ref, _) => Stream.value(const <Panel>[])),
     ],
-    child: MaterialApp(
+    child: MaterialApp.router(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: DevicesScreen(connectionId: 'c1', onSelect: onSelect),
+      routerConfig: GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) =>
+                DevicesScreen(connectionId: 'c1', onSelect: onSelect),
+          ),
+          GoRoute(
+            path: '/connections/:c/devices/:ieee',
+            builder: (_, s) => Text('device page ${s.pathParameters['ieee']}'),
+          ),
+          GoRoute(
+            path: '/connections/:c/gates/:ieee',
+            builder: (_, s) => Text('gate page ${s.pathParameters['ieee']}'),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -108,6 +209,9 @@ Widget _emptyApp({
     ProviderScope(
       overrides: [
         connectionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+        sharedPreferencesProvider.overrideWithValue(_prefs),
+        homeGatesProvider.overrideWith(
+            (ref, _) => Stream.value(HomeGatesView(HomeGates(), const {}))),
         bridgeDevicesMissingProvider.overrideWith((ref, _) async => missing),
         z2mPresenceProvider.overrideWith((ref, _) async => presence),
         deviceHealthProvider
@@ -127,6 +231,11 @@ Widget _emptyApp({
     );
 
 void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
+
   testWidgets('no devices: says so plainly when the list arrived empty',
       (tester) async {
     await tester.pumpWidget(_emptyApp(missing: false));
@@ -221,5 +330,84 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add to a dashboard'), findsOneWidget);
     expect(find.text('Dismiss'), findsOneWidget);
+  });
+
+  group('a gate in the list (gate-press.md §3.4)', () {
+    Finder gateRow() => find.ancestor(
+        of: find.text('Gate'), matching: find.byType(DeviceHealthRow));
+
+    testWidgets('the gate\'s icon and its tile\'s word, nothing to press',
+        (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates()));
+      await tester.pumpAndSettle();
+      expect(tester.widget<DeviceHealthRow>(gateRow()).gate,
+          GateChip.noSensor);
+      expect(find.descendant(of: gateRow(), matching: find.byIcon(Icons.fence)),
+          findsOneWidget);
+      expect(
+          find.descendant(of: gateRow(), matching: find.text('No sensor')),
+          findsOneWidget);
+      expect(find.descendant(of: gateRow(), matching: find.text('Off')),
+          findsNothing);
+      // No switch, chip or button on the row: the list can't press a gate.
+      for (final type in [
+        Switch,
+        IconButton,
+        TextButton,
+        FilledButton,
+        ElevatedButton,
+        OutlinedButton,
+        ActionChip,
+      ]) {
+        expect(find.descendant(of: gateRow(), matching: find.byType(type)),
+            findsNothing,
+            reason: '$type');
+      }
+      expect(find.text('Open gate'), findsNothing);
+      expect(find.text('Hold to press'), findsNothing);
+    });
+
+    testWidgets('tapping it opens the gate page', (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('gate page $_gateIeee'), findsOneWidget);
+    });
+
+    testWidgets('beside the list too: the gate page, not the device page',
+        (tester) async {
+      String? selected;
+      await tester.pumpWidget(_app(
+          relay: true, gates: _gates(), onSelect: (ieee) => selected = ieee));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('gate page $_gateIeee'), findsOneWidget);
+      expect(selected, isNull);
+    });
+
+    testWidgets('a plain relay: its switch state and device page, as before',
+        (tester) async {
+      await tester.pumpWidget(_app(relay: true));
+      await tester.pumpAndSettle();
+      expect(tester.widget<DeviceHealthRow>(gateRow()).gate, isNull);
+      expect(find.byIcon(Icons.fence), findsNothing);
+      expect(find.descendant(of: gateRow(), matching: find.text('Off')),
+          findsOneWidget);
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('device page $_gateIeee'), findsOneWidget);
+    });
+
+    testWidgets('a kiosk keeps the device page', (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates(), kiosk: true));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: gateRow(), matching: find.byIcon(Icons.fence)),
+          findsOneWidget);
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('device page $_gateIeee'), findsOneWidget);
+    });
   });
 }
