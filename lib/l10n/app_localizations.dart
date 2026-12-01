@@ -11370,6 +11370,12 @@ abstract class AppLocalizations {
   /// **'Set up'**
   String get gatePairSetUp;
 
+  /// The pressed Set up button on a joined relay's card while pairing stops, the relay is named and gets a tile, before the gate setup opens. Shown with a spinner.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting up…'**
+  String get gatePairSettingUp;
+
   /// Line on a joined device in the pairing sheet that is already a gate.
   ///
   /// In en, this message translates to:

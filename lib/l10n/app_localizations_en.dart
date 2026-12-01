@@ -6527,6 +6527,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gatePairSetUp => 'Set up';
 
   @override
+  String get gatePairSettingUp => 'Setting up…';
+
+  @override
   String get gatePairAlreadyGate => 'Already a gate';
 
   @override

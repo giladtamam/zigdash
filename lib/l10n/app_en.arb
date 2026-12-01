@@ -2301,6 +2301,8 @@
   "@pairChipGate": {"description": "Chip in the pairing sheet: the device pairing now is a gate relay. Also the device kind shown for a gate relay in Add tile (\"Gate · SONOFF MINI-ZBD\") and as the title of its add sheet."},
   "gatePairSetUp": "Set up",
   "@gatePairSetUp": {"description": "Button on the card of a joined relay in the pairing sheet: starts the gate setup."},
+  "gatePairSettingUp": "Setting up…",
+  "@gatePairSettingUp": {"description": "The pressed Set up button on a joined relay's card while pairing stops, the relay is named and gets a tile, before the gate setup opens. Shown with a spinner."},
   "gatePairAlreadyGate": "Already a gate",
   "@gatePairAlreadyGate": {"description": "Line on a joined device in the pairing sheet that is already a gate."},
   "gatePairNotRelay": "Not a relay ZigDash can use",

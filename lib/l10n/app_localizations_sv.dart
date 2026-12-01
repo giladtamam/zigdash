@@ -6537,6 +6537,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gatePairSetUp => 'Konfigurera';
 
   @override
+  String get gatePairSettingUp => 'Konfigurerar…';
+
+  @override
   String get gatePairAlreadyGate => 'Redan en grind';
 
   @override

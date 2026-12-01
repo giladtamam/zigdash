@@ -6581,6 +6581,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gatePairSetUp => 'Einrichten';
 
   @override
+  String get gatePairSettingUp => 'Wird eingerichtet…';
+
+  @override
   String get gatePairAlreadyGate => 'Schon ein Tor';
 
   @override

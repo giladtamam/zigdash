@@ -6555,6 +6555,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gatePairSetUp => 'Configurar';
 
   @override
+  String get gatePairSettingUp => 'Configurando…';
+
+  @override
   String get gatePairAlreadyGate => 'Já é um portão';
 
   @override

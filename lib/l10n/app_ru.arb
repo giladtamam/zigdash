@@ -1957,6 +1957,7 @@
   "pairChipDevice": "Устройство",
   "pairChipGate": "Ворота",
   "gatePairSetUp": "Настроить",
+  "gatePairSettingUp": "Настройка…",
   "gatePairAlreadyGate": "Уже ворота",
   "gatePairNotRelay": "Это не реле, которое может использовать ZigDash",
   "pairFailed": "Сопряжение не удалось",

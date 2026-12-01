@@ -107,7 +107,10 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   /// has "This relay opens a gate", or it joins again after a reset.
   final List<_Paired> _entries = [];
   var _gateMode = false;
-  var _busy = false;
+  /// The entry whose Set up is under way: its button says Setting up…,
+  /// and every other button waits.
+  String? _settingUp;
+  bool get _busy => _settingUp != null;
   StreamSubscription<MqttEndpoint?>? _endpoint;
   MqttManager? _mgr;
 
@@ -365,7 +368,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     final navigator = Navigator.of(context, rootNavigator: true);
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
-    setState(() => _busy = true);
+    setState(() => _settingUp = entry.key);
     try {
       // Pairing stops first, and only over a working connection: a lost
       // stop left pairing open, and the rename after it waited out its
@@ -413,7 +416,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _settingUp = null);
     }
   }
 
@@ -474,6 +477,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
           key: ValueKey('gate-pair-${e.key}'),
           device: device!,
           busy: _busy,
+          settingUp: _settingUp == e.key,
           onSetUp: (endpoint) =>
               _setUp(e, device, endpoint, devices ?? const []),
         );
@@ -499,15 +503,16 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         name: name,
         line: line,
         // An installer who forgot the Gate chip.
-        gateAction:
-            !gateMode && offers && offer == GatePairOffer.setUp && !_busy
-            ? () => _setUp(
+        gate: !gateMode && offers && offer == GatePairOffer.setUp,
+        gateSettingUp: _settingUp == e.key,
+        onGate: _busy
+            ? null
+            : () => _setUp(
                 e,
                 device!,
                 gateRelayEndpoints(classifyExposes(device.rawExposes)).first,
                 devices ?? const [],
-              )
-            : null,
+              ),
       );
     }
 
@@ -600,11 +605,15 @@ class _GateCard extends StatelessWidget {
     super.key,
     required this.device,
     required this.busy,
+    this.settingUp = false,
     required this.onSetUp,
   });
 
   final Z2mDevice device;
   final bool busy;
+
+  /// This card's Set up is under way: Setting up…, still amber.
+  final bool settingUp;
   final void Function(String? endpoint) onSetUp;
 
   @override
@@ -629,10 +638,19 @@ class _GateCard extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: scheme.primaryContainer,
                 foregroundColor: scheme.onPrimaryContainer,
+                // Pressed: it stays amber while it works.
+                disabledBackgroundColor: settingUp
+                    ? scheme.primaryContainer
+                    : null,
+                disabledForegroundColor: settingUp
+                    ? scheme.onPrimaryContainer
+                    : null,
                 minimumSize: const Size.fromHeight(44),
               ),
               onPressed: busy ? null : () => onSetUp(endpoint),
-              child: Text([l10n.gatePairSetUp, ?endpoint].join(' · ')),
+              child: settingUp
+                  ? PairBusyLabel(l10n.gatePairSettingUp)
+                  : Text([l10n.gatePairSetUp, ?endpoint].join(' · ')),
             ),
         ],
       ),
@@ -649,13 +667,20 @@ class _PairedEntryTile extends StatelessWidget {
     required this.join,
     required this.name,
     this.line,
-    this.gateAction,
+    this.gate = false,
+    this.gateSettingUp = false,
+    this.onGate,
   });
 
   final _Join join;
   final String name;
   final String? line;
-  final VoidCallback? gateAction;
+
+  /// A relay in Device mode: its Gate action, [onGate] (null while a Set
+  /// up is under way; [gateSettingUp] when it is this one's).
+  final bool gate;
+  final bool gateSettingUp;
+  final VoidCallback? onGate;
 
   /// Ready: as the device list or its interview shows it.
   final Z2mDevice? device;
@@ -666,16 +691,29 @@ class _PairedEntryTile extends StatelessWidget {
   /// Gate action (an installer who forgot the Gate chip).
   Widget? _readyBelow(BuildContext context) {
     final add = action?.below;
-    final gate = gateAction;
-    if (gate == null) return add;
+    if (!gate) return add;
+    final l10n = context.l10n;
     return Row(
       children: [
         if (add != null) ...[Expanded(child: add), const SizedBox(width: 8)],
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-          icon: const Icon(Icons.fence),
-          label: Text(context.l10n.pairChipGate),
-          onPressed: gate,
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            disabledForegroundColor: gateSettingUp
+                ? Theme.of(context).colorScheme.onSurface
+                : null,
+          ),
+          onPressed: onGate,
+          child: gateSettingUp
+              ? PairBusyLabel(l10n.gatePairSettingUp)
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    const Icon(Icons.fence, size: 18),
+                    Text(l10n.pairChipGate),
+                  ],
+                ),
         ),
       ],
     );

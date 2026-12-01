@@ -6539,6 +6539,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gatePairSetUp => 'Настроить';
 
   @override
+  String get gatePairSettingUp => 'Настройка…';
+
+  @override
   String get gatePairAlreadyGate => 'Уже ворота';
 
   @override

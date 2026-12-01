@@ -6529,6 +6529,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gatePairSetUp => 'Sett opp';
 
   @override
+  String get gatePairSettingUp => 'Setter opp…';
+
+  @override
   String get gatePairAlreadyGate => 'Allerede en port';
 
   @override

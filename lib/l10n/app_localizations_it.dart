@@ -6561,6 +6561,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get gatePairSetUp => 'Configura';
 
   @override
+  String get gatePairSettingUp => 'Configurazione…';
+
+  @override
   String get gatePairAlreadyGate => 'È già un cancello';
 
   @override

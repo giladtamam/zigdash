@@ -6555,6 +6555,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gatePairSetUp => 'Instellen';
 
   @override
+  String get gatePairSettingUp => 'Instellen…';
+
+  @override
   String get gatePairAlreadyGate => 'Al een poort';
 
   @override

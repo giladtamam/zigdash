@@ -1962,6 +1962,7 @@
   "pairChipDevice": "Gerät",
   "pairChipGate": "Tor",
   "gatePairSetUp": "Einrichten",
+  "gatePairSettingUp": "Wird eingerichtet…",
   "gatePairAlreadyGate": "Schon ein Tor",
   "gatePairNotRelay": "Kein Relais, das ZigDash nutzen kann",
   "pairFailed": "Koppeln fehlgeschlagen",

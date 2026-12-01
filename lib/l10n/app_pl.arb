@@ -1957,6 +1957,7 @@
   "pairChipDevice": "Urządzenie",
   "pairChipGate": "Brama",
   "gatePairSetUp": "Skonfiguruj",
+  "gatePairSettingUp": "Konfigurowanie…",
   "gatePairAlreadyGate": "To już brama",
   "gatePairNotRelay": "To nie przekaźnik, którego ZigDash może użyć",
   "pairFailed": "Parowanie nie powiodło się",

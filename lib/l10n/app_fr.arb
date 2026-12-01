@@ -1888,6 +1888,7 @@
   "pairChipDevice": "Appareil",
   "pairChipGate": "Portail",
   "gatePairSetUp": "Configurer",
+  "gatePairSettingUp": "Configuration…",
   "gatePairAlreadyGate": "Déjà un portail",
   "gatePairNotRelay": "Pas un relais utilisable par ZigDash",
   "pairFailed": "Échec de l'appairage",

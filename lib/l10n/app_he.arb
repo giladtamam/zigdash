@@ -2032,6 +2032,7 @@
   "pairChipDevice": "התקן",
   "pairChipGate": "שער",
   "gatePairSetUp": "הגדרה",
+  "gatePairSettingUp": "מגדירים…",
   "gatePairAlreadyGate": "כבר שער",
   "gatePairNotRelay": "לא ממסר ש-ZigDash יכול להשתמש בו",
   "pairFailed": "הצימוד נכשל",

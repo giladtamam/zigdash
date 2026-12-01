@@ -601,8 +601,21 @@ void main() {
       await _gateChip(tester);
       await _send(tester, s.hub, _interview(_relay2, status: 'failed'));
       await _send(tester, s.hub, _interview(_relay));
-      await tester.tap(find.text('Set up'));
+      await _send(tester, s.hub, _interview(_door));
+      await tester.tap(find.text('Set up').first);
       await tester.pump();
+      // At once: the button says so, and nothing can be tapped again.
+      final working = find.widgetWithText(FilledButton, 'Setting up…');
+      expect(working, findsOneWidget);
+      expect(
+        find.descendant(
+          of: working,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<FilledButton>(working).onPressed, isNull);
+      // The other relay's card waits.
       expect(
         tester
             .widget<FilledButton>(find.widgetWithText(FilledButton, 'Set up'))
@@ -745,6 +758,12 @@ void main() {
       await _send(tester, s.hub, _interview(_relay));
       expect(find.widgetWithText(OutlinedButton, 'Gate'), findsOneWidget);
       await tester.tap(find.widgetWithText(OutlinedButton, 'Gate'));
+      await tester.pump();
+      // At once, in place of the action.
+      expect(
+        find.widgetWithText(OutlinedButton, 'Setting up…'),
+        findsOneWidget,
+      );
       await _settle(tester);
       expect(s.opened.single.ieee, _relay);
       expect(s.opened.single.expectName, 'Gate');

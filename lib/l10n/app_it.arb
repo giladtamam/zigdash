@@ -1878,6 +1878,7 @@
   "pairChipDevice": "Dispositivo",
   "pairChipGate": "Cancello",
   "gatePairSetUp": "Configura",
+  "gatePairSettingUp": "Configurazione…",
   "gatePairAlreadyGate": "È già un cancello",
   "gatePairNotRelay": "Non è un relè che ZigDash può usare",
   "pairFailed": "Abbinamento non riuscito",

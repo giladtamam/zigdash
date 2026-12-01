@@ -6582,6 +6582,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gatePairSetUp => 'Configurer';
 
   @override
+  String get gatePairSettingUp => 'Configuration…';
+
+  @override
   String get gatePairAlreadyGate => 'Déjà un portail';
 
   @override

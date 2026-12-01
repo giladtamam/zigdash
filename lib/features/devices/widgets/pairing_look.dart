@@ -240,6 +240,31 @@ class _PairingRadarState extends State<PairingRadar>
   }
 }
 
+/// A button's label while its action works: a small spinner in the
+/// label's colour, then [label] (Setting up…).
+class PairBusyLabel extends StatelessWidget {
+  const PairBusyLabel(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = DefaultTextStyle.of(context).style.color;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 10,
+      children: [
+        SizedBox.square(
+          dimension: 16,
+          child: CircularProgressIndicator(strokeWidth: 2, color: color),
+        ),
+        Text(label),
+      ],
+    );
+  }
+}
+
 /// Try again in the accent colour, outlined: amber in the dark theme.
 class PairTryAgainButton extends StatelessWidget {
   const PairTryAgainButton({super.key, required this.onPressed});

@@ -6532,6 +6532,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gatePairSetUp => 'Nastavit';
 
   @override
+  String get gatePairSettingUp => 'Nastavuji…';
+
+  @override
   String get gatePairAlreadyGate => 'Už je to brána';
 
   @override

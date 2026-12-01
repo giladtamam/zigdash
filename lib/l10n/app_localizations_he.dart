@@ -6446,6 +6446,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gatePairSetUp => 'הגדרה';
 
   @override
+  String get gatePairSettingUp => 'מגדירים…';
+
+  @override
   String get gatePairAlreadyGate => 'כבר שער';
 
   @override

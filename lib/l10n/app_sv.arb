@@ -1962,6 +1962,7 @@
   "pairChipDevice": "Enhet",
   "pairChipGate": "Grind",
   "gatePairSetUp": "Konfigurera",
+  "gatePairSettingUp": "Konfigurerar…",
   "gatePairAlreadyGate": "Redan en grind",
   "gatePairNotRelay": "Inte ett relä som ZigDash kan använda",
   "pairFailed": "Parkopplingen misslyckades",

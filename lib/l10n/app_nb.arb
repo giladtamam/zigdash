@@ -1962,6 +1962,7 @@
   "pairChipDevice": "Enhet",
   "pairChipGate": "Port",
   "gatePairSetUp": "Sett opp",
+  "gatePairSettingUp": "Setter opp…",
   "gatePairAlreadyGate": "Allerede en port",
   "gatePairNotRelay": "Ikke et relé ZigDash kan bruke",
   "pairFailed": "Paring mislyktes",

@@ -6549,6 +6549,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gatePairSetUp => 'Skonfiguruj';
 
   @override
+  String get gatePairSettingUp => 'Konfigurowanie…';
+
+  @override
   String get gatePairAlreadyGate => 'To już brama';
 
   @override

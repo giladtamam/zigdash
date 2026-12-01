@@ -1878,6 +1878,7 @@
   "pairChipDevice": "Zařízení",
   "pairChipGate": "Brána",
   "gatePairSetUp": "Nastavit",
+  "gatePairSettingUp": "Nastavuji…",
   "gatePairAlreadyGate": "Už je to brána",
   "gatePairNotRelay": "Není to relé, které ZigDash umí použít",
   "pairFailed": "Párování selhalo",

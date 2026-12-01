@@ -1962,6 +1962,7 @@
   "pairChipDevice": "Dispositivo",
   "pairChipGate": "Puerta",
   "gatePairSetUp": "Configurar",
+  "gatePairSettingUp": "Configurando…",
   "gatePairAlreadyGate": "Ya es una puerta",
   "gatePairNotRelay": "No es un relé que ZigDash pueda usar",
   "pairFailed": "Falló el emparejamiento",

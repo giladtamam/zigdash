@@ -1962,6 +1962,7 @@
   "pairChipDevice": "Apparaat",
   "pairChipGate": "Poort",
   "gatePairSetUp": "Instellen",
+  "gatePairSettingUp": "Instellen…",
   "gatePairAlreadyGate": "Al een poort",
   "gatePairNotRelay": "Geen relais dat ZigDash kan gebruiken",
   "pairFailed": "Koppelen mislukt",
