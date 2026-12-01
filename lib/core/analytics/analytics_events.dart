@@ -1776,13 +1776,15 @@ enum PairOutcome {
   /// At least one device was Ready.
   joined,
 
-  /// The time ran out with nothing that joined.
+  /// The time ran out with none Ready or failed (one may still have been
+  /// joining; a Try again after it doesn't undo this).
   nothing,
 
-  /// Nothing was Ready, and at least one device failed its interview.
+  /// None was Ready, and at least one device failed its interview.
   failed,
 
-  /// Left before the time ran out, with nothing Ready or failed.
+  /// Left before the time ran out, with none Ready or failed (one may
+  /// still have been joining).
   stopped,
 }
 

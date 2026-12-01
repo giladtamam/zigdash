@@ -43,6 +43,7 @@ class PairingSheet extends ConsumerStatefulWidget {
     super.key,
     this.readyAction,
     this.onProgress,
+    this.onClose,
     required this.connectionId,
     required this.base,
   });
@@ -55,6 +56,9 @@ class PairingSheet extends ConsumerStatefulWidget {
 
   /// Told on every build what the session showed (the `pair` event).
   final ValueChanged<PairingProgress>? onProgress;
+
+  /// Stop's way out on the pairing screen; else Stop pops.
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<PairingSheet> createState() => _PairingSheetState();
@@ -93,6 +97,10 @@ class _Paired {
 
 class _PairingSheetState extends ConsumerState<PairingSheet> {
   Timer? _countdownTimer;
+
+  /// permit_join went out: until then it says Connecting…, still.
+  var _opened = false;
+  PairingProgress? _reported;
   int _secondsLeft = 254;
   final List<_Paired> _entries = [];
   MqttManager? _mgr;
@@ -122,7 +130,10 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     final start = permitJoinRequest(widget.base, enable: true);
     mgr.publish(start.topic, start.payload, '');
     _countdownTimer?.cancel();
-    setState(() => _secondsLeft = 254);
+    setState(() {
+      _opened = true;
+      _secondsLeft = 254;
+    });
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       setState(() {
@@ -146,6 +157,16 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   void _tryAgain() {
     setState(() => _entries.removeWhere((e) => e.join == _Join.failed));
     unawaited(_startPairing());
+  }
+
+  /// Tells the screen what the session shows, after the frame and once
+  /// per change.
+  void _report(PairingProgress progress) {
+    if (widget.onProgress == null || progress == _reported) return;
+    _reported = progress;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onProgress?.call(progress);
+    });
   }
 
   @override
@@ -308,8 +329,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       );
     }
 
-    // The screen only keeps it: no rebuild from here.
-    widget.onProgress?.call((
+    _report((
       ready: rows.any((r) => r.entry.join == _Join.ready),
       failed: rows.any((r) => r.entry.join == _Join.failed),
       ended: ended,
@@ -329,10 +349,16 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
             PairingRadar(
               secondsLeft: _secondsLeft,
               joined: _entries.isNotEmpty,
+              connecting: !_opened,
               // Closes at once, even before the broker is there.
               onStop: () {
                 unawaited(_stopPairing());
-                Navigator.pop(context);
+                final close = widget.onClose;
+                if (close != null) {
+                  close();
+                } else {
+                  Navigator.pop(context);
+                }
               },
               // The time ran out; a failed card has its own Try again.
               onTryAgain: _entries.any((e) => e.join == _Join.failed)

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/analytics/analytics.dart';
 import '../../../core/l10n/l10n_ext.dart';
+import '../../../core/router/routes.dart';
 import '../../../data/repositories/dashboard_repo.dart';
 import '../../discovery/models/z2m_device.dart';
 import '../../panels/screens/add_tile_screen.dart' show showAddDeviceSheet;
@@ -10,7 +12,8 @@ import '../device_registry.dart' show linkedIeeesProvider;
 import '../devices_providers.dart' show homeBaseTopicProvider;
 import '../widgets/pair_add_to_dashboard.dart';
 import '../widgets/pairing_look.dart';
-import 'pairing_sheet.dart';
+// Only the widget: on the gate branch the IEEE helpers live elsewhere.
+import 'pairing_sheet.dart' show PairingSheet;
 
 /// Opens the add-tile sheet for [device] ([showAddDeviceSheet]); true when
 /// a tile was added.
@@ -21,6 +24,30 @@ typedef AddDeviceSheetOpener =
       String? dashboardId,
       required Z2mDevice device,
     });
+
+/// An IEEE address as a key: Zigbee2MQTT may send it in either case.
+String _key(String ieee) => ieee.toLowerCase();
+
+/// Routers with a pairing screen open or on its way: a double tap on Add
+/// device pushes one.
+final _pairingOpen = Expando<bool>();
+
+/// Opens Add device for [connectionId]; Add to dashboard adds to
+/// [dashboardId]. A second tap before it closes does nothing.
+Future<void> openPairingScreen(
+  BuildContext context,
+  String connectionId, {
+  String? dashboardId,
+}) async {
+  final router = GoRouter.of(context);
+  if (_pairingOpen[router] ?? false) return;
+  _pairingOpen[router] = true;
+  try {
+    await router.push(Routes.homePair(connectionId, dashboardId: dashboardId));
+  } finally {
+    _pairingOpen[router] = null;
+  }
+}
 
 /// Add device as a full screen (3.9, add-menu-device-pages.md §3): the
 /// pairing, with Add to dashboard on each device that is Ready. Opened
@@ -48,6 +75,9 @@ class PairingScreen extends ConsumerStatefulWidget {
 class _PairingScreenState extends ConsumerState<PairingScreen> {
   late final String _base;
 
+  // Its push may never complete (left with go): the guard ends here too.
+  GoRouter? _router;
+
   // Kept for dispose, where ref can't be read.
   late final Analytics _analytics;
 
@@ -69,7 +99,25 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _router = GoRouter.maybeOf(context);
+  }
+
+  /// Stop and the back arrow: back where it was opened, or, opened by a
+  /// link with nothing under it, the Home's dashboards.
+  void _close() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(Routes.homeDashboards(widget.connectionId));
+    }
+  }
+
+  @override
   void dispose() {
+    final router = _router;
+    if (router != null) _pairingOpen[router] = null;
     // Once per screen: a device Ready wins, then a failure, then the time
     // running out; else it was left early.
     final outcome = _ready
@@ -83,7 +131,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     super.dispose();
   }
 
-  /// From the pairing's build: kept, never rebuilt from.
+  /// From the pairing, after its frame: kept, never rebuilt from.
   void _progress(PairingProgress p) {
     _ready |= p.ready;
     _failed |= p.failed;
@@ -108,7 +156,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
       );
       final ieee = device.ieeeAddress;
       if (added && ieee != null && mounted) {
-        setState(() => _added.add(normalizeIeee(ieee)));
+        setState(() => _added.add(_key(ieee)));
       }
     } finally {
       _adding = false;
@@ -121,18 +169,22 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
       for (final ieee
           in ref.watch(linkedIeeesProvider(widget.connectionId)).valueOrNull ??
               const <String>{})
-        normalizeIeee(ieee),
+        _key(ieee),
     };
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.devicesAddButton)),
+      appBar: AppBar(
+        leading: BackButton(onPressed: _close),
+        title: Text(context.l10n.devicesAddButton),
+      ),
       body: SingleChildScrollView(
         child: PairingSheet(
           connectionId: widget.connectionId,
           base: _base,
           onProgress: _progress,
+          onClose: _close,
           readyAction: (context, device) {
             final ieee = device?.ieeeAddress;
-            final key = ieee == null ? null : normalizeIeee(ieee);
+            final key = ieee == null ? null : _key(ieee);
             return pairAddToDashboard(
               added: _added.contains(key),
               onDashboard: linked.contains(key),

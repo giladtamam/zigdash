@@ -172,16 +172,24 @@ Future<_Screen> _open(
   String? dashboardId,
   Set<String> linked = const {},
   bool addSheetResult = true,
+  List<Z2mDevice> devices = const [],
+  bool brokerHangs = false,
+  bool deepLink = false,
 }) async {
   final hub = _Hub();
   final sink = _Sink();
   final opened = <_Opened>[];
+  final pair = Routes.homePair('c1', dashboardId: dashboardId);
   final router = GoRouter(
-    initialLocation: '/home',
+    initialLocation: deepLink ? pair : '/home',
     routes: [
       GoRoute(
         path: '/home',
         builder: (_, __) => const Scaffold(body: Text('home')),
+      ),
+      GoRoute(
+        path: '/connections/:id/dashboards',
+        builder: (_, __) => const Scaffold(body: Text('dashboards')),
       ),
       GoRoute(
         path: '/connections/:id/pair',
@@ -207,10 +215,13 @@ Future<_Screen> _open(
     ProviderScope(
       overrides: [
         analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
-        mqttManagerProvider.overrideWith((ref, _) => Future.value(hub)),
+        mqttManagerProvider.overrideWith(
+          (ref, _) =>
+              brokerHangs ? Completer<Never>().future : Future.value(hub),
+        ),
         homeBaseTopicProvider.overrideWith((ref, _) => null),
         bridgeDevicesStreamProvider.overrideWith(
-          (ref, _) => Stream.value(const []),
+          (ref, _) => Stream.value(devices),
         ),
         linkedIeeesProvider.overrideWith((ref, _) => Stream.value(linked)),
         dashboardsForConnectionProvider.overrideWith(
@@ -224,7 +235,7 @@ Future<_Screen> _open(
       ),
     ),
   );
-  unawaited(router.push(Routes.homePair('c1', dashboardId: dashboardId)));
+  if (!deepLink) unawaited(router.push(pair));
   await _settle(tester);
   return _Screen(hub, sink, router, opened);
 }
@@ -413,5 +424,114 @@ void main() {
     expect(find.byType(PairingScreen), findsNothing);
     expect(s.hub.permits(false), 1);
     expect(s.sink.named('pair'), hasLength(1));
+  });
+  testWidgets('the broker never answers: Connecting…, still, no countdown; '
+      'Stop still leaves', (tester) async {
+    final s = await _open(tester, brokerHangs: true);
+    expect(find.text('Connecting…'), findsOneWidget);
+    expect(find.text("Press the device's button"), findsNothing);
+    expect(find.textContaining('Searching for new devices'), findsNothing);
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Connecting…'), findsOneWidget);
+    await tester.tap(find.text('Stop'));
+    await _settle(tester);
+    expect(find.byType(PairingScreen), findsNothing);
+    expect(s.hub.permits(true), 0);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'stopped', 'added': 'no'},
+    ]);
+  });
+
+  testWidgets('opened by a link with nothing under it: Stop goes to the '
+      'Home\'s dashboards', (tester) async {
+    final s = await _open(tester, deepLink: true, dashboardId: 'd1');
+    expect(find.byType(PairingScreen), findsOneWidget);
+    await tester.tap(find.text('Stop'));
+    await _settle(tester);
+    expect(s.location, '/connections/c1/dashboards');
+    expect(find.text('dashboards'), findsOneWidget);
+    expect(s.hub.permits(false), 1);
+  });
+
+  testWidgets('the device list\'s entry, with exposes, is preferred over the '
+      'interview\'s definition', (tester) async {
+    final s = await _open(
+      tester,
+      dashboardId: 'd1',
+      devices: const [
+        Z2mDevice(
+          friendlyName: 'Hall light',
+          type: 'Router',
+          vendor: 'IKEA',
+          model: 'E1603',
+          ieeeAddress: _relay,
+          rawExposes: _relayExposes,
+          interviewState: 'SUCCESSFUL',
+        ),
+      ],
+    );
+    await _send(tester, s.hub, _interview(_relay));
+    expect(find.text('Ready: Hall light'), findsOneWidget);
+    expect(find.text('IKEA E1603'), findsOneWidget);
+    await tester.tap(find.text('Add to dashboard'));
+    await _settle(tester);
+    expect(s.opened.single.device.friendlyName, 'Hall light');
+    expect(s.opened.single.device.model, 'E1603');
+  });
+
+  testWidgets('listed without exposes and no definition: Ready, no button', (
+    tester,
+  ) async {
+    final s = await _open(
+      tester,
+      devices: const [
+        Z2mDevice(
+          friendlyName: _relay,
+          type: 'EndDevice',
+          ieeeAddress: _relay,
+          interviewState: 'SUCCESSFUL',
+        ),
+      ],
+    );
+    await _send(tester, s.hub, _interview(_relay, definition: false));
+    expect(find.text('Ready: $_relay'), findsOneWidget);
+    expect(find.text('Add to dashboard'), findsNothing);
+  });
+
+  testWidgets('a radar with nothing to ask for: no instruction, no rings', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: PairingRadar(
+            secondsLeft: 200,
+            joined: false,
+            searching: false,
+            onStop: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text("Press the device's button"), findsNothing);
+    expect(find.text('Searching for new devices… 200s'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('a card reads as one node: its state and name', (tester) async {
+    final handle = tester.ensureSemantics();
+    final s = await _open(tester);
+    await _send(tester, s.hub, _interview(_relay));
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'Ready: Zigbee smart switch 5678\nSONOFF ZBMINI-L2'),
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
   });
 }

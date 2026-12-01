@@ -26,6 +26,7 @@ import '../../../mqtt/mqtt_status.dart';
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../devices/device_registry.dart';
 import '../../devices/devices_providers.dart';
+import '../../devices/screens/pairing_screen.dart' show openPairingScreen;
 import '../../home/home_shell.dart';
 import '../edit_mode.dart';
 import '../../onboarding/demo_banner.dart';
@@ -694,7 +695,7 @@ class _AddMenu extends ConsumerWidget {
     ref.read(analyticsProvider).track(AddMenuEvent(item));
     switch (item) {
       case AddMenuItem.device:
-        context.push(Routes.homePair(connectionId, dashboardId: current().id));
+        openPairingScreen(context, connectionId, dashboardId: current().id);
       case AddMenuItem.scene:
         // Above the Dashboards tab: Back comes here.
         context.push('/connections/$connectionId/scenes/new');

@@ -484,6 +484,27 @@ void main() {
     });
   }
 
+  testWidgets('a fast double tap on Add device pushes one pairing screen', (
+    tester,
+  ) async {
+    final h = await _pump(tester);
+    await tester.tap(find.text('Devices').last);
+    await tester.pumpAndSettle();
+    final add = find.widgetWithText(FloatingActionButton, 'Add device');
+    await tester.tap(add);
+    await tester.tap(add, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('pair null'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('pair null'), findsNothing);
+    expect(h.router.state.uri.toString(), Routes.homeDevices('c1'));
+    // Closed: it opens again.
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('pair null'), findsOneWidget);
+  });
+
   testWidgets('⊕ Add scene opens the new scene above the shell; Back '
       'returns to Dashboards', (tester) async {
     final h = await _pump(tester);

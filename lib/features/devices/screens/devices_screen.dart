@@ -27,6 +27,7 @@ import '../device_registry.dart';
 import '../device_state.dart';
 import '../devices_providers.dart';
 import '../z2m_bridge.dart';
+import 'pairing_screen.dart' show openPairingScreen;
 
 /// Which devices the list shows.
 enum DeviceFilter { all, attention, unassigned }
@@ -70,10 +71,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   }
 
   /// Add device; its Add to dashboard adds to the dashboard used last.
-  void _openPairing() => context.push(Routes.homePair(widget.connectionId,
+  void _openPairing() => openPairingScreen(context, widget.connectionId,
       dashboardId: ref
           .read(lastDashboardStoreProvider)
-          .lastDashboardOf(widget.connectionId)));
+          .lastDashboardOf(widget.connectionId));
 
   void _open(Z2mDevice d) {
     final ieee = d.ieeeAddress;

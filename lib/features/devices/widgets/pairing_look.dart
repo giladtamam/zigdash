@@ -29,7 +29,8 @@ typedef PairReadyAction =
 String? pairModelLine(Z2mDevice? device) =>
     device == null ? null : deviceModelLabel(device);
 
-/// The radar above the cards. While it searches: rings, "Press the
+/// The radar above the cards. Until the broker took permit_join:
+/// Connecting…, still, and Stop. While it searches: rings, "Press the
 /// device's button" until a device joins, the countdown and Stop. When
 /// the time ran out: Nothing joined (if nothing did) and [onTryAgain].
 class PairingRadar extends StatefulWidget {
@@ -39,6 +40,8 @@ class PairingRadar extends StatefulWidget {
     required this.joined,
     required this.onStop,
     this.onTryAgain,
+    this.connecting = false,
+    this.searching = true,
   });
 
   /// 0 when the time ran out.
@@ -46,6 +49,12 @@ class PairingRadar extends StatefulWidget {
 
   /// A device joined: its card says the rest.
   final bool joined;
+
+  /// permit_join has not gone out yet (the broker is not there).
+  final bool connecting;
+
+  /// False: open, but nothing to ask for (no instruction, no rings).
+  final bool searching;
   final VoidCallback onStop;
 
   /// Shown when the time ran out; null hides it.
@@ -63,7 +72,9 @@ class _PairingRadarState extends State<PairingRadar>
     duration: SignalMotion.of(context, SignalMotion.radarPulse),
   );
 
-  bool get _searching => widget.secondsLeft > 0;
+  bool get _open => widget.secondsLeft > 0;
+
+  bool get _pulsing => _open && widget.searching && !widget.connecting;
 
   @override
   void didChangeDependencies() {
@@ -80,7 +91,7 @@ class _PairingRadarState extends State<PairingRadar>
   /// Rings only while it searches, and never with animations off.
   void _animate() {
     final period = SignalMotion.of(context, SignalMotion.radarPulse);
-    if (_searching && period > Duration.zero) {
+    if (_pulsing && period > Duration.zero) {
       if (!_pulse.isAnimating) _pulse.repeat(period: period);
     } else {
       _pulse.stop();
@@ -155,9 +166,9 @@ class _PairingRadarState extends State<PairingRadar>
               border: Border.all(color: roles.hairline),
             ),
             child: SignalIcon(
-              _searching ? Symbols.sensors : Symbols.sensorsOff,
+              _open ? Symbols.sensors : Symbols.sensorsOff,
               size: 36,
-              color: _searching ? roles.active : muted,
+              color: _pulsing ? roles.active : muted,
             ),
           ),
         ],
@@ -172,8 +183,8 @@ class _PairingRadarState extends State<PairingRadar>
           const SizedBox(height: 2),
           radar,
           const SizedBox(height: 14),
-          if (_searching) ...[
-            if (!widget.joined) ...[
+          if (_open) ...[
+            if (widget.searching && !widget.connecting && !widget.joined) ...[
               Text(
                 l10n.pairPressButton,
                 textAlign: TextAlign.center,
@@ -182,7 +193,9 @@ class _PairingRadarState extends State<PairingRadar>
               const SizedBox(height: 12),
             ],
             Text(
-              l10n.devicesPairingHint(widget.secondsLeft),
+              widget.connecting
+                  ? l10n.connectionConnecting
+                  : l10n.devicesPairingHint(widget.secondsLeft),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),
@@ -282,25 +295,34 @@ class PairCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              leading,
-              const SizedBox(width: 12),
+              // Read as one: its state and name.
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.titleMedium),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color:
-                              subtitleColor ??
-                              theme.colorScheme.onSurfaceVariant,
+                child: MergeSemantics(
+                  child: Row(
+                    children: [
+                      leading,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: theme.textTheme.titleMedium),
+                            if (subtitle != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color:
+                                      subtitleColor ??
+                                      theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],
-                  ],
+                  ),
                 ),
               ),
               if (trailing != null) ...[const SizedBox(width: 8), trailing],
