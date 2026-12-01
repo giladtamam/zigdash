@@ -669,6 +669,30 @@ void main() {
       await _close(tester, s);
     });
 
+    testWidgets('the chosen chip is filled in the text colour', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      final scheme = Theme.of(
+        tester.element(find.byType(PairingSheet)),
+      ).colorScheme;
+      ChoiceChip chip(String label) =>
+          tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
+      void chosen(String on, String off) {
+        expect(chip(on).selected, isTrue);
+        expect(chip(on).selectedColor, scheme.onSurface);
+        expect(chip(on).labelStyle?.color, scheme.surface);
+        expect(chip(on).checkmarkColor, scheme.surface);
+        expect(chip(off).selected, isFalse);
+        expect(chip(off).labelStyle?.color, scheme.onSurfaceVariant);
+      }
+
+      chosen('Device', 'Gate');
+      await _gateChip(tester);
+      chosen('Gate', 'Device');
+      await _close(tester, s);
+    });
+
     testWidgets('switching chips sorts again without a new permit_join', (
       tester,
     ) async {

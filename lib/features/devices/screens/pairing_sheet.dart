@@ -540,15 +540,15 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
                 child: Wrap(
                   spacing: 8,
                   children: [
-                    ChoiceChip(
-                      label: Text(l10n.pairChipDevice),
+                    _ModeChip(
+                      label: l10n.pairChipDevice,
                       selected: !_gateMode,
-                      onSelected: (_) => setState(() => _gateMode = false),
+                      onSelected: () => setState(() => _gateMode = false),
                     ),
-                    ChoiceChip(
-                      label: Text(l10n.pairChipGate),
+                    _ModeChip(
+                      label: l10n.pairChipGate,
                       selected: _gateMode,
-                      onSelected: (_) => setState(() => _gateMode = true),
+                      onSelected: () => setState(() => _gateMode = true),
                     ),
                   ],
                 ),
@@ -592,6 +592,40 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
             const SizedBox(height: 8),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Device or Gate, as the canvas draws them: the chosen one filled in the
+/// text colour (ink on ivory in light, ivory on ink in dark) with a check,
+/// the other outlined in the quieter text colour. The theme's selected
+/// chip (the raised surface) is barely apart from the ground here.
+class _ModeChip extends StatelessWidget {
+  const _ModeChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(),
+      selectedColor: scheme.onSurface,
+      checkmarkColor: scheme.surface,
+      side: selected ? BorderSide(color: scheme.onSurface) : null,
+      labelStyle: (theme.chipTheme.labelStyle ?? theme.textTheme.labelLarge)
+          ?.copyWith(
+        color: selected ? scheme.surface : scheme.onSurfaceVariant,
       ),
     );
   }
