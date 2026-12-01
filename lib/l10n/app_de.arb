@@ -1880,5 +1880,10 @@
   "addMenuAutomation": "Automation hinzufügen",
   "addMenuShareHome": "Dieses Zuhause teilen",
   "moreMenuExportImport": "Export und Import",
-  "topBarCloseMenu": "Menü schließen"
+  "topBarCloseMenu": "Menü schließen",
+  "pairPressButton": "Drücke die Taste am Gerät",
+  "pairJoining": "Wird gekoppelt…",
+  "pairAddToDashboard": "Zum Dashboard hinzufügen",
+  "pairAdded": "Hinzugefügt",
+  "pairOnDashboard": "Auf einem Dashboard"
 }

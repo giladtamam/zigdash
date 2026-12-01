@@ -6190,4 +6190,19 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'סגירת התפריט';
+
+  @override
+  String get pairPressButton => 'לחץ על כפתור ההתקן';
+
+  @override
+  String get pairJoining => 'מצטרף…';
+
+  @override
+  String get pairAddToDashboard => 'הוספה ללוח';
+
+  @override
+  String get pairAdded => 'נוסף';
+
+  @override
+  String get pairOnDashboard => 'בלוח';
 }

@@ -1770,3 +1770,36 @@ class SettingsOpened extends AnalyticsEvent {
   @override
   Map<String, String> get props => {'from': from.name};
 }
+
+/// How a pairing screen ended (3.9, add-menu-device-pages.md §4).
+enum PairOutcome {
+  /// At least one device was Ready.
+  joined,
+
+  /// The time ran out with nothing that joined.
+  nothing,
+
+  /// Nothing was Ready, and at least one device failed its interview.
+  failed,
+
+  /// Left before the time ran out, with nothing Ready or failed.
+  stopped,
+}
+
+/// The full-screen pairing (3.9, §3–4) was left: once per screen, with
+/// [added] whether its Add to dashboard made a tile.
+class PairEvent extends AnalyticsEvent {
+  const PairEvent({required this.outcome, required this.added});
+
+  final PairOutcome outcome;
+  final bool added;
+
+  @override
+  String get name => 'pair';
+
+  @override
+  Map<String, String> get props => {
+    'outcome': outcome.name,
+    'added': added ? 'yes' : 'no',
+  };
+}

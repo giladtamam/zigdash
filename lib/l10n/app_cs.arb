@@ -1796,5 +1796,10 @@
   "addMenuAutomation": "Přidat automatizaci",
   "addMenuShareHome": "Sdílet tento domov",
   "moreMenuExportImport": "Export a import",
-  "topBarCloseMenu": "Zavřít nabídku"
+  "topBarCloseMenu": "Zavřít nabídku",
+  "pairPressButton": "Stiskni tlačítko na zařízení",
+  "pairJoining": "Připojuje se…",
+  "pairAddToDashboard": "Přidat na nástěnku",
+  "pairAdded": "Přidáno",
+  "pairOnDashboard": "Na nástěnce"
 }

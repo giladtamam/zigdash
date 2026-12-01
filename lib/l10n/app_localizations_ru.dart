@@ -6274,4 +6274,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'Закрыть меню';
+
+  @override
+  String get pairPressButton => 'Нажмите кнопку на устройстве';
+
+  @override
+  String get pairJoining => 'Подключается…';
+
+  @override
+  String get pairAddToDashboard => 'Добавить на дашборд';
+
+  @override
+  String get pairAdded => 'Добавлено';
+
+  @override
+  String get pairOnDashboard => 'На дашборде';
 }

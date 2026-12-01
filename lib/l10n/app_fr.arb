@@ -1806,5 +1806,10 @@
   "addMenuAutomation": "Ajouter une automatisation",
   "addMenuShareHome": "Partager cette maison",
   "moreMenuExportImport": "Exporter et importer",
-  "topBarCloseMenu": "Fermer le menu"
+  "topBarCloseMenu": "Fermer le menu",
+  "pairPressButton": "Appuyez sur le bouton de l'appareil",
+  "pairJoining": "Appairage…",
+  "pairAddToDashboard": "Ajouter au tableau de bord",
+  "pairAdded": "Ajouté",
+  "pairOnDashboard": "Sur un tableau de bord"
 }

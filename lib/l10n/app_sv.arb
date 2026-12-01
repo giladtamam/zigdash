@@ -1880,5 +1880,10 @@
   "addMenuAutomation": "Lägg till automation",
   "addMenuShareHome": "Dela det här hemmet",
   "moreMenuExportImport": "Export och import",
-  "topBarCloseMenu": "Stäng menyn"
+  "topBarCloseMenu": "Stäng menyn",
+  "pairPressButton": "Tryck på enhetens knapp",
+  "pairJoining": "Ansluter…",
+  "pairAddToDashboard": "Lägg till på dashboard",
+  "pairAdded": "Tillagd",
+  "pairOnDashboard": "På en dashboard"
 }

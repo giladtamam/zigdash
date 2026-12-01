@@ -6296,4 +6296,19 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'Chiudi menu';
+
+  @override
+  String get pairPressButton => 'Premi il pulsante del dispositivo';
+
+  @override
+  String get pairJoining => 'Abbinamento…';
+
+  @override
+  String get pairAddToDashboard => 'Aggiungi alla dashboard';
+
+  @override
+  String get pairAdded => 'Aggiunto';
+
+  @override
+  String get pairOnDashboard => 'In una dashboard';
 }

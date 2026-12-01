@@ -1950,5 +1950,10 @@
   "addMenuAutomation": "הוספת אוטומציה",
   "addMenuShareHome": "שיתוף הבית הזה",
   "moreMenuExportImport": "יצוא ויבוא",
-  "topBarCloseMenu": "סגירת התפריט"
+  "topBarCloseMenu": "סגירת התפריט",
+  "pairPressButton": "לחץ על כפתור ההתקן",
+  "pairJoining": "מצטרף…",
+  "pairAddToDashboard": "הוספה ללוח",
+  "pairAdded": "נוסף",
+  "pairOnDashboard": "בלוח"
 }

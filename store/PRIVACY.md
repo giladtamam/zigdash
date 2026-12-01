@@ -237,6 +237,7 @@ never from anything you typed or anything your broker sent.
 | `add_menu` | From 3.9: a row of the + (Add) menu on the dashboards was used | which row: add device, add scene, add automation, add dashboard, share this home or add a home |
 | `more_menu` | From 3.9: a row of the ⋯ menu on the dashboards was used | which row: edit dashboard, wall display, export and import, or Settings |
 | `settings_opened` | From 3.9: Settings was opened | from where: the gear on the Devices, Scenes or Automations tab (or a home with no dashboards), the ⋯ menu on the dashboards, or Manage homes in the home switcher |
+| `pair` | From 3.9: the Add device (pairing) screen was left | how it ended only: a device joined and was ready, nothing joined before the time ran out, pairing failed, or it was stopped early; and whether Add to dashboard was used on it. Never a device's name, model or address |
 | `review_prompt` | From 2.6.5: the app asked Google Play (or, on iPhone and iPad, the App Store) to show its "rate this app" dialog, at most once in 90 days and only from the second day of use. From 3.6.1 at one of three moments: a device you control answered, a home with sensors only after four days of use, or closing History after a week or month chart | whether the dialog was requested, or could not be because the review flow is not available on the device, and which of the three moments it was. Nothing about whether you rated, or what |
 
 **Never sent:** broker addresses, ports, usernames or passwords; the address you type into setup; MQTT topics or

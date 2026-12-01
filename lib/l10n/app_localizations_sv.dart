@@ -6273,4 +6273,19 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'Stäng menyn';
+
+  @override
+  String get pairPressButton => 'Tryck på enhetens knapp';
+
+  @override
+  String get pairJoining => 'Ansluter…';
+
+  @override
+  String get pairAddToDashboard => 'Lägg till på dashboard';
+
+  @override
+  String get pairAdded => 'Tillagd';
+
+  @override
+  String get pairOnDashboard => 'På en dashboard';
 }
