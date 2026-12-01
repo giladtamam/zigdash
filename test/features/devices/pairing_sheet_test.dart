@@ -384,6 +384,24 @@ void main() {
       await _close(tester, s);
     });
 
+    testWidgets('the broker away: waits for the manager\'s own reconnects, '
+        'says it can\'t reach it, opens when it is back', (tester) async {
+      final s = await _open(tester, before: (hub) => hub.drop());
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      // Never asked as a tap while down: that skips the reconnect backoff.
+      expect(s.hub.tapKicks, 0);
+      expect(s.permits(true), 0);
+      expect(find.text("Can't reach your broker"), findsOneWidget);
+      s.hub.reconnect();
+      await _settle(tester);
+      expect(s.permits(true), 1);
+      expect(find.text("Can't reach your broker"), findsNothing);
+      expect(find.textContaining('Searching'), findsOneWidget);
+      await _close(tester, s);
+    });
+
     testWidgets('the demo, which never connects, counts down as before', (
       tester,
     ) async {

@@ -41,6 +41,7 @@ class PairingRadar extends StatefulWidget {
     required this.onStop,
     this.onTryAgain,
     this.connecting = false,
+    this.connectingLine,
     this.searching = true,
   });
 
@@ -52,6 +53,9 @@ class PairingRadar extends StatefulWidget {
 
   /// permit_join has not gone out yet (the broker is not there).
   final bool connecting;
+
+  /// Said instead of Connecting… while [connecting] (why it waits).
+  final String? connectingLine;
 
   /// False: open, but nothing to ask for (no instruction, no rings).
   final bool searching;
@@ -208,7 +212,7 @@ class _PairingRadarState extends State<PairingRadar>
             ],
             Text(
               widget.connecting
-                  ? l10n.connectionConnecting
+                  ? widget.connectingLine ?? l10n.connectionConnecting
                   : l10n.devicesPairingHint(widget.secondsLeft),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: muted),

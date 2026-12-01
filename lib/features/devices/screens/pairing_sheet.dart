@@ -10,6 +10,7 @@ import '../../../data/repositories/connection_repo.dart'
     show connectionsStreamProvider;
 import '../../../mqtt/endpoint.dart';
 import '../../../mqtt/mqtt_manager.dart';
+import '../../../mqtt/mqtt_status.dart';
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
@@ -98,6 +99,17 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
 
   /// permit_join went out: until then it says Connecting…, still.
   var _opened = false;
+
+  /// A start waiting for the connection; Try again can't begin a second.
+  var _starting = false;
+
+  /// Connecting… for [_slowAfter]: it says it can't reach the broker.
+  var _slow = false;
+  Timer? _slowTimer;
+  static const _slowAfter = Duration(seconds: 18);
+
+  /// Completes when the screen goes: ends a wait for the connection.
+  final _gone = Completer<void>();
   PairingProgress? _reported;
   int _secondsLeft = 254;
 
@@ -161,6 +173,17 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   }
 
   Future<void> _startPairing() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      await _openPairing();
+    } finally {
+      _starting = false;
+      _slowTimer?.cancel();
+    }
+  }
+
+  Future<void> _openPairing() async {
     final MqttManager mgr;
     try {
       mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
@@ -173,10 +196,14 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     // in the app): a publish now would be lost while the screen counts
     // down. It says Connecting… until permit_join can go. The demo never
     // connects and stays quiet about it: it counts down as before.
-    while (!_isDemo() && !await mgr.readyForTap()) {
-      if (!mounted) return;
-      await Future<void>.delayed(const Duration(seconds: 1));
-      if (!mounted) return;
+    final demo = await _isDemo();
+    if (!mounted) return;
+    if (!demo) {
+      _slowTimer?.cancel();
+      _slowTimer = Timer(_slowAfter, () {
+        if (mounted && !_opened) setState(() => _slow = true);
+      });
+      if (!await _ready(mgr)) return;
     }
     if (!mounted) return;
     final start = permitJoinRequest(widget.base, enable: true);
@@ -185,6 +212,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     _countdownTimer?.cancel();
     setState(() {
       _opened = true;
+      _slow = false;
       _secondsLeft = 254;
     });
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -197,14 +225,61 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     });
   }
 
-  /// The demo home (demo_home.dart), which has no broker; false until
-  /// the homes have loaded.
-  bool _isDemo() {
-    if (!mounted) return false;
-    final homes = ref.read(connectionsStreamProvider).valueOrNull;
-    return isDemoConnection(
-      homes?.where((c) => c.id == widget.connectionId).firstOrNull?.host,
+  /// Until [mgr] can take a command; false when the screen went first. It
+  /// waits for the manager's own reconnects and never starts one: asking
+  /// each round (readyForTap, then ensureConnected) skipped the reconnect
+  /// backoff and retried back to back while the broker was away. Once
+  /// connected it asks once, as a tap does: a socket left dead by a return
+  /// to the app is replaced then.
+  Future<bool> _ready(MqttManager mgr) async {
+    while (mounted) {
+      if (!mgr.isConnected) await _connected(mgr);
+      if (!mounted) return false;
+      if (mgr.isConnected && await mgr.readyForTap()) return mounted;
+      if (!mounted) return false;
+      // Down again in between, or a dead socket being replaced: a moment
+      // before looking again.
+      await Future.any([
+        Future<void>.delayed(const Duration(seconds: 1)),
+        _gone.future,
+      ]);
+    }
+    return false;
+  }
+
+  /// When [mgr] says it is connected, or the screen goes.
+  Future<void> _connected(MqttManager mgr) {
+    final done = Completer<void>();
+    void finish() {
+      if (!done.isCompleted) done.complete();
+    }
+
+    final sub = mgr.status$.listen(
+      (s) {
+        if (s == MqttStatus.connected) finish();
+      },
+      onDone: finish,
+      onError: (_) => finish(),
     );
+    unawaited(_gone.future.then((_) => finish()));
+    if (mgr.isConnected) finish();
+    return done.future.whenComplete(sub.cancel);
+  }
+
+  /// The demo home (demo_home.dart), which has no broker. Waits a moment
+  /// for the homes to load.
+  Future<bool> _isDemo() async {
+    if (!mounted) return false;
+    try {
+      final homes = await ref
+          .read(connectionsStreamProvider.future)
+          .timeout(const Duration(seconds: 2));
+      return isDemoConnection(
+        homes.where((c) => c.id == widget.connectionId).firstOrNull?.host,
+      );
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Pairing off, once per screen. Sent when the connection is ready for a
@@ -246,6 +321,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   void dispose() {
     _countdownTimer?.cancel();
     _forget?.cancel();
+    _slowTimer?.cancel();
+    if (!_gone.isCompleted) _gone.complete();
     unawaited(_endpoint?.cancel());
     // Leaving closes pairing too, unless Set up did. Through the manager
     // kept from initState: ref can't be read in dispose.
@@ -570,6 +647,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
               secondsLeft: _secondsLeft,
               joined: _entries.isNotEmpty,
               connecting: !_opened,
+              connectingLine: _slow ? l10n.statusCantReach : null,
               // Away, the Gate chip offers nothing to press for.
               searching: !awayLine,
               // Closes at once, even before the broker is there; dispose

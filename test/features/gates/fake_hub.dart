@@ -251,11 +251,17 @@ class FakeHub extends MqttManager {
   @override
   bool get isConnected => connected;
 
-  /// As the manager's: at once while connected, else when [reconnect]
-  /// brings it back within 4 s.
+  /// readyForTap calls made while disconnected: on the manager each one
+  /// is ensureConnected starting an attempt now, skipping the backoff.
+  int tapKicks = 0;
+
+  /// As the manager's: at once while connected, else (an attempt started
+  /// now, counted in [tapKicks]) when [reconnect] brings it back within
+  /// 4 s.
   @override
   Future<bool> readyForTap() async {
     if (connected) return true;
+    tapKicks++;
     try {
       await statuses.stream
           .firstWhere((s) => s == MqttStatus.connected)
