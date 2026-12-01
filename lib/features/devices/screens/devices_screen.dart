@@ -16,8 +16,9 @@ import '../../discovery/providers/discovery_provider.dart';
 import '../../gates/gate.dart' show normalizeIeee;
 import '../../gates/gate_controls.dart' show gateListWord;
 import '../../gates/gate_tile.dart' show gateChipText;
-import '../../gates/gate_tile_view.dart' show GateChip;
-import '../../gates/gates_providers.dart' show homeGatesNow;
+import '../../gates/gate_tile_view.dart' show GateChip, gateSensorChip;
+import '../../gates/gates_providers.dart'
+    show gateSensorProvider, homeGatesNow;
 import '../../home/home_shell.dart';
 import '../../kiosk/kiosk.dart';
 import '../../support/get_help_screen.dart' show GetHelpLink;
@@ -158,17 +159,40 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final searchable = all.length >= 8;
     final gates = homeGatesNow(ref, widget.connectionId);
     // A gate's door sensor belongs to its gate: the gate's row says its
-    // word (Closed, Open, Unknown), and the sensor's own row leaves the
-    // list, back only while it has a problem (offline, not responding,
-    // battery low) or when a search names it.
-    final gateSensors = {
-      for (final e in gates.gates.gates)
-        if (e.gate?.sensor case final sensor?) normalizeIeee(sensor.ieee),
-    };
+    // word (Closed, Open), and the sensor's own row leaves the list. It is
+    // back while it has a problem (offline, not responding, battery low),
+    // while the gate can't say its word (Unknown: silent, or no reading),
+    // when it never reported, or when a search names it.
+    final gateSensors = <String>{};
+    final unknownSensors = <String>{};
+    for (final e in gates.gates.gates) {
+      final gate = e.gate;
+      final sensor = gate?.sensor;
+      if (gate == null || sensor == null) continue;
+      final key = normalizeIeee(sensor.ieee);
+      gateSensors.add(key);
+      final state = ref
+          .watch(gateSensorProvider((
+            connectionId: widget.connectionId,
+            ieee: sensor.ieee,
+            property: sensor.property,
+          )))
+          .valueOrNull;
+      if (gateSensorChip(gate,
+              sensorValue: state?.value,
+              sensorFresh: !(state?.silent ?? false)) ==
+          GateChip.unknown) {
+        unknownSensors.add(key);
+      }
+    }
     bool gateSensor(DeviceHealth h) =>
         h.device.ieeeAddress != null &&
         gateSensors.contains(normalizeIeee(h.device.ieeeAddress!));
-    bool folded(DeviceHealth h) => gateSensor(h) && !h.needsAttention;
+    bool folded(DeviceHealth h) =>
+        gateSensor(h) &&
+        !h.needsAttention &&
+        h.state != null &&
+        !unknownSensors.contains(normalizeIeee(h.device.ieeeAddress!));
 
     return Scaffold(
       appBar: AppBar(

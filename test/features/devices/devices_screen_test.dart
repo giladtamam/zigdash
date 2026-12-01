@@ -129,6 +129,7 @@ Widget _app({
   bool kiosk = false,
   int doorBattery = 8,
   bool doorOffline = false,
+  bool doorReported = true,
 }) {
   final devices = [
     _deskDevice,
@@ -141,10 +142,11 @@ Widget _app({
     states: {
       'desk': (payload: '{"state":"ON","linkquality":80}', at: _stamp),
       'hall': (payload: '{"state":"OFF","linkquality":60}', at: _stamp),
-      'back door': (
-        payload: '{"contact":true,"battery":$doorBattery,"linkquality":90}',
-        at: _stamp
-      ),
+      if (doorReported)
+        'back door': (
+          payload: '{"contact":true,"battery":$doorBattery,"linkquality":90}',
+          at: _stamp
+        ),
       if (relay && relayHealth != 'noAnswer')
         'Gate': (payload: '{"state":"OFF","linkquality":150}', at: _stamp),
     },
@@ -395,6 +397,26 @@ void main() {
       // Not counted under a filter either.
       expect(find.textContaining('Needs attention'), findsNothing);
     });
+
+    for (final (what, sensor, reported) in [
+      ('silent for hours (the gate says Unknown)',
+          const GateSensorState(true, silent: true), true),
+      ('no reading for the gate yet', null, true),
+      ('never reported', const GateSensorState(true), false),
+    ]) {
+      testWidgets('$what: its row stays, so a dead sensor is never hidden',
+          (tester) async {
+        await tester.pumpWidget(_app(
+          relay: true,
+          gates: _gates(sensor: true, sensorIeee: '0x3'),
+          sensor: sensor,
+          doorBattery: 100,
+          doorReported: reported,
+        ));
+        await tester.pumpAndSettle();
+        expect(names(tester), contains('back door'));
+      });
+    }
 
     for (final (what, battery, offline) in [
       ('battery low', 8, false),
