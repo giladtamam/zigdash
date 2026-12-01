@@ -6609,4 +6609,19 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'Fechar menu';
+
+  @override
+  String get pairPressButton => 'Pressione o botão do dispositivo';
+
+  @override
+  String get pairJoining => 'Pareando…';
+
+  @override
+  String get pairAddToDashboard => 'Adicionar ao painel';
+
+  @override
+  String get pairAdded => 'Adicionado';
+
+  @override
+  String get pairOnDashboard => 'Em um painel';
 }

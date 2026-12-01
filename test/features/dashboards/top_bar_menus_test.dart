@@ -27,7 +27,6 @@ import 'package:zigdash/features/devices/device_registry.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/devices/device_state_refresher.dart';
 import 'package:zigdash/features/devices/devices_providers.dart';
-import 'package:zigdash/features/devices/screens/pairing_sheet.dart';
 import 'package:zigdash/features/home/home_shell.dart';
 import 'package:zigdash/features/home/list_detail.dart';
 import 'package:zigdash/features/kiosk/wall_display_sheet.dart';
@@ -231,6 +230,10 @@ Future<_Harness> _pump(
         builder: (_, __) => _stub('share home'),
       ),
       GoRoute(path: Routes.setup, builder: (_, __) => _stub('setup')),
+      GoRoute(
+        path: '/connections/:id/pair',
+        builder: (_, s) => _stub('pair ${s.uri.queryParameters['dashboard']}'),
+      ),
     ],
   );
   addTearDown(router.dispose);
@@ -445,18 +448,61 @@ void main() {
     expect(find.text('Add automation'), findsOneWidget);
   });
 
-  testWidgets('⊕ Add device opens pairing for this home', (tester) async {
+  testWidgets('⊕ Add device opens the pairing screen for the dashboard on '
+      'screen', (tester) async {
     final h = await _pump(tester);
-    await _open(tester, 'add-menu');
-    await tester.tap(find.byKey(const Key('add-menu-device')));
-    // The sheet counts down: no settling.
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.byType(PairingSheet), findsOneWidget);
+    // The second dashboard is the one showing.
+    await tester.tap(find.text('Garden'));
+    await tester.pumpAndSettle();
+    await _pick(tester, 'add-menu', 'add-menu-device');
+    expect(find.text('pair d2'), findsOneWidget);
+    expect(
+      h.router.state.uri.toString(),
+      Routes.homePair('c1', dashboardId: 'd2'),
+    );
     expect(h.sink.named('add_menu'), [
       {'item': 'device'},
     ]);
+  });
+
+  for (final (prefs, last) in [
+    (const <String, Object>{'last_dashboard_of_c1': 'd2'}, 'd2'),
+    (const <String, Object>{}, null),
+  ]) {
+    testWidgets('the Devices tab\'s Add device opens the pairing screen for '
+        'the dashboard used last ($last)', (tester) async {
+      final h = await _pump(tester, prefs: prefs);
+      await tester.tap(find.text('Devices').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add device'));
+      await tester.pumpAndSettle();
+      expect(find.text('pair $last'), findsOneWidget);
+      expect(
+        h.router.state.uri.toString(),
+        Routes.homePair('c1', dashboardId: last),
+      );
+    });
+  }
+
+  testWidgets('a fast double tap on Add device pushes one pairing screen', (
+    tester,
+  ) async {
+    final h = await _pump(tester);
+    await tester.tap(find.text('Devices').last);
+    await tester.pumpAndSettle();
+    final add = find.widgetWithText(FloatingActionButton, 'Add device');
+    await tester.tap(add);
+    await tester.tap(add, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('pair null'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('pair null'), findsNothing);
+    expect(h.router.state.uri.toString(), Routes.homeDevices('c1'));
+    // Closed: it opens again.
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('pair null'), findsOneWidget);
   });
 
   testWidgets('⊕ Add scene opens the new scene above the shell; Back '

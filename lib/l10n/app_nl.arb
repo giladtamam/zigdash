@@ -1979,5 +1979,10 @@
   "addMenuAutomation": "Automatisering toevoegen",
   "addMenuShareHome": "Dit huis delen",
   "moreMenuExportImport": "Exporteren en importeren",
-  "topBarCloseMenu": "Menu sluiten"
+  "topBarCloseMenu": "Menu sluiten",
+  "pairPressButton": "Druk op de knop van het apparaat",
+  "pairJoining": "Koppelen…",
+  "pairAddToDashboard": "Aan dashboard toevoegen",
+  "pairAdded": "Toegevoegd",
+  "pairOnDashboard": "Op een dashboard"
 }

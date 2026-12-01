@@ -1979,5 +1979,10 @@
   "addMenuAutomation": "Legg til automasjon",
   "addMenuShareHome": "Del dette hjemmet",
   "moreMenuExportImport": "Eksport og import",
-  "topBarCloseMenu": "Lukk menyen"
+  "topBarCloseMenu": "Lukk menyen",
+  "pairPressButton": "Trykk på enhetens knapp",
+  "pairJoining": "Kobler til…",
+  "pairAddToDashboard": "Legg til på dashbordet",
+  "pairAdded": "Lagt til",
+  "pairOnDashboard": "På et dashbord"
 }

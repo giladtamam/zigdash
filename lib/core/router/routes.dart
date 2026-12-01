@@ -148,6 +148,13 @@ class Routes {
   static String homeDevice(String connectionId, String ieee) =>
       '/connections/$connectionId/devices/$ieee';
 
+  /// Add device, full screen (3.9): pairing, then Add to dashboard on
+  /// [dashboardId] when given (add-menu-device-pages.md §3).
+  static String homePair(String connectionId, {String? dashboardId}) => Uri(
+    path: '/connections/$connectionId/pair',
+    queryParameters: dashboardId == null ? null : {'dashboard': dashboardId},
+  ).toString();
+
   static String homeScenes(String connectionId) =>
       '/connections/$connectionId/scenes';
 

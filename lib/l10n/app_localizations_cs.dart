@@ -6585,4 +6585,19 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'Zavřít nabídku';
+
+  @override
+  String get pairPressButton => 'Stiskni tlačítko na zařízení';
+
+  @override
+  String get pairJoining => 'Připojuje se…';
+
+  @override
+  String get pairAddToDashboard => 'Přidat na nástěnku';
+
+  @override
+  String get pairAdded => 'Přidáno';
+
+  @override
+  String get pairOnDashboard => 'Na nástěnce';
 }

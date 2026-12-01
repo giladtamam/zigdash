@@ -23,6 +23,8 @@ import '../device_profile.dart';
 import '../device_tiles.dart' show deviceModelLabel, isIeeeName;
 import '../devices_providers.dart';
 import '../z2m_bridge.dart';
+import '../../../core/theme/signal_icons.dart';
+import '../widgets/pairing_look.dart';
 
 /// How the sheet opens a relay's gate setup ([openGateSetup]).
 typedef GateSetupOpener =
@@ -53,6 +55,9 @@ Future<void> showPairingSheet(
 class PairingSheet extends ConsumerStatefulWidget {
   const PairingSheet({
     super.key,
+    this.readyAction,
+    this.onProgress,
+    this.onClose,
     required this.connectionId,
     required this.base,
     this.openSetup = openGateSetup,
@@ -61,6 +66,15 @@ class PairingSheet extends ConsumerStatefulWidget {
   final String connectionId;
   final String base;
   final GateSetupOpener openSetup;
+
+  /// The pairing screen's Add to dashboard on each Ready card.
+  final PairReadyAction? readyAction;
+
+  /// Told on every build what the session showed (the `pair` event).
+  final ValueChanged<PairingProgress>? onProgress;
+
+  /// Stop's way out on the pairing screen; else Stop pops.
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<PairingSheet> createState() => _PairingSheetState();
@@ -103,6 +117,10 @@ class _Paired {
 
 class _PairingSheetState extends ConsumerState<PairingSheet> {
   Timer? _countdownTimer;
+
+  /// permit_join went out: until then it says Connecting…, still.
+  var _opened = false;
+  PairingProgress? _reported;
   int _secondsLeft = 254;
   final List<_Paired> _entries = [];
   var _gateMode = false;
@@ -163,7 +181,10 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     final start = permitJoinRequest(widget.base, enable: true);
     mgr.publish(start.topic, start.payload, '');
     _countdownTimer?.cancel();
-    setState(() => _secondsLeft = 254);
+    setState(() {
+      _opened = true;
+      _secondsLeft = 254;
+    });
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       setState(() {
@@ -177,6 +198,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   Future<void> _stopPairing() async {
     _countdownTimer?.cancel();
     _countdownTimer = null;
+    // Closed here: dispose has nothing left to close.
+    _mgr = null;
     await setPermitJoin(ref, widget.connectionId, widget.base, enable: false);
   }
 
@@ -185,6 +208,16 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   void _tryAgain() {
     setState(() => _entries.removeWhere((e) => e.join == _Join.failed));
     unawaited(_startPairing());
+  }
+
+  /// Tells the screen what the session shows, after the frame and once
+  /// per change.
+  void _report(PairingProgress progress) {
+    if (widget.onProgress == null || progress == _reported) return;
+    _reported = progress;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onProgress?.call(progress);
+    });
   }
 
   @override
@@ -345,7 +378,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       );
       // Closed meanwhile: the installer left, nothing opens.
       if (!mounted) return;
-      Navigator.pop(context);
+      // As Stop: a deep-linked screen goes to the dashboards.
+      (widget.onClose ?? () => Navigator.pop(context))();
       unawaited(
         widget.openSetup(
           container: container,
@@ -436,6 +470,11 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       final name = device?.displayName ?? e.name;
       return _PairedEntryTile(
         key: ValueKey('paired-${e.key}'),
+        device: device,
+        action: e.join == _Join.ready
+            ? widget.readyAction?.call(context, device)
+            : null,
+        onTryAgain: _busy ? null : _tryAgain,
         join: e.join,
         name: name,
         line: line,
@@ -452,6 +491,11 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       );
     }
 
+    _report((
+      ready: rows.any((r) => r.entry.join == _Join.ready),
+      failed: rows.any((r) => r.entry.join == _Join.failed),
+      ended: ended,
+    ));
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
@@ -464,23 +508,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.devicesPairingTitle,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    await _stopPairing();
-                    if (context.mounted) Navigator.pop(context);
-                  },
-                  child: Text(l10n.devicesPairingStop),
-                ),
-              ],
-            ),
+            // Device or Gate: above the radar.
             if (gateChip)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -500,12 +528,27 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
                   ],
                 ),
               ),
-            const SizedBox(height: 4),
-            if (!ended)
-              Text(
-                l10n.devicesPairingHint(_secondsLeft),
-                style: theme.textTheme.bodySmall,
-              ),
+            PairingRadar(
+              secondsLeft: _secondsLeft,
+              joined: _entries.isNotEmpty,
+              connecting: !_opened,
+              // Away, the Gate chip offers nothing to press for.
+              searching: !awayLine,
+              // Closes at once, even before the broker is there.
+              onStop: () {
+                unawaited(_stopPairing());
+                final close = widget.onClose;
+                if (close != null) {
+                  close();
+                } else {
+                  Navigator.pop(context);
+                }
+              },
+              // The time ran out; a failed card has its own Try again.
+              onTryAgain: _busy || _entries.any((e) => e.join == _Join.failed)
+                  ? null
+                  : _tryAgain,
+            ),
             if (awayLine)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -518,32 +561,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
                 ),
               ),
             if (_entries.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const Divider(),
+              const SizedBox(height: 20),
               for (final r in rows) entryRow(r.entry, r.device),
-              // Failed, or the time ran out: pairing opens again.
-              if (ended || _entries.any((e) => e.join == _Join.failed))
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton(
-                    onPressed: _busy ? null : _tryAgain,
-                    child: Text(l10n.setupTryAgain),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              Text(l10n.devicesPairedHint, style: theme.textTheme.bodySmall),
-            ] else if (ended) ...[
-              const SizedBox(height: 12),
-              Text(l10n.pairNothingJoined, style: theme.textTheme.bodyLarge),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: _busy ? null : _tryAgain,
-                child: Text(l10n.setupTryAgain),
-              ),
-            ] else if (!awayLine) ...[
-              const SizedBox(height: 24),
-              const Center(child: CircularProgressIndicator()),
-              const SizedBox(height: 8),
             ],
             const SizedBox(height: 8),
           ],
@@ -611,6 +630,9 @@ class _GateCard extends StatelessWidget {
 class _PairedEntryTile extends StatelessWidget {
   const _PairedEntryTile({
     super.key,
+    this.device,
+    this.action,
+    this.onTryAgain,
     required this.join,
     required this.name,
     this.line,
@@ -622,30 +644,64 @@ class _PairedEntryTile extends StatelessWidget {
   final String? line;
   final VoidCallback? gateAction;
 
+  /// Ready: as the device list or its interview shows it.
+  final Z2mDevice? device;
+  final PairCardAction? action;
+  final VoidCallback? onTryAgain;
+
+  /// A Ready card's buttons: Add to dashboard, and beside it the relay's
+  /// Gate action (an installer who forgot the Gate chip).
+  Widget? _readyBelow(BuildContext context) {
+    final add = action?.below;
+    final gate = gateAction;
+    if (gate == null) return add;
+    return Row(
+      children: [
+        if (add != null) ...[Expanded(child: add), const SizedBox(width: 8)],
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+          icon: const Icon(Icons.fence),
+          label: Text(context.l10n.pairChipGate),
+          onPressed: gate,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final roles = SignalColors.of(context);
-    return ListTile(
-      contentPadding: EdgeInsetsDirectional.zero,
-      leading: Icon(switch (join) {
-        _Join.ready => Icons.check_circle,
-        _Join.failed => Icons.error_outline,
-        _Join.interviewing => Icons.hourglass_top,
-      }, color: join == _Join.ready ? roles.onHealthy : roles.onAttention),
-      title: Text(switch (join) {
+    return PairCard(
+      leading: SignalIcon(
+        switch (join) {
+          _Join.ready => Symbols.checkCircle,
+          _Join.failed => Symbols.error,
+          _Join.interviewing => Symbols.hourglassTop,
+        },
+        active: join == _Join.ready,
+        color: switch (join) {
+          _Join.ready => roles.onHealthy,
+          _Join.failed => roles.onAttention,
+          _Join.interviewing => Theme.of(context).colorScheme.onSurfaceVariant,
+        },
+      ),
+      title: switch (join) {
         _Join.ready => l10n.devicesPaired(name),
         _Join.failed => name,
-        _Join.interviewing => '$name — interviewing…',
-      }),
-      subtitle: line == null ? null : Text(line!),
-      trailing: gateAction == null
-          ? null
-          : TextButton.icon(
-              icon: const Icon(Icons.fence),
-              label: Text(l10n.pairChipGate),
-              onPressed: gateAction,
-            ),
+        _Join.interviewing => l10n.pairJoining,
+      },
+      subtitle: switch (join) {
+        _Join.ready => line ?? pairModelLine(device),
+        _Join.interviewing => name,
+        _Join.failed => line,
+      },
+      subtitleColor: join == _Join.failed ? roles.onAttention : null,
+      // Added / On a dashboard; the Gate action goes below, never here.
+      trailing: action?.beside,
+      below: join == _Join.failed
+          ? PairTryAgainButton(onPressed: onTryAgain)
+          : _readyBelow(context),
     );
   }
 }

@@ -1974,5 +1974,10 @@
   "addMenuAutomation": "Добавить автоматизацию",
   "addMenuShareHome": "Поделиться этим домом",
   "moreMenuExportImport": "Экспорт и импорт",
-  "topBarCloseMenu": "Закрыть меню"
+  "topBarCloseMenu": "Закрыть меню",
+  "pairPressButton": "Нажмите кнопку на устройстве",
+  "pairJoining": "Подключается…",
+  "pairAddToDashboard": "Добавить на дашборд",
+  "pairAdded": "Добавлено",
+  "pairOnDashboard": "На дашборде"
 }

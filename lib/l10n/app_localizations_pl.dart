@@ -6602,4 +6602,19 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'Zamknij menu';
+
+  @override
+  String get pairPressButton => 'Naciśnij przycisk urządzenia';
+
+  @override
+  String get pairJoining => 'Dołączanie…';
+
+  @override
+  String get pairAddToDashboard => 'Dodaj do dashboardu';
+
+  @override
+  String get pairAdded => 'Dodano';
+
+  @override
+  String get pairOnDashboard => 'Na dashboardzie';
 }

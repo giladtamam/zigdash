@@ -6580,4 +6580,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'Close menu';
+
+  @override
+  String get pairPressButton => 'Press the device\'s button';
+
+  @override
+  String get pairJoining => 'Joining…';
+
+  @override
+  String get pairAddToDashboard => 'Add to dashboard';
+
+  @override
+  String get pairAdded => 'Added';
+
+  @override
+  String get pairOnDashboard => 'On a dashboard';
 }

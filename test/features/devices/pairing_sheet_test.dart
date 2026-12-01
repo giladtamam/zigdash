@@ -17,6 +17,8 @@ import 'package:zigdash/data/repositories/panel_repo.dart';
 import 'package:zigdash/data/repositories/section_repo.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/devices/screens/pairing_sheet.dart';
+import 'package:zigdash/features/devices/widgets/pair_add_to_dashboard.dart';
+import 'package:zigdash/features/devices/widgets/pairing_look.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/gates/gate.dart';
@@ -145,6 +147,7 @@ Future<_Sheet> _open(
   bool dashboard = true,
   String Function(String to) renameAnswer = _renamed,
   Completer<FakeHub>? slowBroker,
+  PairReadyAction? readyAction,
 }) async {
   final hub = FakeHub()..endpoint = endpoint;
   hub.onPublish = (topic, body) {
@@ -249,10 +252,15 @@ Future<_Sheet> _open(
               onPressed: () => showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,
-                builder: (_) => PairingSheet(
-                  connectionId: 'c1',
-                  base: 'zigbee2mqtt',
-                  openSetup: opener,
+                // Scrolls, as on the pairing screen: the radar and four
+                // cards are taller than the test's window.
+                builder: (_) => SingleChildScrollView(
+                  child: PairingSheet(
+                    connectionId: 'c1',
+                    base: 'zigbee2mqtt',
+                    openSetup: opener,
+                    readyAction: readyAction,
+                  ),
                 ),
               ),
               child: const Text('pair'),
@@ -309,11 +317,11 @@ void main() {
         'type': 'device_announce',
         'data': {'friendly_name': 'Lamp', 'ieee_address': '0x0a'},
       });
-      expect(find.byType(ListTile), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(PairCard), findsNothing);
+      expect(find.textContaining('Searching for new devices'), findsOneWidget);
 
       await _send(tester, s.hub, _joined(_relay));
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       await _send(tester, s.hub, _interview(_relay));
       expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
       await _close(tester, s);
@@ -338,7 +346,7 @@ void main() {
       await _send(tester, s.hub, _joined(_relay, name: 'Front gate'));
       expect(find.text('Ready: Front gate'), findsOneWidget);
       await _send(tester, s.hub, _joined(_relay2));
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       await _close(tester, s);
     });
 
@@ -348,7 +356,7 @@ void main() {
       // It left: Zigbee2MQTT dropped it from the list; the join comes first.
       final s = await _open(tester);
       await _send(tester, s.hub, _joined(_relay));
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       s.list([_listed('Front gate', _relay)]);
       await _settle(tester);
       expect(find.text('Ready: Front gate'), findsOneWidget);
@@ -377,7 +385,7 @@ void main() {
         s.hub,
         _joined(_relay.toUpperCase(), name: 'Hall light'),
       );
-      expect(find.byType(ListTile), findsOneWidget);
+      expect(find.byType(PairCard), findsOneWidget);
       expect(find.text('Ready: Hall light'), findsOneWidget);
       await _close(tester, s);
     });
@@ -392,9 +400,9 @@ void main() {
         'type': 'device_leave',
         'data': {'friendly_name': _relay, 'ieee_address': _relay},
       });
-      expect(find.byType(ListTile), findsNothing);
+      expect(find.byType(PairCard), findsNothing);
       await _send(tester, s.hub, _joined(_relay));
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       // Being interviewed: the list's entry doesn't make it ready.
       await _send(tester, s.hub, {
         'type': 'device_interview',
@@ -406,7 +414,7 @@ void main() {
       });
       s.list([_listed(_relay, _relay)]);
       await _settle(tester);
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       await _close(tester, s);
     });
 
@@ -419,7 +427,7 @@ void main() {
       await _settle(tester);
       expect(find.text('Nothing joined'), findsOneWidget);
       expect(find.textContaining('Searching for new devices'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Stop'), findsNothing);
       await tester.tap(find.text('Try again'));
       await _settle(tester);
       expect(s.permits(true), 2, reason: 'pairing opens again');
@@ -456,6 +464,28 @@ void main() {
       await _settle(tester);
       expect(s.permits(true), 2, reason: 'pairing opens again');
       expect(find.text('Pairing failed'), findsNothing);
+      await _close(tester, s);
+    });
+
+    testWidgets('failed, then the time ran out: one Try again, on the card', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _send(tester, s.hub, _joined(_relay));
+      await _send(tester, s.hub, _interview(_relay, status: 'failed'));
+      await tester.pump(const Duration(seconds: 254));
+      await _settle(tester);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PairCard),
+          matching: find.text('Try again'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Try again'));
+      await _settle(tester);
+      expect(s.permits(true), 2, reason: 'pairing opens again');
       await _close(tester, s);
     });
   });
@@ -498,7 +528,7 @@ void main() {
       final s = await _open(tester);
       await _send(tester, s.hub, _interview('0x0b', exposes: _doorExposes));
       await _send(tester, s.hub, _interview(_relay));
-      final tiles = find.byType(ListTile);
+      final tiles = find.byType(PairCard);
       expect(tiles, findsNWidgets(2));
       expect(find.text('Set up'), findsNothing);
 
@@ -507,7 +537,7 @@ void main() {
       // The relay's card comes first.
       expect(
         tester.getTopLeft(find.byType(Card)).dy,
-        lessThan(tester.getTopLeft(find.byType(ListTile)).dy),
+        lessThan(tester.getTopLeft(find.byType(PairCard)).dy),
       );
       await tester.tap(find.widgetWithText(ChoiceChip, 'Device'));
       await _settle(tester);
@@ -527,7 +557,7 @@ void main() {
       expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
       await tester.tap(find.widgetWithText(ChoiceChip, 'Device'));
       await _settle(tester);
-      expect(find.widgetWithText(TextButton, 'Gate'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Gate'), findsNothing);
       await _close(tester, s);
     });
 
@@ -567,7 +597,7 @@ void main() {
         expect(find.byType(ChoiceChip), findsNothing);
         await _send(tester, s.hub, _interview(_relay));
         expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
-        expect(find.widgetWithText(TextButton, 'Gate'), findsNothing);
+        expect(find.widgetWithText(OutlinedButton, 'Gate'), findsNothing);
         await _close(tester, s);
       }
     });
@@ -576,13 +606,54 @@ void main() {
       final s = await _open(tester);
       await _send(tester, s.hub, _interview('0x0b', exposes: _doorExposes));
       await _send(tester, s.hub, _interview(_relay));
-      expect(find.widgetWithText(TextButton, 'Gate'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Gate'));
+      expect(find.widgetWithText(OutlinedButton, 'Gate'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Gate'));
       await _settle(tester);
       expect(s.opened.single.ieee, _relay);
       expect(s.opened.single.expectName, 'Gate');
       await _close(tester, s);
     });
+  });
+
+  testWidgets('a ready relay in Device mode: Add to dashboard and, beside '
+      'it under the name, the Gate action', (tester) async {
+    var adds = 0;
+    final s = await _open(
+      tester,
+      readyAction: (_, device) => pairAddToDashboard(
+        added: false,
+        onDashboard: false,
+        onAdd: () => adds++,
+      ),
+    );
+    await _send(tester, s.hub, _interview(_relay));
+    expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+    final card = find.byType(PairCard);
+    final add = find.descendant(
+      of: card,
+      matching: find.text('Add to dashboard'),
+    );
+    final gate = find.descendant(
+      of: card,
+      matching: find.widgetWithText(OutlinedButton, 'Gate'),
+    );
+    expect(add, findsOneWidget);
+    expect(gate, findsOneWidget);
+    // Both in the card's lower row, never in its trailing slot.
+    expect(tester.widget<PairCard>(card).trailing, isNull);
+    expect(tester.getCenter(add).dy, closeTo(tester.getCenter(gate).dy, 1));
+    expect(
+      tester.getTopLeft(gate).dy,
+      greaterThan(tester.getBottomLeft(find.text('SONOFF ZBMINI-L2')).dy),
+    );
+    await tester.tap(add);
+    await _settle(tester);
+    expect(adds, 1);
+    expect(s.opened, isEmpty);
+    await tester.tap(gate);
+    await _settle(tester);
+    expect(s.opened.single.ieee, _relay);
+    await _close(tester, s);
   });
 
   group('Set up', () {
@@ -811,7 +882,7 @@ void main() {
       await tester.tap(find.text('Stop'));
       await _settle(tester);
       expect(find.byType(PairingSheet), findsNothing);
-      expect(s.permits(false), greaterThanOrEqualTo(1));
+      expect(s.permits(false), 1);
       expect(s.opened, isEmpty);
       await _close(tester, s);
     });

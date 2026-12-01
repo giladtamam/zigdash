@@ -6582,4 +6582,19 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'Lukk menyen';
+
+  @override
+  String get pairPressButton => 'Trykk på enhetens knapp';
+
+  @override
+  String get pairJoining => 'Kobler til…';
+
+  @override
+  String get pairAddToDashboard => 'Legg til på dashbordet';
+
+  @override
+  String get pairAdded => 'Lagt til';
+
+  @override
+  String get pairOnDashboard => 'På et dashbord';
 }

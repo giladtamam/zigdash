@@ -2334,5 +2334,15 @@
   "moreMenuExportImport": "Export and import",
   "@moreMenuExportImport": {"description": "Row of the ⋯ menu: opens a choice between exporting and importing this home's dashboards."},
   "topBarCloseMenu": "Close menu",
-  "@topBarCloseMenu": {"description": "Screen-reader label and tooltip of the × that closes the open Add (+) or ⋯ menu in the dashboards top bar."}
+  "@topBarCloseMenu": {"description": "Screen-reader label and tooltip of the × that closes the open Add (+) or ⋯ menu in the dashboards top bar."},
+  "pairPressButton": "Press the device's button",
+  "@pairPressButton": {"description": "Instruction above the countdown on the Add device (pairing) screen, while Zigbee2MQTT searches and nothing has joined yet."},
+  "pairJoining": "Joining…",
+  "@pairJoining": {"description": "Card title on the pairing screen for a device that joined and whose Zigbee2MQTT interview is still running; its name is on the line below."},
+  "pairAddToDashboard": "Add to dashboard",
+  "@pairAddToDashboard": {"description": "Button on a ready device's card on the pairing screen: opens the sheet that puts the device on a dashboard as a tile."},
+  "pairAdded": "Added",
+  "@pairAdded": {"description": "Label on a ready device's card on the pairing screen once Add to dashboard made its tile."},
+  "pairOnDashboard": "On a dashboard",
+  "@pairOnDashboard": {"description": "Label on a ready device's card on the pairing screen when the device already has a tile on one of this home's dashboards."}
 }

@@ -1940,5 +1940,10 @@
   "addMenuAutomation": "Adicionar automação",
   "addMenuShareHome": "Compartilhar esta casa",
   "moreMenuExportImport": "Exportar e importar",
-  "topBarCloseMenu": "Fechar menu"
+  "topBarCloseMenu": "Fechar menu",
+  "pairPressButton": "Pressione o botão do dispositivo",
+  "pairJoining": "Pareando…",
+  "pairAddToDashboard": "Adicionar ao painel",
+  "pairAdded": "Adicionado",
+  "pairOnDashboard": "Em um painel"
 }

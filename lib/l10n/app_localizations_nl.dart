@@ -6609,4 +6609,19 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get topBarCloseMenu => 'Menu sluiten';
+
+  @override
+  String get pairPressButton => 'Druk op de knop van het apparaat';
+
+  @override
+  String get pairJoining => 'Koppelen…';
+
+  @override
+  String get pairAddToDashboard => 'Aan dashboard toevoegen';
+
+  @override
+  String get pairAdded => 'Toegevoegd';
+
+  @override
+  String get pairOnDashboard => 'Op een dashboard';
 }
