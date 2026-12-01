@@ -242,7 +242,7 @@ class GateEngineWatch {
 
 /// A gate's door sensor as its tile needs it.
 class GateSensorState {
-  const GateSensorState(this.value, {this.silent = false});
+  const GateSensorState(this.value, {this.silent = false, this.heardAt});
 
   /// Its property's last value (kept ones included); null: none yet.
   final Object? value;
@@ -251,6 +251,11 @@ class GateSensorState {
   /// connection for 3 h (§3.4: a sleepy sensor reports on change or about
   /// hourly; the hub's answer is the authority).
   final bool silent;
+
+  /// When it last reported live on this connection (the gate page's
+  /// "Sensor · 5 min ago"); null before its first live report, whatever
+  /// value was kept from before.
+  final DateTime? heardAt;
 }
 
 /// Follows a door sensor's topic ([topic], the device's Zigbee2MQTT
@@ -304,6 +309,7 @@ class GateSensorWatch {
     return GateSensorState(
       _value,
       silent: _now().difference(from) > silentAfter,
+      heardAt: _lastLive,
     );
   }
 

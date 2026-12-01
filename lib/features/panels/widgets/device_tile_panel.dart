@@ -16,8 +16,10 @@ import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../devices/device_profile.dart';
 import '../../devices/device_state_refresher.dart';
 import '../../devices/device_state.dart';
+import '../../../core/router/routes.dart';
 import '../../gates/gate_controls.dart';
 import '../../gates/gate_tile.dart';
+import '../../kiosk/kiosk.dart';
 import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
 import 'control_action.dart';
@@ -125,7 +127,12 @@ class DeviceTilePanel extends ConsumerWidget {
         onPress: gate.onPress,
         onHoldPress: gate.onHoldPress,
         onTurnOnEngine: gate.onTurnOnEngine,
-        onOpenDetails: openSheet,
+        // The gate's page; a kiosk keeps the sheet (pages are outside it).
+        onOpenDetails: ref.watch(kioskProvider).on
+            ? openSheet
+            : () => context.push(
+                  Routes.homeGate(connectionId, gate.entry.ieee),
+                ),
       );
     }
 

@@ -355,11 +355,13 @@ void main() {
     expect(find.text('Settings missing'), findsOneWidget);
   });
 
-  testWidgets("the gate's sheet has no switch", (tester) async {
+  testWidgets("in a kiosk the header opens the gate's sheet, with no "
+      'switch', (tester) async {
     await tester.pumpWidget(
       _wrap(
         gates: Stream.value(HomeGatesView(_gates(), const {})),
         prefs: prefs,
+        kiosk: true,
       ),
     );
     await tester.pumpAndSettle();

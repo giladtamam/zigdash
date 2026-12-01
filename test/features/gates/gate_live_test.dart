@@ -375,10 +375,17 @@ void main() {
         hub.send(topic, {'contact': true}, handedOver: true, at: phone.now());
         async.elapse(Duration.zero);
         expect(watch.now.silent, isTrue);
-        hub.send(topic, {'contact': false}, at: phone.now());
+        expect(watch.now.heardAt, isNull, reason: 'kept, never live');
+        final liveAt = phone.now();
+        hub.send(topic, {'contact': false}, at: liveAt);
         async.elapse(Duration.zero);
         expect(watch.now.silent, isFalse);
         expect(watch.now.value, false);
+        expect(watch.now.heardAt, liveAt);
+        // A new connection hasn't heard it yet.
+        hub.reconnect();
+        async.elapse(Duration.zero);
+        expect(watch.now.heardAt, isNull);
         watch.dispose();
         hub.dispose();
       });

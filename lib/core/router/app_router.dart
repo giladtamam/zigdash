@@ -28,6 +28,7 @@ import '../../features/discovery/models/device_panel_suggestion.dart';
 import '../../features/discovery/screens/device_picker_screen.dart';
 import '../../features/panels/screens/add_tile_screen.dart';
 import '../../features/devices/screens/device_page.dart';
+import '../../features/gates/gate_page.dart';
 import '../../features/devices/screens/pairing_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/home/list_detail.dart';
@@ -352,6 +353,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: ':id/edit',
             pageBuilder: (_, state) => _slideUp(
               ConnectionFormScreen(connectionId: state.pathParameters['id']),
+            ),
+          ),
+          // A gate's page, above the home's bottom bar (opened with push
+          // from its tile; kioskRedirect keeps a kiosk out).
+          GoRoute(
+            path: ':id/gates/:ieee',
+            builder: (_, state) => GatePage(
+              connectionId: state.pathParameters['id']!,
+              ieee: state.pathParameters['ieee']!,
             ),
           ),
           // Add device (3.9): above the home's bottom bar.

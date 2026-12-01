@@ -44,6 +44,23 @@ List<String?> gateRelayEndpoints(DeviceProfile profile) {
       : const [];
 }
 
+/// How a screen opens a relay's gate setup: [openGateSetup], or a fake in
+/// tests (the pairing sheet, the gate page).
+typedef GateSetupOpener =
+    Future<GateSetupResult?> Function({
+      required ProviderContainer container,
+      required NavigatorState navigator,
+      required ScaffoldMessengerState messenger,
+      required String notSent,
+      required String connectionId,
+      required String ieee,
+      String? endpoint,
+      String? expectName,
+      Gate? existing,
+      GateSetupStart start,
+      bool openUnconfirmed,
+    });
+
 /// Opens the setup for gang [endpoint] of the relay [ieee] and keeps its
 /// result. A loading screen shows at once while the hub is reached; when
 /// it can't be, the screen closes and the snackbar says so. Reads and
