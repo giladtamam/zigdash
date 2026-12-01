@@ -361,6 +361,27 @@ void main() {
       await _close(tester, s);
     });
 
+    testWidgets('a rename is followed: one row, by its new name', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+      // Renamed in Zigbee2MQTT: the list has it under its new name.
+      s.list([_listed('Hall light', _relay)]);
+      await _settle(tester);
+      expect(find.text('Ready: Hall light'), findsOneWidget);
+      // Its events now carry the new name, and the IEEE in any case.
+      await _send(
+        tester,
+        s.hub,
+        _joined(_relay.toUpperCase(), name: 'Hall light'),
+      );
+      expect(find.byType(ListTile), findsOneWidget);
+      expect(find.text('Ready: Hall light'), findsOneWidget);
+      await _close(tester, s);
+    });
+
     testWidgets('a device that leaves goes; joining again starts over', (
       tester,
     ) async {
