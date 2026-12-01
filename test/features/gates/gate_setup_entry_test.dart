@@ -13,6 +13,7 @@ import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_setup_entry.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
 
 Map<String, Object?> _switch(String type, {String? ep}) => {
   'type': type,
@@ -170,8 +171,9 @@ void main() {
     expect(kept, {ieee.toLowerCase(): 3});
     expect(gatesOpenUnconfirmed(prefs, 'c2'), isEmpty);
     expect(gateOpenUnconfirmed(kept, copy()), isTrue);
-    // Re-marked from any phone, set back to step-by-step, or removed: over.
-    expect(gateOpenUnconfirmed(kept, copy(rev: 4)), isFalse);
+    // Re-marked from another phone, still OPEN: still held here.
+    expect(gateOpenUnconfirmed(kept, copy(rev: 4)), isTrue);
+    // Set back to step-by-step: nothing to hold.
     expect(gateOpenUnconfirmed(kept, copy(input: 'step')), isFalse);
 
     // Leaving again without saving changes nothing.
@@ -191,6 +193,92 @@ void main() {
       isTrue,
     );
     expect(gatesOpenUnconfirmed(prefs, 'c1'), isEmpty);
+  });
+
+  group('a hold ends only here, or when the gate stops being OPEN', () {
+    const ieee = '0x00124b0012345678';
+    GateEntry copy(int rev, {String input = 'open'}) => GateEntry.parse(
+      ieee,
+      jsonEncode({'v': 1, 'rev': rev, 'name': 'Gate', 'input': input}),
+    )!;
+    HomeGates home(String payload) =>
+        HomeGates()..apply(GateTopics.gate(ieee), payload);
+
+    test("another phone saves a sensor (OPEN, no check): this phone's hold "
+        'stays', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      // Phone A: its check said step-by-step, the re-mark failed at rev 3.
+      await rememberGateSetupResult(
+        prefs,
+        'c1',
+        ieee,
+        GateSetupResult.leftOpenUnconfirmed,
+        3,
+      );
+      // Phone B's Door sensor row re-marks OPEN with a sensor: rev 4.
+      final afterB = HomeGates()
+        ..apply(
+          GateTopics.gate(ieee),
+          jsonEncode({
+            'v': 1,
+            'rev': 4,
+            'name': 'Gate',
+            'input': 'open',
+            'sensor': {
+              'ieee': '0xd',
+              'property': 'contact',
+              'closedValue': true,
+            },
+          }),
+        );
+      expect(await releaseGateHolds(prefs, 'c1', afterB), isFalse);
+      final kept = gatesOpenUnconfirmed(prefs, 'c1');
+      expect(gateOpenUnconfirmed(kept, afterB[ieee]!), isTrue);
+      // Phone A's tile still holds: no one tap on an OPEN input.
+      final view = gateTileView(
+        afterB[ieee]!,
+        engine: GateEngine.ready,
+        sensorValue: true,
+        sensorFresh: true,
+        openUnconfirmed: gateOpenUnconfirmed(kept, afterB[ieee]!),
+      );
+      expect(view.action, GateAction.hold);
+    });
+
+    test('a copy that is step-by-step or removed ends it for good', () async {
+      for (final payload in [
+        jsonEncode({'v': 1, 'rev': 5, 'name': 'Gate', 'input': 'step'}),
+        jsonEncode({'v': 1, 'rev': 5, 'removed': true}),
+      ]) {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        await setGateOpenUnconfirmed(prefs, 'c1', ieee, 3);
+        expect(await releaseGateHolds(prefs, 'c1', home(payload)), isTrue);
+        expect(gatesOpenUnconfirmed(prefs, 'c1'), isEmpty);
+        // OPEN again later (another phone's checked setup): not held.
+        expect(
+          gateOpenUnconfirmed(gatesOpenUnconfirmed(prefs, 'c1'), copy(6)),
+          isFalse,
+        );
+      }
+    });
+
+    test('a gate not in the list, or in a newer format, keeps it', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await setGateOpenUnconfirmed(prefs, 'c1', ieee, 3);
+      expect(await releaseGateHolds(prefs, 'c1', HomeGates()), isFalse);
+      expect(
+        await releaseGateHolds(
+          prefs,
+          'c1',
+          home(jsonEncode({'v': 2, 'rev': 5, 'name': 'Gate'})),
+        ),
+        isFalse,
+      );
+      expect(gatesOpenUnconfirmed(prefs, 'c1'), {ieee: 3});
+    });
   });
 
   test('left before any copy was heard: held until saved', () async {

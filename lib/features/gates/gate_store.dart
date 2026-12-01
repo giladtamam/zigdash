@@ -94,9 +94,11 @@ bool? _gateEngine(SharedPreferences prefs, String connectionId) {
 /// Gates whose setup was left while the hub still stores an OPEN input the
 /// latest check didn't confirm (GateSetupResult.leftOpenUnconfirmed), each
 /// with the `rev` of the gate copy it was left at: every press on this
-/// phone is a hold while the hub's copy is still that one (a changed copy,
-/// a re-mark from any phone or a removal, ends it), or until setup is saved
-/// on this phone.
+/// phone is a hold while the hub's copy is still OPEN, whatever its rev,
+/// until setup is saved on this phone or a copy that is no longer OPEN (or
+/// removed) is seen ([releaseGateHolds]). Another phone's re-mark doesn't
+/// end it: a sensor saved from a gate's page marks OPEN again with no
+/// check, so it says nothing about what this phone's check found.
 String gatesOpenUnconfirmedKey(String connectionId) =>
     'gates.openUnconfirmed.$connectionId';
 
@@ -132,16 +134,37 @@ Future<void> setGateOpenUnconfirmed(
   await prefs.setString(gatesOpenUnconfirmedKey(connectionId), jsonEncode(map));
 }
 
-/// Kept for a setup left before any copy of the gate was heard: the hold
-/// lasts until setup is saved on this phone.
+/// Kept for a setup left before any copy of the gate was heard.
 const int gateRevUnknown = -1;
 
-/// Whether [entry] is still the copy its setup was left at with OPEN
-/// unconfirmed.
-bool gateOpenUnconfirmed(Map<String, int> kept, GateEntry entry) {
-  final rev = kept[normalizeIeee(entry.ieee)];
-  return entry.gate?.input == GateInput.open &&
-      (rev == entry.rev || rev == gateRevUnknown);
+/// Whether this phone holds every press of [entry]: it keeps the gate
+/// ([gatesOpenUnconfirmed]) and the hub's copy is OPEN.
+bool gateOpenUnconfirmed(Map<String, int> kept, GateEntry entry) =>
+    entry.gate?.input == GateInput.open &&
+    kept.containsKey(normalizeIeee(entry.ieee));
+
+/// Ends this phone's holds on gates whose copy in [gates] is removed or no
+/// longer OPEN (a gate not in [gates], or one in a newer format, keeps its
+/// hold). True when any was ended.
+Future<bool> releaseGateHolds(
+  SharedPreferences prefs,
+  String connectionId,
+  HomeGates gates,
+) async {
+  var released = false;
+  for (final ieee in gatesOpenUnconfirmed(prefs, connectionId).keys) {
+    final e = gates[ieee];
+    if (e == null) continue;
+    final over = switch (e.status) {
+      GateStatus.removed => true,
+      GateStatus.active => e.gate?.input != GateInput.open,
+      GateStatus.unknownVersion => false,
+    };
+    if (!over) continue;
+    await setGateOpenUnconfirmed(prefs, connectionId, ieee, null);
+    released = true;
+  }
+  return released;
 }
 
 /// Gates the user chose to "Forget on this phone" (a JSON list of ieees):
