@@ -99,6 +99,12 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   var _opened = false;
   PairingProgress? _reported;
   int _secondsLeft = 254;
+
+  /// One card per device whose join or interview is heard while this
+  /// screen is open, never one from before it ([bridgeEventsProvider]
+  /// skips the event the broker connection replays). A relay that joined
+  /// earlier and was never set up is not offered here: its device page
+  /// has "This relay opens a gate", or it joins again after a reset.
   final List<_Paired> _entries = [];
   var _gateMode = false;
   var _busy = false;

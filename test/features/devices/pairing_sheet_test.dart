@@ -150,6 +150,7 @@ Future<_Sheet> _open(
   String Function(String to) renameAnswer = _renamed,
   Completer<FakeHub>? slowBroker,
   PairReadyAction? readyAction,
+  void Function(FakeHub hub)? before,
 }) async {
   final hub = FakeHub()..endpoint = endpoint;
   hub.onPublish = (topic, body) {
@@ -224,6 +225,7 @@ Future<_Sheet> _open(
     createdAt: now,
     updatedAt: now,
   );
+  before?.call(hub);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -339,6 +341,32 @@ void main() {
       expect(find.text('Joining…'), findsOneWidget);
       await _send(tester, s.hub, _interview(_relay));
       expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+      await _close(tester, s);
+    });
+
+    testWidgets('an event from before the screen opened is no join', (
+      tester,
+    ) async {
+      final s = await _open(
+        tester,
+        before: (hub) {
+          // A dashboard's `zigbee2mqtt/#` watcher kept the session's last
+          // event: the manager replays it to the screen's subscription.
+          hub.subscribe(_event).listen((_) {});
+          hub.send(
+            _event,
+            _interview(_relay),
+            at: DateTime.now().subtract(const Duration(minutes: 3)),
+          );
+        },
+      );
+      await _gateChip(tester);
+      expect(find.byType(PairCard), findsNothing);
+      expect(find.text('Set up'), findsNothing);
+      // What joins while it is open still comes.
+      await _send(tester, s.hub, _interview(_relay2));
+      expect(_gateCard, findsOneWidget);
+      expect(find.text('Set up'), findsOneWidget);
       await _close(tester, s);
     });
 
