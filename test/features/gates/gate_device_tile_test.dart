@@ -19,6 +19,8 @@ import 'package:zigdash/features/devices/devices_providers.dart'
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_press_client.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
@@ -146,8 +148,10 @@ Widget _wrap({
   List<Object?> exposes = _relay,
   FakeHub? hub,
   DateTime Function()? now,
+  List<Override> extra = const [],
 }) => ProviderScope(
   overrides: [
+    ...extra,
     if (kiosk) kioskProvider.overrideWith(_Kiosk.new),
     if (now != null) gateNowProvider.overrideWithValue(now),
     if (hub != null) ...[
@@ -267,6 +271,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GateTile), findsNothing);
     expect(find.byType(QuickActionChip), findsOneWidget);
+  });
+
+  group('a plain relay watches nothing of the gate press', () {
+    late List<String> built;
+    List<Override> recording() => [
+      gateEngineHeardProvider.overrideWith((ref, _) {
+        built.add('heard');
+        return const Stream.empty();
+      }),
+      gateEngineProvider.overrideWith((ref, _) {
+        built.add('engine');
+        return GateEngine.checking;
+      }),
+      gatePressClientProvider.overrideWith((ref, _) {
+        built.add('press');
+        return Completer<GatePressClient>().future;
+      }),
+      gatePressChangesProvider.overrideWith((ref, _) {
+        built.add('changes');
+        return const Stream.empty();
+      }),
+      gateAtHomeOnlyProvider.overrideWith((ref, _) {
+        built.add('atHome');
+        return false;
+      }),
+    ];
+    setUp(() => built = []);
+
+    for (final (what, gates) in [
+      ('no gates', HomeGates.new),
+      ('unmarked', () => _gates(removed: true)),
+    ]) {
+      testWidgets(what, (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            gates: Stream.value(HomeGatesView(gates(), const {})),
+            prefs: prefs,
+            extra: recording(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(QuickActionChip), findsOneWidget);
+        expect(built, isEmpty);
+      });
+    }
+
+    testWidgets('while the same overrides follow a gate', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          gates: Stream.value(HomeGatesView(_gates(), const {})),
+          prefs: prefs,
+          extra: recording(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(GateTile), findsOneWidget);
+      expect(built, containsAll(['heard', 'engine', 'press', 'changes']));
+    });
   });
 
   testWidgets('Engine off: the tile offers to turn it on', (tester) async {
