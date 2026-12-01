@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/features/devices/screens/pairing_sheet.dart';
+import 'package:zigdash/features/devices/widgets/pairing_look.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -207,11 +208,11 @@ void main() {
         'type': 'device_announce',
         'data': {'friendly_name': 'Lamp', 'ieee_address': '0x0a'},
       });
-      expect(find.byType(ListTile), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(PairCard), findsNothing);
+      expect(find.textContaining('Searching for new devices'), findsOneWidget);
 
       await _send(tester, s.hub, _joined(_relay));
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       await _send(tester, s.hub, _interview(_relay));
       expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
       await _close(tester, s);
@@ -236,7 +237,7 @@ void main() {
       await _send(tester, s.hub, _joined(_relay, name: 'Hall light'));
       expect(find.text('Ready: Hall light'), findsOneWidget);
       await _send(tester, s.hub, _joined(_relay2));
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       await _close(tester, s);
     });
 
@@ -246,7 +247,7 @@ void main() {
       // It left: Zigbee2MQTT dropped it from the list; the join comes first.
       final s = await _open(tester);
       await _send(tester, s.hub, _joined(_relay));
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       s.list([_listed('Hall light', _relay)]);
       await _settle(tester);
       expect(find.text('Ready: Hall light'), findsOneWidget);
@@ -263,9 +264,9 @@ void main() {
         'type': 'device_leave',
         'data': {'friendly_name': _relay, 'ieee_address': _relay},
       });
-      expect(find.byType(ListTile), findsNothing);
+      expect(find.byType(PairCard), findsNothing);
       await _send(tester, s.hub, _joined(_relay));
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       // Being interviewed: the list's entry doesn't make it ready.
       await _send(tester, s.hub, {
         'type': 'device_interview',
@@ -277,7 +278,7 @@ void main() {
       });
       s.list([_listed(_relay, _relay)]);
       await _settle(tester);
-      expect(find.textContaining('interviewing'), findsOneWidget);
+      expect(find.text('Joining…'), findsOneWidget);
       await _close(tester, s);
     });
 
@@ -297,7 +298,7 @@ void main() {
         s.hub,
         _joined(_relay.toUpperCase(), name: 'Hall light'),
       );
-      expect(find.byType(ListTile), findsOneWidget);
+      expect(find.byType(PairCard), findsOneWidget);
       expect(find.text('Ready: Hall light'), findsOneWidget);
       await _close(tester, s);
     });
@@ -311,7 +312,7 @@ void main() {
       await _settle(tester);
       expect(find.text('Nothing joined'), findsOneWidget);
       expect(find.textContaining('Searching for new devices'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Stop'), findsNothing);
       await tester.tap(find.text('Try again'));
       await _settle(tester);
       expect(s.permits(true), 2, reason: 'pairing opens again');
@@ -350,6 +351,28 @@ void main() {
       expect(find.text('Pairing failed'), findsNothing);
       await _close(tester, s);
     });
+
+    testWidgets('failed, then the time ran out: one Try again, on the card', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _send(tester, s.hub, _joined(_relay));
+      await _send(tester, s.hub, _interview(_relay, status: 'failed'));
+      await tester.pump(const Duration(seconds: 254));
+      await _settle(tester);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PairCard),
+          matching: find.text('Try again'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Try again'));
+      await _settle(tester);
+      expect(s.permits(true), 2, reason: 'pairing opens again');
+      await _close(tester, s);
+    });
   });
 
   group('closing pairing', () {
@@ -384,7 +407,7 @@ void main() {
       await tester.tap(find.text('Stop'));
       await _settle(tester);
       expect(find.byType(PairingSheet), findsNothing);
-      expect(s.permits(false), greaterThanOrEqualTo(1));
+      expect(s.permits(false), 1);
       await _close(tester, s);
     });
   });
