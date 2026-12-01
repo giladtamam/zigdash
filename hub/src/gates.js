@@ -1425,6 +1425,15 @@ Object.assign(ZigDashEngine.prototype, {
     const file = this.gatesLogPath();
     let j = null;
     let found = false;
+    // Temp files of batched writes that never renamed (a power cut, or one
+    // stop gave up on): nobody reads them.
+    try {
+      const path = require('path');
+      const dir = path.dirname(file);
+      for (const f of fs.readdirSync(dir)) {
+        if (f.startsWith(`${GATE_LOG_FILE}.tmp-w-`)) fs.unlinkSync(path.join(dir, f));
+      }
+    } catch (_) {}
     try {
       if (fs.existsSync(file)) {
         found = true;

@@ -2389,6 +2389,15 @@ test('history: a rename issued before stop lands first; stop\'s write goes over 
   assert.deepEqual(logFile(z).e.map((e) => e.k), ['o', 'c'], 'the last write is stop\'s');
 });
 
+test('history: temp files left by batched writes are removed at start', async (t) => {
+  mocked(t);
+  const z = fakeZ2m(t, { file: EMPTY, log: { v: 1, i: 0, e: [] } });
+  for (const f of [`${G.GATE_LOG_FILE}.tmp-w-3`, `${G.GATE_LOG_FILE}.tmp-w-12`]) fs.writeFileSync(path.join(z.dir, f), '{}');
+  fs.writeFileSync(path.join(z.dir, 'other.tmp-w-1'), 'not ours');
+  await z.engine.start();
+  assert.deepEqual(fs.readdirSync(z.dir).filter((f) => f.includes('.tmp')).sort(), ['other.tmp-w-1']);
+});
+
 test('state: gates 2 (history and notices)', async (t) => {
   const z = await withSensorGate(t);
   assert.equal(state(z).gates, 2);
