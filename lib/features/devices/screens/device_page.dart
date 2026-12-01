@@ -25,7 +25,9 @@ import '../../panels/widgets/device_tile_panel.dart'
     show deviceClassIcon, formatReading, ltr;
 import '../../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import '../device_health.dart';
+import '../../gates/gate_controls.dart' show gateListWord;
 import '../../gates/gate_setup_entry.dart';
+import '../../gates/gate_tile.dart' show gateChipText;
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
 import '../../../alerts/alert_editor_screen.dart' show alertKindFor;
@@ -332,7 +334,20 @@ class _DeviceBody extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      deviceHealthLine(context, health, state),
+                      // A gate's sensor word, never its relay's Off.
+                      deviceHealthLine(
+                        context,
+                        health,
+                        state,
+                        gate: switch (gateListWord(
+                          ref,
+                          connectionId,
+                          device.ieeeAddress,
+                        )) {
+                          final word? => gateChipText(word, l10n),
+                          null => null,
+                        },
+                      ),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: health.needsAttention ? scheme.error : null,
                       ),

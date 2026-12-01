@@ -83,6 +83,7 @@ Widget _app({
                 payload: '{"contact":true,"device_temperature":22.1,"battery":8,"linkquality":112}',
                 at: DateTime(2026, 9, 27)
               ),
+              'Gate relay': (payload: '{"state":"OFF"}', at: DateTime(2026, 9, 27)),
             },
           ))),
       availabilityConfigProvider
@@ -160,6 +161,26 @@ void main() {
       expect(find.text('This relay opens a gate'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
+  });
+
+  testWidgets("a gate's page line is its sensor's word, never Off",
+      (tester) async {
+    Future<void> open({HomeGates? gates}) async {
+      await tester.pumpWidget(_app(devices: [_relay], ieee: '0x04', gates: gates));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await open();
+    expect(find.text('Off'), findsOneWidget, reason: 'a plain relay');
+    await tester.pumpWidget(const SizedBox());
+    await open(
+        gates: HomeGates({
+      '0x04': GateEntry.parse('0x04', '{"v":1,"rev":1,"name":"Gate","input":"step"}')!,
+    }));
+    expect(find.text('No sensor'), findsOneWidget);
+    expect(find.text('Off'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a device no longer in Zigbee2MQTT says so', (tester) async {
