@@ -164,6 +164,15 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     }
     // Closed before the broker was there: pairing never opens.
     if (!mounted) return;
+    // Not connected yet (opened by a link at the app's start, or just back
+    // in the app): a publish now would be lost while the screen counts
+    // down. It says Connecting… until permit_join can go.
+    while (!await mgr.readyForTap()) {
+      if (!mounted) return;
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
+    }
+    if (!mounted) return;
     final start = permitJoinRequest(widget.base, enable: true);
     mgr.publish(start.topic, start.payload, '');
     _stopSent = false;

@@ -370,6 +370,18 @@ void main() {
       await _close(tester, s);
     });
 
+    testWidgets('opened before the connection is up: Connecting…, then '
+        'pairing opens once it is', (tester) async {
+      final s = await _open(tester, before: (hub) => hub.drop());
+      expect(s.permits(true), 0);
+      expect(find.text('Connecting…'), findsOneWidget);
+      s.hub.reconnect();
+      await _settle(tester);
+      expect(s.permits(true), 1);
+      expect(find.text('Connecting…'), findsNothing);
+      await _close(tester, s);
+    });
+
     testWidgets('a known relay joining again is ready with no interview', (
       tester,
     ) async {
