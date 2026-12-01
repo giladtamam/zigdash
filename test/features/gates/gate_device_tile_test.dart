@@ -331,7 +331,9 @@ void main() {
     });
   });
 
-  testWidgets('Engine off: the tile offers to turn it on', (tester) async {
+  testWidgets("Engine off: Can't reach the gate, nothing to press", (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _wrap(
         gates: Stream.value(HomeGatesView(_gates(), const {})),
@@ -340,8 +342,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Engine off'), findsOneWidget);
-    expect(find.text('Turn on the Engine'), findsOneWidget);
+    expect(find.text("Can't reach the gate"), findsOneWidget);
+    expect(find.textContaining('Engine'), findsNothing);
+    expect(find.byType(ButtonStyleButton), findsNothing);
   });
 
   testWidgets('settings missing on the hub', (tester) async {
@@ -352,7 +355,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Settings missing'), findsOneWidget);
+    expect(find.text("Can't reach the gate"), findsOneWidget);
+    expect(find.byType(ButtonStyleButton), findsNothing);
   });
 
   testWidgets("in a kiosk the header opens the gate's sheet, with no "
@@ -616,24 +620,24 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1100));
       await hold.up();
       await settle(tester);
-      expect(find.text('Engine stopped'), findsOneWidget);
+      expect(find.text("Can't reach the gate"), findsOneWidget);
       // Not the 10 s rule: still there with the same report 30 s later.
       await later(tester, const Duration(seconds: 30));
       hub.send(EngineTopics.state, state, at: now);
       await settle(tester);
-      expect(find.text('Engine stopped'), findsOneWidget);
+      expect(find.text("Can't reach the gate"), findsOneWidget);
       hub.send(
         EngineTopics.state,
         jsonEncode({'engine': '3.9.1', 'gates': 1}),
         at: now,
       );
       await settle(tester);
-      expect(find.text('Engine stopped'), findsNothing);
+      expect(find.text("Can't reach the gate"), findsNothing);
       expect(find.text('Hold to press'), findsOneWidget);
       await _done(tester);
     });
 
-    testWidgets("away with the hub off the relay: Can't reach home", (
+    testWidgets("away with the hub off the relay: Can't reach the gate", (
       tester,
     ) async {
       hub
@@ -641,7 +645,7 @@ void main() {
         ..relay = FakeRelayLink(hubOnline: false);
       hub.retained[EngineTopics.state] = state;
       await show(tester);
-      expect(find.text("Can't reach home"), findsOneWidget);
+      expect(find.text("Can't reach the gate"), findsOneWidget);
       expect(find.text('Open gate'), findsNothing);
       await _done(tester);
     });

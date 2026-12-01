@@ -6250,37 +6250,22 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateChipNoSensor => 'Bez senzoru';
 
   @override
-  String get gateChipSensorSilent => 'Senzor mlčí';
+  String get gateChipUnknown => 'Neznámo';
 
   @override
   String get gateChipNotPressed => 'Nestisknuto';
 
   @override
-  String get gateChipCantReach => 'Domov nedostupný';
+  String get gateChipCantReach => 'Brána nedostupná';
 
   @override
   String get gateChipNotResponding => 'Neodpovídá';
 
   @override
-  String get gateChipTooLate => 'Příliš pozdě';
-
-  @override
-  String get gateChipPressedElsewhere => 'Stisknuto na jiném telefonu';
-
-  @override
-  String get gateChipEngineOff => 'Engine vypnutý';
-
-  @override
-  String get gateChipEngineStopped => 'Engine zastaven';
-
-  @override
-  String get gateChipUpdateEngine => 'Aktualizujte Engine';
+  String get gateSetupBlockEngineOutdated => 'Aktualizujte Engine';
 
   @override
   String get gateChipUpdateApp => 'Aktualizujte ZigDash';
-
-  @override
-  String get gateChipMissingOnHub => 'Chybí nastavení';
 
   @override
   String get gateChipChecking => 'Ověřuji…';
@@ -6298,19 +6283,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateActionTryAgain => 'Zkusit znovu';
 
   @override
-  String get gateActionTurnOnEngine => 'Zapnout Engine';
-
-  @override
   String get gateActionPressing => 'Mačkám…';
 
   @override
   String get gateWarnMayClose => 'Může bránu zastavit nebo zavřít';
-
-  @override
-  String get gateWarnOpensStopsCloses => 'Otevře, zastaví nebo zavře';
-
-  @override
-  String get gateWarnMaybeOpen => 'Brána možná otevřená: může ji zavřít';
 
   @override
   String gateHoldSemantics(String warning) {

@@ -6253,37 +6253,22 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateChipNoSensor => 'Ingen sensor';
 
   @override
-  String get gateChipSensorSilent => 'Sensorn tyst';
+  String get gateChipUnknown => 'Okänt';
 
   @override
   String get gateChipNotPressed => 'Inte tryckt';
 
   @override
-  String get gateChipCantReach => 'Hemmet nås inte';
+  String get gateChipCantReach => 'Grinden nås inte';
 
   @override
   String get gateChipNotResponding => 'Svarar inte';
 
   @override
-  String get gateChipTooLate => 'För sent';
-
-  @override
-  String get gateChipPressedElsewhere => 'Tryckt på en annan telefon';
-
-  @override
-  String get gateChipEngineOff => 'Engine av';
-
-  @override
-  String get gateChipEngineStopped => 'Engine stoppad';
-
-  @override
-  String get gateChipUpdateEngine => 'Uppdatera Engine';
+  String get gateSetupBlockEngineOutdated => 'Uppdatera Engine';
 
   @override
   String get gateChipUpdateApp => 'Uppdatera ZigDash';
-
-  @override
-  String get gateChipMissingOnHub => 'Inställningar saknas';
 
   @override
   String get gateChipChecking => 'Kontrollerar…';
@@ -6301,19 +6286,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateActionTryAgain => 'Försök igen';
 
   @override
-  String get gateActionTurnOnEngine => 'Slå på Engine';
-
-  @override
   String get gateActionPressing => 'Trycker…';
 
   @override
   String get gateWarnMayClose => 'Kan stoppa eller stänga grinden';
-
-  @override
-  String get gateWarnOpensStopsCloses => 'Öppnar, stoppar eller stänger';
-
-  @override
-  String get gateWarnMaybeOpen => 'Grinden kan vara öppen: kan stänga den';
 
   @override
   String gateHoldSemantics(String warning) {

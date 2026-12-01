@@ -1,6 +1,9 @@
 /// What a gate tile shows (docs/design/gate-press.md §3.4): a one-word chip,
 /// one action, and at most one warning line. Decided here from the gate, its
 /// sensor, the Engine and the last press, so the tile itself only draws.
+/// The words are for the family: whatever the hub, its Engine or the
+/// connection keeps from pressing reads "Can't reach the gate", and why
+/// ([GateCause]) waits behind the gate page's gear.
 library;
 
 import 'gate.dart';
@@ -14,19 +17,25 @@ enum GateChip {
   /// Just pressed after a hold: it may be opening, stopping or closing.
   pressed,
   noSensor,
-  sensorSilent,
-  notPressed,
-  cantReach,
-  notResponding,
-  tooLate,
-  pressedElsewhere,
-  engineOff,
-  engineStopped,
-  updateEngine,
-  updateApp,
-  missingOnHub,
 
-  /// Waiting to hear the Engine live before anything is pressed (§4).
+  /// The sensor is silent, or has no value yet.
+  unknown,
+
+  /// Nothing went out to the relay: refused (it may be open), too late,
+  /// or pressed on another phone just now.
+  notPressed,
+
+  /// The ON went out but the relay never confirmed: the gate may have
+  /// moved.
+  notResponding,
+
+  /// The hub, its Engine or the connection keeps it from pressing (the
+  /// cause, if any, is [GateTileView.cause]).
+  cantReachGate,
+  updateApp,
+
+  /// Waiting to hear the Engine live before anything is pressed (§4): a
+  /// neutral word, never an alarm on every app start.
   checking,
 
   /// Out of reach, and this phone can't reach the home from away (no
@@ -51,15 +60,26 @@ enum GateAction {
   /// The press didn't arrive or wasn't answered: tap again (a checked press).
   tryAgain,
 
-  /// The Engine is turned off on the hub.
-  turnOnEngine,
-
   /// Nothing can be pressed from here.
   none,
 }
 
-/// The line under a hold button.
-enum GateWarning { mayClose, opensStopsCloses, maybeOpen }
+/// The line under a hold button: one warning everywhere.
+enum GateWarning { mayClose }
+
+/// Why a gate reads "Can't reach the gate", for the gate page's gear: only
+/// the causes someone can act on (turn on, update, set up again). A lost
+/// connection or a silent Engine has none: the chip says it all.
+enum GateCause {
+  /// The Engine is off, not installed, or stopped itself: Turn on.
+  hubOff,
+
+  /// The Engine runs without gates: Update.
+  hubOutdated,
+
+  /// The hub doesn't have this gate as the phone has it: Gate setup.
+  settingsMissing,
+}
 
 /// The Engine as the gate press needs it (gate-press.md §4, capability).
 enum GateEngine {
@@ -110,25 +130,33 @@ enum GatePressResult {
 }
 
 class GateTileView {
-  const GateTileView(this.chip, this.action, [this.warning]);
+  const GateTileView(this.chip, this.action, [this.warning, this.cause]);
 
   final GateChip chip;
   final GateAction action;
   final GateWarning? warning;
+
+  /// Why it can't press, when someone can act on it (the gate page's gear).
+  final GateCause? cause;
 
   @override
   bool operator ==(Object other) =>
       other is GateTileView &&
       other.chip == chip &&
       other.action == action &&
-      other.warning == warning;
+      other.warning == warning &&
+      other.cause == cause;
 
   @override
-  int get hashCode => Object.hash(chip, action, warning);
+  int get hashCode => Object.hash(chip, action, warning, cause);
 
   @override
-  String toString() => 'GateTileView($chip, $action, $warning)';
+  String toString() => 'GateTileView($chip, $action, $warning, $cause)';
 }
+
+/// "Can't reach the gate", nothing to press, and why.
+GateTileView _cantReach([GateCause? cause]) =>
+    GateTileView(GateChip.cantReachGate, GateAction.none, null, cause);
 
 /// The tile for [entry]. [sensorValue] is the sensor's last reported value
 /// for its property (null: none yet), [sensorFresh] false when the phone
@@ -153,25 +181,21 @@ GateTileView gateTileView(
   if (entry.status != GateStatus.active || gate == null) {
     return const GateTileView(GateChip.updateApp, GateAction.none);
   }
-  if (missingOnHub) {
-    return const GateTileView(GateChip.missingOnHub, GateAction.none);
-  }
+  if (missingOnHub) return _cantReach(GateCause.settingsMissing);
   switch (engine) {
     case GateEngine.off:
-      return const GateTileView(GateChip.engineOff, GateAction.turnOnEngine);
     case GateEngine.stopped:
-      return const GateTileView(GateChip.engineStopped, GateAction.none);
+      return _cantReach(GateCause.hubOff);
     case GateEngine.outdated:
-      return const GateTileView(GateChip.updateEngine, GateAction.none);
+      return _cantReach(GateCause.hubOutdated);
     case GateEngine.checking:
       return const GateTileView(GateChip.checking, GateAction.none);
     case GateEngine.notResponding:
-      return const GateTileView(GateChip.notResponding, GateAction.none);
+      return _cantReach();
     case GateEngine.cantReach:
-      return GateTileView(
-        atHomeOnly ? GateChip.atHomeOnly : GateChip.cantReach,
-        GateAction.none,
-      );
+      return atHomeOnly
+          ? const GateTileView(GateChip.atHomeOnly, GateAction.none)
+          : _cantReach();
     case GateEngine.ready:
       break;
   }
@@ -199,9 +223,9 @@ GateTileView gateTileView(
     case GatePressResult.sending:
       return GateTileView(stateChip(), GateAction.pressing);
     case GatePressResult.engineStopped:
-      return const GateTileView(GateChip.engineStopped, GateAction.none);
+      return _cantReach(GateCause.hubOff);
     case GatePressResult.missingOnHub:
-      return const GateTileView(GateChip.missingOnHub, GateAction.none);
+      return _cantReach(GateCause.settingsMissing);
     case GatePressResult.pressed:
       return const GateTileView(GateChip.opening, GateAction.pressed);
     case GatePressResult.pressedHold:
@@ -209,22 +233,21 @@ GateTileView gateTileView(
     case GatePressResult.maybeOpen:
       return openInput
           ? const GateTileView(GateChip.notPressed, GateAction.tryAgain)
-          : hold(GateChip.notPressed, GateWarning.maybeOpen);
+          : hold(GateChip.notPressed, GateWarning.mayClose);
     case GatePressResult.late:
     case GatePressResult.unreachable:
     case GatePressResult.noAnswer:
     case GatePressResult.pressedElsewhere:
+      // Not pressed only where nothing went out to the relay; after a sent
+      // ON (no answer, or the hub's not_pressed) the gate may have moved.
       final chip = switch (last) {
-        GatePressResult.late => GateChip.tooLate,
-        GatePressResult.unreachable => GateChip.cantReach,
-        GatePressResult.pressedElsewhere => GateChip.pressedElsewhere,
+        GatePressResult.late ||
+        GatePressResult.pressedElsewhere => GateChip.notPressed,
+        GatePressResult.unreachable => GateChip.cantReachGate,
         _ => GateChip.notResponding,
       };
       if (tapSafe) return GateTileView(chip, GateAction.tryAgain);
-      return hold(
-        chip,
-        sensor == null ? GateWarning.opensStopsCloses : GateWarning.mayClose,
-      );
+      return hold(chip, GateWarning.mayClose);
     case GatePressResult.none:
       break;
   }
@@ -233,15 +256,13 @@ GateTileView gateTileView(
     // A press can only open: the chip is the sensor's word, if any.
     return GateTileView(stateChip(), GateAction.tap);
   }
-  if (sensor == null) {
-    return hold(GateChip.noSensor, GateWarning.opensStopsCloses);
-  }
+  if (sensor == null) return hold(GateChip.noSensor, GateWarning.mayClose);
   if (tapSafe) return const GateTileView(GateChip.closed, GateAction.tap);
   return hold(stateChip(), GateWarning.mayClose);
 }
 
-/// What [gate]'s sensor says, the tile's state word: No sensor, Sensor
-/// silent (silent, or no value yet), Closed or Open. Nothing of the Engine,
+/// What [gate]'s sensor says, the tile's state word: No sensor, Unknown
+/// (silent, or no value yet), Closed or Open. Nothing of the Engine,
 /// the connection or a press: the Devices tab shows only this.
 GateChip gateSensorChip(
   Gate gate, {
@@ -250,7 +271,7 @@ GateChip gateSensorChip(
 }) {
   final sensor = gate.sensor;
   if (sensor == null) return GateChip.noSensor;
-  if (!sensorFresh || sensorValue == null) return GateChip.sensorSilent;
+  if (!sensorFresh || sensorValue == null) return GateChip.unknown;
   return sensorValue == sensor.closedValue ? GateChip.closed : GateChip.open;
 }
 
@@ -258,7 +279,7 @@ GateChip gateSensorChip(
 /// away ([reachesFromAway]: a remote login, or the home's own remote
 /// address), isn't connected, and is known to be away ([awayKnown]).
 /// Unknown (a hub off at home looks the same as away) stays "Can't reach
-/// home".
+/// the gate".
 bool gateAtHomeOnly({
   required bool reachesFromAway,
   required bool connected,

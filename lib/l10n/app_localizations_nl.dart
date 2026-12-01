@@ -6270,37 +6270,22 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateChipNoSensor => 'Geen sensor';
 
   @override
-  String get gateChipSensorSilent => 'Sensor stil';
+  String get gateChipUnknown => 'Onbekend';
 
   @override
   String get gateChipNotPressed => 'Niet gedrukt';
 
   @override
-  String get gateChipCantReach => 'Thuis niet bereikbaar';
+  String get gateChipCantReach => 'Poort niet bereikbaar';
 
   @override
   String get gateChipNotResponding => 'Reageert niet';
 
   @override
-  String get gateChipTooLate => 'Te laat';
-
-  @override
-  String get gateChipPressedElsewhere => 'Op een andere telefoon gedrukt';
-
-  @override
-  String get gateChipEngineOff => 'Engine uit';
-
-  @override
-  String get gateChipEngineStopped => 'Engine gestopt';
-
-  @override
-  String get gateChipUpdateEngine => 'Engine bijwerken';
+  String get gateSetupBlockEngineOutdated => 'Engine bijwerken';
 
   @override
   String get gateChipUpdateApp => 'ZigDash bijwerken';
-
-  @override
-  String get gateChipMissingOnHub => 'Instellingen ontbreken';
 
   @override
   String get gateChipChecking => 'Controleren…';
@@ -6318,19 +6303,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateActionTryAgain => 'Opnieuw';
 
   @override
-  String get gateActionTurnOnEngine => 'Engine aanzetten';
-
-  @override
   String get gateActionPressing => 'Bezig met drukken…';
 
   @override
   String get gateWarnMayClose => 'Kan de poort stoppen of sluiten';
-
-  @override
-  String get gateWarnOpensStopsCloses => 'Opent, stopt of sluit';
-
-  @override
-  String get gateWarnMaybeOpen => 'Poort misschien open: kan hem sluiten';
 
   @override
   String gateHoldSemantics(String warning) {

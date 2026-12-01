@@ -6296,37 +6296,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateChipNoSensor => 'Pas de capteur';
 
   @override
-  String get gateChipSensorSilent => 'Capteur muet';
+  String get gateChipUnknown => 'Inconnu';
 
   @override
   String get gateChipNotPressed => 'Non appuyé';
 
   @override
-  String get gateChipCantReach => 'Maison injoignable';
+  String get gateChipCantReach => 'Portail injoignable';
 
   @override
   String get gateChipNotResponding => 'Pas de réponse';
 
   @override
-  String get gateChipTooLate => 'Trop tard';
-
-  @override
-  String get gateChipPressedElsewhere => 'Appuyé sur un autre téléphone';
-
-  @override
-  String get gateChipEngineOff => 'Engine éteint';
-
-  @override
-  String get gateChipEngineStopped => 'Engine arrêté';
-
-  @override
-  String get gateChipUpdateEngine => 'Mettre à jour l\'Engine';
+  String get gateSetupBlockEngineOutdated => 'Mettre à jour l\'Engine';
 
   @override
   String get gateChipUpdateApp => 'Mettre à jour ZigDash';
-
-  @override
-  String get gateChipMissingOnHub => 'Réglages manquants';
 
   @override
   String get gateChipChecking => 'Vérification…';
@@ -6344,19 +6329,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateActionTryAgain => 'Réessayer';
 
   @override
-  String get gateActionTurnOnEngine => 'Allumer l\'Engine';
-
-  @override
   String get gateActionPressing => 'Appui en cours…';
 
   @override
   String get gateWarnMayClose => 'Peut arrêter ou fermer le portail';
-
-  @override
-  String get gateWarnOpensStopsCloses => 'Ouvre, arrête ou ferme';
-
-  @override
-  String get gateWarnMaybeOpen => 'Portail peut-être ouvert : peut le fermer';
 
   @override
   String gateHoldSemantics(String warning) {

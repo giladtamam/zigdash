@@ -6294,37 +6294,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateChipNoSensor => 'Kein Sensor';
 
   @override
-  String get gateChipSensorSilent => 'Sensor stumm';
+  String get gateChipUnknown => 'Unbekannt';
 
   @override
   String get gateChipNotPressed => 'Nicht gedrückt';
 
   @override
-  String get gateChipCantReach => 'Zuhause nicht erreichbar';
+  String get gateChipCantReach => 'Tor nicht erreichbar';
 
   @override
   String get gateChipNotResponding => 'Keine Antwort';
 
   @override
-  String get gateChipTooLate => 'Zu spät';
-
-  @override
-  String get gateChipPressedElsewhere => 'Auf anderem Handy gedrückt';
-
-  @override
-  String get gateChipEngineOff => 'Engine aus';
-
-  @override
-  String get gateChipEngineStopped => 'Engine gestoppt';
-
-  @override
-  String get gateChipUpdateEngine => 'Engine aktualisieren';
+  String get gateSetupBlockEngineOutdated => 'Engine aktualisieren';
 
   @override
   String get gateChipUpdateApp => 'ZigDash aktualisieren';
-
-  @override
-  String get gateChipMissingOnHub => 'Einstellungen fehlen';
 
   @override
   String get gateChipChecking => 'Wird geprüft…';
@@ -6342,19 +6327,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateActionTryAgain => 'Erneut versuchen';
 
   @override
-  String get gateActionTurnOnEngine => 'Engine einschalten';
-
-  @override
   String get gateActionPressing => 'Wird gedrückt…';
 
   @override
   String get gateWarnMayClose => 'Kann das Tor stoppen oder schließen';
-
-  @override
-  String get gateWarnOpensStopsCloses => 'Öffnet, stoppt oder schließt';
-
-  @override
-  String get gateWarnMaybeOpen => 'Tor evtl. offen: kann es schließen';
 
   @override
   String gateHoldSemantics(String warning) {

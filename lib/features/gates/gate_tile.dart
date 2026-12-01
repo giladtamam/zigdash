@@ -26,7 +26,6 @@ class GateTile extends StatelessWidget {
     required this.view,
     this.onPress,
     this.onHoldPress,
-    this.onTurnOnEngine,
     this.onOpenDetails,
   });
 
@@ -39,7 +38,6 @@ class GateTile extends StatelessWidget {
 
   /// A press after a 1 s hold: may stop or close the gate.
   final VoidCallback? onHoldPress;
-  final VoidCallback? onTurnOnEngine;
 
   /// The header (name and chip), the only part that opens the details.
   final VoidCallback? onOpenDetails;
@@ -92,7 +90,6 @@ class GateTile extends StatelessWidget {
               view: view,
               onPress: onPress,
               onHoldPress: onHoldPress,
-              onTurnOnEngine: onTurnOnEngine,
             ),
           ],
           if (warning != null) ...[
@@ -106,22 +103,19 @@ class GateTile extends StatelessWidget {
 }
 
 /// A gate's one action as [view] says (gate-press.md §3.4): Open gate, Try
-/// again, the hold button, Pressing… / Pressed, or Turn on the Engine. The
-/// tile and the gate's page both draw it; the callbacks send nothing
-/// themselves.
+/// again, the hold button, or Pressing… / Pressed. The tile and the gate's
+/// page both draw it; the callbacks send nothing themselves.
 class GateActionButton extends StatelessWidget {
   const GateActionButton({
     super.key,
     required this.view,
     this.onPress,
     this.onHoldPress,
-    this.onTurnOnEngine,
   });
 
   final GateTileView view;
   final VoidCallback? onPress;
   final VoidCallback? onHoldPress;
-  final VoidCallback? onTurnOnEngine;
 
   @override
   Widget build(BuildContext context) {
@@ -168,12 +162,6 @@ class GateActionButton extends StatelessWidget {
                 : l10n.gateActionPressing,
           ),
         );
-      case GateAction.turnOnEngine:
-        return OutlinedButton(
-          onPressed: onTurnOnEngine,
-          style: OutlinedButton.styleFrom(minimumSize: size, shape: shape),
-          child: Text(l10n.gateActionTurnOnEngine),
-        );
       case GateAction.none:
         return const SizedBox.shrink();
     }
@@ -201,8 +189,6 @@ class GateWarningLine extends StatelessWidget {
 
 String gateWarningText(GateWarning w, AppLocalizations l10n) => switch (w) {
   GateWarning.mayClose => l10n.gateWarnMayClose,
-  GateWarning.opensStopsCloses => l10n.gateWarnOpensStopsCloses,
-  GateWarning.maybeOpen => l10n.gateWarnMaybeOpen,
 };
 
 String gateChipText(GateChip c, AppLocalizations l10n) => switch (c) {
@@ -211,17 +197,11 @@ String gateChipText(GateChip c, AppLocalizations l10n) => switch (c) {
   GateChip.opening => l10n.gateChipOpening,
   GateChip.pressed => l10n.gateActionPressed,
   GateChip.noSensor => l10n.gateChipNoSensor,
-  GateChip.sensorSilent => l10n.gateChipSensorSilent,
+  GateChip.unknown => l10n.gateChipUnknown,
   GateChip.notPressed => l10n.gateChipNotPressed,
-  GateChip.cantReach => l10n.gateChipCantReach,
   GateChip.notResponding => l10n.gateChipNotResponding,
-  GateChip.tooLate => l10n.gateChipTooLate,
-  GateChip.pressedElsewhere => l10n.gateChipPressedElsewhere,
-  GateChip.engineOff => l10n.gateChipEngineOff,
-  GateChip.engineStopped => l10n.gateChipEngineStopped,
-  GateChip.updateEngine => l10n.gateChipUpdateEngine,
+  GateChip.cantReachGate => l10n.gateChipCantReach,
   GateChip.updateApp => l10n.gateChipUpdateApp,
-  GateChip.missingOnHub => l10n.gateChipMissingOnHub,
   GateChip.checking => l10n.gateChipChecking,
   GateChip.atHomeOnly => l10n.gateChipAtHomeOnly,
 };

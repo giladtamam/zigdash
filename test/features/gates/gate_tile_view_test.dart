@@ -44,6 +44,8 @@ GateTileView _v(
 );
 
 void main() {
+  group('the family wording (refusals unchanged)', _matrix);
+
   group('gateSensorChip: the sensor word alone', () {
     const sensor = GateSensor(
       ieee: '0xdoor',
@@ -61,8 +63,8 @@ void main() {
         false,
         GateChip.noSensor,
       ),
-      ('not fresh', withSensor, true, false, GateChip.sensorSilent),
-      ('no value yet', withSensor, null, true, GateChip.sensorSilent),
+      ('not fresh', withSensor, true, false, GateChip.unknown),
+      ('no value yet', withSensor, null, true, GateChip.unknown),
       ('closed', withSensor, true, true, GateChip.closed),
       ('open', withSensor, false, true, GateChip.open),
     ]) {
@@ -79,7 +81,7 @@ void main() {
     test('an OPEN gate is a hold, never one tap', () {
       final v = _v(_gate(input: 'open', sensor: false), openUnconfirmed: true);
       expect(v.action, GateAction.hold);
-      expect(v.warning, GateWarning.opensStopsCloses);
+      expect(v.warning, GateWarning.mayClose);
     });
 
     test('even with the sensor closed and fresh', () {
@@ -122,7 +124,7 @@ void main() {
     test('closed but stale, or no reading yet: hold', () {
       for (final view in [_v(g, value: true, fresh: false), _v(g)]) {
         expect(view.action, GateAction.hold);
-        expect(view.chip, GateChip.sensorSilent);
+        expect(view.chip, GateChip.unknown);
         expect(view.warning, GateWarning.mayClose);
       }
     });
@@ -158,7 +160,7 @@ void main() {
         const GateTileView(
           GateChip.notPressed,
           GateAction.hold,
-          GateWarning.maybeOpen,
+          GateWarning.mayClose,
         ),
       );
     });
@@ -167,10 +169,12 @@ void main() {
       "can't reach, late, no answer, another phone: try again if closed",
       () {
         for (final (r, chip) in [
-          (GatePressResult.unreachable, GateChip.cantReach),
-          (GatePressResult.late, GateChip.tooLate),
+          (GatePressResult.unreachable, GateChip.cantReachGate),
+          // Nothing went out to the relay: Not pressed.
+          (GatePressResult.late, GateChip.notPressed),
+          (GatePressResult.pressedElsewhere, GateChip.notPressed),
+          // The ON went out (or may have): the gate may have moved.
           (GatePressResult.noAnswer, GateChip.notResponding),
-          (GatePressResult.pressedElsewhere, GateChip.pressedElsewhere),
         ]) {
           expect(
             _v(g, value: true, last: r),
@@ -185,21 +189,29 @@ void main() {
   group('step-by-step gate without a sensor', () {
     final g = _gate(sensor: false);
 
-    test('always hold: opens, stops or closes', () {
+    test('always hold: may stop or close the gate', () {
       expect(
         _v(g),
         const GateTileView(
           GateChip.noSensor,
           GateAction.hold,
-          GateWarning.opensStopsCloses,
+          GateWarning.mayClose,
         ),
       );
       expect(
         _v(g, last: GatePressResult.unreachable),
         const GateTileView(
-          GateChip.cantReach,
+          GateChip.cantReachGate,
           GateAction.hold,
-          GateWarning.opensStopsCloses,
+          GateWarning.mayClose,
+        ),
+      );
+      expect(
+        _v(g, last: GatePressResult.noAnswer),
+        const GateTileView(
+          GateChip.notResponding,
+          GateAction.hold,
+          GateWarning.mayClose,
         ),
       );
     });
@@ -221,7 +233,7 @@ void main() {
           value: false,
           last: GatePressResult.unreachable,
         ),
-        const GateTileView(GateChip.cantReach, GateAction.tryAgain),
+        const GateTileView(GateChip.cantReachGate, GateAction.tryAgain),
       );
     });
   });
@@ -229,18 +241,38 @@ void main() {
   group('presses off: never a plain switch', () {
     final g = _gate();
 
-    test('Engine off, stopped, outdated', () {
+    test("Engine off, stopped, outdated, silent: Can't reach the gate, "
+        'nothing to press, the cause for the gear', () {
       expect(
         _v(g, value: true, engine: GateEngine.off),
-        const GateTileView(GateChip.engineOff, GateAction.turnOnEngine),
+        const GateTileView(
+          GateChip.cantReachGate,
+          GateAction.none,
+          null,
+          GateCause.hubOff,
+        ),
       );
       expect(
         _v(g, value: true, engine: GateEngine.stopped),
-        const GateTileView(GateChip.engineStopped, GateAction.none),
+        const GateTileView(
+          GateChip.cantReachGate,
+          GateAction.none,
+          null,
+          GateCause.hubOff,
+        ),
       );
       expect(
         _v(g, value: true, engine: GateEngine.outdated),
-        const GateTileView(GateChip.updateEngine, GateAction.none),
+        const GateTileView(
+          GateChip.cantReachGate,
+          GateAction.none,
+          null,
+          GateCause.hubOutdated,
+        ),
+      );
+      expect(
+        _v(g, value: true, engine: GateEngine.notResponding),
+        const GateTileView(GateChip.cantReachGate, GateAction.none),
       );
     });
 
@@ -251,7 +283,7 @@ void main() {
       );
       expect(
         _v(g, value: true, engine: GateEngine.cantReach),
-        const GateTileView(GateChip.cantReach, GateAction.none),
+        const GateTileView(GateChip.cantReachGate, GateAction.none),
       );
     });
 
@@ -269,7 +301,7 @@ void main() {
           atHomeOnly: true,
           last: GatePressResult.unreachable,
         ).chip,
-        GateChip.cantReach,
+        GateChip.cantReachGate,
       );
       expect(
         _v(g, value: true, engine: GateEngine.checking, atHomeOnly: true),
@@ -294,7 +326,7 @@ void main() {
           awayKnown: false,
         ),
         isFalse,
-        reason: "not known to be away: Can't reach home",
+        reason: "not known to be away: Can't reach the gate",
       );
       expect(
         gateAtHomeOnly(
@@ -317,7 +349,12 @@ void main() {
     test('settings missing on the hub, or written by a newer Engine', () {
       expect(
         _v(g, value: true, missing: true),
-        const GateTileView(GateChip.missingOnHub, GateAction.none),
+        const GateTileView(
+          GateChip.cantReachGate,
+          GateAction.none,
+          null,
+          GateCause.settingsMissing,
+        ),
       );
       expect(
         _v(_gate(v: 2), value: true),
@@ -341,11 +378,21 @@ void main() {
     test('Engine stopped and Settings missing: nothing to press', () {
       expect(
         _v(_gate(), value: true, last: GatePressResult.engineStopped),
-        const GateTileView(GateChip.engineStopped, GateAction.none),
+        const GateTileView(
+          GateChip.cantReachGate,
+          GateAction.none,
+          null,
+          GateCause.hubOff,
+        ),
       );
       expect(
         _v(_gate(), value: true, last: GatePressResult.missingOnHub),
-        const GateTileView(GateChip.missingOnHub, GateAction.none),
+        const GateTileView(
+          GateChip.cantReachGate,
+          GateAction.none,
+          null,
+          GateCause.settingsMissing,
+        ),
       );
     });
 
@@ -356,5 +403,226 @@ void main() {
       );
       expect(_v(_gate(), value: true, fresh: false).action, GateAction.hold);
     });
+  });
+}
+
+/// The rules as they were before the family wording (3.9, frozen here):
+/// chip, action and warning by their old names. Only the words may change
+/// since; what can be pressed, and how, may not.
+(String, String, String?) _before(
+  GateEntry entry, {
+  required GateEngine engine,
+  required bool missingOnHub,
+  required bool atHomeOnly,
+  required Object? sensorValue,
+  required bool sensorFresh,
+  required GatePressResult last,
+  required bool openUnconfirmed,
+}) {
+  final gate = entry.gate;
+  if (entry.status != GateStatus.active || gate == null) {
+    return ('updateApp', 'none', null);
+  }
+  if (missingOnHub) return ('missingOnHub', 'none', null);
+  switch (engine) {
+    case GateEngine.off:
+      return ('engineOff', 'turnOnEngine', null);
+    case GateEngine.stopped:
+      return ('engineStopped', 'none', null);
+    case GateEngine.outdated:
+      return ('updateEngine', 'none', null);
+    case GateEngine.checking:
+      return ('checking', 'none', null);
+    case GateEngine.notResponding:
+      return ('notResponding', 'none', null);
+    case GateEngine.cantReach:
+      return (atHomeOnly ? 'atHomeOnly' : 'cantReach', 'none', null);
+    case GateEngine.ready:
+      break;
+  }
+  final sensor = gate.sensor;
+  final openInput = gate.input == GateInput.open && !openUnconfirmed;
+  final bool? closed = sensor == null || sensorValue == null
+      ? null
+      : sensorValue == sensor.closedValue;
+  final tapSafe =
+      !openUnconfirmed && (openInput || (closed == true && sensorFresh));
+  String stateChip() => sensor == null
+      ? 'noSensor'
+      : !sensorFresh || sensorValue == null
+      ? 'sensorSilent'
+      : sensorValue == sensor.closedValue
+      ? 'closed'
+      : 'open';
+  switch (last) {
+    case GatePressResult.sending:
+      return (stateChip(), 'pressing', null);
+    case GatePressResult.engineStopped:
+      return ('engineStopped', 'none', null);
+    case GatePressResult.missingOnHub:
+      return ('missingOnHub', 'none', null);
+    case GatePressResult.pressed:
+      return ('opening', 'pressed', null);
+    case GatePressResult.pressedHold:
+      return ('pressed', 'pressed', null);
+    case GatePressResult.maybeOpen:
+      return openInput
+          ? ('notPressed', 'tryAgain', null)
+          : ('notPressed', 'hold', 'maybeOpen');
+    case GatePressResult.late:
+    case GatePressResult.unreachable:
+    case GatePressResult.noAnswer:
+    case GatePressResult.pressedElsewhere:
+      final chip = switch (last) {
+        GatePressResult.late => 'tooLate',
+        GatePressResult.unreachable => 'cantReach',
+        GatePressResult.pressedElsewhere => 'pressedElsewhere',
+        _ => 'notResponding',
+      };
+      if (tapSafe) return (chip, 'tryAgain', null);
+      return (chip, 'hold', sensor == null ? 'opensStopsCloses' : 'mayClose');
+    case GatePressResult.none:
+      break;
+  }
+  if (openInput) return (stateChip(), 'tap', null);
+  if (sensor == null) return ('noSensor', 'hold', 'opensStopsCloses');
+  if (tapSafe) return ('closed', 'tap', null);
+  return (stateChip(), 'hold', 'mayClose');
+}
+
+/// The family word each old chip became. The old notResponding was two
+/// states: the Engine silent (nothing pressed) and a sent ON unconfirmed.
+GateChip _now(String before, {required bool enginePart}) => switch (before) {
+  'engineOff' ||
+  'engineStopped' ||
+  'updateEngine' ||
+  'missingOnHub' ||
+  'cantReach' => GateChip.cantReachGate,
+  'notResponding' when enginePart => GateChip.cantReachGate,
+  'notResponding' => GateChip.notResponding,
+  'tooLate' || 'pressedElsewhere' => GateChip.notPressed,
+  'sensorSilent' => GateChip.unknown,
+  final s => GateChip.values.byName(s),
+};
+
+void _matrix() {
+  test('every state presses exactly as before: only the words changed', () {
+    final entries = [
+      _gate(),
+      _gate(sensor: false),
+      _gate(input: 'open'),
+      _gate(input: 'open', sensor: false),
+      _gate(v: 2),
+    ];
+    var checked = 0;
+    for (final e in entries) {
+      for (final engine in GateEngine.values) {
+        for (final missing in [false, true]) {
+          for (final atHomeOnly in [false, true]) {
+            for (final value in <Object?>[null, true, false]) {
+              for (final fresh in [true, false]) {
+                for (final last in GatePressResult.values) {
+                  for (final unconfirmed in [false, true]) {
+                    final (chip, action, warning) = _before(
+                      e,
+                      engine: engine,
+                      missingOnHub: missing,
+                      atHomeOnly: atHomeOnly,
+                      sensorValue: value,
+                      sensorFresh: fresh,
+                      last: last,
+                      openUnconfirmed: unconfirmed,
+                    );
+                    final v = _v(
+                      e,
+                      engine: engine,
+                      missing: missing,
+                      atHomeOnly: atHomeOnly,
+                      value: value,
+                      fresh: fresh,
+                      last: last,
+                      openUnconfirmed: unconfirmed,
+                    );
+                    final what =
+                        '$engine missing=$missing atHomeOnly=$atHomeOnly '
+                        'value=$value fresh=$fresh $last '
+                        'unconfirmed=$unconfirmed';
+                    // Turn on the Engine never pressed the gate: it moved
+                    // behind the gear, the tile offers nothing.
+                    expect(
+                      v.action.name,
+                      action == 'turnOnEngine' ? 'none' : action,
+                      reason: what,
+                    );
+                    // A hold always says what it may do; nothing else does.
+                    expect(
+                      v.warning,
+                      warning == null ? isNull : GateWarning.mayClose,
+                      reason: what,
+                    );
+                    expect(
+                      v.chip,
+                      _now(
+                        chip,
+                        enginePart:
+                            engine == GateEngine.notResponding &&
+                            e.status == GateStatus.active &&
+                            !missing,
+                      ),
+                      reason: what,
+                    );
+                    // A cause only ever comes with nothing to press.
+                    if (v.cause != null) {
+                      expect(v.action, GateAction.none, reason: what);
+                      expect(v.chip, GateChip.cantReachGate, reason: what);
+                    }
+                    checked++;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(
+      checked,
+      entries.length *
+          GateEngine.values.length *
+          2 *
+          2 *
+          3 *
+          2 *
+          GatePressResult.values.length *
+          2,
+    );
+  });
+
+  test('every state that pressed nothing still presses nothing', () {
+    for (final engine in GateEngine.values.where(
+      (e) => e != GateEngine.ready,
+    )) {
+      for (final missing in [false, true]) {
+        for (final atHomeOnly in [false, true]) {
+          final v = _v(
+            _gate(input: 'open'),
+            engine: engine,
+            missing: missing,
+            atHomeOnly: atHomeOnly,
+            value: true,
+          );
+          expect(v.action, GateAction.none, reason: '$engine $missing');
+          expect(
+            v.chip,
+            isIn(const {
+              GateChip.cantReachGate,
+              GateChip.atHomeOnly,
+              GateChip.checking,
+            }),
+            reason: '$engine $missing $atHomeOnly',
+          );
+        }
+      }
+    }
   });
 }

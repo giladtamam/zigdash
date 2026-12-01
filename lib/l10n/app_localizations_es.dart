@@ -6275,37 +6275,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gateChipNoSensor => 'Sin sensor';
 
   @override
-  String get gateChipSensorSilent => 'Sensor sin señal';
+  String get gateChipUnknown => 'Desconocido';
 
   @override
   String get gateChipNotPressed => 'No pulsado';
 
   @override
-  String get gateChipCantReach => 'No se llega a casa';
+  String get gateChipCantReach => 'No se llega a la puerta';
 
   @override
   String get gateChipNotResponding => 'No responde';
 
   @override
-  String get gateChipTooLate => 'Demasiado tarde';
-
-  @override
-  String get gateChipPressedElsewhere => 'Pulsado en otro móvil';
-
-  @override
-  String get gateChipEngineOff => 'Engine apagado';
-
-  @override
-  String get gateChipEngineStopped => 'Engine detenido';
-
-  @override
-  String get gateChipUpdateEngine => 'Actualiza el Engine';
+  String get gateSetupBlockEngineOutdated => 'Actualiza el Engine';
 
   @override
   String get gateChipUpdateApp => 'Actualiza ZigDash';
-
-  @override
-  String get gateChipMissingOnHub => 'Faltan los ajustes';
 
   @override
   String get gateChipChecking => 'Comprobando…';
@@ -6323,20 +6308,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gateActionTryAgain => 'Reintentar';
 
   @override
-  String get gateActionTurnOnEngine => 'Encender el Engine';
-
-  @override
   String get gateActionPressing => 'Pulsando…';
 
   @override
   String get gateWarnMayClose => 'Puede parar o cerrar la puerta';
-
-  @override
-  String get gateWarnOpensStopsCloses => 'Abre, para o cierra';
-
-  @override
-  String get gateWarnMaybeOpen =>
-      'La puerta puede estar abierta: puede cerrarla';
 
   @override
   String gateHoldSemantics(String warning) {

@@ -73,7 +73,7 @@ class GateHistoryScreen extends ConsumerWidget {
         ),
         GateHistoryView.updateEngine => _Empty(
           Icons.system_update,
-          l10n.gateChipUpdateEngine,
+          l10n.gateSetupBlockEngineOutdated,
         ),
         GateHistoryView.empty => _Empty(Icons.history, l10n.alertsRecentNone),
         GateHistoryView.rows => _Timeline(rows),

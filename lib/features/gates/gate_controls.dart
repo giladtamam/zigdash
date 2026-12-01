@@ -7,8 +7,6 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/router/routes.dart';
-import '../kiosk/kiosk.dart';
 import 'gate.dart';
 import 'gate_live.dart';
 import 'gate_store.dart' show gateOpenUnconfirmed;
@@ -24,25 +22,16 @@ typedef GateControls = ({
   GateSensorState? sensor,
   VoidCallback? onPress,
   VoidCallback? onHoldPress,
-  VoidCallback? onTurnOnEngine,
 });
 
 /// [GateControls] for device [ieee] of Home [connectionId], watched from a
 /// build; null when it isn't a gate (no ieee, not in the Home's gates, or
 /// unmarked). That check comes first: a plain device watches nothing of
-/// the gate press. [navigate] opens the Automations tab for "Turn on the
-/// Engine" (outside a kiosk): a push from a dashboard tile, a go from a
-/// page outside the home's shell.
-GateControls? gateControls(
-  WidgetRef ref,
-  String connectionId,
-  String? ieee, {
-  required void Function(String location) navigate,
-}) {
+/// the gate press.
+GateControls? gateControls(WidgetRef ref, String connectionId, String? ieee) {
   final gates = homeGatesNow(ref, connectionId);
   final entry = gates.gateOf(ieee);
   if (entry == null) return null;
-  final kiosk = ref.watch(kioskProvider).on;
   final openUnconfirmed = gateOpenUnconfirmed(
     ref.watch(gatesOpenUnconfirmedProvider(connectionId)),
     entry,
@@ -66,10 +55,6 @@ GateControls? gateControls(
     sensor: live.sensor,
     onPress: live.press == null ? null : () => live.press!(hold: false),
     onHoldPress: live.press == null ? null : () => live.press!(hold: true),
-    // The Engine's setup lives on the Automations tab, outside a kiosk.
-    onTurnOnEngine: kiosk
-        ? null
-        : () => navigate(Routes.homeAutomations(connectionId)),
   );
 }
 

@@ -417,7 +417,7 @@ void main() {
     for (final (value, silent, word) in [
       (true, false, 'Closed'),
       (false, false, 'Open'),
-      (true, true, 'Sensor silent'),
+      (true, true, 'Unknown'),
     ]) {
       testWidgets('a sensor that says $word', (tester) async {
         await tester.pumpWidget(_app(
@@ -430,10 +430,10 @@ void main() {
       });
     }
 
-    testWidgets('a sensor heard nothing yet: Sensor silent', (tester) async {
+    testWidgets('a sensor heard nothing yet: Unknown', (tester) async {
       await tester.pumpWidget(_app(relay: true, gates: _gates(sensor: true)));
       await tester.pumpAndSettle();
-      expect(inRow(find.text('Sensor silent')), findsOneWidget);
+      expect(inRow(find.text('Unknown')), findsOneWidget);
     });
 
     for (final engine in [
@@ -455,12 +455,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(inRow(find.text('Closed')), findsOneWidget);
         for (final word in [
-          'Engine off',
-          'Engine stopped',
-          'Update the Engine',
+          "Can't reach the gate",
           'Checking…',
           'Not responding',
-          "Can't reach home",
           'At home only',
         ]) {
           expect(inRow(find.text(word)), findsNothing, reason: word);

@@ -6170,37 +6170,22 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateChipNoSensor => 'אין חיישן';
 
   @override
-  String get gateChipSensorSilent => 'החיישן שותק';
+  String get gateChipUnknown => 'לא ידוע';
 
   @override
   String get gateChipNotPressed => 'לא נלחץ';
 
   @override
-  String get gateChipCantReach => 'אין גישה לבית';
+  String get gateChipCantReach => 'אין גישה לשער';
 
   @override
   String get gateChipNotResponding => 'לא מגיב';
 
   @override
-  String get gateChipTooLate => 'מאוחר מדי';
-
-  @override
-  String get gateChipPressedElsewhere => 'נלחץ בטלפון אחר';
-
-  @override
-  String get gateChipEngineOff => 'ZigDash Engine כבוי';
-
-  @override
-  String get gateChipEngineStopped => 'ZigDash Engine נעצר';
-
-  @override
-  String get gateChipUpdateEngine => 'עדכנו את ZigDash Engine';
+  String get gateSetupBlockEngineOutdated => 'עדכנו את ZigDash Engine';
 
   @override
   String get gateChipUpdateApp => 'עדכנו את ZigDash';
-
-  @override
-  String get gateChipMissingOnHub => 'ההגדרות חסרות';
 
   @override
   String get gateChipChecking => 'בודק…';
@@ -6218,19 +6203,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateActionTryAgain => 'נסו שוב';
 
   @override
-  String get gateActionTurnOnEngine => 'הפעלת ZigDash Engine';
-
-  @override
   String get gateActionPressing => 'לוחץ…';
 
   @override
   String get gateWarnMayClose => 'עלול לעצור או לסגור את השער';
-
-  @override
-  String get gateWarnOpensStopsCloses => 'פותח, עוצר או סוגר';
-
-  @override
-  String get gateWarnMaybeOpen => 'השער אולי פתוח: עלול לסגור אותו';
 
   @override
   String gateHoldSemantics(String warning) {

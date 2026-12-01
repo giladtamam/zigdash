@@ -11,7 +11,6 @@ Future<void> _pump(
   GateTileView view, {
   VoidCallback? onPress,
   VoidCallback? onHoldPress,
-  VoidCallback? onTurnOnEngine,
   VoidCallback? onOpenDetails,
   Locale locale = const Locale('en'),
   bool animations = true,
@@ -35,7 +34,6 @@ Future<void> _pump(
             view: view,
             onPress: onPress,
             onHoldPress: onHoldPress,
-            onTurnOnEngine: onTurnOnEngine,
             onOpenDetails: onOpenDetails,
           ),
         ),
@@ -121,25 +119,34 @@ void main() {
     expect(find.text('Opening'), findsOneWidget);
   });
 
-  testWidgets('presses off: only the chip, no button', (tester) async {
-    await _pump(
-      tester,
-      const GateTileView(GateChip.updateEngine, GateAction.none),
-    );
-    expect(find.text('Update the Engine'), findsOneWidget);
-    expect(find.byType(FilledButton), findsNothing);
-    expect(find.byType(GateHoldButton), findsNothing);
+  testWidgets("presses off: Can't reach the gate, no button, whatever the "
+      'cause', (tester) async {
+    for (final cause in [null, ...GateCause.values]) {
+      await _pump(
+        tester,
+        GateTileView(GateChip.cantReachGate, GateAction.none, null, cause),
+      );
+      expect(find.text("Can't reach the gate"), findsOneWidget);
+      expect(find.byType(ButtonStyleButton), findsNothing);
+      expect(find.byType(GateHoldButton), findsNothing);
+      expect(find.textContaining('Engine'), findsNothing);
+    }
   });
 
-  testWidgets('Engine off: Turn on the Engine', (tester) async {
-    var turnedOn = 0;
-    await _pump(
-      tester,
-      const GateTileView(GateChip.engineOff, GateAction.turnOnEngine),
-      onTurnOnEngine: () => turnedOn++,
+  testWidgets('every chip and the warning read without hub words', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    for (final c in GateChip.values) {
+      expect(gateChipText(c, l10n), isNot(contains('Engine')));
+    }
+    expect(
+      gateWarningText(GateWarning.mayClose, l10n),
+      'May stop or close the gate',
     );
-    await tester.tap(find.text('Turn on the Engine'));
-    expect(turnedOn, 1);
+    expect(gateChipText(GateChip.unknown, l10n), 'Unknown');
+    expect(gateChipText(GateChip.notPressed, l10n), 'Not pressed');
+    expect(gateChipText(GateChip.notResponding, l10n), 'Not responding');
   });
 
   testWidgets('Hebrew: the strings exist and lay out right to left', (

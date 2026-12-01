@@ -10842,11 +10842,11 @@ abstract class AppLocalizations {
   /// **'No sensor'**
   String get gateChipNoSensor;
 
-  /// No description provided for @gateChipSensorSilent.
+  /// A gate's state when its door sensor is silent or has no reading yet.
   ///
   /// In en, this message translates to:
-  /// **'Sensor silent'**
-  String get gateChipSensorSilent;
+  /// **'Unknown'**
+  String get gateChipUnknown;
 
   /// No description provided for @gateChipNotPressed.
   ///
@@ -10854,10 +10854,10 @@ abstract class AppLocalizations {
   /// **'Not pressed'**
   String get gateChipNotPressed;
 
-  /// No description provided for @gateChipCantReach.
+  /// A gate's state when the hub, its Engine or the connection keeps it from pressing; nothing to press.
   ///
   /// In en, this message translates to:
-  /// **'Can\'t reach home'**
+  /// **'Can\'t reach the gate'**
   String get gateChipCantReach;
 
   /// No description provided for @gateChipNotResponding.
@@ -10866,47 +10866,17 @@ abstract class AppLocalizations {
   /// **'Not responding'**
   String get gateChipNotResponding;
 
-  /// No description provided for @gateChipTooLate.
-  ///
-  /// In en, this message translates to:
-  /// **'Too late'**
-  String get gateChipTooLate;
-
-  /// No description provided for @gateChipPressedElsewhere.
-  ///
-  /// In en, this message translates to:
-  /// **'Pressed on another phone'**
-  String get gateChipPressedElsewhere;
-
-  /// No description provided for @gateChipEngineOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Engine off'**
-  String get gateChipEngineOff;
-
-  /// No description provided for @gateChipEngineStopped.
-  ///
-  /// In en, this message translates to:
-  /// **'Engine stopped'**
-  String get gateChipEngineStopped;
-
-  /// No description provided for @gateChipUpdateEngine.
+  /// No description provided for @gateSetupBlockEngineOutdated.
   ///
   /// In en, this message translates to:
   /// **'Update the Engine'**
-  String get gateChipUpdateEngine;
+  String get gateSetupBlockEngineOutdated;
 
   /// No description provided for @gateChipUpdateApp.
   ///
   /// In en, this message translates to:
   /// **'Update ZigDash'**
   String get gateChipUpdateApp;
-
-  /// No description provided for @gateChipMissingOnHub.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings missing'**
-  String get gateChipMissingOnHub;
 
   /// No description provided for @gateChipChecking.
   ///
@@ -10938,12 +10908,6 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get gateActionTryAgain;
 
-  /// No description provided for @gateActionTurnOnEngine.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on the Engine'**
-  String get gateActionTurnOnEngine;
-
   /// No description provided for @gateActionPressing.
   ///
   /// In en, this message translates to:
@@ -10955,18 +10919,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'May stop or close the gate'**
   String get gateWarnMayClose;
-
-  /// No description provided for @gateWarnOpensStopsCloses.
-  ///
-  /// In en, this message translates to:
-  /// **'Opens, stops or closes'**
-  String get gateWarnOpensStopsCloses;
-
-  /// No description provided for @gateWarnMaybeOpen.
-  ///
-  /// In en, this message translates to:
-  /// **'Gate may be open: may close it'**
-  String get gateWarnMaybeOpen;
 
   /// Screen-reader label of a gate tile's hold button; warning is the line shown under it.
   ///

@@ -457,7 +457,7 @@ void main() {
       await engineLive(tester);
       expect(find.text('No sensor'), findsWidgets);
       expect(find.text('Hold to press'), findsOneWidget);
-      expect(find.text('Opens, stops or closes'), findsOneWidget);
+      expect(find.text('May stop or close the gate'), findsOneWidget);
       expect(find.textContaining('Sensor ·'), findsNothing);
       final hold = await tester.startGesture(
         tester.getCenter(find.text('Hold to press')),
@@ -470,8 +470,8 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('Engine off: Turn on the Engine, and no "Sensor · …" even '
-        'with a live sensor', (tester) async {
+    testWidgets("Engine off: Can't reach the gate, nothing to press, and no "
+        '"Sensor · …" even with a live sensor', (tester) async {
       await show(
         tester,
         _gates(sensor: true),
@@ -479,13 +479,14 @@ void main() {
       );
       hub.send(_doorTopic, {'contact': true}, at: now);
       await settle(tester);
-      expect(find.text('Engine off'), findsOneWidget);
-      expect(find.text('Turn on the Engine'), findsOneWidget);
+      expect(find.text("Can't reach the gate"), findsWidgets);
+      expect(find.textContaining('Engine'), findsNothing);
+      expect(find.byType(GateActionButton), findsNothing);
       expect(find.textContaining('Sensor ·'), findsNothing);
       await _done(tester);
     });
 
-    testWidgets("away with the hub off the relay: Can't reach home", (
+    testWidgets("away with the hub off the relay: Can't reach the gate", (
       tester,
     ) async {
       hub
@@ -493,7 +494,7 @@ void main() {
         ..relay = FakeRelayLink(hubOnline: false);
       hub.retained[EngineTopics.state] = _state;
       await show(tester, _gates(sensor: true));
-      expect(find.text("Can't reach home"), findsOneWidget);
+      expect(find.text("Can't reach the gate"), findsWidgets);
       expect(find.byType(GateActionButton), findsNothing);
       expect(find.textContaining('Sensor ·'), findsNothing);
       await _done(tester);
@@ -1123,31 +1124,6 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('Turn on the Engine: the page goes to the Automations tab', (
-      tester,
-    ) async {
-      final r = router(Routes.homeGate('c1', _ieee));
-      addTearDown(r.dispose);
-      await tester.pumpWidget(
-        routed(
-          _overrides(
-            gates: _gates(),
-            prefs: prefs,
-            phase: HubEnginePhase.notInstalled,
-          ),
-          r,
-        ),
-      );
-      await settle(tester);
-      await tester.tap(find.text('Turn on the Engine'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Automations tab'), findsOneWidget);
-      expect(find.byType(GatePage), findsNothing);
-      expect(r.canPop(), isFalse);
-      await _done(tester);
-    });
-
     testWidgets('Update the Engine goes there too', (tester) async {
       final r = router(Routes.homeGate('c1', _ieee));
       addTearDown(r.dispose);
@@ -1174,8 +1150,8 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('the tile: its header pushes the gate page; Turn on still '
-        'pushes', (tester) async {
+    testWidgets('the tile: its header pushes the gate page; Engine off offers '
+        'nothing to press', (tester) async {
       final r = router('/dash');
       addTearDown(r.dispose);
       await tester.pumpWidget(
@@ -1189,12 +1165,8 @@ void main() {
         ),
       );
       await settle(tester);
-      await tester.tap(find.text('Turn on the Engine'));
-      await tester.pumpAndSettle();
-      expect(find.text('Automations tab'), findsOneWidget);
-      expect(r.canPop(), isTrue);
-      r.pop();
-      await tester.pumpAndSettle();
+      expect(find.text("Can't reach the gate"), findsOneWidget);
+      expect(find.byType(GateActionButton), findsNothing);
 
       await tester.tap(find.text('Gate'));
       await tester.pumpAndSettle();

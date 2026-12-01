@@ -120,12 +120,7 @@ class DeviceTilePanel extends ConsumerWidget {
     if (homeGatesNow(ref, connectionId).gateOf(panel.deviceIeee) != null) {
       return Consumer(
         builder: (context, ref, _) {
-          final gate = gateControls(
-            ref,
-            connectionId,
-            panel.deviceIeee,
-            navigate: (to) => context.push(to),
-          );
+          final gate = gateControls(ref, connectionId, panel.deviceIeee);
           // The same list in the same frame; one gone in between redraws
           // this tile as a plain one on its next build.
           if (gate == null) return const SizedBox.shrink();
@@ -134,7 +129,6 @@ class DeviceTilePanel extends ConsumerWidget {
             view: gate.view,
             onPress: gate.onPress,
             onHoldPress: gate.onHoldPress,
-            onTurnOnEngine: gate.onTurnOnEngine,
             // The gate's page; a kiosk keeps the sheet (pages are outside
             // it).
             onOpenDetails: ref.watch(kioskProvider).on

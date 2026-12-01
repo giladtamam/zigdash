@@ -6247,37 +6247,22 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateChipNoSensor => 'Ingen sensor';
 
   @override
-  String get gateChipSensorSilent => 'Sensoren er stille';
+  String get gateChipUnknown => 'Ukjent';
 
   @override
   String get gateChipNotPressed => 'Ikke trykket';
 
   @override
-  String get gateChipCantReach => 'Når ikke hjemmet';
+  String get gateChipCantReach => 'Når ikke porten';
 
   @override
   String get gateChipNotResponding => 'Svarer ikke';
 
   @override
-  String get gateChipTooLate => 'For sent';
-
-  @override
-  String get gateChipPressedElsewhere => 'Trykket på en annen telefon';
-
-  @override
-  String get gateChipEngineOff => 'Engine av';
-
-  @override
-  String get gateChipEngineStopped => 'Engine stoppet';
-
-  @override
-  String get gateChipUpdateEngine => 'Oppdater Engine';
+  String get gateSetupBlockEngineOutdated => 'Oppdater Engine';
 
   @override
   String get gateChipUpdateApp => 'Oppdater ZigDash';
-
-  @override
-  String get gateChipMissingOnHub => 'Innstillinger mangler';
 
   @override
   String get gateChipChecking => 'Sjekker…';
@@ -6295,19 +6280,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateActionTryAgain => 'Prøv igjen';
 
   @override
-  String get gateActionTurnOnEngine => 'Slå på Engine';
-
-  @override
   String get gateActionPressing => 'Trykker…';
 
   @override
   String get gateWarnMayClose => 'Kan stoppe eller lukke porten';
-
-  @override
-  String get gateWarnOpensStopsCloses => 'Åpner, stopper eller lukker';
-
-  @override
-  String get gateWarnMaybeOpen => 'Porten kan være åpen: kan lukke den';
 
   @override
   String gateHoldSemantics(String warning) {

@@ -6254,37 +6254,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateChipNoSensor => 'Нет датчика';
 
   @override
-  String get gateChipSensorSilent => 'Датчик молчит';
+  String get gateChipUnknown => 'Неизвестно';
 
   @override
   String get gateChipNotPressed => 'Не нажато';
 
   @override
-  String get gateChipCantReach => 'Дом недоступен';
+  String get gateChipCantReach => 'Ворота недоступны';
 
   @override
   String get gateChipNotResponding => 'Нет ответа';
 
   @override
-  String get gateChipTooLate => 'Слишком поздно';
-
-  @override
-  String get gateChipPressedElsewhere => 'Нажато на другом телефоне';
-
-  @override
-  String get gateChipEngineOff => 'Engine выключен';
-
-  @override
-  String get gateChipEngineStopped => 'Engine остановлен';
-
-  @override
-  String get gateChipUpdateEngine => 'Обновите Engine';
+  String get gateSetupBlockEngineOutdated => 'Обновите Engine';
 
   @override
   String get gateChipUpdateApp => 'Обновите ZigDash';
-
-  @override
-  String get gateChipMissingOnHub => 'Нет настроек';
 
   @override
   String get gateChipChecking => 'Проверка…';
@@ -6302,20 +6287,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateActionTryAgain => 'Ещё раз';
 
   @override
-  String get gateActionTurnOnEngine => 'Включить Engine';
-
-  @override
   String get gateActionPressing => 'Нажимаю…';
 
   @override
   String get gateWarnMayClose => 'Может остановить или закрыть ворота';
-
-  @override
-  String get gateWarnOpensStopsCloses =>
-      'Открывает, останавливает или закрывает';
-
-  @override
-  String get gateWarnMaybeOpen => 'Ворота, возможно, открыты: может закрыть';
 
   @override
   String gateHoldSemantics(String warning) {

@@ -102,13 +102,7 @@ class _GatePageState extends ConsumerState<GatePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final controls = gateControls(
-      ref,
-      widget.connectionId,
-      widget.ieee,
-      // Automations is a tab of the home's shell; this page is outside it.
-      navigate: (to) => context.go(to),
-    );
+    final controls = gateControls(ref, widget.connectionId, widget.ieee);
     if (controls == null) {
       // Not in this phone's cached list: wait for the hub's before calling
       // it a plain device (a cold start straight to this page); a list that
@@ -247,7 +241,6 @@ class _GatePageState extends ConsumerState<GatePage> {
       case GateAction.pressed:
         final now = ref.watch(gateNowProvider)();
         return context.l10n.gateSensorAge(formatValueAge(context, heard, now));
-      case GateAction.turnOnEngine:
       case GateAction.none:
         return null;
     }
@@ -336,7 +329,6 @@ class _Hero extends StatelessWidget {
             view: view,
             onPress: controls.onPress,
             onHoldPress: controls.onHoldPress,
-            onTurnOnEngine: controls.onTurnOnEngine,
           ),
         ],
         if (warning != null) ...[
@@ -467,7 +459,7 @@ class _HistoryCard extends StatelessWidget {
             child: Icon(Icons.history, color: update ? muted : null),
           ),
           title: Text(
-            update ? l10n.gateChipUpdateEngine : l10n.historyTitle,
+            update ? l10n.gateSetupBlockEngineOutdated : l10n.historyTitle,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),

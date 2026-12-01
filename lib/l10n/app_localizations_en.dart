@@ -6244,37 +6244,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateChipNoSensor => 'No sensor';
 
   @override
-  String get gateChipSensorSilent => 'Sensor silent';
+  String get gateChipUnknown => 'Unknown';
 
   @override
   String get gateChipNotPressed => 'Not pressed';
 
   @override
-  String get gateChipCantReach => 'Can\'t reach home';
+  String get gateChipCantReach => 'Can\'t reach the gate';
 
   @override
   String get gateChipNotResponding => 'Not responding';
 
   @override
-  String get gateChipTooLate => 'Too late';
-
-  @override
-  String get gateChipPressedElsewhere => 'Pressed on another phone';
-
-  @override
-  String get gateChipEngineOff => 'Engine off';
-
-  @override
-  String get gateChipEngineStopped => 'Engine stopped';
-
-  @override
-  String get gateChipUpdateEngine => 'Update the Engine';
+  String get gateSetupBlockEngineOutdated => 'Update the Engine';
 
   @override
   String get gateChipUpdateApp => 'Update ZigDash';
-
-  @override
-  String get gateChipMissingOnHub => 'Settings missing';
 
   @override
   String get gateChipChecking => 'Checking…';
@@ -6292,19 +6277,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateActionTryAgain => 'Try again';
 
   @override
-  String get gateActionTurnOnEngine => 'Turn on the Engine';
-
-  @override
   String get gateActionPressing => 'Pressing…';
 
   @override
   String get gateWarnMayClose => 'May stop or close the gate';
-
-  @override
-  String get gateWarnOpensStopsCloses => 'Opens, stops or closes';
-
-  @override
-  String get gateWarnMaybeOpen => 'Gate may be open: may close it';
 
   @override
   String gateHoldSemantics(String warning) {
