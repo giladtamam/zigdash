@@ -86,7 +86,12 @@ class GateNoticeWanted extends AutoDisposeFamilyNotifier<bool?, String> {
       'alerts': alerts,
       'notify': on,
     });
-    if (why != null && state == on) state = null;
+    if (why == null) return;
+    try {
+      if (state == on) state = null;
+    } catch (_) {
+      // The page closed meanwhile: nothing to put back.
+    }
   }
 }
 

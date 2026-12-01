@@ -909,6 +909,20 @@ void main() {
       });
     }
 
+    testWidgets('the page closed while the write waits: nothing breaks', (
+      tester,
+    ) async {
+      await prefs.setString('alerts.phone.id', 'p1');
+      await showWith(tester, alerts: alertsWith(['p1']));
+      await engineKeepsLog(tester);
+      await tester.tap(find.byType(SwitchListTile));
+      await settle(tester);
+      expect(phoneSets(), hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 7));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets("the phones map's notify draws the switch on", (tester) async {
       await prefs.setString('alerts.phone.id', 'p1');
       await showWith(tester, alerts: alertsWith(['p1']));
