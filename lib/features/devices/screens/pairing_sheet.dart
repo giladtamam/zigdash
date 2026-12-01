@@ -13,10 +13,11 @@ import '../../../mqtt/mqtt_manager.dart';
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
-import '../../gates/gate.dart' show normalizeIeee;
+import '../../gates/gate.dart' show Gate, normalizeIeee;
 import '../../gates/gate_pairing.dart';
 import '../../gates/gate_setup_entry.dart';
-import '../../gates/gate_setup_screen.dart' show GateSetupResult;
+import '../../gates/gate_setup_screen.dart'
+    show GateSetupResult, GateSetupStart;
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
 import '../device_profile.dart';
@@ -37,6 +38,9 @@ typedef GateSetupOpener =
       required String ieee,
       String? endpoint,
       String? expectName,
+      Gate? existing,
+      GateSetupStart start,
+      bool openUnconfirmed,
     });
 
 /// Devices tab → Add device: Zigbee2MQTT lets devices join while it is

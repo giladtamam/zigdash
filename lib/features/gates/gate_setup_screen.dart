@@ -63,6 +63,16 @@ enum GateSetupResult {
   saved,
 }
 
+/// Where setup run again on a gate starts, after what blocks it (and the
+/// PIN, when the Home has one).
+enum GateSetupStart {
+  /// Press twice: the input check, then the sensor (the gear).
+  input,
+
+  /// The door sensor (the Door sensor row).
+  sensor,
+}
+
 /// How [GateSetupPort.installEngine] ended.
 enum GateEngineInstall {
   /// The hub took the Engine: the blockers are checked again.
@@ -84,11 +94,11 @@ class GatePinFormatNewer implements Exception {
 }
 
 /// What the setup needs from the Home (MQTT and the Engine), so the
-/// screens can be tested without a hub. Only for a relay that is not a gate
-/// yet: changing a gate's input or sensor is its own flow. Wired in C5. The order follows
-/// §3.1: the PIN and a step-by-step mark once the test press works (so the
-/// guided presses go through the gate path), OPEN right after the guided
-/// presses, the sensor last.
+/// screens can be tested without a hub. The order follows §3.1: the PIN and
+/// a step-by-step mark once the test press works (so the guided presses go
+/// through the gate path), OPEN right after the guided presses, the sensor
+/// last. Run again on a gate (the gate page's gear or Door sensor row), it
+/// starts at the guided presses or the sensor and never at the test press.
 abstract interface class GateSetupPort {
   /// The Home already has a gate PIN (a second gate, or another phone set
   /// one): step 1 asks for it instead of choosing one. Live: read from the
@@ -159,11 +169,26 @@ class GateSetupScreen extends StatefulWidget {
     this.pressSeconds = 1,
     this.now = DateTime.now,
     this.onOpenAutomations,
+    this.existing,
+    this.start = GateSetupStart.input,
+    this.openUnconfirmed = false,
   });
 
   final GateSetupPort port;
   final num pressSeconds;
   final DateTime Function() now;
+
+  /// The gate as the hub has it, when setup is run again on one: no test
+  /// press, its input and sensor kept until changed here.
+  final Gate? existing;
+
+  /// Where a run on [existing] starts.
+  final GateSetupStart start;
+
+  /// This phone keeps every press of [existing] a hold (an OPEN input the
+  /// latest check didn't confirm): the run starts at the input check
+  /// whatever [start] says, since only that check may end the hold.
+  final bool openUnconfirmed;
 
   /// After the setup has closed: where the Engine is turned on when it
   /// can't be from here. Null hides the way (a kiosk).
@@ -179,12 +204,21 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   var _busy = false;
   // The Home's gate PIN, entered on step 1 when it has one.
   String? _pin;
-  // The Engine stored the step-by-step mark.
-  var _marked = false;
+  // The Engine stored the step-by-step mark (or it was a gate already).
+  late var _marked = widget.existing != null;
   // The input the Engine has stored for this relay now, and the one the
   // latest check found.
-  GateInput? _stored;
+  late GateInput? _stored = widget.existing?.input;
   GateInput? _wanted;
+  // The step a marked relay starts at instead of the test press: the
+  // input check, or for a run on a gate from its Door sensor row the
+  // sensor.
+  late final int _start =
+      widget.existing != null &&
+          widget.start == GateSetupStart.sensor &&
+          !widget.openUnconfirmed
+      ? 3
+      : 2;
 
   bool get _openUnconfirmed =>
       _stored == GateInput.open && _wanted == GateInput.step;
@@ -197,14 +231,14 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   int? _resume;
   // Why step 3 is shown again (the OPEN check expired at the last save).
   String? _inputMessage;
-  GateInput? _input;
+  late GateInput? _input = widget.existing?.input;
 
   void _go(int step) => setState(() {
     // No PIN on the Home: no PIN step (v1 sets none, §3.4c).
     if (step == 0 && !_pinKnown) step = 1;
     // Once the relay is a gate, never the direct test press again (§3.2
-    // layer 1), whatever route asks for it.
-    _step = _marked && step == 1 ? 2 : step;
+    // layer 1), whatever route asks for it: the step it starts at instead.
+    _step = _marked && step == 1 ? _start : step;
   });
 
   /// [fn] only while step [step] is the one shown: a late answer from a
@@ -221,6 +255,14 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
     if (mounted && busy != _busy) setState(() => _busy = busy);
   }
 
+  /// Saved on the sensor step. A run on a gate that skipped the input check
+  /// (the Door sensor row) saved only its sensor: it says nothing about the
+  /// input, so it never ends this phone's OPEN-unconfirmed hold.
+  GateSetupResult get _savedAs =>
+      widget.existing == null || (_wanted != null && _wanted == _stored)
+      ? GateSetupResult.saved
+      : GateSetupResult.leftAsGate;
+
   GateSetupResult get _leftAs => !_marked && !widget.port.isGate
       ? GateSetupResult.left
       : _openUnconfirmed
@@ -229,7 +271,9 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
 
   void _back() {
     if (_busy) return;
-    if (_step <= 0 || (_step == 1 && !_pinKnown) || (_marked && _step <= 2)) {
+    if (_step <= 0 ||
+        (_step == 1 && !_pinKnown) ||
+        (_marked && _step <= _start)) {
       // Already a gate: never back to the direct test press (§3.2 layer
       // 1 is for relays that aren't gates yet).
       Navigator.of(context).pop(_leftAs);
@@ -269,7 +313,12 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   Future<GateSetupError?> _markInput(GateInput input) async {
     _wanted = input;
     if (input == _stored) return null;
-    final err = await widget.port.mark(input: input, sensor: null, pin: _pin);
+    // A gate's sensor stays until the sensor step changes it.
+    final err = await widget.port.mark(
+      input: input,
+      sensor: widget.existing?.sensor,
+      pin: _pin,
+    );
     if (err == null) _stored = input;
     return err;
   }
@@ -357,6 +406,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         onBusy: _setBusy,
         markInput: _markInput,
         stillOpen: () => _openUnconfirmed,
+        again: widget.existing != null,
         message: _inputMessage,
         onRefused: _fromV(2, (GateSetupError err) => _refused(err, 2)),
         onDone: _fromV(2, (GateInput input) {
@@ -368,6 +418,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       _ => _SensorStep(
         port: port,
         input: _input!,
+        kept: widget.existing?.sensor?.ieee,
         onBusy: _setBusy,
         onSave: (sensor) =>
             port.mark(input: _input!, sensor: sensor, pin: _pin),
@@ -380,10 +431,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
             _refused(err, 3);
           }
         }),
-        onSaved: _from(
-          3,
-          () => Navigator.of(context).pop(GateSetupResult.saved),
-        ),
+        onSaved: _from(3, () => Navigator.of(context).pop(_savedAs)),
       ),
     };
     return PopScope(
@@ -952,6 +1000,7 @@ class _InputStep extends StatefulWidget {
     required this.onBusy,
     required this.markInput,
     required this.stillOpen,
+    this.again = false,
     this.message,
     required this.onRefused,
     required this.onDone,
@@ -964,6 +1013,10 @@ class _InputStep extends StatefulWidget {
 
   /// The Engine still stores OPEN though this check said step-by-step.
   final bool Function() stillOpen;
+
+  /// Run again on a gate: its wire was never disconnected, so the body
+  /// doesn't say to connect it.
+  final bool again;
 
   /// Why this step is shown again.
   final String? message;
@@ -1132,6 +1185,7 @@ class _InputStepState extends State<_InputStep> {
       body: switch (stage) {
         GateInputStage.fullyOpenPress ||
         GateInputStage.fullyOpenAnswer => l10n.gateSetupFullyOpenBody,
+        _ when widget.again => l10n.gateSetupInputBodyAgain,
         _ => l10n.gateSetupInputBody,
       },
       action: action,
@@ -1188,6 +1242,7 @@ class _SensorStep extends StatefulWidget {
   const _SensorStep({
     required this.port,
     required this.input,
+    this.kept,
     required this.onBusy,
     required this.onSave,
     required this.onRefused,
@@ -1196,6 +1251,9 @@ class _SensorStep extends StatefulWidget {
 
   final GateSetupPort port;
   final GateInput input;
+
+  /// A gate's current sensor, chosen first when the Home still lists it.
+  final String? kept;
   final ValueChanged<bool> onBusy;
   final Future<GateSetupError?> Function(GateSensor? sensor) onSave;
   final ValueChanged<GateSetupError> onRefused;
@@ -1207,9 +1265,20 @@ class _SensorStep extends StatefulWidget {
 
 class _SensorStepState extends State<_SensorStep> {
   // The chosen sensor's ieee; null: no sensor.
-  late String? _choice = widget.port.sensors.isEmpty
-      ? null
-      : widget.port.sensors.first.ieee;
+  late String? _choice = _first();
+
+  String? _first() {
+    final sensors = widget.port.sensors;
+    if (sensors.isEmpty) return null;
+    final kept = widget.kept;
+    if (kept != null) {
+      for (final s in sensors) {
+        if (normalizeIeee(s.ieee) == normalizeIeee(kept)) return s.ieee;
+      }
+    }
+    return sensors.first.ieee;
+  }
+
   var _learner = const GateSensorLearner.start();
   StreamSubscription<Object?>? _sub;
   var _saving = false;

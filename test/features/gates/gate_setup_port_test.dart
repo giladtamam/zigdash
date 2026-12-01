@@ -80,6 +80,7 @@ final _devices = jsonEncode([
   bool engineStated = true,
   bool knownGate = false,
   String? endpoint,
+  num pressSeconds = 1,
   Duration ack = Duration.zero,
 }) {
   final hub = FakeHub()..ackDelay = ack;
@@ -100,6 +101,7 @@ final _devices = jsonEncode([
     ieee: _relay,
     name: 'Gate relay',
     endpoint: endpoint,
+    pressSeconds: pressSeconds,
     engine: () async => engine ?? _engine(),
     // The Engine's views after an install: the first that passes.
     engineUntil: (ok, wait) => (views ?? Stream.value(engine ?? _engine()))
@@ -471,6 +473,17 @@ void main() {
         'sensor': sensor.toJson(),
         'pressSeconds': 1,
       });
+    });
+
+    test('run again on a gate: its endpoint and press length', () async {
+      final s = _setup(endpoint: 'l2', pressSeconds: 1.5);
+      s.hub.onPublish = (topic, body) =>
+          s.hub.send(GateTopics.result(_relay), {'id': body['id'], 'ok': true});
+      expect(await s.port.mark(input: GateInput.step, sensor: sensor), isNull);
+      final (_, body) = s.hub.published.single;
+      final gate = body['gate']! as Map;
+      expect(gate['endpoint'], 'l2');
+      expect(gate['pressSeconds'], 1.5);
     });
 
     test('no PIN on the Home: the mark carries none', () async {

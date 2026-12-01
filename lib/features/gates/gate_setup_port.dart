@@ -62,6 +62,7 @@ class MqttGateSetupPort implements GateSetupPort {
     required String ieee,
     required this.name,
     this.endpoint,
+    this.pressSeconds = 1,
     required Future<EngineView> Function() engine,
     required Future<bool> Function() knownGate,
     required Future<EngineView> Function(
@@ -106,6 +107,10 @@ class MqttGateSetupPort implements GateSetupPort {
   final String ieee;
   final String name;
   final String? endpoint;
+
+  /// The press length every mark carries: a gate's own when setup is run
+  /// again (the Engine stores what the mark says), else the default 1 s.
+  final num pressSeconds;
   final Future<EngineView> Function() _engine;
   final Future<EngineView> Function(bool Function(EngineView), Duration)
   _engineUntil;
@@ -263,6 +268,7 @@ class MqttGateSetupPort implements GateSetupPort {
       endpoint: endpoint,
       input: input,
       sensor: sensor,
+      pressSeconds: pressSeconds,
     );
     return _ask(
       topic: GateTopics.mark(ieee),

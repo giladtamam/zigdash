@@ -50,6 +50,9 @@ List<String?> gateRelayEndpoints(DeviceProfile profile) {
 /// shows through what the caller captured, since the sheet that started it
 /// is closed by then. [expectName]: the relay was just renamed, and setup
 /// uses that name once the device list shows it ([gateRelayNow]).
+/// [existing]: setup run again on that gate (the gate page), from [start],
+/// with its own endpoint and press length; [openUnconfirmed] when this
+/// phone holds its presses (GateSetupScreen.openUnconfirmed).
 Future<GateSetupResult?> openGateSetup({
   required ProviderContainer container,
   required NavigatorState navigator,
@@ -59,6 +62,9 @@ Future<GateSetupResult?> openGateSetup({
   required String ieee,
   String? endpoint,
   String? expectName,
+  Gate? existing,
+  GateSetupStart start = GateSetupStart.input,
+  bool openUnconfirmed = false,
 }) async {
   MqttGateSetupPort? opened;
   var failed = false;
@@ -71,12 +77,17 @@ Future<GateSetupResult?> openGateSetup({
     MaterialPageRoute(
       builder: (_) => _GateSetupOpening(
         onOpenAutomations: automations,
+        existing: existing,
+        start: start,
+        openUnconfirmed: openUnconfirmed,
         open: () => _openPort(
           container,
           connectionId,
           ieee,
-          endpoint,
+          // The Engine refuses another gang for a gate.
+          existing == null ? endpoint : existing.endpoint,
           expectName: expectName,
+          pressSeconds: existing?.pressSeconds ?? 1,
         ),
         onFailed: () => failed = true,
         onOpened: (port) => opened = port,
@@ -163,6 +174,7 @@ Future<MqttGateSetupPort?> _openPort(
   String ieee,
   String? endpoint, {
   String? expectName,
+  num pressSeconds = 1,
 }) async {
   try {
     final mgr = await container
@@ -186,6 +198,7 @@ Future<MqttGateSetupPort?> _openPort(
       ieee: ieee,
       name: device.friendlyName,
       endpoint: endpoint,
+      pressSeconds: pressSeconds,
       engine: () => _value(
         container,
         engineViewProvider(connectionId),
@@ -231,9 +244,15 @@ class _GateSetupOpening extends StatefulWidget {
     required this.onFailed,
     required this.onOpened,
     this.onOpenAutomations,
+    this.existing,
+    this.start = GateSetupStart.input,
+    this.openUnconfirmed = false,
   });
 
   final Future<MqttGateSetupPort?> Function() open;
+  final Gate? existing;
+  final GateSetupStart start;
+  final bool openUnconfirmed;
   final VoidCallback? onOpenAutomations;
   final VoidCallback onFailed;
   final void Function(MqttGateSetupPort port) onOpened;
@@ -284,6 +303,10 @@ class _GateSetupOpeningState extends State<_GateSetupOpening> {
     return GateSetupScreen(
       port: port,
       onOpenAutomations: widget.onOpenAutomations,
+      existing: widget.existing,
+      start: widget.start,
+      openUnconfirmed: widget.openUnconfirmed,
+      pressSeconds: widget.existing?.pressSeconds ?? 1,
     );
   }
 }
