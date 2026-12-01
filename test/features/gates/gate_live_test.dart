@@ -360,11 +360,12 @@ void main() {
       fakeAsync((async) {
         final phone = _Phone(async);
         final hub = FakeHub(now: phone.now)
-          // Kept on the broker for hours.
+          // Kept on the broker for hours, never heard live by this app.
           ..send(
             topic,
             {'contact': true},
             retain: true,
+            handedOver: true,
             at: phone.now().subtract(const Duration(hours: 5)),
           );
         final watch = GateSensorWatch(hub, topic, 'contact', now: phone.now);
@@ -389,10 +390,12 @@ void main() {
         expect(watch.now.silent, isFalse);
         expect(watch.now.value, false);
         expect(watch.now.heardAt, liveAt);
-        // A new connection hasn't heard it yet.
+        // A new connection hasn't heard it yet: its silent count starts
+        // over; Last seen stays this session's report.
         hub.reconnect();
         async.elapse(Duration.zero);
-        expect(watch.now.heardAt, isNull);
+        expect(watch.now.silent, isFalse);
+        expect(watch.now.heardAt, liveAt);
         watch.dispose();
         hub.dispose();
       });
@@ -404,7 +407,7 @@ void main() {
         final phone = _Phone(async);
         final hub = FakeHub(now: phone.now)
           ..connectedSince = phone.now().subtract(const Duration(hours: 4))
-          ..send(topic, {'contact': true}, retain: true);
+          ..send(topic, {'contact': true}, retain: true, handedOver: true);
         final first = GateSensorWatch(hub, topic, 'contact', now: phone.now);
         async.elapse(Duration.zero);
         expect(first.now.silent, isTrue, reason: 'none live in 4 h');
@@ -418,6 +421,89 @@ void main() {
         async.elapse(Duration.zero);
         expect(again.now.silent, isFalse);
         again.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('Last seen: a live report heard before the watch, then handed '
+        'over only as kept, still counts', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now)
+          ..connectedSince = phone.now().subtract(const Duration(hours: 4));
+        // Live while nothing watched it (the broker keeps it too).
+        final liveAt = phone.now();
+        hub.send(topic, {'contact': true}, retain: true, at: liveAt);
+        async.elapse(const Duration(hours: 1));
+        // The page opens: its subscribe gets only the kept copy.
+        final watch = GateSensorWatch(hub, topic, 'contact', now: phone.now);
+        async.elapse(Duration.zero);
+        expect(watch.now.value, true);
+        expect(watch.now.heardAt, liveAt);
+        expect(
+          watch.now.silent,
+          isFalse,
+          reason: 'heard live on this connection 1 h ago',
+        );
+        async.elapse(const Duration(hours: 2, milliseconds: 2));
+        expect(watch.now.silent, isTrue);
+        expect(watch.now.heardAt, liveAt, reason: 'Last seen 3 h ago');
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('Last seen survives a rebuilt watch that hears only the kept '
+        'copy', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now);
+        final first = GateSensorWatch(hub, topic, 'contact', now: phone.now);
+        async.elapse(const Duration(minutes: 10));
+        final liveAt = phone.now();
+        hub.send(topic, {'contact': true}, retain: true, at: liveAt);
+        async.elapse(Duration.zero);
+        expect(first.now.heardAt, liveAt);
+        first.dispose();
+        async.elapse(const Duration(seconds: 5));
+        final again = GateSensorWatch(hub, topic, 'contact', now: phone.now);
+        async.elapse(Duration.zero);
+        expect(again.now.heardAt, liveAt);
+        async.elapse(const Duration(hours: 3));
+        expect(again.now.silent, isTrue);
+        expect(again.now.heardAt, liveAt);
+        again.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('Last seen is this app session\'s: kept over a reconnect (the '
+        'silent count starts over), never a value saved from before', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now)
+          // Saved from an earlier session.
+          ..send(topic, {'contact': true}, gen: -1, at: phone.now());
+        final watch = GateSensorWatch(hub, topic, 'contact', now: phone.now);
+        async.elapse(Duration.zero);
+        expect(watch.now.heardAt, isNull, reason: 'saved, never live');
+        final liveAt = phone.now();
+        hub.send(topic, {'contact': true}, at: liveAt);
+        async.elapse(const Duration(hours: 1));
+        hub.reconnect();
+        async.elapse(Duration.zero);
+        expect(watch.now.heardAt, liveAt);
+        expect(watch.now.silent, isFalse);
+        async.elapse(const Duration(hours: 3, milliseconds: 2));
+        expect(watch.now.silent, isTrue, reason: 'none on this connection');
+        expect(watch.now.heardAt, liveAt);
+        // A watch built on the new connection: the same.
+        final later = GateSensorWatch(hub, topic, 'contact', now: phone.now);
+        async.elapse(Duration.zero);
+        expect(later.now.heardAt, liveAt);
+        expect(later.now.silent, isTrue);
+        later.dispose();
+        watch.dispose();
         hub.dispose();
       });
     });

@@ -674,6 +674,37 @@ void main() {
     });
   });
 
+  test('lastLive keeps the newest live message: a kept copy handed over '
+      'later never replaces it (a gate page\'s Last seen)', () {
+    fakeAsync((async) {
+      late _FakeClient client;
+      var now = DateTime.utc(2026, 12, 1, 9);
+      final manager = MqttManager(
+        config: configWithRemote(),
+        password: '',
+        now: () => now,
+        clientFactory: (config, clientId, {host}) =>
+            client = _FakeClient(host ?? config.host, _Behavior.succeed),
+      );
+      manager.subscribe('z2m/Gate door').listen((_) {});
+      manager.connect();
+      async.flushMicrotasks();
+      client.emit('z2m/Gate door', '{"contact":true}', retain: true);
+      async.flushMicrotasks();
+      expect(manager.lastLive('z2m/Gate door'), isNull, reason: 'kept only');
+      final liveAt = now;
+      client.emit('z2m/Gate door', '{"contact":false}');
+      async.flushMicrotasks();
+      now = now.add(const Duration(minutes: 5));
+      client.emit('z2m/Gate door', '{"contact":false}', retain: true);
+      async.flushMicrotasks();
+      expect(manager.lastLive('z2m/Gate door')?.receivedAt, liveAt);
+      expect(manager.lastLive('z2m/Gate door')?.connectionGeneration, 1);
+      manager.dispose();
+      async.flushMicrotasks();
+    });
+  });
+
   test(
     'failed reconnect candidate does not increment connection generation',
     () {

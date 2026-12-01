@@ -106,6 +106,7 @@ class FakeHub extends MqttManager {
   final _last = <String, MqttRxMessage>{};
   final _acked = <String, Future<void>>{};
   final _received = <String, MqttRxMessage>{};
+  final _live = <String, MqttRxMessage>{};
   final _all = StreamController<MqttRxMessage>.broadcast();
   MqttEndpoint? _endpointNow = MqttEndpoint.local;
   final _endpoints = StreamController<MqttEndpoint?>.broadcast();
@@ -164,6 +165,7 @@ class FakeHub extends MqttManager {
       retained: retained,
     );
     _received[topic] = m;
+    if (!m.retained && m.connectionGeneration >= 0) _live[topic] = m;
     for (final e in _streams.entries) {
       if (matches(e.key, topic)) {
         _last[e.key] = m;
@@ -255,6 +257,9 @@ class FakeHub extends MqttManager {
     for (final m in _received.values)
       if (m.topic.startsWith(prefix)) m,
   ];
+
+  @override
+  MqttRxMessage? lastLive(String topic) => _live[topic];
 
   @override
   MqttEndpoint? get activeEndpoint => endpoint;

@@ -331,6 +331,17 @@ class MqttManager {
   /// The newest message per topic received in this app session.
   final Map<String, MqttRxMessage> _latest = {};
 
+  /// The newest message per topic sent while a connection of this app
+  /// session listened: never one the broker handed over as kept, nor one
+  /// saved from an earlier session.
+  final Map<String, MqttRxMessage> _lastLive = {};
+
+  /// [topic]'s newest live message in this app session, whoever watched
+  /// it then (a gate page's "Last seen"). A subscription replays only the
+  /// newest message, which a kept copy handed over later replaces; this
+  /// one stays.
+  MqttRxMessage? lastLive(String topic) => _lastLive[topic];
+
   /// The newest message for every topic starting with [prefix]: this
   /// session's live messages, else saved last-known values. Lets a
   /// wildcard subscriber start from what is already known, since only
@@ -1332,6 +1343,9 @@ class MqttManager {
   void _fanOut(MqttRxMessage message) {
     _lastKnown.remove(message.topic);
     _latest[message.topic] = message;
+    if (!message.retained && message.connectionGeneration >= 0) {
+      _lastLive[message.topic] = message;
+    }
     if (!_messages.isClosed) _messages.add(message);
     for (final entry in _subs.values) {
       if (topicMatches(entry.pattern, message.topic)) {

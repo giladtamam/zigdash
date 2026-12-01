@@ -254,9 +254,10 @@ class GateSensorState {
   /// hourly; the hub's answer is the authority).
   final bool silent;
 
-  /// When it last reported live on this connection (the gate page's
-  /// "Last seen 3 h ago" once it is silent); null before its first live report, whatever
-  /// value was kept from before.
+  /// When this app last heard it report live in this session, whoever
+  /// watched it then (the gate page's "Last seen 3 h ago" once it is
+  /// silent); null before its first live report, whatever value was kept
+  /// or saved from before.
   final DateTime? heardAt;
 }
 
@@ -272,6 +273,7 @@ class GateSensorWatch {
   }) : _now = now ?? DateTime.now {
     _gen = _mgr.connectionGeneration;
     _since = _connectionStart();
+    _lastLive = _liveOn(_gen);
     _subs = [
       _mgr.subscribe(topic).listen(_onMessage),
       _mgr.status$.listen((_) => _connection()),
@@ -311,8 +313,26 @@ class GateSensorWatch {
     return GateSensorState(
       _value,
       silent: _now().difference(from) > silentAfter,
-      heardAt: _lastLive,
+      heardAt: _heardAt,
     );
+  }
+
+  /// The manager's newest live message for [topic], when it came on
+  /// connection [gen]. A watch built after the report (the page opened,
+  /// the tile rebuilt) may get only a kept copy from its subscribe: the
+  /// report itself still counts.
+  DateTime? _liveOn(int gen) {
+    final m = _mgr.lastLive(topic);
+    return m != null && m.connectionGeneration == gen ? m.receivedAt : null;
+  }
+
+  /// This app session's last live report, on any connection.
+  DateTime? get _heardAt {
+    final session = _mgr.lastLive(topic)?.receivedAt;
+    final own = _lastLive;
+    if (session == null) return own;
+    if (own == null) return session;
+    return session.isAfter(own) ? session : own;
   }
 
   // From when this connection has listened: its start, not this watch's
@@ -324,7 +344,7 @@ class GateSensorWatch {
     if (gen == _gen) return;
     _gen = gen;
     _since = _connectionStart();
-    _lastLive = null;
+    _lastLive = _liveOn(gen);
     _changed();
   }
 

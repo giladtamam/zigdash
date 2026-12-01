@@ -237,8 +237,9 @@ class _GatePageState extends ConsumerState<GatePage> {
   }
 
   /// "Last seen 3 h ago" under the chip: only while the sensor is silent
-  /// (the chip says Unknown), the Engine is ready, and the sensor was heard
-  /// live on this connection once (a kept value says nothing of when).
+  /// (the chip says Unknown), the Engine is ready, and this app heard the
+  /// sensor report live in this session (a kept or saved value says
+  /// nothing of when).
   String? _status(GateControls controls) {
     final sensor = controls.sensor;
     final heard = sensor?.heardAt;
