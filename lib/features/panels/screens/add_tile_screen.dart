@@ -17,6 +17,7 @@ import '../../devices/device_tiles.dart';
 import '../../devices/devices_providers.dart';
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
+import '../../gates/gates_providers.dart' show homeGatesNow;
 import '../widgets/device_tile_panel.dart' show deviceClassIcon;
 
 /// Add tile, device-first (docs/design/dashboard-1.12.md §8): devices not on
@@ -83,6 +84,9 @@ class _AddTileScreenState extends ConsumerState<AddTileScreen> {
       for (final d in devices)
         if (!linked.contains(d.ieeeAddress)) d,
     ];
+    final gates = homeGatesNow(ref, widget.connectionId);
+    Widget row(Z2mDevice d) =>
+        _row(d, gate: gates.gateOf(d.ieeeAddress) != null);
 
     final children = <Widget>[
       Padding(
@@ -144,10 +148,10 @@ class _AddTileScreenState extends ConsumerState<AddTileScreen> {
     } else {
       if (unassigned.isNotEmpty) {
         section(l10n.addTileNotOnDashboard);
-        children.addAll(unassigned.map(_row));
+        children.addAll(unassigned.map(row));
       }
       section(l10n.addTileAllDevices);
-      children.addAll(devices.map(_row));
+      children.addAll(devices.map(row));
     }
 
     children.add(const SizedBox(height: 24));
@@ -159,14 +163,18 @@ class _AddTileScreenState extends ConsumerState<AddTileScreen> {
     );
   }
 
-  Widget _row(Z2mDevice d) {
+  /// A device to add; a [gate] says so, not "Switch or plug".
+  Widget _row(Z2mDevice d, {required bool gate}) {
     final l10n = context.l10n;
     final cls = classifyExposes(d.rawExposes).deviceClass;
     return ListTile(
-      leading: Icon(deviceClassIcon(cls)),
+      leading: Icon(gate ? Icons.fence : deviceClassIcon(cls)),
       title: Text(d.friendlyName),
       subtitle: Text(
-        [deviceClassLabel(cls, l10n), ?deviceModelLabel(d)].join(' · '),
+        [
+          gate ? l10n.pairChipGate : deviceClassLabel(cls, l10n),
+          ?deviceModelLabel(d),
+        ].join(' · '),
       ),
       onTap: () => _confirm(d),
     );
@@ -318,6 +326,13 @@ class _AddDeviceSheetState extends ConsumerState<AddDeviceSheet> {
     }
     final sortOrder =
         tiles.fold<int>(-1, (m, p) => p.sortOrder > m ? p.sortOrder : m) + 1;
+    // A gate's tile draws the gate (gate-press.md §3.4): say so here too.
+    final gate =
+        homeGatesNow(
+          ref,
+          widget.connectionId,
+        ).gateOf(widget.device.ieeeAddress) !=
+        null;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -332,9 +347,14 @@ class _AddDeviceSheetState extends ConsumerState<AddDeviceSheet> {
         children: [
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(deviceClassIcon(widget.deviceClass), size: 32),
+            leading: Icon(
+              gate ? Icons.fence : deviceClassIcon(widget.deviceClass),
+              size: 32,
+            ),
             title: Text(
-              deviceClassLabel(widget.deviceClass, l10n),
+              gate
+                  ? l10n.pairChipGate
+                  : deviceClassLabel(widget.deviceClass, l10n),
               style: theme.textTheme.titleMedium,
             ),
             subtitle: Text(

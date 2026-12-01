@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/daos/dashboard_dao.dart';
 import 'package:zigdash/data/database/daos/panel_dao.dart';
 import 'package:zigdash/core/theme/dashboard_accent.dart';
@@ -16,8 +19,12 @@ import 'package:zigdash/data/repositories/section_repo.dart';
 import 'package:zigdash/features/devices/device_registry.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart' show HomeGatesView;
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/screens/add_tile_screen.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
 class _Recording extends PanelRepo {
@@ -63,28 +70,65 @@ const _light = [
   },
 ];
 
-Z2mDevice _dev(String name, String ieee, {String? model}) => Z2mDevice(
+const _relay = [
+  {
+    'type': 'switch',
+    'features': [
+      {'type': 'binary', 'name': 'state', 'property': 'state', 'access': 7},
+    ],
+  },
+];
+
+Z2mDevice _dev(String name, String ieee,
+        {String? model, String vendor = 'Tuya', List<Object?> exposes = _light}) =>
+    Z2mDevice(
       friendlyName: name,
       type: 'Router',
-      vendor: model == null ? null : 'Tuya',
+      vendor: model == null ? null : vendor,
       model: model,
       ieeeAddress: ieee,
-      rawExposes: _light,
+      rawExposes: exposes,
     );
+
+/// A Home whose relay [ieee] is marked as a gate.
+HomeGates _gateAt(String ieee) => HomeGates()
+  ..apply(
+    GateTopics.gate(ieee),
+    jsonEncode({
+      'v': 1,
+      'rev': 1,
+      'ieee': ieee,
+      'name': 'Gate',
+      'input': 'step',
+      'kind': 'relay',
+    }),
+  );
 
 void main() {
   late AppDatabase db;
   late _Recording repo;
-  setUp(() {
+  late SharedPreferences prefs;
+  setUp(() async {
     db = AppDatabase.test(NativeDatabase.memory());
     repo = _Recording(PanelDao(db));
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
   });
   tearDown(() => db.close());
 
+  List<Override> gatesIn(HomeGates? gates) => [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        homeGatesProvider.overrideWith((ref, _) =>
+            Stream.value(HomeGatesView(gates ?? HomeGates(), const {}))),
+      ];
+
   Widget app(List<Z2mDevice> devices,
-          {Set<String> linked = const {}, String? prefix = 'zigbee2mqtt'}) =>
+          {Set<String> linked = const {},
+          String? prefix = 'zigbee2mqtt',
+          HomeGates? gates}) =>
       ProviderScope(
         overrides: [
+          ...gatesIn(gates),
           panelRepoProvider.overrideWithValue(repo),
           dashboardByIdProvider.overrideWith((ref, _) async => Dashboard(
                 id: 'd1',
@@ -214,6 +258,7 @@ void main() {
         ));
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        ...gatesIn(null),
         panelRepoProvider.overrideWithValue(repo),
         dashboardRepoProvider.overrideWithValue(DashboardRepo(DashboardDao(db))),
         dashboardsForConnectionProvider
@@ -243,5 +288,41 @@ void main() {
     expect((dash.connectionId, dash.name, dash.colorSeed),
         ('c1', 'Home', defaultDashboardSeed));
     expect(repo.created.single['prefix'], 'zigbee2mqtt/living_light');
+  });
+
+  testWidgets('a gate is listed and added as a gate, not a switch',
+      (tester) async {
+    const gateIeee = '0x00124b0012345678';
+    await tester.pumpWidget(app(
+      [
+        _dev('Gate', gateIeee,
+            model: 'MINI-ZBD', vendor: 'SONOFF', exposes: _relay),
+        _dev('Plug', '0x9', model: 'S26R2ZB', vendor: 'SONOFF', exposes: _relay),
+      ],
+      linked: {gateIeee, '0x9'},
+      gates: _gateAt(gateIeee),
+    ));
+    await tester.pumpAndSettle();
+    final gate = find.widgetWithText(ListTile, 'Gate');
+    expect(find.descendant(of: gate, matching: find.text('Gate · SONOFF MINI-ZBD')),
+        findsOneWidget);
+    expect(find.descendant(of: gate, matching: find.byIcon(Icons.fence)),
+        findsOneWidget);
+    // A plain relay stays a switch.
+    expect(find.text('Switch or plug · SONOFF S26R2ZB'), findsOneWidget);
+    expect(find.text('Switch or plug · SONOFF MINI-ZBD'), findsNothing);
+
+    await tester.tap(find.text('Gate'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(AddDeviceSheet);
+    expect(
+        find.descendant(
+            of: sheet,
+            matching: find.widgetWithText(ListTile, 'Gate · SONOFF MINI-ZBD')),
+        findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.byIcon(Icons.fence)),
+        findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('Switch or plug')),
+        findsNothing);
   });
 }
