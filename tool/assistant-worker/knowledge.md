@@ -292,9 +292,9 @@ For a home that is already connected: using the app, and a home that misbehaves.
 ## Gates (from 3.10)
 - Add: + › **Add device** › **Gate**, pair the relay, then **Set up** (test with the wire off, **Press twice**, **Door sensor**). A paired relay: its tile or device page › **This relay opens a gate**. Needs ZigDash Engine and the home's Wi-Fi.
 - **Open gate** is one tap when the door sensor says **Closed** (or on an OPEN input); otherwise **Hold to press** (1 s): a press may stop or close a moving gate. Scenes and automations leave gates out.
-- The gate page (tap the tile's header): **Gate alerts** (Android: opened, or left open 5 minutes; not to the phone that pressed) and **History** (who, **· away**, **Remote or gate button**). Its gear: **Gate setup**, **Door sensor**, and why it can't press.
+- The gate page (tap the tile's header): **Gate alerts** (Android: opened from ZigDash, not to the presser; no door sensor: pressed; left open 5 min, needs the sensor) and **History** (who, **· away**, **Remote or gate button**). Its gear: **Gate setup**, **Door sensor**, and why it can't press.
 - **Can't reach the gate**: **Hub is off** (**Turn on**), **Hub needs an update**, **Hub needs setting up**, **Gate settings missing on the hub** (run **Gate setup**), or no connection. **At home only**: away without Remote control.
-- Settings › **This phone's name**: shown in the gate history and others' gate alerts.
+- Settings › **This phone's name** (once a home has a gate): shown in gate history and alerts.
 
 ## Settings › Homes, and Get help
 - Tap a home: **Name**, **Connection** (host, port, login, **Remote host (Tailscale)**, **Zigbee2MQTT base topic**; a Home Assistant home has **Sign in again**), **Share with another phone**, **Remote control**, **Automations**, **Alerts**, **NFC tags**, **Hub backup**, **Import from Home Assistant** (names and rooms), **Switch to this home**, **Delete home**. **Add a home** adds a second home.
