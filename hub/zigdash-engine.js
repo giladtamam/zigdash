@@ -1667,6 +1667,9 @@ function gatesState(engine) {
         pubTimer: null,
         pubAt: 0,
         leftOpen: new Map(), // ieee -> timer
+        // ieee -> {key, v}: the sensor value history compares against, apart
+        // from the guards' (g.sensors), so a re-mark can drop it alone.
+        base: new Map(),
         openedAt: new Map(), // ieee -> time of its last gateOpened notice
         foreign: false,
       },
@@ -2329,6 +2332,8 @@ Object.assign(ZigDashEngine.prototype, {
       const ok = (g.checks.get(ieee) || []).filter((t) => now - t < GATE_PAIR_MS);
       if (ok.length < 2) return 'check_expired';
     }
+    const sensor = gateSensor(asked.sensor);
+    const reset = !existing || existing.input !== input || JSON.stringify(gateCanonical(existing.sensor || null)) !== JSON.stringify(gateCanonical(sensor));
     this.gatesCommit((s) => {
       s.gates.set(ieee, {
         rev: this.gatesNextRev(ieee, s),
@@ -2337,13 +2342,16 @@ Object.assign(ZigDashEngine.prototype, {
         name: entity.name,
         input,
         kind: 'relay',
-        sensor: gateSensor(asked.sensor),
+        sensor,
         pressSeconds: gatePressSeconds(asked.pressSeconds),
         by: typeof r.from === 'string' ? r.from.slice(0, 64) : null,
         at: this.clock().toISOString(),
       });
       s.removed.delete(ieee);
     });
+    if (reset) {
+      try { this.gatesResetHistory(ieee); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
+    }
     this.gatesSeedWatch(ieee);
     this.log('info', `gates: ${entity.name} marked (${input})`);
     return null;
@@ -2810,17 +2818,18 @@ Object.assign(ZigDashEngine.prototype, {
 
   /**
    * A gate sensor's report: its value is kept (from the event payload, what
-   * this report says). Returns [{gate, before, after}] for history, `before`
-   * read before any gate's value is set (two gates may share a sensor).
+   * this report says). Returns [{gate, key, after}] for history.
    */
   gatesNoteSensor(ieee, values) {
     const g = gatesState(this);
-    const hits = [...g.gates.values()].filter((gate) => gate.sensor && gate.sensor.ieee === ieee && gate.sensor.property in values);
-    const moved = hits.map((gate) => {
-      const key = `${gate.sensor.ieee}|${gate.sensor.property}`;
-      return { gate, before: g.sensors.get(key), after: values[gate.sensor.property] };
-    });
-    for (const gate of hits) g.sensors.set(`${gate.sensor.ieee}|${gate.sensor.property}`, values[gate.sensor.property]);
+    const moved = [];
+    for (const gate of g.gates.values()) {
+      const s = gate.sensor;
+      if (!s || s.ieee !== ieee || !(s.property in values)) continue;
+      const key = `${s.ieee}|${s.property}`;
+      g.sensors.set(key, values[s.property]);
+      moved.push({ gate, key, after: values[s.property] });
+    }
     return moved;
   },
 
@@ -2843,8 +2852,10 @@ Object.assign(ZigDashEngine.prototype, {
         } catch (_) { seen = undefined; }
         if (seen && typeof seen === 'object' && s.property in seen) {
           g.sensors.set(`${s.ieee}|${s.property}`, seen[s.property]);
-          // Not a report, so no row; a gate found open still gets its left open.
+          // Not a report, so no row: it is history's baseline, and a gate
+          // found open still gets its left open.
           try {
+            g.hist.base.set(ieee, { key: `${s.ieee}|${s.property}`, v: seen[s.property] });
             if (gateHasSensor(gate) && seen[s.property] != null && seen[s.property] !== s.closedValue) this.gatesArmLeftOpen(ieee);
           } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
         }
@@ -3094,12 +3105,18 @@ Object.assign(ZigDashEngine.prototype, {
 
   /**
    * Sensor changes from a report (gatesNoteSensor): `o` and `c` only on a
-   * change to or from the learnt closedValue. The first value since start
-   * (none in the state cache) makes no row, but an open gate still gets its
-   * left open. A sensor whose closedValue isn't learnt makes none.
+   * change to or from the learnt closedValue, against this gate's own
+   * baseline (the last value of the sensor it has now). The first value
+   * since start or since a re-mark changed the sensor or input (none in the
+   * state cache) makes no row, but an open gate still gets its left open. A
+   * sensor whose closedValue isn't learnt makes none.
    */
   gatesSensorHistory(moved) {
-    for (const { gate, before, after } of moved) {
+    const h = gatesState(this).hist;
+    for (const { gate, key, after } of moved) {
+      const b = h.base.get(gate.ieee);
+      const before = b && b.key === key ? b.v : undefined;
+      h.base.set(gate.ieee, { key, v: after });
       if (!gateHasSensor(gate) || after === undefined || after === null) continue;
       const closed = gate.sensor.closedValue;
       const open = after !== closed;
@@ -3164,12 +3181,24 @@ Object.assign(ZigDashEngine.prototype, {
     h.leftOpen.delete(ieee);
   },
 
-  /** An unmarked gate: its timers and its last press go; its rows stay. */
+  /** An unmarked gate: its timers, baseline and last press go; its rows stay. */
   gatesForgetHistory(ieee) {
     const g = gatesState(this);
     this.gatesClearLeftOpen(ieee);
+    g.hist.base.delete(ieee);
     g.lastPressRec.delete(ieee);
     g.hist.openedAt.delete(ieee);
+  },
+
+  /**
+   * A re-mark that changed the gate's sensor or input: nothing the old one
+   * saw may make a row or a notice, so its baseline and left open go (the
+   * seed that follows takes the new sensor's cached value, and arms left
+   * open if it reads open).
+   */
+  gatesResetHistory(ieee) {
+    this.gatesClearLeftOpen(ieee);
+    gatesState(this).hist.base.delete(ieee);
   },
 
   /**

@@ -2018,6 +2018,53 @@ test('history: an unmark forgets the gate\'s timers and last press; its rows sta
   assert.equal(z.engine.gates.hist.leftOpen.size, 0);
 });
 
+test('history: a re-mark that changes the sensor or input drops the old baseline and left open; one that does not keeps them', async (t) => {
+  const z = await withSensorGate(t);
+  const n = await withNotices(z);
+  const remark = (id, gate) => z.ask('zigdash/gate/0xgate/mark', { id, gate: { input: 'step', kind: 'relay', sensor: SENSOR, pressSeconds: 1, ...gate } });
+  door(z, true);
+  door(z, false); // opened: left open armed
+  t.mock.timers.tick(60000);
+  await remark('r1', { pressSeconds: 2 }); // nothing history reads changed
+  assert.equal(z.engine.gates.hist.leftOpen.size, 1, 'kept');
+  t.mock.timers.tick(60000);
+  // The owner re-learnt the sensor: contact false is closed now.
+  await remark('r2', { sensor: { ...SENSOR, closedValue: false } });
+  assert.equal(result(z).ok, true);
+  assert.equal(z.engine.gates.hist.leftOpen.size, 0, 'the old left open is gone');
+  door(z, true); // open under the new value, but the first since the re-mark: no row
+  t.mock.timers.tick(3 * 60000); // past the old opening's 5 min: no stale left open
+  pub(t);
+  assert.deepEqual(logOf(z).map((e) => e.k), ['o']);
+  assert.deepEqual(await n.sent(t), []);
+  door(z, false);
+  pub(t);
+  assert.deepEqual(logOf(z).map((e) => e.k), ['o', 'c'], 'rows again from the new sensor');
+  // Another sensor device altogether, while the gate reads open on the old one.
+  z.devices['0xdoor2'] = { name: 'Gate sensor 2', ieeeAddr: '0xdoor2', isDevice: () => true, isGroup: () => false, zh: { lastSeen: Date.now() } };
+  door(z, true);
+  t.mock.timers.tick(60000);
+  await remark('r3', { sensor: { ieee: '0xdoor2', property: 'contact', closedValue: true } });
+  assert.equal(z.engine.gates.hist.leftOpen.size, 0);
+  door(z, false); // the old sensor: no longer this gate's
+  z.device('0xdoor2', { contact: true });
+  t.mock.timers.tick(MIN5);
+  z.device('0xdoor2', { contact: false });
+  pub(t);
+  assert.deepEqual(logOf(z).map((e) => e.k), ['o', 'c', 'o', 'o']);
+  // An input change resets too (OPEN to step needs no check pair).
+  t.mock.timers.tick(1000);
+  assert.equal(z.engine.gates.hist.leftOpen.size, 1);
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'r4', gate: { input: 'step', kind: 'relay', sensor: { ieee: '0xdoor2', property: 'contact', closedValue: true }, pressSeconds: 1 } });
+  assert.equal(z.engine.gates.hist.leftOpen.size, 1, 'same input and sensor: kept');
+  z.engine.gates.gates.get('0xgate').input = 'open'; // as if it had been OPEN
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'r5', gate: { input: 'step', kind: 'relay', sensor: { ieee: '0xdoor2', property: 'contact', closedValue: true }, pressSeconds: 1 } });
+  assert.equal(z.engine.gates.hist.leftOpen.size, 0, 'input changed: reset');
+  z.device('0xdoor2', { contact: true });
+  pub(t);
+  assert.deepEqual(logOf(z).map((e) => e.k), ['o', 'c', 'o', 'o'], 'the first value after the reset makes no row');
+});
+
 test('state: gates 2 (history and notices)', async (t) => {
   const z = await withSensorGate(t);
   assert.equal(state(z).gates, 2);
