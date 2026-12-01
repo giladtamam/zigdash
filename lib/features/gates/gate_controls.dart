@@ -77,11 +77,16 @@ GateControls? gateControls(
 /// page): only what its sensor says ([gateSensorChip], the tile's own rule),
 /// never the Engine's or the connection's state, so a healthy relay never
 /// reads as a dead one. Watches the gate list and its sensor only: no press
-/// client, no press. Null when [ieee] isn't an active gate; the list then
-/// shows the relay's own health line.
+/// client, no press. A gate copy this app can't read says "Update ZigDash",
+/// as its tile does. Null when [ieee] isn't a gate; the list then shows the
+/// relay's own health line.
 GateChip? gateListWord(WidgetRef ref, String connectionId, String? ieee) {
-  final gate = homeGatesNow(ref, connectionId).gateOf(ieee)?.gate;
-  if (gate == null) return null;
+  final entry = homeGatesNow(ref, connectionId).gateOf(ieee);
+  if (entry == null) return null;
+  final gate = entry.gate;
+  if (entry.status != GateStatus.active || gate == null) {
+    return GateChip.updateApp;
+  }
   final sensor = gate.sensor;
   final state = sensor == null
       ? null

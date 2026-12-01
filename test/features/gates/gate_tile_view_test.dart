@@ -44,6 +44,37 @@ GateTileView _v(
 );
 
 void main() {
+  group('gateSensorChip: the sensor word alone', () {
+    const sensor = GateSensor(
+      ieee: '0xdoor',
+      property: 'contact',
+      closedValue: true,
+    );
+    const withSensor = Gate(ieee: '0xgate', name: 'Gate', sensor: sensor);
+    const noSensor = Gate(ieee: '0xgate', name: 'Gate');
+    for (final (what, gate, value, fresh, chip) in [
+      ('no sensor', noSensor, null, true, GateChip.noSensor),
+      (
+        'no sensor, whatever is passed',
+        noSensor,
+        true,
+        false,
+        GateChip.noSensor,
+      ),
+      ('not fresh', withSensor, true, false, GateChip.sensorSilent),
+      ('no value yet', withSensor, null, true, GateChip.sensorSilent),
+      ('closed', withSensor, true, true, GateChip.closed),
+      ('open', withSensor, false, true, GateChip.open),
+    ]) {
+      test(what, () {
+        expect(
+          gateSensorChip(gate, sensorValue: value, sensorFresh: fresh),
+          chip,
+        );
+      });
+    }
+  });
+
   group('setup left with OPEN unconfirmed (this phone)', () {
     test('an OPEN gate is a hold, never one tap', () {
       final v = _v(_gate(input: 'open', sensor: false), openUnconfirmed: true);

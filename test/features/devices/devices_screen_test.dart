@@ -488,6 +488,19 @@ void main() {
       });
     }
 
+    testWidgets('a gate copy this app can\'t read: Update ZigDash, not Off',
+        (tester) async {
+      final unreadable = HomeGates()
+        ..apply(GateTopics.gate(_gateIeee), '{"v":99}');
+      await tester.pumpWidget(_app(relay: true, gates: unreadable));
+      await tester.pumpAndSettle();
+      final row = tester.widget<DeviceHealthRow>(gateRow());
+      expect((row.gate, row.gateWord), (true, GateChip.updateApp));
+      expect(inRow(find.text('Update ZigDash')), findsOneWidget);
+      expect(inRow(find.text('Off')), findsNothing);
+      expect(inRow(find.byIcon(Icons.fence)), findsOneWidget);
+    });
+
     testWidgets('long-press: Add to a dashboard and Dismiss, nothing else',
         (tester) async {
       await tester.pumpWidget(_app(relay: true, gates: _gates()));

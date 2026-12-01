@@ -340,7 +340,8 @@ class DeviceHealthRow extends StatelessWidget {
   /// This device is a gate: the gate's icon, never "on".
   final bool gate;
 
-  /// What a [gate]'s sensor says ([gateListWord]); null: the relay's own
+  /// What a [gate] says in a list ([gateListWord]: its sensor's word, or
+  /// Update ZigDash for a copy this app can't read); null: the relay's own
   /// line.
   final GateChip? gateWord;
   final bool selected;

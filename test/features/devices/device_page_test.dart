@@ -181,6 +181,11 @@ void main() {
     expect(find.text('No sensor'), findsOneWidget);
     expect(find.text('Off'), findsNothing);
     await tester.pumpWidget(const SizedBox());
+    // A copy this app can't read: Update ZigDash, as its tile says.
+    await open(gates: HomeGates({'0x04': GateEntry.parse('0x04', '{"v":99}')!}));
+    expect(find.text('Update ZigDash'), findsOneWidget);
+    expect(find.text('Off'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a device no longer in Zigbee2MQTT says so', (tester) async {
