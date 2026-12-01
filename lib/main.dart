@@ -44,7 +44,7 @@ Future<void> main([List<String> args = const []]) async {
   registerFontLicenses();
   final prefs = await SharedPreferences.getInstance();
   await forgetZigGateView(prefs);
-  // Gate presses carry the phone's model as its name until one is typed.
+  // Gate presses carry the phone's own name until one is typed.
   unawaited(rememberGatePhoneModel(prefs));
   await AlertPush.init(prefs, background: false);
   final testDevice = await readTestDevice();
