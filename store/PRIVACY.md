@@ -129,9 +129,10 @@ All data stays on your device:
   not a Home's: deleting a Home removes its gates from the phone; the id
   and name stay until you uninstall ZigDash (or clear its storage). A
   phone restored from a backup made by 3.10 or later gets new ids (for
-  gates and for Alerts). Presses from a Quick Settings tile, a widget, Device Controls or an NFC tag wait here,
-  at most 50, until the app next starts and counts them (see `gate_press`
-  below); they are then deleted, whether usage data is on or off.
+  gates and for Alerts). Presses from a Quick Settings tile, a widget,
+  Device Controls or an NFC tag wait here, at most 50, until the app next
+  starts and counts them (see `gate_press` below); they are then deleted,
+  whether usage data is on or off.
 
 This data is never uploaded to the developer. You can remove it at any time by
 deleting a connection (which removes its dashboards, panels, and saved password or Home Assistant sign-in)
@@ -470,8 +471,8 @@ or no, nothing else.
 
 If you set up automations, alerts, history or (from 3.10) a gate, ZigDash
 installs ZigDash Engine on your hub: one JavaScript file that Zigbee2MQTT
-saves in its own data folder and runs as an extension. ZigDash sends it through your own broker; nothing is
-downloaded from anywhere else. ZigDash Engine runs your automations, alerts and
+saves in its own data folder and runs as an extension. ZigDash sends it
+through your own broker; nothing is downloaded from anywhere else. ZigDash Engine runs your automations, alerts and
 history recorder on your hub, inside your network. Your automations (which
 devices, what they do, when), the Home's time zone and, if you use sunrise or
 sunset, the name and coordinates of the town you picked from a list built into
