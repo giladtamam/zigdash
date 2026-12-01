@@ -389,6 +389,24 @@ void main() {
       await _close(tester, s);
     });
 
+    testWidgets('nothing joined when the time runs out: Try again', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      expect(find.text('Nothing joined'), findsNothing);
+      await tester.pump(const Duration(seconds: 254));
+      await _settle(tester);
+      expect(find.text('Nothing joined'), findsOneWidget);
+      expect(find.textContaining('Searching for new devices'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.tap(find.text('Try again'));
+      await _settle(tester);
+      expect(s.permits(true), 2, reason: 'pairing opens again');
+      expect(find.text('Nothing joined'), findsNothing);
+      expect(find.text('Searching for new devices… 253s'), findsOneWidget);
+      await _close(tester, s);
+    });
+
     testWidgets('a failed interview: Pairing failed, Try again', (
       tester,
     ) async {
@@ -486,6 +504,14 @@ void main() {
       s.hub.endpoint = null;
       await _send(tester, s.hub, _interview('0x0b', exposes: _doorExposes));
       expect(find.text('At home only'), findsNothing);
+      expect(find.text('Set up'), findsOneWidget);
+      // Down for longer: nothing offered until it's back.
+      await tester.pump(const Duration(seconds: 5));
+      await _settle(tester);
+      expect(find.text('Set up'), findsNothing);
+      expect(find.text('At home only'), findsNothing);
+      s.hub.endpoint = MqttEndpoint.local;
+      await _settle(tester);
       expect(find.text('Set up'), findsOneWidget);
       await _close(tester, s);
     });

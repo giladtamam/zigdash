@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/connection_repo.dart';
@@ -13,6 +14,7 @@ import '../../remote/remote_setup.dart';
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../discovery/providers/discovery_provider.dart';
 import '../settings/providers/settings_controller.dart';
+import '../../shortcuts/shortcut_service.dart' show shortcutServiceProvider;
 import '../../shortcuts/shortcut_store.dart' show syncShortcutGates;
 import 'gate.dart';
 import 'gate_guard.dart';
@@ -20,6 +22,7 @@ import 'gate_live.dart';
 import 'gate_press_client.dart';
 import 'gate_store.dart';
 import 'gate_tile_view.dart';
+import 'ziggate_setting.dart' show zigGateViewProvider;
 import 'ziggate_view.dart' show GatePinKnown, GatePinUnknown;
 
 /// A Home's gate guard in the app, for the session (as its MQTT manager):
@@ -35,17 +38,21 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
     connectionId: connectionId,
     mgr: mgr,
   );
-  // Widgets, tiles and Device Controls draw a gate as a gate (C8).
-  final drawn = guard.watch().listen(
-    (v) => unawaited(
+  // Widgets, tiles and Device Controls draw a gate as a gate (C8); the
+  // ZigGate view's phone offers only its gates there.
+  final drawn = guard.watch().listen((v) {
+    final service = ref.read(zigGateViewProvider).connectionId == connectionId
+        ? ref.read(shortcutServiceProvider)
+        : null;
+    unawaited(
       syncShortcutGates(
         prefs,
         connectionId,
         v.gates,
         gatesOpenUnconfirmed(prefs, connectionId),
-      ),
-    ),
-  );
+      ).then((_) => service?.resyncControls()),
+    );
+  });
   // The Engine's word for the headless engine, from a live report, for as
   // long as the Home is followed: its gate tiles may be off screen (C8).
   final engine = GateEngineWatch(mgr, now: ref.watch(gateNowProvider));
@@ -90,18 +97,36 @@ HomeGatesView homeGatesNow(
       );
 }
 
-/// This phone's cached gates of a Home, again after each write of them.
+/// This phone's cached gates of a Home, again after each write of them,
+/// and re-read on coming back to the app: the headless shortcut engine
+/// writes them from its own isolate, which this one never hears.
 final homeGatesCachedProvider = StreamProvider.autoDispose
-    .family<HomeGates, String>((ref, connectionId) async* {
+    .family<HomeGates, String>((ref, connectionId) {
       final prefs = ref.watch(sharedPreferencesProvider);
       HomeGates read() =>
           HomeGates.decode(prefs.getString(homeGatesKey(connectionId)));
-      yield read();
-      await for (final _ in homeGatesCacheWrites.where(
-        (id) => id == connectionId,
-      )) {
-        yield read();
+      final out = StreamController<HomeGates>();
+      out.add(read());
+      final writes = homeGatesCacheWrites
+          .where((id) => id == connectionId)
+          .listen((_) => out.add(read()));
+      AppLifecycleListener? life;
+      try {
+        life = AppLifecycleListener(
+          onResume: () async {
+            await prefs.reload();
+            if (!out.isClosed) out.add(read());
+          },
+        );
+      } catch (_) {
+        // No Flutter binding (plain unit tests): no resume to listen to.
       }
+      ref.onDispose(() {
+        unawaited(writes.cancel());
+        life?.dispose();
+        unawaited(out.close());
+      });
+      return out.stream;
     });
 
 /// A Home's gates for a screen that only shows something when it has one

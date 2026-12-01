@@ -1893,6 +1893,7 @@
   "gatePairAlreadyGate": "Už je to brána",
   "gatePairNotRelay": "Není to relé, které ZigDash umí použít",
   "pairFailed": "Párování selhalo",
+  "pairNothingJoined": "Nic se nepřipojilo",
   "gateDefaultName": "Brána",
   "gateEngineTurnOn": "Zapnout",
   "gateEngineUpdate": "Aktualizovat",

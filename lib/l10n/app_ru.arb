@@ -1972,6 +1972,7 @@
   "gatePairAlreadyGate": "Уже ворота",
   "gatePairNotRelay": "Это не реле, которое может использовать ZigDash",
   "pairFailed": "Сопряжение не удалось",
+  "pairNothingJoined": "Ничего не подключилось",
   "gateDefaultName": "Ворота",
   "gateEngineTurnOn": "Включить",
   "gateEngineUpdate": "Обновить",

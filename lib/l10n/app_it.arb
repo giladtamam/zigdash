@@ -1893,6 +1893,7 @@
   "gatePairAlreadyGate": "È già un cancello",
   "gatePairNotRelay": "Non è un relè che ZigDash può usare",
   "pairFailed": "Abbinamento non riuscito",
+  "pairNothingJoined": "Nessun dispositivo abbinato",
   "gateDefaultName": "Cancello",
   "gateEngineTurnOn": "Accendi",
   "gateEngineUpdate": "Aggiorna",

@@ -6584,6 +6584,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get pairFailed => 'Paring mislyktes';
 
   @override
+  String get pairNothingJoined => 'Ingenting ble koblet til';
+
+  @override
   String get gateDefaultName => 'Port';
 
   @override

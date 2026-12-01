@@ -58,8 +58,8 @@ class GateEngineHeard {
   /// Away: whether the hub is on the relay; null when not known.
   final bool? hubOnline;
 
-  /// Not connected, after a connection that was up (or every try failed):
-  /// nothing reaches home now.
+  /// Not connected, after a connection that was up (or every try failed),
+  /// for longer than a quick reconnect takes: nothing reaches home now.
   final bool lost;
 }
 
@@ -107,11 +107,16 @@ class GateEngineWatch {
     this._mgr, {
     DateTime Function()? now,
     this.liveFor = const Duration(seconds: 90),
+    this.lostAfter = const Duration(seconds: 2),
   }) : _now = now ?? DateTime.now {
+    _wasUp = _mgr.isConnected;
     _subs = [
       _mgr.subscribe(EngineTopics.state).listen(_onState),
       _mgr.hubClock.heard.listen((_) => _changed()),
-      _mgr.status$.listen((_) => _changed()),
+      _mgr.status$.listen((_) {
+        _followDown();
+        _changed();
+      }),
       _mgr.endpoint$.listen((_) {
         _followRelay();
         _changed();
@@ -125,9 +130,19 @@ class GateEngineWatch {
   /// Heard this long ago is still live (the Engine reports every 30 s).
   final Duration liveFor;
 
+  /// A connection that drops counts as lost only after this long: a switch
+  /// between home and the relay is back within it.
+  final Duration lostAfter;
+
   late final List<StreamSubscription<Object?>> _subs;
   StreamSubscription<bool>? _relay;
   Timer? _window;
+  Timer? _grace;
+  var _wasUp = false;
+
+  /// When this watch saw the connection drop; null while up, or when it
+  /// was already down at the start (lost at once).
+  DateTime? _downAt;
   final _out = StreamController<GateEngineHeard>.broadcast();
   var _disposed = false;
 
@@ -164,10 +179,12 @@ class GateEngineWatch {
       live: connected && at != null && _now().difference(at) < liveFor,
       away: _mgr.activeEndpoint == MqttEndpoint.relay,
       hubOnline: _mgr.relayLink?.hubOnline,
-      // Not while the app's first connection is still coming up.
+      // Not while the app's first connection is still coming up, nor during
+      // a quick reconnect.
       lost:
           !connected &&
-          (_mgr.connectionGeneration > 0 || _mgr.status == MqttStatus.error),
+          (_mgr.status == MqttStatus.error ||
+              (_mgr.connectionGeneration > 0 && _graceLeft == null)),
     );
   }
 
@@ -188,6 +205,24 @@ class GateEngineWatch {
     _changed();
   }
 
+  void _followDown() {
+    final up = _mgr.isConnected;
+    if (up) {
+      _downAt = null;
+    } else if (_wasUp) {
+      _downAt = _now();
+    }
+    _wasUp = up;
+  }
+
+  /// What is left of the grace after a drop; null when there is none.
+  Duration? get _graceLeft {
+    final at = _downAt;
+    if (at == null || _mgr.isConnected) return null;
+    final left = at.add(lostAfter).difference(_now());
+    return left > Duration.zero ? left : null;
+  }
+
   void _followRelay() {
     unawaited(_relay?.cancel());
     _relay = _mgr.relayLink?.hubOnline$.listen((_) => _changed());
@@ -202,12 +237,17 @@ class GateEngineWatch {
       final left = at.add(liveFor).difference(_now());
       if (left > Duration.zero) _window = Timer(left, _changed);
     }
+    // And when a drop's grace ends.
+    _grace?.cancel();
+    final grace = _graceLeft;
+    if (grace != null) _grace = Timer(grace, _changed);
     if (!_out.isClosed) _out.add(now);
   }
 
   void dispose() {
     _disposed = true;
     _window?.cancel();
+    _grace?.cancel();
     for (final s in _subs) {
       unawaited(s.cancel());
     }

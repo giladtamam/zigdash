@@ -6612,6 +6612,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get pairFailed => 'Koppelen mislukt';
 
   @override
+  String get pairNothingJoined => 'Niets gekoppeld';
+
+  @override
   String get gateDefaultName => 'Poort';
 
   @override

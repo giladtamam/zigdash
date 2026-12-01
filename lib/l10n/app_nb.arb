@@ -1977,6 +1977,7 @@
   "gatePairAlreadyGate": "Allerede en port",
   "gatePairNotRelay": "Ikke et relé ZigDash kan bruke",
   "pairFailed": "Paring mislyktes",
+  "pairNothingJoined": "Ingenting ble koblet til",
   "gateDefaultName": "Port",
   "gateEngineTurnOn": "Slå på",
   "gateEngineUpdate": "Oppdater",

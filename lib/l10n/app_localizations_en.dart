@@ -6582,6 +6582,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairFailed => 'Pairing failed';
 
   @override
+  String get pairNothingJoined => 'Nothing joined';
+
+  @override
   String get gateDefaultName => 'Gate';
 
   @override

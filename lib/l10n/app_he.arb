@@ -2047,6 +2047,7 @@
   "gatePairAlreadyGate": "כבר שער",
   "gatePairNotRelay": "לא ממסר ש-ZigDash יכול להשתמש בו",
   "pairFailed": "הצימוד נכשל",
+  "pairNothingJoined": "שום דבר לא הצטרף",
   "gateDefaultName": "שער",
   "gateEngineTurnOn": "הפעלה",
   "gateEngineUpdate": "עדכון",

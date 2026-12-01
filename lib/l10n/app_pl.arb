@@ -1972,6 +1972,7 @@
   "gatePairAlreadyGate": "To już brama",
   "gatePairNotRelay": "To nie przekaźnik, którego ZigDash może użyć",
   "pairFailed": "Parowanie nie powiodło się",
+  "pairNothingJoined": "Nic nie dołączyło",
   "gateDefaultName": "Brama",
   "gateEngineTurnOn": "Włącz",
   "gateEngineUpdate": "Zaktualizuj",

@@ -6640,6 +6640,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pairFailed => 'Échec de l\'appairage';
 
   @override
+  String get pairNothingJoined => 'Rien n\'a été appairé';
+
+  @override
   String get gateDefaultName => 'Portail';
 
   @override

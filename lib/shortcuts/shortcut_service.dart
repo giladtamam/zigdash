@@ -20,6 +20,7 @@ import '../features/devices/device_profile.dart';
 import '../core/analytics/analytics.dart' show ShortcutFrom;
 import '../features/gates/gate_store.dart'
     show gatesOpenUnconfirmed, readHomeGates;
+import '../features/gates/ziggate_setting.dart' show zigGateViewKey;
 import 'shortcut_store.dart';
 import 'shortcut_usage.dart' show notePinFrom;
 import 'dart:convert';
@@ -158,16 +159,25 @@ class ShortcutService {
     }
   }
 
-  /// Writes the devices Android's Device Controls offer: every device on a
-  /// dashboard, once per Home, in dashboard order.
+  /// Writes the devices Android's Device Controls (and the device widget's
+  /// picker) offer: every device on a dashboard, once per Home, in
+  /// dashboard order. While the ZigGate view is on (gate-press.md §3.4b),
+  /// only its Home's gates.
   Future<void> resyncControls() async {
+    final view = _prefs.getString(zigGateViewKey);
+    // Gate marks are written by the headless engine too.
+    if (view != null) await _prefs.reload();
     final out = <Map<String, Object?>>[];
     for (final conn in await _db.select(_db.connections).get()) {
+      if (view != null && conn.id != view) continue;
       final seen = <String>{};
       for (final (panel, _)
           in await DeviceRegistryDao(_db).tilesOfHome(conn.id)) {
         final ieee = panel.deviceIeee;
         if (panel.type != PanelType.device || ieee == null || !seen.add(ieee)) {
+          continue;
+        }
+        if (view != null && shortcutGateOf(_prefs, conn.id, ieee) == null) {
           continue;
         }
         final config = PanelConfig.decode(panel.type, panel.config);

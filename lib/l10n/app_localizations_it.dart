@@ -6618,6 +6618,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get pairFailed => 'Abbinamento non riuscito';
 
   @override
+  String get pairNothingJoined => 'Nessun dispositivo abbinato';
+
+  @override
   String get gateDefaultName => 'Cancello';
 
   @override

@@ -6589,6 +6589,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get pairFailed => 'Párování selhalo';
 
   @override
+  String get pairNothingJoined => 'Nic se nepřipojilo';
+
+  @override
   String get gateDefaultName => 'Brána';
 
   @override

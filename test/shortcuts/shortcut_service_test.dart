@@ -13,6 +13,7 @@ import 'package:zigdash/data/database/tables/shortcuts.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
+import 'package:zigdash/features/gates/ziggate_setting.dart' show zigGateViewKey;
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/shortcuts/shortcut_service.dart';
@@ -151,6 +152,26 @@ void main() {
         'switch': 'state',
       });
       expect(list.last, isNot(contains('switch')), reason: 'a sensor');
+    });
+
+    test('while the ZigGate view is on: only its Home\'s gates', () async {
+      await dashboard('d1', 'Main');
+      await tile('p1', 'd1', '0x1', 'Lamp', plug);
+      await tile('p2', 'd1', '0x2', 'Gate', plug);
+      await prefs.setString(shortcutGateKey('home', '0x2'), 'state');
+      await prefs.setString(zigGateViewKey, 'home');
+      await service.resyncControls();
+      List<Object?> ieees() =>
+          (jsonDecode(prefs.getString(shortcutControlsKey)!) as List)
+              .map((c) => (c as Map)['ieee'])
+              .toList();
+      expect(ieees(), ['0x2']);
+      await prefs.setString(zigGateViewKey, 'elsewhere');
+      await service.resyncControls();
+      expect(ieees(), isEmpty);
+      await prefs.remove(zigGateViewKey);
+      await service.resyncControls();
+      expect(ieees(), ['0x1', '0x2']);
     });
 
     test("a gate's tile is picked as the gate, and stays so when rewritten",

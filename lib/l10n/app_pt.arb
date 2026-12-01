@@ -1938,6 +1938,7 @@
   "gatePairAlreadyGate": "Já é um portão",
   "gatePairNotRelay": "Não é um relé que o ZigDash possa usar",
   "pairFailed": "Falha no pareamento",
+  "pairNothingJoined": "Nada foi pareado",
   "gateDefaultName": "Portão",
   "gateEngineTurnOn": "Ligar",
   "gateEngineUpdate": "Atualizar",

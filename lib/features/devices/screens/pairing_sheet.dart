@@ -111,8 +111,10 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   MqttManager? _mgr;
 
   /// The connection's last endpoint: a reconnect blip (none for a moment)
-  /// keeps what the sheet offers.
+  /// keeps what the sheet offers, for [_blipFor].
   MqttEndpoint? _lastEndpoint;
+  Timer? _forget;
+  static const _blipFor = Duration(seconds: 5);
 
   DiscoveryArgs get _args =>
       (connectionId: widget.connectionId, base: widget.base);
@@ -125,10 +127,28 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     ref.listenManual(mqttManagerProvider(widget.connectionId), (_, next) {
       _endpoint?.cancel();
       _mgr = next.valueOrNull;
-      _endpoint = _mgr?.endpoint$.listen((_) {
-        if (mounted) setState(() {});
-      });
+      _endpoint = _mgr?.endpoint$.listen(_onEndpoint);
     }, fireImmediately: true);
+  }
+
+  void _onEndpoint(MqttEndpoint? endpoint) {
+    if (!mounted) return;
+    setState(() {
+      if (endpoint != null) {
+        _forget?.cancel();
+        _forget = null;
+        _lastEndpoint = endpoint;
+      } else {
+        // Down for longer than a blip: nothing is offered until it's back.
+        _forget ??= Timer(_blipFor, () {
+          if (!mounted) return;
+          setState(() {
+            _lastEndpoint = null;
+            _forget = null;
+          });
+        });
+      }
+    });
   }
 
   Future<void> _startPairing() async {
@@ -144,11 +164,13 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     mgr.publish(start.topic, start.payload, '');
     _countdownTimer?.cancel();
     setState(() => _secondsLeft = 254);
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       setState(() {
         if (_secondsLeft > 0) _secondsLeft--;
       });
+      // Zigbee2MQTT closes pairing at 0 by itself.
+      if (_secondsLeft == 0) t.cancel();
     });
   }
 
@@ -158,8 +180,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     await setPermitJoin(ref, widget.connectionId, widget.base, enable: false);
   }
 
-  /// Try again after a failed interview: those entries go, pairing opens
-  /// again.
+  /// Try again after a failed interview, or when nothing joined: failed
+  /// entries go, pairing opens again.
   void _tryAgain() {
     setState(() => _entries.removeWhere((e) => e.join == _Join.failed));
     unawaited(_startPairing());
@@ -168,6 +190,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _forget?.cancel();
     unawaited(_endpoint?.cancel());
     // Leaving closes pairing too. Through the manager kept from initState:
     // ref can't be read in dispose.
@@ -361,7 +384,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         .watch(mqttManagerProvider(widget.connectionId))
         .valueOrNull;
     final endpoint = mgr?.activeEndpoint ?? _lastEndpoint;
-    _lastEndpoint = endpoint;
+    final ended = _secondsLeft == 0;
     final atHome = endpoint == MqttEndpoint.local;
     final gateMode = gateChip && _gateMode;
     // Away through the relay; nothing said before the first connection.
@@ -478,10 +501,11 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
                 ),
               ),
             const SizedBox(height: 4),
-            Text(
-              l10n.devicesPairingHint(_secondsLeft),
-              style: theme.textTheme.bodySmall,
-            ),
+            if (!ended)
+              Text(
+                l10n.devicesPairingHint(_secondsLeft),
+                style: theme.textTheme.bodySmall,
+              ),
             if (awayLine)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -507,6 +531,14 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
                 ),
               const SizedBox(height: 8),
               Text(l10n.devicesPairedHint, style: theme.textTheme.bodySmall),
+            ] else if (ended) ...[
+              const SizedBox(height: 12),
+              Text(l10n.pairNothingJoined, style: theme.textTheme.bodyLarge),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _busy ? null : _tryAgain,
+                child: Text(l10n.setupTryAgain),
+              ),
             ] else if (!awayLine) ...[
               const SizedBox(height: 24),
               const Center(child: CircularProgressIndicator()),

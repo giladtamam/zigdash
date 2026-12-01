@@ -1977,6 +1977,7 @@
   "gatePairAlreadyGate": "Al een poort",
   "gatePairNotRelay": "Geen relais dat ZigDash kan gebruiken",
   "pairFailed": "Koppelen mislukt",
+  "pairNothingJoined": "Niets gekoppeld",
   "gateDefaultName": "Poort",
   "gateEngineTurnOn": "Aanzetten",
   "gateEngineUpdate": "Bijwerken",

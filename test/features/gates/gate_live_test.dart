@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/engine/engine_status.dart';
@@ -231,6 +233,9 @@ void main() {
         hub.drop();
         async.elapse(Duration.zero);
         expect(watch.now.live, isFalse);
+        // A quick reconnect's grace first.
+        expect(watch.now.lost, isFalse);
+        async.elapse(const Duration(seconds: 2));
         expect(watch.now.lost, isTrue);
         expect(
           gateEngineFor(HubEnginePhase.running, watch.now),
@@ -242,6 +247,32 @@ void main() {
           gateEngineFor(HubEnginePhase.running, watch.now),
           GateEngine.checking,
         );
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test("a quick reconnect (home to relay) never says Can't reach home", () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now);
+        final watch = GateEngineWatch(hub, now: phone.now);
+        final words = <GateEngine>[];
+        final sub = watch.states.listen(
+          (h) => words.add(gateEngineFor(HubEnginePhase.running, h)),
+        );
+        hub.send(EngineTopics.state, _state, at: phone.now());
+        async.elapse(const Duration(seconds: 5));
+        hub.drop();
+        async.elapse(const Duration(milliseconds: 1500));
+        hub.reconnect();
+        async.elapse(const Duration(seconds: 5));
+        expect(words, isNot(contains(GateEngine.cantReach)));
+        // A drop that lasts says so when the grace ends, with no other event.
+        hub.drop();
+        async.elapse(const Duration(seconds: 2));
+        expect(words.last, GateEngine.cantReach);
+        unawaited(sub.cancel());
         watch.dispose();
         hub.dispose();
       });

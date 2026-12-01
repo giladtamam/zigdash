@@ -2328,6 +2328,8 @@
   "@gatePairNotRelay": {"description": "Line on a joined device in the pairing sheet that cannot become a gate."},
   "pairFailed": "Pairing failed",
   "@pairFailed": {"description": "Line on a device whose Zigbee2MQTT interview failed while pairing."},
+  "pairNothingJoined": "Nothing joined",
+  "@pairNothingJoined": {"description": "The pairing sheet when its time ran out and no device joined; a Try again button follows."},
   "gateDefaultName": "Gate",
   "@gateDefaultName": {"description": "Name a new gate relay gets in Zigbee2MQTT; a second one becomes \"Gate 2\"."},
   "gateEngineTurnOn": "Turn on",

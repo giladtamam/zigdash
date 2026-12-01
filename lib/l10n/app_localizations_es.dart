@@ -6620,6 +6620,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pairFailed => 'Falló el emparejamiento';
 
   @override
+  String get pairNothingJoined => 'No se unió nada';
+
+  @override
   String get gateDefaultName => 'Puerta';
 
   @override

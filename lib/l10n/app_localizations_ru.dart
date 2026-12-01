@@ -6597,6 +6597,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairFailed => 'Сопряжение не удалось';
 
   @override
+  String get pairNothingJoined => 'Ничего не подключилось';
+
+  @override
   String get gateDefaultName => 'Ворота';
 
   @override

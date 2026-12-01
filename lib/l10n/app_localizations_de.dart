@@ -6637,6 +6637,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pairFailed => 'Koppeln fehlgeschlagen';
 
   @override
+  String get pairNothingJoined => 'Nichts gekoppelt';
+
+  @override
   String get gateDefaultName => 'Tor';
 
   @override

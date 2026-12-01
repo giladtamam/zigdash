@@ -89,7 +89,22 @@ class FakeHub extends MqttManager {
   final _acked = <String, Future<void>>{};
   final _received = <String, MqttRxMessage>{};
   final _all = StreamController<MqttRxMessage>.broadcast();
-  MqttEndpoint? endpoint = MqttEndpoint.local;
+  MqttEndpoint? _endpointNow = MqttEndpoint.local;
+  final _endpoints = StreamController<MqttEndpoint?>.broadcast();
+
+  /// Where the connection goes; setting it is heard on [endpoint$].
+  MqttEndpoint? get endpoint => _endpointNow;
+  set endpoint(MqttEndpoint? e) {
+    _endpointNow = e;
+    _endpoints.add(e);
+  }
+
+  @override
+  Stream<MqttEndpoint?> get endpoint$ => Stream.multi((c) {
+    c.add(_endpointNow);
+    final sub = _endpoints.stream.listen(c.add);
+    c.onCancel = sub.cancel;
+  });
   Duration ackDelay = Duration.zero;
 
   /// Patterns whose SUBACK never comes.

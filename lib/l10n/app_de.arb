@@ -1977,6 +1977,7 @@
   "gatePairAlreadyGate": "Schon ein Tor",
   "gatePairNotRelay": "Kein Relais, das ZigDash nutzen kann",
   "pairFailed": "Koppeln fehlgeschlagen",
+  "pairNothingJoined": "Nichts gekoppelt",
   "gateDefaultName": "Tor",
   "gateEngineTurnOn": "Einschalten",
   "gateEngineUpdate": "Aktualisieren",

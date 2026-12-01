@@ -1903,6 +1903,7 @@
   "gatePairAlreadyGate": "Déjà un portail",
   "gatePairNotRelay": "Pas un relais utilisable par ZigDash",
   "pairFailed": "Échec de l'appairage",
+  "pairNothingJoined": "Rien n'a été appairé",
   "gateDefaultName": "Portail",
   "gateEngineTurnOn": "Allumer",
   "gateEngineUpdate": "Mettre à jour",

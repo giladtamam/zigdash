@@ -6592,6 +6592,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get pairFailed => 'Parkopplingen misslyckades';
 
   @override
+  String get pairNothingJoined => 'Inget anslöt';
+
+  @override
   String get gateDefaultName => 'Grind';
 
   @override

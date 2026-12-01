@@ -6,8 +6,8 @@
 /// On each connection (once the Home has gates, or when a press asks) the
 /// phone sends `zigdash/gate/ping {id, from}` and the Engine answers at once
 /// on `zigdash/gate/pong {id, hub}`. The hub's clock is taken to be `hub` at
-/// the midpoint of send and receive, both on a monotonic stopwatch, so a
-/// phone clock that jumps changes nothing afterwards.
+/// the midpoint of send and receive, both on a monotonic stopwatch; a
+/// phone that slept, or whose clock was set, drops it and asks again.
 library;
 
 import 'dart:async';

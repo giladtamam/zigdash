@@ -1977,6 +1977,7 @@
   "gatePairAlreadyGate": "Redan en grind",
   "gatePairNotRelay": "Inte ett relä som ZigDash kan använda",
   "pairFailed": "Parkopplingen misslyckades",
+  "pairNothingJoined": "Inget anslöt",
   "gateDefaultName": "Grind",
   "gateEngineTurnOn": "Slå på",
   "gateEngineUpdate": "Uppdatera",

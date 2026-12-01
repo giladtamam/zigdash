@@ -6611,6 +6611,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get pairFailed => 'Falha no pareamento';
 
   @override
+  String get pairNothingJoined => 'Nada foi pareado';
+
+  @override
   String get gateDefaultName => 'Portão';
 
   @override

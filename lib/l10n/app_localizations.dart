@@ -11460,6 +11460,12 @@ abstract class AppLocalizations {
   /// **'Pairing failed'**
   String get pairFailed;
 
+  /// The pairing sheet when its time ran out and no device joined; a Try again button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing joined'**
+  String get pairNothingJoined;
+
   /// Name a new gate relay gets in Zigbee2MQTT; a second one becomes "Gate 2".
   ///
   /// In en, this message translates to:

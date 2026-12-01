@@ -6501,6 +6501,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get pairFailed => 'הצימוד נכשל';
 
   @override
+  String get pairNothingJoined => 'שום דבר לא הצטרף';
+
+  @override
   String get gateDefaultName => 'שער';
 
   @override

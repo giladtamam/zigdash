@@ -70,6 +70,11 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
       if (call.method == 'action') _handle(call.arguments);
       return null;
     });
+    // The ZigGate view's phone offers only its gates outside the app too.
+    ref.listenManual(
+      zigGateViewProvider.select((v) => v.connectionId),
+      (_, _) => unawaited(ref.read(shortcutServiceProvider).resyncControls()),
+    );
     // ZigDash is in other apps' share sheets only until a home exists
     // (ha-share-paste.md); Android's list of share targets follows.
     ref.listenManual(haShareTargetProvider, (_, next) {

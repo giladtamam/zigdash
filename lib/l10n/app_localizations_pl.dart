@@ -6606,6 +6606,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get pairFailed => 'Parowanie nie powiodło się';
 
   @override
+  String get pairNothingJoined => 'Nic nie dołączyło';
+
+  @override
   String get gateDefaultName => 'Brama';
 
   @override
