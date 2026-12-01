@@ -2307,14 +2307,14 @@ Object.assign(ZigDashEngine.prototype, {
   async gatesPin(r) {
     const g = gatesState(this);
     if (!g.ready || this.gatesLocked()) return 'not_ready';
-    if (this.stoppedSelf) return 'stopped';
+    if (this.stoppedSelf || g.stopping) return 'stopped';
     if (!g.pin) return 'blocked';
     if (typeof r.new !== 'string' || !GATE_PIN_RE.test(r.new)) return 'blocked';
     if (r.old == null) return 'pin_exists';
     if (!(await this.gatesPinMatches(r.old))) { this.gatesWrongPin(); return 'wrong_pin'; }
     const salt = require('crypto').randomBytes(16);
     const hash = await gatePbkdf2(r.new, salt, GATE_PIN_ITER);
-    if (this.stoppedSelf) return 'stopped';
+    if (this.stoppedSelf || g.stopping) return 'stopped';
     this.gatesCommit((s) => { s.pin = { salt: salt.toString('base64'), iter: GATE_PIN_ITER, hash: hash.toString('base64') }; });
     this.log('info', 'gates: gate PIN set');
     return null;
@@ -2324,7 +2324,7 @@ Object.assign(ZigDashEngine.prototype, {
   async gatesMark(ieee, r) {
     const g = gatesState(this);
     if (!g.ready || this.gatesLocked()) return 'not_ready';
-    if (this.stoppedSelf) return 'stopped';
+    if (this.stoppedSelf || g.stopping) return 'stopped';
     // v1 sets no gate PIN: with none, marks need none. A PIN set earlier
     // is always asked: none sent says the Home has one (no strike, it is
     // no guess); a wrong one counts toward the lockout.
@@ -2335,7 +2335,7 @@ Object.assign(ZigDashEngine.prototype, {
         return 'wrong_pin';
       }
     }
-    if (this.stoppedSelf) return 'stopped';
+    if (this.stoppedSelf || g.stopping) return 'stopped';
     const existing = g.gates.get(ieee);
     if (r.removed === true) {
       // The safe direction: stored even when the device is gone or renamed.

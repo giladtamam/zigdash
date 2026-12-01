@@ -2239,7 +2239,7 @@ async function stopHeldAt(z, filter) {
 }
 
 for (const [where, filter] of [["chat's unsubscribe, the very start", 'zigdash/chat/clients/+'], ["the gates' unsubscribe", 'zigdash/gates/#']]) {
-  test(`stop: a press, a guided check and a phones/set while stop() awaits ${where} are answered stopped, never pressed`, async (t) => {
+  test(`stop: a press, a guided check and a phones/set while stop() awaits ${where} are answered stopped, never pressed; a mark and a PIN change are refused stopped`, async (t) => {
     const z = await withGate(t);
     const { release, stopping } = await stopHeldAt(z, filter);
     try {
@@ -2249,6 +2249,10 @@ for (const [where, filter] of [["chat's unsubscribe, the very start", 'zigdash/c
       assert.equal(why(z), 'stopped', 'a guided check press too');
       await z.ask('zigdash/gate/phones/set', { id: 'sp3', from: 'phone-a', n: 'Dana' });
       assert.deepEqual(z.answer('zigdash/gate/phones/result'), { id: 'sp3', why: 'stopped' });
+      await z.ask('zigdash/gate/0xgate/mark', { id: 'sp4', pin: '2468', gate: { input: 'open', kind: 'relay', sensor: null, pressSeconds: 2 } });
+      assert.equal(why(z), 'stopped', 'a mark too');
+      await z.ask('zigdash/gate/pin', { id: 'sp5', old: '2468', new: '1357' });
+      assert.deepEqual(z.answer('zigdash/gate/pin/result'), { id: 'sp5', why: 'stopped' });
       assert.deepEqual(sets(z), [], 'no ON');
     } finally {
       release();
@@ -2256,8 +2260,20 @@ for (const [where, filter] of [["chat's unsubscribe, the very start", 'zigdash/c
     await stopping;
     t.mock.timers.tick(10000);
     assert.deepEqual(sets(z), []);
+    assert.equal(z.file().gates['0xgate'].input, 'step', 'the mark changed nothing');
+    assert.deepEqual(z.file().pin, PIN_2468, 'nor the PIN');
   });
 }
+
+test('stop: a mark still checking its PIN when stop() begins is answered stopped and changes nothing', async (t) => {
+  const z = await withGate(t);
+  z.mqttIn('zigdash/gate/0xgate/mark', JSON.stringify({ id: 'pm1', pin: '2468', gate: { input: 'open', kind: 'relay', sensor: null, pressSeconds: 2 } }));
+  const stopping = z.engine.stop();
+  await z.engine.gates.queue;
+  await stopping;
+  assert.equal(why(z), 'stopped');
+  assert.equal(z.file().gates['0xgate'].input, 'step');
+});
 
 test('stop: the OFFs go out before stop() awaits anything of its own', async (t) => {
   const z = await withGate(t);
