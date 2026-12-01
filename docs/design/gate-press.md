@@ -210,16 +210,27 @@ hold, by a changed `rev`).
    fully open: if it stays open, the input is OPEN; if it closes, it is
    step-by-step (some boards ignore presses while opening, condominium
    logic). Only that sequence marks an input OPEN. The door sensor's closed value is learnt,
-   not assumed: after the check the installer waits until the gate is fully
-   closed, then opens it and closes it again (the screen shows only
-   "Waiting"); the value read with the gate fully closed, before and after
-   that cycle, is the closed value, and setup finishes only once it has
+   not assumed: after the check the installer closes the gate fully and taps
+   "It's fully closed", then "Now open it and close it again with its own
+   remote" and "It's closed again" (`GateSensorLearner`; a reading that
+   doesn't match says "The sensor didn't match. Close the gate fully and
+   start again."); the value read with the gate fully closed, before and
+   after that cycle, is the closed value, and setup finishes only once it has
    seen the change and the return
    (`GateSensor.closedValue` is the value it reports then; some reeds are
    inverted). It runs **after** the layer-1 test press
    (which comes first, with the input wire off), through the normal press
    path (the hub press with `expect: "any"`); the second press waits 4 s, so the 3 s gap doesn't drop it. Installs also note the board's terminal name
-   (from the photo) in the lead log.
+   (from the photo) in the lead log, and wire to a free OPEN input first,
+   else the previous opener's terminals, else step-by-step (business plan
+   §3 item 1, v3.5); the label guides, this check decides.
+   **Bench, then resume (installs, business plan v3.5 §3 item 6 step 0):**
+   once the test press works, Next marks the relay a step-by-step gate
+   (`_markStep`), so the setup can stop there: Back on "Press twice" leaves
+   it a gate with no sensor (`GateSetupResult.leftAsGate`; every press is a
+   1 s hold). On site, the gate tile's header › the gate's page › the gear
+   ("Gate setup") starts at "Press twice" (`GateSetupStart.input`) and never
+   repeats the direct test press.
 1. **The relay times itself (required for `kind: relay`).** On "This relay
    opens a gate" the app sets `inching_control_set {inching_control:
    ENABLE, inching_time: pressSeconds, inching_mode: OFF}` (`inching_mode`
@@ -229,13 +240,16 @@ hold, by a changed `rev`).
    relay switch itself back ON after an OFF), `power_on_behavior: off` and
    `delayed_power_on_state: false`, and
    reads back the two that can be read (inching is set-only in Zigbee2MQTT).
-   Inching is then **verified by a test press**, made **before** the relay is
+   One button on the test step ("Disconnect the relay's wire from the gate
+   board first." / "Wire is off: Test") writes the settings, reads them back
+   ("The relay didn't keep its power settings" when they don't match) and
+   then makes the test press. Inching is **verified by that test press**, made **before** the relay is
    marked, as a direct LAN `/set {state: ON}` with no `on_time` and no hub
    OFF (the relay is not a gate yet; if it doesn't end the press itself the
    app switches it off, which is safe only because of the wiring rule here) (on a step-by-step gate: with the board's input wire disconnected,
    or after the installer confirms the gate is closed and nobody is in its
    way; the app asks): the relay must report OFF within `pressSeconds + 1 s`. The installer
-   sees "Timed press works" or "This relay did not end the press by itself".
+   sees "Works: off by itself after {seconds} s" or "The relay didn't end the press by itself".
    A relay that fails **can't be marked as a gate** (setup stops there, with
    "Test again"): no gate without a working pulse, even though layer 3 would
    end its presses. The power settings matter as
@@ -442,7 +456,7 @@ added to a group later.
 - **Step-by-step with a sensor** (required for installs on these gates):
   closed → one tap, "Open gate" (sent as `expect: closed`, so the hub checks
   again); not closed → "Gate is open", the button becomes **hold 1 s** with
-  "This may stop or close the gate" (sent as `expect: any`).
+  "May stop or close the gate" (sent as `expect: any`).
 - **Step-by-step without a sensor** (DIY only): always hold 1 s, with "Each
   press opens, stops or closes the gate".
 - After a press: the hub's answer (§3.3), then the sensor's "Opening… / Open
@@ -486,6 +500,9 @@ locally before gate settings.
 `old`. With no hash, a first PIN is refused (`blocked`: v1 has no way to
 set one, and any client on the home broker could otherwise set one and
 lock the owner out), and `/mark` takes no PIN.
+The hash is PBKDF2-HMAC-SHA256 of the PIN's digits with a random 16-byte
+salt, 20,000 iterations, 32 bytes (Node `crypto.pbkdf2`, async, as `hub/src/gates.js` does), sent as
+`{v: 1, salt, iter, hash}` (base64).
 The hash is kept in the Engine's file and published retained at
 `zigdash/gate/pinhash` (mirrored to away phones). A forgotten PIN is reset
 on the hub: delete `zigdash-gates.json`
@@ -701,7 +718,16 @@ wired to the board's input), `on_time`, the Tuya controller and the Shelly.
   phone, run from a widget and from the app (gate skipped); saving a new
   scene with the gate (picker doesn't offer it); Device Controls on/off and slider on the gate (press or
   refused); each candidate sensor left alone for 24 h to measure its
-  check-in interval (sets its window).
+  check-in interval (sets its window; the SNZB-04P is the install kit's
+  candidate, and `GATE_SENSOR_WINDOWS` stays empty until it is measured);
+  **inching on its own**: once a relay is a gate every app press is a plain
+  ON that the Engine ends at `pressSeconds + 1 s`, so app presses don't show
+  that the relay ends a press itself; 10 direct `ON`s from the Zigbee2MQTT
+  frontend (the hub's watchdog acts only after `pressSeconds + 2 s`) must
+  each report OFF within ~1.5 s (H0: 0.98–1.08 s), and one power cut during
+  such an ON must bring the relay back OFF; the split setup (test press at
+  home, Back on "Press twice", "Gate setup" from the gate's page on the gate),
+  timed.
 - Emulator screenshots of the gate tile states before asking for an upload
   (house rule); Android Auto on the Desktop Head Unit.
 

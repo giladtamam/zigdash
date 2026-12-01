@@ -1,5 +1,5 @@
 {
-  "about": "The gate press contract (why: every answer the app maps, including ones only older Engines send, such as unsupported from C6a) between the app (lib/features/gates/gate_press_client.dart, lib/mqtt/hub_clock.dart) and the Engine (hub/src/gates.js), docs/design/gate-press.md §3.3; and the gate history (Engine gates: 2, docs/design/ziggate-history.md §2.1–§2.2): the retained log and phones map, phones/set, the notice event. press_optional: the name and how a press may carry (apps from H2 on). log.kinds: the keys each entry kind may have (t hub ms, g gate ieee, k kind, i press counter, f phone id, n name, h how, a 1 = from away, w why, r the i of the press that opened it, z 1 = opened with no press). A notice's by is null when no name is known: the phone says \"a phone\" in its language. example: a log, phones map and notice the Engine wrote in hub/test/gates.test.js (the contract tests check they still match). Read by test/features/gates/gate_press_client_test.dart and hub/test/gates.test.js.",
+  "about": "The gate press contract (why: every answer the app maps, including ones only older Engines send, such as unsupported from C6a) between the app (lib/features/gates/gate_press_client.dart, lib/mqtt/hub_clock.dart) and the Engine (hub/src/gates.js), docs/design/gate-press.md §3.3; and the gate history (Engine gates: 2, docs/design/ziggate-history.md §2.1–§2.2): the retained log and phones map, phones/set, the notice event. A press carries n (this phone's name; none before the phone knows one) and h (how it came; none from a surface the contract has no word for) from H2 on; older apps send neither. log.kinds: the keys each entry kind may have (t hub ms, g gate ieee, k kind, i press counter, f phone id, n name, h how, a 1 = from away, w why, r the i of the press that opened it, z 1 = opened with no press). A notice's by is null when no name is known: the phone says \"a phone\" in its language. example: a log, phones map and notice the Engine wrote in hub/test/gates.test.js (the contract tests check they still match). Read by test/features/gates/gate_press_client_test.dart and hub/test/gates.test.js.",
   "topics": {
     "press": "zigdash/gate/<ieee>/press",
     "result": "zigdash/gate/<ieee>/result",
@@ -15,7 +15,9 @@
       "id",
       "at",
       "expect",
-      "from"
+      "from",
+      "n",
+      "h"
     ],
     "result_ok": [
       "id",
@@ -34,10 +36,6 @@
     "pong": [
       "id",
       "hub"
-    ],
-    "press_optional": [
-      "n",
-      "h"
     ],
     "log": [
       "v",

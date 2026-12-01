@@ -24,6 +24,7 @@ import '../discovery/models/z2m_device.dart';
 import '../panels/services/auto_close_config_publisher.dart';
 import '../panels/services/automation_config_publisher.dart';
 import 'gate.dart';
+import 'gate_phone.dart';
 import 'gate_matcher.dart';
 import 'gate_pin.dart';
 import 'gate_relay_uses.dart';
@@ -72,6 +73,7 @@ class MqttGateSetupPort implements GateSetupPort {
     engineUntil,
     required Future<String> Function() engineSource,
     required this.phoneId,
+    this.phoneName,
     DateTime Function() now = DateTime.now,
     Random? random,
     this.answerWait = const Duration(seconds: 5),
@@ -143,6 +145,10 @@ class MqttGateSetupPort implements GateSetupPort {
   /// This phone's gate id (gatePhoneId): the `from` of its pings and
   /// presses.
   final String phoneId;
+
+  /// This phone's name (gatePhoneName): the guided press's `n`, so its
+  /// history row names the phone as any other press does.
+  final String? phoneName;
 
   final _subs = <StreamSubscription<Object?>>[];
   final _topics = <String>[];
@@ -373,6 +379,8 @@ class MqttGateSetupPort implements GateSetupPort {
           'expect': 'any',
           'check': true,
           'from': phoneId,
+          if (phoneName != null && phoneName!.isNotEmpty) 'n': phoneName,
+          'h': GateHow.app.name,
         }),
         '',
       );

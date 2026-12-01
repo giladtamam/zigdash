@@ -155,6 +155,9 @@ function gatesState(engine) {
         stopped: false, // stop() began: nothing here arms a timer or sends any more
         version: 0, // counts changes, so a write knows whether one came in meanwhile
         writing: null, // the async write in flight (stop waits for it)
+        renaming: null, // its rename, once issued: stop always lets it land before its own write
+        writes: 0, // numbers each async write's own temp file
+        gen: 0, // a batched write renames only if this is unchanged since it began (start and stop's last write move it on)
         takenBy: { log: null, phones: null }, // 'copy' or 'timer'
         lateUntil: 0, // taken by the timer: a copy from before still merges until then
         passes: 0,
@@ -232,7 +235,11 @@ ZigDashEngine.prototype.stop = async function () {
   g.watch.clear();
   g.timers.forEach((t) => clearTimeout(t));
   g.timers = [];
-  g.pending.forEach((p) => clearTimeout(p.timer));
+  // A press still waiting for its relay's report gets its answer now (its
+  // OFF went out above), before history halts, so its row is logged.
+  for (const p of [...g.pending.values()]) {
+    try { p.answer('not_pressed'); } catch (e) { this.log('warning', `gates: ${e && e.message}`); }
+  }
   g.pending.clear();
   try { this.gatesHaltHistory(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
   for (const filter of [`${ROOT}/gates/#`, `${ROOT}/gate/#`]) {
@@ -776,14 +783,14 @@ Object.assign(ZigDashEngine.prototype, {
   async gatesPin(r) {
     const g = gatesState(this);
     if (!g.ready || this.gatesLocked()) return 'not_ready';
-    if (this.stoppedSelf) return 'stopped';
+    if (this.stoppedSelf || g.stopping) return 'stopped';
     if (!g.pin) return 'blocked';
     if (typeof r.new !== 'string' || !GATE_PIN_RE.test(r.new)) return 'blocked';
     if (r.old == null) return 'pin_exists';
     if (!(await this.gatesPinMatches(r.old))) { this.gatesWrongPin(); return 'wrong_pin'; }
     const salt = require('crypto').randomBytes(16);
     const hash = await gatePbkdf2(r.new, salt, GATE_PIN_ITER);
-    if (this.stoppedSelf) return 'stopped';
+    if (this.stoppedSelf || g.stopping) return 'stopped';
     this.gatesCommit((s) => { s.pin = { salt: salt.toString('base64'), iter: GATE_PIN_ITER, hash: hash.toString('base64') }; });
     this.log('info', 'gates: gate PIN set');
     return null;
@@ -793,7 +800,7 @@ Object.assign(ZigDashEngine.prototype, {
   async gatesMark(ieee, r) {
     const g = gatesState(this);
     if (!g.ready || this.gatesLocked()) return 'not_ready';
-    if (this.stoppedSelf) return 'stopped';
+    if (this.stoppedSelf || g.stopping) return 'stopped';
     // v1 sets no gate PIN: with none, marks need none. A PIN set earlier
     // is always asked: none sent says the Home has one (no strike, it is
     // no guess); a wrong one counts toward the lockout.
@@ -804,7 +811,7 @@ Object.assign(ZigDashEngine.prototype, {
         return 'wrong_pin';
       }
     }
-    if (this.stoppedSelf) return 'stopped';
+    if (this.stoppedSelf || g.stopping) return 'stopped';
     const existing = g.gates.get(ieee);
     if (r.removed === true) {
       // The safe direction: stored even when the device is gone or renamed.
@@ -1418,6 +1425,15 @@ Object.assign(ZigDashEngine.prototype, {
     const file = this.gatesLogPath();
     let j = null;
     let found = false;
+    // Temp files of batched writes that never renamed (a power cut, or one
+    // stop gave up on): nobody reads them.
+    try {
+      const path = require('path');
+      const dir = path.dirname(file);
+      for (const f of fs.readdirSync(dir)) {
+        if (f.startsWith(`${GATE_LOG_FILE}.tmp-w-`)) fs.unlinkSync(path.join(dir, f));
+      }
+    } catch (_) {}
     try {
       if (fs.existsSync(file)) {
         found = true;
@@ -1448,7 +1464,7 @@ Object.assign(ZigDashEngine.prototype, {
     h.refusedAt.clear();
     h.foreign = false;
     h.stopped = false;
-    h.final = false;
+    h.gen += 1;
   },
 
   gateLogBody() {
@@ -1492,8 +1508,11 @@ Object.assign(ZigDashEngine.prototype, {
       if (h.stopped || !h.dirty) return;
       const fsp = require('fs').promises;
       const file = this.gatesLogPath();
-      const tmp = `${file}.tmp-w`; // not stop's: a write stop gave up on never touches its temp file
+      // Its own temp file: a write stop gave up on never touches stop's, nor a later write's.
+      h.writes += 1;
+      const tmp = `${file}.tmp-w-${h.writes}`;
       const version = h.version;
+      const gen = h.gen;
       const body = this.gateLogBody();
       const fd = await fsp.open(tmp, 'w', 0o600);
       try {
@@ -1502,9 +1521,18 @@ Object.assign(ZigDashEngine.prototype, {
       } finally {
         await fd.close();
       }
-      // A write that hung past stop's 3 s wakes after the final write: dropped.
-      if (h.final) { await fsp.unlink(tmp).catch(() => {}); return; }
-      await fsp.rename(tmp, file);
+      // A write that hung past stop's 3 s wakes after the final write (or
+      // after a new start): dropped, never renamed over the newer file.
+      if (h.gen !== gen) { await fsp.unlink(tmp).catch(() => {}); return; }
+      // Checked and issued in one turn: stop moves the generation on before
+      // it waits for this rename, so none can be issued after its check.
+      const renaming = fsp.rename(tmp, file);
+      h.renaming = renaming;
+      try {
+        await renaming;
+      } finally {
+        if (h.renaming === renaming) h.renaming = null;
+      }
       if (h.version === version) h.dirty = false;
     };
     const writing = (h.writing || Promise.resolve()).then(run).catch((e) => this.log('warning', `gates: ${GATE_LOG_FILE} not written: ${e && e.message}`));
@@ -1915,7 +1943,9 @@ Object.assign(ZigDashEngine.prototype, {
         h.writing = null; // given up: a second stop() never waits for it again
       }
     }
-    h.final = true;
+    h.gen += 1; // a write in flight that wakes later never renames over this one
+    // A rename already issued lands first, then this write goes over it.
+    if (h.renaming) await h.renaming.catch(() => {});
     this.gatesWriteLog();
   },
 });

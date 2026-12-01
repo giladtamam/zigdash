@@ -15,9 +15,11 @@ class AlertEvent {
     required this.cleared,
     this.value,
     required this.at,
+    this.by,
   });
 
-  /// `leak`, `smoke`, `opened`, `battery` or `test`.
+  /// `leak`, `smoke`, `opened`, `battery` or `test`; from the gate
+  /// history's Engine (ziggate-history.md §2.2) also [gateKinds].
   final String kind;
   final String? connectionId;
   final String? device;
@@ -26,6 +28,16 @@ class AlertEvent {
   final bool cleared;
   final num? value;
   final DateTime at;
+
+  /// Who pressed the gate (a gate notice): the phone's name, null when
+  /// none is known ("a phone").
+  final String? by;
+
+  /// The gate notices: opened by a press, pressed (a gate with no door
+  /// sensor), left open for 5 minutes.
+  static const gateKinds = {'gateOpened', 'gatePressed', 'gateLeftOpen'};
+
+  bool get isGate => gateKinds.contains(kind);
 
   static AlertEvent? decode(String raw) {
     try {
@@ -41,6 +53,9 @@ class AlertEvent {
         value: j['value'] is num ? j['value'] as num : null,
         at: DateTime.tryParse(j['at'] as String? ?? '')?.toLocal() ??
             DateTime.now(),
+        by: j['by'] is String && (j['by'] as String).isNotEmpty
+            ? j['by'] as String
+            : null,
       );
     } catch (_) {
       return null;
@@ -57,6 +72,7 @@ class AlertEvent {
         'cleared': cleared,
         'value': value,
         'at': at.toUtc().toIso8601String(),
+        'by': by,
       };
 
   /// Leak and smoke ring; the rest just show.
@@ -72,6 +88,11 @@ class AlertEvent {
       'opened' => l10n.alertOpened(name),
       'battery' => l10n.alertBattery(name, value?.round().toString() ?? '?'),
       'test' => l10n.alertTest,
+      // The gate's name is always in the text: the title is the Home's.
+      'gateOpened' => l10n.alertGateOpened(name, by ?? l10n.gateHistoryAPhone),
+      'gatePressed' =>
+        l10n.alertGatePressed(name, by ?? l10n.gateHistoryAPhone),
+      'gateLeftOpen' => l10n.alertGateLeftOpen(name),
       _ => name,
     };
     return oneHome || home.isEmpty ? body : '$body ($home)';

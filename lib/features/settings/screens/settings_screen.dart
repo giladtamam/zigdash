@@ -23,6 +23,7 @@ import '../providers/settings_controller.dart';
 import '../../pro/pro.dart';
 import '../../pro/pro_screen.dart';
 import '../../pro/pro_trial_card.dart' show proTrialDaysLeftText;
+import '../../gates/gate_phone_name_row.dart';
 import '../../zha_move/zha_move.dart';
 import 'language_screen.dart';
 
@@ -155,6 +156,8 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 onTap: () => context.push(Routes.setup),
               ),
+              // The name this phone's gate presses carry (gate history).
+              GatePhoneNameRow(homes: homes),
               const Divider(),
               _SectionHeader(l10n.settingsAppearance),
               Padding(

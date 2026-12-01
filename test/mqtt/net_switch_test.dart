@@ -8,6 +8,7 @@ import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:typed_data/typed_data.dart' as typed;
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_phone.dart';
 import 'package:zigdash/features/gates/gate_press_client.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
@@ -1062,7 +1063,11 @@ void main() {
           );
         };
         client
-            .press(const Gate(ieee: ieee, name: 'Gate'), hold: false)
+            .press(
+              const Gate(ieee: ieee, name: 'Gate'),
+              hold: false,
+              how: GateHow.app,
+            )
             .then((r) => result = r);
         async.elapse(const Duration(milliseconds: 100));
         expect(result, GatePressResult.pressed);

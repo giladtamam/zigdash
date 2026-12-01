@@ -22,6 +22,7 @@ import '../kiosk/kiosk.dart';
 import '../scenes/scenes_providers.dart' show homeBaseTopicFrom;
 import '../settings/providers/settings_controller.dart';
 import 'gate.dart';
+import 'gate_phone.dart';
 import 'gate_setup_port.dart';
 import 'gate_setup_screen.dart';
 import 'gate_store.dart';
@@ -211,6 +212,7 @@ Future<MqttGateSetupPort?> _openPort(
     return MqttGateSetupPort(
       mgr: mgr,
       phoneId: gatePhoneId(container.read(sharedPreferencesProvider)),
+      phoneName: gatePhoneName(container.read(sharedPreferencesProvider)),
       base: base,
       ieee: ieee,
       name: device.friendlyName,

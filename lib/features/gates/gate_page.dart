@@ -19,7 +19,10 @@ import '../discovery/providers/discovery_provider.dart';
 import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import 'gate.dart';
 import 'gate_controls.dart';
+import 'gate_history.dart' show gateRowPreview;
+import 'gate_history_screen.dart' show gateTimeText;
 import 'gate_page_rows.dart';
+import 'gate_phones.dart';
 import 'gate_setup_entry.dart';
 import 'gate_setup_screen.dart' show GateSetupStart;
 import 'gate_store.dart' show gateOpenUnconfirmed;
@@ -139,6 +142,9 @@ class _GatePageState extends ConsumerState<GatePage> {
             .name ??
         widget.ieee;
     final notice = ref.watch(gateNoticeRowProvider(widget.connectionId));
+    final atHome = ref.watch(gateAtHomeProvider(widget.connectionId));
+    // A name renamed in Settings reaches this Home's phones map.
+    ref.watch(gatePhoneNameSyncProvider(widget.connectionId));
     final history = ref.watch(
       gateHistoryRowProvider((
         connectionId: widget.connectionId,
@@ -151,8 +157,16 @@ class _GatePageState extends ConsumerState<GatePage> {
         _NoticeRow(
           notice,
           onSetUp: () => context.push(Routes.homeAlerts(widget.connectionId)),
-          // H2 writes the phones map.
-          onChanged: null,
+          // At home only: away the hub would answer not_home.
+          onChanged: atHome
+              ? (on) => unawaited(
+                  ref
+                      .read(
+                        gateNoticeWantedProvider(widget.connectionId).notifier,
+                      )
+                      .set(on),
+                )
+              : null,
         ),
       if (settable != null)
         _Row(
@@ -200,8 +214,12 @@ class _GatePageState extends ConsumerState<GatePage> {
                 const SizedBox(height: 12),
                 _HistoryCard(
                   history,
+                  now: ref.watch(gateNowProvider)(),
                   onUpdateEngine: () =>
                       context.go(Routes.homeAutomations(widget.connectionId)),
+                  onOpen: () => context.push(
+                    Routes.homeGateHistory(widget.connectionId, entry.ieee),
+                  ),
                 ),
               ],
             ],
@@ -415,10 +433,17 @@ class _NoticeRow extends StatelessWidget {
 /// History with its newest row, or "Update the Engine" while the Engine
 /// keeps no gate log.
 class _HistoryCard extends StatelessWidget {
-  const _HistoryCard(this.row, {required this.onUpdateEngine});
+  const _HistoryCard(
+    this.row, {
+    required this.now,
+    required this.onUpdateEngine,
+    required this.onOpen,
+  });
 
   final GateHistoryRow row;
+  final DateTime now;
   final VoidCallback onUpdateEngine;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -447,10 +472,18 @@ class _HistoryCard extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          subtitle: update || row.preview == null ? null : Text(row.preview!),
+          subtitle: update || row.newest == null
+              ? null
+              : Text(
+                  gateRowPreview(
+                    row.newest!,
+                    l10n,
+                    now,
+                    time: (t) => gateTimeText(context, t),
+                  ),
+                ),
           trailing: Icon(Icons.chevron_right, color: muted),
-          // History's own screen comes with H2.
-          onTap: update ? onUpdateEngine : null,
+          onTap: update ? onUpdateEngine : onOpen,
         ),
       ],
     );

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -6605,6 +6606,80 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gateOpenAutomations => 'Abrir Automações';
+
+  @override
+  String get gateHistoryOpened => 'Aberto';
+
+  @override
+  String get gateHistoryLeftOpen => 'Ficou aberto';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Comando ou botão do portão';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Portão talvez aberto';
+
+  @override
+  String gateHistoryBy(String name, String how) {
+    return '$name ($how)';
+  }
+
+  @override
+  String gateHistoryByAway(String name, String how) {
+    return '$name ($how, fora)';
+  }
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name (fora)';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'um celular';
+
+  @override
+  String get gateHowApp => 'App';
+
+  @override
+  String get gateHowWidget => 'Widget';
+
+  @override
+  String get gateHowQs => 'Mosaico rápido';
+
+  @override
+  String get gateHowNfc => 'NFC';
+
+  @override
+  String get gateHowShortcut => 'Atalho';
+
+  @override
+  String get gateHowControls => 'Controles de dispositivos';
+
+  @override
+  String get gateHowCar => 'Carro';
+
+  @override
+  String get settingsPhoneName => 'Nome deste celular';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name aberto por $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name pressionado por $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name ficou aberto';
+  }
 
   @override
   String get topBarAdd => 'Adicionar';

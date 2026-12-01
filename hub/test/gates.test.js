@@ -2120,7 +2120,7 @@ test('stop: a batched write in flight is awaited before the last write; a change
   await z.engine.stop();
   assert.deepEqual(logFile(z).e.map((e) => e.k), ['o', 'c']);
   assert.equal(z.engine.gates.hist.dirty, false);
-  assert.equal(fs.existsSync(`${logPath(z)}.tmp`), false);
+  assert.deepEqual(fs.readdirSync(z.dir).filter((f) => f.includes('.tmp')), [], 'no temp file left');
 });
 
 test('left open: a sensor not heard from lately (a dead one whose cached open armed it at start) logs and sends nothing', async (t) => {
@@ -2239,7 +2239,7 @@ async function stopHeldAt(z, filter) {
 }
 
 for (const [where, filter] of [["chat's unsubscribe, the very start", 'zigdash/chat/clients/+'], ["the gates' unsubscribe", 'zigdash/gates/#']]) {
-  test(`stop: a press, a guided check and a phones/set while stop() awaits ${where} are answered stopped, never pressed`, async (t) => {
+  test(`stop: a press, a guided check and a phones/set while stop() awaits ${where} are answered stopped, never pressed; a mark and a PIN change are refused stopped`, async (t) => {
     const z = await withGate(t);
     const { release, stopping } = await stopHeldAt(z, filter);
     try {
@@ -2249,6 +2249,10 @@ for (const [where, filter] of [["chat's unsubscribe, the very start", 'zigdash/c
       assert.equal(why(z), 'stopped', 'a guided check press too');
       await z.ask('zigdash/gate/phones/set', { id: 'sp3', from: 'phone-a', n: 'Dana' });
       assert.deepEqual(z.answer('zigdash/gate/phones/result'), { id: 'sp3', why: 'stopped' });
+      await z.ask('zigdash/gate/0xgate/mark', { id: 'sp4', pin: '2468', gate: { input: 'open', kind: 'relay', sensor: null, pressSeconds: 2 } });
+      assert.equal(why(z), 'stopped', 'a mark too');
+      await z.ask('zigdash/gate/pin', { id: 'sp5', old: '2468', new: '1357' });
+      assert.deepEqual(z.answer('zigdash/gate/pin/result'), { id: 'sp5', why: 'stopped' });
       assert.deepEqual(sets(z), [], 'no ON');
     } finally {
       release();
@@ -2256,8 +2260,20 @@ for (const [where, filter] of [["chat's unsubscribe, the very start", 'zigdash/c
     await stopping;
     t.mock.timers.tick(10000);
     assert.deepEqual(sets(z), []);
+    assert.equal(z.file().gates['0xgate'].input, 'step', 'the mark changed nothing');
+    assert.deepEqual(z.file().pin, PIN_2468, 'nor the PIN');
   });
 }
+
+test('stop: a mark still checking its PIN when stop() begins is answered stopped and changes nothing', async (t) => {
+  const z = await withGate(t);
+  z.mqttIn('zigdash/gate/0xgate/mark', JSON.stringify({ id: 'pm1', pin: '2468', gate: { input: 'open', kind: 'relay', sensor: null, pressSeconds: 2 } }));
+  const stopping = z.engine.stop();
+  await z.engine.gates.queue;
+  await stopping;
+  assert.equal(why(z), 'stopped');
+  assert.equal(z.file().gates['0xgate'].input, 'step');
+});
 
 test('stop: the OFFs go out before stop() awaits anything of its own', async (t) => {
   const z = await withGate(t);
@@ -2277,6 +2293,7 @@ test('stop: a batched write that hangs is given up after 3 s; the file is writte
   door(z, false);
   const h = z.engine.gates.hist;
   h.writing = new Promise(() => {}); // an fsync that never returns
+  const gen = h.gen;
   const stopping = z.engine.stop();
   let done = false;
   stopping.then(() => { done = true; });
@@ -2285,8 +2302,100 @@ test('stop: a batched write that hangs is given up after 3 s; the file is writte
   t.mock.timers.tick(3000);
   await stopping;
   assert.deepEqual(logFile(z).e.map((e) => e.k), ['o']);
-  assert.equal(h.final, true, 'a write that wakes later never renames over it');
+  assert.ok(h.gen > gen, 'a write that wakes later never renames over it');
   assert.equal(z.logs.filter((l) => l.includes('did not end in 3 s')).length, 1);
+});
+
+/** Real file I/O under mocked timers: spins the event loop until [done] or 2000 turns. */
+async function until(done) {
+  for (let i = 0; i < 2000 && !done(); i++) await new Promise((r) => setImmediate(r));
+  assert.ok(done());
+}
+
+test('history: each batched write has its own temp file; one that wakes after stop gave up on it never renames over the last write', async (t) => {
+  const z = await withSensorGate(t);
+  const h = z.engine.gates.hist;
+  const fsp = fs.promises;
+  const open = fsp.open;
+  const temps = [];
+  let wake = null;
+  // The second batched write hangs in its fsync until woken.
+  fsp.open = async (p, ...rest) => {
+    temps.push(path.basename(p));
+    const fd = await open(p, ...rest);
+    if (temps.length === 2) {
+      const sync = fd.sync.bind(fd);
+      const held = new Promise((r) => { wake = r; });
+      fd.sync = async () => { await held; return sync(); };
+    }
+    return fd;
+  };
+  t.after(() => { fsp.open = open; });
+  door(z, true);
+  door(z, false);
+  t.mock.timers.tick(60000);
+  await written(z);
+  door(z, true);
+  t.mock.timers.tick(60000);
+  await until(() => wake);
+  const hung = h.writing;
+  const stopping = z.engine.stop();
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); // stop() waits for the write in flight
+  t.mock.timers.tick(3000);
+  await stopping;
+  const last = fs.readFileSync(logPath(z), 'utf8');
+  assert.deepEqual(JSON.parse(last).e.map((e) => e.k), ['o', 'c'], 'stop wrote the last one');
+  wake();
+  await hung;
+  assert.equal(fs.readFileSync(logPath(z), 'utf8'), last, 'the write that woke later is dropped');
+  assert.deepEqual(temps, [`${G.GATE_LOG_FILE}.tmp-w-1`, `${G.GATE_LOG_FILE}.tmp-w-2`]);
+  assert.deepEqual(fs.readdirSync(z.dir).filter((f) => f.includes('.tmp')), [], 'its temp file is removed');
+});
+
+test('stop: a press still waiting for its report is answered not_pressed and logged, after its OFF', async (t) => {
+  const z = await withSensorGate(t);
+  tap(z, 'w1');
+  assert.equal(z.engine.gates.pending.size, 1);
+  await z.engine.stop();
+  assert.deepEqual(result(z), { id: 'w1', why: 'not_pressed' });
+  assert.deepEqual(sets(z), [{ state: 'ON' }, { state: 'OFF' }]);
+  assert.equal(z.engine.gates.pending.size, 0);
+  assert.deepEqual(logFile(z).e.map(({ t: _t, ...e }) => e), [{ g: '0xgate', k: 'p', i: 1, f: 'phone-a', n: 'Dana', h: 'widget', w: 'no_answer' }]);
+});
+
+test('history: a rename issued before stop lands first; stop\'s write goes over it, never under it', async (t) => {
+  const z = await withSensorGate(t);
+  const h = z.engine.gates.hist;
+  const fsp = fs.promises;
+  const rename = fsp.rename;
+  let release = null;
+  // The batched write's rename is slow to land.
+  fsp.rename = (...args) => new Promise((resolve, reject) => { release = () => rename(...args).then(resolve, reject); });
+  t.after(() => { fsp.rename = rename; });
+  door(z, true);
+  door(z, false);
+  t.mock.timers.tick(60000);
+  await until(() => release);
+  door(z, true); // after the batched write took its body
+  const hung = h.writing;
+  const stopping = z.engine.stop();
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  t.mock.timers.tick(3000); // stop gives up waiting for the write
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  assert.ok(h.renaming, 'stop waits for the rename it can\'t take back');
+  release();
+  await stopping;
+  await hung;
+  assert.deepEqual(logFile(z).e.map((e) => e.k), ['o', 'c'], 'the last write is stop\'s');
+});
+
+test('history: temp files left by batched writes are removed at start', async (t) => {
+  mocked(t);
+  const z = fakeZ2m(t, { file: EMPTY, log: { v: 1, i: 0, e: [] } });
+  for (const f of [`${G.GATE_LOG_FILE}.tmp-w-3`, `${G.GATE_LOG_FILE}.tmp-w-12`]) fs.writeFileSync(path.join(z.dir, f), '{}');
+  fs.writeFileSync(path.join(z.dir, 'other.tmp-w-1'), 'not ours');
+  await z.engine.start();
+  assert.deepEqual(fs.readdirSync(z.dir).filter((f) => f.includes('.tmp')).sort(), ['other.tmp-w-1']);
 });
 
 test('state: gates 2 (history and notices)', async (t) => {
@@ -2325,7 +2434,7 @@ test('contract: topics and fields as the app sends and reads them', async (t) =>
   z.mqttIn(CONTRACT.topics.ping, JSON.stringify({ id: 'k1', from: 'phone-a' }));
   assert.deepEqual(CONTRACT.fields.ping.slice().sort(), ['from', 'id']);
   assert.deepEqual(Object.keys(z.answer(CONTRACT.topics.pong)).sort(), CONTRACT.fields.pong.slice().sort());
-  const sent = { id: 't1', at: Date.now(), expect: 'any', from: 'phone-a' };
+  const sent = { id: 't1', at: Date.now(), expect: 'any', from: 'phone-a', n: 'Dana', h: 'app' };
   assert.deepEqual(Object.keys(sent).sort(), CONTRACT.fields.press.slice().sort());
   assert.ok(CONTRACT.expect.includes(sent.expect) && CONTRACT.expect.includes('closed'));
   z.mqttIn(of(CONTRACT.topics.press), JSON.stringify(sent));
@@ -2414,7 +2523,7 @@ test('contract: the history topics and fields as the app reads and sends them', 
   assert.ok(CONTRACT.phones_why.includes(refused.why));
   assert.deepEqual(Object.keys(notice).sort(), f.notice.slice().sort());
   assert.ok(CONTRACT.notice_kinds.includes(notice.kind));
-  assert.deepEqual(f.press_optional.slice().sort(), ['h', 'n']);
+  assert.ok(f.press.includes('n') && f.press.includes('h'));
   assert.equal(state(z).gates, CONTRACT.capability.gates);
 });
 

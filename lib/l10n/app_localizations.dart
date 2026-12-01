@@ -11466,6 +11466,126 @@ abstract class AppLocalizations {
   /// **'Open Automations'**
   String get gateOpenAutomations;
 
+  /// Gate history row: the door sensor saw the gate open.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened'**
+  String get gateHistoryOpened;
+
+  /// Gate history row: the gate stayed open for 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Left open'**
+  String get gateHistoryLeftOpen;
+
+  /// Second line of a gate history "Left open" row: how long, e.g. "5 min".
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String gateHistoryMinutes(int minutes);
+
+  /// Second line of a gate history "Opened" row when no ZigDash press opened it.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote or gate button'**
+  String get gateHistoryRemote;
+
+  /// Gate history: why a press was not pressed, after who and how.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate may be open'**
+  String get gateHistoryMayBeOpen;
+
+  /// Gate history: who pressed and how, e.g. "Dana (Widget)".
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({how})'**
+  String gateHistoryBy(String name, String how);
+
+  /// Gate history: who pressed and how, from away through the relay, e.g. "Dana (App, away)".
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({how}, away)'**
+  String gateHistoryByAway(String name, String how);
+
+  /// Gate history: who pressed from away, when the press did not say how.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (away)'**
+  String gateHistoryNameAway(String name);
+
+  /// Who pressed a gate when the phone sent no name (gate history and gate notifications).
+  ///
+  /// In en, this message translates to:
+  /// **'a phone'**
+  String get gateHistoryAPhone;
+
+  /// Gate history: pressed in the ZigDash app.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get gateHowApp;
+
+  /// Gate history: pressed from a home-screen widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Widget'**
+  String get gateHowWidget;
+
+  /// Gate history: pressed from a Quick Settings tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick tile'**
+  String get gateHowQs;
+
+  /// Gate history: pressed with an NFC tag.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC'**
+  String get gateHowNfc;
+
+  /// Gate history: pressed from a shortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut'**
+  String get gateHowShortcut;
+
+  /// Gate history: pressed from Android's Device Controls.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Controls'**
+  String get gateHowControls;
+
+  /// Gate history: pressed from the car.
+  ///
+  /// In en, this message translates to:
+  /// **'Car'**
+  String get gateHowCar;
+
+  /// Settings row and its dialog's title: the name this phone's gate presses carry (gate history and gate notifications).
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s name'**
+  String get settingsPhoneName;
+
+  /// Notification: gate {name} was opened by a press from {by} (a phone's name, or "a phone").
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name} opened by {by}'**
+  String alertGateOpened(String name, String by);
+
+  /// Notification: gate {name} (no door sensor) was pressed by {by}.
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name} pressed by {by}'**
+  String alertGatePressed(String name, String by);
+
+  /// Notification: gate {name} has been open for 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name} left open'**
+  String alertGateLeftOpen(String name);
+
   /// Tooltip of the amber + button in the dashboards top bar; it opens the Add menu (device, scene, automation, dashboard, share, home).
   ///
   /// In en, this message translates to:

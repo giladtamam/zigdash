@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_phone.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/features/scenes/models/scene.dart';
@@ -102,13 +103,14 @@ Future<Map<String, Object?>?> _tap(
   bool picked = false,
   Future<bool> Function()? reach,
   Duration Function()? sinceTap,
+  String from = 'qs',
 }) => gates.toggle(
   ieee: ieee,
   command: command,
   toggleKey: toggleKey,
   pickedAsGate: picked,
   reach: reach ?? () async => true,
-  from: 'qs',
+  from: from,
   cold: false,
   sinceTap: sinceTap,
 );
@@ -169,6 +171,40 @@ void main() {
       expect(press['expect'], 'closed');
       expect(press['from'], gatePhoneId(prefs));
       expect(press['at'], isA<int>());
+    });
+  });
+
+  group('who and how: n and h on every surface (ziggate-history.md §2.1)', () {
+    for (final from in ['widget', 'qs', 'nfc', 'controls']) {
+      test(from, () {
+        fakeAsync((async) {
+          final r = _rig(async, prefs);
+          unawaited(prefs.setString(gatePhoneModelKey, 'Pixel 8'));
+          _run(async, _tap(r.gates, from: from));
+          final [press] = _presses(r.hub);
+          expect((press['n'], press['h']), ('Pixel 8', from));
+        });
+      });
+    }
+
+    test('the name typed in Settings, read again at each tap', () {
+      fakeAsync((async) {
+        final r = _rig(async, prefs);
+        unawaited(prefs.setString(gatePhoneModelKey, 'Pixel 8'));
+        unawaited(prefs.setString(gatePhoneNameKey, 'Dana'));
+        _run(async, _tap(r.gates, from: 'widget'));
+        expect(_presses(r.hub).single['n'], 'Dana');
+      });
+    });
+
+    test('a surface with no word (an older native side): no h', () {
+      fakeAsync((async) {
+        final r = _rig(async, prefs);
+        _run(async, _tap(r.gates, from: ''));
+        final [press] = _presses(r.hub);
+        expect(press.containsKey('h'), isFalse);
+        expect(press.containsKey('n'), isFalse, reason: 'no model read yet');
+      });
     });
   });
 

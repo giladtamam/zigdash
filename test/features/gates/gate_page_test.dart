@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/alerts/alerts_config.dart';
+import 'package:zigdash/alerts/alerts_service.dart' show alertsConfigProvider;
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
@@ -24,7 +27,10 @@ import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
 import 'package:zigdash/features/gates/gate_page.dart';
+import 'package:zigdash/features/gates/gate_history.dart';
+import 'package:zigdash/features/gates/gate_history_screen.dart';
 import 'package:zigdash/features/gates/gate_page_rows.dart';
+import 'package:zigdash/features/gates/gate_phone.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
@@ -45,6 +51,7 @@ const _ieee = '0x00124b0012345678';
 const _door = '0x00124b00dddddddd';
 const _doorTopic = 'zigbee2mqtt/Gate door';
 final _state = jsonEncode({'engine': '3.9.0', 'gates': 1});
+final _state2 = jsonEncode({'engine': '3.10.0', 'gates': 2});
 
 const _relayExposes = [
   {
@@ -395,6 +402,7 @@ void main() {
 
     testWidgets("one press client: the tile's press while the page's is on "
         'its way is dropped; both then say Pressed', (tester) async {
+      await prefs.setString(gatePhoneNameKey, 'Dana');
       await show(tester, _gates(sensor: true), withTile: true);
       await engineLive(tester);
       hub.send(_doorTopic, {'contact': true}, at: now);
@@ -415,6 +423,9 @@ void main() {
       tilePress!();
       await settle(tester);
       expect(presses(), hasLength(1));
+      // The app's press: this phone's name and how (ziggate-history.md
+      // §2.1); no model read in tests, so the name typed in Settings.
+      expect((presses().single['n'], presses().single['h']), ('Dana', 'app'));
       hub.send(GateTopics.result(_ieee), {
         'id': presses().single['id'],
         'ok': true,
@@ -755,16 +766,280 @@ void main() {
       addTearDown(hub.dispose);
       await tester.pumpWidget(
         _app([
-          ..._overrides(gates: _gates(), prefs: prefs),
+          ..._overrides(gates: _gates(), prefs: prefs, now: () => now),
           gateHistoryRowProvider.overrideWith(
-            (ref, _) =>
-                const GateHistoryRow(GateHistoryKind.history, 'Closed · 18:21'),
+            (ref, _) => GateHistoryRow(
+              GateHistoryKind.history,
+              GateRow(
+                GateRowKind.closed,
+                DateTime(now.year, now.month, now.day, 18, 21),
+              ),
+            ),
           ),
         ]),
       );
       await settle(tester);
       expect(find.text('History'), findsOneWidget);
-      expect(find.text('Closed · 18:21'), findsOneWidget);
+      // The phone's 12 h clock (the test's default).
+      expect(find.text('Closed · 6:21 PM'), findsOneWidget);
+      await _done(tester);
+    });
+  });
+
+  group('gate history and notices from the hub (H2)', () {
+    /// An Engine that keeps the log, live, and its log and phones map.
+    Future<void> engineKeepsLog(
+      WidgetTester tester, {
+      List<Map<String, Object?>> log = const [],
+      Map<String, Object?> phones = const {},
+    }) async {
+      hub.answerPings(() => now.millisecondsSinceEpoch);
+      hub.setGates({_ieee}, from: 'phone-a');
+      hub.send(GateTopics.log, {
+        'v': 1,
+        'at': now.millisecondsSinceEpoch,
+        'e': log,
+      }, retain: true);
+      hub.send(GateTopics.phones, phones, retain: true);
+      hub.send(EngineTopics.state, _state2, at: now);
+      await settle(tester);
+    }
+
+    AlertsConfig alertsWith(List<String> ids) => AlertsConfig(
+      connectionId: 'c1',
+      home: 'Home',
+      base: 'zigbee2mqtt',
+      timeZone: 'UTC',
+      phones: [
+        for (final id in ids)
+          AlertPhone(id: id, name: id, endpoint: 'e', p256dh: 'k', auth: 'a'),
+      ],
+    );
+
+    Future<void> showWith(
+      WidgetTester tester, {
+      AlertsConfig? alerts,
+      MqttEndpoint endpoint = MqttEndpoint.local,
+    }) async {
+      addTearDown(hub.dispose);
+      hub.endpoint = endpoint;
+      await tester.pumpWidget(
+        _app([
+          ..._overrides(gates: _gates(sensor: true), prefs: prefs, hub: hub),
+          alertsConfigProvider.overrideWith((ref, _) => Stream.value(alerts)),
+        ]),
+      );
+      await settle(tester);
+    }
+
+    List<Map<String, Object?>> phoneSets() => [
+      for (final (t, b) in hub.published)
+        if (t == GateTopics.phonesSet) b,
+    ];
+
+    testWidgets('an old Engine (gates: 1) heard live: Update the Engine, no '
+        'switch', (tester) async {
+      await prefs.setString('alerts.phone.id', 'p1');
+      await showWith(tester, alerts: alertsWith(['p1']));
+      await engineLive(tester);
+      expect(find.text('Update the Engine'), findsOneWidget);
+      expect(find.text('Gate notifications'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('History shows the newest row of this gate', (tester) async {
+      await showWith(tester);
+      final t = DateTime(now.year, now.month, now.day, 18, 21);
+      await engineKeepsLog(
+        tester,
+        log: [
+          {'t': t.millisecondsSinceEpoch, 'g': _ieee, 'k': 'c'},
+          {'t': t.millisecondsSinceEpoch + 1, 'g': '0xother', 'k': 'o', 'z': 1},
+        ],
+      );
+      expect(find.text('History'), findsOneWidget);
+      // The phone's 12 h clock (the test's default).
+      expect(find.text('Closed · 6:21 PM'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets("no Alerts on this phone: Set up notifications", (
+      tester,
+    ) async {
+      await showWith(tester, alerts: alertsWith(['someone-else']));
+      await engineKeepsLog(tester);
+      expect(find.text('Set up notifications'), findsOneWidget);
+      expect(find.byType(SwitchListTile), findsNothing);
+      await _done(tester);
+    });
+
+    for (final (answer, staysOn) in [
+      ({'ok': true}, true),
+      ({'why': 'not_home'}, false),
+      ({'why': 'blocked'}, false),
+      ({'why': 'stopped'}, false),
+      (null, false),
+    ]) {
+      testWidgets('the switch writes this phone\'s entry; the hub answers '
+          '${answer ?? 'nothing'}', (tester) async {
+        await prefs.setString('alerts.phone.id', 'p1');
+        await prefs.setString(gatePhoneNameKey, 'Dana');
+        await showWith(tester, alerts: alertsWith(['p1']));
+        await engineKeepsLog(tester);
+        if (answer != null) {
+          hub.onPublish = (topic, body) {
+            if (topic != GateTopics.phonesSet) return;
+            hub.send(GateTopics.phonesResult, {'id': body['id'], ...answer});
+          };
+        }
+        bool value() =>
+            tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+        expect(value(), isFalse);
+        await tester.tap(find.byType(SwitchListTile));
+        await settle(tester);
+        final [set] = phoneSets();
+        expect(set['from'], gatePhoneId(prefs));
+        expect(
+          {
+            for (final k in ['n', 'alerts', 'notify']) k: set[k],
+          },
+          {'n': 'Dana', 'alerts': 'p1', 'notify': true},
+        );
+        await later(tester, const Duration(seconds: 6));
+        expect(value(), staysOn, reason: 'a refusal puts it back, quietly');
+        expect(find.byType(SnackBar), findsNothing);
+        expect(presses(), isEmpty, reason: 'never a press');
+        await _done(tester);
+      });
+    }
+
+    testWidgets('the page closed while the write waits: nothing breaks', (
+      tester,
+    ) async {
+      await prefs.setString('alerts.phone.id', 'p1');
+      await showWith(tester, alerts: alertsWith(['p1']));
+      await engineKeepsLog(tester);
+      await tester.tap(find.byType(SwitchListTile));
+      await settle(tester);
+      expect(phoneSets(), hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 7));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('once the phones map agrees, the map draws the switch again: '
+        'a later change there shows', (tester) async {
+      await prefs.setString('alerts.phone.id', 'p1');
+      await showWith(tester, alerts: alertsWith(['p1']));
+      await engineKeepsLog(tester);
+      final me = gatePhoneId(prefs);
+      hub.onPublish = (topic, body) {
+        if (topic != GateTopics.phonesSet) return;
+        hub.send(GateTopics.phonesResult, {'id': body['id'], 'ok': true});
+        hub.send(GateTopics.phones, {
+          me: {'n': 'Dana', 'alerts': 'p1', 'notify': true},
+        }, retain: true);
+      };
+      bool value() =>
+          tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+      await tester.tap(find.byType(SwitchListTile));
+      await settle(tester);
+      expect(value(), isTrue);
+      // Turned off elsewhere (the entry aged out of a full map).
+      hub.send(GateTopics.phones, {
+        me: {'n': 'Dana', 'alerts': 'p1', 'notify': false},
+      }, retain: true);
+      await settle(tester);
+      expect(value(), isFalse);
+      await _done(tester);
+    });
+
+    testWidgets("the phones map's notify draws the switch on", (tester) async {
+      await prefs.setString('alerts.phone.id', 'p1');
+      await showWith(tester, alerts: alertsWith(['p1']));
+      await engineKeepsLog(
+        tester,
+        phones: {
+          gatePhoneId(prefs): {'n': 'Dana', 'alerts': 'p1', 'notify': true},
+        },
+      );
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isTrue,
+      );
+      await _done(tester);
+    });
+
+    testWidgets('away (through the relay): the switch is drawn but writes '
+        'nothing', (tester) async {
+      await prefs.setString('alerts.phone.id', 'p1');
+      await showWith(
+        tester,
+        alerts: alertsWith(['p1']),
+        endpoint: MqttEndpoint.relay,
+      );
+      await engineKeepsLog(tester);
+      final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+      expect(tile.onChanged, isNull);
+      await tester.tap(find.byType(SwitchListTile));
+      await settle(tester);
+      expect(phoneSets(), isEmpty);
+      await _done(tester);
+    });
+
+    testWidgets('no switch on iPhone', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await prefs.setString('alerts.phone.id', 'p1');
+        await showWith(tester, alerts: alertsWith(['p1']));
+        await engineKeepsLog(tester);
+        expect(find.text('History'), findsOneWidget);
+        expect(find.text('Gate notifications'), findsNothing);
+        expect(find.text('Set up notifications'), findsNothing);
+        await _done(tester);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('a name renamed in Settings reaches the phones map, once, at '
+        'home', (tester) async {
+      await prefs.setString(gatePhoneNameKey, 'Dana S24');
+      await showWith(tester);
+      await engineKeepsLog(
+        tester,
+        phones: {
+          gatePhoneId(prefs): {'n': 'Dana', 'notify': false},
+        },
+      );
+      expect(phoneSets(), hasLength(1));
+      expect(phoneSets().single['n'], 'Dana S24');
+      expect(phoneSets().single.containsKey('notify'), isFalse);
+      await _done(tester);
+    });
+
+    testWidgets('a hub that keeps the name differently is never chased: one '
+        'write while the page is open', (tester) async {
+      await prefs.setString(gatePhoneNameKey, 'Dana S24');
+      await showWith(tester);
+      // Each write answered and the map republished, with another name.
+      hub.onPublish = (topic, body) {
+        if (topic != GateTopics.phonesSet) return;
+        hub.send(GateTopics.phonesResult, {'id': body['id'], 'ok': true});
+        hub.send(GateTopics.phones, {
+          gatePhoneId(prefs): {'n': 'Dana S2', 'notify': false},
+        }, retain: true);
+      };
+      await engineKeepsLog(
+        tester,
+        phones: {
+          gatePhoneId(prefs): {'n': 'Dana', 'notify': false},
+        },
+      );
+      for (var i = 0; i < 5; i++) {
+        await later(tester, const Duration(seconds: 2));
+      }
+      expect(phoneSets(), hasLength(1));
       await _done(tester);
     });
   });
@@ -808,8 +1083,41 @@ void main() {
             ieee: state.pathParameters['ieee']!,
           ),
         ),
+        GoRoute(
+          path: '/connections/:id/gates/:ieee/history',
+          builder: (_, state) => GateHistoryScreen(
+            connectionId: state.pathParameters['id']!,
+            ieee: state.pathParameters['ieee']!,
+          ),
+        ),
       ],
     );
+
+    testWidgets('History opens the gate\'s history; Back is the page', (
+      tester,
+    ) async {
+      final r = router(Routes.homeGate('c1', _ieee));
+      addTearDown(r.dispose);
+      await tester.pumpWidget(
+        routed([
+          ..._overrides(gates: _gates(), prefs: prefs),
+          gateHistoryRowProvider.overrideWith(
+            (ref, _) => const GateHistoryRow(GateHistoryKind.history),
+          ),
+        ], r),
+      );
+      await settle(tester);
+      await tester.tap(find.text('History'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(GateHistoryScreen), findsOneWidget);
+      expect(r.canPop(), isTrue, reason: 'pushed on the page');
+      r.pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(GatePage), findsOneWidget);
+      await _done(tester);
+    });
 
     testWidgets('Turn on the Engine: the page goes to the Automations tab', (
       tester,

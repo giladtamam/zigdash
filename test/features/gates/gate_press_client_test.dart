@@ -5,6 +5,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_phone.dart';
 import 'package:zigdash/features/gates/gate_press_client.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
@@ -22,7 +23,11 @@ final _contract =
 
 typedef _Rig = ({FakeHub hub, GatePressClient client});
 
+/// The name the rig's client reads at each press (null: none known).
+String? _name = 'Dana';
+
 _Rig _rig(FakeAsync async, {bool clock = true}) {
+  _name = 'Dana';
   final hub = FakeHub(
     elapsed: () => async.elapsed,
     now: () => DateTime(2026, 11, 30, 12).add(async.elapsed),
@@ -32,6 +37,7 @@ _Rig _rig(FakeAsync async, {bool clock = true}) {
   final client = GatePressClient(
     mgr: hub,
     phoneId: 'phone-a',
+    phoneName: () => _name,
     elapsed: () => async.elapsed,
   );
   addTearDown(() {
@@ -110,12 +116,88 @@ void main() {
           r.hub.pings.single.keys,
           unorderedEquals(fields['ping']! as List),
         );
-        r.client.press(_gate, hold: false);
+        r.client.press(_gate, hold: false, how: GateHow.app);
         async.elapse(Duration.zero);
         final press = _presses(r.hub).single;
         expect(press.keys, unorderedEquals(fields['press']! as List));
         expect(_contract['expect'], contains(press['expect']));
       });
+    });
+  });
+
+  group('who and how (ziggate-history.md §2.1)', () {
+    test('the name is read at each press: a rename applies to the next', () {
+      fakeAsync((async) {
+        final r = _rig(async);
+        _answer(r.hub, {'ok': true});
+        r.client.press(_gate, hold: false, how: GateHow.widget);
+        async.elapse(const Duration(seconds: 4));
+        _name = 'Dana S24';
+        r.client.press(_gate, hold: true, how: GateHow.nfc);
+        async.elapse(const Duration(seconds: 4));
+        expect(
+          [for (final p in _presses(r.hub)) (p['n'], p['h'])],
+          [('Dana', 'widget'), ('Dana S24', 'nfc')],
+        );
+      });
+    });
+
+    test('no name known, no surface word: neither is sent', () {
+      fakeAsync((async) {
+        final r = _rig(async);
+        _name = null;
+        r.client.press(_gate, hold: false, how: null);
+        async.elapse(Duration.zero);
+        final press = _presses(r.hub).single;
+        expect(press.containsKey('n'), isFalse);
+        expect(press.containsKey('h'), isFalse);
+        expect(press.keys, unorderedEquals(['id', 'at', 'expect', 'from']));
+      });
+    });
+
+    test('a name that can\'t be read: the press goes without one, and the '
+        'next press still works', () {
+      fakeAsync((async) {
+        final hub = FakeHub(elapsed: () => async.elapsed);
+        hub.answerPings(() => _hub0 + async.elapsed.inMilliseconds);
+        var throws = true;
+        final client = GatePressClient(
+          mgr: hub,
+          phoneId: 'phone-a',
+          phoneName: () => throws ? throw StateError('prefs') : 'Dana',
+          elapsed: () => async.elapsed,
+        );
+        addTearDown(() {
+          client.dispose();
+          hub.dispose();
+        });
+        async.elapse(Duration.zero);
+        _answer(hub, {'ok': true});
+        GatePressResult? got;
+        client.press(_gate, hold: false, how: GateHow.app).then((v) => got = v);
+        async.elapse(const Duration(seconds: 4));
+        expect(got, GatePressResult.pressed);
+        expect(_presses(hub).single.containsKey('n'), isFalse);
+        throws = false;
+        client.press(_gate, hold: false, how: GateHow.app);
+        async.elapse(const Duration(seconds: 4));
+        expect(_presses(hub).last['n'], 'Dana');
+      });
+    });
+
+    test('every how the app sends is one the contract knows', () {
+      expect(
+        GateHow.values.map((h) => h.name),
+        unorderedEquals(_contract['how']! as List),
+      );
+    });
+
+    test('a surface\'s word is its how; an unknown one sends none', () {
+      for (final h in GateHow.values) {
+        expect(gateHowOf(h.name), h);
+      }
+      expect(gateHowOf(''), isNull);
+      expect(gateHowOf('tile'), isNull);
     });
   });
 
@@ -125,7 +207,9 @@ void main() {
         final r = _rig(async);
         r.hub.connected = false;
         GatePressResult? got;
-        r.client.press(_gate, hold: false).then((v) => got = v);
+        r.client
+            .press(_gate, hold: false, how: GateHow.app)
+            .then((v) => got = v);
         async.elapse(Duration.zero);
         expect(got, GatePressResult.unreachable);
         expect(r.hub.published, isEmpty);
@@ -137,13 +221,15 @@ void main() {
         final r = _rig(async);
         r.hub.relay = FakeRelayLink(hubOnline: false);
         GatePressResult? got;
-        r.client.press(_gate, hold: false).then((v) => got = v);
+        r.client
+            .press(_gate, hold: false, how: GateHow.app)
+            .then((v) => got = v);
         async.elapse(Duration.zero);
         expect(got, GatePressResult.unreachable);
         expect(r.hub.published, isEmpty);
         // Not known yet: the press goes.
         r.hub.relay = FakeRelayLink();
-        r.client.press(_gate, hold: false);
+        r.client.press(_gate, hold: false, how: GateHow.app);
         async.elapse(Duration.zero);
         expect(_presses(r.hub), hasLength(1));
       });
@@ -153,7 +239,9 @@ void main() {
       fakeAsync((async) {
         final r = _rig(async, clock: false);
         GatePressResult? got;
-        r.client.press(_gate, hold: false).then((v) => got = v);
+        r.client
+            .press(_gate, hold: false, how: GateHow.app)
+            .then((v) => got = v);
         async.elapse(const Duration(milliseconds: 1999));
         expect(got, isNull);
         expect(r.client.shown(_ieee), GatePressResult.sending);
@@ -168,7 +256,9 @@ void main() {
       fakeAsync((async) {
         final r = _rig(async, clock: false);
         GatePressResult? got;
-        r.client.press(_gate, hold: false).then((v) => got = v);
+        r.client
+            .press(_gate, hold: false, how: GateHow.app)
+            .then((v) => got = v);
         async.elapse(const Duration(milliseconds: 500));
         r.hub.drop();
         async.elapse(const Duration(seconds: 2));
@@ -182,7 +272,9 @@ void main() {
         final r = _rig(async);
         r.hub.noAck.add(GateTopics.result(_ieee));
         GatePressResult? got;
-        r.client.press(_gate, hold: false).then((v) => got = v);
+        r.client
+            .press(_gate, hold: false, how: GateHow.app)
+            .then((v) => got = v);
         async.elapse(const Duration(milliseconds: 2999));
         expect(got, isNull);
         async.elapse(const Duration(milliseconds: 1));
@@ -202,6 +294,7 @@ void main() {
             .press(
               _gate,
               hold: false,
+              how: GateHow.app,
               deadline: const Duration(milliseconds: 500),
             )
             .then((v) => got = v);
@@ -210,7 +303,12 @@ void main() {
         expect(_presses(r.hub), isEmpty);
         // A deadline already over: refused at once.
         r.client
-            .press(_gate, hold: false, deadline: Duration.zero)
+            .press(
+              _gate,
+              hold: false,
+              how: GateHow.app,
+              deadline: Duration.zero,
+            )
             .then((v) => got = v);
         async.elapse(Duration.zero);
         expect(got, GatePressResult.late);
@@ -223,9 +321,9 @@ void main() {
     fakeAsync((async) {
       final r = _rig(async);
       async.elapse(const Duration(seconds: 4));
-      r.client.press(_gate, hold: false);
+      r.client.press(_gate, hold: false, how: GateHow.app);
       async.elapse(const Duration(seconds: 8));
-      r.client.press(_gate, hold: true);
+      r.client.press(_gate, hold: true, how: GateHow.app);
       async.elapse(Duration.zero);
       final [tap, hold] = _presses(r.hub);
       expect(tap['at'], _hub0 + 4000);
@@ -241,7 +339,7 @@ void main() {
     fakeAsync((async) {
       final r = _rig(async);
       r.hub.ackDelay = const Duration(milliseconds: 400);
-      r.client.press(_gate, hold: false);
+      r.client.press(_gate, hold: false, how: GateHow.app);
       async.elapse(const Duration(milliseconds: 300));
       expect(r.hub.open, contains(GateTopics.result(_ieee)));
       expect(_presses(r.hub), isEmpty);
@@ -254,9 +352,9 @@ void main() {
     fakeAsync((async) {
       final r = _rig(async);
       final results = <GatePressResult?>[];
-      r.client.press(_gate, hold: false).then(results.add);
+      r.client.press(_gate, hold: false, how: GateHow.app).then(results.add);
       // Another tile of the same gate, a moment later.
-      r.client.press(_gate, hold: true).then(results.add);
+      r.client.press(_gate, hold: true, how: GateHow.app).then(results.add);
       async.elapse(Duration.zero);
       expect(results, [null]);
       expect(_presses(r.hub), hasLength(1));
@@ -281,7 +379,9 @@ void main() {
       for (final (answer, hold, want) in cases) {
         _answer(r.hub, answer);
         GatePressResult? got;
-        r.client.press(_gate, hold: hold).then((v) => got = v);
+        r.client
+            .press(_gate, hold: hold, how: GateHow.app)
+            .then((v) => got = v);
         async.elapse(const Duration(seconds: 2));
         expect(got, want, reason: '$answer');
       }
@@ -296,7 +396,7 @@ void main() {
         r.hub.send(GateTopics.result(_ieee), {'id': 'other', 'ok': true});
       };
       GatePressResult? got;
-      r.client.press(_gate, hold: false).then((v) => got = v);
+      r.client.press(_gate, hold: false, how: GateHow.app).then((v) => got = v);
       async.elapse(const Duration(seconds: 6));
       expect(got, isNull);
       expect(r.client.shown(_ieee), GatePressResult.sending);
@@ -309,7 +409,9 @@ void main() {
       fakeAsync((async) {
         final r = _rig(async);
         GatePressResult? got;
-        r.client.press(_gate, hold: false).then((v) => got = v);
+        r.client
+            .press(_gate, hold: false, how: GateHow.app)
+            .then((v) => got = v);
         async.elapse(const Duration(milliseconds: 6999));
         expect(got, isNull);
         async.elapse(const Duration(milliseconds: 1));
@@ -329,7 +431,7 @@ void main() {
   test('an answer after Not responding stopped showing is dropped', () {
     fakeAsync((async) {
       final r = _rig(async);
-      r.client.press(_gate, hold: false);
+      r.client.press(_gate, hold: false, how: GateHow.app);
       async.elapse(const Duration(seconds: 7 + 10));
       expect(r.client.shown(_ieee), GatePressResult.none);
       final id = _presses(r.hub).single['id'];
@@ -342,11 +444,11 @@ void main() {
   test('a late answer does not replace a newer press', () {
     fakeAsync((async) {
       final r = _rig(async);
-      r.client.press(_gate, hold: false);
+      r.client.press(_gate, hold: false, how: GateHow.app);
       async.elapse(const Duration(seconds: 7));
       final first = _presses(r.hub).single['id'];
       _answer(r.hub, {'why': 'may_be_open'});
-      r.client.press(_gate, hold: false);
+      r.client.press(_gate, hold: false, how: GateHow.app);
       async.elapse(const Duration(seconds: 1));
       expect(r.client.shown(_ieee), GatePressResult.maybeOpen);
       r.hub.send(GateTopics.result(_ieee), {'id': first, 'ok': true});
@@ -359,7 +461,7 @@ void main() {
     fakeAsync((async) {
       final r = _rig(async);
       GatePressResult? got;
-      r.client.press(_gate, hold: false).then((v) => got = v);
+      r.client.press(_gate, hold: false, how: GateHow.app).then((v) => got = v);
       async.elapse(const Duration(seconds: 1));
       expect(got, isNull);
       r.hub.reconnect();
@@ -375,7 +477,7 @@ void main() {
       _answer(r.hub, {'why': 'late'});
       async.elapse(const Duration(seconds: 2));
       final pings = r.hub.pings.length;
-      r.client.press(_gate, hold: false);
+      r.client.press(_gate, hold: false, how: GateHow.app);
       async.elapse(const Duration(seconds: 1));
       expect(r.client.shown(_ieee), GatePressResult.late);
       expect(r.hub.pings, hasLength(pings + 1));
@@ -391,7 +493,7 @@ void main() {
         final changes = <String>[];
         r.client.changes.listen(changes.add);
         _answer(r.hub, {'ok': true});
-        r.client.press(_gate, hold: false);
+        r.client.press(_gate, hold: false, how: GateHow.app);
         async.elapse(Duration.zero);
         expect(r.client.shown(_ieee), GatePressResult.pressed);
         async.elapse(const Duration(milliseconds: 2999));
@@ -402,7 +504,7 @@ void main() {
         expect(changes, [normalizeIeee(_ieee)], reason: 'redrawn');
 
         _answer(r.hub, {'why': 'busy'});
-        r.client.press(_gate, hold: false);
+        r.client.press(_gate, hold: false, how: GateHow.app);
         async.elapse(const Duration(milliseconds: 9999));
         expect(r.client.shown(_ieee), GatePressResult.pressedElsewhere);
         async.elapse(const Duration(milliseconds: 1));
@@ -419,7 +521,12 @@ void main() {
           ('blocked', GatePressResult.missingOnHub),
         ]) {
           _answer(r.hub, {'why': why});
-          r.client.press(_gate, hold: false, keep: ('3.9.0', 1));
+          r.client.press(
+            _gate,
+            hold: false,
+            how: GateHow.app,
+            keep: ('3.9.0', 1),
+          );
           async.elapse(const Duration(minutes: 5));
           expect(r.client.shown(_ieee, keep: ('3.9.0', 1)), want);
           expect(

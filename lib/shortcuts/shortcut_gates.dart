@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/gates/gate.dart';
 import '../features/gates/gate_guard.dart';
+import '../features/gates/gate_phone.dart';
 import '../features/gates/gate_press_client.dart';
 import '../features/gates/gate_shortcuts.dart';
 import '../features/gates/gate_store.dart';
@@ -116,7 +117,12 @@ class ShortcutGates {
     this.mgr,
     this.guard,
     String phoneId,
-  ) : client = GatePressClient(mgr: mgr, phoneId: phoneId);
+  ) : client = GatePressClient(
+        mgr: mgr,
+        phoneId: phoneId,
+        // Re-read with the rest of the preferences at each tap.
+        phoneName: () => gatePhoneName(_prefs),
+      );
 
   /// Opens the Home's gate list and press client on [mgr]; call it as soon
   /// as the manager exists. [guard] stands in for the hub's list (tests).
@@ -130,6 +136,9 @@ class ShortcutGates {
     // Made (and saved) before the guard re-reads the preferences, which
     // would otherwise drop a new id.
     final phoneId = gatePhoneId(prefs);
+    // A tap before the app's first start since this version still names
+    // the phone from the next one on (never waited for).
+    unawaited(rememberGatePhoneModel(prefs));
     return ShortcutGates._(
       prefs,
       connectionId,
@@ -240,7 +249,12 @@ class ShortcutGates {
     final gate = entry?.gate;
     // The list changed under the verdict: nothing is pressed.
     if (gate == null) return {'outcome': 'gate_off'};
-    final result = await client.press(gate, hold: false, deadline: deadline);
+    final result = await client.press(
+      gate,
+      hold: false,
+      how: gateHowOf(from),
+      deadline: deadline,
+    );
     final outcome = gateShortcutOutcome(result);
     final wire = result == null ? null : _eventResult(result);
     if (wire != null) {
