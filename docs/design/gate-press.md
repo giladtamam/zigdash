@@ -7,7 +7,9 @@ Status: plan v2.11 (9/10), 2026-11-29 (v1 7, v2 8, v2.1 9, v2.2 9, v2.3 6, v2.4 
 v2.5 8, v2.6 8, v2.7 8, v2.8 8, v2.9 8, v2.10 8). v2.7 simplified (v2.8–v2.11 close its gaps): gates are owned by the Engine, gate mode
 needs the Engine, no automatic retry.
 Since v2.4 the app is built first (owner's call) and ships together with
-the hub part; see §4. Nothing built.
+the hub part; see §4. **Built 2026-12 on feat/gate-press-app** (C1–C8, gate
+history H1–H2): §3.4 describes the UI as built, in its simplified words;
+where other sections quote older words, §3.4 wins.
 Why now: it is the hard prerequisite of the gate-opener install business
 (docs/growth/gate-opener-business.md, waiting list live since 2026-11-27; first installs after the release and G0) and of
 the later building plan (docs/growth/gate-buildings-plan.md, gate B0).
@@ -375,10 +377,11 @@ through the relay (topic added to `remoteCommandAllowed`). The Engine:
   on too: the layer-3 watchdog (placed before the `stoppedSelf` return in
   `onDevice`, engine.js:533) and the `/set` refusal keep running, presses
   are refused, and the state says `gates_stopped: true`, so phones say
-  "ZigDash Engine stopped" on the gate tile.
+  "Can't reach the gate" on the tile, and "Hub is off" with Turn on on the
+  gate page (§3.4).
 - **Engine off or removed** (external JS turned off later): the retained
-  gates stay, presses are off and the tile says "ZigDash Engine is off"
-  (not "Update"). Behind the gate PIN (checked against the retained
+  gates stay, presses are off and the tile says "Can't reach the gate"
+  ("Hub needs setting up" on the gate page, not "Hub needs an update"). Behind the gate PIN (checked against the retained
   `pinhash`) the app offers "Forget gate settings", which publishes tombstones
   (`{v: 1, removed: true}`) over the retained gate copies and `{none: true}`
   over `pinhash` at home, so every phone's cache learns it; the relay is
@@ -450,18 +453,54 @@ and ignores its own `/result` messages. Group membership is checked when a
 rule runs (in `send()`), not only when it is saved, since a gate can be
 added to a group later.
 
-### 3.4 What the in-app button says
+### 3.4 What the gate shows (as built)
 
-- **OPEN input**: one tap, "Open gate".
-- **Step-by-step with a sensor** (required for installs on these gates):
-  closed → one tap, "Open gate" (sent as `expect: closed`, so the hub checks
-  again); not closed → "Gate is open", the button becomes **hold 1 s** with
-  "May stop or close the gate" (sent as `expect: any`).
-- **Step-by-step without a sensor** (DIY only): always hold 1 s, with "Each
-  press opens, stops or closes the gate".
-- After a press: the hub's answer (§3.3), then the sensor's "Opening… / Open
-  / Closed" when there is one; "Can't reach home" and "Not responding" as the
-  shortcuts already say.
+A gate is a dashboard device (added with the ⊕ menu's Add device, Gate
+chip). Its **tile** has a one-word chip, one action and at most one line:
+
+- **Chip**: the sensor's word, Closed / Open / Opening / No sensor /
+  Unknown (sensor silent or no reading yet); after a press Pressed, Not
+  pressed (nothing went out: may be open, too late, pressed on another
+  phone just now) or Not responding (the ON went out, the relay never
+  confirmed); else Checking… (waiting for the Engine's first word after
+  connecting), **Can't reach the gate** (the hub, its Engine or the
+  connection keeps it from pressing; one word for all of them), At home
+  only (out of reach and this phone has no way in from away), Update
+  ZigDash (a gate copy this app can't read).
+- **Action**: **Open gate** (one tap: OPEN input, or step-by-step with a
+  fresh closed sensor, sent as `expect: closed` so the hub checks again);
+  **Hold to press** (1 s) everywhere else, with the one line "May stop or
+  close the gate" (sent as `expect: any`); Pressing… while the answer is on
+  its way; Pressed for the 3 s gap; Try again after a press that didn't
+  arrive, on a gate where one tap is safe.
+
+A tap on the tile's header opens the **gate page** (the family's page):
+- the same chip and action, and under them, when the gate can't be
+  reached for a reason someone can fix, the **cause**: Hub is off, Hub
+  needs an update, Hub needs setting up, or Gate settings missing on the
+  hub (a lost connection or a silent Engine has none: the chip says it
+  all); else, while the sensor is silent, "Last seen 3 h ago" (the last
+  live report this app heard in this session);
+- **Gate alerts**: a switch for this phone (Android; hidden on iPhone),
+  or "Set up alerts" (opens Alerts) when this phone has no Alerts on the
+  Home; changed at home only (ziggate-history.md §2.2);
+- **History**: a preview of the newest row ("Closed · 18:21"); it opens
+  the history screen, newest first under day headers. Rows: Opened, Closed,
+  Left open (5 min), Pressed, Not responding, Not pressed (Gate may be
+  open). The second line says **who** only ("Dana", "Dana · away", "a
+  phone", or "Remote or gate button" for an opening no ZigDash press
+  explains); the hub's log also keeps how (app, widget, Quick tile, NFC,
+  shortcut, Device Controls), which the app doesn't show. Hidden on an
+  Engine that keeps no log (the gear then says Hub needs an update).
+- **The gear** (Gate settings) opens a small sheet: the cause again with
+  its fix (Turn on, Update, Set up; Update and the Engine's install go
+  through Automations, never in a kiosk), then **Gate setup** (runs setup
+  again from "Press twice") and **Door sensor** (its name, or No sensor).
+
+The words are for the family: nothing on the tile names the Engine,
+Zigbee2MQTT or the broker. This phone's name for the history and alerts is
+one row in Settings ("This phone's name"; the phone's own name until one
+is typed).
 
 No automatic opening (geofence, the car's Bluetooth, arriving home). Not in
 this plan.
@@ -642,11 +681,13 @@ tile is ready about a second after connecting instead of waiting for the
 against the phone's clock, so a phone whose clock is wrong still passes
 (`EngineHealth.phase` compares `now − report.at` with 10 min and would
 fail it; `EngineReport.decode` gains the field). A hub whose Engine has no
-`gates` shows "Update the ZigDash Engine" on the gate tile. Retained copies of the state don't count as "heard" (messages with the
+`gates` shows "Can't reach the gate" on the tile and "Hub needs an update"
+on the gate page. Retained copies of the state don't count as "heard" (messages with the
 retain flag are ignored for `lastHeardAt`; `MqttRxMessage` and
 `RelayMqttClient._onRelay` gain that flag, which they drop today), so a
 dead Engine fails at once: "Not responding" once its kept state is over
-90 s old with no pong, "Can't reach home" when the phone's connection is
+90 s old with no pong (as built, both read "Can't reach the gate", §3.4),
+"Can't reach the gate" when the phone's connection is
 lost or, away, the hub is off the relay; "Checking…" (nothing to press)
 only while the tile waits for the Engine's first word after connecting. The headless engine keeps the last verdict the app
 saw, in shared preferences, and does not subscribe to the state on a cold
@@ -750,7 +791,14 @@ Measured as **"gate moved"**: the sensor leaves closed within 5 s of the tap
 Event `gate_press {from: tile|qs|shortcut|widget|controls|nfc|car|siri,
 path: local|remote|relay, cold: bool, hub_online: bool, ms (tap to hub answer), moved_ms,
 result: ok|may_be_open|late|replay|gap|off|unreachable|no_answer}`; privacy
-policy updated before the release, as for every new event. The business
+policy updated before the release, as for every new event. **As built**
+(C8): only the shortcut surfaces send it (`from: qs|widget|controls|nfc`),
+kept on the phone and sent at the next app start, with `cold`, `ms` in
+ranges (<1s, 1-2s, 2-3s, 3-6s, 6-8s, >8s) and `result:
+ok|may_be_open|late|no_answer|unreachable|gap|off`; no `path`,
+`hub_online` or `moved_ms`, and no event for presses in the app. The bench
+(U15) supplies what the event doesn't; store/PRIVACY.md has the row
+(draft, owner approves). The business
 plan's G0 line is updated to say "warm app" and to point at this §6. To avoid
 two "G0"s, this plan's bench is H0.
 
