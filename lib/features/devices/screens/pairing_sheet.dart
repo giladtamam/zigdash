@@ -18,6 +18,7 @@ import '../../gates/gate_pairing.dart';
 import '../../gates/gate_setup_entry.dart';
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
+import '../../onboarding/demo_service.dart' show isDemoConnection;
 import '../device_profile.dart';
 import '../device_tiles.dart' show isIeeeName;
 import '../devices_providers.dart';
@@ -170,8 +171,9 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     if (!mounted) return;
     // Not connected yet (opened by a link at the app's start, or just back
     // in the app): a publish now would be lost while the screen counts
-    // down. It says Connecting… until permit_join can go.
-    while (!await mgr.readyForTap()) {
+    // down. It says Connecting… until permit_join can go. The demo never
+    // connects and stays quiet about it: it counts down as before.
+    while (!_isDemo() && !await mgr.readyForTap()) {
       if (!mounted) return;
       await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return;
@@ -193,6 +195,16 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       // Zigbee2MQTT closes pairing at 0 by itself.
       if (_secondsLeft == 0) t.cancel();
     });
+  }
+
+  /// The demo home (demo_home.dart), which has no broker; false until
+  /// the homes have loaded.
+  bool _isDemo() {
+    if (!mounted) return false;
+    final homes = ref.read(connectionsStreamProvider).valueOrNull;
+    return isDemoConnection(
+      homes?.where((c) => c.id == widget.connectionId).firstOrNull?.host,
+    );
   }
 
   /// Pairing off, once per screen. Sent when the connection is ready for a

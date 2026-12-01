@@ -29,6 +29,7 @@ import 'package:zigdash/features/gates/gate_pairing.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/kiosk/kiosk.dart';
+import 'package:zigdash/features/onboarding/demo_service.dart' show demoHost;
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/device_sheet.dart';
@@ -151,6 +152,7 @@ Future<_Sheet> _open(
   Completer<FakeHub>? slowBroker,
   PairReadyAction? readyAction,
   void Function(FakeHub hub)? before,
+  String host = 'h',
 }) async {
   final hub = FakeHub()..endpoint = endpoint;
   hub.onPublish = (topic, body) {
@@ -170,7 +172,7 @@ Future<_Sheet> _open(
         ConnectionsCompanion.insert(
           id: 'c1',
           name: 'Home',
-          host: 'h',
+          host: host,
           port: 1883,
           protocol: MqttProtocol.tcp,
           createdAt: now,
@@ -217,7 +219,7 @@ Future<_Sheet> _open(
     transport: transport,
     id: 'c1',
     name: 'Home',
-    host: 'h',
+    host: host,
     port: 1883,
     protocol: MqttProtocol.tcp,
     keepAliveSeconds: 60,
@@ -380,6 +382,24 @@ void main() {
       expect(s.permits(true), 1);
       expect(find.text('Connecting…'), findsNothing);
       await _close(tester, s);
+    });
+
+    testWidgets('the demo, which never connects, counts down as before', (
+      tester,
+    ) async {
+      final s = await _open(
+        tester,
+        host: demoHost,
+        before: (hub) => hub.drop(),
+      );
+      // Known for the demo once the homes have loaded (a second at most).
+      await tester.pump(const Duration(seconds: 1));
+      await _settle(tester);
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.textContaining('Searching'), findsOneWidget);
+      await _close(tester, s);
+      // Leaving asks for a connection to stop pairing: none comes.
+      await tester.pump(const Duration(seconds: 5));
     });
 
     testWidgets('a known relay joining again is ready with no interview', (
