@@ -1053,6 +1053,8 @@ void main() {
         expect(find.text('Door sensor'), findsOneWidget);
         expect(find.text('Done'), findsNothing);
         expect(find.text("It's fully closed"), findsNothing);
+        // Nothing chosen: no instructions for a sensor either.
+        expect(find.textContaining('fully closed'), findsNothing);
         await _tap(tester, 'No sensor');
         await _tap(tester, 'Done');
         expect(p.marks.single['sensor'], isNull);

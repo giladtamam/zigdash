@@ -1439,7 +1439,7 @@ class _SensorStepState extends State<_SensorStep> {
     }
     return _StepLayout(
       title: l10n.gateSetupSensorTitle,
-      body: noSensor
+      body: noSensor || _choice == _unchosen
           ? null
           : switch (stage) {
               GateSensorStage.waitingOpen ||
