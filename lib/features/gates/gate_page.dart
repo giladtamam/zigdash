@@ -165,6 +165,9 @@ class _GatePageState extends ConsumerState<GatePage> {
         ),
     ];
     final cause = controls.view.cause;
+    // Presses work, but the Engine keeps no gate log: History is hidden and
+    // the gear says the hub needs an update (in Automations, as before).
+    final logMissing = history.kind == GateHistoryKind.updateEngine;
     final sensor = settable?.sensor;
     // Watched here, for the gear's Door sensor.
     final sensorName = sensor == null ? null : _sensorName(sensor);
@@ -173,11 +176,17 @@ class _GatePageState extends ConsumerState<GatePage> {
       appBar: AppBar(
         title: Text(title),
         actions: [
-          if (settable != null || cause != null)
+          if (settable != null || cause != null || logMissing)
             IconButton(
               icon: const Icon(Icons.settings_outlined),
               tooltip: l10n.gatePageSetup,
-              onPressed: () => _openGear(entry, settable, cause, sensorName),
+              onPressed: () => _openGear(
+                entry,
+                settable,
+                cause,
+                sensorName,
+                logMissing: logMissing,
+              ),
             ),
         ],
       ),
@@ -238,16 +247,20 @@ class _GatePageState extends ConsumerState<GatePage> {
 
   /// The gear: why the gate can't be reached, with Turn on or Update when
   /// the hub's Engine is the cause (the setup's own install, its blockers
-  /// screen only), then Gate setup and Door sensor on a relay.
+  /// screen only), then Gate setup and Door sensor on a relay. An Engine
+  /// that presses but keeps no gate log ([logMissing]) says Hub needs an
+  /// update too; its Update opens Automations (setup sees nothing to fix).
   Future<void> _openGear(
     GateEntry entry,
     Gate? settable,
     GateCause? cause,
-    String? sensorName,
-  ) async {
+    String? sensorName, {
+    required bool logMissing,
+  }) async {
     final l10n = context.l10n;
     final sensor = settable?.sensor;
-    final choice = await showModalBottomSheet<GateSetupStart>(
+    const toAutomations = #automations;
+    final choice = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -260,6 +273,11 @@ class _GatePageState extends ConsumerState<GatePage> {
                 onFix: settable == null || cause == GateCause.settingsMissing
                     ? null
                     : () => Navigator.pop(ctx, GateSetupStart.hub),
+              )
+            else if (logMissing)
+              _CauseRow(
+                GateCause.hubOutdated,
+                onFix: () => Navigator.pop(ctx, toAutomations),
               ),
             if (settable != null) ...[
               ListTile(
@@ -282,7 +300,13 @@ class _GatePageState extends ConsumerState<GatePage> {
         ),
       ),
     );
-    if (!mounted || choice == null || settable == null) return;
+    if (!mounted) return;
+    if (choice == toAutomations) {
+      // Automations is a tab of the home's shell; this page is outside it.
+      context.go(Routes.homeAutomations(widget.connectionId));
+      return;
+    }
+    if (choice is! GateSetupStart || settable == null) return;
     await _openSetup(entry, settable, choice);
   }
 

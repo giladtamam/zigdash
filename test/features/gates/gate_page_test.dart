@@ -965,6 +965,9 @@ void main() {
       expect(find.byIcon(Icons.history), findsNothing);
       expect(find.textContaining('Engine'), findsNothing);
       expect(find.text('Gate alerts'), findsNothing);
+      await tester.tap(find.byTooltip('Gate setup'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hub needs an update'), findsOneWidget);
       await _done(tester);
     });
 
@@ -1255,6 +1258,15 @@ void main() {
       expect(find.text('History'), findsNothing);
       expect(find.byIcon(Icons.history), findsNothing);
       expect(find.textContaining('Engine'), findsNothing);
+      // Why is behind the gear; its Update goes to Automations, as the
+      // History row's Update the Engine did.
+      await tester.tap(find.byTooltip('Gate setup'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hub needs an update'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Update'));
+      await tester.pumpAndSettle();
+      expect(find.text('Automations tab'), findsOneWidget);
+      expect(find.byType(GatePage), findsNothing);
       await _done(tester);
     });
 
