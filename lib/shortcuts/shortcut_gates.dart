@@ -33,7 +33,8 @@ const gateTapLimit = Duration(seconds: 8);
 String gateShortcutOutcome(GatePressResult? result) => switch (result) {
   GatePressResult.pressed || GatePressResult.pressedHold => 'gate_pressed',
   GatePressResult.maybeOpen => 'gate_refused',
-  GatePressResult.late => 'gate_late',
+  // Nothing went out: Press again, as for a late press.
+  GatePressResult.late || GatePressResult.notSent => 'gate_late',
   GatePressResult.noAnswer => 'gate_no_answer',
   GatePressResult.unreachable => ShortcutOutcome.unreachable.name,
   GatePressResult.pressedElsewhere => 'gate_elsewhere',
@@ -54,7 +55,9 @@ String? _eventResult(GatePressResult result) => switch (result) {
   GatePressResult.pressed || GatePressResult.pressedHold => 'ok',
   GatePressResult.maybeOpen => 'may_be_open',
   GatePressResult.late => 'late',
-  GatePressResult.noAnswer => 'no_answer',
+  // The event keeps its values (gate-press.md §6): a press not sent was
+  // counted as no_answer before it had its own word.
+  GatePressResult.noAnswer || GatePressResult.notSent => 'no_answer',
   GatePressResult.unreachable => 'unreachable',
   GatePressResult.pressedElsewhere => 'gap',
   GatePressResult.engineStopped || GatePressResult.missingOnHub => 'off',

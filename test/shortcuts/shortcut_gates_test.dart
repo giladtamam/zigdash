@@ -495,6 +495,7 @@ void main() {
         'late': 'gate_late',
         'unreachable': 'unreachable',
         'noAnswer': 'gate_no_answer',
+        'notSent': 'gate_late',
         'pressedElsewhere': 'gate_elsewhere',
         'sending': 'gate_busy',
         'engineStopped': 'gate_off',

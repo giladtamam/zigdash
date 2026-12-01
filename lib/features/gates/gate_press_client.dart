@@ -31,10 +31,12 @@ GatePressResult gatePressResultOf(
     'may_be_open' => GatePressResult.maybeOpen,
     'late' => GatePressResult.late,
     'busy' => GatePressResult.pressedElsewhere,
-    // The press may not have arrived (the no-file settle, or no relay
-    // report in time), or an Engine from before tile presses answered:
-    // the same press may work now.
-    'not_pressed' || 'not_ready' || 'unsupported' => GatePressResult.noAnswer,
+    // The ON went out and no relay report came in time: the gate may have
+    // moved.
+    'not_pressed' => GatePressResult.noAnswer,
+    // Refused before pressing (the no-file settle, or an Engine from
+    // before tile presses): nothing went out, the same press may work now.
+    'not_ready' || 'unsupported' => GatePressResult.notSent,
     'stopped' => GatePressResult.engineStopped,
     // `blocked` (not a gate on the hub) and anything newer.
     _ => GatePressResult.missingOnHub,
@@ -186,15 +188,16 @@ class GatePressClient {
         wait: clockWait < limit ? clockWait : limit,
       );
       if (known == null) {
-        // The connection may have gone meanwhile: then it can't reach home;
-        // a surface's deadline that ran out first is the phone's lateness.
+        // Nothing sent. The connection may have gone meanwhile: then it
+        // can't reach home; a surface's deadline that ran out first is the
+        // phone's lateness; else the hub's clock never answered.
         return _record(
           ieee,
           !_mgr.isConnected
               ? GatePressResult.unreachable
               : left() <= Duration.zero
               ? GatePressResult.late
-              : GatePressResult.noAnswer,
+              : GatePressResult.notSent,
           keep: keep,
         );
       }
@@ -208,14 +211,16 @@ class GatePressClient {
       } on TimeoutException {
         return _record(ieee, GatePressResult.late, keep: keep);
       } catch (_) {
-        return _record(ieee, GatePressResult.noAnswer, keep: keep);
+        // Not subscribed to the answer: nothing sent.
+        return _record(ieee, GatePressResult.notSent, keep: keep);
       }
       if (!_mgr.isConnected) {
         return _record(ieee, GatePressResult.unreachable, keep: keep);
       }
       final at = _mgr.hubClock.hubNow();
       if (_mgr.connectionGeneration != gen || at == null) {
-        return _record(ieee, GatePressResult.noAnswer, keep: keep);
+        // A new connection (or no hub time) before sending: nothing sent.
+        return _record(ieee, GatePressResult.notSent, keep: keep);
       }
       if (left() <= Duration.zero) {
         return _record(ieee, GatePressResult.late, keep: keep);

@@ -173,6 +173,7 @@ void main() {
           // Nothing went out to the relay: Not pressed.
           (GatePressResult.late, GateChip.notPressed),
           (GatePressResult.pressedElsewhere, GateChip.notPressed),
+          (GatePressResult.notSent, GateChip.notPressed),
           // The ON went out (or may have): the gate may have moved.
           (GatePressResult.noAnswer, GateChip.notResponding),
         ]) {
@@ -472,6 +473,8 @@ void main() {
     case GatePressResult.late:
     case GatePressResult.unreachable:
     case GatePressResult.noAnswer:
+    // Was noAnswer before it had its own value.
+    case GatePressResult.notSent:
     case GatePressResult.pressedElsewhere:
       final chip = switch (last) {
         GatePressResult.late => 'tooLate',
@@ -492,13 +495,19 @@ void main() {
 
 /// The family word each old chip became. The old notResponding was two
 /// states: the Engine silent (nothing pressed) and a sent ON unconfirmed.
-GateChip _now(String before, {required bool enginePart}) => switch (before) {
+GateChip _now(
+  String before, {
+  required bool enginePart,
+  bool notSent = false,
+}) => switch (before) {
   'engineOff' ||
   'engineStopped' ||
   'updateEngine' ||
   'missingOnHub' ||
   'cantReach' => GateChip.cantReachGate,
   'notResponding' when enginePart => GateChip.cantReachGate,
+  // Nothing went out to the relay: Not pressed.
+  'notResponding' when notSent => GateChip.notPressed,
   'notResponding' => GateChip.notResponding,
   'tooLate' || 'pressedElsewhere' => GateChip.notPressed,
   'sensorSilent' => GateChip.unknown,
@@ -568,6 +577,7 @@ void _matrix() {
                             engine == GateEngine.notResponding &&
                             e.status == GateStatus.active &&
                             !missing,
+                        notSent: last == GatePressResult.notSent,
                       ),
                       reason: what,
                     );

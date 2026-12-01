@@ -235,7 +235,8 @@ void main() {
       });
     });
 
-    test('no hub clock after 2 s: Not responding, never the phone clock', () {
+    test('no hub clock after 2 s: Not pressed (nothing sent), never the '
+        'phone clock', () {
       fakeAsync((async) {
         final r = _rig(async, clock: false);
         GatePressResult? got;
@@ -246,7 +247,7 @@ void main() {
         expect(got, isNull);
         expect(r.client.shown(_ieee), GatePressResult.sending);
         async.elapse(const Duration(milliseconds: 1));
-        expect(got, GatePressResult.noAnswer);
+        expect(got, GatePressResult.notSent);
         expect(r.hub.published, isEmpty);
       });
     });
@@ -371,7 +372,9 @@ void main() {
         ({'why': 'late'}, false, GatePressResult.late),
         ({'why': 'busy'}, false, GatePressResult.pressedElsewhere),
         ({'why': 'not_pressed'}, false, GatePressResult.noAnswer),
-        ({'why': 'not_ready'}, false, GatePressResult.noAnswer),
+        // Refused before pressing: nothing went out.
+        ({'why': 'not_ready'}, false, GatePressResult.notSent),
+        ({'why': 'unsupported'}, false, GatePressResult.notSent),
         ({'why': 'stopped'}, false, GatePressResult.engineStopped),
         ({'why': 'blocked'}, false, GatePressResult.missingOnHub),
         ({'why': 'newer'}, true, GatePressResult.missingOnHub),
@@ -454,6 +457,30 @@ void main() {
       r.hub.send(GateTopics.result(_ieee), {'id': first, 'ok': true});
       async.elapse(Duration.zero);
       expect(r.client.shown(_ieee), GatePressResult.maybeOpen);
+    });
+  });
+
+  test("the answer topic can't be subscribed: Not pressed, nothing sent", () {
+    fakeAsync((async) {
+      final r = _rig(async);
+      r.hub.subscribeFails.add(GateTopics.result(_ieee));
+      GatePressResult? got;
+      r.client.press(_gate, hold: false, how: GateHow.app).then((v) => got = v);
+      async.elapse(Duration.zero);
+      expect(got, GatePressResult.notSent);
+      expect(_presses(r.hub), isEmpty);
+    });
+  });
+
+  test('a new connection before sending: Not pressed, nothing sent', () {
+    fakeAsync((async) {
+      final r = _rig(async);
+      r.hub.onSubscribedOn = (_) => r.hub.generation++;
+      GatePressResult? got;
+      r.client.press(_gate, hold: false, how: GateHow.app).then((v) => got = v);
+      async.elapse(Duration.zero);
+      expect(got, GatePressResult.notSent);
+      expect(_presses(r.hub), isEmpty);
     });
   });
 

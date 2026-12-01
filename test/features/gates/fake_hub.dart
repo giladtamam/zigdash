@@ -59,8 +59,7 @@ class FakeHub extends MqttManager {
 
   @override
   MqttStatus get status =>
-      statusNow ??
-      (connected ? MqttStatus.connected : MqttStatus.reconnecting);
+      statusNow ?? (connected ? MqttStatus.connected : MqttStatus.reconnecting);
 
   /// When [drop] lost the connection; [reconnect] clears it.
   DateTime? droppedSince;
@@ -232,9 +231,21 @@ class FakeHub extends MqttManager {
   }
 
   @override
-  Future<void> subscribedOn(String pattern) => noAck.contains(pattern)
-      ? Completer<void>().future
-      : _acked[pattern] ?? Completer<void>().future;
+  Future<void> subscribedOn(String pattern) {
+    if (subscribeFails.contains(pattern)) {
+      return Future.error(StateError('SUBSCRIBE refused'));
+    }
+    onSubscribedOn?.call(pattern);
+    return noAck.contains(pattern)
+        ? Completer<void>().future
+        : _acked[pattern] ?? Completer<void>().future;
+  }
+
+  /// Topics whose SUBSCRIBE fails.
+  final subscribeFails = <String>{};
+
+  /// Called as a SUBACK is awaited (a test's moment to cut in).
+  void Function(String pattern)? onSubscribedOn;
 
   @override
   Stream<MqttRxMessage> get messages => _all.stream;

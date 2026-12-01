@@ -81,7 +81,7 @@
     "any"
   ],
   "why": {
-    "not_ready": "noAnswer",
+    "not_ready": "notSent",
     "stopped": "engineStopped",
     "blocked": "missingOnHub",
     "late": "late",
@@ -89,7 +89,7 @@
     "may_be_open": "maybeOpen",
     "not_pressed": "noAnswer",
     "not_home": "missingOnHub",
-    "unsupported": "noAnswer"
+    "unsupported": "notSent"
   },
   "dir": {
     "phone": "c",

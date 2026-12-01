@@ -115,7 +115,15 @@ enum GatePressResult {
   maybeOpen,
   late,
   unreachable,
+
+  /// The press went out (or the hub answered not_pressed: its ON went out)
+  /// and the relay never confirmed: the gate may have moved.
   noAnswer,
+
+  /// Nothing went out to the relay: the hub's clock or the answer topic
+  /// couldn't be had, the connection changed before sending, or the hub
+  /// refused before pressing (not_ready, unsupported). Retrying may work.
+  notSent,
   pressedElsewhere,
 
   /// Sent, waiting for the hub's answer.
@@ -237,11 +245,13 @@ GateTileView gateTileView(
     case GatePressResult.late:
     case GatePressResult.unreachable:
     case GatePressResult.noAnswer:
+    case GatePressResult.notSent:
     case GatePressResult.pressedElsewhere:
       // Not pressed only where nothing went out to the relay; after a sent
       // ON (no answer, or the hub's not_pressed) the gate may have moved.
       final chip = switch (last) {
         GatePressResult.late ||
+        GatePressResult.notSent ||
         GatePressResult.pressedElsewhere => GateChip.notPressed,
         GatePressResult.unreachable => GateChip.cantReachGate,
         _ => GateChip.notResponding,
