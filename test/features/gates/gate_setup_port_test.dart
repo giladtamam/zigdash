@@ -82,8 +82,12 @@ final _devices = jsonEncode([
   String? endpoint,
   num pressSeconds = 1,
   Duration ack = Duration.zero,
+  Map<String, Object?>? pinHash,
+  Duration? pinAck,
 }) {
   final hub = FakeHub()..ackDelay = ack;
+  if (pinHash != null) hub.retained[GateTopics.pinHash] = jsonEncode(pinHash);
+  if (pinAck != null) hub.ackDelays[GateTopics.pinHash] = pinAck;
   if (lists) {
     hub.retained['zigbee2mqtt/bridge/devices'] = _devices;
     hub.retained['zigbee2mqtt/bridge/groups'] = '[]';
@@ -422,6 +426,17 @@ void main() {
       expect(await quiet.port.installEngine(), GateEngineInstall.notSent);
       expect(saves(quiet.hub), hasLength(1));
     });
+  });
+
+  test('blockers wait for the PIN hash the broker keeps', () async {
+    // Its SUBACK (and so the kept hash) comes after the device lists'.
+    final s = _setup(
+      pinHash: _pinHash('2468'),
+      pinAck: const Duration(milliseconds: 250),
+    );
+    expect(s.port.homeHasPin, isFalse);
+    expect(await s.port.blockers(), isEmpty);
+    expect(s.port.homeHasPin, isTrue);
   });
 
   group('the gate PIN', () {

@@ -535,6 +535,11 @@ class MqttGateSetupPort implements GateSetupPort {
   Future<Set<GateSetupBlocker>> blockers() async {
     final out = <GateSetupBlocker>{};
     if (!_atHome) out.add(GateSetupBlocker.notHome);
+    // The Home's PIN hash as the broker keeps it, before setup goes on: a
+    // hash heard late would send the first mark without the PIN, and the
+    // refusal back through the PIN step (a run on a gate would then press
+    // twice again).
+    final pinHash = _ready(GateTopics.pinHash);
     final view = await _engine();
     final report = view.report;
     if (view.phase == HubEnginePhase.running && report != null) {
@@ -542,6 +547,7 @@ class MqttGateSetupPort implements GateSetupPort {
     } else {
       out.add(GateSetupBlocker.engineOff);
     }
+    await pinHash;
     if (GatePinHash.isNewer(_pinHash)) out.add(GateSetupBlocker.appOutdated);
 
     final (devicesRaw, groupsRaw, autoCloses, schedules, rules) = await (
