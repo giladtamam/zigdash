@@ -6384,7 +6384,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateSetupKeptOpening => 'Verder opengegaan';
 
   @override
-  String get gateSetupDidNotMove => 'Niet bewogen: controleer de bedrading';
+  String get gateSetupDidNotMove =>
+      'Niet in beweging gekomen: controleer de bedrading';
 
   @override
   String get gateSetupFullyOpenBody =>

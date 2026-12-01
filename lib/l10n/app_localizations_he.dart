@@ -1428,14 +1428,14 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get noDevicesHint =>
-      'ZigDash רואה את הברוקר, אך טרם נמצאו מכשירי Zigbee. אפשר להתחיל שיוך מכשירים.';
+      'ZigDash רואה את הברוקר, אך טרם נמצאו מכשירי Zigbee. אפשר להתחיל צימוד מכשירים.';
 
   @override
-  String get startPairing => 'התחלת שיוך';
+  String get startPairing => 'התחלת צימוד';
 
   @override
   String get pairingEnabled =>
-      'השיוך פעיל. לחצו על כפתור השיוך במכשיר כדי לצרף אותו.';
+      'הצימוד פעיל. לחצו על כפתור הצימוד במכשיר כדי לצרף אותו.';
 
   @override
   String get continueToDashboard => 'המשך ללוח המחוונים';
@@ -3374,11 +3374,11 @@ class AppLocalizationsHe extends AppLocalizations {
       'אם שיניתם את נושא הבסיס מ‑\"zigbee2mqtt\", הזינו אותו בהגדרה הידנית.';
 
   @override
-  String get tipPairFirstTitle => 'קודם שייכו מכשירים';
+  String get tipPairFirstTitle => 'קודם צמדו מכשירים';
 
   @override
   String get tipPairFirstBody =>
-      'פתחו את ממשק הווב של Zigbee2MQTT ושייכו לפחות מכשיר אחד, ואז בדקו שוב.';
+      'פתחו את ממשק הווב של Zigbee2MQTT וצמדו לפחות מכשיר אחד, ואז בדקו שוב.';
 
   @override
   String get tipRestartZ2mTitle => 'הפעלה מחדש של Zigbee2MQTT';

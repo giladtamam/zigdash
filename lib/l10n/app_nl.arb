@@ -1908,7 +1908,7 @@
   "gateSetupAfterSecond": "Na de tweede druk is de poort…",
   "gateSetupStopped": "Gestopt of teruggegaan",
   "gateSetupKeptOpening": "Verder opengegaan",
-  "gateSetupDidNotMove": "Niet bewogen: controleer de bedrading",
+  "gateSetupDidNotMove": "Niet in beweging gekomen: controleer de bedrading",
   "gateSetupFullyOpenBody": "Wacht tot hij helemaal open is en druk dan nog één keer.",
   "gateSetupAfterFullyOpen": "Na die druk is de poort…",
   "gateSetupStayedOpen": "Open gebleven",

@@ -6394,7 +6394,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateSetupNoSensor => 'Ingen sensor';
 
   @override
-  String get gateSetupNoSensorStep => 'Varje tryck kräver 1 s intryckt';
+  String get gateSetupNoSensorStep => 'Håll in varje tryck i 1 s';
 
   @override
   String get gateSetupSensorWaiting => 'Väntar';

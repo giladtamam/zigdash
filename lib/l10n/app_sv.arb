@@ -1917,7 +1917,7 @@
   "gateSetupSensorTitle": "Dörrsensor",
   "gateSetupSensorBody": "Vänta tills grinden är helt stängd.",
   "gateSetupNoSensor": "Ingen sensor",
-  "gateSetupNoSensorStep": "Varje tryck kräver 1 s intryckt",
+  "gateSetupNoSensorStep": "Håll in varje tryck i 1 s",
   "gateSetupSensorWaiting": "Väntar",
   "gateSetupSensorReady": "Klar",
   "gateSetupSaveFailed": "Kunde inte spara på hubben",
