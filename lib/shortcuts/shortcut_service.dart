@@ -19,8 +19,9 @@ import '../l10n/app_localizations.dart';
 import '../features/devices/device_profile.dart';
 import '../core/analytics/analytics.dart' show ShortcutFrom;
 import '../features/gates/gate_store.dart'
-    show gatesOpenUnconfirmed, readHomeGates;
-import '../features/gates/ziggate_setting.dart' show zigGateViewKey;
+    show gatesOpenUnconfirmed, readHomeGates, reloadShared;
+import '../features/gates/ziggate_setting.dart'
+    show zigGateViewKey, zigGateViewWaitingKey;
 import 'shortcut_store.dart';
 import 'shortcut_usage.dart' show notePinFrom;
 import 'dart:convert';
@@ -161,12 +162,17 @@ class ShortcutService {
 
   /// Writes the devices Android's Device Controls (and the device widget's
   /// picker) offer: every device on a dashboard, once per Home, in
-  /// dashboard order. While the ZigGate view is on (gate-press.md §3.4b),
-  /// only its Home's gates.
-  Future<void> resyncControls() async {
-    final view = _prefs.getString(zigGateViewKey);
+  /// dashboard order. While the ZigGate view is on (gate-press.md §3.4b;
+  /// not while it still waits for the Home's gates), only its Home's gates.
+  /// Scene widgets are left as they are: each was placed on purpose, and a
+  /// scene in a gate Home already passes the gate checks. [reloaded]: the
+  /// caller has just re-read the store.
+  Future<void> resyncControls({bool reloaded = false}) async {
+    final view = _prefs.getBool(zigGateViewWaitingKey) ?? false
+        ? null
+        : _prefs.getString(zigGateViewKey);
     // Gate marks are written by the headless engine too.
-    if (view != null) await _prefs.reload();
+    if (view != null && !reloaded) await reloadShared(_prefs);
     final out = <Map<String, Object?>>[];
     for (final conn in await _db.select(_db.connections).get()) {
       if (view != null && conn.id != view) continue;

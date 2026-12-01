@@ -6,6 +6,7 @@ import 'package:zigdash/engine/engine_status.dart';
 import 'package:zigdash/features/gates/gate_live.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
+import 'package:zigdash/mqtt/mqtt_status.dart';
 
 import 'fake_hub.dart';
 
@@ -235,7 +236,7 @@ void main() {
         expect(watch.now.live, isFalse);
         // A quick reconnect's grace first.
         expect(watch.now.lost, isFalse);
-        async.elapse(const Duration(seconds: 2));
+        async.elapse(const Duration(seconds: 5));
         expect(watch.now.lost, isTrue);
         expect(
           gateEngineFor(HubEnginePhase.running, watch.now),
@@ -264,15 +265,36 @@ void main() {
         hub.send(EngineTopics.state, _state, at: phone.now());
         async.elapse(const Duration(seconds: 5));
         hub.drop();
-        async.elapse(const Duration(milliseconds: 1500));
+        async.elapse(const Duration(milliseconds: 4500));
         hub.reconnect();
         async.elapse(const Duration(seconds: 5));
         expect(words, isNot(contains(GateEngine.cantReach)));
         // A drop that lasts says so when the grace ends, with no other event.
         hub.drop();
-        async.elapse(const Duration(seconds: 2));
+        async.elapse(const Duration(seconds: 5));
         expect(words.last, GateEngine.cantReach);
         unawaited(sub.cancel());
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+
+    test('a tile built mid-switch waits out the same grace; every try '
+        'failed says so at once', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now);
+        hub.drop();
+        async.elapse(const Duration(seconds: 3));
+        final watch = GateEngineWatch(hub, now: phone.now);
+        expect(watch.now.lost, isFalse, reason: 'dropped 3 s ago');
+        async.elapse(const Duration(seconds: 2));
+        expect(watch.now.lost, isTrue);
+        hub.reconnect();
+        async.elapse(Duration.zero);
+        hub.drop();
+        hub.statusNow = MqttStatus.error;
+        expect(watch.now.lost, isTrue, reason: 'no grace for an error');
         watch.dispose();
         hub.dispose();
       });

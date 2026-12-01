@@ -36,6 +36,13 @@ final _cacheWrites = StreamController<String>.broadcast();
 /// wrote, so screens that read the cache follow it.
 Stream<String> get homeGatesCacheWrites => _cacheWrites.stream;
 
+Future<void>? _reloading;
+
+/// Re-reads the store from disk, once for every caller that asks while a
+/// re-read is under way (several screens coming back at once).
+Future<void> reloadShared(SharedPreferences prefs) =>
+    _reloading ??= prefs.reload().whenComplete(() => _reloading = null);
+
 /// The cached gates, re-read: the app and the headless engine both write.
 Future<HomeGates> readHomeGates(
   SharedPreferences prefs,

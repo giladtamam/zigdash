@@ -41,7 +41,8 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
   // Widgets, tiles and Device Controls draw a gate as a gate (C8); the
   // ZigGate view's phone offers only its gates there.
   final drawn = guard.watch().listen((v) {
-    final service = ref.read(zigGateViewProvider).connectionId == connectionId
+    final view = ref.read(zigGateViewProvider);
+    final service = view.connectionId == connectionId && !view.waiting
         ? ref.read(shortcutServiceProvider)
         : null;
     unawaited(
@@ -50,7 +51,9 @@ final homeGateGuardProvider = FutureProvider.family<HomeGateGuard, String>((
         connectionId,
         v.gates,
         gatesOpenUnconfirmed(prefs, connectionId),
-      ).then((_) => service?.resyncControls()),
+      )
+          .then((_) => service?.resyncControls(reloaded: true))
+          .catchError((Object _) {}),
     );
   });
   // The Engine's word for the headless engine, from a live report, for as
@@ -114,7 +117,7 @@ final homeGatesCachedProvider = StreamProvider.autoDispose
       try {
         life = AppLifecycleListener(
           onResume: () async {
-            await prefs.reload();
+            await reloadShared(prefs);
             if (!out.isClosed) out.add(read());
           },
         );

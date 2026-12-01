@@ -14,7 +14,8 @@ import '../kiosk/kiosk.dart';
 import '../settings/providers/settings_controller.dart';
 
 const zigGateViewKey = 'ziggate_view';
-const _kWaiting = 'ziggate_view_waiting';
+/// Set while [zigGateViewKey]'s Home waits for its gates and PIN.
+const zigGateViewWaitingKey = 'ziggate_view_waiting';
 
 class ZigGateViewState {
   const ZigGateViewState({this.connectionId, this.waiting = false});
@@ -44,7 +45,7 @@ class ZigGateViewController extends Notifier<ZigGateViewState> {
     final id = prefs.getString(zigGateViewKey);
     return ZigGateViewState(
       connectionId: id,
-      waiting: id != null && (prefs.getBool(_kWaiting) ?? false),
+      waiting: id != null && (prefs.getBool(zigGateViewWaitingKey) ?? false),
     );
   }
 
@@ -57,7 +58,7 @@ class ZigGateViewController extends Notifier<ZigGateViewState> {
   Future<void> turnOn(String connectionId) async {
     if (_kiosk) return;
     await _prefs.setString(zigGateViewKey, connectionId);
-    await _prefs.remove(_kWaiting);
+    await _prefs.remove(zigGateViewWaitingKey);
     state = ZigGateViewState(connectionId: connectionId);
   }
 
@@ -66,7 +67,7 @@ class ZigGateViewController extends Notifier<ZigGateViewState> {
   Future<void> turnOnWhenReady(String connectionId) async {
     if (state.connectionId == connectionId && !state.waiting) return;
     await _prefs.setString(zigGateViewKey, connectionId);
-    await _prefs.setBool(_kWaiting, true);
+    await _prefs.setBool(zigGateViewWaitingKey, true);
     state = ZigGateViewState(connectionId: connectionId, waiting: true);
   }
 
@@ -75,14 +76,14 @@ class ZigGateViewController extends Notifier<ZigGateViewState> {
     if (state.connectionId != connectionId || !state.waiting || _kiosk) {
       return;
     }
-    await _prefs.remove(_kWaiting);
+    await _prefs.remove(zigGateViewWaitingKey);
     state = ZigGateViewState(connectionId: connectionId);
   }
 
   Future<void> turnOff() async {
     if (!state.on) return;
     await _prefs.remove(zigGateViewKey);
-    await _prefs.remove(_kWaiting);
+    await _prefs.remove(zigGateViewWaitingKey);
     state = const ZigGateViewState();
   }
 }

@@ -8,7 +8,8 @@ import '../data/database/tables/panels.dart';
 import '../features/devices/device_profile.dart';
 import '../features/gates/gate.dart';
 import '../features/gates/gate_shortcuts.dart' show gateAppOnly;
-import '../features/gates/gate_store.dart' show gateOpenUnconfirmed;
+import '../features/gates/gate_store.dart'
+    show gateOpenUnconfirmed, reloadShared;
 import '../features/panels/models/panel_config.dart';
 import '../features/panels/providers/panel_value_provider.dart'
     show composeTopic;
@@ -71,7 +72,7 @@ Future<void> syncShortcutGates(
 ) async {
   if (gates.suspect) return;
   // The headless engine writes these too.
-  await prefs.reload();
+  await reloadShared(prefs);
   final want = {
     for (final e in gates.gates)
       shortcutGateKey(connectionId, e.ieee): shortcutGateValue(

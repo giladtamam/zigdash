@@ -13,7 +13,7 @@ import 'package:zigdash/data/database/tables/shortcuts.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
-import 'package:zigdash/features/gates/ziggate_setting.dart' show zigGateViewKey;
+import 'package:zigdash/features/gates/ziggate_setting.dart' show zigGateViewKey, zigGateViewWaitingKey;
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/shortcuts/shortcut_service.dart';
@@ -166,6 +166,12 @@ void main() {
               .map((c) => (c as Map)['ieee'])
               .toList();
       expect(ieees(), ['0x2']);
+      // Still waiting for the Home's gates: the dashboard shows, and so
+      // does everything else.
+      await prefs.setBool(zigGateViewWaitingKey, true);
+      await service.resyncControls();
+      expect(ieees(), ['0x1', '0x2']);
+      await prefs.remove(zigGateViewWaitingKey);
       await prefs.setString(zigGateViewKey, 'elsewhere');
       await service.resyncControls();
       expect(ieees(), isEmpty);

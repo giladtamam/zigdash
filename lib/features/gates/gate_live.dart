@@ -107,16 +107,12 @@ class GateEngineWatch {
     this._mgr, {
     DateTime Function()? now,
     this.liveFor = const Duration(seconds: 90),
-    this.lostAfter = const Duration(seconds: 2),
+    this.lostAfter = const Duration(seconds: 5),
   }) : _now = now ?? DateTime.now {
-    _wasUp = _mgr.isConnected;
     _subs = [
       _mgr.subscribe(EngineTopics.state).listen(_onState),
       _mgr.hubClock.heard.listen((_) => _changed()),
-      _mgr.status$.listen((_) {
-        _followDown();
-        _changed();
-      }),
+      _mgr.status$.listen((_) => _changed()),
       _mgr.endpoint$.listen((_) {
         _followRelay();
         _changed();
@@ -130,19 +126,16 @@ class GateEngineWatch {
   /// Heard this long ago is still live (the Engine reports every 30 s).
   final Duration liveFor;
 
-  /// A connection that drops counts as lost only after this long: a switch
-  /// between home and the relay is back within it.
+  /// A connection that drops counts as lost only after this long, counted
+  /// from the manager's drop so a tile built mid-switch waits too: a switch
+  /// between home and the relay (the relay starts 1.5 s in, then its TLS
+  /// connect) is back within it.
   final Duration lostAfter;
 
   late final List<StreamSubscription<Object?>> _subs;
   StreamSubscription<bool>? _relay;
   Timer? _window;
   Timer? _grace;
-  var _wasUp = false;
-
-  /// When this watch saw the connection drop; null while up, or when it
-  /// was already down at the start (lost at once).
-  DateTime? _downAt;
   final _out = StreamController<GateEngineHeard>.broadcast();
   var _disposed = false;
 
@@ -205,19 +198,9 @@ class GateEngineWatch {
     _changed();
   }
 
-  void _followDown() {
-    final up = _mgr.isConnected;
-    if (up) {
-      _downAt = null;
-    } else if (_wasUp) {
-      _downAt = _now();
-    }
-    _wasUp = up;
-  }
-
   /// What is left of the grace after a drop; null when there is none.
   Duration? get _graceLeft {
-    final at = _downAt;
+    final at = _mgr.droppedAt;
     if (at == null || _mgr.isConnected) return null;
     final left = at.add(lostAfter).difference(_now());
     return left > Duration.zero ? left : null;

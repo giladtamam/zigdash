@@ -521,7 +521,8 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
               const SizedBox(height: 12),
               const Divider(),
               for (final r in rows) entryRow(r.entry, r.device),
-              if (_entries.any((e) => e.join == _Join.failed))
+              // Failed, or the time ran out: pairing opens again.
+              if (ended || _entries.any((e) => e.join == _Join.failed))
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: OutlinedButton(

@@ -45,6 +45,8 @@ class FakeHub extends MqttManager {
     generation++;
     connected = true;
     connectedSince = _clock();
+    droppedSince = null;
+    _endpoints.add(_endpointNow);
     _acked.clear();
     for (final p in [...refs.keys]) {
       if ((refs[p] ?? 0) > 0) _ack(p);
@@ -52,8 +54,25 @@ class FakeHub extends MqttManager {
     statuses.add(MqttStatus.connected);
   }
 
+  /// The status [status] reports; null: by [connected].
+  MqttStatus? statusNow;
+
+  @override
+  MqttStatus get status =>
+      statusNow ??
+      (connected ? MqttStatus.connected : MqttStatus.reconnecting);
+
+  /// When [drop] lost the connection; [reconnect] clears it.
+  DateTime? droppedSince;
+
+  @override
+  DateTime? get droppedAt => droppedSince;
+
   void drop() {
+    droppedSince ??= _clock();
     connected = false;
+    // As the manager tells it: the endpoint goes first, then the status.
+    _endpoints.add(null);
     statuses.add(MqttStatus.reconnecting);
   }
 

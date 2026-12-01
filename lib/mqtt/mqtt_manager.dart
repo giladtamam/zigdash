@@ -258,6 +258,16 @@ class MqttManager {
   DateTime? get connectedAt => _connectedAt;
   DateTime? _connectedAt;
 
+  /// When the last connection dropped (the phone's clock): set before the
+  /// drop is told on [endpoint$] or [status$]; null while connected or
+  /// before the first connection.
+  DateTime? get droppedAt => _droppedAt;
+  DateTime? _droppedAt;
+
+  void _noteDrop() {
+    if (_connectedAt != null && _droppedAt == null) _droppedAt = _now();
+  }
+
   static const _initialBackoffMs = 1000;
   // Capped low for a foreground app: a 2-minute ceiling meant that after a few
   // failures the user could open the app and sit disconnected for minutes.
@@ -280,6 +290,7 @@ class MqttManager {
 
   void _emitEndpoint(MqttEndpoint? e) {
     if (_disposed || _endpoint.isClosed) return;
+    if (e == null) _noteDrop();
     _endpoint.add(e);
     // 3.1.7: through the relay the device list never arrives; a screen
     // already waiting for it gets the one saved at home.
@@ -367,6 +378,7 @@ class MqttManager {
   // cannot crash with "Cannot add new events after calling close".
   void _emit(MqttStatus s) {
     if (_disposed || _status.isClosed) return;
+    if (s != MqttStatus.connected) _noteDrop();
     _status.add(s);
     if (s == MqttStatus.connected) {
       for (final w in _connectedWaiters) {
@@ -519,6 +531,7 @@ class MqttManager {
     _lastFailure = null;
     _lastActivity = _now();
     _connectedAt = _lastActivity;
+    _droppedAt = null;
     // Any sign the broker is there counts: PINGRESP, SUBACK, PUBACK.
     client.pongCallback = () => _lastActivity = _now();
     client.onSubscribed = (topic) {

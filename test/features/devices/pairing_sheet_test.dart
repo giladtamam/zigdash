@@ -407,6 +407,22 @@ void main() {
       await _close(tester, s);
     });
 
+    testWidgets('time ran out after a device joined: Try again', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _send(tester, s.hub, _interview(_relay));
+      expect(find.text('Try again'), findsNothing);
+      await tester.pump(const Duration(seconds: 254));
+      await _settle(tester);
+      expect(find.text('Nothing joined'), findsNothing);
+      await tester.tap(find.text('Try again'));
+      await _settle(tester);
+      expect(s.permits(true), 2, reason: 'pairing opens again');
+      expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+      await _close(tester, s);
+    });
+
     testWidgets('a failed interview: Pairing failed, Try again', (
       tester,
     ) async {
