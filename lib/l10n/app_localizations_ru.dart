@@ -6261,9 +6261,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateChipNotResponding => 'Нет ответа';
 
   @override
-  String get gateSetupBlockEngineOutdated => 'Обновите Engine';
-
-  @override
   String get gateChipUpdateApp => 'Обновите ZigDash';
 
   @override
@@ -6525,6 +6522,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gatePageSetup => 'Настройка ворот';
 
   @override
+  String get gatePageSettings => 'Настройки ворот';
+
+  @override
   String get gateNotifications => 'Тревоги ворот';
 
   @override
@@ -6540,6 +6540,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateCauseHubOutdated => 'Хабу нужно обновление';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Хаб нужно настроить';
 
   @override
   String get gateCauseSettingsMissing => 'На хабе нет настроек ворот';

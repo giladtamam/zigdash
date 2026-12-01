@@ -730,8 +730,7 @@ class _BlockersStepState extends State<_BlockersStep> {
           if (blockers.contains(b)) ...[
             _Status(switch (b) {
               GateSetupBlocker.engineOff => l10n.gateSetupBlockEngineOff,
-              GateSetupBlocker.engineOutdated =>
-                l10n.gateSetupBlockEngineOutdated,
+              GateSetupBlocker.engineOutdated => l10n.gateCauseHubOutdated,
               GateSetupBlocker.appOutdated => l10n.gateChipUpdateApp,
               GateSetupBlocker.notHome => l10n.gateSetupBlockNotHome,
               GateSetupBlocker.usedByRule => l10n.gateSetupBlockRule,

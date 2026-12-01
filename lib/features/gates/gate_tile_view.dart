@@ -71,11 +71,14 @@ enum GateWarning { mayClose }
 /// the causes someone can act on (turn on, update, set up again). A lost
 /// connection or a silent Engine has none: the chip says it all.
 enum GateCause {
-  /// The Engine is off, not installed, or stopped itself: Turn on.
+  /// The Engine stopped itself: Turn on.
   hubOff,
 
-  /// The Engine runs without gates: Update.
+  /// The Engine runs without gates, or Zigbee2MQTT is too old: Update.
   hubOutdated,
+
+  /// The Engine isn't set up (not installed, consent, the broker): Set up.
+  hubNotSetUp,
 
   /// The hub doesn't have this gate as the phone has it: Gate setup.
   settingsMissing,
@@ -85,10 +88,15 @@ enum GateCause {
 enum GateEngine {
   /// Says it handles gates and was heard live within 90 s.
   ready,
+
+  /// Not set up on the hub: not installed, or waiting for consent or the
+  /// broker's details.
   off,
+
+  /// Stopped itself after repeated errors.
   stopped,
 
-  /// Heard live without gate support.
+  /// Heard live without gate support, or Zigbee2MQTT too old for it.
   outdated,
 
   /// Waiting for the Engine's first word on this connection.
@@ -192,6 +200,7 @@ GateTileView gateTileView(
   if (missingOnHub) return _cantReach(GateCause.settingsMissing);
   switch (engine) {
     case GateEngine.off:
+      return _cantReach(GateCause.hubNotSetUp);
     case GateEngine.stopped:
       return _cantReach(GateCause.hubOff);
     case GateEngine.outdated:

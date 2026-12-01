@@ -33,8 +33,15 @@ class _Phone {
 void main() {
   group('the Engine word (gate-press.md §4)', () {
     test('off, stopped, and the rest by what was heard', () {
+      expect(
+        gateEngineFor(
+          HubEnginePhase.tooOld,
+          GateEngineHeard(report: _report(), live: true),
+        ),
+        GateEngine.outdated,
+        reason: 'Zigbee2MQTT too old: the hub needs an update',
+      );
       for (final p in [
-        HubEnginePhase.tooOld,
         HubEnginePhase.notInstalled,
         HubEnginePhase.needsConsent,
         HubEnginePhase.needsBroker,

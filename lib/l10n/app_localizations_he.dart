@@ -6177,9 +6177,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateChipNotResponding => 'לא מגיב';
 
   @override
-  String get gateSetupBlockEngineOutdated => 'עדכנו את ZigDash Engine';
-
-  @override
   String get gateChipUpdateApp => 'עדכנו את ZigDash';
 
   @override
@@ -6433,6 +6430,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gatePageSetup => 'הגדרות השער';
 
   @override
+  String get gatePageSettings => 'הגדרות השער';
+
+  @override
   String get gateNotifications => 'התראות שער';
 
   @override
@@ -6448,6 +6448,9 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateCauseHubOutdated => 'הרכזת צריכה עדכון';
+
+  @override
+  String get gateCauseHubNotSetUp => 'צריך להגדיר את הרכזת';
 
   @override
   String get gateCauseSettingsMissing => 'הגדרות השער חסרות ברכזת';

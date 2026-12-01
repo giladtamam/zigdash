@@ -6260,9 +6260,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateChipNotResponding => 'Svarar inte';
 
   @override
-  String get gateSetupBlockEngineOutdated => 'Uppdatera Engine';
-
-  @override
   String get gateChipUpdateApp => 'Uppdatera ZigDash';
 
   @override
@@ -6524,6 +6521,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gatePageSetup => 'Grindinställningar';
 
   @override
+  String get gatePageSettings => 'Grindinställningar';
+
+  @override
   String get gateNotifications => 'Grindlarm';
 
   @override
@@ -6539,6 +6539,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateCauseHubOutdated => 'Hubben behöver uppdateras';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hubben behöver konfigureras';
 
   @override
   String get gateCauseSettingsMissing => 'Grindinställningar saknas på hubben';

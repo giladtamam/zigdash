@@ -6257,9 +6257,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateChipNotResponding => 'Neodpovídá';
 
   @override
-  String get gateSetupBlockEngineOutdated => 'Aktualizujte Engine';
-
-  @override
   String get gateChipUpdateApp => 'Aktualizujte ZigDash';
 
   @override
@@ -6519,6 +6516,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gatePageSetup => 'Nastavení brány';
 
   @override
+  String get gatePageSettings => 'Nastavení brány';
+
+  @override
   String get gateNotifications => 'Upozornění brány';
 
   @override
@@ -6534,6 +6534,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateCauseHubOutdated => 'Hub potřebuje aktualizaci';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hub je potřeba nastavit';
 
   @override
   String get gateCauseSettingsMissing => 'Na hubu chybí nastavení brány';

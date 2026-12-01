@@ -6303,9 +6303,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateChipNotResponding => 'Pas de réponse';
 
   @override
-  String get gateSetupBlockEngineOutdated => 'Mettre à jour l\'Engine';
-
-  @override
   String get gateChipUpdateApp => 'Mettre à jour ZigDash';
 
   @override
@@ -6569,6 +6566,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gatePageSetup => 'Réglages du portail';
 
   @override
+  String get gatePageSettings => 'Réglages du portail';
+
+  @override
   String get gateNotifications => 'Alertes du portail';
 
   @override
@@ -6584,6 +6584,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateCauseHubOutdated => 'Le hub doit être mis à jour';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Le hub doit être configuré';
 
   @override
   String get gateCauseSettingsMissing => 'Réglages du portail absents du hub';

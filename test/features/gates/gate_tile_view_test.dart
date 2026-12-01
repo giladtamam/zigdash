@@ -250,7 +250,7 @@ void main() {
           GateChip.cantReachGate,
           GateAction.none,
           null,
-          GateCause.hubOff,
+          GateCause.hubNotSetUp,
         ),
       );
       expect(

@@ -14,9 +14,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_colors.dart';
+import '../../l10n/app_localizations.dart';
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../devices/screens/device_page.dart';
 import '../discovery/providers/discovery_provider.dart';
+import '../kiosk/kiosk.dart';
 import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import 'gate.dart';
 import 'gate_controls.dart';
@@ -179,7 +181,7 @@ class _GatePageState extends ConsumerState<GatePage> {
           if (settable != null || cause != null || logMissing)
             IconButton(
               icon: const Icon(Icons.settings_outlined),
-              tooltip: l10n.gatePageSetup,
+              tooltip: l10n.gatePageSettings,
               onPressed: () => _openGear(
                 entry,
                 settable,
@@ -197,7 +199,14 @@ class _GatePageState extends ConsumerState<GatePage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              _Hero(controls: controls, status: _status(controls)),
+              // Why it can't be reached, said on the page (never the tile);
+              // what to do about it is behind the gear.
+              _Hero(
+                controls: controls,
+                status: cause != null
+                    ? gateCauseText(cause, l10n)
+                    : _status(controls),
+              ),
               if (rows.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 _Card(
@@ -245,11 +254,15 @@ class _GatePageState extends ConsumerState<GatePage> {
     return context.l10n.gateLastSeen(formatValueAge(context, heard, now));
   }
 
-  /// The gear: why the gate can't be reached, with Turn on or Update when
-  /// the hub's Engine is the cause (the setup's own install, its blockers
-  /// screen only), then Gate setup and Door sensor on a relay. An Engine
-  /// that presses but keeps no gate log ([logMissing]) says Hub needs an
-  /// update too; its Update opens Automations (setup sees nothing to fix).
+  /// The gear: why the gate can't be reached, and what fixes it; then Gate
+  /// setup and Door sensor on a relay.
+  /// - Hub is off / Hub needs setting up: Turn on / Set up, the setup's own
+  ///   install (its blockers screen only) on a relay; Automations on a
+  ///   controller, which has no setup.
+  /// - Hub needs an update, or an Engine that presses but keeps no gate log
+  ///   ([logMissing]): Update, always in Automations.
+  /// - Gate settings missing on the hub: Gate setup is right under it.
+  /// Automations is never offered in a kiosk.
   Future<void> _openGear(
     GateEntry entry,
     Gate? settable,
@@ -260,6 +273,16 @@ class _GatePageState extends ConsumerState<GatePage> {
     final l10n = context.l10n;
     final sensor = settable?.sensor;
     const toAutomations = #automations;
+    final automations = !ref.read(kioskProvider).on;
+    final shown = cause ?? (logMissing ? GateCause.hubOutdated : null);
+    final Object? fix = switch (shown) {
+      null || GateCause.settingsMissing => null,
+      GateCause.hubOutdated => automations ? toAutomations : null,
+      GateCause.hubOff || GateCause.hubNotSetUp =>
+        settable != null
+            ? GateSetupStart.hub
+            : (automations ? toAutomations : null),
+    };
     final choice = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
@@ -267,17 +290,10 @@ class _GatePageState extends ConsumerState<GatePage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (cause != null)
+            if (shown != null)
               _CauseRow(
-                cause,
-                onFix: settable == null || cause == GateCause.settingsMissing
-                    ? null
-                    : () => Navigator.pop(ctx, GateSetupStart.hub),
-              )
-            else if (logMissing)
-              _CauseRow(
-                GateCause.hubOutdated,
-                onFix: () => Navigator.pop(ctx, toAutomations),
+                shown,
+                onFix: fix == null ? null : () => Navigator.pop(ctx, fix),
               ),
             if (settable != null) ...[
               ListTile(
@@ -521,10 +537,17 @@ class _HistoryCard extends StatelessWidget {
   }
 }
 
-/// Why the gate can't be reached, on the gear's sheet: "Hub is off" with
-/// Turn on, "Hub needs an update" with Update ([onFix]: the setup's
-/// install), "Gate settings missing on the hub" (Gate setup is right
-/// under it).
+/// Why the gate can't be reached, in a few words: "Hub is off", "Hub needs
+/// an update", "Hub needs setting up", "Gate settings missing on the hub".
+String gateCauseText(GateCause cause, AppLocalizations l10n) => switch (cause) {
+  GateCause.hubOff => l10n.gateCauseHubOff,
+  GateCause.hubOutdated => l10n.gateCauseHubOutdated,
+  GateCause.hubNotSetUp => l10n.gateCauseHubNotSetUp,
+  GateCause.settingsMissing => l10n.gateCauseSettingsMissing,
+};
+
+/// Why the gate can't be reached, on the gear's sheet, with Turn on, Set
+/// up or Update when [onFix] is given.
 class _CauseRow extends StatelessWidget {
   const _CauseRow(this.cause, {this.onFix});
 
@@ -537,20 +560,16 @@ class _CauseRow extends StatelessWidget {
     final roles = SignalColors.of(context);
     return ListTile(
       leading: Icon(Icons.error_outline, color: roles.onAttention),
-      title: Text(switch (cause) {
-        GateCause.hubOff => l10n.gateCauseHubOff,
-        GateCause.hubOutdated => l10n.gateCauseHubOutdated,
-        GateCause.settingsMissing => l10n.gateCauseSettingsMissing,
-      }),
+      title: Text(gateCauseText(cause, l10n)),
       trailing: onFix == null
           ? null
           : OutlinedButton(
               onPressed: onFix,
-              child: Text(
-                cause == GateCause.hubOutdated
-                    ? l10n.gateEngineUpdate
-                    : l10n.gateEngineTurnOn,
-              ),
+              child: Text(switch (cause) {
+                GateCause.hubOutdated => l10n.gateEngineUpdate,
+                GateCause.hubNotSetUp => l10n.gatePairSetUp,
+                _ => l10n.gateEngineTurnOn,
+              }),
             ),
     );
   }

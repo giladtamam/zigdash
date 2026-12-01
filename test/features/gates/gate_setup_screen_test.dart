@@ -387,7 +387,7 @@ void main() {
     expect(find.text('Turn on'), findsNothing);
     await _tap(tester, 'Update');
     expect(port.installs, 1);
-    expect(find.text('Update the Engine'), findsNothing);
+    expect(find.text('Hub needs an update'), findsNothing);
     expect(
       find.text(
         'Remove the rules, schedules and auto-close that use this relay',
@@ -993,7 +993,7 @@ void main() {
           onOpenAutomations: () => opened++,
         );
         expect(p.installs, 1);
-        expect(find.text('Update the Engine'), findsOneWidget);
+        expect(find.text('Hub needs an update'), findsOneWidget);
         await _tap(tester, 'Check again');
         expect(p.installs, 1, reason: 'never sent again by itself');
         await _tap(tester, 'Open Automations');

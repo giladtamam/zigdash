@@ -10860,12 +10860,6 @@ abstract class AppLocalizations {
   /// **'Not responding'**
   String get gateChipNotResponding;
 
-  /// No description provided for @gateSetupBlockEngineOutdated.
-  ///
-  /// In en, this message translates to:
-  /// **'Update the Engine'**
-  String get gateSetupBlockEngineOutdated;
-
   /// No description provided for @gateChipUpdateApp.
   ///
   /// In en, this message translates to:
@@ -11352,6 +11346,12 @@ abstract class AppLocalizations {
   /// **'Gate setup'**
   String get gatePageSetup;
 
+  /// Tooltip of the gear on a gate's page: opens a sheet with why the gate can't be reached, Gate setup and Door sensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate settings'**
+  String get gatePageSettings;
+
   /// Switch on a gate's page: this phone gets a notice when the gate is opened or left open.
   ///
   /// In en, this message translates to:
@@ -11370,17 +11370,23 @@ abstract class AppLocalizations {
   /// **'Last seen {age}'**
   String gateLastSeen(String age);
 
-  /// Gate page gear sheet: why the gate can't be reached, the hub's ZigDash Engine is off or stopped; a Turn on button beside it.
+  /// Gate page, under the state and in the gear sheet: why the gate can't be reached, the hub's ZigDash Engine stopped itself; a Turn on button beside it in the sheet.
   ///
   /// In en, this message translates to:
   /// **'Hub is off'**
   String get gateCauseHubOff;
 
-  /// Gate page gear sheet: why the gate can't be reached, the hub's ZigDash Engine has no gate support yet; an Update button beside it.
+  /// Gate page, under the state, in the gear sheet and on the gate setup blockers screen: the hub's ZigDash Engine (or Zigbee2MQTT) needs an update for gates; an Update button beside it.
   ///
   /// In en, this message translates to:
   /// **'Hub needs an update'**
   String get gateCauseHubOutdated;
+
+  /// Gate page, under the state and in the gear sheet: why the gate can't be reached, the hub's ZigDash Engine isn't installed or set up yet; a Set up button beside it in the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub needs setting up'**
+  String get gateCauseHubNotSetUp;
 
   /// Gate page gear sheet: why the gate can't be reached, the hub doesn't have this gate as the phone has it; Gate setup is the row under it.
   ///

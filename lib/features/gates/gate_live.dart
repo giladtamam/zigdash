@@ -64,18 +64,20 @@ class GateEngineHeard {
 }
 
 /// The gate tile's Engine word (§4): pressed through only when it says it
-/// handles gates and was heard live within 90 s. Turned off, or not
-/// installed, it is off; stopped after errors, stopped; the connection
-/// lost, or away with the hub off the relay, can't reach; a live report
-/// without gates, outdated; a report but silent for over 90 s (the Engine
-/// paused), not responding; else still waiting for its first word.
+/// handles gates and was heard live within 90 s. Not installed (or waiting
+/// for consent or the broker's details), it is off; Zigbee2MQTT too old for
+/// it, outdated; stopped after errors, stopped; the connection lost, or
+/// away with the hub off the relay, can't reach; a live report without
+/// gates, outdated; a report but silent for over 90 s (the Engine paused),
+/// not responding; else still waiting for its first word.
 GateEngine gateEngineFor(HubEnginePhase? phase, GateEngineHeard heard) {
   switch (phase) {
-    case HubEnginePhase.tooOld ||
-        HubEnginePhase.notInstalled ||
+    case HubEnginePhase.notInstalled ||
         HubEnginePhase.needsConsent ||
         HubEnginePhase.needsBroker:
       return GateEngine.off;
+    case HubEnginePhase.tooOld:
+      return GateEngine.outdated;
     case HubEnginePhase.stoppedSelf:
       return GateEngine.stopped;
     default:

@@ -6301,9 +6301,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gateChipNotResponding => 'Keine Antwort';
 
   @override
-  String get gateSetupBlockEngineOutdated => 'Engine aktualisieren';
-
-  @override
   String get gateChipUpdateApp => 'ZigDash aktualisieren';
 
   @override
@@ -6568,6 +6565,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gatePageSetup => 'Tor einrichten';
 
   @override
+  String get gatePageSettings => 'Tor-Einstellungen';
+
+  @override
   String get gateNotifications => 'Tor-Alarme';
 
   @override
@@ -6583,6 +6583,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateCauseHubOutdated => 'Hub braucht ein Update';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hub muss eingerichtet werden';
 
   @override
   String get gateCauseSettingsMissing => 'Tor-Einstellungen fehlen auf dem Hub';

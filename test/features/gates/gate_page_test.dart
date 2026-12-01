@@ -359,7 +359,7 @@ void main() {
       expect(find.byType(GateActionButton), findsNothing);
       expect(find.textContaining('Last seen'), findsNothing);
       // The gear (outlined, as the board); the Door sensor is behind it.
-      expect(find.byTooltip('Gate setup'), findsOneWidget);
+      expect(find.byTooltip('Gate settings'), findsOneWidget);
       expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
       expect(find.text('Door sensor'), findsNothing);
       await _done(tester);
@@ -638,7 +638,7 @@ void main() {
 
   group('the gear: why, Gate setup and Door sensor', () {
     Future<void> gear(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('Gate setup'));
+      await tester.tap(find.byTooltip('Gate settings'));
       await tester.pumpAndSettle();
     }
 
@@ -736,7 +736,18 @@ void main() {
     });
 
     for (final (what, phase, cause, fix) in [
-      ('Engine off', HubEnginePhase.notInstalled, 'Hub is off', 'Turn on'),
+      (
+        'Engine not installed',
+        HubEnginePhase.notInstalled,
+        'Hub needs setting up',
+        'Set up',
+      ),
+      (
+        'Engine waiting for consent',
+        HubEnginePhase.needsConsent,
+        'Hub needs setting up',
+        'Set up',
+      ),
       (
         'Engine stopped itself',
         HubEnginePhase.stoppedSelf,
@@ -744,14 +755,17 @@ void main() {
         'Turn on',
       ),
     ]) {
-      testWidgets('$what: the page says Can\'t reach the gate; the gear '
-          'says $cause, and $fix opens the setup\'s install', (tester) async {
+      testWidgets('$what: Can\'t reach the gate, "$cause" under it; the '
+          'gear says it too, and $fix opens the setup\'s install', (
+        tester,
+      ) async {
         final opened = <_Opened>[];
         await show(tester, _gates(sensor: true), phase: phase, opened: opened);
         expect(find.text("Can't reach the gate"), findsOneWidget);
-        expect(find.text(cause), findsNothing);
-        await gear(tester);
+        // On the page, under the chip (the tile never says it).
         expect(find.text(cause), findsOneWidget);
+        await gear(tester);
+        expect(find.text(cause), findsNWidgets(2));
         expect(find.textContaining('Engine'), findsNothing);
         await tester.tap(find.widgetWithText(OutlinedButton, fix));
         await tester.pumpAndSettle();
@@ -760,22 +774,6 @@ void main() {
         await _done(tester);
       });
     }
-
-    testWidgets('an Engine without gates, heard live: Hub needs an update, '
-        'Update', (tester) async {
-      final opened = <_Opened>[];
-      await show(tester, _gates(sensor: true), opened: opened);
-      hub.answerPings(() => now.millisecondsSinceEpoch);
-      hub.send(EngineTopics.state, jsonEncode({'engine': '3.8.0'}), at: now);
-      await settle(tester);
-      expect(find.text("Can't reach the gate"), findsOneWidget);
-      await gear(tester);
-      expect(find.text('Hub needs an update'), findsOneWidget);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Update'));
-      await tester.pumpAndSettle();
-      expect(opened.single.start, GateSetupStart.hub);
-      await _done(tester);
-    });
 
     testWidgets('settings missing on the hub: said, Gate setup under it', (
       tester,
@@ -788,8 +786,9 @@ void main() {
         opened: opened,
       );
       expect(find.text("Can't reach the gate"), findsOneWidget);
-      await gear(tester);
       expect(find.text('Gate settings missing on the hub'), findsOneWidget);
+      await gear(tester);
+      expect(find.text('Gate settings missing on the hub'), findsNWidgets(2));
       expect(find.byType(OutlinedButton), findsNothing);
       await tester.tap(find.text('Gate setup'));
       await tester.pumpAndSettle();
@@ -815,22 +814,8 @@ void main() {
       tester,
     ) async {
       await show(tester, _gates(kind: 'trigger'), withHub: false);
-      expect(find.byTooltip('Gate setup'), findsNothing);
+      expect(find.byTooltip('Gate settings'), findsNothing);
       expect(find.text('Door sensor'), findsNothing);
-      await _done(tester);
-    });
-
-    testWidgets('a controller with the Engine off: the gear says why, with '
-        'nothing to set up', (tester) async {
-      await show(
-        tester,
-        _gates(kind: 'trigger'),
-        phase: HubEnginePhase.notInstalled,
-      );
-      await gear(tester);
-      expect(find.text('Hub is off'), findsOneWidget);
-      expect(find.byType(OutlinedButton), findsNothing);
-      expect(find.text('Gate setup'), findsNothing);
       await _done(tester);
     });
 
@@ -838,7 +823,7 @@ void main() {
         'its ieee as the title', (tester) async {
       await show(tester, _gates(v: 2), withHub: false);
       expect(find.text('Update ZigDash'), findsOneWidget);
-      expect(find.byTooltip('Gate setup'), findsNothing);
+      expect(find.byTooltip('Gate settings'), findsNothing);
       expect(find.text('Door sensor'), findsNothing);
       expect(find.text(_ieee), findsOneWidget);
       await _done(tester);
@@ -965,7 +950,7 @@ void main() {
       expect(find.byIcon(Icons.history), findsNothing);
       expect(find.textContaining('Engine'), findsNothing);
       expect(find.text('Gate alerts'), findsNothing);
-      await tester.tap(find.byTooltip('Gate setup'));
+      await tester.tap(find.byTooltip('Gate settings'));
       await tester.pumpAndSettle();
       expect(find.text('Hub needs an update'), findsOneWidget);
       await _done(tester);
@@ -1241,6 +1226,81 @@ void main() {
       await _done(tester);
     });
 
+    Future<void> showRouted(
+      WidgetTester tester,
+      HomeGates gates, {
+      HubEnginePhase phase = HubEnginePhase.running,
+    }) async {
+      addTearDown(hub.dispose);
+      final r = router(Routes.homeGate('c1', _ieee));
+      addTearDown(r.dispose);
+      await tester.pumpWidget(
+        routed(
+          _overrides(
+            gates: gates,
+            prefs: prefs,
+            hub: hub,
+            phase: phase,
+            now: () => now,
+          ),
+          r,
+        ),
+      );
+      await settle(tester);
+    }
+
+    Future<void> updateGoesToAutomations(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Gate settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hub needs an update'), findsNWidgets(2));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Update'));
+      await tester.pumpAndSettle();
+      expect(find.text('Automations tab'), findsOneWidget);
+      expect(find.byType(GatePage), findsNothing);
+    }
+
+    testWidgets('an Engine without gates, heard live: Hub needs an update; '
+        'Update goes to Automations', (tester) async {
+      await showRouted(tester, _gates(sensor: true));
+      hub.answerPings(() => now.millisecondsSinceEpoch);
+      hub.send(EngineTopics.state, jsonEncode({'engine': '3.8.0'}), at: now);
+      await settle(tester);
+      expect(find.text("Can't reach the gate"), findsOneWidget);
+      await updateGoesToAutomations(tester);
+      await _done(tester);
+    });
+
+    testWidgets('Zigbee2MQTT too old: Hub needs an update; Update goes to '
+        'Automations', (tester) async {
+      await showRouted(
+        tester,
+        _gates(sensor: true),
+        phase: HubEnginePhase.tooOld,
+      );
+      expect(find.text("Can't reach the gate"), findsOneWidget);
+      await updateGoesToAutomations(tester);
+      await _done(tester);
+    });
+
+    testWidgets('a controller (no setup): the gear says why and its Set up '
+        'goes to Automations; the tooltip fits a sheet with no setup row', (
+      tester,
+    ) async {
+      await showRouted(
+        tester,
+        _gates(kind: 'trigger'),
+        phase: HubEnginePhase.notInstalled,
+      );
+      await tester.tap(find.byTooltip('Gate settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hub needs setting up'), findsNWidgets(2));
+      expect(find.text('Gate setup'), findsNothing);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Set up'));
+      await tester.pumpAndSettle();
+      expect(find.text('Automations tab'), findsOneWidget);
+      await _done(tester);
+    });
+
     testWidgets('an Engine without the log: no History row at all', (
       tester,
     ) async {
@@ -1260,7 +1320,7 @@ void main() {
       expect(find.textContaining('Engine'), findsNothing);
       // Why is behind the gear; its Update goes to Automations, as the
       // History row's Update the Engine did.
-      await tester.tap(find.byTooltip('Gate setup'));
+      await tester.tap(find.byTooltip('Gate settings'));
       await tester.pumpAndSettle();
       expect(find.text('Hub needs an update'), findsOneWidget);
       await tester.tap(find.widgetWithText(OutlinedButton, 'Update'));
