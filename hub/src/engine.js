@@ -400,7 +400,7 @@ class ZigDashEngine {
 
   /** The 30 s pass: the gates (gates.js) right before the state, so a state a phone hears follows them. */
   statePass() {
-    if (typeof this.publishGates === 'function') this.publishGates(true);
+    if (typeof this.publishGates === 'function') this.publishGates(true, true);
     this.publishState();
   }
 

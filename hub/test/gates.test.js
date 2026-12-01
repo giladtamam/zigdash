@@ -408,12 +408,12 @@ test('copies: a live copy of a gate the file does not have gets a tombstone; a p
 
 test('copies: gates go out right before the state on the 30 s pass and on each broker connect', async (t) => {
   const z = await withGate(t);
-  const order = () => z.published.slice(-5).map((p) => p.topic);
-  const all = ['zigdash/gates/0xgate', 'zigdash/gate/pinhash', 'zigdash/gate/log', 'zigdash/gate/phones', 'zigdash/automations/state'];
+  const order = (n) => z.published.slice(-n).map((p) => p.topic);
   t.mock.timers.tick(30000);
-  assert.deepEqual(order(), all);
+  // The unchanged log only every 10th pass (history), the rest every time.
+  assert.deepEqual(order(4), ['zigdash/gates/0xgate', 'zigdash/gate/pinhash', 'zigdash/gate/phones', 'zigdash/automations/state']);
   z.z2mPublished('zigbee2mqtt/bridge/state', 'online');
-  assert.deepEqual(order(), all);
+  assert.deepEqual(order(5), ['zigdash/gates/0xgate', 'zigdash/gate/pinhash', 'zigdash/gate/log', 'zigdash/gate/phones', 'zigdash/automations/state']);
 });
 
 test('copies: a rename in Zigbee2MQTT is published with a new rev and saved; a device that is gone keeps its name, never throws', async (t) => {
@@ -725,9 +725,9 @@ test('copies: with the broker echoing everything back, passes and marks stay bou
   for (let i = 0; i < 4; i++) { t.mock.timers.tick(30000); z.flush(); }
   await z.ask('zigdash/gate/0xgate/mark', { id: 'm2', pin: '2468', gate: { input: 'step', pressSeconds: 2 } });
   z.flush();
-  // 4 passes x (gate, pinhash, log, phones) + the mark's copy and answer: no echo is answered.
+  // 4 passes x (gate, pinhash, phones) + the mark's copy and answer: no echo is answered.
   const gateTopics = z.published.slice(n).filter((p) => p.topic.startsWith('zigdash/gate')).map((p) => p.topic);
-  assert.equal(gateTopics.length, 4 * 4 + 2, JSON.stringify(gateTopics));
+  assert.equal(gateTopics.length, 4 * 3 + 2, JSON.stringify(gateTopics));
   assert.equal(z.copy('0xgate').rev, 2);
 });
 
@@ -1394,6 +1394,8 @@ const logOf = (z, { t: keepT = false } = {}) => {
 const phonesOf = (z) => { const m = z.at(PHONES); return m ? JSON.parse(m) : undefined; };
 const logPath = (z) => path.join(z.dir, G.GATE_LOG_FILE);
 const logFile = (z) => JSON.parse(fs.readFileSync(logPath(z), 'utf8'));
+/** The batched write runs async from its timer: wait for the one in flight. */
+const written = async (z) => { await z.engine.gates.hist.writing; };
 /** The retained copies go out within 2 s of a change. */
 const pub = (t) => t.mock.timers.tick(2000);
 
@@ -1660,6 +1662,7 @@ test('history: writes are batched (a minute) and flushed on stop', async (t) => 
   t.mock.timers.tick(59000);
   assert.equal(fs.existsSync(logPath(z)), false);
   t.mock.timers.tick(1000);
+  await written(z);
   assert.deepEqual(logFile(z).e.map((e) => e.k), ['o']);
   door(z, true);
   t.mock.timers.tick(10000);
@@ -1677,6 +1680,7 @@ test('history: an unreadable file starts empty with one log line; the next write
   door(z, true);
   door(z, false);
   t.mock.timers.tick(60000);
+  await written(z);
   assert.deepEqual(logFile(z).e.map((e) => e.k), ['o']);
 });
 
@@ -1705,6 +1709,7 @@ test('history: a file behind the retained copy takes the newer entries back; an 
   pub(t);
   assert.equal(logOf(z).at(-1).i, 10);
   t.mock.timers.tick(60000);
+  await written(z);
   assert.equal(logFile(z).e.length, 5, 'what came back is written');
   t.mock.timers.reset();
   // An older copy (the file's last isn't in it): nothing taken.
@@ -1746,12 +1751,16 @@ test('history: the log and phones are republished on the 30 s pass and each brok
   assert.equal(up(PHONES).length, 1);
   assert.equal(up(LOG)[0].retain, true);
   const home = z.all(LOG).length;
+  const phones = z.all(PHONES).length;
   t.mock.timers.tick(30000);
   t.mock.timers.tick(30000);
-  assert.equal(z.all(LOG).length, home + 2, 'the home broker gets it every pass');
+  assert.equal(z.all(PHONES).length, phones + 2, 'the small phones map every pass');
+  assert.equal(z.all(LOG).length, home, 'the unchanged log not on every pass');
+  for (let i = 0; i < 8; i++) t.mock.timers.tick(30000);
+  assert.equal(z.all(LOG).length, home + 1, 'on every 10th (~5 min)');
   assert.equal(up(LOG).length, 1, 'the relay only on a change');
   z.z2mPublished('zigbee2mqtt/bridge/state', 'online');
-  assert.equal(z.all(LOG).length, home + 3);
+  assert.equal(z.all(LOG).length, home + 2, 'each broker connect');
   assert.equal(z.all(PHONES).at(-1).receive, true, 'skipReceive off, as every gatesPut');
   door(z, true);
   door(z, false);
@@ -1798,6 +1807,7 @@ test('phones/set: the sender\'s own entry only, bounded; notify needs an Alerts 
   assert.deepEqual(phonesOf(z)['phone-a'], { notify: false, seen });
   assert.ok(z.all('zigdash/gate/phones/result').every((p) => !p.retain));
   t.mock.timers.tick(60000);
+  await written(z);
   assert.deepEqual(logFile(z).phones, phonesOf(z), 'kept in the file');
 });
 
@@ -2063,6 +2073,155 @@ test('history: a re-mark that changes the sensor or input drops the old baseline
   z.device('0xdoor2', { contact: true });
   pub(t);
   assert.deepEqual(logOf(z).map((e) => e.k), ['o', 'c', 'o', 'o'], 'the first value after the reset makes no row');
+});
+
+// ----- review (H1 8/10) -----
+
+test('stop: a sensor report while stop() awaits arms no history timer and sends nothing later', async (t) => {
+  const z = await withSensorGate(t);
+  const n = await withNotices(z);
+  door(z, true);
+  const h = z.engine.gates.hist;
+  const orig = z.engine.mqtt.unsubscribe;
+  let release = null;
+  // The gates' own unsubscribe hangs a while: history has stopped, the listeners are still there.
+  z.engine.mqtt.unsubscribe = (filter) => (filter === 'zigdash/gates/#' ? new Promise((r) => { release = r; }) : orig(filter));
+  const stopping = z.engine.stop();
+  try {
+    for (let i = 0; i < 20 && !release; i++) await new Promise((r) => setImmediate(r));
+    assert.ok(release, 'stop() is awaiting the gates\' unsubscribe');
+    door(z, false); // Zigbee2MQTT still delivers events meanwhile
+    tap(z, 'st1');
+    relayOn(z);
+    assert.deepEqual({ leftOpen: h.leftOpen.size, writeTimer: !!h.writeTimer, pubTimer: !!h.pubTimer }, { leftOpen: 0, writeTimer: false, pubTimer: false });
+  } finally {
+    z.engine.mqtt.unsubscribe = orig;
+    if (release) release();
+  }
+  await stopping;
+  const file = fs.readFileSync(logPath(z), 'utf8');
+  fs.writeFileSync(logPath(z), 'the next Engine instance wrote this');
+  const before = z.published.length;
+  t.mock.timers.tick(MIN5 + 61000);
+  await written(z);
+  assert.deepEqual(z.published.slice(before).filter((p) => p.topic.startsWith('zigdash/gate/')).map((p) => p.topic), []);
+  assert.equal(fs.readFileSync(logPath(z), 'utf8'), 'the next Engine instance wrote this', 'never overwritten by the stopped one');
+  assert.deepEqual(await n.sent(t), []);
+  assert.deepEqual(JSON.parse(file).e, [], 'nothing from after the stop began');
+});
+
+test('stop: a batched write in flight is awaited before the last write; a change made during it is kept', async (t) => {
+  const z = await withSensorGate(t);
+  door(z, true);
+  door(z, false);
+  t.mock.timers.tick(60000); // the async write starts
+  assert.ok(z.engine.gates.hist.writing);
+  door(z, true); // changed while it runs
+  await z.engine.stop();
+  assert.deepEqual(logFile(z).e.map((e) => e.k), ['o', 'c']);
+  assert.equal(z.engine.gates.hist.dirty, false);
+  assert.equal(fs.existsSync(`${logPath(z)}.tmp`), false);
+});
+
+test('left open: a sensor not heard from lately (a dead one whose cached open armed it at start) logs and sends nothing', async (t) => {
+  const z = await withSensorGate(t, { cache: { '0xdoor': { contact: false } } });
+  z.devices['0xdoor'].zh.lastSeen = Date.now() - 24 * 3600000; // dead for a day
+  const n = await withNotices(z);
+  t.mock.timers.tick(MIN5);
+  assert.deepEqual(await n.sent(t), []);
+  pub(t);
+  assert.deepEqual(logOf(z), []);
+  assert.equal(z.logs.filter((l) => l.includes('left open not logged')).length, 1);
+});
+
+test('left open: a fresh sensor found open at start still notifies', async (t) => {
+  const z = await withSensorGate(t, { cache: { '0xdoor': { contact: false } } });
+  const n = await withNotices(z);
+  t.mock.timers.tick(MIN5);
+  assert.deepEqual(await n.sent(t), [{ to: 'p1', kind: 'gateLeftOpen', by: null }, { to: 'p2', kind: 'gateLeftOpen', by: null }]);
+  pub(t);
+  assert.deepEqual(logOf(z), [{ g: '0xgate', k: 'l' }]);
+});
+
+test('history: one may_be_open row per gate and phone in 10 s: refused taps never push the real rows out', async (t) => {
+  const z = await withSensorGate(t);
+  door(z, true);
+  door(z, false);
+  for (let i = 0; i < 320; i++) {
+    tile(z, `s${i}`, { from: 'phone-a', n: 'Dana', h: 'app' });
+    if (i % 40 === 0) tile(z, `b${i}`, { from: 'phone-b', n: 'Eli', h: 'app' });
+    t.mock.timers.tick(100);
+  }
+  pub(t);
+  const rows = logOf(z);
+  assert.equal(rows[0].k, 'o', 'the opening is kept');
+  assert.equal(rows.filter((e) => e.k === 'x' && e.f === 'phone-a').length, 4, '32 s of taps: one row each 10 s');
+  assert.equal(rows.filter((e) => e.k === 'x' && e.f === 'phone-b').length, 3, 'another phone has its own (a tap every 4 s: rows at 0, 12 and 24 s)');
+  assert.equal(z.answers('zigdash/gate/0xgate/result').filter((a) => a.why === 'may_be_open').length, 328, 'every tap is still answered');
+});
+
+test('history: a plain re-mark after left open fired never arms a second one; a re-mark that changed the sensor does', async (t) => {
+  const z = await withSensorGate(t, { cache: { '0xdoor': { contact: true } } });
+  const n = await withNotices(z);
+  door(z, false);
+  t.mock.timers.tick(MIN5);
+  assert.equal((await n.sent(t)).length, 2);
+  z.engine.stateCache.get = (e) => (e.ieeeAddr === '0xdoor' ? { contact: false } : undefined);
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm1', gate: { input: 'step', sensor: SENSOR, pressSeconds: 2 } });
+  assert.equal(result(z).ok, true);
+  assert.equal(z.engine.gates.hist.leftOpen.size, 0);
+  t.mock.timers.tick(MIN5);
+  assert.deepEqual(await n.sent(t), [], 'no second left open');
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm2', gate: { input: 'step', sensor: { ...SENSOR, property: 'contact', closedValue: true, ieee: '0xdoor' }, pressSeconds: 1 } });
+  assert.equal(z.engine.gates.hist.leftOpen.size, 0, 'the same sensor: still nothing to reset');
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm3', gate: { input: 'step', sensor: { ...SENSOR, closedValue: false }, pressSeconds: 1 } });
+  assert.equal(z.engine.gates.hist.leftOpen.size, 0, 'the cache reads closed under the new value');
+  z.engine.stateCache.get = (e) => (e.ieeeAddr === '0xdoor' ? { contact: true } : undefined);
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm4', gate: { input: 'step', sensor: SENSOR, pressSeconds: 1 } });
+  assert.equal(z.engine.gates.hist.leftOpen.size, 0, 'changed back: closed');
+  z.engine.stateCache.get = (e) => (e.ieeeAddr === '0xdoor' ? { contact: false } : undefined);
+  await z.ask('zigdash/gate/0xgate/mark', { id: 'm5', gate: { input: 'step', sensor: { ...SENSOR, closedValue: 'closed' }, pressSeconds: 1 } });
+  assert.equal(z.engine.gates.hist.leftOpen.size, 1, 'a changed sensor reading open is armed from the cache');
+});
+
+test('history: a copy from before that a slow broker hands over after the 2 s window still merges for 10 s; later it is foreign', async (t) => {
+  mocked(t);
+  const A = { t: T0 - 5000, g: '0xgate', k: 'c' };
+  const z = fakeZ2m(t, { file: { v: 1, gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) }, removed: {}, pin: null } });
+  await z.engine.start();
+  t.mock.timers.tick(2500);
+  assert.deepEqual(logOf(z), [], 'ours went out at 2 s');
+  z.mqttIn(LOG, JSON.stringify({ v: 1, at: 1, e: [A] }));
+  pub(t);
+  assert.deepEqual(logOf(z, { t: true }), [A]);
+  z.mqttIn(PHONES, JSON.stringify({ 'phone-a': { n: 'Dana', notify: false, seen: T0 - 9 } }));
+  pub(t);
+  assert.deepEqual(phonesOf(z), { 'phone-a': { n: 'Dana', notify: false, seen: T0 - 9 } });
+  z.mqttIn(LOG, JSON.stringify({ v: 1, at: 2, e: [{ t: T0 - 1, g: '0xgate', k: 'o', z: 1 }] }));
+  pub(t);
+  assert.deepEqual(logOf(z, { t: true }), [A], 'only one copy from before is taken');
+  t.mock.timers.reset();
+  mocked(t);
+  const z2 = fakeZ2m(t, { file: { v: 1, gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) }, removed: {}, pin: null } });
+  await z2.engine.start();
+  t.mock.timers.tick(2000); // the window ends (its timer reads the clock at the end of a tick)
+  t.mock.timers.tick(10001);
+  z2.mqttIn(LOG, JSON.stringify({ v: 1, at: 1, e: [A] }));
+  pub(t);
+  assert.deepEqual(logOf(z2), [], 'past the 10 s: someone else\'s');
+  assert.equal(z2.logs.filter((l) => l.includes('written by another client')).length, 1);
+});
+
+test('copies: our echoes are known by a hash, never kept as whole copies', async (t) => {
+  const z = await withSensorGate(t);
+  for (let i = 0; i < 300; i++) z.engine.gatesLogAdd(G.gateEntry({ t: T0 + i, g: '0xgate', k: 'o', z: 1 }));
+  pub(t);
+  z.flush();
+  const recent = z.engine.gates.recent.get(LOG);
+  assert.ok(recent.length >= 1);
+  for (const r of recent) assert.deepEqual(Object.keys(r).sort(), ['at', 'h']);
+  assert.ok(recent.every((r) => r.h.length < 40));
+  assert.equal(z.logs.filter((l) => l.includes('another client')).length, 0, 'our echo is known');
 });
 
 test('state: gates 2 (history and notices)', async (t) => {
