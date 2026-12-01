@@ -126,10 +126,10 @@ All data stays on your device:
   start: on Android its device name under Settings › About phone (such as
   "Galaxy S24 FE", or one you chose), else its model (such as
   "SM-S721B"); on iPhone the model. The id and the name are this phone's,
-  not a Home's: deleting a Home removes its gates from the phone but keeps
-  them, and they go when you uninstall ZigDash (or clear its storage). A
-  phone restored from another phone's backup gets a new id. Presses from a
-  Quick Settings tile, a widget, Device Controls or an NFC tag wait here,
+  not a Home's: deleting a Home removes its gates from the phone; the id
+  and name stay until you uninstall ZigDash (or clear its storage). A
+  phone restored from a backup made by 3.10 or later gets new ids (for
+  gates and for Alerts). Presses from a Quick Settings tile, a widget, Device Controls or an NFC tag wait here,
   at most 50, until the app next starts and counts them (see `gate_press`
   below); they are then deleted, whether usage data is on or off.
 
