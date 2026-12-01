@@ -46,6 +46,34 @@ Future<void>? _reloading;
 Future<void> reloadShared(SharedPreferences prefs) =>
     _reloading ??= prefs.reload().whenComplete(() => _reloading = null);
 
+/// Every [shortcutGateKey] of a Home starts with this (shortcut_store.dart).
+String shortcutGatePrefix(String connectionId) =>
+    'shortcut.gate.$connectionId.';
+
+/// Removes everything this phone keeps about a deleted Home's gates: its
+/// cached gates, the Engine's last word, the OPEN holds, the forgotten
+/// list and the shortcuts' gate keys. This phone's own id, name and model
+/// are the phone's, not the Home's: they stay until uninstall.
+Future<void> forgetHomeGates(
+  SharedPreferences prefs,
+  String connectionId,
+) async {
+  // The headless engine writes some of these too.
+  await reloadShared(prefs);
+  final prefix = shortcutGatePrefix(connectionId);
+  final keys = {
+    homeGatesKey(connectionId),
+    gateEngineKey(connectionId),
+    gatesOpenUnconfirmedKey(connectionId),
+    forgottenGatesKey(connectionId),
+    for (final k in prefs.getKeys())
+      if (k.startsWith(prefix)) k,
+  };
+  for (final k in keys) {
+    if (prefs.containsKey(k)) await prefs.remove(k);
+  }
+}
+
 /// The cached gates, re-read: the app and the headless engine both write.
 Future<HomeGates> readHomeGates(
   SharedPreferences prefs,

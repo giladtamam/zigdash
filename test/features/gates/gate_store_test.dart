@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart' show MqttRxMessage;
+import 'package:zigdash/shortcuts/shortcut_store.dart' show shortcutGateKey;
 
 const _ieee = '0x00124b0012345678';
 
@@ -636,4 +637,32 @@ void main() {
       await forgetZigGateView(prefs);
     },
   );
+
+  test('deleting a Home forgets its gates on this phone, not the phone\'s '
+      'own id and name, nor another Home\'s', () async {
+    SharedPreferences.setMockInitialValues({
+      homeGatesKey('h1'): '{}',
+      gateEngineKey('h1'): '{"gates":true,"at":1}',
+      gatesOpenUnconfirmedKey('h1'): '{"$_ieee":1}',
+      forgottenGatesKey('h1'): '["$_ieee"]',
+      shortcutGateKey('h1', _ieee): 'state',
+      homeGatesKey('h2'): '{}',
+      gateEngineKey('h2'): '{"gates":true,"at":1}',
+      shortcutGateKey('h2', _ieee): 'state',
+      gatePhoneIdKey: 'abcdef0123456789',
+      'gate.phone.name': 'Dana',
+      'gate.phone.model': 'Galaxy S24 FE',
+    });
+    final p = await SharedPreferences.getInstance();
+    await forgetHomeGates(p, 'h1');
+    expect(p.getKeys().where((k) => k.contains('h1')), isEmpty);
+    expect(p.getKeys(), {
+      homeGatesKey('h2'),
+      gateEngineKey('h2'),
+      shortcutGateKey('h2', _ieee),
+      gatePhoneIdKey,
+      'gate.phone.name',
+      'gate.phone.model',
+    });
+  });
 }

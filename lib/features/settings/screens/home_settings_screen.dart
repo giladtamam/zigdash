@@ -21,6 +21,8 @@ import '../../../data/repositories/dashboard_repo.dart';
 import '../home_rename.dart';
 import '../../devices/devices_providers.dart';
 import '../../hub_backup/hub_backup_providers.dart';
+import '../../gates/gate_store.dart' show forgetHomeGates;
+import '../providers/settings_controller.dart' show sharedPreferencesProvider;
 
 /// One home's page in Settings (devices-tablet-1.13.md §6): its name, its
 /// connection, its Zigbee2MQTT base topic, switching to it, and deleting it.
@@ -269,6 +271,10 @@ class HomeSettingsScreen extends ConsumerWidget {
     await store.forget(home.id);
     // Its last-known values go with it.
     await ref.read(lastKnownStoreProvider).keepOnly(remaining.toSet());
+    // Its gates on this phone (the phone's own id and name stay).
+    try {
+      await forgetHomeGates(ref.read(sharedPreferencesProvider), home.id);
+    } catch (_) {}
     // And its hub backups (3.3): they hold its network key.
     try {
       await (await ref.read(hubBackupStoreProvider.future)).deleteHome(home.id);

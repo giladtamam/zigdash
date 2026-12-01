@@ -9,7 +9,7 @@ import '../features/devices/device_profile.dart';
 import '../features/gates/gate.dart';
 import '../features/gates/gate_shortcuts.dart' show gateAppOnly;
 import '../features/gates/gate_store.dart'
-    show gateOpenUnconfirmed, reloadShared;
+    show gateOpenUnconfirmed, reloadShared, shortcutGatePrefix;
 import '../features/panels/models/panel_config.dart';
 import '../features/panels/providers/panel_value_provider.dart'
     show composeTopic;
@@ -39,7 +39,7 @@ String shortcutTileKey(int slot) => 'shortcut.tile.$slot';
 /// never rewrite each other's entries. It never lets anything press: the
 /// hub's list decides that at each tap.
 String shortcutGateKey(String connectionId, String ieee) =>
-    'shortcut.gate.$connectionId.${normalizeIeee(ieee)}';
+    '${shortcutGatePrefix(connectionId)}${normalizeIeee(ieee)}';
 const shortcutGateAppOnly = 'app';
 
 /// Whether a shortcut picked for a device whose [shortcutGateKey] is
@@ -80,7 +80,7 @@ Future<void> syncShortcutGates(
         openUnconfirmed,
       ),
   };
-  final prefix = 'shortcut.gate.$connectionId.';
+  final prefix = shortcutGatePrefix(connectionId);
   for (final key in prefs.getKeys().toList()) {
     if (key.startsWith(prefix) && !want.containsKey(key)) {
       await prefs.remove(key);
