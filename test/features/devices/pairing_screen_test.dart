@@ -1,0 +1,553 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mqtt_client/mqtt_client.dart' as mc;
+import 'package:zigdash/core/analytics/analytics.dart';
+import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/data/database/database.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/repositories/dashboard_repo.dart';
+import 'package:zigdash/features/devices/device_registry.dart';
+import 'package:zigdash/features/devices/devices_providers.dart';
+import 'package:zigdash/features/devices/screens/pairing_screen.dart';
+import 'package:zigdash/features/devices/widgets/pairing_look.dart';
+import 'package:zigdash/features/discovery/models/z2m_device.dart';
+import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/mqtt/broker_config.dart';
+import 'package:zigdash/mqtt/mqtt_manager.dart';
+import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+
+/// Add device as a full screen (3.9, add-menu-device-pages.md §3, §4, §6):
+/// the route's states, Add to dashboard and its target, Added and On a
+/// dashboard, leaving, and the `pair` event.
+
+const _relay = '0x00124b0012345678';
+const _event = 'zigbee2mqtt/bridge/event';
+const _permitJoin = 'zigbee2mqtt/bridge/request/permit_join';
+
+const _relayExposes = [
+  {
+    'type': 'switch',
+    'features': [
+      {
+        'type': 'binary',
+        'name': 'state',
+        'property': 'state',
+        'access': 7,
+        'value_on': 'ON',
+        'value_off': 'OFF',
+      },
+    ],
+  },
+];
+
+/// A broker that records what is published and hands [send] to the
+/// subscribers of its topic.
+class _Hub extends MqttManager {
+  _Hub()
+    : super(
+        config: const BrokerConfig(
+          id: 'c1',
+          host: 'x',
+          port: 1883,
+          protocol: MqttProtocol.tcp,
+        ),
+        password: '',
+      );
+
+  final published = <(String, Map<String, Object?>)>[];
+  final _topics = <String, StreamController<MqttRxMessage>>{};
+
+  void send(String topic, Object payload) => _topics[topic]?.add(
+    MqttRxMessage(
+      topic: topic,
+      payload: jsonEncode(payload),
+      receivedAt: DateTime.now(),
+      connectionGeneration: 1,
+    ),
+  );
+
+  int permits(bool enable) => [
+    for (final (t, b) in published)
+      if (t == _permitJoin && b['value'] == enable) b,
+  ].length;
+
+  @override
+  Stream<MqttRxMessage> subscribe(String pattern) =>
+      _topics.putIfAbsent(pattern, StreamController.broadcast).stream;
+
+  @override
+  void unsubscribe(String pattern) {}
+
+  @override
+  bool get isConnected => true;
+
+  @override
+  void publish(
+    String topic,
+    String template,
+    Object value, {
+    mc.MqttQos qos = mc.MqttQos.atLeastOnce,
+    bool retain = false,
+  }) {
+    published.add((
+      topic,
+      Map<String, Object?>.from(jsonDecode(template) as Map),
+    ));
+  }
+}
+
+class _Sink implements AnalyticsSink {
+  final sent = <(String, Map<String, String>)>[];
+  @override
+  Future<void> start() async {}
+  @override
+  Future<void> stop() async {}
+  @override
+  void send(String name, Map<String, String> props) => sent.add((name, props));
+
+  List<Map<String, String>> named(String name) => [
+    for (final (n, p) in sent)
+      if (n == name) p,
+  ];
+}
+
+Map<String, Object?> _interview(
+  String ieee, {
+  String status = 'successful',
+  bool definition = true,
+}) => {
+  'type': 'device_interview',
+  'data': {
+    'friendly_name': ieee,
+    'ieee_address': ieee,
+    'status': status,
+    if (status == 'successful' && definition)
+      'definition': {
+        'model': 'ZBMINI-L2',
+        'vendor': 'SONOFF',
+        'description': 'Zigbee smart switch',
+        'exposes': _relayExposes,
+      },
+  },
+};
+
+final _stamp = DateTime(2026, 12, 1);
+
+Dashboard _dash(String id) => Dashboard(
+  id: id,
+  connectionId: 'c1',
+  name: id,
+  topicPrefix: 'zigbee2mqtt',
+  colorSeed: 0xFF3B82F6,
+  iconCodepoint: 0xe318,
+  locked: false,
+  sortOrder: 0,
+  createdAt: _stamp,
+  updatedAt: _stamp,
+);
+
+/// One call of the add-tile sheet: where it would add, and what.
+typedef _Opened = ({String? dashboardId, Z2mDevice device});
+
+class _Screen {
+  _Screen(this.hub, this.sink, this.router, this.opened);
+  final _Hub hub;
+  final _Sink sink;
+  final GoRouter router;
+  final List<_Opened> opened;
+
+  /// The top page's location, pushed ones included.
+  String get location => router.state.uri.toString();
+}
+
+/// The pair route as app_router.dart has it, pushed over a stub home.
+Future<_Screen> _open(
+  WidgetTester tester, {
+  String? dashboardId,
+  Set<String> linked = const {},
+  bool addSheetResult = true,
+  List<Z2mDevice> devices = const [],
+  bool brokerHangs = false,
+  bool deepLink = false,
+}) async {
+  final hub = _Hub();
+  final sink = _Sink();
+  final opened = <_Opened>[];
+  final pair = Routes.homePair('c1', dashboardId: dashboardId);
+  final router = GoRouter(
+    initialLocation: deepLink ? pair : '/home',
+    routes: [
+      GoRoute(
+        path: '/home',
+        builder: (_, __) => const Scaffold(body: Text('home')),
+      ),
+      GoRoute(
+        path: '/connections/:id/dashboards',
+        builder: (_, __) => const Scaffold(body: Text('dashboards')),
+      ),
+      GoRoute(
+        path: '/connections/:id/pair',
+        builder: (_, state) => PairingScreen(
+          connectionId: state.pathParameters['id']!,
+          dashboardId: state.uri.queryParameters['dashboard'],
+          openAddSheet:
+              (
+                context, {
+                required connectionId,
+                dashboardId,
+                required device,
+              }) async {
+                opened.add((dashboardId: dashboardId, device: device));
+                return addSheetResult;
+              },
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
+        mqttManagerProvider.overrideWith(
+          (ref, _) =>
+              brokerHangs ? Completer<Never>().future : Future.value(hub),
+        ),
+        homeBaseTopicProvider.overrideWith((ref, _) => null),
+        bridgeDevicesStreamProvider.overrideWith(
+          (ref, _) => Stream.value(devices),
+        ),
+        linkedIeeesProvider.overrideWith((ref, _) => Stream.value(linked)),
+        dashboardsForConnectionProvider.overrideWith(
+          (ref, _) => Stream.value([_dash('d1'), _dash('d2')]),
+        ),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    ),
+  );
+  if (!deepLink) unawaited(router.push(pair));
+  await _settle(tester);
+  return _Screen(hub, sink, router, opened);
+}
+
+Future<void> _send(WidgetTester tester, _Hub hub, Object event) async {
+  hub.send(_event, event);
+  await _settle(tester);
+}
+
+/// The radar pulses while it searches: pumpAndSettle never ends.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+Future<void> _leave(WidgetTester tester) async {
+  await tester.pageBack();
+  await _settle(tester);
+}
+
+void main() {
+  testWidgets('searching: Add device, the instruction, the countdown and '
+      'Stop; pairing opened once', (tester) async {
+    final s = await _open(tester, dashboardId: 'd1');
+    expect(s.location, '/connections/c1/pair?dashboard=d1');
+    expect(Routes.homePair('c1'), '/connections/c1/pair');
+    expect(find.text('Add device'), findsOneWidget);
+    expect(find.text("Press the device's button"), findsOneWidget);
+    expect(find.textContaining('Searching for new devices'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
+    expect(find.byType(PairCard), findsNothing);
+    expect(s.hub.permits(true), 1);
+  });
+
+  testWidgets('the radar pulses while it searches, and is still with '
+      'animations off or when the time ran out', (tester) async {
+    await _open(tester);
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pump(const Duration(seconds: 254));
+    await _settle(tester);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('the largest ring (1.55 × 160) fits under the app bar', (
+    tester,
+  ) async {
+    await _open(tester);
+    final radar = tester.getRect(
+      find.byWidgetPredicate(
+        (w) => w is SizedBox && w.width == 160 && w.height == 160,
+      ),
+    );
+    final reach = 160 * (1.55 - 1) / 2;
+    expect(
+      radar.top - reach,
+      greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+    );
+  });
+
+  testWidgets('with animations off the radar never pulses', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _open(tester);
+    expect(find.text("Press the device's button"), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('a device joins: Joining…, the instruction goes', (tester) async {
+    final s = await _open(tester);
+    await _send(tester, s.hub, {
+      'type': 'device_joined',
+      'data': {'friendly_name': _relay, 'ieee_address': _relay},
+    });
+    expect(find.text('Joining…'), findsOneWidget);
+    expect(find.text(_relay), findsOneWidget);
+    expect(find.text("Press the device's button"), findsNothing);
+    expect(find.text('Stop'), findsOneWidget);
+  });
+
+  testWidgets('Ready: Add to dashboard opens the sheet for the dashboard ⊕ '
+      'was tapped on; true reads Added', (tester) async {
+    final s = await _open(tester, dashboardId: 'd2');
+    await _send(tester, s.hub, _interview(_relay));
+    expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+    expect(find.text('SONOFF ZBMINI-L2'), findsOneWidget);
+    await tester.tap(find.text('Add to dashboard'));
+    await _settle(tester);
+    expect(s.opened, hasLength(1));
+    expect(s.opened.single.dashboardId, 'd2');
+    // The interview's device, with its exposes, to make the tile from.
+    expect(s.opened.single.device.ieeeAddress, _relay);
+    expect(s.opened.single.device.rawExposes, isNotEmpty);
+    expect(find.text('Added'), findsOneWidget);
+    expect(find.text('Add to dashboard'), findsNothing);
+
+    await _leave(tester);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'joined', 'added': 'yes'},
+    ]);
+  });
+
+  testWidgets('the sheet closed without a tile: the button stays', (
+    tester,
+  ) async {
+    final s = await _open(tester, dashboardId: 'd1', addSheetResult: false);
+    await _send(tester, s.hub, _interview(_relay));
+    await tester.tap(find.text('Add to dashboard'));
+    await _settle(tester);
+    expect(s.opened.single.dashboardId, 'd1');
+    expect(find.text('Added'), findsNothing);
+    expect(find.text('Add to dashboard'), findsOneWidget);
+    await _leave(tester);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'joined', 'added': 'no'},
+    ]);
+  });
+
+  // A deleted one would make the sheet create a new dashboard.
+  for (final (target, what) in [(null, 'none'), ('gone', 'deleted since')]) {
+    testWidgets('a dashboard $what: the sheet chooses', (tester) async {
+      final s = await _open(tester, dashboardId: target);
+      await _send(tester, s.hub, _interview(_relay));
+      await tester.tap(find.text('Add to dashboard'));
+      await _settle(tester);
+      expect(s.opened.single.dashboardId, isNull);
+    });
+  }
+
+  testWidgets('a device already on a dashboard, in any case of its IEEE: '
+      'On a dashboard, no button', (tester) async {
+    final s = await _open(tester, linked: {_relay.toUpperCase()});
+    await _send(tester, s.hub, _interview(_relay));
+    expect(find.text('Ready: Zigbee smart switch 5678'), findsOneWidget);
+    expect(find.text('On a dashboard'), findsOneWidget);
+    expect(find.text('Add to dashboard'), findsNothing);
+  });
+
+  testWidgets('a successful interview with no definition: Ready, no button', (
+    tester,
+  ) async {
+    final s = await _open(tester);
+    await _send(tester, s.hub, _interview(_relay, definition: false));
+    expect(find.text('Ready: $_relay'), findsOneWidget);
+    expect(find.text('Add to dashboard'), findsNothing);
+    expect(find.text('On a dashboard'), findsNothing);
+    expect(find.text('Added'), findsNothing);
+  });
+
+  testWidgets('nothing joined: Try again opens pairing again; the event '
+      'says nothing', (tester) async {
+    final s = await _open(tester);
+    await tester.pump(const Duration(seconds: 254));
+    await _settle(tester);
+    expect(find.text('Nothing joined'), findsOneWidget);
+    expect(find.text('Stop'), findsNothing);
+    expect(find.textContaining('Searching for new devices'), findsNothing);
+    await tester.tap(find.text('Try again'));
+    await _settle(tester);
+    expect(s.hub.permits(true), 2);
+    expect(find.text("Press the device's button"), findsOneWidget);
+    await _leave(tester);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'nothing', 'added': 'no'},
+    ]);
+  });
+
+  testWidgets('Pairing failed: Try again on its card; the event says '
+      'failed', (tester) async {
+    final s = await _open(tester);
+    await _send(tester, s.hub, _interview(_relay, status: 'failed'));
+    expect(find.text('Pairing failed'), findsOneWidget);
+    expect(find.text(_relay), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await _settle(tester);
+    expect(s.hub.permits(true), 2);
+    expect(find.text('Pairing failed'), findsNothing);
+    await _leave(tester);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'failed', 'added': 'no'},
+    ]);
+  });
+
+  testWidgets('Stop closes the screen; pairing closes once; stopped', (
+    tester,
+  ) async {
+    final s = await _open(tester);
+    await tester.tap(find.text('Stop'));
+    await _settle(tester);
+    expect(find.byType(PairingScreen), findsNothing);
+    expect(s.location, '/home');
+    expect(s.hub.permits(false), 1);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'stopped', 'added': 'no'},
+    ]);
+  });
+
+  testWidgets('Back closes the screen; pairing closes once', (tester) async {
+    final s = await _open(tester);
+    await _leave(tester);
+    expect(find.byType(PairingScreen), findsNothing);
+    expect(s.hub.permits(false), 1);
+    expect(s.sink.named('pair'), hasLength(1));
+  });
+  testWidgets('the broker never answers: Connecting…, still, no countdown; '
+      'Stop still leaves', (tester) async {
+    final s = await _open(tester, brokerHangs: true);
+    expect(find.text('Connecting…'), findsOneWidget);
+    expect(find.text("Press the device's button"), findsNothing);
+    expect(find.textContaining('Searching for new devices'), findsNothing);
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Connecting…'), findsOneWidget);
+    await tester.tap(find.text('Stop'));
+    await _settle(tester);
+    expect(find.byType(PairingScreen), findsNothing);
+    expect(s.hub.permits(true), 0);
+    expect(s.sink.named('pair'), [
+      {'outcome': 'stopped', 'added': 'no'},
+    ]);
+  });
+
+  testWidgets('opened by a link with nothing under it: Stop goes to the '
+      'Home\'s dashboards', (tester) async {
+    final s = await _open(tester, deepLink: true, dashboardId: 'd1');
+    expect(find.byType(PairingScreen), findsOneWidget);
+    await tester.tap(find.text('Stop'));
+    await _settle(tester);
+    expect(s.location, '/connections/c1/dashboards');
+    expect(find.text('dashboards'), findsOneWidget);
+    expect(s.hub.permits(false), 1);
+  });
+
+  testWidgets('the device list\'s entry, with exposes, is preferred over the '
+      'interview\'s definition', (tester) async {
+    final s = await _open(
+      tester,
+      dashboardId: 'd1',
+      devices: const [
+        Z2mDevice(
+          friendlyName: 'Hall light',
+          type: 'Router',
+          vendor: 'IKEA',
+          model: 'E1603',
+          ieeeAddress: _relay,
+          rawExposes: _relayExposes,
+          interviewState: 'SUCCESSFUL',
+        ),
+      ],
+    );
+    await _send(tester, s.hub, _interview(_relay));
+    expect(find.text('Ready: Hall light'), findsOneWidget);
+    expect(find.text('IKEA E1603'), findsOneWidget);
+    await tester.tap(find.text('Add to dashboard'));
+    await _settle(tester);
+    expect(s.opened.single.device.friendlyName, 'Hall light');
+    expect(s.opened.single.device.model, 'E1603');
+  });
+
+  testWidgets('listed without exposes and no definition: Ready, no button', (
+    tester,
+  ) async {
+    final s = await _open(
+      tester,
+      devices: const [
+        Z2mDevice(
+          friendlyName: _relay,
+          type: 'EndDevice',
+          ieeeAddress: _relay,
+          interviewState: 'SUCCESSFUL',
+        ),
+      ],
+    );
+    await _send(tester, s.hub, _interview(_relay, definition: false));
+    expect(find.text('Ready: $_relay'), findsOneWidget);
+    expect(find.text('Add to dashboard'), findsNothing);
+  });
+
+  testWidgets('a radar with nothing to ask for: no instruction, no rings', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: PairingRadar(
+            secondsLeft: 200,
+            joined: false,
+            searching: false,
+            onStop: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text("Press the device's button"), findsNothing);
+    expect(find.text('Searching for new devices… 200s'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('a card reads as one node: its state and name', (tester) async {
+    final handle = tester.ensureSemantics();
+    final s = await _open(tester);
+    await _send(tester, s.hub, _interview(_relay));
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'Ready: Zigbee smart switch 5678\nSONOFF ZBMINI-L2'),
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+}

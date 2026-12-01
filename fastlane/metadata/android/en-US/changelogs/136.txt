@@ -1,0 +1,3 @@
+New ⊕ button on your dashboards: add a device, scene, automation or dashboard, share your home, or add another home, all from one place.
+Edit dashboard and Settings are now in the ⋯ menu.
+Adding a device is now a full screen: each new device shows when it's really ready, with "Add to dashboard" right there, and "Try again" if pairing fails or nothing joins.

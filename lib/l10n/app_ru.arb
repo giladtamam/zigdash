@@ -1866,5 +1866,19 @@
   "founderUpgradeFailed": "Не удалось перевести дом на покупку Pro. Попробуйте позже.",
   "remoteHubRefused": "Ретранслятор отклонил вход хаба",
   "chatRowPassEnded": "Пропуск основателя закончился: привязки ещё можно удалить",
-  "chatFailPassEnded": "Пропуск основателя для этого дома закончился, поэтому новый аккаунт Telegram привязать нельзя."
+  "chatFailPassEnded": "Пропуск основателя для этого дома закончился, поэтому новый аккаунт Telegram привязать нельзя.",
+  "pairFailed": "Сопряжение не удалось",
+  "pairNothingJoined": "Ничего не подключилось",
+  "topBarAdd": "Добавить",
+  "topBarManage": "Управление",
+  "addMenuScene": "Добавить сцену",
+  "addMenuAutomation": "Добавить автоматизацию",
+  "addMenuShareHome": "Поделиться этим домом",
+  "moreMenuExportImport": "Экспорт и импорт",
+  "topBarCloseMenu": "Закрыть меню",
+  "pairPressButton": "Нажмите кнопку на устройстве",
+  "pairJoining": "Подключается…",
+  "pairAddToDashboard": "Добавить на дашборд",
+  "pairAdded": "Добавлено",
+  "pairOnDashboard": "На дашборде"
 }

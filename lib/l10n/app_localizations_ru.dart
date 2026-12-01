@@ -6247,4 +6247,46 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Пропуск основателя для этого дома закончился, поэтому новый аккаунт Telegram привязать нельзя.';
+
+  @override
+  String get pairFailed => 'Сопряжение не удалось';
+
+  @override
+  String get pairNothingJoined => 'Ничего не подключилось';
+
+  @override
+  String get topBarAdd => 'Добавить';
+
+  @override
+  String get topBarManage => 'Управление';
+
+  @override
+  String get addMenuScene => 'Добавить сцену';
+
+  @override
+  String get addMenuAutomation => 'Добавить автоматизацию';
+
+  @override
+  String get addMenuShareHome => 'Поделиться этим домом';
+
+  @override
+  String get moreMenuExportImport => 'Экспорт и импорт';
+
+  @override
+  String get topBarCloseMenu => 'Закрыть меню';
+
+  @override
+  String get pairPressButton => 'Нажмите кнопку на устройстве';
+
+  @override
+  String get pairJoining => 'Подключается…';
+
+  @override
+  String get pairAddToDashboard => 'Добавить на дашборд';
+
+  @override
+  String get pairAdded => 'Добавлено';
+
+  @override
+  String get pairOnDashboard => 'На дашборде';
 }

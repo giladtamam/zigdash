@@ -10829,6 +10829,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This Home\'s founder\'s pass ended, so no new Telegram account can be linked.'**
   String get chatFailPassEnded;
+
+  /// Line on a device whose Zigbee2MQTT interview failed while pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing failed'**
+  String get pairFailed;
+
+  /// The pairing sheet when its time ran out and no device joined; a Try again button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing joined'**
+  String get pairNothingJoined;
+
+  /// Tooltip of the amber + button in the dashboards top bar; it opens the Add menu (device, scene, automation, dashboard, share, home).
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get topBarAdd;
+
+  /// Tooltip of the ⋯ button in the dashboards top bar; it opens the menu with Edit dashboard, Wall display, Export and import, Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get topBarManage;
+
+  /// Row of the Add (+) menu: opens the new-scene editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add scene'**
+  String get addMenuScene;
+
+  /// Row of the Add (+) menu: opens the Automations tab and starts a new automation.
+  ///
+  /// In en, this message translates to:
+  /// **'Add automation'**
+  String get addMenuAutomation;
+
+  /// Row of the Add (+) menu: opens the screen that shares this home with another phone (QR code).
+  ///
+  /// In en, this message translates to:
+  /// **'Share this home'**
+  String get addMenuShareHome;
+
+  /// Row of the ⋯ menu: opens a choice between exporting and importing this home's dashboards.
+  ///
+  /// In en, this message translates to:
+  /// **'Export and import'**
+  String get moreMenuExportImport;
+
+  /// Screen-reader label and tooltip of the × that closes the open Add (+) or ⋯ menu in the dashboards top bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Close menu'**
+  String get topBarCloseMenu;
+
+  /// Instruction above the countdown on the Add device (pairing) screen, while Zigbee2MQTT searches and nothing has joined yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Press the device\'s button'**
+  String get pairPressButton;
+
+  /// Card title on the pairing screen for a device that joined and whose Zigbee2MQTT interview is still running; its name is on the line below.
+  ///
+  /// In en, this message translates to:
+  /// **'Joining…'**
+  String get pairJoining;
+
+  /// Button on a ready device's card on the pairing screen: opens the sheet that puts the device on a dashboard as a tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to dashboard'**
+  String get pairAddToDashboard;
+
+  /// Label on a ready device's card on the pairing screen once Add to dashboard made its tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get pairAdded;
+
+  /// Label on a ready device's card on the pairing screen when the device already has a tile on one of this home's dashboards.
+  ///
+  /// In en, this message translates to:
+  /// **'On a dashboard'**
+  String get pairOnDashboard;
 }
 
 class _AppLocalizationsDelegate

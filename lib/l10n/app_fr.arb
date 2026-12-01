@@ -1797,5 +1797,19 @@
   "founderUpgradeFailed": "Impossible de passer cette maison sur votre achat Pro. Réessayez plus tard.",
   "remoteHubRefused": "Le relais a refusé la connexion du hub",
   "chatRowPassEnded": "Pass fondateur terminé : les liens peuvent encore être supprimés",
-  "chatFailPassEnded": "Le pass fondateur de cette maison est terminé : aucun nouveau compte Telegram ne peut être associé."
+  "chatFailPassEnded": "Le pass fondateur de cette maison est terminé : aucun nouveau compte Telegram ne peut être associé.",
+  "pairFailed": "Échec de l'appairage",
+  "pairNothingJoined": "Rien n'a été appairé",
+  "topBarAdd": "Ajouter",
+  "topBarManage": "Gérer",
+  "addMenuScene": "Ajouter une scène",
+  "addMenuAutomation": "Ajouter une automatisation",
+  "addMenuShareHome": "Partager cette maison",
+  "moreMenuExportImport": "Exporter et importer",
+  "topBarCloseMenu": "Fermer le menu",
+  "pairPressButton": "Appuyez sur le bouton de l'appareil",
+  "pairJoining": "Appairage…",
+  "pairAddToDashboard": "Ajouter au tableau de bord",
+  "pairAdded": "Ajouté",
+  "pairOnDashboard": "Sur un tableau de bord"
 }

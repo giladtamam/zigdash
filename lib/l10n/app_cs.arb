@@ -1787,5 +1787,19 @@
   "founderUpgradeFailed": "Domov se nepodařilo převést na nákup Pro. Zkuste to později.",
   "remoteHubRefused": "Relé odmítlo přihlášení hubu",
   "chatRowPassEnded": "Zakladatelská propustka skončila: propojení lze stále odebrat",
-  "chatFailPassEnded": "Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit."
+  "chatFailPassEnded": "Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit.",
+  "pairFailed": "Párování selhalo",
+  "pairNothingJoined": "Nic se nepřipojilo",
+  "topBarAdd": "Přidat",
+  "topBarManage": "Spravovat",
+  "addMenuScene": "Přidat scénu",
+  "addMenuAutomation": "Přidat automatizaci",
+  "addMenuShareHome": "Sdílet tento domov",
+  "moreMenuExportImport": "Export a import",
+  "topBarCloseMenu": "Zavřít nabídku",
+  "pairPressButton": "Stiskni tlačítko na zařízení",
+  "pairJoining": "Připojuje se…",
+  "pairAddToDashboard": "Přidat na nástěnku",
+  "pairAdded": "Přidáno",
+  "pairOnDashboard": "Na nástěnce"
 }

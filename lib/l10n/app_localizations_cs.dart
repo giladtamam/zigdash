@@ -6243,4 +6243,46 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit.';
+
+  @override
+  String get pairFailed => 'Párování selhalo';
+
+  @override
+  String get pairNothingJoined => 'Nic se nepřipojilo';
+
+  @override
+  String get topBarAdd => 'Přidat';
+
+  @override
+  String get topBarManage => 'Spravovat';
+
+  @override
+  String get addMenuScene => 'Přidat scénu';
+
+  @override
+  String get addMenuAutomation => 'Přidat automatizaci';
+
+  @override
+  String get addMenuShareHome => 'Sdílet tento domov';
+
+  @override
+  String get moreMenuExportImport => 'Export a import';
+
+  @override
+  String get topBarCloseMenu => 'Zavřít nabídku';
+
+  @override
+  String get pairPressButton => 'Stiskni tlačítko na zařízení';
+
+  @override
+  String get pairJoining => 'Připojuje se…';
+
+  @override
+  String get pairAddToDashboard => 'Přidat na nástěnku';
+
+  @override
+  String get pairAdded => 'Přidáno';
+
+  @override
+  String get pairOnDashboard => 'Na nástěnce';
 }

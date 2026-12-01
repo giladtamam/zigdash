@@ -6240,4 +6240,46 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Grunnleggerpasset for dette hjemmet er slutt, så ingen nye Telegram-kontoer kan kobles til.';
+
+  @override
+  String get pairFailed => 'Paring mislyktes';
+
+  @override
+  String get pairNothingJoined => 'Ingenting ble koblet til';
+
+  @override
+  String get topBarAdd => 'Legg til';
+
+  @override
+  String get topBarManage => 'Administrer';
+
+  @override
+  String get addMenuScene => 'Legg til scene';
+
+  @override
+  String get addMenuAutomation => 'Legg til automasjon';
+
+  @override
+  String get addMenuShareHome => 'Del dette hjemmet';
+
+  @override
+  String get moreMenuExportImport => 'Eksport og import';
+
+  @override
+  String get topBarCloseMenu => 'Lukk menyen';
+
+  @override
+  String get pairPressButton => 'Trykk på enhetens knapp';
+
+  @override
+  String get pairJoining => 'Kobler til…';
+
+  @override
+  String get pairAddToDashboard => 'Legg til på dashbordet';
+
+  @override
+  String get pairAdded => 'Lagt til';
+
+  @override
+  String get pairOnDashboard => 'På et dashbord';
 }

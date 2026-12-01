@@ -6264,4 +6264,46 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'De oprichterspas van dit huis is afgelopen, dus er kan geen nieuw Telegram-account worden gekoppeld.';
+
+  @override
+  String get pairFailed => 'Koppelen mislukt';
+
+  @override
+  String get pairNothingJoined => 'Niets gekoppeld';
+
+  @override
+  String get topBarAdd => 'Toevoegen';
+
+  @override
+  String get topBarManage => 'Beheren';
+
+  @override
+  String get addMenuScene => 'Scène toevoegen';
+
+  @override
+  String get addMenuAutomation => 'Automatisering toevoegen';
+
+  @override
+  String get addMenuShareHome => 'Dit huis delen';
+
+  @override
+  String get moreMenuExportImport => 'Exporteren en importeren';
+
+  @override
+  String get topBarCloseMenu => 'Menu sluiten';
+
+  @override
+  String get pairPressButton => 'Druk op de knop van het apparaat';
+
+  @override
+  String get pairJoining => 'Koppelen…';
+
+  @override
+  String get pairAddToDashboard => 'Aan dashboard toevoegen';
+
+  @override
+  String get pairAdded => 'Toegevoegd';
+
+  @override
+  String get pairOnDashboard => 'Op een dashboard';
 }

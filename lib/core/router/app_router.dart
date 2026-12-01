@@ -28,6 +28,7 @@ import '../../features/discovery/models/device_panel_suggestion.dart';
 import '../../features/discovery/screens/device_picker_screen.dart';
 import '../../features/panels/screens/add_tile_screen.dart';
 import '../../features/devices/screens/device_page.dart';
+import '../../features/devices/screens/pairing_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/home/list_detail.dart';
 import '../../features/scenes/screens/scene_form_screen.dart';
@@ -328,6 +329,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) => NoTransitionPage(
               child: AutomationsScreen(
                 connectionId: state.pathParameters['id']!,
+                startNew: state.uri.queryParameters['new'] == '1',
               ),
             ),
           ),
@@ -350,6 +352,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: ':id/edit',
             pageBuilder: (_, state) => _slideUp(
               ConnectionFormScreen(connectionId: state.pathParameters['id']),
+            ),
+          ),
+          // Add device (3.9): above the home's bottom bar.
+          GoRoute(
+            path: ':id/pair',
+            pageBuilder: (_, state) => _slideUp(
+              PairingScreen(
+                connectionId: state.pathParameters['id']!,
+                dashboardId: state.uri.queryParameters['dashboard'],
+              ),
             ),
           ),
         ],

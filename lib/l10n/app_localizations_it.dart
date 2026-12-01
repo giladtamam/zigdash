@@ -6269,4 +6269,46 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Il pass fondatore di questa casa è terminato, quindi non si possono collegare nuovi account Telegram.';
+
+  @override
+  String get pairFailed => 'Abbinamento non riuscito';
+
+  @override
+  String get pairNothingJoined => 'Nessun dispositivo abbinato';
+
+  @override
+  String get topBarAdd => 'Aggiungi';
+
+  @override
+  String get topBarManage => 'Gestisci';
+
+  @override
+  String get addMenuScene => 'Aggiungi scena';
+
+  @override
+  String get addMenuAutomation => 'Aggiungi automazione';
+
+  @override
+  String get addMenuShareHome => 'Condividi questa casa';
+
+  @override
+  String get moreMenuExportImport => 'Esporta e importa';
+
+  @override
+  String get topBarCloseMenu => 'Chiudi menu';
+
+  @override
+  String get pairPressButton => 'Premi il pulsante del dispositivo';
+
+  @override
+  String get pairJoining => 'Abbinamento…';
+
+  @override
+  String get pairAddToDashboard => 'Aggiungi alla dashboard';
+
+  @override
+  String get pairAdded => 'Aggiunto';
+
+  @override
+  String get pairOnDashboard => 'In una dashboard';
 }

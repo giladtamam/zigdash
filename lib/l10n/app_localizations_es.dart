@@ -6269,4 +6269,46 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'El pase de fundador de esta casa terminó, así que no se pueden vincular cuentas de Telegram nuevas.';
+
+  @override
+  String get pairFailed => 'Falló el emparejamiento';
+
+  @override
+  String get pairNothingJoined => 'No se unió nada';
+
+  @override
+  String get topBarAdd => 'Añadir';
+
+  @override
+  String get topBarManage => 'Gestionar';
+
+  @override
+  String get addMenuScene => 'Añadir escena';
+
+  @override
+  String get addMenuAutomation => 'Añadir automatización';
+
+  @override
+  String get addMenuShareHome => 'Compartir esta casa';
+
+  @override
+  String get moreMenuExportImport => 'Exportar e importar';
+
+  @override
+  String get topBarCloseMenu => 'Cerrar menú';
+
+  @override
+  String get pairPressButton => 'Pulsa el botón del dispositivo';
+
+  @override
+  String get pairJoining => 'Uniéndose…';
+
+  @override
+  String get pairAddToDashboard => 'Añadir al panel';
+
+  @override
+  String get pairAdded => 'Añadido';
+
+  @override
+  String get pairOnDashboard => 'En un panel';
 }

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/analytics/analytics_events.dart' show HelpFrom;
 import '../../../core/l10n/l10n_ext.dart';
+import '../../../core/router/last_dashboard_store.dart';
 import '../../../core/router/routes.dart';
 import '../../../data/repositories/connection_repo.dart' show connectionRepoProvider;
 import '../../discovery/models/z2m_device.dart';
@@ -26,6 +27,7 @@ import '../device_registry.dart';
 import '../device_state.dart';
 import '../devices_providers.dart';
 import '../z2m_bridge.dart';
+import 'pairing_screen.dart' show openPairingScreen;
 
 /// Which devices the list shows.
 enum DeviceFilter { all, attention, unassigned }
@@ -68,16 +70,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     ref.invalidate(deviceHealthProvider(args));
   }
 
-  void _openPairing() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _PairingSheet(
-        connectionId: widget.connectionId,
-        base: _base,
-      ),
-    );
-  }
+  /// Add device; its Add to dashboard adds to the dashboard used last.
+  void _openPairing() => openPairingScreen(context, widget.connectionId,
+      dashboardId: ref
+          .read(lastDashboardStoreProvider)
+          .lastDashboardOf(widget.connectionId));
 
   void _open(Z2mDevice d) {
     final ieee = d.ieeeAddress;
@@ -570,195 +567,6 @@ class _AvailabilityNote extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Pairing bottom sheet
-// ---------------------------------------------------------------------------
-
-class _PairingSheet extends ConsumerStatefulWidget {
-  const _PairingSheet({
-    required this.connectionId,
-    required this.base,
-  });
-
-  final String connectionId;
-  final String base;
-
-  @override
-  ConsumerState<_PairingSheet> createState() => _PairingSheetState();
-}
-
-class _PairingSheetState extends ConsumerState<_PairingSheet> {
-  Timer? _countdownTimer;
-  int _secondsLeft = 254;
-  final List<_PairedEntry> _entries = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _startPairing();
-  }
-
-  Future<void> _startPairing() async {
-    await setPermitJoin(
-      ref,
-      widget.connectionId,
-      widget.base,
-      enable: true,
-    );
-    if (!mounted) return;
-    setState(() {
-      _secondsLeft = 254;
-    });
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() {
-        if (_secondsLeft > 0) _secondsLeft--;
-      });
-    });
-  }
-
-  Future<void> _stopPairing() async {
-    _countdownTimer?.cancel();
-    _countdownTimer = null;
-    await setPermitJoin(
-      ref,
-      widget.connectionId,
-      widget.base,
-      enable: false,
-    );
-  }
-
-  @override
-  void dispose() {
-    _countdownTimer?.cancel();
-    // Best-effort stop (fire-and-forget) — don't await in dispose.
-    setPermitJoin(ref, widget.connectionId, widget.base, enable: false);
-    super.dispose();
-  }
-
-  void _handleEvent(BridgeEvent event) {
-    final name = event.friendlyName;
-    if (name == null) return;
-
-    final isReady = event.type == BridgeEventType.deviceJoined ||
-        (event.type == BridgeEventType.deviceInterview &&
-            event.interviewStatus == 'successful');
-
-    setState(() {
-      final idx = _entries.indexWhere((e) => e.name == name);
-      if (idx >= 0) {
-        if (isReady) {
-          _entries[idx] = _PairedEntry(name: name, ready: true);
-        }
-      } else {
-        _entries.add(_PairedEntry(name: name, ready: isReady));
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-
-    // Listen to bridge events.
-    ref.listen(
-      bridgeEventsProvider(
-          (connectionId: widget.connectionId, base: widget.base)),
-      (_, next) {
-        next.whenData(_handleEvent);
-      },
-    );
-
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header row
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.devicesPairingTitle,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    await _stopPairing();
-                    if (context.mounted) Navigator.pop(context);
-                  },
-                  child: Text(l10n.devicesPairingStop),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            // Hint with countdown
-            Text(
-              l10n.devicesPairingHint(_secondsLeft),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            if (_entries.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const Divider(),
-              ..._entries.map((entry) => _PairedEntryTile(entry: entry)),
-              const SizedBox(height: 8),
-              Text(
-                l10n.devicesPairedHint,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ] else ...[
-              const SizedBox(height: 24),
-              const Center(child: CircularProgressIndicator()),
-              const SizedBox(height: 8),
-            ],
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PairedEntry {
-  const _PairedEntry({required this.name, required this.ready});
-  final String name;
-  final bool ready;
-}
-
-class _PairedEntryTile extends StatelessWidget {
-  const _PairedEntryTile({required this.entry});
-
-  final _PairedEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-
-    return ListTile(
-      contentPadding: EdgeInsetsDirectional.zero,
-      leading: Icon(
-        entry.ready ? Icons.check_circle : Icons.hourglass_top,
-        color: entry.ready
-            ? SignalColors.of(context).onHealthy
-            : SignalColors.of(context).onAttention,
-      ),
-      title: Text(
-        entry.ready
-            ? l10n.devicesPaired(entry.name)
-            : '${entry.name} — interviewing…',
-      ),
     );
   }
 }

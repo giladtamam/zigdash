@@ -6163,4 +6163,46 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'כרטיס המייסדים של הבית הזה הסתיים, ולכן אי אפשר לקשר חשבון טלגרם חדש.';
+
+  @override
+  String get pairFailed => 'הצימוד נכשל';
+
+  @override
+  String get pairNothingJoined => 'שום דבר לא הצטרף';
+
+  @override
+  String get topBarAdd => 'הוספה';
+
+  @override
+  String get topBarManage => 'ניהול';
+
+  @override
+  String get addMenuScene => 'הוספת סצנה';
+
+  @override
+  String get addMenuAutomation => 'הוספת אוטומציה';
+
+  @override
+  String get addMenuShareHome => 'שיתוף הבית הזה';
+
+  @override
+  String get moreMenuExportImport => 'יצוא ויבוא';
+
+  @override
+  String get topBarCloseMenu => 'סגירת התפריט';
+
+  @override
+  String get pairPressButton => 'לחץ על כפתור ההתקן';
+
+  @override
+  String get pairJoining => 'מצטרף…';
+
+  @override
+  String get pairAddToDashboard => 'הוספה ללוח';
+
+  @override
+  String get pairAdded => 'נוסף';
+
+  @override
+  String get pairOnDashboard => 'בלוח';
 }

@@ -6287,4 +6287,46 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Der Gründer-Pass dieses Zuhauses ist abgelaufen, daher kann kein neues Telegram-Konto verknüpft werden.';
+
+  @override
+  String get pairFailed => 'Koppeln fehlgeschlagen';
+
+  @override
+  String get pairNothingJoined => 'Nichts gekoppelt';
+
+  @override
+  String get topBarAdd => 'Hinzufügen';
+
+  @override
+  String get topBarManage => 'Verwalten';
+
+  @override
+  String get addMenuScene => 'Szene hinzufügen';
+
+  @override
+  String get addMenuAutomation => 'Automation hinzufügen';
+
+  @override
+  String get addMenuShareHome => 'Dieses Zuhause teilen';
+
+  @override
+  String get moreMenuExportImport => 'Export und Import';
+
+  @override
+  String get topBarCloseMenu => 'Menü schließen';
+
+  @override
+  String get pairPressButton => 'Drücke die Taste am Gerät';
+
+  @override
+  String get pairJoining => 'Wird gekoppelt…';
+
+  @override
+  String get pairAddToDashboard => 'Zum Dashboard hinzufügen';
+
+  @override
+  String get pairAdded => 'Hinzugefügt';
+
+  @override
+  String get pairOnDashboard => 'Auf einem Dashboard';
 }

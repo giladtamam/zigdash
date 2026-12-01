@@ -6290,4 +6290,46 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Le pass fondateur de cette maison est terminé : aucun nouveau compte Telegram ne peut être associé.';
+
+  @override
+  String get pairFailed => 'Échec de l\'appairage';
+
+  @override
+  String get pairNothingJoined => 'Rien n\'a été appairé';
+
+  @override
+  String get topBarAdd => 'Ajouter';
+
+  @override
+  String get topBarManage => 'Gérer';
+
+  @override
+  String get addMenuScene => 'Ajouter une scène';
+
+  @override
+  String get addMenuAutomation => 'Ajouter une automatisation';
+
+  @override
+  String get addMenuShareHome => 'Partager cette maison';
+
+  @override
+  String get moreMenuExportImport => 'Exporter et importer';
+
+  @override
+  String get topBarCloseMenu => 'Fermer le menu';
+
+  @override
+  String get pairPressButton => 'Appuyez sur le bouton de l\'appareil';
+
+  @override
+  String get pairJoining => 'Appairage…';
+
+  @override
+  String get pairAddToDashboard => 'Ajouter au tableau de bord';
+
+  @override
+  String get pairAdded => 'Ajouté';
+
+  @override
+  String get pairOnDashboard => 'Sur un tableau de bord';
 }

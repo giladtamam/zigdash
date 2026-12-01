@@ -1941,5 +1941,19 @@
   "founderUpgradeFailed": "לא ניתן היה להעביר את הבית לרכישת ה-Pro. כדאי לנסות שוב מאוחר יותר.",
   "remoteHubRefused": "הממסר סירב להתחברות של הרכזת",
   "chatRowPassEnded": "כרטיס המייסדים הסתיים: עדיין אפשר להסיר קישורים",
-  "chatFailPassEnded": "כרטיס המייסדים של הבית הזה הסתיים, ולכן אי אפשר לקשר חשבון טלגרם חדש."
+  "chatFailPassEnded": "כרטיס המייסדים של הבית הזה הסתיים, ולכן אי אפשר לקשר חשבון טלגרם חדש.",
+  "pairFailed": "הצימוד נכשל",
+  "pairNothingJoined": "שום דבר לא הצטרף",
+  "topBarAdd": "הוספה",
+  "topBarManage": "ניהול",
+  "addMenuScene": "הוספת סצנה",
+  "addMenuAutomation": "הוספת אוטומציה",
+  "addMenuShareHome": "שיתוף הבית הזה",
+  "moreMenuExportImport": "יצוא ויבוא",
+  "topBarCloseMenu": "סגירת התפריט",
+  "pairPressButton": "לחץ על כפתור ההתקן",
+  "pairJoining": "מצטרף…",
+  "pairAddToDashboard": "הוספה ללוח",
+  "pairAdded": "נוסף",
+  "pairOnDashboard": "בלוח"
 }

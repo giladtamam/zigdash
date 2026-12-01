@@ -77,6 +77,10 @@ class Routes {
   /// The Automations tab (3.1.1): the fourth destination of a home.
   static String homeAutomations(String connectionId) =>
       '/connections/$connectionId/automations';
+  /// The Automations tab starting a new automation (3.9, ⊕ Add automation):
+  /// the screen takes the flag once it knows the Engine's state.
+  static String homeAutomationsNew(String connectionId) =>
+      '/connections/$connectionId/automations?new=1';
   /// Joining a home another phone shared (3.1.7): zigdash://home/join?c=…
   static const joinHome = '/join';
 
@@ -143,6 +147,13 @@ class Routes {
   /// The device page, by IEEE address so it follows renames.
   static String homeDevice(String connectionId, String ieee) =>
       '/connections/$connectionId/devices/$ieee';
+
+  /// Add device, full screen (3.9): pairing, then Add to dashboard on
+  /// [dashboardId] when given (add-menu-device-pages.md §3).
+  static String homePair(String connectionId, {String? dashboardId}) => Uri(
+    path: '/connections/$connectionId/pair',
+    queryParameters: dashboardId == null ? null : {'dashboard': dashboardId},
+  ).toString();
 
   static String homeScenes(String connectionId) =>
       '/connections/$connectionId/scenes';

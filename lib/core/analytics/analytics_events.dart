@@ -1705,3 +1705,103 @@ class ProTrialEvent extends AnalyticsEvent {
     if (what != null) 'what': what!,
   };
 }
+
+/// A row of the dashboards' ⊕ Add menu (3.9, add-menu-device-pages.md §1).
+enum AddMenuItem {
+  device('device'),
+  scene('scene'),
+  automation('automation'),
+  dashboard('dashboard'),
+  shareHome('share_home'),
+  addHome('add_home');
+
+  const AddMenuItem(this.wire);
+  final String wire;
+}
+
+class AddMenuEvent extends AnalyticsEvent {
+  const AddMenuEvent(this.item);
+
+  final AddMenuItem item;
+
+  @override
+  String get name => 'add_menu';
+
+  @override
+  Map<String, String> get props => {'item': item.wire};
+}
+
+/// A row of the dashboards' ⋯ menu (3.9, §2), Settings included: the read
+/// in §4 asks whether Settings is still found there.
+enum MoreMenuItem {
+  edit('edit'),
+  wall('wall'),
+  exportImport('export_import'),
+  settings('settings');
+
+  const MoreMenuItem(this.wire);
+  final String wire;
+}
+
+class MoreMenuEvent extends AnalyticsEvent {
+  const MoreMenuEvent(this.item);
+
+  final MoreMenuItem item;
+
+  @override
+  String get name => 'more_menu';
+
+  @override
+  Map<String, String> get props => {'item': item.wire};
+}
+
+/// Settings was opened (3.9, §4): from a tab's gear, the dashboards' ⋯
+/// menu, or the home switcher's Manage homes.
+enum SettingsFrom { gear, more, switcher }
+
+class SettingsOpened extends AnalyticsEvent {
+  const SettingsOpened(this.from);
+
+  final SettingsFrom from;
+
+  @override
+  String get name => 'settings_opened';
+
+  @override
+  Map<String, String> get props => {'from': from.name};
+}
+
+/// How a pairing screen ended (3.9, add-menu-device-pages.md §4).
+enum PairOutcome {
+  /// At least one device was Ready.
+  joined,
+
+  /// The time ran out with none Ready or failed (one may still have been
+  /// joining; a Try again after it doesn't undo this).
+  nothing,
+
+  /// None was Ready, and at least one device failed its interview.
+  failed,
+
+  /// Left before the time ran out, with none Ready or failed (one may
+  /// still have been joining).
+  stopped,
+}
+
+/// The full-screen pairing (3.9, §3–4) was left: once per screen, with
+/// [added] whether its Add to dashboard made a tile.
+class PairEvent extends AnalyticsEvent {
+  const PairEvent({required this.outcome, required this.added});
+
+  final PairOutcome outcome;
+  final bool added;
+
+  @override
+  String get name => 'pair';
+
+  @override
+  Map<String, String> get props => {
+    'outcome': outcome.name,
+    'added': added ? 'yes' : 'no',
+  };
+}

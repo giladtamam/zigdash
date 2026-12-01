@@ -6246,4 +6246,46 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Grundarpasset för det här hemmet har slutat, så inga nya Telegram-konton kan länkas.';
+
+  @override
+  String get pairFailed => 'Parkopplingen misslyckades';
+
+  @override
+  String get pairNothingJoined => 'Inget anslöt';
+
+  @override
+  String get topBarAdd => 'Lägg till';
+
+  @override
+  String get topBarManage => 'Hantera';
+
+  @override
+  String get addMenuScene => 'Lägg till scen';
+
+  @override
+  String get addMenuAutomation => 'Lägg till automation';
+
+  @override
+  String get addMenuShareHome => 'Dela det här hemmet';
+
+  @override
+  String get moreMenuExportImport => 'Export och import';
+
+  @override
+  String get topBarCloseMenu => 'Stäng menyn';
+
+  @override
+  String get pairPressButton => 'Tryck på enhetens knapp';
+
+  @override
+  String get pairJoining => 'Ansluter…';
+
+  @override
+  String get pairAddToDashboard => 'Lägg till på dashboard';
+
+  @override
+  String get pairAdded => 'Tillagd';
+
+  @override
+  String get pairOnDashboard => 'På en dashboard';
 }

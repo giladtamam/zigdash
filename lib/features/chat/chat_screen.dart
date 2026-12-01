@@ -251,8 +251,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
     // The pass ended under the screen: the relay is asked, and the screen
     // turns manage-only.
-    if (why == ChatFail.passEnded)
+    if (why == ChatFail.passEnded) {
       unawaited(ref.read(founderRefreshProvider)(_id));
+    }
     setState(() {
       _error = why;
       _triesLeft = triesLeft;
@@ -414,8 +415,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     // phone that never asked the relay): the list loads once it is known.
     ref.listen(chatRowStateProvider(_id), (prev, next) {
       if (prev != next &&
-          (next == ChatRowState.ready || next == ChatRowState.passEnded))
+          (next == ChatRowState.ready || next == ChatRowState.passEnded)) {
         unawaited(_load());
+      }
     });
     final theme = Theme.of(context);
     final founder = ref.watch(founderStatusProvider(_id)).valueOrNull;
