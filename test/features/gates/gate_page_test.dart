@@ -358,8 +358,10 @@ void main() {
       expect(find.text('Checking…'), findsOneWidget);
       expect(find.byType(GateActionButton), findsNothing);
       expect(find.textContaining('Sensor ·'), findsNothing);
-      // The gear and the Door sensor row, with the sensor's name.
+      // The gear (outlined, as the board) and the Door sensor row, with the
+      // sensor's name.
       expect(find.byTooltip('Gate setup'), findsOneWidget);
+      expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
       expect(find.text('Door sensor'), findsOneWidget);
       expect(find.text('Gate door'), findsOneWidget);
       await _done(tester);

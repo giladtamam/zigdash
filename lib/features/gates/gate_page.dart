@@ -184,7 +184,7 @@ class _GatePageState extends ConsumerState<GatePage> {
         actions: [
           if (settable != null)
             IconButton(
-              icon: const Icon(Icons.settings),
+              icon: const Icon(Icons.settings_outlined),
               tooltip: l10n.gatePageSetup,
               onPressed: () =>
                   _openSetup(entry, settable, GateSetupStart.input),
