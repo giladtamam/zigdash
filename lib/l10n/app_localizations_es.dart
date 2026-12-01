@@ -6596,4 +6596,25 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get gateOpenAutomations => 'Abrir Automatizaciones';
+
+  @override
+  String get topBarAdd => 'Añadir';
+
+  @override
+  String get topBarManage => 'Gestionar';
+
+  @override
+  String get addMenuScene => 'Añadir escena';
+
+  @override
+  String get addMenuAutomation => 'Añadir automatización';
+
+  @override
+  String get addMenuShareHome => 'Compartir esta casa';
+
+  @override
+  String get moreMenuExportImport => 'Exportar e importar';
+
+  @override
+  String get topBarCloseMenu => 'Cerrar menú';
 }

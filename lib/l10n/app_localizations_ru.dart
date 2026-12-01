@@ -6572,4 +6572,25 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gateOpenAutomations => 'Открыть Автоматизации';
+
+  @override
+  String get topBarAdd => 'Добавить';
+
+  @override
+  String get topBarManage => 'Управление';
+
+  @override
+  String get addMenuScene => 'Добавить сцену';
+
+  @override
+  String get addMenuAutomation => 'Добавить автоматизацию';
+
+  @override
+  String get addMenuShareHome => 'Поделиться этим домом';
+
+  @override
+  String get moreMenuExportImport => 'Экспорт и импорт';
+
+  @override
+  String get topBarCloseMenu => 'Закрыть меню';
 }

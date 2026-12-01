@@ -2320,5 +2320,19 @@
   "gateChipAtHomeOnly": "At home only",
   "@gateChipAtHomeOnly": {"description": "Line in the pairing sheet in Gate mode when the phone is away from home."},
   "gateOpenAutomations": "Open Automations",
-  "@gateOpenAutomations": {"description": "Button on the gate setup blockers screen when the Engine is turned on from Automations (consent, waiting rules, an old Zigbee2MQTT)."}
+  "@gateOpenAutomations": {"description": "Button on the gate setup blockers screen when the Engine is turned on from Automations (consent, waiting rules, an old Zigbee2MQTT)."},
+  "topBarAdd": "Add",
+  "@topBarAdd": {"description": "Tooltip of the amber + button in the dashboards top bar; it opens the Add menu (device, scene, automation, dashboard, share, home)."},
+  "topBarManage": "Manage",
+  "@topBarManage": {"description": "Tooltip of the ⋯ button in the dashboards top bar; it opens the menu with Edit dashboard, Wall display, Export and import, Settings."},
+  "addMenuScene": "Add scene",
+  "@addMenuScene": {"description": "Row of the Add (+) menu: opens the new-scene editor."},
+  "addMenuAutomation": "Add automation",
+  "@addMenuAutomation": {"description": "Row of the Add (+) menu: opens the Automations tab and starts a new automation."},
+  "addMenuShareHome": "Share this home",
+  "@addMenuShareHome": {"description": "Row of the Add (+) menu: opens the screen that shares this home with another phone (QR code)."},
+  "moreMenuExportImport": "Export and import",
+  "@moreMenuExportImport": {"description": "Row of the ⋯ menu: opens a choice between exporting and importing this home's dashboards."},
+  "topBarCloseMenu": "Close menu",
+  "@topBarCloseMenu": {"description": "Screen-reader label and tooltip of the × that closes the open Add (+) or ⋯ menu in the dashboards top bar."}
 }

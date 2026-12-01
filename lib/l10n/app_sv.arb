@@ -1972,5 +1972,12 @@
   "gateEngineTurnOn": "Slå på",
   "gateEngineUpdate": "Uppdatera",
   "gateChipAtHomeOnly": "Bara hemma",
-  "gateOpenAutomations": "Öppna Automationer"
+  "gateOpenAutomations": "Öppna Automationer",
+  "topBarAdd": "Lägg till",
+  "topBarManage": "Hantera",
+  "addMenuScene": "Lägg till scen",
+  "addMenuAutomation": "Lägg till automation",
+  "addMenuShareHome": "Dela det här hemmet",
+  "moreMenuExportImport": "Export och import",
+  "topBarCloseMenu": "Stäng menyn"
 }

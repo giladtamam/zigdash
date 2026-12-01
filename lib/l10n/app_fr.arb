@@ -1898,5 +1898,12 @@
   "gateEngineTurnOn": "Allumer",
   "gateEngineUpdate": "Mettre à jour",
   "gateChipAtHomeOnly": "À la maison uniquement",
-  "gateOpenAutomations": "Ouvrir Automatisations"
+  "gateOpenAutomations": "Ouvrir Automatisations",
+  "topBarAdd": "Ajouter",
+  "topBarManage": "Gérer",
+  "addMenuScene": "Ajouter une scène",
+  "addMenuAutomation": "Ajouter une automatisation",
+  "addMenuShareHome": "Partager cette maison",
+  "moreMenuExportImport": "Exporter et importer",
+  "topBarCloseMenu": "Fermer le menu"
 }

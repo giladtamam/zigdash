@@ -11435,6 +11435,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Automations'**
   String get gateOpenAutomations;
+
+  /// Tooltip of the amber + button in the dashboards top bar; it opens the Add menu (device, scene, automation, dashboard, share, home).
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get topBarAdd;
+
+  /// Tooltip of the ⋯ button in the dashboards top bar; it opens the menu with Edit dashboard, Wall display, Export and import, Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get topBarManage;
+
+  /// Row of the Add (+) menu: opens the new-scene editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add scene'**
+  String get addMenuScene;
+
+  /// Row of the Add (+) menu: opens the Automations tab and starts a new automation.
+  ///
+  /// In en, this message translates to:
+  /// **'Add automation'**
+  String get addMenuAutomation;
+
+  /// Row of the Add (+) menu: opens the screen that shares this home with another phone (QR code).
+  ///
+  /// In en, this message translates to:
+  /// **'Share this home'**
+  String get addMenuShareHome;
+
+  /// Row of the ⋯ menu: opens a choice between exporting and importing this home's dashboards.
+  ///
+  /// In en, this message translates to:
+  /// **'Export and import'**
+  String get moreMenuExportImport;
+
+  /// Screen-reader label and tooltip of the × that closes the open Add (+) or ⋯ menu in the dashboards top bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Close menu'**
+  String get topBarCloseMenu;
 }
 
 class _AppLocalizationsDelegate

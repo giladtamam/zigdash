@@ -1972,5 +1972,12 @@
   "gateEngineTurnOn": "Aanzetten",
   "gateEngineUpdate": "Bijwerken",
   "gateChipAtHomeOnly": "Alleen thuis",
-  "gateOpenAutomations": "Automatiseringen openen"
+  "gateOpenAutomations": "Automatiseringen openen",
+  "topBarAdd": "Toevoegen",
+  "topBarManage": "Beheren",
+  "addMenuScene": "Scène toevoegen",
+  "addMenuAutomation": "Automatisering toevoegen",
+  "addMenuShareHome": "Dit huis delen",
+  "moreMenuExportImport": "Exporteren en importeren",
+  "topBarCloseMenu": "Menu sluiten"
 }

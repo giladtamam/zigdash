@@ -1888,5 +1888,12 @@
   "gateEngineTurnOn": "Zapnout",
   "gateEngineUpdate": "Aktualizovat",
   "gateChipAtHomeOnly": "Jen doma",
-  "gateOpenAutomations": "Otevřít Automatizace"
+  "gateOpenAutomations": "Otevřít Automatizace",
+  "topBarAdd": "Přidat",
+  "topBarManage": "Spravovat",
+  "addMenuScene": "Přidat scénu",
+  "addMenuAutomation": "Přidat automatizaci",
+  "addMenuShareHome": "Sdílet tento domov",
+  "moreMenuExportImport": "Export a import",
+  "topBarCloseMenu": "Zavřít nabídku"
 }

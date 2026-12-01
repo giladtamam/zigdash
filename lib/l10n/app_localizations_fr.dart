@@ -6615,4 +6615,25 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateOpenAutomations => 'Ouvrir Automatisations';
+
+  @override
+  String get topBarAdd => 'Ajouter';
+
+  @override
+  String get topBarManage => 'Gérer';
+
+  @override
+  String get addMenuScene => 'Ajouter une scène';
+
+  @override
+  String get addMenuAutomation => 'Ajouter une automatisation';
+
+  @override
+  String get addMenuShareHome => 'Partager cette maison';
+
+  @override
+  String get moreMenuExportImport => 'Exporter et importer';
+
+  @override
+  String get topBarCloseMenu => 'Fermer le menu';
 }

@@ -6588,4 +6588,25 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateOpenAutomations => 'Automatiseringen openen';
+
+  @override
+  String get topBarAdd => 'Toevoegen';
+
+  @override
+  String get topBarManage => 'Beheren';
+
+  @override
+  String get addMenuScene => 'Scène toevoegen';
+
+  @override
+  String get addMenuAutomation => 'Automatisering toevoegen';
+
+  @override
+  String get addMenuShareHome => 'Dit huis delen';
+
+  @override
+  String get moreMenuExportImport => 'Exporteren en importeren';
+
+  @override
+  String get topBarCloseMenu => 'Menu sluiten';
 }

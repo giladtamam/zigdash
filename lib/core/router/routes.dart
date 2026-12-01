@@ -77,6 +77,10 @@ class Routes {
   /// The Automations tab (3.1.1): the fourth destination of a home.
   static String homeAutomations(String connectionId) =>
       '/connections/$connectionId/automations';
+  /// The Automations tab starting a new automation (3.9, ⊕ Add automation):
+  /// the screen takes the flag once it knows the Engine's state.
+  static String homeAutomationsNew(String connectionId) =>
+      '/connections/$connectionId/automations?new=1';
   /// Joining a home another phone shared (3.1.7): zigdash://home/join?c=…
   static const joinHome = '/join';
 

@@ -6478,4 +6478,25 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateOpenAutomations => 'פתיחת אוטומציות';
+
+  @override
+  String get topBarAdd => 'הוספה';
+
+  @override
+  String get topBarManage => 'ניהול';
+
+  @override
+  String get addMenuScene => 'הוספת סצנה';
+
+  @override
+  String get addMenuAutomation => 'הוספת אוטומציה';
+
+  @override
+  String get addMenuShareHome => 'שיתוף הבית הזה';
+
+  @override
+  String get moreMenuExportImport => 'יצוא ויבוא';
+
+  @override
+  String get topBarCloseMenu => 'סגירת התפריט';
 }

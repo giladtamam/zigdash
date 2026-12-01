@@ -2042,5 +2042,12 @@
   "gateEngineTurnOn": "הפעלה",
   "gateEngineUpdate": "עדכון",
   "gateChipAtHomeOnly": "רק בבית",
-  "gateOpenAutomations": "פתיחת אוטומציות"
+  "gateOpenAutomations": "פתיחת אוטומציות",
+  "topBarAdd": "הוספה",
+  "topBarManage": "ניהול",
+  "addMenuScene": "הוספת סצנה",
+  "addMenuAutomation": "הוספת אוטומציה",
+  "addMenuShareHome": "שיתוף הבית הזה",
+  "moreMenuExportImport": "יצוא ויבוא",
+  "topBarCloseMenu": "סגירת התפריט"
 }

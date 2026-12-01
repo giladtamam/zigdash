@@ -328,6 +328,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) => NoTransitionPage(
               child: AutomationsScreen(
                 connectionId: state.pathParameters['id']!,
+                startNew: state.uri.queryParameters['new'] == '1',
               ),
             ),
           ),

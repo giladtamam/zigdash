@@ -6569,4 +6569,25 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateOpenAutomations => 'Öppna Automationer';
+
+  @override
+  String get topBarAdd => 'Lägg till';
+
+  @override
+  String get topBarManage => 'Hantera';
+
+  @override
+  String get addMenuScene => 'Lägg till scen';
+
+  @override
+  String get addMenuAutomation => 'Lägg till automation';
+
+  @override
+  String get addMenuShareHome => 'Dela det här hemmet';
+
+  @override
+  String get moreMenuExportImport => 'Export och import';
+
+  @override
+  String get topBarCloseMenu => 'Stäng menyn';
 }

@@ -1933,5 +1933,12 @@
   "gateEngineTurnOn": "Ligar",
   "gateEngineUpdate": "Atualizar",
   "gateChipAtHomeOnly": "Só em casa",
-  "gateOpenAutomations": "Abrir Automações"
+  "gateOpenAutomations": "Abrir Automações",
+  "topBarAdd": "Adicionar",
+  "topBarManage": "Gerenciar",
+  "addMenuScene": "Adicionar cena",
+  "addMenuAutomation": "Adicionar automação",
+  "addMenuShareHome": "Compartilhar esta casa",
+  "moreMenuExportImport": "Exportar e importar",
+  "topBarCloseMenu": "Fechar menu"
 }

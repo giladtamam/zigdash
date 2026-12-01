@@ -4,6 +4,7 @@ import '../history/app_history_recorder.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_icons.dart';
@@ -299,6 +300,9 @@ class HomeTitle extends ConsumerWidget {
           case '__add__':
             context.push(Routes.setup);
           case '__manage__':
+            ref
+                .read(analyticsProvider)
+                .track(const SettingsOpened(SettingsFrom.switcher));
             context.push(Routes.settings);
           default:
             context.go(Routes.homeDashboards(v));
@@ -346,15 +350,21 @@ class HomeTitle extends ConsumerWidget {
   }
 }
 
-/// Settings, in the header of every home screen.
-class SettingsAction extends StatelessWidget {
+/// Settings, in the header of the Devices, Scenes and Automations tabs and
+/// the empty home (the dashboards have it in ⋯ from 3.9).
+class SettingsAction extends ConsumerWidget {
   const SettingsAction({super.key});
 
   @override
-  Widget build(BuildContext context) => IconButton(
+  Widget build(BuildContext context, WidgetRef ref) => IconButton(
     tooltip: context.l10n.navSettings,
     icon: const Icon(Icons.settings_outlined),
-    onPressed: () => context.push(Routes.settings),
+    onPressed: () {
+      ref
+          .read(analyticsProvider)
+          .track(const SettingsOpened(SettingsFrom.gear));
+      context.push(Routes.settings);
+    },
   );
 }
 

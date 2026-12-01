@@ -1972,5 +1972,12 @@
   "gateEngineTurnOn": "Einschalten",
   "gateEngineUpdate": "Aktualisieren",
   "gateChipAtHomeOnly": "Nur zu Hause",
-  "gateOpenAutomations": "Automationen öffnen"
+  "gateOpenAutomations": "Automationen öffnen",
+  "topBarAdd": "Hinzufügen",
+  "topBarManage": "Verwalten",
+  "addMenuScene": "Szene hinzufügen",
+  "addMenuAutomation": "Automation hinzufügen",
+  "addMenuShareHome": "Dieses Zuhause teilen",
+  "moreMenuExportImport": "Export und Import",
+  "topBarCloseMenu": "Menü schließen"
 }

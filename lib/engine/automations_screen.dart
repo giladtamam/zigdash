@@ -29,9 +29,14 @@ import 'engine_status.dart';
 /// The Automations screen (zigdash-3.0.md §1, §2). Phase 1: the Engine's
 /// install, consent and health. The list and editor arrive in phase 2.
 class AutomationsScreen extends ConsumerStatefulWidget {
-  const AutomationsScreen({super.key, required this.connectionId});
+  const AutomationsScreen({super.key, required this.connectionId, this.startNew = false});
 
   final String connectionId;
+
+  /// Opened by the dashboard's ⊕ Add automation (`?new=1`, 3.9): once the
+  /// Engine's state is known, start a new automation as the button would,
+  /// or leave the screen's own Engine prompt showing. Used once.
+  final bool startNew;
 
   @override
   ConsumerState<AutomationsScreen> createState() => _AutomationsScreenState();
@@ -69,6 +74,15 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
   /// `check_timeout` once per visit per why.
   final _timeoutsSent = <EngineWhy>{};
 
+  /// [AutomationsScreen.startNew] was acted on (or is being).
+  bool _startNewTaken = false;
+
+  /// The free limit needs the Automations themselves: [startNew] waits for
+  /// them, at most [engineCheckWait]; past it (a dead manager) the flag is
+  /// dropped without a start.
+  Timer? _startNewWait;
+  bool _startNewGaveUp = false;
+
   @override
   void initState() {
     super.initState();
@@ -81,8 +95,20 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
   }
 
   @override
+  void didUpdateWidget(AutomationsScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.startNew && !old.startNew) {
+      _startNewTaken = false;
+      _startNewGaveUp = false;
+      _startNewWait?.cancel();
+      _startNewWait = null;
+    }
+  }
+
+  @override
   void dispose() {
     _checkTimer?.cancel();
+    _startNewWait?.cancel();
     _rules.close();
     super.dispose();
   }
@@ -314,26 +340,33 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     }
   }
 
-  void _newAutomation() {
-    final count = ref.read(automationsProvider(widget.connectionId)).valueOrNull?.length ?? 0;
-    if (count >= freeAutomations && !ref.read(proAccessProvider)) {
-      showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (ctx) => _ProCeilingSheet(onPro: () {
-          Navigator.of(ctx).pop();
-          openPro(context, from: ProFrom.automations);
-        }),
-      );
+  void _newAutomation() => startNewAutomation(context, ref, widget.connectionId);
+
+  /// `?new=1`: once the Engine's state is known (or the check gave up),
+  /// the location loses the flag first, so a rebuild, a rotation or coming
+  /// back never starts another; then a new automation starts where the
+  /// button shows. Elsewhere the screen already is the Engine's prompt.
+  void _takeStartNew(AsyncValue<EngineView> view, bool canAdd, AsyncValue<List<Automation>> rules) {
+    if (!widget.startNew || _startNewTaken) return;
+    if (!_timedOut && (view.isLoading || _stillChecking(view))) return;
+    // The view can be ready first (the dashboard's banner keeps it alive):
+    // without the list, the free limit would count none.
+    if (canAdd && !rules.hasValue && !rules.hasError && !_startNewGaveUp) {
+      _startNewWait ??= Timer(engineCheckWait, () {
+        if (mounted && !_startNewTaken) setState(() => _startNewGaveUp = true);
+      });
       return;
     }
-    // 3.6: past the free three while the trial runs: counted once.
-    if (count >= freeAutomations) {
-      ref.read(proTrialProvider.notifier).used(ProTrialUse.automation);
-    }
-    // Above the bottom bar, like the scene editor.
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-        builder: (_) => AutomationEditorScreen(connectionId: widget.connectionId)));
+    // Gave up, or the list failed with nothing to count: no editor past
+    // the free limit.
+    if (_startNewGaveUp || (rules.hasError && !rules.hasValue)) canAdd = false;
+    _startNewWait?.cancel();
+    _startNewTaken = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.replace(Routes.homeAutomations(widget.connectionId));
+      if (canAdd) _newAutomation();
+    });
   }
 
   Future<void> _startAgain() async {
@@ -350,6 +383,8 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     final installed = view.valueOrNull?.installed ?? false;
     final v = view.valueOrNull;
     final waiting = v != null && _withoutEngine(v);
+    _takeStartNew(view, (installed || waiting) && _busy == _Busy.none && !_timedOut,
+        ref.watch(automationsProvider(widget.connectionId)));
     return Scaffold(
       floatingActionButton: (installed || waiting) && _busy == _Busy.none
           ? FloatingActionButton.extended(
@@ -567,6 +602,31 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
         ];
     }
   }
+}
+
+/// A new automation, from the button or ⊕ Add automation: past the free
+/// ones without Pro, the Pro sheet instead; during the trial, the use is
+/// counted once.
+void startNewAutomation(BuildContext context, WidgetRef ref, String connectionId) {
+  final count = ref.read(automationsProvider(connectionId)).valueOrNull?.length ?? 0;
+  if (count >= freeAutomations && !ref.read(proAccessProvider)) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => _ProCeilingSheet(onPro: () {
+        Navigator.of(ctx).pop();
+        openPro(context, from: ProFrom.automations);
+      }),
+    );
+    return;
+  }
+  // 3.6: past the free three while the trial runs: counted once.
+  if (count >= freeAutomations) {
+    ref.read(proTrialProvider.notifier).used(ProTrialUse.automation);
+  }
+  // Above the bottom bar, like the scene editor.
+  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+      builder: (_) => AutomationEditorScreen(connectionId: connectionId)));
 }
 
 class _Progress extends StatelessWidget {
