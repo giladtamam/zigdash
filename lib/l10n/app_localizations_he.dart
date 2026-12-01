@@ -6427,7 +6427,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateDefaultName => 'שער';
 
   @override
-  String get gatePageSetup => 'הגדרות השער';
+  String get gatePageSetup => 'הגדרת השער';
 
   @override
   String get gatePageSettings => 'הגדרות השער';
