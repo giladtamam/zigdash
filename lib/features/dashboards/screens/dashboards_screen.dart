@@ -243,6 +243,11 @@ class _DashboardsTabbed extends ConsumerWidget {
                                 ),
                               )
                             : HomeTitle(connectionId: connectionId),
+                        // The design's 8 dp end gutter: ⋯ and its lifted ×
+                        // clear the screen's edge.
+                        actionsPadding: const EdgeInsetsDirectional.only(
+                          end: 8,
+                        ),
                         actions: kiosk
                             ? const []
                             : [

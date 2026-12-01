@@ -414,6 +414,30 @@ void main() {
     expect(h.location, Routes.homeDashboards('c1'));
   });
 
+  for (final (locale, side, close) in [
+    (null, 'ltr', 'Close menu'),
+    (const Locale('he'), 'rtl', 'סגירת התפריט'),
+  ]) {
+    testWidgets('each lifted × sits exactly on its button, 8 dp from the '
+        'edge ($side)', (tester) async {
+      await _pump(tester, locale: locale);
+      const width = 412.0;
+      for (final menu in ['more-menu', 'add-menu']) {
+        final button = tester.getRect(find.byKey(Key(menu)));
+        await _open(tester, menu);
+        expect(tester.getRect(find.byTooltip(close)), button, reason: menu);
+        await tester.tap(find.byTooltip(close));
+        await tester.pumpAndSettle();
+      }
+      final more = tester.getRect(find.byKey(const Key('more-menu')));
+      if (side == 'ltr') {
+        expect(more.right, width - 8);
+      } else {
+        expect(more.left, 8);
+      }
+    });
+  }
+
   testWidgets('opening ⊕ starts no Engine view of its own', (tester) async {
     final h = await _pump(tester);
     await _open(tester, 'add-menu');
