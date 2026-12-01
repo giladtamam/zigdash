@@ -12,8 +12,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The name typed in Settings; empty or missing: the model.
 const gatePhoneNameKey = 'gate.phone.name';
 
-/// The phone's model, read once at app start ([rememberGatePhoneModel]),
-/// so a press reads it without waiting (the headless engine too).
+/// The phone's own name (Android's device name, "Galaxy S24 FE", else
+/// its model; an iPhone's model), read once at app start
+/// ([rememberGatePhoneModel]), so a press reads it without waiting (the
+/// headless engine too).
 const gatePhoneModelKey = 'gate.phone.model';
 
 /// The hub keeps at most this many characters of a name
@@ -71,7 +73,7 @@ final _controls = RegExp('[\u0000-\u001f\u007f-\u009f\u2028\u2029]');
 /// start). [read] stands in for the platform (tests).
 Future<void> rememberGatePhoneModel(
   SharedPreferences prefs, {
-  Future<String?> Function() read = phoneModel,
+  Future<String?> Function() read = phoneDefaultName,
 }) async {
   if ((prefs.getString(gatePhoneModelKey) ?? '').isNotEmpty) return;
   final model = (await read())?.trim();
@@ -79,14 +81,14 @@ Future<void> rememberGatePhoneModel(
   await prefs.setString(gatePhoneModelKey, gatePhoneNameClean(model));
 }
 
-/// "Pixel 8", "iPhone 15 Pro"; null when it can't be read.
-Future<String?> phoneModel() async {
+/// "Galaxy S24 FE", "iPhone 15 Pro"; null when it can't be read.
+Future<String?> phoneDefaultName() async {
   try {
     if (kIsWeb) return null;
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         final a = await DeviceInfoPlugin().androidInfo;
-        return a.model.isEmpty ? null : a.model;
+        return androidPhoneName(deviceName: a.name, model: a.model);
       case TargetPlatform.iOS:
         final i = await DeviceInfoPlugin().iosInfo;
         return i.modelName.isNotEmpty ? i.modelName : 'iPhone';
@@ -96,4 +98,14 @@ Future<String?> phoneModel() async {
   } catch (_) {
     return null;
   }
+}
+
+/// An Android phone's default name: its device name as Settings › About
+/// phone shows it (Settings.Global DEVICE_NAME, "Galaxy S24 FE" on a
+/// Samsung, where the model reads "SM-S721B"), else its model.
+String? androidPhoneName({required String deviceName, required String model}) {
+  final name = deviceName.trim();
+  if (name.isNotEmpty) return name;
+  final m = model.trim();
+  return m.isEmpty ? null : m;
 }

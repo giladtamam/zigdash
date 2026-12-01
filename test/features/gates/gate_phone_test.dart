@@ -61,4 +61,13 @@ void main() {
     expect(gatePhoneNameMax, limits['name']);
     expect(gateLeftOpenMinutes * 60000, limits['left_open_ms']);
   });
+
+  test("Android: the phone's device name, else its model", () {
+    expect(
+      androidPhoneName(deviceName: 'Galaxy S24 FE', model: 'SM-S721B'),
+      'Galaxy S24 FE',
+    );
+    expect(androidPhoneName(deviceName: ' ', model: 'Pixel 8'), 'Pixel 8');
+    expect(androidPhoneName(deviceName: '', model: ''), isNull);
+  });
 }
