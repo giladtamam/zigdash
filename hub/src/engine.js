@@ -391,7 +391,8 @@ class ZigDashEngine {
       remote: this.remote ? { connected: !!this.remote.connected, error: this.remote.error || undefined } : undefined,
       flows: Object.fromEntries(Object.entries(this.flowState).map(([n, f]) => [n, f.active ? 'active' : 'passive'])),
       // ZigGate (hub/src/gates.js): the gate format this Engine handles.
-      gates: 1,
+      // 2: gate history and notices (docs/design/ziggate-history.md).
+      gates: 2,
       gates_stopped: this.stoppedSelf,
       at: this.clock().toISOString(),
     }), true);

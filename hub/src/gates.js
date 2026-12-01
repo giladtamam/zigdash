@@ -16,6 +16,7 @@
 //   zigdash/gate/<ieee>/mark   {id, gate|removed, pin} -> zigdash/gate/<ieee>/result     at home only
 //   zigdash/gate/<ieee>/press  {id, at, expect, check?, from?} -> zigdash/gate/<ieee>/result
 //   zigdash/gate/ping          {id, from}             -> zigdash/gate/pong {id, hub}
+//   zigdash/gate/phones/set    {id, from, n?, alerts?, notify?} -> zigdash/gate/phones/result  at home only
 // Answers are {id, ok:true} or {id, why} (a press's with `hub`, the hub's
 // clock), never retained, never mirrored; a request that came sealed through
 // the relay is answered sealed (remoteSendLive), a /mark or /pin with not_home.
@@ -27,6 +28,13 @@
 // Every change is written to the file first and taken into memory only once
 // the write succeeded, so what is published is always what a restart loads.
 // Nothing here counts toward CRASH_LIMIT: a gate problem never stops the rules.
+//
+// History and notices (H1, docs/design/ziggate-history.md; the part below the
+// guards): the last 300 gate events in zigdash-gate-log.json, published
+// retained (and mirrored) as
+//   zigdash/gate/log      {v:1, at, e:[entry]}  oldest first, in the order written
+//   zigdash/gate/phones   {<phone id>: {n?, alerts?, notify, seen}}
+// and gate notices through the Alerts flow's push, one phone at a time.
 
 const GATES_FILE = 'zigdash-gates.json';
 const GATE_SETTLE_MS = 5000; // no file at start: wait for the retained copies
@@ -54,6 +62,19 @@ const GATE_SENSOR_MS = 3 * 3600000; // a sensor is fresh this long after the hub
 // Approved sensor models: Zigbee2MQTT model id -> fresh window in ms (2x the
 // check-in interval H0 measures for each). Empty until H0 has measured them.
 const GATE_SENSOR_WINDOWS = {};
+const GATE_LOG_FILE = 'zigdash-gate-log.json';
+const GATE_LOG_MAX = 300;
+const GATE_LOG_WRITE_MS = 60000; // the file at most once a minute (and on stop): SMHUB flash
+const GATE_LOG_PUBLISH_MS = 2000; // the retained log at most every 2 s
+const GATE_LOG_SEALED_MAX = 60 * 1024; // the retained log once sealed: under the relay's 64 KB
+const GATE_OPENED_BY_MS = 60000; // an opening this soon after a press is that press's
+const GATE_LEFT_OPEN_MS = 5 * 60000; // D3: fixed
+const GATE_OPENED_NOTICE_MS = 30000; // one gateOpened per gate (a photocell re-opens)
+const GATE_PHONES_MAX = 50;
+const GATE_NAME_MAX = 24;
+const GATE_PHONE_RE = /^[A-Za-z0-9_-]{1,64}$/; // a gate phone id, and a phone's id in the Alerts config
+const GATE_HOW_RE = /^[a-z_]{1,16}$/; // app, widget, qs, nfc, shortcut, controls, car (the app names them)
+const GATE_LOG_KINDS = new Set(['p', 'x', 'o', 'c', 'l']);
 
 const gateBase = {
   start: ZigDashEngine.prototype.start,
@@ -105,6 +126,25 @@ function gatesState(engine) {
       wrongPins: [],
       lockedUntil: 0,
       lastPress: new Map(), // ieee -> time of the last accepted press
+      // ieee -> the last press that sent an ON, {i, at, from, n, h, a, e, used}:
+      // ziggate-history.md's `lastPress` (the map above is the busy check's).
+      lastPressRec: new Map(),
+      hist: {
+        e: [], // the log, oldest first
+        i: 0, // the last press counter given out
+        phones: new Map(), // phone id -> {n?, alerts?, notify, seen}
+        at: 0, // hub ms of the log's last change
+        loaded: 0, // entries from the file (the retained copy's newer ones go after them)
+        fileLast: null, // the file's last entry (JSON), to find it in the retained copy
+        taken: { log: false, phones: false }, // the retained copies from before were taken back
+        dirty: false,
+        writeTimer: null,
+        pubTimer: null,
+        pubAt: 0,
+        leftOpen: new Map(), // ieee -> timer
+        openedAt: new Map(), // ieee -> time of its last gateOpened notice
+        foreign: false,
+      },
       lastOff: new Map(), // ieee -> time the hub last sent OFF
       checks: new Map(), // ieee -> times of ok check presses
       pending: new Map(), // ieee -> the press waiting for its report
@@ -125,6 +165,7 @@ function gatesState(engine) {
 ZigDashEngine.prototype.start = async function () {
   const g = gatesState(this);
   g.startedAt = Date.now();
+  try { this.gatesReadLog(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
   // The gates come from the file before anything is subscribed, so nothing
   // reaches a gate before the Engine knows it is one (gate-press.md §3.3).
   const loaded = this.gatesReadFile();
@@ -148,6 +189,9 @@ ZigDashEngine.prototype.start = async function () {
     const sub = this.mqtt.subscribe(filter);
     if (sub && typeof sub.catch === 'function') sub.catch((e) => this.log('warning', `gates: subscribe: ${e && e.message}`));
   }
+  // The broker hands the retained log and phones over with the subscribe;
+  // ours go out once those were taken back, or after the same 2 s.
+  g.timers.push(this.gatesTimeout(() => this.gatesHistoryTake(), GATE_REQUEST_QUIET_MS));
   if (g.ready) this.gatesSeedWatch();
 };
 
@@ -164,6 +208,7 @@ ZigDashEngine.prototype.stop = async function () {
       if (w.on && !(off && off.key === key)) this.gatesSend(ieee, key, 'OFF');
     }
   } catch (e) { this.log('warning', `gates: ${e && e.message}`); }
+  try { this.gatesStopHistory(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
   g.offTimers.clear();
   g.watch.clear();
   g.timers.forEach((t) => clearTimeout(t));
@@ -487,6 +532,7 @@ Object.assign(ZigDashEngine.prototype, {
       const payload = this.gatePinCopy();
       if (full || g.current.get(topic) !== payload) this.gatesPut(topic, payload);
     } catch (e) { this.log('warning', `gates: pinhash: ${e && e.message}`); }
+    this.gatesPublishHistory(full);
   },
 
   /** Each broker (re)connect: retained requests come again (not taps), and the copies go out before the state. */
@@ -591,15 +637,19 @@ Object.assign(ZigDashEngine.prototype, {
   /** A request from a phone at home (or one of our own answers and copies, heard back). */
   gatesOnMqtt(topic, message) {
     if (topic.startsWith(`${ROOT}/gates/`) || topic === `${ROOT}/gate/pinhash`) return this.gatesOnCopy(topic, message);
+    if (topic === `${ROOT}/gate/log` || topic === `${ROOT}/gate/phones`) return this.gatesOnHistoryCopy(topic, message);
     if (topic === `${ROOT}/gate/ping`) return this.gatesPing(message, false);
     return this.gatesAsk(topic, message, false);
   },
 
-  /** /pin, /mark and /press, at home or [sealed] through the relay (where /pin and /mark answer not_home). */
+  /** /pin, /mark, /press and phones/set, at home or [sealed] through the relay (where all but /press answer not_home). */
   gatesAsk(topic, message, sealed) {
     const opts = { sealed };
     if (topic === `${ROOT}/gate/pin`) {
       return this.gatesRequest(topic, `${ROOT}/gate/pin/result`, message, (r) => (sealed ? 'not_home' : this.gatesPin(r)), opts);
+    }
+    if (topic === `${ROOT}/gate/phones/set`) {
+      return this.gatesRequest(topic, `${ROOT}/gate/phones/result`, message, (r) => (sealed ? 'not_home' : this.gatesPhonesSet(r)), opts);
     }
     const m = /^zigdash\/gate\/([^/]+)\/(mark|press)$/.exec(topic);
     if (!m) return undefined; // results and pongs (ours) and anything else
@@ -730,6 +780,7 @@ Object.assign(ZigDashEngine.prototype, {
         const p = g.pending.get(ieee);
         if (p) p.answer('not_pressed');
         this.gatesStopWatch(ieee);
+        try { this.gatesForgetHistory(ieee); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
         this.log('info', `gates: ${existing.name || ieee} is no longer a gate`);
       }
       return null;
@@ -824,6 +875,18 @@ Object.assign(ZigDashEngine.prototype, {
    */
   gatesPress(ieee, r, answer, sealed) {
     const g = gatesState(this);
+    // History (ziggate-history.md §2.1): the answer is wrapped once, here. The
+    // reply goes out first; the row is written after it, once, in its own
+    // try, so the log never delays or changes a reply.
+    const reply = answer;
+    let rec = null;
+    let logged = false;
+    answer = (why) => {
+      reply(why);
+      if (logged) return;
+      logged = true;
+      try { this.gatesLogPress(ieee, r, why, rec, sealed); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
+    };
     const check = r.check === true;
     if (check && sealed) return answer('not_home');
     if (!g.ready) return answer('not_ready');
@@ -877,6 +940,9 @@ Object.assign(ZigDashEngine.prototype, {
         this.gatesSend(ieee, key, 'OFF');
       }, (gate.pressSeconds + 1) * 1000),
     });
+    // History's record of the press, just before the ON: a sensor may
+    // report the opening before the relay's report answers.
+    try { rec = this.gatesPressRecord(ieee, r, sealed, now); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
     // Its own path, not send(): the rule guards (C6b) never block a press.
     // Plain ON: on_time waits for the bench (layers 1 and 3 end the press).
     this.mqtt.onMessage(`${this.base()}/${entity.name}/set`, Buffer.from(JSON.stringify({ [key]: 'ON' })));
@@ -951,6 +1017,8 @@ Object.assign(ZigDashEngine.prototype, {
     const body = typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload ?? '');
     if (topic === `${ROOT}/gate/ping`) { this.gatesPing(body, true); return false; }
     if (typeof msg.at !== 'number' || Math.abs(now - msg.at) > REMOTE_MAX_AGE_MS) return false;
+    // A phone's notices are set at home only: answered not_home (gatesAsk).
+    if (topic === `${ROOT}/gate/phones/set`) { this.gatesAsk(topic, body, true); return false; }
     if (topic.startsWith(`${ROOT}/gate/`) || topic.startsWith(`${ROOT}/gates/`)) {
       // Decided here, never republished on the home broker. A press needs a phone's seal.
       if (/^zigdash\/gate\/[^/]+\/press$/.test(topic) && msg.dir !== 'c') {
@@ -1150,7 +1218,12 @@ Object.assign(ZigDashEngine.prototype, {
     if (!entity || typeof entity.isDevice !== 'function' || !entity.isDevice()) return;
     const payload = data.payload;
     if (!payload || typeof payload !== 'object') return;
-    this.gatesNoteSensor(entity.ieeeAddr, payload);
+    const moved = this.gatesNoteSensor(entity.ieeeAddr, payload);
+    // History's rows and timers, in their own try: a throw there never skips
+    // a press's answer or the watchdog below.
+    if (moved.length) {
+      try { this.gatesSensorHistory(moved); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
+    }
     const gate = g.gates.get(entity.ieeeAddr);
     if (!gate) return;
     const keys = this.gateKeys(gate, payload).filter((k) => k in payload);
@@ -1210,13 +1283,20 @@ Object.assign(ZigDashEngine.prototype, {
     }
   },
 
-  /** A gate sensor's report: its value is kept (from the event payload, what this report says). */
+  /**
+   * A gate sensor's report: its value is kept (from the event payload, what
+   * this report says). Returns [{gate, before, after}] for history, `before`
+   * read before any gate's value is set (two gates may share a sensor).
+   */
   gatesNoteSensor(ieee, values) {
     const g = gatesState(this);
-    for (const gate of g.gates.values()) {
-      const s = gate.sensor;
-      if (s && s.ieee === ieee && s.property in values) g.sensors.set(`${s.ieee}|${s.property}`, values[s.property]);
-    }
+    const hits = [...g.gates.values()].filter((gate) => gate.sensor && gate.sensor.ieee === ieee && gate.sensor.property in values);
+    const moved = hits.map((gate) => {
+      const key = `${gate.sensor.ieee}|${gate.sensor.property}`;
+      return { gate, before: g.sensors.get(key), after: values[gate.sensor.property] };
+    });
+    for (const gate of hits) g.sensors.set(`${gate.sensor.ieee}|${gate.sensor.property}`, values[gate.sensor.property]);
+    return moved;
   },
 
   /**
@@ -1236,7 +1316,13 @@ Object.assign(ZigDashEngine.prototype, {
           const sensor = this.zigbee.resolveEntity(s.ieee);
           if (sensor && this.stateCache && typeof this.stateCache.get === 'function') seen = this.stateCache.get(sensor);
         } catch (_) { seen = undefined; }
-        if (seen && typeof seen === 'object' && s.property in seen) g.sensors.set(`${s.ieee}|${s.property}`, seen[s.property]);
+        if (seen && typeof seen === 'object' && s.property in seen) {
+          g.sensors.set(`${s.ieee}|${s.property}`, seen[s.property]);
+          // Not a report, so no row; a gate found open still gets its left open.
+          try {
+            if (gateHasSensor(gate) && seen[s.property] != null && seen[s.property] !== s.closedValue) this.gatesArmLeftOpen(ieee);
+          } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
+        }
       }
       let cached;
       try {
@@ -1250,6 +1336,484 @@ Object.assign(ZigDashEngine.prototype, {
     }
   },
 });
+
+// ---------- history and notices (H1, docs/design/ziggate-history.md) ----------
+//
+// Entries, in the order they were written (never sorted by `t`: an SMHUB
+// without a clock has a wrong `t` until NTP sets it). `t` is hub ms, `g` the
+// gate's ieee, `f` the phone id, `n` the name the phone sent, `h` how it
+// pressed, `a: 1` from away:
+//   {t, g, k:'p', i, f?, n?, h?, a?, w?}  a press that sent an ON; w 'no_answer': the relay never confirmed
+//   {t, g, k:'x', w:'may_be_open', f?, n?, h?, a?}  refused, the gate may be open (no other refusal is logged)
+//   {t, g, k:'o', r | z:1}  the sensor saw it open; r: the `i` of the press in the 60 s before
+//   {t, g, k:'c'}  closed
+//   {t, g, k:'l'}  open for 5 minutes
+// Nothing here may delay, block or change a press: every hook runs after the
+// press's own work (or in its own try before it), and the file, the retained
+// copies and the notices all go out from timers.
+
+Object.assign(ZigDashEngine.prototype, {
+  gatesLogPath() {
+    const path = require('path');
+    return path.join(process.env.ZIGBEE2MQTT_DATA || path.join(__dirname, '..'), GATE_LOG_FILE);
+  },
+
+  /** The file into memory, at start. An unreadable one starts empty, with one log line (the next write replaces it). */
+  gatesReadLog() {
+    const fs = require('fs');
+    const h = gatesState(this).hist;
+    const file = this.gatesLogPath();
+    let j = null;
+    let found = false;
+    try {
+      if (fs.existsSync(file)) {
+        found = true;
+        j = gateParse(fs.readFileSync(file, 'utf8'));
+      }
+    } catch (_) { j = null; }
+    h.e = [];
+    h.i = 0;
+    h.phones = new Map();
+    if (found && !(j && j.v === 1 && Array.isArray(j.e))) {
+      this.log('warning', `gates: ${GATE_LOG_FILE} unreadable, the gate history starts empty`);
+    } else if (j) {
+      h.e = j.e.map(gateEntry).filter(Boolean).slice(-GATE_LOG_MAX);
+      h.i = Number.isSafeInteger(j.i) && j.i > 0 ? j.i : 0;
+      gatePhonesMerge(h.phones, j.phones);
+    }
+    h.i = gateLastI(h.e, h.i);
+    h.at = Date.now();
+    h.loaded = h.e.length;
+    h.fileLast = h.e.length ? JSON.stringify(h.e[h.e.length - 1]) : null;
+    h.taken = { log: false, phones: false };
+    h.dirty = false;
+    h.foreign = false;
+  },
+
+  /** Temp file, fsync, rename, as the gates file. Never throws: a failed write is logged and tried at the next change. */
+  gatesWriteLog() {
+    const h = gatesState(this).hist;
+    if (!h.dirty) return;
+    const fs = require('fs');
+    const file = this.gatesLogPath();
+    const tmp = `${file}.tmp`;
+    try {
+      const body = JSON.stringify({ v: 1, i: h.i, e: h.e, phones: Object.fromEntries(h.phones) });
+      const fd = fs.openSync(tmp, 'w', 0o600);
+      try {
+        fs.writeSync(fd, body);
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      fs.renameSync(tmp, file);
+      h.dirty = false;
+    } catch (e) { this.log('warning', `gates: ${GATE_LOG_FILE} not written: ${e && e.message}`); }
+  },
+
+  /** The log or phones changed: the retained copies within 2 s, the file within a minute ([write]), both from timers. */
+  gatesHistoryChanged(write = true) {
+    const h = gatesState(this).hist;
+    if (write) {
+      h.dirty = true;
+      if (!h.writeTimer) h.writeTimer = this.gatesTimeout(() => { h.writeTimer = null; this.gatesWriteLog(); }, GATE_LOG_WRITE_MS);
+    }
+    if (!h.pubTimer) {
+      // A clock set back leaves pubAt ahead: never longer than the 2 s.
+      const wait = Math.min(GATE_LOG_PUBLISH_MS, Math.max(0, h.pubAt + GATE_LOG_PUBLISH_MS - Date.now()));
+      h.pubTimer = this.gatesTimeout(() => { h.pubTimer = null; this.gatesPublishHistory(false); }, wait);
+    }
+  },
+
+  /** One entry (made by gateEntry), the oldest out past 300. */
+  gatesLogAdd(entry) {
+    const h = gatesState(this).hist;
+    if (!entry) return;
+    h.e.push(entry);
+    const over = h.e.length - GATE_LOG_MAX;
+    if (over > 0) {
+      h.e.splice(0, over);
+      h.loaded = Math.max(0, h.loaded - over);
+    }
+    h.at = Date.now();
+    this.gatesHistoryChanged();
+  },
+
+  /** The retained log: the newest entries that fit the relay once sealed (all 300 at household names and ids). */
+  gateLogCopy() {
+    const h = gatesState(this).hist;
+    let e = h.e;
+    let body = JSON.stringify({ v: 1, at: h.at, e });
+    while (e.length && gateSealedSize(`${ROOT}/gate/log`, body) > GATE_LOG_SEALED_MAX) {
+      e = e.slice(Math.max(1, Math.ceil(e.length / 20)));
+      body = JSON.stringify({ v: 1, at: h.at, e });
+    }
+    return body;
+  },
+
+  gatePhonesCopy() {
+    return JSON.stringify(Object.fromEntries(gatesState(this).hist.phones));
+  },
+
+  /**
+   * The log and the phones map through gatesPut (mirrored to away phones
+   * only when changed); [full] republishes them unchanged too (the 30 s
+   * pass, each broker connect). Not before the copies from before were
+   * taken back: ours would replace them on the broker unread.
+   */
+  gatesPublishHistory(full) {
+    const g = gatesState(this);
+    const h = g.hist;
+    h.pubAt = Date.now();
+    const copies = [['log', `${ROOT}/gate/log`, () => this.gateLogCopy()], ['phones', `${ROOT}/gate/phones`, () => this.gatePhonesCopy()]];
+    for (const [what, topic, copy] of copies) {
+      if (!h.taken[what]) continue;
+      try {
+        const payload = copy();
+        if (full || g.current.get(topic) !== payload) this.gatesPut(topic, payload);
+      } catch (e) { this.log('warning', `gates: ${topic}: ${e && e.message}`); }
+    }
+  },
+
+  /** 2 s after the subscribe: whatever the broker didn't hand over, there was none of. Ours go out. */
+  gatesHistoryTake() {
+    const h = gatesState(this).hist;
+    if (h.taken.log && h.taken.phones) return;
+    h.taken.log = true;
+    h.taken.phones = true;
+    this.gatesHistoryChanged(false);
+  },
+
+  /**
+   * A retained log or phones copy on the broker. The first one after start
+   * is the copy from before: after a power cut the file can be up to a
+   * minute behind it, so the entries after the file's last one are taken
+   * back (all of them when the file had none; none when the file's last
+   * isn't in it, an older copy), and each phone newer than the file's. After
+   * that it is our echo, or someone else's write, left alone: ours goes out
+   * again with the next change or pass.
+   */
+  gatesOnHistoryCopy(topic, message) {
+    const g = gatesState(this);
+    const h = g.hist;
+    const what = topic === `${ROOT}/gate/log` ? 'log' : 'phones';
+    if (h.taken[what]) {
+      const now = Date.now();
+      const ours = (g.recent.get(topic) || []).some((r) => now - r.at < GATE_ECHO_MS && r.s === String(message || ''));
+      if (!ours && message && String(message).length && !h.foreign) {
+        h.foreign = true;
+        this.log('warning', `gates: ${topic} was written by another client; ours goes out again with the next change`);
+      }
+      return;
+    }
+    h.taken[what] = true;
+    const j = gateParse(message);
+    let changed = false;
+    if (what === 'log') {
+      const theirs = j && j.v === 1 && Array.isArray(j.e) ? j.e.map(gateEntry).filter(Boolean) : [];
+      let from = h.fileLast === null ? 0 : -1;
+      for (let k = theirs.length - 1; from < 0 && k >= 0; k--) if (JSON.stringify(theirs[k]) === h.fileLast) from = k + 1;
+      const back = from < 0 ? [] : theirs.slice(from);
+      if (back.length) {
+        h.e.splice(h.loaded, 0, ...back);
+        h.loaded += back.length;
+        if (h.e.length > GATE_LOG_MAX) h.e.splice(0, h.e.length - GATE_LOG_MAX);
+        h.i = gateLastI(back, h.i);
+        h.at = Date.now();
+        changed = true;
+        this.log('info', `gates: ${back.length} gate history entries taken back from the broker`);
+      }
+    } else {
+      const before = this.gatePhonesCopy();
+      gatePhonesMerge(h.phones, j);
+      changed = this.gatePhonesCopy() !== before;
+    }
+    this.gatesHistoryChanged(changed);
+  },
+
+  /** A press about to send its ON: ziggate-history.md's `lastPress` {i, at, from, n, h, a, e}. */
+  gatesPressRecord(ieee, r, sealed, at) {
+    const g = gatesState(this);
+    g.hist.i += 1;
+    const rec = { i: g.hist.i, at, from: gatePhoneId(r.from), n: gateName(r.n), h: gateHow(r.h), a: !!sealed, e: r.expect === 'any' ? 'any' : 'closed', used: false };
+    g.lastPressRec.set(ieee, rec);
+    return rec;
+  },
+
+  /**
+   * After a press's answer (never before it, never changing it): a press that
+   * sent an ON gets its `p` row (`no_answer` unless the relay confirmed), a
+   * may_be_open refusal its `x` row; nothing else is logged. The phone's
+   * `seen` moves on, and a sensorless gate's confirmed press is noticed.
+   */
+  gatesLogPress(ieee, r, why, rec, sealed) {
+    const g = gatesState(this);
+    if (rec) {
+      this.gatesLogAdd(gateEntry({ t: rec.at, g: ieee, k: 'p', i: rec.i, f: rec.from, n: rec.n, h: rec.h, a: rec.a ? 1 : undefined, w: why ? 'no_answer' : undefined }));
+      this.gatesPhoneSeen(rec.from);
+      const gate = g.gates.get(ieee);
+      if (!why && gate && !gateHasSensor(gate)) this.gatesNotice('gatePressed', gate, rec);
+    } else if (why === 'may_be_open') {
+      const from = gatePhoneId(r.from);
+      this.gatesLogAdd(gateEntry({ t: Date.now(), g: ieee, k: 'x', w: why, f: from, n: gateName(r.n), h: gateHow(r.h), a: sealed ? 1 : undefined }));
+      this.gatesPhoneSeen(from);
+    }
+  },
+
+  gatesPhoneSeen(id) {
+    const p = id ? gatesState(this).hist.phones.get(id) : null;
+    if (!p) return;
+    p.seen = Date.now();
+    this.gatesHistoryChanged();
+  },
+
+  /**
+   * Sensor changes from a report (gatesNoteSensor): `o` and `c` only on a
+   * change to or from the learnt closedValue. The first value since start
+   * (none in the state cache) makes no row, but an open gate still gets its
+   * left open. A sensor whose closedValue isn't learnt makes none.
+   */
+  gatesSensorHistory(moved) {
+    for (const { gate, before, after } of moved) {
+      if (!gateHasSensor(gate) || after === undefined || after === null) continue;
+      const closed = gate.sensor.closedValue;
+      const open = after !== closed;
+      if (before === undefined || before === null) {
+        if (open) this.gatesArmLeftOpen(gate.ieee);
+        else this.gatesClearLeftOpen(gate.ieee);
+        continue;
+      }
+      if ((before !== closed) === open) continue;
+      if (open) {
+        this.gatesOpened(gate);
+      } else {
+        this.gatesClearLeftOpen(gate.ieee);
+        this.gatesLogAdd(gateEntry({ t: Date.now(), g: gate.ieee, k: 'c' }));
+      }
+    }
+  },
+
+  /**
+   * An opening: the press in the 60 s before explains it (`r`; one opening
+   * per press), else it was the gate's own remote or button (`z`, D4: no
+   * notice). Left open is armed again for this opening.
+   */
+  gatesOpened(gate) {
+    const g = gatesState(this);
+    const now = Date.now();
+    const rec = g.lastPressRec.get(gate.ieee);
+    const by = rec && !rec.used && now - rec.at >= 0 && now - rec.at <= GATE_OPENED_BY_MS ? rec : null;
+    if (by) by.used = true;
+    this.gatesLogAdd(gateEntry({ t: now, g: gate.ieee, k: 'o', r: by ? by.i : undefined, z: by ? undefined : 1 }));
+    this.gatesArmLeftOpen(gate.ieee, true);
+    if (!by) return;
+    const last = g.hist.openedAt.get(gate.ieee);
+    if (last !== undefined && now - last >= 0 && now - last < GATE_OPENED_NOTICE_MS) return;
+    g.hist.openedAt.set(gate.ieee, now);
+    this.gatesNotice('gateOpened', gate, by);
+  },
+
+  /** Left open: one timer per gate, armed on an opening ([again]: a new opening re-arms it), cleared on closed. */
+  gatesArmLeftOpen(ieee, again = false) {
+    const h = gatesState(this).hist;
+    if (h.leftOpen.has(ieee)) {
+      if (!again) return;
+      clearTimeout(h.leftOpen.get(ieee));
+    }
+    h.leftOpen.set(ieee, this.gatesTimeout(() => {
+      h.leftOpen.delete(ieee);
+      const g = gatesState(this);
+      const gate = g.gates.get(ieee);
+      if (!gate || !gateHasSensor(gate)) return;
+      const v = g.sensors.get(`${gate.sensor.ieee}|${gate.sensor.property}`);
+      if (v === undefined || v === null || v === gate.sensor.closedValue) return;
+      this.gatesLogAdd(gateEntry({ t: Date.now(), g: ieee, k: 'l' }));
+      this.gatesNotice('gateLeftOpen', gate, null);
+    }, GATE_LEFT_OPEN_MS));
+  },
+
+  gatesClearLeftOpen(ieee) {
+    const h = gatesState(this).hist;
+    if (!h.leftOpen.has(ieee)) return;
+    clearTimeout(h.leftOpen.get(ieee));
+    h.leftOpen.delete(ieee);
+  },
+
+  /** An unmarked gate: its timers and its last press go; its rows stay. */
+  gatesForgetHistory(ieee) {
+    const g = gatesState(this);
+    this.gatesClearLeftOpen(ieee);
+    g.lastPressRec.delete(ieee);
+    g.hist.openedAt.delete(ieee);
+  },
+
+  /**
+   * A gate notice (§2.2) to every phone that turned them on, as an alerts
+   * event the phone reads, through the Alerts flow's push for one phone at
+   * a time (onlyPhone keeps ntfy and Pushover out). Never to the presser's
+   * own phone; left open has no presser and goes to every phone. `by` is the
+   * phones map's name, then the press's, else null (the phone says "a
+   * phone" in its language). Sent from a timer; with the alerts flow
+   * passive (a Node-RED copy runs, or its first 40 s) or no Alerts config
+   * on the hub, skipped with a log line.
+   */
+  gatesNotice(kind, gate, rec) {
+    const h = gatesState(this).hist;
+    const presser = rec && rec.from ? h.phones.get(rec.from) : null;
+    const skip = new Set(presser && presser.alerts ? [presser.alerts] : []);
+    const to = [];
+    for (const [id, p] of h.phones) {
+      if (!p.notify || !p.alerts || (rec && id === rec.from) || skip.has(p.alerts)) continue;
+      skip.add(p.alerts);
+      to.push(p.alerts);
+    }
+    if (!to.length) return;
+    const by = rec ? (presser && presser.n) || rec.n || null : null;
+    const device = gate.ieee;
+    const name = gate.name;
+    this.gatesTimeout(() => {
+      const f = this.flowState && this.flowState.alerts;
+      if (!f || !f.active) {
+        this.log('info', `gates: ${kind} for ${name || device} not sent: the alerts flow is passive (a Node-RED copy runs, or it just started)`);
+        return;
+      }
+      const cfg = f.store.cfg;
+      if (!cfg) {
+        this.log('info', `gates: ${kind} for ${name || device} not sent: Alerts are not set up on this hub`);
+        return;
+      }
+      const payload = {
+        v: 1, kind, connection: cfg.connection || null, home: cfg.home, device, name,
+        cleared: false, value: null, at: this.clock().toISOString(), by,
+      };
+      for (const onlyPhone of to) {
+        try { this.deliver('alerts', 'push', { onlyPhone, payload }); } catch (e) { this.log('warning', `gates: ${kind}: ${e && e.message}`); }
+      }
+    }, 0);
+  },
+
+  /**
+   * zigdash/gate/phones/set {id, from, n?, alerts?, notify?}: the sender's
+   * own entry (`from`), at home only. `alerts` is this phone's id in the
+   * Home's Alerts config (null clears it); notify needs one. A new phone in
+   * a full map makes room by the oldest `seen`.
+   */
+  gatesPhonesSet(r) {
+    const h = gatesState(this).hist;
+    const from = gatePhoneId(r.from);
+    if (!from) return 'blocked';
+    if (r.n !== undefined && typeof r.n !== 'string') return 'blocked';
+    if (r.alerts !== undefined && r.alerts !== null && !gatePhoneId(r.alerts)) return 'blocked';
+    if (r.notify !== undefined && typeof r.notify !== 'boolean') return 'blocked';
+    const old = h.phones.get(from) || { notify: false };
+    const n = r.n === undefined ? old.n : gateName(r.n);
+    const alerts = r.alerts === undefined ? old.alerts : r.alerts || undefined;
+    const notify = r.notify === undefined ? old.notify : r.notify;
+    if (notify && !alerts) return 'blocked';
+    h.phones.set(from, { ...(n ? { n } : {}), ...(alerts ? { alerts } : {}), notify, seen: Date.now() });
+    gatePhonesBound(h.phones, from);
+    this.gatesHistoryChanged();
+    return null;
+  },
+
+  /** Stop: the timers end, and the file is written if anything changed since the last write. */
+  gatesStopHistory() {
+    const h = gatesState(this).hist;
+    clearTimeout(h.pubTimer);
+    clearTimeout(h.writeTimer);
+    h.pubTimer = null;
+    h.writeTimer = null;
+    h.leftOpen.forEach((t) => clearTimeout(t));
+    h.leftOpen.clear();
+    this.gatesWriteLog();
+  },
+});
+
+/** A gate with a sensor whose closed value was learnt: the only kind with Opened, Closed and Left open. */
+function gateHasSensor(gate) {
+  return !!(gate && gate.sensor && gate.sensor.closedValue !== null && gate.sensor.closedValue !== undefined);
+}
+
+/** A phone id (gate or Alerts) as the app makes them, or undefined. */
+function gatePhoneId(s) {
+  return typeof s === 'string' && GATE_PHONE_RE.test(s) ? s : undefined;
+}
+
+/** A phone's name: no control characters, at most 24 UTF-16 units (a pair is never split), or undefined. */
+function gateName(s) {
+  if (typeof s !== 'string') return undefined;
+  let n = s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').trim();
+  if (n.length > GATE_NAME_MAX) {
+    n = n.slice(0, GATE_NAME_MAX);
+    if (/[\ud800-\udbff]$/.test(n)) n = n.slice(0, -1);
+    n = n.trim();
+  }
+  return n || undefined;
+}
+
+function gateHow(s) {
+  return typeof s === 'string' && GATE_HOW_RE.test(s) ? s : undefined;
+}
+
+/** A log entry with only its known keys, in one order (so two copies compare as JSON), or null. */
+function gateEntry(e) {
+  if (!e || typeof e !== 'object' || typeof e.t !== 'number' || !Number.isFinite(e.t)) return null;
+  if (typeof e.g !== 'string' || !e.g || e.g.length > 64 || !GATE_LOG_KINDS.has(e.k)) return null;
+  const out = { t: e.t, g: e.g, k: e.k };
+  if (Number.isSafeInteger(e.i) && e.i > 0) out.i = e.i;
+  if (gatePhoneId(e.f)) out.f = e.f;
+  const n = gateName(e.n);
+  if (n) out.n = n;
+  if (gateHow(e.h)) out.h = e.h;
+  if (e.a === 1) out.a = 1;
+  if (typeof e.w === 'string' && GATE_HOW_RE.test(e.w)) out.w = e.w;
+  if (Number.isSafeInteger(e.r) && e.r > 0) out.r = e.r;
+  if (e.z === 1) out.z = 1;
+  return out;
+}
+
+/** The highest press counter in [entries] (`i`, or an opening's `r`) and [i]. */
+function gateLastI(entries, i) {
+  let max = i;
+  for (const e of entries) max = Math.max(max, e.i || 0, e.r || 0);
+  return max;
+}
+
+/** A phones map entry, cleaned, or null. */
+function gatePhone(e) {
+  if (!e || typeof e !== 'object') return null;
+  const n = gateName(e.n);
+  const alerts = gatePhoneId(e.alerts);
+  const seen = typeof e.seen === 'number' && Number.isFinite(e.seen) ? e.seen : 0;
+  return { ...(n ? { n } : {}), ...(alerts ? { alerts } : {}), notify: e.notify === true && !!alerts, seen };
+}
+
+/** [raw] ({id: entry}) into [map]: each phone the newer of the two by `seen`, then bounded. */
+function gatePhonesMerge(map, raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+  for (const [id, e] of Object.entries(raw)) {
+    const p = gatePhoneId(id) ? gatePhone(e) : null;
+    if (!p) continue;
+    const mine = map.get(id);
+    if (!mine || p.seen > mine.seen) map.set(id, p);
+  }
+  gatePhonesBound(map);
+}
+
+/** At most 50 phones: the oldest `seen` makes room (never [keep], the one just set). */
+function gatePhonesBound(map, keep) {
+  while (map.size > GATE_PHONES_MAX) {
+    let oldest = null;
+    for (const [id, p] of map) if (id !== keep && (oldest === null || p.seen < map.get(oldest).seen)) oldest = id;
+    if (oldest === null) return;
+    map.delete(oldest);
+  }
+}
+
+/** The bytes [payload] on [topic] takes on the relay once sealed (remoteSend: iv, JSON, tag). */
+function gateSealedSize(topic, payload) {
+  return 12 + Buffer.byteLength(JSON.stringify({ topic, payload, at: Date.now(), dir: 's' })) + 16;
+}
 
 /** What gatesResolve returns when resolveEntity threw (a hit: fails closed). */
 const gateResolveFailed = Symbol('resolve failed');
@@ -1301,4 +1865,4 @@ function gatePbkdf2(pin, salt, iter) {
   });
 }
 
-ZigDashEngine.gates = { GATES_FILE, GATE_SENSOR_WINDOWS, gateCanonical, gateOnline, gatePbkdf2, gateTopic };
+ZigDashEngine.gates = { GATES_FILE, GATE_LOG_FILE, GATE_SENSOR_WINDOWS, gateCanonical, gateEntry, gateName, gateOnline, gatePbkdf2, gateSealedSize, gateTopic };
