@@ -1037,6 +1037,29 @@ void main() {
       });
     }
 
+    for (final listed in [
+      <GateSensorChoice>[],
+      [(ieee: '0xs', name: 'Gate contact', property: 'contact')],
+    ]) {
+      testWidgets('its sensor no longer listed (${listed.length} others): '
+          'nothing chosen, no Done until a pick', (tester) async {
+        final p = port()..sensorList = listed;
+        final results = await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.sensor,
+        );
+        expect(find.text('Door sensor'), findsOneWidget);
+        expect(find.text('Done'), findsNothing);
+        expect(find.text("It's fully closed"), findsNothing);
+        await _tap(tester, 'No sensor');
+        await _tap(tester, 'Done');
+        expect(p.marks.single['sensor'], isNull);
+        expect(results, [GateSetupResult.leftAsGate]);
+      });
+    }
+
     testWidgets('OPEN expired at the sensor save: press twice again', (
       tester,
     ) async {

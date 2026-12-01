@@ -1264,19 +1264,23 @@ class _SensorStep extends StatefulWidget {
 }
 
 class _SensorStepState extends State<_SensorStep> {
-  // The chosen sensor's ieee; null: no sensor.
+  // The chosen sensor's ieee; null: no sensor; [_unchosen]: nothing yet.
   late String? _choice = _first();
+
+  /// A gate's sensor the Home no longer lists: nothing is chosen (and
+  /// there's no Done) until the user picks, so one tap can't remove it.
+  static const _unchosen = '';
 
   String? _first() {
     final sensors = widget.port.sensors;
-    if (sensors.isEmpty) return null;
     final kept = widget.kept;
     if (kept != null) {
       for (final s in sensors) {
         if (normalizeIeee(s.ieee) == normalizeIeee(kept)) return s.ieee;
       }
+      return _unchosen;
     }
-    return sensors.first.ieee;
+    return sensors.isEmpty ? null : sensors.first.ieee;
   }
 
   var _learner = const GateSensorLearner.start();
@@ -1401,8 +1405,10 @@ class _SensorStepState extends State<_SensorStep> {
         ),
       ),
     );
-    final Widget action;
-    if (noSensor || learnt) {
+    final Widget? action;
+    if (_choice == _unchosen) {
+      action = null;
+    } else if (noSensor || learnt) {
       action = _MainButton(
         label: l10n.gateSetupDone,
         onPressed: _saving ? null : _save,
