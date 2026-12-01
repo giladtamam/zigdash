@@ -7,7 +7,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/theme/signal_colors.dart';
@@ -15,6 +14,14 @@ import 'gate_history.dart';
 import 'gate_page_rows.dart';
 import 'gate_phones.dart';
 import 'gates_providers.dart';
+
+/// A row's time as the app writes times (as the Alerts screen does): the
+/// phone's 12 or 24 hour setting.
+String gateTimeText(BuildContext context, DateTime t) =>
+    MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(t),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
 
 /// What the screen shows of gate [ieee]'s history.
 enum GateHistoryView { loading, atHomeOnly, updateEngine, empty, rows }
@@ -287,7 +294,7 @@ class GateHistoryRowTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  DateFormat.Hm(l10n.localeName).format(row.at),
+                  gateTimeText(context, row.at),
                   style: theme.textTheme.bodySmall?.copyWith(color: muted),
                 ),
               ],

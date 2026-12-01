@@ -780,7 +780,8 @@ void main() {
       );
       await settle(tester);
       expect(find.text('History'), findsOneWidget);
-      expect(find.text('Closed · 18:21'), findsOneWidget);
+      // The phone's 12 h clock (the test's default).
+      expect(find.text('Closed · 6:21 PM'), findsOneWidget);
       await _done(tester);
     });
   });
@@ -857,7 +858,8 @@ void main() {
         ],
       );
       expect(find.text('History'), findsOneWidget);
-      expect(find.text('Closed · 18:21'), findsOneWidget);
+      // The phone's 12 h clock (the test's default).
+      expect(find.text('Closed · 6:21 PM'), findsOneWidget);
       await _done(tester);
     });
 
@@ -898,7 +900,9 @@ void main() {
         final [set] = phoneSets();
         expect(set['from'], gatePhoneId(prefs));
         expect(
-          {for (final k in ['n', 'alerts', 'notify']) k: set[k]},
+          {
+            for (final k in ['n', 'alerts', 'notify']) k: set[k],
+          },
           {'n': 'Dana', 'alerts': 'p1', 'notify': true},
         );
         await later(tester, const Duration(seconds: 6));

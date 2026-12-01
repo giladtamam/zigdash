@@ -20,6 +20,7 @@ import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import 'gate.dart';
 import 'gate_controls.dart';
 import 'gate_history.dart' show gateRowPreview;
+import 'gate_history_screen.dart' show gateTimeText;
 import 'gate_page_rows.dart';
 import 'gate_phones.dart';
 import 'gate_setup_entry.dart';
@@ -473,7 +474,14 @@ class _HistoryCard extends StatelessWidget {
           ),
           subtitle: update || row.newest == null
               ? null
-              : Text(gateRowPreview(row.newest!, l10n, now)),
+              : Text(
+                  gateRowPreview(
+                    row.newest!,
+                    l10n,
+                    now,
+                    time: (t) => gateTimeText(context, t),
+                  ),
+                ),
           trailing: Icon(Icons.chevron_right, color: muted),
           onTap: update ? onUpdateEngine : onOpen,
         ),

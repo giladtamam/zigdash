@@ -123,15 +123,25 @@ void main() {
     );
     final newest = rows.first;
     expect(
-      gateRowPreview(newest, l10n, newest.at),
+      gateRowPreview(newest, l10n, newest.at, time: _hm),
       'Closed · ${_hm(newest.at)}',
     );
     expect(
-      gateRowPreview(newest, l10n, newest.at.add(const Duration(days: 2))),
+      gateRowPreview(
+        newest,
+        l10n,
+        newest.at.add(const Duration(days: 2)),
+        time: _hm,
+      ),
       startsWith('Closed · '),
     );
     expect(
-      gateRowPreview(newest, l10n, newest.at.add(const Duration(days: 2))),
+      gateRowPreview(
+        newest,
+        l10n,
+        newest.at.add(const Duration(days: 2)),
+        time: _hm,
+      ),
       isNot(contains(':')),
       reason: 'another day: its date, not its time',
     );

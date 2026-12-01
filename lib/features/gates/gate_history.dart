@@ -321,15 +321,21 @@ String? gateHowWord(String? how, AppLocalizations l10n) =>
     };
 
 /// The gate page's History preview: the newest row's title and its time
-/// ("Closed · 18:21"), or its date when it isn't from today.
-String gateRowPreview(GateRow row, AppLocalizations l10n, DateTime now) {
+/// as [time] writes it (the phone's 12 or 24 h: "Closed · 18:21"), or its
+/// date when it isn't from today.
+String gateRowPreview(
+  GateRow row,
+  AppLocalizations l10n,
+  DateTime now, {
+  required String Function(DateTime) time,
+}) {
   final local = row.at;
   final today =
       local.year == now.year &&
       local.month == now.month &&
       local.day == now.day;
   final when = today
-      ? DateFormat.Hm(l10n.localeName).format(local)
+      ? time(local)
       : DateFormat.MMMd(l10n.localeName).format(local);
   return '${gateRowTitle(row, l10n)} · $when';
 }

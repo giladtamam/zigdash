@@ -46,6 +46,7 @@ void main() {
     String ieee = '0xgate',
     Locale locale = const Locale('en'),
     double textScale = 1,
+    bool h24 = true,
     FakeHub? liveHub,
   }) async {
     final hub = liveHub ?? FakeHub();
@@ -73,9 +74,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              alwaysUse24HourFormat: h24,
+            ),
             child: child!,
           ),
           home: GateHistoryScreen(connectionId: 'c1', ieee: ieee),
@@ -150,6 +152,23 @@ void main() {
     expect(find.text('Pressed'), findsOneWidget);
     expect(find.text('Dana (Car)'), findsOneWidget);
   });
+
+  for (final h24 in [true, false]) {
+    testWidgets("times as the phone writes them: ${h24 ? '24' : '12'} h", (
+      tester,
+    ) async {
+      final t = DateTime(2026, 12, 1, 18, 21);
+      await show(
+        tester,
+        log: GateLog([
+          GateLogEntry(t: t.millisecondsSinceEpoch, g: '0xgate', k: 'c'),
+        ]),
+        heard: _heard(2),
+        h24: h24,
+      );
+      expect(find.text(h24 ? '18:21' : '6:21 PM'), findsOneWidget);
+    });
+  }
 
   testWidgets('nothing for this gate yet: Nothing yet', (tester) async {
     await show(tester, log: const GateLog([]), heard: _heard(2));
