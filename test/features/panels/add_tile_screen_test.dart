@@ -295,7 +295,7 @@ void main() {
     const gateIeee = '0x00124b0012345678';
     await tester.pumpWidget(app(
       [
-        _dev('Gate', gateIeee,
+        _dev('Driveway', gateIeee,
             model: 'MINI-ZBD', vendor: 'SONOFF', exposes: _relay),
         _dev('Plug', '0x9', model: 'S26R2ZB', vendor: 'SONOFF', exposes: _relay),
       ],
@@ -303,8 +303,11 @@ void main() {
       gates: _gateAt(gateIeee),
     ));
     await tester.pumpAndSettle();
-    final gate = find.widgetWithText(ListTile, 'Gate');
-    expect(find.descendant(of: gate, matching: find.text('Gate · SONOFF MINI-ZBD')),
+    final gate = find.widgetWithText(ListTile, 'Driveway');
+    // "Gate" here is pairChipGate, not the device's name.
+    expect(
+        find.descendant(
+            of: gate, matching: find.text('Gate · SONOFF MINI-ZBD')),
         findsOneWidget);
     expect(find.descendant(of: gate, matching: find.byIcon(Icons.fence)),
         findsOneWidget);
@@ -312,15 +315,15 @@ void main() {
     expect(find.text('Switch or plug · SONOFF S26R2ZB'), findsOneWidget);
     expect(find.text('Switch or plug · SONOFF MINI-ZBD'), findsNothing);
 
-    await tester.tap(find.text('Gate'));
+    await tester.tap(find.text('Driveway'));
     await tester.pumpAndSettle();
     final sheet = find.byType(AddDeviceSheet);
-    expect(
-        find.descendant(
-            of: sheet,
-            matching: find.widgetWithText(ListTile, 'Gate · SONOFF MINI-ZBD')),
+    final header = find.descendant(
+        of: sheet,
+        matching: find.widgetWithText(ListTile, 'Driveway · SONOFF MINI-ZBD'));
+    expect(find.descendant(of: header, matching: find.text('Gate')),
         findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.byIcon(Icons.fence)),
+    expect(find.descendant(of: header, matching: find.byIcon(Icons.fence)),
         findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text('Switch or plug')),
         findsNothing);
