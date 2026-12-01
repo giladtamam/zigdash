@@ -1,0 +1,4 @@
+Open your gate from ZigDash: add its relay with ⊕ › Add device › Gate. One tap opens it when the door sensor says it's closed; otherwise hold to press.
+Gate history shows who opened it, from home or away. Gate alerts tell you when it opens, or stays open 5 minutes.
+Name this phone in Settings, so others see who opened.
+Add tile lists your devices first, and a phone restored from another's backup gets its own alerts.
