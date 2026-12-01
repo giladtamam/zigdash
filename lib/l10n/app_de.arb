@@ -1871,5 +1871,7 @@
   "founderUpgradeFailed": "Das Zuhause konnte nicht auf deinen Pro-Kauf umgestellt werden. Versuch es später noch einmal.",
   "remoteHubRefused": "Das Relay hat die Anmeldung des Hubs abgelehnt",
   "chatRowPassEnded": "Gründer-Pass abgelaufen: Verknüpfungen lassen sich noch entfernen",
-  "chatFailPassEnded": "Der Gründer-Pass dieses Zuhauses ist abgelaufen, daher kann kein neues Telegram-Konto verknüpft werden."
+  "chatFailPassEnded": "Der Gründer-Pass dieses Zuhauses ist abgelaufen, daher kann kein neues Telegram-Konto verknüpft werden.",
+  "pairFailed": "Koppeln fehlgeschlagen",
+  "pairNothingJoined": "Nichts gekoppelt"
 }

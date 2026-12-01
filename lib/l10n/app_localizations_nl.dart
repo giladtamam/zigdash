@@ -6264,4 +6264,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'De oprichterspas van dit huis is afgelopen, dus er kan geen nieuw Telegram-account worden gekoppeld.';
+
+  @override
+  String get pairFailed => 'Koppelen mislukt';
+
+  @override
+  String get pairNothingJoined => 'Niets gekoppeld';
 }

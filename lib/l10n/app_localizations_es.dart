@@ -6269,4 +6269,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'El pase de fundador de esta casa terminó, así que no se pueden vincular cuentas de Telegram nuevas.';
+
+  @override
+  String get pairFailed => 'Falló el emparejamiento';
+
+  @override
+  String get pairNothingJoined => 'No se unió nada';
 }

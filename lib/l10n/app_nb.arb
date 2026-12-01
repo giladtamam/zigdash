@@ -1871,5 +1871,7 @@
   "founderUpgradeFailed": "Kunne ikke flytte hjemmet til Pro-kjøpet ditt. Prøv igjen senere.",
   "remoteHubRefused": "Reléet avviste innloggingen til huben",
   "chatRowPassEnded": "Grunnleggerpasset er slutt: koblinger kan fortsatt fjernes",
-  "chatFailPassEnded": "Grunnleggerpasset for dette hjemmet er slutt, så ingen nye Telegram-kontoer kan kobles til."
+  "chatFailPassEnded": "Grunnleggerpasset for dette hjemmet er slutt, så ingen nye Telegram-kontoer kan kobles til.",
+  "pairFailed": "Paring mislyktes",
+  "pairNothingJoined": "Ingenting ble koblet til"
 }

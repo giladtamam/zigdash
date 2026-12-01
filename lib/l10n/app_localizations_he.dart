@@ -6163,4 +6163,10 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'כרטיס המייסדים של הבית הזה הסתיים, ולכן אי אפשר לקשר חשבון טלגרם חדש.';
+
+  @override
+  String get pairFailed => 'הצימוד נכשל';
+
+  @override
+  String get pairNothingJoined => 'שום דבר לא הצטרף';
 }

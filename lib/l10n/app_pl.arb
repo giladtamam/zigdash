@@ -1866,5 +1866,7 @@
   "founderUpgradeFailed": "Nie udało się przenieść domu na Twój zakup Pro. Spróbuj później.",
   "remoteHubRefused": "Przekaźnik odrzucił logowanie huba",
   "chatRowPassEnded": "Przepustka założyciela się skończyła: powiązania można nadal usunąć",
-  "chatFailPassEnded": "Przepustka założyciela tego domu się skończyła, więc nie można powiązać nowego konta Telegram."
+  "chatFailPassEnded": "Przepustka założyciela tego domu się skończyła, więc nie można powiązać nowego konta Telegram.",
+  "pairFailed": "Parowanie nie powiodło się",
+  "pairNothingJoined": "Nic nie dołączyło"
 }

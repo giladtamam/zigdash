@@ -1787,5 +1787,7 @@
   "founderUpgradeFailed": "Impossibile passare questa casa al tuo acquisto Pro. Riprova più tardi.",
   "remoteHubRefused": "Il relay ha rifiutato l'accesso dell'hub",
   "chatRowPassEnded": "Pass fondatore terminato: puoi ancora rimuovere i collegamenti",
-  "chatFailPassEnded": "Il pass fondatore di questa casa è terminato, quindi non si possono collegare nuovi account Telegram."
+  "chatFailPassEnded": "Il pass fondatore di questa casa è terminato, quindi non si possono collegare nuovi account Telegram.",
+  "pairFailed": "Abbinamento non riuscito",
+  "pairNothingJoined": "Nessun dispositivo abbinato"
 }

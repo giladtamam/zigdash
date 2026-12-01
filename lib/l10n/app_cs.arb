@@ -1787,5 +1787,7 @@
   "founderUpgradeFailed": "Domov se nepodařilo převést na nákup Pro. Zkuste to později.",
   "remoteHubRefused": "Relé odmítlo přihlášení hubu",
   "chatRowPassEnded": "Zakladatelská propustka skončila: propojení lze stále odebrat",
-  "chatFailPassEnded": "Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit."
+  "chatFailPassEnded": "Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit.",
+  "pairFailed": "Párování selhalo",
+  "pairNothingJoined": "Nic se nepřipojilo"
 }

@@ -1871,5 +1871,7 @@
   "founderUpgradeFailed": "Kunde inte flytta hemmet till ditt Pro-köp. Försök igen senare.",
   "remoteHubRefused": "Reläet nekade hubbens inloggning",
   "chatRowPassEnded": "Grundarpasset har slutat: länkar kan fortfarande tas bort",
-  "chatFailPassEnded": "Grundarpasset för det här hemmet har slutat, så inga nya Telegram-konton kan länkas."
+  "chatFailPassEnded": "Grundarpasset för det här hemmet har slutat, så inga nya Telegram-konton kan länkas.",
+  "pairFailed": "Parkopplingen misslyckades",
+  "pairNothingJoined": "Inget anslöt"
 }

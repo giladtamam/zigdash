@@ -1871,5 +1871,7 @@
   "founderUpgradeFailed": "No se pudo pasar esta casa a tu compra de Pro. Inténtalo más tarde.",
   "remoteHubRefused": "El relé rechazó el inicio de sesión del hub",
   "chatRowPassEnded": "El pase de fundador terminó: aún puedes quitar vínculos",
-  "chatFailPassEnded": "El pase de fundador de esta casa terminó, así que no se pueden vincular cuentas de Telegram nuevas."
+  "chatFailPassEnded": "El pase de fundador de esta casa terminó, así que no se pueden vincular cuentas de Telegram nuevas.",
+  "pairFailed": "Falló el emparejamiento",
+  "pairNothingJoined": "No se unió nada"
 }

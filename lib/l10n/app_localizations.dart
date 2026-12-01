@@ -10829,6 +10829,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This Home\'s founder\'s pass ended, so no new Telegram account can be linked.'**
   String get chatFailPassEnded;
+
+  /// Line on a device whose Zigbee2MQTT interview failed while pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing failed'**
+  String get pairFailed;
+
+  /// The pairing sheet when its time ran out and no device joined; a Try again button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing joined'**
+  String get pairNothingJoined;
 }
 
 class _AppLocalizationsDelegate

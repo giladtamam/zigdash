@@ -2176,5 +2176,9 @@
   "founderUpgradeFailed": "Couldn't move this Home to your Pro purchase. Try again later.",
   "remoteHubRefused": "The relay refused this hub's login",
   "chatRowPassEnded": "Founder's pass ended: links can still be removed",
-  "chatFailPassEnded": "This Home's founder's pass ended, so no new Telegram account can be linked."
+  "chatFailPassEnded": "This Home's founder's pass ended, so no new Telegram account can be linked.",
+  "pairFailed": "Pairing failed",
+  "@pairFailed": {"description": "Line on a device whose Zigbee2MQTT interview failed while pairing."},
+  "pairNothingJoined": "Nothing joined",
+  "@pairNothingJoined": {"description": "The pairing sheet when its time ran out and no device joined; a Try again button follows."}
 }

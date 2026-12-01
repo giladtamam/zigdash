@@ -6237,4 +6237,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'This Home\'s founder\'s pass ended, so no new Telegram account can be linked.';
+
+  @override
+  String get pairFailed => 'Pairing failed';
+
+  @override
+  String get pairNothingJoined => 'Nothing joined';
 }

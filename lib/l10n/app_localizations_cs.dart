@@ -6243,4 +6243,10 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit.';
+
+  @override
+  String get pairFailed => 'Párování selhalo';
+
+  @override
+  String get pairNothingJoined => 'Nic se nepřipojilo';
 }

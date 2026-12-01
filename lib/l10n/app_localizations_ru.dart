@@ -6247,4 +6247,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Пропуск основателя для этого дома закончился, поэтому новый аккаунт Telegram привязать нельзя.';
+
+  @override
+  String get pairFailed => 'Сопряжение не удалось';
+
+  @override
+  String get pairNothingJoined => 'Ничего не подключилось';
 }

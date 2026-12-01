@@ -6246,4 +6246,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Grundarpasset för det här hemmet har slutat, så inga nya Telegram-konton kan länkas.';
+
+  @override
+  String get pairFailed => 'Parkopplingen misslyckades';
+
+  @override
+  String get pairNothingJoined => 'Inget anslöt';
 }

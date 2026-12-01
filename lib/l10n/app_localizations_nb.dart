@@ -6240,4 +6240,10 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get chatFailPassEnded =>
       'Grunnleggerpasset for dette hjemmet er slutt, så ingen nye Telegram-kontoer kan kobles til.';
+
+  @override
+  String get pairFailed => 'Paring mislyktes';
+
+  @override
+  String get pairNothingJoined => 'Ingenting ble koblet til';
 }
