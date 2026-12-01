@@ -46,8 +46,9 @@ void main() {
     String ieee = '0xgate',
     Locale locale = const Locale('en'),
     double textScale = 1,
+    FakeHub? liveHub,
   }) async {
-    final hub = FakeHub();
+    final hub = liveHub ?? FakeHub();
     addTearDown(hub.dispose);
     await tester.pumpWidget(
       ProviderScope(
@@ -55,12 +56,15 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           mqttManagerProvider.overrideWith((ref, _) async => hub),
           gateEngineHeardProvider.overrideWith((ref, _) => Stream.value(heard)),
-          gateLogProvider.overrideWith(
-            (ref, _) => log == null
-                ? Completer<GateLog>().future.asStream()
-                : Stream.value(log),
-          ),
-          gatePhonesProvider.overrideWith((ref, _) => Stream.value(phones)),
+          // With [liveHub], the log and phones as the broker hands them.
+          if (liveHub == null) ...[
+            gateLogProvider.overrideWith(
+              (ref, _) => log == null
+                  ? Completer<GateLog>().future.asStream()
+                  : Stream.value(log),
+            ),
+            gatePhonesProvider.overrideWith((ref, _) => Stream.value(phones)),
+          ],
           gateAtHomeOnlyProvider.overrideWith((ref, _) => atHomeOnly),
           gateAtHomeProvider.overrideWith((ref, _) => true),
         ],
@@ -170,6 +174,46 @@ void main() {
   ) async {
     await show(tester, atHomeOnly: true);
     expect(find.text('At home only'), findsOneWidget);
+  });
+
+  group('a log saved by an earlier session is never shown', () {
+    final stale = jsonEncode(_example['log']);
+
+    testWidgets('away with no way home: At home only', (tester) async {
+      final hub = FakeHub()..connected = false;
+      await show(tester, heard: _heard(2), atHomeOnly: true, liveHub: hub);
+      hub.send('zigdash/gate/log', stale, gen: -1);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('At home only'), findsOneWidget);
+      expect(find.byType(GateHistoryRowTile), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('at home: a wait, then only the copy the broker hands over', (
+      tester,
+    ) async {
+      final hub = FakeHub();
+      await show(tester, heard: _heard(2), liveHub: hub);
+      hub.send('zigdash/gate/log', stale, gen: -1);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(GateHistoryRowTile), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      hub.send('zigdash/gate/log', {
+        'v': 1,
+        'at': 1,
+        'e': [
+          {'t': 1796127684502, 'g': '0xgate', 'k': 'c'},
+        ],
+      });
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(GateHistoryRowTile), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
   });
 
   testWidgets('Hebrew at text size 2: right to left, nothing overflows', (

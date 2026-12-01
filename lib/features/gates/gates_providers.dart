@@ -149,6 +149,9 @@ final gateLogProvider = StreamProvider.autoDispose.family<GateLog, String>((
   final stream = mgr.subscribe(GateTopics.log);
   ref.onDispose(() => mgr.unsubscribe(GateTopics.log));
   await for (final m in stream) {
+    // Never a copy saved by an earlier session (one an older build kept):
+    // only what the broker hands over now.
+    if (m.connectionGeneration < 0) continue;
     yield GateLog.decode(m.payload) ?? const GateLog([]);
   }
 });
@@ -160,6 +163,7 @@ final gatePhonesProvider = StreamProvider.autoDispose
       final stream = mgr.subscribe(GateTopics.phones);
       ref.onDispose(() => mgr.unsubscribe(GateTopics.phones));
       await for (final m in stream) {
+        if (m.connectionGeneration < 0) continue;
         yield GatePhone.decodeMap(m.payload);
       }
     });
