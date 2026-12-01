@@ -153,14 +153,14 @@ void main() {
     }
   }
 
-  testWidgets('outside kiosk the header has its actions and the menu opens '
+  testWidgets('outside kiosk the header has ⊕ and ⋯, and ⋯ opens '
       'the Wall display sheet', (tester) async {
     await pump(tester);
-    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    expect(find.byKey(const Key('more-menu')), findsOneWidget);
+    expect(find.byKey(const Key('add-menu')), findsOneWidget);
     expect(find.text('Add tile'), findsOneWidget);
 
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.byKey(const Key('more-menu')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Wall display'));
     await tester.pumpAndSettle();
@@ -178,7 +178,7 @@ void main() {
     Future<void> openSheet(WidgetTester tester, ProStatus pro) async {
       await setPrefs({'analytics_consent': true, 'wall_dim_d1': 5});
       await pump(tester, pro: pro);
-      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.tap(find.byKey(const Key('more-menu')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Wall display'));
       await tester.pumpAndSettle();
@@ -222,7 +222,7 @@ void main() {
   testWidgets('turning the Kiosk lock on starts kiosk with fullscreen and a '
       '5-minute dim, closes the sheet and is measured', (tester) async {
     await pump(tester);
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.byKey(const Key('more-menu')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Wall display'));
     await tester.pumpAndSettle();
@@ -249,9 +249,9 @@ void main() {
       'alarms': 'no',
     });
     // The header lost its actions and the add-tile button; tabs stay.
-    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    expect(find.byKey(const Key('more-menu')), findsNothing);
+    expect(find.byKey(const Key('add-menu')), findsNothing);
     expect(find.byIcon(Icons.settings_outlined), findsNothing);
-    expect(find.byType(PopupMenuButton<String>), findsNothing);
     expect(find.text('Add tile'), findsNothing);
     expect(find.text('Garden'), findsOneWidget);
   });
@@ -260,7 +260,7 @@ void main() {
       'it, Leave ends it', (tester) async {
     await setPrefs({'kiosk_connection': 'c1', 'kiosk_dashboard': 'd1'});
     await pump(tester);
-    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    expect(find.byKey(const Key('more-menu')), findsNothing);
 
     await tester.longPress(find.text('My Home'));
     await tester.pumpAndSettle();
@@ -274,7 +274,7 @@ void main() {
     await tester.tap(find.text('Leave'));
     await tester.pumpAndSettle();
     expect(prefs.getString('kiosk_dashboard'), isNull);
-    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    expect(find.byKey(const Key('more-menu')), findsOneWidget);
   });
 
   testWidgets('with a PIN set, leaving asks for it and refuses a wrong one', (
@@ -321,7 +321,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(wake.lockCalls, [true], reason: 'kiosk is app-wide');
     expect(wake.fullscreenCalls, [true]);
-    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    expect(find.byKey(const Key('more-menu')), findsNothing);
 
     await tester.longPress(find.text('My Home'));
     await tester.pumpAndSettle();
