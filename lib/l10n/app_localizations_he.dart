@@ -6449,9 +6449,18 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateNotificationsSetUp => 'הגדרת התראות';
 
   @override
-  String gateSensorAge(String age) {
-    return 'חיישן · $age';
+  String gateLastSeen(String age) {
+    return 'נראה לאחרונה $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'הרכזת כבויה';
+
+  @override
+  String get gateCauseHubOutdated => 'הרכזת צריכה עדכון';
+
+  @override
+  String get gateCauseSettingsMissing => 'הגדרות השער חסרות ברכזת';
 
   @override
   String get gateSetupInputBodyAgain => 'השער סגור ואין איש לידו.';

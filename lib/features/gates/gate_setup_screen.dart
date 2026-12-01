@@ -69,8 +69,13 @@ enum GateSetupStart {
   /// Press twice: the input check, then the sensor (the gear).
   input,
 
-  /// The door sensor (the Door sensor row).
+  /// The door sensor (the gear's Door sensor).
   sensor,
+
+  /// What keeps the hub from pressing (the gear's Turn on / Update): only
+  /// the Engine and at-home blockers, the install started at once when it
+  /// can be sent from here; closes as soon as nothing blocks.
+  hub,
 }
 
 /// How [GateSetupPort.installEngine] ended.
@@ -222,6 +227,10 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
 
   bool get _openUnconfirmed =>
       _stored == GateInput.open && _wanted == GateInput.step;
+
+  /// Only what keeps the hub from pressing (the gear): never a step.
+  bool get _hubOnly =>
+      widget.existing != null && widget.start == GateSetupStart.hub;
   // Set when the Engine refused: why step 1 or the blockers screen shows.
   String? _pinMessage;
   var _engineBlocked = false;
@@ -372,10 +381,15 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       -1 => _BlockersStep(
         port: port,
         engineBlocked: _engineBlocked,
+        hubOnly: _hubOnly,
         onOpenAutomations: widget.onOpenAutomations == null
             ? null
             : _openAutomations,
         onClear: _from(-1, () {
+          if (_hubOnly) {
+            Navigator.of(context).pop(_leftAs);
+            return;
+          }
           _engineBlocked = false;
           // Back to the step the Engine refused, unless the PIN is still
           // to be chosen.
@@ -608,11 +622,16 @@ class _BlockersStep extends StatefulWidget {
     required this.port,
     required this.engineBlocked,
     required this.onClear,
+    this.hubOnly = false,
     this.onOpenAutomations,
   });
 
   final GateSetupPort port;
   final VoidCallback? onOpenAutomations;
+
+  /// The gear's Turn on / Update: only the Engine and being at home count,
+  /// and the install starts by itself once (the tap that opened it asked).
+  final bool hubOnly;
 
   /// The Engine refused the mark: stay here even if the check finds
   /// nothing, so it can't loop back silently.
@@ -635,6 +654,13 @@ class _BlockersStepState extends State<_BlockersStep> {
 
   var _checkedOnce = false;
   var _checking = false;
+  var _autoInstalled = false;
+
+  static const _hubBlockers = {
+    GateSetupBlocker.engineOff,
+    GateSetupBlocker.engineOutdated,
+    GateSetupBlocker.notHome,
+  };
 
   Future<void> _check() async {
     if (_checking) return;
@@ -646,6 +672,7 @@ class _BlockersStepState extends State<_BlockersStep> {
     Set<GateSetupBlocker>? found;
     try {
       found = await widget.port.blockers();
+      if (widget.hubOnly) found = found.intersection(_hubBlockers);
     } catch (_) {}
     if (!mounted) return;
     _checking = false;
@@ -659,6 +686,16 @@ class _BlockersStepState extends State<_BlockersStep> {
       _blockers = found ?? const {};
       _noAnswer = found == null;
     });
+    if (widget.hubOnly &&
+        !_autoInstalled &&
+        found != null &&
+        !found.contains(GateSetupBlocker.notHome) &&
+        (found.contains(GateSetupBlocker.engineOff) ||
+            found.contains(GateSetupBlocker.engineOutdated)) &&
+        widget.port.engineInstallable) {
+      _autoInstalled = true;
+      await _install();
+    }
   }
 
   var _installing = false;

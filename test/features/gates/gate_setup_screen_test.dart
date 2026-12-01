@@ -919,6 +919,105 @@ void main() {
       await _tap(tester, 'Done');
     }
 
+    group("the gear's Turn on / Update (start: hub)", () {
+      testWidgets('the install runs by itself once, then setup closes: no '
+          'step, no mark, no press', (tester) async {
+        for (final b in [
+          GateSetupBlocker.engineOff,
+          GateSetupBlocker.engineOutdated,
+        ]) {
+          final p = port()
+            ..blocked = {b, GateSetupBlocker.usedByRule}
+            ..blockedAfterInstall = {GateSetupBlocker.usedByRule};
+          final results = await _open(
+            tester,
+            p,
+            existing: gate(),
+            start: GateSetupStart.hub,
+          );
+          expect(p.installs, 1, reason: '$b');
+          expect(results, [GateSetupResult.leftAsGate], reason: '$b');
+          expect(find.text('Press twice'), findsNothing);
+          expect(p.marks, isEmpty);
+          expect(p.pressCount, 0);
+          expect(p.testPresses, 0);
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+
+      testWidgets('nothing in the way: closes at once, never a step, never '
+          'the PIN', (tester) async {
+        final p = port(homeHasPin: true)..blocked = {GateSetupBlocker.inGroup};
+        final results = await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.hub,
+        );
+        expect(p.installs, 0);
+        expect(results, [GateSetupResult.leftAsGate]);
+        expect(find.text('Press twice'), findsNothing);
+        expect(find.text('Enter the gate PIN'), findsNothing);
+      });
+
+      testWidgets('away: no install, the line stays; Back leaves', (
+        tester,
+      ) async {
+        final p = port()
+          ..blocked = {GateSetupBlocker.engineOff, GateSetupBlocker.notHome};
+        final results = await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.hub,
+        );
+        expect(p.installs, 0);
+        expect(find.text('Turn on the ZigDash Engine'), findsOneWidget);
+        expect(find.text("Connect to the home's Wi-Fi"), findsOneWidget);
+        await _tap(tester, 'Back');
+        expect(results, [GateSetupResult.leftAsGate]);
+      });
+
+      testWidgets('not taken: once only, then Open Automations', (
+        tester,
+      ) async {
+        var opened = 0;
+        final p = port()
+          ..blocked = {GateSetupBlocker.engineOutdated}
+          ..install = GateEngineInstall.notSent;
+        await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.hub,
+          onOpenAutomations: () => opened++,
+        );
+        expect(p.installs, 1);
+        expect(find.text('Update the Engine'), findsOneWidget);
+        await _tap(tester, 'Check again');
+        expect(p.installs, 1, reason: 'never sent again by itself');
+        await _tap(tester, 'Open Automations');
+        expect(opened, 1);
+      });
+
+      testWidgets('not installable from here: no install, Open Automations', (
+        tester,
+      ) async {
+        final p = port()
+          ..blocked = {GateSetupBlocker.engineOff}
+          ..engineInstallable = false;
+        await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.hub,
+          onOpenAutomations: () {},
+        );
+        expect(p.installs, 0);
+        expect(find.text('Open Automations'), findsOneWidget);
+      });
+    });
+
     testWidgets('the gear: press twice with the wire kept on, no test press, '
         'the kept sensor first', (tester) async {
       final p = port();
@@ -1016,7 +1115,7 @@ void main() {
       expect(find.text('Door sensor'), findsNothing);
     });
 
-    for (final start in GateSetupStart.values) {
+    for (final start in [GateSetupStart.input, GateSetupStart.sensor]) {
       testWidgets('a Home PIN is asked before ${start.name}, and the first '
           'mark carries it', (tester) async {
         final p = port(homeHasPin: true);

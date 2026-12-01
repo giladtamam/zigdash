@@ -6579,15 +6579,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gatePageSetup => 'Réglages du portail';
 
   @override
-  String get gateNotifications => 'Notifications du portail';
+  String get gateNotifications => 'Alertes du portail';
 
   @override
-  String get gateNotificationsSetUp => 'Configurer les notifications';
+  String get gateNotificationsSetUp => 'Configurer les alertes';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Capteur · $age';
+  String gateLastSeen(String age) {
+    return 'Vu pour la dernière fois $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'Le hub est éteint';
+
+  @override
+  String get gateCauseHubOutdated => 'Le hub doit être mis à jour';
+
+  @override
+  String get gateCauseSettingsMissing => 'Réglages du portail absents du hub';
 
   @override
   String get gateSetupInputBodyAgain => 'Portail fermé, personne à côté.';

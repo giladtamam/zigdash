@@ -71,10 +71,9 @@ class GateHistoryScreen extends ConsumerWidget {
           Icons.cloud_off,
           l10n.gateChipAtHomeOnly,
         ),
-        GateHistoryView.updateEngine => _Empty(
-          Icons.system_update,
-          l10n.gateSetupBlockEngineOutdated,
-        ),
+        // An Engine without the log (a notice tap): nothing to show, and
+        // no hub words here; why is behind the gate page's gear.
+        GateHistoryView.updateEngine ||
         GateHistoryView.empty => _Empty(Icons.history, l10n.alertsRecentNone),
         GateHistoryView.rows => _Timeline(rows),
       },

@@ -6532,9 +6532,18 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateNotificationsSetUp => 'Sett opp varsler';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Sensor · $age';
+  String gateLastSeen(String age) {
+    return 'Sist sett $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'Huben er av';
+
+  @override
+  String get gateCauseHubOutdated => 'Huben må oppdateres';
+
+  @override
+  String get gateCauseSettingsMissing => 'Portinnstillingene mangler på huben';
 
   @override
   String get gateSetupInputBodyAgain => 'Porten lukket, ingen i nærheten.';

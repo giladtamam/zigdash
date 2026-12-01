@@ -6534,15 +6534,24 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gatePageSetup => 'Grindinställningar';
 
   @override
-  String get gateNotifications => 'Grindaviseringar';
+  String get gateNotifications => 'Grindlarm';
 
   @override
-  String get gateNotificationsSetUp => 'Konfigurera aviseringar';
+  String get gateNotificationsSetUp => 'Konfigurera larm';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Sensor · $age';
+  String gateLastSeen(String age) {
+    return 'Senast sedd $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'Hubben är av';
+
+  @override
+  String get gateCauseHubOutdated => 'Hubben behöver uppdateras';
+
+  @override
+  String get gateCauseSettingsMissing => 'Grindinställningar saknas på hubben';
 
   @override
   String get gateSetupInputBodyAgain => 'Grinden stängd, ingen i närheten.';

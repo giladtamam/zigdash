@@ -6524,15 +6524,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gatePageSetup => 'Gate setup';
 
   @override
-  String get gateNotifications => 'Gate notifications';
+  String get gateNotifications => 'Gate alerts';
 
   @override
-  String get gateNotificationsSetUp => 'Set up notifications';
+  String get gateNotificationsSetUp => 'Set up alerts';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Sensor · $age';
+  String gateLastSeen(String age) {
+    return 'Last seen $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'Hub is off';
+
+  @override
+  String get gateCauseHubOutdated => 'Hub needs an update';
+
+  @override
+  String get gateCauseSettingsMissing => 'Gate settings missing on the hub';
 
   @override
   String get gateSetupInputBodyAgain => 'Gate closed, nobody near it.';

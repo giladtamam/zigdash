@@ -206,11 +206,11 @@ void main() {
     expect(find.text('Nothing yet'), findsOneWidget);
   });
 
-  testWidgets('an Engine without the log, heard live: Update the Engine', (
-    tester,
-  ) async {
+  testWidgets('an Engine without the log, heard live: Nothing yet, no hub '
+      'words, no endless wait', (tester) async {
     await show(tester, heard: _heard(1));
-    expect(find.text('Update the Engine'), findsOneWidget);
+    expect(find.text('Nothing yet'), findsOneWidget);
+    expect(find.textContaining('Engine'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 

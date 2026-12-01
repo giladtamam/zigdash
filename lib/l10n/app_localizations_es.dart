@@ -6559,15 +6559,25 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gatePageSetup => 'Configuración de la puerta';
 
   @override
-  String get gateNotifications => 'Avisos de la puerta';
+  String get gateNotifications => 'Alertas de la puerta';
 
   @override
-  String get gateNotificationsSetUp => 'Configurar avisos';
+  String get gateNotificationsSetUp => 'Configurar alertas';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Sensor · $age';
+  String gateLastSeen(String age) {
+    return 'Visto por última vez $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'El hub está apagado';
+
+  @override
+  String get gateCauseHubOutdated => 'El hub necesita una actualización';
+
+  @override
+  String get gateCauseSettingsMissing =>
+      'Faltan los ajustes de la puerta en el hub';
 
   @override
   String get gateSetupInputBodyAgain => 'Puerta cerrada, nadie cerca.';

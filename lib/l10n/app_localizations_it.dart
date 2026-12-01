@@ -6558,15 +6558,25 @@ class AppLocalizationsIt extends AppLocalizations {
   String get gatePageSetup => 'Configurazione del cancello';
 
   @override
-  String get gateNotifications => 'Notifiche del cancello';
+  String get gateNotifications => 'Avvisi del cancello';
 
   @override
-  String get gateNotificationsSetUp => 'Configura le notifiche';
+  String get gateNotificationsSetUp => 'Configura gli avvisi';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Sensore · $age';
+  String gateLastSeen(String age) {
+    return 'Visto l\'ultima volta $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'L\'hub è spento';
+
+  @override
+  String get gateCauseHubOutdated => 'L\'hub va aggiornato';
+
+  @override
+  String get gateCauseSettingsMissing =>
+      'Impostazioni del cancello mancanti sull\'hub';
 
   @override
   String get gateSetupInputBodyAgain => 'Cancello chiuso, nessuno vicino.';

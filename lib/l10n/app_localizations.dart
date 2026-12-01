@@ -11367,20 +11367,38 @@ abstract class AppLocalizations {
   /// Switch on a gate's page: this phone gets a notice when the gate is opened or left open.
   ///
   /// In en, this message translates to:
-  /// **'Gate notifications'**
+  /// **'Gate alerts'**
   String get gateNotifications;
 
   /// Row on a gate's page when this phone has no Alerts yet; it opens Alerts.
   ///
   /// In en, this message translates to:
-  /// **'Set up notifications'**
+  /// **'Set up alerts'**
   String get gateNotificationsSetUp;
 
-  /// Under a gate's state on its page: when its door sensor last reported, e.g. "Sensor · 5 min ago".
+  /// Under a gate's Unknown state on its page: when its silent door sensor last reported, e.g. "Last seen 3 h ago".
   ///
   /// In en, this message translates to:
-  /// **'Sensor · {age}'**
-  String gateSensorAge(String age);
+  /// **'Last seen {age}'**
+  String gateLastSeen(String age);
+
+  /// Gate page gear sheet: why the gate can't be reached, the hub's ZigDash Engine is off or stopped; a Turn on button beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub is off'**
+  String get gateCauseHubOff;
+
+  /// Gate page gear sheet: why the gate can't be reached, the hub's ZigDash Engine has no gate support yet; an Update button beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub needs an update'**
+  String get gateCauseHubOutdated;
+
+  /// Gate page gear sheet: why the gate can't be reached, the hub doesn't have this gate as the phone has it; Gate setup is the row under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate settings missing on the hub'**
+  String get gateCauseSettingsMissing;
 
   /// Body of the "Press twice" step when setup is run again on a gate that is already set up (its wire is connected).
   ///

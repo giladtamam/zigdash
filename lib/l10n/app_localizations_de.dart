@@ -6578,15 +6578,24 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gatePageSetup => 'Tor einrichten';
 
   @override
-  String get gateNotifications => 'Tor-Benachrichtigungen';
+  String get gateNotifications => 'Tor-Alarme';
 
   @override
-  String get gateNotificationsSetUp => 'Benachrichtigungen einrichten';
+  String get gateNotificationsSetUp => 'Alarme einrichten';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Sensor · $age';
+  String gateLastSeen(String age) {
+    return 'Zuletzt gesehen $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'Hub ist aus';
+
+  @override
+  String get gateCauseHubOutdated => 'Hub braucht ein Update';
+
+  @override
+  String get gateCauseSettingsMissing => 'Tor-Einstellungen fehlen auf dem Hub';
 
   @override
   String get gateSetupInputBodyAgain => 'Tor zu, niemand in der Nähe.';

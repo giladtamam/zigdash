@@ -6529,15 +6529,24 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gatePageSetup => 'Nastavení brány';
 
   @override
-  String get gateNotifications => 'Oznámení brány';
+  String get gateNotifications => 'Upozornění brány';
 
   @override
-  String get gateNotificationsSetUp => 'Nastavit oznámení';
+  String get gateNotificationsSetUp => 'Nastavit upozornění';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Senzor · $age';
+  String gateLastSeen(String age) {
+    return 'Naposledy $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'Hub je vypnutý';
+
+  @override
+  String get gateCauseHubOutdated => 'Hub potřebuje aktualizaci';
+
+  @override
+  String get gateCauseSettingsMissing => 'Na hubu chybí nastavení brány';
 
   @override
   String get gateSetupInputBodyAgain => 'Brána zavřená, nikdo poblíž.';

@@ -6552,15 +6552,25 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gatePageSetup => 'Poortinstellingen';
 
   @override
-  String get gateNotifications => 'Poortmeldingen';
+  String get gateNotifications => 'Poortalarmen';
 
   @override
-  String get gateNotificationsSetUp => 'Meldingen instellen';
+  String get gateNotificationsSetUp => 'Alarmen instellen';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Sensor · $age';
+  String gateLastSeen(String age) {
+    return 'Laatst gezien $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'Hub staat uit';
+
+  @override
+  String get gateCauseHubOutdated => 'Hub moet worden bijgewerkt';
+
+  @override
+  String get gateCauseSettingsMissing =>
+      'Poortinstellingen ontbreken op de hub';
 
   @override
   String get gateSetupInputBodyAgain => 'Poort dicht, niemand in de buurt.';

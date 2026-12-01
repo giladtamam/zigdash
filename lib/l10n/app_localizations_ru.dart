@@ -6536,15 +6536,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gatePageSetup => 'Настройка ворот';
 
   @override
-  String get gateNotifications => 'Уведомления ворот';
+  String get gateNotifications => 'Тревоги ворот';
 
   @override
-  String get gateNotificationsSetUp => 'Настроить уведомления';
+  String get gateNotificationsSetUp => 'Настроить тревоги';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Датчик · $age';
+  String gateLastSeen(String age) {
+    return 'Последний раз $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'Хаб выключен';
+
+  @override
+  String get gateCauseHubOutdated => 'Хабу нужно обновление';
+
+  @override
+  String get gateCauseSettingsMissing => 'На хабе нет настроек ворот';
 
   @override
   String get gateSetupInputBodyAgain => 'Ворота закрыты, рядом никого.';

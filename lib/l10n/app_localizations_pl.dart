@@ -6546,15 +6546,24 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gatePageSetup => 'Ustawienia bramy';
 
   @override
-  String get gateNotifications => 'Powiadomienia bramy';
+  String get gateNotifications => 'Alarmy bramy';
 
   @override
-  String get gateNotificationsSetUp => 'Skonfiguruj powiadomienia';
+  String get gateNotificationsSetUp => 'Skonfiguruj alarmy';
 
   @override
-  String gateSensorAge(String age) {
-    return 'Czujnik · $age';
+  String gateLastSeen(String age) {
+    return 'Ostatnio widziany $age';
   }
+
+  @override
+  String get gateCauseHubOff => 'Hub jest wyłączony';
+
+  @override
+  String get gateCauseHubOutdated => 'Hub wymaga aktualizacji';
+
+  @override
+  String get gateCauseSettingsMissing => 'Brak ustawień bramy na hubie';
 
   @override
   String get gateSetupInputBodyAgain => 'Brama zamknięta, nikogo w pobliżu.';
