@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +24,8 @@ import '../home_rename.dart';
 import '../../devices/devices_providers.dart';
 import '../../hub_backup/hub_backup_providers.dart';
 import '../../gates/gate_store.dart' show forgetHomeGates;
+import '../../gates/gates_providers.dart'
+    show gatePressClientProvider, homeGateGuardProvider;
 import '../providers/settings_controller.dart' show sharedPreferencesProvider;
 
 /// One home's page in Settings (devices-tablet-1.13.md §6): its name, its
@@ -271,10 +275,22 @@ class HomeSettingsScreen extends ConsumerWidget {
     await store.forget(home.id);
     // Its last-known values go with it.
     await ref.read(lastKnownStoreProvider).keepOnly(remaining.toSet());
-    // Its gates on this phone (the phone's own id and name stay).
-    try {
-      await forgetHomeGates(ref.read(sharedPreferencesProvider), home.id);
-    } catch (_) {}
+    // Its gates on this phone (the phone's own id and name stay). Their
+    // followers are closed first, so none writes them back; a write
+    // already on its way is caught by a second pass once the screens are
+    // gone.
+    final prefs = ref.read(sharedPreferencesProvider);
+    ref
+      ..invalidate(homeGateGuardProvider(home.id))
+      ..invalidate(gatePressClientProvider(home.id));
+    Future<void> forgetGates() async {
+      try {
+        await forgetHomeGates(prefs, home.id);
+      } catch (_) {}
+    }
+
+    await forgetGates();
+    unawaited(Future<void>.delayed(const Duration(seconds: 1), forgetGates));
     // And its hub backups (3.3): they hold its network key.
     try {
       await (await ref.read(hubBackupStoreProvider.future)).deleteHome(home.id);
