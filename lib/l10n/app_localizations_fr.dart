@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4846,8 +4847,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           '$count actions de cette scène ne fonctionnent que depuis ce téléphone à la maison, pas depuis les Automatisations.',
-      one:
-          '1 action de cette scène ne fonctionne que depuis ce téléphone à la maison, pas depuis les Automatisations.',
+      one: '1 action de cette scène ne fonctionne que depuis ce téléphone à la maison, pas depuis les Automatisations.',
     );
     return '$_temp0';
   }
@@ -6603,6 +6603,23 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateDefaultName => 'Portail';
+
+  @override
+  String get gatePageSetup => 'Réglages du portail';
+
+  @override
+  String get gateNotifications => 'Notifications du portail';
+
+  @override
+  String get gateNotificationsSetUp => 'Configurer les notifications';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Capteur · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Portail fermé, personne à côté.';
 
   @override
   String get gateEngineTurnOn => 'Allumer';

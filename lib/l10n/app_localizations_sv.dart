@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4811,8 +4812,7 @@ class AppLocalizationsSv extends AppLocalizations {
       locale: localeName,
       other:
           '$count av scenens åtgärder körs bara från den här telefonen hemma, inte från Automationer.',
-      one:
-          '1 av scenens åtgärder körs bara från den här telefonen hemma, inte från Automationer.',
+      one: '1 av scenens åtgärder körs bara från den här telefonen hemma, inte från Automationer.',
     );
     return '$_temp0';
   }
@@ -6557,6 +6557,23 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateDefaultName => 'Grind';
+
+  @override
+  String get gatePageSetup => 'Grindinställningar';
+
+  @override
+  String get gateNotifications => 'Grindaviseringar';
+
+  @override
+  String get gateNotificationsSetUp => 'Konfigurera aviseringar';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Grinden stängd, ingen i närheten.';
 
   @override
   String get gateEngineTurnOn => 'Slå på';

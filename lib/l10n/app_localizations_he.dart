@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -6466,6 +6467,23 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get gateDefaultName => 'שער';
+
+  @override
+  String get gatePageSetup => 'הגדרות השער';
+
+  @override
+  String get gateNotifications => 'התראות שער';
+
+  @override
+  String get gateNotificationsSetUp => 'הגדרת התראות';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'חיישן · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'השער סגור ואין איש לידו.';
 
   @override
   String get gateEngineTurnOn => 'הפעלה';

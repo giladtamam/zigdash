@@ -11412,6 +11412,36 @@ abstract class AppLocalizations {
   /// **'Gate'**
   String get gateDefaultName;
 
+  /// Tooltip of the gear on a gate's page; it opens the gate setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate setup'**
+  String get gatePageSetup;
+
+  /// Switch on a gate's page: this phone gets a notice when the gate is opened or left open.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate notifications'**
+  String get gateNotifications;
+
+  /// Row on a gate's page when this phone has no Alerts yet; it opens Alerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up notifications'**
+  String get gateNotificationsSetUp;
+
+  /// Under a gate's state on its page: when its door sensor last reported, e.g. "Sensor · 5 min ago".
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor · {age}'**
+  String gateSensorAge(String age);
+
+  /// Body of the "Press twice" step when setup is run again on a gate that is already set up (its wire is connected).
+  ///
+  /// In en, this message translates to:
+  /// **'Gate closed, nobody near it.'**
+  String get gateSetupInputBodyAgain;
+
   /// Button under "Turn on the ZigDash Engine" on the gate setup blockers screen.
   ///
   /// In en, this message translates to:

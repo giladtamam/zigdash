@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4817,8 +4818,7 @@ class AppLocalizationsCs extends AppLocalizations {
           '$count akcí této scény funguje jen z tohoto telefonu doma, ne z automatizací.',
       few:
           '$count akce této scény fungují jen z tohoto telefonu doma, ne z automatizací.',
-      one:
-          '1 akce této scény funguje jen z tohoto telefonu doma, ne z automatizací.',
+      one: '1 akce této scény funguje jen z tohoto telefonu doma, ne z automatizací.',
     );
     return '$_temp0';
   }
@@ -6552,6 +6552,23 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateDefaultName => 'Brána';
+
+  @override
+  String get gatePageSetup => 'Nastavení brány';
+
+  @override
+  String get gateNotifications => 'Oznámení brány';
+
+  @override
+  String get gateNotificationsSetUp => 'Nastavit oznámení';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Senzor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Brána zavřená, nikdo poblíž.';
 
   @override
   String get gateEngineTurnOn => 'Zapnout';

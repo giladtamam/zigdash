@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4841,8 +4842,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           '$count Aktionen dieser Szene laufen nur von diesem Telefon zu Hause, nicht über Automationen.',
-      one:
-          '1 Aktion dieser Szene läuft nur von diesem Telefon zu Hause, nicht über Automationen.',
+      one: '1 Aktion dieser Szene läuft nur von diesem Telefon zu Hause, nicht über Automationen.',
     );
     return '$_temp0';
   }
@@ -6601,6 +6601,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateDefaultName => 'Tor';
+
+  @override
+  String get gatePageSetup => 'Tor einrichten';
+
+  @override
+  String get gateNotifications => 'Tor-Benachrichtigungen';
+
+  @override
+  String get gateNotificationsSetUp => 'Benachrichtigungen einrichten';
+
+  @override
+  String gateSensorAge(String age) {
+    return 'Sensor · $age';
+  }
+
+  @override
+  String get gateSetupInputBodyAgain => 'Tor zu, niemand in der Nähe.';
 
   @override
   String get gateEngineTurnOn => 'Einschalten';
