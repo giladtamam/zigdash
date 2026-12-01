@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -6581,6 +6582,80 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateOpenAutomations => 'Otevřít Automatizace';
+
+  @override
+  String get gateHistoryOpened => 'Otevřeno';
+
+  @override
+  String get gateHistoryLeftOpen => 'Zůstala otevřená';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Ovladač nebo tlačítko brány';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Brána možná otevřená';
+
+  @override
+  String gateHistoryBy(String name, String how) {
+    return '$name ($how)';
+  }
+
+  @override
+  String gateHistoryByAway(String name, String how) {
+    return '$name ($how, mimo domov)';
+  }
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name (mimo domov)';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'telefon';
+
+  @override
+  String get gateHowApp => 'Aplikace';
+
+  @override
+  String get gateHowWidget => 'Widget';
+
+  @override
+  String get gateHowQs => 'Rychlá dlaždice';
+
+  @override
+  String get gateHowNfc => 'NFC';
+
+  @override
+  String get gateHowShortcut => 'Zkratka';
+
+  @override
+  String get gateHowControls => 'Ovládání zařízení';
+
+  @override
+  String get gateHowCar => 'Auto';
+
+  @override
+  String get settingsPhoneName => 'Název tohoto telefonu';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '$name: otevřel(a) $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '$name: stiskl(a) $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '$name: zůstala otevřená';
+  }
 
   @override
   String get topBarAdd => 'Přidat';
