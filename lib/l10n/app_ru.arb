@@ -1868,5 +1868,11 @@
   "chatRowPassEnded": "Пропуск основателя закончился: привязки ещё можно удалить",
   "chatFailPassEnded": "Пропуск основателя для этого дома закончился, поэтому новый аккаунт Telegram привязать нельзя.",
   "pairFailed": "Сопряжение не удалось",
-  "pairNothingJoined": "Ничего не подключилось"
+  "pairNothingJoined": "Ничего не подключилось",
+  "topBarAdd": "Добавить",
+  "topBarManage": "Управление",
+  "addMenuScene": "Добавить сцену",
+  "addMenuAutomation": "Добавить автоматизацию",
+  "addMenuShareHome": "Поделиться этим домом",
+  "moreMenuExportImport": "Экспорт и импорт"
 }

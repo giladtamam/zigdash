@@ -1873,5 +1873,11 @@
   "chatRowPassEnded": "Grunnleggerpasset er slutt: koblinger kan fortsatt fjernes",
   "chatFailPassEnded": "Grunnleggerpasset for dette hjemmet er slutt, så ingen nye Telegram-kontoer kan kobles til.",
   "pairFailed": "Paring mislyktes",
-  "pairNothingJoined": "Ingenting ble koblet til"
+  "pairNothingJoined": "Ingenting ble koblet til",
+  "topBarAdd": "Legg til",
+  "topBarManage": "Administrer",
+  "addMenuScene": "Legg til scene",
+  "addMenuAutomation": "Legg til automasjon",
+  "addMenuShareHome": "Del dette hjemmet",
+  "moreMenuExportImport": "Eksport og import"
 }

@@ -6243,4 +6243,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairNothingJoined => 'Nothing joined';
+
+  @override
+  String get topBarAdd => 'Add';
+
+  @override
+  String get topBarManage => 'Manage';
+
+  @override
+  String get addMenuScene => 'Add scene';
+
+  @override
+  String get addMenuAutomation => 'Add automation';
+
+  @override
+  String get addMenuShareHome => 'Share this home';
+
+  @override
+  String get moreMenuExportImport => 'Export and import';
 }

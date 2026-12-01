@@ -6263,4 +6263,22 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get pairNothingJoined => 'Nic nie dołączyło';
+
+  @override
+  String get topBarAdd => 'Dodaj';
+
+  @override
+  String get topBarManage => 'Zarządzaj';
+
+  @override
+  String get addMenuScene => 'Dodaj scenę';
+
+  @override
+  String get addMenuAutomation => 'Dodaj automatyzację';
+
+  @override
+  String get addMenuShareHome => 'Udostępnij ten dom';
+
+  @override
+  String get moreMenuExportImport => 'Eksport i import';
 }

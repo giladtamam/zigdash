@@ -1789,5 +1789,11 @@
   "chatRowPassEnded": "Zakladatelská propustka skončila: propojení lze stále odebrat",
   "chatFailPassEnded": "Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit.",
   "pairFailed": "Párování selhalo",
-  "pairNothingJoined": "Nic se nepřipojilo"
+  "pairNothingJoined": "Nic se nepřipojilo",
+  "topBarAdd": "Přidat",
+  "topBarManage": "Spravovat",
+  "addMenuScene": "Přidat scénu",
+  "addMenuAutomation": "Přidat automatizaci",
+  "addMenuShareHome": "Sdílet tento domov",
+  "moreMenuExportImport": "Export a import"
 }

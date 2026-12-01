@@ -1943,5 +1943,11 @@
   "chatRowPassEnded": "כרטיס המייסדים הסתיים: עדיין אפשר להסיר קישורים",
   "chatFailPassEnded": "כרטיס המייסדים של הבית הזה הסתיים, ולכן אי אפשר לקשר חשבון טלגרם חדש.",
   "pairFailed": "הצימוד נכשל",
-  "pairNothingJoined": "שום דבר לא הצטרף"
+  "pairNothingJoined": "שום דבר לא הצטרף",
+  "topBarAdd": "הוספה",
+  "topBarManage": "ניהול",
+  "addMenuScene": "הוספת סצנה",
+  "addMenuAutomation": "הוספת אוטומציה",
+  "addMenuShareHome": "שיתוף הבית הזה",
+  "moreMenuExportImport": "יצוא ויבוא"
 }

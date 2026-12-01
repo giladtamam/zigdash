@@ -6249,4 +6249,22 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get pairNothingJoined => 'Nic se nepřipojilo';
+
+  @override
+  String get topBarAdd => 'Přidat';
+
+  @override
+  String get topBarManage => 'Spravovat';
+
+  @override
+  String get addMenuScene => 'Přidat scénu';
+
+  @override
+  String get addMenuAutomation => 'Přidat automatizaci';
+
+  @override
+  String get addMenuShareHome => 'Sdílet tento domov';
+
+  @override
+  String get moreMenuExportImport => 'Export a import';
 }

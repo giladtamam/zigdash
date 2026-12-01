@@ -1873,5 +1873,11 @@
   "chatRowPassEnded": "Oprichterspas afgelopen: koppelingen kun je nog verwijderen",
   "chatFailPassEnded": "De oprichterspas van dit huis is afgelopen, dus er kan geen nieuw Telegram-account worden gekoppeld.",
   "pairFailed": "Koppelen mislukt",
-  "pairNothingJoined": "Niets gekoppeld"
+  "pairNothingJoined": "Niets gekoppeld",
+  "topBarAdd": "Toevoegen",
+  "topBarManage": "Beheren",
+  "addMenuScene": "Scène toevoegen",
+  "addMenuAutomation": "Automatisering toevoegen",
+  "addMenuShareHome": "Dit huis delen",
+  "moreMenuExportImport": "Exporteren en importeren"
 }

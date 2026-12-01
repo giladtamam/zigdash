@@ -1799,5 +1799,11 @@
   "chatRowPassEnded": "Pass fondateur terminé : les liens peuvent encore être supprimés",
   "chatFailPassEnded": "Le pass fondateur de cette maison est terminé : aucun nouveau compte Telegram ne peut être associé.",
   "pairFailed": "Échec de l'appairage",
-  "pairNothingJoined": "Rien n'a été appairé"
+  "pairNothingJoined": "Rien n'a été appairé",
+  "topBarAdd": "Ajouter",
+  "topBarManage": "Gérer",
+  "addMenuScene": "Ajouter une scène",
+  "addMenuAutomation": "Ajouter une automatisation",
+  "addMenuShareHome": "Partager cette maison",
+  "moreMenuExportImport": "Exporter et importer"
 }

@@ -1868,5 +1868,11 @@
   "chatRowPassEnded": "Przepustka założyciela się skończyła: powiązania można nadal usunąć",
   "chatFailPassEnded": "Przepustka założyciela tego domu się skończyła, więc nie można powiązać nowego konta Telegram.",
   "pairFailed": "Parowanie nie powiodło się",
-  "pairNothingJoined": "Nic nie dołączyło"
+  "pairNothingJoined": "Nic nie dołączyło",
+  "topBarAdd": "Dodaj",
+  "topBarManage": "Zarządzaj",
+  "addMenuScene": "Dodaj scenę",
+  "addMenuAutomation": "Dodaj automatyzację",
+  "addMenuShareHome": "Udostępnij ten dom",
+  "moreMenuExportImport": "Eksport i import"
 }

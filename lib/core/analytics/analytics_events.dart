@@ -1705,3 +1705,68 @@ class ProTrialEvent extends AnalyticsEvent {
     if (what != null) 'what': what!,
   };
 }
+
+/// A row of the dashboards' ⊕ Add menu (3.9, add-menu-device-pages.md §1).
+enum AddMenuItem {
+  device('device'),
+  scene('scene'),
+  automation('automation'),
+  dashboard('dashboard'),
+  shareHome('share_home'),
+  addHome('add_home');
+
+  const AddMenuItem(this.wire);
+  final String wire;
+}
+
+class AddMenuEvent extends AnalyticsEvent {
+  const AddMenuEvent(this.item);
+
+  final AddMenuItem item;
+
+  @override
+  String get name => 'add_menu';
+
+  @override
+  Map<String, String> get props => {'item': item.wire};
+}
+
+/// A row of the dashboards' ⋯ menu (3.9, §2), Settings included: the read
+/// in §4 asks whether Settings is still found there.
+enum MoreMenuItem {
+  edit('edit'),
+  wall('wall'),
+  exportImport('export_import'),
+  settings('settings');
+
+  const MoreMenuItem(this.wire);
+  final String wire;
+}
+
+class MoreMenuEvent extends AnalyticsEvent {
+  const MoreMenuEvent(this.item);
+
+  final MoreMenuItem item;
+
+  @override
+  String get name => 'more_menu';
+
+  @override
+  Map<String, String> get props => {'item': item.wire};
+}
+
+/// Settings was opened (3.9, §4): from a tab's gear, the dashboards' ⋯
+/// menu, or the home switcher's Manage homes.
+enum SettingsFrom { gear, more, switcher }
+
+class SettingsOpened extends AnalyticsEvent {
+  const SettingsOpened(this.from);
+
+  final SettingsFrom from;
+
+  @override
+  String get name => 'settings_opened';
+
+  @override
+  Map<String, String> get props => {'from': from.name};
+}

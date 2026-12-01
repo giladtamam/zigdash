@@ -6275,4 +6275,22 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get pairNothingJoined => 'Nessun dispositivo abbinato';
+
+  @override
+  String get topBarAdd => 'Aggiungi';
+
+  @override
+  String get topBarManage => 'Gestisci';
+
+  @override
+  String get addMenuScene => 'Aggiungi scena';
+
+  @override
+  String get addMenuAutomation => 'Aggiungi automazione';
+
+  @override
+  String get addMenuShareHome => 'Condividi questa casa';
+
+  @override
+  String get moreMenuExportImport => 'Esporta e importa';
 }

@@ -6246,4 +6246,22 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get pairNothingJoined => 'Ingenting ble koblet til';
+
+  @override
+  String get topBarAdd => 'Legg til';
+
+  @override
+  String get topBarManage => 'Administrer';
+
+  @override
+  String get addMenuScene => 'Legg til scene';
+
+  @override
+  String get addMenuAutomation => 'Legg til automasjon';
+
+  @override
+  String get addMenuShareHome => 'Del dette hjemmet';
+
+  @override
+  String get moreMenuExportImport => 'Eksport og import';
 }

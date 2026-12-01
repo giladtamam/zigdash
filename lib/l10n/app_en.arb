@@ -2180,5 +2180,17 @@
   "pairFailed": "Pairing failed",
   "@pairFailed": {"description": "Line on a device whose Zigbee2MQTT interview failed while pairing."},
   "pairNothingJoined": "Nothing joined",
-  "@pairNothingJoined": {"description": "The pairing sheet when its time ran out and no device joined; a Try again button follows."}
+  "@pairNothingJoined": {"description": "The pairing sheet when its time ran out and no device joined; a Try again button follows."},
+  "topBarAdd": "Add",
+  "@topBarAdd": {"description": "Tooltip of the amber + button in the dashboards top bar; it opens the Add menu (device, scene, automation, dashboard, share, home)."},
+  "topBarManage": "Manage",
+  "@topBarManage": {"description": "Tooltip of the ⋯ button in the dashboards top bar; it opens the menu with Edit dashboard, Wall display, Export and import, Settings."},
+  "addMenuScene": "Add scene",
+  "@addMenuScene": {"description": "Row of the Add (+) menu: opens the new-scene editor."},
+  "addMenuAutomation": "Add automation",
+  "@addMenuAutomation": {"description": "Row of the Add (+) menu: opens the Automations tab and starts a new automation."},
+  "addMenuShareHome": "Share this home",
+  "@addMenuShareHome": {"description": "Row of the Add (+) menu: opens the screen that shares this home with another phone (QR code)."},
+  "moreMenuExportImport": "Export and import",
+  "@moreMenuExportImport": {"description": "Row of the ⋯ menu: opens a choice between exporting and importing this home's dashboards."}
 }

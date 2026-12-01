@@ -1873,5 +1873,11 @@
   "chatRowPassEnded": "Grundarpasset har slutat: länkar kan fortfarande tas bort",
   "chatFailPassEnded": "Grundarpasset för det här hemmet har slutat, så inga nya Telegram-konton kan länkas.",
   "pairFailed": "Parkopplingen misslyckades",
-  "pairNothingJoined": "Inget anslöt"
+  "pairNothingJoined": "Inget anslöt",
+  "topBarAdd": "Lägg till",
+  "topBarManage": "Hantera",
+  "addMenuScene": "Lägg till scen",
+  "addMenuAutomation": "Lägg till automation",
+  "addMenuShareHome": "Dela det här hemmet",
+  "moreMenuExportImport": "Export och import"
 }
