@@ -201,11 +201,21 @@ Future<String?> homeBaseTopic(WidgetRef ref, String connectionId) async {
 
 /// Runs [scene] as the Scenes tab and the scene tile do. Returns the number
 /// of actions published; 0 when disconnected or, for a built-in, when no
-/// shutter is known or included.
-Future<int> runScene(WidgetRef ref, String connectionId, Scene scene) async {
-  ref.read(analyticsProvider).track(const FeatureUsed(Feature.sceneRun));
-  return activateScene(ref, connectionId, await resolveSceneActions(ref, connectionId, scene));
+/// shutter is known or included; null when the same scene is already
+/// waiting for the connection (it would run twice once connected).
+Future<int?> runScene(WidgetRef ref, String connectionId, Scene scene) async {
+  final key = (connectionId, scene.id);
+  if (!_scenesWaiting.add(key)) return null;
+  try {
+    ref.read(analyticsProvider).track(const FeatureUsed(Feature.sceneRun));
+    return await activateScene(ref, connectionId, await resolveSceneActions(ref, connectionId, scene));
+  } finally {
+    _scenesWaiting.remove(key);
+  }
 }
+
+/// The scenes (connection, scene id) being run.
+final _scenesWaiting = <(String, String)>{};
 
 /// Asks each device to report its current state by publishing a Z2M `/get`
 /// request for its gettable+settable properties. Many Z2M setups don't retain
@@ -228,7 +238,8 @@ Future<void> requestDeviceStates(
 
 /// Activates a scene: publishes each action's payload to its `/set` topic,
 /// lightly sequenced so the broker isn't flooded. Returns the number of
-/// actions published. A no-op (returns 0) when the manager is disconnected.
+/// actions published. A no-op (returns 0) when the manager is still
+/// disconnected after a tap's wait ([MqttManager.readyForTap]).
 Future<int> activateScene(
   WidgetRef ref,
   String connectionId,
@@ -236,7 +247,7 @@ Future<int> activateScene(
   Duration gap = const Duration(milliseconds: 60),
 }) async {
   final mgr = await ref.read(mqttManagerProvider(connectionId).future);
-  if (!mgr.isConnected) return 0;
+  if (!await mgr.readyForTap()) return 0;
   var sent = 0;
   for (final action in actions) {
     // payload is the full JSON; publish it verbatim ({value} is unused).

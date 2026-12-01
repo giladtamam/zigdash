@@ -4,12 +4,14 @@ import 'dart:math';
 import 'package:meta/meta.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:rxdart/rxdart.dart';
+import 'package:typed_data/typed_data.dart' as typed;
 
 import 'broker_config.dart';
 import 'client_factory.dart';
 import 'endpoint.dart';
 import 'connection_failure.dart';
 import 'mqtt_status.dart';
+import 'net_switch.dart';
 import 'topic_matcher.dart';
 
 class MqttRxMessage {
@@ -62,7 +64,9 @@ class MqttManager {
     Now? now,
     Future<bool> Function(String host, int port)? homeProbe,
     Duration homeProbeEvery = const Duration(seconds: 60),
+    bool? oldNetSwitch,
   }) : _homeProbe = homeProbe,
+       _old = oldNetSwitch ?? netSwitchOld,
        _homeProbeEvery = homeProbeEvery,
        _clientIdOverride = clientIdOverride,
        _clientId = clientIdOverride ?? _shortClientId(config.id),
@@ -105,24 +109,66 @@ class MqttManager {
 
   /// While connected through the ZigDash relay, asks every [_homeProbeEvery]
   /// whether the broker's own address answers again, and switches back to it
-  /// (3.1): at home the broker wins.
+  /// (3.1): at home the broker wins. Also the race's TCP check: the relay
+  /// doesn't join while the broker's address has taken a TCP connect.
   final Future<bool> Function(String host, int port)? _homeProbe;
   final Duration _homeProbeEvery;
   Timer? _homeProbeTimer;
 
+  /// The quick probes after landing on Wi-Fi while on the relay: DHCP and
+  /// routes take a few seconds to settle.
+  static const homeProbeSoon = [
+    Duration(milliseconds: 300),
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+  ];
+  List<Timer> _homeProbeSoon = const [];
+
   void _watchForHome(MqttEndpoint kind) {
     _homeProbeTimer?.cancel();
     _homeProbeTimer = null;
-    final probe = _homeProbe;
-    if (kind != MqttEndpoint.relay || probe == null) return;
-    _homeProbeTimer = Timer.periodic(_homeProbeEvery, (_) async {
-      if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
-      if (!await probe(config.host, config.port)) return;
-      if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
-      _dropDeadConnection();
-      unawaited(ensureConnected());
-    });
+    if (kind != MqttEndpoint.relay || _homeProbe == null) return;
+    _homeProbeTimer = Timer.periodic(_homeProbeEvery, (_) => _probeHome());
   }
+
+  void _probeHomeSoon() {
+    for (final t in _homeProbeSoon) {
+      t.cancel();
+    }
+    if (_homeProbe == null) return;
+    _homeProbeSoon = [for (final d in homeProbeSoon) Timer(d, _probeHome)];
+  }
+
+  Future<void> _probeHome() async {
+    final probe = _homeProbe;
+    if (probe == null) return;
+    if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
+    if (!await probe(config.host, config.port)) return;
+    if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
+    _log('home answers: leaving the relay');
+    _dropDeadConnection();
+    unawaited(ensureConnected());
+  }
+
+  /// [netSwitchOld]: reconnect as before the network-switch fix.
+  final bool _old;
+
+  /// The network the phone is on; null until first heard.
+  NetworkKind? _network;
+  NetworkKind? get network => _network;
+
+  /// When the network last changed or the app came back: for a while
+  /// after, a tap trusts only a connection that spoke recently.
+  DateTime? _networkAt;
+
+  /// The network the attempt in flight was planned for, and when it started.
+  NetworkKind? _attemptNetwork;
+  DateTime? _attemptStartedAt;
+  /// The liveness check in flight ([_checkAlive]); a tap waits for it.
+  Future<bool>? _aliveCheck;
+
+  void _log(String line) => netLog?.call(
+      '[net] ${config.id.length > 4 ? config.id.substring(0, 4) : config.id} $line');
   /// The id of the current connection attempt. Each attempt gets a fresh
   /// random part: an abandoned attempt (see [ensureConnected]) can still
   /// reach the broker a moment later, and with the same id it would take over
@@ -155,6 +201,8 @@ class MqttManager {
   bool _attemptHung = false;
   Timer? _hungTimer;
 
+  // Still the sum: in the worst case the relay starts only after the
+  // broker's addresses failed (their TCP was up).
   Duration get _attemptBudget => Duration(
       milliseconds: endpointCandidates(config)
               .fold<int>(0, (sum, c) => sum + c.timeoutMs) +
@@ -311,6 +359,9 @@ class MqttManager {
     _hungTimer?.cancel();
     _hungTimer = Timer(_attemptBudget, () => _attemptHung = true);
     _clientId = _clientIdOverride ?? _shortClientId(config.id);
+    _attemptNetwork = _network;
+    _attemptStartedAt = _now();
+    _log('attempt $attempt on ${_network?.name ?? 'unknown'}');
     try {
       await _connect(attempt);
     } finally {
@@ -328,11 +379,12 @@ class MqttManager {
     if (_status.value != attemptStatus) _emit(attemptStatus);
     _emitEndpoint(null);
     _attemptFailure = null;
+    if (!_old) return _race(attempt);
 
     for (final cand in endpointCandidates(config)) {
       final mc.MqttClient client;
       try {
-        client = _buildClient(cand.host, cand.timeoutMs);
+        client = _buildClient(cand.host, cand.timeoutMs, _clientId);
       } on UnsupportedError catch (e) {
         // Configuration mismatch (e.g. TCP requested in a browser) — not
         // transient, and the fallback host shares the same protocol, so abort
@@ -351,6 +403,7 @@ class MqttManager {
         return;
       }
       _client = client;
+      _log('trying ${cand.kind.name}');
       // Fresh for each candidate: a remote try after a local TLS failure
       // starts clean (3.8.5).
       var sawBadCert = false;
@@ -401,42 +454,199 @@ class MqttManager {
         continue;
       }
 
-      // Connected on this candidate. Only now wire the disconnect handler:
-      // calling client.disconnect() on a *failed* candidate above fires
-      // mqtt_client's onDisconnected (solicited) while _userInitiatedDisconnect
-      // is false, which would otherwise schedule a phantom reconnect during
-      // normal candidate fallback.
-      client.onDisconnected = () => _onDisconnected(client);
-      final connectionGeneration = ++_connectionGeneration;
-      _lastError = null;
-      _lastFailure = null;
-      _lastActivity = _now();
-      // Any sign the broker is there counts: PINGRESP, SUBACK, PUBACK.
-      client.pongCallback = () => _lastActivity = _now();
-      client.onSubscribed = (_) => _lastActivity = _now();
-      _ackSub?.cancel();
-      _ackSub = client.published?.listen((_) => _lastActivity = _now());
-      _emitEndpoint(cand.kind);
-      _watchForHome(cand.kind);
-      _backoffMs = _initialBackoffMs;
-      await _updatesSub?.cancel();
-      _updatesSub = client.updates?.listen(
-        (events) => _onUpdates(events, connectionGeneration),
-      );
-      for (final pattern in _subs.keys) {
-        client.subscribe(pattern, mc.MqttQos.atLeastOnce);
-      }
-      _emit(MqttStatus.connected);
-      _reconnectInProgress = false;
+      await _adopt(client, cand.kind);
       return;
     }
 
     // All candidates failed.
     if (attempt != _attempt) return;
     _lastFailure = _attemptFailure ?? FailureKind.unknown;
+    _log('every address failed: ${_lastFailure!.name}');
     _emit(MqttStatus.error);
     _failWaiters();
     _scheduleReconnect();
+  }
+
+  /// [client] won the attempt on [kind]: it becomes the connection.
+  Future<void> _adopt(mc.MqttClient client, MqttEndpoint kind) async {
+    _client = client;
+    // Only now wire the disconnect handler: calling client.disconnect() on a
+    // *failed* candidate fires mqtt_client's onDisconnected (solicited)
+    // while _userInitiatedDisconnect is false, which would otherwise
+    // schedule a phantom reconnect during normal candidate fallback.
+    client.onDisconnected = () => _onDisconnected(client);
+    final connectionGeneration = ++_connectionGeneration;
+    _lastError = null;
+    _lastFailure = null;
+    _lastActivity = _now();
+    // Any sign the broker is there counts: PINGRESP, SUBACK, PUBACK.
+    client.pongCallback = () => _lastActivity = _now();
+    client.onSubscribed = (_) => _lastActivity = _now();
+    _ackSub?.cancel();
+    _ackSub = client.published?.listen((_) => _lastActivity = _now());
+    final started = _attemptStartedAt;
+    _log('connected: ${kind.name}'
+        '${started == null ? '' : ' in ${_now().difference(started).inMilliseconds} ms'}');
+    _emitEndpoint(kind);
+    _watchForHome(kind);
+    _backoffMs = _initialBackoffMs;
+    await _updatesSub?.cancel();
+    _updatesSub = client.updates?.listen(
+      (events) => _onUpdates(events, connectionGeneration),
+    );
+    for (final pattern in _subs.keys) {
+      client.subscribe(pattern, mc.MqttQos.atLeastOnce);
+    }
+    _emit(MqttStatus.connected);
+    _reconnectInProgress = false;
+  }
+
+  /// The broker's own addresses in order (local, then remote), with the
+  /// relay racing them: it starts at once on mobile data, else when the
+  /// broker's address hasn't taken a TCP connect within [relayGateMs], and
+  /// at the latest when they all failed. Each candidate has its own client
+  /// and id; the first to connect wins, and a later one is disconnected
+  /// when its connect completes, before anything is wired to it.
+  Future<void> _race(int attempt) async {
+    final cands = endpointCandidates(config);
+    final relay = cands.where((c) => c.kind == MqttEndpoint.relay).firstOrNull;
+    final ladder = [
+      for (final c in cands)
+        if (c.kind != MqttEndpoint.relay) c,
+    ];
+    // The last connection is over; a late callback from it must not count.
+    _client?.onDisconnected = null;
+    _client = null;
+    final race = _Race();
+    var lanes = 1;
+    void laneDone() {
+      if (--lanes == 0) race.end();
+    }
+
+    var relayStarted = false;
+    void startRelay() {
+      if (relay == null || relayStarted || race.over) return;
+      relayStarted = true;
+      lanes++;
+      unawaited(_try(relay, attempt, race).whenComplete(laneDone));
+    }
+
+    unawaited(() async {
+      try {
+        for (final cand in ladder) {
+          if (race.over) break;
+          await _try(cand, attempt, race);
+        }
+        startRelay(); // nothing is skipped: after the broker's addresses
+      } finally {
+        laneDone();
+      }
+    }());
+    Timer? gate;
+    if (relay != null && ladder.isNotEmpty) {
+      if (_relayAtOnce(_attemptNetwork)) {
+        startRelay();
+      } else {
+        var tcpUp = false;
+        final probe = _homeProbe;
+        if (probe != null) {
+          unawaited(probe(config.host, config.port).then((up) => tcpUp = up));
+        }
+        gate = Timer(const Duration(milliseconds: relayGateMs), () {
+          if (!tcpUp) startRelay();
+        });
+      }
+    }
+
+    final won = await race.result;
+    gate?.cancel();
+    if (_disposed || attempt != _attempt || _userInitiatedDisconnect) {
+      won?.client.disconnect();
+      return;
+    }
+    final unsupported = race.unsupported;
+    if (unsupported != null) {
+      // Configuration mismatch (e.g. TCP requested in a browser) — not
+      // transient, and every candidate shares the protocol, so abort
+      // entirely without scheduling a reconnect.
+      _lastError = unsupported.toString();
+      _emit(MqttStatus.error);
+      _failWaiters();
+      return;
+    }
+    if (won != null) {
+      _clientId = won.clientId;
+      await _adopt(won.client, won.kind);
+      return;
+    }
+    // All candidates failed: the local failure explains it best, and the
+    // text is the last candidate's, as when they ran one after another.
+    final failed = [
+      for (final c in cands)
+        if (race.failures[c.kind] != null) race.failures[c.kind]!,
+    ];
+    _lastError = failed.lastOrNull?.error;
+    _lastFailure = failed.firstOrNull?.kind ?? FailureKind.unknown;
+    _log('every address failed: ${_lastFailure!.name}');
+    _emit(MqttStatus.error);
+    _failWaiters();
+    _scheduleReconnect();
+  }
+
+  static bool _relayAtOnce(NetworkKind? network) =>
+      network == NetworkKind.mobile;
+
+  /// One candidate's connect on its own client, reported to [race].
+  Future<void> _try(MqttCandidate cand, int attempt, _Race race) async {
+    final clientId = _clientIdOverride ?? _shortClientId(config.id);
+    final mc.MqttClient client;
+    try {
+      client = _buildClient(cand.host, cand.timeoutMs, clientId);
+    } on UnsupportedError catch (e) {
+      race.unsupported = e;
+      race.end();
+      return;
+    } catch (e) {
+      race.fail(cand.kind, e.toString(), failureKindFromError(e));
+      return; // transient build failure — the next candidate goes on
+    }
+    bool lost() =>
+        _disposed || _userInitiatedDisconnect || attempt != _attempt || race.over;
+    if (lost()) {
+      client.disconnect();
+      return;
+    }
+    _log('trying ${cand.kind.name}');
+    // Fresh for each candidate: a remote try after a local TLS failure
+    // starts clean (3.8.5).
+    var sawBadCert = false;
+    _watchCert(client, config, () => sawBadCert = true);
+    try {
+      // Hard wall on the whole connect: Socket.connect has no timeout (see
+      // _connect).
+      await connectAsV31(client, config.username, password)
+          .timeout(Duration(milliseconds: cand.timeoutMs));
+    } on TimeoutException catch (_) {
+      client.disconnect();
+      race.fail(cand.kind,
+          'Connect timed out (${cand.timeoutMs} ms) for ${cand.host}', FailureKind.timedOut);
+      return;
+    } catch (e) {
+      client.disconnect();
+      race.fail(cand.kind, e.toString(), _failureOf(e, client, sawBadCert: sawBadCert));
+      return;
+    }
+    if (client.connectionStatus?.state != mc.MqttConnectionState.connected) {
+      client.disconnect();
+      race.fail(cand.kind, 'Connect failed (no CONNACK)',
+          _failureOf(null, client, sawBadCert: sawBadCert));
+      return;
+    }
+    if (lost()) {
+      client.disconnect(); // lost the race, or the attempt was abandoned
+      return;
+    }
+    race.win((client: client, kind: cand.kind, clientId: clientId));
   }
 
   /// A refused login is the broker's CONNACK code; a certificate the phone
@@ -466,10 +676,240 @@ class MqttManager {
   /// when the app returns to the foreground: a backgrounded socket is usually
   /// dead and the next scheduled attempt may be up to [_maxBackoffMs] away, so
   /// we reset the backoff and retry now. No-op if already connected/connecting
-  /// or if the user explicitly disconnected.
-  void reconnectNow() {
-    if (_disposed || _userInitiatedDisconnect) return;
+  /// or if the user explicitly disconnected. On a return to the app,
+  /// [network] is the network read then; one that changed while away is
+  /// handled as a change ([networkChanged]).
+  void reconnectNow({NetworkKind? network}) {
+    // Never asked to connect: the demo stays offline.
+    if (_disposed || _userInitiatedDisconnect || _attempt == 0) return;
+    if (network != null && !_old) {
+      if (_network != null && network != _network) {
+        networkChanged(network);
+      } else {
+        // Same network (also every pull of the notification shade): the
+        // socket may still have died while the app was frozen, so a broker
+        // is asked, but taps keep the keep-alive rule; a quiet healthy
+        // home isn't replaced.
+        _network = network;
+        if (_status.value == MqttStatus.connected && _canProbe) {
+          unawaited(_checkAlive());
+        }
+      }
+    }
     unawaited(ensureConnected());
+  }
+
+  /// The network read at a shortcut tap: the first one is taken as it is,
+  /// a different one later is a change.
+  void noteNetwork(NetworkKind kind) {
+    if (_network == null) {
+      _network = kind;
+      // Offline at launch, a network by the time it's first heard: retry
+      // now instead of waiting out the backoff.
+      if (!_old &&
+          kind != NetworkKind.none &&
+          _attempt > 0 &&
+          !_connectInFlight &&
+          _status.value != MqttStatus.connected) {
+        reconnectNow();
+      }
+    } else if (kind != _network) {
+      networkChanged(kind);
+    }
+  }
+
+  /// The phone moved to another kind of network (NetworkWatcher, debounced;
+  /// [since] is when its first event arrived). Nothing waits for a socket
+  /// error or the keep-alive: an attempt planned for the old network starts
+  /// over, a pending backoff is skipped, a relay or remote connection
+  /// reconnects (its socket was on the old network), and a local one is
+  /// checked ([checkConnection]).
+  void networkChanged(NetworkKind kind, {DateTime? since}) {
+    final before = _network;
+    _network = kind;
+    _networkAt = _now();
+    _log('network ${before?.name ?? 'unknown'} -> ${kind.name}');
+    if (_old) return;
+    _afterNetworkEvent(kind, since: since ?? _now(), changed: true);
+  }
+
+  /// The network flapped and came back as the same kind (e.g. home Wi-Fi to
+  /// a car's hotspot): the connection is checked as after a change.
+  void checkConnection() {
+    final kind = _network;
+    if (_old || kind == null) return;
+    _networkAt = _now();
+    _afterNetworkEvent(kind, since: _now(), changed: false);
+  }
+
+  void _afterNetworkEvent(
+    NetworkKind kind, {
+    required DateTime since,
+    required bool changed,
+  }) {
+    // Never asked to connect (the demo), or no network to try.
+    if (_disposed || _userInitiatedDisconnect || _attempt == 0) return;
+    if (kind == NetworkKind.none) return;
+    _backoffMs = _initialBackoffMs;
+    if (_connectInFlight) {
+      // An attempt that started after the change (Android's socket loss
+      // usually starts one before the debounce ends) is left to finish, and
+      // so is one whose plan the new network doesn't change.
+      final started = _attemptStartedAt;
+      if (!changed || started == null || !started.isBefore(since)) return;
+      if (_relayAtOnce(_attemptNetwork) == _relayAtOnce(kind) ||
+          !_racesRelay) {
+        return;
+      }
+      _log('attempt $_attempt abandoned: planned for '
+          '${_attemptNetwork?.name ?? 'unknown'}');
+      _attempt++; // the old attempt bails at its next step
+      _connectInFlight = false;
+      _hungTimer?.cancel();
+      unawaited(connect());
+      return;
+    }
+    if (_status.value != MqttStatus.connected) {
+      unawaited(ensureConnected()); // waiting out a backoff: go now
+      return;
+    }
+    final endpoint = _endpoint.valueOrNull;
+    if (endpoint == MqttEndpoint.relay || endpoint == MqttEndpoint.remote) {
+      _log('reconnecting from ${endpoint!.name}');
+      _dropDeadConnection();
+      unawaited(ensureConnected());
+      if (endpoint == MqttEndpoint.relay &&
+          kind == NetworkKind.wifiOrEthernet) {
+        _probeHomeSoon();
+      }
+      return;
+    }
+    unawaited(_checkAlive());
+  }
+
+  /// Whether the relay can race the broker's own addresses.
+  bool get _racesRelay {
+    final cands = endpointCandidates(config);
+    return cands.any((c) => c.kind == MqttEndpoint.relay) &&
+        cands.any((c) => c.kind != MqttEndpoint.relay);
+  }
+
+  /// How long the broker has to acknowledge the probe in [_checkAlive].
+  static const aliveWithin = Duration(seconds: 2);
+
+  /// Whether [_acked] can ask the broker itself: a real broker reached
+  /// directly (the relay seals every publish into a command).
+  bool get _canProbe {
+    final endpoint = _endpoint.valueOrNull;
+    return !config.notBroker &&
+        (endpoint == MqttEndpoint.local || endpoint == MqttEndpoint.remote);
+  }
+
+  /// A local connection after a network event: a real broker must
+  /// acknowledge a QoS 1 probe [within]; a Home Assistant or
+  /// Zigbee2MQTT-page connection must have spoken in the last 5 s. Else it's
+  /// dropped and replaced now. One check at a time; true when alive.
+  Future<bool> _checkAlive({Duration within = aliveWithin}) =>
+      _aliveCheck ??= _runAliveCheck(within).whenComplete(
+        () => _aliveCheck = null,
+      );
+
+  Future<bool> _runAliveCheck(Duration within) async {
+    final client = _client;
+    if (client == null) return false;
+    final alive = config.notBroker
+        ? !_isStale(const Duration(seconds: 5))
+        : await _acked(client, within);
+    _log('local check: ${alive ? 'alive' : 'dead'}');
+    if (alive) return true;
+    if (!_disposed &&
+        identical(client, _client) &&
+        _status.value == MqttStatus.connected) {
+      _dropDeadConnection();
+      unawaited(ensureConnected());
+    }
+    return false;
+  }
+
+  /// Publishes an empty, non-retained QoS 1 message to
+  /// `zigdash/probe/<clientId>` and waits for the broker's PUBACK. A broker
+  /// whose ACL closes the client on a denied publish (HiveMQ, VerneMQ,
+  /// aedes) just reconnects; Mosquitto acknowledges it either way.
+  Future<bool> _acked(mc.MqttClient client, Duration within) async {
+    final published = client.published;
+    if (published == null) return !_isStale(const Duration(seconds: 5));
+    final topic = 'zigdash/probe/$_clientId';
+    final acked = Completer<bool>();
+    final sub = published.listen((m) {
+      if (m.variableHeader?.topicName == topic && !acked.isCompleted) {
+        acked.complete(true);
+      }
+    });
+    final timer = Timer(within, () {
+      if (!acked.isCompleted) acked.complete(false);
+    });
+    try {
+      client.publishMessage(topic, mc.MqttQos.atLeastOnce, typed.Uint8Buffer());
+    } catch (_) {
+      if (!acked.isCompleted) acked.complete(false); // the socket is gone
+    }
+    final ok = await acked.future;
+    timer.cancel();
+    unawaited(sub.cancel());
+    return ok;
+  }
+
+  /// How long a control tap lets the connection have been silent: 5 s for
+  /// 30 s after a network change or a return to the app, else the
+  /// keep-alive rule (a quiet healthy home is often silent for longer, and
+  /// replacing it would cost a reconnect and the retained burst).
+  Duration? get tapSilence {
+    final at = _networkAt;
+    if (at == null || _now().difference(at) > const Duration(seconds: 30)) {
+      return null;
+    }
+    return const Duration(seconds: 5);
+  }
+
+  /// For an in-app control tap: waits up to 4 s for a working connection
+  /// instead of refusing while reconnecting.
+  Future<bool> readyForTap() async {
+    // Never asked to connect: the demo, which has no broker.
+    if (_old || _attempt == 0) return isConnected;
+    final sw = Stopwatch()..start();
+    final ok = await _readyForTap().timeout(
+      const Duration(seconds: 4),
+      onTimeout: () => false,
+    );
+    _log('tap ${ok ? 'sent' : 'refused'} after ${sw.elapsedMilliseconds} ms');
+    return ok;
+  }
+
+  Future<bool> _readyForTap() async {
+    // A check in flight (after a network event or a return to the app)
+    // decides first: the socket may be the dead one.
+    final checking = _aliveCheck;
+    if (checking != null) await checking;
+    if (isConnected) {
+      final silence = tapSilence;
+      if (silence == null) {
+        // The keep-alive rule. A Zigbee2MQTT page has no keep-alive, so
+        // its silence says nothing about the socket.
+        if (config.viaZ2mPage || !_isStale()) return true;
+      } else if (!_isStale(silence)) {
+        return true;
+      } else if (_canProbe) {
+        // Quiet just after a change: ask the broker rather than replace a
+        // healthy connection (a reconnect costs the retained burst).
+        if (await _checkAlive(within: const Duration(seconds: 1))) {
+          return true;
+        }
+      }
+    }
+    return ensureConnected(
+      timeout: const Duration(seconds: 4),
+      maxSilence: tapSilence,
+    );
   }
 
   /// Connects now for a command (a shortcut tap) or a return to the app,
@@ -550,6 +990,9 @@ class MqttManager {
 
   Future<void> dispose() async {
     _homeProbeTimer?.cancel();
+    for (final t in _homeProbeSoon) {
+      t.cancel();
+    }
     _disposed = true;
     _hungTimer?.cancel();
     _ackSub?.cancel();
@@ -720,8 +1163,8 @@ class MqttManager {
     }
   }
 
-  mc.MqttClient _buildClient(String host, int timeoutMs) {
-    final client = _clientFactory(config, _clientId, host: host);
+  mc.MqttClient _buildClient(String host, int timeoutMs, String clientId) {
+    final client = _clientFactory(config, clientId, host: host);
     client.logging(on: false);
     // CONNECT says MQTT 3.1 (connectAsV31); every other packet follows
     // 3.1.1 rules, so topics may hold any language.
@@ -733,7 +1176,7 @@ class MqttManager {
     // onDisconnected is wired in connect() only after a candidate reaches
     // `connected`, so failed-candidate disconnects don't trigger a reconnect.
     client.connectionMessage = mc.MqttConnectMessage()
-        .withClientIdentifier(_clientId)
+        .withClientIdentifier(clientId)
         .startClean();
     return client;
   }
@@ -788,5 +1231,29 @@ class MqttManager {
         entry.subject.add(message);
       }
     }
+  }
+}
+
+typedef _Winner = ({mc.MqttClient client, MqttEndpoint kind, String clientId});
+
+/// One connect attempt's candidates racing ([MqttManager._race]).
+class _Race {
+  final _result = Completer<_Winner?>();
+  Future<_Winner?> get result => _result.future;
+  bool get over => _result.isCompleted;
+
+  final failures = <MqttEndpoint, ({String error, FailureKind kind})>{};
+  UnsupportedError? unsupported;
+
+  void fail(MqttEndpoint kind, String error, FailureKind failure) =>
+      failures[kind] = (error: error, kind: failure);
+
+  void win(_Winner winner) {
+    if (!over) _result.complete(winner);
+  }
+
+  /// Every candidate is done without a winner.
+  void end() {
+    if (!over) _result.complete(null);
   }
 }
