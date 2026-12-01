@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/gates/gate_history.dart'
+    show gateLeftOpenMinutes;
 import 'package:zigdash/features/gates/gate_phone.dart';
 
 void main() {
@@ -35,10 +40,25 @@ void main() {
     expect(gatePhoneName(prefs), 'Galaxy S24 FE');
   });
 
-  test('at most 24 characters, never half of one', () {
+  test('cleaned as the hub keeps it (gates.js gateName): 24 UTF-16 units, '
+      'never half a pair, no control characters', () {
     expect(gatePhoneNameClean('a' * 30), 'a' * 24);
-    final flags = '🇮🇱' * 30;
-    final kept = gatePhoneNameClean(flags);
-    expect(kept, '🇮🇱' * 24);
+    expect(gatePhoneNameClean('🇮🇱' * 30), '🇮🇱' * 6);
+    expect(gatePhoneNameClean('${'a' * 23}😀'), 'a' * 23);
+    expect(gatePhoneNameClean(' Da\u0000na\n\u2028 '), 'Dana');
+    expect(
+      gatePhoneNameClean('${'a' * 22}  bc'),
+      'a' * 22,
+      reason: 'trimmed again after the cut',
+    );
+  });
+
+  test("the limits are the Engine's (gate_contract.json)", () {
+    final limits =
+        (jsonDecode(File('test/fixtures/gate_contract.json').readAsStringSync())
+                as Map)['limits']
+            as Map;
+    expect(gatePhoneNameMax, limits['name']);
+    expect(gateLeftOpenMinutes * 60000, limits['left_open_ms']);
   });
 }

@@ -7,7 +7,6 @@ library;
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The name typed in Settings; empty or missing: the model.
@@ -50,14 +49,22 @@ Future<void> setGatePhoneName(SharedPreferences prefs, String name) async {
   }
 }
 
-/// [name] as it is kept and sent: trimmed, at most [gatePhoneNameMax]
-/// characters (whole characters, never half an emoji).
+/// [name] as it is kept and sent, cleaned exactly as the hub keeps it
+/// (gates.js gateName): no control characters, trimmed, at most
+/// [gatePhoneNameMax] UTF-16 units, never half a surrogate pair. So the
+/// phones map's copy equals this phone's, and a sync never chases it.
 String gatePhoneNameClean(String name) {
-  final chars = name.trim().characters;
-  return chars.length <= gatePhoneNameMax
-      ? name.trim()
-      : chars.take(gatePhoneNameMax).toString().trim();
+  var n = name.replaceAll(_controls, '').trim();
+  if (n.length > gatePhoneNameMax) {
+    n = n.substring(0, gatePhoneNameMax);
+    final last = n.codeUnitAt(n.length - 1);
+    if (last >= 0xd800 && last <= 0xdbff) n = n.substring(0, n.length - 1);
+    n = n.trim();
+  }
+  return n;
 }
+
+final _controls = RegExp('[\u0000-\u001f\u007f-\u009f\u2028\u2029]');
 
 /// Reads the phone's model once and keeps it ([gatePhoneModelKey]); a
 /// failed read keeps nothing (presses then carry no name until the next

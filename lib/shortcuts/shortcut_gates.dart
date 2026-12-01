@@ -136,6 +136,9 @@ class ShortcutGates {
     // Made (and saved) before the guard re-reads the preferences, which
     // would otherwise drop a new id.
     final phoneId = gatePhoneId(prefs);
+    // A tap before the app's first start since this version still names
+    // the phone from the next one on (never waited for).
+    unawaited(rememberGatePhoneModel(prefs));
     return ShortcutGates._(
       prefs,
       connectionId,

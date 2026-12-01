@@ -986,6 +986,31 @@ void main() {
       expect(phoneSets().single.containsKey('notify'), isFalse);
       await _done(tester);
     });
+
+    testWidgets('a hub that keeps the name differently is never chased: one '
+        'write while the page is open', (tester) async {
+      await prefs.setString(gatePhoneNameKey, 'Dana S24');
+      await showWith(tester);
+      // Each write answered and the map republished, with another name.
+      hub.onPublish = (topic, body) {
+        if (topic != GateTopics.phonesSet) return;
+        hub.send(GateTopics.phonesResult, {'id': body['id'], 'ok': true});
+        hub.send(GateTopics.phones, {
+          gatePhoneId(prefs): {'n': 'Dana S2', 'notify': false},
+        }, retain: true);
+      };
+      await engineKeepsLog(
+        tester,
+        phones: {
+          gatePhoneId(prefs): {'n': 'Dana', 'notify': false},
+        },
+      );
+      for (var i = 0; i < 5; i++) {
+        await later(tester, const Duration(seconds: 2));
+      }
+      expect(phoneSets(), hasLength(1));
+      await _done(tester);
+    });
   });
 
   group('ways out, through the router', () {

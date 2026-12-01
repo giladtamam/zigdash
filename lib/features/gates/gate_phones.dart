@@ -98,6 +98,10 @@ class GateNoticeWanted extends AutoDisposeFamilyNotifier<bool?, String> {
 final gateNoticeWantedProvider = NotifierProvider.autoDispose
     .family<GateNoticeWanted, bool?, String>(GateNoticeWanted.new);
 
+/// The name this session already sent to each Home's phones map, so the
+/// sync below writes a name once, whatever the hub keeps of it.
+final _nameSyncedProvider = Provider<Map<String, String>>((ref) => {});
+
 /// Keeps this phone's name in a Home's phones map: when its entry there
 /// has another name than [gatePhoneName] (renamed in Settings while away
 /// from this Home), it is written once, at home. The map's name comes
@@ -112,9 +116,12 @@ final gatePhoneNameSyncProvider = Provider.autoDispose.family<void, String>((
       .watch(gatePhonesProvider(connectionId))
       .valueOrNull?[gatePhoneId(prefs)];
   if (name == null || mine == null || mine.n == name) return;
+  final synced = ref.read(_nameSyncedProvider);
+  if (synced[connectionId] == name) return;
   if (!ref.watch(gateAtHomeProvider(connectionId))) return;
   final mgr = ref.watch(mqttManagerProvider(connectionId)).valueOrNull;
   if (mgr == null) return;
+  synced[connectionId] = name;
   unawaited(gatePhonesSet(mgr, prefs, {'n': name}));
 });
 
