@@ -6,6 +6,7 @@ import '../../data/repositories/connection_repo.dart';
 import '../../core/lifecycle/network_watcher.dart' show networkKindProvider;
 import '../../engine/engine_providers.dart';
 import '../../mqtt/net_switch.dart' show NetworkKind;
+import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_status.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/remote_setup.dart';
@@ -15,6 +16,7 @@ import '../settings/providers/settings_controller.dart';
 import '../../shortcuts/shortcut_store.dart' show syncShortcutGates;
 import 'gate.dart';
 import 'gate_guard.dart';
+import 'gate_history.dart';
 import 'gate_live.dart';
 import 'gate_phone.dart';
 import 'gate_press_client.dart';
@@ -135,6 +137,45 @@ final gatePressChangesProvider = StreamProvider.autoDispose
         if (changed == ieee) yield ++n;
       }
     });
+
+/// A Home's gate history log (ziggate-history.md §2.1), retained on the
+/// hub's broker and mirrored to away phones through the relay; an empty or
+/// unreadable copy reads as no rows. Loading until the first copy comes.
+final gateLogProvider = StreamProvider.autoDispose.family<GateLog, String>((
+  ref,
+  connectionId,
+) async* {
+  final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+  final stream = mgr.subscribe(GateTopics.log);
+  ref.onDispose(() => mgr.unsubscribe(GateTopics.log));
+  await for (final m in stream) {
+    yield GateLog.decode(m.payload) ?? const GateLog([]);
+  }
+});
+
+/// A Home's phones map (§2.2): each phone's name and gate notices.
+final gatePhonesProvider = StreamProvider.autoDispose
+    .family<Map<String, GatePhone>, String>((ref, connectionId) async* {
+      final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+      final stream = mgr.subscribe(GateTopics.phones);
+      ref.onDispose(() => mgr.unsubscribe(GateTopics.phones));
+      await for (final m in stream) {
+        yield GatePhone.decodeMap(m.payload);
+      }
+    });
+
+/// Whether this phone reaches a Home's broker at home now (not through the
+/// relay): only then may it change its phones map entry (the hub answers
+/// a sealed phones/set `not_home`).
+final gateAtHomeProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  connectionId,
+) {
+  final endpoint = ref
+      .watch(connectionEndpointProvider(connectionId))
+      .valueOrNull;
+  return endpoint != null && endpoint != MqttEndpoint.relay;
+});
 
 /// What a Home's gate tiles have heard of its Engine (gate_live.dart).
 final gateEngineHeardProvider = StreamProvider.autoDispose

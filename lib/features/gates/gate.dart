@@ -20,6 +20,13 @@ abstract final class GateTopics {
   static const String pin = 'zigdash/gate/pin';
   static const String pinHash = 'zigdash/gate/pinhash';
 
+  /// The gate history (Engine gates: 2, ziggate-history.md §2.1–2.2): the
+  /// retained log and phones map, and this phone's own entry's changes.
+  static const String log = 'zigdash/gate/log';
+  static const String phones = 'zigdash/gate/phones';
+  static const String phonesSet = 'zigdash/gate/phones/set';
+  static const String phonesResult = 'zigdash/gate/phones/result';
+
   /// The ieee of a `zigdash/gates/<ieee>` topic, or null for any other.
   static String? ieeeOf(String topic) {
     if (!topic.startsWith(_gatesPrefix)) return null;
