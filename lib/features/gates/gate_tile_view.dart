@@ -189,11 +189,8 @@ GateTileView gateTileView(
   final tapSafe =
       !openUnconfirmed && (openInput || (closed == true && sensorFresh));
 
-  GateChip stateChip() {
-    if (sensor == null) return GateChip.noSensor;
-    if (!sensorFresh || closed == null) return GateChip.sensorSilent;
-    return closed ? GateChip.closed : GateChip.open;
-  }
+  GateChip stateChip() =>
+      gateSensorChip(gate, sensorValue: sensorValue, sensorFresh: sensorFresh);
 
   GateTileView hold(GateChip chip, GateWarning warning) =>
       GateTileView(chip, GateAction.hold, warning);
@@ -241,6 +238,20 @@ GateTileView gateTileView(
   }
   if (tapSafe) return const GateTileView(GateChip.closed, GateAction.tap);
   return hold(stateChip(), GateWarning.mayClose);
+}
+
+/// What [gate]'s sensor says, the tile's state word: No sensor, Sensor
+/// silent (silent, or no value yet), Closed or Open. Nothing of the Engine,
+/// the connection or a press: the Devices tab shows only this.
+GateChip gateSensorChip(
+  Gate gate, {
+  Object? sensorValue,
+  required bool sensorFresh,
+}) {
+  final sensor = gate.sensor;
+  if (sensor == null) return GateChip.noSensor;
+  if (!sensorFresh || sensorValue == null) return GateChip.sensorSilent;
+  return sensorValue == sensor.closedValue ? GateChip.closed : GateChip.open;
 }
 
 /// A gate tile's "At home only": this phone has no way to the home from

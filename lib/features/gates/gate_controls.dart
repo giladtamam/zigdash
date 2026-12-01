@@ -72,3 +72,31 @@ GateControls? gateControls(
         : () => navigate(Routes.homeAutomations(connectionId)),
   );
 }
+
+/// The word a gate shows in a device list (the Devices tab, its device
+/// page): only what its sensor says ([gateSensorChip], the tile's own rule),
+/// never the Engine's or the connection's state, so a healthy relay never
+/// reads as a dead one. Watches the gate list and its sensor only: no press
+/// client, no press. Null when [ieee] isn't an active gate; the list then
+/// shows the relay's own health line.
+GateChip? gateListWord(WidgetRef ref, String connectionId, String? ieee) {
+  final gate = homeGatesNow(ref, connectionId).gateOf(ieee)?.gate;
+  if (gate == null) return null;
+  final sensor = gate.sensor;
+  final state = sensor == null
+      ? null
+      : ref
+            .watch(
+              gateSensorProvider((
+                connectionId: connectionId,
+                ieee: sensor.ieee,
+                property: sensor.property,
+              )),
+            )
+            .valueOrNull;
+  return gateSensorChip(
+    gate,
+    sensorValue: state?.value,
+    sensorFresh: !(state?.silent ?? false),
+  );
+}

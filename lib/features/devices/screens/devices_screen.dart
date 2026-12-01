@@ -13,7 +13,7 @@ import '../../../core/router/routes.dart';
 import '../../../data/repositories/connection_repo.dart' show connectionRepoProvider;
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
-import '../../gates/gate_controls.dart';
+import '../../gates/gate_controls.dart' show gateListWord;
 import '../../gates/gate_tile.dart' show gateChipText;
 import '../../gates/gate_tile_view.dart' show GateChip;
 import '../../gates/gates_providers.dart' show homeGatesNow;
@@ -222,9 +222,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
             DeviceFilter.unassigned when notOn == 0 => DeviceFilter.all,
             final f => f,
           };
-          Widget row(DeviceHealth h, {GateChip? gate}) => DeviceHealthRow(
+          Widget row(DeviceHealth h, {bool gate = false, GateChip? word}) =>
+              DeviceHealthRow(
                 health: h,
                 gate: gate,
+                gateWord: word,
                 onDashboard: !unassigned(h),
                 selected: h.device.ieeeAddress != null &&
                     h.device.ieeeAddress == widget.selectedIeee,
@@ -284,18 +286,15 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: gates.gateOf(h.device.ieeeAddress) == null
                       ? row(h)
-                      // A gate shows its tile's word, watched by a Consumer
-                      // of its own; the row takes only that word, never a
-                      // press.
+                      // A gate shows its sensor's word, watched by a
+                      // Consumer of its own; the row takes only that word,
+                      // never a press.
                       : Consumer(
                           builder: (context, ref, _) => row(
                             h,
-                            gate: gateControls(
-                              ref,
-                              widget.connectionId,
-                              h.device.ieeeAddress,
-                              navigate: (to) => context.push(to),
-                            )?.view.chip,
+                            gate: true,
+                            word: gateListWord(
+                                ref, widget.connectionId, h.device.ieeeAddress),
                           ),
                         ),
                 ),
@@ -322,13 +321,14 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
 /// One device in the Devices list: class icon, name, one line (the reason
 /// it needs attention, else its state), and a health signal only when it
 /// matters. A gate (gate-press.md §3.4) is never a plain switch here
-/// either: the gate's icon and its tile's word, and no control at all.
+/// either: the gate's icon and its sensor's word, and no control at all.
 class DeviceHealthRow extends StatelessWidget {
   const DeviceHealthRow({
     super.key,
     required this.health,
     required this.onDashboard,
-    this.gate,
+    this.gate = false,
+    this.gateWord,
     this.selected = false,
     this.onTap,
     this.onLongPress,
@@ -337,8 +337,12 @@ class DeviceHealthRow extends StatelessWidget {
   final DeviceHealth health;
   final bool onDashboard;
 
-  /// The gate tile's word when this device is a gate; null: not a gate.
-  final GateChip? gate;
+  /// This device is a gate: the gate's icon, never "on".
+  final bool gate;
+
+  /// What a [gate]'s sensor says ([gateListWord]); null: the relay's own
+  /// line.
+  final GateChip? gateWord;
   final bool selected;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -350,14 +354,13 @@ class DeviceHealthRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final profile = classifyExposes(health.device.rawExposes);
     final state = DeviceState(profile, health.state ?? const {});
-    final gate = this.gate;
-    final on =
-        gate == null && profile.switches.any((f) => state.isOn(f) == true);
+    final word = gateWord;
+    final on = !gate && profile.switches.any((f) => state.isOn(f) == true);
     final line = deviceHealthLine(
       context,
       health,
       state,
-      gate: gate == null ? null : gateChipText(gate, l10n),
+      gate: word == null ? null : gateChipText(word, l10n),
     );
     final signal = _signal(context);
 
@@ -377,7 +380,7 @@ class DeviceHealthRow extends StatelessWidget {
             child: Row(
               children: [
                 SignalIcon(
-                    gate != null
+                    gate
                         ? Icons.fence
                         : deviceClassIcon(profile.deviceClass,
                             alarm: state.alarm),
@@ -446,8 +449,8 @@ class DeviceHealthRow extends StatelessWidget {
 }
 
 /// The line under a device's name: why it needs attention, else its state
-/// with the age when the value is not fresh; a [gate]'s word in place of
-/// its relay's state.
+/// with the age when the value is not fresh; a gate's sensor word
+/// ([gate], from [gateListWord]) in place of its relay's state.
 String deviceHealthLine(
     BuildContext context, DeviceHealth health, DeviceState state,
     {String? gate}) {
