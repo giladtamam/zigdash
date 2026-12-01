@@ -122,12 +122,16 @@ All data stays on your device:
   settings (see [Gates](#gates-from-310)), so the gate's tile and shortcuts
   can press it; a random id the app makes for this phone; and this phone's
   name for gate history (**Settings › This phone's name**). Until you type
-  one, the name is the one your phone gives itself: on Android the device
-  name under Settings › About phone (which may be one you chose), else the
-  model, such as "Galaxy S24 FE"; on iPhone the model. Presses from a Quick
-  Settings tile, a widget, Device Controls or an NFC tag wait here, at most
-  50, until the app next starts and counts them (see `gate_press` below);
-  they are then deleted, whether usage data is on or off.
+  one, the name is the one your phone gives itself, read again at each
+  start: on Android its device name under Settings › About phone (such as
+  "Galaxy S24 FE", or one you chose), else its model (such as
+  "SM-S721B"); on iPhone the model. The id and the name are this phone's,
+  not a Home's: deleting a Home removes its gates from the phone but keeps
+  them, and they go when you uninstall ZigDash (or clear its storage). A
+  phone restored from another phone's backup gets a new id. Presses from a
+  Quick Settings tile, a widget, Device Controls or an NFC tag wait here,
+  at most 50, until the app next starts and counts them (see `gate_press`
+  below); they are then deleted, whether usage data is on or off.
 
 This data is never uploaded to the developer. You can remove it at any time by
 deleting a connection (which removes its dashboards, panels, and saved password or Home Assistant sign-in)
@@ -250,7 +254,7 @@ never from anything you typed or anything your broker sent.
 | `more_menu` | From 3.9: a row of the ⋯ menu on the dashboards was used | which row: edit dashboard, wall display, export and import, or Settings |
 | `settings_opened` | From 3.9: Settings was opened | from where: the gear on the Devices, Scenes or Automations tab (or a home with no dashboards), the ⋯ menu on the dashboards, or Manage homes in the home switcher |
 | `pair` | From 3.9: the Add device (pairing) screen was left | how it ended only: a device was ready; none was ready and one failed to pair; the time ran out with none ready or failed (one may still have been joining); or it was left before that. And whether Add to dashboard was used on it. Never a device's name, model or address |
-| `gate_press` | From 3.10: a gate was pressed from a Quick Settings tile, a widget, Device Controls or an NFC tag (kept on the phone and sent when the app next starts) | where from (Quick Settings tile, widget, Device Controls, NFC tag); whether ZigDash had to connect to the hub first; the time from the tap to the hub's answer (under 1 s, 1–2 s, 2–3 s, 3–6 s, 6–8 s, over 8 s); and how it ended (pressed, not pressed because the gate may be open, too late to send, no answer, hub not reachable, pressed moments ago from another phone, or ZigDash Engine stopped or the gate missing on the hub). Never the gate, its name, the phone's name or the Home |
+| `gate_press` | From 3.10: a gate was pressed from a Quick Settings tile, a widget, Device Controls or an NFC tag (kept on the phone and sent when the app next starts) | where from (Quick Settings tile, widget, Device Controls, NFC tag); whether ZigDash had to connect to the hub first; the time from the tap to the hub's answer (under 1 s, 1–2 s, 2–3 s, 3–6 s, 6–8 s, over 8 s); and how it ended (pressed, not pressed because the gate may be open, too late to send, no answer, hub not reachable, not pressed because it was pressed moments ago, or ZigDash Engine stopped or the gate missing on the hub). Where from is empty for a press from a surface of an older version. Never the gate, its name, the phone's name or the Home |
 | `review_prompt` | From 2.6.5: the app asked Google Play (or, on iPhone and iPad, the App Store) to show its "rate this app" dialog, at most once in 90 days and only from the second day of use. From 3.6.1 at one of three moments: a device you control answered, a home with sensors only after four days of use, or closing History after a week or month chart | whether the dialog was requested, or could not be because the review flow is not available on the device, and which of the three moments it was. Nothing about whether you rated, or what |
 
 **Never sent:** broker addresses, ports, usernames or passwords; the address you type into setup; MQTT topics or
@@ -493,9 +497,11 @@ need is kept on your own hub and broker, not by the developer:
 
 - **Gate settings.** For each gate: the relay, its name, how the gate
   board's input works, its door sensor and the reading that means closed,
-  how long a press lasts, and when it was set up. ZigDash Engine keeps
-  them in `zigdash-gates.json` in Zigbee2MQTT's data folder and publishes
-  read-only retained copies on your broker.
+  how long a press lasts, when it was set up, and the random id of the
+  phone that set it up when the app sends one. If a gate PIN is set (this
+  version sets none), the Engine keeps only its salted hash. ZigDash
+  Engine keeps them in `zigdash-gates.json` in Zigbee2MQTT's data folder
+  and publishes read-only retained copies on your broker.
 - **Gate history.** ZigDash Engine keeps the last 300 gate events of your
   hub in `zigdash-gate-log.json` in the same folder, with a retained copy
   on your broker (`zigdash/gate/log`), so every phone of the Home shows the
@@ -507,10 +513,13 @@ need is kept on your own hub and broker, not by the developer:
   whether it came from away through the relay. An opening notes the press
   it followed, or that no ZigDash press came before it (a remote or the
   gate's own button). The history screen shows who pressed and whether
-  from away; how is kept on the hub only. Older events drop off as new ones
-  come.
-- **Phones.** Each press, and each change of Gate alerts, carries this
-  phone's name and its random id to your hub. The hub keeps, for up to 50
+  from away; how is recorded (in the log on your hub and broker, and its
+  sealed copy on the relay) but not shown. Older events drop off as new
+  ones come.
+- **Phones.** Each press (including the presses of the guided setup
+  check), each change of Gate alerts and each change of this phone's name
+  in Settings carries this phone's name and its random id to your hub, and
+  the clock checks before a press carry the id. The hub keeps, for up to 50
   phones, each one's name, its id in the Home's Alerts, whether Gate alerts
   are on, and when it was last seen, as a retained message on your broker
   (`zigdash/gate/phones`). A phone's name shows in the history and in the
@@ -524,13 +533,16 @@ need is kept on your own hub and broker, not by the developer:
   the same end-to-end encrypted push as other alerts (see
   [Alerts](#alerts)) and hold the Home's name, the gate's name, the time,
   the name of the phone that pressed, and the ids the phone needs to open
-  the gate's history. They never go to the phone that pressed, nor to ntfy
-  or Pushover. A gate opened by a remote or its own
-  button appears in the history only.
-- **Away from home.** With Remote control on, presses, the gate settings,
-  the history and the phones list pass through the relay sealed, like your
-  device states and automations (see [Remote control](#remote-control-from-31)):
-  the relay keeps the latest sealed copy and cannot read it.
+  the gate's history. Opened and pressed alerts never go to the phone that
+  pressed; left open goes to every phone with Gate alerts on, also when a
+  remote or the gate's own button opened it (such an opening sends no
+  alert of its own). Nothing goes to ntfy or Pushover.
+- **Away from home.** With Remote control on, the gate settings (and a
+  PIN's hash, if one is set), the history and the phones list pass
+  through the relay sealed, like your device states and automations (see
+  [Remote control](#remote-control-from-31)), and the relay keeps the
+  latest sealed copy of each; it cannot read them. Presses from away and
+  the hub's answers pass through it sealed too, and are never kept.
 
 Nothing of this is sent to the developer, apart from the anonymous
 `gate_press` count described under [Anonymous usage data](#anonymous-usage-data).
@@ -658,8 +670,8 @@ you turn it on:
   to five phones (random user names, with passwords kept only as salted
   hashes, and the date each phone was added); and the latest sealed state of
   each device, of your automations, of ZigDash Engine and (from 3.10) of
-  your gates, their history and phones list, and whether the hub is online,
-  so a phone sees them at once.
+  your gate settings, gate history and gate phones list, and whether the
+  hub is online, so a phone sees them at once.
 - **A founder's pass** (from 3.7.0, Google Play version) gives one Home
   remote control and Chat for 90 days from the day its code is entered.
   The app sends the code in place of the purchase, at home, and the relay
