@@ -52,7 +52,11 @@ Future<void> main([List<String> args = const []]) async {
   // 3.9.1: before the first redirect reads first run. The app's own
   // database, so the file is opened once.
   try {
-    await healFirstRun(prefs, () => container.read(appDatabaseProvider));
+    // A hang must not keep the first frame away.
+    await healFirstRun(
+      prefs,
+      () => container.read(appDatabaseProvider),
+    ).timeout(const Duration(seconds: 3));
   } catch (e) {
     debugPrint('first run heal skipped: $e');
   }
