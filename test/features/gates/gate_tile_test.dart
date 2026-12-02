@@ -216,6 +216,58 @@ void main() {
     expect(held, 0);
   });
 
+  testWidgets('in a dashboard tile, a 1 s hold presses and never opens the '
+      "tile's options", (tester) async {
+    var held = 0;
+    var options = 0;
+    // As panel_tile.dart wraps every dashboard tile: options at 500 ms.
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      wrap: (tile) =>
+          GestureDetector(onLongPress: () => options++, child: tile),
+    );
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(options, 0);
+    await tester.pump(const Duration(milliseconds: 500));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(held, 1);
+    expect(options, 0);
+    // Off the button, the tile's long press still opens its options.
+    await tester.longPress(find.text('Gate'));
+    expect(options, 1);
+    expect(held, 1);
+  });
+
+  testWidgets('a drag that starts on the button still scrolls the page', (
+    tester,
+  ) async {
+    var held = 0;
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      wrap: (tile) => ListView(
+        controller: scroll,
+        children: [
+          GestureDetector(onLongPress: () {}, child: tile),
+          const SizedBox(height: 2000),
+        ],
+      ),
+    );
+    await tester.drag(find.text('Hold to press'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, greaterThan(0));
+    expect(held, 0);
+  });
+
   testWidgets('a tap or a hold on the button never opens the details', (
     tester,
   ) async {
