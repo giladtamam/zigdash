@@ -401,12 +401,10 @@ class _GateHoldButtonState extends State<GateHoldButton>
         child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
           gestures: {
-            LongPressGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<
-                  LongPressGestureRecognizer
-                >(
-                  () => LongPressGestureRecognizer(
-                    duration: gateHoldDuration,
+            _GateHoldRecognizer:
+                GestureRecognizerFactoryWithHandlers<_GateHoldRecognizer>(
+                  () => _GateHoldRecognizer(
+                    claimWhen: () => _hold == _Hold.touch,
                     debugOwner: this,
                   ),
                   (r) {
@@ -463,3 +461,41 @@ class _GateHoldButtonState extends State<GateHoldButton>
 }
 
 enum _Hold { none, touch, key }
+
+/// The button's 1 s hold. A dashboard tile's own long press (its options,
+/// at 500 ms) would win the touch first, so a still finger is claimed at
+/// [claimAfter] while [claimWhen]; a scroll that starts on the button
+/// moves past the slop before that and still scrolls.
+class _GateHoldRecognizer extends LongPressGestureRecognizer {
+  _GateHoldRecognizer({required this.claimWhen, super.debugOwner})
+    : super(duration: gateHoldDuration);
+
+  static const claimAfter = Duration(milliseconds: 300);
+
+  final bool Function() claimWhen;
+  Timer? _claim;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    _claim?.cancel();
+    final pointer = event.pointer;
+    _claim = Timer(claimAfter, () {
+      if (state == GestureRecognizerState.possible && claimWhen()) {
+        resolvePointer(pointer, GestureDisposition.accepted);
+      }
+    });
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _claim?.cancel();
+    super.didStopTrackingLastPointer(pointer);
+  }
+
+  @override
+  void dispose() {
+    _claim?.cancel();
+    super.dispose();
+  }
+}
