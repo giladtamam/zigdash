@@ -11,6 +11,7 @@ import '../../data/repositories/backup_service.dart';
 import '../../data/repositories/connection_repo.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../onboarding/first_run.dart';
+import '../onboarding/onboarding_provider.dart';
 import '../onboarding/setup/setup_completed_at.dart';
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
@@ -51,6 +52,13 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
           password: invite.password,
           remoteHost: invite.remoteHost,
         );
+    // 3.9.1: first run ends as soon as the home is saved, before the wait
+    // for dashboards. Done after the wait, it was lost whenever the screen
+    // closed meanwhile (Open it, Close, or the app swiped away), and a new
+    // phone stayed on Welcome with its home saved.
+    try {
+      await ref.read(firstRunProvider).finish(id);
+    } catch (_) {}
     analytics.track(const HomeShareEvent(HomeShareStep.joined));
     analytics.track(
       SetupStep(
@@ -65,6 +73,8 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
     // 3.4.8: the review prompt keeps quiet for a while after this.
     await markSetupCompleted(() => ref.read(sharedPreferencesProvider));
     var imported = false;
+    // Read before the wait: the dashboards still land if the screen closes.
+    final backup = ref.read(backupServiceProvider);
     try {
       final mgr = await ref.read(mqttManagerProvider(id).future);
       final topic = invite.dashboardsTopic;
@@ -73,7 +83,7 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
           .firstWhere((m) => m.payload.trim().isNotEmpty)
           .timeout(JoinHomeScreen.dashboardsWait);
       mgr.unsubscribe(topic);
-      await ref.read(backupServiceProvider).importToConnection(id, msg.payload);
+      await backup.importToConnection(id, msg.payload);
       imported = true;
     } catch (_) {
       // No dashboards in time (the code was hidden, or the broker is slow):
@@ -86,13 +96,22 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
             : HomeShareStep.dashboardsMissing,
       ),
     );
-    try {
-      await ref.read(firstRunProvider).finish(id);
-    } catch (_) {}
     if (!imported) {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.joinHomeNoDashboards)),
       );
+    }
+    if (mounted) context.go(Routes.homeDashboards(id));
+  }
+
+  /// The home is on this phone already. 3.9.1: a phone still on first run
+  /// with it (a join cut short before 3.9.1) ends first run here, so the
+  /// home opens instead of Welcome.
+  Future<void> _open(String id) async {
+    if (ref.read(onboardingProvider).needsOnboarding) {
+      try {
+        await ref.read(firstRunProvider).finish(id);
+      } catch (_) {}
     }
     if (mounted) context.go(Routes.homeDashboards(id));
   }
@@ -103,7 +122,8 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
     final theme = Theme.of(context);
     final invite = HomeInvite.fromCode(widget.code);
     final homes = ref.watch(connectionsStreamProvider).valueOrNull;
-    final existing = invite == null || homes == null
+    // While joining, the home just saved is not "already on this phone".
+    final existing = invite == null || homes == null || _joining
         ? null
         : sameHome(homes, invite);
     return Scaffold(
@@ -131,7 +151,7 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () => context.go(Routes.homeDashboards(existing.id)),
+              onPressed: () => _open(existing.id),
               child: Text(l10n.joinHomeOpen),
             ),
           ] else ...[
