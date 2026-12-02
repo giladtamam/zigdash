@@ -90,6 +90,7 @@ class GateTile extends StatelessWidget {
               view: view,
               onPress: onPress,
               onHoldPress: onHoldPress,
+              claimEarly: true,
             ),
           ],
           if (warning != null) ...[
@@ -111,11 +112,15 @@ class GateActionButton extends StatelessWidget {
     required this.view,
     this.onPress,
     this.onHoldPress,
+    this.claimEarly = false,
   });
 
   final GateTileView view;
   final VoidCallback? onPress;
   final VoidCallback? onHoldPress;
+
+  /// The hold button's [GateHoldButton.claimEarly].
+  final bool claimEarly;
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +155,7 @@ class GateActionButton extends StatelessWidget {
           label: l10n.gateActionHold,
           semanticLabel: l10n.gateHoldSemantics(warning ?? ''),
           onHeld: onHoldPress,
+          claimEarly: claimEarly,
         );
       case GateAction.pressed:
       case GateAction.pressing:
@@ -265,11 +271,18 @@ class GateHoldButton extends StatefulWidget {
     required this.label,
     required this.semanticLabel,
     this.onHeld,
+    this.claimEarly = false,
   });
 
   final String label;
   final String semanticLabel;
   final VoidCallback? onHeld;
+
+  /// Inside a dashboard tile, whose own long press (its options, 500 ms)
+  /// would take the touch first: a still finger is the hold's at 400 ms.
+  /// Elsewhere nothing competes, and a finger that rests and then drags
+  /// still scrolls until the hold presses.
+  final bool claimEarly;
 
   @override
   State<GateHoldButton> createState() => _GateHoldButtonState();
@@ -404,7 +417,7 @@ class _GateHoldButtonState extends State<GateHoldButton>
             _GateHoldRecognizer:
                 GestureRecognizerFactoryWithHandlers<_GateHoldRecognizer>(
                   () => _GateHoldRecognizer(
-                    claimWhen: () => _hold == _Hold.touch,
+                    claimWhen: () => widget.claimEarly && _hold == _Hold.touch,
                     debugOwner: this,
                   ),
                   (r) {
@@ -462,15 +475,16 @@ class _GateHoldButtonState extends State<GateHoldButton>
 
 enum _Hold { none, touch, key }
 
-/// The button's 1 s hold. A dashboard tile's own long press (its options,
-/// at 500 ms) would win the touch first, so a still finger is claimed at
-/// [claimAfter] while [claimWhen]; a scroll that starts on the button
-/// moves past the slop before that and still scrolls.
+/// The button's 1 s hold. With [claimWhen] (a dashboard tile), a still
+/// finger is claimed at [claimAfter], before the tile's own long press at
+/// 500 ms; a scroll that starts on the button moves past the slop before
+/// that and still scrolls. A hold that loses the touch (a scroll won it)
+/// is cancelled, so the fill doesn't stay full.
 class _GateHoldRecognizer extends LongPressGestureRecognizer {
   _GateHoldRecognizer({required this.claimWhen, super.debugOwner})
     : super(duration: gateHoldDuration);
 
-  static const claimAfter = Duration(milliseconds: 300);
+  static const claimAfter = Duration(milliseconds: 400);
 
   final bool Function() claimWhen;
   Timer? _claim;
@@ -478,6 +492,8 @@ class _GateHoldRecognizer extends LongPressGestureRecognizer {
   @override
   void addAllowedPointer(PointerDownEvent event) {
     super.addAllowedPointer(event);
+    // A second finger doesn't move the first one's claim.
+    if (event.pointer != primaryPointer) return;
     _claim?.cancel();
     final pointer = event.pointer;
     _claim = Timer(claimAfter, () {
@@ -485,6 +501,15 @@ class _GateHoldRecognizer extends LongPressGestureRecognizer {
         resolvePointer(pointer, GestureDisposition.accepted);
       }
     });
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    // Losing the arena calls no callback of its own.
+    if (pointer == primaryPointer && state == GestureRecognizerState.possible) {
+      onLongPressCancel?.call();
+    }
+    super.rejectGesture(pointer);
   }
 
   @override
