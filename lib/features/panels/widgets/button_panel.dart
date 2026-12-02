@@ -22,7 +22,7 @@ class ButtonPanel extends ConsumerWidget {
   final ButtonConfig config;
 
   Future<void> _press(BuildContext context, WidgetRef ref) async {
-    await runControlAction(context, ref, connectionId, (mgr) => mgr.publish(
+    await runControlAction(context, ref, connectionId, publishTopic, (mgr) => mgr.publish(
       publishTopic,
       config.payload,
       '', // template carries the full payload, no {value} substitution

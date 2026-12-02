@@ -38,12 +38,14 @@ class ScenePanel extends ConsumerWidget {
 
     Future<void> activate() async {
       final messenger = ScaffoldMessenger.of(context);
-      final sent = await runScene(ref, connectionId, scene!);
-      if (sent == null || !context.mounted) return;
+      final run = await runScene(ref, connectionId, scene!);
+      if (run == null || !context.mounted) return;
       messenger.showSnackBar(SnackBar(
-        content: Text(sent > 0
-            ? l10n.scenesActivated(scene.name)
-            : l10n.scenesActivateOffline),
+        content: Text(run.skipped > 0
+            ? l10n.scenesGatesSkipped
+            : run.sent > 0
+                ? l10n.scenesActivated(scene.name)
+                : l10n.scenesActivateOffline),
       ));
     }
 

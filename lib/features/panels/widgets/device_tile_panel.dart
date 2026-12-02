@@ -6,6 +6,7 @@ import '../../../core/theme/signal_colors.dart';
 import '../../../core/theme/signal_icons.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../data/database/database.dart';
@@ -15,6 +16,11 @@ import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../devices/device_profile.dart';
 import '../../devices/device_state_refresher.dart';
 import '../../devices/device_state.dart';
+import '../../../core/router/routes.dart';
+import '../../gates/gate_controls.dart';
+import '../../gates/gate_tile.dart';
+import '../../gates/gates_providers.dart' show homeGatesNow;
+import '../../kiosk/kiosk.dart';
 import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
 import 'control_action.dart';
@@ -35,7 +41,8 @@ Map<String, Object?> decodeDeviceState(Object? payload) {
   }
 }
 
-/// Publishes a `/set` command for a device tile.
+/// Publishes a `/set` command for a device tile (refused for a gate:
+/// runControlAction).
 Future<void> sendDeviceCommand(
   BuildContext context,
   WidgetRef ref,
@@ -47,6 +54,7 @@ Future<void> sendDeviceCommand(
       context,
       ref,
       connectionId,
+      publishTopic,
       (mgr) => mgr.publish(publishTopic, json.encode(command), ''),
     );
 
@@ -105,6 +113,33 @@ class DeviceTilePanel extends ConsumerWidget {
           panel: panel,
           config: config,
         );
+
+    // A gate is never a plain switch (gate-press.md §3.4). Its press, Engine
+    // and sensor are watched by a Consumer of its own, so they redraw the
+    // gate, not this whole tile.
+    if (homeGatesNow(ref, connectionId).gateOf(panel.deviceIeee) != null) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final gate = gateControls(ref, connectionId, panel.deviceIeee);
+          // The same list in the same frame; one gone in between redraws
+          // this tile as a plain one on its next build.
+          if (gate == null) return const SizedBox.shrink();
+          return GateTile(
+            name: panel.name,
+            view: gate.view,
+            onPress: gate.onPress,
+            onHoldPress: gate.onHoldPress,
+            // The gate's page; a kiosk keeps the sheet (pages are outside
+            // it).
+            onOpenDetails: ref.watch(kioskProvider).on
+                ? openSheet
+                : () => context.push(
+                      Routes.homeGate(connectionId, gate.entry.ieee),
+                    ),
+          );
+        },
+      );
+    }
 
     Future<void> toggle(DeviceFeature f) => sendDeviceCommand(
         context, ref, connectionId, publishTopic,
@@ -267,6 +302,7 @@ String deviceStateLine(
   DeviceState state,
   AppLocalizations l10n, {
   bool notResponding = false,
+  bool batteryWord = false,
 }) {
   if (!state.hasReported) {
     return notResponding ? l10n.deviceNotResponding : l10n.deviceWaiting;
@@ -349,7 +385,8 @@ String deviceStateLine(
       }
   }
   final b = state.battery;
-  if (b != null) parts.add(ltr('$b%'));
+  // [batteryWord]: "Battery 100%" where a bare "100%" could be anything.
+  if (b != null) parts.add(batteryWord ? l10n.deviceBattery(b) : ltr('$b%'));
   return parts.isEmpty ? '—' : parts.join(' · ');
 }
 

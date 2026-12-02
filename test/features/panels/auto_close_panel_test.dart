@@ -6,7 +6,12 @@ import 'package:drift/native.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/daos/panel_dao.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/repositories/panel_repo.dart';
+import 'package:zigdash/features/devices/devices_providers.dart' show baseTopicOverrideProvider;
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/services/auto_close_config_publisher.dart';
@@ -92,6 +97,45 @@ void main() {
 
     expect(repo.updatedConfig?.enabled, isFalse);
     expect(find.textContaining('Saved'), findsOneWidget);
+  });
+
+  testWidgets('turning on an auto-close that would switch a gate is refused',
+      (tester) async {
+    final repo = _RecordingPanelRepo(
+      AppDatabase.test(NativeDatabase.memory()),
+    );
+    addTearDown(repo.database.close);
+    final gates = HomeGates({
+      '0xgate': const GateEntry(
+        ieee: '0xgate',
+        status: GateStatus.active,
+        gate: Gate(ieee: '0xgate', name: 'Gate'),
+      ),
+    });
+    await tester.pumpWidget(_wrap(
+      AutoClosePanel(
+        connectionId: 'c1',
+        triggerTopic: 'zigbee2mqtt/Gate',
+        target: 'zigbee2mqtt/Gate/set',
+        panel: _panel(),
+        config: AutoCloseConfig(enabled: false),
+      ),
+      overrides: [
+        panelRepoProvider.overrideWithValue(repo),
+        panelValueProvider.overrideWith((ref, _) => Stream.value('online')),
+        homeGateGuardProvider
+            .overrideWith((ref, _) async => HomeGateGuard.fixed(gates)),
+        connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
+        baseTopicOverrideProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
+      ],
+    ));
+    await tester.pump();
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(repo.updatedConfig, isNull, reason: 'nothing changed');
+    expect(find.text('This topic can switch a gate'), findsOneWidget);
   });
 
   group('AutoClosePanel status line', () {

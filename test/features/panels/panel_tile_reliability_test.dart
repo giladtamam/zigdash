@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
@@ -82,6 +85,10 @@ Widget _wrap(
 }) => ProviderScope(
   key: ValueKey((type, status, freshness)),
   overrides: [
+    // No gates in these Homes.
+    homeGateGuardProvider.overrideWith(
+      (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+    ),
     connectionStatusProvider.overrideWith(
       (ref, _) => statusStream ?? Stream.value(status),
     ),

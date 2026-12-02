@@ -7,6 +7,7 @@ import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/router/routes.dart';
 import '../../../data/repositories/dashboard_repo.dart';
 import '../../discovery/models/z2m_device.dart';
+import '../../gates/gate_setup_entry.dart' show GateSetupOpener, openGateSetup;
 import '../../panels/screens/add_tile_screen.dart' show showAddDeviceSheet;
 import '../device_registry.dart' show linkedIeeesProvider;
 import '../devices_providers.dart' show homeBaseTopicProvider;
@@ -58,6 +59,7 @@ class PairingScreen extends ConsumerStatefulWidget {
     required this.connectionId,
     this.dashboardId,
     this.openAddSheet = showAddDeviceSheet,
+    this.openSetup = openGateSetup,
   });
 
   final String connectionId;
@@ -67,6 +69,9 @@ class PairingScreen extends ConsumerStatefulWidget {
   /// since: the sheet's own choice (it makes one when the home has none).
   final String? dashboardId;
   final AddDeviceSheetOpener openAddSheet;
+
+  /// The Gate chip's Set up: the gate setup, as from a gate tile.
+  final GateSetupOpener openSetup;
 
   @override
   ConsumerState<PairingScreen> createState() => _PairingScreenState();
@@ -81,7 +86,10 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
   // Kept for dispose, where ref can't be read.
   late final Analytics _analytics;
 
-  /// Devices given a tile here, by IEEE.
+  /// Devices given a tile here by Add to dashboard, by IEEE. A gate's Set
+  /// up makes its tile itself (prepareGateRelay): not counted, so the
+  /// `pair` event's added stays what PRIVACY.md says, Add to dashboard
+  /// used.
   final _added = <String>{};
   var _adding = false;
 
@@ -104,8 +112,8 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     _router = GoRouter.maybeOf(context);
   }
 
-  /// Stop and the back arrow: back where it was opened, or, opened by a
-  /// link with nothing under it, the Home's dashboards.
+  /// Stop, the back arrow and the system Back: back where it was opened,
+  /// or, opened by a link with nothing under it, the Home's dashboards.
   void _close() {
     if (context.canPop()) {
       context.pop();
@@ -171,29 +179,38 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
               const <String>{})
         _key(ieee),
     };
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: _close),
-        title: Text(context.l10n.devicesAddButton),
-      ),
-      body: SingleChildScrollView(
-        child: PairingSheet(
-          connectionId: widget.connectionId,
-          base: _base,
-          onProgress: _progress,
-          onClose: _close,
-          readyAction: (context, device) {
-            final ieee = device?.ieeeAddress;
-            final key = ieee == null ? null : _key(ieee);
-            return pairAddToDashboard(
-              added: _added.contains(key),
-              onDashboard: linked.contains(key),
-              // Without exposes there is no tile to make.
-              onAdd: device != null && device.rawExposes.isNotEmpty
-                  ? () => _add(device)
-                  : null,
-            );
-          },
+    // Android's Back too: as Stop, never a bare pop (opened by a link,
+    // there is nothing under it to pop to).
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: BackButton(onPressed: _close),
+          title: Text(context.l10n.devicesAddButton),
+        ),
+        body: SingleChildScrollView(
+          child: PairingSheet(
+            connectionId: widget.connectionId,
+            base: _base,
+            onProgress: _progress,
+            onClose: _close,
+            openSetup: widget.openSetup,
+            readyAction: (context, device) {
+              final ieee = device?.ieeeAddress;
+              final key = ieee == null ? null : _key(ieee);
+              return pairAddToDashboard(
+                added: _added.contains(key),
+                onDashboard: linked.contains(key),
+                // Without exposes there is no tile to make.
+                onAdd: device != null && device.rawExposes.isNotEmpty
+                    ? () => _add(device)
+                    : null,
+              );
+            },
+          ),
         ),
       ),
     );

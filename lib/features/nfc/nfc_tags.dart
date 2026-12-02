@@ -8,6 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
+import '../../shortcuts/shortcut_store.dart'
+    show shortcutGateOf, shortcutGatePickable;
+import '../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
 import 'nfc_tag_store.dart';
 
 /// NFC tags (3.3): a tag runs a scene or toggles a device when the phone
@@ -32,6 +36,7 @@ String nfcTagUri({
   required NfcTagAction action,
   required String target,
   String? id,
+  bool pickedAsGate = false,
 }) => Uri(
   scheme: 'zigdash',
   host: 'tag',
@@ -42,6 +47,8 @@ String nfcTagUri({
     // The tag's own id for the list of tags: some stickers report a new
     // serial number at every read (a MIFARE Classic on the S24 FE).
     'i': ?id,
+    // Written for a gate's device: the tag presses the gate (C8).
+    if (pickedAsGate) 'g': '1',
   },
 ).toString();
 
@@ -205,6 +212,15 @@ class _WriteNfcTagSheetState extends ConsumerState<WriteNfcTagSheet> {
         action: widget.action,
         target: widget.target,
         id: id,
+        pickedAsGate:
+            widget.action == NfcTagAction.toggle &&
+            shortcutGatePickable(
+              shortcutGateOf(
+                ref.read(sharedPreferencesProvider),
+                widget.connectionId,
+                widget.target,
+              ),
+            ),
       ),
     );
     if (r.outcome == NfcWriteOutcome.written) {

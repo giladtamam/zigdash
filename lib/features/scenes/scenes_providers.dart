@@ -19,6 +19,7 @@ import '../devices/devices_providers.dart'
     show baseTopicOverrideProvider, homeBaseTopicProvider;
 import '../discovery/models/z2m_device.dart';
 import '../discovery/providers/discovery_provider.dart';
+import '../gates/gates_providers.dart';
 import '../settings/providers/settings_controller.dart';
 import 'all_shutters.dart';
 import 'models/scene.dart';
@@ -184,13 +185,19 @@ Future<List<SceneAction>> resolveSceneActions(
 /// The Home's base topic, waiting for the homes and dashboards to load:
 /// [homeBaseTopicProvider]'s rule, usable from a tap handler where nothing
 /// may be watching that provider.
-Future<String?> homeBaseTopic(WidgetRef ref, String connectionId) async {
+Future<String?> homeBaseTopic(WidgetRef ref, String connectionId) =>
+    homeBaseTopicFrom(ref.read, connectionId);
+
+/// [homeBaseTopic] through any reader: a ProviderContainer's outlives the
+/// widget that started a tap.
+Future<String?> homeBaseTopicFrom(
+    T Function<T>(ProviderListenable<T> provider) read,
+    String connectionId) async {
   try {
-    await ref.read(connectionsStreamProvider.future).timeout(shutterListTimeout);
-    final set = ref.read(baseTopicOverrideProvider(connectionId));
+    await read(connectionsStreamProvider.future).timeout(shutterListTimeout);
+    final set = read(baseTopicOverrideProvider(connectionId));
     if (set != null) return set;
-    final first = (await ref
-            .read(dashboardsForConnectionProvider(connectionId).future)
+    final first = (await read(dashboardsForConnectionProvider(connectionId).future)
             .timeout(shutterListTimeout))
         .firstOrNull;
     return first == null ? null : z2mBase(first.topicPrefix);
@@ -199,11 +206,15 @@ Future<String?> homeBaseTopic(WidgetRef ref, String connectionId) async {
   }
 }
 
-/// Runs [scene] as the Scenes tab and the scene tile do. Returns the number
-/// of actions published; 0 when disconnected or, for a built-in, when no
-/// shutter is known or included; null when the same scene is already
-/// waiting for the connection (it would run twice once connected).
-Future<int?> runScene(WidgetRef ref, String connectionId, Scene scene) async {
+/// What running a scene did: actions published, and gate actions left out
+/// (docs/design/gate-press.md §3.3).
+typedef SceneRun = ({int sent, int skipped});
+
+/// Runs [scene] as the Scenes tab and the scene tile do. `sent` is 0 when
+/// disconnected or, for a built-in, when no shutter is known or included;
+/// null when the same scene is already waiting for the connection (it
+/// would run twice once connected).
+Future<SceneRun?> runScene(WidgetRef ref, String connectionId, Scene scene) async {
   final key = (connectionId, scene.id);
   if (!_scenesWaiting.add(key)) return null;
   try {
@@ -237,25 +248,34 @@ Future<void> requestDeviceStates(
 }
 
 /// Activates a scene: publishes each action's payload to its `/set` topic,
-/// lightly sequenced so the broker isn't flooded. Returns the number of
-/// actions published. A no-op (returns 0) when the manager is still
+/// lightly sequenced so the broker isn't flooded, leaving out any action
+/// that could switch a gate. Returns the actions published and the gate
+/// actions left out. A no-op (0 sent) when the manager is still
 /// disconnected after a tap's wait ([MqttManager.readyForTap]).
-Future<int> activateScene(
+Future<SceneRun> activateScene(
   WidgetRef ref,
   String connectionId,
   List<SceneAction> actions, {
   Duration gap = const Duration(milliseconds: 60),
 }) async {
   final mgr = await ref.read(mqttManagerProvider(connectionId).future);
-  if (!await mgr.readyForTap()) return 0;
+  if (!await mgr.readyForTap()) return (sent: 0, skipped: 0);
+  // A scene never presses a gate (docs/design/gate-press.md §3.3).
+  final guard = await ref.read(homeGateGuardProvider(connectionId).future);
+  final runnable = (await guard.gates()).isEmpty
+      ? actions
+      : await guard.sceneActions(
+          actions,
+          base: await homeBaseTopic(ref, connectionId) ?? '',
+        );
   var sent = 0;
-  for (final action in actions) {
+  for (final action in runnable) {
     // payload is the full JSON; publish it verbatim ({value} is unused).
     mgr.publish(action.setTopic, action.payload, '');
     sent++;
-    if (gap > Duration.zero && action != actions.last) {
+    if (gap > Duration.zero && action != runnable.last) {
       await Future<void>.delayed(gap);
     }
   }
-  return sent;
+  return (sent: sent, skipped: actions.length - runnable.length);
 }

@@ -1102,14 +1102,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String get devicesAddButton => 'Legg til enhet';
 
   @override
-  String get devicesPairingTitle => 'Parer – trykk på enhetens knapp';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Søker etter nye enheter… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stopp';
 
   @override
@@ -1142,10 +1134,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Klar: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Lagt til i nettverket ditt. For å sette den på et dashbord, bruk „Legg til fra en enhet” på det dashbordet.';
 
   @override
   String get scenesTitle => 'Scener';
@@ -6242,10 +6230,371 @@ class AppLocalizationsNb extends AppLocalizations {
       'Grunnleggerpasset for dette hjemmet er slutt, så ingen nye Telegram-kontoer kan kobles til.';
 
   @override
+  String get gateChipClosed => 'Lukket';
+
+  @override
+  String get gateChipOpen => 'Åpen';
+
+  @override
+  String get gateChipOpening => 'Åpner';
+
+  @override
+  String get gateChipNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateChipUnknown => 'Ukjent';
+
+  @override
+  String get gateChipNotPressed => 'Ikke trykket';
+
+  @override
+  String get gateChipCantReach => 'Når ikke porten';
+
+  @override
+  String get gateChipNotResponding => 'Svarer ikke';
+
+  @override
+  String get gateChipUpdateApp => 'Oppdater ZigDash';
+
+  @override
+  String get gateChipChecking => 'Sjekker…';
+
+  @override
+  String get gateActionOpen => 'Åpne porten';
+
+  @override
+  String get gateActionHold => 'Hold for å trykke';
+
+  @override
+  String get gateActionPressed => 'Trykket';
+
+  @override
+  String get gateActionTryAgain => 'Prøv igjen';
+
+  @override
+  String get gateActionPressing => 'Trykker…';
+
+  @override
+  String get gateWarnMayClose => 'Kan stoppe eller lukke porten';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Langt trykk for å styre porten. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'Feil PIN';
+
+  @override
+  String get gateSetupBack => 'Tilbake';
+
+  @override
+  String get gateSetupNext => 'Neste';
+
+  @override
+  String get gateSetupDone => 'Ferdig';
+
+  @override
+  String get gateSetupEnterPin => 'Skriv inn portens PIN';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Test releet';
+
+  @override
+  String get gateSetupTestBody =>
+      'Koble først releets ledning fra portens styrekort.';
+
+  @override
+  String get gateSetupTestButton => 'Ledningen er av: test';
+
+  @override
+  String get gateSetupTestAgain => 'Test igjen';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Virker: slår seg av selv etter $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'Releet avsluttet ikke trykket selv';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Ingen svar fra releet';
+
+  @override
+  String get gateSetupTestSettings => 'Releet beholdt ikke strøminnstillingene';
+
+  @override
+  String get gateSetupInputTitle => 'Trykk to ganger';
+
+  @override
+  String get gateSetupInputBody =>
+      'Koble til ledningen. Porten lukket, ingen i nærheten.';
+
+  @override
+  String get gateSetupPress => 'Trykk';
+
+  @override
+  String get gateSetupPressAgain => 'Trykk igjen';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Trykk igjen om $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Trykk 1: utført. Trykk igjen mens den beveger seg.';
+
+  @override
+  String get gateSetupAfterSecond => 'Etter andre trykk…';
+
+  @override
+  String get gateSetupStopped => 'Stoppet eller snudde';
+
+  @override
+  String get gateSetupKeptOpening => 'Fortsatte å åpne';
+
+  @override
+  String get gateSetupDidNotMove => 'Beveget seg ikke: sjekk kablingen';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Vent til den er helt åpen, og trykk en gang til.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Etter det trykket…';
+
+  @override
+  String get gateSetupStayedOpen => 'Ble stående åpen';
+
+  @override
+  String get gateSetupInputOpen => 'ÅPNE-inngang: ett trykk åpner';
+
+  @override
+  String get gateSetupInputStep => 'Trinnvis inngang';
+
+  @override
+  String get gateSetupSensorTitle => 'Dørsensor';
+
+  @override
+  String get gateSetupSensorBody => 'Vent til porten er helt lukket.';
+
+  @override
+  String get gateSetupNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Hvert trykk må holdes i 1 s';
+
+  @override
+  String get gateSetupSensorWaiting => 'Venter';
+
+  @override
+  String get gateSetupSensorReady => 'Klar';
+
+  @override
+  String get gateSetupSaveFailed => 'Kunne ikke lagre på huben';
+
+  @override
+  String get gateSetupBlockersTitle => 'Før du starter';
+
+  @override
+  String get gateSetupCheckAgain => 'Sjekk igjen';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Slå på ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Koble til hjemmets wifi';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Fjern regler, tidsplaner og autolukking som bruker releet';
+
+  @override
+  String get gateSetupBlockGroup => 'Ta releet ut av Zigbee-gruppene';
+
+  @override
+  String get gateSetupErrExpired =>
+      'For lenge siden du trykket: trykk to ganger igjen';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Huben svarte ikke';
+
+  @override
+  String get gateSetupRewire => 'Sjekk kablingen, og trykk to ganger igjen.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Helt åpen: trykk';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Helt lukket';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Åpne og lukk den nå med sin egen fjernkontroll.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Lukket igjen';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Sensoren stemte ikke. Lukk porten helt og begynn på nytt.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Ingen verdi fra sensoren ennå';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Hjemmet har allerede en PIN for porten: skriv den inn';
+
+  @override
+  String get gateSetupStartAgain => 'Begynn på nytt';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Fortsatt lagret som ÅPNE-inngang: prøv igjen';
+
+  @override
+  String get shortcutGateOpenApp => 'Åpne ZigDash for å trykke';
+
+  @override
+  String get shortcutGateJustPressed => 'Nettopp trykket';
+
+  @override
+  String get shortcutAppOnly => 'Bare i appen';
+
+  @override
+  String get scenesGatesSkipped => 'Porter er utelatt fra scener';
+
+  @override
+  String get controlGateRefused => 'Porter åpnes fra portflisen sin';
+
+  @override
+  String get controlNotSent => 'Endringen ble ikke sendt, prøv igjen';
+
+  @override
+  String get panelFormGateTopic => 'Dette topicet kan styre en port';
+
+  @override
+  String get gateSetupEntry => 'Dette releet åpner en port';
+
+  @override
+  String get pairChipDevice => 'Enhet';
+
+  @override
+  String get pairChipGate => 'Port';
+
+  @override
+  String get gatePairSetUp => 'Sett opp';
+
+  @override
+  String get gatePairSettingUp => 'Setter opp…';
+
+  @override
+  String get gatePairAlreadyGate => 'Allerede en port';
+
+  @override
+  String get gatePairNotRelay => 'Ikke en portbryter';
+
+  @override
   String get pairFailed => 'Paring mislyktes';
 
   @override
   String get pairNothingJoined => 'Ingenting ble koblet til';
+
+  @override
+  String get gateDefaultName => 'Port';
+
+  @override
+  String get gatePageSetup => 'Portoppsett';
+
+  @override
+  String get gatePageSettings => 'Portinnstillinger';
+
+  @override
+  String get gateNotifications => 'Portvarsler';
+
+  @override
+  String get gateNotificationsSetUp => 'Sett opp varsler';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Sist sett $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'Huben er av';
+
+  @override
+  String get gateCauseHubOutdated => 'Huben må oppdateres';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Huben må settes opp';
+
+  @override
+  String get gateCauseSettingsMissing => 'Portinnstillingene mangler på huben';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Porten lukket, ingen i nærheten.';
+
+  @override
+  String get gateEngineTurnOn => 'Slå på';
+
+  @override
+  String get gateEngineUpdate => 'Oppdater';
+
+  @override
+  String get gateChipAtHomeOnly => 'Bare hjemme';
+
+  @override
+  String get gateOpenAutomations => 'Åpne Automasjoner';
+
+  @override
+  String get gateHistoryOpened => 'Åpnet';
+
+  @override
+  String get gateHistoryLeftOpen => 'Sto åpen';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Fjernkontroll eller portknapp';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Porten kan være åpen';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · borte';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'en telefon';
+
+  @override
+  String get settingsPhoneName => 'Navnet på denne telefonen';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name åpnet av $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name trykket av $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name står åpen';
+  }
 
   @override
   String get topBarAdd => 'Legg til';
@@ -6275,7 +6624,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get pairJoining => 'Kobler til…';
 
   @override
-  String get pairAddToDashboard => 'Legg til på dashbordet';
+  String get pairSearching => 'Søker…';
+
+  @override
+  String get pairAddToDashboard => 'Legg til på dashbord';
 
   @override
   String get pairAdded => 'Lagt til';

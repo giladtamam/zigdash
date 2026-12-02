@@ -7,12 +7,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:typed_data/typed_data.dart' as typed;
 import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_phone.dart';
+import 'package:zigdash/features/gates/gate_press_client.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/connection_failure.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
+import 'package:zigdash/mqtt/hub_clock.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/net_switch.dart';
+import 'package:zigdash/mqtt/relay_link.dart';
 import 'package:zigdash/remote/remote_home.dart';
 
 /// How a fake candidate's connect goes: it answers after [after] (never when
@@ -40,6 +46,10 @@ class _Client extends mc.MqttClient {
   bool disconnectCalled = false;
   bool acks = true;
   final probes = <String>[];
+
+  /// Every publish: topic and payload.
+  final sent = <(String, String)>[];
+  void Function(_Client client, String topic, String body)? onPublish;
 
   void emit(String topic, String payload) {
     final message = mc.MqttPublishMessage();
@@ -82,6 +92,9 @@ class _Client extends mc.MqttClient {
     bool retain = false,
   }) {
     probes.add(topic);
+    final body = utf8.decode(data);
+    sent.add((topic, body));
+    onPublish?.call(this, topic, body);
     if (acks) {
       scheduleMicrotask(
         () => _published.add(mc.MqttPublishMessage().toTopic(topic)),
@@ -98,6 +111,28 @@ class _Client extends mc.MqttClient {
     disconnectCalled = true;
     _status.state = mc.MqttConnectionState.disconnected;
     onDisconnected?.call();
+  }
+}
+
+/// The relay candidate: a [RelayLink] that acknowledges subscriptions.
+class _RelayClient extends _Client implements RelayLink {
+  _RelayClient(super.host, super.id, super.spec);
+
+  int Function()? seal;
+
+  @override
+  set sealTime(int Function()? now) => seal = now;
+
+  @override
+  bool? get hubOnline => true;
+
+  @override
+  Stream<bool> get hubOnline$ => const Stream.empty();
+
+  @override
+  mc.Subscription? subscribe(String topic, mc.MqttQos qosLevel) {
+    scheduleMicrotask(() => onSubscribed?.call(topic));
+    return null;
   }
 }
 
@@ -129,6 +164,7 @@ class _Fleet {
   _Fleet(this.specs);
   final Map<String, List<_Spec>> specs;
   final made = <_Client>[];
+  void Function(_Client client, String topic, String body)? onPublish;
 
   List<String> get hosts => [for (final c in made) c.host];
   _Client last(String host) => made.lastWhere((c) => c.host == host);
@@ -136,11 +172,11 @@ class _Fleet {
   mc.MqttClient call(BrokerConfig c, String id, {String? host}) {
     final h = host ?? c.host;
     final list = specs[h]!;
-    final client = _Client(
-      h,
-      id,
-      list.length > 1 ? list.removeAt(0) : list.first,
-    );
+    final spec = list.length > 1 ? list.removeAt(0) : list.first;
+    final client = h == relayCandidateHost
+        ? _RelayClient(h, id, spec)
+        : _Client(h, id, spec);
+    client.onPublish = (c, t, b) => onPublish?.call(c, t, b);
     made.add(client);
     return client;
   }
@@ -959,6 +995,108 @@ void main() {
       );
       m.dispose();
       async.flushMicrotasks();
+    });
+  });
+
+  group('gates over the race (merge of the gate branch)', () {
+    test('relay wins: the press is sealed with the hub clock, the ping goes '
+        'on the winner, the late LAN loser changes nothing', () {
+      fakeAsync((async) {
+        const hub0 = 1764504000000;
+        const ieee = '0x00124b0012345678';
+        final fleet = _Fleet({
+          localHost: [_okAfter(4000)],
+          relayCandidateHost: [_okAfter(200)],
+        });
+        final m = MqttManager(
+          config: withRelay(),
+          password: '',
+          clientFactory: fleet.call,
+          homeProbe: (h, p) => Completer<bool>().future,
+          // The phone's clock is two minutes slow: the hub's wins.
+          now: () => DateTime.fromMillisecondsSinceEpoch(
+            hub0 - 120000,
+          ).add(async.elapsed),
+          elapsed: () => async.elapsed,
+        );
+        m.setGates({ieee}, from: 'phone-a');
+        // The Engine on the hub: answers every ping with its clock.
+        fleet.onPublish = (client, topic, body) {
+          if (topic != hubClockPingTopic) return;
+          client.emit(
+            hubClockPongTopic,
+            jsonEncode({
+              'id': (jsonDecode(body) as Map)['id'],
+              'hub': hub0 + async.elapsed.inMilliseconds,
+            }),
+          );
+        };
+        final statuses = <MqttStatus>[];
+        final sub = m.status$.listen(statuses.add);
+        m.connect();
+        async.elapse(const Duration(milliseconds: 1700));
+        expect(m.activeEndpoint, MqttEndpoint.relay);
+        final winner = fleet.last(relayCandidateHost) as _RelayClient;
+        expect(winner.sent.map((s) => s.$1), contains(hubClockPingTopic));
+        expect(
+          fleet.last(localHost).sent,
+          isEmpty,
+          reason: 'nothing goes on the loser',
+        );
+        expect(m.hubClock.hubNow(), isNotNull);
+        // The relay candidate was given the hub's clock before it connected.
+        final seal = winner.seal!();
+        expect((seal - (hub0 + async.elapsed.inMilliseconds)).abs() <= 1, isTrue);
+
+        final client = GatePressClient(
+          mgr: m,
+          phoneId: 'phone-a',
+          elapsed: () => async.elapsed,
+        );
+        GatePressResult? result;
+        fleet.onPublish = (c, topic, body) {
+          if (topic != GateTopics.press(ieee)) return;
+          final id = (jsonDecode(body) as Map)['id'];
+          c.emit(
+            GateTopics.result(ieee),
+            jsonEncode({'id': id, 'ok': true, 'hub': hub0}),
+          );
+        };
+        client
+            .press(
+              const Gate(ieee: ieee, name: 'Gate'),
+              hold: false,
+              how: GateHow.app,
+            )
+            .then((r) => result = r);
+        async.elapse(const Duration(milliseconds: 100));
+        expect(result, GatePressResult.pressed);
+        final press = winner.sent.lastWhere(
+          (s) => s.$1 == GateTopics.press(ieee),
+        );
+        final body = jsonDecode(press.$2) as Map;
+        expect(body['expect'], 'closed');
+        expect(body['from'], 'phone-a');
+        expect(
+          ((body['at'] as int) - (hub0 + async.elapsed.inMilliseconds)).abs() <=
+              100,
+          isTrue,
+          reason: 'in hub time, not the slow phone clock',
+        );
+
+        final gen = m.connectionGeneration;
+        statuses.clear();
+        async.elapse(const Duration(seconds: 3)); // the LAN connects at 4 s
+        expect(fleet.last(localHost).disconnectCalled, isTrue);
+        expect(m.connectionGeneration, gen);
+        expect(statuses, isEmpty);
+        expect(m.status, MqttStatus.connected);
+        expect(m.activeEndpoint, MqttEndpoint.relay);
+        client.dispose();
+        sub.cancel();
+        m.dispose();
+        async.flushMicrotasks();
+      });
     });
   });
 }

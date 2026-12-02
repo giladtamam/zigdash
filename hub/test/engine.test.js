@@ -13,6 +13,9 @@ const H = Engine.helpers;
 // ---------- a fake Zigbee2MQTT ----------
 
 function fakeZ2m({ cache } = {}) {
+  // An Engine with a gates file (no gates): without one, ZigGate's 5 s no-file
+  // settle drops every rule command and Chat write (hub/test/gates.test.js).
+  fs.writeFileSync(path.join(process.env.ZIGBEE2MQTT_DATA, 'zigdash-gates.json'), JSON.stringify({ v: 1, gates: {}, removed: {}, pin: null }));
   const listeners = { mqtt: [], entity: [], published: [] };
   const published = [];
   const subscribed = [];
@@ -444,7 +447,8 @@ test('the Engine subscribes to everything the app sends it, the relay login incl
   const z = fakeZ2m();
   await z.engine.start();
   // 3.7.0: Chat, dormant, listens only for a client's config (hub/test/chat.test.js).
-  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/history/#', 'zigdash/remote/set']);
+  // 3.10.0: ZigGate's copies and requests (hub/test/gates.test.js).
+  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
   await z.engine.stop();
 });
 
@@ -534,7 +538,8 @@ test('remote: turning off deletes the sealed copies on the relay, older ones inc
   z.mqttIn('zigdash/remote/set', JSON.stringify({ off: true }));
   const cleared = () => relay.published.filter((p) => p.payload === '' && p.opts.retain).map((p) => p.topic);
   const state = `homes/h1/s/${H.opaqueId(remoteKey, 'zigdash/automations/state')}`;
-  assert.deepEqual(cleared().sort(), ['homes/h1/hub', lamp, state].sort());
+  const pinhash = `homes/h1/s/${H.opaqueId(remoteKey, 'zigdash/gate/pinhash')}`; // ZigGate's copies go up too (3.10.0)
+  assert.deepEqual(cleared().sort(), ['homes/h1/hub', lamp, state, pinhash].sort());
   assert.ok(relay.subscribed.some((s) => s.topic === 'homes/h1/s/#'));
   assert.ok(!relay.ended, 'stays a moment to hear older copies');
   // An older copy from before a restart comes back retained: deleted too.

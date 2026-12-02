@@ -2112,18 +2112,6 @@ abstract class AppLocalizations {
   /// **'Add device'**
   String get devicesAddButton;
 
-  /// No description provided for @devicesPairingTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing — press the device\'s button'**
-  String get devicesPairingTitle;
-
-  /// No description provided for @devicesPairingHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Searching for new devices… {seconds}s'**
-  String devicesPairingHint(int seconds);
-
   /// No description provided for @devicesPairingStop.
   ///
   /// In en, this message translates to:
@@ -2183,12 +2171,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ready: {name}'**
   String devicesPaired(Object name);
-
-  /// No description provided for @devicesPairedHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Added to your network. To put it on a dashboard, use \'Add from a device\' on that dashboard.'**
-  String get devicesPairedHint;
 
   /// No description provided for @scenesTitle.
   ///
@@ -10830,6 +10812,516 @@ abstract class AppLocalizations {
   /// **'This Home\'s founder\'s pass ended, so no new Telegram account can be linked.'**
   String get chatFailPassEnded;
 
+  /// No description provided for @gateChipClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get gateChipClosed;
+
+  /// No description provided for @gateChipOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get gateChipOpen;
+
+  /// No description provided for @gateChipOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening'**
+  String get gateChipOpening;
+
+  /// No description provided for @gateChipNoSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'No sensor'**
+  String get gateChipNoSensor;
+
+  /// A gate's state when its door sensor is silent or has no reading yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get gateChipUnknown;
+
+  /// No description provided for @gateChipNotPressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed'**
+  String get gateChipNotPressed;
+
+  /// A gate's state when the hub, its Engine or the connection keeps it from pressing; nothing to press.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the gate'**
+  String get gateChipCantReach;
+
+  /// No description provided for @gateChipNotResponding.
+  ///
+  /// In en, this message translates to:
+  /// **'Not responding'**
+  String get gateChipNotResponding;
+
+  /// No description provided for @gateChipUpdateApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ZigDash'**
+  String get gateChipUpdateApp;
+
+  /// No description provided for @gateChipChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get gateChipChecking;
+
+  /// No description provided for @gateActionOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open gate'**
+  String get gateActionOpen;
+
+  /// No description provided for @gateActionHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to press'**
+  String get gateActionHold;
+
+  /// No description provided for @gateActionPressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressed'**
+  String get gateActionPressed;
+
+  /// No description provided for @gateActionTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get gateActionTryAgain;
+
+  /// No description provided for @gateActionPressing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressing…'**
+  String get gateActionPressing;
+
+  /// No description provided for @gateWarnMayClose.
+  ///
+  /// In en, this message translates to:
+  /// **'May stop or close the gate'**
+  String get gateWarnMayClose;
+
+  /// Screen-reader label of a gate tile's hold button; warning is the line shown under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press to press the gate. {warning}'**
+  String gateHoldSemantics(String warning);
+
+  /// No description provided for @gatePinWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong PIN'**
+  String get gatePinWrong;
+
+  /// No description provided for @gateSetupBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get gateSetupBack;
+
+  /// No description provided for @gateSetupNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get gateSetupNext;
+
+  /// No description provided for @gateSetupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get gateSetupDone;
+
+  /// No description provided for @gateSetupEnterPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the gate PIN'**
+  String get gateSetupEnterPin;
+
+  /// No description provided for @gateSetupPinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN'**
+  String get gateSetupPinLabel;
+
+  /// No description provided for @gateSetupTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Test the relay'**
+  String get gateSetupTestTitle;
+
+  /// No description provided for @gateSetupTestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect the relay\'s wire from the gate board first.'**
+  String get gateSetupTestBody;
+
+  /// No description provided for @gateSetupTestButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Wire is off: Test'**
+  String get gateSetupTestButton;
+
+  /// No description provided for @gateSetupTestAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Test again'**
+  String get gateSetupTestAgain;
+
+  /// No description provided for @gateSetupTestWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'Works: off by itself after {seconds} s'**
+  String gateSetupTestWorks(String seconds);
+
+  /// No description provided for @gateSetupTestDidNotEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay didn\'t end the press by itself'**
+  String get gateSetupTestDidNotEnd;
+
+  /// No description provided for @gateSetupTestNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the relay'**
+  String get gateSetupTestNoAnswer;
+
+  /// No description provided for @gateSetupTestSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay didn\'t keep its power settings'**
+  String get gateSetupTestSettings;
+
+  /// No description provided for @gateSetupInputTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Press twice'**
+  String get gateSetupInputTitle;
+
+  /// No description provided for @gateSetupInputBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect the wire. Gate closed, nobody near it.'**
+  String get gateSetupInputBody;
+
+  /// No description provided for @gateSetupPress.
+  ///
+  /// In en, this message translates to:
+  /// **'Press'**
+  String get gateSetupPress;
+
+  /// No description provided for @gateSetupPressAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Press again'**
+  String get gateSetupPressAgain;
+
+  /// No description provided for @gateSetupPressAgainIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Press again in {seconds} s'**
+  String gateSetupPressAgainIn(int seconds);
+
+  /// No description provided for @gateSetupPress1Done.
+  ///
+  /// In en, this message translates to:
+  /// **'Press 1: Pressed. Press again while it moves.'**
+  String get gateSetupPress1Done;
+
+  /// No description provided for @gateSetupAfterSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'After the second press, the gate…'**
+  String get gateSetupAfterSecond;
+
+  /// No description provided for @gateSetupStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped or turned back'**
+  String get gateSetupStopped;
+
+  /// No description provided for @gateSetupKeptOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept opening'**
+  String get gateSetupKeptOpening;
+
+  /// No description provided for @gateSetupDidNotMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t move: check the wiring'**
+  String get gateSetupDidNotMove;
+
+  /// No description provided for @gateSetupFullyOpenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until it\'s fully open, then press once more.'**
+  String get gateSetupFullyOpenBody;
+
+  /// No description provided for @gateSetupAfterFullyOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'After that press, the gate…'**
+  String get gateSetupAfterFullyOpen;
+
+  /// No description provided for @gateSetupStayedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Stayed open'**
+  String get gateSetupStayedOpen;
+
+  /// No description provided for @gateSetupInputOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'OPEN input: one tap opens'**
+  String get gateSetupInputOpen;
+
+  /// No description provided for @gateSetupInputStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step-by-step input'**
+  String get gateSetupInputStep;
+
+  /// No description provided for @gateSetupSensorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Door sensor'**
+  String get gateSetupSensorTitle;
+
+  /// No description provided for @gateSetupSensorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until the gate is fully closed.'**
+  String get gateSetupSensorBody;
+
+  /// No description provided for @gateSetupNoSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'No sensor'**
+  String get gateSetupNoSensor;
+
+  /// No description provided for @gateSetupNoSensorStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Every press needs a 1 s hold'**
+  String get gateSetupNoSensorStep;
+
+  /// No description provided for @gateSetupSensorWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get gateSetupSensorWaiting;
+
+  /// No description provided for @gateSetupSensorReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get gateSetupSensorReady;
+
+  /// No description provided for @gateSetupSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save on the hub'**
+  String get gateSetupSaveFailed;
+
+  /// No description provided for @gateSetupBlockersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you start'**
+  String get gateSetupBlockersTitle;
+
+  /// No description provided for @gateSetupCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get gateSetupCheckAgain;
+
+  /// No description provided for @gateSetupBlockEngineOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on the ZigDash Engine'**
+  String get gateSetupBlockEngineOff;
+
+  /// No description provided for @gateSetupBlockNotHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the home\'s Wi-Fi'**
+  String get gateSetupBlockNotHome;
+
+  /// No description provided for @gateSetupBlockRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the rules, schedules and auto-close that use this relay'**
+  String get gateSetupBlockRule;
+
+  /// No description provided for @gateSetupBlockGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Take this relay out of its Zigbee groups'**
+  String get gateSetupBlockGroup;
+
+  /// No description provided for @gateSetupErrExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long since the presses: press twice again'**
+  String get gateSetupErrExpired;
+
+  /// No description provided for @gateSetupErrNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The hub didn\'t answer'**
+  String get gateSetupErrNoAnswer;
+
+  /// No description provided for @gateSetupRewire.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the wiring, then press twice again.'**
+  String get gateSetupRewire;
+
+  /// No description provided for @gateSetupFullyOpenPress.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s fully open: Press'**
+  String get gateSetupFullyOpenPress;
+
+  /// No description provided for @gateSetupSensorClosedButton.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s fully closed'**
+  String get gateSetupSensorClosedButton;
+
+  /// No description provided for @gateSetupSensorCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Now open it and close it again with its own remote.'**
+  String get gateSetupSensorCycle;
+
+  /// No description provided for @gateSetupSensorClosedAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s closed again'**
+  String get gateSetupSensorClosedAgain;
+
+  /// No description provided for @gateSetupSensorMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor didn\'t match. Close the gate fully and start again.'**
+  String get gateSetupSensorMismatch;
+
+  /// No description provided for @gateSetupSensorNoReading.
+  ///
+  /// In en, this message translates to:
+  /// **'No reading from the sensor yet'**
+  String get gateSetupSensorNoReading;
+
+  /// No description provided for @gateSetupErrPinExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This home already has a gate PIN: enter it'**
+  String get gateSetupErrPinExists;
+
+  /// No description provided for @gateSetupStartAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get gateSetupStartAgain;
+
+  /// No description provided for @gateSetupStillOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Still saved as OPEN input: try again'**
+  String get gateSetupStillOpen;
+
+  /// No description provided for @shortcutGateOpenApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open ZigDash to press'**
+  String get shortcutGateOpenApp;
+
+  /// Widget, Quick Settings tile, Device Controls or NFC line: the hub refused a press because the gate was pressed moments ago (by another phone or an automation).
+  ///
+  /// In en, this message translates to:
+  /// **'Just pressed'**
+  String get shortcutGateJustPressed;
+
+  /// Chip in the shortcut pickers (Quick Settings tile, widget, NFC tag) on a gate that only the app can press: step-by-step with no door sensor.
+  ///
+  /// In en, this message translates to:
+  /// **'App only'**
+  String get shortcutAppOnly;
+
+  /// No description provided for @scenesGatesSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Gates are left out of scenes'**
+  String get scenesGatesSkipped;
+
+  /// Snackbar when a tap in the app would switch a relay marked as a gate: gates are pressed only from their gate tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Gates open from their gate tile'**
+  String get controlGateRefused;
+
+  /// Snackbar when the app could not check whether a tap reaches a gate, so it sent nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Change not sent, try again'**
+  String get controlNotSent;
+
+  /// Snackbar when saving an own tile whose MQTT topic could switch a gate (a gate opens only from its gate tile).
+  ///
+  /// In en, this message translates to:
+  /// **'This topic can switch a gate'**
+  String get panelFormGateTopic;
+
+  /// Button in a relay's device sheet that starts the gate setup (the relay is wired to a gate board).
+  ///
+  /// In en, this message translates to:
+  /// **'This relay opens a gate'**
+  String get gateSetupEntry;
+
+  /// Chip in the pairing sheet: pair any device.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get pairChipDevice;
+
+  /// Chip in the pairing sheet: the device pairing now is a gate relay. Also the device kind shown for a gate relay in Add tile ("Gate · SONOFF MINI-ZBD") and as the title of its add sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate'**
+  String get pairChipGate;
+
+  /// Button on the card of a joined relay in the pairing sheet (starts the gate setup), and beside "Hub needs setting up" in a gate page's gear sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get gatePairSetUp;
+
+  /// The pressed Set up button on a joined relay's card while pairing stops, the relay is named and gets a tile, before the gate setup opens. Shown with a spinner.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting up…'**
+  String get gatePairSettingUp;
+
+  /// Line on a joined device in the pairing sheet that is already a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Already a gate'**
+  String get gatePairAlreadyGate;
+
+  /// Line on a joined device in the pairing sheet that cannot become a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a gate switch'**
+  String get gatePairNotRelay;
+
   /// Line on a device whose Zigbee2MQTT interview failed while pairing.
   ///
   /// In en, this message translates to:
@@ -10841,6 +11333,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing joined'**
   String get pairNothingJoined;
+
+  /// Name a new gate relay gets in Zigbee2MQTT; a second one becomes "Gate 2".
+  ///
+  /// In en, this message translates to:
+  /// **'Gate'**
+  String get gateDefaultName;
+
+  /// Tooltip of the gear on a gate's page; it opens the gate setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate setup'**
+  String get gatePageSetup;
+
+  /// Tooltip of the gear on a gate's page: opens a sheet with why the gate can't be reached, Gate setup and Door sensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate settings'**
+  String get gatePageSettings;
+
+  /// Switch on a gate's page: this phone gets a notice when the gate is opened or left open.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate alerts'**
+  String get gateNotifications;
+
+  /// Row on a gate's page when this phone has no Alerts yet; it opens Alerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up alerts'**
+  String get gateNotificationsSetUp;
+
+  /// Under a gate's Unknown state on its page: when its silent door sensor last reported, e.g. "Last seen 3 h ago".
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen {age}'**
+  String gateLastSeen(String age);
+
+  /// Gate page, under the state and in the gear sheet: why the gate can't be reached, the hub's ZigDash Engine stopped itself; a Turn on button beside it in the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub is off'**
+  String get gateCauseHubOff;
+
+  /// Gate page, under the state, in the gear sheet and on the gate setup blockers screen: the hub's ZigDash Engine (or Zigbee2MQTT) needs an update for gates; an Update button beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub needs an update'**
+  String get gateCauseHubOutdated;
+
+  /// Gate page, under the state and in the gear sheet: why the gate can't be reached, the hub's ZigDash Engine isn't installed or set up yet; a Set up button beside it in the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub needs setting up'**
+  String get gateCauseHubNotSetUp;
+
+  /// Gate page gear sheet: why the gate can't be reached, the hub doesn't have this gate as the phone has it; Gate setup is the row under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate settings missing on the hub'**
+  String get gateCauseSettingsMissing;
+
+  /// Body of the "Press twice" step when setup is run again on a gate that is already set up (its wire is connected).
+  ///
+  /// In en, this message translates to:
+  /// **'Gate closed, nobody near it.'**
+  String get gateSetupInputBodyAgain;
+
+  /// Button beside "Hub is off" in a gate page's gear sheet, and under "Turn on the ZigDash Engine" on the gate setup blockers screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get gateEngineTurnOn;
+
+  /// Button beside "Hub needs an update": in a gate page's gear sheet (opens Automations) and on the gate setup blockers screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get gateEngineUpdate;
+
+  /// Line in the pairing sheet in Gate mode when the phone is away from home.
+  ///
+  /// In en, this message translates to:
+  /// **'At home only'**
+  String get gateChipAtHomeOnly;
+
+  /// Button on the gate setup blockers screen when the Engine is turned on from Automations (consent, waiting rules, an old Zigbee2MQTT).
+  ///
+  /// In en, this message translates to:
+  /// **'Open Automations'**
+  String get gateOpenAutomations;
+
+  /// Gate history row: the door sensor saw the gate open.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened'**
+  String get gateHistoryOpened;
+
+  /// Gate history row: the gate stayed open for 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Left open'**
+  String get gateHistoryLeftOpen;
+
+  /// Second line of a gate history "Left open" row: how long, e.g. "5 min".
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String gateHistoryMinutes(int minutes);
+
+  /// Second line of a gate history "Opened" row when no ZigDash press opened it.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote or gate button'**
+  String get gateHistoryRemote;
+
+  /// Gate history: why a press was not pressed, after who pressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate may be open'**
+  String get gateHistoryMayBeOpen;
+
+  /// Gate history: who pressed, from away through the relay, e.g. "Dana · away".
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · away'**
+  String gateHistoryNameAway(String name);
+
+  /// Who pressed a gate when the phone sent no name (gate history and gate notifications).
+  ///
+  /// In en, this message translates to:
+  /// **'a phone'**
+  String get gateHistoryAPhone;
+
+  /// Settings row and its dialog's title: the name this phone's gate presses carry (gate history and gate notifications).
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s name'**
+  String get settingsPhoneName;
+
+  /// Notification: gate {name} was opened by a press from {by} (a phone's name, or "a phone").
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name} opened by {by}'**
+  String alertGateOpened(String name, String by);
+
+  /// Notification: gate {name} (no door sensor) was pressed by {by}.
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name} pressed by {by}'**
+  String alertGatePressed(String name, String by);
+
+  /// Notification: gate {name} has been open for 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name} left open'**
+  String alertGateLeftOpen(String name);
 
   /// Tooltip of the amber + button in the dashboards top bar; it opens the Add menu (device, scene, automation, dashboard, share, home).
   ///
@@ -10895,6 +11543,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Joining…'**
   String get pairJoining;
+
+  /// Add device: under the radar while Zigbee2MQTT lets devices join (no countdown).
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get pairSearching;
 
   /// Button on a ready device's card on the pairing screen: opens the sheet that puts the device on a dashboard as a tile.
   ///

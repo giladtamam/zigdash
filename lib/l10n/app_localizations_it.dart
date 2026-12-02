@@ -1107,15 +1107,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get devicesAddButton => 'Aggiungi dispositivo';
 
   @override
-  String get devicesPairingTitle =>
-      'Abbinamento: premi il pulsante del dispositivo';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Ricerca di nuovi dispositivi… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stop';
 
   @override
@@ -1148,10 +1139,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Pronto: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Aggiunto alla tua rete. Per metterlo su una dashboard, usa \'Aggiungi da un dispositivo\' in quella dashboard.';
 
   @override
   String get scenesTitle => 'Scene';
@@ -6271,10 +6258,376 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il pass fondatore di questa casa è terminato, quindi non si possono collegare nuovi account Telegram.';
 
   @override
+  String get gateChipClosed => 'Chiuso';
+
+  @override
+  String get gateChipOpen => 'Aperto';
+
+  @override
+  String get gateChipOpening => 'In apertura';
+
+  @override
+  String get gateChipNoSensor => 'Nessun sensore';
+
+  @override
+  String get gateChipUnknown => 'Sconosciuto';
+
+  @override
+  String get gateChipNotPressed => 'Non premuto';
+
+  @override
+  String get gateChipCantReach => 'Cancello non raggiungibile';
+
+  @override
+  String get gateChipNotResponding => 'Non risponde';
+
+  @override
+  String get gateChipUpdateApp => 'Aggiorna ZigDash';
+
+  @override
+  String get gateChipChecking => 'Verifica…';
+
+  @override
+  String get gateActionOpen => 'Apri cancello';
+
+  @override
+  String get gateActionHold => 'Tieni premuto';
+
+  @override
+  String get gateActionPressed => 'Premuto';
+
+  @override
+  String get gateActionTryAgain => 'Riprova';
+
+  @override
+  String get gateActionPressing => 'Premendo…';
+
+  @override
+  String get gateWarnMayClose => 'Può fermare o chiudere il cancello';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Pressione lunga per azionare il cancello. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'PIN errato';
+
+  @override
+  String get gateSetupBack => 'Indietro';
+
+  @override
+  String get gateSetupNext => 'Avanti';
+
+  @override
+  String get gateSetupDone => 'Fatto';
+
+  @override
+  String get gateSetupEnterPin => 'Inserisci il PIN del cancello';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Prova il relè';
+
+  @override
+  String get gateSetupTestBody =>
+      'Prima scollega il filo del relè dalla centralina del cancello.';
+
+  @override
+  String get gateSetupTestButton => 'Filo scollegato: prova';
+
+  @override
+  String get gateSetupTestAgain => 'Prova di nuovo';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funziona: spento da solo dopo $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'Il relè non ha terminato l\'impulso da solo';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Nessuna risposta dal relè';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Il relè non ha mantenuto le impostazioni di accensione';
+
+  @override
+  String get gateSetupInputTitle => 'Premi due volte';
+
+  @override
+  String get gateSetupInputBody =>
+      'Collega il filo. Cancello chiuso, nessuno vicino.';
+
+  @override
+  String get gateSetupPress => 'Premi';
+
+  @override
+  String get gateSetupPressAgain => 'Premi di nuovo';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Premi di nuovo tra $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Pressione 1: fatta. Premi di nuovo mentre si muove.';
+
+  @override
+  String get gateSetupAfterSecond => 'Dopo la seconda pressione, il cancello…';
+
+  @override
+  String get gateSetupStopped => 'Si è fermato o è tornato indietro';
+
+  @override
+  String get gateSetupKeptOpening => 'Ha continuato ad aprirsi';
+
+  @override
+  String get gateSetupDidNotMove => 'Non si è mosso: controlla i collegamenti';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Aspetta che sia tutto aperto, poi premi ancora una volta.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Dopo quella pressione, il cancello…';
+
+  @override
+  String get gateSetupStayedOpen => 'È rimasto aperto';
+
+  @override
+  String get gateSetupInputOpen => 'Ingresso APRE: un tocco apre';
+
+  @override
+  String get gateSetupInputStep => 'Ingresso passo-passo';
+
+  @override
+  String get gateSetupSensorTitle => 'Sensore porta';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Aspetta che il cancello sia del tutto chiuso.';
+
+  @override
+  String get gateSetupNoSensor => 'Nessun sensore';
+
+  @override
+  String get gateSetupNoSensorStep => 'Ogni pressione richiede 1 s di tenuta';
+
+  @override
+  String get gateSetupSensorWaiting => 'In attesa';
+
+  @override
+  String get gateSetupSensorReady => 'Pronto';
+
+  @override
+  String get gateSetupSaveFailed => 'Impossibile salvare sull\'hub';
+
+  @override
+  String get gateSetupBlockersTitle => 'Prima di iniziare';
+
+  @override
+  String get gateSetupCheckAgain => 'Verifica di nuovo';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Attiva ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Collegati al Wi-Fi di casa';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Rimuovi regole, programmi e chiusura automatica che usano questo relè';
+
+  @override
+  String get gateSetupBlockGroup => 'Togli questo relè dai suoi gruppi Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Troppo tempo dalle pressioni: premi di nuovo due volte';
+
+  @override
+  String get gateSetupErrNoAnswer => 'L\'hub non ha risposto';
+
+  @override
+  String get gateSetupRewire =>
+      'Controlla i collegamenti, poi premi di nuovo due volte.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Tutto aperto: premi';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Tutto chiuso';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Ora aprilo e richiudilo con il suo telecomando.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Di nuovo chiuso';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Il sensore non corrispondeva. Chiudi del tutto il cancello e ricomincia.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Ancora nessuna lettura dal sensore';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Questa casa ha già un PIN del cancello: inseriscilo';
+
+  @override
+  String get gateSetupStartAgain => 'Ricomincia';
+
+  @override
+  String get gateSetupStillOpen => 'Ancora salvato come ingresso APRE: riprova';
+
+  @override
+  String get shortcutGateOpenApp => 'Apri ZigDash per premere';
+
+  @override
+  String get shortcutGateJustPressed => 'Appena premuto';
+
+  @override
+  String get shortcutAppOnly => 'Solo nell\'app';
+
+  @override
+  String get scenesGatesSkipped => 'I cancelli sono esclusi dalle scene';
+
+  @override
+  String get controlGateRefused =>
+      'I cancelli si aprono dal loro riquadro cancello';
+
+  @override
+  String get controlNotSent => 'Modifica non inviata, riprova';
+
+  @override
+  String get panelFormGateTopic => 'Questo topic può azionare un cancello';
+
+  @override
+  String get gateSetupEntry => 'Questo relè apre un cancello';
+
+  @override
+  String get pairChipDevice => 'Dispositivo';
+
+  @override
+  String get pairChipGate => 'Cancello';
+
+  @override
+  String get gatePairSetUp => 'Configura';
+
+  @override
+  String get gatePairSettingUp => 'Configurazione…';
+
+  @override
+  String get gatePairAlreadyGate => 'È già un cancello';
+
+  @override
+  String get gatePairNotRelay => 'Non è un interruttore per cancello';
+
+  @override
   String get pairFailed => 'Abbinamento non riuscito';
 
   @override
   String get pairNothingJoined => 'Nessun dispositivo abbinato';
+
+  @override
+  String get gateDefaultName => 'Cancello';
+
+  @override
+  String get gatePageSetup => 'Configurazione del cancello';
+
+  @override
+  String get gatePageSettings => 'Impostazioni del cancello';
+
+  @override
+  String get gateNotifications => 'Avvisi del cancello';
+
+  @override
+  String get gateNotificationsSetUp => 'Configura gli avvisi';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Visto l\'ultima volta $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'L\'hub è spento';
+
+  @override
+  String get gateCauseHubOutdated => 'L\'hub va aggiornato';
+
+  @override
+  String get gateCauseHubNotSetUp => 'L\'hub va configurato';
+
+  @override
+  String get gateCauseSettingsMissing =>
+      'Impostazioni del cancello mancanti sull\'hub';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Cancello chiuso, nessuno vicino.';
+
+  @override
+  String get gateEngineTurnOn => 'Attiva';
+
+  @override
+  String get gateEngineUpdate => 'Aggiorna';
+
+  @override
+  String get gateChipAtHomeOnly => 'Solo a casa';
+
+  @override
+  String get gateOpenAutomations => 'Apri Automazioni';
+
+  @override
+  String get gateHistoryOpened => 'Aperto';
+
+  @override
+  String get gateHistoryLeftOpen => 'Rimasto aperto';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Telecomando o pulsante del cancello';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Cancello forse aperto';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · fuori casa';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'un telefono';
+
+  @override
+  String get settingsPhoneName => 'Nome di questo telefono';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name aperto da $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name premuto da $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name rimasto aperto';
+  }
 
   @override
   String get topBarAdd => 'Aggiungi';
@@ -6302,6 +6655,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get pairJoining => 'Abbinamento…';
+
+  @override
+  String get pairSearching => 'Ricerca…';
 
   @override
   String get pairAddToDashboard => 'Aggiungi alla dashboard';

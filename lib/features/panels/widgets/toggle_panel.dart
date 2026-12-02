@@ -103,6 +103,7 @@ class TogglePanel extends ConsumerWidget {
       context,
       ref,
       connectionId,
+      publishTopic,
       (mgr) => mgr.publish(
         publishTopic,
         currentlyOn ? config.offPayload : config.onPayload,

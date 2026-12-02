@@ -1107,14 +1107,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get devicesAddButton => 'Добавить устройство';
 
   @override
-  String get devicesPairingTitle => 'Сопряжение — нажмите кнопку на устройстве';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Поиск новых устройств… $seconds с';
-  }
-
-  @override
   String get devicesPairingStop => 'Стоп';
 
   @override
@@ -1147,10 +1139,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Готово: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Устройство добавлено в сеть. Чтобы разместить его на дашборде, используйте «Добавить из устройства» на этом дашборде.';
 
   @override
   String get scenesTitle => 'Сцены';
@@ -6249,10 +6237,373 @@ class AppLocalizationsRu extends AppLocalizations {
       'Пропуск основателя для этого дома закончился, поэтому новый аккаунт Telegram привязать нельзя.';
 
   @override
+  String get gateChipClosed => 'Закрыты';
+
+  @override
+  String get gateChipOpen => 'Открыты';
+
+  @override
+  String get gateChipOpening => 'Открываются';
+
+  @override
+  String get gateChipNoSensor => 'Нет датчика';
+
+  @override
+  String get gateChipUnknown => 'Неизвестно';
+
+  @override
+  String get gateChipNotPressed => 'Не нажато';
+
+  @override
+  String get gateChipCantReach => 'Ворота недоступны';
+
+  @override
+  String get gateChipNotResponding => 'Нет ответа';
+
+  @override
+  String get gateChipUpdateApp => 'Обновите ZigDash';
+
+  @override
+  String get gateChipChecking => 'Проверка…';
+
+  @override
+  String get gateActionOpen => 'Открыть ворота';
+
+  @override
+  String get gateActionHold => 'Удерживайте';
+
+  @override
+  String get gateActionPressed => 'Нажато';
+
+  @override
+  String get gateActionTryAgain => 'Ещё раз';
+
+  @override
+  String get gateActionPressing => 'Нажатие…';
+
+  @override
+  String get gateWarnMayClose => 'Может остановить или закрыть ворота';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Долгое нажатие запускает ворота. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'Неверный PIN';
+
+  @override
+  String get gateSetupBack => 'Назад';
+
+  @override
+  String get gateSetupNext => 'Далее';
+
+  @override
+  String get gateSetupDone => 'Готово';
+
+  @override
+  String get gateSetupEnterPin => 'Введите PIN ворот';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Проверка реле';
+
+  @override
+  String get gateSetupTestBody =>
+      'Сначала отсоедините провод реле от платы ворот.';
+
+  @override
+  String get gateSetupTestButton => 'Провод отключён: проверить';
+
+  @override
+  String get gateSetupTestAgain => 'Проверить снова';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Работает: выключилось само через $seconds с';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'Реле не завершило нажатие само';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Реле не отвечает';
+
+  @override
+  String get gateSetupTestSettings => 'Реле не сохранило настройки питания';
+
+  @override
+  String get gateSetupInputTitle => 'Нажмите дважды';
+
+  @override
+  String get gateSetupInputBody =>
+      'Подключите провод. Ворота закрыты, рядом никого.';
+
+  @override
+  String get gateSetupPress => 'Нажать';
+
+  @override
+  String get gateSetupPressAgain => 'Нажать ещё раз';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Нажать ещё раз через $seconds с';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Нажатие 1: выполнено. Нажмите ещё раз, пока они движутся.';
+
+  @override
+  String get gateSetupAfterSecond => 'После второго нажатия ворота…';
+
+  @override
+  String get gateSetupStopped => 'Остановились или пошли обратно';
+
+  @override
+  String get gateSetupKeptOpening => 'Продолжили открываться';
+
+  @override
+  String get gateSetupDidNotMove => 'Не сдвинулись: проверьте проводку';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Дождитесь полного открытия и нажмите ещё раз.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'После этого нажатия ворота…';
+
+  @override
+  String get gateSetupStayedOpen => 'Остались открытыми';
+
+  @override
+  String get gateSetupInputOpen => 'Вход ОТКРЫТЬ: одно касание открывает';
+
+  @override
+  String get gateSetupInputStep => 'Пошаговый вход';
+
+  @override
+  String get gateSetupSensorTitle => 'Датчик двери';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Дождитесь, пока ворота полностью закроются.';
+
+  @override
+  String get gateSetupNoSensor => 'Без датчика';
+
+  @override
+  String get gateSetupNoSensorStep => 'Каждое нажатие требует удержания 1 с';
+
+  @override
+  String get gateSetupSensorWaiting => 'Ожидание';
+
+  @override
+  String get gateSetupSensorReady => 'Готово';
+
+  @override
+  String get gateSetupSaveFailed => 'Не удалось сохранить на хабе';
+
+  @override
+  String get gateSetupBlockersTitle => 'Перед началом';
+
+  @override
+  String get gateSetupCheckAgain => 'Проверить снова';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Включите ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Подключитесь к домашнему Wi-Fi';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Удалите правила, расписания и автозакрытие, которые используют это реле';
+
+  @override
+  String get gateSetupBlockGroup => 'Уберите это реле из его групп Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Прошло слишком много времени: нажмите дважды снова';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Хаб не ответил';
+
+  @override
+  String get gateSetupRewire => 'Проверьте проводку и нажмите дважды ещё раз.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Открыты полностью: нажать';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Закрыты полностью';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Теперь откройте и закройте их своим пультом.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Снова закрыты';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Показания датчика не совпали. Полностью закройте ворота и начните заново.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Пока нет показаний датчика';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'У этого дома уже есть PIN ворот: введите его';
+
+  @override
+  String get gateSetupStartAgain => 'Начать заново';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Всё ещё сохранено как вход ОТКРЫТЬ: попробуйте снова';
+
+  @override
+  String get shortcutGateOpenApp => 'Откройте ZigDash, чтобы нажать';
+
+  @override
+  String get shortcutGateJustPressed => 'Только что нажато';
+
+  @override
+  String get shortcutAppOnly => 'Только в приложении';
+
+  @override
+  String get scenesGatesSkipped => 'Ворота не входят в сцены';
+
+  @override
+  String get controlGateRefused =>
+      'Ворота открываются только с их плитки ворот';
+
+  @override
+  String get controlNotSent => 'Изменение не отправлено, попробуйте ещё раз';
+
+  @override
+  String get panelFormGateTopic => 'Этот топик может переключить ворота';
+
+  @override
+  String get gateSetupEntry => 'Это реле открывает ворота';
+
+  @override
+  String get pairChipDevice => 'Устройство';
+
+  @override
+  String get pairChipGate => 'Ворота';
+
+  @override
+  String get gatePairSetUp => 'Настроить';
+
+  @override
+  String get gatePairSettingUp => 'Настройка…';
+
+  @override
+  String get gatePairAlreadyGate => 'Уже ворота';
+
+  @override
+  String get gatePairNotRelay => 'Не выключатель ворот';
+
+  @override
   String get pairFailed => 'Сопряжение не удалось';
 
   @override
   String get pairNothingJoined => 'Ничего не подключилось';
+
+  @override
+  String get gateDefaultName => 'Ворота';
+
+  @override
+  String get gatePageSetup => 'Настройка ворот';
+
+  @override
+  String get gatePageSettings => 'Настройки ворот';
+
+  @override
+  String get gateNotifications => 'Тревоги ворот';
+
+  @override
+  String get gateNotificationsSetUp => 'Настроить тревоги';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Последние данные $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'Хаб выключен';
+
+  @override
+  String get gateCauseHubOutdated => 'Хабу нужно обновление';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Хаб нужно настроить';
+
+  @override
+  String get gateCauseSettingsMissing => 'На хабе нет настроек ворот';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Ворота закрыты, рядом никого.';
+
+  @override
+  String get gateEngineTurnOn => 'Включить';
+
+  @override
+  String get gateEngineUpdate => 'Обновить';
+
+  @override
+  String get gateChipAtHomeOnly => 'Только дома';
+
+  @override
+  String get gateOpenAutomations => 'Открыть «Автоматизации»';
+
+  @override
+  String get gateHistoryOpened => 'Открыты';
+
+  @override
+  String get gateHistoryLeftOpen => 'Остались открытыми';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes мин';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Пульт или кнопка ворот';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Ворота, возможно, открыты';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · не дома';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'телефон';
+
+  @override
+  String get settingsPhoneName => 'Имя этого телефона';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name: открыто ($by)';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name: нажато ($by)';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name: всё ещё открыто';
+  }
 
   @override
   String get topBarAdd => 'Добавить';
@@ -6280,6 +6631,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pairJoining => 'Подключается…';
+
+  @override
+  String get pairSearching => 'Поиск…';
 
   @override
   String get pairAddToDashboard => 'Добавить на дашборд';

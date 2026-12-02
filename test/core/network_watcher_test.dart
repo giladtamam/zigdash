@@ -234,4 +234,25 @@ void main() {
       });
     });
   });
+
+  test('the kind as taken: first reading, then each settled change', () {
+    fakeAsync((async) {
+      final events = StreamController<List<ConnectivityResult>>();
+      final w = NetworkWatcher(_Registry(), changes: events.stream);
+      final seen = <NetworkKind>[];
+      w.kinds.listen(seen.add);
+      w.start();
+      expect(w.kind, isNull);
+      events.add(wifi);
+      async.flushMicrotasks();
+      expect(w.kind, NetworkKind.wifiOrEthernet);
+      events.add(mobile);
+      async.elapse(const Duration(milliseconds: 100));
+      expect(w.kind, NetworkKind.wifiOrEthernet, reason: 'not settled yet');
+      async.elapse(const Duration(seconds: 1));
+      expect(w.kind, NetworkKind.mobile);
+      expect(seen, [NetworkKind.wifiOrEthernet, NetworkKind.mobile]);
+      w.dispose();
+    });
+  });
 }

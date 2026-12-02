@@ -9,7 +9,7 @@ import '../../discovery/models/z2m_device.dart';
 import '../device_tiles.dart' show deviceModelLabel;
 
 /// The pairing's look from 3.9 (add-menu-device-pages.md §3, the canvas's
-/// Add device screen): a radar with the countdown and Stop, and a card per
+/// Add device screen): a radar with Searching… and Stop, and a card per
 /// device that joins. The pairing logic stays in pairing_sheet.dart.
 
 /// What a pairing session showed so far, for the `pair` event: a device
@@ -31,8 +31,9 @@ String? pairModelLine(Z2mDevice? device) =>
 
 /// The radar above the cards. Until the broker took permit_join:
 /// Connecting…, still, and Stop. While it searches: rings, "Press the
-/// device's button" until a device joins, the countdown and Stop. When
-/// the time ran out: Nothing joined (if nothing did) and [onTryAgain].
+/// device's button" until a device joins, Searching… (no countdown: the
+/// time is Zigbee2MQTT's) and Stop. When the time ran out: Nothing joined
+/// (if nothing did) and [onTryAgain].
 class PairingRadar extends StatefulWidget {
   const PairingRadar({
     super.key,
@@ -41,6 +42,7 @@ class PairingRadar extends StatefulWidget {
     required this.onStop,
     this.onTryAgain,
     this.connecting = false,
+    this.connectingLine,
     this.searching = true,
   });
 
@@ -52,6 +54,9 @@ class PairingRadar extends StatefulWidget {
 
   /// permit_join has not gone out yet (the broker is not there).
   final bool connecting;
+
+  /// Said instead of Connecting… while [connecting] (why it waits).
+  final String? connectingLine;
 
   /// False: open, but nothing to ask for (no instruction, no rings).
   final bool searching;
@@ -208,8 +213,8 @@ class _PairingRadarState extends State<PairingRadar>
             ],
             Text(
               widget.connecting
-                  ? l10n.connectionConnecting
-                  : l10n.devicesPairingHint(widget.secondsLeft),
+                  ? widget.connectingLine ?? l10n.connectionConnecting
+                  : l10n.pairSearching,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),
@@ -236,6 +241,31 @@ class _PairingRadarState extends State<PairingRadar>
           ],
         ],
       ),
+    );
+  }
+}
+
+/// A button's label while its action works: a small spinner in the
+/// label's colour, then [label] (Setting up…).
+class PairBusyLabel extends StatelessWidget {
+  const PairBusyLabel(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = DefaultTextStyle.of(context).style.color;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 10,
+      children: [
+        SizedBox.square(
+          dimension: 16,
+          child: CircularProgressIndicator(strokeWidth: 2, color: color),
+        ),
+        Text(label),
+      ],
     );
   }
 }

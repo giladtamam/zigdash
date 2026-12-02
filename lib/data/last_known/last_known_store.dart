@@ -50,6 +50,15 @@ class LastKnownStore {
       // History's day records (2.7) are read fresh from the broker each
       // time; caching them would push device values out of this store.
       !m.topic.startsWith('zigdash/history/') &&
+      // The gate history's log and phones map (ziggate-history.md §2.1)
+      // are only true as the broker hands them over now: a kept copy
+      // would show old rows as current, away with no way home.
+      m.topic != 'zigdash/gate/log' &&
+      m.topic != 'zigdash/gate/phones' &&
+      // Gate answers and hub time are for the moment they came (§3.3);
+      // the gate PIN hash is kept.
+      !(m.topic.startsWith('zigdash/gate/') &&
+          (m.topic == 'zigdash/gate/pong' || m.topic.endsWith('/result'))) &&
       !m.topic.contains('/bridge/') &&
       !m.topic.endsWith('/bridge') &&
       !m.topic.endsWith('/set') &&

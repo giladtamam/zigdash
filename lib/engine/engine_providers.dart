@@ -13,6 +13,7 @@ import '../mqtt/endpoint.dart';
 import '../mqtt/mqtt_manager.dart';
 import '../mqtt/mqtt_status.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
+import '../features/gates/gate_store.dart' show saveGateEngine;
 import 'engine_installer.dart';
 import 'engine_status.dart';
 
@@ -42,11 +43,11 @@ final engineSourceProvider =
     FutureProvider<String>((ref) => rootBundle.loadString(engineAsset));
 const engineAsset = 'hub/zigdash-engine.js';
 
-/// The Engine's source as this release ships it (3.7.0), never `main`: what
+/// The Engine's source as this release ships it (3.10.0), never `main`: what
 /// someone reads before installing is what ZigDash installs. Move the tag
 /// to the release that ships a changed `hub/zigdash-engine.js`.
 final engineSourceUrl =
-    Uri.parse('https://github.com/giladtamam/zigdash/blob/v3.7.0/hub/zigdash-engine.js');
+    Uri.parse('https://github.com/giladtamam/zigdash/blob/v3.10.0/hub/zigdash-engine.js');
 
 /// Everything the Automations screen and the dashboard banner show about a
 /// Home's Engine.
@@ -223,7 +224,9 @@ bool engineKnownInstalled(SharedPreferences prefs, String connectionId) =>
 
 /// Keeps what the dashboard needs before any broker answers: whether this
 /// phone has seen the Engine on the Home's hub, and (3.4.1) how many
-/// Automations it last reported, for `app_started`.
+/// Automations it last reported, for `app_started`; and (C8) that an
+/// Engine that is gone presses no gates (the headless shortcut engine reads
+/// it; a live report says it does, rememberGateEngine).
 void rememberEngine(SharedPreferences prefs, String connectionId, EngineView v) {
   if (v.installed) {
     unawaited(prefs.setBool(_installedKey(connectionId), true));
@@ -234,6 +237,9 @@ void rememberEngine(SharedPreferences prefs, String connectionId, EngineView v) 
   } else if (v.phase == HubEnginePhase.notInstalled || v.phase == HubEnginePhase.needsConsent) {
     unawaited(prefs.remove(_installedKey(connectionId)));
     unawaited(prefs.remove(_rulesKey(connectionId)));
+    unawaited(saveGateEngine(prefs, connectionId, false));
+  } else if (v.phase == HubEnginePhase.tooOld) {
+    unawaited(saveGateEngine(prefs, connectionId, false));
   }
 }
 

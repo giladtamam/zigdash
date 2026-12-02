@@ -44,11 +44,15 @@ class ScenesScreen extends ConsumerWidget {
   ) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final sent = await runScene(ref, connectionId, scene);
-    if (sent == null || !context.mounted) return;
+    final run = await runScene(ref, connectionId, scene);
+    if (run == null || !context.mounted) return;
     messenger.showSnackBar(SnackBar(
       content: Text(
-        sent > 0 ? l10n.scenesActivated(scene.name) : l10n.scenesActivateOffline,
+        run.skipped > 0
+            ? l10n.scenesGatesSkipped
+            : run.sent > 0
+                ? l10n.scenesActivated(scene.name)
+                : l10n.scenesActivateOffline,
       ),
     ));
   }

@@ -989,6 +989,37 @@ class ShortcutUsed extends AnalyticsEvent {
   Map<String, String> get props => {'kind': kind.wire};
 }
 
+/// A gate pressed from a Quick Settings tile, a widget, Device Controls or
+/// an NFC tag (docs/design/gate-press.md §6, C8), noted by the headless
+/// engine and sent when the app next starts: the surface, whether it had
+/// to connect first, the time from the tap to the hub's answer (in ranges:
+/// <1s, 1-2s, 2-3s, 3-6s, 6-8s, >8s), and what the hub said. Never the gate
+/// or the Home.
+class GatePress extends AnalyticsEvent {
+  const GatePress({
+    required this.from,
+    required this.cold,
+    required this.ms,
+    required this.result,
+  });
+
+  final String from;
+  final bool cold;
+  final String ms;
+  final String result;
+
+  @override
+  String get name => 'gate_press';
+
+  @override
+  Map<String, String> get props => {
+    'from': from,
+    'cold': '$cold',
+    'ms': ms,
+    'result': result,
+  };
+}
+
 /// A step of setting alerts up (docs/design/alerts-2.3.md §4).
 enum AlertsSetupStep {
   flowInstalled('flow_installed'),
@@ -1789,7 +1820,8 @@ enum PairOutcome {
 }
 
 /// The full-screen pairing (3.9, §3–4) was left: once per screen, with
-/// [added] whether its Add to dashboard made a tile.
+/// [added] whether its Add to dashboard made a tile. A gate's Set up makes
+/// a tile without it: no.
 class PairEvent extends AnalyticsEvent {
   const PairEvent({required this.outcome, required this.added});
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
@@ -12,6 +13,7 @@ import 'package:zigdash/data/repositories/panel_repo.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/screens/panel_form_screen.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
@@ -52,8 +54,12 @@ final _dashboard = Dashboard(
   updatedAt: _stamp,
 );
 
+// A Home with no gates (Save checks the cached list).
+late SharedPreferences _prefs;
+
 Widget _app(_Panels panels) => ProviderScope(
   overrides: [
+    sharedPreferencesProvider.overrideWithValue(_prefs),
     panelRepoProvider.overrideWithValue(panels),
     dashboardRepoProvider.overrideWithValue(_Dashboards()),
     connectionsStreamProvider.overrideWith(
@@ -100,6 +106,11 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
+
   testWidgets('a renamed toggle keeps both stored icons', (tester) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;

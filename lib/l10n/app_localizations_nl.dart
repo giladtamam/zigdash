@@ -1107,15 +1107,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get devicesAddButton => 'Apparaat toevoegen';
 
   @override
-  String get devicesPairingTitle =>
-      'Koppelen — druk op de knop van het apparaat';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Zoeken naar nieuwe apparaten… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stoppen';
 
   @override
@@ -1148,10 +1139,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Klaar: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Toegevoegd aan je netwerk. Om het op een dashboard te zetten, gebruik je op dat dashboard „Toevoegen vanaf een apparaat”.';
 
   @override
   String get scenesTitle => 'Scènes';
@@ -1467,7 +1454,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get pairingEnabled =>
-      'Koppelen is ingeschakeld. Druk op de koppelknop van uw apparaat.';
+      'Koppelen is ingeschakeld. Druk op de koppelknop van je apparaat.';
 
   @override
   String get continueToDashboard => 'Naar dashboard';
@@ -6266,10 +6253,376 @@ class AppLocalizationsNl extends AppLocalizations {
       'De oprichterspas van dit huis is afgelopen, dus er kan geen nieuw Telegram-account worden gekoppeld.';
 
   @override
+  String get gateChipClosed => 'Dicht';
+
+  @override
+  String get gateChipOpen => 'Open';
+
+  @override
+  String get gateChipOpening => 'Gaat open';
+
+  @override
+  String get gateChipNoSensor => 'Geen sensor';
+
+  @override
+  String get gateChipUnknown => 'Onbekend';
+
+  @override
+  String get gateChipNotPressed => 'Niet ingedrukt';
+
+  @override
+  String get gateChipCantReach => 'Poort niet bereikbaar';
+
+  @override
+  String get gateChipNotResponding => 'Reageert niet';
+
+  @override
+  String get gateChipUpdateApp => 'ZigDash bijwerken';
+
+  @override
+  String get gateChipChecking => 'Controleren…';
+
+  @override
+  String get gateActionOpen => 'Poort openen';
+
+  @override
+  String get gateActionHold => 'Ingedrukt houden';
+
+  @override
+  String get gateActionPressed => 'Ingedrukt';
+
+  @override
+  String get gateActionTryAgain => 'Opnieuw';
+
+  @override
+  String get gateActionPressing => 'Drukken…';
+
+  @override
+  String get gateWarnMayClose => 'Kan de poort stoppen of sluiten';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Lang indrukken om de poort te bedienen. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'Verkeerde pincode';
+
+  @override
+  String get gateSetupBack => 'Terug';
+
+  @override
+  String get gateSetupNext => 'Volgende';
+
+  @override
+  String get gateSetupDone => 'Klaar';
+
+  @override
+  String get gateSetupEnterPin => 'Voer de poortpincode in';
+
+  @override
+  String get gateSetupPinLabel => 'Pincode';
+
+  @override
+  String get gateSetupTestTitle => 'Test het relais';
+
+  @override
+  String get gateSetupTestBody =>
+      'Maak eerst de draad van het relais los van de poortbesturing.';
+
+  @override
+  String get gateSetupTestButton => 'Draad is los: testen';
+
+  @override
+  String get gateSetupTestAgain => 'Opnieuw testen';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Werkt: na $seconds s vanzelf uit';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'Het relais beëindigde de druk niet zelf';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Geen antwoord van het relais';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Het relais behield zijn stroominstellingen niet';
+
+  @override
+  String get gateSetupInputTitle => 'Twee keer drukken';
+
+  @override
+  String get gateSetupInputBody =>
+      'Sluit de draad aan. Poort dicht, niemand in de buurt.';
+
+  @override
+  String get gateSetupPress => 'Drukken';
+
+  @override
+  String get gateSetupPressAgain => 'Nogmaals drukken';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Nogmaals drukken over $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Druk 1: ingedrukt. Druk nogmaals terwijl hij beweegt.';
+
+  @override
+  String get gateSetupAfterSecond => 'Na de tweede druk is de poort…';
+
+  @override
+  String get gateSetupStopped => 'Gestopt of teruggegaan';
+
+  @override
+  String get gateSetupKeptOpening => 'Verder opengegaan';
+
+  @override
+  String get gateSetupDidNotMove =>
+      'Niet in beweging gekomen: controleer de bedrading';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Wacht tot hij helemaal open is en druk dan nog één keer.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Na die druk is de poort…';
+
+  @override
+  String get gateSetupStayedOpen => 'Open gebleven';
+
+  @override
+  String get gateSetupInputOpen => 'OPEN-ingang: één tik opent';
+
+  @override
+  String get gateSetupInputStep => 'Stap-voor-stap-ingang';
+
+  @override
+  String get gateSetupSensorTitle => 'Deursensor';
+
+  @override
+  String get gateSetupSensorBody => 'Wacht tot de poort helemaal dicht is.';
+
+  @override
+  String get gateSetupNoSensor => 'Geen sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Elke druk vraagt 1 s vasthouden';
+
+  @override
+  String get gateSetupSensorWaiting => 'Wachten';
+
+  @override
+  String get gateSetupSensorReady => 'Klaar';
+
+  @override
+  String get gateSetupSaveFailed => 'Opslaan op de hub mislukt';
+
+  @override
+  String get gateSetupBlockersTitle => 'Voordat je begint';
+
+  @override
+  String get gateSetupCheckAgain => 'Opnieuw controleren';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Zet de ZigDash Engine aan';
+
+  @override
+  String get gateSetupBlockNotHome => 'Verbind met de wifi van thuis';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Verwijder regels, schema\'s en automatisch sluiten die dit relais gebruiken';
+
+  @override
+  String get gateSetupBlockGroup => 'Haal dit relais uit zijn Zigbee-groepen';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Te lang geleden gedrukt: druk opnieuw twee keer';
+
+  @override
+  String get gateSetupErrNoAnswer => 'De hub antwoordde niet';
+
+  @override
+  String get gateSetupRewire =>
+      'Controleer de bedrading en druk opnieuw twee keer.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Helemaal open: drukken';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Helemaal dicht';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Open en sluit hem nu met zijn eigen afstandsbediening.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Weer dicht';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'De sensor klopte niet. Sluit de poort helemaal en begin opnieuw.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Nog geen waarde van de sensor';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Dit huis heeft al een poortpincode: voer die in';
+
+  @override
+  String get gateSetupStartAgain => 'Opnieuw beginnen';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Nog opgeslagen als OPEN-ingang: probeer opnieuw';
+
+  @override
+  String get shortcutGateOpenApp => 'Open ZigDash om te drukken';
+
+  @override
+  String get shortcutGateJustPressed => 'Net ingedrukt';
+
+  @override
+  String get shortcutAppOnly => 'Alleen in de app';
+
+  @override
+  String get scenesGatesSkipped => 'Poorten blijven buiten scènes';
+
+  @override
+  String get controlGateRefused => 'Poorten open je via hun poorttegel';
+
+  @override
+  String get controlNotSent => 'Wijziging niet verzonden, probeer het opnieuw';
+
+  @override
+  String get panelFormGateTopic => 'Dit topic kan een poort schakelen';
+
+  @override
+  String get gateSetupEntry => 'Dit relais opent een poort';
+
+  @override
+  String get pairChipDevice => 'Apparaat';
+
+  @override
+  String get pairChipGate => 'Poort';
+
+  @override
+  String get gatePairSetUp => 'Instellen';
+
+  @override
+  String get gatePairSettingUp => 'Instellen…';
+
+  @override
+  String get gatePairAlreadyGate => 'Al een poort';
+
+  @override
+  String get gatePairNotRelay => 'Geen poortschakelaar';
+
+  @override
   String get pairFailed => 'Koppelen mislukt';
 
   @override
   String get pairNothingJoined => 'Niets gekoppeld';
+
+  @override
+  String get gateDefaultName => 'Poort';
+
+  @override
+  String get gatePageSetup => 'Poort instellen';
+
+  @override
+  String get gatePageSettings => 'Poortinstellingen';
+
+  @override
+  String get gateNotifications => 'Poortalarmen';
+
+  @override
+  String get gateNotificationsSetUp => 'Alarmen instellen';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Laatst gezien $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'Hub staat uit';
+
+  @override
+  String get gateCauseHubOutdated => 'Hub moet worden bijgewerkt';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hub moet worden ingesteld';
+
+  @override
+  String get gateCauseSettingsMissing =>
+      'Poortinstellingen ontbreken op de hub';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Poort dicht, niemand in de buurt.';
+
+  @override
+  String get gateEngineTurnOn => 'Aanzetten';
+
+  @override
+  String get gateEngineUpdate => 'Bijwerken';
+
+  @override
+  String get gateChipAtHomeOnly => 'Alleen thuis';
+
+  @override
+  String get gateOpenAutomations => 'Automatiseringen openen';
+
+  @override
+  String get gateHistoryOpened => 'Geopend';
+
+  @override
+  String get gateHistoryLeftOpen => 'Bleef open staan';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Afstandsbediening of poortknop';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Poort misschien open';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · onderweg';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'een telefoon';
+
+  @override
+  String get settingsPhoneName => 'Naam van deze telefoon';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name geopend door $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name ingedrukt door $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name staat open';
+  }
 
   @override
   String get topBarAdd => 'Toevoegen';
@@ -6297,6 +6650,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get pairJoining => 'Koppelen…';
+
+  @override
+  String get pairSearching => 'Zoeken…';
 
   @override
   String get pairAddToDashboard => 'Aan dashboard toevoegen';

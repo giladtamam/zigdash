@@ -25,6 +25,11 @@ import '../../panels/widgets/device_tile_panel.dart'
     show deviceClassIcon, formatReading, ltr;
 import '../../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import '../device_health.dart';
+import '../../gates/gate_controls.dart' show gateListWord;
+import '../../gates/gate_setup_entry.dart';
+import '../../gates/gate_tile.dart' show gateChipText;
+import '../../gates/gates_providers.dart';
+import '../../kiosk/kiosk.dart';
 import '../../../alerts/alert_editor_screen.dart' show alertKindFor;
 import '../device_profile.dart';
 import '../device_registry.dart';
@@ -294,7 +299,11 @@ class _DeviceBody extends ConsumerWidget {
     final profile = classifyExposes(device.rawExposes);
     final state = DeviceState(profile, health.state ?? const {});
     final on = profile.switches.any((f) => state.isOn(f) == true);
-    final controls = !health.unsupported && DeviceControls.hasControls(profile);
+    // A gate's switches would only be refused (gate-press.md §3.3).
+    final gate = homeGatesNow(ref, connectionId).gateOf(device.ieeeAddress);
+    final controls = !health.unsupported &&
+        gate == null &&
+        DeviceControls.hasControls(profile);
     final readings = _readings(profile);
 
     return ListView(
@@ -325,7 +334,20 @@ class _DeviceBody extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      deviceHealthLine(context, health, state),
+                      // A gate's sensor word, never its relay's Off.
+                      deviceHealthLine(
+                        context,
+                        health,
+                        state,
+                        gate: switch (gateListWord(
+                          ref,
+                          connectionId,
+                          device.ieeeAddress,
+                        )) {
+                          final word? => gateChipText(word, l10n),
+                          null => null,
+                        },
+                      ),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: health.needsAttention ? scheme.error : null,
                       ),
@@ -345,6 +367,28 @@ class _DeviceBody extends ConsumerWidget {
             ],
           ),
         ),
+        // "This relay opens a gate" (gate-press.md §3.1), as in its tile's
+        // sheet: a relay that is not a gate, outside a kiosk.
+        if (device.ieeeAddress != null &&
+            gate == null &&
+            !ref.watch(kioskProvider).on)
+          for (final endpoint in gateRelayEndpoints(profile))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                icon: const Icon(Icons.fence),
+                label: Text([l10n.gateSetupEntry, ?endpoint].join(' · ')),
+                onPressed: () => openGateSetup(
+                  container: ProviderScope.containerOf(context, listen: false),
+                  navigator: Navigator.of(context, rootNavigator: true),
+                  messenger: ScaffoldMessenger.of(context),
+                  notSent: l10n.controlNotSent,
+                  connectionId: connectionId,
+                  ieee: device.ieeeAddress!,
+                  endpoint: endpoint,
+                ),
+              ),
+            ),
         if (health.unsupported)
           _Card(
             title: l10n.deviceControlTitle,

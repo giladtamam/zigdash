@@ -148,6 +148,16 @@ class Routes {
   static String homeDevice(String connectionId, String ieee) =>
       '/connections/$connectionId/devices/$ieee';
 
+  /// A gate's page (the gate release): its state, press and setup, by IEEE
+  /// like the device page.
+  static String homeGate(String connectionId, String ieee) =>
+      '/connections/$connectionId/gates/$ieee';
+
+  /// A gate's history (ziggate-history.md §1): from its page, or a gate
+  /// notice.
+  static String homeGateHistory(String connectionId, String ieee) =>
+      '/connections/$connectionId/gates/$ieee/history';
+
   /// Add device, full screen (3.9): pairing, then Add to dashboard on
   /// [dashboardId] when given (add-menu-device-pages.md §3).
   static String homePair(String connectionId, {String? dashboardId}) => Uri(

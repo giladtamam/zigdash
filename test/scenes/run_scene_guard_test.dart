@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/data/database/database.dart';
@@ -96,11 +99,14 @@ void main() {
     final mgr = _Recording(client);
     addTearDown(mgr.dispose);
     mgr.connect();
-    final results = <int?>[];
+    final results = <SceneRun?>[];
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           mqttManagerProvider.overrideWith((ref, _) async => mgr),
+          homeGateGuardProvider.overrideWith(
+            (ref, _) async => HomeGateGuard.fixed(HomeGates(), mgr: mgr),
+          ),
           analyticsProvider.overrideWithValue(
             Analytics(_NoSink(), enabled: false),
           ),
@@ -124,7 +130,7 @@ void main() {
     client.answer.complete();
     await tester.pump();
     await tester.pump();
-    expect(results, [null, 1]);
+    expect(results, [null, (sent: 1, skipped: 0)]);
     expect(mgr.published, ['zigbee2mqtt/lamp/set']);
   });
 }

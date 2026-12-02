@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import org.json.JSONObject
 
 /**
@@ -76,44 +77,59 @@ class WidgetActionService : Service() {
             return START_NOT_STICKY
         }
         ShortcutPrefs.mark(this, "shortcut.used.widget")
+        // The tap, as near as the service sees it (gate presses).
+        val tapAt = SystemClock.elapsedRealtime()
         val mgr = AppWidgetManager.getInstance(this)
         DeviceWidget.render(this, mgr, id, working = true)
         running++
         val done = { json: String ->
             android.util.Log.i("ZigDashShortcuts", "widget $id $action: $json")
-            val outcome = try { JSONObject(json).optString("outcome") } catch (_: Exception) { "" }
-            val problem = when (outcome) {
-                "confirmed", "sent" -> null
-                "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
-                "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
-                else -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
+            val show = showFor(json)
+            if (show == null) {
+                // A press already on its way: its own result shows; this
+                // tap's "working…" goes.
+                DeviceWidget.render(this, mgr, id)
+                running--
+                finishSoon(0)
+            } else {
+                val (line, fine) = show
+                DeviceWidget.render(this, mgr, id, problem = line, fine = fine)
+                running--
+                // A problem (or "Pressed") stays 10 s; a shutter that
+                // started moving is followed by the engine, which writes
+                // its state as it goes.
+                finishSoon(when {
+                    line != null -> 10_000L
+                    t.cover -> FOLLOW_MS
+                    else -> 0L
+                }, redraw = line != null)
             }
-            DeviceWidget.render(this, mgr, id, problem = problem)
-            running--
-            // A problem stays 10 s; a shutter that started moving is
-            // followed by the engine, which writes its state as it goes.
-            finishSoon(when {
-                problem != null -> 10_000L
-                t.cover -> FOLLOW_MS
-                else -> 0L
-            }, redraw = problem != null)
         }
         when (action) {
-            "TOGGLE" -> ShortcutEngine.toggle(this, t.connectionId, t.ieee, done)
+            "TOGGLE" -> ShortcutEngine.toggle(this, t.connectionId, t.ieee, done,
+                tapAt = tapAt, pickedAsGate = t.pickedAsGate, from = "widget")
             "OPEN", "STOP", "CLOSE" -> ShortcutEngine.cover(this, t.connectionId, t.ieee, action, done)
             else -> done("{}")
         }
         return START_NOT_STICKY
     }
 
-    /** The words a tap's outcome shows, or null when it went well. */
-    private fun problemFor(json: String): String? {
+    /**
+     * The words a tap's outcome shows (null when it went well), and whether
+     * they say it went well ("Pressed"); null for a gate press already on
+     * its way, which leaves the widget as it is.
+     */
+    private fun showFor(json: String): Pair<String?, Boolean>? {
         val outcome = try { JSONObject(json).optString("outcome") } catch (_: Exception) { "" }
-        return when (outcome) {
-            "confirmed", "sent" -> null
-            "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
-            "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
-            else -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
+        return when (val gate = ShortcutOutcomes.gateOutcomeWord(outcome)) {
+            ShortcutOutcomes.Keep -> null
+            is ShortcutOutcomes.Word -> ShortcutPrefs.word(this, gate.key, gate.fallback) to gate.ok
+            null -> when (outcome) {
+                "confirmed", "sent" -> null
+                "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
+                "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
+                else -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
+            } to false
         }
     }
 
@@ -139,22 +155,33 @@ class WidgetActionService : Service() {
             return
         }
         ShortcutPrefs.mark(this, "shortcut.used.group_widget")
+        val tapAt = SystemClock.elapsedRealtime()
         GroupWidget.render(this, mgr, id, about, working = true)
         running++
         val done = { json: String ->
             android.util.Log.i("ZigDashShortcuts", "group widget $id $action $about: $json")
-            val problem = problemFor(json)
-            GroupWidget.render(this, mgr, id, about, problem = problem)
+            val show = showFor(json)
             running--
-            if (problem != null) {
-                main.postDelayed({ GroupWidget.render(this, mgr, id) }, 10_000L)
+            if (show == null) {
+                // A press already on its way: its own result shows; this
+                // tap's "working…" goes.
+                GroupWidget.render(this, mgr, id)
+                finishSoon(0)
+            } else {
+                val (line, fine) = show
+                GroupWidget.render(this, mgr, id, about, problem = line, fine = fine)
+                if (line != null) {
+                    main.postDelayed({ GroupWidget.render(this, mgr, id) }, 10_000L)
+                }
+                finishSoon(if (line != null) 10_000L else 0L)
             }
-            finishSoon(if (problem != null) 10_000L else 0L)
         }
         if (action == ACTION_SCENE) {
             ShortcutEngine.scene(this, g.connectionId, about, done)
         } else {
-            ShortcutEngine.toggle(this, g.connectionId, about, done)
+            // A row is never picked as a gate (C8).
+            ShortcutEngine.toggle(this, g.connectionId, about, done, tapAt = tapAt,
+                from = "widget")
         }
     }
 
@@ -172,10 +199,14 @@ class WidgetActionService : Service() {
         ShortcutEngine.scene(this, e.connectionId, e.sceneId) { json ->
             android.util.Log.i("ZigDashShortcuts", "scene widget $id: $json")
             val outcome = try { JSONObject(json).optString("outcome") } catch (_: Exception) { "" }
+            // Gate actions left out of the scene (gate-press.md §3.3).
+            val skipped = try { JSONObject(json).optInt("skipped", 0) } catch (_: Exception) { 0 }
             val problem = when (outcome) {
-                "confirmed", "sent" -> null
+                "confirmed", "sent" ->
+                    if (skipped > 0) ShortcutPrefs.word(this, "gatesSkipped", "Gates are left out of scenes") else null
                 "unreachable" -> ShortcutPrefs.word(this, "cantReach", "Can't reach home")
                 "removed" -> ShortcutPrefs.word(this, "removed", "Removed")
+                "gate_refused", "gate_off" -> ShortcutPrefs.word(this, "gateOpenApp", "Open ZigDash to press")
                 else -> ShortcutPrefs.word(this, "notConfirmed", "Not confirmed")
             }
             SceneWidget.render(this, mgr, id, problem = problem)

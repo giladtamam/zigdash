@@ -1107,15 +1107,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get devicesAddButton => 'Adicionar dispositivo';
 
   @override
-  String get devicesPairingTitle =>
-      'Pareando — pressione o botão do dispositivo';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Procurando novos dispositivos… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Parar';
 
   @override
@@ -1148,10 +1139,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Pronto: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Adicionado à sua rede. Para colocá-lo em um painel, use \'Adicionar de um dispositivo\' nesse painel.';
 
   @override
   String get scenesTitle => 'Cenas';
@@ -6266,10 +6253,374 @@ class AppLocalizationsPt extends AppLocalizations {
       'O passe de fundador desta casa terminou, então não é possível vincular uma nova conta do Telegram.';
 
   @override
+  String get gateChipClosed => 'Fechado';
+
+  @override
+  String get gateChipOpen => 'Aberto';
+
+  @override
+  String get gateChipOpening => 'Abrindo';
+
+  @override
+  String get gateChipNoSensor => 'Sem sensor';
+
+  @override
+  String get gateChipUnknown => 'Desconhecido';
+
+  @override
+  String get gateChipNotPressed => 'Não pressionado';
+
+  @override
+  String get gateChipCantReach => 'Portão inacessível';
+
+  @override
+  String get gateChipNotResponding => 'Sem resposta';
+
+  @override
+  String get gateChipUpdateApp => 'Atualize o ZigDash';
+
+  @override
+  String get gateChipChecking => 'Verificando…';
+
+  @override
+  String get gateActionOpen => 'Abrir portão';
+
+  @override
+  String get gateActionHold => 'Segure para pressionar';
+
+  @override
+  String get gateActionPressed => 'Pressionado';
+
+  @override
+  String get gateActionTryAgain => 'Tentar de novo';
+
+  @override
+  String get gateActionPressing => 'Pressionando…';
+
+  @override
+  String get gateWarnMayClose => 'Pode parar ou fechar o portão';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Toque longo para acionar o portão. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'PIN incorreto';
+
+  @override
+  String get gateSetupBack => 'Voltar';
+
+  @override
+  String get gateSetupNext => 'Próximo';
+
+  @override
+  String get gateSetupDone => 'Concluído';
+
+  @override
+  String get gateSetupEnterPin => 'Digite o PIN do portão';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Testar o relé';
+
+  @override
+  String get gateSetupTestBody =>
+      'Primeiro desconecte o fio do relé da placa do portão.';
+
+  @override
+  String get gateSetupTestButton => 'Fio desconectado: testar';
+
+  @override
+  String get gateSetupTestAgain => 'Testar de novo';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funciona: desligou sozinho após $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'O relé não terminou o impulso sozinho';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Sem resposta do relé';
+
+  @override
+  String get gateSetupTestSettings =>
+      'O relé não manteve as configurações de energia';
+
+  @override
+  String get gateSetupInputTitle => 'Pressione duas vezes';
+
+  @override
+  String get gateSetupInputBody =>
+      'Conecte o fio. Portão fechado, ninguém por perto.';
+
+  @override
+  String get gateSetupPress => 'Pressionar';
+
+  @override
+  String get gateSetupPressAgain => 'Pressionar de novo';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Pressionar de novo em $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Impulso 1: feito. Pressione de novo enquanto ele se move.';
+
+  @override
+  String get gateSetupAfterSecond => 'Após o segundo impulso, o portão…';
+
+  @override
+  String get gateSetupStopped => 'Parou ou voltou para trás';
+
+  @override
+  String get gateSetupKeptOpening => 'Continuou abrindo';
+
+  @override
+  String get gateSetupDidNotMove => 'Não se mexeu: verifique a fiação';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Espere até abrir totalmente e pressione mais uma vez.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Após esse impulso, o portão…';
+
+  @override
+  String get gateSetupStayedOpen => 'Ficou aberto';
+
+  @override
+  String get gateSetupInputOpen => 'Entrada ABRIR: um toque abre';
+
+  @override
+  String get gateSetupInputStep => 'Entrada passo a passo';
+
+  @override
+  String get gateSetupSensorTitle => 'Sensor de porta';
+
+  @override
+  String get gateSetupSensorBody => 'Espere até o portão fechar totalmente.';
+
+  @override
+  String get gateSetupNoSensor => 'Sem sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Cada impulso precisa de 1 s pressionado';
+
+  @override
+  String get gateSetupSensorWaiting => 'Aguardando';
+
+  @override
+  String get gateSetupSensorReady => 'Pronto';
+
+  @override
+  String get gateSetupSaveFailed => 'Não foi possível salvar no hub';
+
+  @override
+  String get gateSetupBlockersTitle => 'Antes de começar';
+
+  @override
+  String get gateSetupCheckAgain => 'Verificar de novo';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Ligue o ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Conecte-se ao Wi-Fi de casa';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Remova regras, agendamentos e fechamento automático que usam este relé';
+
+  @override
+  String get gateSetupBlockGroup => 'Retire este relé dos seus grupos Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Passou muito tempo desde os impulsos: pressione duas vezes de novo';
+
+  @override
+  String get gateSetupErrNoAnswer => 'O hub não respondeu';
+
+  @override
+  String get gateSetupRewire =>
+      'Verifique a fiação e pressione duas vezes de novo.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Totalmente aberto: pressionar';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Totalmente fechado';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Agora abra e feche o portão de novo com o controle remoto dele.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Fechado de novo';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'O sensor não coincidiu. Feche o portão totalmente e comece de novo.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Ainda sem leitura do sensor';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Esta casa já tem um PIN do portão: digite-o';
+
+  @override
+  String get gateSetupStartAgain => 'Começar de novo';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Ainda salvo como entrada ABRIR: tente de novo';
+
+  @override
+  String get shortcutGateOpenApp => 'Abra o ZigDash para pressionar';
+
+  @override
+  String get shortcutGateJustPressed => 'Pressionado agora mesmo';
+
+  @override
+  String get shortcutAppOnly => 'Só no app';
+
+  @override
+  String get scenesGatesSkipped => 'Os portões ficam fora das cenas';
+
+  @override
+  String get controlGateRefused => 'Os portões abrem pelo seu bloco de portão';
+
+  @override
+  String get controlNotSent => 'Alteração não enviada, tente de novo';
+
+  @override
+  String get panelFormGateTopic => 'Este tópico pode acionar um portão';
+
+  @override
+  String get gateSetupEntry => 'Este relé abre um portão';
+
+  @override
+  String get pairChipDevice => 'Dispositivo';
+
+  @override
+  String get pairChipGate => 'Portão';
+
+  @override
+  String get gatePairSetUp => 'Configurar';
+
+  @override
+  String get gatePairSettingUp => 'Configurando…';
+
+  @override
+  String get gatePairAlreadyGate => 'Já é um portão';
+
+  @override
+  String get gatePairNotRelay => 'Não é um interruptor de portão';
+
+  @override
   String get pairFailed => 'Falha no pareamento';
 
   @override
   String get pairNothingJoined => 'Nada foi pareado';
+
+  @override
+  String get gateDefaultName => 'Portão';
+
+  @override
+  String get gatePageSetup => 'Configurar o portão';
+
+  @override
+  String get gatePageSettings => 'Configurações do portão';
+
+  @override
+  String get gateNotifications => 'Alertas do portão';
+
+  @override
+  String get gateNotificationsSetUp => 'Configurar alertas';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Visto pela última vez $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'O hub está desligado';
+
+  @override
+  String get gateCauseHubOutdated => 'O hub precisa de uma atualização';
+
+  @override
+  String get gateCauseHubNotSetUp => 'O hub precisa ser configurado';
+
+  @override
+  String get gateCauseSettingsMissing =>
+      'Configurações do portão ausentes no hub';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Portão fechado, ninguém por perto.';
+
+  @override
+  String get gateEngineTurnOn => 'Ligar';
+
+  @override
+  String get gateEngineUpdate => 'Atualizar';
+
+  @override
+  String get gateChipAtHomeOnly => 'Só em casa';
+
+  @override
+  String get gateOpenAutomations => 'Abrir Automações';
+
+  @override
+  String get gateHistoryOpened => 'Aberto';
+
+  @override
+  String get gateHistoryLeftOpen => 'Ficou aberto';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Controle remoto ou botão do portão';
+
+  @override
+  String get gateHistoryMayBeOpen => 'O portão pode estar aberto';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · fora';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'um celular';
+
+  @override
+  String get settingsPhoneName => 'Nome deste celular';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name aberto por $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name pressionado por $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name ficou aberto';
+  }
 
   @override
   String get topBarAdd => 'Adicionar';
@@ -6297,6 +6648,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get pairJoining => 'Pareando…';
+
+  @override
+  String get pairSearching => 'Procurando…';
 
   @override
   String get pairAddToDashboard => 'Adicionar ao painel';

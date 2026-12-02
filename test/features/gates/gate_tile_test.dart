@@ -1,0 +1,566 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/core/theme/app_theme.dart';
+import 'package:zigdash/features/gates/gate_tile.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+
+Future<void> _pump(
+  WidgetTester tester,
+  GateTileView view, {
+  VoidCallback? onPress,
+  VoidCallback? onHoldPress,
+  VoidCallback? onOpenDetails,
+  Locale locale = const Locale('en'),
+  bool animations = true,
+  Widget Function(Widget tile)? wrap,
+}) => tester.pumpWidget(
+  MaterialApp(
+    theme: AppTheme.light(),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: !animations),
+      child: child!,
+    ),
+    locale: locale,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: (wrap ?? (t) => t)(
+        SizedBox(
+          width: 360,
+          child: GateTile(
+            name: 'Gate',
+            view: view,
+            onPress: onPress,
+            onHoldPress: onHoldPress,
+            onOpenDetails: onOpenDetails,
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+void main() {
+  testWidgets('closed: Open gate presses on one tap', (tester) async {
+    var pressed = 0;
+    await _pump(
+      tester,
+      const GateTileView(GateChip.closed, GateAction.tap),
+      onPress: () => pressed++,
+    );
+    expect(find.text('Closed'), findsOneWidget);
+    await tester.tap(find.text('Open gate'));
+    expect(pressed, 1);
+  });
+
+  testWidgets('open: a short press does nothing, a 1 s hold presses once', (
+    tester,
+  ) async {
+    var held = 0;
+    await _pump(
+      tester,
+      const GateTileView(GateChip.open, GateAction.hold, GateWarning.mayClose),
+      onHoldPress: () => held++,
+    );
+    expect(find.text('May stop or close the gate'), findsOneWidget);
+
+    final short = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await short.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(held, 0);
+
+    final long = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(); // the fill starts on the next frame
+    await tester.pump(const Duration(milliseconds: 1001));
+    await long.up();
+    await tester.pump();
+    expect(held, 1);
+  });
+
+  testWidgets('the hold button has a screen-reader label and long press', (
+    tester,
+  ) async {
+    var held = 0;
+    await _pump(
+      tester,
+      const GateTileView(GateChip.open, GateAction.hold, GateWarning.mayClose),
+      onHoldPress: () => held++,
+    );
+    final semantics = tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.label ==
+                'Long-press to press the gate. May stop or close the gate',
+      ),
+    );
+    expect(semantics.properties.button, isTrue);
+    semantics.properties.onLongPress!();
+    expect(held, 1);
+  });
+
+  testWidgets('just pressed: the button is disabled', (tester) async {
+    var pressed = 0;
+    await _pump(
+      tester,
+      const GateTileView(GateChip.opening, GateAction.pressed),
+      onPress: () => pressed++,
+    );
+    await tester.tap(find.text('Pressed'));
+    expect(pressed, 0);
+    expect(find.text('Opening'), findsOneWidget);
+  });
+
+  testWidgets("presses off: Can't reach the gate, no button, whatever the "
+      'cause', (tester) async {
+    for (final cause in [null, ...GateCause.values]) {
+      await _pump(
+        tester,
+        GateTileView(GateChip.cantReachGate, GateAction.none, null, cause),
+      );
+      expect(find.text("Can't reach the gate"), findsOneWidget);
+      expect(find.byType(ButtonStyleButton), findsNothing);
+      expect(find.byType(GateHoldButton), findsNothing);
+      expect(find.textContaining('Engine'), findsNothing);
+    }
+  });
+
+  testWidgets('every chip and the warning read without hub words', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    for (final c in GateChip.values) {
+      expect(gateChipText(c, l10n), isNot(contains('Engine')));
+    }
+    expect(
+      gateWarningText(GateWarning.mayClose, l10n),
+      'May stop or close the gate',
+    );
+    expect(gateChipText(GateChip.unknown, l10n), 'Unknown');
+    expect(gateChipText(GateChip.notPressed, l10n), 'Not pressed');
+    expect(gateChipText(GateChip.notResponding, l10n), 'Not responding');
+  });
+
+  testWidgets('Hebrew: the strings exist and lay out right to left', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const GateTileView(GateChip.open, GateAction.hold, GateWarning.mayClose),
+      locale: const Locale('he'),
+    );
+    expect(find.text('החזיקו ללחיצה'), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.byType(GateHoldButton))),
+      TextDirection.rtl,
+    );
+  });
+
+  test('every chip and warning has text in every locale', () async {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l10n = await AppLocalizations.delegate.load(locale);
+      for (final c in GateChip.values) {
+        expect(gateChipText(c, l10n), isNotEmpty, reason: '$locale $c');
+      }
+      for (final w in GateWarning.values) {
+        expect(gateWarningText(w, l10n), isNotEmpty, reason: '$locale $w');
+      }
+    }
+  });
+
+  const openView = GateTileView(
+    GateChip.open,
+    GateAction.hold,
+    GateWarning.mayClose,
+  );
+
+  testWidgets('"Remove animations" does not shorten the hold', (tester) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++, animations: false);
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(held, 0);
+    await tester.pump(const Duration(milliseconds: 500));
+    await g.up();
+    expect(held, 1);
+  });
+
+  testWidgets('scrolling across the button does not press', (tester) async {
+    var held = 0;
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      wrap: (tile) => ListView(children: [tile, const SizedBox(height: 2000)]),
+    );
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    for (var i = 0; i < 11; i++) {
+      await g.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(held, 0);
+  });
+
+  testWidgets('in a dashboard tile, a 1 s hold presses and never opens the '
+      "tile's options", (tester) async {
+    var held = 0;
+    var options = 0;
+    // As panel_tile.dart wraps every dashboard tile: options at 500 ms.
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      wrap: (tile) =>
+          GestureDetector(onLongPress: () => options++, child: tile),
+    );
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(options, 0);
+    await tester.pump(const Duration(milliseconds: 500));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(held, 1);
+    expect(options, 0);
+    // Off the button, the tile's long press still opens its options.
+    await tester.longPress(find.text('Gate'));
+    expect(options, 1);
+    expect(held, 1);
+  });
+
+  testWidgets('a drag that starts on the button still scrolls the page', (
+    tester,
+  ) async {
+    var held = 0;
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      wrap: (tile) => ListView(
+        controller: scroll,
+        children: [
+          GestureDetector(onLongPress: () {}, child: tile),
+          const SizedBox(height: 2000),
+        ],
+      ),
+    );
+    await tester.drag(find.text('Hold to press'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, greaterThan(0));
+    expect(held, 0);
+  });
+
+  testWidgets('in a tile, a finger that rests briefly and then drags still '
+      'scrolls', (tester) async {
+    var held = 0;
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      wrap: (tile) => ListView(
+        controller: scroll,
+        children: [
+          GestureDetector(onLongPress: () {}, child: tile),
+          const SizedBox(height: 2000),
+        ],
+      ),
+    );
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    for (var i = 0; i < 6; i++) {
+      await g.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(scroll.offset, greaterThan(0));
+    expect(held, 0);
+  });
+
+  testWidgets('in a tile, moving after the hold has the touch cancels it', (
+    tester,
+  ) async {
+    var held = 0;
+    var options = 0;
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      wrap: (tile) =>
+          GestureDetector(onLongPress: () => options++, child: tile),
+    );
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    await g.moveBy(const Offset(0, 30));
+    await tester.pump(const Duration(milliseconds: 1100));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(held, 0);
+    expect(options, 0);
+  });
+
+  testWidgets("in a tile, a disabled hold button still opens the tile's "
+      'options', (tester) async {
+    var options = 0;
+    await _pump(
+      tester,
+      openView,
+      wrap: (tile) =>
+          GestureDetector(onLongPress: () => options++, child: tile),
+    );
+    await tester.longPress(find.text('Hold to press'));
+    expect(options, 1);
+  });
+
+  testWidgets("in a tile, a second finger doesn't let the tile's options "
+      'take the hold', (tester) async {
+    var held = 0;
+    var options = 0;
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      wrap: (tile) =>
+          GestureDetector(onLongPress: () => options++, child: tile),
+    );
+    final at = tester.getCenter(find.text('Hold to press'));
+    final first = await tester.startGesture(at, pointer: 1);
+    await tester.pump(const Duration(milliseconds: 100));
+    final second = await tester.startGesture(at, pointer: 2);
+    await tester.pump(const Duration(milliseconds: 1100));
+    await first.up();
+    await second.up();
+    await tester.pumpAndSettle();
+    expect(options, 0);
+    expect(held, 1);
+  });
+
+  testWidgets('a scroll that takes the touch ends the hold, so a key hold '
+      'still presses after it', (tester) async {
+    var held = 0;
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      // Android's touch slop, smaller than the hold's own.
+      wrap: (tile) => Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            gestureSettings: const DeviceGestureSettings(touchSlop: 8),
+          ),
+          child: ListView(children: [tile, const SizedBox(height: 2000)]),
+        ),
+      ),
+    );
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    await g.moveBy(const Offset(0, -12));
+    await tester.pump(const Duration(milliseconds: 50));
+    await g.moveBy(const Offset(0, -40));
+    await tester.pump(const Duration(milliseconds: 1200));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(held, 0);
+    Focus.of(tester.element(find.text('Hold to press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(milliseconds: 1001));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(held, 1);
+  });
+
+  testWidgets('on the gate page (no tile around it), a finger that rests and '
+      'then drags still scrolls', (tester) async {
+    var held = 0;
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ListView(
+            controller: scroll,
+            children: [
+              GateActionButton(view: openView, onHoldPress: () => held++),
+              const SizedBox(height: 2000),
+            ],
+          ),
+        ),
+      ),
+    );
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 0; i < 6; i++) {
+      await g.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(scroll.offset, greaterThan(0));
+    expect(held, 0);
+  });
+
+  testWidgets('a tap or a hold on the button never opens the details', (
+    tester,
+  ) async {
+    var held = 0;
+    var details = 0;
+    await _pump(
+      tester,
+      openView,
+      onHoldPress: () => held++,
+      onOpenDetails: () => details++,
+    );
+    await tester.tap(find.text('Hold to press'));
+    await tester.pump(const Duration(seconds: 1));
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 1100));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(held, 1);
+    expect(details, 0);
+    await tester.tap(find.text('Gate'));
+    expect(details, 1);
+  });
+
+  testWidgets('holding Space for 1 s presses; a short press does not', (
+    tester,
+  ) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++);
+    Focus.of(tester.element(find.text('Hold to press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(seconds: 1));
+    expect(held, 0);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(milliseconds: 1001));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(held, 1);
+  });
+
+  testWidgets('a key hold ends when focus leaves the button', (tester) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++);
+    Focus.of(tester.element(find.text('Hold to press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(milliseconds: 100));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(held, 0);
+  });
+
+  testWidgets('a tap on a disabled button does not open the details', (
+    tester,
+  ) async {
+    var details = 0;
+    await _pump(
+      tester,
+      const GateTileView(GateChip.opening, GateAction.pressed),
+      onOpenDetails: () => details++,
+    );
+    await tester.tap(find.text('Pressed'));
+    await tester.pump();
+    expect(details, 0);
+  });
+
+  testWidgets('a touch hold and a key hold at once press only once', (
+    tester,
+  ) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++);
+    Focus.of(tester.element(find.text('Hold to press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1100));
+    await g.up();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(held, 1);
+  });
+
+  testWidgets('holding the button never ripples the tile', (tester) async {
+    await _pump(tester, openView, onHoldPress: () {}, onOpenDetails: () {});
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Hold to press')),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    // The ink of every Material above the button (the tile's Card).
+    final ink = Material.of(tester.element(find.text('Hold to press')));
+    final splashes = ((ink as dynamic).debugInkFeatures as List?)?.length ?? 0;
+    expect(splashes, 0);
+    await g.up();
+  });
+
+  testWidgets('the app going to the background cancels a hold', (tester) async {
+    var held = 0;
+    await _pump(tester, openView, onHoldPress: () => held++);
+    Focus.of(tester.element(find.text('Hold to press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump(const Duration(milliseconds: 100));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(milliseconds: 1200));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(held, 0);
+  });
+
+  testWidgets('a tap on the disabled Pressed button never ripples the tile', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const GateTileView(GateChip.opening, GateAction.pressed),
+      onOpenDetails: () {},
+    );
+    final g = await tester.startGesture(tester.getCenter(find.text('Pressed')));
+    await tester.pump(const Duration(milliseconds: 300));
+    final ink = Material.of(tester.element(find.byType(FilledButton)));
+    final card = Material.of(tester.element(find.text('Gate')));
+    for (final m in {ink, card}) {
+      expect(((m as dynamic).debugInkFeatures as List?)?.length ?? 0, 0);
+    }
+    await g.up();
+  });
+}

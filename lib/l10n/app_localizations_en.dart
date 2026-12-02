@@ -1099,14 +1099,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesAddButton => 'Add device';
 
   @override
-  String get devicesPairingTitle => 'Pairing — press the device\'s button';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Searching for new devices… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stop';
 
   @override
@@ -1139,10 +1131,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Ready: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Added to your network. To put it on a dashboard, use \'Add from a device\' on that dashboard.';
 
   @override
   String get scenesTitle => 'Scenes';
@@ -6239,10 +6227,372 @@ class AppLocalizationsEn extends AppLocalizations {
       'This Home\'s founder\'s pass ended, so no new Telegram account can be linked.';
 
   @override
+  String get gateChipClosed => 'Closed';
+
+  @override
+  String get gateChipOpen => 'Open';
+
+  @override
+  String get gateChipOpening => 'Opening';
+
+  @override
+  String get gateChipNoSensor => 'No sensor';
+
+  @override
+  String get gateChipUnknown => 'Unknown';
+
+  @override
+  String get gateChipNotPressed => 'Not pressed';
+
+  @override
+  String get gateChipCantReach => 'Can\'t reach the gate';
+
+  @override
+  String get gateChipNotResponding => 'Not responding';
+
+  @override
+  String get gateChipUpdateApp => 'Update ZigDash';
+
+  @override
+  String get gateChipChecking => 'Checking…';
+
+  @override
+  String get gateActionOpen => 'Open gate';
+
+  @override
+  String get gateActionHold => 'Hold to press';
+
+  @override
+  String get gateActionPressed => 'Pressed';
+
+  @override
+  String get gateActionTryAgain => 'Try again';
+
+  @override
+  String get gateActionPressing => 'Pressing…';
+
+  @override
+  String get gateWarnMayClose => 'May stop or close the gate';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Long-press to press the gate. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'Wrong PIN';
+
+  @override
+  String get gateSetupBack => 'Back';
+
+  @override
+  String get gateSetupNext => 'Next';
+
+  @override
+  String get gateSetupDone => 'Done';
+
+  @override
+  String get gateSetupEnterPin => 'Enter the gate PIN';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Test the relay';
+
+  @override
+  String get gateSetupTestBody =>
+      'Disconnect the relay\'s wire from the gate board first.';
+
+  @override
+  String get gateSetupTestButton => 'Wire is off: Test';
+
+  @override
+  String get gateSetupTestAgain => 'Test again';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Works: off by itself after $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'The relay didn\'t end the press by itself';
+
+  @override
+  String get gateSetupTestNoAnswer => 'No answer from the relay';
+
+  @override
+  String get gateSetupTestSettings =>
+      'The relay didn\'t keep its power settings';
+
+  @override
+  String get gateSetupInputTitle => 'Press twice';
+
+  @override
+  String get gateSetupInputBody =>
+      'Connect the wire. Gate closed, nobody near it.';
+
+  @override
+  String get gateSetupPress => 'Press';
+
+  @override
+  String get gateSetupPressAgain => 'Press again';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Press again in $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Press 1: Pressed. Press again while it moves.';
+
+  @override
+  String get gateSetupAfterSecond => 'After the second press, the gate…';
+
+  @override
+  String get gateSetupStopped => 'Stopped or turned back';
+
+  @override
+  String get gateSetupKeptOpening => 'Kept opening';
+
+  @override
+  String get gateSetupDidNotMove => 'Didn\'t move: check the wiring';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Wait until it\'s fully open, then press once more.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'After that press, the gate…';
+
+  @override
+  String get gateSetupStayedOpen => 'Stayed open';
+
+  @override
+  String get gateSetupInputOpen => 'OPEN input: one tap opens';
+
+  @override
+  String get gateSetupInputStep => 'Step-by-step input';
+
+  @override
+  String get gateSetupSensorTitle => 'Door sensor';
+
+  @override
+  String get gateSetupSensorBody => 'Wait until the gate is fully closed.';
+
+  @override
+  String get gateSetupNoSensor => 'No sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Every press needs a 1 s hold';
+
+  @override
+  String get gateSetupSensorWaiting => 'Waiting';
+
+  @override
+  String get gateSetupSensorReady => 'Ready';
+
+  @override
+  String get gateSetupSaveFailed => 'Couldn\'t save on the hub';
+
+  @override
+  String get gateSetupBlockersTitle => 'Before you start';
+
+  @override
+  String get gateSetupCheckAgain => 'Check again';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Turn on the ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Connect to the home\'s Wi-Fi';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Remove the rules, schedules and auto-close that use this relay';
+
+  @override
+  String get gateSetupBlockGroup => 'Take this relay out of its Zigbee groups';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Too long since the presses: press twice again';
+
+  @override
+  String get gateSetupErrNoAnswer => 'The hub didn\'t answer';
+
+  @override
+  String get gateSetupRewire => 'Check the wiring, then press twice again.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'It\'s fully open: Press';
+
+  @override
+  String get gateSetupSensorClosedButton => 'It\'s fully closed';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Now open it and close it again with its own remote.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'It\'s closed again';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'The sensor didn\'t match. Close the gate fully and start again.';
+
+  @override
+  String get gateSetupSensorNoReading => 'No reading from the sensor yet';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'This home already has a gate PIN: enter it';
+
+  @override
+  String get gateSetupStartAgain => 'Start again';
+
+  @override
+  String get gateSetupStillOpen => 'Still saved as OPEN input: try again';
+
+  @override
+  String get shortcutGateOpenApp => 'Open ZigDash to press';
+
+  @override
+  String get shortcutGateJustPressed => 'Just pressed';
+
+  @override
+  String get shortcutAppOnly => 'App only';
+
+  @override
+  String get scenesGatesSkipped => 'Gates are left out of scenes';
+
+  @override
+  String get controlGateRefused => 'Gates open from their gate tile';
+
+  @override
+  String get controlNotSent => 'Change not sent, try again';
+
+  @override
+  String get panelFormGateTopic => 'This topic can switch a gate';
+
+  @override
+  String get gateSetupEntry => 'This relay opens a gate';
+
+  @override
+  String get pairChipDevice => 'Device';
+
+  @override
+  String get pairChipGate => 'Gate';
+
+  @override
+  String get gatePairSetUp => 'Set up';
+
+  @override
+  String get gatePairSettingUp => 'Setting up…';
+
+  @override
+  String get gatePairAlreadyGate => 'Already a gate';
+
+  @override
+  String get gatePairNotRelay => 'Not a gate switch';
+
+  @override
   String get pairFailed => 'Pairing failed';
 
   @override
   String get pairNothingJoined => 'Nothing joined';
+
+  @override
+  String get gateDefaultName => 'Gate';
+
+  @override
+  String get gatePageSetup => 'Gate setup';
+
+  @override
+  String get gatePageSettings => 'Gate settings';
+
+  @override
+  String get gateNotifications => 'Gate alerts';
+
+  @override
+  String get gateNotificationsSetUp => 'Set up alerts';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Last seen $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'Hub is off';
+
+  @override
+  String get gateCauseHubOutdated => 'Hub needs an update';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hub needs setting up';
+
+  @override
+  String get gateCauseSettingsMissing => 'Gate settings missing on the hub';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Gate closed, nobody near it.';
+
+  @override
+  String get gateEngineTurnOn => 'Turn on';
+
+  @override
+  String get gateEngineUpdate => 'Update';
+
+  @override
+  String get gateChipAtHomeOnly => 'At home only';
+
+  @override
+  String get gateOpenAutomations => 'Open Automations';
+
+  @override
+  String get gateHistoryOpened => 'Opened';
+
+  @override
+  String get gateHistoryLeftOpen => 'Left open';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Remote or gate button';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Gate may be open';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · away';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'a phone';
+
+  @override
+  String get settingsPhoneName => 'This phone\'s name';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name opened by $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name pressed by $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name left open';
+  }
 
   @override
   String get topBarAdd => 'Add';
@@ -6270,6 +6620,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairJoining => 'Joining…';
+
+  @override
+  String get pairSearching => 'Searching…';
 
   @override
   String get pairAddToDashboard => 'Add to dashboard';

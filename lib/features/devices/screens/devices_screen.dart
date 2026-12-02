@@ -13,7 +13,14 @@ import '../../../core/router/routes.dart';
 import '../../../data/repositories/connection_repo.dart' show connectionRepoProvider;
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
+import '../../gates/gate.dart' show normalizeIeee;
+import '../../gates/gate_controls.dart' show gateListWord;
+import '../../gates/gate_tile.dart' show gateChipText;
+import '../../gates/gate_tile_view.dart' show GateChip, gateSensorChip;
+import '../../gates/gates_providers.dart'
+    show gateSensorProvider, homeGatesNow;
 import '../../home/home_shell.dart';
+import '../../kiosk/kiosk.dart';
 import '../../support/get_help_screen.dart' show GetHelpLink;
 import '../../panels/screens/add_tile_screen.dart' show showAddDeviceSheet;
 import '../../pro/sale_card.dart';
@@ -79,6 +86,14 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   void _open(Z2mDevice d) {
     final ieee = d.ieeeAddress;
     if (ieee == null) return;
+    // A gate opens its gate page, as its tile's header does, also beside
+    // the list; a kiosk keeps the device page (gate pages are outside it).
+    if (homeGatesNow(ref, widget.connectionId, listen: false).gateOf(ieee) !=
+            null &&
+        !ref.read(kioskProvider).on) {
+      context.push(Routes.homeGate(widget.connectionId, ieee));
+      return;
+    }
     final select = widget.onSelect;
     if (select != null) {
       select(ieee);
@@ -142,6 +157,42 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     };
     final all = healthAsync.valueOrNull ?? const <DeviceHealth>[];
     final searchable = all.length >= 8;
+    final gates = homeGatesNow(ref, widget.connectionId);
+    // A gate's door sensor belongs to its gate: the gate's row says its
+    // word (Closed, Open), and the sensor's own row leaves the list. It is
+    // back while it has a problem (offline, not responding, battery low),
+    // while the gate can't say its word (Unknown: silent, or no reading),
+    // when it never reported, or when a search names it.
+    final gateSensors = <String>{};
+    final unknownSensors = <String>{};
+    for (final e in gates.gates.gates) {
+      final gate = e.gate;
+      final sensor = gate?.sensor;
+      if (gate == null || sensor == null) continue;
+      final key = normalizeIeee(sensor.ieee);
+      gateSensors.add(key);
+      final state = ref
+          .watch(gateSensorProvider((
+            connectionId: widget.connectionId,
+            ieee: sensor.ieee,
+            property: sensor.property,
+          )))
+          .valueOrNull;
+      if (gateSensorChip(gate,
+              sensorValue: state?.value,
+              sensorFresh: !(state?.silent ?? false)) ==
+          GateChip.unknown) {
+        unknownSensors.add(key);
+      }
+    }
+    bool gateSensor(DeviceHealth h) =>
+        h.device.ieeeAddress != null &&
+        gateSensors.contains(normalizeIeee(h.device.ieeeAddress!));
+    bool folded(DeviceHealth h) =>
+        gateSensor(h) &&
+        !h.needsAttention &&
+        h.state != null &&
+        !unknownSensors.contains(normalizeIeee(h.device.ieeeAddress!));
 
     return Scaffold(
       appBar: AppBar(
@@ -202,16 +253,31 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               h.device.ieeeAddress != null &&
               !linked.contains(h.device.ieeeAddress);
           final attention = rows.where((h) => h.needsAttention).length;
-          final notOn = rows.where(unassigned).length;
+          final notOn =
+              rows.where((h) => unassigned(h) && !folded(h)).length;
           final filter = switch (_filter) {
             DeviceFilter.attention when attention == 0 => DeviceFilter.all,
             DeviceFilter.unassigned when notOn == 0 => DeviceFilter.all,
             final f => f,
           };
+          Widget row(DeviceHealth h, {bool gate = false, GateChip? word}) =>
+              DeviceHealthRow(
+                health: h,
+                gate: gate,
+                gateWord: word,
+                gateSensor: gateSensor(h),
+                onDashboard: !unassigned(h),
+                selected: h.device.ieeeAddress != null &&
+                    h.device.ieeeAddress == widget.selectedIeee,
+                onTap: () => _open(h.device),
+                onLongPress: () => _menu(h.device,
+                    isNew: newIeees.contains(h.device.ieeeAddress)),
+              );
           final q = _query?.trim().toLowerCase() ?? '';
           final shown = [
             for (final h in rows)
-              if ((filter == DeviceFilter.all ||
+              if ((q.isNotEmpty || !folded(h)) &&
+                  (filter == DeviceFilter.all ||
                       (filter == DeviceFilter.attention && h.needsAttention) ||
                       (filter == DeviceFilter.unassigned && unassigned(h))) &&
                   (q.isEmpty || h.friendlyName.toLowerCase().contains(q)))
@@ -258,15 +324,19 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               for (final h in shown)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
-                  child: DeviceHealthRow(
-                    health: h,
-                    onDashboard: !unassigned(h),
-                    selected: h.device.ieeeAddress != null &&
-                        h.device.ieeeAddress == widget.selectedIeee,
-                    onTap: () => _open(h.device),
-                    onLongPress: () => _menu(h.device,
-                        isNew: newIeees.contains(h.device.ieeeAddress)),
-                  ),
+                  child: gates.gateOf(h.device.ieeeAddress) == null
+                      ? row(h)
+                      // A gate shows its sensor's word, watched by a
+                      // Consumer of its own; the row takes only that word,
+                      // never a press.
+                      : Consumer(
+                          builder: (context, ref, _) => row(
+                            h,
+                            gate: true,
+                            word: gateListWord(
+                                ref, widget.connectionId, h.device.ieeeAddress),
+                          ),
+                        ),
                 ),
               if (!availability.any)
                 Padding(
@@ -290,12 +360,16 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
 
 /// One device in the Devices list: class icon, name, one line (the reason
 /// it needs attention, else its state), and a health signal only when it
-/// matters.
+/// matters. A gate (gate-press.md §3.4) is never a plain switch here
+/// either: the gate's icon and its sensor's word, and no control at all.
 class DeviceHealthRow extends StatelessWidget {
   const DeviceHealthRow({
     super.key,
     required this.health,
     required this.onDashboard,
+    this.gate = false,
+    this.gateWord,
+    this.gateSensor = false,
     this.selected = false,
     this.onTap,
     this.onLongPress,
@@ -303,6 +377,18 @@ class DeviceHealthRow extends StatelessWidget {
 
   final DeviceHealth health;
   final bool onDashboard;
+
+  /// This device is a gate: the gate's icon, never "on".
+  final bool gate;
+
+  /// What a [gate] says in a list ([gateListWord]: its sensor's word, or
+  /// Update ZigDash for a copy this app can't read); null: the relay's own
+  /// line.
+  final GateChip? gateWord;
+
+  /// A gate's door sensor (shown while it has a problem): its battery says
+  /// "Battery 15%", never a bare "15%".
+  final bool gateSensor;
   final bool selected;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -314,8 +400,15 @@ class DeviceHealthRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final profile = classifyExposes(health.device.rawExposes);
     final state = DeviceState(profile, health.state ?? const {});
-    final on = profile.switches.any((f) => state.isOn(f) == true);
-    final line = deviceHealthLine(context, health, state);
+    final word = gateWord;
+    final on = !gate && profile.switches.any((f) => state.isOn(f) == true);
+    final line = deviceHealthLine(
+      context,
+      health,
+      state,
+      gate: word == null ? null : gateChipText(word, l10n),
+      batteryWord: gateSensor,
+    );
     final signal = _signal(context);
 
     return Material(
@@ -334,7 +427,10 @@ class DeviceHealthRow extends StatelessWidget {
             child: Row(
               children: [
                 SignalIcon(
-                    deviceClassIcon(profile.deviceClass, alarm: state.alarm),
+                    gate
+                        ? Icons.fence
+                        : deviceClassIcon(profile.deviceClass,
+                            alarm: state.alarm),
                     active: on,
                     color: on ? SignalColors.of(context).active : null),
                 const SizedBox(width: 12),
@@ -385,8 +481,15 @@ class DeviceHealthRow extends StatelessWidget {
         );
     if (health.lowBattery) {
       final b = health.battery;
-      return chip(Icons.battery_alert, b == null ? l10n.deviceBatteryLow : ltr('$b%'),
-          scheme.errorContainer, scheme.onErrorContainer);
+      return chip(
+          Icons.battery_alert,
+          b == null
+              ? l10n.deviceBatteryLow
+              : gateSensor
+                  ? l10n.deviceBattery(b)
+                  : ltr('$b%'),
+          scheme.errorContainer,
+          scheme.onErrorContainer);
     }
     if (health.notResponding || health.offline) {
       return Icon(Icons.cloud_off, size: 20, color: scheme.error);
@@ -400,16 +503,20 @@ class DeviceHealthRow extends StatelessWidget {
 }
 
 /// The line under a device's name: why it needs attention, else its state
-/// with the age when the value is not fresh.
+/// with the age when the value is not fresh; a gate's sensor word
+/// ([gate], from [gateListWord]) in place of its relay's state.
+/// [batteryWord]: the battery as "Battery 100%" (a gate's door sensor).
 String deviceHealthLine(
-    BuildContext context, DeviceHealth health, DeviceState state) {
+    BuildContext context, DeviceHealth health, DeviceState state,
+    {String? gate, bool batteryWord = false}) {
   final l10n = context.l10n;
   if (health.unsupported) return l10n.deviceUnsupported;
   if (health.device.interviewFailed) return l10n.deviceInterviewFailed;
   if (health.offline) return l10n.devicesOffline;
   if (health.notResponding) return l10n.deviceNotResponding;
+  if (gate != null) return gate;
   if (!state.hasReported) return l10n.deviceNoReport;
-  final line = deviceStateLine(state, l10n);
+  final line = deviceStateLine(state, l10n, batteryWord: batteryWord);
   final at = health.lastHeard;
   if (!health.stale || at == null) return line;
   return '$line · ${formatValueAge(context, at, DateTime.now())}';

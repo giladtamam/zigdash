@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -46,6 +47,10 @@ class NfcTagActivity : Activity() {
     private var home = ""
     private var action = ""
     private var target = ""
+    // Written for a gate's device: the tag presses the gate (C8).
+    private var pickedAsGate = false
+    // The tap (gate presses go out within 8 s of it).
+    private var tapAt = 0L
 
     private val dark get() =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -63,9 +68,11 @@ class NfcTagActivity : Activity() {
             finish()
             return
         }
+        tapAt = SystemClock.elapsedRealtime()
         home = uri.getQueryParameter("h").orEmpty()
         action = uri.getQueryParameter("a").orEmpty()
         target = uri.getQueryParameter("t").orEmpty()
+        pickedAsGate = uri.getQueryParameter("g") == "1"
         if (home.isEmpty() || target.isEmpty() || (action != "scene" && action != "toggle")) {
             finish()
             return
@@ -177,18 +184,34 @@ class NfcTagActivity : Activity() {
             main.post { showResult(json) }
             Unit
         }
-        if (action == "scene") ShortcutEngine.scene(this, home, target, done) else ShortcutEngine.toggle(this, home, target, done)
+        if (action == "scene") {
+            ShortcutEngine.scene(this, home, target, done)
+        } else {
+            ShortcutEngine.toggle(this, home, target, done, tapAt = tapAt,
+                pickedAsGate = pickedAsGate, from = "nfc")
+        }
     }
 
     private fun showResult(json: String) {
         if (isFinishing) return
         val o = try { JSONObject(json) } catch (_: Exception) { JSONObject() }
         val outcome = o.optString("outcome")
+        val gate = ShortcutOutcomes.gateOutcomeWord(outcome)
         progress.visibility = View.GONE
-        if (outcome == "confirmed" || outcome == "sent") {
+        // A press of this gate already on its way (an earlier tap): its own
+        // result shows where it was tapped; this sheet just closes.
+        if (gate == ShortcutOutcomes.Keep) {
+            footer.text = word("nfcTagClosing", "Closes in 2 seconds")
+            footer.visibility = View.VISIBLE
+            main.postDelayed({ close() }, 2_000)
+            return
+        }
+        val pressed = gate is ShortcutOutcomes.Word && gate.ok
+        if (outcome == "confirmed" || outcome == "sent" || pressed) {
             setIcon("✓", accent, filled = true)
             status.setTextColor(muted)
-            status.text = o.optString("line").ifEmpty { word("nfcTagDone", "Done") }
+            status.text = if (gate is ShortcutOutcomes.Word) word(gate.key, gate.fallback)
+                else o.optString("line").ifEmpty { word("nfcTagDone", "Done") }
             footer.text = word("nfcTagClosing", "Closes in 2 seconds")
             footer.visibility = View.VISIBLE
             main.postDelayed({ close() }, 2_000)
@@ -196,16 +219,24 @@ class NfcTagActivity : Activity() {
         }
         setIcon("!", problem, filled = false)
         status.setTextColor(problem)
-        status.text = when (outcome) {
-            "unreachable" -> word("cantReach", "Can't reach home")
-            "removed" -> word("removed", "Removed")
+        status.text = when {
+            gate is ShortcutOutcomes.Word -> word(gate.key, gate.fallback)
+            outcome == "unreachable" -> word("cantReach", "Can't reach home")
+            outcome == "removed" -> word("removed", "Removed")
             else -> word("notConfirmed", "Not confirmed")
         }
         if (outcome == "unreachable") {
             body.text = word("nfcTagUnreachableBody", "This phone can't reach the home right now. Check the Wi-Fi, or turn on remote control.")
             body.visibility = View.VISIBLE
         }
-        buttons(word("retry", "Try again") to { runAction() })
+        // A gate the hub refused opens only from the app: trying again would
+        // only refuse; a late or unanswered press may work now.
+        if (gate is ShortcutOutcomes.Word && !gate.retry) buttons(null)
+        else buttons(word("retry", "Try again") to {
+            // Try again is a new tap.
+            tapAt = SystemClock.elapsedRealtime()
+            runAction()
+        })
     }
 
     private fun showOff() {

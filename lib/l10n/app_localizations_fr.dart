@@ -1111,15 +1111,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get devicesAddButton => 'Ajouter un appareil';
 
   @override
-  String get devicesPairingTitle =>
-      'Appairage — appuyez sur le bouton de l\'appareil';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Recherche de nouveaux appareils… $seconds s';
-  }
-
-  @override
   String get devicesPairingStop => 'Arrêter';
 
   @override
@@ -1152,10 +1143,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Prêt : $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Ajouté à votre réseau. Pour le placer sur un tableau de bord, utilisez « Ajouter depuis un appareil » sur ce tableau de bord.';
 
   @override
   String get scenesTitle => 'Scènes';
@@ -6292,10 +6279,375 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le pass fondateur de cette maison est terminé : aucun nouveau compte Telegram ne peut être associé.';
 
   @override
+  String get gateChipClosed => 'Fermé';
+
+  @override
+  String get gateChipOpen => 'Ouvert';
+
+  @override
+  String get gateChipOpening => 'Ouverture';
+
+  @override
+  String get gateChipNoSensor => 'Pas de capteur';
+
+  @override
+  String get gateChipUnknown => 'Inconnu';
+
+  @override
+  String get gateChipNotPressed => 'Non actionné';
+
+  @override
+  String get gateChipCantReach => 'Portail injoignable';
+
+  @override
+  String get gateChipNotResponding => 'Pas de réponse';
+
+  @override
+  String get gateChipUpdateApp => 'Mettre à jour ZigDash';
+
+  @override
+  String get gateChipChecking => 'Vérification…';
+
+  @override
+  String get gateActionOpen => 'Ouvrir le portail';
+
+  @override
+  String get gateActionHold => 'Maintenir pour appuyer';
+
+  @override
+  String get gateActionPressed => 'Actionné';
+
+  @override
+  String get gateActionTryAgain => 'Réessayer';
+
+  @override
+  String get gateActionPressing => 'Appui en cours…';
+
+  @override
+  String get gateWarnMayClose => 'Peut arrêter ou fermer le portail';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Appui long pour actionner le portail. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'Code PIN incorrect';
+
+  @override
+  String get gateSetupBack => 'Retour';
+
+  @override
+  String get gateSetupNext => 'Suivant';
+
+  @override
+  String get gateSetupDone => 'Terminé';
+
+  @override
+  String get gateSetupEnterPin => 'Saisir le code PIN du portail';
+
+  @override
+  String get gateSetupPinLabel => 'Code PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Tester le relais';
+
+  @override
+  String get gateSetupTestBody =>
+      'Débranchez d\'abord le fil du relais de la carte du portail.';
+
+  @override
+  String get gateSetupTestButton => 'Fil débranché : tester';
+
+  @override
+  String get gateSetupTestAgain => 'Tester à nouveau';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Fonctionne : coupé tout seul après $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'Le relais n\'a pas mis fin à l\'appui tout seul';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Pas de réponse du relais';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Le relais n\'a pas gardé ses réglages d\'alimentation';
+
+  @override
+  String get gateSetupInputTitle => 'Appuyer deux fois';
+
+  @override
+  String get gateSetupInputBody =>
+      'Branchez le fil. Portail fermé, personne à côté.';
+
+  @override
+  String get gateSetupPress => 'Appuyer';
+
+  @override
+  String get gateSetupPressAgain => 'Appuyer encore';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Appuyer encore dans $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Appui 1 : fait. Appuyez encore pendant qu\'il bouge.';
+
+  @override
+  String get gateSetupAfterSecond => 'Après le deuxième appui, le portail…';
+
+  @override
+  String get gateSetupStopped => 'S\'est arrêté ou a fait demi-tour';
+
+  @override
+  String get gateSetupKeptOpening => 'A continué à s\'ouvrir';
+
+  @override
+  String get gateSetupDidNotMove => 'N\'a pas bougé : vérifiez le câblage';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Attendez qu\'il soit grand ouvert, puis appuyez une fois de plus.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Après cet appui, le portail…';
+
+  @override
+  String get gateSetupStayedOpen => 'Est resté ouvert';
+
+  @override
+  String get gateSetupInputOpen => 'Entrée OUVERTURE : un appui ouvre';
+
+  @override
+  String get gateSetupInputStep => 'Entrée pas à pas';
+
+  @override
+  String get gateSetupSensorTitle => 'Capteur de porte';
+
+  @override
+  String get gateSetupSensorBody => 'Attendez que le portail soit bien fermé.';
+
+  @override
+  String get gateSetupNoSensor => 'Pas de capteur';
+
+  @override
+  String get gateSetupNoSensorStep => 'Chaque appui demande 1 s de maintien';
+
+  @override
+  String get gateSetupSensorWaiting => 'En attente';
+
+  @override
+  String get gateSetupSensorReady => 'Prêt';
+
+  @override
+  String get gateSetupSaveFailed => 'Échec de l\'enregistrement sur le hub';
+
+  @override
+  String get gateSetupBlockersTitle => 'Avant de commencer';
+
+  @override
+  String get gateSetupCheckAgain => 'Vérifier à nouveau';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Activez ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Connectez-vous au Wi-Fi de la maison';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Retirez les règles, programmations et arrêts auto qui utilisent ce relais';
+
+  @override
+  String get gateSetupBlockGroup => 'Retirez ce relais de ses groupes Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Trop de temps écoulé : appuyez encore deux fois';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Le hub n\'a pas répondu';
+
+  @override
+  String get gateSetupRewire =>
+      'Vérifiez le câblage, puis appuyez encore deux fois.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Grand ouvert : appuyer';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Bien fermé';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Ouvrez-le puis refermez-le avec sa propre télécommande.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Refermé';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Le capteur ne correspondait pas. Fermez bien le portail et recommencez.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Pas encore de valeur du capteur';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Cette maison a déjà un code PIN de portail : saisissez-le';
+
+  @override
+  String get gateSetupStartAgain => 'Recommencer';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Toujours enregistré en entrée OUVERTURE : réessayez';
+
+  @override
+  String get shortcutGateOpenApp => 'Ouvrez ZigDash pour appuyer';
+
+  @override
+  String get shortcutGateJustPressed => 'Actionné à l\'instant';
+
+  @override
+  String get shortcutAppOnly => 'App uniquement';
+
+  @override
+  String get scenesGatesSkipped => 'Les portails sont exclus des scènes';
+
+  @override
+  String get controlGateRefused =>
+      'Les portails s\'ouvrent depuis leur tuile portail';
+
+  @override
+  String get controlNotSent => 'Modification non envoyée, réessayez';
+
+  @override
+  String get panelFormGateTopic => 'Ce topic peut actionner un portail';
+
+  @override
+  String get gateSetupEntry => 'Ce relais ouvre un portail';
+
+  @override
+  String get pairChipDevice => 'Appareil';
+
+  @override
+  String get pairChipGate => 'Portail';
+
+  @override
+  String get gatePairSetUp => 'Configurer';
+
+  @override
+  String get gatePairSettingUp => 'Configuration…';
+
+  @override
+  String get gatePairAlreadyGate => 'Déjà un portail';
+
+  @override
+  String get gatePairNotRelay => 'Pas un interrupteur de portail';
+
+  @override
   String get pairFailed => 'Échec de l\'appairage';
 
   @override
   String get pairNothingJoined => 'Rien n\'a été appairé';
+
+  @override
+  String get gateDefaultName => 'Portail';
+
+  @override
+  String get gatePageSetup => 'Configuration du portail';
+
+  @override
+  String get gatePageSettings => 'Réglages du portail';
+
+  @override
+  String get gateNotifications => 'Alertes du portail';
+
+  @override
+  String get gateNotificationsSetUp => 'Configurer les alertes';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Vu pour la dernière fois $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'Le hub est éteint';
+
+  @override
+  String get gateCauseHubOutdated => 'Le hub doit être mis à jour';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Le hub doit être configuré';
+
+  @override
+  String get gateCauseSettingsMissing => 'Réglages du portail absents du hub';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Portail fermé, personne à côté.';
+
+  @override
+  String get gateEngineTurnOn => 'Activer';
+
+  @override
+  String get gateEngineUpdate => 'Mettre à jour';
+
+  @override
+  String get gateChipAtHomeOnly => 'À la maison uniquement';
+
+  @override
+  String get gateOpenAutomations => 'Ouvrir Automatisations';
+
+  @override
+  String get gateHistoryOpened => 'Ouvert';
+
+  @override
+  String get gateHistoryLeftOpen => 'Resté ouvert';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Télécommande ou bouton du portail';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Portail peut-être ouvert';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · à distance';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'un téléphone';
+
+  @override
+  String get settingsPhoneName => 'Nom de ce téléphone';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name ouvert par $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name actionné par $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name resté ouvert';
+  }
 
   @override
   String get topBarAdd => 'Ajouter';
@@ -6323,6 +6675,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get pairJoining => 'Appairage…';
+
+  @override
+  String get pairSearching => 'Recherche…';
 
   @override
   String get pairAddToDashboard => 'Ajouter au tableau de bord';

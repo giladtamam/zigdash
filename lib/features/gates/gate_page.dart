@@ -1,0 +1,577 @@
+/// A gate's own page (canvas board 5, ziggate-history.md §1), the family's
+/// page: the gate's state and its one action as on its tile, Gate alerts
+/// and History. A tap on the gate tile's header opens it. The gear opens a
+/// small sheet: why the gate can't be reached (with Turn on / Update when
+/// that helps), Gate setup and Door sensor.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/l10n/l10n_ext.dart';
+import '../../core/router/routes.dart';
+import '../../core/theme/signal_colors.dart';
+import '../../l10n/app_localizations.dart';
+import '../devices/devices_providers.dart' show homeBaseTopicProvider;
+import '../devices/screens/device_page.dart';
+import '../discovery/providers/discovery_provider.dart';
+import '../kiosk/kiosk.dart';
+import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
+import 'gate.dart';
+import 'gate_controls.dart';
+import 'gate_history.dart' show gateRowPreview;
+import 'gate_history_screen.dart' show gateTimeText;
+import 'gate_page_rows.dart';
+import 'gate_phones.dart';
+import 'gate_setup_entry.dart';
+import 'gate_setup_screen.dart' show GateSetupStart;
+import 'gate_store.dart' show gateOpenUnconfirmed;
+import 'gate_tile.dart';
+import 'gate_tile_view.dart';
+import 'gates_providers.dart';
+
+/// The page of gate [ieee] in Home [connectionId]. It presses only through
+/// [gateControls], the tile's own path. A device that isn't a gate (or no
+/// longer is) gets the plain device page instead.
+class GatePage extends ConsumerStatefulWidget {
+  const GatePage({
+    super.key,
+    required this.connectionId,
+    required this.ieee,
+    this.openSetup = openGateSetup,
+  });
+
+  final String connectionId;
+  final String ieee;
+
+  /// Runs the gate setup again (tests replace it).
+  final GateSetupOpener openSetup;
+
+  @override
+  ConsumerState<GatePage> createState() => _GatePageState();
+}
+
+class _GatePageState extends ConsumerState<GatePage> {
+  // "Last seen 3 h ago" moves on by itself.
+  late final Timer _tick;
+  var _opening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  /// The gate setup on [gate], from [start]; one at a time.
+  Future<void> _openSetup(
+    GateEntry entry,
+    Gate gate,
+    GateSetupStart start,
+  ) async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      await widget.openSetup(
+        container: ProviderScope.containerOf(context, listen: false),
+        navigator: Navigator.of(context, rootNavigator: true),
+        messenger: ScaffoldMessenger.of(context),
+        notSent: context.l10n.controlNotSent,
+        connectionId: widget.connectionId,
+        ieee: gate.ieee,
+        endpoint: gate.endpoint,
+        existing: gate,
+        start: start,
+        openUnconfirmed: gateOpenUnconfirmed(
+          ref.read(gatesOpenUnconfirmedProvider(widget.connectionId)),
+          entry,
+        ),
+      );
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final controls = gateControls(ref, widget.connectionId, widget.ieee);
+    if (controls == null) {
+      // Not in this phone's cached list: wait for the hub's before calling
+      // it a plain device (a cold start straight to this page); a list that
+      // can't be read gives the device page, not an endless wait.
+      final gates = ref.watch(homeGatesProvider(widget.connectionId));
+      if (!gates.hasValue && !gates.hasError) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: const Center(child: CircularProgressIndicator()),
+        );
+      }
+      return DevicePage(connectionId: widget.connectionId, ieee: widget.ieee);
+    }
+    final entry = controls.entry;
+    final gate = entry.gate;
+    // Setup runs again on a relay only: a controller (`trigger`) can't be
+    // marked again (gates.js), and an unreadable copy has no gate to keep.
+    final settable = gate != null && gate.kind == GateKind.relay ? gate : null;
+    final title =
+        gate?.name ??
+        ref
+            .watch(
+              deviceTilesProvider((
+                connectionId: widget.connectionId,
+                ieee: widget.ieee,
+              )),
+            )
+            .valueOrNull
+            ?.firstOrNull
+            ?.$1
+            .name ??
+        widget.ieee;
+    final notice = ref.watch(gateNoticeRowProvider(widget.connectionId));
+    final atHome = ref.watch(gateAtHomeProvider(widget.connectionId));
+    // A name renamed in Settings reaches this Home's phones map.
+    ref.watch(gatePhoneNameSyncProvider(widget.connectionId));
+    final history = ref.watch(
+      gateHistoryRowProvider((
+        connectionId: widget.connectionId,
+        ieee: entry.ieee,
+      )),
+    );
+
+    final rows = <Widget>[
+      if (notice != GateNoticeRow.hidden)
+        _NoticeRow(
+          notice,
+          onSetUp: () => context.push(Routes.homeAlerts(widget.connectionId)),
+          // At home only: away the hub would answer not_home.
+          onChanged: atHome
+              ? (on) => unawaited(
+                  ref
+                      .read(
+                        gateNoticeWantedProvider(widget.connectionId).notifier,
+                      )
+                      .set(on),
+                )
+              : null,
+        ),
+    ];
+    final cause = controls.view.cause;
+    // Presses work, but the Engine keeps no gate log: History is hidden and
+    // the gear says the hub needs an update (in Automations, as before).
+    final logMissing = history.kind == GateHistoryKind.updateEngine;
+    final sensor = settable?.sensor;
+    // Watched here, for the gear's Door sensor.
+    final sensorName = sensor == null ? null : _sensorName(sensor);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          if (settable != null || cause != null || logMissing)
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: l10n.gatePageSettings,
+              onPressed: () => _openGear(
+                entry,
+                settable,
+                cause,
+                sensorName,
+                logMissing: logMissing,
+              ),
+            ),
+        ],
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              // Why it can't be reached, said on the page (never the tile);
+              // what to do about it is behind the gear.
+              _Hero(
+                controls: controls,
+                status: cause != null
+                    ? gateCauseText(cause, l10n)
+                    : _status(controls),
+              ),
+              if (rows.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _Card(
+                  children: [
+                    for (final (i, row) in rows.indexed) ...[
+                      if (i > 0) const Divider(height: 1),
+                      row,
+                    ],
+                  ],
+                ),
+              ],
+              // An Engine without the log: no row (why is behind the gear).
+              if (history.kind == GateHistoryKind.history) ...[
+                const SizedBox(height: 12),
+                _HistoryCard(
+                  history,
+                  now: ref.watch(gateNowProvider)(),
+                  onOpen: () => context.push(
+                    Routes.homeGateHistory(widget.connectionId, entry.ieee),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "Last seen 3 h ago" under the chip: only while the sensor is silent
+  /// (the chip says Unknown), the Engine is ready, and this app heard the
+  /// sensor report live in this session (a kept or saved value says
+  /// nothing of when).
+  String? _status(GateControls controls) {
+    final sensor = controls.sensor;
+    final heard = sensor?.heardAt;
+    if (controls.engine != GateEngine.ready ||
+        controls.entry.gate?.sensor == null ||
+        sensor == null ||
+        !sensor.silent ||
+        heard == null ||
+        controls.view.action == GateAction.none) {
+      return null;
+    }
+    final now = ref.watch(gateNowProvider)();
+    return context.l10n.gateLastSeen(formatValueAge(context, heard, now));
+  }
+
+  /// The gear: why the gate can't be reached, and what fixes it; then Gate
+  /// setup and Door sensor on a relay.
+  /// - Hub is off / Hub needs setting up: Turn on / Set up, the setup's own
+  ///   install (its blockers screen only) on a relay; Automations on a
+  ///   controller, which has no setup.
+  /// - Hub needs an update, or an Engine that presses but keeps no gate log
+  ///   ([logMissing]): Update, always in Automations.
+  /// - Gate settings missing on the hub: Gate setup is right under it.
+  /// Automations is never offered in a kiosk.
+  Future<void> _openGear(
+    GateEntry entry,
+    Gate? settable,
+    GateCause? cause,
+    String? sensorName, {
+    required bool logMissing,
+  }) async {
+    final l10n = context.l10n;
+    final sensor = settable?.sensor;
+    const toAutomations = #automations;
+    final automations = !ref.read(kioskProvider).on;
+    final shown = cause ?? (logMissing ? GateCause.hubOutdated : null);
+    final Object? fix = switch (shown) {
+      null || GateCause.settingsMissing => null,
+      GateCause.hubOutdated => automations ? toAutomations : null,
+      GateCause.hubOff || GateCause.hubNotSetUp =>
+        settable != null
+            ? GateSetupStart.hub
+            : (automations ? toAutomations : null),
+    };
+    final choice = await showModalBottomSheet<Object>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (shown != null)
+              _CauseRow(
+                shown,
+                onFix: fix == null ? null : () => Navigator.pop(ctx, fix),
+              ),
+            if (settable != null) ...[
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: Text(l10n.gatePageSetup),
+                onTap: () => Navigator.pop(ctx, GateSetupStart.input),
+              ),
+              ListTile(
+                leading: const Icon(Icons.sensor_door_outlined),
+                title: Text(l10n.gateSetupSensorTitle),
+                subtitle: sensor == null
+                    ? Text(l10n.gateChipNoSensor)
+                    : sensorName == null
+                    ? null
+                    : Text(sensorName),
+                onTap: () => Navigator.pop(ctx, GateSetupStart.sensor),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (choice == toAutomations) {
+      // Automations is a tab of the home's shell; this page is outside it.
+      context.go(Routes.homeAutomations(widget.connectionId));
+      return;
+    }
+    if (choice is! GateSetupStart || settable == null) return;
+    await _openSetup(entry, settable, choice);
+  }
+
+  /// The door sensor's Zigbee2MQTT name, from the Home's device list.
+  String? _sensorName(GateSensor sensor) {
+    final base = ref.watch(homeBaseTopicProvider(widget.connectionId));
+    if (base == null) return null;
+    final devices = ref
+        .watch(
+          bridgeDevicesStreamProvider((
+            connectionId: widget.connectionId,
+            base: base,
+          )),
+        )
+        .valueOrNull;
+    return devices
+        ?.where(
+          (d) =>
+              d.ieeeAddress != null &&
+              normalizeIeee(d.ieeeAddress!) == sensor.ieee,
+        )
+        .firstOrNull
+        ?.friendlyName;
+  }
+}
+
+/// The gate's state and its one action, as its tile draws them.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.controls, this.status});
+
+  final GateControls controls;
+  final String? status;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final roles = SignalColors.of(context);
+    final view = controls.view;
+    final warning = view.warning == null
+        ? null
+        : gateWarningText(view.warning!, context.l10n);
+    final muted =
+        view.action == GateAction.none ||
+        !const {
+          GateChip.closed,
+          GateChip.open,
+          GateChip.notPressed,
+          GateChip.opening,
+          GateChip.pressed,
+        }.contains(view.chip);
+    return _Card(
+      padding: const EdgeInsets.fromLTRB(14, 22, 14, 14),
+      children: [
+        Center(
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: roles.raised,
+              borderRadius: const BorderRadius.all(Radius.circular(24)),
+            ),
+            child: Icon(
+              Icons.fence,
+              size: 40,
+              color: muted ? roles.offline : theme.colorScheme.onSurface,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Center(child: GateChipLabel(view.chip, large: true)),
+        if (status != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            status!,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (view.action != GateAction.none) ...[
+          const SizedBox(height: 14),
+          GateActionButton(
+            view: view,
+            onPress: controls.onPress,
+            onHoldPress: controls.onHoldPress,
+          ),
+        ],
+        if (warning != null) ...[
+          const SizedBox(height: 8),
+          GateWarningLine(warning),
+        ],
+      ],
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.children, this.padding = EdgeInsets.zero});
+
+  final List<Widget> children;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    ),
+  );
+}
+
+/// A row that opens something: its title and a chevron.
+class _Row extends StatelessWidget {
+  const _Row({required this.title, required this.onTap});
+
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    minTileHeight: 60,
+    contentPadding: const EdgeInsetsDirectional.only(start: 18, end: 10),
+    title: Text(title),
+    trailing: Icon(
+      Icons.chevron_right,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
+    onTap: onTap,
+  );
+}
+
+/// Gate alerts: the switch, or "Set up alerts" when this phone has no
+/// Alerts on the Home yet.
+class _NoticeRow extends StatelessWidget {
+  const _NoticeRow(this.state, {required this.onSetUp, this.onChanged});
+
+  final GateNoticeRow state;
+  final VoidCallback onSetUp;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    if (state == GateNoticeRow.setUp) {
+      return _Row(title: l10n.gateNotificationsSetUp, onTap: onSetUp);
+    }
+    return SwitchListTile(
+      contentPadding: const EdgeInsetsDirectional.only(start: 18, end: 14),
+      title: Text(l10n.gateNotifications),
+      value: state == GateNoticeRow.on,
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// History with its newest row.
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard(this.row, {required this.now, required this.onOpen});
+
+  final GateHistoryRow row;
+  final DateTime now;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final roles = SignalColors.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return _Card(
+      children: [
+        ListTile(
+          minTileHeight: 76,
+          contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 10),
+          leading: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: roles.raised,
+              borderRadius: const BorderRadius.all(Radius.circular(18)),
+            ),
+            child: const Icon(Icons.history),
+          ),
+          title: Text(
+            l10n.historyTitle,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          subtitle: row.newest == null
+              ? null
+              : Text(
+                  gateRowPreview(
+                    row.newest!,
+                    l10n,
+                    now,
+                    time: (t) => gateTimeText(context, t),
+                  ),
+                ),
+          trailing: Icon(Icons.chevron_right, color: muted),
+          onTap: onOpen,
+        ),
+      ],
+    );
+  }
+}
+
+/// Why the gate can't be reached, in a few words: "Hub is off", "Hub needs
+/// an update", "Hub needs setting up", "Gate settings missing on the hub".
+String gateCauseText(GateCause cause, AppLocalizations l10n) => switch (cause) {
+  GateCause.hubOff => l10n.gateCauseHubOff,
+  GateCause.hubOutdated => l10n.gateCauseHubOutdated,
+  GateCause.hubNotSetUp => l10n.gateCauseHubNotSetUp,
+  GateCause.settingsMissing => l10n.gateCauseSettingsMissing,
+};
+
+/// Why the gate can't be reached, on the gear's sheet, with Turn on, Set
+/// up or Update when [onFix] is given.
+class _CauseRow extends StatelessWidget {
+  const _CauseRow(this.cause, {this.onFix});
+
+  final GateCause cause;
+  final VoidCallback? onFix;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final roles = SignalColors.of(context);
+    return ListTile(
+      leading: Icon(Icons.error_outline, color: roles.onAttention),
+      title: Text(gateCauseText(cause, l10n)),
+      trailing: onFix == null
+          ? null
+          : OutlinedButton(
+              onPressed: onFix,
+              child: Text(switch (cause) {
+                GateCause.hubOutdated => l10n.gateEngineUpdate,
+                GateCause.hubNotSetUp => l10n.gatePairSetUp,
+                _ => l10n.gateEngineTurnOn,
+              }),
+            ),
+    );
+  }
+}

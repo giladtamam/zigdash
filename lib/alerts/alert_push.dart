@@ -24,6 +24,43 @@ enum PushAvailability {
   none,
 }
 
+/// A tap on an alert's notification: the writing phone's Home id, the
+/// device, the Home's name (it finds the Home when the id isn't this
+/// phone's) and the alert's kind (a gate notice opens the gate's history).
+class AlertTap {
+  const AlertTap(this.connectionId, this.ieee, this.home, [this.kind]);
+
+  final String connectionId;
+  final String? ieee;
+  final String home;
+
+  /// Null on a notification shown by a version before the kind was kept.
+  final String? kind;
+
+  /// The notification's payload `id|ieee|home|kind` (three parts before
+  /// gate notices); null when it has no Home.
+  static AlertTap? parse(String? payload) {
+    if (payload == null || payload.isEmpty) return null;
+    final parts = payload.split('|');
+    if (parts.length < 2 || parts[0].isEmpty) return null;
+    final ieee = parts[1].isEmpty ? null : parts[1];
+    if (parts.length < 4) {
+      return AlertTap(parts[0], ieee, parts.length > 2 ? parts[2] : '');
+    }
+    final kind = parts.last;
+    return AlertTap(
+      parts[0],
+      ieee,
+      parts.sublist(2, parts.length - 1).join('|'),
+      kind.isEmpty ? null : kind,
+    );
+  }
+
+  /// The payload [parse] reads.
+  static String payload(String? connectionId, AlertEvent event) =>
+      '${connectionId ?? ''}|${event.device ?? ''}|${event.home}|${event.kind}';
+}
+
 /// A registration's endpoint and keys, as the hub needs them.
 class PushRegistration {
   const PushRegistration(
@@ -69,10 +106,8 @@ abstract final class AlertPush {
   static final endpoints =
       StreamController<(String, PushRegistration)>.broadcast();
 
-  /// A notification was tapped while the app runs: (connectionId, ieee,
-  /// Home name). The id is the writing phone's; the name finds the Home
-  /// when the id isn't this phone's.
-  static final taps = StreamController<(String, String?, String)>.broadcast();
+  /// A notification was tapped while the app runs.
+  static final taps = StreamController<AlertTap>.broadcast();
 
   static bool get available => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -87,7 +122,7 @@ abstract final class AlertPush {
       settings: const InitializationSettings(
           android: AndroidInitializationSettings('@drawable/ic_shortcut_tile')),
       onDidReceiveNotificationResponse: (r) {
-        final t = _parsePayload(r.payload);
+        final t = AlertTap.parse(r.payload);
         if (t != null) taps.add(t);
       },
     );
@@ -143,6 +178,11 @@ abstract final class AlertPush {
     final id = prefs.getString('alerts.alias.$pushedId') ?? pushedId;
     return (id, prefs.getString('alerts.home.$id'));
   }
+
+  /// This phone's id in a Home's config if it has one yet (never makes
+  /// one: a phone without it is in no Home's config).
+  static String? knownPhoneId(SharedPreferences prefs) =>
+      prefs.getString(_phoneIdKey);
 
   /// This phone's id in a Home's config, made once.
   static String phoneId(SharedPreferences prefs) {
@@ -218,11 +258,11 @@ abstract final class AlertPush {
       prefs.getString(_failedKey(connectionId));
 
   /// If the app was started by a tap on a notification.
-  static Future<(String, String?, String)?> takeLaunchTap() async {
+  static Future<AlertTap?> takeLaunchTap() async {
     if (!available) return null;
     final d = await _notes.getNotificationAppLaunchDetails();
     if (d == null || !d.didNotificationLaunchApp) return null;
-    return _parsePayload(d.notificationResponse?.payload);
+    return AlertTap.parse(d.notificationResponse?.payload);
   }
 
   /// Shows [event] as a ZigDash notification in the app's language.
@@ -237,7 +277,7 @@ abstract final class AlertPush {
       id: event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000,
       title: homeName ?? (event.home.isEmpty ? 'ZigDash' : event.home),
       body: event.text(l10n, oneHome: true),
-      payload: '${homeId ?? ''}|${event.device ?? ''}|${event.home}',
+      payload: AlertTap.payload(homeId, event),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           urgent ? urgentChannel : noticeChannel,
@@ -271,11 +311,4 @@ abstract final class AlertPush {
   static String _instance(String connectionId) => 'alerts:$connectionId';
   static String? _connectionOf(String instance) =>
       instance.startsWith('alerts:') ? instance.substring(7) : null;
-
-  static (String, String?, String)? _parsePayload(String? payload) {
-    if (payload == null || payload.isEmpty) return null;
-    final parts = payload.split('|');
-    if (parts.length < 2 || parts[0].isEmpty) return null;
-    return (parts[0], parts[1].isEmpty ? null : parts[1], parts.length > 2 ? parts[2] : '');
-  }
 }

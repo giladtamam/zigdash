@@ -288,4 +288,45 @@ void main() {
     expect(white >> 16, greaterThan(240));
     expect(white & 0xFF, greaterThan(240));
   });
+
+  group('gate candidates (ZigGate)', () {
+    // Tuya TS0601 garage controller as Zigbee2MQTT exposes it.
+    final garage = [
+      _binary('trigger', access: 2),
+      _binary('garage_door_contact'),
+      {
+        'type': 'numeric',
+        'name': 'countdown',
+        'property': 'countdown',
+        'access': 3,
+        'unit': 's',
+      },
+    ];
+
+    test('a garage controller: trigger and its own reed, class unchanged', () {
+      final p = classifyExposes(garage);
+      expect(p.gateTrigger?.property, 'trigger');
+      expect(p.canBeGate, isTrue);
+      expect(p.deviceClass, DeviceClass.generic);
+      expect(p.doorContacts.map((f) => f.property), ['garage_door_contact']);
+    });
+
+    test('a dry-contact relay can be a gate, a contact sensor cannot', () {
+      expect(classifyExposes(_j(_sonoffExposes)).canBeGate, isTrue);
+      final sensor = classifyExposes([
+        _binary('contact'),
+        _binary('battery_low'),
+      ]);
+      expect(sensor.canBeGate, isFalse);
+      expect(sensor.doorContacts.map((f) => f.property), ['contact']);
+    });
+
+    test('a bulb is not offered as a gate', () {
+      expect(classifyExposes(_j(_bulbExposes)).canBeGate, isFalse);
+    });
+
+    test('a read-only trigger is not a gate trigger', () {
+      expect(classifyExposes([_binary('trigger')]).gateTrigger, isNull);
+    });
+  });
 }

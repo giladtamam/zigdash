@@ -169,7 +169,14 @@ extension _PanelFormTopics on _State {
 
   /// Fills the topics from a device (relative to the effective prefix),
   /// links the tile to it, and prefills the command topic.
+  /// Gates aren't offered: a gate is pressed only from its gate tile
+  /// (docs/design/gate-press.md §3.3).
   Future<void> _pickDevice(List<Z2mDevice> devices, String base) async {
+    final gates = homeGatesNow(ref, widget.connectionId, listen: false);
+    final offered = [
+      for (final d in devices)
+        if (gates.gateOf(d.ieeeAddress) == null) d,
+    ];
     final picked = await showModalBottomSheet<Z2mDevice>(
       context: context,
       showDragHandle: true,
@@ -181,7 +188,7 @@ extension _PanelFormTopics on _State {
           child: ListView(
             shrinkWrap: true,
             children: [
-              for (final d in devices)
+              for (final d in offered)
                 ListTile(
                   leading: Icon(deviceClassIcon(
                       classifyExposes(d.rawExposes).deviceClass)),

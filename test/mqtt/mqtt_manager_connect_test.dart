@@ -50,9 +50,10 @@ class _FakeClient extends mc.MqttClient {
   /// What watchBadCert would call, set by the manager's watcher.
   void Function()? onBad;
 
-  void emit(String topic, String payload) {
+  void emit(String topic, String payload, {bool retain = false}) {
     final message = mc.MqttPublishMessage();
     message.payload.message.addAll(utf8.encode(payload));
+    if (retain) message.setRetain(state: true);
     _updates.add([mc.MqttReceivedMessage(topic, message)]);
   }
 
@@ -95,8 +96,14 @@ class _FakeClient extends mc.MqttClient {
   Stream<List<mc.MqttReceivedMessage<mc.MqttMessage>>>? get updates =>
       _updates.stream;
 
+  /// Acknowledges a SUBSCRIBE inside the call, as the relay client does.
+  bool ackAtOnce = false;
+
   @override
-  mc.Subscription? subscribe(String topic, mc.MqttQos qosLevel) => null;
+  mc.Subscription? subscribe(String topic, mc.MqttQos qosLevel) {
+    if (ackAtOnce) onSubscribed?.call(topic);
+    return null;
+  }
 
   final unsubscribed = <String>[];
 
@@ -645,6 +652,59 @@ void main() {
     });
   });
 
+  test('a retained message says so; a live one does not (gate-press §4)', () {
+    fakeAsync((async) {
+      late _FakeClient client;
+      final manager = MqttManager(
+        config: configWithRemote(),
+        password: '',
+        clientFactory: (config, clientId, {host}) =>
+            client = _FakeClient(host ?? config.host, _Behavior.succeed),
+      );
+      final received = <MqttRxMessage>[];
+      manager.subscribe('zigdash/automations/state').listen(received.add);
+      manager.connect();
+      async.flushMicrotasks();
+      client.emit('zigdash/automations/state', '{"gates":1}', retain: true);
+      client.emit('zigdash/automations/state', '{"gates":1}');
+      async.flushMicrotasks();
+      expect([for (final m in received) m.retained], [true, false]);
+      manager.dispose();
+      async.flushMicrotasks();
+    });
+  });
+
+  test('lastLive keeps the newest live message: a kept copy handed over '
+      'later never replaces it (a gate page\'s Last seen)', () {
+    fakeAsync((async) {
+      late _FakeClient client;
+      var now = DateTime.utc(2026, 12, 1, 9);
+      final manager = MqttManager(
+        config: configWithRemote(),
+        password: '',
+        now: () => now,
+        clientFactory: (config, clientId, {host}) =>
+            client = _FakeClient(host ?? config.host, _Behavior.succeed),
+      );
+      manager.subscribe('z2m/Gate door').listen((_) {});
+      manager.connect();
+      async.flushMicrotasks();
+      client.emit('z2m/Gate door', '{"contact":true}', retain: true);
+      async.flushMicrotasks();
+      expect(manager.lastLive('z2m/Gate door'), isNull, reason: 'kept only');
+      final liveAt = now;
+      client.emit('z2m/Gate door', '{"contact":false}');
+      async.flushMicrotasks();
+      now = now.add(const Duration(minutes: 5));
+      client.emit('z2m/Gate door', '{"contact":false}', retain: true);
+      async.flushMicrotasks();
+      expect(manager.lastLive('z2m/Gate door')?.receivedAt, liveAt);
+      expect(manager.lastLive('z2m/Gate door')?.connectionGeneration, 1);
+      manager.dispose();
+      async.flushMicrotasks();
+    });
+  });
+
   test(
     'failed reconnect candidate does not increment connection generation',
     () {
@@ -1036,6 +1096,175 @@ void main() {
         async.flushMicrotasks();
         expect(late.single.payload, contains('lamp'));
         manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+  });
+
+  group('subscribedOn: the SUBACK a gate list is timed from', () {
+    final local = BrokerConfig(
+      id: 'c1',
+      host: 'local',
+      port: 1883,
+      protocol: MqttProtocol.tcp,
+    );
+    MqttClientFactory sequence(
+      List<_Behavior> behaviors,
+      List<_FakeClient> made,
+    ) => (BrokerConfig c, String id, {String? host}) {
+      final client = _FakeClient(host ?? c.host, behaviors.removeAt(0));
+      made.add(client);
+      return client;
+    };
+    const pattern = 'zigdash/gates/#';
+
+    test('pending until the broker acknowledges, then at once', () {
+      fakeAsync((async) {
+        final made = <_FakeClient>[];
+        final m = MqttManager(
+          config: local,
+          password: '',
+          clientFactory: sequence([_Behavior.succeed], made),
+        );
+        m.connect();
+        async.flushMicrotasks();
+        m.subscribe(pattern);
+        var acked = false;
+        m.subscribedOn(pattern).then((_) => acked = true);
+        async.flushMicrotasks();
+        expect(acked, isFalse);
+        made.single.onSubscribed!(pattern);
+        async.flushMicrotasks();
+        expect(acked, isTrue);
+        // Acknowledged on this connection: a later wait doesn't wait.
+        var again = false;
+        m.subscribedOn(pattern).then((_) => again = true);
+        async.flushMicrotasks();
+        expect(again, isTrue);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a new connection needs its own SUBACK', () {
+      fakeAsync((async) {
+        var now = DateTime(2026, 11, 29, 12);
+        final made = <_FakeClient>[];
+        final m = MqttManager(
+          config: local,
+          password: '',
+          now: () => now,
+          clientFactory: sequence([_Behavior.succeed, _Behavior.succeed], made),
+        );
+        m.connect();
+        async.flushMicrotasks();
+        m.subscribe(pattern);
+        made.first.onSubscribed!(pattern);
+        // The app was frozen: the connection is replaced.
+        now = now.add(const Duration(minutes: 2));
+        m.ensureConnected();
+        async.elapse(const Duration(milliseconds: 50));
+        async.flushMicrotasks();
+        expect(m.connectionGeneration, 2);
+        var acked = false;
+        m.subscribedOn(pattern).then((_) => acked = true);
+        async.flushMicrotasks();
+        expect(acked, isFalse);
+        made.last.onSubscribed!(pattern);
+        async.flushMicrotasks();
+        expect(acked, isTrue);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a SUBACK given inside the SUBSCRIBE (the relay) is recorded', () {
+      fakeAsync((async) {
+        final made = <_FakeClient>[];
+        final m = MqttManager(
+          config: local,
+          password: '',
+          clientFactory: sequence([_Behavior.succeed], made),
+        );
+        m.connect();
+        async.flushMicrotasks();
+        made.single.ackAtOnce = true;
+        // Subscribed while connected: the entry must exist when the
+        // acknowledgement comes back from client.subscribe.
+        m.subscribe('zigdash/gate/pong');
+        var acked = false;
+        m.subscribedOn('zigdash/gate/pong').then((_) => acked = true);
+        async.flushMicrotasks();
+        expect(acked, isTrue);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('never for a pattern nobody subscribed to', () {
+      fakeAsync((async) {
+        final made = <_FakeClient>[];
+        final m = MqttManager(
+          config: local,
+          password: '',
+          clientFactory: sequence([_Behavior.succeed], made),
+        );
+        m.connect();
+        async.flushMicrotasks();
+        var acked = false;
+        m.subscribedOn(pattern).then((_) => acked = true);
+        made.single.onSubscribed!(pattern);
+        async.flushMicrotasks();
+        expect(acked, isFalse);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a late SUBACK from a replaced client completes nothing', () {
+      fakeAsync((async) {
+        var now = DateTime(2026, 11, 29, 12);
+        final made = <_FakeClient>[];
+        final m = MqttManager(
+          config: local,
+          password: '',
+          now: () => now,
+          clientFactory: sequence([_Behavior.succeed, _Behavior.succeed], made),
+        );
+        m.connect();
+        async.flushMicrotasks();
+        m.subscribe(pattern);
+        now = now.add(const Duration(minutes: 2));
+        m.ensureConnected();
+        async.elapse(const Duration(milliseconds: 50));
+        async.flushMicrotasks();
+        var acked = false;
+        m.subscribedOn(pattern).then((_) => acked = true);
+        made.first.onSubscribed!(pattern);
+        async.flushMicrotasks();
+        expect(acked, isFalse);
+        m.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a refused subscription fails the wait', () {
+      fakeAsync((async) {
+        final made = <_FakeClient>[];
+        final m = MqttManager(
+          config: local,
+          password: '',
+          clientFactory: sequence([_Behavior.succeed], made),
+        );
+        m.connect();
+        async.flushMicrotasks();
+        m.subscribe(pattern);
+        Object? error;
+        m.subscribedOn(pattern).catchError((Object e) => error = e);
+        made.single.onSubscribeFail!(pattern);
+        async.flushMicrotasks();
+        expect(error, isA<StateError>());
+        m.dispose();
         async.flushMicrotasks();
       });
     });

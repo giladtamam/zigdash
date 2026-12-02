@@ -1,11 +1,20 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/onboarding/first_run.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/share_home/home_share.dart';
 import 'package:zigdash/features/share_home/join_home_screen.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+
+import '../gates/fake_hub.dart';
 
 void main() {
   const invite = HomeInvite(
@@ -76,4 +85,94 @@ void main() {
     expect(find.text('Add בית to this phone?'), findsOneWidget);
     expect(find.byKey(const Key('join-home-add')), findsOneWidget);
   });
+
+  group('an invite from a build with the ZigGate view (zg: 1)', () {
+    // The view is gone (2026-12-01); its field is ignored.
+    String zg() {
+      final c = Uri.parse(invite.link()).queryParameters['c']!;
+      final j = jsonDecode(utf8.decode(
+              base64Url.decode(c.padRight((c.length + 3) ~/ 4 * 4, '='))))
+          as Map<String, Object?>;
+      expect(j, isNot(contains('zg')), reason: 'no longer written');
+      return base64Url
+          .encode(utf8.encode(jsonEncode({...j, 'zg': 1})))
+          .replaceAll('=', '');
+    }
+
+    test('reads as any other', () {
+      final back = HomeInvite.fromCode(zg())!;
+      expect(back.host, '192.168.68.64');
+      expect(back.username, 'mqtt');
+      expect(back.password, 'p@ss w{value}rd');
+      expect(back.code, 'abcdefghjk234567');
+    });
+
+    testWidgets('joins as any other', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final hub = FakeHub();
+      addTearDown(hub.dispose);
+      final c = zg();
+      final router = GoRouter(
+        initialLocation: '/join',
+        routes: [
+          GoRoute(path: '/join', builder: (_, __) => JoinHomeScreen(code: c)),
+          GoRoute(
+            path: '/connections/:id/dashboards',
+            builder: (_, s) => Text('dashboards ${s.pathParameters['id']}'),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            connectionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+            connectionRepoProvider.overrideWithValue(_Repo()),
+            mqttManagerProvider.overrideWith((ref, _) async => hub),
+            firstRunProvider.overrideWith(_FirstRun.new),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('join-home-add')));
+      // No dashboards come: the wait runs out.
+      await tester.pump(JoinHomeScreen.dashboardsWait + const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('dashboards new'), findsOneWidget);
+      expect(prefs.getKeys().where((k) => k.startsWith('ziggate')), isEmpty);
+    });
+  });
+}
+
+/// Adds the Home as `new`, nothing stored.
+class _Repo implements ConnectionRepo {
+  @override
+  Future<String> create({
+    required String name,
+    required String host,
+    required int port,
+    required MqttProtocol protocol,
+    String? username,
+    String? password,
+    int keepAliveSeconds = 60,
+    bool autoConnect = false,
+    String? remoteHost,
+    ConnectionTransport? transport,
+  }) async => 'new';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FirstRun extends FirstRun {
+  _FirstRun(super.ref);
+
+  @override
+  Future<void> finish(String connectionId) async {}
 }

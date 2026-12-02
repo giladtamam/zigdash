@@ -1092,14 +1092,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get devicesAddButton => 'הוספת התקן';
 
   @override
-  String get devicesPairingTitle => 'צימוד — לחץ על כפתור ההתקן';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'מחפש התקנים חדשים… $secondsש׳';
-  }
-
-  @override
   String get devicesPairingStop => 'עצור';
 
   @override
@@ -1132,10 +1124,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'מוכן: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'נוסף לרשת. כדי להוסיף ללוח, השתמש ב\'הוספה מהתקן\' בלוח.';
 
   @override
   String get scenesTitle => 'סצנות';
@@ -1440,14 +1428,14 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get noDevicesHint =>
-      'ZigDash רואה את הברוקר, אך טרם נמצאו מכשירי Zigbee. אפשר להתחיל שיוך מכשירים.';
+      'ZigDash רואה את הברוקר, אך טרם נמצאו מכשירי Zigbee. אפשר להתחיל צימוד מכשירים.';
 
   @override
-  String get startPairing => 'התחלת שיוך';
+  String get startPairing => 'התחלת צימוד';
 
   @override
   String get pairingEnabled =>
-      'השיוך פעיל. לחצו על כפתור השיוך במכשיר כדי לצרף אותו.';
+      'הצימוד פעיל. לחצו על כפתור הצימוד במכשיר כדי לצרף אותו.';
 
   @override
   String get continueToDashboard => 'המשך ללוח המחוונים';
@@ -3386,11 +3374,11 @@ class AppLocalizationsHe extends AppLocalizations {
       'אם שיניתם את נושא הבסיס מ‑\"zigbee2mqtt\", הזינו אותו בהגדרה הידנית.';
 
   @override
-  String get tipPairFirstTitle => 'קודם שייכו מכשירים';
+  String get tipPairFirstTitle => 'קודם צמדו מכשירים';
 
   @override
   String get tipPairFirstBody =>
-      'פתחו את ממשק הווב של Zigbee2MQTT ושייכו לפחות מכשיר אחד, ואז בדקו שוב.';
+      'פתחו את ממשק הווב של Zigbee2MQTT וצמדו לפחות מכשיר אחד, ואז בדקו שוב.';
 
   @override
   String get tipRestartZ2mTitle => 'הפעלה מחדש של Zigbee2MQTT';
@@ -6165,10 +6153,365 @@ class AppLocalizationsHe extends AppLocalizations {
       'כרטיס המייסדים של הבית הזה הסתיים, ולכן אי אפשר לקשר חשבון טלגרם חדש.';
 
   @override
+  String get gateChipClosed => 'סגור';
+
+  @override
+  String get gateChipOpen => 'פתוח';
+
+  @override
+  String get gateChipOpening => 'נפתח';
+
+  @override
+  String get gateChipNoSensor => 'אין חיישן';
+
+  @override
+  String get gateChipUnknown => 'לא ידוע';
+
+  @override
+  String get gateChipNotPressed => 'לא נלחץ';
+
+  @override
+  String get gateChipCantReach => 'אין חיבור לשער';
+
+  @override
+  String get gateChipNotResponding => 'לא מגיב';
+
+  @override
+  String get gateChipUpdateApp => 'עדכנו את ZigDash';
+
+  @override
+  String get gateChipChecking => 'בודק…';
+
+  @override
+  String get gateActionOpen => 'פתיחת השער';
+
+  @override
+  String get gateActionHold => 'החזיקו ללחיצה';
+
+  @override
+  String get gateActionPressed => 'בוצעה לחיצה';
+
+  @override
+  String get gateActionTryAgain => 'נסו שוב';
+
+  @override
+  String get gateActionPressing => 'לוחץ…';
+
+  @override
+  String get gateWarnMayClose => 'עלול לעצור או לסגור את השער';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'לחיצה ארוכה מפעילה את השער. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'קוד שגוי';
+
+  @override
+  String get gateSetupBack => 'חזרה';
+
+  @override
+  String get gateSetupNext => 'הבא';
+
+  @override
+  String get gateSetupDone => 'סיום';
+
+  @override
+  String get gateSetupEnterPin => 'הזינו את קוד השער';
+
+  @override
+  String get gateSetupPinLabel => 'קוד';
+
+  @override
+  String get gateSetupTestTitle => 'בדיקת הממסר';
+
+  @override
+  String get gateSetupTestBody => 'קודם נתקו את חוט הממסר מלוח השער.';
+
+  @override
+  String get gateSetupTestButton => 'החוט מנותק: בדיקה';
+
+  @override
+  String get gateSetupTestAgain => 'בדיקה חוזרת';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'עובד: נכבה לבד אחרי $seconds שנ׳';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'הממסר לא סיים את הלחיצה לבד';
+
+  @override
+  String get gateSetupTestNoAnswer => 'אין תשובה מהממסר';
+
+  @override
+  String get gateSetupTestSettings => 'הממסר לא שמר את הגדרות החשמל';
+
+  @override
+  String get gateSetupInputTitle => 'שתי לחיצות';
+
+  @override
+  String get gateSetupInputBody => 'חברו את החוט. השער סגור ואין איש לידו.';
+
+  @override
+  String get gateSetupPress => 'לחיצה';
+
+  @override
+  String get gateSetupPressAgain => 'לחיצה נוספת';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'לחיצה נוספת בעוד $seconds שנ׳';
+  }
+
+  @override
+  String get gateSetupPress1Done => 'לחיצה 1: בוצעה. לחצו שוב בזמן שהשער זז.';
+
+  @override
+  String get gateSetupAfterSecond => 'אחרי הלחיצה השנייה, השער…';
+
+  @override
+  String get gateSetupStopped => 'נעצר או חזר אחורה';
+
+  @override
+  String get gateSetupKeptOpening => 'המשיך להיפתח';
+
+  @override
+  String get gateSetupDidNotMove => 'לא זז: בדקו את החיווט';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'חכו שייפתח עד הסוף, ואז לחצו פעם נוספת.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'אחרי הלחיצה הזו, השער…';
+
+  @override
+  String get gateSetupStayedOpen => 'נשאר פתוח';
+
+  @override
+  String get gateSetupInputOpen => 'כניסת פתיחה: נגיעה אחת פותחת';
+
+  @override
+  String get gateSetupInputStep => 'כניסת צעד אחר צעד';
+
+  @override
+  String get gateSetupSensorTitle => 'חיישן דלת';
+
+  @override
+  String get gateSetupSensorBody => 'חכו שהשער ייסגר עד הסוף.';
+
+  @override
+  String get gateSetupNoSensor => 'בלי חיישן';
+
+  @override
+  String get gateSetupNoSensorStep => 'כל לחיצה דורשת החזקה של שנייה';
+
+  @override
+  String get gateSetupSensorWaiting => 'ממתין';
+
+  @override
+  String get gateSetupSensorReady => 'מוכן';
+
+  @override
+  String get gateSetupSaveFailed => 'לא ניתן לשמור ברכזת';
+
+  @override
+  String get gateSetupBlockersTitle => 'לפני שמתחילים';
+
+  @override
+  String get gateSetupCheckAgain => 'בדיקה חוזרת';
+
+  @override
+  String get gateSetupBlockEngineOff => 'הפעילו את ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'התחברו ל-Wi-Fi של הבית';
+
+  @override
+  String get gateSetupBlockRule =>
+      'הסירו כללים, תזמונים וסגירה אוטומטית שמשתמשים בממסר הזה';
+
+  @override
+  String get gateSetupBlockGroup => 'הוציאו את הממסר מקבוצות ה-Zigbee שלו';
+
+  @override
+  String get gateSetupErrExpired =>
+      'עבר יותר מדי זמן מהלחיצות: לחצו שוב פעמיים';
+
+  @override
+  String get gateSetupErrNoAnswer => 'הרכזת לא ענתה';
+
+  @override
+  String get gateSetupRewire => 'בדקו את החיווט, ואז לחצו שוב פעמיים.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'נפתח עד הסוף: לחיצה';
+
+  @override
+  String get gateSetupSensorClosedButton => 'סגור עד הסוף';
+
+  @override
+  String get gateSetupSensorCycle => 'עכשיו פתחו וסגרו אותו שוב עם השלט שלו.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'נסגר שוב';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'החיישן לא התאים. סגרו את השער עד הסוף והתחילו מחדש.';
+
+  @override
+  String get gateSetupSensorNoReading => 'עדיין אין קריאה מהחיישן';
+
+  @override
+  String get gateSetupErrPinExists => 'לבית הזה כבר יש קוד שער: הזינו אותו';
+
+  @override
+  String get gateSetupStartAgain => 'התחלה מחדש';
+
+  @override
+  String get gateSetupStillOpen => 'עדיין שמור ככניסת פתיחה: נסו שוב';
+
+  @override
+  String get shortcutGateOpenApp => 'פתחו את ZigDash כדי ללחוץ';
+
+  @override
+  String get shortcutGateJustPressed => 'נלחץ הרגע';
+
+  @override
+  String get shortcutAppOnly => 'רק באפליקציה';
+
+  @override
+  String get scenesGatesSkipped => 'שערים לא נכללים בסצנות';
+
+  @override
+  String get controlGateRefused => 'שערים נפתחים רק מאריח השער';
+
+  @override
+  String get controlNotSent => 'השינוי לא נשלח, נסו שוב';
+
+  @override
+  String get panelFormGateTopic => 'ה-topic הזה יכול להפעיל שער';
+
+  @override
+  String get gateSetupEntry => 'הממסר הזה פותח שער';
+
+  @override
+  String get pairChipDevice => 'מכשיר';
+
+  @override
+  String get pairChipGate => 'שער';
+
+  @override
+  String get gatePairSetUp => 'הגדרה';
+
+  @override
+  String get gatePairSettingUp => 'מגדירים…';
+
+  @override
+  String get gatePairAlreadyGate => 'כבר מוגדר כשער';
+
+  @override
+  String get gatePairNotRelay => 'לא מתאים לשער';
+
+  @override
   String get pairFailed => 'הצימוד נכשל';
 
   @override
-  String get pairNothingJoined => 'שום דבר לא הצטרף';
+  String get pairNothingJoined => 'אף מכשיר לא הצטרף';
+
+  @override
+  String get gateDefaultName => 'שער';
+
+  @override
+  String get gatePageSetup => 'הגדרת השער';
+
+  @override
+  String get gatePageSettings => 'הגדרות השער';
+
+  @override
+  String get gateNotifications => 'התראות שער';
+
+  @override
+  String get gateNotificationsSetUp => 'הגדרת התראות';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'נראה לאחרונה $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'הרכזת כבויה';
+
+  @override
+  String get gateCauseHubOutdated => 'הרכזת צריכה עדכון';
+
+  @override
+  String get gateCauseHubNotSetUp => 'צריך להגדיר את הרכזת';
+
+  @override
+  String get gateCauseSettingsMissing => 'הגדרות השער חסרות ברכזת';
+
+  @override
+  String get gateSetupInputBodyAgain => 'השער סגור ואין איש לידו.';
+
+  @override
+  String get gateEngineTurnOn => 'הפעלה';
+
+  @override
+  String get gateEngineUpdate => 'עדכון';
+
+  @override
+  String get gateChipAtHomeOnly => 'רק בבית';
+
+  @override
+  String get gateOpenAutomations => 'מעבר לאוטומציות';
+
+  @override
+  String get gateHistoryOpened => 'נפתח';
+
+  @override
+  String get gateHistoryLeftOpen => 'נשאר פתוח';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes דק׳';
+  }
+
+  @override
+  String get gateHistoryRemote => 'שלט או כפתור השער';
+
+  @override
+  String get gateHistoryMayBeOpen => 'ייתכן שהשער פתוח';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · מרחוק';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'טלפון';
+
+  @override
+  String get settingsPhoneName => 'שם הטלפון הזה';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name נפתח על ידי $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name נלחץ על ידי $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name נשאר פתוח';
+  }
 
   @override
   String get topBarAdd => 'הוספה';
@@ -6192,10 +6535,13 @@ class AppLocalizationsHe extends AppLocalizations {
   String get topBarCloseMenu => 'סגירת התפריט';
 
   @override
-  String get pairPressButton => 'לחץ על כפתור ההתקן';
+  String get pairPressButton => 'לחצו על הכפתור במכשיר';
 
   @override
   String get pairJoining => 'מצטרף…';
+
+  @override
+  String get pairSearching => 'מחפש…';
 
   @override
   String get pairAddToDashboard => 'הוספה ללוח';
@@ -6204,5 +6550,5 @@ class AppLocalizationsHe extends AppLocalizations {
   String get pairAdded => 'נוסף';
 
   @override
-  String get pairOnDashboard => 'בלוח';
+  String get pairOnDashboard => 'כבר בלוח';
 }

@@ -67,6 +67,9 @@ class WidgetConfigActivity : Activity() {
             }
             else -> ShortcutPrefs.controls(this).map { e -> Triple(e.name, e.home) { choose(e) } }
         }
+        // A gate only the app can press is shown, but can't be picked (C8).
+        val appOnly = if (scene || group) rows.map { false }
+            else ShortcutPrefs.controls(this).map { appOnly(it.connectionId, it.ieee) }
         if (rows.isEmpty()) {
             list.addView(TextView(this).apply {
                 text = if (scene) ShortcutPrefs.word(context, "openAppFirstScene",
@@ -82,11 +85,13 @@ class WidgetConfigActivity : Activity() {
             })
         }
         val homes = group || rows.map { it.second }.distinct().size > 1
-        for ((name, home, pick) in rows) {
+        for ((i, row) in rows.withIndex()) {
+            val (name, home, pick) = row
+            val off = appOnly.getOrElse(i) { false }
             list.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(10), 0, dp(10))
-                isClickable = true
+                isClickable = !off
                 val ripple = TypedValue()
                 context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
                 setBackgroundResource(ripple.resourceId)
@@ -94,12 +99,15 @@ class WidgetConfigActivity : Activity() {
                     text = name
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                     startAligned()
+                    if (off) alpha = 0.5f
                 })
-                if (homes) addView(TextView(context).apply {
-                    text = home
+                if (homes || off) addView(TextView(context).apply {
+                    text = listOfNotNull(home.takeIf { homes },
+                        ShortcutPrefs.word(context, "appOnly", "App only").takeIf { off })
+                        .joinToString(" · ")
                     alpha = 0.7f
                 })
-                setOnClickListener { pick() }
+                if (!off) setOnClickListener { pick() }
             })
         }
         // A group can also be put together by hand.
@@ -145,7 +153,8 @@ class WidgetConfigActivity : Activity() {
         val scenes = ShortcutPrefs.scenes(this)
         val homes = (devices.map { it.home } + scenes.map { it.home }).distinct().size > 1
         // (box, its Home's connection, IEEE or null, scene id or null)
-        data class Pick(val box: CheckBox, val conn: String, val ieee: String?, val scene: String?)
+        data class Pick(val box: CheckBox, val conn: String, val ieee: String?, val scene: String?,
+                        val appOnly: Boolean = false)
         val picks = mutableListOf<Pick>()
         val save = Button(this).apply {
             text = ShortcutPrefs.word(context, "save", "Save")
@@ -157,18 +166,23 @@ class WidgetConfigActivity : Activity() {
             val fullDevices = chosen.count { it.ieee != null } >= 5
             val fullScenes = chosen.count { it.scene != null } >= 3
             for (p in picks) {
-                p.box.isEnabled = p.box.isChecked || ((home == null || p.conn == home) &&
-                    !(p.ieee != null && fullDevices) && !(p.scene != null && fullScenes))
+                p.box.isEnabled = !p.appOnly && (p.box.isChecked || ((home == null || p.conn == home) &&
+                    !(p.ieee != null && fullDevices) && !(p.scene != null && fullScenes)))
             }
             save.isEnabled = chosen.isNotEmpty()
         }
         fun box(label: String, home: String, conn: String, ieee: String?, scene: String?) {
+            // A gate only the app can press: shown, never ticked (C8).
+            val off = ieee != null && appOnly(conn, ieee)
             val b = CheckBox(this).apply {
-                text = if (homes) "$label · $home" else label
+                text = listOfNotNull(label, home.takeIf { homes },
+                    ShortcutPrefs.word(context, "appOnly", "App only").takeIf { off })
+                    .joinToString(" · ")
                 startAligned()
+                isEnabled = !off
                 setOnCheckedChangeListener { _, _ -> refresh() }
             }
-            picks.add(Pick(b, conn, ieee, scene))
+            picks.add(Pick(b, conn, ieee, scene, off))
             form.addView(b)
         }
         for (e in devices) box(e.name, e.home, e.connectionId, e.ieee, null)
@@ -231,6 +245,9 @@ class WidgetConfigActivity : Activity() {
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
         finish()
     }
+
+    private fun appOnly(connectionId: String, ieee: String) =
+        ShortcutPrefs.gate(this, connectionId, ieee) == ShortcutPrefs.GATE_APP_ONLY
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 

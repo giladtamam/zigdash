@@ -1102,14 +1102,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get devicesAddButton => 'Lägg till enhet';
 
   @override
-  String get devicesPairingTitle => 'Parar – tryck på enhetens knapp';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Söker efter nya enheter… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stopp';
 
   @override
@@ -1142,10 +1134,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Redo: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Tillagd i ditt nätverk. För att sätta den på en dashboard, använd „Lägg till från en enhet” på den dashboarden.';
 
   @override
   String get scenesTitle => 'Scener';
@@ -6248,10 +6236,373 @@ class AppLocalizationsSv extends AppLocalizations {
       'Grundarpasset för det här hemmet har slutat, så inga nya Telegram-konton kan länkas.';
 
   @override
+  String get gateChipClosed => 'Stängd';
+
+  @override
+  String get gateChipOpen => 'Öppen';
+
+  @override
+  String get gateChipOpening => 'Öppnas';
+
+  @override
+  String get gateChipNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateChipUnknown => 'Okänd';
+
+  @override
+  String get gateChipNotPressed => 'Inte tryckt';
+
+  @override
+  String get gateChipCantReach => 'Grinden nås inte';
+
+  @override
+  String get gateChipNotResponding => 'Svarar inte';
+
+  @override
+  String get gateChipUpdateApp => 'Uppdatera ZigDash';
+
+  @override
+  String get gateChipChecking => 'Kontrollerar…';
+
+  @override
+  String get gateActionOpen => 'Öppna grinden';
+
+  @override
+  String get gateActionHold => 'Håll för att trycka';
+
+  @override
+  String get gateActionPressed => 'Tryckt';
+
+  @override
+  String get gateActionTryAgain => 'Försök igen';
+
+  @override
+  String get gateActionPressing => 'Trycker…';
+
+  @override
+  String get gateWarnMayClose => 'Kan stoppa eller stänga grinden';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Långt tryck för att styra grinden. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'Fel PIN';
+
+  @override
+  String get gateSetupBack => 'Tillbaka';
+
+  @override
+  String get gateSetupNext => 'Nästa';
+
+  @override
+  String get gateSetupDone => 'Klar';
+
+  @override
+  String get gateSetupEnterPin => 'Ange grindens PIN';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Testa reläet';
+
+  @override
+  String get gateSetupTestBody =>
+      'Koppla först loss reläets tråd från grindens styrkort.';
+
+  @override
+  String get gateSetupTestButton => 'Tråden är lös: testa';
+
+  @override
+  String get gateSetupTestAgain => 'Testa igen';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Fungerar: stängs av själv efter $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'Reläet avslutade inte trycket själv';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Inget svar från reläet';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Reläet behöll inte sina ströminställningar';
+
+  @override
+  String get gateSetupInputTitle => 'Tryck två gånger';
+
+  @override
+  String get gateSetupInputBody =>
+      'Anslut tråden. Grinden stängd, ingen i närheten.';
+
+  @override
+  String get gateSetupPress => 'Tryck';
+
+  @override
+  String get gateSetupPressAgain => 'Tryck igen';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Tryck igen om $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Tryck 1: klart. Tryck igen medan den rör sig.';
+
+  @override
+  String get gateSetupAfterSecond => 'Efter andra trycket…';
+
+  @override
+  String get gateSetupStopped => 'Stannade eller vände';
+
+  @override
+  String get gateSetupKeptOpening => 'Fortsatte öppna';
+
+  @override
+  String get gateSetupDidNotMove => 'Rörde sig inte: kontrollera kablaget';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Vänta tills den är helt öppen och tryck en gång till.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Efter det trycket…';
+
+  @override
+  String get gateSetupStayedOpen => 'Förblev öppen';
+
+  @override
+  String get gateSetupInputOpen => 'ÖPPNA-ingång: ett tryck öppnar';
+
+  @override
+  String get gateSetupInputStep => 'Steg-för-steg-ingång';
+
+  @override
+  String get gateSetupSensorTitle => 'Dörrsensor';
+
+  @override
+  String get gateSetupSensorBody => 'Vänta tills grinden är helt stängd.';
+
+  @override
+  String get gateSetupNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Håll in varje tryck i 1 s';
+
+  @override
+  String get gateSetupSensorWaiting => 'Väntar';
+
+  @override
+  String get gateSetupSensorReady => 'Klar';
+
+  @override
+  String get gateSetupSaveFailed => 'Kunde inte spara på hubben';
+
+  @override
+  String get gateSetupBlockersTitle => 'Innan du börjar';
+
+  @override
+  String get gateSetupCheckAgain => 'Kontrollera igen';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Slå på ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Anslut till hemmets wifi';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Ta bort regler, scheman och autostängning som använder reläet';
+
+  @override
+  String get gateSetupBlockGroup => 'Ta ut reläet ur dess Zigbee-grupper';
+
+  @override
+  String get gateSetupErrExpired =>
+      'För länge sedan du tryckte: tryck två gånger igen';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Hubben svarade inte';
+
+  @override
+  String get gateSetupRewire =>
+      'Kontrollera kablaget och tryck två gånger igen.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Helt öppen: tryck';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Helt stängd';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Öppna och stäng den nu med sin egen fjärrkontroll.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Stängd igen';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Sensorn stämde inte. Stäng grinden helt och börja om.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Ännu inget värde från sensorn';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Hemmet har redan en PIN för grinden: ange den';
+
+  @override
+  String get gateSetupStartAgain => 'Börja om';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Fortfarande sparad som ÖPPNA-ingång: försök igen';
+
+  @override
+  String get shortcutGateOpenApp => 'Öppna ZigDash för att trycka';
+
+  @override
+  String get shortcutGateJustPressed => 'Nyss tryckt';
+
+  @override
+  String get shortcutAppOnly => 'Bara i appen';
+
+  @override
+  String get scenesGatesSkipped => 'Grindar ingår inte i scener';
+
+  @override
+  String get controlGateRefused => 'Grindar öppnas från sin grindruta';
+
+  @override
+  String get controlNotSent => 'Ändringen skickades inte, försök igen';
+
+  @override
+  String get panelFormGateTopic => 'Det här topicet kan styra en grind';
+
+  @override
+  String get gateSetupEntry => 'Det här reläet öppnar en grind';
+
+  @override
+  String get pairChipDevice => 'Enhet';
+
+  @override
+  String get pairChipGate => 'Grind';
+
+  @override
+  String get gatePairSetUp => 'Konfigurera';
+
+  @override
+  String get gatePairSettingUp => 'Konfigurerar…';
+
+  @override
+  String get gatePairAlreadyGate => 'Redan en grind';
+
+  @override
+  String get gatePairNotRelay => 'Inte en grindbrytare';
+
+  @override
   String get pairFailed => 'Parkopplingen misslyckades';
 
   @override
   String get pairNothingJoined => 'Inget anslöt';
+
+  @override
+  String get gateDefaultName => 'Grind';
+
+  @override
+  String get gatePageSetup => 'Konfigurera grinden';
+
+  @override
+  String get gatePageSettings => 'Grindinställningar';
+
+  @override
+  String get gateNotifications => 'Grindlarm';
+
+  @override
+  String get gateNotificationsSetUp => 'Ställ in larm';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Senast sedd $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'Hubben är av';
+
+  @override
+  String get gateCauseHubOutdated => 'Hubben behöver uppdateras';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hubben behöver konfigureras';
+
+  @override
+  String get gateCauseSettingsMissing => 'Grindinställningar saknas på hubben';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Grinden stängd, ingen i närheten.';
+
+  @override
+  String get gateEngineTurnOn => 'Slå på';
+
+  @override
+  String get gateEngineUpdate => 'Uppdatera';
+
+  @override
+  String get gateChipAtHomeOnly => 'Bara hemma';
+
+  @override
+  String get gateOpenAutomations => 'Öppna Automationer';
+
+  @override
+  String get gateHistoryOpened => 'Öppnad';
+
+  @override
+  String get gateHistoryLeftOpen => 'Stod öppen';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Fjärrkontroll eller grindknapp';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Grinden kan vara öppen';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · borta';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'en telefon';
+
+  @override
+  String get settingsPhoneName => 'Den här telefonens namn';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name öppnad av $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name tryckt av $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name står öppen';
+  }
 
   @override
   String get topBarAdd => 'Lägg till';
@@ -6279,6 +6630,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get pairJoining => 'Ansluter…';
+
+  @override
+  String get pairSearching => 'Söker…';
 
   @override
   String get pairAddToDashboard => 'Lägg till på dashboard';

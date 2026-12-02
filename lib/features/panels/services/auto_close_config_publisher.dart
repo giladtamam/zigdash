@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../gates/gate_hub_tiles.dart';
 import '../models/panel_config.dart';
 import 'automation_config_publisher.dart';
 
@@ -42,19 +43,40 @@ class AutoCloseConfigPublisher {
         'enabled': config.enabled,
       });
 
-  /// Publishes the retained config. Returns false if the broker isn't
-  /// connected (caller can surface a hint via snackbar). The bridge heartbeat
+  /// Publishes the retained config. Returns [HubConfigPublish.offline] if
+  /// the broker isn't connected (caller can surface a hint via snackbar). The bridge heartbeat
   /// chip on the panel is the real "is it running" safety net.
-  Future<bool> publishConfig({
+  Future<HubConfigPublish> publishConfig({
     required String connectionId,
     required String panelId,
     required String name,
     required String triggerTopic,
     required String target,
     required AutoCloseConfig config,
+    bool gateChecked = false,
   }) async {
     final mgr = await _ref.read(mqttManagerProvider(connectionId).future);
-    if (!mgr.isConnected) return false;
+    if (!mgr.isConnected) return HubConfigPublish.offline;
+    // Node-RED switches the target with no app in the loop, so a config
+    // that could switch a gate never reaches the hub (gate-press.md §3.3).
+    // Turning one off always goes: it stops the hub acting. [gateChecked]
+    // is only for a caller that ran hubTileReachesGate on this same
+    // [target] just before and got false (the tile editor, before it saves
+    // the tile), so the hub and the tile can't disagree.
+    if (config.enabled && !gateChecked) {
+      final reaches = await hubTileReachesGate(
+        _ref.read,
+        _ref.invalidate,
+        connectionId,
+        target,
+      );
+      if (reaches != false) {
+        return reaches == null
+            ? HubConfigPublish.notChecked
+            : HubConfigPublish.reachesGate;
+      }
+      if (!mgr.isConnected) return HubConfigPublish.offline;
+    }
     mgr.publish(
       configTopic(panelId),
       buildPayload(
@@ -67,7 +89,7 @@ class AutoCloseConfigPublisher {
       qos: mc.MqttQos.atLeastOnce,
       retain: true,
     );
-    return true;
+    return HubConfigPublish.sent;
   }
 
   /// Tombstone: clears the retained config so the Node-RED flow drops the rule

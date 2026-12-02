@@ -251,14 +251,20 @@ final deviceStatesProvider = StreamProvider.autoDispose
   }
 });
 
-/// Streams [BridgeEvent]s from `$base/bridge/event`.
+/// Streams the [BridgeEvent]s from `$base/bridge/event` that arrive while
+/// it is watched. An event is a moment, never a state: the one the manager
+/// replays to a new subscription (the last of this app session, kept since
+/// a `$base/#` watcher heard it) is skipped. Without this, a pairing screen
+/// opened later showed that event's relay as if it had just joined.
 final bridgeEventsProvider = StreamProvider.autoDispose
     .family<BridgeEvent, BridgeEventArgs>((ref, args) async* {
   final mgr = await ref.read(mqttManagerProvider(args.connectionId).future);
   final topic = '${args.base}/bridge/event';
+  final since = DateTime.now();
   final stream = mgr.subscribe(topic);
   ref.onDispose(() => mgr.unsubscribe(topic));
   await for (final msg in stream) {
+    if (msg.retained || msg.receivedAt.isBefore(since)) continue;
     yield parseBridgeEvent(msg.payload);
   }
 });
@@ -287,6 +293,9 @@ Future<String?> renameDevice(
     renameDeviceOn(await ref.read(mqttManagerProvider(connectionId).future),
         base, from: from, to: to);
 
+/// How long [renameDeviceOn] waits for Zigbee2MQTT's answer.
+const renameAnswerWait = Duration(seconds: 5);
+
 /// [renameDevice] over [mgr] (for a caller whose widget may be gone).
 Future<String?> renameDeviceOn(
   MqttManager mgr,
@@ -314,7 +323,7 @@ Future<String?> renameDeviceOn(
     final request = renameRequest(base, from, to);
     mgr.publish(request.topic, request.payload, '');
     return await answer.future
-        .timeout(const Duration(seconds: 5), onTimeout: () => '');
+        .timeout(renameAnswerWait, onTimeout: () => '');
   } finally {
     unawaited(sub.cancel());
     mgr.unsubscribe(responseTopic);

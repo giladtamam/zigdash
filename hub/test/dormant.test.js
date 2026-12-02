@@ -148,9 +148,13 @@ const relayView = (relay) => relay.published.map((p) => {
 });
 
 test('dormant: rules, alerts, history and the relay behave as without Chat', async (t) => {
+  // Both start from the same data folder: no gate file left by the first (gates.js).
+  const noGates = () => fs.rmSync(path.join(process.env.ZIGBEE2MQTT_DATA, 'zigdash-gates.json'), { force: true });
+  noGates();
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 9, 22, 12, 0, 30) });
   const bare = await scenario(t, Bare);
   t.mock.timers.reset();
+  noGates();
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 9, 22, 12, 0, 30) });
   const chat = await scenario(t, WithChat);
 

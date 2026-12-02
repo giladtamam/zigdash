@@ -11,6 +11,10 @@ import '../../devices/device_tiles.dart';
 import '../../devices/devices_providers.dart';
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
+import '../../gates/gate_matcher.dart';
+import '../../gates/gates_providers.dart' show homeGatesNow;
+import '../../gates/gate_hub_tiles.dart';
+import '../widgets/control_action.dart' show hubConfigRefusal;
 import '../widgets/device_tile_panel.dart' show deviceClassIcon;
 import '../widgets/signal_tile.dart' show QuickActionChip;
 import '../../../core/theme/signal_icons.dart';
@@ -658,16 +662,74 @@ class _State extends ConsumerState<PanelFormScreen> {
     }
   }
 
+  /// Where this tile sends, as a full topic: an auto-close tile's topic is
+  /// the state it watches, and it closes through `<topic>/set`.
+  String _commandTarget(String? prefixOverride) {
+    final topic = composeTopic(prefixOverride ?? _topicPrefixHint, _topic.text);
+    return _type == PanelType.autoClose ? '$topic/set' : topic;
+  }
+
+  /// The gate check on save (docs/design/gate-press.md §3.3), null when the
+  /// tile may be saved. In a Home with gates no tile sends to ZigDash's own
+  /// or the bridge's topics; an auto-close or schedule tile, which the hub
+  /// runs without the app, never targets a gate (any other tile's tap is
+  /// checked when it happens).
+  Future<String Function(BuildContext)?> _gateRefusal(String target) async {
+    if (_isReadOnly) return null;
+    if (_type == PanelType.schedule || _type == PanelType.autoClose) {
+      final container = ProviderScope.containerOf(context, listen: false);
+      return hubConfigRefusal(await hubTileReachesGate(
+          container.read, container.invalidate, widget.connectionId, target));
+    }
+    final gates = homeGatesNow(ref, widget.connectionId, listen: false).gates;
+    final base = ref.read(homeBaseTopicProvider(widget.connectionId)) ?? '';
+    if (gates.isEmpty ||
+        !GateMatcher(base: base, gates: gates).reservedTopic(target)) {
+      return null;
+    }
+    // An unreadable cache: every device may be a gate, as on a tap.
+    return gates.suspect
+        ? (BuildContext c) => c.l10n.controlNotSent
+        : (BuildContext c) => c.l10n.panelFormGateTopic;
+  }
+
+  /// Says what a hub-run tile's publish did, when it wasn't sent.
+  void _sayPublish(HubConfigPublish result, String offline) {
+    final text = switch (result) {
+      HubConfigPublish.sent => null,
+      HubConfigPublish.offline => (BuildContext c) => offline,
+      HubConfigPublish.reachesGate => hubConfigRefusal(true),
+      HubConfigPublish.notChecked => hubConfigRefusal(null),
+    };
+    if (text == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(text(context))));
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
+    // Read before any wait: the gate check can take seconds, and the form
+    // may be closed by then.
     final repo = ref.read(panelRepoProvider);
+    final schedules = ref.read(automationConfigPublisherProvider);
+    final autoCloses = ref.read(autoCloseConfigPublisherProvider);
+    final analytics = ref.read(analyticsProvider);
     final subTopic =
         _subscribeTopic.text == _topic.text ? null : _subscribeTopic.text;
     final prefixOverride = _topicPrefixOverride.text.trim().isEmpty
         ? null
         : _topicPrefixOverride.text.trim();
     try {
+      final refusal = await _gateRefusal(_commandTarget(prefixOverride));
+      // Closed while checking: nothing is saved.
+      if (!mounted) return;
+      if (refusal != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(refusal(context))));
+        return;
+      }
+      final l10n = context.l10n;
       String panelId;
       if (_isEdit) {
         await repo.update(
@@ -697,48 +759,42 @@ class _State extends ConsumerState<PanelFormScreen> {
           deviceIeee: _deviceIeee,
           config: _buildConfig(),
         );
-        ref.read(analyticsProvider)
-            .track(FeatureUsed(Feature.tileAdded, tile: _type));
+        analytics.track(FeatureUsed(Feature.tileAdded, tile: _type));
       }
       if (_type == PanelType.schedule) {
-        final effectivePrefix = prefixOverride ?? _topicPrefixHint;
-        final target = composeTopic(effectivePrefix, _topic.text);
-        final ok =
-            await ref.read(automationConfigPublisherProvider).publishConfig(
-                  connectionId: widget.connectionId,
-                  panelId: panelId,
-                  name: _name.text.trim(),
-                  target: target,
-                  config: _buildConfig() as ScheduleConfig,
-                );
-        if (!ok && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(context.l10n.panelScheduleSavedOffline),
-          ));
-        }
+        final target = _commandTarget(prefixOverride);
+        _sayPublish(
+          await schedules.publishConfig(
+            connectionId: widget.connectionId,
+            panelId: panelId,
+            name: _name.text.trim(),
+            target: target,
+            config: _buildConfig() as ScheduleConfig,
+            gateChecked: true,
+          ),
+          l10n.panelScheduleSavedOffline,
+        );
       }
       if (_type == PanelType.autoClose) {
-        final effectivePrefix = prefixOverride ?? _topicPrefixHint;
-        final triggerTopic = composeTopic(effectivePrefix, _topic.text);
+        final triggerTopic =
+            composeTopic(prefixOverride ?? _topicPrefixHint, _topic.text);
         // Default target = triggerTopic + '/set' (Z2M convention). The v1
         // form does not expose a separate target override; the wire contract
         // supports it but the v1 UX assumes the Z2M target convention.
-        final target = '$triggerTopic/set';
+        final target = _commandTarget(prefixOverride);
         final cfg = _buildConfig() as AutoCloseConfig;
-        final ok =
-            await ref.read(autoCloseConfigPublisherProvider).publishConfig(
-                  connectionId: widget.connectionId,
-                  panelId: panelId,
-                  name: _name.text.trim(),
-                  triggerTopic: triggerTopic,
-                  target: target,
-                  config: cfg,
-                );
-        if (!ok && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(context.l10n.panelAutoCloseSavedOffline),
-          ));
-        }
+        _sayPublish(
+          await autoCloses.publishConfig(
+            connectionId: widget.connectionId,
+            panelId: panelId,
+            name: _name.text.trim(),
+            triggerTopic: triggerTopic,
+            target: target,
+            config: cfg,
+            gateChecked: true,
+          ),
+          l10n.panelAutoCloseSavedOffline,
+        );
       }
       if (mounted) context.pop();
     } finally {

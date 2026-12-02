@@ -1110,14 +1110,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get devicesAddButton => 'Gerät hinzufügen';
 
   @override
-  String get devicesPairingTitle => 'Koppeln – drücke die Taste am Gerät';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Suche nach neuen Geräten… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stopp';
 
   @override
@@ -1150,10 +1142,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Bereit: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Zu deinem Netzwerk hinzugefügt. Um es auf ein Dashboard zu legen, verwende auf diesem Dashboard „Von einem Gerät hinzufügen“.';
 
   @override
   String get scenesTitle => 'Szenen';
@@ -1469,7 +1457,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pairingEnabled =>
-      'Pairing ist aktiviert. Drücken Sie die Pairing-Taste an Ihrem Gerät.';
+      'Pairing ist aktiviert. Drücke die Pairing-Taste an deinem Gerät.';
 
   @override
   String get continueToDashboard => 'Zum Dashboard';
@@ -6289,10 +6277,377 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Gründer-Pass dieses Zuhauses ist abgelaufen, daher kann kein neues Telegram-Konto verknüpft werden.';
 
   @override
+  String get gateChipClosed => 'Zu';
+
+  @override
+  String get gateChipOpen => 'Offen';
+
+  @override
+  String get gateChipOpening => 'Öffnet';
+
+  @override
+  String get gateChipNoSensor => 'Kein Sensor';
+
+  @override
+  String get gateChipUnknown => 'Unbekannt';
+
+  @override
+  String get gateChipNotPressed => 'Nicht gedrückt';
+
+  @override
+  String get gateChipCantReach => 'Tor nicht erreichbar';
+
+  @override
+  String get gateChipNotResponding => 'Keine Antwort';
+
+  @override
+  String get gateChipUpdateApp => 'ZigDash aktualisieren';
+
+  @override
+  String get gateChipChecking => 'Wird geprüft…';
+
+  @override
+  String get gateActionOpen => 'Tor öffnen';
+
+  @override
+  String get gateActionHold => 'Zum Drücken halten';
+
+  @override
+  String get gateActionPressed => 'Gedrückt';
+
+  @override
+  String get gateActionTryAgain => 'Erneut versuchen';
+
+  @override
+  String get gateActionPressing => 'Wird gedrückt…';
+
+  @override
+  String get gateWarnMayClose => 'Kann das Tor stoppen oder schließen';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Lange drücken, um das Tor auszulösen. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'Falsche PIN';
+
+  @override
+  String get gateSetupBack => 'Zurück';
+
+  @override
+  String get gateSetupNext => 'Weiter';
+
+  @override
+  String get gateSetupDone => 'Fertig';
+
+  @override
+  String get gateSetupEnterPin => 'Tor-PIN eingeben';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Relais testen';
+
+  @override
+  String get gateSetupTestBody =>
+      'Zuerst den Draht des Relais von der Torsteuerung abklemmen.';
+
+  @override
+  String get gateSetupTestButton => 'Draht ist ab: Testen';
+
+  @override
+  String get gateSetupTestAgain => 'Erneut testen';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funktioniert: nach $seconds s von selbst aus';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'Das Relais hat den Druck nicht von selbst beendet';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Keine Antwort vom Relais';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Das Relais hat seine Einschalt-Einstellungen nicht behalten';
+
+  @override
+  String get gateSetupInputTitle => 'Zweimal drücken';
+
+  @override
+  String get gateSetupInputBody =>
+      'Draht anschließen. Tor zu, niemand in der Nähe.';
+
+  @override
+  String get gateSetupPress => 'Drücken';
+
+  @override
+  String get gateSetupPressAgain => 'Nochmal drücken';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Nochmal drücken in $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Druck 1: gedrückt. Nochmal drücken, während es fährt.';
+
+  @override
+  String get gateSetupAfterSecond =>
+      'Was hat das Tor nach dem zweiten Druck gemacht?';
+
+  @override
+  String get gateSetupStopped => 'Angehalten oder umgekehrt';
+
+  @override
+  String get gateSetupKeptOpening => 'Weiter aufgegangen';
+
+  @override
+  String get gateSetupDidNotMove => 'Nicht bewegt: Verkabelung prüfen';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Warten, bis es ganz offen ist, dann noch einmal drücken.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Nach diesem Druck ist das Tor…';
+
+  @override
+  String get gateSetupStayedOpen => 'Offen geblieben';
+
+  @override
+  String get gateSetupInputOpen => 'AUF-Eingang: ein Tippen öffnet';
+
+  @override
+  String get gateSetupInputStep => 'Impulseingang (Schrittbetrieb)';
+
+  @override
+  String get gateSetupSensorTitle => 'Türsensor';
+
+  @override
+  String get gateSetupSensorBody => 'Warten, bis das Tor ganz zu ist.';
+
+  @override
+  String get gateSetupNoSensor => 'Kein Sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Jeden Druck 1 s halten';
+
+  @override
+  String get gateSetupSensorWaiting => 'Wartet';
+
+  @override
+  String get gateSetupSensorReady => 'Bereit';
+
+  @override
+  String get gateSetupSaveFailed => 'Speichern auf dem Hub fehlgeschlagen';
+
+  @override
+  String get gateSetupBlockersTitle => 'Vor dem Start';
+
+  @override
+  String get gateSetupCheckAgain => 'Erneut prüfen';
+
+  @override
+  String get gateSetupBlockEngineOff => 'ZigDash Engine einschalten';
+
+  @override
+  String get gateSetupBlockNotHome => 'Mit dem WLAN zu Hause verbinden';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Regeln, Zeitpläne und Auto-Schließen entfernen, die dieses Relais nutzen';
+
+  @override
+  String get gateSetupBlockGroup =>
+      'Dieses Relais aus seinen Zigbee-Gruppen nehmen';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Zu lange gewartet: nochmal zweimal drücken';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Der Hub hat nicht geantwortet';
+
+  @override
+  String get gateSetupRewire =>
+      'Verkabelung prüfen, dann nochmal zweimal drücken.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Ganz offen: Drücken';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Ganz zu';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Jetzt mit der eigenen Fernbedienung öffnen und wieder schließen.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Wieder zu';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Der Sensor passte nicht. Tor ganz schließen und neu beginnen.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Noch kein Wert vom Sensor';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Dieses Zuhause hat schon eine Tor-PIN: bitte eingeben';
+
+  @override
+  String get gateSetupStartAgain => 'Neu beginnen';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Noch als AUF-Eingang gespeichert: erneut versuchen';
+
+  @override
+  String get shortcutGateOpenApp => 'Zum Drücken ZigDash öffnen';
+
+  @override
+  String get shortcutGateJustPressed => 'Gerade gedrückt';
+
+  @override
+  String get shortcutAppOnly => 'Nur in der App';
+
+  @override
+  String get scenesGatesSkipped => 'Tore sind von Szenen ausgenommen';
+
+  @override
+  String get controlGateRefused => 'Tore öffnest du über ihre Tor-Kachel';
+
+  @override
+  String get controlNotSent =>
+      'Änderung nicht gesendet, versuch es noch einmal';
+
+  @override
+  String get panelFormGateTopic => 'Dieses Topic kann ein Tor schalten';
+
+  @override
+  String get gateSetupEntry => 'Dieses Relais öffnet ein Tor';
+
+  @override
+  String get pairChipDevice => 'Gerät';
+
+  @override
+  String get pairChipGate => 'Tor';
+
+  @override
+  String get gatePairSetUp => 'Einrichten';
+
+  @override
+  String get gatePairSettingUp => 'Wird eingerichtet…';
+
+  @override
+  String get gatePairAlreadyGate => 'Schon ein Tor';
+
+  @override
+  String get gatePairNotRelay => 'Kein Torschalter';
+
+  @override
   String get pairFailed => 'Koppeln fehlgeschlagen';
 
   @override
   String get pairNothingJoined => 'Nichts gekoppelt';
+
+  @override
+  String get gateDefaultName => 'Tor';
+
+  @override
+  String get gatePageSetup => 'Tor einrichten';
+
+  @override
+  String get gatePageSettings => 'Tor-Einstellungen';
+
+  @override
+  String get gateNotifications => 'Tor-Alarme';
+
+  @override
+  String get gateNotificationsSetUp => 'Alarme einrichten';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Zuletzt gesehen $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'Hub ist aus';
+
+  @override
+  String get gateCauseHubOutdated => 'Hub braucht ein Update';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hub muss eingerichtet werden';
+
+  @override
+  String get gateCauseSettingsMissing => 'Tor-Einstellungen fehlen auf dem Hub';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Tor zu, niemand in der Nähe.';
+
+  @override
+  String get gateEngineTurnOn => 'Einschalten';
+
+  @override
+  String get gateEngineUpdate => 'Aktualisieren';
+
+  @override
+  String get gateChipAtHomeOnly => 'Nur zu Hause';
+
+  @override
+  String get gateOpenAutomations => 'Automationen öffnen';
+
+  @override
+  String get gateHistoryOpened => 'Geöffnet';
+
+  @override
+  String get gateHistoryLeftOpen => 'Offen gelassen';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes Min.';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Fernbedienung oder Torknopf';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Tor evtl. offen';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · unterwegs';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'ein Telefon';
+
+  @override
+  String get settingsPhoneName => 'Name dieses Telefons';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name von $by geöffnet';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name von $by gedrückt';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name steht offen';
+  }
 
   @override
   String get topBarAdd => 'Hinzufügen';
@@ -6320,6 +6675,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pairJoining => 'Wird gekoppelt…';
+
+  @override
+  String get pairSearching => 'Suche…';
 
   @override
   String get pairAddToDashboard => 'Zum Dashboard hinzufügen';

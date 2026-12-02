@@ -42,7 +42,13 @@ const NAMES = {
 /** A Chat data file of its own for each Engine (one per test, or shared to model a restart). */
 const newChatFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zigdash-chat-file-')), C.CHAT_FILE);
 
-function fakeZ2m({ chatFile = newChatFile() } = {}) {
+function fakeZ2m({ chatFile = newChatFile(), gates = {} } = {}) {
+  // An Engine with a gates file ([gates]: ieee -> gate; none by default):
+  // without one (gates: null), ZigGate's 5 s no-file settle drops every rule
+  // command and Chat write (hub/test/gates.test.js).
+  const gatesFile = path.join(process.env.ZIGBEE2MQTT_DATA, 'zigdash-gates.json');
+  if (gates) fs.writeFileSync(gatesFile, JSON.stringify({ v: 1, gates, removed: {}, pin: null }));
+  else fs.rmSync(gatesFile, { force: true });
   const listeners = { mqtt: [], entity: [], published: [] };
   const published = [];
   const subscribed = [];
@@ -109,8 +115,8 @@ const newId = () => crypto.randomBytes(9).toString('base64url');
 const sealReq = (body, key = KEY) => H.seal(key, body).toString('base64');
 const request = (tool, args = {}, over = {}) => ({ id: newId(), at: Date.now(), token: TOKEN, tool, args, ...over });
 
-async function home(t, over) {
-  const z = fakeZ2m();
+async function home(t, over, z2m) {
+  const z = fakeZ2m(z2m);
   await z.engine.start();
   t.after(() => z.engine.stop());
   z.mqttIn('zigdash/chat/clients/tg1', clientConfig(over));
@@ -128,11 +134,11 @@ async function home(t, over) {
 
 // ---------- the build ----------
 
-test('release build: version 3.7.1, with the chat code, as the app reads it', () => {
-  assert.equal(Engine.ENGINE_VERSION, '3.7.1');
+test('release build: version 3.10.0, with the chat code, as the app reads it', () => {
+  assert.equal(Engine.ENGINE_VERSION, '3.10.0');
   const release = fs.readFileSync(path.join(__dirname, '..', 'zigdash-engine.js'), 'utf8');
   // The app reads the version with this exact pattern (lib/engine/engine_status.dart).
-  assert.equal(/const ENGINE_VERSION = '([^']+)'/.exec(release)[1], '3.7.1');
+  assert.equal(/const ENGINE_VERSION = '([^']+)'/.exec(release)[1], '3.10.0');
   assert.ok(release.includes('zigdash/chat') || release.includes('chatRequest'));
   assert.equal(typeof Engine.prototype.chatRequest, 'function');
 });
@@ -144,7 +150,7 @@ test('legacy --chat build: the same Engine as 9.0.0-chat', () => {
   const legacy = fs.readFileSync(out, 'utf8');
   const release = fs.readFileSync(path.join(__dirname, '..', 'zigdash-engine.js'), 'utf8');
   assert.equal(/const ENGINE_VERSION = '([^']+)'/.exec(legacy)[1], '9.0.0-chat');
-  assert.equal(legacy.replace("'9.0.0-chat'", "'3.7.1'"), release);
+  assert.equal(legacy.replace("'9.0.0-chat'", "'3.10.0'"), release);
 });
 
 // ---------- dormant until linked ----------
@@ -153,8 +159,8 @@ test('dormant: subscribes only to the client config topic, beside everything the
   const z = fakeZ2m();
   await z.engine.start();
   t.after(() => z.engine.stop());
-  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/history/#', 'zigdash/remote/set']);
-  assert.equal(JSON.parse(z.at('zigdash/automations/state')).engine, '3.7.1');
+  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
+  assert.equal(JSON.parse(z.at('zigdash/automations/state')).engine, '3.10.0');
   assert.equal(z.engine.chat.active, false);
 });
 
@@ -380,6 +386,41 @@ test('chat: a group changes only when every member may change', async (t) => {
   assert.equal(kitchen.ok, false);
   assert.deepEqual(kitchen.result.blocked.map((b) => b.device), ['Freezer plug']);
   assert.equal(z.injected.length, 1, 'the freezer stays on');
+});
+
+// ZigGate (gates.js, 3.10.0): a gate is pressed only through its own checks.
+const GATE = { '0xlamp': { rev: 1, ieee: '0xlamp', name: 'Desk lamp', input: 'step', kind: 'relay', sensor: null, pressSeconds: 1, by: null, at: '2026-11-30T12:00:00.000Z' } };
+
+test('chat: a gate is read only: set_device and set_group with it are refused, nothing sent', async (t) => {
+  const { z, ask, audit } = await home(t, {}, { gates: GATE });
+  const one = ask('set_device', { devices: ['Desk lamp', 'Hallway light'], command: { state: 'ON' } });
+  assert.deepEqual(one.result.sent, ['Hallway light']);
+  assert.match(one.result.refused[0].reason, /^read only: gate/);
+  const lamps = ask('set_group', { group: 'Lamps', command: { state: 'OFF' } });
+  assert.equal(lamps.ok, false);
+  assert.deepEqual(lamps.result.blocked.map((b) => [b.device, b.reason]), [['Desk lamp', 'read only: gate']]);
+  assert.deepEqual(z.injected, [{ topic: 'zigbee2mqtt/Hallway light/set', payload: { state: 'ON' } }]);
+  assert.equal(ask('get_device', { device: 'Desk lamp' }).result.chat, 'read only: gate');
+  assert.ok(audit().some((a) => a.device === 'Desk lamp' && /refused: read only: gate/.test(a.result)));
+});
+
+test('chat: the second guards: command() and the group topic refuse a gate even if the control check let it through', async (t) => {
+  const { z, ask } = await home(t, {}, { gates: GATE });
+  z.engine.chatControl = () => 'control';
+  const one = ask('set_device', { device: 'Desk lamp', command: { state: 'ON' } });
+  assert.equal(one.ok, false);
+  assert.deepEqual(one.result.sent, []);
+  const lamps = ask('set_group', { group: 'Lamps', command: { state: 'OFF' } });
+  assert.equal(lamps.ok, false);
+  assert.match(lamps.result.refused, /a gate may be in this group/);
+  assert.deepEqual(z.injected, []);
+});
+
+test("chat: writes during ZigGate's no-file settle are dropped (not held)", async (t) => {
+  const { z, ask } = await home(t, {}, { gates: null });
+  assert.deepEqual(ask('set_device', { device: 'Hallway light', command: { state: 'ON' } }).result.sent, []);
+  assert.match(ask('set_group', { group: 'Lamps', command: { state: 'OFF' } }).result.refused, /starting/);
+  assert.deepEqual(z.injected, []);
 });
 
 test('chat: writes are rate-limited per device', async (t) => {

@@ -10,8 +10,10 @@ import 'broker_config.dart';
 import 'client_factory.dart';
 import 'endpoint.dart';
 import 'connection_failure.dart';
+import 'hub_clock.dart';
 import 'mqtt_status.dart';
 import 'net_switch.dart';
+import 'relay_link.dart';
 import 'topic_matcher.dart';
 
 class MqttRxMessage {
@@ -20,11 +22,17 @@ class MqttRxMessage {
     required this.payload,
     required this.receivedAt,
     required this.connectionGeneration,
+    this.retained = false,
   });
   final String topic;
   final String payload;
   final DateTime receivedAt;
   final int connectionGeneration;
+
+  /// The broker handed it over as kept (on a subscribe), not as it was
+  /// published: it says nothing about whether the sender is there now
+  /// (docs/design/gate-press.md §4).
+  final bool retained;
 }
 
 class _SubEntry {
@@ -37,6 +45,12 @@ class _SubEntry {
   /// Pending wire UNSUBSCRIBE after the last watcher left (see
   /// [MqttManager.releaseGrace]); cancelled if a watcher returns in time.
   Timer? release;
+
+  /// The connection whose SUBACK for [pattern] last arrived; -1: none.
+  int ackedGeneration = -1;
+
+  /// Waiting for the next SUBACK ([MqttManager.subscribedOn]).
+  final ackWaiters = <Completer<void>>[];
 }
 
 /// Builds the platform [mc.MqttClient] for a candidate host. Defaults to the
@@ -64,8 +78,10 @@ class MqttManager {
     Now? now,
     Future<bool> Function(String host, int port)? homeProbe,
     Duration homeProbeEvery = const Duration(seconds: 60),
+    Duration Function()? elapsed,
     bool? oldNetSwitch,
   }) : _homeProbe = homeProbe,
+       _elapsed = elapsed,
        _old = oldNetSwitch ?? netSwitchOld,
        _homeProbeEvery = homeProbeEvery,
        _clientIdOverride = clientIdOverride,
@@ -183,6 +199,24 @@ class MqttManager {
   final BadCertWatcher _watchCert;
   final Now _now;
 
+  /// The hub's clock for this connection (gate presses, the relay's seal
+  /// time), made on first use (docs/design/gate-press.md §3.3).
+  HubClock get hubClock =>
+      _hubClock ??= HubClock(this, now: _now, elapsed: _elapsed);
+  HubClock? _hubClock;
+  final Duration Function()? _elapsed;
+
+  /// The Home's gates ([ieees]) and this phone's gate id: with any gate,
+  /// the hub's clock is asked on every connection.
+  void setGates(Set<String> ieees, {required String from}) =>
+      hubClock.setGates(ieees.isNotEmpty, from: from);
+
+  /// The relay connection, while that is the one in use.
+  RelayLink? get relayLink => switch (_client) {
+    final RelayLink link => link,
+    _ => null,
+  };
+
   mc.MqttClient? _client;
   StreamSubscription<List<mc.MqttReceivedMessage<mc.MqttMessage>>>? _updatesSub;
   Timer? _reconnectTimer;
@@ -219,6 +253,21 @@ class MqttManager {
 
   int get connectionGeneration => _connectionGeneration;
 
+  /// When the current connection came up (the phone's clock); null before
+  /// the first one.
+  DateTime? get connectedAt => _connectedAt;
+  DateTime? _connectedAt;
+
+  /// When the last connection dropped (the phone's clock): set before the
+  /// drop is told on [endpoint$] or [status$]; null while connected or
+  /// before the first connection.
+  DateTime? get droppedAt => _droppedAt;
+  DateTime? _droppedAt;
+
+  void _noteDrop() {
+    if (_connectedAt != null && _droppedAt == null) _droppedAt = _now();
+  }
+
   static const _initialBackoffMs = 1000;
   // Capped low for a foreground app: a 2-minute ceiling meant that after a few
   // failures the user could open the app and sit disconnected for minutes.
@@ -241,6 +290,7 @@ class MqttManager {
 
   void _emitEndpoint(MqttEndpoint? e) {
     if (_disposed || _endpoint.isClosed) return;
+    if (e == null) _noteDrop();
     _endpoint.add(e);
     // 3.1.7: through the relay the device list never arrives; a screen
     // already waiting for it gets the one saved at home.
@@ -280,6 +330,17 @@ class MqttManager {
 
   /// The newest message per topic received in this app session.
   final Map<String, MqttRxMessage> _latest = {};
+
+  /// The newest message per topic sent while a connection of this app
+  /// session listened: never one the broker handed over as kept, nor one
+  /// saved from an earlier session.
+  final Map<String, MqttRxMessage> _lastLive = {};
+
+  /// [topic]'s newest live message in this app session, whoever watched
+  /// it then (a gate page's "Last seen"). A subscription replays only the
+  /// newest message, which a kept copy handed over later replaces; this
+  /// one stays.
+  MqttRxMessage? lastLive(String topic) => _lastLive[topic];
 
   /// The newest message for every topic starting with [prefix]: this
   /// session's live messages, else saved last-known values. Lets a
@@ -328,6 +389,7 @@ class MqttManager {
   // cannot crash with "Cannot add new events after calling close".
   void _emit(MqttStatus s) {
     if (_disposed || _status.isClosed) return;
+    if (s != MqttStatus.connected) _noteDrop();
     _status.add(s);
     if (s == MqttStatus.connected) {
       for (final w in _connectedWaiters) {
@@ -479,9 +541,36 @@ class MqttManager {
     _lastError = null;
     _lastFailure = null;
     _lastActivity = _now();
+    _connectedAt = _lastActivity;
+    _droppedAt = null;
     // Any sign the broker is there counts: PINGRESP, SUBACK, PUBACK.
     client.pongCallback = () => _lastActivity = _now();
-    client.onSubscribed = (_) => _lastActivity = _now();
+    client.onSubscribed = (topic) {
+      _lastActivity = _now();
+      // A late SUBACK from a client already replaced isn't this
+      // connection's.
+      if (!identical(client, _client)) return;
+      // Retained messages for the pattern follow this SUBACK.
+      final e = _subs[topic];
+      if (e == null) return;
+      e.ackedGeneration = connectionGeneration;
+      for (final w in e.ackWaiters) {
+        if (!w.isCompleted) w.complete();
+      }
+      e.ackWaiters.clear();
+    };
+    // A refused subscription: nobody waits out a cap for it.
+    client.onSubscribeFail = (topic) {
+      if (!identical(client, _client)) return;
+      final e = _subs[topic];
+      if (e == null) return;
+      for (final w in e.ackWaiters) {
+        if (!w.isCompleted) {
+          w.completeError(StateError('subscription to $topic refused'));
+        }
+      }
+      e.ackWaiters.clear();
+    };
     _ackSub?.cancel();
     _ackSub = client.published?.listen((_) => _lastActivity = _now());
     final started = _attemptStartedAt;
@@ -697,6 +786,8 @@ class MqttManager {
       }
     }
     unawaited(ensureConnected());
+    // Back in the foreground: the hub's clock may have moved (§3.3).
+    _hubClock?.reping();
   }
 
   /// The network read at a shortcut tap: the first one is taken as it is,
@@ -994,6 +1085,7 @@ class MqttManager {
       t.cancel();
     }
     _disposed = true;
+    _hubClock?.dispose();
     _hungTimer?.cancel();
     _ackSub?.cancel();
     for (final w in _connectedWaiters) {
@@ -1028,8 +1120,11 @@ class MqttManager {
       pending.release!.cancel();
       pending.release = null;
     }
-    final entry = _subs.putIfAbsent(pattern, () {
-      final e = _SubEntry(pattern);
+    var entry = _subs[pattern];
+    if (entry == null) {
+      // In the map before the SUBSCRIBE: the relay acknowledges it at once,
+      // inside client.subscribe, and the SUBACK must find its entry.
+      final e = entry = _subs[pattern] = _SubEntry(pattern);
       final client = _client;
       if (client?.connectionStatus?.state == mc.MqttConnectionState.connected) {
         try {
@@ -1045,10 +1140,28 @@ class MqttManager {
       // devices are asked for state once per connection, stayed empty.
       final saved = _latest[pattern] ?? (_replayable(pattern) ? _lastKnown[pattern] : null);
       if (saved != null) e.subject.add(saved);
-      return e;
-    });
+    }
     entry.refs++;
     return entry.subject.stream;
+  }
+
+  /// Completes once the broker has acknowledged [pattern]'s subscription
+  /// (its SUBACK) on the current connection, at once when it already has
+  /// (a watcher back within [releaseGrace] sends no new SUBSCRIBE). The
+  /// broker sends the pattern's retained messages right after it, so a
+  /// quiet time measured from here means "nothing retained", not "not
+  /// arrived yet". Pending until a connection acknowledges it (never for a
+  /// pattern nobody subscribed to); callers bound the wait. Fails with a
+  /// [StateError] when the broker refuses the subscription.
+  Future<void> subscribedOn(String pattern) {
+    final e = _subs[pattern];
+    if (e == null) return Completer<void>().future;
+    if (isConnected && e.ackedGeneration == _connectionGeneration) {
+      return Future<void>.value();
+    }
+    final c = Completer<void>();
+    e.ackWaiters.add(c);
+    return c.future;
   }
 
   /// How long a topic stays subscribed after its last watcher leaves.
@@ -1075,6 +1188,7 @@ class MqttManager {
         sendUnsubscribe(client!, pattern);
       }
       e.subject.close();
+      e.ackWaiters.clear();
       _subs.remove(pattern);
     });
   }
@@ -1165,6 +1279,9 @@ class MqttManager {
 
   mc.MqttClient _buildClient(String host, int timeoutMs, String clientId) {
     final client = _clientFactory(config, clientId, host: host);
+    // Through the relay every command is sealed in hub time once known:
+    // each relay candidate gets it before it connects.
+    if (client case final RelayLink link) link.sealTime = hubClock.sealTime;
     client.logging(on: false);
     // CONNECT says MQTT 3.1 (connectAsV31); every other packet follows
     // 3.1.1 rules, so topics may hold any language.
@@ -1198,6 +1315,7 @@ class MqttManager {
           payload: payload,
           receivedAt: _now(),
           connectionGeneration: connectionGeneration,
+          retained: pub.header?.retain ?? false,
         ),
       );
     }
@@ -1225,6 +1343,9 @@ class MqttManager {
   void _fanOut(MqttRxMessage message) {
     _lastKnown.remove(message.topic);
     _latest[message.topic] = message;
+    if (!message.retained && message.connectionGeneration >= 0) {
+      _lastLive[message.topic] = message;
+    }
     if (!_messages.isClosed) _messages.add(message);
     for (final entry in _subs.values) {
       if (topicMatches(entry.pattern, message.topic)) {

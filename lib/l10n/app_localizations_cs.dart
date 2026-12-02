@@ -1103,14 +1103,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get devicesAddButton => 'Přidat zařízení';
 
   @override
-  String get devicesPairingTitle => 'Párování — stiskni tlačítko na zařízení';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Hledám nová zařízení… $seconds s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stop';
 
   @override
@@ -1143,10 +1135,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Připraveno: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Přidáno do tvé sítě. Pokud ho chceš dát na nástěnku, použij na té nástěnce „Přidat ze zařízení“.';
 
   @override
   String get scenesTitle => 'Scény';
@@ -6245,10 +6233,371 @@ class AppLocalizationsCs extends AppLocalizations {
       'Zakladatelská propustka tohoto domova skončila, nový účet Telegram proto nelze propojit.';
 
   @override
+  String get gateChipClosed => 'Zavřená';
+
+  @override
+  String get gateChipOpen => 'Otevřená';
+
+  @override
+  String get gateChipOpening => 'Otevírá se';
+
+  @override
+  String get gateChipNoSensor => 'Bez senzoru';
+
+  @override
+  String get gateChipUnknown => 'Neznámo';
+
+  @override
+  String get gateChipNotPressed => 'Nestisknuto';
+
+  @override
+  String get gateChipCantReach => 'Brána nedostupná';
+
+  @override
+  String get gateChipNotResponding => 'Neodpovídá';
+
+  @override
+  String get gateChipUpdateApp => 'Aktualizujte ZigDash';
+
+  @override
+  String get gateChipChecking => 'Ověřuji…';
+
+  @override
+  String get gateActionOpen => 'Otevřít bránu';
+
+  @override
+  String get gateActionHold => 'Podržte';
+
+  @override
+  String get gateActionPressed => 'Stisknuto';
+
+  @override
+  String get gateActionTryAgain => 'Zkusit znovu';
+
+  @override
+  String get gateActionPressing => 'Mačkám…';
+
+  @override
+  String get gateWarnMayClose => 'Může bránu zastavit nebo zavřít';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Dlouhým stiskem ovládáte bránu. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'Špatný PIN';
+
+  @override
+  String get gateSetupBack => 'Zpět';
+
+  @override
+  String get gateSetupNext => 'Další';
+
+  @override
+  String get gateSetupDone => 'Hotovo';
+
+  @override
+  String get gateSetupEnterPin => 'Zadejte PIN brány';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Test relé';
+
+  @override
+  String get gateSetupTestBody =>
+      'Nejprve odpojte vodič relé od řídicí desky brány.';
+
+  @override
+  String get gateSetupTestButton => 'Vodič je odpojen: test';
+
+  @override
+  String get gateSetupTestAgain => 'Testovat znovu';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funguje: samo se vyplo po $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'Relé neukončilo stisk samo';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Relé neodpovídá';
+
+  @override
+  String get gateSetupTestSettings => 'Relé si neudrželo nastavení napájení';
+
+  @override
+  String get gateSetupInputTitle => 'Stiskněte dvakrát';
+
+  @override
+  String get gateSetupInputBody =>
+      'Připojte vodič. Brána zavřená, nikdo poblíž.';
+
+  @override
+  String get gateSetupPress => 'Stisknout';
+
+  @override
+  String get gateSetupPressAgain => 'Stisknout znovu';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Stisknout znovu za $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Stisk 1: proveden. Stiskněte znovu, dokud se pohybuje.';
+
+  @override
+  String get gateSetupAfterSecond => 'Po druhém stisku brána…';
+
+  @override
+  String get gateSetupStopped => 'Zastavila nebo se vrátila';
+
+  @override
+  String get gateSetupKeptOpening => 'Dál se otevírala';
+
+  @override
+  String get gateSetupDidNotMove => 'Nepohnula se: zkontrolujte zapojení';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Počkejte, až bude úplně otevřená, a stiskněte ještě jednou.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Po tomto stisku brána…';
+
+  @override
+  String get gateSetupStayedOpen => 'Zůstala otevřená';
+
+  @override
+  String get gateSetupInputOpen => 'Vstup OTEVŘÍT: jedno klepnutí otevře';
+
+  @override
+  String get gateSetupInputStep => 'Krokový vstup';
+
+  @override
+  String get gateSetupSensorTitle => 'Senzor dveří';
+
+  @override
+  String get gateSetupSensorBody => 'Počkejte, až se brána úplně zavře.';
+
+  @override
+  String get gateSetupNoSensor => 'Bez senzoru';
+
+  @override
+  String get gateSetupNoSensorStep => 'Každý stisk vyžaduje podržení 1 s';
+
+  @override
+  String get gateSetupSensorWaiting => 'Čeká';
+
+  @override
+  String get gateSetupSensorReady => 'Připraveno';
+
+  @override
+  String get gateSetupSaveFailed => 'Uložení na hubu se nezdařilo';
+
+  @override
+  String get gateSetupBlockersTitle => 'Než začnete';
+
+  @override
+  String get gateSetupCheckAgain => 'Zkontrolovat znovu';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Zapněte ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Připojte se k domácí Wi-Fi';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Odstraňte pravidla, plány a automatické zavírání, které toto relé používají';
+
+  @override
+  String get gateSetupBlockGroup => 'Vyjměte toto relé z jeho skupin Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Od stisků uplynulo příliš času: stiskněte znovu dvakrát';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Hub neodpověděl';
+
+  @override
+  String get gateSetupRewire =>
+      'Zkontrolujte zapojení a stiskněte znovu dvakrát.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Úplně otevřená: stisknout';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Úplně zavřená';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Teď ji otevřete a zavřete jejím vlastním ovladačem.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Znovu zavřená';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Senzor nesouhlasil. Zavřete bránu úplně a začněte znovu.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Senzor zatím nic nehlásil';
+
+  @override
+  String get gateSetupErrPinExists => 'Tento domov už má PIN brány: zadejte ho';
+
+  @override
+  String get gateSetupStartAgain => 'Začít znovu';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Stále uloženo jako vstup OTEVŘÍT: zkuste znovu';
+
+  @override
+  String get shortcutGateOpenApp => 'Otevřete ZigDash a stiskněte';
+
+  @override
+  String get shortcutGateJustPressed => 'Právě stisknuto';
+
+  @override
+  String get shortcutAppOnly => 'Jen v aplikaci';
+
+  @override
+  String get scenesGatesSkipped => 'Brány se do scén nezahrnují';
+
+  @override
+  String get controlGateRefused => 'Brány se otevírají z jejich dlaždice brány';
+
+  @override
+  String get controlNotSent => 'Změna nebyla odeslána, zkuste to znovu';
+
+  @override
+  String get panelFormGateTopic => 'Toto téma může přepnout bránu';
+
+  @override
+  String get gateSetupEntry => 'Toto relé otevírá bránu';
+
+  @override
+  String get pairChipDevice => 'Zařízení';
+
+  @override
+  String get pairChipGate => 'Brána';
+
+  @override
+  String get gatePairSetUp => 'Nastavit';
+
+  @override
+  String get gatePairSettingUp => 'Nastavuji…';
+
+  @override
+  String get gatePairAlreadyGate => 'Už je to brána';
+
+  @override
+  String get gatePairNotRelay => 'Není spínač brány';
+
+  @override
   String get pairFailed => 'Párování selhalo';
 
   @override
   String get pairNothingJoined => 'Nic se nepřipojilo';
+
+  @override
+  String get gateDefaultName => 'Brána';
+
+  @override
+  String get gatePageSetup => 'Konfigurace brány';
+
+  @override
+  String get gatePageSettings => 'Nastavení brány';
+
+  @override
+  String get gateNotifications => 'Upozornění brány';
+
+  @override
+  String get gateNotificationsSetUp => 'Nastavit upozornění';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Naposledy $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'Hub je vypnutý';
+
+  @override
+  String get gateCauseHubOutdated => 'Hub potřebuje aktualizaci';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hub je potřeba nastavit';
+
+  @override
+  String get gateCauseSettingsMissing => 'Na hubu chybí nastavení brány';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Brána zavřená, nikdo poblíž.';
+
+  @override
+  String get gateEngineTurnOn => 'Zapnout';
+
+  @override
+  String get gateEngineUpdate => 'Aktualizovat';
+
+  @override
+  String get gateChipAtHomeOnly => 'Jen doma';
+
+  @override
+  String get gateOpenAutomations => 'Otevřít Automatizace';
+
+  @override
+  String get gateHistoryOpened => 'Otevřena';
+
+  @override
+  String get gateHistoryLeftOpen => 'Zůstala otevřená';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Ovladač nebo tlačítko brány';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Brána možná otevřená';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · mimo domov';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'telefon';
+
+  @override
+  String get settingsPhoneName => 'Název tohoto telefonu';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name: otevřeno ($by)';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name: stisknuto ($by)';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name: zůstala otevřená';
+  }
 
   @override
   String get topBarAdd => 'Přidat';
@@ -6276,6 +6625,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get pairJoining => 'Připojuje se…';
+
+  @override
+  String get pairSearching => 'Hledám…';
 
   @override
   String get pairAddToDashboard => 'Přidat na nástěnku';

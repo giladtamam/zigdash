@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // Keeps the headless shortcut entrypoint in the build (2.1 §1).
 // ignore: unused_import
 import 'shortcuts/shortcut_engine.dart';
@@ -21,6 +23,9 @@ import 'features/onboarding/onboarding_provider.dart' show healFirstRun;
 import 'mqtt/dropped_connection.dart';
 import 'mqtt/net_switch.dart';
 import 'core/theme/font_licenses.dart';
+import 'core/storage/install_binding.dart';
+import 'features/gates/gate_phone.dart' show rememberGatePhoneModel;
+import 'features/gates/gate_store.dart' show forgetZigGateView;
 import 'features/settings/providers/settings_controller.dart';
 
 Future<void> main([List<String> args = const []]) async {
@@ -41,6 +46,13 @@ Future<void> main([List<String> args = const []]) async {
   }
   registerFontLicenses();
   final prefs = await SharedPreferences.getInstance();
+  await forgetZigGateView(prefs);
+  // Before anything reads this phone's ids (a restored backup's are
+  // another phone's): awaited in full, a small file read on the usual
+  // start, so nothing reads an id it is about to renew.
+  await bindPhoneIdsToInstall(prefs);
+  // Gate presses carry the phone's own name until one is typed.
+  unawaited(rememberGatePhoneModel(prefs));
   await AlertPush.init(prefs, background: false);
   final testDevice = await readTestDevice();
   final container = ProviderContainer(

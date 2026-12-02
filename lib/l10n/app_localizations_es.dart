@@ -1108,15 +1108,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get devicesAddButton => 'Añadir dispositivo';
 
   @override
-  String get devicesPairingTitle =>
-      'Emparejando: pulsa el botón del dispositivo';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Buscando nuevos dispositivos… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Detener';
 
   @override
@@ -1149,10 +1140,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Listo: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Añadido a tu red. Para ponerlo en un tablero, usa «Añadir desde un dispositivo» en ese tablero.';
 
   @override
   String get scenesTitle => 'Escenas';
@@ -6271,10 +6258,376 @@ class AppLocalizationsEs extends AppLocalizations {
       'El pase de fundador de esta casa terminó, así que no se pueden vincular cuentas de Telegram nuevas.';
 
   @override
+  String get gateChipClosed => 'Cerrada';
+
+  @override
+  String get gateChipOpen => 'Abierta';
+
+  @override
+  String get gateChipOpening => 'Abriendo';
+
+  @override
+  String get gateChipNoSensor => 'Sin sensor';
+
+  @override
+  String get gateChipUnknown => 'Desconocido';
+
+  @override
+  String get gateChipNotPressed => 'No pulsado';
+
+  @override
+  String get gateChipCantReach => 'Sin conexión con la puerta';
+
+  @override
+  String get gateChipNotResponding => 'No responde';
+
+  @override
+  String get gateChipUpdateApp => 'Actualiza ZigDash';
+
+  @override
+  String get gateChipChecking => 'Comprobando…';
+
+  @override
+  String get gateActionOpen => 'Abrir puerta';
+
+  @override
+  String get gateActionHold => 'Mantén para pulsar';
+
+  @override
+  String get gateActionPressed => 'Pulsado';
+
+  @override
+  String get gateActionTryAgain => 'Reintentar';
+
+  @override
+  String get gateActionPressing => 'Pulsando…';
+
+  @override
+  String get gateWarnMayClose => 'Puede parar o cerrar la puerta';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Mantén pulsado para accionar la puerta. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'PIN incorrecto';
+
+  @override
+  String get gateSetupBack => 'Atrás';
+
+  @override
+  String get gateSetupNext => 'Siguiente';
+
+  @override
+  String get gateSetupDone => 'Hecho';
+
+  @override
+  String get gateSetupEnterPin => 'Introduce el PIN de la puerta';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Prueba el relé';
+
+  @override
+  String get gateSetupTestBody =>
+      'Primero desconecta el cable del relé de la placa de la puerta.';
+
+  @override
+  String get gateSetupTestButton => 'Cable desconectado: probar';
+
+  @override
+  String get gateSetupTestAgain => 'Probar de nuevo';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funciona: se apagó solo tras $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'El relé no terminó la pulsación por sí mismo';
+
+  @override
+  String get gateSetupTestNoAnswer => 'El relé no responde';
+
+  @override
+  String get gateSetupTestSettings =>
+      'El relé no guardó sus ajustes de encendido';
+
+  @override
+  String get gateSetupInputTitle => 'Pulsa dos veces';
+
+  @override
+  String get gateSetupInputBody =>
+      'Conecta el cable. Puerta cerrada, nadie cerca.';
+
+  @override
+  String get gateSetupPress => 'Pulsar';
+
+  @override
+  String get gateSetupPressAgain => 'Pulsar otra vez';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Pulsar otra vez en $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Pulsación 1: hecha. Pulsa otra vez mientras se mueve.';
+
+  @override
+  String get gateSetupAfterSecond => 'Tras la segunda pulsación, la puerta…';
+
+  @override
+  String get gateSetupStopped => 'Se paró o retrocedió';
+
+  @override
+  String get gateSetupKeptOpening => 'Siguió abriéndose';
+
+  @override
+  String get gateSetupDidNotMove => 'No se movió: revisa el cableado';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Espera a que esté abierta del todo y pulsa una vez más.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Tras esa pulsación, la puerta…';
+
+  @override
+  String get gateSetupStayedOpen => 'Se quedó abierta';
+
+  @override
+  String get gateSetupInputOpen => 'Entrada ABRIR: un toque abre';
+
+  @override
+  String get gateSetupInputStep => 'Entrada paso a paso';
+
+  @override
+  String get gateSetupSensorTitle => 'Sensor de puerta';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Espera a que la puerta esté cerrada del todo.';
+
+  @override
+  String get gateSetupNoSensor => 'Sin sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Cada pulsación necesita mantener 1 s';
+
+  @override
+  String get gateSetupSensorWaiting => 'Esperando';
+
+  @override
+  String get gateSetupSensorReady => 'Listo';
+
+  @override
+  String get gateSetupSaveFailed => 'No se pudo guardar en el hub';
+
+  @override
+  String get gateSetupBlockersTitle => 'Antes de empezar';
+
+  @override
+  String get gateSetupCheckAgain => 'Comprobar de nuevo';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Activa ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Conéctate al Wi-Fi de casa';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Quita las reglas, programaciones y cierre automático que usan este relé';
+
+  @override
+  String get gateSetupBlockGroup => 'Saca este relé de sus grupos Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Pasó demasiado tiempo: pulsa dos veces de nuevo';
+
+  @override
+  String get gateSetupErrNoAnswer => 'El hub no respondió';
+
+  @override
+  String get gateSetupRewire =>
+      'Revisa el cableado y pulsa dos veces de nuevo.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Abierta del todo: pulsar';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Cerrada del todo';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Ahora ábrela y ciérrala de nuevo con su propio mando.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Cerrada otra vez';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'El sensor no coincidió. Cierra la puerta del todo y empieza de nuevo.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Aún no hay lectura del sensor';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Esta casa ya tiene un PIN de la puerta: introdúcelo';
+
+  @override
+  String get gateSetupStartAgain => 'Empezar de nuevo';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Aún guardado como entrada ABRIR: inténtalo de nuevo';
+
+  @override
+  String get shortcutGateOpenApp => 'Abre ZigDash para pulsar';
+
+  @override
+  String get shortcutGateJustPressed => 'Pulsado hace un momento';
+
+  @override
+  String get shortcutAppOnly => 'Solo en la app';
+
+  @override
+  String get scenesGatesSkipped => 'Las puertas quedan fuera de las escenas';
+
+  @override
+  String get controlGateRefused => 'Las puertas se abren desde su mosaico';
+
+  @override
+  String get controlNotSent => 'Cambio no enviado, inténtalo de nuevo';
+
+  @override
+  String get panelFormGateTopic => 'Este topic puede accionar una puerta';
+
+  @override
+  String get gateSetupEntry => 'Este relé abre una puerta';
+
+  @override
+  String get pairChipDevice => 'Dispositivo';
+
+  @override
+  String get pairChipGate => 'Puerta';
+
+  @override
+  String get gatePairSetUp => 'Configurar';
+
+  @override
+  String get gatePairSettingUp => 'Configurando…';
+
+  @override
+  String get gatePairAlreadyGate => 'Ya es una puerta';
+
+  @override
+  String get gatePairNotRelay => 'No es un interruptor de puerta';
+
+  @override
   String get pairFailed => 'Falló el emparejamiento';
 
   @override
   String get pairNothingJoined => 'No se unió nada';
+
+  @override
+  String get gateDefaultName => 'Puerta';
+
+  @override
+  String get gatePageSetup => 'Configuración de la puerta';
+
+  @override
+  String get gatePageSettings => 'Ajustes de la puerta';
+
+  @override
+  String get gateNotifications => 'Alertas de la puerta';
+
+  @override
+  String get gateNotificationsSetUp => 'Configurar alertas';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Visto por última vez $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'El hub está apagado';
+
+  @override
+  String get gateCauseHubOutdated => 'El hub necesita una actualización';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hay que configurar el hub';
+
+  @override
+  String get gateCauseSettingsMissing =>
+      'Faltan los ajustes de la puerta en el hub';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Puerta cerrada, nadie cerca.';
+
+  @override
+  String get gateEngineTurnOn => 'Activar';
+
+  @override
+  String get gateEngineUpdate => 'Actualizar';
+
+  @override
+  String get gateChipAtHomeOnly => 'Solo en casa';
+
+  @override
+  String get gateOpenAutomations => 'Abrir Automatizaciones';
+
+  @override
+  String get gateHistoryOpened => 'Abierta';
+
+  @override
+  String get gateHistoryLeftOpen => 'Se quedó abierta';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Mando o botón de la puerta';
+
+  @override
+  String get gateHistoryMayBeOpen => 'La puerta puede estar abierta';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · fuera';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'un teléfono';
+
+  @override
+  String get settingsPhoneName => 'Nombre de este teléfono';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $by abrió $name';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $by pulsó $name';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name se quedó abierta';
+  }
 
   @override
   String get topBarAdd => 'Añadir';
@@ -6304,11 +6657,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pairJoining => 'Uniéndose…';
 
   @override
-  String get pairAddToDashboard => 'Añadir al panel';
+  String get pairSearching => 'Buscando…';
+
+  @override
+  String get pairAddToDashboard => 'Añadir al tablero';
 
   @override
   String get pairAdded => 'Añadido';
 
   @override
-  String get pairOnDashboard => 'En un panel';
+  String get pairOnDashboard => 'En un tablero';
 }
