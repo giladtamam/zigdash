@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../core/analytics/analytics.dart';
 import '../core/l10n/l10n_ext.dart';
+import '../core/router/routes.dart';
 import '../features/devices/device_profile.dart';
 import '../features/devices/devices_providers.dart';
 import '../features/discovery/providers/discovery_provider.dart';
@@ -38,11 +40,21 @@ class AlertEditorScreen extends ConsumerStatefulWidget {
 class _AlertEditorScreenState extends ConsumerState<AlertEditorScreen> {
   AlertRule? _rule;
   bool _loaded = false;
+  bool _toSetUp = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final config = ref.watch(alertsConfigProvider(widget.connectionId)).valueOrNull;
+    final configAsync = ref.watch(alertsConfigProvider(widget.connectionId));
+    final config = configAsync.valueOrNull;
+    // Alerts aren't set up on this Home (Notify me… on a device page): the
+    // editor has nothing to add to, the Alerts screen sets them up.
+    if (configAsync.hasValue && config == null && !_toSetUp) {
+      _toSetUp = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.replace(Routes.homeAlerts(widget.connectionId));
+      });
+    }
     final base = ref.watch(homeBaseTopicProvider(widget.connectionId)) ?? 'zigbee2mqtt';
     final devices = ref
             .watch(bridgeDevicesStreamProvider(
