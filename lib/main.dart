@@ -16,6 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'alerts/alert_push.dart';
 import 'app.dart';
 import 'core/analytics/analytics.dart' show readTestDevice, testDeviceProvider;
+import 'data/database/database.dart' show appDatabaseProvider;
+import 'features/onboarding/onboarding_provider.dart' show healFirstRun;
 import 'mqtt/dropped_connection.dart';
 import 'mqtt/net_switch.dart';
 import 'core/theme/font_licenses.dart';
@@ -41,12 +43,22 @@ Future<void> main([List<String> args = const []]) async {
   final prefs = await SharedPreferences.getInstance();
   await AlertPush.init(prefs, background: false);
   final testDevice = await readTestDevice();
+  final container = ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      testDeviceProvider.overrideWithValue(testDevice),
+    ],
+  );
+  // 3.9.1: before the first redirect reads first run. The app's own
+  // database, so the file is opened once.
+  try {
+    await healFirstRun(prefs, () => container.read(appDatabaseProvider));
+  } catch (e) {
+    debugPrint('first run heal skipped: $e');
+  }
   runApp(
-    ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        testDeviceProvider.overrideWithValue(testDevice),
-      ],
+    UncontrolledProviderScope(
+      container: container,
       child: const ZigDashApp(),
     ),
   );
