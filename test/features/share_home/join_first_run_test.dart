@@ -9,7 +9,9 @@ import 'package:zigdash/core/router/app_router.dart';
 import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/core/storage/secure_storage.dart';
 import 'package:zigdash/data/database/database.dart';
+import 'package:zigdash/data/database/daos/connection_dao.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/features/onboarding/onboarding_provider.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/share_home/home_share.dart';
@@ -29,6 +31,37 @@ class _MemSecure implements SecureStore {
 
   @override
   Future<void> deletePassword(String id) async => _m.remove(id);
+}
+
+/// A secure store whose password write waits for [release]: the home is
+/// being saved while the user leaves.
+class _SlowSecure extends _MemSecure {
+  final release = Completer<void>();
+
+  @override
+  Future<void> writePassword(String id, String pw) async {
+    await release.future;
+    await super.writePassword(id, pw);
+  }
+}
+
+/// Saving the home fails.
+class _FailingRepo extends ConnectionRepo {
+  _FailingRepo(AppDatabase db) : super(ConnectionDao(db), _MemSecure());
+
+  @override
+  Future<String> create({
+    required String name,
+    required String host,
+    required int port,
+    required MqttProtocol protocol,
+    String? username,
+    String? password,
+    int keepAliveSeconds = 60,
+    bool autoConnect = false,
+    String? remoteHost,
+    ConnectionTransport? transport,
+  }) async => throw StateError('disk full');
 }
 
 /// A home broker that isn't connected; the shared dashboards come (or
@@ -81,11 +114,15 @@ void main() {
 
   ProviderContainer container({
     Stream<MqttRxMessage> Function()? dashboards,
+    SecureStore? secure,
+    bool saveFails = false,
   }) => ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       appDatabaseProvider.overrideWithValue(db),
-      secureStorageProvider.overrideWithValue(_MemSecure()),
+      secureStorageProvider.overrideWithValue(secure ?? _MemSecure()),
+      if (saveFails)
+        connectionRepoProvider.overrideWith((ref) => _FailingRepo(db)),
       mqttManagerProvider.overrideWith(
         (ref, _) async => _Broker((dashboards ?? none)()),
       ),
@@ -218,6 +255,75 @@ void main() {
     await settle(tester);
     expect(prefs.getBool('onboarding_complete'), isTrue);
     expect(location(c), Routes.homeDashboards('h1'));
+    await unmount(tester);
+  });
+
+  testWidgets('leaving while the home is being saved still ends first run, '
+      'without an error', (tester) async {
+    const withLogin = HomeInvite(
+      name: 'Home',
+      host: '10.0.2.2',
+      port: 18883,
+      protocol: MqttProtocol.tcp,
+      username: 'mqtt',
+      password: 'secret',
+      code: 'hotfix1234567890',
+    );
+    final slow = _SlowSecure();
+    final c = container(secure: slow);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(app(c));
+    await settle(tester);
+    c.read(routerProvider).go(
+      '${Routes.joinHome}?c='
+      '${Uri.parse(withLogin.link()).queryParameters['c']}',
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('join-home-add')));
+    await settle(tester);
+    expect(prefs.getBool('onboarding_complete'), isNull, reason: 'saving');
+
+    await tester.tap(find.byTooltip('Close'));
+    await settle(tester);
+    slow.release.complete();
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(prefs.getBool('onboarding_complete'), isTrue);
+    final id = await joinedHomeId();
+    await unmount(tester);
+
+    final again = container();
+    addTearDown(again.dispose);
+    await tester.pumpWidget(app(again));
+    await settle(tester);
+    expect(location(again), Routes.homeDashboards(id));
+    await unmount(tester);
+  });
+
+  testWidgets('a join that fails to save gives the screen back and says so', (
+    tester,
+  ) async {
+    final c = container(saveFails: true);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(app(c));
+    await settle(tester);
+    c.read(routerProvider).go(joinLocation);
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('join-home-add')));
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text("Couldn't save the connection. Please try again."),
+      findsOneWidget,
+    );
+    final add = tester.widget<FilledButton>(
+      find.byKey(const Key('join-home-add')),
+    );
+    expect(add.onPressed, isNotNull, reason: 'no spinner forever');
+    expect(find.text('Add home'), findsOneWidget);
+    expect(prefs.getBool('onboarding_complete'), isNull);
     await unmount(tester);
   });
 }
