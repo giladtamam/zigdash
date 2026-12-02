@@ -62,12 +62,19 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     ref.read(alertsServiceProvider).followRetained(_id).then((sub) {
       if (mounted) {
         _retained = sub;
-        _settle = Timer(sub == null ? Duration.zero : _settleFor, () {
-          if (mounted) setState(() => _settling = false);
-        });
+        if (sub == null) {
+          setState(() => _settling = false);
+        } else {
+          _settle = Timer(_settleFor, () {
+            if (mounted) setState(() => _settling = false);
+          });
+        }
       } else {
         sub?.cancel();
       }
+    }, onError: (Object _) {
+      // Nothing to follow (no such Home, no password): no copy to wait for.
+      if (mounted) setState(() => _settling = false);
     });
   }
 
@@ -222,11 +229,12 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
           _track(const AlertsSetup(AlertsSetupStep.noGoogleServices));
         } else {
           await _thisPhone(true, l10n);
-          // From a device's Notify me…: on to that device's alert.
-          final kind = widget.kind, ieee = widget.ieee;
-          if (kind != null && ieee != null && mounted) {
-            context.replace(Routes.homeAlertFor(_id, kind, ieee));
-          }
+        }
+        // From a device's Notify me…: on to that device's alert (ntfy and
+        // Pushover carry it without Google push too).
+        final kind = widget.kind, ieee = widget.ieee;
+        if (kind != null && ieee != null && mounted) {
+          context.replace(Routes.homeAlertFor(_id, kind, ieee));
         }
       }
     } finally {
