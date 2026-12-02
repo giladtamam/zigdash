@@ -1,0 +1,1 @@
+Joining a home someone shared with you now opens it on a new phone, instead of staying on the welcome screen.
