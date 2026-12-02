@@ -26,17 +26,31 @@ import 'share_alerts_sheet.dart';
 /// Recent alerts, the alerts with their switches, and the buttons that set
 /// things up: the hub's flow, this phone's notifications, a test.
 class AlertsScreen extends ConsumerStatefulWidget {
-  const AlertsScreen({super.key, required this.connectionId});
+  const AlertsScreen(
+      {super.key, required this.connectionId, this.kind, this.ieee});
 
   final String connectionId;
+
+  /// From a device's Notify me… (Routes.homeAlertsFor): once this phone
+  /// sets alerts up, that device's alert opens.
+  final String? kind;
+  final String? ieee;
 
   @override
   ConsumerState<AlertsScreen> createState() => _AlertsScreenState();
 }
 
+/// How long Set up waits for the broker's retained alerts config.
+const _settleFor = Duration(seconds: 3);
+
 class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   bool _busy = false;
   StreamSubscription<Object?>? _retained;
+
+  /// Set up waits a moment for the broker's copy, so it doesn't start a
+  /// new config over another phone's.
+  bool _settling = true;
+  Timer? _settle;
 
   String get _id => widget.connectionId;
 
@@ -48,6 +62,9 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     ref.read(alertsServiceProvider).followRetained(_id).then((sub) {
       if (mounted) {
         _retained = sub;
+        _settle = Timer(sub == null ? Duration.zero : _settleFor, () {
+          if (mounted) setState(() => _settling = false);
+        });
       } else {
         sub?.cancel();
       }
@@ -57,6 +74,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   @override
   void dispose() {
     _retained?.cancel();
+    _settle?.cancel();
     super.dispose();
   }
 
@@ -97,7 +115,8 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: FilledButton.icon(
-                    onPressed: _busy ? null : () => _setUp(l10n),
+                    onPressed:
+                        _busy || _settling ? null : () => _setUp(l10n),
                     icon: const Icon(Icons.notifications_active_outlined),
                     label: Text(l10n.alertsSetUpHub),
                   ),
@@ -203,6 +222,11 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
           _track(const AlertsSetup(AlertsSetupStep.noGoogleServices));
         } else {
           await _thisPhone(true, l10n);
+          // From a device's Notify me…: on to that device's alert.
+          final kind = widget.kind, ieee = widget.ieee;
+          if (kind != null && ieee != null && mounted) {
+            context.replace(Routes.homeAlertFor(_id, kind, ieee));
+          }
         }
       }
     } finally {

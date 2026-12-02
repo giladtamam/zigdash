@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,24 +14,31 @@ import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
-Future<void> _pump(WidgetTester tester, AlertsConfig? config) async {
+const _config = AlertsConfig(
+  connectionId: 'c1',
+  home: 'My Home',
+  base: 'zigbee2mqtt',
+  timeZone: 'Asia/Jerusalem',
+  vapid: VapidKeys(publicKey: 'PUB', privateJwk: {'d': 'D'}),
+);
+
+/// A device page at /device that pushes the editor, as Notify me… does.
+Future<GoRouter> _pump(
+  WidgetTester tester,
+  Stream<AlertsConfig?> config,
+) async {
   final router = GoRouter(
-    initialLocation: Routes.homeAlertFor('c1', 'contact', '0x01'),
+    initialLocation: '/device',
     routes: [
+      GoRoute(path: '/device', builder: (_, _) => const Text('Device page')),
       GoRoute(
-        path: '/settings/home/:id/alerts',
-        builder: (_, _) => const Text('Alerts screen'),
-        routes: [
-          GoRoute(
-            path: ':alertId',
-            builder: (_, state) => AlertEditorScreen(
-              connectionId: state.pathParameters['id']!,
-              alertId: state.pathParameters['alertId']!,
-              kind: state.uri.queryParameters['kind'],
-              ieee: state.uri.queryParameters['ieee'],
-            ),
-          ),
-        ],
+        path: '/settings/home/:id/alerts/:alertId',
+        builder: (_, state) => AlertEditorScreen(
+          connectionId: state.pathParameters['id']!,
+          alertId: state.pathParameters['alertId']!,
+          kind: state.uri.queryParameters['kind'],
+          ieee: state.uri.queryParameters['ieee'],
+        ),
       ),
     ],
   );
@@ -37,7 +46,7 @@ Future<void> _pump(WidgetTester tester, AlertsConfig? config) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        alertsConfigProvider.overrideWith((ref, id) => Stream.value(config)),
+        alertsConfigProvider.overrideWith((ref, id) => config),
         homeBaseTopicProvider.overrideWith((ref, id) => 'zigbee2mqtt'),
         bridgeDevicesStreamProvider.overrideWith(
           (ref, args) => Stream.value(const <Z2mDevice>[]),
@@ -50,31 +59,36 @@ Future<void> _pump(WidgetTester tester, AlertsConfig? config) async {
       ),
     ),
   );
+  router.push(Routes.homeAlertFor('c1', 'contact', '0x01'));
   await tester.pumpAndSettle();
+  return router;
 }
 
 void main() {
-  testWidgets('Notify me… on a Home without Alerts opens the Alerts screen, '
-      'not an empty editor', (tester) async {
-    await _pump(tester, null);
-    expect(find.text('Alerts screen'), findsOneWidget);
-    expect(find.byType(AlertEditorScreen), findsNothing);
+  testWidgets('with alerts set up, the editor opens', (tester) async {
+    await _pump(tester, Stream.value(_config));
+    expect(find.byType(AlertEditorScreen), findsOneWidget);
   });
 
-  testWidgets('with Alerts set up, Notify me… opens the editor', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const AlertsConfig(
-        connectionId: 'c1',
-        home: 'My Home',
-        base: 'zigbee2mqtt',
-        timeZone: 'Asia/Jerusalem',
-        vapid: VapidKeys(publicKey: 'PUB', privateJwk: {'d': 'D'}),
-      ),
-    );
+  testWidgets('a Home without alerts: the editor goes back, never stays '
+      'empty', (tester) async {
+    final router = await _pump(tester, Stream.value(null));
+    expect(find.byType(AlertEditorScreen, skipOffstage: false), findsNothing);
+    expect(find.text('Device page'), findsOneWidget);
+    expect(router.state.uri.path, '/device');
+  });
+
+  testWidgets('alerts turned off on another phone while editing: back, '
+      'without an error', (tester) async {
+    final config = StreamController<AlertsConfig?>();
+    addTearDown(config.close);
+    config.add(_config);
+    final router = await _pump(tester, config.stream);
     expect(find.byType(AlertEditorScreen), findsOneWidget);
-    expect(find.text('Alerts screen'), findsNothing);
+    config.add(null);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertEditorScreen, skipOffstage: false), findsNothing);
+    expect(router.state.uri.path, '/device');
   });
 }

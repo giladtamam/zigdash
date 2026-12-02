@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../core/analytics/analytics.dart';
 import '../core/l10n/l10n_ext.dart';
-import '../core/router/routes.dart';
 import '../features/devices/device_profile.dart';
 import '../features/devices/devices_providers.dart';
 import '../features/discovery/providers/discovery_provider.dart';
@@ -40,19 +39,19 @@ class AlertEditorScreen extends ConsumerStatefulWidget {
 class _AlertEditorScreenState extends ConsumerState<AlertEditorScreen> {
   AlertRule? _rule;
   bool _loaded = false;
-  bool _toSetUp = false;
+  bool _left = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final configAsync = ref.watch(alertsConfigProvider(widget.connectionId));
     final config = configAsync.valueOrNull;
-    // Alerts aren't set up on this Home (Notify me… on a device page): the
-    // editor has nothing to add to, the Alerts screen sets them up.
-    if (configAsync.hasValue && config == null && !_toSetUp) {
-      _toSetUp = true;
+    // No alerts on this Home (turned off on another phone while this was
+    // open): nothing to edit, back to where it came from.
+    if (configAsync.hasValue && config == null && !_left) {
+      _left = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.replace(Routes.homeAlerts(widget.connectionId));
+        if (mounted && context.canPop()) context.pop();
       });
     }
     final base = ref.watch(homeBaseTopicProvider(widget.connectionId)) ?? 'zigbee2mqtt';
@@ -88,7 +87,7 @@ class _AlertEditorScreenState extends ConsumerState<AlertEditorScreen> {
               ]);
     }
     final rule = _rule;
-    if (rule == null) {
+    if (rule == null || config == null) {
       return Scaffold(appBar: AppBar(title: Text(l10n.alertsEditTitle)));
     }
     final candidates = [
@@ -100,7 +99,7 @@ class _AlertEditorScreenState extends ConsumerState<AlertEditorScreen> {
               name: d.friendlyName),
     ];
     final chosen = {for (final d in rule.devices) d.ieee};
-    final isNew = !config!.alerts.any((a) => a.id == rule.id);
+    final isNew = !config.alerts.any((a) => a.id == rule.id);
     return Scaffold(
       appBar: AppBar(
         title: Text(isNew ? l10n.alertsAdd : l10n.alertsEditTitle),
