@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** the day ZigDash 3.8.10 is published (replaces the policy published with ZigDash 3.8.8)
+**Effective date:** the day ZigDash 3.10.0 is published (replaces the policy published with ZigDash 3.9.0)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what

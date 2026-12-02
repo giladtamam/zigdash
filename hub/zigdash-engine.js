@@ -36,7 +36,7 @@
 // A refused login (3.7.1, docs/design/founders-pass.md: a founder's pass that
 // ended, a disabled client) retries 15 s, then doubling to 5 minutes, back to
 // 15 s once connected; the state says remote.error "refused".
-// ZigGate (3.9.0, hub/src/gates.js): the hub's seals carry dir "s"; gates.js puts
+// ZigGate (3.10.0, hub/src/gates.js): the hub's seals carry dir "s"; gates.js puts
 // its checks in front of remoteDown (replayed seals, dir, gate presses and pings
 // answered sealed and never retained, no /set to a gate).
 //
@@ -52,7 +52,7 @@
 
 'use strict';
 
-const ENGINE_VERSION = '3.9.0';
+const ENGINE_VERSION = '3.10.0';
 const ROOT = 'zigdash';
 const PREFIX = 'automations';
 const REMOTE_RETRY_MS = 15000;
@@ -852,7 +852,7 @@ function opaqueId(key, topic) {
 
 /**
  * Commands a phone may send from away: device set/get under [base], automation
- * rules, and (3.9.0) a gate press and the hub-time ping, which gates.js decides
+ * rules, and (3.10.0) a gate press and the hub-time ping, which gates.js decides
  * itself and never republishes on the home broker.
  */
 function remoteCommandAllowed(base, topic) {
@@ -1434,7 +1434,7 @@ class ZigDashEngine {
     this.remoteSend(r, topic, payload);
   }
 
-  // The hub's seals say `dir: 's'` (3.9.0): a phone drops a hub seal that says
+  // The hub's seals say `dir: 's'` (3.10.0): a phone drops a hub seal that says
   // 'c', and the Engine drops a command that says 's' (a hub copy fed back in).
   remoteSend(r, topic, payload) {
     const body = seal(r.key, { topic, payload, at: Date.now(), dir: 's' });
@@ -1444,7 +1444,7 @@ class ZigDashEngine {
   }
 
   /**
-   * An answer to a phone away (3.9.0, gate results and pongs): sealed under
+   * An answer to a phone away (3.10.0, gate results and pongs): sealed under
    * the same opaque id scheme, never retained, never kept for a reconnect
    * (not in `pending`, `mirrored` or `sent`), so nothing is replayed later.
    * Dropped while the relay is away.
@@ -3658,7 +3658,7 @@ ZigDashEngine.gates = { GATES_FILE, GATE_LOG_FILE, GATE_SENSOR_WINDOWS, gateCano
 //
 // Control: only devices on the client's control list change, never a lock, a
 // valve or a siren (found from Zigbee2MQTT's exposes, whatever the name), never
-// a gate (gates.js, 3.9.0: also no group with one, nothing during its no-file
+// a gate (gates.js, 3.10.0: also no group with one, nothing during its no-file
 // settle), and only everyday properties (state, brightness, colour, position,
 // setpoints).
 
