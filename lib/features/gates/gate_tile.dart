@@ -119,7 +119,8 @@ class GateActionButton extends StatelessWidget {
   final VoidCallback? onPress;
   final VoidCallback? onHoldPress;
 
-  /// The hold button's [GateHoldButton.claimEarly].
+  /// The hold button's [GateHoldButton.claimEarly]: on wherever a parent
+  /// has its own long press (a dashboard tile), or that parent wins.
   final bool claimEarly;
 
   @override
@@ -507,7 +508,9 @@ class _GateHoldRecognizer extends LongPressGestureRecognizer {
   void rejectGesture(int pointer) {
     // Losing the arena calls no callback of its own.
     if (pointer == primaryPointer && state == GestureRecognizerState.possible) {
-      onLongPressCancel?.call();
+      if (onLongPressCancel != null) {
+        invokeCallback<void>('onLongPressCancel', onLongPressCancel!);
+      }
     }
     super.rejectGesture(pointer);
   }
