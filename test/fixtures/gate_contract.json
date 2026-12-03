@@ -89,7 +89,9 @@
     "may_be_open": "maybeOpen",
     "not_pressed": "noAnswer",
     "not_home": "missingOnHub",
-    "unsupported": "notSent"
+    "unsupported": "notSent",
+    "cant_reach": "missingOnHub",
+    "unconfirmed": "missingOnHub"
   },
   "dir": {
     "phone": "c",

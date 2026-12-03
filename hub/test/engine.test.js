@@ -448,7 +448,8 @@ test('the Engine subscribes to everything the app sends it, the relay login incl
   await z.engine.start();
   // 3.7.0: Chat, dormant, listens only for a client's config (hub/test/chat.test.js).
   // 3.10.0: ZigGate's copies and requests (hub/test/gates.test.js).
-  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
+  // A Shelly gate's online and notices (zg/<id>/..., the prefix its setup gives it).
+  assert.deepEqual(z.subscribed.sort(), ['zg/+/events/rpc', 'zg/+/online', 'zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
   await z.engine.stop();
 });
 
