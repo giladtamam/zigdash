@@ -52,6 +52,9 @@ jobs:
 
       - uses: anthropics/claude-code-action@v1
         with:
+          # One of the two is set: a Claude subscription token (claude setup-token)
+          # or an API key. The other stays empty.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           branch_prefix: claude/
           # Other people's comments on the owner's issues stay out of Claude's context.

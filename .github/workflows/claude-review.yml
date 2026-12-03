@@ -35,6 +35,9 @@ jobs:
 
       - uses: anthropics/claude-code-action@v1
         with:
+          # One of the two is set: a Claude subscription token (claude setup-token)
+          # or an API key. The other stays empty.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           # Posts as github-actions[bot], not claude[bot], so its comment is never
           # mixed up with the builder's; this token has only the job's permissions

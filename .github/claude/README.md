@@ -8,11 +8,13 @@ independent Claude score → the owner merges. Nothing merges or ships by itself
 1. In Claude Code, run `/install-github-app` and pick this repository
    (installs the Claude GitHub app), or install it from
    https://github.com/apps/claude.
-2. Add the repository secret `ANTHROPIC_API_KEY` (Settings › Secrets and
-   variables › Actions). To bill a Claude subscription instead, create a
-   token with `claude setup-token`, save it as `CLAUDE_CODE_OAUTH_TOKEN`, and
-   change `anthropic_api_key:` to `claude_code_oauth_token:` in both
-   workflows.
+2. Add one repository secret (Settings › Secrets and variables › Actions):
+   - **Claude subscription (Pro/Max):** run `claude setup-token` in a
+     terminal, sign in, and save the token it prints as
+     `CLAUDE_CODE_OAUTH_TOKEN`. Runs count against the subscription's usage
+     limits, shared with your own Claude use.
+   - **API billing:** a key from console.anthropic.com as `ANTHROPIC_API_KEY`,
+     with a monthly spending limit set in the console.
 3. Create the label `claude` (optional; the task template adds it).
 4. Recommended: a ruleset on `main` (Settings › Rules) that blocks force
    pushes and deletion, and allows updates only through pull requests or by
