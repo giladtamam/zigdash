@@ -15,6 +15,9 @@ import 'gate_tile_view.dart';
 /// How long the hold button must be held (gate-press.md §3.4).
 const gateHoldDuration = Duration(seconds: 1);
 
+/// Below this width the tile's chip goes under the name.
+const gateHeaderRowWidth = 280.0;
+
 /// A gate on the dashboard (docs/design/gate-press.md §3.4, the ZigGate
 /// mockups): its name, a one-word chip, one action and, under a hold, one
 /// warning line. [view] decides what is shown (gate_tile_view.dart); the
@@ -67,19 +70,36 @@ class GateTile extends StatelessWidget {
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GateChipLabel(view.chip),
-                  ],
+                // A narrow tile (half a phone's width) puts the chip under
+                // the name: beside it, a chip like "At home only" left the
+                // name a few letters.
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final title = Text(
+                      name,
+                      maxLines: box.maxWidth < gateHeaderRowWidth ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge,
+                    );
+                    if (box.maxWidth < gateHeaderRowWidth) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          title,
+                          const SizedBox(height: 6),
+                          GateChipLabel(view.chip),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: title),
+                        const SizedBox(width: 8),
+                        GateChipLabel(view.chip),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),

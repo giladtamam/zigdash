@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -562,5 +563,50 @@ void main() {
       expect(((m as dynamic).debugInkFeatures as List?)?.length ?? 0, 0);
     }
     await g.up();
+  });
+
+  group('the header in a narrow tile', () {
+    const name = 'Front gate';
+    Future<void> pumpAt(WidgetTester tester, double width) => tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: width,
+              child: const GateTile(
+                name: name,
+                view: GateTileView(GateChip.atHomeOnly, GateAction.none, null),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('half a phone: the chip goes under the name, which keeps '
+        'its room', (tester) async {
+      await pumpAt(tester, 180);
+      final title = find.text(name);
+      final chip = find.text('At home only');
+      expect(
+        tester.getTopLeft(chip).dy,
+        greaterThan(tester.getBottomLeft(title).dy),
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+        isFalse,
+      );
+    });
+
+    testWidgets('a wide tile: name and chip on one row', (tester) async {
+      await pumpAt(tester, 400);
+      expect(
+        tester.getCenter(find.text('At home only')).dy,
+        moreOrLessEquals(tester.getCenter(find.text(name)).dy, epsilon: 6),
+      );
+    });
   });
 }
