@@ -12,7 +12,13 @@ abstract interface class ShellyLink {
   Future<Object?> info(String host);
 
   /// `GET http://[host]/rpc/[method]`, decoded, answering Shelly's digest
-  /// challenge with [password]. Throws [ShellyUnauthorized] on a 401 it
+  /// challenge with [password]; a challenge for another [realm] (not the
+  /// device found) is no answer. Throws [ShellyUnauthorized] on a 401 it
   /// can't answer, anything else when nothing answers.
-  Future<Object?> rpc(String host, String method, {String? password});
+  Future<Object?> rpc(
+    String host,
+    String method, {
+    String? password,
+    String? realm,
+  });
 }

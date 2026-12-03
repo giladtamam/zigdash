@@ -22,17 +22,24 @@ class _FakeLink implements ShellyLink {
   @override
   Future<Object?> info(String host) async {
     if (host != '192.168.1.40') throw Exception('no answer');
+    if (answer is FormatException) throw answer!;
     return answer;
   }
 
   @override
-  Future<Object?> rpc(String host, String method, {String? password}) async {
+  Future<Object?> rpc(
+    String host,
+    String method, {
+    String? password,
+    String? realm,
+  }) async {
     expect(method, 'Wifi.GetStatus');
+    expect(realm, 'shelly1g4-a0b1c2d3e4f5');
     if (this.password != null && password != this.password) {
       throw const ShellyUnauthorized();
     }
     wifiReads++;
-    return {'status': 'got ip', 'rssi': rssi};
+    return {'status': rssi == null ? 'disconnected' : 'got ip', 'rssi': rssi};
   }
 }
 
@@ -92,6 +99,13 @@ void main() {
     await _find(tester, '192.168.1.41');
     expect(find.text('No Shelly at this address'), findsOneWidget);
     expect(find.text('Find the Shelly'), findsOneWidget);
+  });
+
+  testWidgets('a web page at the address: no Shelly', (tester) async {
+    final link = _FakeLink()..answer = const FormatException('<html>');
+    await _open(tester, link);
+    await _find(tester, '192.168.1.40');
+    expect(find.text('No Shelly at this address'), findsOneWidget);
   });
 
   testWidgets('Gen1 refused with its reason', (tester) async {
@@ -164,5 +178,33 @@ void main() {
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(results, [null]);
+  });
+
+  testWidgets('not on Wi-Fi as a client: stops', (tester) async {
+    final link = _FakeLink()..rssi = null;
+    await _open(tester, link);
+    await _find(tester, '192.168.1.40');
+    expect(find.text("The Shelly isn't on Wi-Fi"), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+  });
+
+  testWidgets('a password set since Find: Check again asks for it', (
+    tester,
+  ) async {
+    final link = _FakeLink()..rssi = -75;
+    final results = await _open(tester, link);
+    await _find(tester, '192.168.1.40');
+    link.password = 'gate-pass';
+    await tester.tap(find.text('Check again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shelly password'), findsOneWidget);
+    link.rssi = -60;
+    await tester.enterText(find.byType(TextField), 'gate-pass');
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(results.single!.password, 'gate-pass');
   });
 }

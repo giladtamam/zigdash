@@ -56,7 +56,11 @@ class _ShellySetupScreenState extends State<ShellySetupScreen> {
       case _Step.password:
         setState(() => _step = _Step.find);
       case _Step.wifi:
-        setState(() => _step = _info!.authEn ? _Step.password : _Step.find);
+        setState(
+          () => _step = _info!.authEn || _password != null
+              ? _Step.password
+              : _Step.find,
+        );
     }
   }
 
@@ -75,12 +79,16 @@ class _ShellySetupScreenState extends State<ShellySetupScreen> {
       _Step.password => _PasswordStep(
         link: widget.link,
         host: _host!,
+        realm: _info!.id,
         onBusy: _onBusy,
         onDone: _signedIn,
       ),
       _Step.wifi => _WifiStep(
         link: widget.link,
         host: _host!,
+        realm: _info!.id,
+        // A password set on it since Find.
+        onLocked: () => setState(() => _step = _Step.password),
         password: _password,
         initial: _wifi,
         onBusy: _onBusy,
@@ -232,12 +240,16 @@ class _PasswordStep extends StatefulWidget {
   const _PasswordStep({
     required this.link,
     required this.host,
+    required this.realm,
     required this.onBusy,
     required this.onDone,
   });
 
   final ShellyLink link;
   final String host;
+
+  /// The device id found: the digest realm.
+  final String realm;
   final ValueChanged<bool> onBusy;
 
   /// The password worked; with the Wi-Fi status it was checked on.
@@ -284,6 +296,7 @@ class _PasswordStepState extends State<_PasswordStep> {
         widget.host,
         'Wifi.GetStatus',
         password: password,
+        realm: widget.realm,
       );
       ok = true;
     } on ShellyUnauthorized {
@@ -336,6 +349,8 @@ class _WifiStep extends StatefulWidget {
   const _WifiStep({
     required this.link,
     required this.host,
+    required this.realm,
+    required this.onLocked,
     required this.password,
     required this.initial,
     required this.onBusy,
@@ -344,7 +359,9 @@ class _WifiStep extends StatefulWidget {
 
   final ShellyLink link;
   final String host;
+  final String realm;
   final String? password;
+  final VoidCallback onLocked;
 
   /// Already read (by the password check): judged without asking again.
   final Object? initial;
@@ -391,8 +408,13 @@ class _WifiStepState extends State<_WifiStep> {
           widget.host,
           'Wifi.GetStatus',
           password: widget.password,
+          realm: widget.realm,
         ),
       );
+    } on ShellyUnauthorized {
+      widget.onBusy(false);
+      if (mounted) widget.onLocked();
+      return;
     } catch (_) {}
     widget.onBusy(false);
     if (!mounted) return;

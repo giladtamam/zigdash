@@ -1912,7 +1912,7 @@
   "pairAdded": "Přidáno",
   "pairOnDashboard": "Na nástěnce",
   "shellySetupFindTitle": "Find the Shelly",
-  "shellySetupAddress": "IP address",
+  "shellySetupAddress": "Address",
   "shellySetupFind": "Find",
   "shellySetupNotFound": "No Shelly at this address",
   "shellySetupGen1": "Older Shelly (Gen1): not supported",

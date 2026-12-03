@@ -11574,10 +11574,10 @@ abstract class AppLocalizations {
   /// **'Find the Shelly'**
   String get shellySetupFindTitle;
 
-  /// Label of the field for the Shelly's address on the local network.
+  /// Label of the field for the Shelly's address on the local network: an IP address or a name.
   ///
   /// In en, this message translates to:
-  /// **'IP address'**
+  /// **'Address'**
   String get shellySetupAddress;
 
   /// Main button of the Find the Shelly screen: looks for a Shelly at the address.

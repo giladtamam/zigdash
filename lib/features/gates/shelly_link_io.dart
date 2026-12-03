@@ -23,13 +23,22 @@ class IoShellyLink implements ShellyLink {
   }
 
   @override
-  Future<Object?> rpc(String host, String method, {String? password}) async {
+  Future<Object?> rpc(
+    String host,
+    String method, {
+    String? password,
+    String? realm,
+  }) async {
     final path = '/rpc/$method';
     var r = await _get(host, path);
     if (r.status == 401) {
       final challenge = ShellyChallenge.parse(r.challenge);
       if (password == null || challenge == null) {
         throw const ShellyUnauthorized();
+      }
+      // Another device answers at this address now.
+      if (realm != null && challenge.realm != realm) {
+        throw StateError('realm ${challenge.realm}');
       }
       r = await _get(
         host,

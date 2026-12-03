@@ -6692,7 +6692,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shellySetupFindTitle => 'Find the Shelly';
 
   @override
-  String get shellySetupAddress => 'IP address';
+  String get shellySetupAddress => 'Address';
 
   @override
   String get shellySetupFind => 'Find';

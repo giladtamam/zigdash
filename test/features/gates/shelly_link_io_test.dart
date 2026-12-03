@@ -10,13 +10,18 @@ String _h(String s) => sha256.convert(utf8.encode(s)).toString();
 
 /// A Shelly on localhost: `/shelly` open, RPC behind digest auth when it
 /// has a [password], checked the way the device does.
-Future<HttpServer> _shelly({String? password}) async {
-  const realm = 'shelly1g4-a0b1c2d3e4f5';
+Future<HttpServer> _shelly({
+  String? password,
+  String realm = 'shelly1g4-a0b1c2d3e4f5',
+  bool html = false,
+}) async {
   const nonce = '1733265000';
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((req) async {
     final res = req.response;
-    if (req.uri.path == '/shelly') {
+    if (req.uri.path == '/shelly' && html) {
+      res.write('<html>router</html>');
+    } else if (req.uri.path == '/shelly') {
       res.write(
         jsonEncode({'id': realm, 'gen': 4, 'auth_en': password != null}),
       );
@@ -89,6 +94,28 @@ void main() {
       link.rpc('127.0.0.1', 'Wifi.GetStatus'),
       throwsA(isA<ShellyUnauthorized>()),
     );
+  });
+
+  test('a challenge from another device: no answer', () async {
+    final server = await _shelly(password: 'gate-pass', realm: 'shelly-other');
+    addTearDown(server.close);
+    final link = IoShellyLink(port: server.port);
+    await expectLater(
+      link.rpc(
+        '127.0.0.1',
+        'Wifi.GetStatus',
+        password: 'gate-pass',
+        realm: 'shelly1g4-a0b1c2d3e4f5',
+      ),
+      throwsA(isNot(isA<ShellyUnauthorized>())),
+    );
+  });
+
+  test('a web page, not JSON: throws', () async {
+    final server = await _shelly(html: true);
+    addTearDown(server.close);
+    final link = IoShellyLink(port: server.port);
+    await expectLater(link.info('127.0.0.1'), throwsFormatException);
   });
 
   test('nothing there: throws', () async {

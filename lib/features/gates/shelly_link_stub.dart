@@ -9,6 +9,10 @@ class _NoShellyLink implements ShellyLink {
   Future<Object?> info(String host) async => throw UnsupportedError('web');
 
   @override
-  Future<Object?> rpc(String host, String method, {String? password}) async =>
-      throw UnsupportedError('web');
+  Future<Object?> rpc(
+    String host,
+    String method, {
+    String? password,
+    String? realm,
+  }) async => throw UnsupportedError('web');
 }
