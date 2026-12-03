@@ -15,6 +15,7 @@ import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_colors.dart';
 import '../../l10n/app_localizations.dart';
+import '../devices/device_tiles.dart' show isIeeeName;
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../devices/screens/device_page.dart';
 import '../discovery/providers/discovery_provider.dart';
@@ -130,23 +131,21 @@ class _GatePageState extends ConsumerState<GatePage> {
     // named there reads "Smart switch 2f80").
     final device = _device(entry.ieee);
     final hubName = gate?.name;
-    final named = hubName != null && !_address.hasMatch(hubName);
-    final title =
-        ref
-            .watch(
-              deviceTilesProvider((
-                connectionId: widget.connectionId,
-                ieee: widget.ieee,
-              )),
-            )
-            .valueOrNull
-            ?.firstOrNull
-            ?.$1
-            .name ??
-        (named ? hubName : null) ??
-        device?.displayName ??
-        hubName ??
-        widget.ieee;
+    final named = hubName != null && !isIeeeName(hubName);
+    final tiles = ref.watch(
+      deviceTilesProvider((
+        connectionId: widget.connectionId,
+        ieee: widget.ieee,
+      )),
+    );
+    // While the tiles load, no title rather than one that changes.
+    final title = !tiles.hasValue
+        ? ''
+        : tiles.value!.firstOrNull?.$1.name ??
+              (named ? hubName : null) ??
+              device?.displayName ??
+              hubName ??
+              widget.ieee;
     final notice = ref.watch(gateNoticeRowProvider(widget.connectionId));
     final atHome = ref.watch(gateAtHomeProvider(widget.connectionId));
     // A name renamed in Settings reaches this Home's phones map.
@@ -339,8 +338,6 @@ class _GatePageState extends ConsumerState<GatePage> {
   /// The door sensor's Zigbee2MQTT name, from the Home's device list.
   String? _sensorName(GateSensor sensor) => _device(sensor.ieee)?.friendlyName;
 
-  static final _address = RegExp(r'^0x[0-9a-fA-F]{16}$');
-
   /// The Home's device [ieee], from its Zigbee2MQTT device list.
   Z2mDevice? _device(String ieee) {
     final base = ref.watch(homeBaseTopicProvider(widget.connectionId));
@@ -355,9 +352,7 @@ class _GatePageState extends ConsumerState<GatePage> {
         .valueOrNull;
     return devices
         ?.where(
-          (d) =>
-              d.ieeeAddress != null &&
-              normalizeIeee(d.ieeeAddress!) == ieee,
+          (d) => d.ieeeAddress != null && normalizeIeee(d.ieeeAddress!) == ieee,
         )
         .firstOrNull;
   }

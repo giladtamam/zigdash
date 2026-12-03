@@ -565,20 +565,43 @@ void main() {
     await g.up();
   });
 
-  group('the header in a narrow tile', () {
-    const name = 'Front gate';
-    Future<void> pumpAt(WidgetTester tester, double width) => tester.pumpWidget(
+  group('the header, in a dashboard grid row', () {
+    // As panel_grid.dart's _GridRow: rows sized by IntrinsicHeight.
+    Future<void> pumpAt(
+      WidgetTester tester,
+      double width, {
+      String name = 'Front gate',
+      GateTileView view = openView,
+      double textScale = 1,
+    }) => tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: width,
-              child: const GateTile(
-                name: name,
-                view: GateTileView(GateChip.atHomeOnly, GateAction.none, null),
+          body: SingleChildScrollView(
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 118),
+                      child: GateTile(
+                        name: name,
+                        view: view,
+                        onHoldPress: () {},
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -586,11 +609,14 @@ void main() {
       ),
     );
 
-    testWidgets('half a phone: the chip goes under the name, which keeps '
-        'its room', (tester) async {
-      await pumpAt(tester, 180);
-      final title = find.text(name);
-      final chip = find.text('At home only');
+    Rect card(WidgetTester tester) => tester.getRect(find.byType(GateTile));
+
+    testWidgets('half a phone: the chip goes under the name, and the whole '
+        'tile fits its row', (tester) async {
+      await pumpAt(tester, 185);
+      expect(tester.takeException(), isNull);
+      final title = find.text('Front gate');
+      final chip = find.text('Open');
       expect(
         tester.getTopLeft(chip).dy,
         greaterThan(tester.getBottomLeft(title).dy),
@@ -599,13 +625,46 @@ void main() {
         tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
         isFalse,
       );
+      // The row is as tall as the tile asks: the warning line and the hold
+      // button end inside it.
+      final warning = find.text('May stop or close the gate');
+      expect(
+        tester.getBottomLeft(warning).dy,
+        lessThanOrEqualTo(card(tester).bottom),
+      );
+      expect(
+        tester.getRect(find.byType(GateHoldButton)).bottom,
+        lessThanOrEqualTo(card(tester).bottom),
+      );
     });
 
     testWidgets('a wide tile: name and chip on one row', (tester) async {
-      await pumpAt(tester, 400);
+      await pumpAt(tester, 400, name: 'Gate');
+      expect(tester.takeException(), isNull);
       expect(
-        tester.getCenter(find.text('At home only')).dy,
-        moreOrLessEquals(tester.getCenter(find.text(name)).dy, epsilon: 6),
+        tester.getCenter(find.text('Open')).dy,
+        moreOrLessEquals(tester.getCenter(find.text('Gate')).dy, epsilon: 6),
+      );
+    });
+
+    testWidgets('large text with a long chip: the chip moves down, the name '
+        'stays whole', (tester) async {
+      await pumpAt(
+        tester,
+        400,
+        name: 'Gate',
+        textScale: 1.6,
+        view: const GateTileView(GateChip.cantReachGate, GateAction.none, null),
+      );
+      expect(tester.takeException(), isNull);
+      final title = find.text('Gate');
+      expect(
+        tester.getTopLeft(find.text("Can't reach the gate")).dy,
+        greaterThan(tester.getBottomLeft(title).dy),
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+        isFalse,
       );
     });
   });

@@ -832,6 +832,38 @@ void main() {
       await _done(tester);
     });
 
+    testWidgets("its dashboard tile's name comes first", (tester) async {
+      await tester.pumpWidget(
+        _app([
+          ..._overrides(gates: _gates(), prefs: prefs),
+          deviceTilesProvider.overrideWith(
+            (ref, _) => Stream.value([
+              (
+                _panel().copyWith(name: 'Driveway'),
+                Dashboard(
+                  id: 'd1',
+                  connectionId: 'c1',
+                  name: 'Home',
+                  topicPrefix: 'zigbee2mqtt',
+                  colorSeed: 0xFF3B82F6,
+                  iconCodepoint: 0xe318,
+                  locked: false,
+                  sortOrder: 0,
+                  createdAt: DateTime(2026, 12, 1),
+                  updatedAt: DateTime(2026, 12, 1),
+                ),
+                null,
+              ),
+            ]),
+          ),
+        ]),
+      );
+      await settle(tester);
+      expect(find.text('Driveway'), findsOneWidget);
+      expect(find.text('Front gate'), findsNothing);
+      await _done(tester);
+    });
+
     testWidgets("a gate set up under the relay's address: the relay's name "
         'as the title, not the address', (tester) async {
       await show(tester, _gates(name: _ieee), withHub: false);
