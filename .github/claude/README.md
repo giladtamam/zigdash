@@ -1,0 +1,53 @@
+# The Claude factory
+
+Issue → Claude builds on a `claude/…` branch → pull request → CI + an
+independent Claude score → the owner merges. Nothing merges or ships by itself.
+
+## One-time setup (owner)
+
+1. In Claude Code, run `/install-github-app` and pick this repository
+   (installs the Claude GitHub app), or install it from
+   https://github.com/apps/claude.
+2. Add the repository secret `ANTHROPIC_API_KEY` (Settings › Secrets and
+   variables › Actions). To bill a Claude subscription instead, create a
+   token with `claude setup-token`, save it as `CLAUDE_CODE_OAUTH_TOKEN`, and
+   change `anthropic_api_key:` to `claude_code_oauth_token:` in both
+   workflows.
+3. Create the label `claude` (optional; the task template adds it).
+4. Recommended: a ruleset on `main` (Settings › Rules) that blocks force
+   pushes and deletion, and allows updates only through pull requests or by
+   you (add yourself as a bypass), so no bot can ever push to `main`.
+
+No other secret is ever given to these workflows: not the upload key, Play or
+App Store access, analytics keys, founder codes or relay logins.
+
+## Using it
+
+1. New issue › **Build task (owner only)**. Small and concrete: one screen,
+   one bug, one Engine rule.
+2. Comment `@claude build this`. A run starts (Actions tab), Claude replies on
+   the issue with progress, pushes `claude/issue-N-…` and links a pull request.
+3. Open the pull request from that link. `check` (analyze, tests, goldens, Engine tests) and
+   `claude-review` (score 1–10) run on it.
+4. Below 9: comment `@claude fix the review` on the pull request. 9 or more and
+   `check` green: read the diff and merge it yourself.
+
+## Safety
+
+- Only accounts with write access start runs (the action checks); on this
+  public repository that is the owner alone. Bots can't start runs.
+- Comment `@claude` only on your own issues. On someone else's issue Claude
+  still reads their text, which could carry instructions.
+- Each run is capped: 90 min and 120 turns to build, 20 min and 30 turns to
+  review. The reviewer's tools can comment but not edit, commit or push, and it
+  reads the rules from `main`, so a pull request can't change them.
+- Other people's comments on your issues and pull requests are left out of
+  Claude's context. Commands Claude runs can still see the API key, so keep
+  billing limits on it.
+- Rules both runs follow: [rules.md](rules.md).
+
+## Not for the factory
+
+Releases, version bumps, store uploads, the privacy policy, the relay server,
+site deploys, and anything that needs a real phone, hub or gate. Engine code in
+`hub/` is fine; installing it on a hub is not.
