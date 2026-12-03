@@ -6632,4 +6632,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'On a dashboard';
+
+  @override
+  String get shellySetupFindTitle => 'Find the Shelly';
+
+  @override
+  String get shellySetupAddress => 'Address';
+
+  @override
+  String get shellySetupFind => 'Find';
+
+  @override
+  String get shellySetupNotFound => 'No Shelly at this address';
+
+  @override
+  String get shellySetupGen1 => 'Older Shelly (Gen1): not supported';
+
+  @override
+  String get shellySetupModel => 'This Shelly model isn\'t supported';
+
+  @override
+  String get shellySetupFirmware => 'Update the Shelly\'s firmware';
+
+  @override
+  String get shellySetupPasswordTitle => 'Shelly password';
+
+  @override
+  String get shellySetupPassword => 'Password';
+
+  @override
+  String get shellySetupWrongPassword => 'Wrong password';
+
+  @override
+  String get shellySetupNoAnswer => 'The Shelly didn\'t answer';
+
+  @override
+  String get shellySetupWifiTitle => 'Wi-Fi at the gate';
+
+  @override
+  String get shellySetupWifiGood => 'Wi-Fi is good';
+
+  @override
+  String get shellySetupWifiWeak => 'Wi-Fi at the gate is weak';
+
+  @override
+  String get shellySetupWifiNotConnected => 'The Shelly isn\'t on Wi-Fi';
 }

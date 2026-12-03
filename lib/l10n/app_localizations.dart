@@ -11567,6 +11567,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On a dashboard'**
   String get pairOnDashboard;
+
+  /// Title of the first Shelly gate setup screen: the installer types the Shelly's address on the local network.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the Shelly'**
+  String get shellySetupFindTitle;
+
+  /// Label of the field for the Shelly's address on the local network: an IP address or a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get shellySetupAddress;
+
+  /// Main button of the Find the Shelly screen: looks for a Shelly at the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get shellySetupFind;
+
+  /// Shelly gate setup: nothing answered as a Shelly at the address typed.
+  ///
+  /// In en, this message translates to:
+  /// **'No Shelly at this address'**
+  String get shellySetupNotFound;
+
+  /// Shelly gate setup: the Shelly found is a first-generation one, which can't be a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Older Shelly (Gen1): not supported'**
+  String get shellySetupGen1;
+
+  /// Shelly gate setup: the Shelly found is a model ZigDash doesn't use as a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'This Shelly model isn\'t supported'**
+  String get shellySetupModel;
+
+  /// Shelly gate setup: the Shelly's firmware is older than ZigDash needs (or a beta).
+  ///
+  /// In en, this message translates to:
+  /// **'Update the Shelly\'s firmware'**
+  String get shellySetupFirmware;
+
+  /// Title of the Shelly gate setup screen asking for the password set on the Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly password'**
+  String get shellySetupPasswordTitle;
+
+  /// Label of the Shelly password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get shellySetupPassword;
+
+  /// Shelly gate setup: the Shelly refused the password.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password'**
+  String get shellySetupWrongPassword;
+
+  /// Shelly gate setup: the Shelly stopped answering on the local network.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t answer'**
+  String get shellySetupNoAnswer;
+
+  /// Title of the Shelly gate setup screen that checks the Shelly's Wi-Fi signal.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi at the gate'**
+  String get shellySetupWifiTitle;
+
+  /// Shelly gate setup: the Shelly's Wi-Fi signal is strong enough.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi is good'**
+  String get shellySetupWifiGood;
+
+  /// Shelly gate setup: the Shelly's Wi-Fi signal is below -70 dBm; setup stops here.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi at the gate is weak'**
+  String get shellySetupWifiWeak;
+
+  /// Shelly gate setup: the Shelly isn't connected to a Wi-Fi network as a client.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly isn\'t on Wi-Fi'**
+  String get shellySetupWifiNotConnected;
 }
 
 class _AppLocalizationsDelegate

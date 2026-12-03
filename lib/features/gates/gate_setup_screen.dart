@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import 'gate.dart';
 import 'gate_pin.dart';
 import 'gate_setup.dart';
+import 'gate_setup_widgets.dart';
 
 /// A door sensor the installer can pick in step 4.
 typedef GateSensorChoice = ({String ieee, String name, String property});
@@ -501,110 +502,6 @@ String _errorText(GateSetupError e, BuildContext context) {
   };
 }
 
-/// The title, one line under it, the step's content, and its main button
-/// at the bottom.
-class _StepLayout extends StatelessWidget {
-  const _StepLayout({
-    required this.title,
-    this.body,
-    required this.children,
-    this.action,
-  });
-
-  final String title;
-  final String? body;
-  final List<Widget> children;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: ListView(
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (body != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  body!,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              ...children,
-            ],
-          ),
-        ),
-        if (action != null) ...[const SizedBox(height: 12), action!],
-      ],
-    );
-  }
-}
-
-/// The amber 56 px main button of a step.
-class _MainButton extends StatelessWidget {
-  const _MainButton({required this.label, this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final roles = SignalColors.of(context);
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(56),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(SignalRadii.button)),
-        ),
-        backgroundColor: roles.active,
-        foregroundColor: roles.onActive,
-      ),
-      child: Text(label, textAlign: TextAlign.center),
-    );
-  }
-}
-
-/// A one-line result under an action: healthy or attention.
-class _Status extends StatelessWidget {
-  const _Status(this.text, {this.ok = false});
-
-  final String text;
-  final bool ok;
-
-  @override
-  Widget build(BuildContext context) {
-    final roles = SignalColors.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: ok ? roles.onHealthy : roles.onAttention,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // What blocks setup ----------------------------------------------------------
 
 class _BlockersStep extends StatefulWidget {
@@ -718,19 +615,19 @@ class _BlockersStepState extends State<_BlockersStep> {
     if (blockers == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return _StepLayout(
+    return GateStepLayout(
       title: l10n.gateSetupBlockersTitle,
-      action: _MainButton(
+      action: GateMainButton(
         label: l10n.gateSetupCheckAgain,
         onPressed: _installing ? null : _check,
       ),
       children: [
-        if (_noAnswer) _Status(l10n.gateSetupErrNoAnswer),
+        if (_noAnswer) GateStepStatus(l10n.gateSetupErrNoAnswer),
         if (widget.engineBlocked && blockers.isEmpty)
-          _Status(l10n.gateSetupBlockRule),
+          GateStepStatus(l10n.gateSetupBlockRule),
         for (final b in GateSetupBlocker.values)
           if (blockers.contains(b)) ...[
-            _Status(switch (b) {
+            GateStepStatus(switch (b) {
               GateSetupBlocker.engineOff => l10n.gateSetupBlockEngineOff,
               GateSetupBlocker.engineOutdated => l10n.gateCauseHubOutdated,
               GateSetupBlocker.appOutdated => l10n.gateChipUpdateApp,
@@ -850,16 +747,16 @@ class _PinStepState extends State<_PinStep> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final ready = isValidGatePin(_pin.text);
-    return _StepLayout(
+    return GateStepLayout(
       title: l10n.gateSetupEnterPin,
-      action: _MainButton(
+      action: GateMainButton(
         label: l10n.gateSetupNext,
         onPressed: ready && !_checking ? _submit : null,
       ),
       children: [
         _PinField(label: l10n.gateSetupPinLabel, controller: _pin),
         if (_checking) const LinearProgressIndicator(),
-        if (_error != null) _Status(_error!),
+        if (_error != null) GateStepStatus(_error!),
       ],
     );
   }
@@ -989,15 +886,15 @@ class _TestStepState extends State<_TestStep> {
     final seconds = _took == null
         ? ''
         : (_took!.inMilliseconds / 1000).toStringAsFixed(1);
-    return _StepLayout(
+    return GateStepLayout(
       title: l10n.gateSetupTestTitle,
       body: l10n.gateSetupTestBody,
       action: works
-          ? _MainButton(
+          ? GateMainButton(
               label: l10n.gateSetupNext,
               onPressed: _running ? null : _next,
             )
-          : _MainButton(
+          : GateMainButton(
               label: _outcome == null
                   ? l10n.gateSetupTestButton
                   : l10n.gateSetupTestAgain,
@@ -1006,13 +903,13 @@ class _TestStepState extends State<_TestStep> {
       children: [
         if (_running) const LinearProgressIndicator(),
         if (_outcome != null)
-          _Status(switch (_outcome!) {
+          GateStepStatus(switch (_outcome!) {
             _TestOutcome.works => l10n.gateSetupTestWorks(seconds),
             _TestOutcome.didNotEnd => l10n.gateSetupTestDidNotEnd,
             _TestOutcome.noAnswer => l10n.gateSetupTestNoAnswer,
             _TestOutcome.settings => l10n.gateSetupTestSettings,
           }, ok: works),
-        if (_saveError != null) _Status(_saveError!),
+        if (_saveError != null) GateStepStatus(_saveError!),
       ],
     );
   }
@@ -1185,29 +1082,29 @@ class _InputStepState extends State<_InputStep> {
         ? 0
         : (until.difference(widget.now()).inMilliseconds / 1000).ceil();
     final Widget? action = switch (stage) {
-      GateInputStage.firstPress => _MainButton(
+      GateInputStage.firstPress => GateMainButton(
         label: l10n.gateSetupPress,
         onPressed: _pressing ? null : _press,
       ),
-      GateInputStage.secondPress => _MainButton(
+      GateInputStage.secondPress => GateMainButton(
         label: until != null
             ? l10n.gateSetupPressAgainIn(left)
             : l10n.gateSetupPressAgain,
         onPressed: _pressing || until != null ? null : _press,
       ),
-      GateInputStage.fullyOpenPress => _MainButton(
+      GateInputStage.fullyOpenPress => GateMainButton(
         label: until != null
             ? l10n.gateSetupPressAgainIn(left)
             : l10n.gateSetupFullyOpenPress,
         onPressed: _pressing || until != null ? null : _press,
       ),
-      GateInputStage.done => _MainButton(
+      GateInputStage.done => GateMainButton(
         label: l10n.gateSetupNext,
         onPressed: _pressing ? null : _next,
       ),
       _ => null,
     };
-    return _StepLayout(
+    return GateStepLayout(
       title: l10n.gateSetupInputTitle,
       body: switch (stage) {
         GateInputStage.fullyOpenPress ||
@@ -1218,13 +1115,13 @@ class _InputStepState extends State<_InputStep> {
       action: action,
       children: [
         if (_pressing) const LinearProgressIndicator(),
-        if (_notPressed) _Status(l10n.gateChipNotPressed),
-        if (_rewire) _Status(l10n.gateSetupRewire),
-        if (_saveError != null) _Status(_saveError!),
+        if (_notPressed) GateStepStatus(l10n.gateChipNotPressed),
+        if (_rewire) GateStepStatus(l10n.gateSetupRewire),
+        if (_saveError != null) GateStepStatus(_saveError!),
         if (_saveError != null && widget.stillOpen())
-          _Status(l10n.gateSetupStillOpen),
+          GateStepStatus(l10n.gateSetupStillOpen),
         if (stage == GateInputStage.secondPress)
-          _Status(l10n.gateSetupPress1Done, ok: true),
+          GateStepStatus(l10n.gateSetupPress1Done, ok: true),
         if (stage == GateInputStage.answer) ...[
           Text(l10n.gateSetupAfterSecond),
           answer(
@@ -1252,7 +1149,7 @@ class _InputStepState extends State<_InputStep> {
           ),
         ],
         if (stage == GateInputStage.done)
-          _Status(
+          GateStepStatus(
             _check.input == GateInput.open
                 ? l10n.gateSetupInputOpen
                 : l10n.gateSetupInputStep,
@@ -1436,7 +1333,7 @@ class _SensorStepState extends State<_SensorStep> {
     if (_choice == _unchosen) {
       action = null;
     } else if (noSensor || learnt) {
-      action = _MainButton(
+      action = GateMainButton(
         label: l10n.gateSetupDone,
         onPressed: _saving ? null : _save,
       );
@@ -1452,19 +1349,19 @@ class _SensorStepState extends State<_SensorStep> {
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             child: Text(l10n.gateSetupStartAgain),
           ),
-          _MainButton(
+          GateMainButton(
             label: l10n.gateSetupSensorClosedAgain,
             onPressed: stage == GateSensorStage.sawOpen ? _closedAgain : null,
           ),
         ],
       );
     } else {
-      action = _MainButton(
+      action = GateMainButton(
         label: l10n.gateSetupSensorClosedButton,
         onPressed: _closed,
       );
     }
-    return _StepLayout(
+    return GateStepLayout(
       title: l10n.gateSetupSensorTitle,
       body: noSensor || _choice == _unchosen
           ? null
@@ -1504,11 +1401,11 @@ class _SensorStepState extends State<_SensorStep> {
           ),
         ),
         if (stage == GateSensorStage.mismatch)
-          _Status(l10n.gateSetupSensorMismatch),
+          GateStepStatus(l10n.gateSetupSensorMismatch),
         if (stage == GateSensorStage.noReading)
-          _Status(l10n.gateSetupSensorNoReading),
+          GateStepStatus(l10n.gateSetupSensorNoReading),
         if (_saving) const LinearProgressIndicator(),
-        if (_error != null) _Status(_error!),
+        if (_error != null) GateStepStatus(_error!),
       ],
     );
   }

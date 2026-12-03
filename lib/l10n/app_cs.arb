@@ -1910,5 +1910,20 @@
   "pairSearching": "Hledám…",
   "pairAddToDashboard": "Přidat na nástěnku",
   "pairAdded": "Přidáno",
-  "pairOnDashboard": "Na nástěnce"
+  "pairOnDashboard": "Na nástěnce",
+  "shellySetupFindTitle": "Find the Shelly",
+  "shellySetupAddress": "Address",
+  "shellySetupFind": "Find",
+  "shellySetupNotFound": "No Shelly at this address",
+  "shellySetupGen1": "Older Shelly (Gen1): not supported",
+  "shellySetupModel": "This Shelly model isn't supported",
+  "shellySetupFirmware": "Update the Shelly's firmware",
+  "shellySetupPasswordTitle": "Shelly password",
+  "shellySetupPassword": "Password",
+  "shellySetupWrongPassword": "Wrong password",
+  "shellySetupNoAnswer": "The Shelly didn't answer",
+  "shellySetupWifiTitle": "Wi-Fi at the gate",
+  "shellySetupWifiGood": "Wi-Fi is good",
+  "shellySetupWifiWeak": "Wi-Fi at the gate is weak",
+  "shellySetupWifiNotConnected": "The Shelly isn't on Wi-Fi"
 }
