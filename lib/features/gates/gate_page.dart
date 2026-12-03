@@ -139,9 +139,9 @@ class _GatePageState extends ConsumerState<GatePage> {
       )),
     );
     // While the tiles load, no title rather than one that changes.
-    final title = !tiles.hasValue
+    final title = tiles.isLoading && !tiles.hasValue
         ? ''
-        : tiles.value!.firstOrNull?.$1.name ??
+        : tiles.valueOrNull?.firstOrNull?.$1.name ??
               (named ? hubName : null) ??
               device?.displayName ??
               hubName ??

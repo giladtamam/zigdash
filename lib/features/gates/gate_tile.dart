@@ -73,20 +73,24 @@ class GateTile extends StatelessWidget {
                 // the grid sizes its rows with IntrinsicHeight.
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      GateChipLabel(view.chip),
-                    ],
+                  // Full width, so a chip on the name's line sits at the end.
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                        GateChipLabel(view.chip),
+                      ],
+                    ),
                   ),
                 ),
               ),
