@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** the day ZigDash 3.10.0 is published (replaces the policy published with ZigDash 3.9.0)
+**Effective date:** 3 December 2026 (replaces the policy published with ZigDash 3.10.0)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -199,7 +199,8 @@ nothing at all.
 
 **Where it goes.** From 3.4.7, to `aptabase.giladha.com`, an instance of the
 open-source [Aptabase](https://github.com/aptabase/aptabase) software that the
-developer runs on his own machine in Israel, reached through Cloudflare. No
+developer runs on a server he rents from netcup in Vienna, Austria (EU),
+under netcup's data processing agreement, reached through Cloudflare. No
 third party receives the events. Versions before 3.4.7 send them to
 [Aptabase's EU service](https://aptabase.com/legal/privacy) instead, where
 data is kept for up to 5 years; the developer's copy is kept as long as the
