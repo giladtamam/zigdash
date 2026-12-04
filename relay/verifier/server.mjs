@@ -95,6 +95,8 @@
 //   GET    /v1/people/members?home=   -> {members: [{person, name, role, phones: [{phone, model, signedInAt, approved}]}]}
 //   PATCH  /v1/people/members         {home, person, name} -> {person, name}
 //   DELETE /v1/people/members         {home, person} -> {removed:true}, their open invites revoked; 409 owner
+//   POST   /v1/people/press           signed, approved for the Home, {home, gate, id} -> {ok:true} | {why}; 403, 429
+//                                     (press.mjs: who may press; the Engine decides whether)
 //   POST   /v1/people/phones/<id>/approve | /reject {home} -> {phone, approved}: for that Home only; an
 //                                     owner's own phone only from another of their phones
 
@@ -112,6 +114,7 @@ import { createSignin } from './signin.mjs';
 import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
 import { createGates } from './gates.mjs';
 import { createInvites } from './invites.mjs';
+import { createPress } from './press.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -244,6 +247,14 @@ export function createVerifier(env = process.env, hooks = {}) {
   });
   const gates = createGates(people, svc, { now });
   const invites = createInvites(db, people, signin, { now });
+  const press = createPress(db, people, svc, { now });
+  // A deleted person's press log rows keep the press, not the person.
+  const deletePerson = people.deletePerson;
+  people.deletePerson = (id) => {
+    const outcome = deletePerson(id);
+    if (outcome === 'deleted') press.forgetPerson(id);
+    return outcome;
+  };
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -493,6 +504,7 @@ export function createVerifier(env = process.env, hooks = {}) {
         db.prepare('delete from homes where id = ?').run(homeId);
         people.dropHome(homeId);
         invites.dropHome(homeId);
+        press.dropHome(homeId);
         svc.dropHome(homeId);
         db.prepare('insert or replace into tombstones (home, deleted_at) values (?, ?)').run(homeId, now());
         db.exec('commit');
@@ -852,6 +864,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await gates.handle(req, res, { send })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await invites.handle(req, res, { send })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await press.handle(req, res, { send })) !== false) return;
 
     if (req.method === 'GET' && url.pathname === '/v1/health') return send(res, 200, { ok: true });
     return send(res, 404, { error: 'not found' });
@@ -1055,6 +1068,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     db,
     people,
     svc,
+    press,
     /** The public routes, for tests that serve them without a broker. */
     handle,
     async start() {
