@@ -4,21 +4,32 @@ import '../../core/l10n/l10n_ext.dart';
 import 'gate_setup_widgets.dart';
 import 'shelly.dart';
 import 'shelly_link.dart';
+import 'shelly_setup.dart';
 
-/// What the first Shelly screens found, for the next ones: where it
-/// answers, what it is, and its password when it has one.
+/// What the Shelly screens found and set, for the next ones: where it
+/// answers, what it is, and its password.
 typedef ShellyGateFound = ({String host, ShellyInfo info, String? password});
 
-enum _Step { find, password, wifi }
+enum _Step { find, password, wifi, newPassword, join }
 
-/// "Add a gate" › Wi-Fi (Shelly), first screens: find the Shelly by its
-/// address, its password when it has one, then the Wi-Fi at the gate.
-/// Nothing is written to it. Pops a [ShellyGateFound] when the Wi-Fi is
-/// good, null when left.
+/// "Add a gate" › Wi-Fi (Shelly): find the Shelly by its address, its
+/// password when it has one, the Wi-Fi at the gate; then a password when
+/// it has none, and the Shelly set up on the Home's broker
+/// ([ShellySetup]). Pops a [ShellyGateFound] once it is online there,
+/// null when left.
 class ShellySetupScreen extends StatefulWidget {
-  const ShellySetupScreen({super.key, required this.link});
+  const ShellySetupScreen({
+    super.key,
+    required this.link,
+    required this.home,
+    this.onlineWait = const Duration(seconds: 90),
+  });
 
   final ShellyLink link;
+  final ShellyHome home;
+
+  /// How long the Shelly has to come online on the Home's broker.
+  final Duration onlineWait;
 
   @override
   State<ShellySetupScreen> createState() => _ShellySetupScreenState();
@@ -34,18 +45,53 @@ class _ShellySetupScreenState extends State<ShellySetupScreen> {
   /// The Wi-Fi status the password check already read.
   Object? _wifi;
 
+  /// The writes, for the Shelly found: one per Shelly, so a reboot a
+  /// write asked for is still owed on Try again.
+  ShellySetup? _setup;
+
   void _found(String host, ShellyInfo info) => setState(() {
+    final same = _setup?.host == host && _setup?.id == info.id;
     _host = host;
     _info = info;
     _password = null;
     _wifi = null;
+    // The same Shelly again: its setup still going, and a reboot owed, kept.
+    if (same) {
+      _setup!.password = null;
+    } else {
+      _setup = ShellySetup(
+        link: widget.link,
+        host: host,
+        id: info.id,
+        onlineWait: widget.onlineWait,
+      );
+    }
     _step = info.authEn ? _Step.password : _Step.wifi;
   });
 
   void _signedIn(String password, Object? wifi) => setState(() {
     _password = password;
+    _setup!.password = password;
     _wifi = wifi;
     _step = _Step.wifi;
+  });
+
+  /// After the Wi-Fi: a password first when the Shelly has none.
+  void _wifiDone() => setState(
+    () => _step = _password == null ? _Step.newPassword : _Step.join,
+  );
+
+  void _passwordSet(String password) => setState(() {
+    _password = password;
+    _step = _Step.join;
+  });
+
+  /// The password stopped working: asked for again.
+  void _locked() => setState(() {
+    _password = null;
+    _setup!.password = null;
+    _wifi = null;
+    _step = _Step.password;
   });
 
   void _back() {
@@ -61,10 +107,16 @@ class _ShellySetupScreenState extends State<ShellySetupScreen> {
               ? _Step.password
               : _Step.find,
         );
+      case _Step.newPassword:
+      case _Step.join:
+        setState(() => _step = _Step.wifi);
     }
   }
 
-  void _onBusy(bool busy) => setState(() => _busy = busy);
+  void _onBusy(bool busy) {
+    // A step whose wait outlived the screen (Back during the online wait).
+    if (mounted) setState(() => _busy = busy);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,10 +140,24 @@ class _ShellySetupScreenState extends State<ShellySetupScreen> {
         host: _host!,
         realm: _info!.id,
         // A password set on it since Find.
-        onLocked: () => setState(() => _step = _Step.password),
+        onLocked: _locked,
         password: _password,
         initial: _wifi,
         onBusy: _onBusy,
+        onDone: _wifiDone,
+      ),
+      _Step.newPassword => _NewPasswordStep(
+        setup: _setup!,
+        home: widget.home,
+        onBusy: _onBusy,
+        onLocked: _locked,
+        onDone: _passwordSet,
+      ),
+      _Step.join => _JoinStep(
+        setup: _setup!,
+        home: widget.home,
+        onBusy: _onBusy,
+        onLocked: _locked,
         onDone: () => Navigator.of(context).pop<ShellyGateFound>((
           host: _host!,
           info: _info!,
@@ -447,6 +513,210 @@ class _WifiStepState extends State<_WifiStep> {
             ShellyWifi.notConnected => l10n.shellySetupWifiNotConnected,
           }, ok: good),
         if (_noAnswer) GateStepStatus(l10n.shellySetupNoAnswer),
+      ],
+    );
+  }
+}
+
+/// What a [ShellySetupStop] says on screen.
+String _stopText(BuildContext context, ShellySetupStop stop) {
+  final l10n = context.l10n;
+  return switch (stop) {
+    ShellySetupStop.noAnswer => l10n.shellySetupNoAnswer,
+    ShellySetupStop.locked => l10n.shellySetupWrongPassword,
+    ShellySetupStop.scripts => l10n.shellySetupHasScripts,
+    ShellySetupStop.schedules => l10n.shellySetupHasSchedules,
+    ShellySetupStop.webhooks => l10n.shellySetupHasWebhooks,
+    ShellySetupStop.password => l10n.shellySetupPasswordNotKept,
+    ShellySetupStop.cloud => l10n.shellySetupCloudOn,
+    ShellySetupStop.ble => l10n.shellySetupBluetoothOn,
+    ShellySetupStop.matter => l10n.shellySetupMatterOn,
+    ShellySetupStop.mqtt => l10n.shellySetupMqttNotKept,
+    ShellySetupStop.noBroker => l10n.shellySetupNoBroker,
+    ShellySetupStop.offline => l10n.shellySetupOffline,
+  };
+}
+
+// New password ---------------------------------------------------------------
+
+/// The shortest password setup sets on a Shelly.
+const shellyMinPassword = 8;
+
+class _NewPasswordStep extends StatefulWidget {
+  const _NewPasswordStep({
+    required this.setup,
+    required this.home,
+    required this.onBusy,
+    required this.onLocked,
+    required this.onDone,
+  });
+
+  final ShellySetup setup;
+  final ShellyHome home;
+  final ValueChanged<bool> onBusy;
+  final VoidCallback onLocked;
+  final ValueChanged<String> onDone;
+
+  @override
+  State<_NewPasswordStep> createState() => _NewPasswordStepState();
+}
+
+class _NewPasswordStepState extends State<_NewPasswordStep> {
+  final _password = TextEditingController();
+  var _setting = false;
+  ShellySetupStop? _stop;
+  var _short = false;
+  // Text edits only: focus and cursor moves notify too.
+  var _seen = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _password.addListener(() {
+      if (_password.text == _seen) return;
+      _seen = _password.text;
+      setState(() {
+        _stop = null;
+        _short = false;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final password = _password.text;
+    if (_setting || password.isEmpty) return;
+    if (password.length < shellyMinPassword) {
+      setState(() => _short = true);
+      return;
+    }
+    setState(() => _setting = true);
+    widget.onBusy(true);
+    // Nothing is written to a Shelly that will be refused.
+    final stop =
+        await widget.setup.refusal(widget.home) ??
+        await widget.setup.setPassword(password);
+    if (!mounted) return;
+    widget.onBusy(false);
+    if (stop == ShellySetupStop.locked) return widget.onLocked();
+    setState(() {
+      _setting = false;
+      _stop = stop;
+    });
+    if (stop == null) widget.onDone(password);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final stop = _stop;
+    return GateStepLayout(
+      title: l10n.shellySetupNewPasswordTitle,
+      action: GateMainButton(
+        label: l10n.gateSetupNext,
+        onPressed: !_setting && _password.text.isNotEmpty ? _submit : null,
+      ),
+      children: [
+        TextField(
+          controller: _password,
+          // Shown while typed: it is chosen here, and needed again to set
+          // the gate up later.
+          autocorrect: false,
+          enableSuggestions: false,
+          enabled: !_setting,
+          style: Theme.of(context).textTheme.headlineSmall,
+          decoration: InputDecoration(labelText: l10n.shellySetupNewPassword),
+          onSubmitted: (_) => _submit(),
+        ),
+        if (_setting) const LinearProgressIndicator(),
+        if (_short)
+          GateStepStatus(l10n.shellySetupPasswordShort(shellyMinPassword)),
+        if (stop != null) GateStepStatus(_stopText(context, stop)),
+      ],
+    );
+  }
+}
+
+// Broker ---------------------------------------------------------------------
+
+/// Refusal check, Cloud, Bluetooth and Matter off, then the Home's broker:
+/// runs on its own, Try again after a stop.
+class _JoinStep extends StatefulWidget {
+  const _JoinStep({
+    required this.setup,
+    required this.home,
+    required this.onBusy,
+    required this.onLocked,
+    required this.onDone,
+  });
+
+  final ShellySetup setup;
+  final ShellyHome home;
+  final ValueChanged<bool> onBusy;
+  final VoidCallback onLocked;
+  final VoidCallback onDone;
+
+  @override
+  State<_JoinStep> createState() => _JoinStepState();
+}
+
+class _JoinStepState extends State<_JoinStep> {
+  var _running = false;
+  ShellySetupStop? _stop;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame: onBusy rebuilds the screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _run();
+    });
+  }
+
+  Future<void> _run() async {
+    if (_running) return;
+    setState(() {
+      _running = true;
+      _stop = null;
+    });
+    widget.onBusy(true);
+    final stop = await widget.setup.setUp(
+      widget.home,
+      // Only the wait is left: Back works again.
+      onWaiting: () {
+        if (mounted) widget.onBusy(false);
+      },
+    );
+    if (!mounted) return;
+    widget.onBusy(false);
+    if (stop == ShellySetupStop.locked) return widget.onLocked();
+    setState(() {
+      _running = false;
+      _stop = stop;
+    });
+    if (stop == null) widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final stop = _stop;
+    return GateStepLayout(
+      title: l10n.shellySetupJoinTitle,
+      action: stop == null
+          ? null
+          : GateMainButton(
+              label: l10n.retry,
+              onPressed: _running ? null : _run,
+            ),
+      children: [
+        if (_running) const LinearProgressIndicator(),
+        if (stop != null) GateStepStatus(_stopText(context, stop)),
       ],
     );
   }

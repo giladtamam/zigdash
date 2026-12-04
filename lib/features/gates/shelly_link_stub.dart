@@ -14,5 +14,6 @@ class _NoShellyLink implements ShellyLink {
     String method, {
     String? password,
     String? realm,
+    Map<String, Object?>? params,
   }) async => throw UnsupportedError('web');
 }

@@ -6699,4 +6699,53 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get shellySetupWifiNotConnected => 'The Shelly isn\'t on Wi-Fi';
+
+  @override
+  String get shellySetupNewPasswordTitle => 'Set a password for the Shelly';
+
+  @override
+  String get shellySetupNewPassword => 'New password';
+
+  @override
+  String shellySetupPasswordShort(int count) {
+    return 'At least $count characters';
+  }
+
+  @override
+  String get shellySetupPasswordNotKept =>
+      'The Shelly didn\'t keep the password';
+
+  @override
+  String get shellySetupHasScripts =>
+      'This Shelly has scripts. Remove them in the Shelly app first.';
+
+  @override
+  String get shellySetupHasSchedules =>
+      'This Shelly has schedules. Remove them in the Shelly app first.';
+
+  @override
+  String get shellySetupHasWebhooks =>
+      'This Shelly has webhooks. Remove them in the Shelly app first.';
+
+  @override
+  String get shellySetupCloudOn => 'Shelly Cloud is still on';
+
+  @override
+  String get shellySetupBluetoothOn => 'Bluetooth is still on';
+
+  @override
+  String get shellySetupMatterOn => 'Matter is still on';
+
+  @override
+  String get shellySetupMqttNotKept =>
+      'The Shelly didn\'t keep the MQTT settings';
+
+  @override
+  String get shellySetupNoBroker => 'The Shelly can\'t use this Home\'s broker';
+
+  @override
+  String get shellySetupOffline => 'The Shelly didn\'t connect to the broker';
+
+  @override
+  String get shellySetupJoinTitle => 'Setting up the Shelly';
 }

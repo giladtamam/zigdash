@@ -8,6 +8,11 @@ import 'package:zigdash/features/gates/shelly_link_io.dart';
 
 String _h(String s) => sha256.convert(utf8.encode(s)).toString();
 
+/// The RPC frames POSTed to the last [_shelly], once let in, with their
+/// headers.
+final posted = <Map<Object?, Object?>>[];
+final postedHeaders = <HttpHeaders>[];
+
 /// A Shelly on localhost: `/shelly` open, RPC behind digest auth when it
 /// has a [password], checked the way the device does.
 Future<HttpServer> _shelly({
@@ -25,7 +30,8 @@ Future<HttpServer> _shelly({
       res.write(
         jsonEncode({'id': realm, 'gen': 4, 'auth_en': password != null}),
       );
-    } else if (req.uri.path == '/rpc/Wifi.GetStatus') {
+    } else if (req.uri.path == '/rpc/Wifi.GetStatus' ||
+        (req.uri.path == '/rpc' && req.method == 'POST')) {
       var ok = password == null;
       final auth = req.headers.value(HttpHeaders.authorizationHeader);
       if (!ok && auth != null) {
@@ -34,13 +40,31 @@ Future<HttpServer> _shelly({
             m[1]!: m[2]!,
         };
         final ha1 = _h('admin:$realm:$password');
-        final ha2 = _h('GET:${p['uri']}');
+        final ha2 = _h('${req.method}:${p['uri']}');
         ok =
             p['username'] == 'admin' &&
             p['response'] ==
                 _h('$ha1:$nonce:${p['nc']}:${p['cnonce']}:auth:$ha2');
       }
-      if (ok) {
+      if (ok && req.method == 'POST') {
+        final frame = jsonDecode(await utf8.decodeStream(req)) as Map;
+        posted.add(frame);
+        postedHeaders.add(req.headers);
+        res.write(
+          jsonEncode(
+            frame['method'] == 'Matter.SetConfig'
+                ? {
+                    'id': frame['id'],
+                    'error': {'code': -103, 'message': 'Invalid argument'},
+                  }
+                : {
+                    'id': frame['id'],
+                    'src': realm,
+                    'result': {'restart_required': true},
+                  },
+          ),
+        );
+      } else if (ok) {
         res.write(jsonEncode({'status': 'got ip', 'rssi': -61}));
       } else {
         res.statusCode = 401;
@@ -50,6 +74,10 @@ Future<HttpServer> _shelly({
           'algorithm=SHA-256',
         );
       }
+    } else if (req.uri.path == '/rpc/Matter.GetConfig') {
+      // GET's RPC error: a non-200 status with the error as the body.
+      res.statusCode = 500;
+      res.write(jsonEncode({'code': -114, 'message': 'Method not found'}));
     } else {
       res.statusCode = 404;
     }
@@ -60,7 +88,11 @@ Future<HttpServer> _shelly({
 
 void main() {
   // flutter_test answers every HttpClient with 400 otherwise.
-  setUp(() => HttpOverrides.global = null);
+  setUp(() {
+    HttpOverrides.global = null;
+    posted.clear();
+    postedHeaders.clear();
+  });
 
   test('reads /shelly and an open RPC', () async {
     final server = await _shelly();
@@ -93,6 +125,58 @@ void main() {
     await expectLater(
       link.rpc('127.0.0.1', 'Wifi.GetStatus'),
       throwsA(isA<ShellyUnauthorized>()),
+    );
+  });
+
+  test('params: a POST /rpc frame behind the digest, its result', () async {
+    final server = await _shelly(password: 'gate-pass');
+    addTearDown(server.close);
+    final link = IoShellyLink(port: server.port);
+    final result = await link.rpc(
+      '127.0.0.1',
+      'BLE.SetConfig',
+      password: 'gate-pass',
+      params: {
+        'config': {
+          'rpc': {'enable': false},
+        },
+      },
+    );
+    expect(result, {'restart_required': true});
+    // Sized, never chunked.
+    expect(postedHeaders.single.contentLength, greaterThan(0));
+    expect(postedHeaders.single.chunkedTransferEncoding, isFalse);
+    expect(posted.single['method'], 'BLE.SetConfig');
+    expect(posted.single['params'], {
+      'config': {
+        'rpc': {'enable': false},
+      },
+    });
+  });
+
+  test('params: an error frame throws its code', () async {
+    final server = await _shelly();
+    addTearDown(server.close);
+    final link = IoShellyLink(port: server.port);
+    await expectLater(
+      link.rpc(
+        '127.0.0.1',
+        'Matter.SetConfig',
+        params: {
+          'config': {'enable': false},
+        },
+      ),
+      throwsA(isA<ShellyRpcError>().having((e) => e.code, 'code', -103)),
+    );
+  });
+
+  test('a GET answered with an error status: its code', () async {
+    final server = await _shelly();
+    addTearDown(server.close);
+    final link = IoShellyLink(port: server.port);
+    await expectLater(
+      link.rpc('127.0.0.1', 'Matter.GetConfig'),
+      throwsA(isA<ShellyRpcError>().having((e) => e.code, 'code', -114)),
     );
   });
 
