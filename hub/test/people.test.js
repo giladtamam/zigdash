@@ -78,6 +78,7 @@ function fakeRelay() {
   client.subscribed = [];
   client.publish = (topic, payload, opts) => client.published.push({ topic, payload, opts });
   client.subscribe = (topic, opts) => client.subscribed.push({ topic, opts });
+  client.unsubscribe = (topic) => { client.unsubscribed = [...(client.unsubscribed || []), topic]; };
   client.end = () => { client.ended = true; };
   return client;
 }
@@ -104,9 +105,21 @@ const nonce = () => `nonce-${String(++nonces).padStart(10, '0')}`;
 const down = (t, b = {}, over = {}, key = service.privateKey) =>
   P.peopleSign(key, { v: 1, t, at: Date.now(), n: nonce(), b, ...over });
 
-/** People on, at home: zigdash/people/set sealed with the Home key. */
+/** zigdash/people/set as a phone sends it: base64 of a seal with the Home key (Zigbee2MQTT hands the Engine text). */
+const setMsg = (obj, key = homeKey) => H.seal(key, obj).toString('base64');
+let lastSet = 0;
+/** A fresh `at` for each set: sets need a newer `at` than the last applied (within this test's clock). */
+const setAt = () => {
+  const now = Date.now();
+  lastSet = lastSet >= now && lastSet - now < 1000 ? lastSet + 1 : now;
+  return lastSet;
+};
+/** People on, at home. */
 function turnOn(z, over = {}) {
-  z.mqttIn('zigdash/people/set', H.seal(homeKey, { servicePub, at: Date.now(), dir: 'c', ...over }));
+  z.mqttIn('zigdash/people/set', setMsg({ servicePub, at: setAt(), dir: 'c', ...over }));
+}
+function turnOff(z, over = {}) {
+  z.mqttIn('zigdash/people/set', setMsg({ off: true, at: setAt(), dir: 'c', ...over }));
 }
 
 /** What went up on svc/s, opened with the Engine's published key (null for a bad signature). */
@@ -134,7 +147,10 @@ test('turned on at home: files kept (mode 600), the Engine key published, svc/c 
   assert.equal(z.all('zigdash/people/state').at(-1).retain, true);
   const file = path.join(z.dir, P.PEOPLE_FILE);
   const keyFile = path.join(z.dir, P.PEOPLE_KEY_FILE);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { v: 1, servicePub });
+  const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual({ ...kept, at: typeof kept.at }, { v: 1, on: true, servicePub, at: 'number', home: P.peopleHomeHash(homeKey) });
+  // The Engine's key also sealed with the Home key, for the phone to trust.
+  assert.equal(H.unseal(homeKey, Buffer.from(st.sealed, 'base64')).enginePub, st.enginePub);
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   assert.equal(fs.statSync(keyFile).mode & 0o777, 0o600);
   assert.equal(JSON.parse(fs.readFileSync(keyFile, 'utf8')).pub, st.enginePub);
@@ -144,7 +160,8 @@ test('turned on at home: files kept (mode 600), the Engine key published, svc/c 
 test('People on is refused unsealed, with another key, too old, from the hub side, with a bad key, or without remote', async (t) => {
   const { z } = await ready(t);
   z.mqttIn('zigdash/people/set', JSON.stringify({ servicePub, at: Date.now(), dir: 'c' }));
-  z.mqttIn('zigdash/people/set', H.seal(crypto.randomBytes(32), { servicePub, at: Date.now(), dir: 'c' }));
+  z.mqttIn('zigdash/people/set', setMsg({ servicePub, at: Date.now(), dir: 'c' }, crypto.randomBytes(32)));
+  z.mqttIn('zigdash/people/set', H.seal(homeKey, { servicePub, at: Date.now(), dir: 'c' })); // raw bytes, not base64
   turnOn(z, { at: Date.now() - 6 * 60000 });
   turnOn(z, { dir: 's' });
   turnOn(z, { servicePub: 'short' });
@@ -159,7 +176,7 @@ test('People on is refused unsealed, with another key, too old, from the hub sid
 
 test('People on never comes through the relay: a sealed command for zigdash/people/set is not applied', async (t) => {
   const { z, relay } = await ready(t);
-  relay.emit('message', 'homes/h1/c', H.seal(homeKey, { topic: 'zigdash/people/set', payload: H.seal(homeKey, { servicePub, at: Date.now(), dir: 'c' }).toString('base64'), at: Date.now(), dir: 'c' }));
+  relay.emit('message', 'homes/h1/c', H.seal(homeKey, { topic: 'zigdash/people/set', payload: setMsg({ servicePub, at: Date.now(), dir: 'c' }), at: Date.now(), dir: 'c' }));
   assert.equal(JSON.parse(z.at('zigdash/people/state')).on, false);
 });
 
@@ -268,12 +285,14 @@ test('notice: only an ownership move with fixed fields is taken; free text and e
   const { z, relay } = await ready(t);
   turnOn(z);
   const effective = Date.now() + 48 * 3600000;
-  send(relay, down('notice', { kind: 'owner_move', masked: '+97250***1234', effective }));
-  send(relay, down('notice', { kind: 'owner_move', masked: '+97250***1234', effective, text: 'Call us at …' }));
-  send(relay, down('notice', { kind: 'message', masked: '+97250***1234', effective }));
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective, text: 'Call us at …' }));
+  send(relay, down('notice', { kind: 'message', masked: '+97250****234', effective }));
   send(relay, down('notice', { kind: 'owner_move', masked: 'call 0500000000 now', effective }));
-  send(relay, down('notice', { kind: 'owner_move', masked: '+97250***1234', effective: 'tomorrow' }));
-  assert.deepEqual(z.engine.people.notices.map(({ at, ...n }) => n), [{ kind: 'owner_move', masked: '+97250***1234', effective }]);
+  send(relay, down('notice', { kind: 'owner_move', masked: '+972500000001', effective })); // a whole number
+  send(relay, down('notice', { kind: 'owner_move', masked: ['+97250****234'], effective }));
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective: 'tomorrow' }));
+  assert.deepEqual(z.engine.people.notices.map(({ at, ...n }) => n), [{ kind: 'owner_move', masked: '+97250****234', effective }]);
   assert.equal(relay.published.filter((p) => p.topic === 'homes/h1/svc/s').length, 0);
 });
 
@@ -291,9 +310,10 @@ test('off at home: the file goes, the state says off, svc messages are dropped; 
   const { z, relay } = await ready(t);
   turnOn(z);
   const pub = JSON.parse(z.at('zigdash/people/state')).enginePub;
-  z.mqttIn('zigdash/people/set', H.seal(homeKey, { off: true, at: Date.now(), dir: 'c' }));
+  turnOff(z);
   assert.deepEqual(JSON.parse(z.at('zigdash/people/state')), { v: 1, on: false });
-  assert.equal(fs.existsSync(path.join(z.dir, P.PEOPLE_FILE)), false);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(z.dir, P.PEOPLE_FILE), 'utf8')).on, false);
+  assert.deepEqual(relay.unsubscribed, ['homes/h1/svc/c']);
   send(relay, down('ping'));
   assert.equal(relay.published.filter((p) => p.topic === 'homes/h1/svc/s').length, 0);
   turnOn(z);
@@ -310,6 +330,125 @@ test('a restart keeps People on and the same Engine key, and subscribes svc/c on
   z2.engine.mqttConnect = () => relay2;
   await z2.engine.start();
   relay2.emit('connect');
-  assert.deepEqual(JSON.parse(z2.at('zigdash/people/state')), { v: 1, on: true, enginePub: pub });
+  const st = JSON.parse(z2.at('zigdash/people/state'));
+  assert.deepEqual([st.on, st.enginePub], [true, pub]);
   assert.ok(relay2.subscribed.some((s) => s.topic === 'homes/h1/svc/c'));
+});
+
+test('a copied "on" is never replayed after an "off", nor an older one taken; a restart remembers the last', async (t) => {
+  const { z } = await ready(t);
+  const on = setMsg({ servicePub, at: Date.now(), dir: 'c' });
+  z.mqttIn('zigdash/people/set', on);
+  assert.equal(JSON.parse(z.at('zigdash/people/state')).on, true);
+  t.mock.timers.tick(1000);
+  turnOff(z);
+  z.mqttIn('zigdash/people/set', on); // replayed within the 5 minutes
+  assert.equal(JSON.parse(z.at('zigdash/people/state')).on, false);
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  z2.mqttIn('zigdash/people/set', on); // a retained copy after a restart
+  assert.equal(JSON.parse(z2.at('zigdash/people/state')).on, false);
+});
+
+test('remote off turns People off too, and a later remote on never brings back the old service key', async (t) => {
+  const { z, relay } = await ready(t);
+  turnOn(z);
+  z.mqttIn('zigdash/remote/set', JSON.stringify({ off: true }));
+  t.mock.timers.tick(5000);
+  assert.equal(JSON.parse(z.at('zigdash/people/state')).on, false);
+  const relay2 = fakeRelay();
+  z.engine.mqttConnect = () => relay2;
+  z.mqttIn('zigdash/remote/set', JSON.stringify(remoteCfg));
+  relay2.emit('connect');
+  assert.equal(relay2.subscribed.some((s) => s.topic === 'homes/h1/svc/c'), false);
+  assert.ok(relay.ended);
+});
+
+test('state? for an unknown gate counts toward the limits too', async (t) => {
+  const { z, relay } = await ready(t);
+  turnOn(z);
+  const ask = (gate) => { send(relay, down('state?', { gate })); return ups(z, relay).at(-1).b; };
+  assert.equal(ask('0xnone').unknownGate, true);
+  assert.equal(ask('0xnone').unavailable, true);
+  assert.equal(z.engine.people.stateLog.length, 1);
+});
+
+test('turned on while the relay is away: svc/c is subscribed on connect, and again on every reconnect', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: T0 });
+  const z = fakeZ2m(t);
+  const relay = fakeRelay();
+  z.engine.mqttConnect = () => relay;
+  await z.engine.start();
+  z.mqttIn('zigdash/remote/set', JSON.stringify(remoteCfg));
+  turnOn(z);
+  assert.equal(relay.subscribed.some((s) => s.topic === 'homes/h1/svc/c'), false);
+  relay.emit('connect');
+  assert.equal(relay.subscribed.filter((s) => s.topic === 'homes/h1/svc/c').length, 1);
+  relay.emit('close');
+  relay.emit('connect');
+  assert.equal(relay.subscribed.filter((s) => s.topic === 'homes/h1/svc/c').length, 2);
+});
+
+test('an unreadable key file is replaced by a new pair; the key files are mode 600 also when they existed', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zigdash-people-'));
+  fs.writeFileSync(path.join(dir, P.PEOPLE_KEY_FILE), 'not json', { mode: 0o644 });
+  const { z } = await ready(t, { dir });
+  turnOn(z);
+  const kept = JSON.parse(fs.readFileSync(path.join(dir, P.PEOPLE_KEY_FILE), 'utf8'));
+  assert.equal(kept.pub, JSON.parse(z.at('zigdash/people/state')).enginePub);
+  assert.equal(fs.statSync(path.join(dir, P.PEOPLE_KEY_FILE)).mode & 0o777, 0o600);
+});
+
+test('the nonce memory is bounded: past 5000 the oldest are let go', async (t) => {
+  const { z, relay } = await ready(t);
+  turnOn(z);
+  for (let i = 0; i < 5100; i++) { t.mock.timers.tick(50); send(relay, down('notice', { kind: 'owner_move', masked: '+9725****', effective: 1 })); }
+  assert.equal(z.engine.people.notices.length, 20);
+  assert.ok(z.engine.people.nonces.size <= 5001);
+});
+
+test('a flood is cut before any signature check: 40 at once, then 20 a second', async (t) => {
+  const { z, relay } = await ready(t);
+  turnOn(z);
+  const before = z.engine.people.dropped;
+  for (let i = 0; i < 100; i++) send(relay, down('ping', {}, {}, stranger.privateKey));
+  assert.equal(z.logs.filter((l) => l.includes('dropped (rate)')).length, 60);
+  assert.equal(z.engine.people.dropped - before, 100);
+  t.mock.timers.tick(1000);
+  send(relay, down('ping'));
+  assert.equal(ups(z, relay).length, 1);
+});
+
+test('after a restart, a message sent before the Engine started is refused; a press must be under 60 s old', async (t) => {
+  const { z, relay } = await ready(t);
+  turnOn(z);
+  const captured = down('notice', { kind: 'owner_move', masked: '+9725****', effective: 1 });
+  t.mock.timers.tick(30000);
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  const relay2 = fakeRelay();
+  z2.engine.mqttConnect = () => relay2;
+  await z2.engine.start();
+  relay2.emit('connect');
+  send(relay2, captured);
+  assert.equal(z2.engine.people.notices.length, 0);
+  send(relay2, down('press', { gate: '0xgate', id: 'old' }, { at: Date.now() - 61000 }));
+  assert.equal(relay2.published.filter((p) => p.topic === 'homes/h1/svc/s').length, 0);
+  send(relay2, down('press', { gate: '0xgate', id: 'new' }));
+  assert.equal(relay2.published.filter((p) => p.topic === 'homes/h1/svc/s').length, 1);
+});
+
+test('People on with another Home key (a restored backup, a new pairing) starts off', async (t) => {
+  const { z } = await ready(t);
+  turnOn(z);
+  await z.engine.stop();
+  const other = { ...remoteCfg, key: crypto.randomBytes(32).toString('base64') };
+  fs.writeFileSync(path.join(z.dir, 'zigdash-remote.json'), JSON.stringify(other));
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  assert.equal(JSON.parse(z2.at('zigdash/people/state')).on, false);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(z.dir, P.PEOPLE_FILE), 'utf8')).on, false);
 });
