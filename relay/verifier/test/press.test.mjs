@@ -101,7 +101,7 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     const servicePub = v.svc.makeServiceKey(home);
     const engine = keyPair();
     assert.equal(v.svc.setEnginePub(home, engine.publicKey), true);
-    const fake = { home, pings: 0, states: 0, state: 'closed', gates: [], presses: [], press: 'ok', hubSkew: 0, delay: 0 };
+    const fake = { home, pings: 0, states: 0, state: 'closed', gates: [], presses: [], press: 'ok', hubSkew: 0, delay: 0, pongDelay: 0 };
     if (!listen) return fake;
     // As hub/src/people.js answers ping and state?.
     const hub = await connect(made.hub, `engine-${home}`);
@@ -113,6 +113,11 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
       if (msg.t === 'ping') {
         fake.pings++;
         [t, b] = ['pong', { re: msg.n, hub: Date.now() + fake.hubSkew, gates: fake.gates }];
+        if (fake.pongDelay) {
+          const out = signMsg(engine.privateKey, { v: 1, t, at: Date.now(), n: b64(crypto.randomBytes(16)), b });
+          setTimeout(() => hub.publish(`homes/${home}/svc/s`, out, { qos: 1 }), fake.pongDelay);
+          return;
+        }
       } else if (msg.t === 'state?') {
         fake.states++;
         const gate = msg.b.gate;
@@ -188,13 +193,13 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     assert.equal(A.presses.length, n);
   });
 
-  await t.test('the Engine\'s refusal is passed on; a hub that never answers is offline', async () => {
+  await t.test('the Engine\'s refusal is passed on; a hub that never answers is not_pressed; a hub away is offline', async () => {
     advance(4000);
     A.press = 'may_be_open';
     assert.deepEqual((await press(member, A.home, 'g1')).body, { why: 'may_be_open' });
     advance(4000);
     A.press = 'silent';
-    assert.deepEqual((await press(member, A.home, 'g1')).body, { why: 'offline' });
+    assert.deepEqual((await press(member, A.home, 'g1')).body, { why: 'not_pressed' }, 'no answer in time: it may have gone out');
     A.press = 'ok';
     advance(4000);
     assert.deepEqual((await press(member, B.home, 'b1')).body, { why: 'offline' }, 'a hub away');
@@ -273,6 +278,47 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     assert.equal((await press(owner, A.home, 'g2', 'nope-1')).status, 403);
     advance(4000);
     assert.equal((await press(owner, A.home, 'g2', 'nope-1')).status, 403);
+  });
+
+  await t.test('removed while the hub clock is fetched: no press', async () => {
+    advance(61000); // a stale pong: the press waits for a ping
+    await sleep(1100);
+    const gone = signUp('+972500000026');
+    v.people.addToHome(gone.person.id, A.home, 'member');
+    A.pongDelay = 300; // the hub's clock takes a while to come
+    const n = A.presses.length;
+    const pending = press(gone, A.home, 'g1');
+    await sleep(100);
+    v.people.removeFromHome(gone.person.id, A.home);
+    const r = await pending;
+    A.pongDelay = 0;
+    assert.equal(r.status, 403);
+    assert.equal(A.presses.length, n, 'the Engine never got it');
+  });
+
+  await t.test('no answer in time is not_pressed (couldn\'t confirm), never offline', async () => {
+    advance(4000);
+    A.press = 'silent';
+    assert.deepEqual((await press(owner, A.home, 'g1')).body, { why: 'not_pressed' });
+    A.press = 'ok';
+  });
+
+  await t.test('the log holds the hub\'s gate key only, never the phone\'s text', async () => {
+    advance(4000);
+    const junk = '\u202e' + 'x'.repeat(150);
+    await press(owner, A.home, junk);
+    const row = v.db.prepare('select gate from people_presses where person = ? order by at desc limit 1').get(owner.person.id);
+    assert.equal(row.gate, null);
+  });
+
+  await t.test('the same id after a verifier restart (the cache gone) never presses again', async () => {
+    advance(4000);
+    assert.deepEqual((await press(owner, A.home, 'g1', 'restart-1')).body, { ok: true });
+    const n = A.presses.length;
+    v.press._forgetCache?.();
+    advance(4000);
+    assert.deepEqual((await press(owner, A.home, 'g1', 'restart-1')).body, { ok: true });
+    assert.equal(A.presses.length, n);
   });
 
   await t.test('bad bodies: 400; a deleted person keeps their presses logged without them; a deleted Home drops its log', async () => {

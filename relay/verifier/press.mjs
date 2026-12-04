@@ -12,7 +12,11 @@
 //     429 {retry_after}: one press per 3 s and 30 an hour per person (refused ones count)
 //
 // The phone's `id` makes a retry safe: the same person asking again with the
-// same id within 10 minutes gets the first answer and never a second press.
+// same id gets the first answer and never a second press, also after a
+// verifier restart (the id is kept in the log row). Membership and approval
+// are checked again after the wait for the hub's clock, so a person removed
+// meanwhile doesn't press. No answer in time is "not_pressed" (couldn't
+// confirm), never "offline": the press may have gone out.
 // The Engine sees an id the verifier makes (never the phone's, so two
 // people's ids can't meet), the person's id and the owner's name for them
 // (people_homes.name), and `at` in the hub's own clock from the last pong,
@@ -42,7 +46,10 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     create index if not exists people_presses_person_at on people_presses (person, at);
     create index if not exists people_presses_at on people_presses (at);
   `);
-  try { db.exec('alter table people_presses add column method text'); } catch { /* already there */ }
+  for (const col of ['method text', 'client_id text']) {
+    try { db.exec(`alter table people_presses add column ${col}`); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
+  }
+  db.exec('create unique index if not exists people_presses_client on people_presses (person, client_id)');
   // A press still pending from before a restart never got its answer here.
   db.prepare("update people_presses set why = 'unknown' where why = 'pending'").run();
   const ids = new Map(); // `${person}|${id}` -> {at, answer: Promise<{status, body}>}
@@ -65,18 +72,31 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     }
   }
 
-  async function press(home, gate, person, name) {
+  /** Still a member, the phone still approved for the Home and not revoked: checked again after every wait. */
+  function stillAllowed(person, phone, home) {
+    const p = people.phone(phone);
+    return !!people.membership(person, home) && !!p && p.revoked_at == null && people.phoneIn(p, home) === 'approved';
+  }
+
+  async function press(home, gate, person, phone, name, logId) {
     const last = await pong(home);
     if (!last) return { why: 'offline' };
     const g = last.gates.find((x) => x && x.key === gate);
     if (!g || g.people !== true) return { status: 403, why: 'not a gate for people' };
+    // Only a gate the hub lists reaches the owner's log, as the hub names it.
+    db.prepare('update people_presses set gate = ? where id = ?').run(g.key, logId);
+    // Removed or revoked while the pong was awaited: no press.
+    if (!stillAllowed(person, phone, home)) return { status: 403, why: 'not a member' };
     // The hub's clock now, from its last pong: the Engine's late check reads it.
     const at = Math.round(last.hub + (now() - last.at));
     const engineId = crypto.randomBytes(12).toString('base64url');
     const body = { gate, id: engineId, at, expect: 'closed', person };
     if (name) body.name = name;
     let b;
-    try { b = await svc.press(home, body); } catch { return { why: 'offline' }; }
+    try { b = await svc.press(home, body); } catch (e) {
+      // No answer in time: the press may have gone out ("couldn't confirm"); not reached at all: offline.
+      return { why: e && e.code === 'timeout' ? 'not_pressed' : 'offline' };
+    }
     if (!b || b.id !== engineId) return { why: 'offline' };
     return b.ok === true ? { ok: true } : { why: typeof b.why === 'string' ? b.why : 'refused' };
   }
@@ -110,6 +130,13 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       const key = `${person}|${id}`;
       const seen = ids.get(key);
       if (seen) { const a = await seen.answer; return send(res, a.status, a.body); }
+      // The same id after a verifier restart: its logged answer, never a second press.
+      const before = db.prepare('select why, at from people_presses where person = ? and client_id = ?').get(person, id);
+      if (before) {
+        if (before.why === 'ok') return send(res, 200, { ok: true });
+        if (before.why === 'not a gate for people' || before.why === 'not a member') return send(res, 403, { error: before.why });
+        return send(res, 200, { why: before.why === 'pending' || before.why === 'unknown' ? 'not_pressed' : before.why });
+      }
 
       const t = now();
       const lastAt = db.prepare('select max(at) as at from people_presses where person = ?').get(person).at;
@@ -120,11 +147,12 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
 
       // Logged before the hub is asked, so a burst can't slip past the limits while one is in flight.
       const logId = crypto.randomBytes(8).toString('hex');
-      db.prepare('insert into people_presses (id, home, gate, person, phone, at, why, method) values (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(logId, home, gate, person, signed.phone.id, t, 'pending', 'app');
+      // The gate is logged only once the hub lists it (press()), never the phone's text.
+      db.prepare('insert into people_presses (id, home, gate, person, phone, at, why, method, client_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(logId, home, null, person, signed.phone.id, t, 'pending', 'app', id);
       const name = people.membership(person, home)?.name || null;
       // One promise per (person, id): a repeat, also while this one is in flight, gets the same answer.
-      const answer = press(home, gate, person, name)
+      const answer = press(home, gate, person, signed.phone.id, name, logId)
         .catch(() => ({ why: 'offline' }))
         .then((result) => {
           try { db.prepare('update people_presses set why = ? where id = ?').run(result.ok ? 'ok' : result.why, logId); } catch { /* the log row stays pending */ }
@@ -136,6 +164,8 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       return send(res, a.status, a.body);
     },
 
+    /** Tests: as after a restart, the in-memory id cache is gone. */
+    _forgetCache: () => ids.clear(),
     /** A Home's press log, newest first (for owners in a later task). */
     logOf: (home, limit = 100) => db.prepare('select * from people_presses where home = ? order by at desc limit ?').all(home, limit),
     /** A deleted Home's log rows. */
