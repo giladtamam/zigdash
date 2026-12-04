@@ -148,7 +148,7 @@ test('turned on at home: files kept (mode 600), the Engine key published, svc/c 
   const file = path.join(z.dir, P.PEOPLE_FILE);
   const keyFile = path.join(z.dir, P.PEOPLE_KEY_FILE);
   const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual({ ...kept, at: typeof kept.at }, { v: 1, on: true, servicePub, at: 'number', home: P.peopleHomeHash(homeKey), caps: { hour: 12, day: 60 }, autoClose: {} });
+  assert.deepEqual({ ...kept, at: typeof kept.at }, { v: 1, on: true, servicePub, at: 'number', home: P.peopleHomeHash(homeKey), settingsAt: 0, caps: { hour: 12, day: 60 }, autoClose: {} });
   // The Engine's key also sealed with the Home key, for the phone to trust.
   assert.equal(H.unseal(homeKey, Buffer.from(st.sealed, 'base64')).enginePub, st.enginePub);
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
@@ -419,7 +419,7 @@ test('settings survive a restart', async (t) => {
   z2.engine.mqttConnect = () => fakeRelay();
   await z2.engine.start();
   assert.deepEqual(z2.engine.people.caps, { hour: 3, day: 9 });
-  assert.deepEqual(z2.engine.people.autoClose, { '0xgate': true });
+  assert.deepEqual(z2.engine.people.autoClose, { '0xgate': 1 }); // the gate's rev when confirmed
   const st = JSON.parse(z2.at('zigdash/people/state'));
   assert.deepEqual([st.caps, st.autoClose], [{ hour: 3, day: 9 }, ['0xgate']]);
 });
@@ -585,4 +585,47 @@ test('a clock stepped back never stops the channel', async (t) => {
   z.engine.people.tokensAt = Date.now() + 3600000; // as if the clock had been an hour ahead
   send(relay, down('ping'));
   assert.equal(ups(z, relay).length, 1);
+});
+
+test('a press answered not_pressed (the ON went out, no report in time) counts toward the caps', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  setting(z, { caps: { hour: 1, day: 5 } });
+  press();
+  t.mock.timers.tick(4000); // no relay report
+  assert.equal(result().why, 'not_pressed');
+  press();
+  assert.equal(result().why, 'limit');
+});
+
+test('the same press id asked again gets the first answer, never a second press', async (t) => {
+  const { z, press, result, relay } = await peopleReady(t);
+  press({ id: 'same' });
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  t.mock.timers.tick(5000);
+  press({ id: 'same' });
+  assert.equal(result().ok, true);
+  assert.equal(z.engine.people.presses.get('0xgate').length, 1);
+  assert.equal(z.engine.gates.hist.e.filter((e) => e.k === 'p').length, 1);
+  void relay;
+});
+
+test('settings are all or nothing; a fast-clocked setting never blocks a later off', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  setting(z, { caps: { hour: 5, day: 50 }, autoClose: { gate: '0xnone', on: true } });
+  assert.deepEqual(z.engine.people.caps, { hour: 12, day: 60 });
+  relay.emit('message', 'homes/h1/c', H.seal(homeKey, { topic: 'zigdash/people/set', payload: { caps: { hour: 1, day: 1 } }, at: Date.now() + 4 * 60000, dir: 'c' }));
+  away(relay, { off: true });
+  assert.equal(JSON.parse(z.at('zigdash/people/state')).on, false);
+});
+
+test('a gate set up again (a new rev) needs the owner to confirm auto-close again', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  z.engine.gates.gates.set('0xgate', { ...z.engine.gates.gates.get('0xgate'), rev: 2 });
+  press();
+  assert.equal(result().why, 'not_people');
+  setting(z, { autoClose: { gate: '0xgate', on: true } });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
 });

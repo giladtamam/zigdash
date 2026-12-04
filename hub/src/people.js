@@ -107,7 +107,9 @@ function peopleState(engine) {
       stateLog: [], // when each limited state answer went up (the last 24 h), for P3's digest
       notices: [], // P3: notices taken, newest last
       caps: { ...PEOPLE_CAPS }, // accepted service presses per gate an hour and a day
-      autoClose: {}, // gate key -> true: the owner confirmed it closes by itself
+      autoClose: {}, // gate key -> the gate's rev when the owner confirmed it closes by itself
+      settingsAt: 0, // `at` of the last settings change (apart from on/off's setAt)
+      pressIds: new Map(), // service press id -> its answer (null while pending), the last 10 minutes
       presses: new Map(), // gate key -> times of accepted service presses (the last day)
       capHits: [], // P3: {gate, at} each time a cap refused a press
       dropped: 0, // down messages refused, for the log
@@ -129,6 +131,12 @@ function peopleCaps(c, max) {
   if (!c || typeof c !== 'object') return null;
   const ok = (v, m) => Number.isInteger(v) && v >= 0 && v <= m;
   return ok(c.hour, max.hour) && ok(c.day, max.day) ? { hour: c.hour, day: c.day } : null;
+}
+
+/** A person's id as a gate phone id (GATE_PHONE_RE), distinct for long ids too. */
+function peoplePhoneId(person) {
+  const id = `p_${person}`;
+  return id.length <= 64 ? id : `p_${require('crypto').createHash('sha256').update(person).digest('base64url').slice(0, 40)}`;
 }
 
 function peopleHomeHash(key) {
@@ -177,8 +185,9 @@ ZigDashEngine.prototype.start = async function () {
     p.caps = peopleCaps(kept.caps, PEOPLE_CAPS_MAX) || { ...PEOPLE_CAPS };
     p.autoClose = {};
     if (kept.autoClose && typeof kept.autoClose === 'object') {
-      for (const [k, v] of Object.entries(kept.autoClose)) if (v === true && typeof k === 'string' && k.length <= 64) p.autoClose[k] = true;
+      for (const [k, v] of Object.entries(kept.autoClose)) if (Number.isInteger(v) && typeof k === 'string' && k.length <= 64) p.autoClose[k] = v;
     }
+    p.settingsAt = typeof kept.settingsAt === 'number' && Number.isFinite(kept.settingsAt) ? kept.settingsAt : 0;
   }
   p.startedAt = Date.now();
   await peopleBase.start.call(this);
@@ -300,13 +309,13 @@ Object.assign(ZigDashEngine.prototype, {
     const msg = unseal(r.key, Buffer.from(String(message || ''), 'base64'));
     if (!msg || msg.dir !== 'c' || typeof msg.at !== 'number' || !Number.isFinite(msg.at) || Math.abs(Date.now() - msg.at) > REMOTE_MAX_AGE_MS) return;
     const p = peopleState(this);
+    if (msg.caps !== undefined || msg.autoClose !== undefined) {
+      if (msg.at > p.settingsAt) this.peopleSettings(msg, false);
+      return;
+    }
     if (msg.at <= p.setAt) return; // a copy of one already applied, or older
     if (msg.off === true) {
       this.peopleOff(msg.at);
-      return;
-    }
-    if (msg.caps !== undefined || msg.autoClose !== undefined) {
-      this.peopleSettings(msg, false);
       return;
     }
     if (!PEOPLE_KEY_RE.test(msg.servicePub || '')) return;
@@ -339,7 +348,7 @@ Object.assign(ZigDashEngine.prototype, {
   /** The file: on/off, the service key and Home it belongs to, and the settings. */
   peopleSave() {
     const p = peopleState(this);
-    const body = { v: 1, on: !!p.servicePub, at: p.setAt, caps: p.caps, autoClose: p.autoClose };
+    const body = { v: 1, on: !!p.servicePub, at: p.setAt, settingsAt: p.settingsAt, caps: p.caps, autoClose: p.autoClose };
     if (p.servicePub) Object.assign(body, { servicePub: p.servicePub, home: p.homeHash });
     this.peopleWriteJson(PEOPLE_FILE, body);
   },
@@ -351,22 +360,25 @@ Object.assign(ZigDashEngine.prototype, {
    */
   peopleSettings(msg, away) {
     const p = peopleState(this);
-    let changed = false;
+    // Both parts are checked before either is taken: all or nothing.
+    let caps = null;
     if (msg.caps !== undefined) {
-      const c = peopleCaps(msg.caps, PEOPLE_CAPS_MAX);
-      if (!c || (away && (c.hour > p.caps.hour || c.day > p.caps.day))) return;
-      p.caps = c;
-      changed = true;
+      caps = peopleCaps(msg.caps, PEOPLE_CAPS_MAX);
+      if (!caps || (away && (caps.hour > p.caps.hour || caps.day > p.caps.day))) return;
     }
+    let auto = null;
     if (msg.autoClose !== undefined) {
-      const a = msg.autoClose;
-      if (!a || typeof a !== 'object' || typeof a.gate !== 'string' || !gatesState(this).gates.has(a.gate) || typeof a.on !== 'boolean') return;
-      if (away && a.on) return;
-      if (a.on) p.autoClose[a.gate] = true; else delete p.autoClose[a.gate];
-      changed = true;
+      auto = msg.autoClose;
+      const gate = auto && typeof auto === 'object' && typeof auto.gate === 'string' ? gatesState(this).gates.get(auto.gate) : null;
+      if (!gate || typeof auto.on !== 'boolean' || (away && auto.on)) return;
+      auto = { gate: auto.gate, on: auto.on, rev: gate.rev };
     }
-    if (!changed) return;
-    p.setAt = msg.at;
+    if (!caps && !auto) return;
+    if (caps) p.caps = caps;
+    // The confirmation holds for the gate as it was marked (its rev): a gate
+    // set up again or changed needs the owner's confirmation again.
+    if (auto) { if (auto.on) p.autoClose[auto.gate] = auto.rev; else delete p.autoClose[auto.gate]; }
+    p.settingsAt = msg.at;
     this.peopleSave();
     this.log('info', 'people: settings changed');
     this.peoplePublishState();
@@ -375,21 +387,22 @@ Object.assign(ZigDashEngine.prototype, {
   /** zigdash/people/set from away: off, lower caps, or withdraw auto-close; never on. */
   peopleSetAway(msg) {
     const p = peopleState(this);
-    if (msg.dir !== 'c' || typeof msg.at !== 'number' || msg.at <= p.setAt) return;
+    if (msg.dir !== 'c' || typeof msg.at !== 'number' || !Number.isFinite(msg.at)) return;
     let body = msg.payload;
     if (typeof body === 'string') { try { body = JSON.parse(body); } catch (_) { return; } }
     if (!body || typeof body !== 'object') return;
     if (body.off === true) {
-      if (p.servicePub) this.peopleOff(msg.at);
+      // Off is the safe direction: taken whatever the order, except a copy of one already applied.
+      if (p.servicePub) this.peopleOff(Math.max(msg.at, p.setAt + 1));
       return;
     }
-    this.peopleSettings({ ...body, at: msg.at }, true);
+    if (msg.at > p.settingsAt) this.peopleSettings({ ...body, at: msg.at }, true);
   },
 
   /** A gate People may take: an OPEN input, or a sensor and the owner's auto-close confirmation. */
   peopleCan(key, gate) {
     if (!gate) return false;
-    return gate.input === 'open' || (gateHasSensor(gate) && peopleState(this).autoClose[key] === true);
+    return gate.input === 'open' || (gateHasSensor(gate) && peopleState(this).autoClose[key] === gate.rev);
   },
 
   peoplePublishState() {
@@ -398,7 +411,7 @@ Object.assign(ZigDashEngine.prototype, {
     let body = { v: 1, on: false };
     if (p.servicePub) {
       const enginePub = this.peoplePair().pub;
-      body = { v: 1, on: true, enginePub, caps: p.caps, autoClose: Object.keys(p.autoClose) };
+      body = { v: 1, on: true, enginePub, caps: p.caps, autoClose: Object.keys(p.autoClose).filter((k) => this.peopleCan(k, gatesState(this).gates.get(k))) };
       if (r && r.key) body.sealed = seal(r.key, { enginePub, at: Date.now(), dir: 's' }).toString('base64');
     }
     this.publishFull(PEOPLE_STATE, JSON.stringify(body), true, false);
@@ -474,7 +487,7 @@ Object.assign(ZigDashEngine.prototype, {
   peopleGates() {
     const out = [];
     for (const [key, gate] of gatesState(this).gates) {
-      out.push({ key, name: gate.name, input: gate.input, autoClose: this.peopleState().autoClose[key] === true, people: this.peopleCan(key, gate) });
+      out.push({ key, name: gate.name, input: gate.input, autoClose: gateHasSensor(gate) && this.peopleState().autoClose[key] === gate.rev, people: this.peopleCan(key, gate) });
     }
     return out;
   },
@@ -538,13 +551,22 @@ Object.assign(ZigDashEngine.prototype, {
   peoplePress(body, answer) {
     const id = typeof body.id === 'string' && PEOPLE_ID_RE.test(body.id) ? body.id : null;
     if (!id) return answer({ id: null, why: 'bad' });
+    const p0 = peopleState(this);
+    for (const [k, v] of p0.pressIds) { if (Date.now() - v.at <= 10 * 60000 && p0.pressIds.size <= 1000) break; p0.pressIds.delete(k); }
+    const seen = p0.pressIds.get(id);
+    if (seen) { if (seen.answer) answer(seen.answer); return undefined; } // the same press asked again: its answer, never a second press
+    const first = { at: Date.now(), answer: null };
+    p0.pressIds.set(id, first);
+    const reply = answer;
+    answer = (a) => { first.answer = a; reply(a); };
     if (body.expect !== undefined && body.expect !== 'closed') return answer({ id, why: 'refused' });
     const key = typeof body.gate === 'string' ? body.gate : null;
     const gate = key ? gatesState(this).gates.get(key) : null;
     if (!gate || !this.peopleCan(key, gate)) return answer({ id, why: 'not_people' });
     const p = peopleState(this);
     const now = Date.now();
-    const times = (p.presses.get(key) || []).filter((at) => now - at >= 0 && now - at < PEOPLE_DAY_MS);
+    // Times ahead of the clock (it was set back) stay counted.
+    const times = (p.presses.get(key) || []).filter((at) => now - at < PEOPLE_DAY_MS);
     p.presses.set(key, times);
     const lastHour = times.filter((at) => now - at < PEOPLE_HOUR_MS).length;
     if (lastHour >= p.caps.hour || times.length >= p.caps.day) {
@@ -557,18 +579,19 @@ Object.assign(ZigDashEngine.prototype, {
       id,
       at: body.at,
       expect: 'closed',
-      from: typeof body.person === 'string' && PEOPLE_ID_RE.test(body.person) ? `p_${body.person}`.slice(0, 64) : 'people',
+      from: typeof body.person === 'string' && PEOPLE_ID_RE.test(body.person) ? peoplePhoneId(body.person) : 'people',
       n: typeof body.name === 'string' ? body.name : undefined,
       h: 'people',
     };
     this.gatesPress(key, r, (why) => {
-      if (!why) {
+      // An ON went out for ok and for not_pressed (no report in time, or
+      // replaced): both may have opened the gate, so both count.
+      if (!why || why === 'not_pressed') {
         const at = Date.now();
         (p.presses.get(key) || p.presses.set(key, []).get(key)).push(at);
         p.lastPressAt = at;
-        return answer({ id, ok: true, hub: at });
       }
-      return answer({ id, why });
+      return answer(why ? { id, why } : { id, ok: true, hub: Date.now() });
     }, true);
     return undefined;
   },
