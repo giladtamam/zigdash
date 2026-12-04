@@ -3,31 +3,37 @@
 // people.mjs's; the SMS goes through signin.mjs's sendSms (its numbers and its
 // caps in all).
 //
-// Routes (server.mjs mounts them under /v1/people/), signed by an approved
-// phone (a refused signature, a pending or revoked phone: 401 {error: <reason>},
-// 429 too_many); "owner" is the owner of that Home, anyone else 403 not the owner:
+// Routes (server.mjs mounts them under /v1/people/), signed by a phone approved
+// for some Home (a refused signature, a pending or revoked phone: 401 {error:
+// <reason>}, 429 too_many); "owner" is the owner of that Home on a phone approved
+// for it (their phone pending for it: 403 pending), anyone else 403 not the owner:
 //   POST   /v1/people/invites         owner, {home, name, number} -> {id, expires}: one SMS with the
 //                                     link; 400 home missing | name | number, 409 member (already in
 //                                     the Home), 429 {retry_after} over 20 a day for the Home,
 //                                     503 sms is off | sms busy | sms failed
 //   POST   /v1/people/invites/accept  {token}, signed by a phone of the invited number
 //                                     -> {home, role:"member"}; 410 gone for a wrong number, an
-//                                     expired, used or revoked invite alike
+//                                     expired, used or revoked invite alike. The number's other
+//                                     open invites to the Home are revoked with it.
 //   GET    /v1/people/invites?home=   owner -> {invites: [{id, name, number_masked, expires}]}: open ones
 //   DELETE /v1/people/invites/<id>    owner -> {deleted:true}; 404 when not open
 //   GET    /v1/people/members?home=   owner -> {members: [{person, name, role,
-//                                     phones: [{phone, model, signedInAt, approved}]}]}
+//                                     phones: [{phone, model, signedInAt, approved}]}]}: approved for
+//                                     this Home; phones rejected for it aren't listed
 //   PATCH  /v1/people/members         owner, {home, person, name} -> {person, name}; 404 not a member
-//   DELETE /v1/people/members         owner, {home, person} -> {removed:true}; 409 owner, 404 not a member
+//   DELETE /v1/people/members         owner, {home, person} -> {removed:true}, and the open invites
+//                                     to the Home for their number revoked; 409 owner, 404 not a member
 //   POST   /v1/people/phones/<id>/approve | /reject
-//                                     owner of a Home the phone's person is in, a pending phone
-//                                     -> {phone, approved}; 403 another phone (an owner's own phone,
-//                                     only from another of theirs), 403 their own phone (a person who
-//                                     owns a Home decides their phones themselves), 409 already
-//                                     approved, 404 no such phone
+//                                     owner, {home}, a phone of a person in the Home, pending for it
+//                                     -> {phone, approved}: for that Home only (a phone rejected for
+//                                     it stays out of it, elsewhere nothing changes); 403 another
+//                                     phone (an owner's own phone, only from another of theirs),
+//                                     409 already approved, 404 no such phone (rejected too)
 //
 // Invites: a 128-bit token, kept only as a hash, 48 hours, single use, for one
-// number; at most 20 a day per Home (failed sends count). An owner with no
+// number; at most 20 a day per Home (failed sends count). A person's first
+// phone acts in the Home they accept as sign-in approved it; any later phone
+// waits for the owner's approval for that Home. An owner with no
 // name yet is "Someone" in the SMS. The text is signin.mjs's INVITE_TEXT. The name is the
 // owner's for the person and kept on the membership, not on the person.
 
@@ -67,6 +73,9 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
     try { const r = fn(); db.exec('commit'); return r; } catch (e) { db.exec('rollback'); throw e; }
   };
   const openInvite = 'used_at is null and revoked_at is null and expires_at > ?';
+  /** Revokes the open invites to [home] for [number]. */
+  const revokeInvites = (home, number) =>
+    db.prepare(`update people_invites set revoked_at = ? where home = ? and number = ? and ${openInvite}`).run(now(), home, number, now());
 
   async function invite(signed, json) {
     const home = json.home;
@@ -107,6 +116,7 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
     if (people.membership(signed.person.id, row.home)?.role === 'owner') return gone;
     tx(() => {
       db.prepare('update people_invites set used_at = ? where id = ?').run(now(), row.id);
+      revokeInvites(row.home, row.number);
       people.addToHome(signed.person.id, row.home, 'member', row.name);
     });
     return [200, { home: row.home, role: 'member' }];
@@ -118,31 +128,29 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
       name: m.name ?? null,
       role: m.role,
       phones: people.phonesOf(m.person).filter((p) => p.revoked_at == null)
-        .map((p) => ({ phone: p.id, model: p.model, signedInAt: p.signed_in_at ?? null, approved: !!p.approved })),
+        .map((p) => ({ p, state: people.phoneIn(p, home) })).filter(({ state }) => state !== 'rejected')
+        .map(({ p, state }) => ({ phone: p.id, model: p.model, signedInAt: p.signed_in_at ?? null, approved: state === 'approved' })),
     }));
     return [200, { members: list }];
   }
 
   /**
-   * Approve or reject [phoneId] for [signed]: an owner of a Home the phone's
-   * person is in. A person who owns a Home has their phones decided only by
-   * themselves, from another of their phones.
+   * Approve or reject [phoneId] for [home], by its owner ([signed]): for that
+   * Home only. Only the owner of a Home decides for it, so an owner's own phone
+   * is decided for their Home only by them, from another of their phones.
    */
-  function decide(signed, phoneId, approve) {
+  function decide(signed, phoneId, home, approve) {
     const phone = ID_RE.test(phoneId) ? people.phone(phoneId) : null;
-    if (!phone || phone.revoked_at != null) return [404, { error: 'no such phone' }];
-    const owned = new Set(signed.homes.filter((h) => h.role === 'owner').map((h) => h.home));
-    const theirs = people.homesOf(phone.person);
-    if (!theirs.some((h) => owned.has(h.home))) return [403, { error: 'not the owner' }];
-    const self = phone.person === signed.person.id;
-    if (self && phone.id === signed.phone.id) return [403, { error: 'another phone' }];
-    if (!self && theirs.some((h) => h.role === 'owner')) return [403, { error: 'their own phone' }];
-    if (phone.approved) return [409, { error: 'already approved' }];
+    if (!phone || phone.revoked_at != null || !people.membership(phone.person, home)) return [404, { error: 'no such phone' }];
+    if (phone.id === signed.phone.id) return [403, { error: 'another phone' }];
+    const state = people.phoneIn(phone, home);
+    if (state === 'approved') return [409, { error: 'already approved' }];
+    if (state === 'rejected') return [404, { error: 'no such phone' }];
     if (approve) {
-      if (!people.approvePhone(phone.id)) return [404, { error: 'no such phone' }];
+      if (!people.approvePhone(phone.id, home)) return [404, { error: 'no such phone' }];
       return [200, { phone: phone.id, approved: true }];
     }
-    people.revokePhone(phone.id);
+    people.rejectPhone(phone.id, home);
     return [200, { phone: phone.id, approved: false }];
   }
 
@@ -169,7 +177,6 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
       if (!signed.ok) return send(res, signed.status, { error: signed.reason });
       const reply = ([status, answer]) => send(res, status, answer);
 
-      if (decision) return reply(decide(signed, decision[1], decision[2] === 'approve'));
       let json = {};
       if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'DELETE') {
         try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
@@ -186,8 +193,11 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
         if (!home || !owner(home)) return send(res, 404, { error: 'no such invite' });
       } else {
         if (typeof home !== 'string' || !HOME_RE.test(home)) return send(res, 400, { error: 'home missing' });
+        if (signed.pendingHomes.some((m) => m.home === home && m.role === 'owner')) return send(res, 403, { error: 'pending' });
         if (!owner(home)) return send(res, 403, { error: 'not the owner' });
       }
+
+      if (decision) return reply(decide(signed, decision[1], home, decision[2] === 'approve'));
 
       if (route === 'POST /v1/people/invites') return reply(await invite(signed, json));
       if (route === 'GET /v1/people/invites') {
@@ -212,6 +222,8 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
       }
       const outcome = people.removeFromHome(person, home);
       if (outcome === 'owner') return send(res, 409, { error: 'owner' });
+      // Their open invites to the Home go with them: none brings them back.
+      revokeInvites(home, people.person(person).phone_number);
       return send(res, 200, { removed: true });
     },
   };
