@@ -49,7 +49,8 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
   for (const col of ['method text', 'client_id text']) {
     try { db.exec(`alter table people_presses add column ${col}`); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
   }
-  db.exec('create unique index if not exists people_presses_client on people_presses (person, client_id)');
+  db.exec('drop index if exists people_presses_client');
+  db.exec('create index if not exists people_presses_client_at on people_presses (person, client_id, at)');
   // A press still pending from before a restart never got its answer here.
   db.prepare("update people_presses set why = 'unknown' where why = 'pending'").run();
   const ids = new Map(); // `${person}|${id}` -> {at, answer: Promise<{status, body}>}
@@ -131,7 +132,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       const seen = ids.get(key);
       if (seen) { const a = await seen.answer; return send(res, a.status, a.body); }
       // The same id after a verifier restart: its logged answer, never a second press.
-      const before = db.prepare('select why, at from people_presses where person = ? and client_id = ?').get(person, id);
+      const before = db.prepare('select why, at from people_presses where person = ? and client_id = ? and at > ? order by at desc limit 1').get(person, id, now() - ID_KEEP_MS);
       if (before) {
         if (before.why === 'ok') return send(res, 200, { ok: true });
         if (before.why === 'not a gate for people' || before.why === 'not a member') return send(res, 403, { error: before.why });
