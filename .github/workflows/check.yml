@@ -73,6 +73,18 @@ jobs:
         run: |
           which mosquitto mosquitto_ctrl
           ls /usr/lib/x86_64-linux-gnu/mosquitto_dynamic_security.so || ls /usr/lib/mosquitto_dynamic_security.so
+      - name: Debug a broker like the tests start it
+        run: |
+          mosquitto -h | head -1 || true
+          d=$(mktemp -d)
+          mosquitto_ctrl dynsec init $d/dynsec.json admin pw123456; echo "init=$?"
+          so=$(ls /usr/lib/x86_64-linux-gnu/mosquitto_dynamic_security.so /usr/lib/mosquitto_dynamic_security.so 2>/dev/null | head -1); echo "so=$so"
+          printf "listener 18999 127.0.0.1\nallow_anonymous false\npersistence false\nplugin $so\nplugin_opt_config_file $d/dynsec.json\n" > $d/m.conf
+          cat $d/m.conf
+          (timeout 5 mosquitto -c $d/m.conf -v; echo "exit=$?") 2>&1 | head -30 &
+          sleep 2
+          timeout 3 mosquitto_sub -h 127.0.0.1 -p 18999 -u admin -P pw123456 -t '$CONTROL/dynamic-security/#' -C 1 -W 2; echo "sub=$?"
+          wait
       - run: corepack enable && pnpm install --frozen-lockfile
       - name: Verifier tests (relay/verifier)
         run: pnpm test
