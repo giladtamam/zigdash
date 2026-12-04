@@ -122,15 +122,16 @@ export function createPeople(db, { now = Date.now } = {}) {
     phonesOf: (personId) => db.prepare('select * from people_phones where person = ? order by created').all(personId),
     /**
      * Approves the phone for [home], or for all of the person's Homes without one
-     * (sign-in's first phone). False for an unknown or revoked phone. Approving a
-     * phone of a revoked person lifts the revoke.
+     * (sign-in's first phone). False for an unknown or revoked phone. Only an
+     * approval for all lifts a revoked person's revoke: one Home's owner can't
+     * lift it for sign-in's first-phone rule or for other Homes.
      */
     approvePhone: (phoneId, home = null) => tx(() => {
       const phone = phoneRow(phoneId);
       if (!phone || phone.revoked_at != null) return false;
       if (home == null) db.prepare('update people_phones set approved = 1 where id = ?').run(phoneId);
       else db.prepare('insert or replace into people_phone_homes (phone, home, approved) values (?, ?, 1)').run(phoneId, home);
-      db.prepare('update people set revoked_at = null where id = ?').run(phone.person);
+      if (home == null) db.prepare('update people set revoked_at = null where id = ?').run(phone.person);
       return true;
     }),
     /** Refuses a phone pending for [home]: it stays out of that Home for good, and nothing else changes for it. */

@@ -192,11 +192,13 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
       if (inviteId) home = db.prepare('select home from people_invites where id = ?').get(inviteId)?.home;
       else home = req.method === 'GET' ? url.searchParams.get('home') : json.home;
       const owner = (h) => signed.homes.some((m) => m.home === h && m.role === 'owner');
+      const pendingOwner = (h) => signed.pendingHomes.some((m) => m.home === h && m.role === 'owner');
       if (inviteId) {
+        if (home && pendingOwner(home)) return send(res, 403, { error: 'pending' });
         if (!home || !owner(home)) return send(res, 404, { error: 'no such invite' });
       } else {
         if (typeof home !== 'string' || !HOME_RE.test(home)) return send(res, 400, { error: 'home missing' });
-        if (signed.pendingHomes.some((m) => m.home === home && m.role === 'owner')) return send(res, 403, { error: 'pending' });
+        if (pendingOwner(home)) return send(res, 403, { error: 'pending' });
         if (!owner(home)) return send(res, 403, { error: 'not the owner' });
       }
 

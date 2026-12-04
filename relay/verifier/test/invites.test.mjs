@@ -287,6 +287,11 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.deepEqual(await as(fresh, 'GET', `/v1/people/members?home=${theirs}`), { status: 403, body: { error: 'pending' } },
       'approved for the first Home, not as the owner of her own');
     assert.deepEqual(await as(fresh, 'POST', '/v1/people/invites', { home: theirs, name: 'X', number: '+972501000061' }), { status: 403, body: { error: 'pending' } });
+    const sent = await as(noa, 'POST', '/v1/people/invites', { home: theirs, name: 'Y', number: '+972501000062' });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    assert.deepEqual(await as(fresh, 'DELETE', `/v1/people/invites/${sent.body.id}`), { status: 403, body: { error: 'pending' } },
+      'deleting an invite answers like the other owner routes');
+    assert.ok((await as(noa, 'GET', `/v1/people/invites?home=${theirs}`)).body.invites.some((i) => i.id === sent.body.id), 'still open');
     assert.deepEqual(await as(noa, 'POST', `/v1/people/phones/${fresh.phone}/approve`, { home: theirs }), { status: 200, body: { phone: fresh.phone, approved: true } });
     assert.deepEqual((await as(fresh, 'GET', `/v1/people/members?home=${theirs}`)).status, 200, 'the new phone acts as the owner');
   });
@@ -339,6 +344,33 @@ test('ZigGate invites, members and approvals', async (t) => {
     await as(owner, 'POST', '/v1/people/invites', { home, name: 'Shir', number });
     assert.equal((await as(shir, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
     assert.equal(await approvedIn(owner, home), false, 'its approval left with the removal');
+    clock += DAY;
+  });
+
+  await t.test('a Home\'s owner approving a revoked person\'s phone lifts the revoke nowhere else', async () => {
+    const number = '+972501000120';
+    const { home: B, owner: bOwner } = await ownedHome('+972501000121', 'Dana');
+    const yael = await signIn(number);
+    for (const [h, o] of [[home, owner], [B, bOwner]]) {
+      await as(o, 'POST', '/v1/people/invites', { home: h, name: 'Yael', number });
+      assert.equal((await as(yael, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    }
+    people.revokePerson(yael.person);
+    const back = await signIn(number);
+    assert.equal(back.pending, true);
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${back.phone}/approve`, { home }), { status: 200, body: { phone: back.phone, approved: true } });
+    assert.ok(people.person(yael.person).revoked_at, 'still revoked: the field sign-in\'s first-phone rule reads');
+    clock += 10000;
+    const inA = await as(back, 'GET', `/v1/people/state?home=${home}&gate=g`);
+    assert.ok(inA.status !== 401 && inA.status !== 403, JSON.stringify(inA));
+    clock += 10000;
+    assert.deepEqual(await as(back, 'GET', `/v1/people/state?home=${B}&gate=g`), { status: 403, body: { error: 'pending' } }, 'still pending in B');
+    const another = await signIn(number);
+    assert.equal(another.pending, true, 'a new phone waits too (it would anyway: they have phones)');
+    assert.deepEqual(await as(another, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
+    // Only an approval for all lifts it.
+    assert.equal(people.approvePhone(back.phone), true);
+    assert.equal(people.person(yael.person).revoked_at, null);
     clock += DAY;
   });
 
