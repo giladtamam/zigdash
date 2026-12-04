@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/features/gates/gate_setup.dart';
 import 'package:zigdash/features/gates/shelly.dart';
 import 'package:zigdash/features/gates/shelly_setup.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
@@ -372,6 +373,134 @@ void main() {
       ]) {
         expect(shellyBrokerOf(config(transport: t), 'pw'), isNull);
       }
+    });
+  });
+
+  group('no-stick config', () {
+    test('written to switch:0 and read back', () async {
+      final link = FakeShellyLink();
+      expect(await _setup(link).noStick(1.5), isNull);
+      expect(
+        [link.calls.first.$1, link.calls.first.$2],
+        [
+          'Switch.SetConfig',
+          {
+            'id': 0,
+            'config': {
+              'auto_off': true,
+              'auto_off_delay': 1.5,
+              'initial_state': 'off',
+              'in_mode': 'detached',
+            },
+          },
+        ],
+      );
+      expect(
+        [link.calls.last.$1, link.calls.last.$2],
+        [
+          'Switch.GetConfig',
+          {'id': 0},
+        ],
+      );
+    });
+
+    test('read back different: stopped', () async {
+      final link = FakeShellyLink()..ignore.add('Switch.SetConfig');
+      expect(await _setup(link).noStick(1), ShellySetupStop.output);
+    });
+
+    test('one field drifted: stopped', () async {
+      final link = FakeShellyLink();
+      final setup = _setup(link);
+      link.onCall = (method) {
+        if (method == 'Switch.GetConfig') {
+          link.config['switch']!['in_mode'] = 'follow';
+        }
+      };
+      expect(await setup.noStick(1), ShellySetupStop.output);
+    });
+
+    test('refused by the Shelly: stopped', () async {
+      final link = FakeShellyLink()..rpcErrors.add('Switch.SetConfig');
+      expect(await _setup(link).noStick(1), ShellySetupStop.output);
+    });
+
+    test('its password stopped working: locked', () async {
+      final link = FakeShellyLink(password: 'gate-pass');
+      expect(
+        await _setup(link, password: 'old').noStick(1),
+        ShellySetupStop.locked,
+      );
+    });
+  });
+
+  group('the test press', () {
+    test('Switch.Set with toggle_after; off by itself', () async {
+      final link = FakeShellyLink();
+      final r = await _setup(
+        link,
+      ).testPress(0.3, poll: const Duration(milliseconds: 20));
+      expect(
+        [link.calls.first.$1, link.calls.first.$2],
+        [
+          'Switch.Set',
+          {'id': 0, 'on': true, 'toggle_after': 0.3},
+        ],
+      );
+      expect(r.onAt, isNotNull);
+      expect(r.offAt, isNotNull);
+      expect(
+        judgeTestPress(onAt: r.onAt, offAt: r.offAt, pressSeconds: 0.3),
+        GateTestResult.works,
+      );
+      expect(link.output, isFalse);
+    });
+
+    test('an output that stays on: not ended, switched off here', () async {
+      final link = FakeShellyLink()..stuck = true;
+      final r = await _setup(
+        link,
+      ).testPress(0.1, poll: const Duration(milliseconds: 50));
+      expect(r.onAt, isNotNull);
+      expect(r.offAt, isNull);
+      expect(
+        judgeTestPress(onAt: r.onAt, offAt: r.offAt, pressSeconds: 0.1),
+        GateTestResult.didNotEnd,
+      );
+      expect(
+        [link.calls.last.$1, link.calls.last.$2],
+        [
+          'Switch.Set',
+          {'id': 0, 'on': false},
+        ],
+      );
+      expect(link.output, isFalse);
+    });
+
+    test('an output never read on does not pass', () async {
+      final link = FakeShellyLink()..neverOn = true;
+      final r = await _setup(
+        link,
+      ).testPress(0.5, poll: const Duration(milliseconds: 20));
+      expect(
+        judgeTestPress(onAt: r.onAt, offAt: r.offAt, pressSeconds: 0.5),
+        GateTestResult.noAnswer,
+      );
+      expect(link.output, isFalse);
+    });
+
+    test('refused by the Shelly: no answer', () async {
+      final link = FakeShellyLink()..rpcErrors.add('Switch.Set');
+      final r = await _setup(link).testPress(0.1);
+      expect(
+        judgeTestPress(onAt: r.onAt, offAt: r.offAt, pressSeconds: 0.1),
+        GateTestResult.noAnswer,
+      );
+    });
+
+    test('nothing answers: throws', () async {
+      final link = FakeShellyLink()..gone = true;
+      await expectLater(_setup(link).testPress(0.1), throwsException);
     });
   });
 }

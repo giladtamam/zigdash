@@ -1894,6 +1894,7 @@
   "gateSetupTestDidNotEnd": "Реле не завершило нажатие само",
   "gateSetupTestNoAnswer": "Реле не отвечает",
   "gateSetupTestSettings": "Реле не сохранило настройки питания",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Нажмите дважды",
   "gateSetupInputBody": "Подключите провод. Ворота закрыты, рядом никого.",
   "gateSetupPress": "Нажать",

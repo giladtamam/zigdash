@@ -6347,6 +6347,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przekaźnik nie zachował ustawień zasilania';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Naciśnij dwa razy';
 
   @override

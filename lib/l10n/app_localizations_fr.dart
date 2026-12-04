@@ -6379,6 +6379,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le relais n\'a pas gardé ses réglages d\'alimentation';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Appuyer deux fois';
 
   @override

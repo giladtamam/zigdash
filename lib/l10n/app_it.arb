@@ -1816,6 +1816,7 @@
   "gateSetupTestDidNotEnd": "Il relè non ha terminato l'impulso da solo",
   "gateSetupTestNoAnswer": "Nessuna risposta dal relè",
   "gateSetupTestSettings": "Il relè non ha mantenuto le impostazioni di accensione",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Premi due volte",
   "gateSetupInputBody": "Collega il filo. Cancello chiuso, nessuno vicino.",
   "gateSetupPress": "Premi",

@@ -1899,6 +1899,7 @@
   "gateSetupTestDidNotEnd": "Het relais beëindigde de druk niet zelf",
   "gateSetupTestNoAnswer": "Geen antwoord van het relais",
   "gateSetupTestSettings": "Het relais behield zijn stroominstellingen niet",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Twee keer drukken",
   "gateSetupInputBody": "Sluit de draad aan. Poort dicht, niemand in de buurt.",
   "gateSetupPress": "Drukken",

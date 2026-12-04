@@ -10998,6 +10998,12 @@ abstract class AppLocalizations {
   /// **'The relay didn\'t keep its power settings'**
   String get gateSetupTestSettings;
 
+  /// Gate setup test step, Shelly gate: the output's settings (off by itself after the press, off after a power cut, input detached) read back different; the gate can't be set up.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t keep its press settings'**
+  String get gateSetupTestShellySettings;
+
   /// No description provided for @gateSetupInputTitle.
   ///
   /// In en, this message translates to:

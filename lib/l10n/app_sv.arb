@@ -1899,6 +1899,7 @@
   "gateSetupTestDidNotEnd": "Reläet avslutade inte trycket själv",
   "gateSetupTestNoAnswer": "Inget svar från reläet",
   "gateSetupTestSettings": "Reläet behöll inte sina ströminställningar",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Tryck två gånger",
   "gateSetupInputBody": "Anslut tråden. Grinden stängd, ingen i närheten.",
   "gateSetupPress": "Tryck",

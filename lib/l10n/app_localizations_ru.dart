@@ -6335,6 +6335,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateSetupTestSettings => 'Реле не сохранило настройки питания';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Нажмите дважды';
 
   @override

@@ -6358,6 +6358,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il relè non ha mantenuto le impostazioni di accensione';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Premi due volte';
 
   @override

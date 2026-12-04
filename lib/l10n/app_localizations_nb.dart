@@ -6328,6 +6328,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateSetupTestSettings => 'Releet beholdt ikke strøminnstillingene';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Trykk to ganger';
 
   @override

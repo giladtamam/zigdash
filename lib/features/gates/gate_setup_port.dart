@@ -30,6 +30,7 @@ import 'gate_pin.dart';
 import 'gate_relay_uses.dart';
 import 'gate_setup.dart';
 import 'gate_setup_screen.dart';
+import 'shelly_setup.dart';
 
 /// The Engine's `why` on a refused `/mark` or `/pin`. Anything this app
 /// doesn't know stops setup at the blockers screen, never reads as "no
@@ -52,6 +53,9 @@ bool engineRunsGates(EngineView v) =>
 
 /// [GateSetupPort] for the relay [ieee] (friendly name [name], gang
 /// [endpoint], null for the whole device) under the Zigbee2MQTT [base].
+/// With [shelly], a Shelly gate instead ([GateKind.shelly]): [ieee] is its
+/// Shelly id and [name] its name; the settings and the test press go to it
+/// over the local network, and its door sensor is its own input.
 /// [knownGate] is this phone's own answer (the guard's cache, which counts
 /// every device while it can't be read). [engineUntil] is the Home's first
 /// Engine view that passes a test within a wait (else the last one, or it
@@ -64,6 +68,7 @@ class MqttGateSetupPort implements GateSetupPort {
     required this.name,
     this.endpoint,
     this.pressSeconds = 1,
+    ShellySetup? shelly,
     required Future<EngineView> Function() engine,
     required Future<bool> Function() knownGate,
     required Future<EngineView> Function(
@@ -84,6 +89,7 @@ class MqttGateSetupPort implements GateSetupPort {
     this.engineUpWait = const Duration(seconds: 20),
     this.clockWait = const Duration(seconds: 2),
   }) : _mgr = mgr,
+       _shelly = shelly,
        ieee = normalizeIeee(ieee),
        _engine = engine,
        _engineUntil = engineUntil,
@@ -109,6 +115,10 @@ class MqttGateSetupPort implements GateSetupPort {
   final String ieee;
   final String name;
   final String? endpoint;
+  final ShellySetup? _shelly;
+
+  @override
+  GateKind get kind => _shelly == null ? GateKind.relay : GateKind.shelly;
 
   /// The press length every mark carries: a gate's own when setup is run
   /// again (the Engine stores what the mark says), else the default 1 s.
@@ -273,6 +283,7 @@ class MqttGateSetupPort implements GateSetupPort {
       name: name,
       endpoint: endpoint,
       input: input,
+      kind: kind,
       sensor: sensor,
       pressSeconds: pressSeconds,
     );
@@ -392,11 +403,24 @@ class MqttGateSetupPort implements GateSetupPort {
 
   // Layer 1: the relay times itself ---------------------------------------
 
-  /// The first live report that shows the settings, else the last one
-  /// that came (a report sent just before the write still shows the old
-  /// values); throws when the relay sent none.
+  /// A Zigbee relay: judged on the first live report that shows the
+  /// settings, else the last one that came (a report sent just before the
+  /// write still shows the old values); throws when the relay sent none.
+  ///
+  /// A Shelly: its no-stick config, written and read back over the local
+  /// network; any other stop (no answer, its password) throws.
   @override
-  Future<Map<String, Object?>> writeRelaySettings(num pressSeconds) async {
+  Future<bool> writeRelaySettings(num pressSeconds) async {
+    final shelly = _shelly;
+    if (shelly != null) {
+      await _refuseUnlessFree();
+      _stillFree();
+      return switch (await shelly.noStick(pressSeconds)) {
+        null => true,
+        ShellySetupStop.output => false,
+        final stop => throw StateError('no-stick config: ${stop.name}'),
+      };
+    }
     await _ready(_stateTopic);
     await _refuseUnlessFree();
     Map<String, Object?>? last;
@@ -412,13 +436,21 @@ class MqttGateSetupPort implements GateSetupPort {
     );
     final state = await report ?? last;
     if (state == null) throw TimeoutException('no state after the settings');
-    return state;
+    return gateRelaySettingsReadBack(state);
   }
 
   @override
   Future<({DateTime? onAt, DateTime? offAt})> testPress(
     num pressSeconds,
   ) async {
+    final shelly = _shelly;
+    if (shelly != null) {
+      // Switch.Set with toggle_after over the local network: the Shelly
+      // isn't a gate yet, and the wire to the board is off.
+      await _refuseUnlessFree();
+      _stillFree();
+      return shelly.testPress(pressSeconds);
+    }
     await _ready(_stateTopic);
     await _refuseUnlessFree();
     final limit = Duration(milliseconds: ((pressSeconds + 1) * 1000).round());
@@ -605,7 +637,10 @@ class MqttGateSetupPort implements GateSetupPort {
           if (parseAutomationConfig(p) case final c?) c,
       ],
     );
-    if (uses == null && !hubOnly) {
+    // A Shelly isn't in Zigbee2MQTT: no rule or group reaches it there.
+    if (_shelly != null) {
+      _listShellySensor();
+    } else if (uses == null && !hubOnly) {
       throw StateError('the device or group list is missing');
     }
     _engineInstallable =
@@ -618,9 +653,13 @@ class MqttGateSetupPort implements GateSetupPort {
           HubEnginePhase.notInstalled => rules.isEmpty,
           _ => false,
         };
-    if (uses != null && uses.usedByRule) out.add(GateSetupBlocker.usedByRule);
-    if (uses != null && uses.inGroup) out.add(GateSetupBlocker.inGroup);
-    if (devices != null) _listSensors(devices);
+    if (_shelly == null) {
+      if (uses != null && uses.usedByRule) {
+        out.add(GateSetupBlocker.usedByRule);
+      }
+      if (uses != null && uses.inGroup) out.add(GateSetupBlocker.inGroup);
+      if (devices != null) _listSensors(devices);
+    }
     return out;
   }
 
@@ -667,6 +706,13 @@ class MqttGateSetupPort implements GateSetupPort {
       // Not up yet: the check says what is left.
     }
     return GateEngineInstall.installed;
+  }
+
+  /// A Shelly gate's only door sensor: its own input (the Engine replaces
+  /// any other).
+  void _listShellySensor() {
+    unawaited(_ready(GateTopics.state(ieee)));
+    _sensors = [(ieee: ieee, name: name, property: shellyGateInput)];
   }
 
   void _listSensors(List<Z2mDevice> devices) {

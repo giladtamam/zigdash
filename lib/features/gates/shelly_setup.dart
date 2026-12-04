@@ -35,6 +35,9 @@ enum ShellySetupStop {
   matter,
   mqtt,
 
+  /// The output's no-stick config (`Switch.SetConfig {id:0}`).
+  output,
+
   /// The Home isn't on a broker the Shelly can use.
   noBroker,
 
@@ -109,8 +112,11 @@ class ShellySetup {
       _link.rpc(host, method, password: password, realm: id, params: params);
 
   /// [_rpc]'s result as a map; anything else is no answer.
-  Future<Map<Object?, Object?>> _read(String method) async {
-    final r = await _rpc(method);
+  Future<Map<Object?, Object?>> _read(
+    String method, [
+    Map<String, Object?>? params,
+  ]) async {
+    final r = await _rpc(method, params);
     if (r is! Map) throw FormatException(method);
     return r;
   }
@@ -120,11 +126,12 @@ class ShellySetup {
   Future<void> _set(
     String method,
     Map<String, Object?> config,
-    ShellySetupStop notKept,
-  ) async {
+    ShellySetupStop notKept, {
+    Map<String, Object?> params = const {},
+  }) async {
     Object? r;
     try {
-      r = await _rpc(method, {'config': config});
+      r = await _rpc(method, {...params, 'config': config});
     } on ShellyRpcError {
       throw _Stop(notKept);
     }
@@ -306,6 +313,95 @@ class ShellySetup {
       unawaited(sub.cancel());
     }
   });
+
+  /// What the Engine checks on the gate's output before any press
+  /// (hub/src/gates.js): it ends every press itself after [pressSeconds],
+  /// starts off after a power cut, and its input never switches it.
+  static Map<String, Object?> outputConfig(num pressSeconds) => {
+    'auto_off': true,
+    'auto_off_delay': pressSeconds,
+    'initial_state': 'off',
+    'in_mode': 'detached',
+  };
+
+  /// `Switch.SetConfig {id:0}` with [outputConfig], read back with
+  /// `Switch.GetConfig {id:0}`.
+  Future<ShellySetupStop?> noStick(num pressSeconds) => _run(() async {
+    final config = outputConfig(pressSeconds);
+    await _set(
+      'Switch.SetConfig',
+      config,
+      ShellySetupStop.output,
+      params: const {'id': 0},
+    );
+    final read = await _read('Switch.GetConfig', const {'id': 0});
+    for (final e in config.entries) {
+      if (read[e.key] != e.value) throw const _Stop(ShellySetupStop.output);
+    }
+  });
+
+  /// How often [testPress] reads the output while it waits for it to end.
+  static const testPoll = Duration(milliseconds: 200);
+
+  /// The test press over the local network: `Switch.Set {id:0, on:true,
+  /// toggle_after: pressSeconds}`, then `Switch.GetStatus {id:0}` until the
+  /// output, once read on, is off by itself, at most `pressSeconds + 1 s`
+  /// from the press (judgeTestPress). `onAt` null: the press wasn't taken,
+  /// or the output was never read on; `offAt` null: still on, and then
+  /// switched off here. Throws when nothing answers.
+  Future<({DateTime? onAt, DateTime? offAt})> testPress(
+    num pressSeconds, {
+    Duration poll = testPoll,
+  }) async {
+    try {
+      await _rpc('Switch.Set', {
+        'id': 0,
+        'on': true,
+        'toggle_after': pressSeconds,
+      });
+    } on ShellyRpcError {
+      return (onAt: null, offAt: null);
+    }
+    final onAt = _now();
+    // Timed on the monotonic clock: a clock step changes nothing.
+    final watch = Stopwatch()..start();
+    final limit = Duration(milliseconds: ((pressSeconds + 1) * 1000).round());
+    Future<void> off() async {
+      try {
+        await _rpc('Switch.Set', const {'id': 0, 'on': false});
+      } catch (_) {}
+    }
+
+    // A slow read can run past the limit: judged on when it was read
+    // (judgeTestPress), and auto_off, written before, ends it anyway. Off
+    // counts only after it was read on: an output that never closed, or
+    // was already open again at the first read, never passes.
+    var seenOn = false;
+    while (watch.elapsed < limit) {
+      // The first read at once: the output is on for at least 0.5 s.
+      if (seenOn) await Future<void>.delayed(poll);
+      final Map<Object?, Object?> status;
+      try {
+        status = await _read('Switch.GetStatus', const {'id': 0});
+      } catch (_) {
+        await off();
+        rethrow;
+      }
+      final output = status['output'];
+      if (output == true) {
+        seenOn = true;
+      } else if (!seenOn) {
+        // Never read on: as if the press wasn't taken.
+        await off();
+        return (onAt: null, offAt: null);
+      } else if (output == false) {
+        return (onAt: onAt, offAt: onAt.add(watch.elapsed));
+      }
+    }
+    // It didn't end the press itself: end it here, and it can't be a gate.
+    await off();
+    return (onAt: onAt, offAt: null);
+  }
 }
 
 class _Stop implements Exception {
