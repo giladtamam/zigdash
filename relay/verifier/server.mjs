@@ -61,6 +61,11 @@
 //   DELETE /v1/people/me              signed -> {deleted:true}; 409 owner while they own a Home
 //   POST   /v1/people/owner           signed and phone login, {home} -> {home, role:"owner"}; 409 owned,
 //                                     401 not a phone of this home, 400 home missing
+// SMS sign-in (signin.mjs), off until an SMS provider is given (only the tests' fake for now):
+//   PEOPLE_SMS_PREFIXES (+972)        comma-separated number prefixes codes are sent to
+//   GET    /v1/people/notice          -> {text, version}
+//   POST   /v1/people/signin/start    {number, devicePub, model, notice} -> {ok:true}; 429 {retry_after}
+//   POST   /v1/people/signin/verify   {number, code, devicePub} -> {phone, person, pending}
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -71,6 +76,7 @@ import { verifyAppleTransaction } from './apple.mjs';
 import { signTicket } from './ticket.mjs';
 import { codeHash, newCode, rateKey } from './passes.mjs';
 import { createPeople } from './people.mjs';
+import { createSignin } from './signin.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -92,7 +98,7 @@ const sameSecret = (a, b) => {
 /**
  * Hooks, tests only: [purchaseValid] stands in for Google Play (a refund, an outage); [now] for the
  * clock; [log] for console.error; [clearQuietMs] for the 3 s a clearing round waits; [pushTimeoutMs]
- * for the 5 s the chat service gets to answer.
+ * for the 5 s the chat service gets to answer; [sms] for the SMS provider (signin.mjs's fakeSms).
  */
 export function createVerifier(env = process.env, hooks = {}) {
   const now = hooks.now || Date.now;
@@ -123,6 +129,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     adminSocket: env.ADMIN_SOCKET || null,
     sweepMs: Number(env.SWEEP_MS ?? 3600000),
     codeFailsLogged: Number(env.CODE_FAILS_LOGGED_PER_HOUR || 1000),
+    smsPrefixes: (env.PEOPLE_SMS_PREFIXES || '+972').split(',').map((p) => p.trim()).filter(Boolean),
   };
 
   // ---------- storage ----------
@@ -143,6 +150,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (!columns.has(name)) db.exec(`alter table homes add column ${name} ${type}`);
   }
   const people = createPeople(db, { now });
+  const signin = createSignin(db, people, { sms: hooks.sms || null, prefixes: cfg.smsPrefixes, now });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -742,6 +750,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       return send(res, 200, { ticket, ...fields, exp: payload.exp });
     }
 
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
 
     if (req.method === 'GET' && url.pathname === '/v1/health') return send(res, 200, { ok: true });

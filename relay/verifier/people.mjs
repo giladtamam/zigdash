@@ -1,11 +1,11 @@
 // ZigGate people on the verifier: people who may open a Home's gate without
 // the Home key, each signed in on their own phone.
 //
-// A person has a name and a phone number (E.164) and belongs to Homes as their
-// owner (one per Home) or a member. Each of their phones holds an Ed25519
-// device key (raw 32 bytes, base64url) and is pending until approved. A
-// session is bound to one phone: 90 days, renewed on every use; one per phone
-// (a new one ends the last).
+// A person has a phone number (E.164) and a name (none yet after SMS
+// sign-in), and belongs to Homes as their owner (one per Home) or a member.
+// Each of their phones holds an Ed25519 device key (raw 32 bytes, base64url)
+// and is pending until approved. A session is bound to one phone: 90 days,
+// renewed on every use; one per phone (a new one ends the last).
 //
 // Every request is signed by the phone's device key:
 //   X-ZD-Phone  the phone's id
@@ -21,7 +21,8 @@
 //                            becomes the Home's owner; 409 owned when it has one
 //   A refused signature answers 401 {error: <reason>}.
 //
-// SMS sign-in, invites, approvals and presses come later; they use the functions returned here.
+// SMS sign-in is signin.mjs. Invites, approvals and presses come later; they
+// use the functions returned here.
 
 import crypto from 'node:crypto';
 
@@ -39,7 +40,7 @@ export function signedText(method, path, time, nonce, body) {
 }
 
 /** An Ed25519 public key from its raw 32 bytes in base64url, or null. */
-function publicKey(raw) {
+export function devicePublicKey(raw) {
   if (typeof raw !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(raw) || Buffer.from(raw, 'base64url').length !== 32) return null;
   try { return crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: raw }, format: 'jwk' }); } catch { return null; }
 }
@@ -72,12 +73,12 @@ export function createPeople(db, { now = Date.now } = {}) {
     db.prepare(`update people_sessions set revoked_at = ? where revoked_at is null and ${where}`).run(now(), ...args);
 
   const people = {
-    /** A new person; throws on a bad name or number, or a number already taken. */
-    createPerson({ name, phoneNumber }) {
-      if (typeof name !== 'string' || !name.trim() || name.length > 100) throw new Error('name: 1 to 100 characters');
+    /** A new person, named or not (null); throws on a bad name or number, or a number already taken. */
+    createPerson({ name = null, phoneNumber }) {
+      if (name !== null && (typeof name !== 'string' || !name.trim() || name.length > 100)) throw new Error('name: 1 to 100 characters');
       if (typeof phoneNumber !== 'string' || !/^\+[1-9][0-9]{6,14}$/.test(phoneNumber)) throw new Error('phone number: E.164');
       if (db.prepare('select 1 from people where phone_number = ?').get(phoneNumber)) throw new Error('phone number taken');
-      const person = { id: id(), name: name.trim(), phone_number: phoneNumber, created: now() };
+      const person = { id: id(), name: name?.trim() ?? null, phone_number: phoneNumber, created: now() };
       db.prepare('insert into people (id, name, phone_number, created) values (?, ?, ?, ?)')
         .run(person.id, person.name, person.phone_number, person.created);
       return person;
@@ -88,7 +89,7 @@ export function createPeople(db, { now = Date.now } = {}) {
     /** A phone of [personId], pending approval; throws on a bad or already used key. */
     addPhone(personId, { publicKey: key, model }) {
       if (!personRow(personId)) throw new Error('no such person');
-      if (!publicKey(key)) throw new Error('public key: Ed25519, 32 bytes base64url');
+      if (!devicePublicKey(key)) throw new Error('public key: Ed25519, 32 bytes base64url');
       if (db.prepare('select 1 from people_phones where public_key = ?').get(key)) throw new Error('public key in use');
       const phone = { id: id(), person: personId, public_key: key, model: String(model ?? '').slice(0, 100), approved: 0, created: now() };
       db.prepare('insert into people_phones (id, person, public_key, model, approved, created) values (?, ?, ?, ?, ?, ?)')
@@ -96,6 +97,7 @@ export function createPeople(db, { now = Date.now } = {}) {
       return phone;
     },
     phone: (phoneId) => phoneRow(phoneId) ?? null,
+    phoneByKey: (key) => db.prepare('select * from people_phones where public_key = ?').get(key) ?? null,
     phonesOf: (personId) => db.prepare('select * from people_phones where person = ? order by created').all(personId),
     /** False for an unknown or revoked phone. */
     approvePhone: (phoneId) =>
@@ -177,7 +179,7 @@ export function createPeople(db, { now = Date.now } = {}) {
       if (Math.abs(t - Number(time) * 1000) > SKEW_MS) return { ok: false, reason: 'time' };
       const phone = phoneRow(phoneId);
       if (!phone) return { ok: false, reason: 'unknown_phone' };
-      const key = publicKey(phone.public_key);
+      const key = devicePublicKey(phone.public_key);
       if (!key || !crypto.verify(null, Buffer.from(signedText(method, path, time, nonce, body)), key, Buffer.from(sig, 'base64url'))) {
         return { ok: false, reason: 'signature' };
       }
@@ -232,7 +234,7 @@ export function createPeople(db, { now = Date.now } = {}) {
 }
 
 /** The raw body (at most 32 KiB), or null when larger (the caller answers, then drops the connection). */
-function readBody(req) {
+export function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
