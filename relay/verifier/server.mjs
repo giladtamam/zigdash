@@ -79,6 +79,11 @@
 //   POST   /v1/people/engine          signed by the owner and phone login, {home, enginePub} -> {home}
 //   DELETE /v1/people/service         signed by the owner and phone login, {home} -> {deleted:true}
 //   Every Home role is denied publishing homes/<id>/svc/c; only the zigdash-svc login may.
+// A person's gates (gates.mjs), signed, approved phones only:
+//   GET    /v1/people/home            -> {homes: [{home, role, gates: [{key, name}], offline?}]}
+//   GET    /v1/people/state?home=…&gate=…
+//                                     -> {state: open|closed|unknown|unavailable}; 403 not a member or
+//                                     not a gate for People, 429 {retry_after} within 10 s of the last
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -92,6 +97,7 @@ import { codeHash, newCode, rateKey } from './passes.mjs';
 import { createPeople } from './people.mjs';
 import { createSignin } from './signin.mjs';
 import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
+import { createGates } from './gates.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -222,6 +228,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,
     control: (commands) => control(commands), settle: (commands) => settle(commands),
   });
+  const gates = createGates(people, svc, { now });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -827,6 +834,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await gates.handle(req, res, { send })) !== false) return;
 
     if (req.method === 'GET' && url.pathname === '/v1/health') return send(res, 200, { ok: true });
     return send(res, 404, { error: 'not found' });
