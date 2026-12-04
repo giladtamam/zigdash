@@ -1899,6 +1899,7 @@
   "gateSetupTestDidNotEnd": "El relé no terminó la pulsación por sí mismo",
   "gateSetupTestNoAnswer": "El relé no responde",
   "gateSetupTestSettings": "El relé no guardó sus ajustes de encendido",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Pulsa dos veces",
   "gateSetupInputBody": "Conecta el cable. Puerta cerrada, nadie cerca.",
   "gateSetupPress": "Pulsar",

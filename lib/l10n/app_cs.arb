@@ -1816,6 +1816,7 @@
   "gateSetupTestDidNotEnd": "Relé neukončilo stisk samo",
   "gateSetupTestNoAnswer": "Relé neodpovídá",
   "gateSetupTestSettings": "Relé si neudrželo nastavení napájení",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Stiskněte dvakrát",
   "gateSetupInputBody": "Připojte vodič. Brána zavřená, nikdo poblíž.",
   "gateSetupPress": "Stisknout",

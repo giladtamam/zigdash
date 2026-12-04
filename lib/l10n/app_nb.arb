@@ -1899,6 +1899,7 @@
   "gateSetupTestDidNotEnd": "Releet avsluttet ikke trykket selv",
   "gateSetupTestNoAnswer": "Ingen svar fra releet",
   "gateSetupTestSettings": "Releet beholdt ikke strøminnstillingene",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Trykk to ganger",
   "gateSetupInputBody": "Koble til ledningen. Porten lukket, ingen i nærheten.",
   "gateSetupPress": "Trykk",

@@ -1860,6 +1860,7 @@
   "gateSetupTestDidNotEnd": "O relé não terminou o impulso sozinho",
   "gateSetupTestNoAnswer": "Sem resposta do relé",
   "gateSetupTestSettings": "O relé não manteve as configurações de energia",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Pressione duas vezes",
   "gateSetupInputBody": "Conecte o fio. Portão fechado, ninguém por perto.",
   "gateSetupPress": "Pressionar",

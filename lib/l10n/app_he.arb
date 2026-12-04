@@ -1963,6 +1963,7 @@
   "gateSetupTestDidNotEnd": "הממסר לא סיים את הלחיצה לבד",
   "gateSetupTestNoAnswer": "אין תשובה מהממסר",
   "gateSetupTestSettings": "הממסר לא שמר את הגדרות החשמל",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "שתי לחיצות",
   "gateSetupInputBody": "חברו את החוט. השער סגור ואין איש לידו.",
   "gateSetupPress": "לחיצה",

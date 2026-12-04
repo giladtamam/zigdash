@@ -1899,6 +1899,7 @@
   "gateSetupTestDidNotEnd": "Das Relais hat den Druck nicht von selbst beendet",
   "gateSetupTestNoAnswer": "Keine Antwort vom Relais",
   "gateSetupTestSettings": "Das Relais hat seine Einschalt-Einstellungen nicht behalten",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Zweimal drücken",
   "gateSetupInputBody": "Draht anschließen. Tor zu, niemand in der Nähe.",
   "gateSetupPress": "Drücken",

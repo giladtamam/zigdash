@@ -1826,6 +1826,7 @@
   "gateSetupTestDidNotEnd": "Le relais n'a pas mis fin à l'appui tout seul",
   "gateSetupTestNoAnswer": "Pas de réponse du relais",
   "gateSetupTestSettings": "Le relais n'a pas gardé ses réglages d'alimentation",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Appuyer deux fois",
   "gateSetupInputBody": "Branchez le fil. Portail fermé, personne à côté.",
   "gateSetupPress": "Appuyer",

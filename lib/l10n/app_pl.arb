@@ -1894,6 +1894,7 @@
   "gateSetupTestDidNotEnd": "Przekaźnik nie zakończył naciśnięcia sam",
   "gateSetupTestNoAnswer": "Brak odpowiedzi przekaźnika",
   "gateSetupTestSettings": "Przekaźnik nie zachował ustawień zasilania",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
   "gateSetupInputTitle": "Naciśnij dwa razy",
   "gateSetupInputBody": "Podłącz przewód. Brama zamknięta, nikogo w pobliżu.",
   "gateSetupPress": "Naciśnij",
