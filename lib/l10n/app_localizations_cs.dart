@@ -6332,7 +6332,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gateSetupTestShellySettings =>
-      'The Shelly didn\'t keep its press settings';
+      'Shelly si neudrželo nastavení stisku';
 
   @override
   String get gateSetupInputTitle => 'Stiskněte dvakrát';
@@ -6643,144 +6643,144 @@ class AppLocalizationsCs extends AppLocalizations {
   String get pairOnDashboard => 'Na nástěnce';
 
   @override
-  String get shellySetupFindTitle => 'Find the Shelly';
+  String get shellySetupFindTitle => 'Hledání Shelly';
 
   @override
-  String get shellySetupAddress => 'Address';
+  String get shellySetupAddress => 'Adresa';
 
   @override
-  String get shellySetupFind => 'Find';
+  String get shellySetupFind => 'Najít';
 
   @override
-  String get shellySetupNotFound => 'No Shelly at this address';
+  String get shellySetupNotFound => 'Na této adrese žádné Shelly není';
 
   @override
-  String get shellySetupGen1 => 'Older Shelly (Gen1): not supported';
+  String get shellySetupGen1 => 'Starší Shelly (Gen1): nepodporováno';
 
   @override
-  String get shellySetupModel => 'This Shelly model isn\'t supported';
+  String get shellySetupModel => 'Tento model Shelly není podporován';
 
   @override
-  String get shellySetupFirmware => 'Update the Shelly\'s firmware';
+  String get shellySetupFirmware => 'Aktualizujte firmware Shelly';
 
   @override
-  String get shellySetupPasswordTitle => 'Shelly password';
+  String get shellySetupPasswordTitle => 'Heslo Shelly';
 
   @override
-  String get shellySetupPassword => 'Password';
+  String get shellySetupPassword => 'Heslo';
 
   @override
-  String get shellySetupWrongPassword => 'Wrong password';
+  String get shellySetupWrongPassword => 'Špatné heslo';
 
   @override
-  String get shellySetupNoAnswer => 'The Shelly didn\'t answer';
+  String get shellySetupNoAnswer => 'Shelly neodpovědělo';
 
   @override
-  String get shellySetupWifiTitle => 'Wi-Fi at the gate';
+  String get shellySetupWifiTitle => 'Wi-Fi u brány';
 
   @override
-  String get shellySetupWifiGood => 'Wi-Fi is good';
+  String get shellySetupWifiGood => 'Wi-Fi je dobrá';
 
   @override
-  String get shellySetupWifiWeak => 'Wi-Fi at the gate is weak';
+  String get shellySetupWifiWeak => 'Wi-Fi u brány je slabá';
 
   @override
-  String get shellySetupWifiNotConnected => 'The Shelly isn\'t on Wi-Fi';
+  String get shellySetupWifiNotConnected => 'Shelly není na Wi-Fi';
 
   @override
-  String get shellySetupNewPasswordTitle => 'Set a password for the Shelly';
+  String get shellySetupNewPasswordTitle => 'Nastavte heslo pro Shelly';
 
   @override
-  String get shellySetupNewPassword => 'New password';
+  String get shellySetupNewPassword => 'Nové heslo';
 
   @override
   String shellySetupPasswordShort(int count) {
-    return 'At least $count characters';
+    return 'Alespoň $count znaků';
   }
 
   @override
-  String get shellySetupPasswordNotKept =>
-      'The Shelly didn\'t keep the password';
+  String get shellySetupPasswordNotKept => 'Shelly si neudrželo heslo';
 
   @override
   String get shellySetupHasScripts =>
-      'This Shelly has scripts. Remove them in the Shelly app first.';
+      'Toto Shelly má skripty. Nejprve je odstraňte v aplikaci Shelly.';
 
   @override
   String get shellySetupHasSchedules =>
-      'This Shelly has schedules. Remove them in the Shelly app first.';
+      'Toto Shelly má plány. Nejprve je odstraňte v aplikaci Shelly.';
 
   @override
   String get shellySetupHasWebhooks =>
-      'This Shelly has webhooks. Remove them in the Shelly app first.';
+      'Toto Shelly má webhooky. Nejprve je odstraňte v aplikaci Shelly.';
 
   @override
-  String get shellySetupCloudOn => 'Shelly Cloud is still on';
+  String get shellySetupCloudOn => 'Shelly Cloud je stále zapnutý';
 
   @override
-  String get shellySetupBluetoothOn => 'Bluetooth is still on';
+  String get shellySetupBluetoothOn => 'Bluetooth je stále zapnutý';
 
   @override
-  String get shellySetupMatterOn => 'Matter is still on';
+  String get shellySetupMatterOn => 'Matter je stále zapnutý';
 
   @override
-  String get shellySetupMqttNotKept =>
-      'The Shelly didn\'t keep the MQTT settings';
+  String get shellySetupMqttNotKept => 'Shelly si neudrželo nastavení MQTT';
 
   @override
-  String get shellySetupNoBroker => 'The Shelly can\'t use this Home\'s broker';
+  String get shellySetupNoBroker => 'Shelly nemůže použít broker tohoto domova';
 
   @override
-  String get shellySetupOffline => 'The Shelly didn\'t connect to the broker';
+  String get shellySetupOffline => 'Shelly se nepřipojilo k brokeru';
 
   @override
-  String get shellySetupJoinTitle => 'Setting up the Shelly';
+  String get shellySetupJoinTitle => 'Shelly se nastavuje';
 
   @override
   String get gateChipOffline => 'Offline';
 
   @override
-  String get gateChipOutOfService => 'Out of service';
+  String get gateChipOutOfService => 'Mimo provoz';
 
   @override
-  String get gateChipUnconfirmed => 'Couldn\'t confirm';
+  String get gateChipUnconfirmed => 'Nepotvrzeno';
 
   @override
-  String get gateWarnCheckGate => 'Check the gate';
+  String get gateWarnCheckGate => 'Zkontrolujte bránu';
 
   @override
-  String get gateShellyUnchecked => 'Shelly settings not checked yet';
+  String get gateShellyUnchecked => 'Nastavení Shelly zatím nezkontrolováno';
 
   @override
-  String get gateShellyAutoOff => 'Shelly auto-off is off';
+  String get gateShellyAutoOff => 'Automatické vypnutí Shelly je vypnuté';
 
   @override
-  String get gateShellyAutoOffDelay => 'Shelly auto-off time changed';
+  String get gateShellyAutoOffDelay =>
+      'Čas automatického vypnutí Shelly se změnil';
 
   @override
-  String get gateShellyInitialState => 'Shelly power-on state changed';
+  String get gateShellyInitialState =>
+      'Stav Shelly po zapnutí napájení se změnil';
 
   @override
-  String get gateShellyInMode => 'Shelly input mode changed';
+  String get gateShellyInMode => 'Režim vstupu Shelly se změnil';
 
   @override
-  String get gateShellyCloud => 'Shelly Cloud is on';
+  String get gateShellyCloud => 'Shelly Cloud je zapnutý';
 
   @override
-  String get gateShellyBluetooth => 'Shelly Bluetooth is on';
+  String get gateShellyBluetooth => 'Bluetooth Shelly je zapnutý';
 
   @override
-  String get gateShellyMatter => 'Shelly Matter is on';
+  String get gateShellyMatter => 'Matter Shelly je zapnutý';
 
   @override
-  String get gateShellyMqttControl => 'Shelly MQTT control is on';
+  String get gateShellyMqttControl => 'Ovládání Shelly přes MQTT je zapnuté';
 
   @override
-  String get gateShellyScripts => 'The Shelly has scripts';
+  String get gateShellyScripts => 'Shelly má skripty';
 
   @override
-  String get gateShellySchedules => 'The Shelly has schedules';
+  String get gateShellySchedules => 'Shelly má plány';
 
   @override
-  String get gateShellyWebhooks => 'The Shelly has webhooks';
+  String get gateShellyWebhooks => 'Shelly má webhooky';
 }
