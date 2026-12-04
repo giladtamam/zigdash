@@ -403,10 +403,12 @@ class MqttGateSetupPort implements GateSetupPort {
 
   // Layer 1: the relay times itself ---------------------------------------
 
-  /// Judged on the first live report that shows the settings, else the
-  /// last one that came (a report sent just before the write still shows
-  /// the old values); throws when the relay sent none. A Shelly's
-  /// no-stick config, written and read back over the local network.
+  /// A Zigbee relay: judged on the first live report that shows the
+  /// settings, else the last one that came (a report sent just before the
+  /// write still shows the old values); throws when the relay sent none.
+  ///
+  /// A Shelly: its no-stick config, written and read back over the local
+  /// network; any other stop (no answer, its password) throws.
   @override
   Future<bool> writeRelaySettings(num pressSeconds) async {
     final shelly = _shelly;

@@ -109,7 +109,7 @@ Future<GateSetupResult?> openGateSetup({
   ),
 );
 
-/// "Add a gate" › Wi-Fi (Shelly): the Shelly screens ([ShellySetupScreen])
+/// A Wi-Fi gate (Shelly): the Shelly screens ([ShellySetupScreen])
 /// over [link], then the gate setup on the Shelly they set up: its
 /// no-stick config and test press, the input check, the check press, its
 /// own input as the door sensor, and the save as a `shelly` gate keyed by

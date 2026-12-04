@@ -575,6 +575,78 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  group('openShellyGateSetup', () {
+    Future<List<GateSetupResult?>> open(
+      WidgetTester tester,
+      FakeShellyLink link, {
+      required bool reachable,
+    }) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final hub = FakeHub();
+      addTearDown(hub.dispose);
+      final results = <GateSetupResult?>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            mqttManagerProvider.overrideWith(
+              (ref, _) async =>
+                  reachable ? hub : throw StateError('unreachable'),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async => results.add(
+                    await openShellyGateSetup(
+                      container: ProviderScope.containerOf(context),
+                      navigator: Navigator.of(context),
+                      messenger: ScaffoldMessenger.of(context),
+                      notSent: 'not sent',
+                      connectionId: 'c1',
+                      link: link,
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return results;
+    }
+
+    testWidgets('the Shelly screens first; left there, nothing more', (
+      tester,
+    ) async {
+      final link = FakeShellyLink();
+      final results = await open(tester, link, reachable: true);
+      expect(find.text('Find the Shelly'), findsOneWidget);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(results, [null]);
+      expect(find.text('Test the relay'), findsNothing);
+      expect(link.calls, isEmpty);
+    });
+
+    testWidgets("the Home can't be reached: says so, opens nothing", (
+      tester,
+    ) async {
+      final link = FakeShellyLink();
+      final results = await open(tester, link, reachable: false);
+      expect(results, [null]);
+      expect(find.text('not sent'), findsOneWidget);
+      expect(find.text('Find the Shelly'), findsNothing);
+    });
+  });
+
   test('left before any copy was heard: held until saved', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

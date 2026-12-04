@@ -365,17 +365,29 @@ class ShellySetup {
     // Timed on the monotonic clock: a clock step changes nothing.
     final watch = Stopwatch()..start();
     final limit = Duration(milliseconds: ((pressSeconds + 1) * 1000).round());
+    Future<void> off() async {
+      try {
+        await _rpc('Switch.Set', const {'id': 0, 'on': false});
+      } catch (_) {}
+    }
+
+    // A slow read can run past the limit: judged on when it was read
+    // (judgeTestPress), and auto_off, written before, ends it anyway.
     while (watch.elapsed < limit) {
       await Future<void>.delayed(poll);
-      final status = await _read('Switch.GetStatus', const {'id': 0});
+      final Map<Object?, Object?> status;
+      try {
+        status = await _read('Switch.GetStatus', const {'id': 0});
+      } catch (_) {
+        await off();
+        rethrow;
+      }
       if (status['output'] == false) {
         return (onAt: onAt, offAt: onAt.add(watch.elapsed));
       }
     }
     // It didn't end the press itself: end it here, and it can't be a gate.
-    try {
-      await _rpc('Switch.Set', const {'id': 0, 'on': false});
-    } catch (_) {}
+    await off();
     return (onAt: onAt, offAt: null);
   }
 }
