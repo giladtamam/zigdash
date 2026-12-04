@@ -266,6 +266,7 @@ class MqttGateSetupPort implements GateSetupPort {
     required GateInput input,
     required GateSensor? sensor,
     String? pin,
+    List<String>? buttons,
   }) {
     if (!_atHome) return Future.value(GateSetupError.notHome);
     final gate = Gate(
@@ -275,6 +276,7 @@ class MqttGateSetupPort implements GateSetupPort {
       input: input,
       sensor: sensor,
       pressSeconds: pressSeconds,
+      buttons: buttons,
     );
     return _ask(
       topic: GateTopics.mark(ieee),
@@ -288,7 +290,8 @@ class MqttGateSetupPort implements GateSetupPort {
             copy!.status == GateStatus.active &&
             now.endpoint == endpoint &&
             now.input == input &&
-            jsonEncode(now.sensor?.toJson()) == jsonEncode(sensor?.toJson());
+            jsonEncode(now.sensor?.toJson()) == jsonEncode(sensor?.toJson()) &&
+            (buttons == null || jsonEncode(now.buttons) == jsonEncode(buttons));
       },
     );
   }

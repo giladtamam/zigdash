@@ -45,6 +45,9 @@ function fakeZ2m(t, { file, log, cache = {}, groups = [], retained = {} } = {}) 
     '0xdoor': device('0xdoor', 'Gate sensor', { zh: {}, definition: { model: 'SNZB-04' } }),
     '0xlamp': device('0xlamp', 'Lamp'),
     '0xyard': device('0xyard', 'Yard/Gate'),
+    '0x00124b0000000b01': device('0x00124b0000000b01', 'Gate button', { definition: { model: 'SNZB-01P' } }),
+    '0x00124b0000000b02': device('0x00124b0000000b02', 'Car button', { definition: { model: 'SNZB-01P' } }),
+    '0x00124b0000000b09': device('0x00124b0000000b09', 'Other button', { definition: { model: 'WXKG01LM' } }),
   };
   const eventBus = {
     onMQTTMessage: (k, cb) => listeners.mqtt.push(cb),
@@ -2547,4 +2550,100 @@ test('contract: the example log, phones and notice in the fixture are what the E
   const got = { log: JSON.parse(z.at(CONTRACT.topics.log)), phones: JSON.parse(z.at(CONTRACT.topics.phones)), notice };
   if (process.env.GATE_CONTRACT_PRINT) console.log(JSON.stringify(got));
   assert.deepEqual(got, CONTRACT.example);
+});
+
+// ----- B1: gate buttons -----
+
+const BTN = '0x00124b0000000b01';
+const BTN2 = '0x00124b0000000b02';
+const mark = (z, gate, id = 'm1') => z.ask('zigdash/gate/0xgate/mark', { id, gate, pin: '2468' });
+const button = (z, ieee, action) => z.device(ieee, { action });
+const ons = (z) => z.injected.filter((i) => Object.values(i.payload).includes('ON')).length;
+const buttonRows = (z) => z.engine.gates.hist.e.filter((e) => e.h === 'button');
+
+test('B1: a button is marked on a gate, kept in the file and the copy; one gate per button; approved models; at most 3', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }), '0xyard': gateRow('0xyard', 'Yard/Gate') });
+  await mark(z, { input: 'step', sensor: SENSOR, pressSeconds: 1, buttons: [BTN] });
+  assert.deepEqual(z.file().gates['0xgate'].buttons, [BTN]);
+  assert.deepEqual(z.copy('0xgate').buttons, [BTN]);
+  await z.ask('zigdash/gate/0xyard/mark', { id: 'm2', gate: { input: 'step', pressSeconds: 1, buttons: [BTN] }, pin: '2468' });
+  assert.equal(z.answer('zigdash/gate/0xyard/result').why, 'blocked', 'one gate per button');
+  for (const buttons of [['0xgate'], [SENSOR.ieee], ['0x00124b00000000ff'], ['nope'], ['0x00124b0000000b09'], [BTN, BTN2, '0x00124b0000000b03', '0x00124b0000000b04']]) {
+    await mark(z, { input: 'step', sensor: SENSOR, pressSeconds: 1, buttons }, `x${buttons.join('').length}`);
+    assert.equal(result(z).why, 'blocked', JSON.stringify(buttons));
+  }
+  // A save that doesn't name buttons (an older app) keeps them.
+  await mark(z, { input: 'step', sensor: SENSOR, pressSeconds: 2 }, 'm4');
+  assert.deepEqual(z.file().gates['0xgate'].buttons, [BTN]);
+  // [] removes them.
+  await mark(z, { input: 'step', sensor: SENSOR, pressSeconds: 1, buttons: [] }, 'm3');
+  assert.equal('buttons' in z.file().gates['0xgate'], false);
+});
+
+test('B1: single opens only a closed, freshly heard gate; a hold right after a single presses anyway; history says the button', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, buttons: [BTN] }) });
+  z.devices['0xdoor'].zh.lastSeen = Date.now();
+  z.device('0xdoor', { contact: false }); // open
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 0, 'an open gate: single does nothing');
+  t.mock.timers.tick(2000);
+  button(z, BTN, 'long');
+  assert.equal(ons(z), 1, 'tap, then hold: pressed anyway');
+  z.device('0xgate', { state: 'ON' });
+  const rows = buttonRows(z);
+  assert.ok(rows.some((e) => e.k === 'p' && e.n === 'Gate button' && e.f === `btn_${BTN}`));
+  assert.ok(rows.some((e) => e.k === 'x' && e.w === 'may_be_open'), 'the refused single is in the history');
+  button(z, BTN, 'double');
+  assert.equal(ons(z), 1, 'double does nothing');
+});
+
+test('B1: a hold without a single just before does nothing, and says why', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, buttons: [BTN] }) });
+  button(z, BTN, 'long');
+  assert.equal(ons(z), 0);
+  assert.ok(buttonRows(z).some((e) => e.w === 'hold_alone'));
+  button(z, BTN, 'single');
+  t.mock.timers.tick(11000);
+  button(z, BTN, 'long');
+  assert.equal(ons(z), 0, 'too long after the single');
+});
+
+test('B1: closed and fresh: single opens; a button not on any gate, or another device, presses nothing', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, buttons: [BTN] }) });
+  z.devices['0xdoor'].zh.lastSeen = Date.now();
+  z.device('0xdoor', { contact: true });
+  button(z, BTN2, 'single');
+  z.device('0xlamp', { action: 'single' });
+  assert.equal(ons(z), 0);
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 1);
+});
+
+test('B1: pressing again and again is capped by the busy window, never locked out', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  for (let i = 0; i < 12; i++) { button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(1000); }
+  assert.ok(ons(z) >= 3 && ons(z) <= 5, `about one press per 3 s (${ons(z)})`);
+});
+
+test('B1: a low button battery is told once a day', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  const told = [];
+  z.engine.gatesNotice = (kind) => told.push(kind);
+  z.device(BTN, { battery: 15 });
+  z.device(BTN, { battery: 14 });
+  assert.deepEqual(told, ['gateButtonBattery']);
+  t.mock.timers.tick(25 * 3600000);
+  z.device(BTN, { battery: 13 });
+  assert.equal(told.length, 2);
+  z.device(BTN2, { battery: 5 });
+  assert.equal(told.length, 2, 'not a gate button');
+});
+
+test('B1: a gate adopted from a retained copy never takes buttons from it', async (t) => {
+  const copy = JSON.stringify({ v: 1, rev: 3, ieee: '0xgate', name: 'Gate', input: 'step', kind: 'relay', sensor: null, pressSeconds: 1, buttons: [BTN], by: null, at: AT });
+  const z = await ready(t, { file: undefined, retained: { 'zigdash/gates/0xgate': copy } });
+  t.mock.timers.tick(6000);
+  const gate = z.engine.gates.gates.get('0xgate');
+  assert.ok(gate, 'adopted');
+  assert.equal('buttons' in gate, false);
 });

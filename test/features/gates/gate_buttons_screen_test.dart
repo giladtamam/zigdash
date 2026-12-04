@@ -1,0 +1,227 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/features/discovery/models/z2m_device.dart';
+import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_buttons_screen.dart';
+import 'package:zigdash/features/gates/gate_history.dart';
+import 'package:zigdash/features/gates/gate_setup_screen.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+
+import 'fake_hub.dart';
+
+const _gateIeee = '0x00124b0000000a01';
+const _btn = '0x00124b0000000b01';
+const _gate = Gate(ieee: _gateIeee, name: 'Gate relay');
+
+/// Records marks; answers them with [answer].
+class _Port implements GateSetupPort {
+  final marks = <List<String>?>[];
+  GateSetupError? answer;
+
+  @override
+  Future<GateSetupError?> mark({
+    required GateInput input,
+    required GateSensor? sensor,
+    String? pin,
+    List<String>? buttons,
+  }) async {
+    marks.add(buttons);
+    return answer;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Widget _app(
+  _Port port,
+  FakeHub hub, {
+  Gate gate = _gate,
+  List<Z2mDevice>? devices,
+}) => ProviderScope(
+  overrides: [
+    bridgeDevicesStreamProvider.overrideWith(
+      (ref, _) => Stream.value(
+        devices ??
+            const [
+              Z2mDevice(
+                friendlyName: 'Gate relay',
+                type: 'Router',
+                ieeeAddress: _gateIeee,
+                rawExposes: [],
+              ),
+              Z2mDevice(
+                friendlyName: 'Car button',
+                type: 'EndDevice',
+                ieeeAddress: _btn,
+                model: 'SNZB-01P',
+                rawExposes: [],
+              ),
+              Z2mDevice(
+                friendlyName: 'Other remote',
+                type: 'EndDevice',
+                ieeeAddress: '0x00124b0000000b09',
+                model: 'WXKG01LM',
+                rawExposes: [],
+              ),
+            ],
+      ),
+    ),
+  ],
+  child: MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: GateButtonsScreen(
+      port: port,
+      mgr: hub,
+      connectionId: 'c1',
+      base: 'zigbee2mqtt',
+      gate: gate,
+    ),
+  ),
+);
+
+void main() {
+  testWidgets(
+    'add: pick an approved button, press it once (saved then), three presses from where it is used',
+    (tester) async {
+      final port = _Port();
+      final hub = FakeHub();
+      await tester.pumpWidget(_app(port, hub));
+      await tester.pumpAndSettle();
+      expect(find.text('None'), findsOneWidget);
+      await tester.tap(find.text('Add a button'));
+      await tester.pumpAndSettle();
+      expect(find.text('Car button'), findsOneWidget);
+      expect(
+        find.text('Other remote'),
+        findsNothing,
+        reason: 'approved models only',
+      );
+      await tester.tap(find.text('Car button'));
+      await tester.pumpAndSettle();
+      expect(find.text('Press the button once'), findsOneWidget);
+      // An old, kept message isn't the press just made.
+      hub.send('zigbee2mqtt/Car button', {
+        'action': 'single',
+      }, handedOver: true);
+      await tester.pumpAndSettle();
+      expect(port.marks, isEmpty);
+      hub.send('zigbee2mqtt/Car button', {'action': 'single'});
+      await tester.pumpAndSettle();
+      expect(port.marks, [
+        [_btn],
+      ]);
+      expect(find.text('0 of 3'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        hub.send('zigbee2mqtt/Car button', {'action': 'single'});
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Works from there'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Car button'), findsOneWidget);
+      expect(port.marks.length, 1, reason: 'the test presses save nothing');
+    },
+  );
+
+  testWidgets('remove sends the list without it', (tester) async {
+    final port = _Port();
+    await tester.pumpWidget(
+      _app(
+        port,
+        FakeHub(),
+        gate: const Gate(ieee: _gateIeee, name: 'Gate relay', buttons: [_btn]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(port.marks, [<String>[]]);
+    expect(find.text('None'), findsOneWidget);
+  });
+
+  testWidgets('away from home: said so, nothing changes', (tester) async {
+    final port = _Port()..answer = GateSetupError.notHome;
+    await tester.pumpWidget(
+      _app(
+        port,
+        FakeHub(),
+        gate: const Gate(ieee: _gateIeee, name: 'Gate relay', buttons: [_btn]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Buttons are set at home, on the home Wi-Fi.'),
+      findsOneWidget,
+    );
+    expect(find.text('Car button'), findsOneWidget);
+  });
+
+  testWidgets('no approved button paired: pair one first', (tester) async {
+    await tester.pumpWidget(_app(_Port(), FakeHub(), devices: const []));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a button'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pair a SONOFF SNZB-01P button first.'), findsOneWidget);
+  });
+
+  test(
+    'a gate copy\'s buttons: ieees only; a mark without them keeps the hub\'s',
+    () {
+      final g = Gate.fromJson(_gateIeee, {
+        'name': 'Gate',
+        'buttons': [_btn, 'nope', 7],
+      })!;
+      expect(g.buttons, [_btn]);
+      expect(
+        const Gate(
+          ieee: _gateIeee,
+          name: 'Gate',
+        ).toJson().containsKey('buttons'),
+        isFalse,
+      );
+      expect(
+        const Gate(
+          ieee: _gateIeee,
+          name: 'Gate',
+          buttons: [],
+        ).toJson()['buttons'],
+        <String>[],
+      );
+    },
+  );
+
+  testWidgets('history: a refused button press says why', (tester) async {
+    late AppLocalizations l10n;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (c) {
+            l10n = AppLocalizations.of(c);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    String title(String? why) => gateRowTitle(
+      GateRow(
+        GateRowKind.notPressed,
+        DateTime(2026),
+        who: 'Car button',
+        how: 'button',
+        why: why,
+      ),
+      l10n,
+    );
+    expect(title('hold_alone'), 'Not pressed: hold right after a press');
+    expect(title('busy'), 'Not pressed: pressed a moment ago');
+    expect(title('may_be_open'), 'Not pressed');
+  });
+}

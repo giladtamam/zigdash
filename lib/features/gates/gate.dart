@@ -90,6 +90,7 @@ class Gate {
     this.kind = GateKind.relay,
     this.sensor,
     this.pressSeconds = 1,
+    this.buttons,
   });
 
   final String ieee;
@@ -104,6 +105,11 @@ class Gate {
   /// How long one press closes the contact, 0.5–3 s (layer 1 writes it to
   /// the relay as inching).
   final num pressSeconds;
+
+  /// B1: the Zigbee buttons (ieee) that press this gate through the Engine,
+  /// a backup to the phone. Null in a mark means "keep the hub's" (a save
+  /// that isn't about buttons); [] removes them all.
+  final List<String>? buttons;
 
   /// The key that switches this gate: `trigger` on a controller, else
   /// `state`, or `state_<endpoint>` when the relay has gangs. A plain toggle
@@ -132,6 +138,7 @@ class Gate {
     'kind': kind.name,
     'sensor': sensor?.toJson(),
     'pressSeconds': pressSeconds,
+    'buttons': ?buttons,
   };
 
   /// Unknown or missing values fall to the safe side: step-by-step, relay.
@@ -162,8 +169,19 @@ class Gate {
       kind: json['kind'] == 'trigger' ? GateKind.trigger : GateKind.relay,
       sensor: GateSensor.fromJson(json['sensor']),
       pressSeconds: seconds is num ? seconds.clamp(0.5, 3) : 1,
+      buttons: _buttons(json['buttons']),
     );
   }
+
+  static final _ieee = RegExp(r'^0x[0-9a-f]{16}$');
+
+  /// A copy's buttons, or none when the field is missing or not a list of ieees.
+  static List<String> _buttons(Object? raw) => raw is List
+      ? [
+          for (final b in raw)
+            if (b is String && _ieee.hasMatch(b)) b,
+        ]
+      : const [];
 }
 
 /// What a retained `zigdash/gates/<ieee>` says about one device.

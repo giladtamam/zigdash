@@ -6687,4 +6687,85 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'Sur un tableau de bord';
+
+  @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 Le bouton de $name a besoin d\'une pile neuve';
+  }
+
+  @override
+  String get gateHistoryHoldAlone =>
+      'Non pressé : maintenir juste après un appui';
+
+  @override
+  String get gateHistoryJustPressed => 'Non pressé : pressé il y a un instant';
+
+  @override
+  String get gateHistoryTooLate => 'Non pressé : arrivé trop tard';
+
+  @override
+  String get gateButtonsTitle => 'Boutons';
+
+  @override
+  String get gateButtonsNone => 'Aucun';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n boutons',
+      one: '1 bouton',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Ajouter un bouton';
+
+  @override
+  String get gateButtonsRemove => 'Retirer';
+
+  @override
+  String get gateButtonsPick => 'Quel bouton ?';
+
+  @override
+  String get gateButtonsPairFirst =>
+      'Appairez d\'abord un bouton SONOFF SNZB-01P.';
+
+  @override
+  String get gateButtonsPressOnce => 'Appuyez une fois sur le bouton';
+
+  @override
+  String get gateButtonsAnyone =>
+      'Toute personne qui l\'a peut ouvrir le portail.';
+
+  @override
+  String get gateButtonsTest =>
+      'Appuyez 3 fois depuis l\'endroit où vous l\'utiliserez';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n sur 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Ça marche depuis là';
+
+  @override
+  String get gateButtonsHowTo =>
+      'Appui : ouvre un portail fermé. Appui puis maintien 3 s : presse quand même.';
+
+  @override
+  String get gateButtonsDone => 'Terminé';
+
+  @override
+  String get gateButtonsLater => 'Plus tard';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Les boutons se règlent à la maison, sur le Wi-Fi de la maison.';
+
+  @override
+  String get gateButtonsNotSaved => 'Non enregistré. Réessayez.';
 }

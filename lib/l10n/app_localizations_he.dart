@@ -6551,4 +6551,80 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'כבר בלוח';
+
+  @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 הלחצן של $name צריך סוללה חדשה';
+  }
+
+  @override
+  String get gateHistoryHoldAlone => 'לא נלחץ: להחזיק מיד אחרי לחיצה';
+
+  @override
+  String get gateHistoryJustPressed => 'לא נלחץ: נלחץ לפני רגע';
+
+  @override
+  String get gateHistoryTooLate => 'לא נלחץ: הגיע מאוחר מדי';
+
+  @override
+  String get gateButtonsTitle => 'לחצנים';
+
+  @override
+  String get gateButtonsNone => 'אין';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n לחצנים',
+      one: 'לחצן אחד',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'הוספת לחצן';
+
+  @override
+  String get gateButtonsRemove => 'הסרה';
+
+  @override
+  String get gateButtonsPick => 'איזה לחצן?';
+
+  @override
+  String get gateButtonsPairFirst => 'קודם צריך לצמד לחצן SONOFF SNZB-01P.';
+
+  @override
+  String get gateButtonsPressOnce => 'ללחוץ פעם אחת על הלחצן';
+
+  @override
+  String get gateButtonsAnyone => 'כל מי שמחזיק בו יכול לפתוח את השער.';
+
+  @override
+  String get gateButtonsTest => 'עכשיו ללחוץ 3 פעמים מהמקום שבו תשתמשו בו';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n מתוך 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'עובד משם';
+
+  @override
+  String get gateButtonsHowTo =>
+      'לחיצה: פותח שער סגור. לחיצה ואז החזקה 3 שניות: לוחץ בכל מקרה.';
+
+  @override
+  String get gateButtonsDone => 'סיום';
+
+  @override
+  String get gateButtonsLater => 'אחר כך';
+
+  @override
+  String get gateButtonsAtHome => 'לחצנים מגדירים בבית, ברשת ה-Wi-Fi של הבית.';
+
+  @override
+  String get gateButtonsNotSaved => 'לא נשמר. לנסות שוב.';
 }

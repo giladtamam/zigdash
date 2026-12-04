@@ -167,6 +167,7 @@ class GateRow {
     this.how,
     this.away = false,
     this.remote = false,
+    this.why,
   });
 
   final GateRowKind kind;
@@ -186,6 +187,10 @@ class GateRow {
   /// An opening with no ZigDash press: "Remote or gate button".
   final bool remote;
 
+  /// Why a press wasn't pressed, the wire word (`hold_alone`, `busy`, …);
+  /// null for a press, or a refusal the row's title already says.
+  final String? why;
+
   /// Whether the row has a press behind it (its second line names it).
   bool get pressed => switch (kind) {
     GateRowKind.opened => !remote,
@@ -203,10 +208,11 @@ class GateRow {
       other.who == who &&
       other.how == how &&
       other.away == away &&
-      other.remote == remote;
+      other.remote == remote &&
+      other.why == why;
 
   @override
-  int get hashCode => Object.hash(kind, at, who, how, away, remote);
+  int get hashCode => Object.hash(kind, at, who, how, away, remote, why);
 
   @override
   String toString() =>
@@ -252,7 +258,16 @@ List<GateRow> gateRows(
           ),
         );
       case 'x':
-        rows.add(byPress(GateRowKind.notPressed, e));
+        rows.add(
+          GateRow(
+            GateRowKind.notPressed,
+            at(e),
+            who: who(e),
+            how: e.h,
+            away: e.a,
+            why: e.w,
+          ),
+        );
       case 'o':
         final press = e.r == null ? null : presses[e.r];
         rows.add(
@@ -276,7 +291,13 @@ String gateRowTitle(GateRow row, AppLocalizations l10n) => switch (row.kind) {
   GateRowKind.leftOpen => l10n.gateHistoryLeftOpen,
   GateRowKind.pressed => l10n.gateActionPressed,
   GateRowKind.notResponding => l10n.gateChipNotResponding,
-  GateRowKind.notPressed => l10n.gateChipNotPressed,
+  // B1: a button's refusals say why (the button has no light to show it).
+  GateRowKind.notPressed => switch (row.why) {
+    'hold_alone' => l10n.gateHistoryHoldAlone,
+    'busy' => l10n.gateHistoryJustPressed,
+    'late' => l10n.gateHistoryTooLate,
+    _ => l10n.gateChipNotPressed,
+  },
 };
 
 /// A row's second line (who, "Remote or gate button", "5 min"); null for

@@ -11567,6 +11567,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On a dashboard'**
   String get pairOnDashboard;
+
+  /// Notification: a Zigbee button that presses gate {name} has a low battery.
+  ///
+  /// In en, this message translates to:
+  /// **'🔋 The button for {name} needs a new battery'**
+  String alertGateButtonBattery(String name);
+
+  /// Gate history row: a button's hold was refused because it didn't come right after a single press (tap, then hold).
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed: hold right after a press'**
+  String get gateHistoryHoldAlone;
+
+  /// Gate history row: a button press was refused because the gate was pressed a moment ago.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed: pressed a moment ago'**
+  String get gateHistoryJustPressed;
+
+  /// Gate history row: a press reached the hub too late and wasn't pressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed: arrived too late'**
+  String get gateHistoryTooLate;
+
+  /// Gate settings row and screen title: the Zigbee buttons that can press this gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Buttons'**
+  String get gateButtonsTitle;
+
+  /// Subtitle when the gate has no buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get gateButtonsNone;
+
+  /// Subtitle: how many buttons the gate has.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 button} other{{n} buttons}}'**
+  String gateButtonsCount(int n);
+
+  /// Button: add a Zigbee button to this gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a button'**
+  String get gateButtonsAdd;
+
+  /// Button: remove this button from the gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get gateButtonsRemove;
+
+  /// Title: choose which paired Zigbee button to add.
+  ///
+  /// In en, this message translates to:
+  /// **'Which button?'**
+  String get gateButtonsPick;
+
+  /// No suitable button is paired yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a SONOFF SNZB-01P button first.'**
+  String get gateButtonsPairFirst;
+
+  /// Title: press the chosen button once so we know it's the one in hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Press the button once'**
+  String get gateButtonsPressOnce;
+
+  /// One line: whoever holds the button can open the gate, like a remote.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone holding it can open the gate.'**
+  String get gateButtonsAnyone;
+
+  /// Title: test the button's range by pressing it 3 times from where it will be used (e.g. the car at the gate).
+  ///
+  /// In en, this message translates to:
+  /// **'Now press it 3 times from where you\'ll use it'**
+  String get gateButtonsTest;
+
+  /// How many of the 3 test presses were heard.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} of 3'**
+  String gateButtonsTestCount(int n);
+
+  /// Title after 3 test presses were heard: the button works from that spot.
+  ///
+  /// In en, this message translates to:
+  /// **'Works from there'**
+  String get gateButtonsWorks;
+
+  /// How the button works: a press opens a closed gate; press then hold 3 seconds presses anyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Press: opens a closed gate. Press, then hold 3 s: presses anyway.'**
+  String get gateButtonsHowTo;
+
+  /// Button: finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get gateButtonsDone;
+
+  /// Button: skip the range test for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get gateButtonsLater;
+
+  /// Error: buttons can only be set on the home Wi-Fi.
+  ///
+  /// In en, this message translates to:
+  /// **'Buttons are set at home, on the home Wi-Fi.'**
+  String get gateButtonsAtHome;
+
+  /// Error: the hub didn't save the change.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved. Try again.'**
+  String get gateButtonsNotSaved;
 }
 
 class _AppLocalizationsDelegate

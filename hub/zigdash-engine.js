@@ -1533,7 +1533,7 @@ module.exports = ZigDashEngine;
 // The file zigdash-gates.json in the data folder is the truth:
 //   {v:1, gates:{<ieee>: gate}, removed:{<ieee>: rev}, pin:{salt, iter, hash}|null}
 // and the Engine publishes read-only retained copies of it:
-//   zigdash/gates/<ieee>   {v:1, rev, ieee, endpoint?, name, input, kind, sensor, pressSeconds, by, at}
+//   zigdash/gates/<ieee>   {v:1, rev, ieee, endpoint?, name, input, kind, sensor, pressSeconds, buttons?, by, at}
 //                          or a tombstone {v:1, rev, removed:true}
 //   zigdash/gate/pinhash   {v:1, salt, iter, hash} (base64) or {v:1, none:true}
 // Phones ask:
@@ -1601,7 +1601,14 @@ const GATE_LEFT_OPEN_MS = 5 * 60000; // D3: fixed
 const GATE_OPENED_NOTICE_MS = 30000; // one gateOpened per gate (a photocell re-opens)
 const GATE_PHONES_MAX = 50;
 const GATE_NAME_MAX = 24;
-const GATE_PHONE_RE = /^[A-Za-z0-9_-]{1,64}$/; // a gate phone id, and a phone's id in the Alerts config
+const GATE_PHONE_RE = /^[A-Za-z0-9_-]{1,64}$/;
+// B1 (ziggate-tasks.md): Zigbee buttons that press a gate as a backup to the phone.
+const GATE_BUTTONS_MAX = 3;
+const GATE_IEEE_RE = /^0x[0-9a-f]{16}$/;
+const GATE_BUTTON_MODELS = new Set(['SNZB-01P']); // approved: they send actions, never group On/Off
+const GATE_BUTTON_HOLD_MS = 10000; // `long` presses anyway only this soon after a `single` on the same gate
+const GATE_BUTTON_ROW_MS = 60000; // one refused button row per gate a minute
+const GATE_BUTTON_LOW = 20; // battery % below which the owner hears about it, once a day // a gate phone id, and a phone's id in the Alerts config
 const GATE_HOW_RE = /^[a-z_]{1,16}$/; // app, widget, qs, nfc, shortcut, controls, car (the app names them)
 const GATE_LOG_KINDS = new Set(['p', 'x', 'o', 'c', 'l']);
 
@@ -2014,7 +2021,9 @@ Object.assign(ZigDashEngine.prototype, {
       v: 1, rev: gate.rev, ieee: gate.ieee,
       ...(gate.endpoint ? { endpoint: gate.endpoint } : {}),
       name: gate.name, input: gate.input, kind: gate.kind, sensor: gate.sensor || null,
-      pressSeconds: gate.pressSeconds, by: gate.by == null ? null : gate.by, at: gate.at,
+      pressSeconds: gate.pressSeconds,
+      ...(Array.isArray(gate.buttons) && gate.buttons.length ? { buttons: gate.buttons } : {}),
+      by: gate.by == null ? null : gate.by, at: gate.at,
     };
     return JSON.stringify(c);
   },
@@ -2377,6 +2386,10 @@ Object.assign(ZigDashEngine.prototype, {
       if (ok.length < 2) return 'check_expired';
     }
     const sensor = gateSensor(asked.sensor);
+    // A save that doesn't name buttons (an older app, a rename) keeps the gate's.
+    const buttons = asked.buttons === undefined ? (existing && Array.isArray(existing.buttons) ? existing.buttons : [])
+      : this.gateButtonsAsked(asked.buttons, ieee, sensor);
+    if (buttons === false) return 'blocked';
     const reset = !existing || existing.input !== input || JSON.stringify(gateCanonical(existing.sensor || null)) !== JSON.stringify(gateCanonical(sensor));
     this.gatesCommit((s) => {
       s.gates.set(ieee, {
@@ -2388,6 +2401,7 @@ Object.assign(ZigDashEngine.prototype, {
         kind: 'relay',
         sensor,
         pressSeconds: gatePressSeconds(asked.pressSeconds),
+        ...(buttons.length ? { buttons } : {}),
         by: typeof r.from === 'string' ? r.from.slice(0, 64) : null,
         at: this.clock().toISOString(),
       });
@@ -2803,6 +2817,12 @@ Object.assign(ZigDashEngine.prototype, {
     if (moved.length) {
       try { this.gatesSensorHistory(moved); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
     }
+    if (payload.action === 'single' || payload.action === 'long') {
+      try { this.gatesButton(entity.ieeeAddr, payload.action); } catch (e) { this.log('warning', `gates: button: ${e && e.message}`); }
+    }
+    if ('battery' in payload) {
+      try { this.gatesButtonBattery(entity.ieeeAddr, payload.battery); } catch (e) { this.log('warning', `gates: button: ${e && e.message}`); }
+    }
     const gate = g.gates.get(entity.ieeeAddr);
     if (!gate) return;
     const keys = this.gateKeys(gate, payload).filter((k) => k in payload);
@@ -2817,6 +2837,93 @@ Object.assign(ZigDashEngine.prototype, {
       if (values.includes('ON') || (values.includes('OFF') && !p.offSent && !ownOffEcho)) p.answer(null);
     }
     for (const k of keys) this.gatesWatch(gate, k, String(payload[k]).toUpperCase());
+  },
+
+  /**
+   * B1: the buttons a mark asks for, checked: at most 3 distinct device
+   * ieees, each a device Zigbee2MQTT knows, never the relay or its sensor,
+   * never another gate's relay or button. [] for none; false to refuse.
+   */
+  gateButtonsAsked(list, ieee, sensor) {
+    if (list == null) return [];
+    if (!Array.isArray(list) || list.length > GATE_BUTTONS_MAX) return false;
+    const g = gatesState(this);
+    const out = [];
+    for (const b of list) {
+      if (typeof b !== 'string' || !GATE_IEEE_RE.test(b) || out.includes(b)) return false;
+      if (b === ieee || (sensor && sensor.ieee === b)) return false;
+      let entity = null;
+      try { entity = this.zigbee.resolveEntity(b); } catch (_) { entity = null; }
+      if (!entity || typeof entity.isDevice !== 'function' || !entity.isDevice()) return false;
+      const model = entity.definition && entity.definition.model;
+      if (!GATE_BUTTON_MODELS.has(model)) return false;
+      for (const [other, gate] of g.gates) {
+        if (other === b) return false;
+        if (other !== ieee && Array.isArray(gate.buttons) && gate.buttons.includes(b)) return false;
+      }
+      out.push(b);
+    }
+    return out;
+  },
+
+  /**
+   * B1: a button's action. `single` presses expecting closed (the tile's
+   * checks: on a step-by-step gate only a closed, freshly heard gate
+   * opens). `long` presses anyway, like the app's hold-to-press, but only
+   * within 10 s after a `single` on the same gate (tap, then hold), never
+   * from a cold hold anywhere the mesh reaches. Through gatesPress itself:
+   * busy, late, the watchdog and history ("Button", the button's name);
+   * every refusal gets a row (one per gate a minute) so the owner sees why.
+   */
+  gatesButton(button, action) {
+    const g = gatesState(this);
+    let ieee = null;
+    for (const [k, gate] of g.gates) if (Array.isArray(gate.buttons) && gate.buttons.includes(button)) { ieee = k; break; }
+    if (!ieee) return;
+    const now = Date.now();
+    if (!g.buttons) g.buttons = new Map(); // button -> {singleAt}
+    const b = g.buttons.get(button) || { singleAt: 0 };
+    g.buttons.set(button, b);
+    let name = 'Button';
+    try { const e = this.zigbee.resolveEntity(button); if (e && typeof e.name === 'string' && e.name) name = e.name; } catch (_) {}
+    if (action === 'single') b.singleAt = now;
+    else if (!(now - b.singleAt >= 0 && now - b.singleAt <= GATE_BUTTON_HOLD_MS)) {
+      this.gatesButtonRefused(ieee, button, name, 'hold_alone');
+      return;
+    }
+    const id = `btn-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const r = { id, at: now, expect: action === 'long' ? 'any' : 'closed', from: `btn_${button}`, n: name, h: 'button' };
+    this.gatesPress(ieee, r, (why) => {
+      this.log('info', `gates: button ${action} on ${(g.gates.get(ieee) || {}).name || ieee}: ${why || 'pressed'}`);
+    }, false);
+  },
+
+  /** A refused button press's history row: one per gate a minute, with why. */
+  gatesButtonRefused(ieee, button, name, why) {
+    const g = gatesState(this);
+    if (!g.buttonRows) g.buttonRows = new Map();
+    const now = Date.now();
+    const last = g.buttonRows.get(ieee);
+    if (last !== undefined && now - last >= 0 && now - last < GATE_BUTTON_ROW_MS) return;
+    g.buttonRows.set(ieee, now);
+    try {
+      this.gatesLogAdd(gateEntry({ t: now, g: ieee, k: 'x', w: why, f: `btn_${button}`, n: gateName(name), h: 'button' }));
+    } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
+  },
+
+  /** B1: a button's battery under 20%: the owner hears it once a day (the gate notices' path). */
+  gatesButtonBattery(button, battery) {
+    if (typeof battery !== 'number' || battery >= GATE_BUTTON_LOW) return;
+    const g = gatesState(this);
+    let gate = null;
+    for (const gt of g.gates.values()) if (Array.isArray(gt.buttons) && gt.buttons.includes(button)) { gate = gt; break; }
+    if (!gate) return;
+    if (!g.buttonLowAt) g.buttonLowAt = new Map();
+    const now = Date.now();
+    const last = g.buttonLowAt.get(button);
+    if (last !== undefined && now - last >= 0 && now - last < 24 * 3600000) return;
+    g.buttonLowAt.set(button, now);
+    this.gatesNotice('gateButtonBattery', gate, null);
   },
 
   /**
@@ -3234,6 +3341,10 @@ Object.assign(ZigDashEngine.prototype, {
       this.gatesPhoneSeen(rec.from);
       const gate = g.gates.get(ieee);
       if (!why && gate && !gateHasSensor(gate)) this.gatesNotice('gatePressed', gate, rec);
+    } else if (r && r.h === 'button' && why) {
+      // B1: every refusal of a button press, one per gate a minute.
+      const button = typeof r.from === 'string' ? r.from.replace(/^btn_/, '') : '';
+      this.gatesButtonRefused(ieee, button, r.n, why);
     } else if (why === 'may_be_open') {
       const from = gatePhoneId(r.from);
       // One row per gate and phone in 10 s: a phone tapping on can't push the real rows out.
