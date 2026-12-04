@@ -14,6 +14,10 @@
 // Env: PORT, DB, MQTT_URL, ADMIN_USER, ADMIN_PASSWORD, HUB_URL, PHONE_URL,
 //      VERIFY (play | fake), PLAY_PACKAGE, PLAY_PRODUCT, GOOGLE_SA (path to JSON key),
 //      APPLE_BUNDLE, APPLE_ENVIRONMENTS (Production[,Sandbox]).
+//      TRUSTED_PROXIES (loopback and private ranges): comma-separated addresses or CIDR ranges
+//      of the proxy (Caddy, on the Docker network; every container there is trusted too). Only
+//      from one of them is the last X-Forwarded-For entry the client's address; from anywhere
+//      else the socket's address is, whatever the header says.
 //
 // ZigDash Chat (docs/design/chat-linking.md §2), off until both secrets are set:
 //   CHAT_TICKET_SECRET_FILE (or CHAT_TICKET_SECRET)  signs Chat tickets; the chat service holds it too
@@ -62,7 +66,10 @@
 //   POST   /v1/people/owner           signed and phone login, {home} -> {home, role:"owner"}; 409 owned,
 //                                     401 not a phone of this home, 400 home missing
 // SMS sign-in (signin.mjs), off until an SMS provider is given (only the tests' fake for now):
-//   PEOPLE_SMS_PREFIXES (+972)        comma-separated number prefixes codes are sent to
+//   PEOPLE_SMS_PREFIXES (+972)        comma-separated number prefixes codes are sent to (Israeli
+//                                     mobiles only, +9725XXXXXXXX, whatever they say)
+//   PEOPLE_SMS_PER_HOUR (100)         codes sent an hour in all; over it (or the day's) start is 503
+//   PEOPLE_SMS_PER_DAY (500)          codes sent a day in all
 //   GET    /v1/people/notice          -> {text, version}
 //   POST   /v1/people/signin/start    {number, devicePub, model, notice} -> {ok:true}; 429 {retry_after}
 //   POST   /v1/people/signin/verify   {number, code, devicePub} -> {phone, person, pending}
@@ -76,6 +83,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import net from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import mqtt from 'mqtt';
 import { verifyAppleTransaction } from './apple.mjs';
@@ -89,6 +97,36 @@ const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
 const KEEP_DAYS = 90;         // an ended founder Home is deleted this long after its end
 const YEAR = 365 * DAY;       // tombstones, and passes after their Home's, are kept this long
+// Loopback and the private ranges Docker networks use: Caddy reaches :8787 only from there.
+const PRIVATE_RANGES = '127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1/128,fc00::/7';
+
+/** A BlockList of [spec]'s comma-separated addresses and CIDR ranges; [log] names a bad entry (skipped). */
+function proxyList(spec, log) {
+  const list = new net.BlockList();
+  for (const entry of String(spec).split(',').map((e) => e.trim()).filter(Boolean)) {
+    const [address, bits] = entry.split('/');
+    const type = net.isIPv4(address) ? 'ipv4' : net.isIPv6(address) ? 'ipv6' : null;
+    const prefix = bits === undefined ? (type === 'ipv4' ? 32 : 128) : Number(bits);
+    if (!type || !Number.isInteger(prefix) || prefix < 0 || prefix > (type === 'ipv4' ? 32 : 128) || (bits !== undefined && !/^\d+$/.test(bits))) {
+      log(`verifier: TRUSTED_PROXIES entry ${JSON.stringify(entry)} is not an address or range; skipped`);
+      continue;
+    }
+    list.addSubnet(address, prefix, type);
+  }
+  return list;
+}
+
+/** [value] as a whole number from 1 up, or [fallback] (with a log line naming [name] when it was set but bad). */
+function positive(value, fallback, name, log) {
+  if (value === undefined || value === '') return fallback;
+  const n = Number(value);
+  if (Number.isInteger(n) && n > 0) return n;
+  log(`verifier: ${name} is not a whole number from 1 up; ${fallback} it is`);
+  return fallback;
+}
+
+/** An address without its IPv4-mapped prefix (::ffff:1.2.3.4 is 1.2.3.4). */
+const plainAddress = (a) => String(a || '').replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
 
 /** A secret from [name]_FILE (preferred; a missing file means not set) or [name]; null when neither is set. */
 function secretFrom(env, name) {
@@ -139,7 +177,23 @@ export function createVerifier(env = process.env, hooks = {}) {
     codeFailsLogged: Number(env.CODE_FAILS_LOGGED_PER_HOUR || 1000),
     peopleKey: readPeopleKey(env.PEOPLE_KEY_FILE, log),
     smsPrefixes: (env.PEOPLE_SMS_PREFIXES || '+972').split(',').map((p) => p.trim()).filter(Boolean),
+    smsPerHour: positive(env.PEOPLE_SMS_PER_HOUR, 100, 'PEOPLE_SMS_PER_HOUR', log),
+    smsPerDay: positive(env.PEOPLE_SMS_PER_DAY, 500, 'PEOPLE_SMS_PER_DAY', log),
+    trustedProxies: env.TRUSTED_PROXIES ?? PRIVATE_RANGES,
   };
+  const trustedProxies = proxyList(cfg.trustedProxies, log);
+  const trusted = (address) => net.isIP(address) !== 0 && trustedProxies.check(address, net.isIPv4(address) ? 'ipv4' : 'ipv6');
+  /**
+   * The client's address: from a trusted proxy the last X-Forwarded-For entry
+   * (the one the proxy added; any before it came from the client), otherwise
+   * the socket's.
+   */
+  function clientAddress(req) {
+    const socket = plainAddress(req.socket.remoteAddress);
+    if (!trusted(socket)) return socket;
+    const last = plainAddress(String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim());
+    return net.isIP(last) ? last : socket;
+  }
 
   if (env.PEOPLE_KEY_FILE && !cfg.peopleKey) log('verifier: PEOPLE_KEY_FILE is not 32 bytes in hex or base64; the svc routes stay off');
 
@@ -161,7 +215,9 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (!columns.has(name)) db.exec(`alter table homes add column ${name} ${type}`);
   }
   const people = createPeople(db, { now });
-  const signin = createSignin(db, people, { sms: hooks.sms || null, prefixes: cfg.smsPrefixes, now });
+  const signin = createSignin(db, people, {
+    sms: hooks.sms || null, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay, log, now,
+  });
   const svc = createSvc(db, people, {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,
     control: (commands) => control(commands), settle: (commands) => settle(commands),
@@ -628,7 +684,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   }
 
   async function handle(req, res) {
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const ip = clientAddress(req);
     const url = new URL(req.url, 'http://x');
     const parts = url.pathname.split('/').filter(Boolean); // v1 homes :id phones :username
 

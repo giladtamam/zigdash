@@ -271,4 +271,50 @@ test('ZigGate people', async (t) => {
     people.dropHome(other);
     assert.deepEqual(people.homesOf(a.person.id), []);
   });
+
+  await t.test('revoking a person makes their phones pending; a new session waits for approval', () => {
+    const a = signUp('+972500000021');
+    assert.equal(people.revokePerson(a.person.id), 1);
+    assert.ok(people.person(a.person.id).revoked_at, 'marked revoked');
+    assert.equal(people.phone(a.phone.id).approved, 0);
+    people.createSession(a.phone.id);
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'pending');
+    assert.equal(people.approvePhone(a.phone.id), true);
+    assert.equal(people.person(a.person.id).revoked_at, null, 'approving lifts the revoke');
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true);
+  });
+
+  await t.test('revoking a phone leaves it unapproved', () => {
+    const a = signUp('+972500000022');
+    people.revokePhone(a.phone.id);
+    assert.equal(people.phone(a.phone.id).approved, 0);
+  });
+
+  await t.test('a pending or revoked phone stores no nonce, and its request may be sent again', () => {
+    const a = signUp('+972500000023');
+    const key = deviceKey();
+    const b = { phone: people.addPhone(a.person.id, { publicKey: key.publicKey, model: 'Tab' }), key };
+    people.createSession(b.phone.id);
+    const nonces = () => v.db.prepare('select count(*) as n from people_nonces where phone in (?, ?)').get(a.phone.id, b.phone.id).n;
+    const pending = sign(b, 'POST', '/v1/people/check');
+    assert.equal(check(pending).reason, 'pending');
+    assert.equal(nonces(), 0);
+    people.approvePhone(b.phone.id);
+    assert.equal(check(pending).ok, true, 'the same request once approved');
+    people.revokePhone(a.phone.id);
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'revoked');
+    assert.equal(nonces(), 1, 'only the accepted one');
+  });
+
+  await t.test('a phone may sign 30 requests a minute, then 429', async () => {
+    const a = signUp('+972500000024');
+    for (let i = 0; i < 30; i++) assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true, `request ${i + 1}`);
+    const over = check(sign(a, 'POST', '/v1/people/check'));
+    assert.deepEqual([over.ok, over.status, over.reason], [false, 429, 'too_many']);
+    const r = await call('DELETE', '/v1/people/me', { headers: sign(a, 'DELETE', '/v1/people/me') });
+    assert.deepEqual(r, { status: 429, body: { error: 'too_many' } });
+    assert.ok(people.person(a.person.id), 'nothing done');
+    clock += 60000;
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true, 'a minute later');
+  });
 });

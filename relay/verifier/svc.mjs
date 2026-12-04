@@ -390,7 +390,7 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
       }
       if (!key) return send(res, 503, { error: 'people key missing' });
       const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body });
-      if (!signed.ok) return send(res, 401, { error: signed.reason });
+      if (!signed.ok) return send(res, signed.status, { error: signed.reason });
       let json;
       try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
       const home = json && typeof json.home === 'string' && HOME_RE.test(json.home) ? json.home : null;

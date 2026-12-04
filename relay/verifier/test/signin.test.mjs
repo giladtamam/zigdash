@@ -7,13 +7,28 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { NOTICE, fakeSms } from '../signin.mjs';
+import { NOTICE, SMS_TEXT, fakeSms, normaliseNumber } from '../signin.mjs';
 
 const MINUTE = 60000, HOUR = 3600000;
 
 function deviceKey() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
   return { publicKey: publicKey.export({ format: 'jwk' }).x, privateKey };
+}
+
+/** Another verifier with [env] on 127.0.0.1, and a sign-in start against it from [ip] (X-Forwarded-For). */
+async function serve(env, hooks) {
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', ...env }, hooks);
+  const srv = http.createServer((req, res) => { v.handle(req, res); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const start = async (number, ip) => {
+    const res = await fetch(`http://127.0.0.1:${srv.address().port}/v1/people/signin/start`, {
+      method: 'POST', headers: ip ? { 'X-Forwarded-For': ip } : {},
+      body: JSON.stringify({ number, devicePub: deviceKey().publicKey, notice: NOTICE.version }),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  return { v, start, stop: async () => { await new Promise((r) => srv.close(r)); await v.stop(); } };
 }
 
 test('SMS sign-in', async (t) => {
@@ -59,6 +74,8 @@ test('SMS sign-in', async (t) => {
     const code = sms.lastCode(number);
     assert.match(code, /^[0-9]{6}$/);
     assert.equal(sms.sent.at(-1).number, number);
+    assert.equal(sms.sent.at(-1).text, `ZigGate code ${code}. Never share it.\n@relay.zigdash.app #${code}`);
+    assert.equal(sms.sent.at(-1).text, SMS_TEXT(code));
     const r = await verify(number, code, key);
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.pending, false);
@@ -243,12 +260,63 @@ test('SMS sign-in', async (t) => {
 
   await t.test('a number outside the prefixes is refused, and nothing is sent', async () => {
     const sent = sms.sent.length;
-    for (const number of ['+15550000001', '0500000001', '+972', 42]) {
+    for (const number of ['+15550000001', '0400000001', '+972', 42, '+972400000001', '+97250000001', '+9725000000011',
+      '+972-3-5000000', '972500000001', '+44500000001']) {
       const r = await start(number, deviceKey());
       assert.equal(r.status, 400, String(number));
       assert.equal(r.body.error, 'number');
     }
     assert.equal(sms.sent.length, sent);
+  });
+
+  await t.test('local and +972 0 numbers are read as +9725…', async () => {
+    assert.equal(normaliseNumber('0500000021'), '+972500000021');
+    assert.equal(normaliseNumber('+972 050-000-0022'), '+972500000022');
+    assert.equal(normaliseNumber('+97205 0000 0023'), '+972500000023');
+    assert.equal(normaliseNumber('+972500000024'), '+972500000024');
+    assert.equal(normaliseNumber('0300000001'), null, 'a landline');
+    const key = deviceKey();
+    assert.equal((await start('050-000-0021', key)).status, 200);
+    assert.equal(sms.sent.at(-1).number, '+972500000021');
+    const r = await verify('0500000021', sms.lastCode('+972500000021'), key);
+    assert.equal(r.status, 200);
+    assert.equal(people.person(r.body.person).phone_number, '+972500000021');
+    assert.equal((await verify('+1555', '123456', key)).status, 401, 'a number that can\'t be one: the same answer as a wrong code');
+  });
+
+  await t.test('a removed person signs in again pending: the same phone and a new one', async () => {
+    const number = '+972500000025', key = deviceKey();
+    await start(number, key);
+    const first = await verify(number, sms.lastCode(number), key);
+    assert.equal(first.body.pending, false);
+    assert.equal(check(first.body.phone, key).ok, true);
+    people.revokePerson(first.body.person);
+    assert.equal(check(first.body.phone, key).reason, 'revoked');
+    await start(number, key);
+    const again = await verify(number, sms.lastCode(number), key);
+    assert.equal(again.status, 200);
+    assert.deepEqual(again.body, { ...first.body, pending: true });
+    assert.equal(check(again.body.phone, key).reason, 'pending', 'can\'t act until approved');
+    const next = deviceKey();
+    await start(number, next);
+    const other = await verify(number, sms.lastCode(number), next);
+    assert.equal(other.body.pending, true);
+    assert.equal(check(other.body.phone, next).reason, 'pending');
+    assert.equal(people.approvePhone(again.body.phone), true);
+    assert.equal(check(again.body.phone, key).ok, true, 'once approved');
+    assert.equal(people.person(first.body.person).revoked_at, null);
+    clock += HOUR;
+  });
+
+  await t.test('an IPv6 client is counted by its /64', async () => {
+    const key = deviceKey();
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await start(`+97250000003${i}`, key, { ip: `2001:db8:1:2::${i + 1}` })).status, 200);
+    }
+    const r = await start('+972500000040', key, { ip: '2001:db8:1:2:ffff:1:2:3' });
+    assert.equal(r.status, 429, 'another address in the same /64');
+    assert.equal((await start('+972500000040', key, { ip: '2001:db8:1:3::1' })).status, 200, 'another /64');
+    clock += HOUR;
   });
 
   await t.test('a notice version other than the current one is refused', async () => {
@@ -298,6 +366,58 @@ test('SMS sign-in', async (t) => {
       await new Promise((r) => srv.close(r));
       await off.stop();
     }
+  });
+
+  await t.test('codes in all: over PEOPLE_SMS_PER_HOUR or _PER_DAY, 503 and one log line an hour', async () => {
+    let at = clock;
+    const logged = [];
+    const capped = await serve({ PEOPLE_SMS_PER_HOUR: '3', PEOPLE_SMS_PER_DAY: '5' }, { now: () => at, sms: fakeSms(), log: (m) => logged.push(m) });
+    try {
+      let n = 50;
+      const next = () => capped.start(`+9725000000${n++}`, `203.0.113.${n}`);
+      for (let i = 0; i < 3; i++) assert.equal((await next()).status, 200);
+      const over = await next();
+      assert.deepEqual(over, { status: 503, body: { error: 'sms busy' } });
+      assert.equal((await next()).status, 503);
+      assert.equal(logged.length, 1, 'once an hour');
+      assert.match(logged[0], /sign-in SMS/);
+      at += HOUR;
+      for (let i = 0; i < 2; i++) assert.equal((await next()).status, 200);
+      assert.equal((await next()).status, 503, 'five a day');
+      assert.equal(logged.length, 2, 'an hour after the last line');
+    } finally { await capped.stop(); }
+    assert.equal(v.cfg.smsPerHour, 100);
+    assert.equal(v.cfg.smsPerDay, 500);
+  });
+
+  await t.test('X-Forwarded-For counts only from a trusted proxy, and only its last entry', async () => {
+    // From 127.0.0.1, which TRUSTED_PROXIES leaves out: every forged header is the socket's address.
+    const direct = await serve({ TRUSTED_PROXIES: '10.1.2.3' }, { now: () => clock, sms: fakeSms() });
+    try {
+      for (let i = 0; i < 10; i++) assert.equal((await direct.start(`+97250000006${i}`, `198.51.100.${200 + i}`)).status, 200);
+      assert.equal((await direct.start('+972500000070', '198.51.100.250')).status, 429);
+    } finally { await direct.stop(); }
+    // From the trusted proxy (loopback by default): entries before the last are the client's own.
+    const proxied = await serve({}, { now: () => clock, sms: fakeSms() });
+    try {
+      for (let i = 0; i < 10; i++) {
+        assert.equal((await proxied.start(`+97250000006${i}`, `198.51.100.${200 + i}, 203.0.113.99`)).status, 200);
+      }
+      assert.equal((await proxied.start('+972500000070', '198.51.100.250, 203.0.113.99')).status, 429);
+      assert.equal((await proxied.start('+972500000070', '203.0.113.99, 203.0.113.98')).status, 200);
+    } finally { await proxied.stop(); }
+  });
+
+  await t.test('a bad TRUSTED_PROXIES entry or SMS cap is logged and left out', async () => {
+    const logged = [];
+    const bad = await serve({ TRUSTED_PROXIES: '127.0.0.1/,nope', PEOPLE_SMS_PER_HOUR: 'x', PEOPLE_SMS_PER_DAY: '0' },
+      { now: () => clock, sms: fakeSms(), log: (m) => logged.push(m) });
+    try {
+      assert.equal(logged.length, 4, logged.join('\n'));
+      assert.deepEqual([bad.v.cfg.smsPerHour, bad.v.cfg.smsPerDay], [100, 500]);
+      for (let i = 0; i < 10; i++) assert.equal((await bad.start(`+97250000008${i}`, `198.51.100.${210 + i}`)).status, 200);
+      assert.equal((await bad.start('+972500000090', '198.51.100.251')).status, 429, 'nobody trusted: the header is ignored');
+    } finally { await bad.stop(); }
   });
 
   await t.test('PEOPLE_SMS_PREFIXES sets the prefixes', () => {
