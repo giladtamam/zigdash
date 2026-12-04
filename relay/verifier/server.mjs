@@ -109,6 +109,16 @@
 //                                     (press.mjs: who may press; the Engine decides whether)
 //   POST   /v1/people/phones/<id>/approve | /reject {home} -> {phone, approved}: for that Home only; an
 //                                     owner's own phone only from another of their phones
+// One-time links for a courier or a visitor (links.mjs): the owner's, signed as invites.mjs's routes;
+// the page needs no sign-in:
+//   POST   /v1/people/links           {home, gate, label, days, presses} -> {id, url, expires}; 403 not a gate
+//                                     for people, 409 too many (20 live a Home)
+//   GET    /v1/people/links?home=     -> {links: [{id, gate, label, expires, pressesLeft, revoked}]}: live, or
+//                                     ended in the last 30 days (older ones are deleted)
+//   DELETE /v1/people/links/<id>      -> {revoked:true}
+//                                     (creating and revoking: 429 {retry_after} past 30 an hour per owner)
+//   GET    /l/<token>                 the page (HTML): never presses; 410 for a link that no longer works
+//   POST   /l/<token>/press           the page's button, nonce=… -> the result page; 429 page over the limits
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -125,6 +135,7 @@ import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
 import { createGates } from './gates.mjs';
 import { createInvites } from './invites.mjs';
 import { createPress } from './press.mjs';
+import { createLinks } from './links.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -258,8 +269,12 @@ export function createVerifier(env = process.env, hooks = {}) {
   const gates = createGates(people, svc, { now });
   const invites = createInvites(db, people, signin, { now });
   const press = createPress(db, people, svc, { now });
-  // A deleted person's press log rows keep the press, not the person.
-  people.onDelete((person) => press.forgetPerson(person.id));
+  const links = createLinks(db, people, svc, press, { now });
+  // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.
+  people.onDelete((person) => {
+    press.forgetPerson(person.id);
+    links.forgetPerson(person.id);
+  });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -510,6 +525,7 @@ export function createVerifier(env = process.env, hooks = {}) {
         people.dropHome(homeId);
         invites.dropHome(homeId);
         press.dropHome(homeId);
+        links.dropHome(homeId);
         svc.dropHome(homeId);
         db.prepare('insert or replace into tombstones (home, deleted_at) values (?, ?)').run(homeId, now());
         db.exec('commit');
@@ -870,6 +886,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (parts[0] === 'v1' && parts[1] === 'people' && (await gates.handle(req, res, { send })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await invites.handle(req, res, { send, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await press.handle(req, res, { send })) !== false) return;
+    if ((parts[0] === 'l' || (parts[0] === 'v1' && parts[1] === 'people')) && (await links.handle(req, res, { send, address: ip })) !== false) return;
 
     if (req.method === 'GET' && url.pathname === '/v1/health') return send(res, 200, { ok: true });
     return send(res, 404, { error: 'not found' });
@@ -1074,6 +1091,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     people,
     svc,
     press,
+    links,
     /** The public routes, for tests that serve them without a broker. */
     handle,
     async start() {
