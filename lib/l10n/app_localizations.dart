@@ -11657,6 +11657,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The Shelly isn\'t on Wi-Fi'**
   String get shellySetupWifiNotConnected;
+
+  /// Title of the Shelly gate setup screen where the installer chooses a password for a Shelly that has none.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a password for the Shelly'**
+  String get shellySetupNewPasswordTitle;
+
+  /// Label of the field for the new Shelly password.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get shellySetupNewPassword;
+
+  /// Shelly gate setup: the new password typed is shorter than {count} characters.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {count} characters'**
+  String shellySetupPasswordShort(int count);
+
+  /// Shelly gate setup: the password was written but reading it back failed; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t keep the password'**
+  String get shellySetupPasswordNotKept;
+
+  /// Shelly gate setup refuses a Shelly with scripts on it.
+  ///
+  /// In en, this message translates to:
+  /// **'This Shelly has scripts. Remove them in the Shelly app first.'**
+  String get shellySetupHasScripts;
+
+  /// Shelly gate setup refuses a Shelly with schedules on it.
+  ///
+  /// In en, this message translates to:
+  /// **'This Shelly has schedules. Remove them in the Shelly app first.'**
+  String get shellySetupHasSchedules;
+
+  /// Shelly gate setup refuses a Shelly with webhooks (actions) on it.
+  ///
+  /// In en, this message translates to:
+  /// **'This Shelly has webhooks. Remove them in the Shelly app first.'**
+  String get shellySetupHasWebhooks;
+
+  /// Shelly gate setup: turning Shelly Cloud off didn't hold when read back; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly Cloud is still on'**
+  String get shellySetupCloudOn;
+
+  /// Shelly gate setup: turning the Shelly's Bluetooth control off didn't hold when read back; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth is still on'**
+  String get shellySetupBluetoothOn;
+
+  /// Shelly gate setup: turning Matter off on the Shelly didn't hold when read back; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Matter is still on'**
+  String get shellySetupMatterOn;
+
+  /// Shelly gate setup: the broker settings written to the Shelly read back different; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t keep the MQTT settings'**
+  String get shellySetupMqttNotKept;
+
+  /// Shelly gate setup: the Home isn't reached over plain MQTT (TLS, WebSocket, Home Assistant), so its broker can't be given to the Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly can\'t use this Home\'s broker'**
+  String get shellySetupNoBroker;
+
+  /// Shelly gate setup: after the broker settings, the Shelly never reported online on the Home's broker.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t connect to the broker'**
+  String get shellySetupOffline;
+
+  /// Title of the Shelly gate setup screen that turns off Cloud, Bluetooth and Matter and connects the Shelly to the Home's broker.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting up the Shelly'**
+  String get shellySetupJoinTitle;
 }
 
 class _AppLocalizationsDelegate
