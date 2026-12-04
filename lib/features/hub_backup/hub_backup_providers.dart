@@ -227,6 +227,8 @@ class HubRestoreRunner {
       return (HubRestoreBlocked.away, null);
     }
     final store = await _ref.read(hubBackupStoreProvider.future);
+    // Stripped: a restore is published on the broker, where any subscriber
+    // sees it before the hub drops the secret files.
     final zip = await store.read(entry);
     if (zip == null) return (HubRestoreBlocked.unreadable, null);
     final base =

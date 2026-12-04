@@ -94,7 +94,19 @@ const hubBackupSecretFiles = {
   'zigdash-gates.json',
 };
 
-/// [zip] without the entries named in [hubBackupSecretFiles], in any folder.
+/// Whether a zip entry is one of [hubBackupSecretFiles] or a copy of one
+/// (`zigdash-gates.json.bad-…`, `zigdash-people.json.tmp`), in any folder.
+/// The name is compared lowercased, without trailing dots and spaces or a
+/// `:stream` suffix. Same check as `isSecret` in hub/zigdash-restore.js.
+bool isHubSecretFile(String name) {
+  var last = name.split(RegExp(r'[/\\]')).last;
+  final colon = last.indexOf(':');
+  if (colon >= 0) last = last.substring(0, colon);
+  last = last.replaceFirst(RegExp(r'[. ]+$'), '').toLowerCase();
+  return hubBackupSecretFiles.any((s) => last == s || last.startsWith('$s.'));
+}
+
+/// [zip] without the entries [isHubSecretFile] names.
 /// The other entries are copied byte for byte; one with nothing to strip
 /// comes back as it is. Null when this can't read it: such a zip is neither
 /// kept nor saved, since it may hold them.
@@ -126,12 +138,11 @@ Uint8List? stripHubSecrets(Uint8List zip) {
         zip.sublist(p + 46, p + 46 + nameLen),
         allowMalformed: true,
       );
-      final last = name.split(RegExp(r'[/\\]')).last;
       entries.add((
         central: p,
         centralEnd: end,
         local: d.getUint32(p + 42, Endian.little),
-        secret: hubBackupSecretFiles.contains(last),
+        secret: isHubSecretFile(name),
       ));
       p = end;
     }
@@ -261,10 +272,13 @@ class HubBackupStore {
     return HubBackupEntry(at: now.toUtc(), file: file);
   }
 
-  /// The zip inside [entry], or null when it can't be opened (a new key
-  /// after reinstalling, or a damaged file).
-  Future<Uint8List?> read(HubBackupEntry entry) async =>
-      BackupSeal.unseal(await key(), await entry.file.readAsBytes());
+  /// The zip inside [entry] without the secret files ([stripHubSecrets]:
+  /// older versions kept backups with them), or null when it can't be
+  /// opened (a new key after reinstalling, or a damaged file) or read.
+  Future<Uint8List?> read(HubBackupEntry entry) async {
+    final zip = BackupSeal.unseal(await key(), await entry.file.readAsBytes());
+    return zip == null ? null : stripHubSecrets(zip);
+  }
 
   Future<void> deleteHome(String homeId) async {
     final dir = _dir(homeId);

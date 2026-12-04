@@ -10,6 +10,7 @@ import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/engine/engine_installer.dart';
 import 'package:zigdash/features/hub_backup/hub_backup.dart';
 import 'package:zigdash/features/hub_backup/hub_backup_providers.dart';
+import 'package:zigdash/features/hub_backup/hub_restore.dart';
 
 class _Link implements HubLink {
   final published = <(String, String)>[];
@@ -26,6 +27,42 @@ class _Link implements HubLink {
   void publish(String topic, String payload, {bool retain = false}) {
     published.add((topic, payload));
     onPublish?.call(topic, payload);
+  }
+}
+
+/// A hub that allows extensions and saves the restore one, and records
+/// what the restore publishes.
+class _RestoreHub extends _Link {
+  @override
+  Stream<String> listen(String topic) {
+    final stream = super.listen(topic);
+    if (topic == 'zigbee2mqtt/bridge/info') {
+      scheduleMicrotask(
+        () => emit(
+          topic,
+          jsonEncode({
+            'config': {
+              'advanced': {'enable_external_js': true},
+            },
+          }),
+        ),
+      );
+    }
+    return stream;
+  }
+
+  @override
+  void publish(String topic, String payload, {bool retain = false}) {
+    super.publish(topic, payload, retain: retain);
+    if (topic.startsWith('zigbee2mqtt/bridge/request/extension/')) {
+      final tx = (jsonDecode(payload) as Map)['transaction'];
+      scheduleMicrotask(
+        () => emit(
+          topic.replaceFirst('request', 'response'),
+          jsonEncode({'status': 'ok', 'transaction': tx}),
+        ),
+      );
+    }
   }
 }
 
@@ -268,6 +305,85 @@ void main() {
         DateTime.utc(2026, 12, 4),
       );
       expect(_unzip((await store.read(entry!))!), others);
+    });
+
+    test('copies of them are taken out too', () {
+      const copies = {
+        'zigdash-gates.json.bad-1796000000000': 'secret',
+        'zigdash-people.json.tmp': 'secret',
+        'zigdash-people-key.json.tmp': 'secret',
+        'sub/zigdash-remote.json.bak': 'secret',
+      };
+      expect(_unzip(stripHubSecrets(_zipOf({...others, ...copies}))!), others);
+    });
+
+    test('names are compared as the file system would', () {
+      for (final name in [
+        'ZigDash-Remote.JSON',
+        'zigdash-remote.json.',
+        'zigdash-remote.json. .',
+        'zigdash-people.json ',
+        'zigdash-people-key.json:\$DATA',
+        'zigdash-gates.json::\$DATA',
+        r'sub\ZIGDASH-GATES.JSON.TMP:x',
+      ]) {
+        expect(isHubSecretFile(name), isTrue, reason: name);
+      }
+      for (final name in [
+        'zigdash-chat.json',
+        'zigdash-gates.jsonx',
+        'my-zigdash-remote.json',
+        'zigdash-people-key.json/x',
+      ]) {
+        expect(isHubSecretFile(name), isFalse, reason: name);
+      }
+    });
+
+    /// A backup kept by an older version, before they were taken out.
+    Future<(HubBackupStore, HubBackupEntry)> oldBackup(Directory dir) async {
+      final store = HubBackupStore(root: dir, key: () async => key);
+      final at = DateTime.utc(2026, 11, 1);
+      final file = File('${dir.path}/home-a/${HubBackupStore.stamp(at)}.zdbk');
+      await file.create(recursive: true);
+      await file.writeAsBytes(
+        BackupSeal.seal(key, _zipOf({...others, ...secret})),
+      );
+      return (store, (await store.list('home-a')).single);
+    }
+
+    test('an old backup holding them is read without them', () async {
+      final dir = await Directory.systemTemp.createTemp('hub-backup');
+      addTearDown(() => dir.delete(recursive: true));
+      final (store, entry) = await oldBackup(dir);
+      expect(_unzip((await store.read(entry))!), others);
+    });
+
+    test('an old backup holding them is restored without them', () async {
+      final dir = await Directory.systemTemp.createTemp('hub-backup');
+      addTearDown(() => dir.delete(recursive: true));
+      final (store, entry) = await oldBackup(dir);
+      final hub = _RestoreHub();
+      await HubRestorer(
+        hub,
+        base: 'zigbee2mqtt',
+        answerWithin: const Duration(milliseconds: 200),
+      ).restore((await store.read(entry))!, extensionSource: '// js');
+      final sent = hub.published.singleWhere((m) => m.$1 == restoreTopic);
+      final zip = base64Decode((jsonDecode(sent.$2) as Map)['zip'] as String);
+      expect(_unzip(zip), others);
+      for (final name in hubBackupSecretFiles) {
+        expect(sent.$2.contains(name), isFalse, reason: name);
+        expect(String.fromCharCodes(zip).contains(name), isFalse);
+      }
+    });
+
+    test('an old backup that can\'t be read gives nothing to restore', () async {
+      final dir = await Directory.systemTemp.createTemp('hub-backup');
+      addTearDown(() => dir.delete(recursive: true));
+      final (store, entry) = await oldBackup(dir);
+      final sealed = BackupSeal.seal(key, corrupt().first);
+      await entry.file.writeAsBytes(sealed);
+      expect(await store.read(entry), isNull);
     });
   });
 

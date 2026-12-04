@@ -67,8 +67,23 @@ test('never brings back the Engine\'s secret files, wherever they are in the zip
     assert.ok(!Restore.writable(`sub/${name}`), `sub/${name}`);
     assert.ok(!Restore.writable(`a/b/${name}`), `a/b/${name}`);
   }
-  for (const ok of ['zigdash-chat.json', 'zigdash-people.json.bak', 'zigdash-people-key.json/x', 'state.json']) {
+  for (const ok of ['zigdash-chat.json', 'zigdash-people-key.json/x', 'zigdash-gates.jsonx', 'my-zigdash-remote.json',
+    'state.json']) {
     assert.ok(Restore.writable(ok), ok);
+  }
+});
+
+test('nor copies of them', () => {
+  for (const no of ['zigdash-people.json.bak', 'zigdash-gates.json.bad-1796000000000', 'zigdash-people.json.tmp',
+    'zigdash-people-key.json.tmp', 'sub/zigdash-remote.json.old']) {
+    assert.ok(!Restore.writable(no), no);
+  }
+});
+
+test('nor them under another spelling of the name', () => {
+  for (const no of ['ZigDash-Remote.JSON', 'zigdash-remote.json.', 'zigdash-remote.json. .', 'zigdash-people.json ',
+    'zigdash-people-key.json:$DATA', 'zigdash-gates.json::$DATA', 'sub/ZIGDASH-GATES.JSON.TMP:x']) {
+    assert.ok(!Restore.writable(no), no);
   }
 });
 
