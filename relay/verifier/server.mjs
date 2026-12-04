@@ -137,7 +137,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     adminSocket: env.ADMIN_SOCKET || null,
     sweepMs: Number(env.SWEEP_MS ?? 3600000),
     codeFailsLogged: Number(env.CODE_FAILS_LOGGED_PER_HOUR || 1000),
-    peopleKey: readPeopleKey(env.PEOPLE_KEY_FILE),
+    peopleKey: readPeopleKey(env.PEOPLE_KEY_FILE, log),
     smsPrefixes: (env.PEOPLE_SMS_PREFIXES || '+972').split(',').map((p) => p.trim()).filter(Boolean),
   };
 
@@ -194,6 +194,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     const tagged = commands.map((c, i) => ({ ...c, correlationData: `${correlationData}-${i}` }));
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { pending.delete(correlationData); reject(new Error('broker did not answer')); }, 8000);
+      timer.unref(); // a call left when stop ends the admin connection holds nothing up
       pending.set(correlationData, { resolve: (r) => { clearTimeout(timer); resolve(r); }, count: commands.length, got: [] });
       admin.publish('$CONTROL/dynamic-security/v1', JSON.stringify({ commands: tagged }));
     });
@@ -976,7 +977,8 @@ export function createVerifier(env = process.env, hooks = {}) {
     /** The public routes, for tests that serve them without a broker. */
     handle,
     async start() {
-      admin = mqtt.connect(cfg.mqttUrl, { username: cfg.adminUser, password: cfg.adminPassword, clientId: 'zigdash-verifier', protocolVersion: 5 });
+      // A new clientId each start: a fixed one could be taken over by any login connecting with it.
+      admin = mqtt.connect(cfg.mqttUrl, { username: cfg.adminUser, password: cfg.adminPassword, clientId: `zigdash-verifier-${crypto.randomBytes(8).toString('hex')}`, protocolVersion: 5 });
       admin.on('error', (e) => console.error('verifier mqtt:', e.message));
       await new Promise((resolve, reject) => {
         admin.once('connect', resolve);
@@ -984,7 +986,6 @@ export function createVerifier(env = process.env, hooks = {}) {
       });
       await admin.subscribeAsync('$CONTROL/dynamic-security/v1/response');
       admin.on('message', onControlResponse);
-      await svc.start(db.prepare('select id from homes').all().map((h) => h.id));
       await new Promise((r) => server.listen(cfg.port, r));
       if (cfg.internalPort >= 0 && !Number.isNaN(cfg.internalPort)) await new Promise((r) => internal.listen(cfg.internalPort, r));
       if (cfg.adminSocket) {
@@ -992,6 +993,8 @@ export function createVerifier(env = process.env, hooks = {}) {
         await new Promise((r) => adminServer.listen(cfg.adminSocket, r));
         fs.chmodSync(cfg.adminSocket, 0o600);
       }
+      // In the background: retried until the broker takes it, never holding up the routes.
+      svc.start(db.prepare('select id from homes').all().map((h) => h.id));
       // The first sweep once serving (a deletion's clearing can take minutes).
       await sweep().catch((e) => log(`verifier: sweep: ${e.message}`));
       if (cfg.sweepMs > 0) {
@@ -1015,5 +1018,6 @@ export function createVerifier(env = process.env, hooks = {}) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const v = createVerifier();
-  v.start().then((port) => console.log(`zigdash verifier on :${port}, internal :${v.internalPort()}, verify=${v.cfg.verify}, chat=${v.cfg.chatTicketSecret && v.cfg.chatAclSecret ? 'on' : 'off'}, passes=${v.cfg.passSecret ? 'on' : 'off'}`));
+  v.start().then((port) => console.log(`zigdash verifier on :${port}, internal :${v.internalPort()}, verify=${v.cfg.verify}, chat=${v.cfg.chatTicketSecret && v.cfg.chatAclSecret ? 'on' : 'off'}, passes=${v.cfg.passSecret ? 'on' : 'off'}`))
+    .catch((e) => { console.error(`verifier: start: ${e.message}`); process.exit(1); });
 }

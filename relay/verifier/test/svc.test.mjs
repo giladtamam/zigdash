@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import mqtt from 'mqtt';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { PING_MS, SVC_ROLE } from '../svc.mjs';
+import { PING_MS, SVC_ROLE, readPeopleKey } from '../svc.mjs';
 
 const have = (bin) => spawnSync('which', [bin]).status === 0;
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -42,6 +42,24 @@ const openMsg = (pub, payload) => {
   } catch { return null; }
 };
 
+test('ZigGate people: a PEOPLE_KEY_FILE others can read is used, with a warning', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-svc-key-'));
+  try {
+    const file = path.join(dir, 'people.key');
+    fs.writeFileSync(file, crypto.randomBytes(32).toString('hex'));
+    const logged = [];
+    fs.chmodSync(file, 0o600);
+    assert.equal(readPeopleKey(file, (m) => logged.push(m)).length, 32);
+    assert.deepEqual(logged, []);
+    for (const mode of [0o640, 0o604]) {
+      fs.chmodSync(file, mode);
+      assert.equal(readPeopleKey(file, (m) => logged.push(m)).length, 32);
+    }
+    assert.equal(logged.length, 2);
+    assert.match(logged[0], /open to group or others/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('ZigGate people: the svc channel', { skip }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-svc-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -55,9 +73,33 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
   await sleep(600);
 
   const url = `mqtt://127.0.0.1:${port}`;
+  // The verifier reaches the broker through this proxy, which can refuse the
+  // svc login's connections or hold what the broker sends them (PUBACKs too).
+  const proxy = { mode: 'pass', held: [], sockets: new Set() };
+  const proxyServer = net.createServer((inc) => {
+    const out = net.connect(port, '127.0.0.1');
+    let isSvc = null;
+    for (const sock of [inc, out]) {
+      proxy.sockets.add(sock);
+      sock.on('error', () => {});
+      sock.on('close', () => { proxy.sockets.delete(sock); inc.destroy(); out.destroy(); });
+    }
+    inc.on('data', (d) => {
+      isSvc ??= d.includes(SVC_ROLE); // the CONNECT carries the username (one chunk on localhost)
+      if (isSvc && proxy.mode === 'refuse') return inc.destroy();
+      out.write(d);
+    });
+    out.on('data', (d) => { if (isSvc && proxy.mode === 'hold') proxy.held.push([inc, d]); else inc.write(d); });
+  });
+  await new Promise((r) => proxyServer.listen(0, '127.0.0.1', r));
+  t.after(() => { for (const sock of proxy.sockets) sock.destroy(); proxyServer.close(); });
+  const release = () => {
+    proxy.mode = 'pass';
+    for (const [sock, d] of proxy.held.splice(0)) if (!sock.destroyed) sock.write(d);
+  };
   const keyFile = path.join(dir, 'people.key');
-  fs.writeFileSync(keyFile, crypto.randomBytes(32).toString('base64'));
-  const env = { VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', MQTT_URL: url, ADMIN_USER: 'admin', ADMIN_PASSWORD: adminPw, HUB_URL: url, PHONE_URL: url, DB: path.join(dir, 'verifier.db') };
+  fs.writeFileSync(keyFile, crypto.randomBytes(32).toString('base64'), { mode: 0o600 });
+  const env = { VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', MQTT_URL: `mqtt://127.0.0.1:${proxyServer.address().port}`, ADMIN_USER: 'admin', ADMIN_PASSWORD: adminPw, HUB_URL: url, PHONE_URL: url, DB: path.join(dir, 'verifier.db') };
   const clients = [];
   t.after(() => { for (const c of clients) c.end(true); });
   const connect = (c, id) => new Promise((resolve) => {
@@ -84,6 +126,7 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
   // A Home made before this task: its role lacks the svc/c deny (taken off here), and no People key.
   let v = createVerifier(env);
   let httpPort = await v.start();
+  await v.svc.ready();
   const api = async (method, p, { body, headers = {} } = {}) => {
     const res = await fetch(`http://127.0.0.1:${httpPort}${p}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body });
     return { status: res.status, body: await res.json() };
@@ -95,9 +138,39 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
   assert.equal((await api('POST', '/v1/people/service', { body: JSON.stringify({ home: old.homeId }) })).status, 503, 'no PEOPLE_KEY_FILE, no route');
   await v.stop();
 
-  v = createVerifier({ ...env, PEOPLE_KEY_FILE: keyFile }, { svcPingMs: 400, svcAnswerMs: 800 });
+  // The svc login turned off, and its connections refused, while the next verifier starts.
+  assert.equal((await ctl({ command: 'disableClient', username: SVC_ROLE })).error, undefined);
+  assert.equal((await ctl({ command: 'getClient', username: SVC_ROLE })).data.client.disabled, true);
+  proxy.mode = 'refuse';
+  const logged = [];
+  v = createVerifier({ ...env, PEOPLE_KEY_FILE: keyFile }, { svcPingMs: 400, svcAnswerMs: 800, log: (...a) => logged.push(a.join(' ')) });
   httpPort = await v.start();
   t.after(() => v.stop());
+
+  await t.test('a refused svc login holds up neither /v1/health nor Pro routes, and is retried', async () => {
+    assert.deepEqual(await api('GET', '/v1/health'), { status: 200, body: { ok: true } });
+    const pro = await api('POST', '/v1/homes', { body: JSON.stringify({ purchaseToken: 'test-pro-WHILE-REFUSED' }) });
+    assert.equal(pro.status, 200);
+    assert.match(pro.body.homeId, /^[0-9a-f]{16}$/);
+    // Refused by the proxy, as a broker refusing the login would; the disabled login is what start fixes.
+    for (let i = 0; i < 40 && !logged.some((l) => /again in/.test(l)); i++) await sleep(100);
+    assert.ok(logged.some((l) => /verifier svc: login: relay client: .*again in 1 s/.test(l)), logged.join('\n'));
+    proxy.mode = 'pass';
+    await v.svc.ready(); // the next attempt, 1 s later
+    assert.ok(!(await ctl({ command: 'getClient', username: SVC_ROLE })).data.client.disabled, 'the login is enabled again');
+  });
+
+  await t.test('a Home login using the old fixed clientId doesn\'t take over the admin connection', async () => {
+    // Under one clientId, the verifier's admin connection and this one would kick each other in turn.
+    const squatter = await connect(old.phone, 'zigdash-verifier');
+    assert.ok(!squatter.error, squatter.error);
+    let closed = false;
+    squatter.on('close', () => { closed = true; });
+    await sleep(1500);
+    assert.equal(closed, false);
+    assert.equal((await api('POST', '/v1/homes', { body: JSON.stringify({ purchaseToken: 'test-pro-SQUAT' }) })).status, 200);
+    squatter.end(true);
+  });
 
   await t.test('at start, the deny is added to an existing Home role, once', async () => {
     assert.equal((await denies(old.homeId)).length, 1);
@@ -184,6 +257,7 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
   // The fake Engine: the hub's login on svc/c, answering as hub/src/people.js does.
   const down = [];
   let mode = 'right';
+  let lastPing = 0;
   const hub = await connect(made.hub, 'fake-engine');
   assert.ok(!hub.error, hub.error);
   hub.on('message', (topic, payload, packet) => {
@@ -193,6 +267,11 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     if (!msg) return;
     const answer = { ping: 'pong', 'state?': 'state', press: 'result' }[msg.t];
     if (!answer) return;
+    if (msg.t === 'ping') {
+      // As the Engine: a ping within 1 s of the last is ignored.
+      if (Date.now() - lastPing < 1000) return;
+      lastPing = Date.now();
+    }
     const b = msg.t === 'ping' ? { re: msg.n, hub: 1234, gates: [{ key: 'g1', name: 'Gate', input: 'open', people: true }] }
       : msg.t === 'state?' ? { re: msg.n, gate: msg.b.gate, state: 'closed' }
         : { re: msg.n, id: msg.b.id, why: 'not_ready' };
@@ -201,20 +280,64 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     if (mode === 'forged') up(keyPair().privateKey, answer, b);
     if (mode === 'unrequested') up(engine.privateKey, answer, { ...b, re: b64(crypto.randomBytes(16)) });
     if (mode === 'wrong type') up(engine.privateKey, answer === 'pong' ? 'state' : 'pong', b);
+    if (mode === 'flood') for (let i = 0; i < 60; i++) up(engine.privateKey, answer, { ...b, re: b64(crypto.randomBytes(16)) });
+    if (mode === 'flood') up(engine.privateKey, answer, b);
     if (mode === 'unsigned') hub.publish(`homes/${H}/svc/s`, JSON.stringify({ v: 1, t: answer, b }), { qos: 1 });
   });
   await hub.subscribeAsync(`homes/${H}/svc/c`, { qos: 1 });
+  /** Until no earlier ping can still be answered, and the last pong is 1 s old: a ping now goes out. */
+  const pongStale = async () => {
+    await sleep(100);
+    while (Date.now() - (v.svc.lastPong(H)?.at ?? 0) < 1000) await sleep(50);
+  };
+  await sleep(900); // a 400 ms ping sent before the fake Engine listened has timed out
 
   await t.test('pong, state and result come back matched by nonce', async () => {
-    const before = down.length;
+    await pongStale();
     const pong = await v.svc.ping(H);
+    const before = down.length; // the ping may be a 400 ms one already sent
     assert.deepEqual(pong, { hub: 1234, gates: [{ key: 'g1', name: 'Gate', input: 'open', people: true }] });
     assert.equal(v.svc.lastPong(H).hub, 1234);
     // Pings run every 400 ms here too: each answer is matched to the last message of its own type.
     const last = (t) => down.findLast((d) => d.msg?.t === t).msg.n;
     assert.deepEqual(await v.svc.stateOf(H, 'g1'), { re: last('state?'), gate: 'g1', state: 'closed' });
     assert.deepEqual(await v.svc.press(H, { id: 'p1', gate: 'g1' }), { re: last('press'), id: 'p1', why: 'not_ready' });
-    assert.ok(down.length >= before + 3);
+    assert.ok(down.length >= before + 2);
+  });
+
+  await t.test('a ping right after another gets the one in flight, or its pong', async () => {
+    await pongStale();
+    const again = await Promise.all([v.svc.ping(H), v.svc.ping(H)]);
+    again.push(await v.svc.ping(H));
+    assert.deepEqual(again.map((p) => p.hub), [1234, 1234, 1234]);
+  });
+
+  await t.test('a publish still unacknowledged after the answer time is a timeout, not a crash', async () => {
+    const unhandled = [];
+    const onUnhandled = (e) => unhandled.push(e);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      proxy.mode = 'hold';
+      await sleep(1000); // the last pong goes stale, so the 400 ms pings go out too
+      await assert.rejects(v.svc.stateOf(H, 'g1'), { code: 'timeout' });
+      await assert.rejects(v.svc.press(H, { id: 'p2', gate: 'g1' }), { code: 'timeout' });
+      await assert.rejects(v.svc.ping(H), { code: 'timeout' });
+      await sleep(500);
+    } finally {
+      release();
+    }
+    await sleep(300);
+    process.off('unhandledRejection', onUnhandled);
+    assert.deepEqual(unhandled, []);
+    assert.equal((await v.svc.stateOf(H, 'g1')).state, 'closed', 'answers again once the broker does');
+  });
+
+  await t.test('a Home sending more than 20 up messages a second has the rest dropped', async () => {
+    mode = 'flood';
+    await assert.rejects(v.svc.stateOf(H, 'g1'), { code: 'timeout' });
+    mode = 'right';
+    await sleep(1100);
+    assert.equal((await v.svc.stateOf(H, 'g1')).state, 'closed');
   });
 
   await t.test('a down message is signed with servicePub, as the Engine reads it', async () => {
@@ -236,10 +359,11 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
   for (const m of ['forged', 'unrequested', 'wrong type', 'unsigned']) {
     await t.test(`${m} answers are dropped`, async () => {
       mode = m;
+      await pongStale();
       const pong = v.svc.lastPong(H);
       await assert.rejects(v.svc.ping(H), { code: 'timeout' });
       await assert.rejects(v.svc.stateOf(H, 'g1'), { code: 'timeout' });
-      assert.equal(v.svc.lastPong(H), pong, 'no pong taken');
+      assert.deepEqual(v.svc.lastPong(H), pong, 'no pong taken');
       mode = 'right';
     });
   }
@@ -293,7 +417,7 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     const pings = () => down.filter((d) => d.msg?.t === 'ping').length;
     const before = pings();
     const at = v.svc.lastPong(H).at;
-    await sleep(1100); // the test's ping period is 400 ms
+    await sleep(2600); // every 400 ms here, sent once the last pong is 1 s old
     assert.ok(pings() - before >= 2, `${pings() - before} pings`);
     assert.ok(v.svc.lastPong(H).at > at, 'the last pong is kept');
     assert.equal(off.length, 0, 'a Home with People off is not pinged');
@@ -313,6 +437,7 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     await v.stop();
     v = createVerifier({ ...env, PEOPLE_KEY_FILE: keyFile });
     httpPort = await v.start();
+    await v.svc.ready();
     assert.equal((await denies(old.homeId)).length, 1);
     assert.equal((await denies(H)).length, 1);
   });
