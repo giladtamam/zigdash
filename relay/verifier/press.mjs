@@ -21,7 +21,8 @@
 // people's ids can't meet), the person's id and the owner's name for them
 // (people_homes.name), and `at` in the hub's own clock from the last pong,
 // which its late check reads. Every press is logged (people_presses) and
-// kept 12 months.
+// kept 12 months. A one-time link presses through the same path (pressAs,
+// links.mjs), as person `l_<link id>`, method 'link'.
 
 import crypto from 'node:crypto';
 import { readBody } from './people.mjs';
@@ -79,7 +80,12 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     return !!people.membership(person, home) && !!p && p.revoked_at == null && people.phoneIn(p, home) === 'approved';
   }
 
-  async function press(home, gate, person, phone, name, logId) {
+  /**
+   * Asks the hub to press [gate] as [person]; [allowed] is checked again after
+   * the wait for the pong (the app's: still a member on an approved phone; a
+   * link's: still live).
+   */
+  async function press(home, gate, person, name, logId, allowed) {
     const last = await pong(home);
     if (!last) return { why: 'offline' };
     const g = last.gates.find((x) => x && x.key === gate);
@@ -87,7 +93,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     // Only a gate the hub lists reaches the owner's log, as the hub names it.
     db.prepare('update people_presses set gate = ? where id = ?').run(g.key, logId);
     // Removed or revoked while the pong was awaited: no press.
-    if (!stillAllowed(person, phone, home)) return { status: 403, why: 'not a member' };
+    if (!allowed()) return { status: 403, why: 'not a member' };
     // The hub's clock now, from its last pong: the Engine's late check reads it.
     const at = Math.round(last.hub + (now() - last.at));
     const engineId = crypto.randomBytes(12).toString('base64url');
@@ -101,6 +107,27 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     if (!b || b.id !== engineId) return { why: 'offline' };
     return b.ok === true ? { ok: true } : { why: typeof b.why === 'string' ? b.why : 'refused' };
   }
+
+  /**
+   * One press, logged before the hub is asked (synchronously, so a burst can't
+   * slip past a caller's limits while one is in flight): {ok:true}, {why} or
+   * {status: 403, why}. [method] is 'app' or 'link'; [phone] and [clientId] the app's.
+   */
+  function logged({ home, gate, person, phone = null, name = null, method, clientId = null, allowed }) {
+    const logId = crypto.randomBytes(8).toString('hex');
+    // The gate is logged only once the hub lists it (press()), never the caller's text.
+    db.prepare('insert into people_presses (id, home, gate, person, phone, at, why, method, client_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(logId, home, null, person, phone, now(), 'pending', method, clientId);
+    return press(home, gate, person, name, logId, allowed)
+      .catch(() => ({ why: 'offline' }))
+      .then((result) => {
+        try { db.prepare('update people_presses set why = ? where id = ?').run(result.ok ? 'ok' : result.why, logId); } catch { /* the log row stays pending */ }
+        return result;
+      });
+  }
+
+  /** When [person] last pressed (or tried to), or null. */
+  const lastAt = (person) => db.prepare('select max(at) as at from people_presses where person = ?').get(person).at;
 
   return {
     /** The /v1/people/press route. [send] is server.mjs's. False when the request isn't for it. */
@@ -140,23 +167,17 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       }
 
       const t = now();
-      const lastAt = db.prepare('select max(at) as at from people_presses where person = ?').get(person).at;
-      const wait = lastAt == null ? 0 : lastAt + PRESS_GAP_MS - t;
+      const last = lastAt(person);
+      const wait = last == null ? 0 : last + PRESS_GAP_MS - t;
       if (wait > 0) return send(res, 429, { error: 'too many', retry_after: Math.ceil(wait / 1000) });
       const hour = db.prepare('select count(*) as n, min(at) as first from people_presses where person = ? and at > ?').get(person, t - HOUR_MS);
       if (hour.n >= PRESS_PER_HOUR) return send(res, 429, { error: 'too many', retry_after: Math.ceil((hour.first + HOUR_MS - t) / 1000) });
 
-      // Logged before the hub is asked, so a burst can't slip past the limits while one is in flight.
-      const logId = crypto.randomBytes(8).toString('hex');
-      // The gate is logged only once the hub lists it (press()), never the phone's text.
-      db.prepare('insert into people_presses (id, home, gate, person, phone, at, why, method, client_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(logId, home, null, person, signed.phone.id, t, 'pending', 'app', id);
       const name = people.membership(person, home)?.name || null;
+      const phone = signed.phone.id;
       // One promise per (person, id): a repeat, also while this one is in flight, gets the same answer.
-      const answer = press(home, gate, person, signed.phone.id, name, logId)
-        .catch(() => ({ why: 'offline' }))
+      const answer = logged({ home, gate, person, phone, name, method: 'app', clientId: id, allowed: () => stillAllowed(person, phone, home) })
         .then((result) => {
-          try { db.prepare('update people_presses set why = ? where id = ?').run(result.ok ? 'ok' : result.why, logId); } catch { /* the log row stays pending */ }
           if (result.status) return { status: result.status, body: { error: result.why } };
           return { status: 200, body: result.ok ? { ok: true } : { why: result.why } };
         });
@@ -165,6 +186,9 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       return send(res, a.status, a.body);
     },
 
+    /** A press as someone other than a phone's person (links.mjs: `l_<link id>`); see logged(). */
+    pressAs: logged,
+    lastAt,
     /** Tests: as after a restart, the in-memory id cache is gone. */
     _forgetCache: () => ids.clear(),
     /** A Home's press log, newest first (for owners in a later task). */
