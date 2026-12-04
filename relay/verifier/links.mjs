@@ -33,6 +33,7 @@
 // logged. A press counts against the link when an ON may have gone out (ok, or
 // not_pressed: no confirmation), as the Engine counts it. Every press is a
 // people_link_uses row for the link's creator (the notice is a later task).
+// A deleted creator's live links are revoked, and their links and uses forget them.
 // A link ended more than 30 days ago is deleted with its uses (checked hourly).
 
 import crypto from 'node:crypto';
@@ -257,8 +258,9 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     });
     if (!SENT.has(result.ok ? 'ok' : result.why)) db.prepare('update people_links set used = used - 1 where id = ? and used > 0').run(link.id);
     const why = result.ok ? 'ok' : result.why;
-    db.prepare('insert into people_link_uses (id, link, home, creator, at, why) values (?, ?, ?, ?, ?, ?)')
-      .run(crypto.randomBytes(8).toString('hex'), link.id, link.home, link.creator, now(), why);
+    // The creator as it is now: forgotten if they were deleted while the hub was asked.
+    db.prepare('insert into people_link_uses (id, link, home, creator, at, why) values (?, ?, ?, (select creator from people_links where id = ?), ?, ?)')
+      .run(crypto.randomBytes(8).toString('hex'), link.id, link.home, link.id, now(), why);
     // No longer a People gate, or revoked while the hub was asked: the link no longer works.
     if (result.status === 403) return gonePage(res, lang);
     const after = db.prepare('select * from people_links where id = ?').get(link.id);
@@ -363,6 +365,14 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
 
     /** A link's uses, newest first (for its creator's notice, a later task). */
     usesOf: (linkId) => db.prepare('select * from people_link_uses where link = ? order by at desc, rowid desc').all(linkId),
+    /** A deleted person's links: the unexpired ones revoked; the links and their uses kept without the person. */
+    forgetPerson: (person) => {
+      db.prepare('delete from people_link_nonces where link in (select id from people_links where creator = ?)').run(person);
+      // Used up ones too: a last press still with the hub gives its press back when no ON went out.
+      db.prepare('update people_links set revoked_at = ? where creator = ? and revoked_at is null and expires_at > ?').run(now(), person, now());
+      db.prepare('update people_link_uses set creator = null where creator = ?').run(person);
+      db.prepare('update people_links set creator = null where creator = ?').run(person);
+    },
     /** A deleted Home's links, their nonces and uses. */
     dropHome: (home) => {
       db.prepare('delete from people_link_nonces where link in (select id from people_links where home = ?)').run(home);

@@ -430,6 +430,35 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     assert.equal(v.db.prepare('select count(*) as n from people_links where id = ?').get(recent.id).n, 1);
   });
 
+  await t.test('a deleted creator: their live links revoked, their links and uses keep no trace of them', async () => {
+    const B = await newHome('test-pro-B');
+    B.gates = [{ key: 'b1', name: 'Back', input: 'open', autoClose: false, people: true }];
+    const creator = signUp('+972500000033');
+    assert.equal(v.people.claimOwner(creator.person.id, B.home), 'ok');
+    const made = await create(creator, { home: B.home, gate: 'b1', label: 'Visitor', days: 2, presses: 3 });
+    assert.equal(made.status, 200);
+    const link = made.body;
+    tokens.push(link.url.split('/l/')[1]);
+    const ready = await page(link);
+    assert.equal((await tap(link, ready.nonce)).status, 200);
+    const fresh = await page(link);
+    assert.ok(fresh.nonce);
+    // No route moves a Home's ownership yet; an owner can't be deleted, so the creator stops owning B here.
+    v.db.prepare('delete from people_homes where person = ?').run(creator.person.id);
+    assert.equal(v.people.deletePerson(creator.person.id), 'deleted');
+    const row = v.db.prepare('select * from people_links where id = ?').get(link.id);
+    assert.equal(row.creator, null);
+    assert.ok(row.revoked_at != null);
+    const uses = v.links.usesOf(link.id);
+    assert.deepEqual(uses.map((u) => [u.why, u.creator, u.home]), [['ok', null, B.home]]);
+    assert.ok(!JSON.stringify([v.db.prepare('select * from people_links').all(), v.db.prepare('select * from people_link_uses').all()])
+      .includes(creator.person.id));
+    assert.equal(v.db.prepare('select count(*) as n from people_link_nonces where link = ?').get(link.id).n, 0, 'its nonces gone');
+    assert.equal((await tap(link, fresh.nonce)).status, 410);
+    assert.equal((await page(link)).status, 410);
+    assert.equal(B.presses.length, 1);
+  });
+
   await t.test('every use recorded for the creator; the token in no list, log row or log line; a deleted Home drops its links', async () => {
     next();
     const room = (await list(owner, A.home)).body.links.find((l) => !l.revoked && l.pressesLeft > 0 && l.expires > clock());

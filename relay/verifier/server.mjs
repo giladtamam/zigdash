@@ -260,11 +260,14 @@ export function createVerifier(env = process.env, hooks = {}) {
   const invites = createInvites(db, people, signin, { now });
   const press = createPress(db, people, svc, { now });
   const links = createLinks(db, people, svc, press, { now });
-  // A deleted person's press log rows keep the press, not the person.
+  // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.
   const deletePerson = people.deletePerson;
   people.deletePerson = (id) => {
     const outcome = deletePerson(id);
-    if (outcome === 'deleted') press.forgetPerson(id);
+    if (outcome === 'deleted') {
+      press.forgetPerson(id);
+      links.forgetPerson(id);
+    }
     return outcome;
   };
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
