@@ -262,7 +262,21 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     phone.end(true);
   });
 
-  await t.test('the svc login reads only svc/s', async () => {
+  await t.test('the svc login reads only svc/s and posts only svc/c', async () => {
+    // A probe login with the same role (changing the verifier's own password would kick its client).
+    const pw = crypto.randomBytes(12).toString('hex');
+    assert.equal((await ctl({ command: 'createClient', username: 'svc-probe', password: pw, roles: [{ rolename: SVC_ROLE }] })).error, undefined);
+    const svcLogin = await connect({ username: 'svc-probe', password: pw }, 'svc-probe');
+    assert.ok(!svcLogin.error, svcLogin.error);
+    const watch = await connect(made.phone, 'phone-watch');
+    const seen = [];
+    watch.on('message', (topic) => seen.push(topic));
+    await watch.subscribeAsync(`homes/${H}/state`, { qos: 1 });
+    await svcLogin.publishAsync(`homes/${H}/state`, 'x', { qos: 1 }).catch(() => {});
+    await assert.rejects(svcLogin.subscribeAsync(`homes/${H}/#`), /Not authorized/);
+    await sleep(300);
+    assert.deepEqual(seen, [], 'a publish outside svc/c is refused');
+    svcLogin.end(true); watch.end(true);
     assert.equal((await ctl({ command: 'getClient', username: SVC_ROLE })).data.client.roles[0].rolename, SVC_ROLE);
     const acls = (await ctl({ command: 'getRole', rolename: SVC_ROLE })).data.role.acls;
     assert.deepEqual(acls.filter((a) => a.allow).map((a) => `${a.acltype} ${a.topic}`).sort(),
@@ -293,5 +307,13 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     assert.equal(v.svc.lastPong(H), null);
     await assert.rejects(v.svc.ping(H), { code: 'off' });
     assert.equal((await call(owner, 'POST', '/v1/people/engine', { home: H, enginePub: engine.publicKey })).status, 409);
+  });
+
+  await t.test('a later start adds no second deny', async () => {
+    await v.stop();
+    v = createVerifier({ ...env, PEOPLE_KEY_FILE: keyFile });
+    httpPort = await v.start();
+    assert.equal((await denies(old.homeId)).length, 1);
+    assert.equal((await denies(H)).length, 1);
   });
 });

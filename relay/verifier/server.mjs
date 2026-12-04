@@ -141,6 +141,8 @@ export function createVerifier(env = process.env, hooks = {}) {
     smsPrefixes: (env.PEOPLE_SMS_PREFIXES || '+972').split(',').map((p) => p.trim()).filter(Boolean),
   };
 
+  if (env.PEOPLE_KEY_FILE && !cfg.peopleKey) log('verifier: PEOPLE_KEY_FILE is not 32 bytes in hex or base64; the svc routes stay off');
+
   // ---------- storage ----------
   const db = new DatabaseSync(cfg.db);
   db.exec(`

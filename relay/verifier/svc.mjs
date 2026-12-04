@@ -105,6 +105,7 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     if (!r) throw Object.assign(new Error('people off'), { code: 'off' });
     if (!client || !client.connected) throw Object.assign(new Error('relay away'), { code: 'away' });
     const priv = crypto.createPrivateKey({ key: unseal(home, r.service_priv), format: 'der', type: 'pkcs8' });
+    // Real time, not the [now] hook: the Engine checks `at` against the hub's clock.
     const m = Buffer.from(JSON.stringify({ v: 1, t, at: Date.now(), n, b }));
     const payload = JSON.stringify({ m: b64(m), s: b64(crypto.sign(null, m, priv)) });
     await client.publishAsync(`homes/${home}/svc/c`, payload, { qos: 1, retain: false });
@@ -230,6 +231,7 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
       if (!key) return;
       client = mqtt.connect(mqttUrl, { username: SVC_ROLE, password, clientId: `zigdash-svc-${crypto.randomBytes(4).toString('hex')}`, protocolVersion: 5 });
       client.on('error', (e) => log('verifier svc mqtt:', e.message));
+      // Subscribed on every connect (clean sessions), the first one too.
       client.on('connect', () => client.subscribe('homes/+/svc/s', { qos: 1 }, (e) => { if (e) log('verifier svc: subscribe:', e.message); }));
       client.on('message', (topic, payload, packet) => {
         try { svc.onUp(topic, payload, packet); } catch (e) { log('verifier svc:', e.message); }
@@ -238,7 +240,6 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
         const timer = setTimeout(() => reject(new Error('svc: could not reach the broker')), 10000);
         client.once('connect', () => { clearTimeout(timer); resolve(); });
       });
-      await client.subscribeAsync('homes/+/svc/s', { qos: 1 });
       if (pingMs > 0) {
         pingTimer = setInterval(() => svc.pingAll().catch((e) => log(`verifier svc: ping: ${e.message}`)), pingMs);
         pingTimer.unref();
