@@ -211,6 +211,16 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     assert.equal(otherLogin.status, 401, 'another Home\'s phone login');
     const asMember = await call(member, 'POST', '/v1/people/service', { home: H });
     assert.deepEqual([asMember.status, asMember.body.error], [403, 'not the owner']);
+    // The owner's new phone, approved in another Home of theirs but still pending for this one.
+    const key = keyPair();
+    const fresh = { phone: v.people.addPhone(owner.person.id, { publicKey: key.publicKey, model: 'Pixel 9' }), key };
+    v.people.createSession(fresh.phone.id);
+    v.people.addToHome(owner.person.id, old.homeId, 'member');
+    v.people.approvePhone(fresh.phone.id, old.homeId);
+    const asPending = await call(fresh, 'POST', '/v1/people/service', { home: H });
+    assert.deepEqual([asPending.status, asPending.body.error], [403, 'pending'], 'as invites.mjs answers it');
+    assert.equal(v.people.removeFromHome(owner.person.id, old.homeId), 'removed');
+    v.people.revokePhone(fresh.phone.id);
     assert.equal(v.svc.isOn(H), false);
   });
 
@@ -431,6 +441,28 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     assert.equal(v.svc.lastPong(H), null);
     await assert.rejects(v.svc.ping(H), { code: 'off' });
     assert.equal((await call(owner, 'POST', '/v1/people/engine', { home: H, enginePub: engine.publicKey })).status, 409);
+  });
+
+  await t.test('deleting a Home drops its invites and its phones\' approvals for it, not other Homes\'', async () => {
+    const D = (await api('POST', '/v1/homes', { body: JSON.stringify({ purchaseToken: 'test-pro-DEL' }) })).body.homeId;
+    const dov = signUp('+972500000003');
+    assert.equal(v.people.claimOwner(dov.person.id, D, dov.phone.id), 'ok');
+    // A member of D and H with a second phone approved in both, and an open invite to each.
+    const ella = signUp('+972500000004');
+    const phone2 = v.people.addPhone(ella.person.id, { publicKey: keyPair().publicKey, model: 'Pixel 9' });
+    for (const home of [D, H]) {
+      v.people.addToHome(ella.person.id, home, 'member');
+      assert.equal(v.people.approvePhone(phone2.id, home), true);
+      v.db.prepare('insert into people_invites (id, home, hash, number, name, created, expires_at) values (?, ?, ?, ?, ?, ?, ?)')
+        .run(crypto.randomBytes(8).toString('hex'), home, crypto.randomBytes(32).toString('hex'), '+972500000005', 'Dan', Date.now(), Date.now() + 86400000);
+    }
+    const rows = (table, home) => v.db.prepare(`select count(*) as n from ${table} where home = ?`).get(home).n;
+    assert.deepEqual([rows('people_invites', D), rows('people_phone_homes', D)], [1, 2], 'the claim\'s approval and phone2\'s');
+    const kept = [rows('people_invites', H), rows('people_phone_homes', H)];
+    assert.equal(await v.deleteHome(D), 'deleted');
+    assert.deepEqual([rows('people_invites', D), rows('people_phone_homes', D), v.people.membersOf(D).length], [0, 0, 0]);
+    assert.deepEqual([rows('people_invites', H), rows('people_phone_homes', H)], kept, 'H keeps its own');
+    assert.equal(v.people.phoneIn(v.people.phone(phone2.id), H), 'approved');
   });
 
   await t.test('a later start adds no second deny', async () => {

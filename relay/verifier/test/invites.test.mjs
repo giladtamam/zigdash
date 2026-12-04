@@ -1,0 +1,466 @@
+// ZigGate people: invites, members and phone approvals (invites.mjs) with the
+// fake SMS provider. No broker and nothing sent anywhere: the verifier's
+// public routes are served here without start(). The clock is a hook.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import crypto from 'node:crypto';
+import { createVerifier } from '../server.mjs';
+import { signedText } from '../people.mjs';
+import { INVITE_TEXT, NOTICE, fakeSms } from '../signin.mjs';
+import { cleanName, maskNumber } from '../invites.mjs';
+
+const HOUR = 3600000, DAY = 86400000;
+
+function deviceKey() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  return { publicKey: publicKey.export({ format: 'jwk' }).x, privateKey };
+}
+
+/** A verifier on 127.0.0.1 with [env], and calls against it. */
+async function serve(env, hooks) {
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', ...env }, hooks);
+  const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  let lastIp = 0;
+  const call = async (method, path, { body, headers = {} } = {}) => {
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, {
+      method, headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `198.51.100.${++lastIp % 250}`, ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  return { v, call, stop: async () => { await new Promise((r) => server.close(r)); await v.stop(); } };
+}
+
+test('ZigGate invites, members and approvals', async (t) => {
+  let clock = Date.UTC(2026, 11, 1);
+  const sms = fakeSms();
+  const { v, call, stop } = await serve({}, { now: () => clock, sms });
+  t.after(stop);
+  const people = v.people;
+
+  /** A request signed by [who] ({phone, key}) in the verifier's clock. */
+  const as = (who, method, path, body) => {
+    const raw = body === undefined ? '' : JSON.stringify(body);
+    const time = String(Math.floor(clock / 1000)), nonce = crypto.randomBytes(12).toString('base64url');
+    const sig = crypto.sign(null, Buffer.from(signedText(method, path, time, nonce, Buffer.from(raw))), who.key.privateKey);
+    return call(method, path, { body, headers: { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') } });
+  };
+  /** Signs [number] in on a new device by SMS, as the app does: {person, phone, key, pending}. */
+  const signIn = async (number) => {
+    const key = deviceKey();
+    const s = await call('POST', '/v1/people/signin/start', { body: { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version } });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    const r = await call('POST', '/v1/people/signin/verify', { body: { number, code: sms.lastCode(number), devicePub: key.publicKey } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return { ...r.body, key };
+  };
+  let homes = 0;
+  /** A new Home owned by a person signed in on [number], named [name]. */
+  const ownedHome = async (number, name = 'Gilad') => {
+    const home = crypto.randomBytes(8).toString('hex');
+    v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `t${++homes}`, clock);
+    const owner = people.personByNumber(number) ? null : await signIn(number);
+    const id = owner?.person ?? people.personByNumber(number).id;
+    if (name) v.db.prepare('update people set name = ? where id = ?').run(name, id);
+    assert.equal(people.claimOwner(id, home), 'ok');
+    return { home, owner };
+  };
+  /** The token from the last invite SMS to [number]. */
+  const tokenTo = (number) => /\/i\/([A-Za-z0-9_-]{22})$/.exec(sms.sent.filter((s) => s.number === number && s.text.includes('/i/')).at(-1).text)[1];
+  const membersOf = async (owner, home) => (await as(owner, 'GET', `/v1/people/members?home=${home}`)).body.members;
+
+  const { home, owner } = await ownedHome('+972501000001');
+
+  await t.test('invite: one SMS with the link, then sign-in with that number and accept makes a member', async () => {
+    const number = '+972501000002';
+    const sent = sms.sent.length;
+    const r = await as(owner, 'POST', '/v1/people/invites', { home, name: 'Mom', number: '050-100-0002' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.match(r.body.id, /^[0-9a-f]{16}$/);
+    assert.equal(r.body.expires, clock + 48 * HOUR);
+    assert.equal(sms.sent.length, sent + 1, 'one SMS');
+    const token = tokenTo(number);
+    assert.equal(sms.sent.at(-1).text, `Gilad invited you to open the gate with ZigDash: https://relay.zigdash.app/i/${token}`);
+    assert.equal(sms.sent.at(-1).text, INVITE_TEXT('Gilad', token));
+    assert.ok(!JSON.stringify(v.db.prepare('select * from people_invites').all()).includes(token), 'only a hash of the token is kept');
+
+    const listed = await as(owner, 'GET', `/v1/people/invites?home=${home}`);
+    assert.deepEqual(listed.body, { invites: [{ id: r.body.id, name: 'Mom', number_masked: '+97250*****02', expires: r.body.expires }] });
+
+    const mom = await signIn(number);
+    assert.equal(mom.pending, false, 'a first phone stays approved');
+    const a = await as(mom, 'POST', '/v1/people/invites/accept', { token });
+    assert.deepEqual(a, { status: 200, body: { home, role: 'member' } });
+    assert.deepEqual(people.homesOf(mom.person).map((h) => ({ ...h })), [{ home, role: 'member' }]);
+    assert.equal(people.person(mom.person).name, null, 'the name is kept on the membership, not the person');
+    const m = (await membersOf(owner, home)).find((x) => x.person === mom.person);
+    assert.equal(m.name, 'Mom');
+    assert.equal(m.role, 'member');
+    assert.deepEqual(m.phones, [{ phone: mom.phone, model: 'Pixel 9', signedInAt: clock, approved: true }]);
+    assert.deepEqual((await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body, { invites: [] }, 'used: no longer open');
+    assert.equal((await as(mom, 'POST', '/v1/people/invites/accept', { token })).status, 410, 'single use');
+  });
+
+  await t.test('a wrong number, an expired, used or revoked invite: 410 alike', async () => {
+    const gone = { status: 410, body: { error: 'gone' } };
+    // Wrong number.
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Avi', number: '+972501000003' });
+    const tokenAvi = tokenTo('+972501000003');
+    const other = await signIn('+972501000004');
+    assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: tokenAvi }), gone);
+    assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: 'A'.repeat(22) }), gone, 'no such token');
+    assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: 'short' }), gone);
+    // Used: by the right number, then once more.
+    const avi = await signIn('+972501000003');
+    assert.equal((await as(avi, 'POST', '/v1/people/invites/accept', { token: tokenAvi })).status, 200);
+    assert.deepEqual(await as(avi, 'POST', '/v1/people/invites/accept', { token: tokenAvi }), gone);
+    // Revoked.
+    const r = await as(owner, 'POST', '/v1/people/invites', { home, name: 'Other', number: '+972501000004' });
+    const tokenOther = tokenTo('+972501000004');
+    assert.deepEqual(await as(owner, 'DELETE', `/v1/people/invites/${r.body.id}`), { status: 200, body: { deleted: true } });
+    assert.equal((await as(owner, 'DELETE', `/v1/people/invites/${r.body.id}`)).status, 404);
+    assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: tokenOther }), gone);
+    // Expired after 48 hours, still good just before.
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Other', number: '+972501000004' });
+    const tokenLate = tokenTo('+972501000004');
+    clock += 48 * HOUR;
+    assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: tokenLate }), gone);
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Other', number: '+972501000004' });
+    const tokenNear = tokenTo('+972501000004');
+    clock += 48 * HOUR - 1000;
+    assert.equal((await as(other, 'POST', '/v1/people/invites/accept', { token: tokenNear })).status, 200);
+    assert.equal(people.homesOf(other.person).length, 1);
+    clock += DAY;
+  });
+
+  await t.test('at most 20 invites a day per Home, then 429 with retry_after', async () => {
+    const { home: busy, owner: boss } = await ownedHome('+972501000010', 'Boss');
+    const first = clock;
+    for (let i = 0; i < 20; i++) {
+      const r = await as(boss, 'POST', '/v1/people/invites', { home: busy, name: `P${i}`, number: `+9725010001${String(i).padStart(2, '0')}` });
+      assert.equal(r.status, 200, `invite ${i}: ${JSON.stringify(r.body)}`);
+      clock += 60000;
+    }
+    const sent = sms.sent.length;
+    const over = await as(boss, 'POST', '/v1/people/invites', { home: busy, name: 'One more', number: '+972501000199' });
+    assert.equal(over.status, 429);
+    assert.equal(over.body.retry_after, Math.ceil((first + DAY - clock) / 1000));
+    assert.equal(sms.sent.length, sent, 'nothing sent');
+    assert.equal((await as(owner, 'POST', '/v1/people/invites', { home, name: 'Elsewhere', number: '+972501000199' })).status, 200,
+      'another Home has its own 20');
+    clock = first + DAY + 1;
+    assert.equal((await as(boss, 'POST', '/v1/people/invites', { home: busy, name: 'One more', number: '+972501000199' })).status, 200);
+  });
+
+  await t.test('the owner\'s name for a person is kept per Home; the owner renames it', async () => {
+    const { home: second, owner: other } = await ownedHome('+972501000020', 'Noa');
+    await as(other, 'POST', '/v1/people/invites', { home: second, name: 'Grandma', number: '+972501000002' });
+    const mom = people.personByNumber('+972501000002');
+    const momPhone = people.phonesOf(mom.id)[0];
+    // The test keeps no key for Mom's phone: sign in again on a new one and approve it from the owner.
+    const again = await signIn('+972501000002');
+    assert.equal(again.pending, true);
+    assert.equal((await as(owner, 'POST', `/v1/people/phones/${again.phone}/approve`, { home })).status, 200);
+    assert.equal((await as(again, 'POST', '/v1/people/invites/accept', { token: tokenTo('+972501000002') })).status, 200);
+    assert.equal((await membersOf(owner, home)).find((m) => m.person === mom.id).name, 'Mom');
+    assert.equal((await membersOf(other, second)).find((m) => m.person === mom.id).name, 'Grandma');
+    assert.equal((await membersOf(owner, home)).find((m) => m.person === mom.id).phones.find((p) => p.phone === momPhone.id).approved, true);
+    const r = await as(owner, 'PATCH', '/v1/people/members', { home, person: mom.id, name: 'Ima‏\u0007 ' });
+    assert.deepEqual(r, { status: 200, body: { person: mom.id, name: 'Ima' } });
+    assert.equal((await membersOf(owner, home)).find((m) => m.person === mom.id).name, 'Ima');
+    assert.equal((await membersOf(other, second)).find((m) => m.person === mom.id).name, 'Grandma', 'the other Home\'s name stays');
+    assert.equal((await as(owner, 'PATCH', '/v1/people/members', { home, person: mom.id, name: '​‮' })).status, 400);
+    assert.equal((await as(owner, 'PATCH', '/v1/people/members', { home, person: mom.id, name: 'x'.repeat(41) })).status, 400);
+    assert.equal((await as(owner, 'PATCH', '/v1/people/members', { home: second, person: mom.id, name: 'Mine' })).status, 403);
+    clock += DAY;
+  });
+
+  await t.test('names are stripped of control, zero-width and bidi characters', async () => {
+    assert.equal(cleanName(' ‮Da​na⁦\n '), 'Dana');
+    assert.equal(cleanName('x'.repeat(40)), 'x'.repeat(40));
+    assert.equal(cleanName('x'.repeat(41)), null);
+    assert.equal(cleanName('‍'), null);
+    assert.equal(cleanName(7), null);
+    assert.equal(maskNumber('+972501234567'), '+97250*****67');
+    const r = await as(owner, 'POST', '/v1/people/invites', { home, name: '‮', number: '+972501000030' });
+    assert.deepEqual(r, { status: 400, body: { error: 'name' } });
+    const before = v.db.prepare('select count(*) as n from people_invites').get().n;
+    assert.deepEqual(await as(owner, 'POST', '/v1/people/invites', { home, name: 'Dan', number: '+15555550100' }),
+      { status: 400, body: { error: 'number' } });
+    assert.equal(v.db.prepare('select count(*) as n from people_invites').get().n, before, 'not counted toward the day\'s 20');
+    assert.deepEqual(await as(owner, 'POST', '/v1/people/invites', { home, name: 'Dan', number: '+972501000003' }),
+      { status: 409, body: { error: 'member' } });
+    const { home: unnamed, owner: nobody } = await ownedHome('+972501000031', null);
+    assert.equal((await as(nobody, 'POST', '/v1/people/invites', { home: unnamed, name: 'Dan', number: '+972501000032' })).status, 200);
+    assert.match(sms.sent.at(-1).text, /^Someone invited you/, 'an owner with no name yet: their number is not sent');
+  });
+
+  await t.test('a SIM swap (same number, new device) gets a pending phone that can\'t act until approved', async () => {
+    const number = '+972501000040';
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Yael', number });
+    const yael = await signIn(number);
+    assert.equal((await as(yael, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    const swapped = await signIn(number);
+    assert.equal(swapped.person, yael.person);
+    assert.equal(swapped.pending, true);
+    assert.deepEqual(await as(swapped, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
+    const m = (await membersOf(owner, home)).find((x) => x.person === yael.person);
+    assert.deepEqual(m.phones.map((p) => [p.phone, p.approved]), [[yael.phone, true], [swapped.phone, false]]);
+    assert.equal(m.phones[1].signedInAt, clock);
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${swapped.phone}/approve`), { status: 400, body: { error: 'home missing' } });
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${swapped.phone}/approve`, { home }), { status: 200, body: { phone: swapped.phone, approved: true } });
+    assert.notEqual((await as(swapped, 'GET', `/v1/people/state?home=${home}&gate=g`)).status, 401, 'acts once approved');
+    // Rejecting: the phone stays out of the Home, and is no longer listed.
+    const third = await signIn(number);
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${third.phone}/reject`, { home }), { status: 200, body: { phone: third.phone, approved: false } });
+    assert.deepEqual(await as(third, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
+    assert.ok(!(await membersOf(owner, home)).find((x) => x.person === yael.person).phones.some((p) => p.phone === third.phone));
+    assert.equal((await as(owner, 'POST', `/v1/people/phones/${third.phone}/approve`, { home })).status, 404);
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${yael.phone}/reject`, { home }), { status: 409, body: { error: 'already approved' } },
+      'only pending phones are decided');
+    assert.notEqual((await as(yael, 'GET', `/v1/people/state?home=${home}&gate=g`)).status, 401);
+    assert.equal((await as(owner, 'POST', '/v1/people/phones/0123456789abcdef/approve', { home })).status, 404);
+    clock += DAY;
+  });
+
+  await t.test('a pending phone accepts an invite: the person joins, the phone waits for the owner; a revoked one is refused', async () => {
+    const number = '+972501000100';
+    const gone = await signIn(number);
+    assert.equal(gone.pending, false);
+    people.revokePhone(gone.phone); // their first phone is lost
+    const fresh = await signIn(number);
+    assert.equal(fresh.pending, true, 'approved for no Home');
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Maya', number });
+    const token = tokenTo(number);
+    assert.deepEqual(await as(gone, 'POST', '/v1/people/invites/accept', { token }), { status: 401, body: { error: 'revoked' } });
+    assert.deepEqual(await as(fresh, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home, role: 'member' } });
+    assert.deepEqual(await as(fresh, 'GET', '/v1/people/home'), { status: 200, body: { homes: [{ home, role: 'member', gates: [], pending: true }] } });
+    assert.deepEqual(await as(fresh, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
+    assert.deepEqual(await as(fresh, 'GET', `/v1/people/invites?home=${home}`), { status: 401, body: { error: 'pending' } }, 'only accept and /home take it');
+    const m = (await membersOf(owner, home)).find((x) => x.person === fresh.person);
+    assert.deepEqual(m, { person: fresh.person, name: 'Maya', role: 'member', phones: [{ phone: fresh.phone, model: 'Pixel 9', signedInAt: clock, approved: false }] });
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${fresh.phone}/approve`, { home }), { status: 200, body: { phone: fresh.phone, approved: true } });
+    clock += 10000;
+    assert.deepEqual(await as(fresh, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 200, body: { state: 'unavailable' } },
+      'acts once approved (the Home has no Engine here)');
+    assert.equal((await membersOf(owner, home)).find((x) => x.person === fresh.person).phones[0].approved, true);
+    clock += DAY;
+  });
+
+  await t.test('a member can\'t invite, approve, list or remove', async () => {
+    const member = await signIn('+972501000050');
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Ron', number: '+972501000050' });
+    assert.equal((await as(member, 'POST', '/v1/people/invites/accept', { token: tokenTo('+972501000050') })).status, 200);
+    const pending = await signIn('+972501000040');
+    const no = { status: 403, body: { error: 'not the owner' } };
+    const sent = sms.sent.length;
+    assert.deepEqual(await as(member, 'POST', '/v1/people/invites', { home, name: 'X', number: '+972501000051' }), no);
+    assert.equal(sms.sent.length, sent);
+    assert.deepEqual(await as(member, 'POST', `/v1/people/phones/${pending.phone}/approve`, { home }), no);
+    assert.deepEqual(await as(member, 'POST', `/v1/people/phones/${pending.phone}/reject`, { home }), no);
+    assert.equal(people.phone(pending.phone).approved, 0);
+    assert.deepEqual(await as(member, 'GET', `/v1/people/members?home=${home}`), no);
+    assert.deepEqual(await as(member, 'GET', `/v1/people/invites?home=${home}`), no);
+    assert.deepEqual(await as(member, 'PATCH', '/v1/people/members', { home, person: pending.person, name: 'X' }), no);
+    assert.deepEqual(await as(member, 'DELETE', '/v1/people/members', { home, person: pending.person }), no);
+    const open = await as(owner, 'POST', '/v1/people/invites', { home, name: 'Z', number: '+972501000052' });
+    assert.equal((await as(member, 'DELETE', `/v1/people/invites/${open.body.id}`)).status, 404);
+    assert.ok((await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body.invites.some((i) => i.id === open.body.id), 'still open');
+    assert.deepEqual(await as(member, 'GET', '/v1/people/members?home=nothex'), { status: 400, body: { error: 'home missing' } });
+  });
+
+  await t.test('the owner\'s new phone is approved for their Home only from another of their phones', async () => {
+    const { home: theirs, owner: noa } = await ownedHome('+972501000060', 'Noa');
+    // Noa is also a member of the first Home: its owner approves her phone for it, and only for it.
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Noa', number: '+972501000060' });
+    assert.equal((await as(noa, 'POST', '/v1/people/invites/accept', { token: tokenTo('+972501000060') })).status, 200);
+    const fresh = await signIn('+972501000060');
+    assert.equal(fresh.pending, true);
+    assert.deepEqual(await as(fresh, 'POST', `/v1/people/phones/${fresh.phone}/approve`, { home: theirs }), { status: 401, body: { error: 'pending' } },
+      'never by the phone itself');
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${fresh.phone}/approve`, { home: theirs }), { status: 403, body: { error: 'not the owner' } });
+    assert.deepEqual(await as(noa, 'POST', `/v1/people/phones/${noa.phone}/reject`, { home: theirs }), { status: 403, body: { error: 'another phone' } });
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${fresh.phone}/approve`, { home }), { status: 200, body: { phone: fresh.phone, approved: true } });
+    assert.deepEqual(await as(fresh, 'GET', `/v1/people/members?home=${theirs}`), { status: 403, body: { error: 'pending' } },
+      'approved for the first Home, not as the owner of her own');
+    assert.deepEqual(await as(fresh, 'POST', '/v1/people/invites', { home: theirs, name: 'X', number: '+972501000061' }), { status: 403, body: { error: 'pending' } });
+    const sent = await as(noa, 'POST', '/v1/people/invites', { home: theirs, name: 'Y', number: '+972501000062' });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    assert.deepEqual(await as(fresh, 'DELETE', `/v1/people/invites/${sent.body.id}`), { status: 403, body: { error: 'pending' } },
+      'deleting an invite answers like the other owner routes');
+    assert.ok((await as(noa, 'GET', `/v1/people/invites?home=${theirs}`)).body.invites.some((i) => i.id === sent.body.id), 'still open');
+    assert.deepEqual(await as(noa, 'POST', `/v1/people/phones/${fresh.phone}/approve`, { home: theirs }), { status: 200, body: { phone: fresh.phone, approved: true } });
+    assert.deepEqual((await as(fresh, 'GET', `/v1/people/members?home=${theirs}`)).status, 200, 'the new phone acts as the owner');
+  });
+
+  await t.test('approval is per Home: a phone approved by one Home\'s owner stays pending in another', async () => {
+    const number = '+972501000080';
+    const { home: B, owner: bOwner } = await ownedHome('+972501000081', 'Ben');
+    const shir = await signIn(number);
+    for (const [h, o] of [[home, owner], [B, bOwner]]) {
+      await as(o, 'POST', '/v1/people/invites', { home: h, name: 'Shir', number });
+      assert.equal((await as(shir, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200, 'the first phone acts in each Home it accepts');
+    }
+    const phone2 = await signIn(number);
+    assert.equal(phone2.pending, true);
+    assert.deepEqual(await as(phone2, 'GET', '/v1/people/home'),
+      { status: 200, body: { homes: [home, B].sort().map((h) => ({ home: h, role: 'member', gates: [], pending: true })) } }, 'approved for no Home yet');
+    assert.deepEqual(await as(phone2, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${phone2.phone}/approve`, { home }), { status: 200, body: { phone: phone2.phone, approved: true } });
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${phone2.phone}/approve`, { home: B }), { status: 403, body: { error: 'not the owner' } },
+      'not for another Home');
+    clock += 10000;
+    const inA = await as(phone2, 'GET', `/v1/people/state?home=${home}&gate=g`);
+    assert.ok(inA.status !== 401 && inA.status !== 403, JSON.stringify(inA));
+    clock += 10000;
+    assert.deepEqual(await as(phone2, 'GET', `/v1/people/state?home=${B}&gate=g`), { status: 403, body: { error: 'pending' } });
+    const listed = (await as(phone2, 'GET', '/v1/people/home')).body.homes;
+    assert.deepEqual(listed.find((h) => h.home === B), { home: B, role: 'member', gates: [], pending: true });
+    assert.equal(listed.find((h) => h.home === home).pending, undefined);
+    const approvedIn = async (o, h) => (await membersOf(o, h)).find((m) => m.person === shir.person).phones.find((p) => p.phone === phone2.phone).approved;
+    assert.equal(await approvedIn(owner, home), true);
+    assert.equal(await approvedIn(bOwner, B), false);
+    // B's owner rejects it: it stays out of B, and A keeps it.
+    assert.deepEqual(await as(bOwner, 'POST', `/v1/people/phones/${phone2.phone}/reject`, { home: B }), { status: 200, body: { phone: phone2.phone, approved: false } });
+    assert.ok(!(await membersOf(bOwner, B)).find((m) => m.person === shir.person).phones.some((p) => p.phone === phone2.phone));
+    assert.equal(await approvedIn(owner, home), true);
+    clock += 10000;
+    assert.deepEqual(await as(phone2, 'GET', `/v1/people/state?home=${B}&gate=g`), { status: 403, body: { error: 'not a member' } });
+    assert.ok(!(await as(phone2, 'GET', '/v1/people/home')).body.homes.some((h) => h.home === B), 'no longer listed as pending');
+    assert.equal((await as(bOwner, 'POST', `/v1/people/phones/${phone2.phone}/approve`, { home: B })).status, 404, 'rejected for good');
+    // A third phone, approved by B's owner, acts in B and not in A.
+    const phone3 = await signIn(number);
+    assert.equal((await as(bOwner, 'POST', `/v1/people/phones/${phone3.phone}/approve`, { home: B })).status, 200);
+    clock += 10000;
+    const inB = await as(phone3, 'GET', `/v1/people/state?home=${B}&gate=g`);
+    assert.ok(inB.status !== 401 && inB.status !== 403, JSON.stringify(inB));
+    clock += 10000;
+    assert.deepEqual(await as(phone3, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 403, body: { error: 'pending' } });
+    // Removed from A, back by a new invite: A's owner decides phone2 again.
+    assert.equal((await as(owner, 'DELETE', '/v1/people/members', { home, person: shir.person })).status, 200);
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Shir', number });
+    assert.equal((await as(shir, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    assert.equal(await approvedIn(owner, home), false, 'its approval left with the removal');
+    clock += DAY;
+  });
+
+  await t.test('a Home\'s owner approving a revoked person\'s phone lifts the revoke nowhere else', async () => {
+    const number = '+972501000120';
+    const { home: B, owner: bOwner } = await ownedHome('+972501000121', 'Dana');
+    const yael = await signIn(number);
+    for (const [h, o] of [[home, owner], [B, bOwner]]) {
+      await as(o, 'POST', '/v1/people/invites', { home: h, name: 'Yael', number });
+      assert.equal((await as(yael, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    }
+    people.revokePerson(yael.person);
+    const back = await signIn(number);
+    assert.equal(back.pending, true);
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${back.phone}/approve`, { home }), { status: 200, body: { phone: back.phone, approved: true } });
+    assert.ok(people.person(yael.person).revoked_at, 'still revoked: the field sign-in\'s first-phone rule reads');
+    clock += 10000;
+    const inA = await as(back, 'GET', `/v1/people/state?home=${home}&gate=g`);
+    assert.ok(inA.status !== 401 && inA.status !== 403, JSON.stringify(inA));
+    clock += 10000;
+    assert.deepEqual(await as(back, 'GET', `/v1/people/state?home=${B}&gate=g`), { status: 403, body: { error: 'pending' } }, 'still pending in B');
+    const another = await signIn(number);
+    assert.equal(another.pending, true, 'a new phone waits too (it would anyway: they have phones)');
+    assert.deepEqual(await as(another, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
+    // Only an approval for all lifts it.
+    assert.equal(people.approvePhone(back.phone), true);
+    assert.equal(people.person(yael.person).revoked_at, null);
+    clock += DAY;
+  });
+
+  await t.test('removing a member ends their sessions for that Home at once; the owner can\'t remove themselves', async () => {
+    const number = '+972501000070';
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Tal', number });
+    const tal = await signIn(number);
+    assert.equal((await as(tal, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    assert.notEqual((await as(tal, 'GET', `/v1/people/state?home=${home}&gate=g`)).status, 403);
+    clock += 10000;
+    assert.deepEqual(await as(owner, 'DELETE', '/v1/people/members', { home, person: tal.person }), { status: 200, body: { removed: true } });
+    assert.deepEqual(await as(tal, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 403, body: { error: 'not a member' } });
+    assert.deepEqual((await as(tal, 'GET', '/v1/people/home')).body, { homes: [] });
+    assert.ok(!(await membersOf(owner, home)).some((m) => m.person === tal.person));
+    assert.deepEqual(await as(owner, 'DELETE', '/v1/people/members', { home, person: tal.person }), { status: 404, body: { error: 'not a member' } });
+    assert.deepEqual(await as(owner, 'DELETE', '/v1/people/members', { home, person: owner.person }), { status: 409, body: { error: 'owner' } });
+    assert.equal(people.homesOf(owner.person).some((h) => h.home === home && h.role === 'owner'), true);
+    assert.equal((await membersOf(owner, home))[0].person, owner.person, 'the owner listed first');
+    assert.equal((await membersOf(owner, home))[0].role, 'owner');
+  });
+
+  await t.test('two invites, one accepted, then removal: the other answers 410', async () => {
+    const number = '+972501000090';
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Lior', number });
+    const first = tokenTo(number);
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Lior', number });
+    const second = tokenTo(number);
+    assert.notEqual(first, second);
+    const lior = await signIn(number);
+    assert.equal((await as(lior, 'POST', '/v1/people/invites/accept', { token: first })).status, 200);
+    assert.ok(!(await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body.invites.some((i) => i.name === 'Lior'),
+      'accepting one revokes the others for that number and Home');
+    assert.equal((await as(owner, 'DELETE', '/v1/people/members', { home, person: lior.person })).status, 200);
+    assert.deepEqual(await as(lior, 'POST', '/v1/people/invites/accept', { token: second }), { status: 410, body: { error: 'gone' } });
+    assert.deepEqual(people.homesOf(lior.person), []);
+  });
+
+  await t.test('removing a member revokes their open invites to that Home, not to others', async () => {
+    const number = '+972501000091';
+    const { home: B, owner: bOwner } = await ownedHome('+972501000092', 'Ben');
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Omer', number });
+    const toA = tokenTo(number);
+    await as(bOwner, 'POST', '/v1/people/invites', { home: B, name: 'Omer', number });
+    const toB = tokenTo(number);
+    const omer = await signIn(number);
+    people.addToHome(omer.person, home, 'member'); // in the Home with an invite to it still open
+    assert.equal((await as(owner, 'DELETE', '/v1/people/members', { home, person: omer.person })).status, 200);
+    assert.deepEqual((await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body.invites.filter((i) => i.name === 'Omer'), []);
+    assert.deepEqual(await as(omer, 'POST', '/v1/people/invites/accept', { token: toA }), { status: 410, body: { error: 'gone' } });
+    assert.deepEqual(await as(omer, 'POST', '/v1/people/invites/accept', { token: toB }), { status: 200, body: { home: B, role: 'member' } });
+  });
+
+});
+
+test('invites count toward the SMS caps in all, and need a provider', async () => {
+  let clock = Date.UTC(2026, 11, 1);
+  const sms = fakeSms();
+  const { v, call, stop } = await serve({ PEOPLE_SMS_PER_HOUR: '2' }, { now: () => clock, sms, log: () => {} });
+  const off = await serve({}, { now: () => clock });
+  try {
+    for (const [verifier, numberStart] of [[v, 1], [off.v, 2]]) {
+      const key = deviceKey();
+      const person = verifier.people.createPerson({ name: 'Gilad', phoneNumber: `+97250200000${numberStart}` });
+      const phone = verifier.people.addPhone(person.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+      verifier.people.approvePhone(phone.id);
+      verifier.people.createSession(phone.id);
+      verifier.people.claimOwner(person.id, 'aaaaaaaaaaaaaaaa');
+      verifier.who = { phone: phone.id, key };
+    }
+    const as = (on, callOn, number) => {
+      const path = '/v1/people/invites';
+      const body = { home: 'aaaaaaaaaaaaaaaa', name: 'Dan', number };
+      const time = String(Math.floor(clock / 1000)), nonce = crypto.randomBytes(12).toString('base64url');
+      const sig = crypto.sign(null, Buffer.from(signedText('POST', path, time, nonce, Buffer.from(JSON.stringify(body)))), on.who.key.privateKey);
+      return callOn('POST', path, { body, headers: { 'X-ZD-Phone': on.who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') } });
+    };
+    assert.equal((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000009', devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status, 200);
+    assert.equal((await as(v, call, '+972502000010')).status, 200);
+    assert.deepEqual(await as(v, call, '+972502000011'), { status: 503, body: { error: 'sms busy' } });
+    assert.deepEqual((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000012', devicePub: deviceKey().publicKey, notice: NOTICE.version } })),
+      { status: 503, body: { error: 'sms busy' } }, 'an invite used up a sign-in SMS');
+    assert.equal(sms.sent.length, 2);
+    sms.fail = true;
+    clock += HOUR;
+    assert.deepEqual(await as(v, call, '+972502000013'), { status: 503, body: { error: 'sms failed' } });
+    assert.deepEqual(await as(v, call, '+972502000013'), { status: 503, body: { error: 'sms failed' } });
+    assert.deepEqual(await as(v, call, '+972502000013'), { status: 503, body: { error: 'sms busy' } }, 'failed sends count too');
+    assert.deepEqual(await as(off.v, off.call, '+972502000014'), { status: 503, body: { error: 'sms is off' } });
+  } finally {
+    await stop();
+    await off.stop();
+  }
+});

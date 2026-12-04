@@ -23,8 +23,9 @@
 //                              old one, and the Engine's key, dropped)
 //   POST   /v1/people/engine   {home, enginePub} -> {home}; 409 people off
 //   DELETE /v1/people/service  {home} -> {deleted}: People off here (keys dropped)
-//   401 refused signature or not a phone of this home, 403 not the owner,
-//   400 home missing | enginePub, 503 people key missing (no PEOPLE_KEY_FILE).
+//   401 refused signature or not a phone of this home, 403 not the owner or
+//   pending (the owner's phone not approved for the Home yet), 400 home
+//   missing | enginePub, 503 people key missing (no PEOPLE_KEY_FILE).
 //
 // PEOPLE_KEY_FILE holds 32 random bytes as hex or base64 (e.g. `openssl rand
 // -base64 32`); without it the routes answer 503 and the relay client stays off.
@@ -396,6 +397,7 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
       const home = json && typeof json.home === 'string' && HOME_RE.test(json.home) ? json.home : null;
       if (!home) return send(res, 400, { error: 'home missing' });
       if (!phoneOf(req, home)) return send(res, 401, { error: 'not a phone of this home' });
+      if (signed.pendingHomes.some((h) => h.home === home && h.role === 'owner')) return send(res, 403, { error: 'pending' });
       if (!signed.homes.some((h) => h.home === home && h.role === 'owner')) return send(res, 403, { error: 'not the owner' });
 
       if (route === 'POST /v1/people/service') return send(res, 200, { servicePub: svc.makeServiceKey(home) });

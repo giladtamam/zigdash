@@ -4,16 +4,19 @@
 // people.mjs's.
 //
 // Routes (server.mjs mounts them under /v1/people/), signed by the person's
-// device key, approved phones only (a refused signature, a pending or revoked
-// phone: 401 {error: <reason>}):
+// device key, approved phones only, but /home takes a pending one too (401
+// {error: <reason>} for a refused signature, a revoked phone, or a pending one
+// on /state); a Home counts only when the phone is approved for it:
 //   GET /v1/people/home   -> {homes: [{home, role, gates: [{key, name}]}]}: every Home the person
 //                            belongs to, with only the gates People may take (`people` true in its
 //                            last pong, refreshed by a ping when over 60 s old); a Home with no pong
-//                            to be had (hub away, People off) is {home, role, gates: [], offline: true}
+//                            to be had (hub away, People off) is {home, role, gates: [], offline: true};
+//                            one the phone waits on its owner's approval for {home, role, gates: [], pending: true}
 //   GET /v1/people/state?home=…&gate=…
 //                         -> {state: "open"|"closed"|"unknown"|"unavailable"}: unavailable when the
 //                            Engine's budget is spent or the Home is offline; 400 home or gate
-//                            missing, 403 not a member or not a gate for People, 429 {retry_after}
+//                            missing, 403 not a member, pending (the phone not approved for the Home)
+//                            or not a gate for People, 429 {retry_after}
 //                            more than one ask in 10 s by the person (every ask in a Home of theirs
 //                            counts, refused or not)
 // The state route is the only thing that asks an Engine for a gate's state:
@@ -66,7 +69,8 @@ export function createGates(people, svc, { now = Date.now } = {}) {
         res.on('finish', () => req.destroy());
         return send(res, 413, { error: 'body too large' });
       }
-      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body });
+      // A phone pending everywhere sees its Homes as pending; it opens nothing.
+      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body }, { pending: route === 'GET /v1/people/home' });
       if (!signed.ok) return send(res, 401, { error: signed.reason });
 
       if (route === 'GET /v1/people/home') {
@@ -74,6 +78,7 @@ export function createGates(people, svc, { now = Date.now } = {}) {
           const gates = await gatesOf(home);
           return gates ? { home, role, gates: forPeople(gates) } : { home, role, gates: [], offline: true };
         }));
+        for (const { home, role } of signed.pendingHomes) homes.push({ home, role, gates: [], pending: true });
         return send(res, 200, { homes });
       }
 
@@ -81,6 +86,7 @@ export function createGates(people, svc, { now = Date.now } = {}) {
       const gate = url.searchParams.get('gate');
       if (!home || !HOME_RE.test(home)) return send(res, 400, { error: 'home missing' });
       if (!gate || gate.length > 200) return send(res, 400, { error: 'gate missing' });
+      if (signed.pendingHomes.some((h) => h.home === home)) return send(res, 403, { error: 'pending' });
       if (!signed.homes.some((h) => h.home === home)) return send(res, 403, { error: 'not a member' });
       // Counted before the Home is asked anything, a ping too.
       const person = signed.person.id;

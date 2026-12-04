@@ -1,0 +1,235 @@
+// ZigGate people: the owner invites people by phone number, keeps their names,
+// removes them, and approves their phones. The people, phones and sessions are
+// people.mjs's; the SMS goes through signin.mjs's sendSms (its numbers and its
+// caps in all).
+//
+// Routes (server.mjs mounts them under /v1/people/), signed by a phone approved
+// for some Home (a refused signature, a pending or revoked phone: 401 {error:
+// <reason>}, 429 too_many); "owner" is the owner of that Home on a phone approved
+// for it (their phone pending for it: 403 pending), anyone else 403 not the owner:
+//   POST   /v1/people/invites         owner, {home, name, number} -> {id, expires}: one SMS with the
+//                                     link; 400 home missing | name | number, 409 member (already in
+//                                     the Home), 429 {retry_after} over 20 a day for the Home,
+//                                     503 sms is off | sms busy | sms failed
+//   POST   /v1/people/invites/accept  {token}, signed by a phone of the invited number, a pending
+//                                     one too (it stays pending for the Home until its owner
+//                                     approves it) -> {home, role:"member"}; 410 gone for a wrong
+//                                     number, an expired, used or revoked invite alike. The number's
+//                                     other open invites to the Home are revoked with it.
+//   GET    /v1/people/invites?home=   owner -> {invites: [{id, name, number_masked, expires}]}: open ones
+//   DELETE /v1/people/invites/<id>    owner -> {deleted:true}; 404 when not open
+//   GET    /v1/people/members?home=   owner -> {members: [{person, name, role,
+//                                     phones: [{phone, model, signedInAt, approved}]}]}: approved for
+//                                     this Home; phones rejected for it aren't listed
+//   PATCH  /v1/people/members         owner, {home, person, name} -> {person, name}; 404 not a member
+//   DELETE /v1/people/members         owner, {home, person} -> {removed:true}, and the open invites
+//                                     to the Home for their number revoked; 409 owner, 404 not a member
+//   POST   /v1/people/phones/<id>/approve | /reject
+//                                     owner, {home}, a phone of a person in the Home, pending for it
+//                                     -> {phone, approved}: for that Home only (a phone rejected for
+//                                     it stays out of it, elsewhere nothing changes); 403 another
+//                                     phone (an owner's own phone, only from another of theirs),
+//                                     409 already approved, 404 no such phone (rejected too)
+//
+// Invites: a 128-bit token, kept only as a hash, 48 hours, single use, for one
+// number; at most 20 a day per Home (failed sends count). A person's first
+// phone acts in the Home they accept as sign-in approved it; any later phone
+// waits for the owner's approval for that Home. An owner with no
+// name yet is "Someone" in the SMS. The text is signin.mjs's INVITE_TEXT. The name is the
+// owner's for the person and kept on the membership, not on the person.
+
+import crypto from 'node:crypto';
+import { readBody } from './people.mjs';
+import { INVITE_TEXT } from './signin.mjs';
+
+const HOUR = 3600000, DAY = 86400000;
+export const INVITE_MS = 48 * HOUR;
+export const INVITES_PER_DAY = 20;
+const HOME_RE = /^[0-9a-f]{16}$/;
+const ID_RE = /^[0-9a-f]{16}$/;
+const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
+
+/** [name] without control, zero-width and bidi characters, trimmed: 1 to [most] characters, or null. */
+export function cleanName(name, most = 40) {
+  if (typeof name !== 'string') return null;
+  const clean = name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim();
+  const length = [...clean].length;
+  return length >= 1 && length <= most ? clean : null;
+}
+
+/** +97250*****67: enough for the owner to tell invites apart. */
+export const maskNumber = (number) => number.slice(0, 6) + '*'.repeat(Math.max(0, number.length - 8)) + number.slice(-2);
+
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+/** The invite and member routes on [db] for [people] (createPeople's) and [signin] (createSignin's). */
+export function createInvites(db, people, signin, { now = Date.now } = {}) {
+  db.exec(`
+    create table if not exists people_invites (id text primary key, home text, hash text unique, number text, name text,
+      created integer, expires_at integer, used_at integer, revoked_at integer);
+    create index if not exists people_invites_home on people_invites (home, created);
+  `);
+  const tx = (fn) => {
+    db.exec('begin');
+    try { const r = fn(); db.exec('commit'); return r; } catch (e) { db.exec('rollback'); throw e; }
+  };
+  const openInvite = 'used_at is null and revoked_at is null and expires_at > ?';
+  /** Revokes the open invites to [home] for [number]. */
+  const revokeInvites = (home, number) =>
+    db.prepare(`update people_invites set revoked_at = ? where home = ? and number = ? and ${openInvite}`).run(now(), home, number, now());
+
+  async function invite(signed, json) {
+    const home = json.home;
+    const name = cleanName(json.name);
+    if (!name) return [400, { error: 'name' }];
+    const number = signin.smsNumber(json.number);
+    if (!number) return [400, { error: 'number' }];
+    if (!signin.smsOn()) return [503, { error: 'sms is off' }];
+    const invited = people.personByNumber(number);
+    if (invited && people.membership(invited.id, home)) return [409, { error: 'member' }];
+    const t = now();
+    const today = db.prepare('select created from people_invites where home = ? and created > ? order by created limit ?')
+      .all(home, t - DAY, INVITES_PER_DAY);
+    if (today.length >= INVITES_PER_DAY) {
+      return [429, { error: 'too many', retry_after: Math.ceil((today[0].created + DAY - t) / 1000) }];
+    }
+    db.prepare('delete from people_invites where expires_at <= ?').run(t); // expired ones are older than the day's count
+    const token = crypto.randomBytes(16).toString('base64url');
+    const row = { id: crypto.randomBytes(8).toString('hex'), expires: t + INVITE_MS };
+    // Kept before sending, so a failed send counts toward the day's 20 too.
+    db.prepare('insert into people_invites (id, home, hash, number, name, created, expires_at) values (?, ?, ?, ?, ?, ?, ?)')
+      .run(row.id, home, hashToken(token), number, name, t, row.expires);
+    // A person from SMS sign-in has no name yet; their number isn't sent in its place.
+    const from = cleanName(signed.person.name, 100) ?? 'Someone';
+    const sent = await signin.sendSms(number, INVITE_TEXT(from, token));
+    if (sent === 'sent') return [200, row];
+    db.prepare('update people_invites set revoked_at = ? where id = ?').run(now(), row.id);
+    return [503, { error: sent === 'busy' ? 'sms busy' : 'sms failed' }];
+  }
+
+  function accept(signed, json) {
+    const gone = [410, { error: 'gone' }];
+    if (typeof json.token !== 'string') return [400, { error: 'bad body' }];
+    if (!TOKEN_RE.test(json.token)) return gone;
+    // Nothing below awaits: no other request comes between the check and the use.
+    const row = db.prepare(`select * from people_invites where hash = ? and ${openInvite}`).get(hashToken(json.token), now());
+    if (!row || row.number !== signed.person.phone_number) return gone;
+    if (people.membership(signed.person.id, row.home)?.role === 'owner') return gone;
+    tx(() => {
+      db.prepare('update people_invites set used_at = ? where id = ?').run(now(), row.id);
+      revokeInvites(row.home, row.number);
+      people.addToHome(signed.person.id, row.home, 'member', row.name);
+    });
+    return [200, { home: row.home, role: 'member' }];
+  }
+
+  function members(home) {
+    const list = people.membersOf(home).map((m) => ({
+      person: m.person,
+      name: m.name ?? null,
+      role: m.role,
+      phones: people.phonesOf(m.person).filter((p) => p.revoked_at == null)
+        .map((p) => ({ p, state: people.phoneIn(p, home) })).filter(({ state }) => state !== 'rejected')
+        .map(({ p, state }) => ({ phone: p.id, model: p.model, signedInAt: p.signed_in_at ?? null, approved: state === 'approved' })),
+    }));
+    return [200, { members: list }];
+  }
+
+  /**
+   * Approve or reject [phoneId] for [home], by its owner ([signed]): for that
+   * Home only. Only the owner of a Home decides for it, so an owner's own phone
+   * is decided for their Home only by them, from another of their phones.
+   */
+  function decide(signed, phoneId, home, approve) {
+    const phone = ID_RE.test(phoneId) ? people.phone(phoneId) : null;
+    if (!phone || phone.revoked_at != null || !people.membership(phone.person, home)) return [404, { error: 'no such phone' }];
+    if (phone.id === signed.phone.id) return [403, { error: 'another phone' }];
+    const state = people.phoneIn(phone, home);
+    if (state === 'approved') return [409, { error: 'already approved' }];
+    if (state === 'rejected') return [404, { error: 'no such phone' }];
+    if (approve) {
+      if (!people.approvePhone(phone.id, home)) return [404, { error: 'no such phone' }];
+      return [200, { phone: phone.id, approved: true }];
+    }
+    people.rejectPhone(phone.id, home);
+    return [200, { phone: phone.id, approved: false }];
+  }
+
+  return {
+    /** A deleted Home's invites. */
+    dropHome: (home) => { db.prepare('delete from people_invites where home = ?').run(home); },
+
+    /** The invite, member and approval routes. [send] is server.mjs's. False when the request isn't for one of them. */
+    async handle(req, res, { send }) {
+      const url = new URL(req.url, 'http://x');
+      const path = url.pathname;
+      const decision = /^\/v1\/people\/phones\/([^/]+)\/(approve|reject)$/.exec(path);
+      const inviteId = /^\/v1\/people\/invites\/([0-9a-f]{16})$/.exec(path)?.[1];
+      const route = decision ? `${req.method} phones` : inviteId ? `${req.method} invite` : `${req.method} ${path}`;
+      const routes = ['POST /v1/people/invites', 'POST /v1/people/invites/accept', 'GET /v1/people/invites', 'DELETE invite',
+        'GET /v1/people/members', 'PATCH /v1/people/members', 'DELETE /v1/people/members', 'POST phones'];
+      if (!routes.includes(route)) return false;
+      const body = await readBody(req);
+      if (!body) {
+        res.on('finish', () => req.destroy());
+        return send(res, 413, { error: 'body too large' });
+      }
+      // A phone still pending everywhere may accept: it joins, and waits for this Home's owner too.
+      const accepting = route === 'POST /v1/people/invites/accept';
+      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body }, { pending: accepting });
+      if (!signed.ok) return send(res, signed.status, { error: signed.reason });
+      const reply = ([status, answer]) => send(res, status, answer);
+
+      let json = {};
+      if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'DELETE') {
+        try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
+        if (!json || typeof json !== 'object') return send(res, 400, { error: 'bad body' });
+      }
+      if (accepting) return reply(accept(signed, json));
+
+      // Every other route is the owner's of one Home.
+      let home;
+      if (inviteId) home = db.prepare('select home from people_invites where id = ?').get(inviteId)?.home;
+      else home = req.method === 'GET' ? url.searchParams.get('home') : json.home;
+      const owner = (h) => signed.homes.some((m) => m.home === h && m.role === 'owner');
+      const pendingOwner = (h) => signed.pendingHomes.some((m) => m.home === h && m.role === 'owner');
+      if (inviteId) {
+        if (home && pendingOwner(home)) return send(res, 403, { error: 'pending' });
+        if (!home || !owner(home)) return send(res, 404, { error: 'no such invite' });
+      } else {
+        if (typeof home !== 'string' || !HOME_RE.test(home)) return send(res, 400, { error: 'home missing' });
+        if (pendingOwner(home)) return send(res, 403, { error: 'pending' });
+        if (!owner(home)) return send(res, 403, { error: 'not the owner' });
+      }
+
+      if (decision) return reply(decide(signed, decision[1], home, decision[2] === 'approve'));
+
+      if (route === 'POST /v1/people/invites') return reply(await invite(signed, json));
+      if (route === 'GET /v1/people/invites') {
+        const invites = db.prepare(`select * from people_invites where home = ? and ${openInvite} order by created`).all(home, now())
+          .map((i) => ({ id: i.id, name: i.name, number_masked: maskNumber(i.number), expires: i.expires_at }));
+        return send(res, 200, { invites });
+      }
+      if (route === 'DELETE invite') {
+        const done = db.prepare(`update people_invites set revoked_at = ? where id = ? and ${openInvite}`).run(now(), inviteId, now());
+        if (done.changes !== 1) return send(res, 404, { error: 'no such invite' });
+        return send(res, 200, { deleted: true });
+      }
+      if (route === 'GET /v1/people/members') return reply(members(home));
+
+      const person = typeof json.person === 'string' && ID_RE.test(json.person) ? json.person : null;
+      if (!person || !people.membership(person, home)) return send(res, 404, { error: 'not a member' });
+      if (route === 'PATCH /v1/people/members') {
+        const name = cleanName(json.name);
+        if (!name) return send(res, 400, { error: 'name' });
+        people.renameInHome(person, home, name);
+        return send(res, 200, { person, name });
+      }
+      const outcome = people.removeFromHome(person, home);
+      if (outcome === 'owner') return send(res, 409, { error: 'owner' });
+      // Their open invites to the Home go with them: none brings them back.
+      revokeInvites(home, people.person(person).phone_number);
+      return send(res, 200, { removed: true });
+    },
+  };
+}

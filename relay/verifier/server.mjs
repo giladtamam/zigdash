@@ -79,11 +79,24 @@
 //   POST   /v1/people/engine          signed by the owner and phone login, {home, enginePub} -> {home}
 //   DELETE /v1/people/service         signed by the owner and phone login, {home} -> {deleted:true}
 //   Every Home role is denied publishing homes/<id>/svc/c; only the zigdash-svc login may.
-// A person's gates (gates.mjs), signed, approved phones only:
-//   GET    /v1/people/home            -> {homes: [{home, role, gates: [{key, name}], offline?}]}
+// Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
+// phone in all of theirs; any later one by each Home's owner).
+// A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
+//   GET    /v1/people/home            -> {homes: [{home, role, gates: [{key, name}], offline?, pending?}]}
 //   GET    /v1/people/state?home=…&gate=…
-//                                     -> {state: open|closed|unknown|unavailable}; 403 not a member or
-//                                     not a gate for People, 429 {retry_after} within 10 s of the last
+//                                     -> {state: open|closed|unknown|unavailable}; 403 not a member,
+//                                     pending or not a gate for People, 429 {retry_after} within 10 s of the last
+// Invites, members and phone approvals (invites.mjs), signed, approved phones only, the Home's owner
+// but for accept; invite SMS count toward PEOPLE_SMS_PER_HOUR and _PER_DAY:
+//   POST   /v1/people/invites         {home, name, number} -> {id, expires}; 429 {retry_after} over 20 a day
+//   POST   /v1/people/invites/accept  {token}, by a phone of the invited number (a pending one too) -> {home, role:"member"}; 410 gone
+//   GET    /v1/people/invites?home=   -> {invites: [{id, name, number_masked, expires}]}
+//   DELETE /v1/people/invites/<id>    -> {deleted:true}
+//   GET    /v1/people/members?home=   -> {members: [{person, name, role, phones: [{phone, model, signedInAt, approved}]}]}
+//   PATCH  /v1/people/members         {home, person, name} -> {person, name}
+//   DELETE /v1/people/members         {home, person} -> {removed:true}, their open invites revoked; 409 owner
+//   POST   /v1/people/phones/<id>/approve | /reject {home} -> {phone, approved}: for that Home only; an
+//                                     owner's own phone only from another of their phones
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -98,6 +111,7 @@ import { createPeople } from './people.mjs';
 import { createSignin } from './signin.mjs';
 import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
 import { createGates } from './gates.mjs';
+import { createInvites } from './invites.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -229,6 +243,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     control: (commands) => control(commands), settle: (commands) => settle(commands),
   });
   const gates = createGates(people, svc, { now });
+  const invites = createInvites(db, people, signin, { now });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -477,6 +492,7 @@ export function createVerifier(env = process.env, hooks = {}) {
         for (const table of ['chat_acls', 'phones']) db.prepare(`delete from ${table} where home = ?`).run(homeId);
         db.prepare('delete from homes where id = ?').run(homeId);
         people.dropHome(homeId);
+        invites.dropHome(homeId);
         svc.dropHome(homeId);
         db.prepare('insert or replace into tombstones (home, deleted_at) values (?, ?)').run(homeId, now());
         db.exec('commit');
@@ -835,6 +851,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await gates.handle(req, res, { send })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await invites.handle(req, res, { send })) !== false) return;
 
     if (req.method === 'GET' && url.pathname === '/v1/health') return send(res, 200, { ok: true });
     return send(res, 404, { error: 'not found' });

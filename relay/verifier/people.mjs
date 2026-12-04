@@ -4,8 +4,11 @@
 // A person has a phone number (E.164) and a name (none yet after SMS
 // sign-in), and belongs to Homes as their owner (one per Home) or a member.
 // Each of their phones holds an Ed25519 device key (raw 32 bytes, base64url)
-// and is pending until approved. Revoking a person makes their phones pending
-// again and marks them revoked: any later sign-in of theirs waits for approval.
+// and is pending until approved. Approval is per Home: a phone acts in a Home
+// when it is approved for it (its owner approved it, or it claimed the Home),
+// or approved for all of the person's Homes (a person's first phone, as sign-in
+// decides). Revoking a person makes their phones pending again everywhere and
+// marks them revoked: any later sign-in of theirs waits for approval.
 // A session is bound to one phone: 90 days, renewed on every use; one per phone
 // (a new one ends the last).
 //
@@ -21,11 +24,12 @@
 //   DELETE /v1/people/me     signed: the person, their phones, sessions and memberships
 //                            deleted; 409 owner while they own a Home
 //   POST   /v1/people/owner  signed and the Home's phone login (Basic), {home}: the person
-//                            becomes the Home's owner; 409 owned when it has one
+//                            becomes the Home's owner, the signing phone approved for it;
+//                            409 owned when it has one
 //   A refused signature answers 401 {error: <reason>}, or 429 {error: too_many}.
 //
-// SMS sign-in is signin.mjs. Invites, approvals and presses come later; they
-// use the functions returned here.
+// SMS sign-in is signin.mjs; invites, members and approvals invites.mjs.
+// Presses come later; they use the functions returned here.
 
 import crypto from 'node:crypto';
 
@@ -65,10 +69,16 @@ export function createPeople(db, { now = Date.now } = {}) {
     create index if not exists people_nonces_seen on people_nonces (seen_at);
     create index if not exists people_phones_person on people_phones (person);
     create index if not exists people_sessions_phone on people_sessions (phone);
+    create table if not exists people_phone_homes (phone text, home text, approved integer, primary key (phone, home));
+    create index if not exists people_phone_homes_home on people_phone_homes (home);
   `);
   // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
   if (!db.prepare('pragma table_info(people)').all().some((c) => c.name === 'revoked_at')) {
     db.exec('alter table people add column revoked_at integer');
+  }
+  // name: the owner's name for a member, kept per Home (invites.mjs); added in place.
+  if (!db.prepare('pragma table_info(people_homes)').all().some((c) => c.name === 'name')) {
+    db.exec('alter table people_homes add column name text');
   }
   const tx = (fn) => {
     db.exec('begin');
@@ -77,6 +87,9 @@ export function createPeople(db, { now = Date.now } = {}) {
   const personRow = (personId) => db.prepare('select * from people where id = ?').get(personId);
   const phoneRow = (phoneId) => db.prepare('select * from people_phones where id = ?').get(phoneId);
   const homesOf = (personId) => db.prepare('select home, role from people_homes where person = ? order by home').all(personId);
+  /** Whether the phone (a row) may act in the Home: approved for all, or for that Home. */
+  const approvedIn = (phone, home) => !!phone.approved ||
+    !!db.prepare('select 1 from people_phone_homes where phone = ? and home = ? and approved = 1').get(phone.id, home);
   const endSessions = (where, ...args) =>
     db.prepare(`update people_sessions set revoked_at = ? where revoked_at is null and ${where}`).run(now(), ...args);
 
@@ -107,15 +120,34 @@ export function createPeople(db, { now = Date.now } = {}) {
     phone: (phoneId) => phoneRow(phoneId) ?? null,
     phoneByKey: (key) => db.prepare('select * from people_phones where public_key = ?').get(key) ?? null,
     phonesOf: (personId) => db.prepare('select * from people_phones where person = ? order by created').all(personId),
-    /** False for an unknown or revoked phone. Approving a phone of a revoked person lifts the revoke. */
-    approvePhone: (phoneId) => tx(() => {
-      if (db.prepare('update people_phones set approved = 1 where id = ? and revoked_at is null').run(phoneId).changes !== 1) return false;
-      db.prepare('update people set revoked_at = null where id = (select person from people_phones where id = ?)').run(phoneId);
+    /**
+     * Approves the phone for [home], or for all of the person's Homes without one
+     * (sign-in's first phone). False for an unknown or revoked phone. Only an
+     * approval for all lifts a revoked person's revoke: one Home's owner can't
+     * lift it for sign-in's first-phone rule or for other Homes.
+     */
+    approvePhone: (phoneId, home = null) => tx(() => {
+      const phone = phoneRow(phoneId);
+      if (!phone || phone.revoked_at != null) return false;
+      if (home == null) db.prepare('update people_phones set approved = 1 where id = ?').run(phoneId);
+      else db.prepare('insert or replace into people_phone_homes (phone, home, approved) values (?, ?, 1)').run(phoneId, home);
+      if (home == null) db.prepare('update people set revoked_at = null where id = ?').run(phone.person);
       return true;
     }),
+    /** Refuses a phone pending for [home]: it stays out of that Home for good, and nothing else changes for it. */
+    rejectPhone: (phoneId, home) => {
+      db.prepare('insert or replace into people_phone_homes (phone, home, approved) values (?, ?, 0)').run(phoneId, home);
+    },
+    /** 'approved', 'rejected' or 'pending': what the phone (a row) is in the Home. */
+    phoneIn(phone, home) {
+      if (phone.approved) return 'approved';
+      const row = db.prepare('select approved from people_phone_homes where phone = ? and home = ?').get(phone.id, home);
+      return row ? (row.approved ? 'approved' : 'rejected') : 'pending';
+    },
     /** The phone can't sign anything again; its sessions end at once. */
     revokePhone: (phoneId) => tx(() => {
       endSessions('phone = ?', phoneId);
+      db.prepare('delete from people_phone_homes where phone = ?').run(phoneId);
       return db.prepare('update people_phones set approved = 0, revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), phoneId).changes === 1;
     }),
     /**
@@ -126,6 +158,7 @@ export function createPeople(db, { now = Date.now } = {}) {
     revokePerson: (personId) => tx(() => {
       db.prepare('update people set revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), personId);
       db.prepare('update people_phones set approved = 0 where person = ?').run(personId);
+      db.prepare('delete from people_phone_homes where phone in (select id from people_phones where person = ?)').run(personId);
       return endSessions('phone in (select id from people_phones where person = ?)', personId).changes;
     }),
 
@@ -150,24 +183,56 @@ export function createPeople(db, { now = Date.now } = {}) {
     revokeSession: (sessionId) => endSessions('id = ?', sessionId).changes === 1,
 
     homesOf,
-    /** Adds the person to a Home as 'member' or 'owner'; throws when the Home has another owner, or for its owner. */
-    addToHome(personId, home, role) {
+    /**
+     * Adds the person to a Home as 'member' or 'owner', with the owner's [name]
+     * for them (null keeps the one they have); throws when the Home has another
+     * owner, or for its owner.
+     */
+    addToHome(personId, home, role, name = null) {
       if (role !== 'owner' && role !== 'member') throw new Error('role: owner or member');
       if (!personRow(personId)) throw new Error('no such person');
       if (db.prepare("select 1 from people_homes where person = ? and home = ? and role = 'owner'").get(personId, home)) {
         throw new Error('already the owner');
       }
-      db.prepare('insert into people_homes (person, home, role) values (?, ?, ?) on conflict (person, home) do update set role = excluded.role')
-        .run(personId, home, role);
+      db.prepare(`insert into people_homes (person, home, role, name) values (?, ?, ?, ?)
+        on conflict (person, home) do update set role = excluded.role, name = coalesce(excluded.name, name)`)
+        .run(personId, home, role, name);
     },
-    /** Binds the person as the Home's owner while it has none: 'ok' or 'owned'. */
-    claimOwner: (personId, home) => tx(() => {
+    /** The person's membership of the Home ({person, home, role, name}), or null. */
+    membership: (personId, home) => db.prepare('select * from people_homes where person = ? and home = ?').get(personId, home) ?? null,
+    /** The Home's people, the owner first. */
+    membersOf: (home) => db.prepare("select * from people_homes where home = ? order by role = 'owner' desc, rowid").all(home),
+    /** False when the person isn't in the Home. */
+    renameInHome: (personId, home, name) =>
+      db.prepare('update people_homes set name = ? where person = ? and home = ?').run(name, personId, home).changes === 1,
+    /**
+     * Takes a member out of the Home: their next signed request no longer has it,
+     * so their sessions stop reaching it at once, and their phones' decisions for
+     * it are forgotten. 'removed', 'owner' or 'missing'.
+     */
+    removeFromHome: (personId, home) => tx(() => {
+      const row = db.prepare('select role from people_homes where person = ? and home = ?').get(personId, home);
+      if (!row) return 'missing';
+      if (row.role === 'owner') return 'owner';
+      db.prepare('delete from people_homes where person = ? and home = ?').run(personId, home);
+      db.prepare('delete from people_phone_homes where home = ? and phone in (select id from people_phones where person = ?)').run(home, personId);
+      return 'removed';
+    }),
+    /**
+     * Binds the person as the Home's owner while it has none: 'ok' or 'owned'.
+     * [phoneId], the phone that claimed it, is approved for the Home.
+     */
+    claimOwner: (personId, home, phoneId = null) => tx(() => {
       if (db.prepare("select 1 from people_homes where home = ? and role = 'owner'").get(home)) return 'owned';
       people.addToHome(personId, home, 'owner');
+      if (phoneId) db.prepare('insert or replace into people_phone_homes (phone, home, approved) values (?, ?, 1)').run(phoneId, home);
       return 'ok';
     }),
-    /** A deleted Home's memberships. */
-    dropHome: (home) => { db.prepare('delete from people_homes where home = ?').run(home); },
+    /** A deleted Home's memberships and phone decisions. */
+    dropHome: (home) => {
+      db.prepare('delete from people_homes where home = ?').run(home);
+      db.prepare('delete from people_phone_homes where home = ?').run(home);
+    },
 
     /** Deletes the person with their phones, sessions, nonces and memberships: 'deleted', 'owner' or 'missing'. */
     deletePerson: (personId) => tx(() => {
@@ -176,6 +241,7 @@ export function createPeople(db, { now = Date.now } = {}) {
       const phones = "(select id from people_phones where person = ?)";
       db.prepare(`delete from people_sessions where phone in ${phones}`).run(personId);
       db.prepare(`delete from people_nonces where phone in ${phones}`).run(personId);
+      db.prepare(`delete from people_phone_homes where phone in ${phones}`).run(personId);
       db.prepare('delete from people_phones where person = ?').run(personId);
       db.prepare('delete from people_homes where person = ?').run(personId);
       db.prepare('delete from people where id = ?').run(personId);
@@ -185,11 +251,14 @@ export function createPeople(db, { now = Date.now } = {}) {
     /**
      * Checks one signed request ({method, path, headers, body}; header names in
      * lower case, body a Buffer) and renews its session. {ok: true, person,
-     * phone, homes, session} or {ok: false, status, reason}: 401 headers, time,
-     * unknown_phone, signature, revoked, no_session, expired, pending, replay;
-     * 429 too_many.
+     * phone, homes, pendingHomes, session} or {ok: false, status, reason}: 401
+     * headers, time, unknown_phone, signature, revoked, no_session, expired,
+     * pending (approved for no Home; taken with [pending] true, for the routes a
+     * phone still waiting may use), replay; 429 too_many. [homes] are the
+     * person's Homes this phone is approved for; [pendingHomes] the ones it still
+     * waits on (not those it was rejected for).
      */
-    verify({ method, path, headers, body }) {
+    verify({ method, path, headers, body }, { pending = false } = {}) {
       const h = (name) => (typeof headers[name] === 'string' ? headers[name] : '');
       const phoneId = h('x-zd-phone'), time = h('x-zd-time'), nonce = h('x-zd-nonce'), sig = h('x-zd-sig');
       const refuse = (reason) => ({ ok: false, status: reason === 'too_many' ? 429 : 401, reason });
@@ -203,13 +272,16 @@ export function createPeople(db, { now = Date.now } = {}) {
       if (!key || !crypto.verify(null, Buffer.from(signedText(method, path, time, nonce, body)), key, Buffer.from(sig, 'base64url'))) {
         return refuse('signature');
       }
-      // Refused before the nonce is kept: a revoked or pending phone stores nothing.
+      // Refused before the nonce is kept: a revoked or (where refused) pending phone stores nothing.
+      // One taken with [pending] counts against its limit and renews its session like any other.
       if (phone.revoked_at != null) return refuse('revoked');
       const session = db.prepare('select * from people_sessions where phone = ? order by rowid desc limit 1').get(phoneId);
       if (!session) return refuse('no_session');
       if (session.revoked_at != null) return refuse('revoked');
       if (session.expires_at <= t) return refuse('expired');
-      if (!phone.approved) return refuse('pending');
+      if (!pending && !phone.approved && !db.prepare('select 1 from people_phone_homes where phone = ? and approved = 1').get(phoneId)) {
+        return refuse('pending');
+      }
       // The kept nonces are the phone's accepted requests: the last minute's count against its limit.
       db.prepare('delete from people_nonces where seen_at < ?').run(t - NONCE_MS);
       if (db.prepare('select count(*) as n from people_nonces where phone = ? and seen_at > ?').get(phoneId, t - 60000).n >= PHONE_PER_MINUTE) {
@@ -221,7 +293,10 @@ export function createPeople(db, { now = Date.now } = {}) {
       }
       people.renewSession(session.id);
       const person = personRow(phone.person);
-      return { ok: true, person, phone, homes: homesOf(person.id), session: { ...session, expires_at: t + SESSION_DAYS * DAY } };
+      const all = homesOf(person.id);
+      const homes = all.filter((h) => approvedIn(phone, h.home));
+      const pendingHomes = all.filter((h) => !homes.includes(h) && people.phoneIn(phone, h.home) === 'pending');
+      return { ok: true, person, phone, homes, pendingHomes, session: { ...session, expires_at: t + SESSION_DAYS * DAY } };
     },
 
     /**
@@ -251,7 +326,7 @@ export function createPeople(db, { now = Date.now } = {}) {
       const home = json && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) ? json.home : null;
       if (!home) return send(res, 400, { error: 'home missing' });
       if (!phoneOf(req, home)) return send(res, 401, { error: 'not a phone of this home' });
-      if (people.claimOwner(signed.person.id, home) === 'owned') return send(res, 409, { error: 'owned' });
+      if (people.claimOwner(signed.person.id, home, signed.phone.id) === 'owned') return send(res, 409, { error: 'owned' });
       return send(res, 200, { home, role: 'owner' });
     },
   };

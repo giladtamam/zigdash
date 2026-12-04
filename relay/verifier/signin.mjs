@@ -25,6 +25,8 @@
 // and smsPerDay (500) codes in all, over which start answers 503 sms busy and
 // the log says so once an hour.
 //
+// Invites (invites.mjs) send through sendSms and count toward the caps in all.
+//
 // The SMS provider is { async send(number, text) }: it throws when the message
 // was not accepted. fakeSms() below is the one for tests; a real one comes later.
 
@@ -59,6 +61,10 @@ export const NOTICE = {
 /** The sign-in SMS; its last line lets Android and iOS fill the code in. */
 export const SMS_TEXT = (code) => `ZigGate code ${code}. Never share it.\n@relay.zigdash.app #${code}`;
 
+/** The invite SMS (invites.mjs). */
+export const INVITE_TEXT = (ownerName, token) =>
+  `${ownerName} invited you to open the gate with ZigDash: https://relay.zigdash.app/i/${token}`;
+
 /** An SMS provider that sends nothing: it keeps each message, for tests. */
 export function fakeSms() {
   const sent = [];
@@ -69,9 +75,9 @@ export function fakeSms() {
       if (this.fail) throw new Error('fake sms: refused');
       sent.push({ number, text });
     },
-    /** The code in the last message to [number], or null. */
+    /** The code in the last sign-in message to [number], or null. */
     lastCode: (number) => {
-      const m = sent.filter((s) => s.number === number).at(-1);
+      const m = sent.filter((s) => s.number === number && s.text.startsWith('ZigGate code ')).at(-1);
       return (m && /\b(\d{6})\b/.exec(m.text)?.[1]) ?? null;
     },
   };
@@ -109,6 +115,20 @@ export function createSignin(db, people, {
     return Math.ceil(wait / 1000);
   }
 
+  /** Takes one SMS from the caps in all (sign-in codes and invites): false, and the log line once an hour, when over them. */
+  function takeSms() {
+    const t = now();
+    if (waitFor('all', ALL_LIMITS) > 0) {
+      if (t - warnedAt >= HOUR) {
+        warnedAt = t;
+        log(`verifier: sign-in SMS and invites over ${smsPerHour} an hour or ${smsPerDay} a day in all; they answer 503`);
+      }
+      return false;
+    }
+    db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run('all', t);
+    return true;
+  }
+
   async function start(json, address) {
     const { devicePub, model, notice } = json;
     const number = normaliseNumber(json.number);
@@ -121,17 +141,11 @@ export function createSignin(db, people, {
     const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [`number:${number}`, NUMBER_LIMITS]];
     const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
     if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
+    if (!takeSms()) return [503, { error: 'sms busy' }];
     const t = now();
-    if (waitFor('all', ALL_LIMITS) > 0) {
-      if (t - warnedAt >= HOUR) {
-        warnedAt = t;
-        log(`verifier: sign-in SMS over ${smsPerHour} an hour or ${smsPerDay} a day in all; starts answer 503`);
-      }
-      return [503, { error: 'sms busy' }];
-    }
     db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY);
     db.prepare('delete from people_codes where expires_at <= ?').run(t);
-    for (const key of [...keys.map(([k]) => k), 'all']) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
+    for (const [key] of keys) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
 
     // Known and unknown numbers alike: nothing here looks at the people.
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
@@ -180,6 +194,19 @@ export function createSignin(db, people, {
   }
 
   return {
+    /** [number] as +9725XXXXXXXX when SMS may go to it (an Israeli mobile within the prefixes), or null. */
+    smsNumber(number) {
+      const n = normaliseNumber(number);
+      return n && prefixes.some((p) => n.startsWith(p)) ? n : null;
+    },
+    /** Whether an SMS provider is given. */
+    smsOn: () => !!sms,
+    /** Sends [text] to [number] (smsNumber's) within the caps in all: 'sent', 'busy' or 'failed'. Invites send through it. */
+    async sendSms(number, text) {
+      if (!takeSms()) return 'busy';
+      try { await sms.send(number, text); } catch { return 'failed'; }
+      return 'sent';
+    },
     /** The sign-in routes. [send] is server.mjs's, [address] the client's. False when the request isn't for one of them. */
     async handle(req, res, { send, address }) {
       const route = `${req.method} ${new URL(req.url, 'http://x').pathname}`;
