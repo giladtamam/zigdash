@@ -258,6 +258,8 @@ class GateChipLabel extends StatelessWidget {
             : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Text(
           gateChipText(chip, context.l10n),
+          // A long state that wraps in a half-width tile stays centred in its pill.
+          textAlign: TextAlign.center,
           style:
               (large
                       ? Theme.of(context).textTheme.titleMedium

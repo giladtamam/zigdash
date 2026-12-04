@@ -665,6 +665,23 @@ void main() {
       );
     });
 
+    testWidgets('half a phone with a long chip: it wraps inside its pill, '
+        'centred', (tester) async {
+      await pumpAt(
+        tester,
+        185,
+        view: const GateTileView(GateChip.cantReachGate, GateAction.none, null),
+      );
+      expect(tester.takeException(), isNull);
+      final text = find.text("Can't reach the gate");
+      expect(
+        tester.renderObject<RenderParagraph>(text).textAlign,
+        TextAlign.center,
+      );
+      final pill = tester.getRect(find.byType(GateChipLabel));
+      expect(pill.right, lessThanOrEqualTo(card(tester).right));
+    });
+
     testWidgets('large text with a long chip: the chip moves down, the name '
         'stays whole', (tester) async {
       await pumpAt(
