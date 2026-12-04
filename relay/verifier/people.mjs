@@ -24,8 +24,8 @@
 //                            becomes the Home's owner; 409 owned when it has one
 //   A refused signature answers 401 {error: <reason>}, or 429 {error: too_many}.
 //
-// SMS sign-in is signin.mjs. Invites, approvals and presses come later; they
-// use the functions returned here.
+// SMS sign-in is signin.mjs; invites, members and approvals invites.mjs.
+// Presses come later; they use the functions returned here.
 
 import crypto from 'node:crypto';
 
@@ -69,6 +69,10 @@ export function createPeople(db, { now = Date.now } = {}) {
   // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
   if (!db.prepare('pragma table_info(people)').all().some((c) => c.name === 'revoked_at')) {
     db.exec('alter table people add column revoked_at integer');
+  }
+  // name: the owner's name for a member, kept per Home (invites.mjs); added in place.
+  if (!db.prepare('pragma table_info(people_homes)').all().some((c) => c.name === 'name')) {
+    db.exec('alter table people_homes add column name text');
   }
   const tx = (fn) => {
     db.exec('begin');
@@ -150,16 +154,39 @@ export function createPeople(db, { now = Date.now } = {}) {
     revokeSession: (sessionId) => endSessions('id = ?', sessionId).changes === 1,
 
     homesOf,
-    /** Adds the person to a Home as 'member' or 'owner'; throws when the Home has another owner, or for its owner. */
-    addToHome(personId, home, role) {
+    /**
+     * Adds the person to a Home as 'member' or 'owner', with the owner's [name]
+     * for them (null keeps the one they have); throws when the Home has another
+     * owner, or for its owner.
+     */
+    addToHome(personId, home, role, name = null) {
       if (role !== 'owner' && role !== 'member') throw new Error('role: owner or member');
       if (!personRow(personId)) throw new Error('no such person');
       if (db.prepare("select 1 from people_homes where person = ? and home = ? and role = 'owner'").get(personId, home)) {
         throw new Error('already the owner');
       }
-      db.prepare('insert into people_homes (person, home, role) values (?, ?, ?) on conflict (person, home) do update set role = excluded.role')
-        .run(personId, home, role);
+      db.prepare(`insert into people_homes (person, home, role, name) values (?, ?, ?, ?)
+        on conflict (person, home) do update set role = excluded.role, name = coalesce(excluded.name, name)`)
+        .run(personId, home, role, name);
     },
+    /** The person's membership of the Home ({person, home, role, name}), or null. */
+    membership: (personId, home) => db.prepare('select * from people_homes where person = ? and home = ?').get(personId, home) ?? null,
+    /** The Home's people, the owner first. */
+    membersOf: (home) => db.prepare("select * from people_homes where home = ? order by role = 'owner' desc, rowid").all(home),
+    /** False when the person isn't in the Home. */
+    renameInHome: (personId, home, name) =>
+      db.prepare('update people_homes set name = ? where person = ? and home = ?').run(name, personId, home).changes === 1,
+    /**
+     * Takes a member out of the Home: their next signed request no longer has it,
+     * so their sessions stop reaching it at once. 'removed', 'owner' or 'missing'.
+     */
+    removeFromHome: (personId, home) => tx(() => {
+      const row = db.prepare('select role from people_homes where person = ? and home = ?').get(personId, home);
+      if (!row) return 'missing';
+      if (row.role === 'owner') return 'owner';
+      db.prepare('delete from people_homes where person = ? and home = ?').run(personId, home);
+      return 'removed';
+    }),
     /** Binds the person as the Home's owner while it has none: 'ok' or 'owned'. */
     claimOwner: (personId, home) => tx(() => {
       if (db.prepare("select 1 from people_homes where home = ? and role = 'owner'").get(home)) return 'owned';
