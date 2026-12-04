@@ -40,7 +40,7 @@ App Store access, analytics keys, founder codes or relay logins.
   public repository that is the owner alone. Bots can't start runs.
 - Comment `@claude` only on your own issues. On someone else's issue Claude
   still reads their text, which could carry instructions.
-- Each run is capped: 90 min and 120 turns to build, 20 min and 30 turns to
+- Each run is capped: 90 min and 120 turns to build, 20 min and 50 turns to
   review. The reviewer's tools can comment but not edit, commit or push, and it
   reads the rules from `main`, so a pull request can't change them.
 - Other people's comments on your issues and pull requests are left out of
