@@ -39,6 +39,9 @@
 // its checks in front of remoteDown (replayed seals, dir, gate presses and pings
 // answered sealed and never retained, no /set to a gate).
 //
+// ZigGate people (docs/design/ziggate-features.md, P1): hub/src/people.js, appended
+// after gates.js, keeps the signed channel to the verifier (homes/<id>/svc/c|s).
+//
 // Chat (3.7.0, docs/design/chat-linking.md): hub/src/chat.js is appended by the
 // build. It stays dormant, subscribed to zigdash/chat/clients/+ only, until a
 // Chat client is linked; see the top of that part.

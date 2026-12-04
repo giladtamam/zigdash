@@ -448,7 +448,8 @@ test('the Engine subscribes to everything the app sends it, the relay login incl
   await z.engine.start();
   // 3.7.0: Chat, dormant, listens only for a client's config (hub/test/chat.test.js).
   // 3.10.0: ZigGate's copies and requests (hub/test/gates.test.js).
-  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
+  // ZigGate people: only People on/off at home (hub/test/people.test.js).
+  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/people/set', 'zigdash/remote/set']);
   await z.engine.stop();
 });
 
