@@ -2554,13 +2554,16 @@ test('contract: the example log, phones and notice in the fixture are what the E
 const { fakeShelly } = require('./fake-shelly.js');
 const SHELLY = 'shelly1g4-a1b2c3d4e5f6';
 const SHELLY_ANSWERS = 'zigdash/gate/shelly/rpc';
+// What a Shelly gate's check reads besides its switch config, in the order a drift is reported.
+const SHELLY_READS = ['Cloud.GetConfig', 'BLE.GetConfig', 'Matter.GetConfig', 'MQTT.GetConfig', 'Script.List', 'Schedule.List', 'Webhook.List'];
 
 /**
  * The fake Shelly on the fake broker, its topic_prefix zg/<id>, its switch
  * set up as a gate must be (auto_off after [pressSeconds], off at power-up,
- * input detached): what the Engine publishes under zg/ reaches it (kept with
- * its QoS and retain: its Switch.Set in `sent`, its Input.GetStatus polls in
- * `polls`, its Switch.GetConfig and SetConfig in `configs`); what it sends
+ * input detached; BLE RPC, Matter and MQTT control off, as cloud already is):
+ * what the Engine publishes under zg/ reaches it (kept with its QoS and
+ * retain: its Switch.Set in `sent`, its Input.GetStatus polls in `polls`, its
+ * Switch.GetConfig and SetConfig in `configs`, its other reads in `reads`); what it sends
  * the Engine (answers, notices, online) waits until flush(), as a broker's
  * delivery would, or is lost with lose(). The config check's replies come at once unless [hold].
  */
@@ -2574,26 +2577,29 @@ function shellyOnBroker(t, z, { pressSeconds = 1, hold = false } = {}) {
     },
   });
   t.after(() => s.stop());
-  s.configure('mqtt', { topic_prefix: `zg/${s.id}` });
+  s.configure('mqtt', { topic_prefix: `zg/${s.id}`, enable_control: false });
   s.configure('switch', { auto_off: true, auto_off_delay: pressSeconds, initial_state: 'off', in_mode: 'detached' });
+  s.configure('ble', { rpc: { enable: false } });
+  s.configure('matter', { enable: false });
   s.powerCut(); // MQTT config takes effect at boot
   out.length = 0; // its notices of that setup
   const sent = [];
   const polls = [];
   const configs = [];
+  const reads = [];
   const publish = z.engine.mqtt.publish;
   z.engine.mqtt.publish = (topic, payload, options) => {
     const full = `${options.baseTopic}/${topic}`;
     if (full.startsWith('zg/')) {
       const frame = { topic: full, payload: JSON.parse(payload), qos: options.clientOptions.qos, retain: options.clientOptions.retain };
       const method = frame.payload.method;
-      if (method === 'Switch.GetConfig' || method === 'Switch.SetConfig') { configs.push(frame); asks.add(frame.payload.id); } else (method === 'Input.GetStatus' ? polls : sent).push(frame);
+      if (method === 'Switch.GetConfig' || method === 'Switch.SetConfig') { configs.push(frame); asks.add(frame.payload.id); } else if (SHELLY_READS.includes(method)) { reads.push(frame); asks.add(frame.payload.id); } else (method === 'Input.GetStatus' ? polls : sent).push(frame);
       s.mqttIn(full, payload);
     }
     return publish(topic, payload, options);
   };
   return {
-    s, sent, polls, configs,
+    s, sent, polls, configs, reads,
     flush: () => { for (const [topic, payload] of out.splice(0)) z.mqttIn(topic, payload); },
     lose: () => { out.length = 0; }, // what it sent never reaches the Engine
   };
@@ -2982,12 +2988,13 @@ test('shelly offline: online false for another Shelly or a Zigbee gate changes n
 
 // ---------- kind shelly: its config, so it never stays on (#12) ----------
 
-/** A started Engine whose file has a Shelly gate (pressSeconds 2); the Shelly's switch config changed by [drift] before. */
-async function shellyFromFile(t, { drift, hold } = {}) {
-  const file = { v: 1, gates: { [SHELLY]: { rev: 1, ieee: SHELLY, name: 'Gate', input: 'step', kind: 'shelly', sensor: null, pressSeconds: 2, by: null, at: AT } }, removed: {}, pin: null };
+/** A started Engine whose file has a Shelly gate (pressSeconds 2); the Shelly's switch config changed by [drift], and [harden] run on it, before. */
+async function shellyFromFile(t, { drift, hold, harden, sensor = null } = {}) {
+  const file = { v: 1, gates: { [SHELLY]: { rev: 1, ieee: SHELLY, name: 'Gate', input: 'step', kind: 'shelly', sensor, pressSeconds: 2, by: null, at: AT } }, removed: {}, pin: null };
   const z = fakeZ2m(t, { file });
   const b = shellyOnBroker(t, z, { pressSeconds: 2, hold });
   if (drift) b.s.configure('switch', drift);
+  if (harden) harden(b.s);
   b.flush(); // before the Engine listens
   await z.engine.start();
   t.mock.timers.tick(2001);
@@ -3302,4 +3309,227 @@ test('shelly config: a lost read is asked again by the 60 s poll; the hub\'s bro
   t.mock.timers.tick(5000);
   shellyPress(z, 'q3');
   assert.deepEqual(shellyResult(z, 'q3'), { id: 'q3', why: 'shelly_auto_off' });
+});
+
+// ---------- kind shelly: nothing else may switch it or reach it (#14) ----------
+
+/** Each item of the hardening recheck: how it drifts on the Shelly, how it is put right by hand, whether it is drifted, the reason a press answers. */
+const HARDENING = [
+  ['cloud', (s) => s.configure('cloud', { enable: true }), (s) => s.configure('cloud', { enable: false }), (s) => s.config('cloud').enable, 'shelly_cloud'],
+  ['ble', (s) => s.configure('ble', { rpc: { enable: true } }), (s) => s.configure('ble', { rpc: { enable: false } }), (s) => s.config('ble').rpc.enable, 'shelly_ble'],
+  ['matter', (s) => s.configure('matter', { enable: true }), (s) => s.configure('matter', { enable: false }), (s) => s.config('matter').enable, 'shelly_matter'],
+  ['mqtt', (s) => s.configure('mqtt', { enable_control: true }), (s) => s.configure('mqtt', { enable_control: false }), (s) => s.config('mqtt').enable_control, 'shelly_mqtt_control'],
+  ['scripts', (s) => s.scripts.push({ id: 1, name: 'open', enable: false, running: false }), (s) => s.scripts.splice(0), (s) => s.scripts.length > 0, 'shelly_scripts'],
+  ['schedules', (s) => s.schedules.jobs.push({ id: 1, enable: true, timespec: '0 0 7 * * *', calls: [{ method: 'Switch.Set', params: { id: 0, on: true } }] }), (s) => s.schedules.jobs.splice(0), (s) => s.schedules.jobs.length > 0, 'shelly_schedules'],
+  ['webhooks', (s) => s.webhooks.hooks.push({ id: 1, cid: 0, enable: true, event: 'input.toggle_on', name: 'x', urls: ['http://x'] }), (s) => s.webhooks.hooks.splice(0), (s) => s.webhooks.hooks.length > 0, 'shelly_webhooks'],
+];
+/** What the Engine sent the Shelly that only reads. */
+const SHELLY_READ_ONLY = new Set(['Switch.GetConfig', 'Input.GetStatus', ...SHELLY_READS]);
+const rpcMethods = (z) => z.all(`zg/${SHELLY}/rpc`).map((p) => JSON.parse(p.payload).method);
+
+test('shelly hardening: read at every start with its switch config (QoS 0, not retained, no params); a clean Shelly stays in service', async (t) => {
+  mocked(t);
+  const { z, reads, flush } = await shellyFromFile(t);
+  assert.deepEqual(reads.map((f) => f.payload.method), SHELLY_READS);
+  for (const f of reads) {
+    assert.equal(f.topic, `zg/${SHELLY}/rpc`);
+    assert.equal(f.qos, 0);
+    assert.equal(f.retain, false);
+    assert.deepEqual({ ...f.payload, id: undefined }, { id: undefined, src: 'zigdash/gate/shelly', method: f.payload.method });
+  }
+  shellyPress(z, 'h1');
+  flush();
+  assert.deepEqual(shellyResult(z, 'h1'), { id: 'h1', ok: true });
+  t.mock.timers.tick(60000);
+  assert.equal(reads.length, SHELLY_READS.length, 'read and clean: not polled');
+  await z.engine.stop();
+  t.mock.timers.tick(5000);
+  await z.engine.start();
+  t.mock.timers.tick(2001);
+  assert.deepEqual(reads.map((f) => f.payload.method), [...SHELLY_READS, ...SHELLY_READS], 'read again at the next start');
+  shellyPress(z, 'h2');
+  flush();
+  assert.deepEqual(shellyResult(z, 'h2'), { id: 'h2', ok: true });
+});
+
+test('shelly hardening: each item drifted on its own takes the gate out of service with its reason; never put right by the Engine; put right by hand it presses again', async (t) => {
+  mocked(t);
+  for (const [what, drift, fix, drifted, why] of HARDENING) {
+    const { z, s, sent, flush } = await shellyFromFile(t, { harden: drift });
+    shellyPress(z, 'd1'); // a hold: no sensor check, still refused
+    assert.deepEqual(shellyResult(z, 'd1'), { id: 'd1', why }, what);
+    shellyPress(z, 'd2', { expect: 'closed' });
+    assert.deepEqual(shellyResult(z, 'd2'), { id: 'd2', why }, what);
+    assert.equal(sent.length, 0, `${what}: never pressed`);
+    assert.equal(s.output, false);
+    assert.deepEqual(rpcMethods(z).filter((m) => !SHELLY_READ_ONLY.has(m)), [], `${what}: only read`);
+    assert.ok(z.logs.some((m) => m.includes(`out of service (${why})`)), what);
+    assert.equal(drifted(s), true, `${what}: left as it is`);
+    // Put right in the Shelly app: read again on its config_changed, or (a
+    // list, which says none) on the next refused press; the one after goes.
+    fix(s);
+    flush();
+    shellyPress(z, 'd3');
+    flush();
+    t.mock.timers.tick(5000);
+    shellyPress(z, 'd4');
+    flush();
+    assert.deepEqual(shellyResult(z, 'd4'), { id: 'd4', ok: true }, `${what}: back in service`);
+    assert.ok(z.logs.some((m) => m.includes('Gate: back in service')), what);
+    await z.engine.stop();
+  }
+});
+
+test('shelly hardening: several drifts report the first (its switch, then cloud, BLE, Matter, MQTT, scripts, schedules, webhooks)', async (t) => {
+  mocked(t);
+  const all = (s) => HARDENING.forEach(([, drift]) => drift(s));
+  let { z } = await shellyFromFile(t, { drift: { in_mode: 'follow' }, harden: all });
+  shellyPress(z, 'f1');
+  assert.deepEqual(shellyResult(z, 'f1'), { id: 'f1', why: 'shelly_in_mode' });
+  await z.engine.stop();
+  const drift = (...whats) => (s) => whats.forEach((what) => HARDENING.find(([w]) => w === what)[1](s));
+  ({ z } = await shellyFromFile(t, { harden: drift('webhooks', 'scripts', 'matter') }));
+  shellyPress(z, 'f2');
+  assert.deepEqual(shellyResult(z, 'f2'), { id: 'f2', why: 'shelly_matter' });
+});
+
+test('shelly hardening: a refused or unreadable read keeps it unchecked; one reply missing keeps it unchecked', async (t) => {
+  mocked(t);
+  const { z, s, sent, flush } = await shellyFromFile(t, { hold: true });
+  // This Shelly has no Matter (an older firmware): No handler.
+  const deliver = s.mqttIn;
+  s.mqttIn = (topic, message) => {
+    const f = JSON.parse(message);
+    if (f.method !== 'Matter.GetConfig') return deliver(topic, message);
+    return z.mqttIn(SHELLY_ANSWERS, JSON.stringify({ id: f.id, src: SHELLY, dst: f.src, error: { code: 404, message: 'No handler for Matter.GetConfig' } }));
+  };
+  z.mqttIn(`zg/${SHELLY}/online`, 'false');
+  z.mqttIn(`zg/${SHELLY}/online`, 'true'); // read again, through the refusing Shelly
+  flush();
+  t.mock.timers.tick(5000);
+  shellyPress(z, 'e1');
+  assert.deepEqual(shellyResult(z, 'e1'), { id: 'e1', why: 'shelly_unchecked' });
+  assert.ok(z.logs.some((m) => m.includes('Matter.GetConfig refused (404 No handler for Matter.GetConfig)')));
+  // An answer that is no config counts as unchecked too.
+  s.mqttIn = (topic, message) => {
+    const f = JSON.parse(message);
+    if (f.method !== 'Webhook.List') return deliver(topic, message);
+    return z.mqttIn(SHELLY_ANSWERS, JSON.stringify({ id: f.id, src: SHELLY, dst: f.src, result: { rev: 0 } }));
+  };
+  flush();
+  shellyPress(z, 'e2');
+  flush();
+  shellyPress(z, 'e3');
+  assert.deepEqual(shellyResult(z, 'e3'), { id: 'e3', why: 'shelly_unchecked' });
+  // Every reply but one: still unchecked.
+  s.mqttIn = (topic, message) => (JSON.parse(message).method === 'Schedule.List' ? undefined : deliver(topic, message));
+  z.mqttIn(`zg/${SHELLY}/online`, 'false');
+  z.mqttIn(`zg/${SHELLY}/online`, 'true');
+  flush();
+  shellyPress(z, 'e4');
+  assert.deepEqual(shellyResult(z, 'e4'), { id: 'e4', why: 'shelly_unchecked' });
+  assert.equal(sent.length, 0);
+  s.mqttIn = deliver;
+  shellyPress(z, 'e5');
+  flush();
+  shellyPress(z, 'e6');
+  flush();
+  assert.deepEqual(shellyResult(z, 'e6'), { id: 'e6', ok: true });
+});
+
+test('shelly hardening: a cloud, BLE, Matter or MQTT config_changed while running is caught; never written back', async (t) => {
+  mocked(t);
+  for (const [what, drift, fix, drifted, why] of HARDENING.slice(0, 4)) {
+    const { z, s, sent, flush } = await shellyFromFile(t, { hold: true });
+    flush();
+    shellyPress(z, 'c1');
+    flush();
+    assert.deepEqual(shellyResult(z, 'c1'), { id: 'c1', ok: true }, what);
+    t.mock.timers.tick(5000);
+    const pressed = sent.length;
+    drift(s);
+    flush(); // its config_changed: read again
+    shellyPress(z, 'c2');
+    assert.deepEqual(shellyResult(z, 'c2'), { id: 'c2', why: 'shelly_unchecked' }, `${what}: not before it is read`);
+    flush();
+    shellyPress(z, 'c3');
+    assert.deepEqual(shellyResult(z, 'c3'), { id: 'c3', why }, what);
+    assert.equal(sent.length, pressed, `${what}: not pressed`);
+    assert.deepEqual(rpcMethods(z).filter((m) => !SHELLY_READ_ONLY.has(m) && m !== 'Switch.Set'), [], `${what}: only read`);
+    assert.equal(drifted(s), true, `${what}: left as it is`);
+    fix(s);
+    await z.engine.stop();
+  }
+});
+
+test('shelly sensor: a mark\'s, a file\'s or a copy\'s sensor ieee and property become its own input:0; only a boolean closedValue is kept', async (t) => {
+  const z = await ready(t);
+  shellyOnBroker(t, z);
+  const mark = async (id, sensor) => {
+    await z.ask(`zigdash/gate/${SHELLY}/mark`, { id, from: 'p1', gate: { input: 'step', kind: 'shelly', name: 'Gate', sensor, pressSeconds: 1 } });
+    assert.deepEqual(z.answer(`zigdash/gate/${SHELLY}/result`), { id, ok: true });
+  };
+  await mark('n1', { ieee: '0xdoor', property: 'contact', closedValue: false });
+  assert.deepEqual(z.copy(SHELLY).sensor, { ieee: SHELLY, property: 'input:0', closedValue: false });
+  assert.deepEqual(z.file().gates[SHELLY].sensor, { ieee: SHELLY, property: 'input:0', closedValue: false });
+  await mark('n2', { closedValue: true });
+  assert.deepEqual(z.copy(SHELLY).sensor, { ieee: SHELLY, property: 'input:0', closedValue: true });
+  await mark('n3', { ieee: SHELLY, property: 'input', closedValue: 'OFF' });
+  assert.deepEqual(z.copy(SHELLY).sensor, { ieee: SHELLY, property: 'input:0', closedValue: null });
+  await mark('n4', null);
+  assert.equal(z.copy(SHELLY).sensor, null);
+  await z.engine.stop();
+
+  const f = await shellyFromFile(t, { sensor: { ieee: '0xdoor', property: 'contact', closedValue: true } });
+  assert.deepEqual(f.z.copy(SHELLY).sensor, { ieee: SHELLY, property: 'input:0', closedValue: true }, 'from the file');
+  await f.z.engine.stop();
+
+  const retained = { [`zigdash/gates/${SHELLY}`]: JSON.stringify({ v: 1, rev: 3, ieee: SHELLY, name: 'Gate', input: 'step', kind: 'shelly', sensor: { ieee: '0xdoor', property: 'contact', closedValue: false }, pressSeconds: 1 }) };
+  const a = fakeZ2m(t, { retained });
+  await a.engine.start();
+  t.mock.timers.tick(5001);
+  assert.deepEqual(a.copy(SHELLY).sensor, { ieee: SHELLY, property: 'input:0', closedValue: false }, 'adopted');
+  // A Zigbee relay gate's sensor is left as it was.
+  await a.ask('zigdash/gate/0xgate/mark', { id: 'n5', from: 'p1', gate: { input: 'step', kind: 'relay', sensor: SENSOR, pressSeconds: 1 } });
+  assert.deepEqual(a.copy('0xgate').sensor, SENSOR);
+});
+
+test('shelly hardening: a reply to a read sent before a press length write, or before a restart, does not count', async (t) => {
+  const z = await ready(t);
+  const b = shellyOnBroker(t, z);
+  // One request of each kind below is kept from the Shelly: its reply is made up and sent late.
+  const kept = [];
+  const deliver = b.s.mqttIn;
+  let keep = null;
+  b.s.mqttIn = (topic, message) => {
+    const f = JSON.parse(message);
+    if (f.method === keep) { keep = null; kept.push(f.id); return undefined; }
+    return deliver(topic, message);
+  };
+  keep = 'Cloud.GetConfig';
+  await shellyMark(z, 'w1', 2); // a new length: read, auto_off_delay written, read again
+  assert.equal(setConfigs(b.configs).length, 1);
+  b.flush();
+  shellyPress(z, 'w2');
+  b.flush();
+  assert.deepEqual(shellyResult(z, 'w2'), { id: 'w2', ok: true }, 'the reads after the write decide');
+  // The first batch's Cloud.GetConfig answered now, saying "on": sent before the write, it no longer counts.
+  z.mqttIn(SHELLY_ANSWERS, JSON.stringify({ id: kept[0], src: SHELLY, dst: 'zigdash/gate/shelly', result: { enable: true } }));
+  t.mock.timers.tick(5000);
+  shellyPress(z, 'w3');
+  b.flush();
+  assert.deepEqual(shellyResult(z, 'w3'), { id: 'w3', ok: true });
+
+  // A Script.List sent just before a stop, answered after the next start's reads.
+  keep = 'Script.List';
+  z.engine.gatesShellyAsk(SHELLY, 'Script.List');
+  await z.engine.stop();
+  t.mock.timers.tick(5000);
+  await z.engine.start();
+  t.mock.timers.tick(2001);
+  b.flush();
+  z.mqttIn(SHELLY_ANSWERS, JSON.stringify({ id: kept[1], src: SHELLY, dst: 'zigdash/gate/shelly', result: { scripts: [{ id: 1, name: 'open', enable: false, running: false }] } }));
+  shellyPress(z, 'w4');
+  b.flush();
+  assert.deepEqual(shellyResult(z, 'w4'), { id: 'w4', ok: true }, 'from before the start: no longer counts');
 });
