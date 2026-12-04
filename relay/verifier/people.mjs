@@ -12,6 +12,9 @@
 // A deleted person's number is kept 30 days as a keyed hash: a sign-in on it
 // within them is not a first phone (pending), so a swapped SIM can't delete
 // someone and come back approved.
+// An ownership move (support.mjs) makes another person the Home's owner: the
+// old owner stays a member or leaves, and the new owner's next sign-in is
+// approved for that Home (people_preapproved).
 // A session is bound to one phone: 90 days, renewed on every use; one per phone
 // (a new one ends the last).
 //
@@ -80,12 +83,14 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     create index if not exists people_phone_homes_home on people_phone_homes (home);
     create table if not exists people_deleted (hash text primary key, deleted_at integer);
     create table if not exists people_secrets (name text primary key, value blob);
+    create table if not exists people_preapproved (person text, home text, primary key (person, home));
   `);
   if (!key) db.prepare('insert or ignore into people_secrets (name, value) values (?, ?)').run('deleted numbers', crypto.randomBytes(32));
   const numberKey = key ? crypto.createHmac('sha256', key).update('deleted numbers').digest()
     : db.prepare('select value from people_secrets where name = ?').get('deleted numbers').value;
   const numberHash = (number) => crypto.createHmac('sha256', numberKey).update(number).digest('hex');
   const onDelete = []; // called with the person's row inside deletePerson's transaction
+  const onOwnerLeft = []; // called with (person id, home) inside moveOwner's transaction
   // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
   if (!db.prepare('pragma table_info(people)').all().some((c) => c.name === 'revoked_at')) {
     db.exec('alter table people add column revoked_at integer');
@@ -230,6 +235,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       if (row.role === 'owner') return 'owner';
       db.prepare('delete from people_homes where person = ? and home = ?').run(personId, home);
       db.prepare('delete from people_phone_homes where home = ? and phone in (select id from people_phones where person = ?)').run(home, personId);
+      db.prepare('delete from people_preapproved where person = ? and home = ?').run(personId, home);
       return 'removed';
     }),
     /**
@@ -242,10 +248,51 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       if (phoneId) db.prepare('insert or replace into people_phone_homes (phone, home, approved) values (?, ?, 1)').run(phoneId, home);
       return 'ok';
     }),
+    /**
+     * Makes [personId] the Home's owner (an ownership move): the old owner stays a
+     * member, or with [removeOld] leaves the Home as removeFromHome does; the
+     * onOwnerLeft hooks run for them. The new owner's next sign-in is approved for
+     * the Home (takePreapproved). The old owner's id, or null when it had none.
+     */
+    moveOwner: (home, personId, { removeOld = false } = {}) => tx(() => {
+      if (!personRow(personId)) throw new Error('no such person');
+      const old = db.prepare("select person from people_homes where home = ? and role = 'owner'").get(home)?.person ?? null;
+      if (old === personId) return old;
+      if (old) {
+        if (removeOld) {
+          db.prepare('delete from people_homes where person = ? and home = ?').run(old, home);
+          db.prepare('delete from people_phone_homes where home = ? and phone in (select id from people_phones where person = ?)').run(home, old);
+        } else {
+          db.prepare("update people_homes set role = 'member' where person = ? and home = ?").run(old, home);
+        }
+        // A move to them that they never signed in for no longer approves anything here.
+        db.prepare('delete from people_preapproved where person = ? and home = ?').run(old, home);
+        for (const fn of onOwnerLeft) fn(old, home);
+      }
+      people.addToHome(personId, home, 'owner');
+      db.prepare('insert or ignore into people_preapproved (person, home) values (?, ?)').run(personId, home);
+      return old;
+    }),
+    /** [fn] (person id, home) runs when a person stops owning a Home, inside the change. */
+    onOwnerLeft: (fn) => { onOwnerLeft.push(fn); },
+    /**
+     * Approves [phoneId] for the Homes waiting for the person's next sign-in
+     * (moveOwner's) that they are still in, and forgets them: the Homes it was approved for.
+     */
+    takePreapproved: (personId, phoneId) => {
+      // A person revoked since waits for the owner like anyone revoked; the rows wait for a sign-in after it's lifted.
+      if (personRow(personId)?.revoked_at != null) return [];
+      const homes = db.prepare(`select p.home from people_preapproved p join people_homes h on h.person = p.person and h.home = p.home
+        where p.person = ?`).all(personId).map((r) => r.home);
+      const approved = homes.filter((home) => people.approvePhone(phoneId, home));
+      db.prepare('delete from people_preapproved where person = ?').run(personId);
+      return approved;
+    },
     /** A deleted Home's memberships and phone decisions. */
     dropHome: (home) => {
       db.prepare('delete from people_homes where home = ?').run(home);
       db.prepare('delete from people_phone_homes where home = ?').run(home);
+      db.prepare('delete from people_preapproved where home = ?').run(home);
     },
 
     /**
@@ -265,6 +312,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       db.prepare(`delete from people_phone_homes where phone in ${phones}`).run(personId);
       db.prepare('delete from people_phones where person = ?').run(personId);
       db.prepare('delete from people_homes where person = ?').run(personId);
+      db.prepare('delete from people_preapproved where person = ?').run(personId);
       db.prepare('delete from people where id = ?').run(personId);
       return 'deleted';
     }),

@@ -16,5 +16,11 @@ relay.zigdash.app {
 		log_skip
 		reverse_proxy zigdash-relay-verifier-1:8787
 	}
+	# The owner's cancel link for an ownership move (verifier support.mjs): a token
+	# in the path too, kept out of the access log the same way.
+	handle /m/* {
+		log_skip
+		reverse_proxy zigdash-relay-verifier-1:8787
+	}
 	respond 404
 }

@@ -1,7 +1,8 @@
 // ZigGate people: the owner invites people by phone number, keeps their names,
 // removes them, and approves their phones. The people, phones and sessions are
 // people.mjs's; the SMS goes through signin.mjs's takeInviteSms and sendSms (its
-// numbers, its limits per number and address, and its caps in all).
+// numbers, its limits per number (a bucket of invites' own) and address, and its
+// caps in all).
 //
 // Routes (server.mjs mounts them under /v1/people/), signed by a phone approved
 // for some Home (a refused signature, a pending or revoked phone: 401 {error:
@@ -12,8 +13,9 @@
 //                                     (its token no longer works) once this one is sent; 400 home
 //                                     missing | name | number, 409 member (already in the Home),
 //                                     429 {retry_after} over 20 a day for the Home, 30 a day for the
-//                                     owner across their Homes, or the number's or the owner's
-//                                     address's SMS limits (signin.mjs's, shared with codes),
+//                                     owner across their Homes, or the number's invite SMS limits
+//                                     or the owner's address's (signin.mjs's; the address's shared
+//                                     with codes, the number's not),
 //                                     503 sms is off | sms busy | sms failed
 //   POST   /v1/people/invites/accept  {token}, signed by a phone of the invited number, a pending
 //                                     one too (it stays pending for the Home until its owner

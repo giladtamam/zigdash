@@ -94,7 +94,7 @@
 //                                     pending or not a gate for People, 429 {retry_after} within 10 s of the last
 // Invites, members and phone approvals (invites.mjs), signed, approved phones only, the Home's owner
 // but for accept; invite SMS take at most half of PEOPLE_SMS_PER_HOUR and _PER_DAY, and count against
-// sign-in's limits per number (the invited one) and per address (the owner's):
+// sign-in's limits per address (the owner's) and, in a bucket of their own, per number (the invited one):
 //   POST   /v1/people/invites         {home, name, number} -> {id, expires}, replacing the number's open
 //                                     invite to the Home; 429 {retry_after} over 20 a day for the Home,
 //                                     30 for the owner, or the number's or address's limits
@@ -119,6 +119,16 @@
 //                                     (creating and revoking: 429 {retry_after} past 30 an hour per owner)
 //   GET    /l/<token>                 the page (HTML): never presses; 410 for a link that no longer works
 //   POST   /l/<token>/press           the page's button, nonce=… -> the result page; 429 page over the limits
+// Admin and support (support.mjs): the installer's `people …` commands (cli.mjs) over the admin
+// socket, each a support audit row. An ownership move (or the owner's new phone) takes effect 48 h
+// later in the hourly sweep; the owner is told at once by SMS and the Engine notice, and either
+// cancels it before then:
+//   POST   /v1/people/move/cancel     {token} (the SMS's, single use) -> {cancelled:true, home}; 410 gone,
+//                                     429 {retry_after} past 30 tries an hour per address;
+//                                     or {home} with the Home's phone login -> {cancelled:true, home}; 404 no move
+//   GET    /m/<token>                 the SMS link's page (HTML): what is moving, a Cancel button; never cancels
+//   POST   /m/<token>/cancel          the page's button -> cancelled, or 410 for a token that no longer works
+// Press log rows and link uses are kept 12 months, finished moves and audit rows 24 (checked daily).
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -136,6 +146,7 @@ import { createGates } from './gates.mjs';
 import { createInvites } from './invites.mjs';
 import { createPress } from './press.mjs';
 import { createLinks } from './links.mjs';
+import { createSupport } from './support.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -275,6 +286,9 @@ export function createVerifier(env = process.env, hooks = {}) {
     press.forgetPerson(person.id);
     links.forgetPerson(person.id);
   });
+  // Links follow the owner: one who stops owning a Home (an ownership move) has their links for it revoked.
+  people.onOwnerLeft((person, home) => links.forgetOwner(person, home));
+  const support = createSupport(db, people, signin, svc, { now, log });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -526,6 +540,7 @@ export function createVerifier(env = process.env, hooks = {}) {
         invites.dropHome(homeId);
         press.dropHome(homeId);
         links.dropHome(homeId);
+        support.dropHome(homeId);
         svc.dropHome(homeId);
         db.prepare('insert or replace into tombstones (home, deleted_at) values (?, ?)').run(homeId, now());
         db.exec('commit');
@@ -579,6 +594,12 @@ export function createVerifier(env = process.env, hooks = {}) {
       and not exists (select 1 from tombstones t where t.home = passes.home and t.deleted_at >= ?)`).run(cut, cut);
     db.prepare('delete from tombstones where deleted_at < ?').run(cut);
     pruneAttempts();
+    // Ownership moves 48 h old applied; the people data's retention once a day.
+    try {
+      const moved = support.tick();
+      out.moves_applied = moved.applied;
+      out.moves_void = moved.void;
+    } catch (e) { log(`verifier: sweep: ${e.message}`); }
     return out;
   }
 
@@ -881,6 +902,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     }
 
     if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip })) !== false) return;
+    if ((parts[0] === 'm' || (parts[0] === 'v1' && parts[1] === 'people')) && (await support.handle(req, res, { send, phoneOf, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await gates.handle(req, res, { send })) !== false) return;
@@ -1057,18 +1079,37 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (outcome === 'missing') throw new Error('no such Home');
       return { home: id, outcome };
     },
+    // ZigGate people: the installer's commands (support.mjs).
+    ...support.ops,
   };
 
-  /** cli.mjs asks over a Unix socket inside the container: {op, args} -> {ok, result} | {error}. */
+  /**
+   * One command as cli.mjs sends it, {op, args, by}: [status, {ok, result} |
+   * {error}]. Every command is a support audit row (support.mjs): [by] who ran
+   * it on the host, as cli.mjs read it.
+   */
+  async function command(body) {
+    const op = body && ops[body.op];
+    if (!op) return [404, { error: 'no such command' }];
+    const by = typeof body.by === 'string' && body.by ? body.by.slice(0, 64) : 'unknown';
+    const args = body.args && typeof body.args === 'object' ? body.args : {};
+    let result;
+    try {
+      result = await op({ ...args, by });
+    } catch (e) {
+      const error = String(e.message || e).slice(0, 200);
+      try { support.audit(by, body.op, args, `error: ${error}`); } catch (a) { log(`verifier: audit row not written (${a.message})`); }
+      return [400, { error }];
+    }
+    // Ran: its answer stands even if the audit row can't be written (logged).
+    try { support.audit(by, body.op, args, 'ok'); } catch (e) { log(`verifier: audit row not written (${e.message})`); }
+    return [200, { ok: true, result }];
+  }
+  /** cli.mjs asks over a Unix socket inside the container. */
   const adminServer = http.createServer(async (req, res) => {
     const body = await readJson(req);
-    const op = body && ops[body.op];
-    if (req.method !== 'POST' || !op) return send(res, 404, { error: 'no such command' });
-    try {
-      send(res, 200, { ok: true, result: await op(body.args || {}) });
-    } catch (e) {
-      send(res, 400, { error: String(e.message || e).slice(0, 200) });
-    }
+    if (req.method !== 'POST') return send(res, 404, { error: 'no such command' });
+    send(res, ...(await command(body)));
   });
 
   const server = http.createServer((req, res) => {
@@ -1083,6 +1124,8 @@ export function createVerifier(env = process.env, hooks = {}) {
     cfg,
     /** The owner's commands, as cli.mjs runs them; and what tests drive directly. */
     ops,
+    /** One command as the admin socket takes it, audited: [status, answer]. */
+    command,
     sweep,
     deleteHome,
     withLock,
@@ -1092,6 +1135,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     svc,
     press,
     links,
+    support,
     /** The public routes, for tests that serve them without a broker. */
     handle,
     async start() {

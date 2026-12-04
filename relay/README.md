@@ -32,7 +32,11 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    `docker compose up -d --build` in `deploy/`.
 7. Certificate renewals: `zigdash-relay-certs.timer` runs `sync-certs.sh` daily;
    it copies a renewed certificate and sends Mosquitto SIGHUP.
-8. Before go-live: the legal groundwork (wayfinder ticket 11).
+8. Database backups: the verifier's database holds phone numbers, so it is only
+   ever backed up encrypted: run `deploy/backup-db.sh` daily (cron or a timer)
+   with `BACKUP_DIR` and `BACKUP_AGE_RECIPIENT` (an age public key; or
+   `BACKUP_PASS_FILE` for openssl); its header says how to restore.
+9. Before go-live: the legal groundwork (wayfinder ticket 11).
 
 ## Founders' passes (docs/design/founders-pass.md)
 
@@ -68,3 +72,21 @@ verifier, then the Worker.
    `--days N` counts from the day the code was entered: on a pass entered long
    ago, a small N ends it in the past, and 90 days past its end the next sweep
    deletes the Home.
+
+## ZigGate people: support (verifier/support.mjs)
+
+The installer's commands, from `deploy/`, each kept in the support audit log
+with who ran it (`-e ZIGDASH_ADMIN=$USER` names them; without it they refuse to run):
+
+| command | what it does |
+| --- | --- |
+| `docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs people show <number or person id>` | the person, their Homes, phones and sessions |
+| `... people revoke <person, phone or number>` | ends their sessions; their phones wait for approval again |
+| `... people delete <person or number>` | as Delete account in the app; not while they own a Home |
+| `... people move-owner <home id> <number> [--remove-old]` | after checking the customer's identity: the number owns the Home 48 hours later, unless the owner (SMS link) or a phone of the Home cancels; the owner gets an SMS and the Engine a notice at once |
+| `... people owner-phone <home id> <phone id>` | the owner's new phone (every old one lost) approved for the Home 48 hours later, told the same way |
+| `... people moves` | the pending moves |
+| `... people audit [--limit N]` | the audit log, newest first |
+
+Press log rows and link uses are kept 12 months; finished moves and audit rows
+24 months (the verifier deletes older ones daily).

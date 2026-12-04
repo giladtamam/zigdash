@@ -5,7 +5,9 @@
 // by SMS, the phone sends it back with its device key, and gets a session.
 // The first phone of a person is approved; any later one, any phone of a
 // revoked person (the same one too), and any on a number deleted in the last
-// 30 days (people.mjs's deletedLately), waits for approval.
+// 30 days (people.mjs's deletedLately), waits for approval. A Home whose
+// ownership moved to the number (support.mjs) approves the next phone signed
+// in on it for that Home (people.mjs's takePreapproved).
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   GET  /v1/people/notice         -> {text, version}: shown before sign-in
@@ -27,9 +29,10 @@
 // the log says so once an hour.
 //
 // Invites (invites.mjs) take their SMS through takeInviteSms: they count against
-// the invited number's limits and the owner's address's, as codes do, and the
-// caps in all, of which invites may take at most half (rounded down), so sign-in
-// codes keep theirs.
+// the owner's address's limits, as codes do, and the invited number's in a
+// bucket of their own (invite-number:, the same 3 an hour and 10 a day), so
+// invites never lock a number out of sign-in; and the caps in all, of which
+// invites may take at most half (rounded down), so sign-in codes keep theirs.
 //
 // The SMS provider is { async send(number, text) }: it throws when the message
 // was not accepted. fakeSms() below is the one for tests; a real one comes later.
@@ -199,8 +202,9 @@ export function createSignin(db, people, {
       if (first) people.approvePhone(phone.id);
       phone = people.phone(phone.id);
     }
+    const moved = people.takePreapproved(person.id, phone.id);
     people.createSession(phone.id);
-    return [200, { phone: phone.id, person: person.id, pending: !phone.approved }];
+    return [200, { phone: phone.id, person: person.id, pending: !phone.approved && !moved.length }];
   }
 
   return {
@@ -213,11 +217,12 @@ export function createSignin(db, people, {
     smsOn: () => !!sms,
     /**
      * Takes one invite SMS to [number] (smsNumber's) asked from [address]: {ok: true}
-     * (counted: send it with sendSms), {retryAfter} (seconds) over the number's or
-     * the address's limits, or {busy: true} over the caps. Nothing is counted unless ok.
+     * (counted: send it with sendSms), {retryAfter} (seconds) over the number's
+     * invite limits or the address's, or {busy: true} over the caps. Nothing is
+     * counted unless ok.
      */
     takeInviteSms(number, address) {
-      const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [`number:${number}`, NUMBER_LIMITS]];
+      const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [`invite-number:${number}`, NUMBER_LIMITS]];
       const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
       if (wait > 0) return { retryAfter: wait };
       if (!takeSms(true)) return { busy: true };
