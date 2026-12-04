@@ -6250,6 +6250,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateSetupTestSettings => 'הממסר לא שמר את הגדרות החשמל';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'שתי לחיצות';
 
   @override

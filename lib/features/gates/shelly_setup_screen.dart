@@ -532,6 +532,7 @@ String _stopText(BuildContext context, ShellySetupStop stop) {
     ShellySetupStop.ble => l10n.shellySetupBluetoothOn,
     ShellySetupStop.matter => l10n.shellySetupMatterOn,
     ShellySetupStop.mqtt => l10n.shellySetupMqttNotKept,
+    ShellySetupStop.output => l10n.gateSetupTestShellySettings,
     ShellySetupStop.noBroker => l10n.shellySetupNoBroker,
     ShellySetupStop.offline => l10n.shellySetupOffline,
   };

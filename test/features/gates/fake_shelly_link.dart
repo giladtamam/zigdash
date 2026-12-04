@@ -13,6 +13,8 @@ const shellyTestHost = '192.168.1.40';
 /// `Shelly.SetAuth` sets the password; only `Shelly.GetDeviceInfo` is
 /// open without it. [ignore] lists the SetConfig and
 /// SetAuth calls it answers but doesn't keep (a read-back mismatch).
+/// `Switch.Set` with `toggle_after` flips the output back after that
+/// many seconds, unless [stuck].
 class FakeShellyLink implements ShellyLink {
   FakeShellyLink({this.password});
 
@@ -34,8 +36,32 @@ class FakeShellyLink implements ShellyLink {
   /// Called on `Shelly.Reboot`, after the answer.
   void Function()? onReboot;
 
+  /// Called with each method, before it is answered.
+  void Function(String method)? onCall;
+
+  /// Methods answered with an RPC error.
+  final rpcErrors = <String>{};
+
   final calls = <(String, Map<String, Object?>?)>[];
+
+  /// `switch:0`'s output.
+  var output = false;
+
+  /// Its `toggle_after` timer never fires: the output stays on.
+  var stuck = false;
+  Timer? _toggle;
+
   final config = <String, Map<String, Object?>>{
+    'switch': {
+      'id': 0,
+      'name': null,
+      'in_mode': 'follow',
+      'initial_state': 'match_input',
+      'auto_on': false,
+      'auto_on_delay': 60.0,
+      'auto_off': false,
+      'auto_off_delay': 60.0,
+    },
     'cloud': {'enable': true, 'server': 'iot.shelly.cloud:6012/jrpc'},
     'ble': {
       'rpc': {'enable': true},
@@ -98,6 +124,8 @@ class FakeShellyLink implements ShellyLink {
       throw const ShellyUnauthorized();
     }
     calls.add((method, params));
+    onCall?.call(method);
+    if (rpcErrors.contains(method)) throw ShellyRpcError(-103, method);
     final dot = method.indexOf('.');
     final component = method.substring(0, dot).toLowerCase();
     final verb = method.substring(dot + 1);
@@ -137,9 +165,27 @@ class FakeShellyLink implements ShellyLink {
       case 'Shelly.Reboot':
         scheduleMicrotask(() => onReboot?.call());
         return null;
+      case 'Switch.GetStatus':
+        _check(params?['id'], 0);
+        return {'id': 0, 'source': 'HTTP_in', 'output': output};
+      case 'Switch.Set':
+        _check(params!['id'], 0);
+        final wasOn = output;
+        output = params['on'] == true;
+        _toggle?.cancel();
+        final after = params['toggle_after'];
+        if (after is num && !stuck) {
+          final on = output;
+          _toggle = Timer(
+            Duration(milliseconds: (after * 1000).round()),
+            () => output = !on,
+          );
+        }
+        return {'was_on': wasOn};
     }
     final c = config[component];
     if (c == null) throw ShellyRpcError(-114, 'no $method');
+    if (component == 'switch') _check(params?['id'], 0);
     if (verb == 'GetConfig') {
       return {...c}..remove('pass');
     }

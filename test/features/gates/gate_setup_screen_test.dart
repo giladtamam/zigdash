@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/core/theme/app_theme.dart';
 import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_setup.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
@@ -11,6 +12,9 @@ class _FakePort implements GateSetupPort {
   _FakePort({bool homeHasPin = false}) : _hasPin = homeHasPin;
 
   final bool _hasPin;
+
+  @override
+  GateKind kind = GateKind.relay;
 
   @override
   bool get homeHasPin => _hasPin;
@@ -71,8 +75,8 @@ class _FakePort implements GateSetupPort {
   }
 
   @override
-  Future<Map<String, Object?>> writeRelaySettings(num pressSeconds) async =>
-      state;
+  Future<bool> writeRelaySettings(num pressSeconds) async =>
+      gateRelaySettingsReadBack(state);
 
   var testPresses = 0;
 
@@ -529,6 +533,37 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Next'), findsNothing);
+  });
+
+  testWidgets('a Shelly whose no-stick config did not stick: stopped', (
+    tester,
+  ) async {
+    final port = _FakePort()
+      ..kind = GateKind.shelly
+      ..state = {'power_on_behavior': 'previous'};
+    await _open(tester, port);
+    await _tap(tester, 'Wire is off: Test');
+    expect(
+      find.text("The Shelly didn't keep its press settings"),
+      findsOneWidget,
+    );
+    expect(port.testPresses, 0);
+    expect(find.text('Next'), findsNothing);
+    expect(port.marks, isEmpty);
+  });
+
+  testWidgets('a Shelly whose output stays on cannot go on', (tester) async {
+    final port = _FakePort()
+      ..kind = GateKind.shelly
+      ..test = () => (onAt: DateTime.utc(2026), offAt: null);
+    await _open(tester, port);
+    await _tap(tester, 'Wire is off: Test');
+    expect(
+      find.text("The relay didn't end the press by itself"),
+      findsOneWidget,
+    );
+    expect(find.text('Next'), findsNothing);
+    expect(port.marks, isEmpty);
   });
 
   testWidgets("didn't move: press twice again, never the direct test", (

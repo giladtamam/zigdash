@@ -6331,6 +6331,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateSetupTestSettings => 'Relé si neudrželo nastavení napájení';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Stiskněte dvakrát';
 
   @override

@@ -6327,6 +6327,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The relay didn\'t keep its power settings';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Press twice';
 
   @override

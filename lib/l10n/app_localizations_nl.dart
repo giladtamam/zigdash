@@ -6353,6 +6353,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Het relais behield zijn stroominstellingen niet';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Twee keer drukken';
 
   @override

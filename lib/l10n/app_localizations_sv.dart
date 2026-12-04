@@ -6335,6 +6335,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Reläet behöll inte sina ströminställningar';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Tryck två gånger';
 
   @override

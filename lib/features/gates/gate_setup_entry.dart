@@ -14,6 +14,7 @@ import '../../core/router/routes.dart';
 import '../../engine/engine_providers.dart'
     show EngineView, engineSourceProvider, engineViewProvider;
 import '../../engine/engine_status.dart' show HubEnginePhase;
+import '../../mqtt/mqtt_manager.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../devices/device_profile.dart';
 import '../discovery/models/z2m_device.dart';
@@ -27,6 +28,10 @@ import 'gate_setup_port.dart';
 import 'gate_setup_screen.dart';
 import 'gate_store.dart';
 import 'gates_providers.dart';
+import 'shelly_home.dart';
+import 'shelly_link.dart';
+import 'shelly_setup.dart';
+import 'shelly_setup_screen.dart';
 
 /// The gangs of a relay that can become a gate, by endpoint (null for the
 /// whole device). For now only a one-gang relay, as the whole device: the
@@ -83,6 +88,99 @@ Future<GateSetupResult?> openGateSetup({
   Gate? existing,
   GateSetupStart start = GateSetupStart.input,
   bool openUnconfirmed = false,
+}) => _runGateSetup(
+  container: container,
+  navigator: navigator,
+  messenger: messenger,
+  notSent: notSent,
+  connectionId: connectionId,
+  ieee: ieee,
+  existing: existing,
+  start: start,
+  openUnconfirmed: openUnconfirmed,
+  open: () => _openPort(
+    container,
+    connectionId,
+    ieee,
+    // The Engine refuses another gang for a gate.
+    existing == null ? endpoint : existing.endpoint,
+    expectName: expectName,
+    pressSeconds: existing?.pressSeconds ?? 1,
+  ),
+);
+
+/// "Add a gate" › Wi-Fi (Shelly): the Shelly screens ([ShellySetupScreen])
+/// over [link], then the gate setup on the Shelly they set up: its
+/// no-stick config and test press, the input check, the check press, its
+/// own input as the door sensor, and the save as a `shelly` gate keyed by
+/// its Shelly id. Null when left before the gate setup, or when the Home
+/// can't be reached (the snackbar says [notSent]).
+Future<GateSetupResult?> openShellyGateSetup({
+  required ProviderContainer container,
+  required NavigatorState navigator,
+  required ScaffoldMessengerState messenger,
+  required String notSent,
+  required String connectionId,
+  required ShellyLink link,
+}) async {
+  MqttManager mgr;
+  try {
+    mgr = await container
+        .read(mqttManagerProvider(connectionId).future)
+        .timeout(const Duration(seconds: 6));
+  } catch (_) {
+    messenger.showSnackBar(SnackBar(content: Text(notSent)));
+    return null;
+  }
+  final found = await navigator.push<ShellyGateFound>(
+    MaterialPageRoute(
+      builder: (_) => ShellySetupScreen(link: link, home: MqttShellyHome(mgr)),
+    ),
+  );
+  if (found == null) return null;
+  return openShellyGateSetupOn(
+    container: container,
+    navigator: navigator,
+    messenger: messenger,
+    notSent: notSent,
+    connectionId: connectionId,
+    link: link,
+    found: found,
+  );
+}
+
+/// The gate setup on the Shelly the Shelly screens [found] (the second
+/// half of [openShellyGateSetup]).
+Future<GateSetupResult?> openShellyGateSetupOn({
+  required ProviderContainer container,
+  required NavigatorState navigator,
+  required ScaffoldMessengerState messenger,
+  required String notSent,
+  required String connectionId,
+  required ShellyLink link,
+  required ShellyGateFound found,
+}) => _runGateSetup(
+  container: container,
+  navigator: navigator,
+  messenger: messenger,
+  notSent: notSent,
+  connectionId: connectionId,
+  ieee: found.info.id,
+  open: () => _openShellyPort(container, connectionId, link, found),
+);
+
+/// Pushes the gate setup on the port [open] makes, and keeps its result.
+Future<GateSetupResult?> _runGateSetup({
+  required ProviderContainer container,
+  required NavigatorState navigator,
+  required ScaffoldMessengerState messenger,
+  required String notSent,
+  required String connectionId,
+  required String ieee,
+  required Future<MqttGateSetupPort?> Function() open,
+  Gate? existing,
+  GateSetupStart start = GateSetupStart.input,
+  bool openUnconfirmed = false,
 }) async {
   MqttGateSetupPort? opened;
   var failed = false;
@@ -98,15 +196,7 @@ Future<GateSetupResult?> openGateSetup({
         existing: existing,
         start: start,
         openUnconfirmed: openUnconfirmed,
-        open: () => _openPort(
-          container,
-          connectionId,
-          ieee,
-          // The Engine refuses another gang for a gate.
-          existing == null ? endpoint : existing.endpoint,
-          expectName: expectName,
-          pressSeconds: existing?.pressSeconds ?? 1,
-        ),
+        open: open,
         onFailed: () => failed = true,
         onOpened: (port) => opened = port,
       ),
@@ -209,42 +299,98 @@ Future<MqttGateSetupPort?> _openPort(
       expectName: expectName,
     );
     if (device == null) return null;
-    return MqttGateSetupPort(
-      mgr: mgr,
-      phoneId: gatePhoneId(container.read(sharedPreferencesProvider)),
-      phoneName: gatePhoneName(container.read(sharedPreferencesProvider)),
+    return _port(
+      container,
+      connectionId,
+      mgr,
       base: base,
       ieee: ieee,
       name: device.friendlyName,
       endpoint: endpoint,
       pressSeconds: pressSeconds,
-      engine: () => _value(
-        container,
-        engineViewProvider(connectionId),
-        engineSettled,
-        const Duration(seconds: 6),
-        orLast: true,
-      ),
-      engineUntil: (ok, wait) => _value(
-        container,
-        engineViewProvider(connectionId),
-        ok,
-        wait,
-        orLast: true,
-      ),
-      engineSource: () => container.read(engineSourceProvider.future),
-      // This phone's cache: while it can't be read, every relay is a gate.
-      knownGate: () async {
-        final guard = await container.read(
-          homeGateGuardProvider(connectionId).future,
-        );
-        return (await guard.gates()).isGate(ieee);
-      },
     );
   } catch (_) {
     return null;
   }
 }
+
+/// The port for the Shelly the Shelly screens [found]: its name as its
+/// owner gave it (else its id), the default press length.
+Future<MqttGateSetupPort?> _openShellyPort(
+  ProviderContainer container,
+  String connectionId,
+  ShellyLink link,
+  ShellyGateFound found,
+) async {
+  try {
+    final mgr = await container
+        .read(mqttManagerProvider(connectionId).future)
+        .timeout(const Duration(seconds: 6));
+    final base = await homeBaseTopicFrom(container.read, connectionId);
+    if (base == null) return null;
+    final id = found.info.id;
+    return _port(
+      container,
+      connectionId,
+      mgr,
+      base: base,
+      ieee: id,
+      name: found.info.name ?? id,
+      shelly: ShellySetup(
+        link: link,
+        host: found.host,
+        id: id,
+        password: found.password,
+      ),
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+MqttGateSetupPort _port(
+  ProviderContainer container,
+  String connectionId,
+  MqttManager mgr, {
+  required String base,
+  required String ieee,
+  required String name,
+  String? endpoint,
+  num pressSeconds = 1,
+  ShellySetup? shelly,
+}) => MqttGateSetupPort(
+  mgr: mgr,
+  phoneId: gatePhoneId(container.read(sharedPreferencesProvider)),
+  phoneName: gatePhoneName(container.read(sharedPreferencesProvider)),
+  base: base,
+  ieee: ieee,
+  name: name,
+  endpoint: endpoint,
+  pressSeconds: pressSeconds,
+  shelly: shelly,
+  engine: () => _value(
+    container,
+    engineViewProvider(connectionId),
+    engineSettled,
+    const Duration(seconds: 6),
+    orLast: true,
+  ),
+  engineUntil: (ok, wait) => _value(
+    container,
+    engineViewProvider(connectionId),
+    ok,
+    wait,
+    orLast: true,
+  ),
+  engineSource: () => container.read(engineSourceProvider.future),
+  // This phone's cache: while it can't be read, every relay is a gate.
+  knownGate: () async {
+    final guard = await container.read(
+      homeGateGuardProvider(connectionId).future,
+    );
+    return (await guard.gates()).isGate(ieee);
+  },
+);
 
 /// Whether [v] is the Engine's settled phase for setup. The hub's extension
 /// list comes a moment before the Engine's own report, and in between the

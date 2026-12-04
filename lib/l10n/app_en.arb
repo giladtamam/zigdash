@@ -2207,6 +2207,8 @@
   "gateSetupTestDidNotEnd": "The relay didn't end the press by itself",
   "gateSetupTestNoAnswer": "No answer from the relay",
   "gateSetupTestSettings": "The relay didn't keep its power settings",
+  "gateSetupTestShellySettings": "The Shelly didn't keep its press settings",
+  "@gateSetupTestShellySettings": {"description": "Gate setup test step, Shelly gate: the output's settings (off by itself after the press, off after a power cut, input detached) read back different; the gate can't be set up."},
   "gateSetupInputTitle": "Press twice",
   "gateSetupInputBody": "Connect the wire. Gate closed, nobody near it.",
   "gateSetupPress": "Press",

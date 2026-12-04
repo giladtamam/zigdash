@@ -106,6 +106,9 @@ class GatePinFormatNewer implements Exception {
 /// last. Run again on a gate (the gate page's gear or Door sensor row), it
 /// starts at the guided presses or the sensor and never at the test press.
 abstract interface class GateSetupPort {
+  /// A Zigbee relay, or a Shelly ([GateKind.shelly]): what the mark says.
+  GateKind get kind;
+
   /// The Home already has a gate PIN (a second gate, or another phone set
   /// one): step 1 asks for it instead of choosing one. Live: read from the
   /// retained `zigdash/gate/pinhash` each time.
@@ -134,13 +137,14 @@ abstract interface class GateSetupPort {
   /// answer.
   Future<bool> checkPin(String pin);
 
-  /// Writes [gateRelaySettings] and returns the relay's state as it
-  /// reported it after the write.
-  Future<Map<String, Object?>> writeRelaySettings(num pressSeconds);
+  /// Writes [gateRelaySettings] (a Shelly: its no-stick config) and reads
+  /// them back: true when the relay kept them.
+  Future<bool> writeRelaySettings(num pressSeconds);
 
-  /// The layer-1 test press: a direct ON with no `on_time`; returns when
-  /// the relay reported ON and OFF (null: not by `pressSeconds + 1 s`, and
-  /// then the port has switched it off).
+  /// The layer-1 test press: a direct ON with no `on_time` (a Shelly:
+  /// `Switch.Set` with `toggle_after`); returns when the relay reported ON
+  /// and OFF (null: not by `pressSeconds + 1 s`, and then the port has
+  /// switched it off).
   Future<({DateTime? onAt, DateTime? offAt})> testPress(num pressSeconds);
 
   /// `zigdash/gate/<ieee>/mark`, with [pin] when the Home has one (v1
@@ -822,8 +826,7 @@ class _TestStepState extends State<_TestStep> {
     _TestOutcome outcome;
     Duration? took;
     try {
-      final state = await widget.port.writeRelaySettings(widget.pressSeconds);
-      if (!gateRelaySettingsReadBack(state)) {
+      if (!await widget.port.writeRelaySettings(widget.pressSeconds)) {
         outcome = _TestOutcome.settings;
       } else {
         final r = await widget.port.testPress(widget.pressSeconds);
@@ -907,7 +910,10 @@ class _TestStepState extends State<_TestStep> {
             _TestOutcome.works => l10n.gateSetupTestWorks(seconds),
             _TestOutcome.didNotEnd => l10n.gateSetupTestDidNotEnd,
             _TestOutcome.noAnswer => l10n.gateSetupTestNoAnswer,
-            _TestOutcome.settings => l10n.gateSetupTestSettings,
+            _TestOutcome.settings =>
+              widget.port.kind == GateKind.shelly
+                  ? l10n.gateSetupTestShellySettings
+                  : l10n.gateSetupTestSettings,
           }, ok: works),
         if (_saveError != null) GateStepStatus(_saveError!),
       ],

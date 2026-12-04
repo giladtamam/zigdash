@@ -6377,6 +6377,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Relais hat seine Einschalt-Einstellungen nicht behalten';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Zweimal drücken';
 
   @override
