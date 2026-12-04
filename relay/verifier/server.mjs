@@ -62,8 +62,11 @@
 // ZigGate people (people.mjs): people, their phones' device keys, signed sessions and Home
 // memberships; a deleted Home's memberships go with it. Requests signed by the phone's device key
 // (X-ZD-Phone, X-ZD-Time, X-ZD-Nonce, X-ZD-Sig); a refused signature is 401 {error: <reason>}.
-//   DELETE /v1/people/me              signed -> {deleted:true}; 409 owner while they own a Home
-//   POST   /v1/people/owner           signed and phone login, {home} -> {home, role:"owner"}; 409 owned,
+//   DELETE /v1/people/me              signed -> {deleted:true}, the number's open invites revoked and,
+//                                     for 30 days, a sign-in on it not a first phone; 409 owner while they
+//                                     own a Home, 403 pending unless the phone is approved in all their Homes
+//   POST   /v1/people/owner           signed (pending too, in no Home) and phone login, {home}
+//                                     -> {home, role:"owner"}; 409 owned,
 //                                     401 not a phone of this home, 400 home missing
 // SMS sign-in (signin.mjs), off until an SMS provider is given (only the tests' fake for now):
 //   PEOPLE_SMS_PREFIXES (+972)        comma-separated number prefixes codes are sent to (Israeli
@@ -75,6 +78,8 @@
 //   POST   /v1/people/signin/verify   {number, code, devicePub} -> {phone, person, pending}
 // The svc channel to each Home's Engine (svc.mjs), off until PEOPLE_KEY_FILE is set:
 //   PEOPLE_KEY_FILE                   32 random bytes (hex or base64) encrypting the service keys at rest
+//                                     and keying deleted numbers' hashes (without it, a key kept in the
+//                                     database: set it in production, and keep it, or those hashes lapse)
 //   POST   /v1/people/service         signed by the owner and phone login, {home} -> {servicePub}
 //   POST   /v1/people/engine          signed by the owner and phone login, {home, enginePub} -> {home}
 //   DELETE /v1/people/service         signed by the owner and phone login, {home} -> {deleted:true}
@@ -82,13 +87,17 @@
 // Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
 // phone in all of theirs; any later one by each Home's owner).
 // A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
-//   GET    /v1/people/home            -> {homes: [{home, role, gates: [{key, name}], offline?, pending?}]}
+//   GET    /v1/people/home            -> {homes: [{home, role, gates: [{key, name}], offline?, pending?}]};
+//                                     approved for none: {homes: [], pending: <count>}
 //   GET    /v1/people/state?home=…&gate=…
 //                                     -> {state: open|closed|unknown|unavailable}; 403 not a member,
 //                                     pending or not a gate for People, 429 {retry_after} within 10 s of the last
 // Invites, members and phone approvals (invites.mjs), signed, approved phones only, the Home's owner
-// but for accept; invite SMS count toward PEOPLE_SMS_PER_HOUR and _PER_DAY:
-//   POST   /v1/people/invites         {home, name, number} -> {id, expires}; 429 {retry_after} over 20 a day
+// but for accept; invite SMS take at most half of PEOPLE_SMS_PER_HOUR and _PER_DAY, and count against
+// sign-in's limits per number (the invited one) and per address (the owner's):
+//   POST   /v1/people/invites         {home, name, number} -> {id, expires}, replacing the number's open
+//                                     invite to the Home; 429 {retry_after} over 20 a day for the Home,
+//                                     30 for the owner, or the number's or address's limits
 //   POST   /v1/people/invites/accept  {token}, by a phone of the invited number (a pending one too) -> {home, role:"member"}; 410 gone
 //   GET    /v1/people/invites?home=   -> {invites: [{id, name, number_masked, expires}]}
 //   DELETE /v1/people/invites/<id>    -> {deleted:true}
@@ -234,7 +243,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   for (const [name, type] of [['kind', 'text'], ['expires_at', 'integer'], ['disabled_at', 'integer']]) {
     if (!columns.has(name)) db.exec(`alter table homes add column ${name} ${type}`);
   }
-  const people = createPeople(db, { now });
+  const people = createPeople(db, { key: cfg.peopleKey, now });
   const signin = createSignin(db, people, {
     sms: hooks.sms || null, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay, log, now,
   });
@@ -851,7 +860,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await gates.handle(req, res, { send })) !== false) return;
-    if (parts[0] === 'v1' && parts[1] === 'people' && (await invites.handle(req, res, { send })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await invites.handle(req, res, { send, address: ip })) !== false) return;
 
     if (req.method === 'GET' && url.pathname === '/v1/health') return send(res, 200, { ok: true });
     return send(res, 404, { error: 'not found' });

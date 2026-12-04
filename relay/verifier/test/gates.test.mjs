@@ -234,8 +234,8 @@ test('ZigGate people: a person\'s gates and gate state', { skip }, async (t) => 
     v.people.addToHome(pending.person.id, A.home, 'member');
     offset += 10000;
     assert.deepEqual(await get(pending, stateUrl(A.home, 'g1')), { status: 401, body: { error: 'pending' } });
-    assert.deepEqual(await get(pending, '/v1/people/home'), { status: 200, body: { homes: [{ home: A.home, role: 'member', gates: [], pending: true }] } },
-      'its Homes listed as pending, with no gates');
+    assert.deepEqual(await get(pending, '/v1/people/home'), { status: 200, body: { homes: [], pending: 1 } },
+      'pending everywhere: how many Homes it waits on, not which');
     v.people.revokePhone(owner.phone.id);
     for (const p of ['/v1/people/home', stateUrl(A.home, 'g1')]) {
       assert.deepEqual(await get(owner, p), { status: 401, body: { error: 'revoked' } }, p);
