@@ -452,3 +452,19 @@ test('People on with another Home key (a restored backup, a new pairing) starts 
   assert.equal(JSON.parse(z2.at('zigdash/people/state')).on, false);
   assert.equal(JSON.parse(fs.readFileSync(path.join(z.dir, P.PEOPLE_FILE), 'utf8')).on, false);
 });
+
+test('re-paired with another Home key while running: People goes off', async (t) => {
+  const { z } = await ready(t);
+  turnOn(z);
+  z.engine.mqttConnect = () => fakeRelay();
+  z.mqttIn('zigdash/remote/set', JSON.stringify({ ...remoteCfg, key: crypto.randomBytes(32).toString('base64') }));
+  assert.equal(JSON.parse(z.at('zigdash/people/state')).on, false);
+});
+
+test('a clock stepped back never stops the channel', async (t) => {
+  const { z, relay } = await ready(t);
+  turnOn(z);
+  z.engine.people.tokensAt = Date.now() + 3600000; // as if the clock had been an hour ahead
+  send(relay, down('ping'));
+  assert.equal(ups(z, relay).length, 1);
+});

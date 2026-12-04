@@ -169,7 +169,9 @@ ZigDashEngine.prototype.stop = async function () {
 // old service key.
 ZigDashEngine.prototype.onRemoteSet = function (message) {
   peopleBase.onRemoteSet.call(this, message);
-  if (!this.remote && peopleState(this).servicePub) {
+  const p = peopleState(this);
+  // Off, or re-paired with another Home key while running: People off.
+  if (p.servicePub && (!this.remote || !this.remote.key || peopleHomeHash(this.remote.key) !== p.homeHash)) {
     try { this.peopleOff(Date.now()); } catch (e) { this.log('warning', `people: off: ${e && e.message}`); }
   }
 };
@@ -272,12 +274,13 @@ Object.assign(ZigDashEngine.prototype, {
     this.peoplePublishState();
   },
 
+  /** Off in memory first, so a failed write still leaves it off until a restart reads the file. */
   peopleOff(at) {
     const p = peopleState(this);
-    this.peopleWriteJson(PEOPLE_FILE, { v: 1, on: false, at });
     p.servicePub = null;
     p.serviceKey = null;
     p.setAt = at;
+    this.peopleWriteJson(PEOPLE_FILE, { v: 1, on: false, at });
     const r = this.remote;
     try { if (r && r.client && r.connected && typeof r.client.unsubscribe === 'function') r.client.unsubscribe(`${r.prefix}/svc/c`); } catch (_) {}
     this.log('info', 'people: off');
@@ -311,9 +314,17 @@ Object.assign(ZigDashEngine.prototype, {
     if (!p.servicePub) return drop('off');
     if (packet && packet.retain) return drop('retained');
     const t = Date.now();
-    p.tokens = Math.min(PEOPLE_IN_BURST, p.tokens + ((t - p.tokensAt) / 1000) * PEOPLE_IN_PER_SECOND);
+    p.tokens = Math.min(PEOPLE_IN_BURST, p.tokens + (Math.max(0, t - p.tokensAt) / 1000) * PEOPLE_IN_PER_SECOND); // a clock stepped back adds none
     p.tokensAt = t;
-    if (p.tokens < 1) return drop('rate');
+    if (p.tokens < 1) {
+      // Until the relay lets only the verifier post on svc/c (P8), a flood
+      // from another relay member can crowd the verifier out: say so.
+      if (t - (p.rateWarnedAt || 0) > 60000) {
+        p.rateWarnedAt = t;
+        this.log('warning', 'people: svc messages dropped for rate (a flood on the relay?)');
+      }
+      return drop('rate');
+    }
     p.tokens -= 1;
     if (!p.serviceKey) p.serviceKey = peoplePublicKey(p.servicePub);
     const msg = peopleOpen(p.serviceKey, payload);
