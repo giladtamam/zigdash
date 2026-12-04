@@ -130,6 +130,13 @@
 //   POST   /m/<token>/cancel          the page's button -> cancelled, or 410 for a token that no longer works
 // A move is refused unless the Home's Engine answers first (or --no-notice, kept in the audit).
 // Press log rows and link uses are kept 12 months, finished moves and audit rows 24 (checked daily).
+// Notices to people's phones by Web Push (notices.mjs, webpush.mjs), off until PEOPLE_VAPID_FILE is set:
+//   PEOPLE_VAPID_FILE                 the VAPID key pair, a P-256 private JWK (mode 600)
+//   GET    /v1/people/push/key        -> {publicKey}; 503 push is off
+//   POST   /v1/people/push            signed (a pending phone too), {endpoint, p256dh, auth} -> {registered:true}:
+//                                     one per phone; 400 endpoint (https on FCM's or Mozilla's) | keys
+//   DELETE /v1/people/push            signed -> {deleted}
+//   phone_waiting, invite_accepted, link_used and move_pending, at most 30 a day per phone.
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -148,6 +155,8 @@ import { createInvites } from './invites.mjs';
 import { createPress } from './press.mjs';
 import { createLinks } from './links.mjs';
 import { createSupport } from './support.mjs';
+import { createNotices } from './notices.mjs';
+import { readVapid } from './webpush.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -200,7 +209,8 @@ const sameSecret = (a, b) => {
  * Hooks, tests only: [purchaseValid] stands in for Google Play (a refund, an outage); [now] for the
  * clock; [log] for console.error; [clearQuietMs] for the 3 s a clearing round waits; [pushTimeoutMs]
  * for the 5 s the chat service gets to answer; [sms] for the SMS provider (signin.mjs's fakeSms);
- * [svcPingMs] for the 5 minutes between svc pings; [svcAnswerMs] for the 5 s an Engine gets to answer.
+ * [svcPingMs] for the 5 minutes between svc pings; [svcAnswerMs] for the 5 s an Engine gets to answer;
+ * [pushFetch] for the fetch that reaches the push services.
  */
 export function createVerifier(env = process.env, hooks = {}) {
   const now = hooks.now || Date.now;
@@ -271,17 +281,18 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (!columns.has(name)) db.exec(`alter table homes add column ${name} ${type}`);
   }
   const people = createPeople(db, { key: cfg.peopleKey, now });
+  const notices = createNotices(db, people, { vapid: readVapid(env.PEOPLE_VAPID_FILE, log), fetch: hooks.pushFetch, now, log });
   const signin = createSignin(db, people, {
-    sms: hooks.sms || null, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay, log, now,
+    sms: hooks.sms || null, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay, log, now, notices,
   });
   const svc = createSvc(db, people, {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,
     control: (commands) => control(commands), settle: (commands) => settle(commands),
   });
   const gates = createGates(people, svc, { now });
-  const invites = createInvites(db, people, signin, { now });
+  const invites = createInvites(db, people, signin, { now, notices });
   const press = createPress(db, people, svc, { now });
-  const links = createLinks(db, people, svc, press, { now });
+  const links = createLinks(db, people, svc, press, { now, notices });
   // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.
   people.onDelete((person) => {
     press.forgetPerson(person.id);
@@ -289,7 +300,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   });
   // Links follow the owner: one who stops owning a Home (an ownership move) has their links for it revoked.
   people.onOwnerLeft((person, home) => links.forgetOwner(person, home));
-  const support = createSupport(db, people, signin, svc, { now, log });
+  const support = createSupport(db, people, signin, svc, { now, log, notices });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -910,6 +921,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (parts[0] === 'v1' && parts[1] === 'people' && (await gates.handle(req, res, { send })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await invites.handle(req, res, { send, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await press.handle(req, res, { send })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await notices.handle(req, res, { send })) !== false) return;
     if ((parts[0] === 'l' || (parts[0] === 'v1' && parts[1] === 'people')) && (await links.handle(req, res, { send, address: ip })) !== false) return;
 
     if (req.method === 'GET' && url.pathname === '/v1/health') return send(res, 200, { ok: true });
@@ -1139,6 +1151,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     press,
     links,
     support,
+    notices,
     /** The public routes, for tests that serve them without a broker. */
     handle,
     async start() {

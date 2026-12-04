@@ -94,6 +94,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
   const numberHash = (number) => crypto.createHmac('sha256', numberKey).update(number).digest('hex');
   const onDelete = []; // called with the person's row inside deletePerson's transaction
   const onOwnerLeft = []; // called with (person id, home) inside moveOwner's transaction
+  const onPhoneGone = []; // called with a phone's id when it is revoked, its person revoked, or deleted
   // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
   if (!db.prepare('pragma table_info(people)').all().some((c) => c.name === 'revoked_at')) {
     db.exec('alter table people add column revoked_at integer');
@@ -173,6 +174,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     /** The phone can't sign anything again; its sessions end at once. */
     revokePhone: (phoneId) => tx(() => {
       endSessions('phone = ?', phoneId);
+      for (const fn of onPhoneGone) fn(phoneId);
       db.prepare('delete from people_phone_homes where phone = ?').run(phoneId);
       return db.prepare('update people_phones set approved = 0, revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), phoneId).changes === 1;
     }),
@@ -183,6 +185,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
      */
     revokePerson: (personId) => tx(() => {
       db.prepare('update people set revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), personId);
+      for (const p of people.phonesOf(personId)) for (const fn of onPhoneGone) fn(p.id);
       db.prepare('update people_phones set approved = 0 where person = ?').run(personId);
       db.prepare('delete from people_phone_homes where phone in (select id from people_phones where person = ?)').run(personId);
       return endSessions('phone in (select id from people_phones where person = ?)', personId).changes;
@@ -319,6 +322,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       if (!person) return 'missing';
       if (db.prepare("select 1 from people_homes where person = ? and role = 'owner'").get(personId)) return 'owner';
       for (const fn of onDelete) fn(person);
+      for (const p of people.phonesOf(personId)) for (const fn of onPhoneGone) fn(p.id);
       db.prepare('delete from people_deleted where deleted_at <= ?').run(now() - DELETED_DAYS * DAY);
       db.prepare('insert or replace into people_deleted (hash, deleted_at) values (?, ?)').run(numberHash(person.phone_number), now());
       const phones = "(select id from people_phones where person = ?)";
@@ -336,6 +340,8 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       !!db.prepare('select 1 from people_deleted where hash = ? and deleted_at > ?').get(numberHash(phoneNumber), now() - DELETED_DAYS * DAY),
     /** [fn] (the person's row) runs when a person is deleted, inside the deletion. */
     onDelete: (fn) => { onDelete.push(fn); },
+    /** [fn] (a phone's id) runs when the phone is revoked, its person revoked or deleted, inside the change. */
+    onPhoneGone: (fn) => { onPhoneGone.push(fn); },
 
     /**
      * Checks one signed request ({method, path, headers, body}; header names in

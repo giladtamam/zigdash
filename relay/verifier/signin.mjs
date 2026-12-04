@@ -10,6 +10,8 @@
 // approval. A Home whose ownership moved to the number (support.mjs) approves
 // the next phone signed in on it within 7 days for that Home only (people.mjs's
 // takePreapproved): after them, a swapped SIM on the number gets nothing.
+// A new phone left waiting in a Home is a phone_waiting notice to its owner
+// (notices.mjs); a known one signing in again (a revoked person's) is not.
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   GET  /v1/people/notice         -> {text, version}: shown before sign-in
@@ -98,10 +100,11 @@ const hashCode = (salt, code) => crypto.createHmac('sha256', CODE_KEY).update(`$
 /**
  * Sign-in on [db] for [people] (createPeople's). [sms] is the provider (null:
  * sign-in is off); [prefixes] the number prefixes codes are sent to; [smsPerHour]
- * and [smsPerDay] the codes sent in all; [log] for the warning over them; [now] the clock.
+ * and [smsPerDay] the codes sent in all; [log] for the warning over them; [now] the clock;
+ * [notices] createNotices's, or null.
  */
 export function createSignin(db, people, {
-  sms = null, prefixes = ['+972'], smsPerHour = 100, smsPerDay = 500, log = () => {}, now = Date.now,
+  sms = null, prefixes = ['+972'], smsPerHour = 100, smsPerDay = 500, log = () => {}, now = Date.now, notices = null,
 } = {}) {
   const ALL_LIMITS = [[HOUR, smsPerHour], [DAY, smsPerDay]];
   const INVITE_LIMITS = [[HOUR, Math.floor(smsPerHour / 2)], [DAY, Math.floor(smsPerDay / 2)]];
@@ -198,6 +201,7 @@ export function createSignin(db, people, {
     if (phone && phone.person !== known?.id) return [409, { error: 'device in use' }];
     if (phone && phone.revoked_at != null) return [409, { error: 'device revoked' }];
     const person = known ?? people.createPerson({ phoneNumber: number });
+    const added = !phone;
     if (!phone) {
       const first = people.phonesOf(person.id).length === 0 && person.revoked_at == null && !people.deletedLately(number) &&
         people.homesOf(person.id).length === 0;
@@ -207,6 +211,9 @@ export function createSignin(db, people, {
     }
     const moved = people.takePreapproved(person.id, phone.id);
     people.createSession(phone.id);
+    if (added) {
+      for (const h of people.homesOf(person.id)) if (people.phoneIn(people.phone(phone.id), h.home) === 'pending') notices?.phoneWaiting(phone.id, h.home);
+    }
     return [200, { phone: phone.id, person: person.id, pending: !phone.approved && !moved.length }];
   }
 

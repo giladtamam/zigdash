@@ -29,8 +29,9 @@
 // `--no-notice` (kept in the audit) doesn't require it, but sends it where it
 // can. An SMS that can't be sent records nothing, and a move only counts once
 // its SMS went (sent_at): one left unsent by a restart is void at the next
-// sweep. One pending move per Home. A finished move forgets the new number
-// (to_number null); a deleted person's number, id and phones leave the moves
+// sweep. One pending move per Home. A move still pending once its SMS (and its
+// notice, when required) went is a move_pending notice to phones (notices.mjs).
+// A finished move forgets the new number (to_number null); a deleted person's number, id and phones leave the moves
 // and the audit rows that named them (a move-owner row names its number's
 // person once the move applies). Either cancels it until it takes effect:
 //   POST /v1/people/move/cancel {token}  the SMS's token, single use -> {cancelled:true, home};
@@ -124,9 +125,10 @@ const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 /**
  * Admin and support on [db] for [people] (createPeople's), [signin]
- * (createSignin's, for its SMS) and [svc] (createSvc's, for the notice).
+ * (createSignin's, for its SMS) and [svc] (createSvc's, for the notice); [notices]
+ * createNotices's, or null.
  */
-export function createSupport(db, people, signin, svc, { now = Date.now, log = console.error } = {}) {
+export function createSupport(db, people, signin, svc, { now = Date.now, log = console.error, notices = null } = {}) {
   db.exec(`
     create table if not exists people_audit (id integer primary key autoincrement, at integer, actor text, op text,
       args text, outcome text);
@@ -250,17 +252,25 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     }
     // Not counted against sign-in's SMS caps: only the installer starts a move.
     // With --no-notice it is still sent where it can be; it just isn't required.
-    if (noNotice && !svc.isOn(home)) return { ...move, masked, sms: 'sent', notice: false };
+    // The move stands: the phones are told too (move_pending), unless it was cancelled meanwhile.
+    const stands = (notice) => {
+      if (db.prepare(`select 1 from people_moves where id = ? and ${pending}`).get(move.id)) notices?.movePending({
+        home, kind, owner: owner.id, effective: move.effective, phone: fields.phone ?? null,
+        toPerson: kind === 'owner' ? people.personByNumber(fields.number)?.id ?? null : null,
+      });
+      return { ...move, masked, sms: 'sent', notice };
+    };
+    if (noNotice && !svc.isOn(home)) return stands(false);
     try { await svc.notice(home, { kind: 'owner_move', masked, effective: move.effective }); } catch (e) {
       if (noNotice) {
         log(`verifier: move ${move.id} notice not sent (${e.message}); --no-notice, so the move stands`);
-        return { ...move, masked, sms: 'sent', notice: false };
+        return stands(false);
       }
       finish(move.id, 'void: the Engine notice failed');
       log(`verifier: move ${move.id} void after its SMS went (the Engine notice failed: ${e.message}); the owner was told of a move that won't happen`);
       throw new Error(`the Engine notice failed (${e.message}): the move is void, but the owner had its SMS: tell them (its link no longer works)`);
     }
-    return { ...move, masked, sms: 'sent', notice: true };
+    return stands(true);
   }
 
   /**

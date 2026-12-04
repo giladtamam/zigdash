@@ -47,6 +47,8 @@
 // revoked. The SMS names the owner only when their name is letters, spaces, '
 // and - (at most 30); otherwise it names no sender (the landing page does). The text is signin.mjs's INVITE_TEXT. The name
 // is the owner's for the person and kept on the membership, not on the person.
+// An accepted invite is an invite_accepted notice to its owner, and a phone left
+// waiting for the Home a phone_waiting notice (notices.mjs).
 
 import crypto from 'node:crypto';
 import { readBody } from './people.mjs';
@@ -76,8 +78,8 @@ export const maskNumber = (number) => number.slice(0, 6) + '*'.repeat(Math.max(0
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
-/** The invite and member routes on [db] for [people] (createPeople's) and [signin] (createSignin's). */
-export function createInvites(db, people, signin, { now = Date.now } = {}) {
+/** The invite and member routes on [db] for [people] (createPeople's) and [signin] (createSignin's); [notices] createNotices's, or null. */
+export function createInvites(db, people, signin, { now = Date.now, notices = null } = {}) {
   db.exec(`
     create table if not exists people_invites (id text primary key, home text, hash text unique, number text, name text,
       created integer, expires_at integer, used_at integer, revoked_at integer);
@@ -157,6 +159,8 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
       revokeInvites(row.home, row.number);
       people.addToHome(signed.person.id, row.home, 'member', row.name);
     });
+    notices?.inviteAccepted(row.owner, row.home, row.name);
+    if (people.phoneIn(people.phone(signed.phone.id), row.home) === 'pending') notices?.phoneWaiting(signed.phone.id, row.home);
     return [200, { home: row.home, role: 'member' }];
   }
 
