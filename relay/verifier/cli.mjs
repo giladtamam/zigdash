@@ -14,9 +14,10 @@
 //   ... people show <number|person id>
 //   ... people revoke <person|phone|number>
 //   ... people delete <person|number>
-//   ... people move-owner <home id> <new owner's number> [--remove-old]
-//   ... people owner-phone <home id> <phone id>
+//   ... people move-owner <home id> <new owner's number> [--remove-old] [--no-notice]
+//   ... people owner-phone <home id> <phone id> [--no-notice]
 //   ... people moves
+//   ... people move-cancel-block <home id>
 //   ... people audit [--limit 50]
 // Every command is kept in the support audit log with who ran it: ZIGDASH_ADMIN,
 // else SUDO_USER or USER. Inside the container neither is set, so pass it in:
@@ -41,13 +42,14 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs people show <number|person id>
        node cli.mjs people revoke <person|phone|number>
        node cli.mjs people delete <person|number>
-       node cli.mjs people move-owner <home id> <new owner's number> [--remove-old]
-       node cli.mjs people owner-phone <home id> <phone id>
+       node cli.mjs people move-owner <home id> <new owner's number> [--remove-old] [--no-notice]
+       node cli.mjs people owner-phone <home id> <phone id> [--no-notice]
        node cli.mjs people moves
+       node cli.mjs people move-cancel-block <home id>
        node cli.mjs people audit [--limit N]`;
 
 // Flags that take no value.
-const SWITCHES = new Set(['remove-old']);
+const SWITCHES = new Set(['remove-old', 'no-notice']);
 
 /** Positional words and --flags of argv. */
 export function parseArgs(argv) {
@@ -85,10 +87,14 @@ export function commandOf(argv) {
     case 'people show': case 'people revoke': case 'people delete': return { op, args: { who: need() } };
     case 'people move-owner': {
       if (!words[3]) throw new Error(USAGE);
-      return { op, args: { home: need(), number: words[3], remove_old: flags['remove-old'] === true } };
+      return { op, args: { home: need(), number: words[3], remove_old: flags['remove-old'] === true, no_notice: flags['no-notice'] === true } };
     }
-    case 'people owner-phone': if (!words[3]) throw new Error(USAGE); return { op, args: { home: need(), phone: words[3] } };
+    case 'people owner-phone': {
+      if (!words[3]) throw new Error(USAGE);
+      return { op, args: { home: need(), phone: words[3], no_notice: flags['no-notice'] === true } };
+    }
     case 'people moves': return { op, args: {} };
+    case 'people move-cancel-block': return { op, args: { home: need() } };
     case 'people audit': {
       const limit = 'limit' in flags ? Number(flags.limit) : 50;
       if (!Number.isInteger(limit) || limit < 1) throw new Error(USAGE);
@@ -158,7 +164,10 @@ export function format(op, r) {
   if (op === 'people delete') return `person ${r.person}: ${r.outcome}`;
   if (op === 'people move-owner' || op === 'people owner-phone') {
     return `move ${r.id}: ${r.kind === 'owner' ? `ownership of Home ${r.home} to ${r.masked}` : `the owner's phone for Home ${r.home}`}` +
-      ` on ${day(r.effective)} UTC unless cancelled. SMS to the owner sent; Engine notice ${r.notice ? 'sent' : 'not sent (People off or the hub away)'}.`;
+      ` on ${day(r.effective)} UTC unless cancelled. SMS to the owner sent; Engine notice ${r.notice ? 'sent' : 'not sent (--no-notice)'}.`;
+  }
+  if (op === 'people move-cancel-block') {
+    return `Home ${r.home}: ${r.rotated} phone login(s) given new passwords; its phones pair again to reach it.`;
   }
   if (op === 'people moves') return r.moves.length ? movesTable(r.moves) : 'no pending moves';
   if (op === 'people audit') {

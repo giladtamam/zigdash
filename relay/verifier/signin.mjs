@@ -4,10 +4,12 @@
 // A person signs in with their phone number: the verifier sends a 6-digit code
 // by SMS, the phone sends it back with its device key, and gets a session.
 // The first phone of a person is approved; any later one, any phone of a
-// revoked person (the same one too), and any on a number deleted in the last
-// 30 days (people.mjs's deletedLately), waits for approval. A Home whose
-// ownership moved to the number (support.mjs) approves the next phone signed
-// in on it for that Home (people.mjs's takePreapproved).
+// revoked person (the same one too), any on a number deleted in the last
+// 30 days (people.mjs's deletedLately), and the first of a person already in a
+// Home (an ownership move made them owner before they had a phone), waits for
+// approval. A Home whose ownership moved to the number (support.mjs) approves
+// the next phone signed in on it within 7 days for that Home only (people.mjs's
+// takePreapproved): after them, a swapped SIM on the number gets nothing.
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   GET  /v1/people/notice         -> {text, version}: shown before sign-in
@@ -197,7 +199,8 @@ export function createSignin(db, people, {
     if (phone && phone.revoked_at != null) return [409, { error: 'device revoked' }];
     const person = known ?? people.createPerson({ phoneNumber: number });
     if (!phone) {
-      const first = people.phonesOf(person.id).length === 0 && person.revoked_at == null && !people.deletedLately(number);
+      const first = people.phonesOf(person.id).length === 0 && person.revoked_at == null && !people.deletedLately(number) &&
+        people.homesOf(person.id).length === 0;
       phone = people.addPhone(person.id, { publicKey: devicePub, model: row.model });
       if (first) people.approvePhone(phone.id);
       phone = people.phone(phone.id);

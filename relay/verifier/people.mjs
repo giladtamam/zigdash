@@ -13,8 +13,10 @@
 // within them is not a first phone (pending), so a swapped SIM can't delete
 // someone and come back approved.
 // An ownership move (support.mjs) makes another person the Home's owner: the
-// old owner stays a member or leaves, and the new owner's next sign-in is
-// approved for that Home (people_preapproved).
+// old owner stays a member or leaves. When the new owner has no phone approved
+// for that Home, their next sign-in within 7 days of the move is approved for it
+// (people_preapproved); the row goes as soon as a phone of theirs acts in the
+// Home, and after those 7 days a phone of theirs waits like any other.
 // A session is bound to one phone: 90 days, renewed on every use; one per phone
 // (a new one ends the last).
 //
@@ -47,6 +49,7 @@ const SKEW_MS = 60000;      // the most a request's time may be off
 const NONCE_MS = 5 * 60000; // a nonce is remembered this long per phone
 const PHONE_PER_MINUTE = 30; // signed requests a phone may make a minute
 export const DELETED_DAYS = 30; // a deleted number's sign-in is not a first phone this long
+export const PREAPPROVED_DAYS = 7; // a move's approval of the new owner's next sign-in lasts this long
 
 const id = () => crypto.randomBytes(8).toString('hex');
 const sha256hex = (b) => crypto.createHash('sha256').update(b).digest('hex');
@@ -83,7 +86,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     create index if not exists people_phone_homes_home on people_phone_homes (home);
     create table if not exists people_deleted (hash text primary key, deleted_at integer);
     create table if not exists people_secrets (name text primary key, value blob);
-    create table if not exists people_preapproved (person text, home text, primary key (person, home));
+    create table if not exists people_preapproved (person text, home text, expires_at integer, primary key (person, home));
   `);
   if (!key) db.prepare('insert or ignore into people_secrets (name, value) values (?, ?)').run('deleted numbers', crypto.randomBytes(32));
   const numberKey = key ? crypto.createHmac('sha256', key).update('deleted numbers').digest()
@@ -94,6 +97,10 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
   // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
   if (!db.prepare('pragma table_info(people)').all().some((c) => c.name === 'revoked_at')) {
     db.exec('alter table people add column revoked_at integer');
+  }
+  // expires_at: when a move's approval of the next sign-in lapses; added in place (rows without it approve nothing).
+  if (!db.prepare('pragma table_info(people_preapproved)').all().some((c) => c.name === 'expires_at')) {
+    db.exec('alter table people_preapproved add column expires_at integer');
   }
   // name: the owner's name for a member, kept per Home (invites.mjs); added in place.
   if (!db.prepare('pragma table_info(people_homes)').all().some((c) => c.name === 'name')) {
@@ -251,8 +258,9 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     /**
      * Makes [personId] the Home's owner (an ownership move): the old owner stays a
      * member, or with [removeOld] leaves the Home as removeFromHome does; the
-     * onOwnerLeft hooks run for them. The new owner's next sign-in is approved for
-     * the Home (takePreapproved). The old owner's id, or null when it had none.
+     * onOwnerLeft hooks run for them. When no phone of the new owner is approved
+     * for the Home, their next sign-in within 7 days is (takePreapproved). The old
+     * owner's id, or null when it had none.
      */
     moveOwner: (home, personId, { removeOld = false } = {}) => tx(() => {
       if (!personRow(personId)) throw new Error('no such person');
@@ -270,24 +278,31 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
         for (const fn of onOwnerLeft) fn(old, home);
       }
       people.addToHome(personId, home, 'owner');
-      db.prepare('insert or ignore into people_preapproved (person, home) values (?, ?)').run(personId, home);
+      // Only for an owner who can't act here yet, and not for long: a number's SIM may change hands.
+      if (!people.phonesOf(personId).some((p) => p.revoked_at == null && approvedIn(p, home))) {
+        db.prepare('insert or replace into people_preapproved (person, home, expires_at) values (?, ?, ?)')
+          .run(personId, home, now() + PREAPPROVED_DAYS * DAY);
+      }
       return old;
     }),
     /** [fn] (person id, home) runs when a person stops owning a Home, inside the change. */
     onOwnerLeft: (fn) => { onOwnerLeft.push(fn); },
     /**
      * Approves [phoneId] for the Homes waiting for the person's next sign-in
-     * (moveOwner's) that they are still in, and forgets them: the Homes it was approved for.
+     * (moveOwner's, within their 7 days) that they are still in, and forgets them:
+     * the Homes it was approved for.
      */
     takePreapproved: (personId, phoneId) => {
       // A person revoked since waits for the owner like anyone revoked; the rows wait for a sign-in after it's lifted.
       if (personRow(personId)?.revoked_at != null) return [];
       const homes = db.prepare(`select p.home from people_preapproved p join people_homes h on h.person = p.person and h.home = p.home
-        where p.person = ?`).all(personId).map((r) => r.home);
+        where p.person = ? and p.expires_at > ?`).all(personId, now()).map((r) => r.home);
       const approved = homes.filter((home) => people.approvePhone(phoneId, home));
       db.prepare('delete from people_preapproved where person = ?').run(personId);
       return approved;
     },
+    /** Moves' approvals past their 7 days, deleted: the number of rows. */
+    prunePreapproved: () => Number(db.prepare('delete from people_preapproved where expires_at is null or expires_at <= ?').run(now()).changes),
     /** A deleted Home's memberships and phone decisions. */
     dropHome: (home) => {
       db.prepare('delete from people_homes where home = ?').run(home);
@@ -372,6 +387,11 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       const all = homesOf(person.id);
       const homes = all.filter((h) => approvedIn(phone, h.home));
       const pendingHomes = all.filter((h) => !homes.includes(h) && people.phoneIn(phone, h.home) === 'pending');
+      // A phone of theirs acts in these Homes: a move's approval of a next sign-in there is spent.
+      if (homes.length && db.prepare('select 1 from people_preapproved where person = ?').get(person.id)) {
+        db.prepare('delete from people_preapproved where person = ? and home in (select value from json_each(?))')
+          .run(person.id, JSON.stringify(homes.map((h) => h.home)));
+      }
       const whole = all.length ? homes.length === all.length : !!phone.approved;
       return { ok: true, person, phone, homes, pendingHomes, whole, session: { ...session, expires_at: t + SESSION_DAYS * DAY } };
     },

@@ -128,6 +128,10 @@
 //                                     or {home} with the Home's phone login -> {cancelled:true, home}; 404 no move
 //   GET    /m/<token>                 the SMS link's page (HTML): what is moving, a Cancel button; never cancels
 //   POST   /m/<token>/cancel          the page's button -> cancelled, or 410 for a token that no longer works
+// A move is refused unless the Home's Engine answers first (or --no-notice, kept in the audit).
+// `people move-cancel-block <home>` gives every phone login of the Home a new password nobody is
+// given: a lost or hostile phone can no longer cancel moves with its login (the Home's phones pair
+// again; one holding the Home's purchase can too).
 // Press log rows and link uses are kept 12 months, finished moves and audit rows 24 (checked daily).
 
 import http from 'node:http';
@@ -313,6 +317,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   const pending = new Map();
   function control(commands) {
     if (!commands.length) return Promise.resolve([]);
+    if (hooks.control) return hooks.control(commands); // tests without a broker
     const correlationData = crypto.randomBytes(8).toString('hex');
     const tagged = commands.map((c, i) => ({ ...c, correlationData: `${correlationData}-${i}` }));
     return new Promise((resolve, reject) => {
@@ -1081,6 +1086,26 @@ export function createVerifier(env = process.env, hooks = {}) {
     },
     // ZigGate people: the installer's commands (support.mjs).
     ...support.ops,
+    // A lost or hostile full-home phone could keep cancelling moves with its relay login: every
+    // phone login of the Home gets a new password nobody is given, so they stop working for the
+    // routes and for new broker connections, and the Home's phones pair again. A phone that still
+    // holds the Home's purchase (or founder code, within its 15 minutes) can pair again too:
+    // this ends logins, not the purchase.
+    'people move-cancel-block': async ({ home: homeId } = {}) => {
+      const id = String(homeId || '');
+      if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
+      if (!homeRow(id)) throw new Error('no such Home');
+      const rotated = await withLock(id, async () => {
+        const logins = db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
+        for (const username of logins) {
+          const password = secret();
+          await setPassword(username, password);
+          db.prepare('update phones set pw_hash = ? where username = ?').run(hashPw(password), username);
+        }
+        return logins.length;
+      });
+      return { home: id, rotated };
+    },
   };
 
   /**
@@ -1101,8 +1126,9 @@ export function createVerifier(env = process.env, hooks = {}) {
       try { support.audit(by, body.op, args, `error: ${error}`); } catch (a) { log(`verifier: audit row not written (${a.message})`); }
       return [400, { error }];
     }
-    // Ran: its answer stands even if the audit row can't be written (logged).
-    try { support.audit(by, body.op, args, 'ok'); } catch (e) { log(`verifier: audit row not written (${e.message})`); }
+    // Ran: its answer stands even if the audit row can't be written (logged). A move's row names it.
+    const ok = /^people (move-owner|owner-phone)$/.test(body.op) && typeof result?.id === 'string' ? `ok: move ${result.id}` : 'ok';
+    try { support.audit(by, body.op, args, ok); } catch (e) { log(`verifier: audit row not written (${e.message})`); }
     return [200, { ok: true, result }];
   }
   /** cli.mjs asks over a Unix socket inside the container. */

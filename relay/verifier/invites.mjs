@@ -42,9 +42,10 @@
 // per owner across their Homes (failed sends count, refused ones don't). A
 // person's first phone acts in the Home they accept as sign-in approved it; any
 // later phone waits for the owner's approval for that Home. Deleting a person
-// revokes every open invite to their number. The SMS names the owner only when
-// their name is letters, spaces, ' and - (at most 30); otherwise it names no
-// sender (the landing page does). The text is signin.mjs's INVITE_TEXT. The name
+// revokes every open invite to their number; an owner who stops owning a Home
+// (an ownership move, support.mjs) has the open invites they sent to it
+// revoked. The SMS names the owner only when their name is letters, spaces, '
+// and - (at most 30); otherwise it names no sender (the landing page does). The text is signin.mjs's INVITE_TEXT. The name
 // is the owner's for the person and kept on the membership, not on the person.
 
 import crypto from 'node:crypto';
@@ -98,6 +99,11 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
   // A deleted person's open invites go with them: a new sign-in on the number takes none of them.
   people.onDelete((person) =>
     db.prepare(`update people_invites set revoked_at = ? where number = ? and ${openInvite}`).run(now(), person.phone_number, now()));
+  // An owner who stops owning a Home (an ownership move: demoted or removed) has their open
+  // invites to it revoked; those from before invites kept their sender were the owner's too.
+  people.onOwnerLeft((person, home) =>
+    db.prepare(`update people_invites set revoked_at = ? where home = ? and (owner = ? or owner is null) and ${openInvite}`)
+      .run(now(), home, person, now()));
   /** Seconds until the oldest of [most] invites in the last day ([rows], oldest first) is a day old, or 0 under [most]. */
   const dayWait = (rows, most, t) => (rows.length >= most ? Math.ceil((rows[0].created + DAY - t) / 1000) : 0);
 

@@ -34,8 +34,9 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    it copies a renewed certificate and sends Mosquitto SIGHUP.
 8. Database backups: the verifier's database holds phone numbers, so it is only
    ever backed up encrypted: run `deploy/backup-db.sh` daily (cron or a timer)
-   with `BACKUP_DIR` and `BACKUP_AGE_RECIPIENT` (an age public key; or
-   `BACKUP_PASS_FILE` for openssl); its header says how to restore.
+   with `BACKUP_DIR` and `BACKUP_AGE_RECIPIENT` (an age public key; age only,
+   since it authenticates the backup and `openssl enc` can't); its header says
+   how to restore.
 9. Before go-live: the legal groundwork (wayfinder ticket 11).
 
 ## Founders' passes (docs/design/founders-pass.md)
@@ -83,10 +84,13 @@ with who ran it (`-e ZIGDASH_ADMIN=$USER` names them; without it they refuse to 
 | `docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs people show <number or person id>` | the person, their Homes, phones and sessions |
 | `... people revoke <person, phone or number>` | ends their sessions; their phones wait for approval again |
 | `... people delete <person or number>` | as Delete account in the app; not while they own a Home |
-| `... people move-owner <home id> <number> [--remove-old]` | after checking the customer's identity: the number owns the Home 48 hours later, unless the owner (SMS link) or a phone of the Home cancels; the owner gets an SMS and the Engine a notice at once |
-| `... people owner-phone <home id> <phone id>` | the owner's new phone (every old one lost) approved for the Home 48 hours later, told the same way |
+| `... people move-owner <home id> <number> [--remove-old] [--no-notice]` | after checking the customer's identity: the number owns the Home 48 hours later, unless the owner (SMS link) or a phone of the Home cancels; the owner gets an SMS and the Engine a notice at once. Refused while the Home's Engine doesn't answer, unless `--no-notice` (kept in the audit) |
+| `... people owner-phone <home id> <phone id> [--no-notice]` | the owner's new phone (every old one lost) approved for the Home 48 hours later, told the same way and refused the same way while the Engine doesn't answer |
 | `... people moves` | the pending moves |
+| `... people move-cancel-block <home id>` | every phone login of the Home gets a new password nobody is given, so a lost or hostile phone can't keep cancelling moves with its login; the Home's phones pair again. It ends logins, not the purchase: a phone that still holds the Home's purchase can pair again, so a hostile buyer needs the Home deleted instead. A phone already connected to the broker stays connected until it reconnects |
 | `... people audit [--limit N]` | the audit log, newest first |
 
-Press log rows and link uses are kept 12 months; finished moves and audit rows
-24 months (the verifier deletes older ones daily).
+The audit log keeps phone numbers masked (+97250****123); a finished move
+forgets the new owner's number, and a deleted person's number, id and phones
+leave the moves and the audit rows that name them. Press log rows and link uses are kept 12 months; finished
+moves and audit rows 24 months (the verifier deletes older ones daily).

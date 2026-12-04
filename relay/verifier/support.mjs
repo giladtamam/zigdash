@@ -9,32 +9,46 @@
 //                                      of sessions
 //   people revoke <person|phone|number>  people.mjs's revokePerson or revokePhone
 //   people delete <person|number>      as DELETE /v1/people/me does; refused while they own a Home
-//   people move-owner <home> <number> [--remove-old]
+//   people move-owner <home> <number> [--remove-old] [--no-notice]
 //                                      the number's person (created if needed) becomes the owner 48 h later
-//   people owner-phone <home> <phone>  the owner's phone approved for the Home 48 h later (every phone lost)
+//   people owner-phone <home> <phone> [--no-notice]
+//                                      the owner's phone approved for the Home 48 h later (every phone lost)
 //   people moves                       the pending moves
+//   people move-cancel-block <home>    the Home's relay phone logins get new passwords nobody is
+//                                      given (server.mjs): a lost or hostile phone can't cancel
+//                                      moves with its login any more; the Home's phones pair again
+//                                      (a phone that still holds the Home's purchase can pair again too)
 //   people audit [--limit N]           the audit log, newest first (50)
+// The audit keeps phone numbers in the arguments masked (+97250****123).
 //
-// A move, at once: an SMS to the current owner's number (the text names the new
-// number masked, +97250****123, and the day; its link carries a 128-bit cancel
+// A move, at once: an SMS to the current owner's number (an owner move's names
+// the new number masked, +97250****123, and the day; an owner-phone move's says
+// a new phone is being added as the owner; its link carries a 128-bit cancel
 // token, kept only as a hash) and the Engine notice {kind: "owner_move", masked,
-// effective} (svc.mjs; an owner-phone move masks the owner's own number, the one
-// kind the Engine takes, so the hub tells its phones of an ownership move for
-// both until it has a kind of its own). An SMS that can't be sent records
-// nothing, and a move only counts once its SMS went (sent_at): one left unsent
-// by a restart is void at the next sweep. One pending move per Home. Either cancels it until it takes effect:
+// effective} (svc.mjs; for an owner-phone move masked is "****": the one kind
+// the Engine takes, so the hub tells its phones of an ownership move for both
+// until it has a kind of its own). The notice must reach the hub: a move is
+// refused unless People is on for the Home and its Engine answers a ping first,
+// and voided if the notice then can't be sent (logged: the owner had the SMS);
+// `--no-notice` (kept in the audit) doesn't require it, but sends it where it
+// can. An SMS that can't be sent records nothing, and a move only counts once
+// its SMS went (sent_at): one left unsent by a restart is void at the next
+// sweep. One pending move per Home. A finished move forgets the new number
+// (to_number null); a deleted person's number, id and phones leave the moves
+// and the audit rows that named them (a move-owner row names its number's
+// person once the move applies). Either cancels it until it takes effect:
 //   POST /v1/people/move/cancel {token}  the SMS's token, single use -> {cancelled:true, home};
 //                                        410 gone (unknown, used, cancelled or due alike);
 //                                        429 {retry_after} past 30 tries an hour per address
 //   POST /v1/people/move/cancel {home}   a full-home phone of the Home, its relay phone login (Basic)
 //                                        -> {cancelled:true, home}; 401 not a phone of this home,
-//                                        404 no move
+//                                        404 no move; the outcome names the login
 // The SMS link opens a page without the app (HTML, no script, Hebrew or English
 // by Accept-Language, as links.mjs's):
 //   GET  /m/<token>          what is moving and a Cancel button; never cancels (chat apps fetch it
 //                            for previews); 410 "This link no longer works" for a token that can't cancel
-//   POST /m/<token>/cancel   the button: cancels as {token} does, then says so
-//   Both count against the 30 tries an hour per address.
+//   POST /m/<token>/cancel   the button: cancels as {token} does, then says so; counts against
+//                            the 30 tries an hour per address (a page load doesn't)
 // 48 hours later, without a cancel (tick, from the hourly sweep): an owner move
 // makes the number's person owner (people.mjs's moveOwner: their next sign-in is
 // approved for the Home; the old owner a member, or removed with --remove-old,
@@ -42,7 +56,8 @@
 // the Home. A move whose owner or phone changed meanwhile is void.
 //
 // Retention, once a day (tick): press log rows and link uses older than 12
-// months deleted; finished moves and audit rows older than 24 months.
+// months deleted; finished moves and audit rows older than 24 months; moves'
+// approvals of a next sign-in (people.mjs) past their 7 days.
 
 import crypto from 'node:crypto';
 import { readBody } from './people.mjs';
@@ -66,7 +81,7 @@ const CANCEL_RE = /^\/m\/([^/]+)\/cancel$/;
 const PAGE = {
   en: {
     owner: 'Ownership of your ZigDash gate is moving',
-    phone: 'A new phone is being approved for your ZigDash gate',
+    phone: 'A new phone is being added as the owner of your ZigDash gate',
     on: (d) => `On ${d}`,
     cancel: 'Cancel it',
     cancelled: 'Cancelled. Nothing changes.',
@@ -75,7 +90,7 @@ const PAGE = {
   },
   he: {
     owner: 'הבעלות על השער שלך ב-ZigDash עוברת',
-    phone: 'טלפון חדש מאושר לשער שלך ב-ZigDash',
+    phone: 'טלפון חדש מתווסף כבעלים של השער שלך ב-ZigDash',
     on: (d) => `ב-${d}`,
     cancel: 'ביטול',
     cancelled: 'בוטל. שום דבר לא משתנה.',
@@ -91,10 +106,22 @@ export const maskMoved = (number) => number.slice(0, 6) + '*'.repeat(Math.max(4,
 /** The day and time a move takes effect, as the SMS says it (the Homes are in Israel for now). */
 export const moveDate = (t) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem' }).format(new Date(t));
 
+/** A phone number among an audit row's arguments, masked as maskMoved does; anything else as it is. */
+const maskArg = (v) => {
+  const n = numberIn(v);
+  return n ? maskMoved(n) : v;
+};
+/** The phone number (E.164) a command's argument gives, or null: an id is never one. */
+function numberIn(v) {
+  if (typeof v !== 'string' || ID_RE.test(v)) return null;
+  const bare = v.replace(/[\s-]/g, '');
+  return normaliseNumber(v) ?? (/^\+[1-9][0-9]{6,14}$/.test(bare) ? bare : null);
+}
+
 /** The SMS to the current owner's number. */
 export const MOVE_TEXT = (kind, masked, effective, token) =>
   (kind === 'owner' ? `Ownership of your ZigDash gate is moving to ${masked} on ${moveDate(effective)}.`
-    : `A new phone is being approved for your ZigDash gate on ${moveDate(effective)}.`) +
+    : `A new phone is being added as the owner of your ZigDash gate on ${moveDate(effective)}.`) +
   ` Not you? Open ZigDash to cancel: ${MOVE_BASE}${token}`;
 
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -116,7 +143,27 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
   const cancelTries = createHits(now).over;
   let retainedAt = -Infinity;
   const pending = 'finished_at is null';
-  const finish = (id, outcome) => db.prepare(`update people_moves set finished_at = ?, outcome = ? where id = ? and ${pending}`).run(now(), outcome, id).changes === 1;
+  // subject: the person an audit row's arguments named (by number, id or phone), for the scrub below; added in place.
+  if (!db.prepare('pragma table_info(people_audit)').all().some((c) => c.name === 'subject')) {
+    db.exec('alter table people_audit add column subject text');
+  }
+  // A deleted person leaves the moves and the audit: a pending move to their number is void, and
+  // their number (masked, as the audit keeps it), id and phones' ids are scrubbed from the rows that
+  // named them (only those: another number may share the mask).
+  people.onDelete((person) => {
+    db.prepare(`update people_moves set finished_at = ?, outcome = 'void' where to_number = ? and ${pending}`).run(now(), person.phone_number);
+    db.prepare('update people_moves set to_number = null where to_number = ?').run(person.phone_number);
+    db.prepare('update people_moves set from_person = null where from_person = ?').run(person.id);
+    const phones = people.phonesOf(person.id).map((p) => p.id);
+    for (const phone of phones) db.prepare('update people_moves set phone = null where phone = ?').run(phone);
+    for (const s of [maskMoved(person.phone_number), person.id, ...phones]) {
+      db.prepare("update people_audit set args = replace(args, ?, '(deleted)') where subject = ?").run(s, person.id);
+    }
+    db.prepare('update people_audit set subject = null where subject = ?').run(person.id);
+  });
+  // A finished move forgets the new owner's number: only a pending one needs it.
+  const finish = (id, outcome) =>
+    db.prepare(`update people_moves set finished_at = ?, outcome = ?, to_number = null where id = ? and ${pending}`).run(now(), outcome, id).changes === 1;
   const ownerOf = (home) => db.prepare("select person from people_homes where home = ? and role = 'owner'").get(home)?.person ?? null;
 
   /** The pending move [token] may still cancel, or null. */
@@ -164,13 +211,21 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
 
   /**
    * Records a move of [kind] for [home] and tells the owner: the SMS (nothing is
-   * recorded when it can't go) and the Engine notice. The move's view.
+   * recorded when it can't go) and the Engine notice (refused before anything when
+   * the hub doesn't answer, void when the notice then fails; not required with
+   * [noNotice], but still sent where it can be). The move's view.
    */
-  async function startMove(kind, home, owner, fields, actor) {
+  async function startMove(kind, home, owner, fields, actor, noNotice) {
     if (db.prepare(`select 1 from people_moves where home = ? and ${pending}`).get(home)) {
       throw new Error('that Home has a pending move: wait for it or have it cancelled');
     }
     if (!signin.smsOn()) throw new Error('SMS is off: the owner can\'t be told, so nothing is moved');
+    if (!noNotice) {
+      if (!svc.isOn(home)) throw new Error('People is off for that Home: its Engine can\'t be told, so nothing is moved (--no-notice to move anyway)');
+      try { await svc.ping(home); } catch (e) {
+        throw new Error(`the Home's Engine didn't answer (${e.message}): nothing is moved (--no-notice to move anyway)`);
+      }
+    }
     const token = crypto.randomBytes(16).toString('base64url');
     const t = now();
     const move = { id: crypto.randomBytes(8).toString('hex'), home, kind, effective: t + MOVE_MS };
@@ -178,7 +233,8 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     db.prepare(`insert into people_moves (id, home, kind, from_person, to_number, phone, remove_old, actor, created, effective_at, token_hash)
       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(move.id, home, kind, owner.id, fields.number ?? null, fields.phone ?? null, fields.removeOld ? 1 : 0, actor, t, move.effective, hash(token));
-    const masked = maskMoved(kind === 'owner' ? fields.number : owner.phone_number);
+    // The owner's own number never goes to the hub's phones.
+    const masked = kind === 'owner' ? maskMoved(fields.number) : '****';
     if (await signin.sendSms(owner.phone_number, MOVE_TEXT(kind, masked, move.effective, token)) !== 'sent') {
       db.prepare('delete from people_moves where id = ?').run(move.id);
       throw new Error('the SMS to the owner failed: nothing is moved');
@@ -188,13 +244,18 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       throw new Error('cancelled by a phone of the Home while the SMS was sent');
     }
     // Not counted against sign-in's SMS caps: only the installer starts a move.
-    let notice = false;
-    if (svc.isOn(home)) {
-      try { await svc.notice(home, { kind: 'owner_move', masked, effective: move.effective }); notice = true; } catch (e) {
-        log(`verifier: move notice to a Home not sent (${e.message}); the SMS was`);
+    // With --no-notice it is still sent where it can be; it just isn't required.
+    if (noNotice && !svc.isOn(home)) return { ...move, masked, sms: 'sent', notice: false };
+    try { await svc.notice(home, { kind: 'owner_move', masked, effective: move.effective }); } catch (e) {
+      if (noNotice) {
+        log(`verifier: move ${move.id} notice not sent (${e.message}); --no-notice, so the move stands`);
+        return { ...move, masked, sms: 'sent', notice: false };
       }
+      finish(move.id, 'void: the Engine notice failed');
+      log(`verifier: move ${move.id} void after its SMS went (the Engine notice failed: ${e.message}); the owner was told of a move that won't happen`);
+      throw new Error(`the Engine notice failed (${e.message}): the move is void, but the owner had its SMS: tell them (its link no longer works)`);
     }
-    return { ...move, masked, sms: 'sent', notice };
+    return { ...move, masked, sms: 'sent', notice: true };
   }
 
   /**
@@ -208,6 +269,8 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     if (m.kind === 'owner') {
       const person = people.personByNumber(m.to_number) ?? people.createPerson({ phoneNumber: m.to_number });
       people.moveOwner(m.home, person.id, { removeOld: !!m.remove_old });
+      // The command's audit row (the one naming this move) names them now: deleting them later scrubs it.
+      db.prepare("update people_audit set subject = ? where subject is null and op = 'people move-owner' and outcome = ?").run(person.id, `ok: move ${m.id}`);
       return 'applied';
     }
     const phone = people.phone(m.phone);
@@ -246,16 +309,16 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       if (outcome === 'owner') throw new Error('they own a Home: move it first (people move-owner)');
       return { person: person.id, outcome };
     },
-    'people move-owner': async ({ home: ref, number: raw, remove_old: removeOld = false, by } = {}) => {
+    'people move-owner': async ({ home: ref, number: raw, remove_old: removeOld = false, no_notice: noNotice = false, by } = {}) => {
       const home = homeOf(ref);
       const number = signin.smsNumber(raw);
       if (!number) throw new Error('the new owner\'s number: an Israeli mobile, +9725XXXXXXXX or 05XXXXXXXX');
       const owner = people.person(ownerOf(home));
       if (!owner) throw new Error('that Home has no owner: its first phone to claim it becomes the owner');
       if (owner.phone_number === number) throw new Error('that number owns the Home already');
-      return startMove('owner', home, owner, { number, removeOld: !!removeOld }, by);
+      return startMove('owner', home, owner, { number, removeOld: !!removeOld }, by, noNotice === true);
     },
-    'people owner-phone': async ({ home: ref, phone: phoneId, by } = {}) => {
+    'people owner-phone': async ({ home: ref, phone: phoneId, no_notice: noNotice = false, by } = {}) => {
       const home = homeOf(ref);
       const owner = people.person(ownerOf(home));
       if (!owner) throw new Error('that Home has no owner');
@@ -263,7 +326,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       if (!phone || phone.person !== owner.id) throw new Error('no such phone of the Home\'s owner');
       if (phone.revoked_at != null) throw new Error('that phone is revoked: sign in again on it for a new one');
       if (people.phoneIn(phone, home) === 'approved') throw new Error('that phone is approved for the Home already');
-      return startMove('phone', home, owner, { phone: phone.id }, by);
+      return startMove('phone', home, owner, { phone: phone.id }, by, noNotice === true);
     },
     'people moves': () => ({ moves: db.prepare(`select * from people_moves where ${pending} and sent_at is not null order by effective_at`).all().map(view) }),
     'people audit': ({ limit = 50 } = {}) => {
@@ -292,6 +355,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       link_uses: Number(db.prepare('delete from people_link_uses where at < ?').run(t - LOG_KEEP_MS).changes),
       moves: Number(db.prepare('delete from people_moves where finished_at is not null and finished_at < ?').run(t - SUPPORT_KEEP_MS).changes),
       audit: Number(db.prepare('delete from people_audit where at < ?').run(t - SUPPORT_KEEP_MS).changes),
+      preapproved: people.prunePreapproved(),
     };
   }
 
@@ -300,14 +364,24 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     retain,
     /**
      * One admin command's audit row: [actor] who ran it on the host, [op] and its
-     * [args] (as given; a pass's code is never kept), [outcome] 'ok' or the error.
+     * [args] (as given, phone numbers masked; a pass's code is never kept, nor
+     * whom a `people delete` deleted), [outcome] 'ok' ('ok: move <id>' for a move) or the error.
      */
     audit(actor, op, args, outcome) {
-      const kept = { ...(args && typeof args === 'object' ? args : {}) };
+      const given = args && typeof args === 'object' ? args : {};
+      const kept = Object.fromEntries(Object.entries(given).map(([k, v]) => [k, maskArg(v)]));
+      // Whom they name, if anyone yet (a move's new number may have no person until it applies).
+      const subject = Object.entries(given).filter(([k, v]) => k !== 'by' && k !== 'home' && typeof v === 'string').map(([, v]) => {
+        if (ID_RE.test(v)) return people.person(v)?.id ?? people.phone(v)?.person ?? null;
+        const n = numberIn(v);
+        return n ? people.personByNumber(n)?.id ?? null : null;
+      }).find(Boolean) ?? null;
       delete kept.by;
       if ('pass' in kept) kept.pass = /^[0-9a-f]{6,64}$/.test(String(kept.pass)) ? kept.pass : '(a code)';
-      db.prepare('insert into people_audit (at, actor, op, args, outcome) values (?, ?, ?, ?, ?)')
-        .run(now(), String(actor || 'unknown').slice(0, 64), String(op).slice(0, 64), JSON.stringify(kept).slice(0, 1000), String(outcome).slice(0, 200));
+      if (op === 'people delete' && outcome === 'ok') kept.who = '(deleted)';
+      db.prepare('insert into people_audit (at, actor, op, args, outcome, subject) values (?, ?, ?, ?, ?, ?)')
+        .run(now(), String(actor || 'unknown').slice(0, 64), String(op).slice(0, 64), JSON.stringify(kept).slice(0, 1000), String(outcome).slice(0, 200),
+          op === 'people delete' && outcome === 'ok' ? null : subject);
     },
     /**
      * From the hourly sweep: due moves applied (or void), and once a day the
@@ -316,7 +390,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     tick() {
       const out = { applied: 0, void: 0 };
       // Left unsent (a restart while the SMS was asked for): the owner was never told.
-      out.void += Number(db.prepare(`update people_moves set finished_at = ?, outcome = 'void' where ${pending} and sent_at is null and created <= ?`)
+      out.void += Number(db.prepare(`update people_moves set finished_at = ?, outcome = 'void', to_number = null where ${pending} and sent_at is null and created <= ?`)
         .run(now(), now() - UNSENT_MS).changes);
       for (const m of db.prepare(`select * from people_moves where ${pending} and sent_at is not null and effective_at <= ? order by effective_at`).all(now())) {
         let outcome;
@@ -328,7 +402,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     },
     /** A deleted Home's pending moves end; finished ones are kept their 24 months. */
     dropHome: (home) => {
-      db.prepare(`update people_moves set finished_at = ?, outcome = 'void' where home = ? and ${pending}`).run(now(), home);
+      db.prepare(`update people_moves set finished_at = ?, outcome = 'void', to_number = null where home = ? and ${pending}`).run(now(), home);
     },
 
     /** POST /v1/people/move/cancel and the /m/ page. [send] and [phoneOf] are server.mjs's, [address] the client's. False when not one of them. */
@@ -343,9 +417,10 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
           res.on('finish', () => req.destroy());
           return page(res, 413, lang, `<p>${esc(s.again)}</p>`);
         }
-        const wait = cancelTries(rateKey(address), CANCEL_TRIES_PER_HOUR);
-        if (wait) return page(res, 429, lang, `<p>${esc(s.again)}</p>`, { 'Retry-After': String(wait) });
         if (pressed) {
+          // Only a press counts: a page load cancels nothing (chat apps fetch it for previews).
+          const wait = cancelTries(rateKey(address), CANCEL_TRIES_PER_HOUR);
+          if (wait) return page(res, 429, lang, `<p>${esc(s.again)}</p>`, { 'Retry-After': String(wait) });
           if (!cancelByToken(pressed)) return page(res, 410, lang, `<h1>${esc(s.gone)}</h1>`);
           return page(res, 200, lang, `<h1>${esc(s.cancelled)}</h1>`);
         }
@@ -374,9 +449,10 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       }
       const home = typeof json.home === 'string' && HOME_RE.test(json.home) ? json.home : null;
       if (!home) return send(res, 400, { error: 'home missing' });
-      if (!phoneOf(req, home)) return send(res, 401, { error: 'not a phone of this home' });
-      const done = db.prepare(`update people_moves set finished_at = ?, outcome = ? where home = ? and ${pending} and effective_at > ?`)
-        .run(now(), 'cancelled by a phone of the Home', home, now());
+      const login = phoneOf(req, home);
+      if (!login) return send(res, 401, { error: 'not a phone of this home' });
+      const done = db.prepare(`update people_moves set finished_at = ?, outcome = ?, to_number = null where home = ? and ${pending} and effective_at > ?`)
+        .run(now(), `cancelled by a phone of the Home (${login.username})`, home, now());
       if (!done.changes) return send(res, 404, { error: 'no move' });
       return send(res, 200, { cancelled: true, home });
     },
