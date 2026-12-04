@@ -2419,10 +2419,16 @@ test('contract: every why a press can be answered with is one the app maps (olde
     return src.slice(i, src.indexOf('\n  },', i));
   };
   const whys = new Set();
-  // A press's own refusals, the request wrapper's (a throwing handler), the sensor check's.
-  for (const part of [body('gatesPress(ieee, r, answer, sealed) {'), body('gatesRequest(topic, answerTopic, message, handle'), body('gatesSensorWhy(gate) {')]) {
+  // A press's own refusals, the request wrapper's (a throwing handler), the
+  // sensor check's, a Shelly gate's press in flight when it goes offline.
+  for (const part of [body('gatesPress(ieee, r, answer, sealed) {'), body('gatesRequest(topic, answerTopic, message, handle'), body('gatesSensorWhy(gate) {'), body('gatesOnShelly(topic, message) {')]) {
     for (const m of part.matchAll(/answer\('([a-z_]+)'\)|return '([a-z_]+)'/g)) whys.add(m[1] || m[2]);
   }
+  assert.ok(whys.has('unconfirmed'));
+  // A Shelly gate out of service: every shelly_* the Engine names.
+  const shelly = new Set([...src.matchAll(/'(shelly_[a-z_]+)'/g)].map((m) => m[1]));
+  assert.ok(shelly.size >= 12, [...shelly].join());
+  for (const w of shelly) whys.add(w);
   assert.ok(whys.size >= 7, [...whys].join());
   // The fixture may also name answers only older Engines send (unsupported).
   for (const w of whys) assert.ok(Object.prototype.hasOwnProperty.call(CONTRACT.why, w), `${w} is not in the app's map`);
@@ -3541,6 +3547,12 @@ test('shelly hardening: a reply to a read sent before a press length write, or b
 const SHELLY_STATE = `zigdash/gate/${SHELLY}/state`;
 /** Every /state the Engine published at home, as [output, input, online]. */
 const shellyStates = (z) => z.all(SHELLY_STATE).map((p) => { const j = JSON.parse(p.payload); return [j.output, j.input, j.online]; });
+
+test('contract: a Shelly gate\'s /state topic and fields are the ones the app reads', async (t) => {
+  const { z } = await withShelly(t);
+  assert.equal(CONTRACT.topics.state.replace('<ieee>', SHELLY), SHELLY_STATE);
+  assert.deepEqual(Object.keys(JSON.parse(z.at(SHELLY_STATE))).sort(), CONTRACT.fields.state.slice().sort());
+});
 
 test('shelly state: published retained on every output, input and online change, mirrored to the relay; cleared when unmarked', async (t) => {
   const z = await ready(t);

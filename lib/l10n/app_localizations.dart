@@ -11741,6 +11741,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Setting up the Shelly'**
   String get shellySetupJoinTitle;
+
+  /// A Wi-Fi (Shelly) gate's state when the hub hears it offline; nothing to press.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get gateChipOffline;
+
+  /// A Wi-Fi (Shelly) gate's state after the hub refused a press because the Shelly's settings aren't safe or not read yet; why is said on the gate page.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of service'**
+  String get gateChipOutOfService;
+
+  /// A gate's state after a press went out and the Wi-Fi (Shelly) relay went offline before confirming it: the gate may have moved.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t confirm'**
+  String get gateChipUnconfirmed;
+
+  /// Line under a gate's action after a press that couldn't be confirmed: look at the gate before pressing again.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the gate'**
+  String get gateWarnCheckGate;
+
+  /// Gate page, under Out of service: the hub hasn't read the Shelly's settings yet (or couldn't).
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly settings not checked yet'**
+  String get gateShellyUnchecked;
+
+  /// Gate page, under Out of service: the Shelly's auto-off setting was turned off, so its relay could stay on.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly auto-off is off'**
+  String get gateShellyAutoOff;
+
+  /// Gate page, under Out of service: the Shelly's auto-off time isn't the gate's press length.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly auto-off time changed'**
+  String get gateShellyAutoOffDelay;
+
+  /// Gate page, under Out of service: the Shelly no longer starts with its relay off after a power cut.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly power-on state changed'**
+  String get gateShellyInitialState;
+
+  /// Gate page, under Out of service: the Shelly's input is no longer detached from its relay.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly input mode changed'**
+  String get gateShellyInMode;
+
+  /// Gate page, under Out of service: Shelly Cloud was turned on for the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly Cloud is on'**
+  String get gateShellyCloud;
+
+  /// Gate page, under Out of service: Bluetooth control was turned on for the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly Bluetooth is on'**
+  String get gateShellyBluetooth;
+
+  /// Gate page, under Out of service: Matter was turned on for the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly Matter is on'**
+  String get gateShellyMatter;
+
+  /// Gate page, under Out of service: the Shelly's MQTT control setting was turned on, so others on the broker could switch it.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly MQTT control is on'**
+  String get gateShellyMqttControl;
+
+  /// Gate page, under Out of service: scripts were added to the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly has scripts'**
+  String get gateShellyScripts;
+
+  /// Gate page, under Out of service: schedules were added to the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly has schedules'**
+  String get gateShellySchedules;
+
+  /// Gate page, under Out of service: webhooks (actions) were added to the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly has webhooks'**
+  String get gateShellyWebhooks;
 }
 
 class _AppLocalizationsDelegate

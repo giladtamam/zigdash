@@ -56,6 +56,37 @@ void main() {
     ]);
   });
 
+  test("a Shelly gate's rows, by its Shelly id (the Engine writes its "
+      "input's changes as a door sensor's)", () {
+    const shelly = 'shelly1g4-a0b1c2d3e4f5';
+    final shellyLog = GateLog.decode(
+      jsonEncode({
+        'v': 1,
+        'at': 1796127700000,
+        'e': [
+          {
+            't': 1796127600000,
+            'g': shelly,
+            'k': 'p',
+            'i': 1,
+            'f': 'phone-a',
+            'n': 'Dana',
+            'h': 'app',
+          },
+          {'t': 1796127601000, 'g': shelly, 'k': 'o', 'r': 1},
+          {'t': 1796127640000, 'g': shelly, 'k': 'c'},
+          {'t': 1796127650000, 'g': '0xgate', 'k': 'o', 'z': 1},
+          {'t': 1796127660000, 'g': shelly, 'k': 'o', 'z': 1},
+        ],
+      }),
+    )!;
+    expect(gateRows(shellyLog, shelly, phones: phones).map(_said).toList(), [
+      (GateRowKind.opened, 1796127660000, 'Remote or gate button'),
+      (GateRowKind.closed, 1796127640000, null),
+      (GateRowKind.opened, 1796127601000, 'Dana'),
+    ]);
+  });
+
   test('a sensorless gate: Pressed rows only, in the same log', () {
     expect(gateRows(log, '0xTWO', phones: phones).map(_said).toList(), [
       (GateRowKind.pressed, 1796127684502, 'Dana'),

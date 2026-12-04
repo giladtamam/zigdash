@@ -515,6 +515,8 @@ void main() {
         'sending': 'gate_busy',
         'engineStopped': 'gate_off',
         'missingOnHub': 'gate_off',
+        'unconfirmed': 'gate_no_answer',
+        'outOfService': 'gate_off',
         null: 'gate_busy',
       });
     });

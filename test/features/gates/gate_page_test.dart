@@ -477,6 +477,34 @@ void main() {
       await _done(tester);
     });
 
+    testWidgets('out of service: why, under the state, while it is shown', (
+      tester,
+    ) async {
+      hub.onPublish = (topic, body) {
+        if (topic != GateTopics.press(_ieee)) return;
+        hub.send(GateTopics.result(_ieee), {
+          'id': body['id'],
+          'why': 'shelly_cloud',
+          'hub': now.millisecondsSinceEpoch,
+        });
+      };
+      await show(tester, _gates());
+      await engineLive(tester);
+      final hold = await tester.startGesture(
+        tester.getCenter(find.text('Hold to press')),
+      );
+      await tester.pump(const Duration(milliseconds: 1100));
+      await hold.up();
+      await settle(tester);
+      expect(find.text('Out of service'), findsOneWidget);
+      expect(find.text('Shelly Cloud is on'), findsOneWidget);
+      expect(find.byType(GateActionButton), findsNothing);
+      await later(tester, const Duration(seconds: 10));
+      expect(find.text('Shelly Cloud is on'), findsNothing);
+      expect(find.text('Hold to press'), findsOneWidget);
+      await _done(tester);
+    });
+
     testWidgets("Engine off: Can't reach the gate, nothing to press, and no "
         '"Last seen" even with a live sensor', (tester) async {
       await show(

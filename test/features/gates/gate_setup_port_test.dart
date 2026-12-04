@@ -850,6 +850,33 @@ void main() {
     expect(got, [false]);
   });
 
+  test("a Shelly gate's input: from the Engine's /state, only new readings "
+      'the hub heard', () async {
+    final s = _setup();
+    const shelly = 'shelly1g4-a0b1c2d3e4f5';
+    const input = (ieee: shelly, name: 'Gate', property: shellyGateInput);
+    Map<String, Object?> st(bool? input) => {
+      'v': 1,
+      'output': false,
+      'input': input,
+      'online': true,
+      'at': 1,
+    };
+    s.hub.send(GateTopics.state(shelly), st(false), retain: true);
+    expect(s.port.sensorValueNow(input), false);
+    final got = <Object?>[];
+    final sub = s.port.sensorReadings(input).listen(got.add);
+    addTearDown(sub.cancel);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(got, isEmpty, reason: 'the stored state is not a new reading');
+    s.hub.send(GateTopics.state(shelly), st(true));
+    s.hub.send(GateTopics.state(shelly), st(null));
+    s.hub.send('zigbee2mqtt/Gate', {'input:0': false});
+    s.hub.send(GateTopics.state(shelly), st(false));
+    await pumpEventQueue();
+    expect(got, [true, false], reason: 'its input, never null');
+  });
+
   test('every subscription is released', () async {
     final s = _setup();
     s.hub.onPublish = (topic, body) {
