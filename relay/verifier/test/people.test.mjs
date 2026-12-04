@@ -254,6 +254,40 @@ test('ZigGate people', async (t) => {
     assert.equal(after.body.error, 'unknown_phone');
   });
 
+  await t.test('a number deleted lately signs in pending, and still claims its Home with the Home\'s login', async () => {
+    const a = signUp('+972500000025');
+    assert.equal((await call('DELETE', '/v1/people/me', { headers: sign(a, 'DELETE', '/v1/people/me') })).status, 200);
+    assert.equal(people.deletedLately('+972500000025'), true);
+    // Back as sign-in leaves them: a new person, their phone pending, in no Home.
+    const person = people.createPerson({ phoneNumber: '+972500000025' });
+    const key = deviceKey();
+    const phone = people.addPhone(person.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+    people.createSession(phone.id);
+    const back = { person, phone, key };
+    assert.deepEqual(await call('DELETE', '/v1/people/me', { headers: sign(back, 'DELETE', '/v1/people/me') }), { status: 403, body: { error: 'pending' } });
+    const theirs = crypto.randomBytes(8).toString('hex');
+    const theirLogin = { username: `phone-${theirs}-abcdef`, password: crypto.randomBytes(24).toString('base64url') };
+    const s = crypto.randomBytes(16);
+    v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(theirs, 'y', clock);
+    v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
+      .run(theirLogin.username, theirs, `${s.toString('hex')}:${crypto.scryptSync(theirLogin.password, s, 32).toString('hex')}`, clock);
+    const body = JSON.stringify({ home: theirs });
+    assert.equal((await call('POST', '/v1/people/owner', { body, headers: sign(back, 'POST', '/v1/people/owner', body) })).status, 401, 'not without the login');
+    const claimed = await call('POST', '/v1/people/owner', { body, headers: { ...sign(back, 'POST', '/v1/people/owner', body), ...basic(theirLogin) } });
+    assert.deepEqual(claimed, { status: 200, body: { home: theirs, role: 'owner' } });
+    assert.equal(people.phoneIn(people.phone(phone.id), theirs), 'approved');
+    // A pending phone of a person in a Home waits for that Home's owner, login or not.
+    const member = signUp('+972500000026');
+    people.addToHome(member.person.id, home, 'member');
+    const k2 = deviceKey();
+    const later = { phone: people.addPhone(member.person.id, { publicKey: k2.publicKey, model: 'Tab' }), key: k2 };
+    people.createSession(later.phone.id);
+    assert.deepEqual(await call('POST', '/v1/people/owner', { body, headers: { ...sign(later, 'POST', '/v1/people/owner', body), ...basic(theirLogin) } }),
+      { status: 401, body: { error: 'pending' } });
+    assert.deepEqual(people.verify({ method: 'POST', path: '/x', body: Buffer.alloc(0),
+      headers: Object.fromEntries(Object.entries(sign(back, 'POST', '/x')).map(([k, x]) => [k.toLowerCase(), x])) }).whole, true);
+  });
+
   await t.test('a signed route refuses a replayed request', async () => {
     const a = signUp('+972500000017');
     const headers = sign(a, 'DELETE', '/v1/people/me');

@@ -11,7 +11,8 @@
 //                            belongs to, with only the gates People may take (`people` true in its
 //                            last pong, refreshed by a ping when over 60 s old); a Home with no pong
 //                            to be had (hub away, People off) is {home, role, gates: [], offline: true};
-//                            one the phone waits on its owner's approval for {home, role, gates: [], pending: true}
+//                            one the phone waits on its owner's approval for {home, role, gates: [], pending: true};
+//                            a phone approved for none gets {homes: [], pending: <count>}, no ids or roles
 //   GET /v1/people/state?home=…&gate=…
 //                         -> {state: "open"|"closed"|"unknown"|"unavailable"}: unavailable when the
 //                            Engine's budget is spent or the Home is offline; 400 home or gate
@@ -74,6 +75,8 @@ export function createGates(people, svc, { now = Date.now } = {}) {
       if (!signed.ok) return send(res, 401, { error: signed.reason });
 
       if (route === 'GET /v1/people/home') {
+        // Pending everywhere (a swapped SIM, perhaps): which Homes the person is in isn't told.
+        if (!signed.homes.length && signed.pendingHomes.length) return send(res, 200, { homes: [], pending: signed.pendingHomes.length });
         const homes = await Promise.all(signed.homes.map(async ({ home, role }) => {
           const gates = await gatesOf(home);
           return gates ? { home, role, gates: forPeople(gates) } : { home, role, gates: [], offline: true };

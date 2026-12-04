@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { INVITE_TEXT, NOTICE, fakeSms } from '../signin.mjs';
-import { cleanName, maskNumber } from '../invites.mjs';
+import { cleanName, maskNumber, senderName } from '../invites.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
 
@@ -41,15 +41,17 @@ test('ZigGate invites, members and approvals', async (t) => {
   t.after(stop);
   const people = v.people;
 
-  /** A request signed by [who] ({phone, key}) in the verifier's clock. */
-  const as = (who, method, path, body) => {
+  /** A request signed by [who] ({phone, key}) in the verifier's clock, with any [headers] (a client address). */
+  const as = (who, method, path, body, headers = {}) => {
     const raw = body === undefined ? '' : JSON.stringify(body);
     const time = String(Math.floor(clock / 1000)), nonce = crypto.randomBytes(12).toString('base64url');
     const sig = crypto.sign(null, Buffer.from(signedText(method, path, time, nonce, Buffer.from(raw))), who.key.privateKey);
-    return call(method, path, { body, headers: { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') } });
+    return call(method, path, { body, headers: { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url'), ...headers } });
   };
   /** Signs [number] in on a new device by SMS, as the app does: {person, phone, key, pending}. */
   const signIn = async (number) => {
+    // Invites count against the number's 3 codes an hour too; these tests aren't about that limit.
+    v.db.prepare('delete from people_signin_starts where key = ?').run(`number:${number}`);
     const key = deviceKey();
     const s = await call('POST', '/v1/people/signin/start', { body: { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version } });
     assert.equal(s.status, 200, JSON.stringify(s.body));
@@ -195,7 +197,8 @@ test('ZigGate invites, members and approvals', async (t) => {
       { status: 409, body: { error: 'member' } });
     const { home: unnamed, owner: nobody } = await ownedHome('+972501000031', null);
     assert.equal((await as(nobody, 'POST', '/v1/people/invites', { home: unnamed, name: 'Dan', number: '+972501000032' })).status, 200);
-    assert.match(sms.sent.at(-1).text, /^Someone invited you/, 'an owner with no name yet: their number is not sent');
+    assert.equal(sms.sent.at(-1).text, INVITE_TEXT(null, tokenTo('+972501000032')), 'an owner with no name yet: no sender, their number not sent');
+    assert.match(sms.sent.at(-1).text, /^You are invited to open the gate with ZigDash: https:\/\/relay\.zigdash\.app\/i\//);
   });
 
   await t.test('a SIM swap (same number, new device) gets a pending phone that can\'t act until approved', async () => {
@@ -237,7 +240,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     const token = tokenTo(number);
     assert.deepEqual(await as(gone, 'POST', '/v1/people/invites/accept', { token }), { status: 401, body: { error: 'revoked' } });
     assert.deepEqual(await as(fresh, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home, role: 'member' } });
-    assert.deepEqual(await as(fresh, 'GET', '/v1/people/home'), { status: 200, body: { homes: [{ home, role: 'member', gates: [], pending: true }] } });
+    assert.deepEqual(await as(fresh, 'GET', '/v1/people/home'), { status: 200, body: { homes: [], pending: 1 } }, 'pending everywhere: no Home ids');
     assert.deepEqual(await as(fresh, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
     assert.deepEqual(await as(fresh, 'GET', `/v1/people/invites?home=${home}`), { status: 401, body: { error: 'pending' } }, 'only accept and /home take it');
     const m = (await membersOf(owner, home)).find((x) => x.person === fresh.person);
@@ -306,8 +309,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     }
     const phone2 = await signIn(number);
     assert.equal(phone2.pending, true);
-    assert.deepEqual(await as(phone2, 'GET', '/v1/people/home'),
-      { status: 200, body: { homes: [home, B].sort().map((h) => ({ home: h, role: 'member', gates: [], pending: true })) } }, 'approved for no Home yet');
+    assert.deepEqual(await as(phone2, 'GET', '/v1/people/home'), { status: 200, body: { homes: [], pending: 2 } }, 'approved for no Home yet');
     assert.deepEqual(await as(phone2, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
     assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${phone2.phone}/approve`, { home }), { status: 200, body: { phone: phone2.phone, approved: true } });
     assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${phone2.phone}/approve`, { home: B }), { status: 403, body: { error: 'not the owner' } },
@@ -392,20 +394,32 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal((await membersOf(owner, home))[0].role, 'owner');
   });
 
-  await t.test('two invites, one accepted, then removal: the other answers 410', async () => {
+  await t.test('a resend replaces the open invite and its token; accepted, then removal: none answers but 410', async () => {
     const number = '+972501000090';
-    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Lior', number });
+    const one = await as(owner, 'POST', '/v1/people/invites', { home, name: 'Lior', number });
     const first = tokenTo(number);
-    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Lior', number });
+    const two = await as(owner, 'POST', '/v1/people/invites', { home, name: 'Lior', number });
     const second = tokenTo(number);
     assert.notEqual(first, second);
+    assert.notEqual(one.body.id, two.body.id);
+    assert.deepEqual((await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body.invites.filter((i) => i.name === 'Lior').map((i) => i.id),
+      [two.body.id], 'one open invite per Home and number');
     const lior = await signIn(number);
-    assert.equal((await as(lior, 'POST', '/v1/people/invites/accept', { token: first })).status, 200);
-    assert.ok(!(await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body.invites.some((i) => i.name === 'Lior'),
-      'accepting one revokes the others for that number and Home');
+    assert.deepEqual(await as(lior, 'POST', '/v1/people/invites/accept', { token: first }), { status: 410, body: { error: 'gone' } }, 'replaced');
+    assert.equal((await as(lior, 'POST', '/v1/people/invites/accept', { token: second })).status, 200);
+    assert.ok(!(await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body.invites.some((i) => i.name === 'Lior'));
     assert.equal((await as(owner, 'DELETE', '/v1/people/members', { home, person: lior.person })).status, 200);
     assert.deepEqual(await as(lior, 'POST', '/v1/people/invites/accept', { token: second }), { status: 410, body: { error: 'gone' } });
     assert.deepEqual(people.homesOf(lior.person), []);
+    // A resend whose SMS fails leaves the open one as it was (an hour on: the number's 3 an hour are used).
+    clock += HOUR;
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Lior', number });
+    const kept = tokenTo(number);
+    sms.fail = true;
+    assert.deepEqual(await as(owner, 'POST', '/v1/people/invites', { home, name: 'Lior', number }), { status: 503, body: { error: 'sms failed' } });
+    sms.fail = false;
+    assert.equal((await as(lior, 'POST', '/v1/people/invites/accept', { token: kept })).status, 200);
+    clock += DAY;
   });
 
   await t.test('removing a member revokes their open invites to that Home, not to others', async () => {
@@ -423,12 +437,177 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.deepEqual(await as(omer, 'POST', '/v1/people/invites/accept', { token: toB }), { status: 200, body: { home: B, role: 'member' } });
   });
 
+  await t.test('SIM swap through the attacker\'s own Home: every step that matters fails', async () => {
+    clock += DAY;
+    const number = '+972501000300';
+    const victim = await signIn(number);
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Victim', number });
+    assert.equal((await as(victim, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    const { home: C, owner: cOwner } = await ownedHome('+972501000301', 'Carmel');
+    await as(cOwner, 'POST', '/v1/people/invites', { home: C, name: 'Victim', number });
+    const toC = tokenTo(number); // still open when the swap happens
+    const { home: X, owner: eve } = await ownedHome('+972501000302', 'Eve');
+
+    // The swapped SIM signs in: a later phone, pending, and it learns no Home ids.
+    const swapped = await signIn(number);
+    assert.equal(swapped.pending, true);
+    assert.deepEqual(await as(swapped, 'GET', '/v1/people/home'), { status: 200, body: { homes: [], pending: 1 } });
+    assert.deepEqual(await as(swapped, 'DELETE', '/v1/people/me'), { status: 403, body: { error: 'pending' } });
+    // Eve's own Home invites the number; the pending phone accepts and Eve approves it for her Home.
+    await as(eve, 'POST', '/v1/people/invites', { home: X, name: 'Mark', number });
+    assert.equal((await as(swapped, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    assert.deepEqual(await as(swapped, 'GET', '/v1/people/home'), { status: 200, body: { homes: [], pending: 2 } });
+    assert.equal((await as(eve, 'POST', `/v1/people/phones/${swapped.phone}/approve`, { home: X })).status, 200);
+    // Approved for Eve's Home only: it doesn't speak for the whole person.
+    assert.deepEqual(await as(swapped, 'DELETE', '/v1/people/me'), { status: 403, body: { error: 'pending' } });
+    assert.ok(people.person(victim.person), 'the victim is still there');
+    clock += 10000;
+    const inA = await as(victim, 'GET', `/v1/people/state?home=${home}&gate=g`);
+    assert.ok(inA.status !== 401 && inA.status !== 403, 'the victim\'s phone still acts');
+    clock += 10000;
+    assert.deepEqual(await as(swapped, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 403, body: { error: 'pending' } });
+
+    // Had it been deleted (here by hand): the number's open invites are gone, and a new sign-in isn't a first phone.
+    assert.equal(people.deletePerson(victim.person), 'deleted');
+    const fresh = await signIn(number);
+    assert.equal(fresh.pending, true, 'a deleted number is not "first" for 30 days');
+    assert.deepEqual(await as(fresh, 'POST', '/v1/people/invites/accept', { token: toC }), { status: 410, body: { error: 'gone' } });
+    assert.deepEqual(await as(cOwner, 'GET', `/v1/people/invites?home=${C}`), { status: 200, body: { invites: [] } });
+    assert.deepEqual(await as(fresh, 'GET', '/v1/people/home'), { status: 200, body: { homes: [] } }, 'in no Home');
+    clock += DAY;
+  });
+
+  await t.test('SIM swap of a person in no Home: the attacker\'s Home can delete them, but nothing comes back approved', async () => {
+    const number = '+972501000305';
+    const victim = await signIn(number);
+    const { home: C, owner: cOwner } = await ownedHome('+972501000306', 'Carmel');
+    await as(cOwner, 'POST', '/v1/people/invites', { home: C, name: 'Victim', number });
+    const toC = tokenTo(number);
+    const { home: X, owner: eve } = await ownedHome('+972501000307', 'Eve');
+    const swapped = await signIn(number);
+    await as(eve, 'POST', '/v1/people/invites', { home: X, name: 'Mark', number });
+    assert.equal((await as(swapped, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    assert.equal((await as(eve, 'POST', `/v1/people/phones/${swapped.phone}/approve`, { home: X })).status, 200);
+    // Approved in every Home the person is in (only Eve's): the issue's rule lets it delete.
+    assert.deepEqual(await as(swapped, 'DELETE', '/v1/people/me'), { status: 200, body: { deleted: true } });
+    assert.equal(people.phone(victim.phone), null);
+    const fresh = await signIn(number);
+    assert.equal(fresh.pending, true, 'not a first phone');
+    assert.deepEqual(await as(fresh, 'POST', '/v1/people/invites/accept', { token: toC }), { status: 410, body: { error: 'gone' } });
+    await as(cOwner, 'POST', '/v1/people/invites', { home: C, name: 'Victim', number });
+    assert.equal((await as(fresh, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    clock += 10000;
+    assert.deepEqual(await as(fresh, 'GET', `/v1/people/state?home=${C}&gate=g`), { status: 401, body: { error: 'pending' } },
+      'a new invite waits for its owner\'s approval');
+    clock += DAY;
+  });
+
+  await t.test('DELETE /v1/people/me needs the phone approved in every Home of the person', async () => {
+    const number = '+972501000310';
+    const { home: B, owner: bOwner } = await ownedHome('+972501000311', 'Ben');
+    const first = await signIn(number);
+    for (const [h, o] of [[home, owner], [B, bOwner]]) {
+      await as(o, 'POST', '/v1/people/invites', { home: h, name: 'Gal', number });
+      assert.equal((await as(first, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    }
+    const second = await signIn(number);
+    assert.equal((await as(owner, 'POST', `/v1/people/phones/${second.phone}/approve`, { home })).status, 200);
+    assert.deepEqual(await as(second, 'DELETE', '/v1/people/me'), { status: 403, body: { error: 'pending' } }, 'pending in B');
+    assert.equal((await as(bOwner, 'POST', `/v1/people/phones/${second.phone}/approve`, { home: B })).status, 200);
+    assert.deepEqual(await as(second, 'DELETE', '/v1/people/me'), { status: 200, body: { deleted: true } }, 'approved in both');
+    assert.equal(people.personByNumber(number), null);
+  });
+
+  await t.test('a deleted number: its open invites revoked; a sign-in within 30 days is pending, after them first', async () => {
+    const number = '+972501000320';
+    const ziv = await signIn(number);
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Ziv', number });
+    const token = tokenTo(number);
+    assert.deepEqual(await as(ziv, 'DELETE', '/v1/people/me'), { status: 200, body: { deleted: true } }, 'no Homes: its first phone may');
+    assert.ok(!(await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body.invites.some((i) => i.name === 'Ziv'), 'revoked');
+    const kept = v.db.prepare('select * from people_deleted').all();
+    assert.ok(!JSON.stringify(kept).includes(number) && !JSON.stringify(kept).includes(number.slice(1)), 'only a keyed hash of the number');
+    clock += 30 * DAY - 1000;
+    const back = await signIn(number);
+    assert.equal(back.pending, true, 'still within 30 days');
+    assert.deepEqual(await as(back, 'POST', '/v1/people/invites/accept', { token }), { status: 410, body: { error: 'gone' } });
+    assert.deepEqual(await as(back, 'DELETE', '/v1/people/me'), { status: 403, body: { error: 'pending' } });
+    const other = '+972501000321';
+    const once = await signIn(other);
+    assert.equal((await as(once, 'DELETE', '/v1/people/me')).status, 200);
+    clock += 30 * DAY;
+    assert.equal((await signIn(other)).pending, false, 'after 30 days a first phone again');
+    const third = await signIn('+972501000322');
+    assert.equal((await as(third, 'DELETE', '/v1/people/me')).status, 200);
+    assert.equal(v.db.prepare('select count(*) as n from people_deleted').get().n, 1, 'hashes over 30 days old are dropped');
+  });
+
+  await t.test('invites count against sign-in\'s limits per number and per address', async () => {
+    clock += DAY;
+    const number = '+972501000330';
+    const owners = [];
+    for (let i = 0; i < 4; i++) owners.push(await ownedHome(`+97250100034${i}`, 'Owner'));
+    for (let i = 0; i < 3; i++) {
+      assert.equal((await as(owners[i].owner, 'POST', '/v1/people/invites', { home: owners[i].home, name: 'Dor', number })).status, 200);
+    }
+    const sent = sms.sent.length;
+    const over = await as(owners[3].owner, 'POST', '/v1/people/invites', { home: owners[3].home, name: 'Dor', number });
+    assert.deepEqual(over, { status: 429, body: { error: 'too many', retry_after: 3600 } }, 'the number\'s 3 an hour');
+    assert.equal(sms.sent.length, sent, 'nothing sent');
+    assert.equal(v.db.prepare('select count(*) as n from people_invites where home = ?').get(owners[3].home).n, 0, 'a refused invite isn\'t kept');
+    const start = await call('POST', '/v1/people/signin/start', { body: { number, devicePub: deviceKey().publicKey, notice: NOTICE.version } });
+    assert.deepEqual(start, { status: 429, body: { error: 'too many', retry_after: 3600 } }, 'the same count as sign-in codes');
+    // One owner from one address: 10 an hour.
+    const from = { 'X-Forwarded-For': '203.0.113.9' };
+    const { home: H, owner: o } = owners[0];
+    for (let i = 0; i < 10; i++) {
+      const r = await as(o, 'POST', '/v1/people/invites', { home: H, name: 'P', number: `+97250100035${i}` }, from);
+      assert.equal(r.status, 200, `invite ${i}: ${JSON.stringify(r.body)}`);
+    }
+    assert.deepEqual(await as(o, 'POST', '/v1/people/invites', { home: H, name: 'P', number: '+972501000360' }, from),
+      { status: 429, body: { error: 'too many', retry_after: 3600 } }, 'the address\'s 10 an hour');
+    assert.equal((await as(o, 'POST', '/v1/people/invites', { home: H, name: 'P', number: '+972501000360' })).status, 200, 'from another address');
+    clock += DAY;
+  });
+
+  await t.test('at most 30 invites a day per owner across their Homes', async () => {
+    clock += DAY;
+    const { home: H1, owner: o } = await ownedHome('+972501000400', 'Rina');
+    const { home: H2 } = await ownedHome('+972501000400', 'Rina');
+    const first = clock;
+    for (let i = 0; i < 30; i++) {
+      const r = await as(o, 'POST', '/v1/people/invites', { home: i < 15 ? H1 : H2, name: 'P', number: `+9725010004${String(i + 10).padStart(2, '0')}` });
+      assert.equal(r.status, 200, `invite ${i}: ${JSON.stringify(r.body)}`);
+      clock += 60000;
+    }
+    const over = await as(o, 'POST', '/v1/people/invites', { home: H1, name: 'P', number: '+972501000499' });
+    assert.deepEqual(over, { status: 429, body: { error: 'too many', retry_after: Math.ceil((first + DAY - clock) / 1000) } });
+    clock = first + DAY + 1;
+    assert.equal((await as(o, 'POST', '/v1/people/invites', { home: H1, name: 'P', number: '+972501000499' })).status, 200);
+    clock += DAY;
+  });
+
+  await t.test('the SMS names the owner only by letters, spaces, \' and -, at most 30', async () => {
+    assert.equal(senderName('Gilad'), 'Gilad');
+    assert.equal(senderName('גלעד תמם'), 'גלעד תמם');
+    assert.equal(senderName("Anne-Marie O'Neil"), "Anne-Marie O'Neil");
+    assert.equal(senderName('x'.repeat(30)), 'x'.repeat(30));
+    for (const bad of ['x'.repeat(31), 'Gilad 2', 'evil.com', 'Win at https://x.io', '+972501234567', 'a_b', ' - ', '', null, 7]) {
+      assert.equal(senderName(bad), null, String(bad));
+    }
+    const { home: H, owner: o } = await ownedHome('+972501000500', 'Call 0501234567 https://x.io');
+    assert.equal((await as(o, 'POST', '/v1/people/invites', { home: H, name: 'Dan', number: '+972501000501' })).status, 200);
+    const text = sms.sent.at(-1).text;
+    assert.equal(text, INVITE_TEXT(null, tokenTo('+972501000501')));
+    assert.ok(!text.includes('x.io') && !/[0-9]{3}/.test(text.replace(/\/i\/.*$/, '')), 'no URL or digits from a name');
+  });
+
 });
 
 test('invites count toward the SMS caps in all, and need a provider', async () => {
   let clock = Date.UTC(2026, 11, 1);
   const sms = fakeSms();
-  const { v, call, stop } = await serve({ PEOPLE_SMS_PER_HOUR: '2' }, { now: () => clock, sms, log: () => {} });
+  const { v, call, stop } = await serve({ PEOPLE_SMS_PER_HOUR: '4' }, { now: () => clock, sms, log: () => {} });
   const off = await serve({}, { now: () => clock });
   try {
     for (const [verifier, numberStart] of [[v, 1], [off.v, 2]]) {
@@ -449,16 +628,43 @@ test('invites count toward the SMS caps in all, and need a provider', async () =
     };
     assert.equal((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000009', devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status, 200);
     assert.equal((await as(v, call, '+972502000010')).status, 200);
-    assert.deepEqual(await as(v, call, '+972502000011'), { status: 503, body: { error: 'sms busy' } });
-    assert.deepEqual((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000012', devicePub: deviceKey().publicKey, notice: NOTICE.version } })),
-      { status: 503, body: { error: 'sms busy' } }, 'an invite used up a sign-in SMS');
-    assert.equal(sms.sent.length, 2);
+    assert.equal((await as(v, call, '+972502000011')).status, 200);
+    assert.deepEqual(await as(v, call, '+972502000015'), { status: 503, body: { error: 'sms busy' } }, 'invites take at most half of the 4');
+    assert.equal(v.db.prepare('select count(*) as n from people_invites where number = ?').get('+972502000015').n, 0, 'refused: not kept or counted');
+    assert.equal((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000012', devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status,
+      200, 'sign-in keeps its share');
+    assert.deepEqual((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000016', devicePub: deviceKey().publicKey, notice: NOTICE.version } })),
+      { status: 503, body: { error: 'sms busy' } }, 'invites used up sign-in SMS from the 4 in all');
+    assert.equal(sms.sent.length, 4);
     sms.fail = true;
     clock += HOUR;
     assert.deepEqual(await as(v, call, '+972502000013'), { status: 503, body: { error: 'sms failed' } });
     assert.deepEqual(await as(v, call, '+972502000013'), { status: 503, body: { error: 'sms failed' } });
     assert.deepEqual(await as(v, call, '+972502000013'), { status: 503, body: { error: 'sms busy' } }, 'failed sends count too');
     assert.deepEqual(await as(off.v, off.call, '+972502000014'), { status: 503, body: { error: 'sms is off' } });
+
+    // A day's cap: invites take half of it; with 1 in all, none.
+    for (const [perDay, invites] of [['6', 3], ['1', 0]]) {
+      const daily = await serve({ PEOPLE_SMS_PER_DAY: perDay }, { now: () => clock, sms: fakeSms(), log: () => {} });
+      try {
+        const key = deviceKey();
+        const person = daily.v.people.createPerson({ name: 'Gilad', phoneNumber: '+972502000001' });
+        const phone = daily.v.people.addPhone(person.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+        daily.v.people.approvePhone(phone.id);
+        daily.v.people.createSession(phone.id);
+        daily.v.people.claimOwner(person.id, 'aaaaaaaaaaaaaaaa');
+        daily.v.who = { phone: phone.id, key };
+        for (let i = 0; i < invites; i++) {
+          assert.equal((await as(daily.v, daily.call, `+97250200002${i}`)).status, 200, `invite ${i} of ${invites}`);
+          clock += HOUR;
+        }
+        assert.deepEqual(await as(daily.v, daily.call, '+972502000029'), { status: 503, body: { error: 'sms busy' } }, `${invites} a day of ${perDay}`);
+        assert.equal((await daily.call('POST', '/v1/people/signin/start', { body: { number: '+972502000030', devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status,
+          200, 'sign-in keeps its share');
+      } finally {
+        await daily.stop();
+      }
+    }
   } finally {
     await stop();
     await off.stop();

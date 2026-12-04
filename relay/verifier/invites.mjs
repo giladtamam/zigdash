@@ -1,15 +1,19 @@
 // ZigGate people: the owner invites people by phone number, keeps their names,
 // removes them, and approves their phones. The people, phones and sessions are
-// people.mjs's; the SMS goes through signin.mjs's sendSms (its numbers and its
-// caps in all).
+// people.mjs's; the SMS goes through signin.mjs's takeInviteSms and sendSms (its
+// numbers, its limits per number and address, and its caps in all).
 //
 // Routes (server.mjs mounts them under /v1/people/), signed by a phone approved
 // for some Home (a refused signature, a pending or revoked phone: 401 {error:
 // <reason>}, 429 too_many); "owner" is the owner of that Home on a phone approved
 // for it (their phone pending for it: 403 pending), anyone else 403 not the owner:
 //   POST   /v1/people/invites         owner, {home, name, number} -> {id, expires}: one SMS with the
-//                                     link; 400 home missing | name | number, 409 member (already in
-//                                     the Home), 429 {retry_after} over 20 a day for the Home,
+//                                     link; the number's open invite to the Home, if any, is replaced
+//                                     (its token no longer works) once this one is sent; 400 home
+//                                     missing | name | number, 409 member (already in the Home),
+//                                     429 {retry_after} over 20 a day for the Home, 30 a day for the
+//                                     owner across their Homes, or the number's or the owner's
+//                                     address's SMS limits (signin.mjs's, shared with codes),
 //                                     503 sms is off | sms busy | sms failed
 //   POST   /v1/people/invites/accept  {token}, signed by a phone of the invited number, a pending
 //                                     one too (it stays pending for the Home until its owner
@@ -32,11 +36,14 @@
 //                                     409 already approved, 404 no such phone (rejected too)
 //
 // Invites: a 128-bit token, kept only as a hash, 48 hours, single use, for one
-// number; at most 20 a day per Home (failed sends count). A person's first
-// phone acts in the Home they accept as sign-in approved it; any later phone
-// waits for the owner's approval for that Home. An owner with no
-// name yet is "Someone" in the SMS. The text is signin.mjs's INVITE_TEXT. The name is the
-// owner's for the person and kept on the membership, not on the person.
+// number; one open per Home and number; at most 20 a day per Home and 30 a day
+// per owner across their Homes (failed sends count, refused ones don't). A
+// person's first phone acts in the Home they accept as sign-in approved it; any
+// later phone waits for the owner's approval for that Home. Deleting a person
+// revokes every open invite to their number. The SMS names the owner only when
+// their name is letters, spaces, ' and - (at most 30); otherwise it names no
+// sender (the landing page does). The text is signin.mjs's INVITE_TEXT. The name
+// is the owner's for the person and kept on the membership, not on the person.
 
 import crypto from 'node:crypto';
 import { readBody } from './people.mjs';
@@ -44,7 +51,8 @@ import { INVITE_TEXT } from './signin.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
 export const INVITE_MS = 48 * HOUR;
-export const INVITES_PER_DAY = 20;
+export const INVITES_PER_DAY = 20; // per Home
+export const OWNER_INVITES_PER_DAY = 30; // per owner, across their Homes
 const HOME_RE = /^[0-9a-f]{16}$/;
 const ID_RE = /^[0-9a-f]{16}$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -56,6 +64,9 @@ export function cleanName(name, most = 40) {
   const length = [...clean].length;
   return length >= 1 && length <= most ? clean : null;
 }
+
+/** [name] as the invite SMS may name its sender: letters, spaces, ' and -, 1 to 30, with a letter; else null. */
+export const senderName = (name) => (typeof name === 'string' && /^(?=.*\p{L})[\p{L} '-]{1,30}$/u.test(name) ? name : null);
 
 /** +97250*****67: enough for the owner to tell invites apart. */
 export const maskNumber = (number) => number.slice(0, 6) + '*'.repeat(Math.max(0, number.length - 8)) + number.slice(-2);
@@ -69,6 +80,11 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
       created integer, expires_at integer, used_at integer, revoked_at integer);
     create index if not exists people_invites_home on people_invites (home, created);
   `);
+  // owner: the person who sent it, for their day's count across Homes; added in place.
+  if (!db.prepare('pragma table_info(people_invites)').all().some((c) => c.name === 'owner')) {
+    db.exec('alter table people_invites add column owner text');
+  }
+  db.exec('create index if not exists people_invites_owner on people_invites (owner, created)');
   const tx = (fn) => {
     db.exec('begin');
     try { const r = fn(); db.exec('commit'); return r; } catch (e) { db.exec('rollback'); throw e; }
@@ -77,8 +93,13 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
   /** Revokes the open invites to [home] for [number]. */
   const revokeInvites = (home, number) =>
     db.prepare(`update people_invites set revoked_at = ? where home = ? and number = ? and ${openInvite}`).run(now(), home, number, now());
+  // A deleted person's open invites go with them: a new sign-in on the number takes none of them.
+  people.onDelete((person) =>
+    db.prepare(`update people_invites set revoked_at = ? where number = ? and ${openInvite}`).run(now(), person.phone_number, now()));
+  /** Seconds until the oldest of [most] invites in the last day ([rows], oldest first) is a day old, or 0 under [most]. */
+  const dayWait = (rows, most, t) => (rows.length >= most ? Math.ceil((rows[0].created + DAY - t) / 1000) : 0);
 
-  async function invite(signed, json) {
+  async function invite(signed, json, address) {
     const home = json.home;
     const name = cleanName(json.name);
     if (!name) return [400, { error: 'name' }];
@@ -88,23 +109,31 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
     const invited = people.personByNumber(number);
     if (invited && people.membership(invited.id, home)) return [409, { error: 'member' }];
     const t = now();
-    const today = db.prepare('select created from people_invites where home = ? and created > ? order by created limit ?')
+    const ofHome = db.prepare('select created from people_invites where home = ? and created > ? order by created limit ?')
       .all(home, t - DAY, INVITES_PER_DAY);
-    if (today.length >= INVITES_PER_DAY) {
-      return [429, { error: 'too many', retry_after: Math.ceil((today[0].created + DAY - t) / 1000) }];
-    }
+    const ofOwner = db.prepare('select created from people_invites where owner = ? and created > ? order by created limit ?')
+      .all(signed.person.id, t - DAY, OWNER_INVITES_PER_DAY);
+    const wait = Math.max(dayWait(ofHome, INVITES_PER_DAY, t), dayWait(ofOwner, OWNER_INVITES_PER_DAY, t));
+    if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
+    const taken = signin.takeInviteSms(number, address);
+    if (taken.retryAfter) return [429, { error: 'too many', retry_after: taken.retryAfter }];
+    if (taken.busy) return [503, { error: 'sms busy' }];
     db.prepare('delete from people_invites where expires_at <= ?').run(t); // expired ones are older than the day's count
     const token = crypto.randomBytes(16).toString('base64url');
     const row = { id: crypto.randomBytes(8).toString('hex'), expires: t + INVITE_MS };
-    // Kept before sending, so a failed send counts toward the day's 20 too.
-    db.prepare('insert into people_invites (id, home, hash, number, name, created, expires_at) values (?, ?, ?, ?, ?, ?, ?)')
-      .run(row.id, home, hashToken(token), number, name, t, row.expires);
-    // A person from SMS sign-in has no name yet; their number isn't sent in its place.
-    const from = cleanName(signed.person.name, 100) ?? 'Someone';
-    const sent = await signin.sendSms(number, INVITE_TEXT(from, token));
-    if (sent === 'sent') return [200, row];
-    db.prepare('update people_invites set revoked_at = ? where id = ?').run(now(), row.id);
-    return [503, { error: sent === 'busy' ? 'sms busy' : 'sms failed' }];
+    // Kept before sending, so a failed send counts toward the day's 20 and 30 too.
+    const { lastInsertRowid } = db.prepare('insert into people_invites (id, home, hash, number, name, created, expires_at, owner) values (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(row.id, home, hashToken(token), number, name, t, row.expires, signed.person.id);
+    // Only a name that can't carry a link or a number reaches the SMS; none (sign-in leaves none) names no sender.
+    const sent = await signin.sendSms(number, INVITE_TEXT(senderName(signed.person.name), token));
+    if (sent !== 'sent') {
+      db.prepare('update people_invites set revoked_at = ? where id = ?').run(now(), row.id);
+      return [503, { error: 'sms failed' }];
+    }
+    // Sent: it replaces the number's earlier open invites to the Home (not a later one sent meanwhile).
+    db.prepare(`update people_invites set revoked_at = ? where home = ? and number = ? and rowid < ? and ${openInvite}`)
+      .run(now(), home, number, lastInsertRowid, now());
+    return [200, row];
   }
 
   function accept(signed, json) {
@@ -159,8 +188,11 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
     /** A deleted Home's invites. */
     dropHome: (home) => { db.prepare('delete from people_invites where home = ?').run(home); },
 
-    /** The invite, member and approval routes. [send] is server.mjs's. False when the request isn't for one of them. */
-    async handle(req, res, { send }) {
+    /**
+     * The invite, member and approval routes. [send] is server.mjs's, [address] the
+     * client's. False when the request isn't for one of them.
+     */
+    async handle(req, res, { send, address }) {
       const url = new URL(req.url, 'http://x');
       const path = url.pathname;
       const decision = /^\/v1\/people\/phones\/([^/]+)\/(approve|reject)$/.exec(path);
@@ -204,7 +236,7 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
 
       if (decision) return reply(decide(signed, decision[1], home, decision[2] === 'approve'));
 
-      if (route === 'POST /v1/people/invites') return reply(await invite(signed, json));
+      if (route === 'POST /v1/people/invites') return reply(await invite(signed, json, address));
       if (route === 'GET /v1/people/invites') {
         const invites = db.prepare(`select * from people_invites where home = ? and ${openInvite} order by created`).all(home, now())
           .map((i) => ({ id: i.id, name: i.name, number_masked: maskNumber(i.number), expires: i.expires_at }));
