@@ -3,22 +3,27 @@
 //
 // A person signs in with their phone number: the verifier sends a 6-digit code
 // by SMS, the phone sends it back with its device key, and gets a session.
-// The first phone of a person is approved; any later one (also after a revoke)
-// waits for approval.
+// The first phone of a person is approved; any later one, and any phone of a
+// revoked person (the same one too), waits for approval.
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   GET  /v1/people/notice         -> {text, version}: shown before sign-in
 //   POST /v1/people/signin/start   {number, devicePub, model, notice} -> {ok:true}, for unknown
 //                                  numbers too; 400 number | devicePub | notice, 429 {retry_after},
-//                                  503 sms is off | sms failed
+//                                  503 sms is off | sms failed | sms busy
 //   POST /v1/people/signin/verify  {number, code, devicePub} -> {phone, person, pending};
 //                                  401 code (also for another devicePub), 409 device in use |
 //                                  device revoked, 400 bad body
 //
+// Numbers: Israeli mobiles only, +9725XXXXXXXX; a local 05XXXXXXXX and
+// +972 05XXXXXXXX (spaces and dashes allowed) are read as that.
+//
 // Codes: kept only as a keyed hash (the key lives in memory: a restart ends
 // live codes), 10 minutes, single use, 5 wrong tries; a new start replaces
-// the last. Per number 3 codes an hour and 10 a day; per
-// client address 10 starts an hour.
+// the last. Per number 3 codes an hour and 10 a day; per client address
+// (an IPv6 one by its /64) 10 starts an hour; and at most smsPerHour (100)
+// and smsPerDay (500) codes in all, over which start answers 503 sms busy and
+// the log says so once an hour.
 //
 // The SMS provider is { async send(number, text) }: it throws when the message
 // was not accepted. fakeSms() below is the one for tests; a real one comes later.
@@ -33,6 +38,14 @@ const CODE_TRIES = 5;
 // [window, most starts in it] per number and per client address.
 const NUMBER_LIMITS = [[HOUR, 3], [DAY, 10]];
 const ADDRESS_LIMITS = [[HOUR, 10]];
+const MOBILE = /^\+9725[0-9]{8}$/;
+
+/** [number] as +9725XXXXXXXX, or null when it isn't an Israeli mobile number. */
+export function normaliseNumber(number) {
+  if (typeof number !== 'string') return null;
+  const n = number.replace(/[\s-]/g, '').replace(/^0(?=5)/, '+972').replace(/^\+9720(?=5)/, '+972');
+  return MOBILE.test(n) ? n : null;
+}
 
 /** What the app shows before sign-in; a new version must be accepted again. English only for now. */
 export const NOTICE = {
@@ -42,6 +55,9 @@ export const NOTICE = {
     'Your number and phones are kept until you delete your account; the gate log for 12 months. ' +
     'Delete your account at any time in the app: everything above is deleted with it.',
 };
+
+/** The sign-in SMS; its last line lets Android and iOS fill the code in. */
+export const SMS_TEXT = (code) => `ZigGate code ${code}. Never share it.\n@relay.zigdash.app #${code}`;
 
 /** An SMS provider that sends nothing: it keeps each message, for tests. */
 export function fakeSms() {
@@ -66,9 +82,14 @@ const hashCode = (salt, code) => crypto.createHmac('sha256', CODE_KEY).update(`$
 
 /**
  * Sign-in on [db] for [people] (createPeople's). [sms] is the provider (null:
- * sign-in is off); [prefixes] the number prefixes codes are sent to; [now] the clock.
+ * sign-in is off); [prefixes] the number prefixes codes are sent to; [smsPerHour]
+ * and [smsPerDay] the codes sent in all; [log] for the warning over them; [now] the clock.
  */
-export function createSignin(db, people, { sms = null, prefixes = ['+972'], now = Date.now } = {}) {
+export function createSignin(db, people, {
+  sms = null, prefixes = ['+972'], smsPerHour = 100, smsPerDay = 500, log = () => {}, now = Date.now,
+} = {}) {
+  const ALL_LIMITS = [[HOUR, smsPerHour], [DAY, smsPerDay]];
+  let warnedAt = -Infinity;
   db.exec(`
     create table if not exists people_codes (number text primary key, hash blob, salt text, device_pub text, model text,
       expires_at integer, tries integer);
@@ -89,10 +110,9 @@ export function createSignin(db, people, { sms = null, prefixes = ['+972'], now 
   }
 
   async function start(json, address) {
-    const { number, devicePub, model, notice } = json;
-    if (typeof number !== 'string' || !/^\+[1-9][0-9]{6,14}$/.test(number) || !prefixes.some((p) => number.startsWith(p))) {
-      return [400, { error: 'number' }];
-    }
+    const { devicePub, model, notice } = json;
+    const number = normaliseNumber(json.number);
+    if (!number || !prefixes.some((p) => number.startsWith(p))) return [400, { error: 'number' }];
     if (!devicePublicKey(devicePub)) return [400, { error: 'devicePub' }];
     if (notice !== NOTICE.version) return [400, { error: 'notice' }];
     if (!sms) return [503, { error: 'sms is off' }];
@@ -102,9 +122,16 @@ export function createSignin(db, people, { sms = null, prefixes = ['+972'], now 
     const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
     if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
     const t = now();
+    if (waitFor('all', ALL_LIMITS) > 0) {
+      if (t - warnedAt >= HOUR) {
+        warnedAt = t;
+        log(`verifier: sign-in SMS over ${smsPerHour} an hour or ${smsPerDay} a day in all; starts answer 503`);
+      }
+      return [503, { error: 'sms busy' }];
+    }
     db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY);
     db.prepare('delete from people_codes where expires_at <= ?').run(t);
-    for (const [key] of keys) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
+    for (const key of [...keys.map(([k]) => k), 'all']) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
 
     // Known and unknown numbers alike: nothing here looks at the people.
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
@@ -112,7 +139,7 @@ export function createSignin(db, people, { sms = null, prefixes = ['+972'], now 
     db.prepare('insert or replace into people_codes (number, hash, salt, device_pub, model, expires_at, tries) values (?, ?, ?, ?, ?, ?, 0)')
       .run(number, hashCode(salt, code), salt, devicePub, String(model ?? '').slice(0, 100), t + CODE_MS);
     try {
-      await sms.send(number, `ZigGate code: ${code}`);
+      await sms.send(number, SMS_TEXT(code));
     } catch {
       db.prepare('delete from people_codes where number = ? and salt = ?').run(number, salt);
       return [503, { error: 'sms failed' }];
@@ -121,8 +148,10 @@ export function createSignin(db, people, { sms = null, prefixes = ['+972'], now 
   }
 
   function verify(json) {
-    const { number, code, devicePub } = json;
-    if (typeof number !== 'string' || typeof code !== 'string' || typeof devicePub !== 'string') return [400, { error: 'bad body' }];
+    const { code, devicePub } = json;
+    if (typeof json.number !== 'string' || typeof code !== 'string' || typeof devicePub !== 'string') return [400, { error: 'bad body' }];
+    const number = normaliseNumber(json.number);
+    if (!number) return [401, { error: 'code' }];
     const row = db.prepare('select * from people_codes where number = ?').get(number);
     if (!row || row.expires_at <= now()) return [401, { error: 'code' }];
     const right = /^[0-9]{6}$/.test(code) && crypto.timingSafeEqual(hashCode(row.salt, code), Buffer.from(row.hash));
@@ -141,7 +170,7 @@ export function createSignin(db, people, { sms = null, prefixes = ['+972'], now 
     if (phone && phone.revoked_at != null) return [409, { error: 'device revoked' }];
     const person = known ?? people.createPerson({ phoneNumber: number });
     if (!phone) {
-      const first = people.phonesOf(person.id).length === 0;
+      const first = people.phonesOf(person.id).length === 0 && person.revoked_at == null;
       phone = people.addPhone(person.id, { publicKey: devicePub, model: row.model });
       if (first) people.approvePhone(phone.id);
       phone = people.phone(phone.id);

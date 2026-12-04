@@ -4,8 +4,10 @@
 // A person has a phone number (E.164) and a name (none yet after SMS
 // sign-in), and belongs to Homes as their owner (one per Home) or a member.
 // Each of their phones holds an Ed25519 device key (raw 32 bytes, base64url)
-// and is pending until approved. A session is bound to one phone: 90 days,
-// renewed on every use; one per phone (a new one ends the last).
+// and is pending until approved. Revoking a person makes their phones pending
+// again and marks them revoked: any later sign-in of theirs waits for approval.
+// A session is bound to one phone: 90 days, renewed on every use; one per phone
+// (a new one ends the last).
 //
 // Every request is signed by the phone's device key:
 //   X-ZD-Phone  the phone's id
@@ -13,13 +15,14 @@
 //   X-ZD-Nonce  16–64 of [A-Za-z0-9_-], not seen from that phone in the last 5 minutes
 //   X-ZD-Sig    Ed25519 signature (base64url) over METHOD\nPATH\nTIME\nNONCE\nsha256hex(body),
 //               PATH as sent (with its query string, if any)
+// At most 30 signed requests a minute per phone (429 {error: too_many}).
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   DELETE /v1/people/me     signed: the person, their phones, sessions and memberships
 //                            deleted; 409 owner while they own a Home
 //   POST   /v1/people/owner  signed and the Home's phone login (Basic), {home}: the person
 //                            becomes the Home's owner; 409 owned when it has one
-//   A refused signature answers 401 {error: <reason>}.
+//   A refused signature answers 401 {error: <reason>}, or 429 {error: too_many}.
 //
 // SMS sign-in is signin.mjs. Invites, approvals and presses come later; they
 // use the functions returned here.
@@ -30,6 +33,7 @@ const DAY = 86400000;
 export const SESSION_DAYS = 90;
 const SKEW_MS = 60000;      // the most a request's time may be off
 const NONCE_MS = 5 * 60000; // a nonce is remembered this long per phone
+const PHONE_PER_MINUTE = 30; // signed requests a phone may make a minute
 
 const id = () => crypto.randomBytes(8).toString('hex');
 const sha256hex = (b) => crypto.createHash('sha256').update(b).digest('hex');
@@ -62,6 +66,10 @@ export function createPeople(db, { now = Date.now } = {}) {
     create index if not exists people_phones_person on people_phones (person);
     create index if not exists people_sessions_phone on people_sessions (phone);
   `);
+  // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
+  if (!db.prepare('pragma table_info(people)').all().some((c) => c.name === 'revoked_at')) {
+    db.exec('alter table people add column revoked_at integer');
+  }
   const tx = (fn) => {
     db.exec('begin');
     try { const r = fn(); db.exec('commit'); return r; } catch (e) { db.exec('rollback'); throw e; }
@@ -99,17 +107,27 @@ export function createPeople(db, { now = Date.now } = {}) {
     phone: (phoneId) => phoneRow(phoneId) ?? null,
     phoneByKey: (key) => db.prepare('select * from people_phones where public_key = ?').get(key) ?? null,
     phonesOf: (personId) => db.prepare('select * from people_phones where person = ? order by created').all(personId),
-    /** False for an unknown or revoked phone. */
-    approvePhone: (phoneId) =>
-      db.prepare('update people_phones set approved = 1 where id = ? and revoked_at is null').run(phoneId).changes === 1,
+    /** False for an unknown or revoked phone. Approving a phone of a revoked person lifts the revoke. */
+    approvePhone: (phoneId) => tx(() => {
+      if (db.prepare('update people_phones set approved = 1 where id = ? and revoked_at is null').run(phoneId).changes !== 1) return false;
+      db.prepare('update people set revoked_at = null where id = (select person from people_phones where id = ?)').run(phoneId);
+      return true;
+    }),
     /** The phone can't sign anything again; its sessions end at once. */
     revokePhone: (phoneId) => tx(() => {
       endSessions('phone = ?', phoneId);
-      return db.prepare('update people_phones set revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), phoneId).changes === 1;
+      return db.prepare('update people_phones set approved = 0, revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), phoneId).changes === 1;
     }),
-    /** Every session of every phone of the person ends at once (their phones may sign in again). */
-    revokePerson: (personId) =>
-      endSessions('phone in (select id from people_phones where person = ?)', personId).changes,
+    /**
+     * Every session of every phone of the person ends at once, and the person is
+     * marked revoked: their phones may sign in again, but pending approval.
+     * The number of sessions ended.
+     */
+    revokePerson: (personId) => tx(() => {
+      db.prepare('update people set revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), personId);
+      db.prepare('update people_phones set approved = 0 where person = ?').run(personId);
+      return endSessions('phone in (select id from people_phones where person = ?)', personId).changes;
+    }),
 
     /** A new session for a phone (pending ones too: signing waits for approval); the phone's last one ends. */
     createSession(phoneId) {
@@ -167,33 +185,40 @@ export function createPeople(db, { now = Date.now } = {}) {
     /**
      * Checks one signed request ({method, path, headers, body}; header names in
      * lower case, body a Buffer) and renews its session. {ok: true, person,
-     * phone, homes, session} or {ok: false, reason}: headers, time,
-     * unknown_phone, signature, replay, pending, revoked, no_session, expired.
+     * phone, homes, session} or {ok: false, status, reason}: 401 headers, time,
+     * unknown_phone, signature, revoked, no_session, expired, pending, replay;
+     * 429 too_many.
      */
     verify({ method, path, headers, body }) {
       const h = (name) => (typeof headers[name] === 'string' ? headers[name] : '');
       const phoneId = h('x-zd-phone'), time = h('x-zd-time'), nonce = h('x-zd-nonce'), sig = h('x-zd-sig');
+      const refuse = (reason) => ({ ok: false, status: reason === 'too_many' ? 429 : 401, reason });
       if (!/^[0-9a-f]{16}$/.test(phoneId) || !/^[0-9]{1,12}$/.test(time) || !/^[A-Za-z0-9_-]{16,64}$/.test(nonce) ||
-          !/^[A-Za-z0-9_-]{86}$/.test(sig)) return { ok: false, reason: 'headers' };
+          !/^[A-Za-z0-9_-]{86}$/.test(sig)) return refuse('headers');
       const t = now();
-      if (Math.abs(t - Number(time) * 1000) > SKEW_MS) return { ok: false, reason: 'time' };
+      if (Math.abs(t - Number(time) * 1000) > SKEW_MS) return refuse('time');
       const phone = phoneRow(phoneId);
-      if (!phone) return { ok: false, reason: 'unknown_phone' };
+      if (!phone) return refuse('unknown_phone');
       const key = devicePublicKey(phone.public_key);
       if (!key || !crypto.verify(null, Buffer.from(signedText(method, path, time, nonce, body)), key, Buffer.from(sig, 'base64url'))) {
-        return { ok: false, reason: 'signature' };
+        return refuse('signature');
       }
-      // Remembered only once the signature holds: nobody else can use up a phone's nonces.
-      db.prepare('delete from people_nonces where seen_at < ?').run(t - NONCE_MS);
-      if (db.prepare('insert or ignore into people_nonces (phone, nonce, seen_at) values (?, ?, ?)').run(phoneId, nonce, t).changes === 0) {
-        return { ok: false, reason: 'replay' };
-      }
-      if (phone.revoked_at != null) return { ok: false, reason: 'revoked' };
-      if (!phone.approved) return { ok: false, reason: 'pending' };
+      // Refused before the nonce is kept: a revoked or pending phone stores nothing.
+      if (phone.revoked_at != null) return refuse('revoked');
       const session = db.prepare('select * from people_sessions where phone = ? order by rowid desc limit 1').get(phoneId);
-      if (!session) return { ok: false, reason: 'no_session' };
-      if (session.revoked_at != null) return { ok: false, reason: 'revoked' };
-      if (session.expires_at <= t) return { ok: false, reason: 'expired' };
+      if (!session) return refuse('no_session');
+      if (session.revoked_at != null) return refuse('revoked');
+      if (session.expires_at <= t) return refuse('expired');
+      if (!phone.approved) return refuse('pending');
+      // The kept nonces are the phone's accepted requests: the last minute's count against its limit.
+      db.prepare('delete from people_nonces where seen_at < ?').run(t - NONCE_MS);
+      if (db.prepare('select count(*) as n from people_nonces where phone = ? and seen_at > ?').get(phoneId, t - 60000).n >= PHONE_PER_MINUTE) {
+        return refuse('too_many');
+      }
+      // Remembered only for a signed, accepted request: nobody else can use up a phone's nonces.
+      if (db.prepare('insert or ignore into people_nonces (phone, nonce, seen_at) values (?, ?, ?)').run(phoneId, nonce, t).changes === 0) {
+        return refuse('replay');
+      }
       people.renewSession(session.id);
       const person = personRow(phone.person);
       return { ok: true, person, phone, homes: homesOf(person.id), session: { ...session, expires_at: t + SESSION_DAYS * DAY } };
@@ -213,7 +238,7 @@ export function createPeople(db, { now = Date.now } = {}) {
         return send(res, 413, { error: 'body too large' });
       }
       const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body });
-      if (!signed.ok) return send(res, 401, { error: signed.reason });
+      if (!signed.ok) return send(res, signed.status, { error: signed.reason });
 
       if (route === 'DELETE /v1/people/me') {
         const outcome = people.deletePerson(signed.person.id);
