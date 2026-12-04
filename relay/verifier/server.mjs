@@ -54,6 +54,13 @@
 //   POST /v1/homes/<id>/upgrade       phone login, {purchaseToken, store} -> {kind:null}; 402
 //                                     no_purchase, 409 purchase_has_home
 //   Any /v1/homes/<id>/... of a deleted Home: 410 deleted, without a login.
+//
+// ZigGate people (people.mjs): people, their phones' device keys, signed sessions and Home
+// memberships; a deleted Home's memberships go with it. Requests signed by the phone's device key
+// (X-ZD-Phone, X-ZD-Time, X-ZD-Nonce, X-ZD-Sig); a refused signature is 401 {error: <reason>}.
+//   DELETE /v1/people/me              signed -> {deleted:true}; 409 owner while they own a Home
+//   POST   /v1/people/owner           signed and phone login, {home} -> {home, role:"owner"}; 409 owned,
+//                                     401 not a phone of this home, 400 home missing
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -63,6 +70,7 @@ import mqtt from 'mqtt';
 import { verifyAppleTransaction } from './apple.mjs';
 import { signTicket } from './ticket.mjs';
 import { codeHash, newCode, rateKey } from './passes.mjs';
+import { createPeople } from './people.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -134,6 +142,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   for (const [name, type] of [['kind', 'text'], ['expires_at', 'integer'], ['disabled_at', 'integer']]) {
     if (!columns.has(name)) db.exec(`alter table homes add column ${name} ${type}`);
   }
+  const people = createPeople(db, { now });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -379,6 +388,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       try {
         for (const table of ['chat_acls', 'phones']) db.prepare(`delete from ${table} where home = ?`).run(homeId);
         db.prepare('delete from homes where id = ?').run(homeId);
+        people.dropHome(homeId);
         db.prepare('insert or replace into tombstones (home, deleted_at) values (?, ?)').run(homeId, now());
         db.exec('commit');
       } catch (e) { db.exec('rollback'); throw e; }
@@ -732,6 +742,8 @@ export function createVerifier(env = process.env, hooks = {}) {
       return send(res, 200, { ticket, ...fields, exp: payload.exp });
     }
 
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
+
     if (req.method === 'GET' && url.pathname === '/v1/health') return send(res, 200, { ok: true });
     return send(res, 404, { error: 'not found' });
   }
@@ -932,6 +944,9 @@ export function createVerifier(env = process.env, hooks = {}) {
     withLock,
     entitled: (homeId) => entitled(homeRow(homeId)),
     db,
+    people,
+    /** The public routes, for tests that serve them without a broker. */
+    handle,
     async start() {
       admin = mqtt.connect(cfg.mqttUrl, { username: cfg.adminUser, password: cfg.adminPassword, clientId: 'zigdash-verifier', protocolVersion: 5 });
       admin.on('error', (e) => console.error('verifier mqtt:', e.message));

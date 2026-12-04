@@ -1,0 +1,274 @@
+// ZigGate people (people.mjs): the store, signed requests and sessions, and
+// the /v1/people/ routes. No broker needed: the verifier's public routes are
+// served here without start(), a Home and its relay phone login written
+// straight into its database. The clock is a hook.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import crypto from 'node:crypto';
+import { createVerifier } from '../server.mjs';
+import { signedText } from '../people.mjs';
+
+const DAY = 86400000;
+const nonce = () => crypto.randomBytes(12).toString('base64url');
+
+/** A device key pair: the raw public key in base64url, and a signer. */
+function deviceKey() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  return { publicKey: publicKey.export({ format: 'jwk' }).x, privateKey };
+}
+
+test('ZigGate people', async (t) => {
+  let clock = Date.UTC(2026, 11, 1);
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock });
+  const people = v.people;
+  const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(async () => { await new Promise((r) => server.close(r)); await v.stop(); });
+  const port = server.address().port;
+
+  // A Home with one relay phone login, as /v1/homes leaves them.
+  const home = crypto.randomBytes(8).toString('hex');
+  const login = { username: `phone-${home}-abcdef`, password: crypto.randomBytes(24).toString('base64url') };
+  const salt = crypto.randomBytes(16);
+  v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, 'x', clock);
+  v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
+    .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
+  const basic = (c) => ({ Authorization: `Basic ${Buffer.from(`${c.username}:${c.password}`).toString('base64')}` });
+
+  /** A signed person with one approved phone and a session. */
+  const signUp = (number, name = 'Dana') => {
+    const person = people.createPerson({ name, phoneNumber: number });
+    const key = deviceKey();
+    const phone = people.addPhone(person.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+    people.approvePhone(phone.id);
+    const session = people.createSession(phone.id);
+    return { person, phone, key, session };
+  };
+  const sign = (who, method, path, body = '', o = {}) => {
+    const time = String(o.time ?? Math.floor(clock / 1000));
+    const n = o.nonce ?? nonce();
+    const sig = crypto.sign(null, Buffer.from(signedText(method, path, time, n, Buffer.from(body))), (o.key ?? who.key).privateKey);
+    return { 'X-ZD-Phone': who.phone.id, 'X-ZD-Time': time, 'X-ZD-Nonce': n, 'X-ZD-Sig': sig.toString('base64url') };
+  };
+  const call = async (method, path, { body = '', headers = {} } = {}) => {
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body || undefined });
+    return { status: res.status, body: await res.json() };
+  };
+  /** Checks a request the way the routes do, without one. */
+  const check = (headers, method = 'POST', path = '/v1/people/check', body = '') =>
+    people.verify({ method, path, body: Buffer.from(body), headers: Object.fromEntries(Object.entries(headers).map(([k, x]) => [k.toLowerCase(), x])) });
+
+  await t.test('a valid signed request gives the person, phone and Homes', () => {
+    const a = signUp('+972500000001');
+    people.addToHome(a.person.id, home, 'member');
+    const r = check(sign(a, 'POST', '/v1/people/check', '{"x":1}'), 'POST', '/v1/people/check', '{"x":1}');
+    assert.equal(r.ok, true, r.reason);
+    assert.equal(r.person.id, a.person.id);
+    assert.equal(r.phone.id, a.phone.id);
+    assert.deepEqual(r.homes.map((h) => ({ ...h })), [{ home, role: 'member' }]);
+  });
+
+  await t.test('a signature by another phone\'s key is refused', () => {
+    const a = signUp('+972500000002');
+    const other = deviceKey();
+    assert.equal(check(sign(a, 'POST', '/v1/people/check', '', { key: other })).reason, 'signature');
+  });
+
+  await t.test('a body changed after signing is refused; so are another path or method', () => {
+    const a = signUp('+972500000003');
+    assert.equal(check(sign(a, 'POST', '/v1/people/check', '{"x":1}'), 'POST', '/v1/people/check', '{"x":2}').reason, 'signature');
+    assert.equal(check(sign(a, 'POST', '/v1/people/other')).reason, 'signature');
+    assert.equal(check(sign(a, 'DELETE', '/v1/people/check')).reason, 'signature');
+  });
+
+  await t.test('a time more than 60 s off is refused, either way', () => {
+    const a = signUp('+972500000004');
+    const s = Math.floor(clock / 1000);
+    assert.equal(check(sign(a, 'POST', '/v1/people/check', '', { time: s - 61 })).reason, 'time');
+    assert.equal(check(sign(a, 'POST', '/v1/people/check', '', { time: s + 61 })).reason, 'time');
+    assert.equal(check(sign(a, 'POST', '/v1/people/check', '', { time: s - 59 })).ok, true);
+  });
+
+  await t.test('a nonce seen in the last 5 minutes is refused; another phone may use it', () => {
+    const a = signUp('+972500000005');
+    const b = signUp('+972500000006');
+    const n = nonce();
+    assert.equal(check(sign(a, 'POST', '/v1/people/check', '', { nonce: n })).ok, true);
+    assert.equal(check(sign(a, 'POST', '/v1/people/check', '', { nonce: n })).reason, 'replay');
+    clock += 30000;
+    assert.equal(check(sign(a, 'POST', '/v1/people/check', '', { nonce: n })).reason, 'replay');
+    assert.equal(check(sign(b, 'POST', '/v1/people/check', '', { nonce: n })).ok, true);
+  });
+
+  await t.test('bad headers and an unknown phone are refused', () => {
+    const a = signUp('+972500000007');
+    assert.equal(check({ ...sign(a, 'POST', '/v1/people/check'), 'X-ZD-Nonce': 'short' }).reason, 'headers');
+    assert.equal(check({}).reason, 'headers');
+    assert.equal(check({ ...sign(a, 'POST', '/v1/people/check'), 'X-ZD-Phone': '0123456789abcdef' }).reason, 'unknown_phone');
+  });
+
+  await t.test('a pending phone is refused until approved', () => {
+    const person = people.createPerson({ name: 'Noa', phoneNumber: '+972500000008' });
+    const key = deviceKey();
+    const phone = people.addPhone(person.id, { publicKey: key.publicKey, model: 'iPhone' });
+    people.createSession(phone.id);
+    const who = { phone, key };
+    assert.equal(check(sign(who, 'POST', '/v1/people/check')).reason, 'pending');
+    assert.equal(people.approvePhone(phone.id), true);
+    assert.equal(check(sign(who, 'POST', '/v1/people/check')).ok, true);
+  });
+
+  await t.test('a session ends 90 days after its last use, and is renewed on use', () => {
+    const a = signUp('+972500000009');
+    clock += 89 * DAY;
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true, 'day 89');
+    clock += 89 * DAY;
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true, 'renewed: 89 days after the last use');
+    clock += 90 * DAY + 1000;
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'expired');
+    assert.equal(people.renewSession(a.session.id), false, 'an expired session is not renewed');
+    people.createSession(a.phone.id);
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true, 'a new sign-in');
+  });
+
+  await t.test('revoking a phone ends its sessions at once; the person\'s other phones go on', () => {
+    const a = signUp('+972500000010');
+    const key = deviceKey();
+    const tablet = people.addPhone(a.person.id, { publicKey: key.publicKey, model: 'Tab' });
+    people.approvePhone(tablet.id);
+    people.createSession(tablet.id);
+    const b = { phone: tablet, key };
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true);
+    assert.equal(people.revokePhone(a.phone.id), true);
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'revoked');
+    assert.equal(check(sign(b, 'POST', '/v1/people/check')).ok, true);
+    assert.throws(() => people.createSession(a.phone.id), /no such phone/);
+    assert.equal(people.approvePhone(a.phone.id), false);
+  });
+
+  await t.test('revoking a person ends all their sessions', () => {
+    const a = signUp('+972500000011');
+    const key = deviceKey();
+    const tablet = people.addPhone(a.person.id, { publicKey: key.publicKey, model: 'Tab' });
+    people.approvePhone(tablet.id);
+    people.createSession(tablet.id);
+    const b = { phone: tablet, key };
+    assert.equal(people.revokePerson(a.person.id), 2);
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'revoked');
+    assert.equal(check(sign(b, 'POST', '/v1/people/check')).reason, 'revoked');
+  });
+
+  await t.test('signing in twice in the same millisecond keeps the newer session', () => {
+    const a = signUp('+972500000019');
+    people.createSession(a.phone.id);
+    people.createSession(a.phone.id);
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true);
+  });
+
+  await t.test('a body over 32 KiB answers 413', async () => {
+    const a = signUp('+972500000020');
+    const body = JSON.stringify({ home, pad: 'x'.repeat(40000) });
+    const r = await call('POST', '/v1/people/owner', { body, headers: sign(a, 'POST', '/v1/people/owner', body) });
+    assert.equal(r.status, 413);
+  });
+
+  await t.test('a revoked session and a phone without one are refused', () => {
+    const a = signUp('+972500000012');
+    assert.equal(people.revokeSession(a.session.id), true);
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'revoked');
+    const key = deviceKey();
+    const phone = people.addPhone(a.person.id, { publicKey: key.publicKey, model: 'Tab' });
+    people.approvePhone(phone.id);
+    assert.equal(check(sign({ phone, key }, 'POST', '/v1/people/check')).reason, 'no_session');
+  });
+
+  await t.test('the store refuses bad people and keys', () => {
+    assert.throws(() => people.createPerson({ name: 'X', phoneNumber: '0500000000' }), /E\.164/);
+    assert.throws(() => people.createPerson({ name: '', phoneNumber: '+972500000013' }), /name/);
+    assert.throws(() => people.createPerson({ name: 'X', phoneNumber: '+972500000001' }), /taken/);
+    const p = people.createPerson({ name: 'Ori', phoneNumber: '+972500000013' });
+    assert.throws(() => people.addPhone(p.id, { publicKey: 'AAAA', model: 'x' }), /Ed25519/);
+    const key = deviceKey();
+    people.addPhone(p.id, { publicKey: key.publicKey, model: 'x' });
+    assert.throws(() => people.addPhone(p.id, { publicKey: key.publicKey, model: 'x' }), /in use/);
+    assert.throws(() => people.addToHome(p.id, home, 'admin'), /role/);
+  });
+
+  await t.test('POST /v1/people/owner: needs the Home\'s phone login, works once', async () => {
+    const owner = signUp('+972500000014');
+    const other = signUp('+972500000015');
+    const body = JSON.stringify({ home });
+    const unsigned = await call('POST', '/v1/people/owner', { body, headers: basic(login) });
+    assert.equal(unsigned.status, 401);
+    const noLogin = await call('POST', '/v1/people/owner', { body, headers: sign(owner, 'POST', '/v1/people/owner', body) });
+    assert.equal(noLogin.status, 401);
+    assert.equal(noLogin.body.error, 'not a phone of this home');
+    const wrongLogin = await call('POST', '/v1/people/owner', { body, headers: { ...sign(owner, 'POST', '/v1/people/owner', body), ...basic({ ...login, password: 'wrong' }) } });
+    assert.equal(wrongLogin.status, 401);
+    assert.deepEqual(people.homesOf(owner.person.id), []);
+
+    const claimed = await call('POST', '/v1/people/owner', { body, headers: { ...sign(owner, 'POST', '/v1/people/owner', body), ...basic(login) } });
+    assert.equal(claimed.status, 200);
+    assert.deepEqual(people.homesOf(owner.person.id).map((h) => ({ ...h })), [{ home, role: 'owner' }]);
+
+    const again = await call('POST', '/v1/people/owner', { body, headers: { ...sign(other, 'POST', '/v1/people/owner', body), ...basic(login) } });
+    assert.equal(again.status, 409);
+    assert.equal(again.body.error, 'owned');
+    const twice = await call('POST', '/v1/people/owner', { body, headers: { ...sign(owner, 'POST', '/v1/people/owner', body), ...basic(login) } });
+    assert.equal(twice.status, 409);
+    assert.deepEqual(people.homesOf(other.person.id), []);
+    assert.throws(() => people.addToHome(owner.person.id, home, 'member'), /owner/, 'an owner is not quietly demoted');
+
+    const badBody = JSON.stringify({ home: 'nope' });
+    assert.equal((await call('POST', '/v1/people/owner', { body: badBody, headers: { ...sign(other, 'POST', '/v1/people/owner', badBody), ...basic(login) } })).status, 400);
+  });
+
+  await t.test('DELETE /v1/people/me: an owner gets 409; anyone else is deleted with everything', async () => {
+    const owner = people.personByNumber('+972500000014');
+    const ownerPhone = people.phonesOf(owner.id)[0];
+    // The owner's key isn't kept here: a new phone, approved and signed in, for the request.
+    const key = deviceKey();
+    const phone = people.addPhone(owner.id, { publicKey: key.publicKey, model: 'x' });
+    people.approvePhone(phone.id);
+    people.createSession(phone.id);
+    const refused = await call('DELETE', '/v1/people/me', { headers: sign({ phone, key }, 'DELETE', '/v1/people/me') });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.error, 'owner');
+    assert.ok(people.person(owner.id) && people.phone(ownerPhone.id));
+
+    const a = signUp('+972500000016');
+    people.addToHome(a.person.id, home, 'member');
+    const headers = sign(a, 'DELETE', '/v1/people/me');
+    const gone = await call('DELETE', '/v1/people/me', { headers });
+    assert.equal(gone.status, 200);
+    assert.equal(people.person(a.person.id), null);
+    assert.equal(people.phone(a.phone.id), null);
+    assert.deepEqual(people.homesOf(a.person.id), []);
+    const left = (table, column, value) => v.db.prepare(`select count(*) as n from ${table} where ${column} = ?`).get(value).n;
+    assert.equal(left('people_sessions', 'phone', a.phone.id), 0);
+    assert.equal(left('people_nonces', 'phone', a.phone.id), 0);
+    assert.equal(left('people_homes', 'person', a.person.id), 0);
+    const after = await call('DELETE', '/v1/people/me', { headers: sign(a, 'DELETE', '/v1/people/me') });
+    assert.equal(after.status, 401);
+    assert.equal(after.body.error, 'unknown_phone');
+  });
+
+  await t.test('a signed route refuses a replayed request', async () => {
+    const a = signUp('+972500000017');
+    const headers = sign(a, 'DELETE', '/v1/people/me');
+    people.addToHome(a.person.id, crypto.randomBytes(8).toString('hex'), 'owner');
+    assert.equal((await call('DELETE', '/v1/people/me', { headers })).status, 409);
+    const replay = await call('DELETE', '/v1/people/me', { headers });
+    assert.equal(replay.status, 401);
+    assert.equal(replay.body.error, 'replay');
+  });
+
+  await t.test('a deleted Home takes its memberships with it', async () => {
+    const other = crypto.randomBytes(8).toString('hex');
+    const a = signUp('+972500000018');
+    people.addToHome(a.person.id, other, 'member');
+    people.dropHome(other);
+    assert.deepEqual(people.homesOf(a.person.id), []);
+  });
+});
