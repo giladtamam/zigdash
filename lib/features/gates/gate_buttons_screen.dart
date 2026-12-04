@@ -109,6 +109,13 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
       buttons: buttons,
     );
     if (!mounted) return false;
+    // The Home has a PIN this phone hadn't heard of yet: ask, then try once more.
+    if (err == GateSetupError.pinExists && _pin == null) {
+      setState(() => _saving = false);
+      _pin = await _askPin();
+      if (!mounted || _pin == null) return false;
+      return _save(buttons);
+    }
     if (err == GateSetupError.wrongPin) _pin = null;
     setState(() {
       _saving = false;

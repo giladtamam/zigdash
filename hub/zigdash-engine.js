@@ -2840,11 +2840,6 @@ Object.assign(ZigDashEngine.prototype, {
   },
 
   /**
-   * B1: the buttons a mark asks for, checked: at most 3 distinct device
-   * ieees, each a device Zigbee2MQTT knows, never the relay or its sensor,
-   * never another gate's relay or button. [] for none; false to refuse.
-   */
-  /**
    * B1: true when [entity] (a button) has a Zigbee binding to anything but
    * the coordinator: a group, or a device such as the relay. A bound press
    * would reach the relay directly and skip every check, so such a button
@@ -2866,6 +2861,11 @@ Object.assign(ZigDashEngine.prototype, {
     return false;
   },
 
+  /**
+   * B1: the buttons a mark asks for, checked: at most 3 distinct device
+   * ieees, each a device Zigbee2MQTT knows, never the relay or its sensor,
+   * never another gate's relay or button. [] for none; false to refuse.
+   */
   gateButtonsAsked(list, ieee, sensor) {
     if (list == null) return [];
     if (!Array.isArray(list) || list.length > GATE_BUTTONS_MAX) return false;
