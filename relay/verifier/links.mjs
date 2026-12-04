@@ -34,6 +34,8 @@
 // not_pressed: no confirmation), as the Engine counts it. Every press is a
 // people_link_uses row for the link's creator (the notice is a later task).
 // A deleted creator's live links are revoked, and their links and uses forget them.
+// A creator who stops owning the Home (an ownership move, support.mjs) has their
+// live links for it revoked.
 // A link ended more than 30 days ago is deleted with its uses (checked hourly).
 
 import crypto from 'node:crypto';
@@ -374,6 +376,12 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
       db.prepare('update people_links set revoked_at = ? where creator = ? and revoked_at is null and expires_at > ?').run(now(), person, now());
       db.prepare('update people_link_uses set creator = null where creator = ?').run(person);
       db.prepare('update people_links set creator = null where creator = ?').run(person);
+    },
+    /** [person] no longer owns [home] (people.onOwnerLeft, inside the change): their unexpired links for it revoked. */
+    forgetOwner: (person, home) => {
+      db.prepare('delete from people_link_nonces where link in (select id from people_links where creator = ? and home = ?)').run(person, home);
+      db.prepare('update people_links set revoked_at = ? where creator = ? and home = ? and revoked_at is null and expires_at > ?')
+        .run(now(), person, home, now());
     },
     /** A deleted Home's links, their nonces and uses. */
     dropHome: (home) => {

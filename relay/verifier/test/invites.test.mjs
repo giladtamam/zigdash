@@ -50,7 +50,7 @@ test('ZigGate invites, members and approvals', async (t) => {
   };
   /** Signs [number] in on a new device by SMS, as the app does: {person, phone, key, pending}. */
   const signIn = async (number) => {
-    // Invites count against the number's 3 codes an hour too; these tests aren't about that limit.
+    // Sign-in's own 3 codes an hour per number; these tests aren't about that limit.
     v.db.prepare('delete from people_signin_starts where key = ?').run(`number:${number}`);
     const key = deviceKey();
     const s = await call('POST', '/v1/people/signin/start', { body: { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version } });
@@ -542,7 +542,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal(v.db.prepare('select count(*) as n from people_deleted').get().n, 1, 'hashes over 30 days old are dropped');
   });
 
-  await t.test('invites count against sign-in\'s limits per number and per address', async () => {
+  await t.test('invites have the sign-in limits per number in their own bucket, and share the address\'s', async () => {
     clock += DAY;
     const number = '+972501000330';
     const owners = [];
@@ -556,7 +556,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal(sms.sent.length, sent, 'nothing sent');
     assert.equal(v.db.prepare('select count(*) as n from people_invites where home = ?').get(owners[3].home).n, 0, 'a refused invite isn\'t kept');
     const start = await call('POST', '/v1/people/signin/start', { body: { number, devicePub: deviceKey().publicKey, notice: NOTICE.version } });
-    assert.deepEqual(start, { status: 429, body: { error: 'too many', retry_after: 3600 } }, 'the same count as sign-in codes');
+    assert.equal(start.status, 200, 'invites don\'t use up the number\'s sign-in codes');
     // One owner from one address: 10 an hour.
     const from = { 'X-Forwarded-For': '203.0.113.9' };
     const { home: H, owner: o } = owners[0];

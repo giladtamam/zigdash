@@ -1,7 +1,8 @@
 // ZigGate people: the owner invites people by phone number, keeps their names,
 // removes them, and approves their phones. The people, phones and sessions are
 // people.mjs's; the SMS goes through signin.mjs's takeInviteSms and sendSms (its
-// numbers, its limits per number and address, and its caps in all).
+// numbers, its limits per number (a bucket of invites' own) and address, and its
+// caps in all).
 //
 // Routes (server.mjs mounts them under /v1/people/), signed by a phone approved
 // for some Home (a refused signature, a pending or revoked phone: 401 {error:
@@ -12,8 +13,9 @@
 //                                     (its token no longer works) once this one is sent; 400 home
 //                                     missing | name | number, 409 member (already in the Home),
 //                                     429 {retry_after} over 20 a day for the Home, 30 a day for the
-//                                     owner across their Homes, or the number's or the owner's
-//                                     address's SMS limits (signin.mjs's, shared with codes),
+//                                     owner across their Homes, or the number's invite SMS limits
+//                                     or the owner's address's (signin.mjs's; the address's shared
+//                                     with codes, the number's not),
 //                                     503 sms is off | sms busy | sms failed
 //   POST   /v1/people/invites/accept  {token}, signed by a phone of the invited number, a pending
 //                                     one too (it stays pending for the Home until its owner
@@ -40,9 +42,10 @@
 // per owner across their Homes (failed sends count, refused ones don't). A
 // person's first phone acts in the Home they accept as sign-in approved it; any
 // later phone waits for the owner's approval for that Home. Deleting a person
-// revokes every open invite to their number. The SMS names the owner only when
-// their name is letters, spaces, ' and - (at most 30); otherwise it names no
-// sender (the landing page does). The text is signin.mjs's INVITE_TEXT. The name
+// revokes every open invite to their number; an owner who stops owning a Home
+// (an ownership move, support.mjs) has the open invites they sent to it
+// revoked. The SMS names the owner only when their name is letters, spaces, '
+// and - (at most 30); otherwise it names no sender (the landing page does). The text is signin.mjs's INVITE_TEXT. The name
 // is the owner's for the person and kept on the membership, not on the person.
 
 import crypto from 'node:crypto';
@@ -96,6 +99,11 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
   // A deleted person's open invites go with them: a new sign-in on the number takes none of them.
   people.onDelete((person) =>
     db.prepare(`update people_invites set revoked_at = ? where number = ? and ${openInvite}`).run(now(), person.phone_number, now()));
+  // An owner who stops owning a Home (an ownership move: demoted or removed) has their open
+  // invites to it revoked; those from before invites kept their sender were the owner's too.
+  people.onOwnerLeft((person, home) =>
+    db.prepare(`update people_invites set revoked_at = ? where home = ? and (owner = ? or owner is null) and ${openInvite}`)
+      .run(now(), home, person, now()));
   /** Seconds until the oldest of [most] invites in the last day ([rows], oldest first) is a day old, or 0 under [most]. */
   const dayWait = (rows, most, t) => (rows.length >= most ? Math.ceil((rows[0].created + DAY - t) / 1000) : 0);
 
