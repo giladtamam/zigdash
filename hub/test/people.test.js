@@ -1,5 +1,5 @@
 'use strict';
-// ZigGate people, P1: the svc channel (hub/src/people.js,
+// ZigGate people, P1–P3: the svc channel, the service press, the notices (hub/src/people.js,
 // docs/design/ziggate-features.md §4.1–§4.4, §10).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -729,4 +729,378 @@ test('past the state budget, "still open" answers take cap slots', async (t) => 
   for (let i = 0; i < 3; i++) { press(); assert.equal(result().why, 'refused'); }
   press();
   assert.equal(result().why, 'limit');
+});
+
+// ----- P3: notices -----
+
+/**
+ * Alerts set up on the hub and running in the Engine, and three phones in
+ * the gate phones map: phone-a (Alerts p1, notices on), phone-b (p2, on),
+ * phone-c (p3, off). sent() runs the notice timers and returns what reached
+ * the Alerts push since the last call.
+ */
+async function withNotices(t, z) {
+  const pushes = [];
+  z.engine.deliver = (flow, fn, msg) => { if (flow === 'alerts' && fn === 'push') pushes.push(msg); };
+  z.engine.flowState.alerts.active = true;
+  z.engine.flowState.alerts.store.cfg = { home: 'Home', connection: 'c1', phones: [] };
+  /** zigdash/gate/phones/set at home, answered (the gates queue it). */
+  const phone = async (from, body) => {
+    z.mqttIn('zigdash/gate/phones/set', JSON.stringify({ id: `s-${from}-${nonces++}`, from, ...body }));
+    await z.engine.gates.queue;
+    assert.equal(JSON.parse(z.at('zigdash/gate/phones/result')).ok, true);
+  };
+  await phone('phone-a', { n: 'Avi', alerts: 'p1', notify: true });
+  await phone('phone-b', { n: 'Bea', alerts: 'p2', notify: true });
+  await phone('phone-c', { n: 'Cal', alerts: 'p3', notify: false });
+  return {
+    phone,
+    sent: () => {
+      t.mock.timers.tick(1);
+      return pushes.splice(0).map((m) => ({ to: m.onlyPhone, ...m.payload }));
+    },
+  };
+}
+
+const kinds = (list) => list.map((m) => `${m.to}:${m.kind}`);
+
+test('a press notice for every service press that sent an ON, sensor gates too, never ntfy or Pushover', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  press({ name: '‮Dana' });
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  const sent = n.sent();
+  assert.deepEqual(kinds(sent), ['p1:gateOpenedByPerson', 'p2:gateOpenedByPerson'], 'one phone at a time, phone-c has them off');
+  const { to, at, ...payload } = sent[0];
+  assert.deepEqual(payload, { v: 1, kind: 'gateOpenedByPerson', connection: 'c1', home: 'Home', device: '0xgate', name: 'Gate', cleared: false, value: null, by: 'Dana', via: 'people' });
+  assert.equal(sent.some((m) => m.kind === 'gatePressed'), false, 'a sensor gate gets no gatePressed');
+  t.mock.timers.tick(61000);
+  press();
+  t.mock.timers.tick(4000); // no relay report: not_pressed, but the ON went out
+  assert.equal(result().why, 'not_pressed');
+  assert.deepEqual(kinds(n.sent()), ['p1:gateOpenedByPerson', 'p2:gateOpenedByPerson']);
+  z.device('0xdoor', { contact: false });
+  t.mock.timers.tick(61000);
+  press();
+  assert.equal(result().why, 'may_be_open');
+  assert.deepEqual(n.sent(), [], 'no ON, no notice');
+});
+
+test('a sensorless gate gets the press notice instead of gatePressed; a phone\'s own press marked "people" keeps its gatePressed', async (t) => {
+  const { z, press, result } = await peopleReady(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open' }) });
+  const n = await withNotices(t, z);
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  assert.deepEqual(kinds(n.sent()), ['p1:gateOpenedByPerson', 'p2:gateOpenedByPerson']);
+  t.mock.timers.tick(5000);
+  z.mqttIn('zigdash/gate/0xgate/press', JSON.stringify({ id: 'own1', at: Date.now(), expect: 'closed', from: 'phone-a', h: 'people' }));
+  z.device('0xgate', { state: 'ON' });
+  assert.deepEqual(kinds(n.sent()), ['p2:gatePressed'], 'the gates\' own notice, never to the presser');
+});
+
+test('a sensor gate opening after a People press: no gateOpened (it tells the sensor), the opening still logged as that press\'s', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  z.device('0xdoor', { contact: false });
+  assert.deepEqual(kinds(n.sent()), ['p1:gateOpenedByPerson', 'p2:gateOpenedByPerson']);
+  const press0 = z.engine.gates.hist.e.filter((e) => e.k === 'p').at(-1);
+  const opened = z.engine.gates.hist.e.filter((e) => e.k === 'o').at(-1);
+  assert.equal(opened.r, press0.i);
+});
+
+test('a muted person presses without a notice; mute is set at home or from away, either way, all or nothing', async (t) => {
+  const { z, relay, press, result } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  setting(z, { mute: { person: 'dana1', on: true } });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  assert.deepEqual(n.sent(), []);
+  t.mock.timers.tick(61000);
+  press({ person: 'eli2', name: 'Eli' });
+  z.device('0xgate', { state: 'ON' });
+  assert.deepEqual(n.sent().map((m) => m.by), ['Eli', 'Eli'], 'only that person is muted');
+  away(relay, { mute: { person: 'dana1', on: false } });
+  t.mock.timers.tick(61000);
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.deepEqual(n.sent().map((m) => m.by), ['Dana', 'Dana']);
+  away(relay, { mute: { person: 'dana1', on: true } });
+  assert.deepEqual([...z.engine.people.muted], ['dana1']);
+  setting(z, { mute: { person: 'dana1', on: false }, caps: { hour: 999, day: 1 } }); // a bad cap: nothing taken
+  setting(z, { mute: { person: 'bad id!', on: true } });
+  setting(z, { mute: { person: 'eli2', on: 'yes' } });
+  assert.deepEqual([...z.engine.people.muted], ['dana1']);
+  // Kept across a restart.
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  assert.deepEqual([...z2.engine.people.muted], ['dana1']);
+});
+
+test('the cap notice: at most one per gate an hour, never muted', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  setting(z, { caps: { hour: 1, day: 10 }, mute: { person: 'dana1', on: true } });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  press();
+  assert.equal(result().why, 'limit');
+  const firstAt = Date.now();
+  const [first] = n.sent();
+  assert.deepEqual([first.kind, first.device, first.name, first.by], ['peopleCapReached', '0xgate', 'Gate', undefined]);
+  for (let i = 0; i < 5; i++) { t.mock.timers.tick(10 * 60000 - 1); press(); assert.equal(result().why, 'limit'); }
+  assert.deepEqual(n.sent(), [], 'not again within the hour');
+  t.mock.timers.tick(firstAt + 3600000 - Date.now()); // an hour after the first cap notice
+  z.engine.people.presses.set('0xgate', [Date.now()]); // the cap still holds
+  press();
+  assert.equal(result().why, 'limit');
+  assert.deepEqual(kinds(n.sent()), ['p1:peopleCapReached', 'p2:peopleCapReached']);
+});
+
+/** The Home's time zone for the Engine (as the app publishes it). */
+const zone = (z, timezone) => z.mqttIn('zigdash/automations/meta', JSON.stringify({ timezone, lat: 32.8, lon: 35 }));
+
+test('the digest: once a day at the Home\'s 20:00, with presses and cap refusals per gate and state answers; never muted', async (t) => {
+  const { z, relay, press, result } = await peopleReady(t, {
+    '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }),
+    '0xside': gateRow('0xside', 'Side gate', { input: 'open' }),
+  });
+  const n = await withNotices(t, z);
+  zone(z, 'Asia/Jerusalem'); // 12:00 UTC is 14:00 there; 20:00 there is 18:00 UTC
+  setting(z, { caps: { hour: 1, day: 10 }, mute: { person: 'dana1', on: true } });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  press();
+  press();
+  press({ gate: '0xside' });
+  z.device('0xside', { state: 'ON' });
+  assert.equal(result().ok, true);
+  t.mock.timers.tick(61000);
+  send(relay, down('state?', { gate: '0xgate' })); // past the free minute: from the budget
+  n.sent();
+  t.mock.timers.tick(Date.UTC(2026, 11, 4, 17, 59, 0) - Date.now());
+  assert.deepEqual(n.sent(), [], 'not before 20:00 local');
+  t.mock.timers.tick(60000);
+  const digest = n.sent();
+  assert.deepEqual(kinds(digest), ['p1:peopleDigest', 'p2:peopleDigest']);
+  const { to, at, ...payload } = digest[0];
+  assert.deepEqual(payload, {
+    v: 1, kind: 'peopleDigest', connection: 'c1', home: 'Home', device: null, name: null, cleared: false, value: null,
+    gates: [{ device: '0xgate', name: 'Gate', presses: 1, capHits: 2 }, { device: '0xside', name: 'Side gate', presses: 1, capHits: 0 }],
+    stateAnswers: 1,
+  });
+  t.mock.timers.tick(3 * 3600000);
+  assert.deepEqual(n.sent(), [], 'once that day');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(z.dir, P.PEOPLE_FILE), 'utf8')).digestOn, '2026-12-04');
+
+  // A restart the same evening sends it no second time; the next day's 20:00 does.
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  t.mock.timers.tick(2001); // past the gates' quiet window
+  const n2 = await withNotices(t, z2);
+  zone(z2, 'Asia/Jerusalem');
+  t.mock.timers.tick(60000);
+  assert.deepEqual(n2.sent(), [], 'not twice the same day after a restart');
+  assert.deepEqual(z2.engine.people.sent.map(([g]) => g), ['0xgate', '0xside'], 'the presses are kept in the file');
+  t.mock.timers.tick(Date.UTC(2026, 11, 5, 12, 0, 0) - Date.now());
+  assert.equal(z2.engine.peopleStateSpend(), true); // a limited state answer the next day
+  t.mock.timers.tick(Date.UTC(2026, 11, 5, 17, 59, 0) - Date.now());
+  assert.deepEqual(n2.sent(), []);
+  t.mock.timers.tick(90000);
+  const next = n2.sent();
+  assert.deepEqual(kinds(next), ['p1:peopleDigest', 'p2:peopleDigest'], 'the next day\'s 20:00');
+  assert.deepEqual([next[0].gates, next[0].stateAnswers], [[], 1], 'yesterday\'s presses are over 24 h old');
+});
+
+test('a digest due while it can\'t go out (Alerts not set up yet) goes out once it can, the same evening', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  zone(z, 'UTC');
+  send(relay, down('state?', { gate: '0xgate' }));
+  const cfg = z.engine.flowState.alerts.store.cfg;
+  z.engine.flowState.alerts.store.cfg = null;
+  t.mock.timers.tick(Date.UTC(2026, 11, 4, 20, 0, 30) - Date.now());
+  assert.deepEqual(n.sent(), []);
+  z.engine.flowState.alerts.store.cfg = cfg;
+  t.mock.timers.tick(20000);
+  assert.deepEqual(kinds(n.sent()), ['p1:peopleDigest', 'p2:peopleDigest']);
+  t.mock.timers.tick(60000);
+  assert.deepEqual(n.sent(), []);
+});
+
+test('cap refusals, state answers and the hourly cap notice are kept across a restart', async (t) => {
+  const { z, relay, press, result } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  zone(z, 'UTC');
+  setting(z, { caps: { hour: 0, day: 10 } });
+  press();
+  assert.equal(result().why, 'limit');
+  t.mock.timers.tick(61000);
+  send(relay, down('state?', { gate: '0xgate' }));
+  assert.deepEqual(kinds(n.sent()), ['p1:peopleCapReached', 'p2:peopleCapReached']);
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  const relay2 = fakeRelay();
+  z2.engine.mqttConnect = () => relay2;
+  await z2.engine.start();
+  t.mock.timers.tick(2001);
+  relay2.emit('connect');
+  const n2 = await withNotices(t, z2);
+  zone(z2, 'UTC');
+  send(relay2, down('press', { gate: '0xgate', id: 'after', at: Date.now(), person: 'dana1' }));
+  assert.equal(ups(z2, relay2).at(-1).b.why, 'limit');
+  assert.deepEqual(n2.sent(), [], 'no second cap notice within the hour');
+  t.mock.timers.tick(Date.UTC(2026, 11, 4, 20, 0, 30) - Date.now());
+  const [digest] = n2.sent();
+  assert.deepEqual([digest.kind, digest.gates, digest.stateAnswers], ['peopleDigest', [{ device: '0xgate', name: 'Gate', presses: 0, capHits: 2 }], 1]);
+});
+
+test('no digest on a day without any service press, cap refusal or state answer', async (t) => {
+  const { z } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  zone(z, 'UTC');
+  t.mock.timers.tick(9 * 3600000);
+  assert.deepEqual(n.sent(), []);
+});
+
+test('the ownership move: fixed fields only, to every phone with notices on, never muted, the same move once', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  setting(z, { mute: { person: 'dana1', on: true } });
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective, text: 'Call us' }));
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective })); // the same move again
+  const sent = n.sent();
+  assert.deepEqual(kinds(sent), ['p1:peopleOwnerMove', 'p2:peopleOwnerMove']);
+  const { to, at, ...payload } = sent[0];
+  assert.deepEqual(payload, { v: 1, kind: 'peopleOwnerMove', connection: 'c1', home: 'Home', device: null, name: null, cleared: false, value: null, masked: '+97250****234', effective });
+  assert.equal(z.engine.people.notices.length, 2, 'both moves kept and logged; the one with free text refused');
+  t.mock.timers.tick(3600000);
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  assert.deepEqual(n.sent(), [], 'the same move again, even after the hour');
+});
+
+test('a different ownership move within the hour still notifies: a harmless one can\'t hide a real one', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****111', effective })); // the decoy
+  assert.deepEqual(n.sent().map((m) => m.masked), ['+97250****111', '+97250****111']);
+  t.mock.timers.tick(60000);
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****999', effective })); // the real one
+  assert.deepEqual(kinds(n.sent()), ['p1:peopleOwnerMove', 'p2:peopleOwnerMove']);
+  t.mock.timers.tick(1000);
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****999', effective: effective + 1 })); // the same number, another date
+  assert.deepEqual(n.sent().map((m) => m.effective), [effective + 1, effective + 1]);
+});
+
+test('People\'s state lists the phones with gate notices on, and follows the phones map', async (t) => {
+  const { z } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  const phones = () => JSON.parse(z.at('zigdash/people/state')).phones;
+  assert.deepEqual(phones(), [{ id: 'phone-a', n: 'Avi' }, { id: 'phone-b', n: 'Bea' }]);
+  await n.phone('phone-c', { notify: true });
+  assert.deepEqual(phones(), [{ id: 'phone-a', n: 'Avi' }, { id: 'phone-b', n: 'Bea' }, { id: 'phone-c', n: 'Cal' }]);
+  await n.phone('phone-a', { notify: false });
+  assert.deepEqual(phones(), [{ id: 'phone-b', n: 'Bea' }, { id: 'phone-c', n: 'Cal' }]);
+  const count = z.all('zigdash/people/state').length;
+  await n.phone('phone-b', { n: 'Bea' }); // nothing People shows changed
+  assert.equal(z.all('zigdash/people/state').length, count);
+});
+
+test('an ownership move received while the alerts flow is passive waits, and is sent once it is active', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() }); // a Node-RED copy runs it
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective })); // sent again while it waits
+  t.mock.timers.tick(60000);
+  assert.deepEqual(n.sent(), []);
+  assert.equal(z.engine.flowState.alerts.active, false);
+  assert.equal(z.logs.filter((l) => l.includes('peopleOwnerMove') && l.includes('waits')).length, 1, 'logged once, not each tick');
+  t.mock.timers.tick(60000); // the copy is gone: the Engine takes the flow over
+  assert.equal(z.engine.flowState.alerts.active, true);
+  const sent = n.sent();
+  assert.deepEqual(kinds(sent), ['p1:peopleOwnerMove', 'p2:peopleOwnerMove'], 'once, from the tick');
+  assert.deepEqual([sent[0].masked, sent[0].effective], ['+97250****234', effective]);
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  t.mock.timers.tick(20000);
+  assert.deepEqual(n.sent(), [], 'told now, so the same move again tells nobody');
+});
+
+test('an ownership move waiting for the alerts flow is kept across a restart', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  await withNotices(t, z);
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() }); // a Node-RED copy runs it
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  const relay2 = fakeRelay();
+  z2.engine.mqttConnect = () => relay2;
+  await z2.engine.start();
+  t.mock.timers.tick(2001);
+  relay2.emit('connect');
+  const n2 = await withNotices(t, z2);
+  t.mock.timers.tick(20000);
+  const sent = n2.sent();
+  assert.deepEqual(kinds(sent), ['p1:peopleOwnerMove', 'p2:peopleOwnerMove']);
+  assert.deepEqual([sent[0].masked, sent[0].effective], ['+97250****234', effective]);
+  assert.deepEqual(z2.engine.people.movePending, [], 'told, so no longer waiting');
+});
+
+test('past 50 ownership moves waiting, the oldest is dropped with a warning', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() });
+  const effective = Date.now() + 48 * 3600000;
+  for (let i = 0; i <= 50; i++) { t.mock.timers.tick(1000); send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective: effective + i })); }
+  assert.equal(z.engine.people.movePending.length, 50);
+  assert.equal(z.engine.people.movePending[0].effective, effective + 1);
+  assert.equal(z.logs.filter((l) => l.includes('ownership moves waiting') && l.includes('dropped')).length, 1);
+  assert.deepEqual(n.sent(), []);
+});
+
+test('a press notice is skipped with a log line while the alerts flow is passive', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  assert.deepEqual(n.sent(), []);
+  assert.equal(z.logs.filter((l) => l.includes('gateOpenedByPerson') && l.includes('passive')).length, 1);
+});
+
+test('a cap notice that can\'t go out (the alerts flow passive) is not taken as told: the next refusal tells', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  setting(z, { caps: { hour: 0, day: 10 } });
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() }); // a Node-RED copy runs it
+  press();
+  assert.equal(result().why, 'limit');
+  t.mock.timers.tick(60000);
+  assert.deepEqual(n.sent(), []);
+  t.mock.timers.tick(60000); // the copy is gone: the Engine takes the flow over
+  assert.equal(z.engine.flowState.alerts.active, true);
+  assert.deepEqual(n.sent(), [], 'a cap notice is not retried from the tick');
+  press();
+  assert.equal(result().why, 'limit');
+  assert.deepEqual(kinds(n.sent()), ['p1:peopleCapReached', 'p2:peopleCapReached']);
+  t.mock.timers.tick(60000);
+  press();
+  assert.deepEqual(n.sent(), [], 'then one an hour, as before');
 });
