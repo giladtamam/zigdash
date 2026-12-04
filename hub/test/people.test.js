@@ -974,7 +974,7 @@ test('no digest on a day without any service press, cap refusal or state answer'
   assert.deepEqual(n.sent(), []);
 });
 
-test('the ownership move: fixed fields only, to every phone with notices on, never muted, at most one an hour', async (t) => {
+test('the ownership move: fixed fields only, to every phone with notices on, never muted, the same move once', async (t) => {
   const { z, relay } = await peopleReady(t);
   const n = await withNotices(t, z);
   setting(z, { mute: { person: 'dana1', on: true } });
@@ -982,15 +982,28 @@ test('the ownership move: fixed fields only, to every phone with notices on, nev
   send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
   send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective, text: 'Call us' }));
   send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective })); // the same move again
-  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****999', effective })); // another, within the hour
   const sent = n.sent();
   assert.deepEqual(kinds(sent), ['p1:peopleOwnerMove', 'p2:peopleOwnerMove']);
   const { to, at, ...payload } = sent[0];
   assert.deepEqual(payload, { v: 1, kind: 'peopleOwnerMove', connection: 'c1', home: 'Home', device: null, name: null, cleared: false, value: null, masked: '+97250****234', effective });
-  assert.equal(z.engine.people.notices.length, 3, 'all kept and logged');
+  assert.equal(z.engine.people.notices.length, 2, 'both moves kept and logged; the one with free text refused');
   t.mock.timers.tick(3600000);
-  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****999', effective }));
-  assert.deepEqual(n.sent().map((m) => m.masked), ['+97250****999', '+97250****999'], 'a new one after the hour');
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  assert.deepEqual(n.sent(), [], 'the same move again, even after the hour');
+});
+
+test('a different ownership move within the hour still notifies: a harmless one can\'t hide a real one', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****111', effective })); // the decoy
+  assert.deepEqual(n.sent().map((m) => m.masked), ['+97250****111', '+97250****111']);
+  t.mock.timers.tick(60000);
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****999', effective })); // the real one
+  assert.deepEqual(kinds(n.sent()), ['p1:peopleOwnerMove', 'p2:peopleOwnerMove']);
+  t.mock.timers.tick(1000);
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****999', effective: effective + 1 })); // the same number, another date
+  assert.deepEqual(n.sent().map((m) => m.effective), [effective + 1, effective + 1]);
 });
 
 test('People\'s state lists the phones with gate notices on, and follows the phones map', async (t) => {
@@ -1007,11 +1020,87 @@ test('People\'s state lists the phones with gate notices on, and follows the pho
   assert.equal(z.all('zigdash/people/state').length, count);
 });
 
-test('notices are skipped with a log line while the alerts flow is passive', async (t) => {
+test('an ownership move received while the alerts flow is passive waits, and is sent once it is active', async (t) => {
   const { z, relay } = await peopleReady(t);
   const n = await withNotices(t, z);
-  z.engine.flowState.alerts.active = false;
-  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective: Date.now() }));
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() }); // a Node-RED copy runs it
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective })); // sent again while it waits
+  t.mock.timers.tick(60000);
   assert.deepEqual(n.sent(), []);
-  assert.equal(z.logs.filter((l) => l.includes('peopleOwnerMove') && l.includes('passive')).length, 1);
+  assert.equal(z.engine.flowState.alerts.active, false);
+  assert.equal(z.logs.filter((l) => l.includes('peopleOwnerMove') && l.includes('waits')).length, 1, 'logged once, not each tick');
+  t.mock.timers.tick(60000); // the copy is gone: the Engine takes the flow over
+  assert.equal(z.engine.flowState.alerts.active, true);
+  const sent = n.sent();
+  assert.deepEqual(kinds(sent), ['p1:peopleOwnerMove', 'p2:peopleOwnerMove'], 'once, from the tick');
+  assert.deepEqual([sent[0].masked, sent[0].effective], ['+97250****234', effective]);
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  t.mock.timers.tick(20000);
+  assert.deepEqual(n.sent(), [], 'told now, so the same move again tells nobody');
+});
+
+test('an ownership move waiting for the alerts flow is kept across a restart', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  await withNotices(t, z);
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() }); // a Node-RED copy runs it
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  const relay2 = fakeRelay();
+  z2.engine.mqttConnect = () => relay2;
+  await z2.engine.start();
+  t.mock.timers.tick(2001);
+  relay2.emit('connect');
+  const n2 = await withNotices(t, z2);
+  t.mock.timers.tick(20000);
+  const sent = n2.sent();
+  assert.deepEqual(kinds(sent), ['p1:peopleOwnerMove', 'p2:peopleOwnerMove']);
+  assert.deepEqual([sent[0].masked, sent[0].effective], ['+97250****234', effective]);
+  assert.deepEqual(z2.engine.people.movePending, [], 'told, so no longer waiting');
+});
+
+test('past 50 ownership moves waiting, the oldest is dropped with a warning', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() });
+  const effective = Date.now() + 48 * 3600000;
+  for (let i = 0; i <= 50; i++) { t.mock.timers.tick(1000); send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective: effective + i })); }
+  assert.equal(z.engine.people.movePending.length, 50);
+  assert.equal(z.engine.people.movePending[0].effective, effective + 1);
+  assert.equal(z.logs.filter((l) => l.includes('ownership moves waiting') && l.includes('dropped')).length, 1);
+  assert.deepEqual(n.sent(), []);
+});
+
+test('a press notice is skipped with a log line while the alerts flow is passive', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  assert.deepEqual(n.sent(), []);
+  assert.equal(z.logs.filter((l) => l.includes('gateOpenedByPerson') && l.includes('passive')).length, 1);
+});
+
+test('a cap notice that can\'t go out (the alerts flow passive) is not taken as told: the next refusal tells', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  setting(z, { caps: { hour: 0, day: 10 } });
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() }); // a Node-RED copy runs it
+  press();
+  assert.equal(result().why, 'limit');
+  t.mock.timers.tick(60000);
+  assert.deepEqual(n.sent(), []);
+  t.mock.timers.tick(60000); // the copy is gone: the Engine takes the flow over
+  assert.equal(z.engine.flowState.alerts.active, true);
+  assert.deepEqual(n.sent(), [], 'a cap notice is not retried from the tick');
+  press();
+  assert.equal(result().why, 'limit');
+  assert.deepEqual(kinds(n.sent()), ['p1:peopleCapReached', 'p2:peopleCapReached']);
+  t.mock.timers.tick(60000);
+  press();
+  assert.deepEqual(n.sent(), [], 'then one an hour, as before');
 });

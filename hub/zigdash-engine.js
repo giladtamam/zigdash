@@ -3692,14 +3692,17 @@ ZigDashEngine.gates = { GATES_FILE, GATE_LOG_FILE, GATE_SENSOR_WINDOWS, gateCano
 //   peopleDigest        once a day at the Home's 20:00, when the last 24 h had
 //                       any: {gates:[{device, name, presses, capHits}], stateAnswers}
 //   peopleOwnerMove     the verifier's ownership move: {masked, effective} only,
-//                       a new one at most once an hour
+//                       each new move (the same one again tells nobody
+//                       until a restart)
 // Only the press notice can be muted, per person, with
 //   {mute:{person, on}}          at home or from away, either way
 // in zigdash/people/set (a setting like caps). The digest's day and what it
 // counts are kept in the file (cap refusals written at most once a minute),
-// and a digest that can't go out yet (the alerts flow passive) waits for the
-// next tick. A People press gets no gatePressed or gateOpened (gates.js):
-// the press notice is its only one. People's state lists the phones that
+// and a digest or ownership move that can't go out yet (the alerts flow
+// passive) waits for the next tick, the moves kept in the file too; a cap
+// notice that can't is not taken as told, so the next refusal tries again.
+// A People press gets no gatePressed or gateOpened (gates.js): the press
+// notice is its only one. People's state lists the phones that
 // get them (`phones`: [{id, n?}]), so the app can ask "Is this everyone?".
 
 const PEOPLE_FILE = 'zigdash-people.json';
@@ -3732,6 +3735,7 @@ const PEOPLE_NAME_STRIP = /[\u0000-\u001f\u007f-\u009f\u061c\u180e\u200b-\u200f\
 // DER header of an Ed25519 SubjectPublicKeyInfo; the raw 32-byte key follows.
 const PEOPLE_SPKI = Buffer.from('302a300506032b6570032100', 'hex');
 const PEOPLE_MUTED_MAX = 200;
+const PEOPLE_MOVES_MAX = 50; // ownership moves waiting for the alerts flow (past that the oldest is dropped, with a warning)
 const PEOPLE_SENT_MAX = 5000; // presses kept for the digest (the last day, all gates)
 const PEOPLE_CAP_HITS_MAX = 1000;
 const PEOPLE_DIGEST_AT = '20:00'; // the Home's local time
@@ -3762,6 +3766,8 @@ function peopleState(engine) {
       lastPressAt: 0, // P2: when this Engine last accepted a service press
       stateLog: [], // when each limited state answer went up (the last 24 h), for P3's digest
       notices: [], // P3: notices taken, newest last
+      moveTold: new Map(), // `masked|effective` -> when that ownership move was handed to the alerts flow (the last 20)
+      movePending: [], // ownership moves {masked, effective} waiting for the alerts flow, kept in the file
       caps: { ...PEOPLE_CAPS }, // accepted service presses per gate an hour and a day
       autoClose: {}, // gate key -> the gate's rev when the owner confirmed it closes by itself
       settingsAt: 0, // `at` of the last settings change (apart from on/off's setAt)
@@ -3873,6 +3879,10 @@ ZigDashEngine.prototype.start = async function () {
       for (const [k, v] of Object.entries(kept.capNoticeAt)) if (k.length <= 64 && typeof v === 'number' && Number.isFinite(v)) p.capNoticeAt.set(k, v);
     }
     p.digestOn = typeof kept.digestOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(kept.digestOn) ? kept.digestOn : null;
+    p.movePending = Array.isArray(kept.movePending)
+      ? kept.movePending.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && PEOPLE_MASKED_RE.test(e[0]) && typeof e[1] === 'number' && Number.isFinite(e[1]))
+        .slice(-PEOPLE_MOVES_MAX).map(([masked, effective]) => ({ masked, effective }))
+      : [];
   }
   p.startedAt = Date.now();
   await peopleBase.start.call(this);
@@ -3979,10 +3989,12 @@ ZigDashEngine.prototype.gatesHistoryChanged = function (write) {
   return out;
 };
 
-// The daily digest rides on the Engine's clock tick (every 20 s); it never
-// counts as a crash and runs while the rules are stopped too.
+// The daily digest and waiting ownership moves ride on the Engine's clock
+// tick (every 20 s); they never count as a crash and run while the rules are
+// stopped too.
 ZigDashEngine.prototype.onTick = function () {
   try { this.peopleDigestTick(); } catch (e) { this.log('warning', `people: digest: ${e && e.message}`); }
+  try { this.peopleMovesTell(); } catch (e) { this.log('warning', `people: owner move: ${e && e.message}`); }
   return peopleBase.onTick.call(this);
 };
 
@@ -4087,6 +4099,7 @@ Object.assign(ZigDashEngine.prototype, {
     if (p.muted.size) body.muted = [...p.muted];
     if (p.sent.length) body.sent = p.sent;
     if (p.digestOn) body.digestOn = p.digestOn;
+    if (p.movePending.length) body.movePending = p.movePending.map((m) => [m.masked, m.effective]);
     if (p.stateLog.length) body.stateLog = p.stateLog;
     if (p.capHits.length) body.capHits = p.capHits.map((hit) => [hit.gate, hit.at]);
     if (p.capNoticeAt.size) body.capNoticeAt = Object.fromEntries(p.capNoticeAt);
@@ -4302,14 +4315,42 @@ Object.assign(ZigDashEngine.prototype, {
     if (p.notices.length > 20) p.notices.shift();
     this.log('info', `people: notice ${notice.kind}`);
     if (notice.kind !== 'owner_move') return;
-    // The same move again tells nobody, and phones hear of one at most once
-    // an hour: the verifier can't flood them.
-    const key = `${notice.masked}|${notice.effective}`;
-    const now = Date.now();
-    if (key === p.moveTold || (p.moveToldAt && now - p.moveToldAt >= 0 && now - p.moveToldAt < PEOPLE_HOUR_MS)) return;
-    p.moveTold = key;
-    p.moveToldAt = now;
-    this.peopleTell('peopleOwnerMove', { masked: notice.masked, effective: notice.effective });
+    // The same move again tells nobody; every new one is told, never limited,
+    // so a harmless move can't hide a real one behind it.
+    const move = { masked: notice.masked, effective: notice.effective };
+    const key = `${move.masked}|${move.effective}`;
+    if (p.moveTold.has(key) || p.movePending.some((m) => `${m.masked}|${m.effective}` === key)) return;
+    p.movePending.push(move);
+    if (p.movePending.length > PEOPLE_MOVES_MAX) {
+      p.movePending.shift();
+      this.log('warning', `people: ${PEOPLE_MOVES_MAX} ownership moves waiting: the oldest was dropped`);
+    }
+    if (!this.peopleMovesTell(true)) {
+      try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
+    }
+  },
+
+  /**
+   * The ownership moves waiting, told once they can be (from the notice and
+   * every clock tick). A move counts as told only when handed to the alerts
+   * flow; until then it waits, in the file. [arrived]: from the notice (logs
+   * the wait once). Returns whether any was told (the file then saved).
+   */
+  peopleMovesTell(arrived) {
+    const p = peopleState(this);
+    if (!p.movePending.length) return false;
+    if (!this.peopleCanTell()) {
+      if (arrived) this.log('info', 'people: peopleOwnerMove waits for the alerts flow and a phone with notices on');
+      return false;
+    }
+    const moves = p.movePending.splice(0);
+    for (const move of moves) {
+      p.moveTold.set(`${move.masked}|${move.effective}`, Date.now());
+      if (p.moveTold.size > 20) p.moveTold.delete(p.moveTold.keys().next().value);
+      this.peopleTell('peopleOwnerMove', move);
+    }
+    try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
+    return true;
   },
 
   /** The phones map's phones with gate notices on: [{id, n?}], the ones a People notice goes to. */
@@ -4422,9 +4463,10 @@ Object.assign(ZigDashEngine.prototype, {
       p.capHits.push({ gate: key, at: now });
       if (p.capHits.length > PEOPLE_CAP_HITS_MAX) p.capHits.shift();
       this.log('warning', `people: ${gate.name}: the cap refused a press`);
-      // One notice per gate an hour, however often the cap refuses.
+      // One notice per gate an hour, however often the cap refuses; taken as
+      // told only when it can go out, else the next refusal tries again.
       const told = p.capNoticeAt.get(key);
-      const tell = told === undefined || now - told < 0 || now - told >= PEOPLE_HOUR_MS;
+      const tell = (told === undefined || now - told < 0 || now - told >= PEOPLE_HOUR_MS) && this.peopleCanTell();
       if (tell) {
         for (const [k, at] of p.capNoticeAt) if (now - at < 0 || now - at >= PEOPLE_HOUR_MS) p.capNoticeAt.delete(k);
         p.capNoticeAt.set(key, now);
