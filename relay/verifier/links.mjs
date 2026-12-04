@@ -12,9 +12,11 @@
 //                              days 1–7, presses 1–10, label 1–30 letters, digits and spaces (400 each);
 //                              409 too many when the Home has 20 live links
 //   GET    /v1/people/links?home=
-//                           -> {links: [{id, gate, label, expires, pressesLeft, revoked}]}, newest first
+//                           -> {links: [{id, gate, label, expires, pressesLeft, revoked}]}, newest first:
+//                              the live ones and those ended (expired or revoked) in the last 30 days
 //   DELETE /v1/people/links/<id>
 //                           -> {revoked:true}, at once; 404 not a link of a Home the signer owns
+//   Creating and revoking together: 30 an hour per owner, then 429 {error: too many, retry_after}.
 //
 // The page, no sign-in (HTML, inline CSS, no script; Hebrew or English by
 // Accept-Language):
@@ -31,6 +33,7 @@
 // logged. A press counts against the link when an ON may have gone out (ok, or
 // not_pressed: no confirmation), as the Engine counts it. Every press is a
 // people_link_uses row for the link's creator (the notice is a later task).
+// A link ended more than 30 days ago is deleted with its uses (checked hourly).
 
 import crypto from 'node:crypto';
 import { readBody } from './people.mjs';
@@ -43,6 +46,9 @@ export const LIVE_LINKS = 20;
 export const NONCE_MS = 10 * 60000;
 export const PAGES_PER_HOUR = 30;
 export const PRESSES_PER_HOUR = 10;
+export const CHANGES_PER_HOUR = 30;
+export const KEEP_MS = 30 * DAY;
+export const HIT_KEYS = 10000;
 export const PONG_FRESH_MS = 60000;
 const HOME_RE = /^[0-9a-f]{16}$/;
 const ID_RE = /^[0-9a-f]{16}$/;
@@ -79,6 +85,32 @@ const TEXT = {
   },
 };
 
+/**
+ * Hourly counters by key (an address's page loads or presses, an owner's
+ * changes), at most about [most] keys: past that, keys without a hit in the
+ * hour go, then the least recent, down to nine tenths so the walk is rare.
+ */
+export function createHits(now, most = HIT_KEYS) {
+  const hits = new Map(); // key -> times in the last hour, the most recent key last
+  /** Counts one hit for [key]; the seconds to wait when it already had [limit] this hour (not counted), else 0. */
+  function over(key, limit) {
+    const t = now();
+    const list = (hits.get(key) ?? []).filter((at) => t - at < HOUR);
+    hits.delete(key);
+    if (hits.size >= most) prune(t); // before [key] is back: its list may still be empty
+    hits.set(key, list);
+    if (list.length >= limit) return Math.max(1, Math.ceil((list[0] + HOUR - t) / 1000));
+    list.push(t);
+    return 0;
+  }
+  function prune(t) {
+    for (const [k, list] of hits) if (!list.some((at) => t - at < HOUR)) hits.delete(k);
+    const keep = Math.floor(most * 0.9);
+    for (const k of hits.keys()) { if (hits.size <= keep) break; hits.delete(k); }
+  }
+  return { over, get size() { return hits.size; } };
+}
+
 /** 'he' when the reader's first language is Hebrew, else 'en'. */
 export function pageLang(acceptLanguage) {
   const langs = String(acceptLanguage || '').split(',').map((part) => {
@@ -105,24 +137,26 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     create table if not exists people_link_uses (id text primary key, link text, home text, creator text, at integer, why text);
     create index if not exists people_link_uses_link on people_link_uses (link, at);
   `);
-  const hits = new Map(); // `${kind}:${address}` -> times in the last hour
+  const overLimit = createHits(now).over; // `page:<address>`, `press:<address>`
+  const changes = createHits(now); // person -> their creating and revoking (apart: no address flood drops them)
+  let prunedAt = 0;
 
   const live = 'revoked_at is null and expires_at > ? and used < presses';
   const linkOf = (token) => (TOKEN_RE.test(token) ? db.prepare('select * from people_links where hash = ?').get(hash(token)) ?? null : null);
   const isLive = (link) => !!link && link.revoked_at == null && link.expires_at > now() && link.used < link.presses;
 
-  /** Counts one hit for [key]; the seconds to wait when it is over [most] an hour, else 0. */
-  function overLimit(key, most) {
+  // When a link ended: revoked or expired, whichever came first (a live one's is to come).
+  const ended = 'min(coalesce(revoked_at, expires_at), expires_at)';
+
+  /** Once an hour: the links ended more than 30 days ago go, with their nonces and uses. */
+  function prune() {
     const t = now();
-    for (const [k, list] of hits) {
-      const kept = list.filter((at) => t - at < HOUR);
-      if (kept.length) hits.set(k, kept); else hits.delete(k);
-    }
-    const list = hits.get(key) ?? [];
-    if (list.length >= most) return Math.max(1, Math.ceil((list[0] + HOUR - t) / 1000));
-    list.push(t);
-    hits.set(key, list);
-    return 0;
+    if (t - prunedAt <= HOUR) return;
+    prunedAt = t;
+    const old = `select id from people_links where ${ended} <= ?`;
+    db.prepare(`delete from people_link_nonces where link in (${old})`).run(t - KEEP_MS);
+    db.prepare(`delete from people_link_uses where link in (${old})`).run(t - KEEP_MS);
+    db.prepare(`delete from people_links where ${ended} <= ?`).run(t - KEEP_MS);
   }
 
   /** The Home's gates from a pong at most 60 s old (pinging for one if needed), or null. */
@@ -264,6 +298,7 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
   return {
     /** The /v1/people/links routes and the /l/ page. [send] is server.mjs's, [address] the client's. False when not one of them. */
     async handle(req, res, { send, address }) {
+      prune();
       const url = new URL(req.url, 'http://x');
       const path = url.pathname;
       const page = PAGE_RE.exec(path)?.[1];
@@ -290,11 +325,18 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
       if (!signed.ok) return send(res, signed.status, { error: signed.reason });
       const owner = (h) => signed.homes.some((m) => m.home === h && m.role === 'owner');
       const pendingOwner = (h) => signed.pendingHomes.some((m) => m.home === h && m.role === 'owner');
+      /** The owner's creating and revoking, counted together; a 429 answer when over. */
+      const busy = () => {
+        const wait = changes.over(signed.person.id, CHANGES_PER_HOUR);
+        return wait ? [429, { error: 'too many', retry_after: wait }] : null;
+      };
 
       if (linkId) {
         const home = db.prepare('select home from people_links where id = ?').get(linkId)?.home;
         if (home && pendingOwner(home)) return send(res, 403, { error: 'pending' });
         if (!home || !owner(home)) return send(res, 404, { error: 'no such link' });
+        const over = busy();
+        if (over) return send(res, ...over);
         db.prepare('update people_links set revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), linkId);
         db.prepare('delete from people_link_nonces where link = ?').run(linkId);
         return send(res, 200, { revoked: true });
@@ -311,10 +353,10 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
       if (!owner(home)) return send(res, 403, { error: 'not the owner' });
 
       if (req.method === 'POST') {
-        const [status, answer] = await create(signed, home, json);
+        const [status, answer] = busy() ?? await create(signed, home, json);
         return send(res, status, answer);
       }
-      const links = db.prepare('select * from people_links where home = ? order by created desc, rowid desc').all(home)
+      const links = db.prepare(`select * from people_links where home = ? and ${ended} > ? order by created desc, rowid desc`).all(home, now() - KEEP_MS)
         .map((l) => ({ id: l.id, gate: l.gate, label: l.label, expires: l.expires_at, pressesLeft: l.presses - l.used, revoked: l.revoked_at != null }));
       return send(res, 200, { links });
     },

@@ -20,7 +20,8 @@ The relay never reads device data: hubs and phones seal it with the Home's key
 
 1. DNS: `relay.zigdash.app` A record to the host (GoDaddy, owner).
 2. Caddy: add `deploy/Caddyfile.snippet`, put Caddy on a shared network named in
-   `EDGE_NETWORK`; Caddy obtains the certificate.
+   `EDGE_NETWORK`; Caddy obtains the certificate. Needs Caddy 2.8 or later
+   (`log_skip` keeps the one-time link paths `/l/*` out of the access log).
 3. Firewall: open 8883/tcp (ufw).
 4. Broker admin: `mosquitto_ctrl dynsec init deploy/data/dynsec.json admin <pw>`.
 5. Play: a service account with "View financial data" on the Play Console app,

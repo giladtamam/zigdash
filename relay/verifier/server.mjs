@@ -103,8 +103,10 @@
 // the page needs no sign-in:
 //   POST   /v1/people/links           {home, gate, label, days, presses} -> {id, url, expires}; 403 not a gate
 //                                     for people, 409 too many (20 live a Home)
-//   GET    /v1/people/links?home=     -> {links: [{id, gate, label, expires, pressesLeft, revoked}]}
+//   GET    /v1/people/links?home=     -> {links: [{id, gate, label, expires, pressesLeft, revoked}]}: live, or
+//                                     ended in the last 30 days (older ones are deleted)
 //   DELETE /v1/people/links/<id>      -> {revoked:true}
+//                                     (creating and revoking: 429 {retry_after} past 30 an hour per owner)
 //   GET    /l/<token>                 the page (HTML): never presses; 410 for a link that no longer works
 //   POST   /l/<token>/press           the page's button, nonce=… -> the result page; 429 page over the limits
 

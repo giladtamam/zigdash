@@ -10,5 +10,11 @@ relay.zigdash.app {
 	handle /v1/* {
 		reverse_proxy zigdash-relay-verifier-1:8787
 	}
+	# One-time gate links (verifier links.mjs): the path holds a token that opens a
+	# gate, so these requests never go to the access log (log_skip: Caddy 2.8+).
+	handle /l/* {
+		log_skip
+		reverse_proxy zigdash-relay-verifier-1:8787
+	}
 	respond 404
 }

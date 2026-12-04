@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import mqtt from 'mqtt';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { pageLang } from '../links.mjs';
+import { pageLang, createHits, HIT_KEYS } from '../links.mjs';
 
 const have = (bin) => spawnSync('which', [bin]).status === 0;
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -46,6 +46,32 @@ test('pageLang: Hebrew when it comes first', () => {
   assert.equal(pageLang('en;q=0.4,he;q=0.9'), 'he');
   assert.equal(pageLang(undefined), 'en');
   assert.equal(pageLang('hex'), 'en');
+});
+
+test('createHits: 20k addresses stay fast and the map bounded; the least recent go first', () => {
+  let t = 1e12;
+  const hits = createHits(() => t);
+  const start = performance.now();
+  for (let i = 0; i < 20000; i++) assert.equal(hits.over(`page:10.0.${i >> 8}.${i & 255}`, 30), 0);
+  const ms = performance.now() - start;
+  assert.ok(ms < 1000, `${ms} ms`);
+  assert.ok(hits.size <= HIT_KEYS, `${hits.size} keys`);
+
+  const one = createHits(() => t);
+  for (let i = 0; i < 3; i++) assert.equal(one.over('a', 3), 0);
+  assert.equal(one.over('a', 3), 3600, 'the 4th within the hour: wait for the first to age out');
+  t += 30 * 60000;
+  assert.equal(one.over('a', 3), 1800, 'a refused hit isn\'t counted');
+  t += 30 * 60000;
+  assert.equal(one.over('a', 3), 0, 'an hour later');
+
+  const small = createHits(() => t, 10);
+  for (let i = 0; i < 10; i++) small.over(`k${i}`, 1);
+  assert.ok(small.over('k0', 1) > 0, 'k0 hit again: now the most recent');
+  small.over('k10', 1);
+  assert.ok(small.size <= 10);
+  assert.ok(small.over('k0', 1) > 0, 'kept');
+  assert.equal(small.over('k1', 1), 0, 'the least recent dropped');
 });
 
 test('ZigGate people: one-time links', { skip }, async (t) => {
@@ -367,10 +393,47 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     assert.equal((await create(owner, { home: A.home, gate: 'g1', label: 'One more', days: 1, presses: 1 })).status, 200);
   });
 
+  await t.test('creating and revoking: 30 an hour per owner; listing isn\'t counted', async () => {
+    advance(3600000);
+    await sleep(1100);
+    for (let i = 0; i < 30; i++) {
+      if (i === 20) advance(61000); // under people.mjs's 30 signed requests a minute
+      assert.equal((await create(owner, { home: A.home, gate: 'g1', label: '', days: 1, presses: 1 })).status, 400, `try ${i + 1}`);
+    }
+    const over = await create(owner, { home: A.home, gate: 'g1', label: 'Late', days: 1, presses: 1 });
+    assert.equal(over.status, 429);
+    assert.equal(over.body.error, 'too many');
+    assert.ok(over.body.retry_after > 0 && over.body.retry_after <= 3600);
+    const any = (await list(owner, A.home)).body.links.find((l) => !l.revoked && l.pressesLeft > 0 && l.expires > clock());
+    assert.equal((await revoke(owner, any.id)).status, 429);
+    assert.equal((await list(owner, A.home)).status, 200);
+    advance(3600000);
+    await sleep(1100);
+    assert.equal((await revoke(owner, any.id)).status, 200, 'an hour later');
+  });
+
+  await t.test('the list: live links and those ended in the last 30 days; older ones deleted with their uses', async () => {
+    next();
+    const old = await make({ label: 'Old' });
+    assert.equal((await pressOnce(old)).status, 200);
+    assert.equal((await revoke(owner, old.id)).status, 200);
+    advance(20 * 86400000);
+    await sleep(1100);
+    const recent = await make({ label: 'Recent', days: 1 });
+    advance(11 * 86400000);
+    await sleep(1100);
+    const listed = (await list(owner, A.home)).body.links.map((l) => l.id);
+    assert.ok(!listed.includes(old.id), 'revoked 31 days ago');
+    assert.ok(listed.includes(recent.id), 'expired 10 days ago');
+    assert.equal(v.db.prepare('select count(*) as n from people_links where id = ?').get(old.id).n, 0);
+    assert.equal(v.links.usesOf(old.id).length, 0);
+    assert.equal(v.db.prepare('select count(*) as n from people_links where id = ?').get(recent.id).n, 1);
+  });
+
   await t.test('every use recorded for the creator; the token in no list, log row or log line; a deleted Home drops its links', async () => {
     next();
     const room = (await list(owner, A.home)).body.links.find((l) => !l.revoked && l.pressesLeft > 0 && l.expires > clock());
-    await revoke(owner, room.id); // the Home is at its 20
+    if (room) await revoke(owner, room.id); // the Home may be at its 20
     const link = await make({});
     await pressOnce(link);
     next();
