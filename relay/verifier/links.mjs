@@ -284,8 +284,10 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     if (!gates) return [503, { error: 'offline' }];
     const g = gates.find((x) => x && typeof x === 'object' && x.key === json.gate && x.people === true);
     if (!g) return [403, { error: 'not a gate for people' }];
-    // Checked after the wait: the signer may have stopped owning the Home meanwhile.
+    // Checked after the wait, per Home: the signer may have stopped owning it, or their phone been revoked meanwhile.
     if (people.membership(signed.person.id, home)?.role !== 'owner') return [403, { error: 'not the owner' }];
+    const phone = people.phone(signed.phone.id);
+    if (!phone || phone.revoked_at != null || people.phoneIn(phone, home) !== 'approved') return [403, { error: 'pending' }];
     const t = now();
     if (db.prepare(`select count(*) as n from people_links where home = ? and ${live}`).get(home, t).n >= LIVE_LINKS) {
       return [409, { error: 'too many' }];
@@ -365,7 +367,7 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
 
     /** A link's uses, newest first (for its creator's notice, a later task). */
     usesOf: (linkId) => db.prepare('select * from people_link_uses where link = ? order by at desc, rowid desc').all(linkId),
-    /** A deleted person's links: the unexpired ones revoked; the links and their uses kept without the person. */
+    /** A deleted person's links (people.onDelete, inside the deletion): the unexpired ones revoked; the links and their uses kept without the person. */
     forgetPerson: (person) => {
       db.prepare('delete from people_link_nonces where link in (select id from people_links where creator = ?)').run(person);
       // Used up ones too: a last press still with the hub gives its press back when no ON went out.

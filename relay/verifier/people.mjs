@@ -9,6 +9,9 @@
 // or approved for all of the person's Homes (a person's first phone, as sign-in
 // decides). Revoking a person makes their phones pending again everywhere and
 // marks them revoked: any later sign-in of theirs waits for approval.
+// A deleted person's number is kept 30 days as a keyed hash: a sign-in on it
+// within them is not a first phone (pending), so a swapped SIM can't delete
+// someone and come back approved.
 // A session is bound to one phone: 90 days, renewed on every use; one per phone
 // (a new one ends the last).
 //
@@ -22,10 +25,12 @@
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   DELETE /v1/people/me     signed: the person, their phones, sessions and memberships
-//                            deleted; 409 owner while they own a Home
-//   POST   /v1/people/owner  signed and the Home's phone login (Basic), {home}: the person
-//                            becomes the Home's owner, the signing phone approved for it;
-//                            409 owned when it has one
+//                            deleted, their number's open invites revoked; 409 owner while
+//                            they own a Home, 403 pending unless the phone is approved in
+//                            every Home of theirs (with none, approved by sign-in)
+//   POST   /v1/people/owner  signed (pending too, for a person in no Home) and the Home's
+//                            phone login (Basic), {home}: the person becomes the Home's owner,
+//                            the signing phone approved for it; 409 owned when it has one
 //   A refused signature answers 401 {error: <reason>}, or 429 {error: too_many}.
 //
 // SMS sign-in is signin.mjs; invites, members and approvals invites.mjs.
@@ -38,6 +43,7 @@ export const SESSION_DAYS = 90;
 const SKEW_MS = 60000;      // the most a request's time may be off
 const NONCE_MS = 5 * 60000; // a nonce is remembered this long per phone
 const PHONE_PER_MINUTE = 30; // signed requests a phone may make a minute
+export const DELETED_DAYS = 30; // a deleted number's sign-in is not a first phone this long
 
 const id = () => crypto.randomBytes(8).toString('hex');
 const sha256hex = (b) => crypto.createHash('sha256').update(b).digest('hex');
@@ -54,10 +60,11 @@ export function devicePublicKey(raw) {
 }
 
 /**
- * The people store on [db] (the verifier's DatabaseSync). [now] is the clock
- * (tests move it).
+ * The people store on [db] (the verifier's DatabaseSync). [key] (PEOPLE_KEY_FILE's,
+ * or null: a random one kept in [db]) keys deleted numbers' hashes. [now] is the
+ * clock (tests move it).
  */
-export function createPeople(db, { now = Date.now } = {}) {
+export function createPeople(db, { key = null, now = Date.now } = {}) {
   db.exec(`
     create table if not exists people (id text primary key, name text, phone_number text unique, created integer);
     create table if not exists people_phones (id text primary key, person text, public_key text unique, model text,
@@ -71,7 +78,14 @@ export function createPeople(db, { now = Date.now } = {}) {
     create index if not exists people_sessions_phone on people_sessions (phone);
     create table if not exists people_phone_homes (phone text, home text, approved integer, primary key (phone, home));
     create index if not exists people_phone_homes_home on people_phone_homes (home);
+    create table if not exists people_deleted (hash text primary key, deleted_at integer);
+    create table if not exists people_secrets (name text primary key, value blob);
   `);
+  if (!key) db.prepare('insert or ignore into people_secrets (name, value) values (?, ?)').run('deleted numbers', crypto.randomBytes(32));
+  const numberKey = key ? crypto.createHmac('sha256', key).update('deleted numbers').digest()
+    : db.prepare('select value from people_secrets where name = ?').get('deleted numbers').value;
+  const numberHash = (number) => crypto.createHmac('sha256', numberKey).update(number).digest('hex');
+  const onDelete = []; // called with the person's row inside deletePerson's transaction
   // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
   if (!db.prepare('pragma table_info(people)').all().some((c) => c.name === 'revoked_at')) {
     db.exec('alter table people add column revoked_at integer');
@@ -234,10 +248,17 @@ export function createPeople(db, { now = Date.now } = {}) {
       db.prepare('delete from people_phone_homes where home = ?').run(home);
     },
 
-    /** Deletes the person with their phones, sessions, nonces and memberships: 'deleted', 'owner' or 'missing'. */
+    /**
+     * Deletes the person with their phones, sessions, nonces and memberships, and
+     * keeps their number's hash 30 days (deletedLately): 'deleted', 'owner' or 'missing'.
+     */
     deletePerson: (personId) => tx(() => {
-      if (!personRow(personId)) return 'missing';
+      const person = personRow(personId);
+      if (!person) return 'missing';
       if (db.prepare("select 1 from people_homes where person = ? and role = 'owner'").get(personId)) return 'owner';
+      for (const fn of onDelete) fn(person);
+      db.prepare('delete from people_deleted where deleted_at <= ?').run(now() - DELETED_DAYS * DAY);
+      db.prepare('insert or replace into people_deleted (hash, deleted_at) values (?, ?)').run(numberHash(person.phone_number), now());
       const phones = "(select id from people_phones where person = ?)";
       db.prepare(`delete from people_sessions where phone in ${phones}`).run(personId);
       db.prepare(`delete from people_nonces where phone in ${phones}`).run(personId);
@@ -247,16 +268,23 @@ export function createPeople(db, { now = Date.now } = {}) {
       db.prepare('delete from people where id = ?').run(personId);
       return 'deleted';
     }),
+    /** Whether a person with [phoneNumber] was deleted in the last 30 days. */
+    deletedLately: (phoneNumber) =>
+      !!db.prepare('select 1 from people_deleted where hash = ? and deleted_at > ?').get(numberHash(phoneNumber), now() - DELETED_DAYS * DAY),
+    /** [fn] (the person's row) runs when a person is deleted, inside the deletion. */
+    onDelete: (fn) => { onDelete.push(fn); },
 
     /**
      * Checks one signed request ({method, path, headers, body}; header names in
      * lower case, body a Buffer) and renews its session. {ok: true, person,
-     * phone, homes, pendingHomes, session} or {ok: false, status, reason}: 401
+     * phone, homes, pendingHomes, whole, session} or {ok: false, status, reason}: 401
      * headers, time, unknown_phone, signature, revoked, no_session, expired,
      * pending (approved for no Home; taken with [pending] true, for the routes a
      * phone still waiting may use), replay; 429 too_many. [homes] are the
      * person's Homes this phone is approved for; [pendingHomes] the ones it still
-     * waits on (not those it was rejected for).
+     * waits on (not those it was rejected for). [whole]: the phone may act for
+     * the whole person, approved in every Home of theirs (with none, by sign-in);
+     * routes about the person, not one Home, answer 403 pending without it.
      */
     verify({ method, path, headers, body }, { pending = false } = {}) {
       const h = (name) => (typeof headers[name] === 'string' ? headers[name] : '');
@@ -296,7 +324,8 @@ export function createPeople(db, { now = Date.now } = {}) {
       const all = homesOf(person.id);
       const homes = all.filter((h) => approvedIn(phone, h.home));
       const pendingHomes = all.filter((h) => !homes.includes(h) && people.phoneIn(phone, h.home) === 'pending');
-      return { ok: true, person, phone, homes, pendingHomes, session: { ...session, expires_at: t + SESSION_DAYS * DAY } };
+      const whole = all.length ? homes.length === all.length : !!phone.approved;
+      return { ok: true, person, phone, homes, pendingHomes, whole, session: { ...session, expires_at: t + SESSION_DAYS * DAY } };
     },
 
     /**
@@ -312,10 +341,17 @@ export function createPeople(db, { now = Date.now } = {}) {
         res.on('finish', () => req.destroy());
         return send(res, 413, { error: 'body too large' });
       }
-      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body });
+      // Both take a pending phone: deleting answers 403 without [whole]; claiming one in no Home (a
+      // number deleted lately) needs the Home's login.
+      const deleting = route === 'DELETE /v1/people/me';
+      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body }, { pending: true });
       if (!signed.ok) return send(res, signed.status, { error: signed.reason });
+      const waiting = !signed.phone.approved && !signed.homes.length;
+      if (!deleting && waiting && homesOf(signed.person.id).length) return send(res, 401, { error: 'pending' });
 
-      if (route === 'DELETE /v1/people/me') {
+      if (deleting) {
+        // A phone one Home's owner approved doesn't speak for the person in the others.
+        if (!signed.whole) return send(res, 403, { error: 'pending' });
         const outcome = people.deletePerson(signed.person.id);
         if (outcome === 'owner') return send(res, 409, { error: 'owner' });
         return send(res, 200, { deleted: true });

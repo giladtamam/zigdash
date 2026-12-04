@@ -168,6 +168,7 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
       let tt, b;
       if (msg.t === 'ping') {
         fake.pings++;
+        fake.onPing?.();
         [tt, b] = ['pong', { re: msg.n, hub: Date.now(), gates: fake.gates }];
       } else if (msg.t === 'press') {
         fake.presses.push(msg.b);
@@ -430,6 +431,19 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     assert.equal(v.db.prepare('select count(*) as n from people_links where id = ?').get(recent.id).n, 1);
   });
 
+  await t.test("checked again after the hub's wait, per Home: an owner's phone revoked meanwhile makes no link", async () => {
+    const C = await newHome('test-pro-C'); // no pong yet: creating asks the hub
+    C.gates = [{ key: 'c1', name: 'Side', input: 'open', autoClose: false, people: true }];
+    const who = signUp('+972500000034');
+    assert.equal(v.people.claimOwner(who.person.id, C.home), 'ok');
+    C.onPing = () => v.people.revokePhone(who.phone.id);
+    const pings = C.pings;
+    const r = await create(who, { home: C.home, gate: 'c1', label: 'Courier', days: 1, presses: 1 });
+    assert.deepEqual([r.status, r.body], [403, { error: 'pending' }]);
+    assert.equal(C.pings, pings + 1);
+    assert.equal(v.db.prepare('select count(*) as n from people_links where home = ?').get(C.home).n, 0);
+  });
+
   await t.test('a deleted creator: their live links revoked, their links and uses keep no trace of them', async () => {
     const B = await newHome('test-pro-B');
     B.gates = [{ key: 'b1', name: 'Back', input: 'open', autoClose: false, people: true }];
@@ -443,6 +457,12 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     assert.equal((await tap(link, ready.nonce)).status, 200);
     const fresh = await page(link);
     assert.ok(fresh.nonce);
+    // Refused (still B's owner): the deletion's hooks leave the link as it was.
+    assert.equal(v.people.deletePerson(creator.person.id), 'owner');
+    assert.deepEqual({ ...v.db.prepare('select creator, revoked_at from people_links where id = ?').get(link.id) },
+      { creator: creator.person.id, revoked_at: null });
+    assert.equal(v.db.prepare('select count(*) as n from people_link_nonces where link = ?').get(link.id).n, 2, 'its nonces kept (the press result page and the fresh page)');
+    assert.equal((await list(creator, B.home)).body.links.find((l) => l.id === link.id).revoked, false);
     // No route moves a Home's ownership yet; an owner can't be deleted, so the creator stops owning B here.
     v.db.prepare('delete from people_homes where person = ?').run(creator.person.id);
     assert.equal(v.people.deletePerson(creator.person.id), 'deleted');

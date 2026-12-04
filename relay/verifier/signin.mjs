@@ -3,8 +3,9 @@
 //
 // A person signs in with their phone number: the verifier sends a 6-digit code
 // by SMS, the phone sends it back with its device key, and gets a session.
-// The first phone of a person is approved; any later one, and any phone of a
-// revoked person (the same one too), waits for approval.
+// The first phone of a person is approved; any later one, any phone of a
+// revoked person (the same one too), and any on a number deleted in the last
+// 30 days (people.mjs's deletedLately), waits for approval.
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   GET  /v1/people/notice         -> {text, version}: shown before sign-in
@@ -25,7 +26,10 @@
 // and smsPerDay (500) codes in all, over which start answers 503 sms busy and
 // the log says so once an hour.
 //
-// Invites (invites.mjs) send through sendSms and count toward the caps in all.
+// Invites (invites.mjs) take their SMS through takeInviteSms: they count against
+// the invited number's limits and the owner's address's, as codes do, and the
+// caps in all, of which invites may take at most half (rounded down), so sign-in
+// codes keep theirs.
 //
 // The SMS provider is { async send(number, text) }: it throws when the message
 // was not accepted. fakeSms() below is the one for tests; a real one comes later.
@@ -61,9 +65,9 @@ export const NOTICE = {
 /** The sign-in SMS; its last line lets Android and iOS fill the code in. */
 export const SMS_TEXT = (code) => `ZigGate code ${code}. Never share it.\n@relay.zigdash.app #${code}`;
 
-/** The invite SMS (invites.mjs). */
+/** The invite SMS (invites.mjs); [ownerName] null names no sender. */
 export const INVITE_TEXT = (ownerName, token) =>
-  `${ownerName} invited you to open the gate with ZigDash: https://relay.zigdash.app/i/${token}`;
+  `${ownerName == null ? 'You are invited' : `${ownerName} invited you`} to open the gate with ZigDash: https://relay.zigdash.app/i/${token}`;
 
 /** An SMS provider that sends nothing: it keeps each message, for tests. */
 export function fakeSms() {
@@ -95,6 +99,7 @@ export function createSignin(db, people, {
   sms = null, prefixes = ['+972'], smsPerHour = 100, smsPerDay = 500, log = () => {}, now = Date.now,
 } = {}) {
   const ALL_LIMITS = [[HOUR, smsPerHour], [DAY, smsPerDay]];
+  const INVITE_LIMITS = [[HOUR, Math.floor(smsPerHour / 2)], [DAY, Math.floor(smsPerDay / 2)]];
   let warnedAt = -Infinity;
   db.exec(`
     create table if not exists people_codes (number text primary key, hash blob, salt text, device_pub text, model text,
@@ -108,6 +113,7 @@ export function createSignin(db, people, {
     const t = now();
     let wait = 0;
     for (const [window, most] of limits) {
+      if (most <= 0) return Math.ceil(window / 1000);
       const recent = db.prepare('select at from people_signin_starts where key = ? and at > ? order by at desc limit ?')
         .all(key, t - window, most);
       if (recent.length >= most) wait = Math.max(wait, recent[most - 1].at + window - t);
@@ -115,17 +121,21 @@ export function createSignin(db, people, {
     return Math.ceil(wait / 1000);
   }
 
-  /** Takes one SMS from the caps in all (sign-in codes and invites): false, and the log line once an hour, when over them. */
-  function takeSms() {
+  /**
+   * Takes one SMS from the caps in all (sign-in codes and invites), an invite's
+   * from invites' half of them too: false, and the log line once an hour, when over them.
+   */
+  function takeSms(invite = false) {
     const t = now();
-    if (waitFor('all', ALL_LIMITS) > 0) {
+    if (waitFor('all', ALL_LIMITS) > 0 || (invite && waitFor('invites', INVITE_LIMITS) > 0)) {
       if (t - warnedAt >= HOUR) {
         warnedAt = t;
-        log(`verifier: sign-in SMS and invites over ${smsPerHour} an hour or ${smsPerDay} a day in all; they answer 503`);
+        log(`verifier: sign-in SMS and invites over ${smsPerHour} an hour or ${smsPerDay} a day in all (invites half of it); they answer 503`);
       }
       return false;
     }
     db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run('all', t);
+    if (invite) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run('invites', t);
     return true;
   }
 
@@ -184,7 +194,7 @@ export function createSignin(db, people, {
     if (phone && phone.revoked_at != null) return [409, { error: 'device revoked' }];
     const person = known ?? people.createPerson({ phoneNumber: number });
     if (!phone) {
-      const first = people.phonesOf(person.id).length === 0 && person.revoked_at == null;
+      const first = people.phonesOf(person.id).length === 0 && person.revoked_at == null && !people.deletedLately(number);
       phone = people.addPhone(person.id, { publicKey: devicePub, model: row.model });
       if (first) people.approvePhone(phone.id);
       phone = people.phone(phone.id);
@@ -201,9 +211,23 @@ export function createSignin(db, people, {
     },
     /** Whether an SMS provider is given. */
     smsOn: () => !!sms,
-    /** Sends [text] to [number] (smsNumber's) within the caps in all: 'sent', 'busy' or 'failed'. Invites send through it. */
+    /**
+     * Takes one invite SMS to [number] (smsNumber's) asked from [address]: {ok: true}
+     * (counted: send it with sendSms), {retryAfter} (seconds) over the number's or
+     * the address's limits, or {busy: true} over the caps. Nothing is counted unless ok.
+     */
+    takeInviteSms(number, address) {
+      const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [`number:${number}`, NUMBER_LIMITS]];
+      const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
+      if (wait > 0) return { retryAfter: wait };
+      if (!takeSms(true)) return { busy: true };
+      const t = now();
+      db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY);
+      for (const [key] of keys) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
+      return { ok: true };
+    },
+    /** Sends [text] to [number], taken already: 'sent' or 'failed'. */
     async sendSms(number, text) {
-      if (!takeSms()) return 'busy';
       try { await sms.send(number, text); } catch { return 'failed'; }
       return 'sent';
     },

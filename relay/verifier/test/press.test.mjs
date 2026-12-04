@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import mqtt from 'mqtt';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
+import { NOTICE, fakeSms } from '../signin.mjs';
 
 const have = (bin) => spawnSync('which', [bin]).status === 0;
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -58,7 +59,8 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
   // The verifier's clock, moved forward by the tests; requests are signed in it.
   let offset = 0;
   const clock = () => Date.now() + offset;
-  const v = createVerifier(env, { now: clock, svcPingMs: 0, svcAnswerMs: 600 });
+  const sms = fakeSms();
+  const v = createVerifier(env, { now: clock, sms, svcPingMs: 0, svcAnswerMs: 600 });
   const httpPort = await v.start();
   t.after(() => v.stop());
   await v.svc.ready();
@@ -333,5 +335,25 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     assert.ok(rows.every((r) => r.person !== member.person.id && r.phone !== member.phone.id));
     v.press.dropHome(A.home);
     assert.equal(v.press.logOf(A.home).length, 0);
+  });
+
+  await t.test('a deleted person\'s number signed in again (a swapped SIM): no press until the owner approves the phone', async () => {
+    advance(4000);
+    const number = member.person.phone_number;
+    const key = keyPair();
+    const call = (p, body) => fetch(`http://127.0.0.1:${httpPort}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(async (r) => ({ status: r.status, body: await r.json() }));
+    assert.equal((await call('/v1/people/signin/start', { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version })).status, 200);
+    const code = /#(\d{6})$/.exec(sms.sent.at(-1).text)[1];
+    const signed = await call('/v1/people/signin/verify', { number, code, devicePub: key.publicKey });
+    assert.equal(signed.status, 200);
+    assert.equal(signed.body.pending, true, 'not a first phone');
+    const swapped = { person: { id: signed.body.person }, phone: { id: signed.body.phone }, key };
+    v.people.addToHome(swapped.person.id, A.home, 'member');
+    const n = A.presses.length;
+    assert.deepEqual(await press(swapped, A.home, 'g1'), { status: 401, body: { error: 'pending' } });
+    assert.equal(A.presses.length, n);
+    v.people.approvePhone(swapped.phone.id, A.home);
+    assert.deepEqual((await press(swapped, A.home, 'g1')).body, { ok: true });
   });
 });
