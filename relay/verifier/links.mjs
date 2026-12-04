@@ -32,7 +32,7 @@
 // A link's token is 128 random bits, kept only as a hash, and never listed or
 // logged. A press counts against the link when an ON may have gone out (ok, or
 // not_pressed: no confirmation), as the Engine counts it. Every press is a
-// people_link_uses row for the link's creator (the notice is a later task).
+// people_link_uses row for the link's creator, and a link_used notice to them (notices.mjs).
 // A deleted creator's live links are revoked, and their links and uses forget them.
 // A creator who stops owning the Home (an ownership move, support.mjs) has their
 // live links for it revoked.
@@ -127,9 +127,10 @@ export function pageLang(acceptLanguage) {
 
 /**
  * The link routes on [db] for [people] (createPeople's), [svc] (createSvc's)
- * and [press] (createPress's). [now] is the clock svc's lastPong is kept in.
+ * and [press] (createPress's). [now] is the clock svc's lastPong is kept in;
+ * [notices] createNotices's, or null.
  */
-export function createLinks(db, people, svc, press, { now = Date.now, base = LINK_BASE } = {}) {
+export function createLinks(db, people, svc, press, { now = Date.now, base = LINK_BASE, notices = null } = {}) {
   db.exec(`
     create table if not exists people_links (id text primary key, home text, gate text, gate_name text, label text,
       hash text unique, creator text, created integer, expires_at integer, presses integer, used integer default 0,
@@ -263,9 +264,12 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     // The creator as it is now: forgotten if they were deleted while the hub was asked.
     db.prepare('insert into people_link_uses (id, link, home, creator, at, why) values (?, ?, ?, (select creator from people_links where id = ?), ?, ?)')
       .run(crypto.randomBytes(8).toString('hex'), link.id, link.home, link.id, now(), why);
+    const after = db.prepare('select * from people_links where id = ?').get(link.id);
+    // Gone meanwhile (its Home deleted): nobody to tell, and the link no longer works.
+    if (!after) return gonePage(res, lang);
+    notices?.linkUsed(after, gateName(after), why);
     // No longer a People gate, or revoked while the hub was asked: the link no longer works.
     if (result.status === 403) return gonePage(res, lang);
-    const after = db.prepare('select * from people_links where id = ?').get(link.id);
     const line = resultLine(lang, result);
     if (!isLive(after)) return html(res, 200, lang, `<h1>${esc(gateName(after))}</h1><p>${esc(after.label)}</p><p class="result">${esc(line)}</p>`);
     return linkPage(res, 200, lang, token, after, line);
@@ -367,7 +371,7 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
       return send(res, 200, { links });
     },
 
-    /** A link's uses, newest first (for its creator's notice, a later task). */
+    /** A link's uses, newest first. */
     usesOf: (linkId) => db.prepare('select * from people_link_uses where link = ? order by at desc, rowid desc').all(linkId),
     /** A deleted person's links (people.onDelete, inside the deletion): the unexpired ones revoked; the links and their uses kept without the person. */
     forgetPerson: (person) => {
