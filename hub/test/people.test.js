@@ -148,7 +148,7 @@ test('turned on at home: files kept (mode 600), the Engine key published, svc/c 
   const file = path.join(z.dir, P.PEOPLE_FILE);
   const keyFile = path.join(z.dir, P.PEOPLE_KEY_FILE);
   const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual({ ...kept, at: typeof kept.at }, { v: 1, on: true, servicePub, at: 'number', home: P.peopleHomeHash(homeKey), settingsAt: 0, caps: { hour: 12, day: 60 }, autoClose: {} });
+  assert.deepEqual({ ...kept, at: typeof kept.at }, { v: 1, on: true, servicePub, at: 'number', home: P.peopleHomeHash(homeKey), settingsAt: 0, caps: { hour: 12, day: 60 }, autoClose: {}, presses: {} });
   // The Engine's key also sealed with the Home key, for the phone to trust.
   assert.equal(H.unseal(homeKey, Buffer.from(st.sealed, 'base64')).enginePub, st.enginePub);
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
@@ -374,15 +374,15 @@ test('caps: accepted presses an hour and a day per gate; at the cap "limit", not
   setting(z, { caps: { hour: 2, day: 3 } });
   const ok = () => { press(); z.device('0xgate', { state: 'ON' }); return result(); };
   assert.equal(ok().ok, true);
-  t.mock.timers.tick(4000);
+  t.mock.timers.tick(61000);
   assert.equal(ok().ok, true);
-  t.mock.timers.tick(4000);
+  t.mock.timers.tick(61000);
   press();
   assert.equal(result().why, 'limit');
   assert.equal(z.engine.people.capHits.length, 1);
   t.mock.timers.tick(3600000);
   assert.equal(ok().ok, true); // a new hour, the third of the day
-  t.mock.timers.tick(4000);
+  t.mock.timers.tick(61000);
   press();
   assert.equal(result().why, 'limit'); // the day's cap
   t.mock.timers.tick(24 * 3600000);
@@ -628,4 +628,60 @@ test('a gate set up again (a new rev) needs the owner to confirm auto-close agai
   press();
   z.device('0xgate', { state: 'ON' });
   assert.equal(result().ok, true);
+});
+
+test('a step-by-step gate takes no People press within 60 s of any press, the owner own press too', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  t.mock.timers.tick(3500); // past the gate's own 3 s busy window
+  press();
+  assert.equal(result().why, 'busy');
+  t.mock.timers.tick(60000);
+  z.mqttIn('zigdash/gate/0xgate/press', JSON.stringify({ id: 'own1', at: Date.now(), expect: 'closed' })); // the owner, at home
+  z.device('0xgate', { state: 'ON' });
+  t.mock.timers.tick(5000);
+  press();
+  assert.equal(result().why, 'busy');
+});
+
+test('refused People presses write one history row per gate a minute, whatever person they claim', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  z.device('0xdoor', { contact: false });
+  const before = z.engine.gates.hist.e.length;
+  for (let i = 0; i < 30; i++) { t.mock.timers.tick(100); press({ person: `x${i}` }); }
+  assert.equal(z.engine.gates.hist.e.length - before, 1);
+  void result;
+});
+
+test('refusals that tell the state spend the state budget; past it the answer is just refused', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  z.device('0xdoor', { contact: false });
+  press();
+  assert.equal(result().why, 'may_be_open');
+  press(); // within 10 s of the last state answer
+  assert.equal(result().why, 'refused');
+  assert.equal(z.engine.people.stateLog.length, 1);
+});
+
+test('the caps survive a restart', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  setting(z, { caps: { hour: 1, day: 5 } });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  assert.equal(z2.engine.people.presses.get('0xgate').length, 1);
+});
+
+test('a name loses control, zero-width and direction characters', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  press({ name: '\u202eDana\u200b\u0007' });
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  assert.equal(z.engine.gates.hist.e.at(-1).n, 'Dana');
 });

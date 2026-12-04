@@ -83,6 +83,9 @@ const PEOPLE_CAPS = { hour: 12, day: 60 };
 const PEOPLE_CAPS_MAX = { hour: 60, day: 500 };
 const PEOPLE_HOUR_MS = 3600000;
 const PEOPLE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const PEOPLE_AFTER_PRESS_MS = 60000; // a step-by-step gate takes no People press this long after any press: it may be moving
+const PEOPLE_ROW_MS = 60000; // one refused People row per gate in the history this often
+const PEOPLE_NAME_STRIP = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 // DER header of an Ed25519 SubjectPublicKeyInfo; the raw 32-byte key follows.
 const PEOPLE_SPKI = Buffer.from('302a300506032b6570032100', 'hex');
 
@@ -93,6 +96,7 @@ const peopleBase = {
   startRemote: ZigDashEngine.prototype.startRemote,
   onRemoteSet: ZigDashEngine.prototype.onRemoteSet,
   remoteApply: ZigDashEngine.prototype.remoteApply,
+  gatesLogPress: ZigDashEngine.prototype.gatesLogPress,
 };
 
 function peopleState(engine) {
@@ -112,6 +116,7 @@ function peopleState(engine) {
       pressIds: new Map(), // service press id -> its answer (null while pending), the last 10 minutes
       presses: new Map(), // gate key -> times of accepted service presses (the last day)
       capHits: [], // P3: {gate, at} each time a cap refused a press
+      rowAt: new Map(), // gate key -> when its last refused People row was written
       dropped: 0, // down messages refused, for the log
       startedAt: 0, // hub ms this Engine started: anything sent before is refused
       tokens: PEOPLE_IN_BURST, // the rate limit in front of the signature check
@@ -188,6 +193,12 @@ ZigDashEngine.prototype.start = async function () {
       for (const [k, v] of Object.entries(kept.autoClose)) if (Number.isInteger(v) && typeof k === 'string' && k.length <= 64) p.autoClose[k] = v;
     }
     p.settingsAt = typeof kept.settingsAt === 'number' && Number.isFinite(kept.settingsAt) ? kept.settingsAt : 0;
+    p.presses = new Map();
+    if (kept.presses && typeof kept.presses === 'object') {
+      for (const [k, v] of Object.entries(kept.presses)) {
+        if (typeof k === 'string' && k.length <= 64 && Array.isArray(v)) p.presses.set(k, v.filter((t) => typeof t === 'number' && Number.isFinite(t)).slice(-PEOPLE_CAPS_MAX.day));
+      }
+    }
   }
   p.startedAt = Date.now();
   await peopleBase.start.call(this);
@@ -249,6 +260,19 @@ ZigDashEngine.prototype.remoteApply = function (msg) {
     return undefined;
   }
   return peopleBase.remoteApply.call(this, msg);
+};
+
+// A refused People press writes at most one history row per gate a minute,
+// whoever the verifier says it was: refusals can't push real rows out.
+ZigDashEngine.prototype.gatesLogPress = function (ieee, r, why, rec, sealed) {
+  if (r && r.h === 'people' && why) {
+    const p = peopleState(this);
+    const now = Date.now();
+    const last = p.rowAt.get(ieee);
+    if (last !== undefined && now - last >= 0 && now - last < PEOPLE_ROW_MS) return undefined;
+    p.rowAt.set(ieee, now);
+  }
+  return peopleBase.gatesLogPress.call(this, ieee, r, why, rec, sealed);
 };
 
 Object.assign(ZigDashEngine.prototype, {
@@ -348,7 +372,7 @@ Object.assign(ZigDashEngine.prototype, {
   /** The file: on/off, the service key and Home it belongs to, and the settings. */
   peopleSave() {
     const p = peopleState(this);
-    const body = { v: 1, on: !!p.servicePub, at: p.setAt, settingsAt: p.settingsAt, caps: p.caps, autoClose: p.autoClose };
+    const body = { v: 1, on: !!p.servicePub, at: p.setAt, settingsAt: p.settingsAt, caps: p.caps, autoClose: p.autoClose, presses: Object.fromEntries(p.presses) };
     if (p.servicePub) Object.assign(body, { servicePub: p.servicePub, home: p.homeHash });
     this.peopleWriteJson(PEOPLE_FILE, body);
   },
@@ -499,19 +523,27 @@ Object.assign(ZigDashEngine.prototype, {
   peopleStateAsk(nonce, body) {
     const p = peopleState(this);
     const key = typeof body.gate === 'string' ? body.gate : null;
-    const now = Date.now();
-    const free = p.lastPressAt && now - p.lastPressAt >= 0 && now - p.lastPressAt <= PEOPLE_STATE_FREE_MS;
-    if (!free) {
-      p.stateLog = p.stateLog.filter((at) => now - at < PEOPLE_DAY_MS);
-      const last = p.stateLog[p.stateLog.length - 1];
-      if (p.stateLog.length >= PEOPLE_STATE_PER_DAY || (last !== undefined && now - last < PEOPLE_STATE_GAP_MS)) {
-        return this.peopleUp('state', { re: nonce, gate: key, unavailable: true });
-      }
-      p.stateLog.push(now);
-    }
+    if (!this.peopleStateSpend()) return this.peopleUp('state', { re: nonce, gate: key, unavailable: true });
     const gate = key ? gatesState(this).gates.get(key) : null;
     if (!gate) return this.peopleUp('state', { re: nonce, gate: key, unknownGate: true });
     this.peopleUp('state', { re: nonce, gate: key, state: this.peopleGateState(gate) });
+  },
+
+  /**
+   * One answer that tells something about the gate's state (a state? answer,
+   * or a press refused as may_be_open or busy): free for 60 s after an
+   * accepted press, else from the budget (one per 10 s, 50 a day). False
+   * when the budget is spent.
+   */
+  peopleStateSpend() {
+    const p = peopleState(this);
+    const now = Date.now();
+    if (p.lastPressAt && now - p.lastPressAt >= 0 && now - p.lastPressAt <= PEOPLE_STATE_FREE_MS) return true;
+    p.stateLog = p.stateLog.filter((at) => now - at < PEOPLE_DAY_MS);
+    const last = p.stateLog[p.stateLog.length - 1];
+    if (p.stateLog.length >= PEOPLE_STATE_PER_DAY || (last !== undefined && now - last < PEOPLE_STATE_GAP_MS)) return false;
+    p.stateLog.push(now);
+    return true;
   },
 
   /** open, closed or unknown, from the gate's sensor as the guards see it (fresh or not). */
@@ -575,12 +607,18 @@ Object.assign(ZigDashEngine.prototype, {
       this.log('warning', `people: ${gate.name}: the cap refused a press`);
       return answer({ id, why: 'limit' });
     }
+    // A step-by-step gate pressed in the last minute (by anyone) may be
+    // moving with its sensor still reading closed: a second ON would stop it.
+    const sinceAny = now - (gatesState(this).lastPress.get(key) || 0);
+    if (gate.input !== 'open' && sinceAny >= 0 && sinceAny < PEOPLE_AFTER_PRESS_MS) {
+      return answer({ id, why: this.peopleStateSpend() ? 'busy' : 'refused' });
+    }
     const r = {
       id,
       at: body.at,
       expect: 'closed',
       from: typeof body.person === 'string' && PEOPLE_ID_RE.test(body.person) ? peoplePhoneId(body.person) : 'people',
-      n: typeof body.name === 'string' ? body.name : undefined,
+      n: typeof body.name === 'string' ? body.name.replace(PEOPLE_NAME_STRIP, '').trim() || undefined : undefined,
       h: 'people',
     };
     this.gatesPress(key, r, (why) => {
@@ -590,7 +628,10 @@ Object.assign(ZigDashEngine.prototype, {
         const at = Date.now();
         (p.presses.get(key) || p.presses.set(key, []).get(key)).push(at);
         p.lastPressAt = at;
+        try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
       }
+      // Refusals that tell the gate's state spend the state budget; past it, just "refused".
+      if ((why === 'may_be_open' || why === 'busy') && !this.peopleStateSpend()) return answer({ id, why: 'refused' });
       return answer(why ? { id, why } : { id, ok: true, hub: Date.now() });
     }, true);
     return undefined;
