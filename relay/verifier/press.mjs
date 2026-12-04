@@ -38,11 +38,14 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export function createPress(db, people, svc, { now = Date.now } = {}) {
   db.exec(`
     create table if not exists people_presses (id text primary key, home text, gate text, person text, phone text,
-      at integer, why text);
+      at integer, why text, method text);
     create index if not exists people_presses_person_at on people_presses (person, at);
     create index if not exists people_presses_at on people_presses (at);
   `);
-  const ids = new Map(); // `${person}|${id}` -> {at, answer: Promise}
+  try { db.exec('alter table people_presses add column method text'); } catch { /* already there */ }
+  // A press still pending from before a restart never got its answer here.
+  db.prepare("update people_presses set why = 'unknown' where why = 'pending'").run();
+  const ids = new Map(); // `${person}|${id}` -> {at, answer: Promise<{status, body}>}
   let prunedAt = 0;
 
   /** The Home's last pong at most 60 s old, pinging for one if needed; null when none can be had. */
@@ -62,7 +65,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     }
   }
 
-  async function press(home, gate, person, phone, name) {
+  async function press(home, gate, person, name) {
     const last = await pong(home);
     if (!last) return { why: 'offline' };
     const g = last.gates.find((x) => x && x.key === gate);
@@ -106,7 +109,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       prune();
       const key = `${person}|${id}`;
       const seen = ids.get(key);
-      if (seen) return send(res, 200, await seen.answer);
+      if (seen) { const a = await seen.answer; return send(res, a.status, a.body); }
 
       const t = now();
       const lastAt = db.prepare('select max(at) as at from people_presses where person = ?').get(person).at;
@@ -117,15 +120,20 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
 
       // Logged before the hub is asked, so a burst can't slip past the limits while one is in flight.
       const logId = crypto.randomBytes(8).toString('hex');
-      db.prepare('insert into people_presses (id, home, gate, person, phone, at, why) values (?, ?, ?, ?, ?, ?, ?)')
-        .run(logId, home, gate, person, signed.phone.id, t, 'pending');
+      db.prepare('insert into people_presses (id, home, gate, person, phone, at, why, method) values (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(logId, home, gate, person, signed.phone.id, t, 'pending', 'app');
       const name = people.membership(person, home)?.name || null;
-      const answer = press(home, gate, person, signed.phone.id, name);
-      ids.set(key, { at: t, answer: answer.then(({ status, ...rest }) => (status ? { why: rest.why } : rest)) });
-      const result = await answer;
-      db.prepare('update people_presses set why = ? where id = ?').run(result.ok ? 'ok' : result.why, logId);
-      if (result.status) return send(res, result.status, { error: result.why });
-      return send(res, 200, result.ok ? { ok: true } : { why: result.why });
+      // One promise per (person, id): a repeat, also while this one is in flight, gets the same answer.
+      const answer = press(home, gate, person, name)
+        .catch(() => ({ why: 'offline' }))
+        .then((result) => {
+          try { db.prepare('update people_presses set why = ? where id = ?').run(result.ok ? 'ok' : result.why, logId); } catch { /* the log row stays pending */ }
+          if (result.status) return { status: result.status, body: { error: result.why } };
+          return { status: 200, body: result.ok ? { ok: true } : { why: result.why } };
+        });
+      ids.set(key, { at: t, answer });
+      const a = await answer;
+      return send(res, a.status, a.body);
     },
 
     /** A Home's press log, newest first (for owners in a later task). */

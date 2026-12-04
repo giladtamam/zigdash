@@ -101,7 +101,7 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     const servicePub = v.svc.makeServiceKey(home);
     const engine = keyPair();
     assert.equal(v.svc.setEnginePub(home, engine.publicKey), true);
-    const fake = { home, pings: 0, states: 0, state: 'closed', gates: [], presses: [], press: 'ok' };
+    const fake = { home, pings: 0, states: 0, state: 'closed', gates: [], presses: [], press: 'ok', hubSkew: 0, delay: 0 };
     if (!listen) return fake;
     // As hub/src/people.js answers ping and state?.
     const hub = await connect(made.hub, `engine-${home}`);
@@ -112,7 +112,7 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
       let t, b;
       if (msg.t === 'ping') {
         fake.pings++;
-        [t, b] = ['pong', { re: msg.n, hub: Date.now(), gates: fake.gates }];
+        [t, b] = ['pong', { re: msg.n, hub: Date.now() + fake.hubSkew, gates: fake.gates }];
       } else if (msg.t === 'state?') {
         fake.states++;
         const gate = msg.b.gate;
@@ -123,6 +123,11 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
         fake.presses.push(msg.b);
         if (fake.press === 'silent') return;
         [t, b] = ['result', fake.press === 'ok' ? { re: msg.n, id: msg.b.id, ok: true, hub: Date.now() } : { re: msg.n, id: msg.b.id, why: fake.press }];
+        if (fake.delay) {
+          const out = signMsg(engine.privateKey, { v: 1, t, at: Date.now(), n: b64(crypto.randomBytes(16)), b });
+          setTimeout(() => hub.publish(`homes/${home}/svc/s`, out, { qos: 1 }), fake.delay);
+          return;
+        }
       } else return;
       hub.publish(`homes/${home}/svc/s`, signMsg(engine.privateKey, { v: 1, t, at: Date.now(), n: b64(crypto.randomBytes(16)), b }), { qos: 1 });
     });
@@ -170,7 +175,7 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     assert.equal(sent.person, member.person.id);
     assert.equal(sent.name, 'Dana');
     assert.notEqual(sent.id, 'tap-1', 'the Engine never sees the phone\'s id');
-    assert.ok(Math.abs(sent.at - Date.now()) < 2000, 'hub time, from the last pong');
+    assert.ok(Math.abs(sent.at - Date.now()) < 2000);
     const row = v.press.logOf(A.home)[0];
     assert.deepEqual([row.gate, row.person, row.phone, row.why], ['g1', member.person.id, member.phone.id, 'ok']);
   });
@@ -204,7 +209,7 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     const fresh = signUp('+972500000024', { approve: false });
     v.people.addToHome(fresh.person.id, A.home, 'member');
     const r = await press(fresh, A.home, 'g1');
-    assert.ok(r.status === 401 || r.status === 403, `pending phone refused (${r.status})`);
+    assert.equal(r.status, 401, 'pending everywhere: refused by the signature check');
     assert.equal(A.presses.length, n);
   });
 
@@ -220,6 +225,54 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     assert.equal((await press(member, A.home, 'g1')).status, 429, 'the hour is full');
     advance(3600000);
     assert.equal((await press(member, A.home, 'g1')).status, 200);
+  });
+
+  await t.test('`at` is the hub\'s own clock: from a fresh pong, and from a new ping when the pong is stale', async () => {
+    A.hubSkew = 3600000; // the hub runs an hour ahead of the verifier
+    advance(61000); // the last pong is stale: a ping first
+    await sleep(1100); // past the Engine's 1 s ping gap
+    assert.equal((await press(owner, A.home, 'g1')).status, 200);
+    assert.ok(Math.abs(A.presses.at(-1).at - (Date.now() + 3600000)) < 2000, 'from the new ping');
+    advance(3100); // the pong is still fresh
+    assert.equal((await press(owner, A.home, 'g1')).status, 200);
+    assert.ok(Math.abs(A.presses.at(-1).at - (Date.now() + 3600000 + 3100)) < 2000, 'from the fresh pong, moved on by the verifier clock');
+    A.hubSkew = 0;
+  });
+
+  await t.test('races: the same id twice at once presses once; a repeat while in flight waits for it; two ids at once, one 429', async () => {
+    advance(61000);
+    await sleep(1100);
+    A.delay = 300;
+    const n = A.presses.length;
+    const [a, b] = await Promise.all([press(owner, A.home, 'g1', 'race-1'), press(owner, A.home, 'g1', 'race-1')]);
+    assert.deepEqual([a, b], [{ status: 200, body: { ok: true } }, { status: 200, body: { ok: true } }]);
+    assert.equal(A.presses.length, n + 1, 'one Engine press');
+    advance(4000);
+    const first = press(owner, A.home, 'g1', 'race-2');
+    await sleep(100);
+    const again = await press(owner, A.home, 'g1', 'race-2');
+    assert.deepEqual([await first, again].map((r) => r.body), [{ ok: true }, { ok: true }]);
+    assert.equal(A.presses.length, n + 2);
+    advance(4000);
+    const both = await Promise.all([press(owner, A.home, 'g1', 'race-3'), press(owner, A.home, 'g1', 'race-4')]);
+    assert.deepEqual(both.map((r) => r.status).sort(), [200, 429]);
+    A.delay = 0;
+  });
+
+  await t.test('a phone approved for one Home and pending for another: 403 pending there', async () => {
+    advance(4000);
+    const two = signUp('+972500000025', { approve: false });
+    v.people.addToHome(two.person.id, A.home, 'member');
+    v.people.addToHome(two.person.id, C.home, 'member');
+    v.people.approvePhone(two.phone.id, C.home);
+    assert.deepEqual(await press(two, A.home, 'g1'), { status: 403, body: { error: 'pending' } });
+  });
+
+  await t.test('a repeat of a refused press keeps its status', async () => {
+    advance(4000);
+    assert.equal((await press(owner, A.home, 'g2', 'nope-1')).status, 403);
+    advance(4000);
+    assert.equal((await press(owner, A.home, 'g2', 'nope-1')).status, 403);
   });
 
   await t.test('bad bodies: 400; a deleted person keeps their presses logged without them; a deleted Home drops its log', async () => {
