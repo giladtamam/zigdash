@@ -124,7 +124,8 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final store = await ref.read(hubBackupStoreProvider.future);
-    final zip = await store.read(entry);
+    final read = await store.read(entry);
+    final zip = read == null ? null : stripHubSecrets(read);
     if (zip == null) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.hubBackupUnreadable)));
       return;
