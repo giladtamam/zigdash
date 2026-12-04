@@ -477,6 +477,18 @@ void main() {
       expect(link.output, isFalse);
     });
 
+    test('an output never read on does not pass', () async {
+      final link = FakeShellyLink()..neverOn = true;
+      final r = await _setup(
+        link,
+      ).testPress(0.5, poll: const Duration(milliseconds: 20));
+      expect(
+        judgeTestPress(onAt: r.onAt, offAt: r.offAt, pressSeconds: 0.5),
+        GateTestResult.noAnswer,
+      );
+      expect(link.output, isFalse);
+    });
+
     test('refused by the Shelly: no answer', () async {
       final link = FakeShellyLink()..rpcErrors.add('Switch.Set');
       final r = await _setup(link).testPress(0.1);

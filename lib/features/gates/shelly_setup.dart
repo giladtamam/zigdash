@@ -345,9 +345,10 @@ class ShellySetup {
 
   /// The test press over the local network: `Switch.Set {id:0, on:true,
   /// toggle_after: pressSeconds}`, then `Switch.GetStatus {id:0}` until the
-  /// output is off by itself, at most `pressSeconds + 1 s` from the press
-  /// (judgeTestPress). `onAt` null: the press wasn't taken; `offAt` null:
-  /// still on, and then switched off here. Throws when nothing answers.
+  /// output, once read on, is off by itself, at most `pressSeconds + 1 s`
+  /// from the press (judgeTestPress). `onAt` null: the press wasn't taken,
+  /// or the output was never read on; `offAt` null: still on, and then
+  /// switched off here. Throws when nothing answers.
   Future<({DateTime? onAt, DateTime? offAt})> testPress(
     num pressSeconds, {
     Duration poll = testPoll,
@@ -372,9 +373,13 @@ class ShellySetup {
     }
 
     // A slow read can run past the limit: judged on when it was read
-    // (judgeTestPress), and auto_off, written before, ends it anyway.
+    // (judgeTestPress), and auto_off, written before, ends it anyway. Off
+    // counts only after it was read on: an output that never closed, or
+    // was already open again at the first read, never passes.
+    var seenOn = false;
     while (watch.elapsed < limit) {
-      await Future<void>.delayed(poll);
+      // The first read at once: the output is on for at least 0.5 s.
+      if (seenOn) await Future<void>.delayed(poll);
       final Map<Object?, Object?> status;
       try {
         status = await _read('Switch.GetStatus', const {'id': 0});
@@ -382,7 +387,14 @@ class ShellySetup {
         await off();
         rethrow;
       }
-      if (status['output'] == false) {
+      final output = status['output'];
+      if (output == true) {
+        seenOn = true;
+      } else if (!seenOn) {
+        // Never read on: as if the press wasn't taken.
+        await off();
+        return (onAt: null, offAt: null);
+      } else if (output == false) {
         return (onAt: onAt, offAt: onAt.add(watch.elapsed));
       }
     }

@@ -49,6 +49,9 @@ class FakeShellyLink implements ShellyLink {
 
   /// Its `toggle_after` timer never fires: the output stays on.
   var stuck = false;
+
+  /// `Switch.Set` on:true is answered, but the output never closes.
+  var neverOn = false;
   Timer? _toggle;
 
   final config = <String, Map<String, Object?>>{
@@ -171,7 +174,7 @@ class FakeShellyLink implements ShellyLink {
       case 'Switch.Set':
         _check(params!['id'], 0);
         final wasOn = output;
-        output = params['on'] == true;
+        output = params['on'] == true && !neverOn;
         _toggle?.cancel();
         final after = params['toggle_after'];
         if (after is num && !stuck) {

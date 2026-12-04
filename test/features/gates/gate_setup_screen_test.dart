@@ -76,7 +76,10 @@ class _FakePort implements GateSetupPort {
 
   @override
   Future<bool> writeRelaySettings(num pressSeconds) async =>
-      gateRelaySettingsReadBack(state);
+      settingsKept ?? gateRelaySettingsReadBack(state);
+
+  /// What a Shelly's read-back says; null: judged on [state].
+  bool? settingsKept;
 
   var testPresses = 0;
 
@@ -540,7 +543,7 @@ void main() {
   ) async {
     final port = _FakePort()
       ..kind = GateKind.shelly
-      ..state = {'power_on_behavior': 'previous'};
+      ..settingsKept = false;
     await _open(tester, port);
     await _tap(tester, 'Wire is off: Test');
     expect(
