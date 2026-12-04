@@ -69,6 +69,11 @@ jobs:
         with:
           node-version: 24
       - run: sudo apt-get update && sudo apt-get install -y mosquitto mosquitto-clients
+      # Ubuntu confines Mosquitto with AppArmor: it can't read the broker
+      # config the tests write under /tmp, never starts, and every broker
+      # test times out.
+      - name: Let Mosquitto read the tests' temp files
+        run: for p in /etc/apparmor.d/*mosquitto*; do [ -f "$p" ] && sudo apparmor_parser -R "$p"; done; true
       - name: Mosquitto with dynamic security (without it the broker tests skip)
         run: |
           which mosquitto mosquitto_ctrl
