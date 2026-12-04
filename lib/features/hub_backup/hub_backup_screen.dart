@@ -134,7 +134,10 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
         .getById(widget.connectionId);
     final saved = await ref
         .read(hubBackupFilesProvider)
-        .saveZip(hubBackupFileName(home?.name ?? '', entry.at), zip);
+        .saveZip(
+          hubBackupFileName(home?.name ?? '', entry.at),
+          stripHubSecrets(zip),
+        );
     if (!saved) return;
     ref
         .read(analyticsProvider)

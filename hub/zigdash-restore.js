@@ -20,6 +20,10 @@ const SELF = 'zigdash-restore.js';
 /** Added to the network key's frame counter: a backup is up to a day old,
  *  and devices ignore a coordinator whose counter went backwards. */
 const COUNTER_MARGIN = 100000;
+/** The Engine's secret files (the relay login and Home key, People's
+ *  settings and private key, the gates): never brought back by a backup.
+ *  On the same hub they stay as they are; on a new one they start over. */
+const SECRET = new Set(['zigdash-remote.json', 'zigdash-people.json', 'zigdash-people-key.json', 'zigdash-gates.json']);
 
 // ---------- pure helpers (exported for tests) ----------
 
@@ -64,6 +68,7 @@ function writable(name) {
   if (parts[0] === 'log' || name.endsWith('.log')) return false;
   if (parts[0] === 'zigdash-restore-previous') return false;
   if (parts[parts.length - 1] === SELF) return false;
+  if (SECRET.has(parts[parts.length - 1])) return false;
   return true;
 }
 

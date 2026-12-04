@@ -83,6 +83,88 @@ HubBackupAnswer? decodeBackupResponse(String raw, String tx) {
   }
 }
 
+/// The Engine's secret files in Zigbee2MQTT's data folder (the relay login
+/// and Home key, People's settings and private key, the gates). A kept or
+/// saved backup never holds them, and the hub never restores them.
+const hubBackupSecretFiles = {
+  'zigdash-remote.json',
+  'zigdash-people.json',
+  'zigdash-people-key.json',
+  'zigdash-gates.json',
+};
+
+/// [zip] without the entries named in [hubBackupSecretFiles], in any folder.
+/// The other entries are copied byte for byte; a zip this can't read (or
+/// one with nothing to strip) comes back as it is.
+Uint8List stripHubSecrets(Uint8List zip) {
+  try {
+    final d = ByteData.sublistView(zip);
+    var eocd = -1;
+    for (var i = zip.length - 22; i >= max(0, zip.length - 65557); i--) {
+      if (d.getUint32(i, Endian.little) == 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd < 0) return zip;
+    final count = d.getUint16(eocd + 10, Endian.little);
+    final cdStart = d.getUint32(eocd + 16, Endian.little);
+    final entries = <({int central, int centralEnd, int local, bool secret})>[];
+    var p = cdStart;
+    for (var n = 0; n < count; n++) {
+      if (d.getUint32(p, Endian.little) != 0x02014b50) return zip;
+      final nameLen = d.getUint16(p + 28, Endian.little);
+      final end =
+          p +
+          46 +
+          nameLen +
+          d.getUint16(p + 30, Endian.little) +
+          d.getUint16(p + 32, Endian.little);
+      final name = utf8.decode(
+        zip.sublist(p + 46, p + 46 + nameLen),
+        allowMalformed: true,
+      );
+      final last = name.split(RegExp(r'[/\\]')).last;
+      entries.add((
+        central: p,
+        centralEnd: end,
+        local: d.getUint32(p + 42, Endian.little),
+        secret: hubBackupSecretFiles.contains(last),
+      ));
+      p = end;
+    }
+    if (!entries.any((e) => e.secret)) return zip;
+    // An entry's local part runs to the next one's, or to the directory.
+    final starts = [...entries.map((e) => e.local), cdStart]..sort();
+    int localEnd(int start) => starts.firstWhere((s) => s > start);
+    final out = BytesBuilder(copy: false);
+    final central = BytesBuilder(copy: false);
+    var kept = 0;
+    for (final e in entries) {
+      if (e.secret) continue;
+      if (d.getUint32(e.local, Endian.little) != 0x04034b50) return zip;
+      final header = Uint8List.fromList(zip.sublist(e.central, e.centralEnd));
+      ByteData.sublistView(header).setUint32(42, out.length, Endian.little);
+      out.add(zip.sublist(e.local, localEnd(e.local)));
+      central.add(header);
+      kept++;
+    }
+    final cd = central.takeBytes();
+    final end = Uint8List.fromList(zip.sublist(eocd));
+    ByteData.sublistView(end)
+      ..setUint16(8, kept, Endian.little)
+      ..setUint16(10, kept, Endian.little)
+      ..setUint32(12, cd.length, Endian.little)
+      ..setUint32(16, out.length, Endian.little);
+    out
+      ..add(cd)
+      ..add(end);
+    return out.takeBytes();
+  } catch (_) {
+    return zip;
+  }
+}
+
 /// AES-256-GCM over raw bytes, laid out as [RemoteSeal] does: iv(12) |
 /// ciphertext | tag(16).
 abstract final class BackupSeal {
@@ -161,7 +243,10 @@ class HubBackupStore {
     final dir = _dir(homeId);
     await dir.create(recursive: true);
     final file = File('${dir.path}/${stamp(now)}.zdbk');
-    await file.writeAsBytes(BackupSeal.seal(await key(), zip), flush: true);
+    await file.writeAsBytes(
+      BackupSeal.seal(await key(), stripHubSecrets(zip)),
+      flush: true,
+    );
     final all = await list(homeId);
     for (final old in all.skip(keep)) {
       try {
