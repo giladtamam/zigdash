@@ -148,7 +148,7 @@ test('turned on at home: files kept (mode 600), the Engine key published, svc/c 
   const file = path.join(z.dir, P.PEOPLE_FILE);
   const keyFile = path.join(z.dir, P.PEOPLE_KEY_FILE);
   const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual({ ...kept, at: typeof kept.at }, { v: 1, on: true, servicePub, at: 'number', home: P.peopleHomeHash(homeKey) });
+  assert.deepEqual({ ...kept, at: typeof kept.at }, { v: 1, on: true, servicePub, at: 'number', home: P.peopleHomeHash(homeKey), settingsAt: 0, caps: { hour: 12, day: 60 }, autoClose: {}, presses: {} });
   // The Engine's key also sealed with the Home key, for the phone to trust.
   assert.equal(H.unseal(homeKey, Buffer.from(st.sealed, 'base64')).enginePub, st.enginePub);
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
@@ -194,8 +194,8 @@ test('ping: a pong signed with the Engine key, with the hub clock and the gates 
   assert.equal(pong.b.re, JSON.parse(Buffer.from(JSON.parse(ping).m, 'base64url')).n);
   assert.equal(pong.b.hub, Date.now());
   assert.deepEqual(pong.b.gates, [
-    { key: '0xgate', name: 'Gate', input: 'step', people: true },
-    { key: '0xside', name: 'Side gate', input: 'step', people: false },
+    { key: '0xgate', name: 'Gate', input: 'step', autoClose: false, people: false }, // a sensor, auto-close not confirmed yet
+    { key: '0xside', name: 'Side gate', input: 'step', autoClose: false, people: false },
   ]);
   assert.deepEqual(pong.opts, { qos: 1, retain: false });
   // A second ping within a second gets no answer.
@@ -296,14 +296,132 @@ test('notice: only an ownership move with fixed fields is taken; free text and e
   assert.equal(relay.published.filter((p) => p.topic === 'homes/h1/svc/s').length, 0);
 });
 
-test('press: refused as not_ready until P2, answered with the request nonce and id', async (t) => {
-  const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) } });
-  turnOn(z);
-  const press = down('press', { gate: '0xgate', id: 'p1', expect: 'closed' });
-  send(relay, press);
-  const [res] = ups(z, relay);
-  assert.equal(res.t, 'result');
-  assert.deepEqual(res.b, { re: JSON.parse(Buffer.from(JSON.parse(press).m, 'base64url')).n, id: 'p1', why: 'not_ready' });
+/** A setting at home: zigdash/people/set sealed, with a fresh `at`. */
+const setting = (z, obj) => z.mqttIn('zigdash/people/set', setMsg({ ...obj, at: setAt(), dir: 'c' }));
+/** A sealed command from a full-home phone away, through the relay. */
+const away = (relay, payload) => relay.emit('message', 'homes/h1/c', H.seal(homeKey, { topic: 'zigdash/people/set', payload, at: setAt(), dir: 'c' }));
+const nonceOf = (signed) => JSON.parse(Buffer.from(JSON.parse(signed).m, 'base64url')).n;
+
+/** A People-ready Engine: a step-by-step gate with a sensor, auto-close confirmed, the sensor closed and fresh. */
+async function peopleReady(t, gates) {
+  const r = await ready(t, { gates: gates || { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) } });
+  turnOn(r.z);
+  setting(r.z, { autoClose: { gate: '0xgate', on: true } });
+  r.z.devices['0xdoor'].zh.lastSeen = Date.now();
+  r.z.device('0xdoor', { contact: true });
+  r.press = (b = {}) => {
+    const m = down('press', { gate: '0xgate', id: `p${nonces}`, at: Date.now(), person: 'dana1', name: 'Dana', ...b });
+    send(r.relay, m);
+    return nonceOf(m);
+  };
+  r.result = () => ups(r.z, r.relay).filter((u) => u.t === 'result').at(-1).b;
+  return r;
+}
+
+test('a service press on a closed gate: pressed through the gate path, answered ok with the hub time, logged via People', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const re = press({ id: 'a1' });
+  z.device('0xgate', { state: 'ON' });
+  const r = result();
+  assert.equal(r.re, re);
+  assert.equal(r.id, 'a1');
+  assert.equal(r.ok, true);
+  assert.equal(r.hub, Date.now());
+  assert.equal(z.engine.people.lastPressAt, Date.now());
+  const row = z.engine.gates.hist.e.at(-1);
+  assert.deepEqual([row.h, row.n, row.f, row.a], ['people', 'Dana', 'p_dana1', 1]);
+});
+
+test('refused: expect other than closed, no id, a gate People may not take, an open or stale sensor, late, busy', async (t) => {
+  const { z, relay, press, result } = await peopleReady(t, {
+    '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }),
+    '0xside': gateRow('0xside', 'Side gate'),
+  });
+  press({ expect: 'any' });
+  assert.equal(result().why, 'refused');
+  press({ id: 'bad id!' });
+  assert.equal(result().why, 'bad');
+  press({ gate: '0xside' }); // step-by-step without a sensor
+  assert.equal(result().why, 'not_people');
+  setting(z, { autoClose: { gate: '0xgate', on: false } });
+  press();
+  assert.equal(result().why, 'not_people'); // auto-close withdrawn
+  setting(z, { autoClose: { gate: '0xgate', on: true } });
+  z.device('0xdoor', { contact: false });
+  press();
+  assert.equal(result().why, 'may_be_open');
+  z.device('0xdoor', { contact: true });
+  press({ at: Date.now() - 11000 });
+  assert.equal(result().why, 'late');
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  press();
+  assert.equal(result().why, 'busy');
+  assert.equal(z.engine.people.presses.get('0xgate').length, 1); // refused presses aren't counted
+  void relay;
+});
+
+test('an OPEN-input gate takes People without a sensor', async (t) => {
+  const { z, press, result } = await peopleReady(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open' }) });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+});
+
+test('caps: accepted presses an hour and a day per gate; at the cap "limit", noted for the owner; set at home', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  setting(z, { caps: { hour: 2, day: 3 } });
+  const ok = () => { press(); z.device('0xgate', { state: 'ON' }); return result(); };
+  assert.equal(ok().ok, true);
+  t.mock.timers.tick(61000);
+  assert.equal(ok().ok, true);
+  t.mock.timers.tick(61000);
+  press();
+  assert.equal(result().why, 'limit');
+  assert.equal(z.engine.people.capHits.length, 1);
+  t.mock.timers.tick(3600000);
+  assert.equal(ok().ok, true); // a new hour, the third of the day
+  t.mock.timers.tick(61000);
+  press();
+  assert.equal(result().why, 'limit'); // the day's cap
+  t.mock.timers.tick(24 * 3600000);
+  z.devices['0xdoor'].zh.lastSeen = Date.now(); // the sensor checked in meanwhile
+  assert.equal(ok().ok, true);
+});
+
+test('from away only the safe direction: lower caps, withdraw auto-close, off; never raise, confirm or turn on', async (t) => {
+  const { z, relay, press, result } = await peopleReady(t);
+  away(relay, { caps: { hour: 30, day: 100 } }); // a raise
+  assert.deepEqual(z.engine.people.caps, { hour: 12, day: 60 });
+  away(relay, { caps: { hour: 1, day: 5 } });
+  assert.deepEqual(z.engine.people.caps, { hour: 1, day: 5 });
+  setting(z, { autoClose: { gate: '0xgate', on: false } });
+  away(relay, { autoClose: { gate: '0xgate', on: true } });
+  press();
+  assert.equal(result().why, 'not_people');
+  setting(z, { autoClose: { gate: '0xgate', on: true } });
+  away(relay, { autoClose: { gate: '0xgate', on: false } });
+  press();
+  assert.equal(result().why, 'not_people');
+  away(relay, { servicePub, at: Date.now() });
+  away(relay, { off: true });
+  assert.equal(JSON.parse(z.at('zigdash/people/state')).on, false);
+  away(relay, { servicePub });
+  assert.equal(JSON.parse(z.at('zigdash/people/state')).on, false);
+});
+
+test('settings survive a restart', async (t) => {
+  const { z } = await peopleReady(t);
+  setting(z, { caps: { hour: 3, day: 9 } });
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  assert.deepEqual(z2.engine.people.caps, { hour: 3, day: 9 });
+  assert.deepEqual(z2.engine.people.autoClose, { '0xgate': 1 }); // the gate's rev when confirmed
+  const st = JSON.parse(z2.at('zigdash/people/state'));
+  assert.deepEqual([st.caps, st.autoClose], [{ hour: 3, day: 9 }, ['0xgate']]);
 });
 
 test('off at home: the file goes, the state says off, svc messages are dropped; the Engine key stays for next time', async (t) => {
@@ -467,4 +585,148 @@ test('a clock stepped back never stops the channel', async (t) => {
   z.engine.people.tokensAt = Date.now() + 3600000; // as if the clock had been an hour ahead
   send(relay, down('ping'));
   assert.equal(ups(z, relay).length, 1);
+});
+
+test('a press answered not_pressed (the ON went out, no report in time) counts toward the caps', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  setting(z, { caps: { hour: 1, day: 5 } });
+  press();
+  t.mock.timers.tick(4000); // no relay report
+  assert.equal(result().why, 'not_pressed');
+  press();
+  assert.equal(result().why, 'limit');
+});
+
+test('the same press id asked again gets the first answer, never a second press', async (t) => {
+  const { z, press, result, relay } = await peopleReady(t);
+  press({ id: 'same' });
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  t.mock.timers.tick(5000);
+  press({ id: 'same' });
+  assert.equal(result().ok, true);
+  assert.equal(z.engine.people.presses.get('0xgate').length, 1);
+  assert.equal(z.engine.gates.hist.e.filter((e) => e.k === 'p').length, 1);
+  void relay;
+});
+
+test('settings are all or nothing; a fast-clocked setting never blocks a later off', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  setting(z, { caps: { hour: 5, day: 50 }, autoClose: { gate: '0xnone', on: true } });
+  assert.deepEqual(z.engine.people.caps, { hour: 12, day: 60 });
+  relay.emit('message', 'homes/h1/c', H.seal(homeKey, { topic: 'zigdash/people/set', payload: { caps: { hour: 1, day: 1 } }, at: Date.now() + 4 * 60000, dir: 'c' }));
+  away(relay, { off: true });
+  assert.equal(JSON.parse(z.at('zigdash/people/state')).on, false);
+});
+
+test('a gate set up again (a new rev) needs the owner to confirm auto-close again', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  z.engine.gates.gates.set('0xgate', { ...z.engine.gates.gates.get('0xgate'), rev: 2 });
+  press();
+  assert.equal(result().why, 'not_people');
+  setting(z, { autoClose: { gate: '0xgate', on: true } });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+});
+
+test('a step-by-step gate takes no People press within 60 s of any press, the owner own press too', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  t.mock.timers.tick(3500); // past the gate's own 3 s busy window
+  press();
+  assert.equal(result().why, 'busy');
+  t.mock.timers.tick(60000);
+  z.mqttIn('zigdash/gate/0xgate/press', JSON.stringify({ id: 'own1', at: Date.now(), expect: 'closed' })); // the owner, at home
+  z.device('0xgate', { state: 'ON' });
+  t.mock.timers.tick(5000);
+  press();
+  assert.equal(result().why, 'busy');
+});
+
+test('refused People presses write one history row per gate a minute, whatever person they claim', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  z.device('0xdoor', { contact: false });
+  const before = z.engine.gates.hist.e.length;
+  for (let i = 0; i < 30; i++) { t.mock.timers.tick(100); press({ person: `x${i}` }); }
+  assert.equal(z.engine.gates.hist.e.length - before, 1);
+  void result;
+});
+
+test('refusals that tell the state spend the state budget; past it the answer is just refused', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  z.device('0xdoor', { contact: false });
+  press();
+  assert.equal(result().why, 'may_be_open');
+  press(); // within 10 s of the last state answer
+  assert.equal(result().why, 'refused');
+  assert.equal(z.engine.people.stateLog.length, 1);
+});
+
+test('the caps survive a restart', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  setting(z, { caps: { hour: 1, day: 5 } });
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  assert.equal(z2.engine.people.presses.get('0xgate').length, 1);
+});
+
+test('a name loses control, zero-width and direction characters', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  press({ name: '\u202eDana\u200b\u0007' });
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  assert.equal(z.engine.gates.hist.e.at(-1).n, 'Dana');
+});
+
+test('a People press that sent an ON is always in the history, even right after a refused row', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  z.device('0xdoor', { contact: false });
+  press();
+  assert.equal(result().why, 'may_be_open');
+  z.device('0xdoor', { contact: true });
+  t.mock.timers.tick(30000);
+  press();
+  t.mock.timers.tick(4000); // no relay report: not_pressed, but the ON went out
+  assert.equal(result().why, 'not_pressed');
+  assert.equal(z.engine.gates.hist.e.filter((e) => e.k === 'p').length, 1);
+});
+
+test('a gate without a rev is never taken as confirmed', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const g = { ...z.engine.gates.gates.get('0xgate') };
+  delete g.rev;
+  z.engine.gates.gates.set('0xgate', g);
+  z.engine.people.autoClose['0xgate'] = undefined;
+  press();
+  assert.equal(result().why, 'not_people');
+});
+
+test('a late refusal uses no history minute: a press right after that sent an ON is written', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  press({ at: Date.now() - 20000 });
+  assert.equal(result().why, 'late');
+  t.mock.timers.tick(5000);
+  press();
+  t.mock.timers.tick(4000);
+  assert.equal(result().why, 'not_pressed');
+  assert.equal(z.engine.gates.hist.e.filter((e) => e.k === 'p').length, 1);
+});
+
+test('past the state budget, "still open" answers take cap slots', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  setting(z, { caps: { hour: 3, day: 10 } });
+  z.device('0xdoor', { contact: false });
+  press();
+  assert.equal(result().why, 'may_be_open'); // from the budget
+  for (let i = 0; i < 3; i++) { press(); assert.equal(result().why, 'refused'); }
+  press();
+  assert.equal(result().why, 'limit');
 });
