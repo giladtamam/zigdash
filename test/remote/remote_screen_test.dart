@@ -13,6 +13,8 @@ import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/engine/engine_providers.dart';
 import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -93,6 +95,18 @@ class _Relay extends RemoteSetup {
   }
 }
 
+/// The verifier's People routes, as remote off uses them.
+class _People extends PeopleClient {
+  _People() : super(const FlutterSecureStorage());
+  final calls = <String>[];
+
+  @override
+  Future<PeopleCall> dropService(RemoteHome login) async {
+    calls.add('drop ${login.homeId}');
+    return PeopleCall.ok;
+  }
+}
+
 /// This phone's Pro, changed by a test as a purchase would.
 final _pro = StateProvider<ProStatus>((ref) => ProStatus.locked);
 
@@ -123,6 +137,7 @@ Future<_Sink> _page(
   _Relay? relay,
   EngineReport? report,
   Map<String, String> secure = const {},
+  _People? people,
 }) async {
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 2.5;
@@ -173,6 +188,8 @@ Future<_Sink> _page(
           founderUpgraderProvider.overrideWith((ref) => FounderUpgrader(relay, p, delay: (_) => Duration.zero)),
         ],
         remotePhonesProvider.overrideWith((ref, _) async => const []),
+        peopleStateProvider.overrideWith((ref, _) => const Stream.empty()),
+        peopleClientProvider.overrideWithValue(people ?? _People()),
         connectionByIdProvider.overrideWith(
           (ref, _) async => home ?? _home(),
         ),
@@ -440,6 +457,47 @@ void main() {
     expect(find.byKey(const Key('remote-steps')), findsNothing);
     expect(find.text('Your own address'), findsNothing);
     expect(sink.sent, ['remote {step: opened, pro: yes, open: door/on}']);
+  });
+
+  testWidgets('People: no row before remote control is on', (tester) async {
+    await _page(tester, pro: ProStatus.unlocked);
+    expect(find.byKey(const Key('people-row')), findsNothing);
+  });
+
+  testWidgets('People: a row once remote control is on, off until turned on', (tester) async {
+    await _page(tester, pro: ProStatus.unlocked, login: _login);
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isFalse);
+  });
+
+  testWidgets('remote off with People on: the verifier drops its keys first, the login still there', (tester) async {
+    final relay = _Relay();
+    final people = _People();
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people, prefs: {peopleOnKey('c1'): true});
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(people.calls, ['drop a1b2']);
+    expect(relay.calls, ['turnOff everywhere=true']);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(peopleOnKey('c1')), isNull);
+  });
+
+  testWidgets('remote off with People off: the verifier is not asked', (tester) async {
+    final relay = _Relay();
+    final people = _People();
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people);
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(people.calls, isEmpty);
+    expect(relay.calls, ['turnOff everywhere=true']);
+  });
+
+  testWidgets('People: on as this phone turned it on', (tester) async {
+    await _page(tester, pro: ProStatus.unlocked, login: _login, prefs: {peopleOnKey('c1'): true});
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isTrue);
   });
 
   testWidgets('where Pro is not sold: said, with no price', (tester) async {

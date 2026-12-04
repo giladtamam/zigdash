@@ -10,6 +10,9 @@ import '../data/database/tables/connections.dart';
 import '../data/repositories/connection_repo.dart';
 import '../engine/engine_providers.dart';
 import '../engine/engine_status.dart';
+import '../features/people/people_client.dart' show peopleClientProvider;
+import '../features/people/people_hub.dart' show peopleOnKey, peopleOnProvider;
+import '../features/people/people_row.dart';
 import '../features/pro/pro.dart';
 import '../features/pro/pro_screen.dart';
 import '../features/settings/providers/settings_controller.dart'
@@ -270,7 +273,14 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     );
     if (yes != true || !mounted) return;
     setState(() => _busy = true);
+    // The hub turns People off with remote control; the verifier drops its
+    // keys while this phone's relay login still works.
+    final login = await ref.read(remoteHomeProvider(widget.connectionId).future);
+    if (login != null && ref.read(peopleOnProvider(widget.connectionId))) {
+      await ref.read(peopleClientProvider).dropService(login);
+    }
     await ref.read(remoteSetupProvider).turnOff(widget.connectionId);
+    await ref.read(sharedPreferencesProvider).remove(peopleOnKey(widget.connectionId));
     ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOff));
     if (!mounted) return;
     ref.invalidate(remoteHomeProvider(widget.connectionId));
@@ -489,6 +499,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
                 ),
               ),
             RemotePhonesSection(connectionId: id),
+            PeopleRow(connectionId: id),
             const SizedBox(height: 8),
             // Quoted when asking for the relay's data about this Home (privacy policy).
             SelectableText(l10n.remoteHomeId(login.value!.homeId), style: theme.textTheme.bodySmall),

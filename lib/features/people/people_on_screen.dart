@@ -1,0 +1,351 @@
+/// Turning ZigGate People on for a Home (P14): the owner, at home, on a
+/// full-home phone. One step per screen: the broker check (R1), sign-in
+/// with the owner's own number, the owner claim, the service key handed to
+/// the hub and the Engine's key handed back, auto-close for each
+/// step-by-step gate with a sensor, and the phones told about every press.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/l10n/l10n_ext.dart';
+import '../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
+import '../../mqtt/endpoint.dart';
+import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../remote/remote_home.dart';
+import '../gates/gate.dart';
+import '../gates/gates_providers.dart' show homeGatesNow;
+import 'people_client.dart';
+import 'people_hub.dart';
+
+enum _Step { broker, brokerOpen, notice, number, code, keys, owned, autoClose, everyone }
+
+class PeopleOnScreen extends ConsumerStatefulWidget {
+  const PeopleOnScreen({super.key, required this.connectionId});
+
+  final String connectionId;
+
+  @override
+  ConsumerState<PeopleOnScreen> createState() => _PeopleOnScreenState();
+}
+
+class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
+  var _step = _Step.broker;
+  var _busy = false;
+  String? _error;
+
+  /// What failed and can be run again from the error.
+  Future<void> Function()? _retry;
+  PeopleNotice? _notice;
+  final _number = TextEditingController();
+  final _code = TextEditingController();
+  RemoteHome? _login;
+  PeopleHubState? _state;
+  List<Gate> _gates = const [];
+
+  PeopleClient get _client => ref.read(peopleClientProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run(_checkBroker));
+  }
+
+  @override
+  void dispose() {
+    _number.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  /// Runs [step] with the screen busy; its error stays with a way to run it again.
+  Future<void> _run(Future<void> Function() step) async {
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _retry = null;
+    });
+    await step();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _fail(String error, [Future<void> Function()? retry]) {
+    if (!mounted) return;
+    setState(() {
+      _error = error;
+      _retry = retry;
+    });
+  }
+
+  void _go(_Step step) {
+    if (mounted) setState(() => _step = step);
+  }
+
+  Future<void> _checkBroker() async {
+    final l10n = context.l10n;
+    final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+    _login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
+    if (_login == null) return _fail(l10n.peopleRefused);
+    if (!mgr.isConnected || mgr.activeEndpoint != MqttEndpoint.local) {
+      return _fail(l10n.remoteNotAtHome, _checkBroker);
+    }
+    final open = await ref.read(peopleBrokerCheckProvider)(widget.connectionId);
+    if (open == null) return _fail(l10n.peopleBrokerNoAnswer, _checkBroker);
+    if (open) return _go(_Step.brokerOpen);
+    if (await _client.session() != null) return _keys();
+    await _loadNotice();
+  }
+
+  Future<void> _loadNotice() async {
+    final l10n = context.l10n;
+    _go(_Step.notice);
+    final notice = await _client.notice();
+    if (notice == null) return _fail(l10n.peopleUnreachable, _loadNotice);
+    if (mounted) setState(() => _notice = notice);
+  }
+
+  Future<void> _sendCode() async {
+    final l10n = context.l10n;
+    final r = await _client.startSignIn(_number.text, _notice!);
+    switch (r) {
+      case PeopleStart.sent:
+        _go(_Step.code);
+      case PeopleStart.badNumber:
+        _fail(l10n.peopleBadNumber);
+      case PeopleStart.tooMany:
+        _fail(l10n.peopleTooMany);
+      case PeopleStart.smsDown:
+        _fail(l10n.peopleSmsDown);
+      case PeopleStart.unreachable:
+        _fail(l10n.peopleUnreachable);
+      case PeopleStart.refused:
+        _fail(l10n.peopleRefused);
+    }
+  }
+
+  Future<void> _signIn() async {
+    final l10n = context.l10n;
+    final r = await _client.verifySignIn(_number.text, _code.text);
+    switch (r) {
+      case PeopleVerify.signedIn:
+        return _keys();
+      case PeopleVerify.wrongCode:
+        _fail(l10n.peopleWrongCode);
+      case PeopleVerify.deviceTaken:
+        _fail(l10n.peopleDeviceTaken);
+      case PeopleVerify.revoked:
+        _fail(l10n.peopleRevoked);
+      case PeopleVerify.unreachable:
+        _fail(l10n.peopleUnreachable);
+      case PeopleVerify.refused:
+        _fail(l10n.peopleRefused);
+    }
+  }
+
+  /// A signed call's failure, said; signed out goes back to sign-in.
+  Future<void> _callFailed(PeopleCall r) async {
+    if (!mounted) return;
+    final l10n = context.l10n;
+    switch (r) {
+      case PeopleCall.owned || PeopleCall.notOwner:
+        _go(_Step.owned);
+      case PeopleCall.pending:
+        _fail(l10n.peopleWaiting);
+      case PeopleCall.signedOut:
+        await _loadNotice();
+      case PeopleCall.unreachable:
+        _fail(l10n.peopleUnreachable, _keys);
+      case PeopleCall.ok || PeopleCall.refused:
+        _fail(l10n.peopleRefused, _keys);
+    }
+  }
+
+  /// The owner claim, the service key to the hub, the Engine's key to the verifier.
+  Future<void> _keys() async {
+    final l10n = context.l10n;
+    _go(_Step.keys);
+    final login = _login!;
+    final claim = await _client.claimOwner(login);
+    // Owned already: by this person (People on again) the service call goes through.
+    if (claim != PeopleCall.ok && claim != PeopleCall.owned) return _callFailed(claim);
+    if (!mounted) return;
+    final (r, servicePub) = await _client.newService(login);
+    if (r != PeopleCall.ok) return _callFailed(r);
+    if (!mounted) return;
+    final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+    final state = await peopleSetAndWait(mgr, login.key, {'servicePub': servicePub});
+    if (state == null) return _fail(l10n.peopleHubNoAnswer, _keys);
+    if (!mounted) return;
+    final engine = await _client.registerEngine(login, state.enginePub!);
+    if (engine != PeopleCall.ok) return _callFailed(engine);
+    if (!mounted) return;
+    await ref.read(sharedPreferencesProvider).setBool(peopleOnKey(widget.connectionId), true);
+    if (!mounted) return;
+    _state = state;
+    _gates = [
+      for (final e in homeGatesNow(ref, widget.connectionId, listen: false).gates.gates)
+        if (e.gate case final g? when g.input == GateInput.step && g.sensor != null && !state.autoClose.contains(g.ieee)) g,
+    ];
+    _go(_gates.isEmpty ? _Step.everyone : _Step.autoClose);
+  }
+
+  /// The owner's answer for the first gate left; "yes" tells the hub.
+  Future<void> _autoClose(bool yes) async {
+    final l10n = context.l10n;
+    final gate = _gates.first;
+    if (yes) {
+      final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+      final state = await peopleSetAndWait(
+        mgr,
+        _login!.key,
+        {
+          'autoClose': {'gate': gate.ieee, 'on': true},
+        },
+        also: (s) => s.autoClose.contains(gate.ieee),
+      );
+      if (state == null) return _fail(l10n.peopleHubNoAnswer, () => _autoClose(true));
+      _state = state;
+    }
+    if (!mounted) return;
+    setState(() {
+      _gates = _gates.sublist(1);
+      if (_gates.isEmpty) _step = _Step.everyone;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    Widget spinner(String text) => Column(
+          key: const Key('people-busy'),
+          children: [
+            const SizedBox(height: 24),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(text, textAlign: TextAlign.center),
+          ],
+        );
+    final body = <Widget>[
+      ...switch (_step) {
+        _Step.broker => [if (_error == null) spinner(l10n.peopleCheckingBroker)],
+        _Step.brokerOpen => [
+            Text(l10n.peopleBrokerOpen, key: const Key('people-broker-open'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 16),
+            Text(l10n.peopleBrokerHowSmlight),
+            const SizedBox(height: 8),
+            Text(l10n.peopleBrokerHowHa),
+          ],
+        _Step.notice => [
+            if (_notice != null) ...[
+              Text(_notice!.text, key: const Key('people-notice')),
+              const SizedBox(height: 16),
+              FilledButton(
+                key: const Key('people-agree'),
+                onPressed: _busy ? null : () => _go(_Step.number),
+                child: Text(l10n.peopleAgree),
+              ),
+            ] else if (_error == null)
+              const Center(child: CircularProgressIndicator()),
+          ],
+        _Step.number => [
+            TextField(
+              key: const Key('people-number'),
+              controller: _number,
+              keyboardType: TextInputType.phone,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              decoration: InputDecoration(labelText: l10n.peopleNumber),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-send-code'),
+              onPressed: _busy ? null : () => _run(_sendCode),
+              child: Text(l10n.peopleSendCode),
+            ),
+          ],
+        _Step.code => [
+            TextField(
+              key: const Key('people-code'),
+              controller: _code,
+              keyboardType: TextInputType.number,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              decoration: InputDecoration(labelText: l10n.peopleCode),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-sign-in'),
+              onPressed: _busy ? null : () => _run(_signIn),
+              child: Text(l10n.peopleSignIn),
+            ),
+          ],
+        _Step.keys => [if (_error == null) spinner(l10n.peopleTurningOn)],
+        _Step.owned => [Text(l10n.peopleOwned, key: const Key('people-owned'), style: theme.textTheme.titleMedium)],
+        _Step.autoClose => [
+            Text(l10n.peopleAutoClose(_gates.first.name), key: const Key('people-auto-close'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('people-auto-close-no'),
+                    onPressed: _busy ? null : () => _run(() => _autoClose(false)),
+                    child: Text(l10n.peopleNo),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('people-auto-close-yes'),
+                    onPressed: _busy ? null : () => _run(() => _autoClose(true)),
+                    child: Text(l10n.peopleYes),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        _Step.everyone => [
+            Text(l10n.peopleEveryone, key: const Key('people-everyone'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (_state?.phones.isEmpty ?? true) Text(l10n.peopleEveryoneNone),
+            for (final p in _state?.phones ?? const <PeoplePhone>[])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.smartphone),
+                title: Text(p.name ?? p.id),
+              ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-everyone-yes'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.peopleEveryoneYes),
+            ),
+          ],
+      },
+      if (_error != null) ...[
+        const SizedBox(height: 16),
+        Text(_error!, key: const Key('people-error'), style: TextStyle(color: theme.colorScheme.error)),
+        if (_retry != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton(
+              key: const Key('people-retry'),
+              onPressed: _busy ? null : () => _run(_retry!),
+              child: Text(l10n.retry),
+            ),
+          ),
+        ],
+      ],
+    ];
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.peopleTitle)),
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(16), children: body),
+      ),
+    );
+  }
+}

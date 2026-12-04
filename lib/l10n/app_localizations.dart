@@ -11567,6 +11567,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On a dashboard'**
   String get pairOnDashboard;
+
+  /// Row on the Remote control page and title of the screen that turns ZigGate People on: people who open the gate with their own phone number.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get peopleTitle;
+
+  /// Turning People on: while the app checks whether the home broker lets anyone in without a login.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your broker…'**
+  String get peopleCheckingBroker;
+
+  /// Turning People on stops here: the home MQTT broker accepts connections with no login.
+  ///
+  /// In en, this message translates to:
+  /// **'Your broker lets anyone in. Turn on a password first.'**
+  String get peopleBrokerOpen;
+
+  /// How to require a broker login on an SMLIGHT hub. Keep 'Settings › MQTT' and 'Allow Anonymous' as on the hub's page (English).
+  ///
+  /// In en, this message translates to:
+  /// **'SMLIGHT hub: Settings › MQTT, turn off Allow Anonymous.'**
+  String get peopleBrokerHowSmlight;
+
+  /// How to require a broker login with Home Assistant's Mosquitto broker app.
+  ///
+  /// In en, this message translates to:
+  /// **'Home Assistant: in the Mosquitto broker app, add a user under Logins.'**
+  String get peopleBrokerHowHa;
+
+  /// Turning People on: the broker check got no answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Your broker didn\'t answer. Try again at home.'**
+  String get peopleBrokerNoAnswer;
+
+  /// Button under the verifier's notice before People sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree'**
+  String get peopleAgree;
+
+  /// Label of the phone number field in People sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Your mobile number'**
+  String get peopleNumber;
+
+  /// Button: sends a sign-in code by SMS to the number typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get peopleSendCode;
+
+  /// Label of the code field in People sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the SMS'**
+  String get peopleCode;
+
+  /// Button: signs in with the code from the SMS.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get peopleSignIn;
+
+  /// People sign-in: the number typed isn't an Israeli mobile number.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an Israeli mobile number (05…).'**
+  String get peopleBadNumber;
+
+  /// People sign-in: too many codes were asked for this number or network.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many codes. Try again later.'**
+  String get peopleTooMany;
+
+  /// People sign-in: the SMS service is off or busy.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes can\'t be sent right now. Try again later.'**
+  String get peopleSmsDown;
+
+  /// People sign-in: the code typed is wrong or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong code.'**
+  String get peopleWrongCode;
+
+  /// People sign-in: this phone's key belongs to another person.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone is signed in with another number.'**
+  String get peopleDeviceTaken;
+
+  /// People: the ZigDash server didn't answer.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash can\'t be reached. Try again.'**
+  String get peopleUnreachable;
+
+  /// People: the ZigDash server refused the request.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work. Try again.'**
+  String get peopleRefused;
+
+  /// Turning People on stops here: another person owns this home's People.
+  ///
+  /// In en, this message translates to:
+  /// **'This home already has an owner.'**
+  String get peopleOwned;
+
+  /// Turning People on: while the app sets up the keys with the server and the hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning People on…'**
+  String get peopleTurningOn;
+
+  /// People: ZigDash Engine on the hub didn't answer.
+  ///
+  /// In en, this message translates to:
+  /// **'The hub didn\'t answer. Try again.'**
+  String get peopleHubNoAnswer;
+
+  /// Turning People on: asked for each step-by-step gate with a door sensor. People may open it only if it closes by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Does {gate} close by itself?'**
+  String peopleAutoClose(String gate);
+
+  /// Answer to 'Does <gate> close by itself?'.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get peopleYes;
+
+  /// Answer to 'Does <gate> close by itself?'.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get peopleNo;
+
+  /// Turning People on, last step: the phones that are told about every People press are listed below.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this everyone?'**
+  String get peopleEveryone;
+
+  /// Turning People on: no phone of this home has gate notices on.
+  ///
+  /// In en, this message translates to:
+  /// **'No phone gets gate notices yet.'**
+  String get peopleEveryoneNone;
+
+  /// Button confirming the list of phones told about every People press.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s everyone'**
+  String get peopleEveryoneYes;
+
+  /// Title of the dialog confirming People off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn People off?'**
+  String get peopleTurnOff;
+
+  /// Button of the dialog confirming People off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get peopleTurnOffYes;
+
+  /// Card on the gate page: People is on and the home broker accepts connections with no login again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your broker lets anyone in. Turn on a password.'**
+  String get peopleBrokerWarning;
+
+  /// People: the owner's phone isn't approved for this home yet.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone waits for approval.'**
+  String get peopleWaiting;
+
+  /// People sign-in: this phone was revoked and can't sign in again.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone was removed from ZigGate.'**
+  String get peopleRevoked;
 }
 
 class _AppLocalizationsDelegate

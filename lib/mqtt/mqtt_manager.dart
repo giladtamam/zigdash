@@ -1236,8 +1236,7 @@ class MqttManager {
   /// [mc.MqttClient.connect] copies the global version into the CONNECT
   /// packet synchronously, before its first await, so switching the global
   /// for exactly that call is enough; everything after it, the CONNACK
-  /// included, runs under [useProtocolRules].
-  @visibleForTesting
+  /// included, runs under [useProtocolRules]. Also People's broker check.
   static Future<mc.MqttClientConnectionStatus?> connectAsV31(
       mc.MqttClient client, String? username, String? password) {
     mc.Protocol.version = mc.MqttClientConstants.mqttV31ProtocolVersion;

@@ -1,0 +1,279 @@
+/// ZigGate people at the hub (hub/src/people.js): People turned on and off
+/// with `zigdash/people/set`, the Engine's answer on the retained
+/// `zigdash/people/state`, and the broker check People needs (R1).
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mqtt_client/mqtt_client.dart' as mc;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../data/repositories/connection_repo.dart';
+import '../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
+import '../../mqtt/broker_config.dart';
+import '../../mqtt/client_factory.dart';
+import '../../mqtt/endpoint.dart';
+import '../../mqtt/mqtt_manager.dart';
+import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../remote/remote_home.dart';
+import '../../remote/remote_seal.dart';
+import '../../remote/remote_setup.dart' show remoteHomeProvider;
+import 'people_client.dart';
+
+abstract final class PeopleTopics {
+  static const set = 'zigdash/people/set';
+  static const state = 'zigdash/people/state';
+}
+
+/// A phone told about every People press (the state's `phones`).
+class PeoplePhone {
+  const PeoplePhone(this.id, this.name);
+  final String id;
+  final String? name;
+}
+
+/// The Engine's retained `zigdash/people/state`.
+class PeopleHubState {
+  const PeopleHubState({
+    required this.on,
+    this.enginePub,
+    this.sealedAt,
+    this.autoClose = const [],
+    this.phones = const [],
+  });
+
+  final bool on;
+
+  /// Only ever from the `sealed` field, opened with the Home key: a plain
+  /// `enginePub` anyone on the broker could have written is ignored.
+  final String? enginePub;
+
+  /// The hub's time in the seal, ms.
+  final int? sealedAt;
+  final List<String> autoClose;
+  final List<PeoplePhone> phones;
+
+  /// The state in [payload]; null when it isn't one. Without [key] no
+  /// engine key is taken.
+  static PeopleHubState? parse(String payload, Uint8List? key) {
+    Object? j;
+    try {
+      j = jsonDecode(payload);
+    } catch (_) {
+      return null;
+    }
+    if (j is! Map || j['v'] != 1) return null;
+    final on = j['on'] == true;
+    String? enginePub;
+    int? sealedAt;
+    final sealed = j['sealed'];
+    if (on && key != null && sealed is String) {
+      Map<String, Object?>? inner;
+      try {
+        inner = RemoteSeal.unseal(key, base64.decode(sealed));
+      } catch (_) {}
+      final pub = inner?['enginePub'];
+      if (inner?['dir'] == 's' && pub is String && peopleKeyPattern.hasMatch(pub)) {
+        enginePub = pub;
+        sealedAt = inner?['at'] is int ? inner!['at'] as int : null;
+      }
+    }
+    final phones = <PeoplePhone>[];
+    if (j['phones'] case final List list) {
+      for (final p in list) {
+        if (p is Map && p['id'] is String) phones.add(PeoplePhone(p['id'] as String, p['n'] is String ? p['n'] as String : null));
+      }
+    }
+    return PeopleHubState(
+      on: on,
+      enginePub: enginePub,
+      sealedAt: sealedAt,
+      autoClose: [if (j['autoClose'] case final List l) ...l.whereType<String>()],
+      phones: phones,
+    );
+  }
+}
+
+var _lastAt = 0;
+
+/// A time for a set message: now, and always later than the last one, so
+/// the Engine never drops one as a copy.
+int peopleSetTime([int Function()? now]) {
+  _lastAt = max((now ?? () => DateTime.now().millisecondsSinceEpoch)(), _lastAt + 1);
+  return _lastAt;
+}
+
+/// `zigdash/people/set` at home: base64 of [body] sealed with the Home key,
+/// with `at` and `dir: "c"` (Zigbee2MQTT hands the Engine text).
+String peopleSetPayload(Uint8List key, Map<String, Object?> body, {int Function()? now}) =>
+    base64.encode(RemoteSeal.seal(key, {...body, 'at': peopleSetTime(now), 'dir': 'c'}));
+
+/// Publishes [body] on `zigdash/people/set`: sealed with the Home key at
+/// home; through the relay the link seals the plain body itself (the hub
+/// takes only the safe direction from away). False when not connected.
+bool peoplePublishSet(MqttManager mgr, Uint8List key, Map<String, Object?> body) {
+  if (!mgr.isConnected) return false;
+  final away = mgr.activeEndpoint == MqttEndpoint.relay;
+  // Stamped with the hub's time (gate-press §3.3): the Engine drops a set
+  // more than 5 minutes off its own clock.
+  final payload = away ? jsonEncode(body) : peopleSetPayload(key, body, now: mgr.hubClock.sealTime);
+  mgr.publish(PeopleTopics.set, payload, '', qos: mc.MqttQos.atLeastOnce);
+  return true;
+}
+
+const _skewMs = 5 * 60000;
+
+/// Publishes [body] at home and waits for the Engine's next state (a live
+/// one, not the copy the broker kept): on with a sealed engine key, or
+/// with [off], off; and what [also] asks of it.
+Future<PeopleHubState?> peopleSetAndWait(
+  MqttManager mgr,
+  Uint8List key,
+  Map<String, Object?> body, {
+  bool off = false,
+  bool Function(PeopleHubState state)? also,
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  final got = Completer<PeopleHubState?>();
+  // Only what comes after the publish: a copy kept or replayed says nothing of it.
+  var sent = false;
+  final sentAt = mgr.hubClock.sealTime();
+  final sub = mgr.subscribe(PeopleTopics.state).listen((m) {
+    if (!sent || m.retained || got.isCompleted) return;
+    final s = PeopleHubState.parse(m.payload, key);
+    // Sealed since the set (the hub's clock within the 5 minutes it allows
+    // a set): an old genuine state sent again live is not this answer.
+    final at = s?.sealedAt;
+    if (s == null) return;
+    final fits = off ? !s.on : (s.on && s.enginePub != null && at != null && at >= sentAt - _skewMs);
+    if (fits && (also?.call(s) ?? true)) got.complete(s);
+  }, onError: (Object _) {});
+  try {
+    await mgr.subscribedOn(PeopleTopics.state).timeout(timeout);
+    await Future<void>.delayed(Duration.zero);
+    sent = true;
+    if (!peoplePublishSet(mgr, key, body)) return null;
+    return await got.future.timeout(timeout, onTimeout: () => null);
+  } catch (_) {
+    return null;
+  } finally {
+    // Not awaited: a cancel may wait on the manager's stream.
+    unawaited(sub.cancel());
+    mgr.unsubscribe(PeopleTopics.state);
+  }
+}
+
+/// Whether the broker at [config]'s address takes a connection with no
+/// login: true accepted, false refused, null no answer.
+Future<bool?> brokerLetsAnyoneIn(BrokerConfig config) async {
+  final open = BrokerConfig(id: config.id, host: config.host, port: config.port, protocol: config.protocol);
+  final id = 'zd-check-${Random.secure().nextInt(1 << 32).toRadixString(16)}';
+  mc.MqttClient? client;
+  try {
+    client = buildMqttClient(open, id)
+      ..logging(on: false)
+      ..keepAlivePeriod = 20
+      ..connectTimeoutPeriod = 5000;
+    // As MQTT 3.1, as the manager connects (the SMHUB's broker drops 3.1.1).
+    await MqttManager.connectAsV31(client, null, null).timeout(const Duration(seconds: 8));
+  } catch (_) {
+    // Refused (with a return code) or no answer: the status says which.
+  }
+  final status = client?.connectionStatus;
+  try {
+    client?.disconnect();
+  } catch (_) {}
+  if (status?.state == mc.MqttConnectionState.connected) return true;
+  final code = status?.returnCode;
+  if (code == mc.MqttConnectReturnCode.notAuthorized || code == mc.MqttConnectReturnCode.badUsernameOrPassword) {
+    return false;
+  }
+  return null;
+}
+
+/// The broker check for a Home (tests replace it).
+final peopleBrokerCheckProvider = Provider<Future<bool?> Function(String connectionId)>((ref) => (id) async {
+      final conn = await ref.read(connectionRepoProvider).getById(id);
+      if (conn == null) return null;
+      return brokerLetsAnyoneIn(
+        BrokerConfig(id: conn.id, host: conn.host, port: conn.port, protocol: conn.protocol),
+      );
+    });
+
+/// The Engine's People state for a Home, as the broker hands it.
+final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, String>((ref, connectionId) async* {
+  final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+  RemoteHome? login;
+  try {
+    login = await ref.watch(remoteHomeProvider(connectionId).future);
+  } catch (_) {
+    // No key: the state still says on or off.
+  }
+  final stream = mgr.subscribe(PeopleTopics.state);
+  ref.onDispose(() => mgr.unsubscribe(PeopleTopics.state));
+  await for (final m in stream) {
+    if (m.connectionGeneration < 0) continue;
+    final s = PeopleHubState.parse(m.payload, login?.key);
+    if (s != null) yield s;
+  }
+});
+
+/// Whether this phone last turned People on for the Home (the hub's state
+/// may not reach a phone away).
+String peopleOnKey(String connectionId) => 'people.on.$connectionId';
+
+/// Whether People is on for a Home: the hub's state, else what this phone did last.
+final peopleOnProvider = Provider.autoDispose.family<bool, String>((ref, connectionId) {
+  final state = ref.watch(peopleStateProvider(connectionId)).valueOrNull;
+  return state?.on ?? ref.watch(sharedPreferencesProvider).getBool(peopleOnKey(connectionId)) ?? false;
+});
+
+/// People off for a Home: at home sealed with the Home key, waiting for
+/// the Engine's off; away through the relay (the hub takes off from away).
+/// Then the verifier drops the keys: its answer, or null when the hub
+/// wasn't told.
+Future<PeopleCall?> peopleTurnOff({
+  required MqttManager mgr,
+  required RemoteHome login,
+  required PeopleClient client,
+  required SharedPreferences prefs,
+  required String connectionId,
+}) async {
+  const body = {'off': true};
+  if (mgr.activeEndpoint == MqttEndpoint.relay) {
+    if (!peoplePublishSet(mgr, login.key, body)) return null;
+  } else if (await peopleSetAndWait(mgr, login.key, body, off: true) == null) {
+    return null;
+  }
+  await prefs.setBool(peopleOnKey(connectionId), false);
+  return client.dropService(login);
+}
+
+String _checkKey(String connectionId) => 'people.brokerCheck.$connectionId';
+
+/// The time of the gate page's broker check, so it runs at most once a day.
+final peopleCheckNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Whether a Home with People on has a broker that lets anyone in again:
+/// checked at most once a day, the answer kept in between.
+final peopleBrokerOpenProvider = FutureProvider.autoDispose.family<bool, String>((ref, connectionId) async {
+  if (!ref.watch(peopleOnProvider(connectionId))) return false;
+  final prefs = ref.read(sharedPreferencesProvider);
+  final mgr = await ref.read(mqttManagerProvider(connectionId).future);
+  final now = ref.read(peopleCheckNowProvider)();
+  final kept = prefs.getString(_checkKey(connectionId))?.split(':');
+  final at = kept == null ? null : int.tryParse(kept.first);
+  final open = kept != null && kept.length == 2 && kept[1] == '1';
+  if (at != null && now.millisecondsSinceEpoch - at < const Duration(days: 1).inMilliseconds) return open;
+  // Only at home, where the broker's address answers; no answer is no check.
+  if (!mgr.isConnected || mgr.activeEndpoint != MqttEndpoint.local) return open;
+  final r = await ref.read(peopleBrokerCheckProvider)(connectionId);
+  if (r == null) return open;
+  await prefs.setString(_checkKey(connectionId), '${now.millisecondsSinceEpoch}:${r ? 1 : 0}');
+  return r;
+});
