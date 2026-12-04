@@ -2647,3 +2647,32 @@ test('B1: a gate adopted from a retained copy never takes buttons from it', asyn
   assert.ok(gate, 'adopted');
   assert.equal('buttons' in gate, false);
 });
+
+test('B1: a button bound to anything but the coordinator is refused, when added and on a press', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  const coordinator = { getDevice: () => ({ type: 'Coordinator' }) };
+  const relay = { getDevice: () => ({ type: 'Router' }) };
+  z.devices[BTN2].zh = { endpoints: [{ binds: [{ cluster: { name: 'genOnOff' }, target: relay }] }] };
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN2] }, 'bound');
+  assert.equal(result(z).why, 'blocked', 'bound to the relay: refused');
+  z.devices[BTN].zh = { endpoints: [{ binds: [{ target: coordinator }] }] };
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 1, 'bound to the coordinator only: fine');
+  t.mock.timers.tick(4000);
+  z.devices[BTN].zh = { endpoints: [{ binds: [{ target: { groupID: 5 } }] }] };
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 1, 'bound to a group later: refused on the press');
+  assert.ok(buttonRows(z).some((e) => e.w === 'blocked'));
+});
+
+test('B1: one hold per single; a single on one gate never lets a hold press another', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'step', buttons: [BTN] }) });
+  button(z, BTN, 'single');
+  t.mock.timers.tick(500);
+  button(z, BTN, 'long');
+  assert.equal(ons(z), 1);
+  z.device('0xgate', { state: 'ON' });
+  t.mock.timers.tick(3500);
+  button(z, BTN, 'long');
+  assert.equal(ons(z), 1, 'a second hold needs a new single');
+});

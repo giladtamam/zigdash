@@ -1608,7 +1608,7 @@ const GATE_IEEE_RE = /^0x[0-9a-f]{16}$/;
 const GATE_BUTTON_MODELS = new Set(['SNZB-01P']); // approved: they send actions, never group On/Off
 const GATE_BUTTON_HOLD_MS = 10000; // `long` presses anyway only this soon after a `single` on the same gate
 const GATE_BUTTON_ROW_MS = 60000; // one refused button row per gate a minute
-const GATE_BUTTON_LOW = 20; // battery % below which the owner hears about it, once a day // a gate phone id, and a phone's id in the Alerts config
+const GATE_BUTTON_LOW = 20; // battery % below which the owner hears about it, once a day
 const GATE_HOW_RE = /^[a-z_]{1,16}$/; // app, widget, qs, nfc, shortcut, controls, car (the app names them)
 const GATE_LOG_KINDS = new Set(['p', 'x', 'o', 'c', 'l']);
 
@@ -2387,7 +2387,7 @@ Object.assign(ZigDashEngine.prototype, {
     }
     const sensor = gateSensor(asked.sensor);
     // A save that doesn't name buttons (an older app, a rename) keeps the gate's.
-    const buttons = asked.buttons === undefined ? (existing && Array.isArray(existing.buttons) ? existing.buttons : [])
+    const buttons = asked.buttons == null ? (existing && Array.isArray(existing.buttons) ? existing.buttons : [])
       : this.gateButtonsAsked(asked.buttons, ieee, sensor);
     if (buttons === false) return 'blocked';
     const reset = !existing || existing.input !== input || JSON.stringify(gateCanonical(existing.sensor || null)) !== JSON.stringify(gateCanonical(sensor));
@@ -2844,6 +2844,28 @@ Object.assign(ZigDashEngine.prototype, {
    * ieees, each a device Zigbee2MQTT knows, never the relay or its sensor,
    * never another gate's relay or button. [] for none; false to refuse.
    */
+  /**
+   * B1: true when [entity] (a button) has a Zigbee binding to anything but
+   * the coordinator: a group, or a device such as the relay. A bound press
+   * would reach the relay directly and skip every check, so such a button
+   * is refused (when added, and on every press). Bindings that can't be
+   * read count as none.
+   */
+  gateButtonBound(entity) {
+    const eps = entity && entity.zh && Array.isArray(entity.zh.endpoints) ? entity.zh.endpoints : [];
+    for (const ep of eps) {
+      for (const b of Array.isArray(ep && ep.binds) ? ep.binds : []) {
+        const t = b && b.target;
+        if (!t) continue;
+        if (t.groupID !== undefined && t.groupID !== null) return true;
+        let dev = null;
+        try { dev = typeof t.getDevice === 'function' ? t.getDevice() : null; } catch (_) { dev = null; }
+        if (dev && dev.type !== 'Coordinator') return true;
+      }
+    }
+    return false;
+  },
+
   gateButtonsAsked(list, ieee, sensor) {
     if (list == null) return [];
     if (!Array.isArray(list) || list.length > GATE_BUTTONS_MAX) return false;
@@ -2856,7 +2878,7 @@ Object.assign(ZigDashEngine.prototype, {
       try { entity = this.zigbee.resolveEntity(b); } catch (_) { entity = null; }
       if (!entity || typeof entity.isDevice !== 'function' || !entity.isDevice()) return false;
       const model = entity.definition && entity.definition.model;
-      if (!GATE_BUTTON_MODELS.has(model)) return false;
+      if (!GATE_BUTTON_MODELS.has(model) || this.gateButtonBound(entity)) return false;
       for (const [other, gate] of g.gates) {
         if (other === b) return false;
         if (other !== ieee && Array.isArray(gate.buttons) && gate.buttons.includes(b)) return false;
@@ -2881,15 +2903,27 @@ Object.assign(ZigDashEngine.prototype, {
     for (const [k, gate] of g.gates) if (Array.isArray(gate.buttons) && gate.buttons.includes(button)) { ieee = k; break; }
     if (!ieee) return;
     const now = Date.now();
-    if (!g.buttons) g.buttons = new Map(); // button -> {singleAt}
-    const b = g.buttons.get(button) || { singleAt: 0 };
+    if (!g.buttons) g.buttons = new Map(); // button -> {singleAt, gate}
+    const b = g.buttons.get(button) || { singleAt: 0, gate: null };
     g.buttons.set(button, b);
     let name = 'Button';
-    try { const e = this.zigbee.resolveEntity(button); if (e && typeof e.name === 'string' && e.name) name = e.name; } catch (_) {}
-    if (action === 'single') b.singleAt = now;
-    else if (!(now - b.singleAt >= 0 && now - b.singleAt <= GATE_BUTTON_HOLD_MS)) {
+    let entity = null;
+    try { entity = this.zigbee.resolveEntity(button); } catch (_) { entity = null; }
+    if (entity && typeof entity.name === 'string' && entity.name) name = entity.name;
+    // Checked again on every press: still an approved model, still unbound.
+    const model = entity && entity.definition && entity.definition.model;
+    if (!GATE_BUTTON_MODELS.has(model) || this.gateButtonBound(entity)) {
+      this.gatesButtonRefused(ieee, button, name, 'blocked');
+      return;
+    }
+    if (action === 'single') {
+      b.singleAt = now;
+      b.gate = ieee;
+    } else if (!(b.gate === ieee && now - b.singleAt >= 0 && now - b.singleAt <= GATE_BUTTON_HOLD_MS)) {
       this.gatesButtonRefused(ieee, button, name, 'hold_alone');
       return;
+    } else {
+      b.singleAt = 0; // one hold per single
     }
     const id = `btn-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const r = { id, at: now, expect: action === 'long' ? 'any' : 'closed', from: `btn_${button}`, n: name, h: 'button' };
@@ -2901,6 +2935,7 @@ Object.assign(ZigDashEngine.prototype, {
   /** A refused button press's history row: one per gate a minute, with why. */
   gatesButtonRefused(ieee, button, name, why) {
     const g = gatesState(this);
+    if (g.hist && g.hist.stopped) return;
     if (!g.buttonRows) g.buttonRows = new Map();
     const now = Date.now();
     const last = g.buttonRows.get(ieee);

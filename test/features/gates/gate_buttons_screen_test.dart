@@ -18,7 +18,12 @@ const _gate = Gate(ieee: _gateIeee, name: 'Gate relay');
 /// Records marks; answers them with [answer].
 class _Port implements GateSetupPort {
   final marks = <List<String>?>[];
+  final pins = <String?>[];
   GateSetupError? answer;
+  bool hasPin = false;
+
+  @override
+  bool get homeHasPin => hasPin;
 
   @override
   Future<GateSetupError?> mark({
@@ -28,6 +33,7 @@ class _Port implements GateSetupPort {
     List<String>? buttons,
   }) async {
     marks.add(buttons);
+    pins.add(pin);
     return answer;
   }
 
@@ -224,4 +230,61 @@ void main() {
     expect(title('busy'), 'Not pressed: pressed a moment ago');
     expect(title('may_be_open'), 'Not pressed');
   });
+
+  testWidgets('a press made before Add is never taken for the one in hand', (
+    tester,
+  ) async {
+    final port = _Port();
+    final hub = FakeHub();
+    await tester.pumpWidget(_app(port, hub));
+    await tester.pumpAndSettle();
+    hub.send('zigbee2mqtt/Car button', {
+      'action': 'single',
+    }, at: DateTime.now().subtract(const Duration(seconds: 30)));
+    await tester.tap(find.text('Add a button'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Car button'));
+    await tester.pumpAndSettle();
+    expect(port.marks, isEmpty);
+    expect(find.text('Press the button once'), findsOneWidget);
+  });
+
+  testWidgets('a Home with a gate PIN: asked once, sent with the mark', (
+    tester,
+  ) async {
+    final port = _Port()..hasPin = true;
+    await tester.pumpWidget(
+      _app(
+        port,
+        FakeHub(),
+        gate: const Gate(ieee: _gateIeee, name: 'Gate relay', buttons: [_btn]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '2468');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(port.pins, ['2468']);
+    expect(port.marks, [<String>[]]);
+  });
+
+  testWidgets(
+    'the save fails after the press: back to the list with the error, nothing stuck',
+    (tester) async {
+      final port = _Port()..answer = GateSetupError.blocked;
+      final hub = FakeHub();
+      await tester.pumpWidget(_app(port, hub));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a button'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Car button'));
+      await tester.pumpAndSettle();
+      hub.send('zigbee2mqtt/Car button', {'action': 'single'});
+      await tester.pumpAndSettle();
+      expect(find.text('Not saved. Try again.'), findsOneWidget);
+      expect(find.text('Add a button'), findsOneWidget);
+    },
+  );
 }

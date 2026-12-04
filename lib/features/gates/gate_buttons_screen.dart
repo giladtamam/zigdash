@@ -51,6 +51,7 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
   String? _error;
   StreamSubscription<MqttRxMessage>? _listen;
   String? _listenTopic;
+  String? _pin;
 
   @override
   void dispose() {
@@ -71,8 +72,11 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
     _stopListening();
     final topic = '${widget.base}/${device.friendlyName}';
     _listenTopic = topic;
+    // A subscribe hands back this session's last message on the topic, not
+    // marked as kept: only a press made after now counts.
+    final from = DateTime.now();
     _listen = widget.mgr.subscribe(topic).listen((msg) {
-      if (msg.retained) return; // an old message isn't the press just made
+      if (msg.retained || msg.receivedAt.isBefore(from)) return;
       try {
         final j = jsonDecode(msg.payload);
         if (j is Map && j['action'] == 'single') onSingle();
@@ -80,7 +84,20 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
     });
   }
 
+  /// The Home's gate PIN, asked once when it has one (marks need it).
+  Future<String?> _askPin() async {
+    final pin = await showDialog<String>(
+      context: context,
+      builder: (_) => const _PinDialog(),
+    );
+    return pin == null || pin.isEmpty ? null : pin;
+  }
+
   Future<bool> _save(List<String> buttons) async {
+    if (widget.port.homeHasPin && _pin == null) {
+      _pin = await _askPin();
+      if (!mounted || _pin == null) return false;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -88,17 +105,20 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
     final err = await widget.port.mark(
       input: widget.gate.input,
       sensor: widget.gate.sensor,
+      pin: _pin,
       buttons: buttons,
     );
     if (!mounted) return false;
+    if (err == GateSetupError.wrongPin) _pin = null;
     setState(() {
       _saving = false;
       if (err == null) _buttons = buttons;
-      _error = err == null
-          ? null
-          : err == GateSetupError.notHome
-          ? context.l10n.gateButtonsAtHome
-          : context.l10n.gateButtonsNotSaved;
+      _error = switch (err) {
+        null => null,
+        GateSetupError.notHome => context.l10n.gateButtonsAtHome,
+        GateSetupError.wrongPin => context.l10n.gatePinWrong,
+        _ => context.l10n.gateButtonsNotSaved,
+      };
     });
     return err == null;
   }
@@ -213,7 +233,12 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
                 ..._buttons,
                 normalizeIeee(d.ieeeAddress!),
               ]);
-              if (!mounted || !ok) return;
+              if (!mounted) return;
+              if (!ok) {
+                // Back to the list, where the error shows and Add starts over.
+                setState(() => _step = _Step.list);
+                return;
+              }
               setState(() {
                 _heard = 0;
                 _step = _Step.test;
@@ -266,4 +291,41 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
       child: Text(_heard >= 3 ? l10n.gateButtonsDone : l10n.gateButtonsLater),
     ),
   ];
+}
+
+/// The PIN field in its own widget, so its controller lives as long as the
+/// dialog does (also through the closing animation).
+class _PinDialog extends StatefulWidget {
+  const _PinDialog();
+
+  @override
+  State<_PinDialog> createState() => _PinDialogState();
+}
+
+class _PinDialogState extends State<_PinDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      obscureText: true,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(labelText: context.l10n.gateSetupPinLabel),
+      onSubmitted: (v) => Navigator.pop(context, v),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, _controller.text),
+        child: Text(MaterialLocalizations.of(context).okButtonLabel),
+      ),
+    ],
+  );
 }

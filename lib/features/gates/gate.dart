@@ -107,8 +107,8 @@ class Gate {
   final num pressSeconds;
 
   /// B1: the Zigbee buttons (ieee) that press this gate through the Engine,
-  /// a backup to the phone. Null in a mark means "keep the hub's" (a save
-  /// that isn't about buttons); [] removes them all.
+  /// a backup to the phone. Null in a mark (the field left out) keeps the
+  /// hub's (a save that isn't about buttons); [] removes them all.
   final List<String>? buttons;
 
   /// The key that switches this gate: `trigger` on a controller, else
