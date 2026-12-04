@@ -41,7 +41,7 @@ class _Sink implements AnalyticsSink {
 
 String _tx(String payload) => '${(jsonDecode(payload) as Map)['transaction']}';
 
-final _zip = Uint8List.fromList(utf8.encode('PK fake zip'));
+final _zip = _zipOf({'configuration.yaml': 'pan_id: 0x2ef6\n'});
 
 /// A zip of [entries], deflated when [deflate], laid out as Zigbee2MQTT's.
 Uint8List _zipOf(Map<String, String> entries, {bool deflate = true}) {
@@ -187,6 +187,7 @@ void main() {
   });
 
   group('the Engine\'s secret files', () {
+    final key = BackupSeal.newKey();
     const others = {
       'configuration.yaml': 'pan_id: 0x2ef6\n',
       'database.db': '{"id":1}\n',
@@ -207,7 +208,7 @@ void main() {
           ...others,
           ...secret,
         }, deflate: deflate);
-        final kept = stripHubSecrets(zip);
+        final kept = stripHubSecrets(zip)!;
         expect(_unzip(kept), others);
         for (final name in hubBackupSecretFiles) {
           expect(
@@ -219,24 +220,54 @@ void main() {
       }
     });
 
-    test('a backup without them, or one that is not a zip, is unchanged', () {
+    /// A backup holding them, cut short or with its directory damaged.
+    List<Uint8List> corrupt() {
+      final zip = _zipOf({...others, ...secret});
+      final cdStart = ByteData.sublistView(
+        zip,
+      ).getUint32(zip.length - 22 + 16, Endian.little);
+      return [
+        zip.sublist(0, zip.length - 1),
+        Uint8List.fromList(zip)..[cdStart] = 0,
+        Uint8List.fromList(utf8.encode('PK fake zip')),
+        Uint8List(0),
+      ];
+    }
+
+    test('a backup without them is unchanged', () {
       final zip = _zipOf(others);
       expect(identical(stripHubSecrets(zip), zip), isTrue);
-      expect(stripHubSecrets(_zip), _zip);
-      expect(stripHubSecrets(Uint8List(0)), isEmpty);
+    });
+
+    test('a zip that can\'t be read gives nothing back', () {
+      for (final zip in corrupt()) {
+        expect(stripHubSecrets(zip), isNull);
+      }
+    });
+
+    test('a zip that can\'t be read is not kept', () async {
+      final dir = await Directory.systemTemp.createTemp('hub-backup');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = HubBackupStore(root: dir, key: () async => key);
+      for (final zip in corrupt()) {
+        expect(
+          await store.save('home-a', zip, DateTime.utc(2026, 12, 4)),
+          isNull,
+        );
+      }
+      expect(await store.list('home-a'), isEmpty);
     });
 
     test('are never in a kept backup', () async {
       final dir = await Directory.systemTemp.createTemp('hub-backup');
       addTearDown(() => dir.delete(recursive: true));
-      final key = BackupSeal.newKey();
       final store = HubBackupStore(root: dir, key: () async => key);
       final entry = await store.save(
         'home-a',
         _zipOf({...others, ...secret}),
         DateTime.utc(2026, 12, 4),
       );
-      expect(_unzip((await store.read(entry))!), others);
+      expect(_unzip((await store.read(entry!))!), others);
     });
   });
 
@@ -335,6 +366,21 @@ void main() {
         'auto': 'yes',
         'took': 'under_10s',
       });
+    });
+
+    test('a zip that can\'t be read is refused, not kept', () async {
+      final bad = _zip.sublist(0, _zip.length - 1);
+      final link = _answering(
+        (tx) => {
+          'status': 'ok',
+          'transaction': tx,
+          'data': {'zip': base64Encode(bad)},
+        },
+      );
+      expect(await take(link, auto: false), HubBackupOutcome.refused);
+      final store = await container.read(hubBackupStoreProvider.future);
+      expect(await store.list('home-a'), isEmpty);
+      expect(sink.sent.single.$2, {'step': 'unsupported', 'auto': 'no'});
     });
 
     test('a hub that can\'t back up is counted as unsupported', () async {

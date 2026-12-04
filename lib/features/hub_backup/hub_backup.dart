@@ -86,6 +86,7 @@ HubBackupAnswer? decodeBackupResponse(String raw, String tx) {
 /// The Engine's secret files in Zigbee2MQTT's data folder (the relay login
 /// and Home key, People's settings and private key, the gates). A kept or
 /// saved backup never holds them, and the hub never restores them.
+/// Same names as `SECRET` in hub/zigdash-restore.js.
 const hubBackupSecretFiles = {
   'zigdash-remote.json',
   'zigdash-people.json',
@@ -94,9 +95,10 @@ const hubBackupSecretFiles = {
 };
 
 /// [zip] without the entries named in [hubBackupSecretFiles], in any folder.
-/// The other entries are copied byte for byte; a zip this can't read (or
-/// one with nothing to strip) comes back as it is.
-Uint8List stripHubSecrets(Uint8List zip) {
+/// The other entries are copied byte for byte; one with nothing to strip
+/// comes back as it is. Null when this can't read it: such a zip is neither
+/// kept nor saved, since it may hold them.
+Uint8List? stripHubSecrets(Uint8List zip) {
   try {
     final d = ByteData.sublistView(zip);
     var eocd = -1;
@@ -106,13 +108,13 @@ Uint8List stripHubSecrets(Uint8List zip) {
         break;
       }
     }
-    if (eocd < 0) return zip;
+    if (eocd < 0) return null;
     final count = d.getUint16(eocd + 10, Endian.little);
     final cdStart = d.getUint32(eocd + 16, Endian.little);
     final entries = <({int central, int centralEnd, int local, bool secret})>[];
     var p = cdStart;
     for (var n = 0; n < count; n++) {
-      if (d.getUint32(p, Endian.little) != 0x02014b50) return zip;
+      if (d.getUint32(p, Endian.little) != 0x02014b50) return null;
       final nameLen = d.getUint16(p + 28, Endian.little);
       final end =
           p +
@@ -142,7 +144,7 @@ Uint8List stripHubSecrets(Uint8List zip) {
     var kept = 0;
     for (final e in entries) {
       if (e.secret) continue;
-      if (d.getUint32(e.local, Endian.little) != 0x04034b50) return zip;
+      if (d.getUint32(e.local, Endian.little) != 0x04034b50) return null;
       final header = Uint8List.fromList(zip.sublist(e.central, e.centralEnd));
       ByteData.sublistView(header).setUint32(42, out.length, Endian.little);
       out.add(zip.sublist(e.local, localEnd(e.local)));
@@ -161,7 +163,7 @@ Uint8List stripHubSecrets(Uint8List zip) {
       ..add(end);
     return out.takeBytes();
   } catch (_) {
-    return zip;
+    return null;
   }
 }
 
@@ -235,16 +237,19 @@ class HubBackupStore {
     return out;
   }
 
-  Future<HubBackupEntry> save(
+  /// Null, and nothing kept, when [zip] can't be read ([stripHubSecrets]).
+  Future<HubBackupEntry?> save(
     String homeId,
     Uint8List zip,
     DateTime now,
   ) async {
+    final stripped = stripHubSecrets(zip);
+    if (stripped == null) return null;
     final dir = _dir(homeId);
     await dir.create(recursive: true);
     final file = File('${dir.path}/${stamp(now)}.zdbk');
     await file.writeAsBytes(
-      BackupSeal.seal(await key(), stripHubSecrets(zip)),
+      BackupSeal.seal(await key(), stripped),
       flush: true,
     );
     final all = await list(homeId);

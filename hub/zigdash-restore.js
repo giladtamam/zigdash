@@ -22,7 +22,8 @@ const SELF = 'zigdash-restore.js';
 const COUNTER_MARGIN = 100000;
 /** The Engine's secret files (the relay login and Home key, People's
  *  settings and private key, the gates): never brought back by a backup.
- *  On the same hub they stay as they are; on a new one they start over. */
+ *  On the same hub they stay as they are; on a new one they start over.
+ *  Same names as hubBackupSecretFiles in lib/features/hub_backup/hub_backup.dart. */
 const SECRET = new Set(['zigdash-remote.json', 'zigdash-people.json', 'zigdash-people-key.json', 'zigdash-gates.json']);
 
 // ---------- pure helpers (exported for tests) ----------
