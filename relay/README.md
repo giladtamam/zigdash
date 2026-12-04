@@ -34,9 +34,8 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    it copies a renewed certificate and sends Mosquitto SIGHUP.
 8. Database backups: the verifier's database holds phone numbers, so it is only
    ever backed up encrypted: run `deploy/backup-db.sh` daily (cron or a timer)
-   with `BACKUP_DIR` and `BACKUP_AGE_RECIPIENT` (an age public key; age only,
-   since it authenticates the backup and `openssl enc` can't); its header says
-   how to restore.
+   with `BACKUP_DIR` and `BACKUP_AGE_RECIPIENT` (an age public key; age
+   authenticates the backup); its header says how to restore.
 9. Before go-live: the legal groundwork (wayfinder ticket 11).
 
 ## Founders' passes (docs/design/founders-pass.md)
@@ -87,7 +86,6 @@ with who ran it (`-e ZIGDASH_ADMIN=$USER` names them; without it they refuse to 
 | `... people move-owner <home id> <number> [--remove-old] [--no-notice]` | after checking the customer's identity: the number owns the Home 48 hours later, unless the owner (SMS link) or a phone of the Home cancels; the owner gets an SMS and the Engine a notice at once. Refused while the Home's Engine doesn't answer, unless `--no-notice` (kept in the audit) |
 | `... people owner-phone <home id> <phone id> [--no-notice]` | the owner's new phone (every old one lost) approved for the Home 48 hours later, told the same way and refused the same way while the Engine doesn't answer |
 | `... people moves` | the pending moves |
-| `... people move-cancel-block <home id>` | every phone login of the Home gets a new password nobody is given, so a lost or hostile phone can't keep cancelling moves with its login; the Home's phones pair again. It ends logins, not the purchase: a phone that still holds the Home's purchase can pair again, so a hostile buyer needs the Home deleted instead. A phone already connected to the broker stays connected until it reconnects |
 | `... people audit [--limit N]` | the audit log, newest first |
 
 The audit log keeps phone numbers masked (+97250****123); a finished move

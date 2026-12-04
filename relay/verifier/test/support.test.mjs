@@ -41,8 +41,6 @@ test('cli: people commands', () => {
   assert.deepEqual(commandOf(['people', 'owner-phone', 'aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb']),
     { op: 'people owner-phone', args: { home: 'aaaaaaaaaaaaaaaa', phone: 'bbbbbbbbbbbbbbbb', no_notice: false } });
   assert.equal(commandOf(['people', 'owner-phone', '--no-notice', 'aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb']).args.no_notice, true);
-  assert.deepEqual(commandOf(['people', 'move-cancel-block', 'aaaaaaaaaaaaaaaa']), { op: 'people move-cancel-block', args: { home: 'aaaaaaaaaaaaaaaa' } });
-  assert.throws(() => commandOf(['people', 'move-cancel-block']), /usage/);
   assert.deepEqual(commandOf(['people', 'audit', '--limit', '5']), { op: 'people audit', args: { limit: 5 } });
   assert.throws(() => commandOf(['people', 'move-owner', 'aaaaaaaaaaaaaaaa']), /usage/);
   assert.throws(() => commandOf(['people', 'show']), /usage/);
@@ -75,10 +73,9 @@ test('ZigGate people: admin and support', async (t) => {
   let clock = Date.UTC(2026, 11, 1);
   const sms = fakeSms();
   const logged = [];
-  const control = []; // the broker's dynamic-security commands, answered as done
   const { v, call, port, stop } = await serve({
     now: () => clock, sms, log: (...a) => logged.push(a.join(' ')),
-    control: async (commands) => { control.push(...commands); return commands.map((c) => ({ command: c.command })); },
+    control: async (commands) => commands.map((c) => ({ command: c.command })), // the broker's commands, answered as done
   });
   t.after(stop);
   const people = v.people;
@@ -150,13 +147,41 @@ test('ZigGate people: admin and support', async (t) => {
     assert.ok(ENGINE_MASKED_RE.test(notices.at(-1).body.masked));
     assert.equal(v.db.prepare('select count(*) as n from people_moves where token_hash = ?').get(tokenIn(lastSms('+972501100001'))).n, 0, 'the token kept only as a hash');
     assert.deepEqual((await run('people moves', {})).moves.map((m) => [m.id, m.home, m.to, m.by]), [[r.id, home, '+972501100123', 'installer']]);
-    await assert.rejects(run('people move-owner', { home, number: '+972501100124' }), /pending move/, 'one pending move per Home');
+    await assert.rejects(run('people move-owner', { home, number: '+972501100124' }), /a move is already pending/, 'one pending move per Home');
     clock += 47 * HOUR;
     assert.deepEqual(v.support.tick(), { applied: 0, void: 0, retained: { presses: 0, link_uses: 0, moves: 0, audit: 0, preapproved: 0 } });
     assert.equal(people.membership(people.personByNumber('+972501100001').id, home).role, 'owner');
     clock += HOUR;
     assert.equal(v.support.tick().applied, 1, 'at 48 h');
     assert.equal(moveRow(r.id).to_number, null, 'a finished move forgets the number');
+  });
+
+  await t.test('two move-owner runs at once for one Home: one moves, the other is refused', async () => {
+    const { home } = await ownedHome('+972501110001');
+    const ping = v.svc.ping;
+    let release;
+    const answered = new Promise((r) => { release = r; });
+    let waiting = 0;
+    v.svc.ping = async () => { waiting++; await answered; return { hub: 'hub', gates: [] }; };
+    const sent = sms.sent.length;
+    let a, b;
+    try {
+      const both = Promise.allSettled([
+        run('people move-owner', { home, number: '+972501110123' }),
+        run('people move-owner', { home, number: '+972501110124' }),
+      ]);
+      while (waiting < 2) await new Promise((r) => setImmediate(r)); // both passed the first check
+      release();
+      [a, b] = await both;
+    } finally { v.svc.ping = ping; }
+    assert.deepEqual([a.status, b.status].sort(), ['fulfilled', 'rejected'], 'one moves, one is refused');
+    assert.match((a.status === 'rejected' ? a : b).reason.message, /a move is already pending/);
+    assert.equal(v.db.prepare('select count(*) as n from people_moves where home = ? and finished_at is null').get(home).n, 1);
+    assert.equal(sms.sent.slice(sent).filter((s) => s.number === '+972501110001').length, 1, 'one SMS to the owner');
+    assert.throws(() => v.db.prepare(`insert into people_moves (id, home, kind, created, effective_at, token_hash)
+      values ('dup0000000000000', ?, 'owner', ?, ?, 'h-dup')`).run(home, clock, clock + 48 * HOUR), /UNIQUE/, 'the index keeps one pending move per Home');
+    assert.equal((await run('people moves', {})).moves.filter((m) => m.home === home).length, 1);
+    v.db.prepare(`update people_moves set finished_at = ?, outcome = 'cancelled', to_number = null where home = ? and finished_at is null`).run(clock, home);
   });
 
   await t.test('after 48 h: the new number\'s person owns the Home, the old owner is a member and their links for it are revoked', async () => {
@@ -385,26 +410,6 @@ test('ZigGate people: admin and support', async (t) => {
     assert.deepEqual(await call('POST', '/v1/people/move/cancel', { body: { home }, headers: basic }), { status: 404, body: { error: 'no move' } });
     assert.equal(v.support.tick().applied, 1);
 
-    // The installer blocks the Home's phone logins: that login can't cancel any more.
-    const second = { username: `phone-${home}-123456`, password: crypto.randomBytes(24).toString('base64url') };
-    const salt = crypto.randomBytes(16);
-    v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
-      .run(second.username, home, `${salt.toString('hex')}:${crypto.scryptSync(second.password, salt, 32).toString('hex')}`, clock);
-    const basic2 = { Authorization: `Basic ${Buffer.from(`${second.username}:${second.password}`).toString('base64')}` };
-    assert.equal((await call('GET', `/v1/homes/${home}`, { headers: basic2 })).status, 200);
-    const sent = control.length;
-    assert.deepEqual(await run('people move-cancel-block', { home }), { home, rotated: 2 });
-    assert.deepEqual(control.slice(sent).map((c) => [c.command, c.username]).sort(),
-      [['setClientPassword', `phone-${home}-123456`], ['setClientPassword', `phone-${home}-abcdef`]]);
-    assert.ok(control.slice(sent).every((c) => typeof c.password === 'string' && c.password !== second.password));
-    await run('people move-owner', { home, number: '+972501500125' });
-    for (const headers of [basic, basic2]) {
-      assert.deepEqual(await call('POST', '/v1/people/move/cancel', { body: { home }, headers }), { status: 401, body: { error: 'not a phone of this home' } });
-      assert.equal((await call('GET', `/v1/homes/${home}`, { headers })).status, 401, 'the old password reaches nothing');
-    }
-    assert.equal((await call('POST', '/v1/people/move/cancel', { body: { token: tokenIn(lastSms('+972501500124')) } })).status, 200, 'the owner\'s SMS still cancels');
-    await assert.rejects(run('people move-cancel-block', { home: 'f'.repeat(16) }), /no such Home/);
-    assert.equal(audit().filter((a) => a.op === 'people move-cancel-block').length, 2);
   });
 
   await t.test('token cancels: 30 tries an hour per address', async () => {

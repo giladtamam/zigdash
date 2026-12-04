@@ -13,10 +13,6 @@
 #                          changed backup fails to decrypt instead of restoring altered rows
 #   BACKUP_KEEP_DAYS       older backups in BACKUP_DIR are deleted (30)
 #   VERIFIER_DB            the database (deploy/verifier-data/verifier.db)
-# age only: `openssl enc` has no authenticated mode, so BACKUP_PASS_FILE (an
-# earlier openssl option) is refused rather than used. Backups it made
-# (verifier-….db.enc) are still pruned after BACKUP_KEEP_DAYS; to read one:
-# `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:… -in verifier-….db.enc -out verifier.db`.
 # Restore: `age -d -i key.txt verifier-….db.age > verifier.db`; stop the
 # verifier, put it in deploy/verifier-data/, start it. Keep the age identity
 # off this host: without it no backup can be read.
@@ -26,10 +22,6 @@ db="${VERIFIER_DB:-$here/verifier-data/verifier.db}"
 dest="${BACKUP_DIR:?folder for the encrypted backups}"
 keep="${BACKUP_KEEP_DAYS:-30}"
 [ -f "$db" ] || { echo "no database at $db"; exit 1; }
-if [ -n "${BACKUP_PASS_FILE:-}" ]; then
-  echo "BACKUP_PASS_FILE (openssl) is no longer used: openssl enc is unauthenticated; set BACKUP_AGE_RECIPIENT"
-  exit 1
-fi
 [ -n "${BACKUP_AGE_RECIPIENT:-}" ] || { echo "set BACKUP_AGE_RECIPIENT: a backup is never written unencrypted"; exit 1; }
 command -v age >/dev/null || { echo "age is not installed"; exit 1; }
 command -v sqlite3 >/dev/null || { echo "sqlite3 is not installed"; exit 1; }
@@ -51,5 +43,4 @@ mv "$out.part" "$out"
 written=$out
 out=
 find "$dest" -maxdepth 1 -name 'verifier-*.db.age' -mtime +"$keep" -delete
-find "$dest" -maxdepth 1 -name 'verifier-*.db.enc' -mtime +"$keep" -delete
 echo "backup written: $written"

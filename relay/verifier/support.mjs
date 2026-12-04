@@ -14,10 +14,6 @@
 //   people owner-phone <home> <phone> [--no-notice]
 //                                      the owner's phone approved for the Home 48 h later (every phone lost)
 //   people moves                       the pending moves
-//   people move-cancel-block <home>    the Home's relay phone logins get new passwords nobody is
-//                                      given (server.mjs): a lost or hostile phone can't cancel
-//                                      moves with its login any more; the Home's phones pair again
-//                                      (a phone that still holds the Home's purchase can pair again too)
 //   people audit [--limit N]           the audit log, newest first (50)
 // The audit keeps phone numbers in the arguments masked (+97250****123).
 //
@@ -139,6 +135,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       phone text, remove_old integer, actor text, created integer, effective_at integer, token_hash text unique,
       sent_at integer, finished_at integer, outcome text);
     create index if not exists people_moves_home on people_moves (home, finished_at);
+    create unique index if not exists people_moves_one_pending on people_moves (home) where finished_at is null;
   `);
   const cancelTries = createHits(now).over;
   let retainedAt = -Infinity;
@@ -216,9 +213,9 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
    * [noNotice], but still sent where it can be). The move's view.
    */
   async function startMove(kind, home, owner, fields, actor, noNotice) {
-    if (db.prepare(`select 1 from people_moves where home = ? and ${pending}`).get(home)) {
-      throw new Error('that Home has a pending move: wait for it or have it cancelled');
-    }
+    const PENDING = 'a move is already pending for that Home: wait for it or have it cancelled';
+    const hasPending = () => !!db.prepare(`select 1 from people_moves where home = ? and ${pending}`).get(home);
+    if (hasPending()) throw new Error(PENDING);
     if (!signin.smsOn()) throw new Error('SMS is off: the owner can\'t be told, so nothing is moved');
     if (!noNotice) {
       if (!svc.isOn(home)) throw new Error('People is off for that Home: its Engine can\'t be told, so nothing is moved (--no-notice to move anyway)');
@@ -229,10 +226,18 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     const token = crypto.randomBytes(16).toString('base64url');
     const t = now();
     const move = { id: crypto.randomBytes(8).toString('hex'), home, kind, effective: t + MOVE_MS };
-    // Kept before the SMS is awaited: a second move for the Home meanwhile is refused.
-    db.prepare(`insert into people_moves (id, home, kind, from_person, to_number, phone, remove_old, actor, created, effective_at, token_hash)
-      values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(move.id, home, kind, owner.id, fields.number ?? null, fields.phone ?? null, fields.removeOld ? 1 : 0, actor, t, move.effective, hash(token));
+    // Checked again after the ping with no await before the insert, so of two runs at once only
+    // one inserts (the unique index on pending moves backs this up). Kept before the SMS is
+    // awaited: a second move for the Home meanwhile is refused.
+    if (hasPending()) throw new Error(PENDING);
+    try {
+      db.prepare(`insert into people_moves (id, home, kind, from_person, to_number, phone, remove_old, actor, created, effective_at, token_hash)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(move.id, home, kind, owner.id, fields.number ?? null, fields.phone ?? null, fields.removeOld ? 1 : 0, actor, t, move.effective, hash(token));
+    } catch (e) {
+      if (/UNIQUE/.test(e.message) && hasPending()) throw new Error(PENDING);
+      throw e;
+    }
     // The owner's own number never goes to the hub's phones.
     const masked = kind === 'owner' ? maskMoved(fields.number) : '****';
     if (await signin.sendSms(owner.phone_number, MOVE_TEXT(kind, masked, move.effective, token)) !== 'sent') {

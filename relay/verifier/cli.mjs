@@ -17,7 +17,6 @@
 //   ... people move-owner <home id> <new owner's number> [--remove-old] [--no-notice]
 //   ... people owner-phone <home id> <phone id> [--no-notice]
 //   ... people moves
-//   ... people move-cancel-block <home id>
 //   ... people audit [--limit 50]
 // Every command is kept in the support audit log with who ran it: ZIGDASH_ADMIN,
 // else SUDO_USER or USER. Inside the container neither is set, so pass it in:
@@ -45,7 +44,6 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs people move-owner <home id> <new owner's number> [--remove-old] [--no-notice]
        node cli.mjs people owner-phone <home id> <phone id> [--no-notice]
        node cli.mjs people moves
-       node cli.mjs people move-cancel-block <home id>
        node cli.mjs people audit [--limit N]`;
 
 // Flags that take no value.
@@ -94,7 +92,6 @@ export function commandOf(argv) {
       return { op, args: { home: need(), phone: words[3], no_notice: flags['no-notice'] === true } };
     }
     case 'people moves': return { op, args: {} };
-    case 'people move-cancel-block': return { op, args: { home: need() } };
     case 'people audit': {
       const limit = 'limit' in flags ? Number(flags.limit) : 50;
       if (!Number.isInteger(limit) || limit < 1) throw new Error(USAGE);
@@ -165,9 +162,6 @@ export function format(op, r) {
   if (op === 'people move-owner' || op === 'people owner-phone') {
     return `move ${r.id}: ${r.kind === 'owner' ? `ownership of Home ${r.home} to ${r.masked}` : `the owner's phone for Home ${r.home}`}` +
       ` on ${day(r.effective)} UTC unless cancelled. SMS to the owner sent; Engine notice ${r.notice ? 'sent' : 'not sent (--no-notice)'}.`;
-  }
-  if (op === 'people move-cancel-block') {
-    return `Home ${r.home}: ${r.rotated} phone login(s) given new passwords; its phones pair again to reach it.`;
   }
   if (op === 'people moves') return r.moves.length ? movesTable(r.moves) : 'no pending moves';
   if (op === 'people audit') {
