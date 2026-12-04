@@ -58,6 +58,26 @@
 //   {autoClose:{gate, on}}       the owner confirms (or withdraws) auto-close
 // and from away (a sealed command through the relay, dir "c"): only the safe
 // direction: {off:true}, lower caps, {autoClose:{gate, on:false}}.
+//
+// Notices (P3): the Engine tells the Home's full-home phones what people do,
+// by a path the verifier doesn't control: the Alerts flow's push, one phone
+// at a time (never ntfy or Pushover), to every phone in the gate phones map
+// (zigdash/gate/phones) with gate notices on, as gatesNotice does. Kinds:
+//   gateOpenedByPerson  every service press that sent an ON (ok or
+//                       not_pressed), sensor or not: {device, name, by, via:"people"}
+//   peopleCapReached    a cap refused a press: at most one per gate an hour
+//   peopleDigest        once a day at the Home's 20:00, when the last 24 h had
+//                       any: {gates:[{device, name, presses, capHits}], stateAnswers}
+//   peopleOwnerMove     the verifier's ownership move: {masked, effective} only,
+//                       a new one at most once an hour
+// Only the press notice can be muted, per person, with
+//   {mute:{person, on}}          at home or from away, either way
+// in zigdash/people/set (a setting like caps). The digest's day and what it
+// counts are kept in the file (cap refusals written at most once a minute),
+// and a digest that can't go out yet (the alerts flow passive) waits for the
+// next tick. A People press gets no gatePressed or gateOpened (gates.js):
+// the press notice is its only one. People's state lists the phones that
+// get them (`phones`: [{id, n?}]), so the app can ask "Is this everyone?".
 
 const PEOPLE_FILE = 'zigdash-people.json';
 const PEOPLE_KEY_FILE = 'zigdash-people-key.json';
@@ -88,6 +108,11 @@ const PEOPLE_ROW_MS = 60000; // one refused People row per gate in the history t
 const PEOPLE_NAME_STRIP = /[\u0000-\u001f\u007f-\u009f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
 // DER header of an Ed25519 SubjectPublicKeyInfo; the raw 32-byte key follows.
 const PEOPLE_SPKI = Buffer.from('302a300506032b6570032100', 'hex');
+const PEOPLE_MUTED_MAX = 200;
+const PEOPLE_SENT_MAX = 5000; // presses kept for the digest (the last day, all gates)
+const PEOPLE_CAP_HITS_MAX = 1000;
+const PEOPLE_DIGEST_AT = '20:00'; // the Home's local time
+const PEOPLE_CAP_SAVE_MS = 60000; // a cap refusal writes the file at most this often
 
 const peopleBase = {
   start: ZigDashEngine.prototype.start,
@@ -97,6 +122,10 @@ const peopleBase = {
   onRemoteSet: ZigDashEngine.prototype.onRemoteSet,
   remoteApply: ZigDashEngine.prototype.remoteApply,
   gatesLogPress: ZigDashEngine.prototype.gatesLogPress,
+  gatesHistoryChanged: ZigDashEngine.prototype.gatesHistoryChanged,
+  gatesNotice: ZigDashEngine.prototype.gatesNotice,
+  gatesPressRecord: ZigDashEngine.prototype.gatesPressRecord,
+  onTick: ZigDashEngine.prototype.onTick,
 };
 
 function peopleState(engine) {
@@ -115,7 +144,14 @@ function peopleState(engine) {
       settingsAt: 0, // `at` of the last settings change (apart from on/off's setAt)
       pressIds: new Map(), // service press id -> its answer (null while pending), the last 10 minutes
       presses: new Map(), // gate key -> times of accepted service presses (the last day)
-      capHits: [], // P3: {gate, at} each time a cap refused a press
+      capHits: [], // {gate, at} each time a cap refused a press (the last day, for the digest)
+      capNoticeAt: new Map(), // gate key -> when its last peopleCapReached went out
+      capSavedAt: 0, // when a cap refusal last wrote the file
+      own: new WeakSet(), // the press requests peoplePress made, to know their history records
+      muted: new Set(), // person ids whose presses send no press notice
+      sent: [], // [gate key, at] of each service press that sent an ON (the last day, for the digest)
+      digestOn: null, // the Home's local date the last digest went out
+      phonesSent: null, // the phones list last published in the state
       rowAt: new Map(), // gate key -> when its last refused People row was written
       dropped: 0, // down messages refused, for the log
       startedAt: 0, // hub ms this Engine started: anything sent before is refused
@@ -199,6 +235,21 @@ ZigDashEngine.prototype.start = async function () {
         if (typeof k === 'string' && k.length <= 64 && Array.isArray(v)) p.presses.set(k, v.filter((t) => typeof t === 'number' && Number.isFinite(t)).slice(-PEOPLE_CAPS_MAX.day));
       }
     }
+    p.muted = new Set(Array.isArray(kept.muted) ? kept.muted.filter((id) => typeof id === 'string' && PEOPLE_ID_RE.test(id)).slice(-PEOPLE_MUTED_MAX) : []);
+    p.sent = Array.isArray(kept.sent)
+      ? kept.sent.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && e[0].length <= 64 && typeof e[1] === 'number' && Number.isFinite(e[1])).slice(-PEOPLE_SENT_MAX)
+      : [];
+    const times = (a) => (Array.isArray(a) ? a.filter((t) => typeof t === 'number' && Number.isFinite(t)) : []);
+    p.stateLog = times(kept.stateLog).slice(-PEOPLE_STATE_PER_DAY);
+    p.capHits = Array.isArray(kept.capHits)
+      ? kept.capHits.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && e[0].length <= 64 && typeof e[1] === 'number' && Number.isFinite(e[1]))
+        .slice(-PEOPLE_CAP_HITS_MAX).map(([gate, at]) => ({ gate, at }))
+      : [];
+    p.capNoticeAt = new Map();
+    if (kept.capNoticeAt && typeof kept.capNoticeAt === 'object') {
+      for (const [k, v] of Object.entries(kept.capNoticeAt)) if (k.length <= 64 && typeof v === 'number' && Number.isFinite(v)) p.capNoticeAt.set(k, v);
+    }
+    p.digestOn = typeof kept.digestOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(kept.digestOn) ? kept.digestOn : null;
   }
   p.startedAt = Date.now();
   await peopleBase.start.call(this);
@@ -278,6 +329,40 @@ ZigDashEngine.prototype.gatesLogPress = function (ieee, r, why, rec, sealed) {
   return peopleBase.gatesLogPress.call(this, ieee, r, why, rec, sealed);
 };
 
+// A People press is told by its own press notice (gateOpenedByPerson, which
+// a mute silences), never again by the gate's: its gateOpened would tell the
+// sensor's reading and ignore the mute.
+ZigDashEngine.prototype.gatesNotice = function (kind, gate, rec) {
+  if (rec && rec.people) return undefined;
+  return peopleBase.gatesNotice.call(this, kind, gate, rec);
+};
+
+// A history record of a press peoplePress made is marked as People's (not
+// by its `h`, which a phone's own press may carry too).
+ZigDashEngine.prototype.gatesPressRecord = function (ieee, r, sealed, at) {
+  const rec = peopleBase.gatesPressRecord.call(this, ieee, r, sealed, at);
+  if (rec && r && peopleState(this).own.has(r)) rec.people = true;
+  return rec;
+};
+
+// The phones map changed (a phones/set, a copy taken back): People's state
+// lists who gets the notices, so it follows.
+ZigDashEngine.prototype.gatesHistoryChanged = function (write) {
+  const out = peopleBase.gatesHistoryChanged.call(this, write);
+  try {
+    const p = peopleState(this);
+    if (p.servicePub && JSON.stringify(this.peoplePhones()) !== p.phonesSent) this.peoplePublishState();
+  } catch (e) { this.log('warning', `people: state: ${e && e.message}`); }
+  return out;
+};
+
+// The daily digest rides on the Engine's clock tick (every 20 s); it never
+// counts as a crash and runs while the rules are stopped too.
+ZigDashEngine.prototype.onTick = function () {
+  try { this.peopleDigestTick(); } catch (e) { this.log('warning', `people: digest: ${e && e.message}`); }
+  return peopleBase.onTick.call(this);
+};
+
 Object.assign(ZigDashEngine.prototype, {
   peopleFilePath(name) {
     const path = require('path');
@@ -336,7 +421,7 @@ Object.assign(ZigDashEngine.prototype, {
     const msg = unseal(r.key, Buffer.from(String(message || ''), 'base64'));
     if (!msg || msg.dir !== 'c' || typeof msg.at !== 'number' || !Number.isFinite(msg.at) || Math.abs(Date.now() - msg.at) > REMOTE_MAX_AGE_MS) return;
     const p = peopleState(this);
-    if (msg.caps !== undefined || msg.autoClose !== undefined) {
+    if (msg.caps !== undefined || msg.autoClose !== undefined || msg.mute !== undefined) {
       if (msg.at > p.settingsAt) this.peopleSettings(msg, false);
       return;
     }
@@ -376,14 +461,21 @@ Object.assign(ZigDashEngine.prototype, {
   peopleSave() {
     const p = peopleState(this);
     const body = { v: 1, on: !!p.servicePub, at: p.setAt, settingsAt: p.settingsAt, caps: p.caps, autoClose: p.autoClose, presses: Object.fromEntries(p.presses) };
+    if (p.muted.size) body.muted = [...p.muted];
+    if (p.sent.length) body.sent = p.sent;
+    if (p.digestOn) body.digestOn = p.digestOn;
+    if (p.stateLog.length) body.stateLog = p.stateLog;
+    if (p.capHits.length) body.capHits = p.capHits.map((hit) => [hit.gate, hit.at]);
+    if (p.capNoticeAt.size) body.capNoticeAt = Object.fromEntries(p.capNoticeAt);
     if (p.servicePub) Object.assign(body, { servicePub: p.servicePub, home: p.homeHash });
     this.peopleWriteJson(PEOPLE_FILE, body);
   },
 
   /**
-   * {caps} and {autoClose} from zigdash/people/set ([away]: through the
-   * relay, where only lowering caps and withdrawing auto-close are taken).
-   * The caller checked the seal and that `at` is newer.
+   * {caps}, {autoClose} and {mute} from zigdash/people/set ([away]: through
+   * the relay, where only lowering caps and withdrawing auto-close are
+   * taken; a mute either way). The caller checked the seal and that `at` is
+   * newer.
    */
   peopleSettings(msg, away) {
     const p = peopleState(this);
@@ -400,8 +492,16 @@ Object.assign(ZigDashEngine.prototype, {
       if (!gate || !Number.isInteger(gate.rev) || typeof auto.on !== 'boolean' || (away && auto.on)) return;
       auto = { gate: auto.gate, on: auto.on, rev: gate.rev };
     }
-    if (!caps && !auto) return;
+    let mute = null;
+    if (msg.mute !== undefined) {
+      mute = msg.mute;
+      if (!mute || typeof mute !== 'object' || typeof mute.person !== 'string' || !PEOPLE_ID_RE.test(mute.person) || typeof mute.on !== 'boolean') return;
+      if (mute.on && !p.muted.has(mute.person) && p.muted.size >= PEOPLE_MUTED_MAX) return;
+      mute = { person: mute.person, on: mute.on };
+    }
+    if (!caps && !auto && !mute) return;
     if (caps) p.caps = caps;
+    if (mute) { if (mute.on) p.muted.add(mute.person); else p.muted.delete(mute.person); }
     // The confirmation holds for the gate as it was marked (its rev): a gate
     // set up again or changed needs the owner's confirmation again.
     if (auto) { if (auto.on) p.autoClose[auto.gate] = auto.rev; else delete p.autoClose[auto.gate]; }
@@ -411,7 +511,7 @@ Object.assign(ZigDashEngine.prototype, {
     this.peoplePublishState();
   },
 
-  /** zigdash/people/set from away: off, lower caps, or withdraw auto-close; never on. */
+  /** zigdash/people/set from away: off, lower caps, withdraw auto-close, or a mute; never on. */
   peopleSetAway(msg) {
     const p = peopleState(this);
     if (msg.dir !== 'c' || typeof msg.at !== 'number' || !Number.isFinite(msg.at)) return;
@@ -438,7 +538,9 @@ Object.assign(ZigDashEngine.prototype, {
     let body = { v: 1, on: false };
     if (p.servicePub) {
       const enginePub = this.peoplePair().pub;
-      body = { v: 1, on: true, enginePub, caps: p.caps, autoClose: Object.keys(p.autoClose).filter((k) => this.peopleCan(k, gatesState(this).gates.get(k))) };
+      const phones = this.peoplePhones();
+      p.phonesSent = JSON.stringify(phones);
+      body = { v: 1, on: true, enginePub, caps: p.caps, autoClose: Object.keys(p.autoClose).filter((k) => this.peopleCan(k, gatesState(this).gates.get(k))), phones };
       if (r && r.key) body.sealed = seal(r.key, { enginePub, at: Date.now(), dir: 's' }).toString('base64');
     }
     this.publishFull(PEOPLE_STATE, JSON.stringify(body), true, false);
@@ -546,6 +648,7 @@ Object.assign(ZigDashEngine.prototype, {
     const last = p.stateLog[p.stateLog.length - 1];
     if (p.stateLog.length >= PEOPLE_STATE_PER_DAY || (last !== undefined && now - last < PEOPLE_STATE_GAP_MS)) return false;
     p.stateLog.push(now);
+    try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
     return true;
   },
 
@@ -569,12 +672,99 @@ Object.assign(ZigDashEngine.prototype, {
     this.peopleNotice({ kind: body.kind, masked: body.masked, effective: body.effective });
   },
 
-  /** P3 delivers notices to full-home phones; until then they are kept and logged. */
+  /** An ownership move from the verifier: kept, logged, and told to every full-home phone (never muted). */
   peopleNotice(notice) {
     const p = peopleState(this);
     p.notices.push({ ...notice, at: Date.now() });
     if (p.notices.length > 20) p.notices.shift();
     this.log('info', `people: notice ${notice.kind}`);
+    if (notice.kind !== 'owner_move') return;
+    // The same move again tells nobody, and phones hear of one at most once
+    // an hour: the verifier can't flood them.
+    const key = `${notice.masked}|${notice.effective}`;
+    const now = Date.now();
+    if (key === p.moveTold || (p.moveToldAt && now - p.moveToldAt >= 0 && now - p.moveToldAt < PEOPLE_HOUR_MS)) return;
+    p.moveTold = key;
+    p.moveToldAt = now;
+    this.peopleTell('peopleOwnerMove', { masked: notice.masked, effective: notice.effective });
+  },
+
+  /** The phones map's phones with gate notices on: [{id, n?}], the ones a People notice goes to. */
+  peoplePhones() {
+    const out = [];
+    for (const [id, ph] of gatesState(this).hist.phones) if (ph.notify && ph.alerts) out.push({ id, ...(ph.n ? { n: ph.n } : {}) });
+    return out;
+  },
+
+  /** The Alerts ids of the phones with gate notices on, each once. */
+  peopleTo() {
+    const to = [];
+    for (const ph of gatesState(this).hist.phones.values()) if (ph.notify && ph.alerts && !to.includes(ph.alerts)) to.push(ph.alerts);
+    return to;
+  },
+
+  /** Whether a notice could go out now: a phone to tell, the alerts flow active and Alerts set up. */
+  peopleCanTell() {
+    const f = this.flowState && this.flowState.alerts;
+    return !gatesState(this).hist.stopped && !!(f && f.active && f.store.cfg) && this.peopleTo().length > 0;
+  },
+
+  /**
+   * A People notice to every phone with gate notices on, one phone at a time
+   * through the Alerts flow's push (onlyPhone: never ntfy or Pushover), from
+   * a timer as gatesNotice does; skipped with a log line while the alerts
+   * flow is passive or Alerts aren't set up. [fields]: the kind's own.
+   */
+  peopleTell(kind, fields, gate) {
+    const h = gatesState(this).hist;
+    if (h.stopped) return;
+    const to = this.peopleTo();
+    if (!to.length) return;
+    this.gatesTimeout(() => {
+      if (h.stopped) return;
+      const f = this.flowState && this.flowState.alerts;
+      const cfg = f && f.active ? f.store.cfg : null;
+      if (!cfg) {
+        this.log('info', `people: ${kind} not sent: ${f && f.active ? 'Alerts are not set up on this hub' : 'the alerts flow is passive'}`);
+        return;
+      }
+      const payload = {
+        v: 1, kind, connection: cfg.connection || null, home: cfg.home, device: gate ? gate.ieee : null, name: gate ? gate.name : null,
+        cleared: false, value: null, at: this.clock().toISOString(), ...fields,
+      };
+      for (const onlyPhone of to) {
+        try { this.deliver('alerts', 'push', { onlyPhone, payload }); } catch (e) { this.log('warning', `people: ${kind}: ${e && e.message}`); }
+      }
+    }, 0);
+  },
+
+  /**
+   * From the clock tick: at the Home's 20:00 (or the first tick after it
+   * that day), once a day, the digest of the last 24 h when it had any
+   * service press, cap refusal or limited state answer. Never muted. The
+   * day is kept in the file, so a restart doesn't send it again; while it
+   * can't go out (the alerts flow passive, no phone), the day stays open.
+   */
+  peopleDigestTick() {
+    const p = peopleState(this);
+    const parts = localParts(this.clock(), this.meta && this.meta.timezone);
+    if (parts.hhmm < PEOPLE_DIGEST_AT || p.digestOn === parts.date) return;
+    const now = Date.now();
+    const day = (at) => now - at >= 0 && now - at < PEOPLE_DAY_MS;
+    const counts = new Map();
+    const of = (key) => counts.get(key) || counts.set(key, { presses: 0, capHits: 0 }).get(key);
+    for (const [key, at] of p.sent) if (day(at)) of(key).presses++;
+    for (const hit of p.capHits) if (day(hit.at)) of(hit.gate).capHits++;
+    const stateAnswers = p.stateLog.filter(day).length;
+    if (!counts.size && !stateAnswers) { p.digestOn = parts.date; return; } // nothing to tell: the day is taken in memory only
+    if (!this.peopleCanTell()) return; // tried again on the next tick
+    p.digestOn = parts.date;
+    try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
+    const gates = gatesState(this).gates;
+    this.peopleTell('peopleDigest', {
+      gates: [...counts].map(([key, c]) => ({ device: key, name: (gates.get(key) || {}).name || null, ...c })),
+      stateAnswers,
+    });
   },
 
   peopleState() { return peopleState(this); },
@@ -605,9 +795,22 @@ Object.assign(ZigDashEngine.prototype, {
     p.presses.set(key, times);
     const lastHour = times.filter((at) => now - at < PEOPLE_HOUR_MS).length;
     if (lastHour >= p.caps.hour || times.length >= p.caps.day) {
+      p.capHits = p.capHits.filter((hit) => now - hit.at >= 0 && now - hit.at < PEOPLE_DAY_MS);
       p.capHits.push({ gate: key, at: now });
-      if (p.capHits.length > 50) p.capHits.shift();
+      if (p.capHits.length > PEOPLE_CAP_HITS_MAX) p.capHits.shift();
       this.log('warning', `people: ${gate.name}: the cap refused a press`);
+      // One notice per gate an hour, however often the cap refuses.
+      const told = p.capNoticeAt.get(key);
+      const tell = told === undefined || now - told < 0 || now - told >= PEOPLE_HOUR_MS;
+      if (tell) {
+        for (const [k, at] of p.capNoticeAt) if (now - at < 0 || now - at >= PEOPLE_HOUR_MS) p.capNoticeAt.delete(k);
+        p.capNoticeAt.set(key, now);
+      }
+      if (tell || now - p.capSavedAt < 0 || now - p.capSavedAt >= PEOPLE_CAP_SAVE_MS) {
+        p.capSavedAt = now;
+        try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
+      }
+      if (tell) this.peopleTell('peopleCapReached', {}, gate);
       return answer({ id, why: 'limit' });
     }
     // A step-by-step gate pressed in the last minute (by anyone) may be
@@ -616,14 +819,16 @@ Object.assign(ZigDashEngine.prototype, {
     if (gate.input !== 'open' && sinceAny >= 0 && sinceAny < PEOPLE_AFTER_PRESS_MS) {
       return answer({ id, why: this.peopleStateSpend() ? 'busy' : 'refused' });
     }
+    const person = typeof body.person === 'string' && PEOPLE_ID_RE.test(body.person) ? body.person : null;
     const r = {
       id,
       at: body.at,
       expect: 'closed',
-      from: typeof body.person === 'string' && PEOPLE_ID_RE.test(body.person) ? peoplePhoneId(body.person) : 'people',
+      from: person ? peoplePhoneId(body.person) : 'people',
       n: typeof body.name === 'string' ? body.name.replace(PEOPLE_NAME_STRIP, '').trim() || undefined : undefined,
       h: 'people',
     };
+    p.own.add(r);
     this.gatesPress(key, r, (why) => {
       // An ON went out for ok and for not_pressed (no report in time, or
       // replaced): both may have opened the gate, so both count.
@@ -631,7 +836,14 @@ Object.assign(ZigDashEngine.prototype, {
         const at = Date.now();
         (p.presses.get(key) || p.presses.set(key, []).get(key)).push(at);
         p.lastPressAt = at;
+        p.sent = p.sent.filter(([, t]) => at - t >= 0 && at - t < PEOPLE_DAY_MS);
+        p.sent.push([key, at]);
+        if (p.sent.length > PEOPLE_SENT_MAX) p.sent.splice(0, p.sent.length - PEOPLE_SENT_MAX);
         try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
+        // Every press that may have opened the gate, sensor or not; never
+        // its state beyond that. A muted person's press tells nobody.
+        const g = gatesState(this).gates.get(key) || gate;
+        if (!(person && p.muted.has(person))) this.peopleTell('gateOpenedByPerson', { by: r.n || null, via: 'people' }, g);
       }
       // Refusals that tell the gate's state spend the state budget; past it,
       // just "refused", and a may_be_open then also takes a cap slot, so
