@@ -685,3 +685,48 @@ test('a name loses control, zero-width and direction characters', async (t) => {
   assert.equal(result().ok, true);
   assert.equal(z.engine.gates.hist.e.at(-1).n, 'Dana');
 });
+
+test('a People press that sent an ON is always in the history, even right after a refused row', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  z.device('0xdoor', { contact: false });
+  press();
+  assert.equal(result().why, 'may_be_open');
+  z.device('0xdoor', { contact: true });
+  t.mock.timers.tick(30000);
+  press();
+  t.mock.timers.tick(4000); // no relay report: not_pressed, but the ON went out
+  assert.equal(result().why, 'not_pressed');
+  assert.equal(z.engine.gates.hist.e.filter((e) => e.k === 'p').length, 1);
+});
+
+test('a gate without a rev is never taken as confirmed', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  const g = { ...z.engine.gates.gates.get('0xgate') };
+  delete g.rev;
+  z.engine.gates.gates.set('0xgate', g);
+  z.engine.people.autoClose['0xgate'] = undefined;
+  press();
+  assert.equal(result().why, 'not_people');
+});
+
+test('a late refusal uses no history minute: a press right after that sent an ON is written', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  press({ at: Date.now() - 20000 });
+  assert.equal(result().why, 'late');
+  t.mock.timers.tick(5000);
+  press();
+  t.mock.timers.tick(4000);
+  assert.equal(result().why, 'not_pressed');
+  assert.equal(z.engine.gates.hist.e.filter((e) => e.k === 'p').length, 1);
+});
+
+test('past the state budget, "still open" answers take cap slots', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  setting(z, { caps: { hour: 3, day: 10 } });
+  z.device('0xdoor', { contact: false });
+  press();
+  assert.equal(result().why, 'may_be_open'); // from the budget
+  for (let i = 0; i < 3; i++) { press(); assert.equal(result().why, 'refused'); }
+  press();
+  assert.equal(result().why, 'limit');
+});

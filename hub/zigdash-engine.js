@@ -3708,7 +3708,7 @@ const PEOPLE_HOUR_MS = 3600000;
 const PEOPLE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const PEOPLE_AFTER_PRESS_MS = 60000; // a step-by-step gate takes no People press this long after any press: it may be moving
 const PEOPLE_ROW_MS = 60000; // one refused People row per gate in the history this often
-const PEOPLE_NAME_STRIP = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const PEOPLE_NAME_STRIP = /[\u0000-\u001f\u007f-\u009f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
 // DER header of an Ed25519 SubjectPublicKeyInfo; the raw 32-byte key follows.
 const PEOPLE_SPKI = Buffer.from('302a300506032b6570032100', 'hex');
 
@@ -3888,7 +3888,10 @@ ZigDashEngine.prototype.remoteApply = function (msg) {
 // A refused People press writes at most one history row per gate a minute,
 // whoever the verifier says it was: refusals can't push real rows out.
 ZigDashEngine.prototype.gatesLogPress = function (ieee, r, why, rec, sealed) {
-  if (r && r.h === 'people' && why) {
+  // Only the rows a refusal writes (may_be_open, no ON sent): a press that
+  // may have opened the gate is always written, and refusals that write no
+  // row use nothing up.
+  if (r && r.h === 'people' && why === 'may_be_open' && !rec) {
     const p = peopleState(this);
     const now = Date.now();
     const last = p.rowAt.get(ieee);
@@ -4017,7 +4020,7 @@ Object.assign(ZigDashEngine.prototype, {
     if (msg.autoClose !== undefined) {
       auto = msg.autoClose;
       const gate = auto && typeof auto === 'object' && typeof auto.gate === 'string' ? gatesState(this).gates.get(auto.gate) : null;
-      if (!gate || typeof auto.on !== 'boolean' || (away && auto.on)) return;
+      if (!gate || !Number.isInteger(gate.rev) || typeof auto.on !== 'boolean' || (away && auto.on)) return;
       auto = { gate: auto.gate, on: auto.on, rev: gate.rev };
     }
     if (!caps && !auto) return;
@@ -4049,7 +4052,7 @@ Object.assign(ZigDashEngine.prototype, {
   /** A gate People may take: an OPEN input, or a sensor and the owner's auto-close confirmation. */
   peopleCan(key, gate) {
     if (!gate) return false;
-    return gate.input === 'open' || (gateHasSensor(gate) && peopleState(this).autoClose[key] === gate.rev);
+    return gate.input === 'open' || (gateHasSensor(gate) && Number.isInteger(gate.rev) && peopleState(this).autoClose[key] === gate.rev);
   },
 
   peoplePublishState() {
@@ -4220,8 +4223,8 @@ Object.assign(ZigDashEngine.prototype, {
     if (!gate || !this.peopleCan(key, gate)) return answer({ id, why: 'not_people' });
     const p = peopleState(this);
     const now = Date.now();
-    // Times ahead of the clock (it was set back) stay counted.
-    const times = (p.presses.get(key) || []).filter((at) => now - at < PEOPLE_DAY_MS);
+    // Times ahead of the clock (it was set back) stay counted, up to a day ahead.
+    const times = (p.presses.get(key) || []).filter((at) => now - at < PEOPLE_DAY_MS && at - now < PEOPLE_DAY_MS);
     p.presses.set(key, times);
     const lastHour = times.filter((at) => now - at < PEOPLE_HOUR_MS).length;
     if (lastHour >= p.caps.hour || times.length >= p.caps.day) {
@@ -4253,8 +4256,16 @@ Object.assign(ZigDashEngine.prototype, {
         p.lastPressAt = at;
         try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
       }
-      // Refusals that tell the gate's state spend the state budget; past it, just "refused".
-      if ((why === 'may_be_open' || why === 'busy') && !this.peopleStateSpend()) return answer({ id, why: 'refused' });
+      // Refusals that tell the gate's state spend the state budget; past it,
+      // just "refused", and a may_be_open then also takes a cap slot, so
+      // "still open" can't be asked for ever.
+      if ((why === 'may_be_open' || why === 'busy') && !this.peopleStateSpend()) {
+        if (why === 'may_be_open') {
+          (p.presses.get(key) || p.presses.set(key, []).get(key)).push(Date.now());
+          try { this.peopleSave(); } catch (_) {}
+        }
+        return answer({ id, why: 'refused' });
+      }
       return answer(why ? { id, why } : { id, ok: true, hub: Date.now() });
     }, true);
     return undefined;
