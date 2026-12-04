@@ -66,6 +66,12 @@
 //   GET    /v1/people/notice          -> {text, version}
 //   POST   /v1/people/signin/start    {number, devicePub, model, notice} -> {ok:true}; 429 {retry_after}
 //   POST   /v1/people/signin/verify   {number, code, devicePub} -> {phone, person, pending}
+// The svc channel to each Home's Engine (svc.mjs), off until PEOPLE_KEY_FILE is set:
+//   PEOPLE_KEY_FILE                   32 random bytes (hex or base64) encrypting the service keys at rest
+//   POST   /v1/people/service         signed by the owner and phone login, {home} -> {servicePub}
+//   POST   /v1/people/engine          signed by the owner and phone login, {home, enginePub} -> {home}
+//   DELETE /v1/people/service         signed by the owner and phone login, {home} -> {deleted:true}
+//   Every Home role is denied publishing homes/<id>/svc/c; only the zigdash-svc login may.
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -77,6 +83,7 @@ import { signTicket } from './ticket.mjs';
 import { codeHash, newCode, rateKey } from './passes.mjs';
 import { createPeople } from './people.mjs';
 import { createSignin } from './signin.mjs';
+import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -98,7 +105,8 @@ const sameSecret = (a, b) => {
 /**
  * Hooks, tests only: [purchaseValid] stands in for Google Play (a refund, an outage); [now] for the
  * clock; [log] for console.error; [clearQuietMs] for the 3 s a clearing round waits; [pushTimeoutMs]
- * for the 5 s the chat service gets to answer; [sms] for the SMS provider (signin.mjs's fakeSms).
+ * for the 5 s the chat service gets to answer; [sms] for the SMS provider (signin.mjs's fakeSms);
+ * [svcPingMs] for the 5 minutes between svc pings; [svcAnswerMs] for the 5 s an Engine gets to answer.
  */
 export function createVerifier(env = process.env, hooks = {}) {
   const now = hooks.now || Date.now;
@@ -129,6 +137,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     adminSocket: env.ADMIN_SOCKET || null,
     sweepMs: Number(env.SWEEP_MS ?? 3600000),
     codeFailsLogged: Number(env.CODE_FAILS_LOGGED_PER_HOUR || 1000),
+    peopleKey: readPeopleKey(env.PEOPLE_KEY_FILE),
     smsPrefixes: (env.PEOPLE_SMS_PREFIXES || '+972').split(',').map((p) => p.trim()).filter(Boolean),
   };
 
@@ -151,6 +160,10 @@ export function createVerifier(env = process.env, hooks = {}) {
   }
   const people = createPeople(db, { now });
   const signin = createSignin(db, people, { sms: hooks.sms || null, prefixes: cfg.smsPrefixes, now });
+  const svc = createSvc(db, people, {
+    key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,
+    control: (commands) => control(commands), settle: (commands) => settle(commands),
+  });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -205,6 +218,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     const role = `home-${homeId}`;
     const acls = ['publishClientSend', 'publishClientReceive', 'subscribePattern', 'unsubscribePattern']
       .map((acltype) => ({ acltype, topic: `homes/${homeId}/#`, priority: 5, allow: true }));
+    acls.push(svcDeny(homeId)); // only the verifier posts on svc/c (svc.mjs)
     const r = await control([{ command: 'createRole', rolename: role, acls }]);
     if (failed(r).length) throw new Error(failed(r)[0].error);
   }
@@ -397,6 +411,7 @@ export function createVerifier(env = process.env, hooks = {}) {
         for (const table of ['chat_acls', 'phones']) db.prepare(`delete from ${table} where home = ?`).run(homeId);
         db.prepare('delete from homes where id = ?').run(homeId);
         people.dropHome(homeId);
+        svc.dropHome(homeId);
         db.prepare('insert or replace into tombstones (home, deleted_at) values (?, ?)').run(homeId, now());
         db.exec('commit');
       } catch (e) { db.exec('rollback'); throw e; }
@@ -752,6 +767,7 @@ export function createVerifier(env = process.env, hooks = {}) {
 
     if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf })) !== false) return;
 
     if (req.method === 'GET' && url.pathname === '/v1/health') return send(res, 200, { ok: true });
     return send(res, 404, { error: 'not found' });
@@ -954,6 +970,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     entitled: (homeId) => entitled(homeRow(homeId)),
     db,
     people,
+    svc,
     /** The public routes, for tests that serve them without a broker. */
     handle,
     async start() {
@@ -965,6 +982,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       });
       await admin.subscribeAsync('$CONTROL/dynamic-security/v1/response');
       admin.on('message', onControlResponse);
+      await svc.start(db.prepare('select id from homes').all().map((h) => h.id));
       await new Promise((r) => server.listen(cfg.port, r));
       if (cfg.internalPort >= 0 && !Number.isNaN(cfg.internalPort)) await new Promise((r) => internal.listen(cfg.internalPort, r));
       if (cfg.adminSocket) {
@@ -984,6 +1002,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     internalPort: () => internal.address() && internal.address().port,
     async stop() {
       clearInterval(sweepTimer);
+      svc.stop();
       await sweeping?.catch(() => {});
       for (const s of [adminServer, internal, server]) if (s.listening) await new Promise((r) => s.close(r));
       admin && admin.end(true);
