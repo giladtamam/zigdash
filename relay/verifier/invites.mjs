@@ -11,10 +11,11 @@
 //                                     link; 400 home missing | name | number, 409 member (already in
 //                                     the Home), 429 {retry_after} over 20 a day for the Home,
 //                                     503 sms is off | sms busy | sms failed
-//   POST   /v1/people/invites/accept  {token}, signed by a phone of the invited number
-//                                     -> {home, role:"member"}; 410 gone for a wrong number, an
-//                                     expired, used or revoked invite alike. The number's other
-//                                     open invites to the Home are revoked with it.
+//   POST   /v1/people/invites/accept  {token}, signed by a phone of the invited number, a pending
+//                                     one too (it stays pending for the Home until its owner
+//                                     approves it) -> {home, role:"member"}; 410 gone for a wrong
+//                                     number, an expired, used or revoked invite alike. The number's
+//                                     other open invites to the Home are revoked with it.
 //   GET    /v1/people/invites?home=   owner -> {invites: [{id, name, number_masked, expires}]}: open ones
 //   DELETE /v1/people/invites/<id>    owner -> {deleted:true}; 404 when not open
 //   GET    /v1/people/members?home=   owner -> {members: [{person, name, role,
@@ -173,7 +174,9 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
         res.on('finish', () => req.destroy());
         return send(res, 413, { error: 'body too large' });
       }
-      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body });
+      // A phone still pending everywhere may accept: it joins, and waits for this Home's owner too.
+      const accepting = route === 'POST /v1/people/invites/accept';
+      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body }, { pending: accepting });
       if (!signed.ok) return send(res, signed.status, { error: signed.reason });
       const reply = ([status, answer]) => send(res, status, answer);
 
@@ -182,7 +185,7 @@ export function createInvites(db, people, signin, { now = Date.now } = {}) {
         try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
         if (!json || typeof json !== 'object') return send(res, 400, { error: 'bad body' });
       }
-      if (route === 'POST /v1/people/invites/accept') return reply(accept(signed, json));
+      if (accepting) return reply(accept(signed, json));
 
       // Every other route is the owner's of one Home.
       let home;

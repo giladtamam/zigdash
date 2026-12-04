@@ -4,9 +4,9 @@
 // people.mjs's.
 //
 // Routes (server.mjs mounts them under /v1/people/), signed by the person's
-// device key, phones approved for some Home only (a refused signature, a pending
-// or revoked phone: 401 {error: <reason>}); a Home counts only when the phone is
-// approved for it:
+// device key, approved phones only, but /home takes a pending one too (401
+// {error: <reason>} for a refused signature, a revoked phone, or a pending one
+// on /state); a Home counts only when the phone is approved for it:
 //   GET /v1/people/home   -> {homes: [{home, role, gates: [{key, name}]}]}: every Home the person
 //                            belongs to, with only the gates People may take (`people` true in its
 //                            last pong, refreshed by a ping when over 60 s old); a Home with no pong
@@ -69,7 +69,8 @@ export function createGates(people, svc, { now = Date.now } = {}) {
         res.on('finish', () => req.destroy());
         return send(res, 413, { error: 'body too large' });
       }
-      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body });
+      // A phone pending everywhere sees its Homes as pending; it opens nothing.
+      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body }, { pending: route === 'GET /v1/people/home' });
       if (!signed.ok) return send(res, 401, { error: signed.reason });
 
       if (route === 'GET /v1/people/home') {

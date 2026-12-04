@@ -81,7 +81,7 @@
 //   Every Home role is denied publishing homes/<id>/svc/c; only the zigdash-svc login may.
 // Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
 // phone in all of theirs; any later one by each Home's owner).
-// A person's gates (gates.mjs), signed, approved phones only:
+// A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
 //   GET    /v1/people/home            -> {homes: [{home, role, gates: [{key, name}], offline?, pending?}]}
 //   GET    /v1/people/state?home=…&gate=…
 //                                     -> {state: open|closed|unknown|unavailable}; 403 not a member,
@@ -89,7 +89,7 @@
 // Invites, members and phone approvals (invites.mjs), signed, approved phones only, the Home's owner
 // but for accept; invite SMS count toward PEOPLE_SMS_PER_HOUR and _PER_DAY:
 //   POST   /v1/people/invites         {home, name, number} -> {id, expires}; 429 {retry_after} over 20 a day
-//   POST   /v1/people/invites/accept  {token}, by a phone of the invited number -> {home, role:"member"}; 410 gone
+//   POST   /v1/people/invites/accept  {token}, by a phone of the invited number (a pending one too) -> {home, role:"member"}; 410 gone
 //   GET    /v1/people/invites?home=   -> {invites: [{id, name, number_masked, expires}]}
 //   DELETE /v1/people/invites/<id>    -> {deleted:true}
 //   GET    /v1/people/members?home=   -> {members: [{person, name, role, phones: [{phone, model, signedInAt, approved}]}]}

@@ -252,11 +252,12 @@ export function createPeople(db, { now = Date.now } = {}) {
      * lower case, body a Buffer) and renews its session. {ok: true, person,
      * phone, homes, pendingHomes, session} or {ok: false, status, reason}: 401
      * headers, time, unknown_phone, signature, revoked, no_session, expired,
-     * pending (approved for no Home), replay; 429 too_many. [homes] are the
+     * pending (approved for no Home; taken with [pending] true, for the routes a
+     * phone still waiting may use), replay; 429 too_many. [homes] are the
      * person's Homes this phone is approved for; [pendingHomes] the ones it still
      * waits on (not those it was rejected for).
      */
-    verify({ method, path, headers, body }) {
+    verify({ method, path, headers, body }, { pending = false } = {}) {
       const h = (name) => (typeof headers[name] === 'string' ? headers[name] : '');
       const phoneId = h('x-zd-phone'), time = h('x-zd-time'), nonce = h('x-zd-nonce'), sig = h('x-zd-sig');
       const refuse = (reason) => ({ ok: false, status: reason === 'too_many' ? 429 : 401, reason });
@@ -270,13 +271,14 @@ export function createPeople(db, { now = Date.now } = {}) {
       if (!key || !crypto.verify(null, Buffer.from(signedText(method, path, time, nonce, body)), key, Buffer.from(sig, 'base64url'))) {
         return refuse('signature');
       }
-      // Refused before the nonce is kept: a revoked or pending phone stores nothing.
+      // Refused before the nonce is kept: a revoked or (where refused) pending phone stores nothing.
+      // One taken with [pending] counts against its limit and renews its session like any other.
       if (phone.revoked_at != null) return refuse('revoked');
       const session = db.prepare('select * from people_sessions where phone = ? order by rowid desc limit 1').get(phoneId);
       if (!session) return refuse('no_session');
       if (session.revoked_at != null) return refuse('revoked');
       if (session.expires_at <= t) return refuse('expired');
-      if (!phone.approved && !db.prepare('select 1 from people_phone_homes where phone = ? and approved = 1').get(phoneId)) {
+      if (!pending && !phone.approved && !db.prepare('select 1 from people_phone_homes where phone = ? and approved = 1').get(phoneId)) {
         return refuse('pending');
       }
       // The kept nonces are the phone's accepted requests: the last minute's count against its limit.

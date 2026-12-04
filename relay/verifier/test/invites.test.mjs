@@ -207,7 +207,6 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal(swapped.person, yael.person);
     assert.equal(swapped.pending, true);
     assert.deepEqual(await as(swapped, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
-    assert.deepEqual(await as(swapped, 'POST', '/v1/people/invites/accept', { token: 'A'.repeat(22) }), { status: 401, body: { error: 'pending' } });
     const m = (await membersOf(owner, home)).find((x) => x.person === yael.person);
     assert.deepEqual(m.phones.map((p) => [p.phone, p.approved]), [[yael.phone, true], [swapped.phone, false]]);
     assert.equal(m.phones[1].signedInAt, clock);
@@ -224,6 +223,30 @@ test('ZigGate invites, members and approvals', async (t) => {
       'only pending phones are decided');
     assert.notEqual((await as(yael, 'GET', `/v1/people/state?home=${home}&gate=g`)).status, 401);
     assert.equal((await as(owner, 'POST', '/v1/people/phones/0123456789abcdef/approve', { home })).status, 404);
+    clock += DAY;
+  });
+
+  await t.test('a pending phone accepts an invite: the person joins, the phone waits for the owner; a revoked one is refused', async () => {
+    const number = '+972501000100';
+    const gone = await signIn(number);
+    assert.equal(gone.pending, false);
+    people.revokePhone(gone.phone); // their first phone is lost
+    const fresh = await signIn(number);
+    assert.equal(fresh.pending, true, 'approved for no Home');
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Maya', number });
+    const token = tokenTo(number);
+    assert.deepEqual(await as(gone, 'POST', '/v1/people/invites/accept', { token }), { status: 401, body: { error: 'revoked' } });
+    assert.deepEqual(await as(fresh, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home, role: 'member' } });
+    assert.deepEqual(await as(fresh, 'GET', '/v1/people/home'), { status: 200, body: { homes: [{ home, role: 'member', gates: [], pending: true }] } });
+    assert.deepEqual(await as(fresh, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
+    assert.deepEqual(await as(fresh, 'GET', `/v1/people/invites?home=${home}`), { status: 401, body: { error: 'pending' } }, 'only accept and /home take it');
+    const m = (await membersOf(owner, home)).find((x) => x.person === fresh.person);
+    assert.deepEqual(m, { person: fresh.person, name: 'Maya', role: 'member', phones: [{ phone: fresh.phone, model: 'Pixel 9', signedInAt: clock, approved: false }] });
+    assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${fresh.phone}/approve`, { home }), { status: 200, body: { phone: fresh.phone, approved: true } });
+    clock += 10000;
+    assert.deepEqual(await as(fresh, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 200, body: { state: 'unavailable' } },
+      'acts once approved (the Home has no Engine here)');
+    assert.equal((await membersOf(owner, home)).find((x) => x.person === fresh.person).phones[0].approved, true);
     clock += DAY;
   });
 
@@ -278,7 +301,9 @@ test('ZigGate invites, members and approvals', async (t) => {
     }
     const phone2 = await signIn(number);
     assert.equal(phone2.pending, true);
-    assert.deepEqual(await as(phone2, 'GET', '/v1/people/home'), { status: 401, body: { error: 'pending' } }, 'approved for no Home yet');
+    assert.deepEqual(await as(phone2, 'GET', '/v1/people/home'),
+      { status: 200, body: { homes: [home, B].sort().map((h) => ({ home: h, role: 'member', gates: [], pending: true })) } }, 'approved for no Home yet');
+    assert.deepEqual(await as(phone2, 'GET', `/v1/people/state?home=${home}&gate=g`), { status: 401, body: { error: 'pending' } });
     assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${phone2.phone}/approve`, { home }), { status: 200, body: { phone: phone2.phone, approved: true } });
     assert.deepEqual(await as(owner, 'POST', `/v1/people/phones/${phone2.phone}/approve`, { home: B }), { status: 403, body: { error: 'not the owner' } },
       'not for another Home');
