@@ -204,12 +204,30 @@ final gateEngineProvider = Provider.autoDispose.family<GateEngine, String>((
 
 /// A gate's door sensor ([ieee], [property]) on its tile: found by its
 /// ieee in the Home's device list (at home the live one, away the one this
-/// phone kept), then followed under its Zigbee2MQTT name.
+/// phone kept), then followed under its Zigbee2MQTT name. A Shelly gate's
+/// own input ([shellyGateInput], [ieee] its Shelly id) is read from the
+/// Engine's `zigdash/gate/<id>/state` instead, with whether it is online.
 final gateSensorProvider = StreamProvider.autoDispose
     .family<
       GateSensorState,
       ({String connectionId, String ieee, String property})
     >((ref, key) async* {
+      // The property marks a Shelly gate (no Zigbee2MQTT property has a ':').
+      if (key.property == shellyGateInput) {
+        final mgr = await ref.watch(
+          mqttManagerProvider(key.connectionId).future,
+        );
+        final watch = GateSensorWatch(
+          mgr,
+          GateTopics.state(normalizeIeee(key.ieee)),
+          'input',
+          now: ref.watch(gateNowProvider),
+          shelly: true,
+        );
+        ref.onDispose(watch.dispose);
+        yield* watch.states;
+        return;
+      }
       final base = ref.watch(homeBaseTopicProvider(key.connectionId));
       if (base == null) return;
       final devices = await ref.watch(
@@ -238,12 +256,26 @@ final gateSensorProvider = StreamProvider.autoDispose
       yield* watch.states;
     });
 
+/// Where [gate]'s door sensor is read ([gateSensorProvider]'s ieee and
+/// property): a Shelly gate's own input, even before its closed value is
+/// learnt (its state also says whether it is online); else its sensor's,
+/// null with none.
+({String ieee, String property})? gateSensorSource(Gate gate) {
+  if (gate.kind == GateKind.shelly) {
+    return (ieee: gate.ieee, property: shellyGateInput);
+  }
+  final sensor = gate.sensor;
+  return sensor == null ? null : (ieee: sensor.ieee, property: sensor.property);
+}
+
 /// What a gate's tile draws from the hub, and how it presses: [press] is
-/// null until the Home's press client is up.
+/// null until the Home's press client is up; [outOfService] says why while
+/// [last] is [GatePressResult.outOfService].
 typedef GateTileLive = ({
   GateEngine engine,
   GateSensorState? sensor,
   GatePressResult last,
+  GateOutOfService? outOfService,
   void Function({required bool hold})? press,
 });
 
@@ -255,15 +287,15 @@ GateTileLive gateTileLive(WidgetRef ref, String connectionId, GateEntry entry) {
       .valueOrNull
       ?.report;
   final gate = entry.gate;
-  final sensor = gate?.sensor;
-  final sensorState = sensor == null
+  final source = gate == null ? null : gateSensorSource(gate);
+  final sensorState = source == null
       ? null
       : ref
             .watch(
               gateSensorProvider((
                 connectionId: connectionId,
-                ieee: sensor.ieee,
-                property: sensor.property,
+                ieee: source.ieee,
+                property: source.property,
               )),
             )
             .valueOrNull;
@@ -274,10 +306,14 @@ GateTileLive gateTileLive(WidgetRef ref, String connectionId, GateEntry entry) {
   // "Engine stopped" and "Settings missing" stay until the Engine's report
   // or this gate copy changes.
   final keep = (report?.version, report?.stoppedSelf, report?.gates, entry.rev);
+  final last = client?.shown(entry.ieee, keep: keep) ?? GatePressResult.none;
   return (
     engine: engine,
     sensor: sensorState,
-    last: client?.shown(entry.ieee, keep: keep) ?? GatePressResult.none,
+    last: last,
+    outOfService: last == GatePressResult.outOfService
+        ? client?.record(entry.ieee)?.outOfService
+        : null,
     press: client == null || gate == null
         ? null
         : ({required bool hold}) => unawaited(

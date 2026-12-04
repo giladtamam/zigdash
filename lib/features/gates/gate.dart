@@ -15,6 +15,7 @@ abstract final class GateTopics {
   static String press(String ieee) => 'zigdash/gate/$ieee/press';
   static String mark(String ieee) => 'zigdash/gate/$ieee/mark';
   static String result(String ieee) => 'zigdash/gate/$ieee/result';
+  static String state(String id) => 'zigdash/gate/$id/state';
   static const String ping = 'zigdash/gate/ping';
   static const String pong = 'zigdash/gate/pong';
   static const String pin = 'zigdash/gate/pin';
@@ -43,9 +44,41 @@ const int gateWireVersion = 1;
 /// input (open → stop → close → stop) where a press can close the gate.
 enum GateInput { open, step }
 
-/// A dry-contact relay the hub pulses, or a garage/gate controller that
-/// makes its own pulse (§2b).
-enum GateKind { relay, trigger }
+/// A dry-contact relay the hub pulses, a garage/gate controller that
+/// makes its own pulse (§2b), or a Shelly Wi-Fi relay on the Home's broker,
+/// keyed by its Shelly id.
+enum GateKind { relay, trigger, shelly }
+
+/// A Shelly gate's door sensor: its own wired input (the Engine's sensor
+/// property for it).
+const shellyGateInput = 'input:0';
+
+/// What a Shelly gate's `zigdash/gate/<id>/state` says: each value null
+/// until the hub has heard it.
+class ShellyGateState {
+  const ShellyGateState({this.output, this.input, this.online});
+
+  final bool? output;
+  final bool? input;
+  final bool? online;
+
+  /// Null for anything that isn't a v1 state.
+  static ShellyGateState? parse(String payload) {
+    Object? json;
+    try {
+      json = jsonDecode(payload);
+    } catch (_) {
+      return null;
+    }
+    if (json is! Map || json['v'] != gateWireVersion) return null;
+    bool? flag(Object? v) => v is bool ? v : null;
+    return ShellyGateState(
+      output: flag(json['output']),
+      input: flag(json['input']),
+      online: flag(json['online']),
+    );
+  }
+}
 
 /// The door sensor that tells the hub whether the gate is closed.
 class GateSensor {
@@ -159,7 +192,11 @@ class Gate {
       name: name,
       endpoint: endpoint,
       input: json['input'] == 'open' ? GateInput.open : GateInput.step,
-      kind: json['kind'] == 'trigger' ? GateKind.trigger : GateKind.relay,
+      kind: switch (json['kind']) {
+        'trigger' => GateKind.trigger,
+        'shelly' => GateKind.shelly,
+        _ => GateKind.relay,
+      },
       sensor: GateSensor.fromJson(json['sensor']),
       pressSeconds: seconds is num ? seconds.clamp(0.5, 3) : 1,
     );

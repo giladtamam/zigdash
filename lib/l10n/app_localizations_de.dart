@@ -6781,4 +6781,52 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get shellySetupJoinTitle => 'Setting up the Shelly';
+
+  @override
+  String get gateChipOffline => 'Offline';
+
+  @override
+  String get gateChipOutOfService => 'Out of service';
+
+  @override
+  String get gateChipUnconfirmed => 'Couldn\'t confirm';
+
+  @override
+  String get gateWarnCheckGate => 'Check the gate';
+
+  @override
+  String get gateShellyUnchecked => 'Shelly settings not checked yet';
+
+  @override
+  String get gateShellyAutoOff => 'Shelly auto-off is off';
+
+  @override
+  String get gateShellyAutoOffDelay => 'Shelly auto-off time changed';
+
+  @override
+  String get gateShellyInitialState => 'Shelly power-on state changed';
+
+  @override
+  String get gateShellyInMode => 'Shelly input mode changed';
+
+  @override
+  String get gateShellyCloud => 'Shelly Cloud is on';
+
+  @override
+  String get gateShellyBluetooth => 'Shelly Bluetooth is on';
+
+  @override
+  String get gateShellyMatter => 'Shelly Matter is on';
+
+  @override
+  String get gateShellyMqttControl => 'Shelly MQTT control is on';
+
+  @override
+  String get gateShellyScripts => 'The Shelly has scripts';
+
+  @override
+  String get gateShellySchedules => 'The Shelly has schedules';
+
+  @override
+  String get gateShellyWebhooks => 'The Shelly has webhooks';
 }

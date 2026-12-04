@@ -2022,5 +2022,21 @@
   "shellySetupMqttNotKept": "The Shelly didn't keep the MQTT settings",
   "shellySetupNoBroker": "The Shelly can't use this Home's broker",
   "shellySetupOffline": "The Shelly didn't connect to the broker",
-  "shellySetupJoinTitle": "Setting up the Shelly"
+  "shellySetupJoinTitle": "Setting up the Shelly",
+  "gateChipOffline": "Offline",
+  "gateChipOutOfService": "Out of service",
+  "gateChipUnconfirmed": "Couldn't confirm",
+  "gateWarnCheckGate": "Check the gate",
+  "gateShellyUnchecked": "Shelly settings not checked yet",
+  "gateShellyAutoOff": "Shelly auto-off is off",
+  "gateShellyAutoOffDelay": "Shelly auto-off time changed",
+  "gateShellyInitialState": "Shelly power-on state changed",
+  "gateShellyInMode": "Shelly input mode changed",
+  "gateShellyCloud": "Shelly Cloud is on",
+  "gateShellyBluetooth": "Shelly Bluetooth is on",
+  "gateShellyMatter": "Shelly Matter is on",
+  "gateShellyMqttControl": "Shelly MQTT control is on",
+  "gateShellyScripts": "The Shelly has scripts",
+  "gateShellySchedules": "The Shelly has schedules",
+  "gateShellyWebhooks": "The Shelly has webhooks"
 }

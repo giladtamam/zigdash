@@ -515,23 +515,35 @@ class MqttGateSetupPort implements GateSetupPort {
   @override
   List<GateSensorChoice> get sensors => _sensors;
 
+  /// Where [sensor] reports, and its value's key there: a Shelly gate's
+  /// own input in the Engine's `zigdash/gate/<id>/state` (a Shelly isn't in
+  /// Zigbee2MQTT's device list), else the device's Zigbee2MQTT topic.
+  (String, String) _sensorAt(GateSensorChoice sensor) =>
+      sensor.property == shellyGateInput
+      ? (GateTopics.state(normalizeIeee(sensor.ieee)), 'input')
+      : ('$base/${sensor.name}', sensor.property);
+
   @override
   Object? sensorValueNow(GateSensorChoice sensor) {
-    final topic = '$base/${sensor.name}';
+    final (topic, key) = _sensorAt(sensor);
     for (final m in _mgr.liveUnder(topic)) {
-      if (m.topic == topic) return _decode(m.payload)?[sensor.property];
+      if (m.topic == topic) return _decode(m.payload)?[key];
     }
     return null;
   }
 
   @override
   Stream<Object?> sensorReadings(GateSensorChoice sensor) async* {
-    final topic = '$base/${sensor.name}';
+    final (topic, key) = _sensorAt(sensor);
     await _ready(topic);
+    // A Shelly's input is null while the hub hasn't heard it: no reading.
+    final shelly = sensor.property == shellyGateInput;
     yield* _live(topic)
         .map((m) => _decode(m.payload))
-        .where((s) => s != null && s.containsKey(sensor.property))
-        .map((s) => s![sensor.property]);
+        .where(
+          (s) => s != null && s.containsKey(key) && (!shelly || s[key] != null),
+        )
+        .map((s) => s![key]);
   }
 
   // What blocks setup -------------------------------------------------------

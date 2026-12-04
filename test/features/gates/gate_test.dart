@@ -75,6 +75,58 @@ void main() {
       expect(g.input, GateInput.step);
       expect(g.kind, GateKind.relay);
     });
+
+    test('a Shelly gate keeps its kind, keyed by its Shelly id', () {
+      const id = 'shelly1g4-a0b1c2d3e4f5';
+      final g = GateEntry.parse(
+        id,
+        jsonEncode({
+          'v': 1,
+          'rev': 1,
+          'ieee': id,
+          'name': 'Gate',
+          'input': 'step',
+          'kind': 'shelly',
+          'sensor': {'ieee': id, 'property': 'input:0', 'closedValue': false},
+        }),
+      )!.gate!;
+      expect(g.kind, GateKind.shelly);
+      expect(g.sensor!.property, shellyGateInput);
+      final back = GateEntry.fromJson(
+        jsonDecode(
+          jsonEncode(
+            GateEntry(ieee: id, status: GateStatus.active, gate: g).toJson(),
+          ),
+        ),
+      )!;
+      expect(back.gate!.kind, GateKind.shelly);
+      expect(GateTopics.state(id), 'zigdash/gate/$id/state');
+    });
+  });
+
+  group('ShellyGateState.parse', () {
+    test('each value, or null until the hub heard it', () {
+      final st = ShellyGateState.parse(
+        jsonEncode({
+          'v': 1,
+          'output': true,
+          'input': null,
+          'online': false,
+          'at': 1,
+        }),
+      )!;
+      expect((st.output, st.input, st.online), (true, null, false));
+      expect(
+        ShellyGateState.parse(jsonEncode({'v': 2, 'online': false})),
+        isNull,
+      );
+      expect(ShellyGateState.parse('false'), isNull);
+      expect(ShellyGateState.parse(''), isNull);
+      expect(
+        ShellyGateState.parse(jsonEncode({'v': 1, 'online': 'false'}))!.online,
+        isNull,
+      );
+    });
   });
 
   group('HomeGates', () {

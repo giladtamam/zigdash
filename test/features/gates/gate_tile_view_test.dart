@@ -32,6 +32,7 @@ GateTileView _v(
   GatePressResult last = GatePressResult.none,
   bool openUnconfirmed = false,
   bool atHomeOnly = false,
+  bool offline = false,
 }) => gateTileView(
   e,
   engine: engine,
@@ -39,6 +40,7 @@ GateTileView _v(
   atHomeOnly: atHomeOnly,
   sensorValue: value,
   sensorFresh: fresh,
+  offline: offline,
   last: last,
   openUnconfirmed: openUnconfirmed,
 );
@@ -364,6 +366,91 @@ void main() {
     });
   });
 
+  group('a Shelly gate', () {
+    test('offline: Offline, nothing to press, whatever the sensor says', () {
+      for (final value in <Object?>[null, true, false]) {
+        for (final last in GatePressResult.values.where(
+          (r) =>
+              r != GatePressResult.sending && r != GatePressResult.unconfirmed,
+        )) {
+          expect(
+            _v(_gate(), value: value, offline: true, last: last),
+            const GateTileView(GateChip.offline, GateAction.none),
+            reason: '$value $last',
+          );
+        }
+      }
+      expect(
+        _v(_gate(), offline: true, last: GatePressResult.sending).action,
+        GateAction.pressing,
+      );
+    });
+
+    test('the Engine and the hub come first', () {
+      expect(
+        _v(_gate(), offline: true, engine: GateEngine.off).chip,
+        GateChip.cantReachGate,
+      );
+      expect(
+        _v(_gate(), offline: true, missing: true).cause,
+        GateCause.settingsMissing,
+      );
+    });
+
+    test("couldn't confirm: Check the gate; back online, never one tap", () {
+      expect(
+        _v(_gate(), offline: true, last: GatePressResult.unconfirmed),
+        const GateTileView(
+          GateChip.unconfirmed,
+          GateAction.none,
+          GateWarning.checkGate,
+        ),
+      );
+      for (final e in [_gate(), _gate(input: 'open'), _gate(sensor: false)]) {
+        expect(
+          _v(e, value: true, last: GatePressResult.unconfirmed),
+          const GateTileView(
+            GateChip.unconfirmed,
+            GateAction.hold,
+            GateWarning.checkGate,
+          ),
+        );
+      }
+    });
+
+    test('out of service: nothing to press while it is shown', () {
+      expect(
+        _v(_gate(), value: true, last: GatePressResult.outOfService),
+        const GateTileView(GateChip.outOfService, GateAction.none),
+      );
+    });
+
+    test('the list word says Offline', () {
+      expect(
+        gateSensorChip(_gate().gate!, sensorFresh: true, offline: true),
+        GateChip.offline,
+      );
+      expect(
+        gateSensorChip(
+          const Gate(ieee: 'shelly1g4-a0b1c2d3e4f5', name: 'Gate'),
+          sensorFresh: true,
+          offline: true,
+        ),
+        GateChip.offline,
+        reason: 'even with no closed value learnt',
+      );
+    });
+
+    test('every shelly_* answer has its reason', () {
+      for (final r in GateOutOfService.values) {
+        expect(GateOutOfService.of(r.why), r);
+        expect(r.why, startsWith('shelly_'));
+      }
+      expect(GateOutOfService.of('shelly_new'), isNull);
+      expect(GateOutOfService.of(null), isNull);
+    });
+  });
+
   group('C7 press results', () {
     test('Pressing… while a press waits, over the state chip', () {
       expect(
@@ -486,12 +573,21 @@ void main() {
       return (chip, 'hold', sensor == null ? 'opensStopsCloses' : 'mayClose');
     case GatePressResult.none:
       break;
+    // Shelly answers, newer than these rules (_beforeResults).
+    case GatePressResult.unconfirmed:
+    case GatePressResult.outOfService:
+      throw StateError('$last');
   }
   if (openInput) return (stateChip(), 'tap', null);
   if (sensor == null) return ('noSensor', 'hold', 'opensStopsCloses');
   if (tapSafe) return ('closed', 'tap', null);
   return (stateChip(), 'hold', 'mayClose');
 }
+
+/// The press results [_before] knew.
+final _beforeResults = GatePressResult.values.where(
+  (r) => r != GatePressResult.unconfirmed && r != GatePressResult.outOfService,
+);
 
 /// The family word each old chip became. The old notResponding was two
 /// states: the Engine silent (nothing pressed) and a sent ON unconfirmed.
@@ -530,7 +626,7 @@ void _matrix() {
           for (final atHomeOnly in [false, true]) {
             for (final value in <Object?>[null, true, false]) {
               for (final fresh in [true, false]) {
-                for (final last in GatePressResult.values) {
+                for (final last in _beforeResults) {
                   for (final unconfirmed in [false, true]) {
                     final (chip, action, warning) = _before(
                       e,
@@ -603,7 +699,7 @@ void _matrix() {
           2 *
           3 *
           2 *
-          GatePressResult.values.length *
+          _beforeResults.length *
           2,
     );
   });

@@ -195,6 +195,7 @@ class GateWarningLine extends StatelessWidget {
 
 String gateWarningText(GateWarning w, AppLocalizations l10n) => switch (w) {
   GateWarning.mayClose => l10n.gateWarnMayClose,
+  GateWarning.checkGate => l10n.gateWarnCheckGate,
 };
 
 String gateChipText(GateChip c, AppLocalizations l10n) => switch (c) {
@@ -210,6 +211,9 @@ String gateChipText(GateChip c, AppLocalizations l10n) => switch (c) {
   GateChip.updateApp => l10n.gateChipUpdateApp,
   GateChip.checking => l10n.gateChipChecking,
   GateChip.atHomeOnly => l10n.gateChipAtHomeOnly,
+  GateChip.offline => l10n.gateChipOffline,
+  GateChip.outOfService => l10n.gateChipOutOfService,
+  GateChip.unconfirmed => l10n.gateChipUnconfirmed,
 };
 
 /// A gate's one-line state, coloured by what it means.
@@ -227,7 +231,9 @@ class GateChipLabel extends StatelessWidget {
     final (bg, fg) = switch (chip) {
       GateChip.closed => (roles.healthy, roles.onHealthy),
       GateChip.open ||
-      GateChip.notPressed => (roles.attention, roles.onAttention),
+      GateChip.notPressed ||
+      GateChip.outOfService ||
+      GateChip.unconfirmed => (roles.attention, roles.onAttention),
       GateChip.opening || GateChip.pressed => (
         roles.raised,
         Theme.of(context).colorScheme.onSurface,

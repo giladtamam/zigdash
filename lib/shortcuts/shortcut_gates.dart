@@ -40,6 +40,10 @@ String gateShortcutOutcome(GatePressResult? result) => switch (result) {
   GatePressResult.pressedElsewhere => 'gate_elsewhere',
   GatePressResult.sending || null => gateBusy,
   GatePressResult.engineStopped || GatePressResult.missingOnHub => 'gate_off',
+  // Sent, and the Shelly went offline before confirming: as no answer.
+  GatePressResult.unconfirmed => 'gate_no_answer',
+  // Refused until the Shelly's settings are put right.
+  GatePressResult.outOfService => 'gate_off',
   GatePressResult.none => _never(),
 };
 
@@ -61,6 +65,9 @@ String? _eventResult(GatePressResult result) => switch (result) {
   GatePressResult.unreachable => 'unreachable',
   GatePressResult.pressedElsewhere => 'gap',
   GatePressResult.engineStopped || GatePressResult.missingOnHub => 'off',
+  // The event keeps its values: the nearest one.
+  GatePressResult.unconfirmed => 'no_answer',
+  GatePressResult.outOfService => 'off',
   GatePressResult.none || GatePressResult.sending => null,
 };
 

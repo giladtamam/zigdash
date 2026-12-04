@@ -41,6 +41,16 @@ enum GateChip {
   /// Out of reach, and this phone can't reach the home from away (no
   /// remote login, no remote address): nothing to press until it's back.
   atHomeOnly,
+
+  /// A Shelly gate the hub hears offline.
+  offline,
+
+  /// A Shelly gate the hub won't press: its settings aren't safe, or not
+  /// read yet (why: [GateOutOfService], on the gate page).
+  outOfService,
+
+  /// The press went out and the Shelly went offline before confirming.
+  unconfirmed,
 }
 
 /// The tile's one action.
@@ -64,8 +74,13 @@ enum GateAction {
   none,
 }
 
-/// The line under a hold button: one warning everywhere.
-enum GateWarning { mayClose }
+/// The line under the action: one warning everywhere.
+enum GateWarning {
+  mayClose,
+
+  /// A press wasn't confirmed: look at the gate before pressing again.
+  checkGate,
+}
 
 /// Why a gate reads "Can't reach the gate", for the gate page's gear: only
 /// the causes someone can act on (turn on, update, set up again). A lost
@@ -143,6 +158,39 @@ enum GatePressResult {
   /// The hub doesn't have this gate as the phone has it (or refused the
   /// press for a reason this app doesn't know): retrying won't help.
   missingOnHub,
+
+  /// The Shelly went offline before confirming the press: it may have
+  /// moved (`unconfirmed`).
+  unconfirmed,
+
+  /// A Shelly gate out of service (a `shelly_*` answer): nothing went out.
+  outOfService,
+}
+
+/// Why the hub keeps a Shelly gate out of service (its `shelly_*` answer):
+/// its settings not read yet since the Engine started, a switch setting
+/// that could leave it on, or another way to switch or reach it.
+enum GateOutOfService {
+  unchecked('shelly_unchecked'),
+  autoOff('shelly_auto_off'),
+  autoOffDelay('shelly_auto_off_delay'),
+  initialState('shelly_initial_state'),
+  inMode('shelly_in_mode'),
+  cloud('shelly_cloud'),
+  ble('shelly_ble'),
+  matter('shelly_matter'),
+  mqttControl('shelly_mqtt_control'),
+  scripts('shelly_scripts'),
+  schedules('shelly_schedules'),
+  webhooks('shelly_webhooks');
+
+  const GateOutOfService(this.why);
+
+  /// The Engine's answer.
+  final String why;
+
+  static GateOutOfService? of(Object? why) =>
+      values.where((v) => v.why == why).firstOrNull;
 }
 
 class GateTileView {
@@ -182,7 +230,8 @@ GateTileView _cantReach([GateCause? cause]) =>
 /// nothing to press. A removed entry is never passed here (the caller draws
 /// a plain switch for it); an unreadable or newer one shows "Update ZigDash".
 /// [atHomeOnly]: this phone reaches the home only there ([gateAtHomeOnly]),
-/// so out of reach says "At home only".
+/// so out of reach says "At home only". [offline]: a Shelly gate the hub
+/// hears offline, nothing to press.
 GateTileView gateTileView(
   GateEntry entry, {
   required GateEngine engine,
@@ -190,6 +239,7 @@ GateTileView gateTileView(
   bool atHomeOnly = false,
   Object? sensorValue,
   required bool sensorFresh,
+  bool offline = false,
   GatePressResult last = GatePressResult.none,
   bool openUnconfirmed = false,
 }) {
@@ -236,9 +286,28 @@ GateTileView gateTileView(
   GateTileView hold(GateChip chip, GateWarning warning) =>
       GateTileView(chip, GateAction.hold, warning);
 
+  if (offline && last != GatePressResult.sending) {
+    return GateTileView(
+      last == GatePressResult.unconfirmed
+          ? GateChip.unconfirmed
+          : GateChip.offline,
+      GateAction.none,
+      last == GatePressResult.unconfirmed ? GateWarning.checkGate : null,
+    );
+  }
+
   switch (last) {
     case GatePressResult.sending:
       return GateTileView(stateChip(), GateAction.pressing);
+    case GatePressResult.outOfService:
+      return const GateTileView(GateChip.outOfService, GateAction.none);
+    case GatePressResult.unconfirmed:
+      // Back online: it may have moved, so never one tap.
+      return GateTileView(
+        GateChip.unconfirmed,
+        GateAction.hold,
+        GateWarning.checkGate,
+      );
     case GatePressResult.engineStopped:
       return _cantReach(GateCause.hubOff);
     case GatePressResult.missingOnHub:
@@ -280,14 +349,17 @@ GateTileView gateTileView(
   return hold(stateChip(), GateWarning.mayClose);
 }
 
-/// What [gate]'s sensor says, the tile's state word: No sensor, Unknown
-/// (silent, or no value yet), Closed or Open. Nothing of the Engine,
-/// the connection or a press: the Devices tab shows only this.
+/// What [gate]'s sensor says, the tile's state word: Offline (a Shelly gate
+/// the hub hears offline), No sensor, Unknown (silent, or no value yet),
+/// Closed or Open. Nothing of the Engine, the connection or a press: the
+/// Devices tab shows only this.
 GateChip gateSensorChip(
   Gate gate, {
   Object? sensorValue,
   required bool sensorFresh,
+  bool offline = false,
 }) {
+  if (offline) return GateChip.offline;
   final sensor = gate.sensor;
   if (sensor == null) return GateChip.noSensor;
   if (!sensorFresh || sensorValue == null) return GateChip.unknown;
