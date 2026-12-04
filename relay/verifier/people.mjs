@@ -1,0 +1,250 @@
+// ZigGate people on the verifier: people who may open a Home's gate without
+// the Home key, each signed in on their own phone.
+//
+// A person has a name and a phone number (E.164) and belongs to Homes as their
+// owner (one per Home) or a member. Each of their phones holds an Ed25519
+// device key (raw 32 bytes, base64url) and is pending until approved. A
+// session is bound to one phone: 90 days, renewed on every use; one per phone
+// (a new one ends the last).
+//
+// Every request is signed by the phone's device key:
+//   X-ZD-Phone  the phone's id
+//   X-ZD-Time   unix seconds, at most 60 s off
+//   X-ZD-Nonce  16–64 of [A-Za-z0-9_-], not seen from that phone in the last 5 minutes
+//   X-ZD-Sig    Ed25519 signature (base64url) over METHOD\nPATH\nTIME\nNONCE\nsha256hex(body),
+//               PATH as sent (with its query string, if any)
+//
+// Routes (server.mjs mounts them under /v1/people/):
+//   DELETE /v1/people/me     signed: the person, their phones, sessions and memberships
+//                            deleted; 409 owner while they own a Home
+//   POST   /v1/people/owner  signed and the Home's phone login (Basic), {home}: the person
+//                            becomes the Home's owner; 409 owned when it has one
+//   A refused signature answers 401 {error: <reason>}.
+//
+// SMS sign-in, invites, approvals and presses come later; they use the functions returned here.
+
+import crypto from 'node:crypto';
+
+const DAY = 86400000;
+export const SESSION_DAYS = 90;
+const SKEW_MS = 60000;      // the most a request's time may be off
+const NONCE_MS = 5 * 60000; // a nonce is remembered this long per phone
+
+const id = () => crypto.randomBytes(8).toString('hex');
+const sha256hex = (b) => crypto.createHash('sha256').update(b).digest('hex');
+
+/** The text a phone signs for one request. */
+export function signedText(method, path, time, nonce, body) {
+  return `${method.toUpperCase()}\n${path}\n${time}\n${nonce}\n${sha256hex(body ?? Buffer.alloc(0))}`;
+}
+
+/** An Ed25519 public key from its raw 32 bytes in base64url, or null. */
+function publicKey(raw) {
+  if (typeof raw !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(raw) || Buffer.from(raw, 'base64url').length !== 32) return null;
+  try { return crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: raw }, format: 'jwk' }); } catch { return null; }
+}
+
+/**
+ * The people store on [db] (the verifier's DatabaseSync). [now] is the clock
+ * (tests move it).
+ */
+export function createPeople(db, { now = Date.now } = {}) {
+  db.exec(`
+    create table if not exists people (id text primary key, name text, phone_number text unique, created integer);
+    create table if not exists people_phones (id text primary key, person text, public_key text unique, model text,
+      approved integer, created integer, signed_in_at integer, revoked_at integer);
+    create table if not exists people_sessions (id text primary key, phone text, created integer, expires_at integer, revoked_at integer);
+    create table if not exists people_homes (person text, home text, role text, primary key (person, home));
+    create unique index if not exists people_one_owner on people_homes (home) where role = 'owner';
+    create table if not exists people_nonces (phone text, nonce text, seen_at integer, primary key (phone, nonce));
+    create index if not exists people_nonces_seen on people_nonces (seen_at);
+    create index if not exists people_phones_person on people_phones (person);
+    create index if not exists people_sessions_phone on people_sessions (phone);
+  `);
+  const tx = (fn) => {
+    db.exec('begin');
+    try { const r = fn(); db.exec('commit'); return r; } catch (e) { db.exec('rollback'); throw e; }
+  };
+  const personRow = (personId) => db.prepare('select * from people where id = ?').get(personId);
+  const phoneRow = (phoneId) => db.prepare('select * from people_phones where id = ?').get(phoneId);
+  const homesOf = (personId) => db.prepare('select home, role from people_homes where person = ? order by home').all(personId);
+  const endSessions = (where, ...args) =>
+    db.prepare(`update people_sessions set revoked_at = ? where revoked_at is null and ${where}`).run(now(), ...args);
+
+  const people = {
+    /** A new person; throws on a bad name or number, or a number already taken. */
+    createPerson({ name, phoneNumber }) {
+      if (typeof name !== 'string' || !name.trim() || name.length > 100) throw new Error('name: 1 to 100 characters');
+      if (typeof phoneNumber !== 'string' || !/^\+[1-9][0-9]{6,14}$/.test(phoneNumber)) throw new Error('phone number: E.164');
+      if (db.prepare('select 1 from people where phone_number = ?').get(phoneNumber)) throw new Error('phone number taken');
+      const person = { id: id(), name: name.trim(), phone_number: phoneNumber, created: now() };
+      db.prepare('insert into people (id, name, phone_number, created) values (?, ?, ?, ?)')
+        .run(person.id, person.name, person.phone_number, person.created);
+      return person;
+    },
+    person: (personId) => personRow(personId) ?? null,
+    personByNumber: (phoneNumber) => db.prepare('select * from people where phone_number = ?').get(phoneNumber) ?? null,
+
+    /** A phone of [personId], pending approval; throws on a bad or already used key. */
+    addPhone(personId, { publicKey: key, model }) {
+      if (!personRow(personId)) throw new Error('no such person');
+      if (!publicKey(key)) throw new Error('public key: Ed25519, 32 bytes base64url');
+      if (db.prepare('select 1 from people_phones where public_key = ?').get(key)) throw new Error('public key in use');
+      const phone = { id: id(), person: personId, public_key: key, model: String(model ?? '').slice(0, 100), approved: 0, created: now() };
+      db.prepare('insert into people_phones (id, person, public_key, model, approved, created) values (?, ?, ?, ?, ?, ?)')
+        .run(phone.id, phone.person, phone.public_key, phone.model, phone.approved, phone.created);
+      return phone;
+    },
+    phone: (phoneId) => phoneRow(phoneId) ?? null,
+    phonesOf: (personId) => db.prepare('select * from people_phones where person = ? order by created').all(personId),
+    /** False for an unknown or revoked phone. */
+    approvePhone: (phoneId) =>
+      db.prepare('update people_phones set approved = 1 where id = ? and revoked_at is null').run(phoneId).changes === 1,
+    /** The phone can't sign anything again; its sessions end at once. */
+    revokePhone: (phoneId) => tx(() => {
+      endSessions('phone = ?', phoneId);
+      return db.prepare('update people_phones set revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), phoneId).changes === 1;
+    }),
+    /** Every session of every phone of the person ends at once (their phones may sign in again). */
+    revokePerson: (personId) =>
+      endSessions('phone in (select id from people_phones where person = ?)', personId).changes,
+
+    /** A new session for a phone (pending ones too: signing waits for approval); the phone's last one ends. */
+    createSession(phoneId) {
+      const phone = phoneRow(phoneId);
+      if (!phone || phone.revoked_at != null) throw new Error('no such phone');
+      return tx(() => {
+        endSessions('phone = ?', phoneId);
+        const t = now();
+        const session = { id: id(), phone: phoneId, created: t, expires_at: t + SESSION_DAYS * DAY };
+        db.prepare('insert into people_sessions (id, phone, created, expires_at) values (?, ?, ?, ?)')
+          .run(session.id, session.phone, session.created, session.expires_at);
+        db.prepare('update people_phones set signed_in_at = ? where id = ?').run(t, phoneId);
+        return session;
+      });
+    },
+    /** 90 days from now for a live session; false when it is revoked or expired. */
+    renewSession: (sessionId) =>
+      db.prepare('update people_sessions set expires_at = ? where id = ? and revoked_at is null and expires_at > ?')
+        .run(now() + SESSION_DAYS * DAY, sessionId, now()).changes === 1,
+    revokeSession: (sessionId) => endSessions('id = ?', sessionId).changes === 1,
+
+    homesOf,
+    /** Adds the person to a Home as 'member' or 'owner'; throws when the Home has another owner, or for its owner. */
+    addToHome(personId, home, role) {
+      if (role !== 'owner' && role !== 'member') throw new Error('role: owner or member');
+      if (!personRow(personId)) throw new Error('no such person');
+      if (db.prepare("select 1 from people_homes where person = ? and home = ? and role = 'owner'").get(personId, home)) {
+        throw new Error('already the owner');
+      }
+      db.prepare('insert into people_homes (person, home, role) values (?, ?, ?) on conflict (person, home) do update set role = excluded.role')
+        .run(personId, home, role);
+    },
+    /** Binds the person as the Home's owner while it has none: 'ok' or 'owned'. */
+    claimOwner: (personId, home) => tx(() => {
+      if (db.prepare("select 1 from people_homes where home = ? and role = 'owner'").get(home)) return 'owned';
+      people.addToHome(personId, home, 'owner');
+      return 'ok';
+    }),
+    /** A deleted Home's memberships. */
+    dropHome: (home) => { db.prepare('delete from people_homes where home = ?').run(home); },
+
+    /** Deletes the person with their phones, sessions, nonces and memberships: 'deleted', 'owner' or 'missing'. */
+    deletePerson: (personId) => tx(() => {
+      if (!personRow(personId)) return 'missing';
+      if (db.prepare("select 1 from people_homes where person = ? and role = 'owner'").get(personId)) return 'owner';
+      const phones = "(select id from people_phones where person = ?)";
+      db.prepare(`delete from people_sessions where phone in ${phones}`).run(personId);
+      db.prepare(`delete from people_nonces where phone in ${phones}`).run(personId);
+      db.prepare('delete from people_phones where person = ?').run(personId);
+      db.prepare('delete from people_homes where person = ?').run(personId);
+      db.prepare('delete from people where id = ?').run(personId);
+      return 'deleted';
+    }),
+
+    /**
+     * Checks one signed request ({method, path, headers, body}; header names in
+     * lower case, body a Buffer) and renews its session. {ok: true, person,
+     * phone, homes, session} or {ok: false, reason}: headers, time,
+     * unknown_phone, signature, replay, pending, revoked, no_session, expired.
+     */
+    verify({ method, path, headers, body }) {
+      const h = (name) => (typeof headers[name] === 'string' ? headers[name] : '');
+      const phoneId = h('x-zd-phone'), time = h('x-zd-time'), nonce = h('x-zd-nonce'), sig = h('x-zd-sig');
+      if (!/^[0-9a-f]{16}$/.test(phoneId) || !/^[0-9]{1,12}$/.test(time) || !/^[A-Za-z0-9_-]{16,64}$/.test(nonce) ||
+          !/^[A-Za-z0-9_-]{86}$/.test(sig)) return { ok: false, reason: 'headers' };
+      const t = now();
+      if (Math.abs(t - Number(time) * 1000) > SKEW_MS) return { ok: false, reason: 'time' };
+      const phone = phoneRow(phoneId);
+      if (!phone) return { ok: false, reason: 'unknown_phone' };
+      const key = publicKey(phone.public_key);
+      if (!key || !crypto.verify(null, Buffer.from(signedText(method, path, time, nonce, body)), key, Buffer.from(sig, 'base64url'))) {
+        return { ok: false, reason: 'signature' };
+      }
+      // Remembered only once the signature holds: nobody else can use up a phone's nonces.
+      db.prepare('delete from people_nonces where seen_at < ?').run(t - NONCE_MS);
+      if (db.prepare('insert or ignore into people_nonces (phone, nonce, seen_at) values (?, ?, ?)').run(phoneId, nonce, t).changes === 0) {
+        return { ok: false, reason: 'replay' };
+      }
+      if (phone.revoked_at != null) return { ok: false, reason: 'revoked' };
+      if (!phone.approved) return { ok: false, reason: 'pending' };
+      const session = db.prepare('select * from people_sessions where phone = ? order by rowid desc limit 1').get(phoneId);
+      if (!session) return { ok: false, reason: 'no_session' };
+      if (session.revoked_at != null) return { ok: false, reason: 'revoked' };
+      if (session.expires_at <= t) return { ok: false, reason: 'expired' };
+      people.renewSession(session.id);
+      const person = personRow(phone.person);
+      return { ok: true, person, phone, homes: homesOf(person.id), session: { ...session, expires_at: t + SESSION_DAYS * DAY } };
+    },
+
+    /**
+     * The /v1/people/ routes. [send] and [phoneOf] are server.mjs's. False
+     * when the request isn't for one of them.
+     */
+    async handle(req, res, { send, phoneOf }) {
+      const url = new URL(req.url, 'http://x');
+      const route = `${req.method} ${url.pathname}`;
+      if (route !== 'DELETE /v1/people/me' && route !== 'POST /v1/people/owner') return false;
+      const body = await readBody(req);
+      if (!body) {
+        res.on('finish', () => req.destroy());
+        return send(res, 413, { error: 'body too large' });
+      }
+      const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body });
+      if (!signed.ok) return send(res, 401, { error: signed.reason });
+
+      if (route === 'DELETE /v1/people/me') {
+        const outcome = people.deletePerson(signed.person.id);
+        if (outcome === 'owner') return send(res, 409, { error: 'owner' });
+        return send(res, 200, { deleted: true });
+      }
+
+      let json;
+      try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
+      const home = json && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) ? json.home : null;
+      if (!home) return send(res, 400, { error: 'home missing' });
+      if (!phoneOf(req, home)) return send(res, 401, { error: 'not a phone of this home' });
+      if (people.claimOwner(signed.person.id, home) === 'owned') return send(res, 409, { error: 'owned' });
+      return send(res, 200, { home, role: 'owner' });
+    },
+  };
+  return people;
+}
+
+/** The raw body (at most 32 KiB), or null when larger (the caller answers, then drops the connection). */
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    const onData = (c) => {
+      size += c.length;
+      if (size <= 32768) return chunks.push(c);
+      req.off('data', onData);
+      req.pause();
+      resolve(null);
+    };
+    req.on('data', onData);
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
