@@ -32,7 +32,7 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    scp relay/deploy/Caddyfile.snippet grocery-vps:/tmp/zigdash-relay.caddy
    scp tool/zigdash-chat/deploy/Caddyfile.snippet grocery-vps:/tmp/zigdash-chat.caddy
    ssh grocery-vps 'set -e; C=israel-grocery-shopper-caddy-1; cd /opt/caddy-sites
-     rm -rf /root/caddy-sites.bak && mkdir -p /root/caddy-sites.bak && cp -p . /root/caddy-sites.bak/ -r
+     rm -rf /root/caddy-sites.bak && mkdir -p /root/caddy-sites.bak && cp -rp ./. /root/caddy-sites.bak/
      install -m 644 /tmp/zigdash-relay.caddy /tmp/zigdash-chat.caddy . && rm /tmp/zigdash-*.caddy
      if docker exec $C caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
        docker exec $C caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
