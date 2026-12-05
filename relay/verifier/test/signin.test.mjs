@@ -269,12 +269,21 @@ test('SMS sign-in', async (t) => {
       if (i === 10) clock += HOUR; // past the hour's 10
       assert.equal((await start(`+9725000001${String(i).padStart(2, '0')}`, key, { ip })).status, 200, `start ${i}`);
     }
+    const sent = sms.sent.length;
+    // Over the hour's 10 and the day's 20 at once: the day's wait wins.
+    let r = await start('+972500000199', key, { ip });
+    assert.deepEqual(r, { status: 429, body: { error: 'too many', retry_after: 23 * 3600 } });
     clock += HOUR;
-    const r = await start('+972500000199', key, { ip });
-    assert.equal(r.status, 429);
-    assert.equal(r.body.retry_after, Math.ceil((first + DAY - clock) / 1000));
-    clock = first + DAY + 1;
-    assert.equal((await start('+972500000199', key, { ip })).status, 200, 'a day after the first');
+    r = await start('+972500000199', key, { ip });
+    assert.deepEqual(r, { status: 429, body: { error: 'too many', retry_after: 22 * 3600 } });
+    clock = first + DAY - 1000;
+    assert.equal((await start('+972500000199', key, { ip })).body.retry_after, 1, 'a second before the first is a day old');
+    assert.equal(sms.sent.length, sent, 'nothing sent while over');
+    assert.equal((await start('+972500000198', key)).status, 200, 'another address meanwhile');
+    clock = first + DAY;
+    assert.equal((await start('+972500000199', key, { ip })).status, 200, 'once the first is a day old');
+    const indexes = v.db.prepare("select name from pragma_index_list('people_signin_starts')").all().map((x) => x.name);
+    assert.ok(indexes.includes('people_signin_starts_at'), 'an index on the time, for the expiry delete');
   });
 
   await t.test('a number outside the prefixes is refused, and nothing is sent', async () => {
@@ -547,7 +556,7 @@ test('email sign-in', async (t) => {
     clock += DAY;
   });
 
-  await t.test('per address 3 codes an hour and 10 a day; per client address 10 starts an hour', async () => {
+  await t.test('per address 3 codes an hour and 10 a day; per client address 10 starts an hour (and 20 a day)', async () => {
     for (let i = 0; i < 3; i++) assert.equal((await start('lim@x.com')).status, 200);
     const over = await start('lim@x.com');
     assert.equal(over.status, 429);

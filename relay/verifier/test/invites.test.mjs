@@ -631,6 +631,16 @@ test('ZigGate invites, members and approvals', async (t) => {
       const r = await call('POST', '/v1/people/signin/start', { body: { number: `+97250100037${i}`, devicePub: deviceKey().publicKey, notice: NOTICE.version }, headers: from });
       assert.equal(r.status, 200, `sign-in ${i} after the address's invites: ${JSON.stringify(r.body)}`);
     }
+    assert.deepEqual(await call('POST', '/v1/people/signin/start', { body: { number: '+972501000380', devicePub: deviceKey().publicKey, notice: NOTICE.version }, headers: from }),
+      { status: 429, body: { error: 'too many', retry_after: 3600 } }, 'sign-in\'s own 10 from that address');
+    // And the other way: sign-in's 10 used up first, invites from the address still go.
+    const from2 = { 'X-Forwarded-For': '203.0.113.10' };
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await call('POST', '/v1/people/signin/start', { body: { number: `+97250100039${i}`, devicePub: deviceKey().publicKey, notice: NOTICE.version }, headers: from2 })).status, 200);
+    }
+    const { home: H2, owner: o2 } = owners[1];
+    assert.equal((await as(o2, 'POST', '/v1/people/invites', { home: H2, name: 'P', number: '+972501000400' }, from2)).status, 200,
+      'an invite from an address whose sign-ins are used up');
     clock += DAY;
   });
 
