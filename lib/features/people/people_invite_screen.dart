@@ -14,6 +14,7 @@ import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
+import 'people_account.dart' show peopleSessionProvider;
 import 'people_push.dart';
 
 enum _Step { accepting, notice, number, code, gone }
@@ -112,6 +113,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
     if (!mounted) return;
     switch (r) {
       case PeopleVerify.signedIn:
+        ref.invalidate(peopleSessionProvider);
         unawaited(ref.read(peoplePushProvider).sync());
         return _accept();
       case PeopleVerify.wrongCode:

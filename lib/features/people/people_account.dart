@@ -20,9 +20,9 @@ final peopleSessionProvider = FutureProvider.autoDispose<PeopleSession?>(
 /// the one the app would open, the gates' states. [device]: the device key
 /// too, so nothing People made is left (an account deleted, its
 /// subscription with it on the verifier).
-Future<void> peopleForget(Ref ref, {bool device = false}) async {
+Future<void> peopleForget(Ref ref, {bool device = false, bool tell = true}) async {
   final client = ref.read(peopleClientProvider);
-  await ref.read(peoplePushProvider).forget(tell: !device);
+  await ref.read(peoplePushProvider).forget(tell: tell && !device, all: device);
   if (device) {
     await client.forgetDevice();
   } else {
@@ -50,7 +50,8 @@ class PeopleAccount {
   Future<PeopleDelete> delete() async {
     final r = await _ref.read(peopleClientProvider).deleteAccount();
     if (r == PeopleDelete.deleted) await peopleForget(_ref, device: true);
-    if (r == PeopleDelete.signedOut) await peopleForget(_ref);
+    // The verifier no longer knows this sign-in: nothing to tell it.
+    if (r == PeopleDelete.signedOut) await peopleForget(_ref, tell: false);
     return r;
   }
 }

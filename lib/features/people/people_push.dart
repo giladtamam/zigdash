@@ -102,12 +102,14 @@ class PeoplePush {
   }
 
   /// No more notices: the verifier told when [tell] (sign-out; given up on
-  /// after [within]), the registration on the phone gone.
-  Future<void> forget({bool tell = false, Duration within = const Duration(seconds: 4)}) async {
+  /// after [within]), the registration on the phone gone; [all] (an account
+  /// deleted): the permission asked forgotten too.
+  Future<void> forget({bool tell = false, bool all = false, Duration within = const Duration(seconds: 4)}) async {
     if (tell) await _client.dropPush().timeout(within, onTimeout: () => PeopleCall.unreachable);
     await _channel.unregister();
     await _prefs.remove(_keyKey);
     await _prefs.remove(_sentKey);
+    if (all) await _prefs.remove(_askedKey);
   }
 }
 

@@ -193,6 +193,7 @@ void main() {
     expect(channel.unregistered, isTrue);
     expect(c.read(peopleHomesProvider), isEmpty);
     expect(prefs.getString('people_homes'), isNull);
+    expect(c.read(lastDashboardStoreProvider).lastConnectionId, isNull);
     expect(location(c), Routes.setup);
     await end(tester);
   });
@@ -224,6 +225,7 @@ void main() {
     expect(find.text('Signed out. Sign in again first'), findsOneWidget);
     expect(verifier.deviceForgotten, isFalse);
     expect(c.read(peopleHomesProvider), isEmpty);
+    expect(verifier.pushDropped, isFalse);
     expect(find.byType(PeopleAccountScreen), findsNothing);
     expect(location(c), Routes.setup);
     await end(tester);
