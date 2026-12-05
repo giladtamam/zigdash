@@ -87,7 +87,7 @@
 // Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
 // phone in all of theirs; any later one by each Home's owner).
 // A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
-//   GET    /v1/people/home            -> {homes: [{home, role, gates: [{key, name}], offline?, pending?}]};
+//   GET    /v1/people/home            -> {homes: [{home, name?, role, gates: [{key, name}], offline?, pending?}]};
 //                                     approved for none: {homes: [], pending: <count>}
 //   GET    /v1/people/state?home=…&gate=…
 //                                     -> {state: open|closed|unknown|unavailable}; 403 not a member,
@@ -104,6 +104,7 @@
 //   GET    /v1/people/members?home=   -> {members: [{person, name, role, phones: [{phone, model, signedInAt, approved}]}]}
 //   PATCH  /v1/people/members         {home, person, name} -> {person, name}
 //   DELETE /v1/people/members         {home, person} -> {removed:true}, their open invites revoked; 409 owner
+//   PUT    /v1/people/homes/<home>/name {name} -> {home, name}: the Home's name in /home; 400 name
 //   POST   /v1/people/press           signed, approved for the Home, {home, gate, id} -> {ok:true} | {why}; 401 pending
 //                                     (approved for no Home), 403, 429
 //                                     (press.mjs: who may press; the Engine decides whether)

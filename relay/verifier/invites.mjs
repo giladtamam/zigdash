@@ -30,6 +30,9 @@
 //   PATCH  /v1/people/members         owner, {home, person, name} -> {person, name}; 404 not a member
 //   DELETE /v1/people/members         owner, {home, person} -> {removed:true}, and the open invites
 //                                     to the Home for their number revoked; 409 owner, 404 not a member
+//   PUT    /v1/people/homes/<home>/name
+//                                     owner, {name} -> {home, name}: the Home's name, in GET
+//                                     /v1/people/home (gates.mjs); 400 name (1 to 40 after cleanName)
 //   POST   /v1/people/phones/<id>/approve | /reject
 //                                     owner, {home}, a phone of a person in the Home, pending for it
 //                                     -> {phone, approved}: for that Home only (a phone rejected for
@@ -210,9 +213,11 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       const path = url.pathname;
       const decision = /^\/v1\/people\/phones\/([^/]+)\/(approve|reject)$/.exec(path);
       const inviteId = /^\/v1\/people\/invites\/([0-9a-f]{16})$/.exec(path)?.[1];
-      const route = decision ? `${req.method} phones` : inviteId ? `${req.method} invite` : `${req.method} ${path}`;
+      const homeNamed = /^\/v1\/people\/homes\/([^/]+)\/name$/.exec(path)?.[1];
+      const route = decision ? `${req.method} phones` : inviteId ? `${req.method} invite`
+        : homeNamed !== undefined ? `${req.method} home name` : `${req.method} ${path}`;
       const routes = ['POST /v1/people/invites', 'POST /v1/people/invites/accept', 'GET /v1/people/invites', 'DELETE invite',
-        'GET /v1/people/members', 'PATCH /v1/people/members', 'DELETE /v1/people/members', 'POST phones'];
+        'GET /v1/people/members', 'PATCH /v1/people/members', 'DELETE /v1/people/members', 'POST phones', 'PUT home name'];
       if (!routes.includes(route)) return false;
       const body = await readBody(req);
       if (!body) {
@@ -226,7 +231,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       const reply = ([status, answer]) => send(res, status, answer);
 
       let json = {};
-      if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'DELETE') {
+      if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT' || req.method === 'DELETE') {
         try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
         if (!json || typeof json !== 'object') return send(res, 400, { error: 'bad body' });
       }
@@ -235,6 +240,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       // Every other route is the owner's of one Home.
       let home;
       if (inviteId) home = db.prepare('select home from people_invites where id = ?').get(inviteId)?.home;
+      else if (homeNamed !== undefined) home = homeNamed;
       else home = req.method === 'GET' ? url.searchParams.get('home') : json.home;
       const owner = (h) => signed.homes.some((m) => m.home === h && m.role === 'owner');
       const pendingOwner = (h) => signed.pendingHomes.some((m) => m.home === h && m.role === 'owner');
@@ -248,6 +254,12 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       }
 
       if (decision) return reply(decide(signed, decision[1], home, decision[2] === 'approve'));
+      if (route === 'PUT home name') {
+        const name = cleanName(json.name);
+        if (!name) return send(res, 400, { error: 'name' });
+        people.setHomeName(home, name);
+        return send(res, 200, { home, name });
+      }
 
       if (route === 'POST /v1/people/invites') return reply(await invite(signed, json, address));
       if (route === 'GET /v1/people/invites') {

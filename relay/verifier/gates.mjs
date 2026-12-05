@@ -7,12 +7,13 @@
 // device key, approved phones only, but /home takes a pending one too (401
 // {error: <reason>} for a refused signature, a revoked phone, or a pending one
 // on /state); a Home counts only when the phone is approved for it:
-//   GET /v1/people/home   -> {homes: [{home, role, gates: [{key, name}]}]}: every Home the person
+//   GET /v1/people/home   -> {homes: [{home, name?, role, gates: [{key, name}]}]}: every Home the person
 //                            belongs to, with only the gates People may take (`people` true in its
 //                            last pong, refreshed by a ping when over 60 s old); a Home with no pong
 //                            to be had (hub away, People off) is {home, role, gates: [], offline: true};
 //                            one the phone waits on its owner's approval for {home, role, gates: [], pending: true};
-//                            a phone approved for none gets {homes: [], pending: <count>}, no ids or roles
+//                            a phone approved for none gets {homes: [], pending: <count>}, no ids or roles;
+//                            name is the owner's for the Home (invites.mjs), absent when they set none
 //   GET /v1/people/state?home=…&gate=…
 //                         -> {state: "open"|"closed"|"unknown"|"unavailable"}: unavailable when the
 //                            Engine's budget is spent or the Home is offline; 400 home or gate
@@ -77,11 +78,15 @@ export function createGates(people, svc, { now = Date.now } = {}) {
       if (route === 'GET /v1/people/home') {
         // Pending everywhere (a swapped SIM, perhaps): which Homes the person is in isn't told.
         if (!signed.homes.length && signed.pendingHomes.length) return send(res, 200, { homes: [], pending: signed.pendingHomes.length });
+        const named = (home) => {
+          const name = people.homeName(home);
+          return name == null ? { home } : { home, name };
+        };
         const homes = await Promise.all(signed.homes.map(async ({ home, role }) => {
           const gates = await gatesOf(home);
-          return gates ? { home, role, gates: forPeople(gates) } : { home, role, gates: [], offline: true };
+          return gates ? { ...named(home), role, gates: forPeople(gates) } : { ...named(home), role, gates: [], offline: true };
         }));
-        for (const { home, role } of signed.pendingHomes) homes.push({ home, role, gates: [], pending: true });
+        for (const { home, role } of signed.pendingHomes) homes.push({ ...named(home), role, gates: [], pending: true });
         return send(res, 200, { homes });
       }
 

@@ -201,6 +201,34 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.match(sms.sent.at(-1).text, /^You are invited to open the gate with ZigDash: https:\/\/zigdash\.app\/i\//);
   });
 
+  await t.test('the owner names their Home: in /home for everyone in it, cleaned, 1 to 40', async () => {
+    const { home: H, owner: o } = await ownedHome('+972501000600');
+    assert.equal((await as(o, 'POST', '/v1/people/invites', { home: H, name: 'Dan', number: '+972501000601' })).status, 200);
+    const dan = await signIn('+972501000601');
+    assert.equal((await as(dan, 'POST', '/v1/people/invites/accept', { token: tokenTo('+972501000601') })).status, 200);
+    const homeOf = async (who) => (await as(who, 'GET', '/v1/people/home')).body.homes.find((h) => h.home === H);
+    assert.equal('name' in (await homeOf(dan)), false, 'no name set: absent');
+
+    const path = `/v1/people/homes/${H}/name`;
+    assert.deepEqual(await as(o, 'PUT', path, { name: ' \u202eGate\u200b house\n ' }), { status: 200, body: { home: H, name: 'Gate house' } });
+    assert.equal((await homeOf(dan)).name, 'Gate house');
+    assert.equal((await homeOf(o)).name, 'Gate house');
+    assert.deepEqual(await as(o, 'PUT', path, { name: 'x'.repeat(40) }), { status: 200, body: { home: H, name: 'x'.repeat(40) } });
+    assert.equal((await homeOf(dan)).name, 'x'.repeat(40), 'renamed in place');
+
+    for (const name of ['', '\u200b\u202e', 'x'.repeat(41), 7, undefined]) {
+      assert.deepEqual(await as(o, 'PUT', path, { name }), { status: 400, body: { error: 'name' } }, String(name));
+    }
+    assert.deepEqual(await as(dan, 'PUT', path, { name: 'Mine' }), { status: 403, body: { error: 'not the owner' } });
+    assert.deepEqual(await as(owner, 'PUT', path, { name: 'Mine' }), { status: 403, body: { error: 'not the owner' } }, 'another Home\'s owner');
+    assert.deepEqual(await as(o, 'PUT', '/v1/people/homes/nothome/name', { name: 'Mine' }), { status: 400, body: { error: 'home missing' } });
+    assert.equal((await call('PUT', path, { body: { name: 'Mine' } })).status, 401, 'unsigned');
+    assert.equal((await homeOf(dan)).name, 'x'.repeat(40), 'none of those changed it');
+
+    people.dropHome(H);
+    assert.equal(people.homeName(H), null, 'a deleted Home\'s name goes with it');
+  });
+
   await t.test('a SIM swap (same number, new device) gets a pending phone that can\'t act until approved', async () => {
     const number = '+972501000040';
     await as(owner, 'POST', '/v1/people/invites', { home, name: 'Yael', number });

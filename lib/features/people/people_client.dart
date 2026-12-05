@@ -390,6 +390,11 @@ class PeopleClient {
     );
   }
 
+  /// `PUT /v1/people/homes/<home>/name`: the owner names [home] (1 to 40
+  /// characters once the verifier strips control, zero-width and bidi ones).
+  Future<PeopleCall> setHomeName(String home, String name) async =>
+      (await signedCall('PUT', '/v1/people/homes/$home/name', body: {'name': name})).$1;
+
   /// `POST /v1/people/press`: one press of [gate]. [id] is new for each
   /// tap and the same on a retry, so a retry never presses twice.
   Future<PeoplePress> press(String home, String gate, String id) async {
