@@ -183,6 +183,16 @@ void main() {
     expect(peopleKeptCaps(prefs, 'c1'), const PeopleCaps(1, 5));
   });
 
+  testWidgets('the chips think home but the phone went through the relay: a higher one isn\'t sent', (tester) async {
+    await open(tester, caps: const PeopleCaps(6, 30));
+    hub.endpoint = MqttEndpoint.relay;
+    await tester.tap(find.byKey(const Key('people-cap-30-250')));
+    await tester.pumpAndSettle();
+    expect(sets, isEmpty, reason: 'the Engine drops a higher one from away: never "Sent"');
+    expect(find.text('Sent'), findsNothing);
+    expect(peopleKeptCaps(prefs, 'c1'), isNull);
+  });
+
   testWidgets('away, no caps in reach: the ones last seen or sent', (tester) async {
     await peopleKeepCaps(prefs, 'c1', const PeopleCaps(60, 500));
     await open(tester, atHome: false);

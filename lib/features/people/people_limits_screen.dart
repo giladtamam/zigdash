@@ -74,7 +74,7 @@ class _PeopleLimitsScreenState extends ConsumerState<PeopleLimitsScreen> {
   /// The caps saved or sent, selected until the screen goes back.
   PeopleCaps? _done;
 
-  Future<void> _set(PeopleCaps caps) async {
+  Future<void> _set(PeopleCaps caps, PeopleCaps current) async {
     if (_sending != null) return;
     setState(() {
       _sending = caps;
@@ -90,8 +90,11 @@ class _PeopleLimitsScreenState extends ConsumerState<PeopleLimitsScreen> {
       if (login == null) {
         outcome = _Outcome.notSaved;
       } else if (mgr.activeEndpoint == MqttEndpoint.relay) {
-        // The relay seals it; the Engine takes it only when lower.
-        outcome = peoplePublishSet(mgr, login.key, body) ? _Outcome.sent : _Outcome.notSaved;
+        // The relay seals it; the Engine takes it only when lower, so a
+        // higher one (the chips may still think this phone is home) isn't sent.
+        outcome = caps.atOrBelow(current) && peoplePublishSet(mgr, login.key, body)
+            ? _Outcome.sent
+            : _Outcome.notSaved;
       } else {
         // One deadline for the whole wait (the call times its steps apart).
         final s = await peopleSetAndWait(mgr, login.key, body, also: (s) => s.caps == caps, timeout: widget.wait)
@@ -147,7 +150,7 @@ class _PeopleLimitsScreenState extends ConsumerState<PeopleLimitsScreen> {
                     selected: (_sending ?? _done ?? current) == c,
                     onSelected: busy || (away && !c.atOrBelow(current))
                         ? null
-                        : (_) => c == current ? null : _set(c),
+                        : (_) => c == current ? null : _set(c, current),
                   ),
               ],
             ),
