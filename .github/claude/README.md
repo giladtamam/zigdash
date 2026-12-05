@@ -48,9 +48,11 @@ App Store access, analytics keys, founder codes or relay logins.
 - Other people's comments on your issues and pull requests are left out of
   Claude's context. Commands Claude runs can still see the API key, so keep
   billing limits on it.
-- `neon-review` gets no GitHub token and read-only tools; a separate job posts
-  its answer and refuses one that contains its key. It needs the secret
-  `GEMINI_API_KEY` (Google AI Studio) and is skipped without it.
+- `neon-review` gets no GitHub token, read-only tools (a pinned CLI with a
+  system settings file) and the pull request in a folder of its own; a separate
+  job posts its answer. It needs the secret `GEMINI_API_KEY` (Google AI Studio)
+  and does nothing without it. As with the Anthropic key, a pull request branch
+  could change the workflow itself, so keep a spending cap on the Gemini key.
 - Rules both runs follow: [rules.md](rules.md).
 
 ## Not for the factory
