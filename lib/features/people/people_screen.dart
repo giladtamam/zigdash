@@ -17,16 +17,14 @@ import 'people_homes.dart';
 
 /// The Home this phone owns on the verifier for [connectionId], as `GET
 /// /v1/people/home` lists it; null when it isn't the owner's here (signed
-/// out, another person's, or this phone still waiting). Not reached: the
-/// kept list.
+/// out, another person's, or this phone still waiting), after asking the
+/// verifier again (not reached: the kept list).
 final peopleOwnedHomeProvider = FutureProvider.autoDispose.family<PeopleHome?, String>((ref, connectionId) async {
   final login = await ref.watch(remoteHomeStoreProvider).read(connectionId);
   if (login == null) return null;
-  final client = ref.watch(peopleClientProvider);
-  if (await client.session() == null) return null;
-  final (r, homes, _) = await client.homes();
-  final list = r == PeopleCall.ok ? homes : ref.read(peopleHomesProvider);
-  return list.where((h) => h.home == login.homeId && h.role == 'owner' && !h.pending).firstOrNull;
+  if (await ref.watch(peopleClientProvider).session() == null) return null;
+  await ref.read(peopleHomesProvider.notifier).refresh();
+  return ref.read(peopleHomesProvider).where((h) => h.home == login.homeId && h.role == 'owner' && !h.pending).firstOrNull;
 });
 
 /// A short line for a call that didn't go through, or null.
@@ -89,6 +87,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   Future<void> _renameHome() async {
+    if (_working) return;
     final got = await showDialog<_NameAction>(
       context: context,
       builder: (_) => _NameDialog(title: context.l10n.peopleHomeName, name: _name),
@@ -154,6 +153,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   Future<void> _add() async {
+    if (_working) return;
     final sent = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => PeopleAddScreen(home: widget.home)),
     );
