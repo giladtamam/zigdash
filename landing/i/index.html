@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You're invited · ZigGate</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/assets/icon.png">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+  .handoff { max-width: 34rem; }
+  .handoff .btn { display: block; text-align: center; margin: 0.6rem 0; }
+  .qr { display: inline-block; background: #fff; padding: 12px; border-radius: 8px; }
+  .qr svg { display: block; width: 220px; height: 220px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><img src="/assets/icon.png" alt=""> ZigDash</a>
+</header>
+<main>
+<!-- A ZigGate invite (people P16): https://zigdash.app/i/<token>. The token
+     stays in this page: it isn't counted (the counter sees "/i/" only), and
+     no link from here sends it on, except to ZigDash itself and to Google
+     Play's install referrer, which hands it to ZigDash on its first start. -->
+<article class="doc handoff">
+<h1 data-t="title">You're invited to open a gate</h1>
+<p class="lead" data-t="lead">With ZigGate in the ZigDash app. Free.</p>
+
+<section id="android" hidden>
+  <a class="btn primary" id="open" href="#" data-goatcounter-click="i-open" data-t="open">Open in ZigDash</a>
+  <a class="btn" id="play" href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash" data-goatcounter-click="i-play" data-t="play">Get ZigDash on Google Play</a>
+</section>
+
+<section id="iphone" hidden>
+  <p data-t="iphone">Gate invites open on Android for now. ZigGate on iPhone is coming soon.</p>
+</section>
+
+<section id="computer" hidden>
+  <p data-t="computer">Open this on your phone: scan the code with its camera.</p>
+  <div class="qr" id="qr"></div>
+</section>
+
+<section id="bad" hidden>
+  <p data-t="bad">This invite link isn't complete. Ask for a new one.</p>
+</section>
+</article>
+</main>
+<footer>
+  <p>© 2026 ZigDash · <a href="https://github.com/giladtamam/zigdash/blob/main/store/PRIVACY.md" data-t="privacy">Privacy policy</a> · <a href="mailto:support@zigdash.app">support@zigdash.app</a></p>
+</footer>
+<script src="/assets/qrcode.min.js"></script>
+<script>
+(function () {
+  var he = {
+    title: 'הוזמנת לפתוח שער',
+    lead: 'עם ZigGate באפליקציית ZigDash. בחינם.',
+    open: 'פתיחה ב-ZigDash',
+    play: 'הורדת ZigDash מ-Google Play',
+    iphone: 'בינתיים הזמנות לשער נפתחות באנדרואיד. ZigGate לאייפון יגיע בקרוב.',
+    computer: 'פתחו את הקישור בטלפון: סרקו את הקוד במצלמה.',
+    bad: 'הקישור להזמנה לא שלם. בקשו קישור חדש.',
+    privacy: 'מדיניות פרטיות'
+  };
+  if (/^he\b/i.test(navigator.language || '')) {
+    document.documentElement.lang = 'he';
+    document.documentElement.dir = 'rtl';
+    document.title = he.title + ' · ZigGate';
+    [].forEach.call(document.querySelectorAll('[data-t]'), function (el) {
+      var t = he[el.getAttribute('data-t')];
+      if (t) el.textContent = t;
+    });
+  }
+  var show = function (id) { document.getElementById(id).hidden = false; };
+  var m = /^\/i\/([A-Za-z0-9_-]{22})\/?$/.exec(location.pathname);
+  if (!m) {
+    document.querySelector('.lead').hidden = true;
+    return show('bad');
+  }
+  var token = m[1];
+  var ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return show('iphone');
+  if (/Android/.test(ua)) {
+    // Google Play hands this to ZigDash once, on its first start.
+    var play = 'https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&referrer=' +
+      encodeURIComponent('zigdash_invite=' + token);
+    document.getElementById('play').href = play;
+    // For phones where the link didn't open ZigDash by itself (an in-app
+    // browser): Chrome hands it to the app without fetching it.
+    document.getElementById('open').href = 'intent://zigdash.app/i/' + token +
+      '#Intent;scheme=https;package=com.giladtamam.zigdash;S.browser_fallback_url=' +
+      encodeURIComponent(play) + ';end';
+    return show('android');
+  }
+  var qr = qrcode(0, 'M');
+  qr.addData(location.origin + '/i/' + token);
+  qr.make();
+  document.getElementById('qr').innerHTML = qr.createSvgTag(4, 0);
+  show('computer');
+})();
+</script>
+<!-- Counted as "/i/" only: the token never reaches the counter. -->
+<script>window.goatcounter = { path: '/i/' };</script>
+<script data-goatcounter="https://zigdash.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
