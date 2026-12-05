@@ -9,7 +9,7 @@
 // People are phones that open a gate through our server (the verifier),
 // never holding the Home key. The verifier speaks to this Engine only on
 //   homes/<id>/svc/c  down: press, ping, state?, notice  signed with the service key
-//   homes/<id>/svc/s  up:   pong, result, state           signed with the Engine's key
+//   homes/<id>/svc/s  up:   pong, result, state, gates    signed with the Engine's key
 // Each is {m, s}: m = base64url of the message JSON {v:1, t, at, n, b}, s =
 // the Ed25519 signature over m's bytes. A down message is taken only when
 // its signature checks with the service public key, its type is one of the
@@ -98,6 +98,13 @@
 // press peoplePress made, never anything in the request). People's state
 // lists the phones that get them (`phones`: [{id, n?}]), so the app can ask
 // "Is this everyone?".
+//
+// While People is on, a change to the gates the verifier may offer (a pong's
+// `gates`: a gate added, set up again, renamed or removed, or auto-close
+// confirmed or withdrawn) goes up unasked as `gates` {gates}, so a new link
+// shows at once instead of after the verifier's cached pong. The first
+// change goes at once; more within 2 s go out as one push when the 2 s end.
+// A PIN, caps or mute change leaves the list as it was and sends nothing.
 
 const PEOPLE_FILE = 'zigdash-people.json';
 const PEOPLE_KEY_FILE = 'zigdash-people-key.json';
@@ -107,6 +114,7 @@ const PEOPLE_MAX_AGE_MS = 10 * 60000;
 const PEOPLE_NONCE_KEEP_MS = 20 * 60000;
 const PEOPLE_NONCE_MAX = 5000;
 const PEOPLE_PING_GAP_MS = 1000;
+const PEOPLE_GATES_PUSH_MS = 2000; // a gates push at most this often; changes in between go out together
 const PEOPLE_STATE_FREE_MS = 60000;
 const PEOPLE_STATE_GAP_MS = 10000;
 const PEOPLE_STATE_PER_DAY = 50;
@@ -152,6 +160,7 @@ const peopleBase = {
   gatesHistoryChanged: ZigDashEngine.prototype.gatesHistoryChanged,
   gatesNotice: ZigDashEngine.prototype.gatesNotice,
   gatesPressRecord: ZigDashEngine.prototype.gatesPressRecord,
+  gatesCommit: ZigDashEngine.prototype.gatesCommit,
   onTick: ZigDashEngine.prototype.onTick,
 };
 
@@ -188,6 +197,9 @@ function peopleState(engine) {
       tokens: PEOPLE_IN_BURST, // the rate limit in front of the signature check
       tokensAt: 0,
       serviceKey: null, // the KeyObject for servicePub, made once
+      pushAt: 0, // when the last gates push went up
+      pushTimer: null, // the push waiting for the end of the 2 s
+      pushStopped: false, // stop() began: no push timer is armed any more
     };
   }
   return engine.people;
@@ -328,6 +340,7 @@ ZigDashEngine.prototype.start = async function () {
     p.cancelTold = peopleToldIn(kept.cancelTold);
   }
   p.startedAt = Date.now();
+  p.pushStopped = false;
   await peopleBase.start.call(this);
   // On with another Home key (a restored backup, a new pairing): off.
   if (p.servicePub && (!this.remote || !this.remote.key || peopleHomeHash(this.remote.key) !== p.homeHash)) {
@@ -339,6 +352,10 @@ ZigDashEngine.prototype.start = async function () {
 };
 
 ZigDashEngine.prototype.stop = async function () {
+  const p = peopleState(this);
+  p.pushStopped = true;
+  clearTimeout(p.pushTimer);
+  p.pushTimer = null;
   try {
     const un = this.mqtt.unsubscribe(PEOPLE_SET);
     if (un && typeof un.catch === 'function') un.catch(() => {});
@@ -433,6 +450,16 @@ ZigDashEngine.prototype.gatesHistoryChanged = function (write) {
     const p = peopleState(this);
     if (p.servicePub && JSON.stringify(this.peoplePhones()) !== p.phonesSent) this.peoplePublishState();
   } catch (e) { this.log('warning', `people: state: ${e && e.message}`); }
+  return out;
+};
+
+// Every gate change (add, update, remove, rename, a rev bump, a late adopt)
+// comes through here: the gates People may be offered are pushed when they
+// changed. A commit that throws changed nothing and pushes nothing.
+ZigDashEngine.prototype.gatesCommit = function (mutate) {
+  const before = this.peopleGatesKey();
+  const out = peopleBase.gatesCommit.call(this, mutate);
+  this.peopleGatesChanged(before);
   return out;
 };
 
@@ -532,6 +559,8 @@ Object.assign(ZigDashEngine.prototype, {
     p.servicePub = null;
     p.serviceKey = null;
     p.setAt = at;
+    clearTimeout(p.pushTimer);
+    p.pushTimer = null;
     this.peopleSave();
     const r = this.remote;
     try { if (r && r.client && r.connected && typeof r.client.unsubscribe === 'function') r.client.unsubscribe(`${r.prefix}/svc/c`); } catch (_) {}
@@ -564,6 +593,7 @@ Object.assign(ZigDashEngine.prototype, {
    */
   peopleSettings(msg, away) {
     const p = peopleState(this);
+    const before = this.peopleGatesKey();
     // Both parts are checked before either is taken: all or nothing.
     let caps = null;
     if (msg.caps !== undefined) {
@@ -594,6 +624,7 @@ Object.assign(ZigDashEngine.prototype, {
     this.peopleSave();
     this.log('info', 'people: settings changed');
     this.peoplePublishState();
+    this.peopleGatesChanged(before);
   },
 
   /** zigdash/people/set from away: off, lower caps, withdraw auto-close, or a mute; never on. */
@@ -706,6 +737,35 @@ Object.assign(ZigDashEngine.prototype, {
     return out;
   },
 
+  /** The gates People may be offered, as text to compare; null while People is off. */
+  peopleGatesKey() {
+    return peopleState(this).servicePub ? JSON.stringify(this.peopleGates()) : null;
+  },
+
+  /**
+   * [before] (peopleGatesKey's) differs from now: `gates` goes up, at once
+   * or, within 2 s of the last push, once those 2 s end. Never throws.
+   */
+  peopleGatesChanged(before) {
+    try {
+      const p = peopleState(this);
+      if (before === null || !p.servicePub || p.pushStopped || p.pushTimer) return;
+      if (this.peopleGatesKey() === before) return;
+      const since = Date.now() - p.pushAt;
+      // A clock set back leaves pushAt ahead: never longer than the 2 s.
+      if (since < 0 || since >= PEOPLE_GATES_PUSH_MS) return this.peopleGatesPush();
+      p.pushTimer = this.gatesTimeout(() => {
+        p.pushTimer = null;
+        if (p.servicePub && !p.pushStopped) this.peopleGatesPush();
+      }, PEOPLE_GATES_PUSH_MS - since);
+    } catch (e) { this.log('warning', `people: gates push: ${e && e.message}`); }
+  },
+
+  peopleGatesPush() {
+    peopleState(this).pushAt = Date.now();
+    this.peopleUp('gates', { gates: this.peopleGates() });
+  },
+
   /**
    * state? {gate}: open, closed or unknown, within the limits at the top of
    * this part; past them {unavailable: true}.
@@ -715,7 +775,8 @@ Object.assign(ZigDashEngine.prototype, {
     const key = typeof body.gate === 'string' ? body.gate : null;
     if (!this.peopleStateSpend()) return this.peopleUp('state', { re: nonce, gate: key, unavailable: true });
     const gate = key ? gatesState(this).gates.get(key) : null;
-    if (!gate) return this.peopleUp('state', { re: nonce, gate: key, unknownGate: true });
+    // A gate People may not take is unknown here too: a stale list can't tell its state.
+    if (!gate || !this.peopleCan(key, gate)) return this.peopleUp('state', { re: nonce, gate: key, unknownGate: true });
     this.peopleUp('state', { re: nonce, gate: key, state: this.peopleGateState(gate) });
   },
 
