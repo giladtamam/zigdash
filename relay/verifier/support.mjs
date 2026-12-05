@@ -20,10 +20,15 @@
 // A move, at once: an SMS to the current owner's number (an owner move's names
 // the new number masked, +97250****123, and the day; an owner-phone move's says
 // a new phone is being added as the owner; its link carries a 128-bit cancel
-// token, kept only as a hash) and the Engine notice {kind: "owner_move", masked,
-// effective} (svc.mjs; for an owner-phone move masked is "****": the one kind
-// the Engine takes, so the hub tells its phones of an ownership move for both
-// until it has a kind of its own). The notice must reach the hub: a move is
+// token, kept only as a hash) and the Engine notice (svc.mjs): {kind: "owner_move",
+// masked, effective} for an owner move, {kind: "owner_phone", effective} for an
+// owner-phone move (the owner's own number never goes to the hub's phones).
+// Every other end of a move whose SMS went (sent_at), a cancel or a void, is
+// the notice {kind: "move_cancelled", masked?, effective} with that move's own
+// fields (masked for an owner move only), so the hub's phones hear it's off;
+// best effort (logged when it fails: People may be off by then, as when the
+// Home is deleted). An applied move sends none. The Engine ships with this:
+// an older one drops owner_phone. The notice must reach the hub: a move is
 // refused unless People is on for the Home and its Engine answers a ping first,
 // and voided if the notice then can't be sent (logged: the owner had the SMS);
 // `--no-notice` (kept in the audit) doesn't require it, but sends it where it
@@ -146,11 +151,23 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
   if (!db.prepare('pragma table_info(people_audit)').all().some((c) => c.name === 'subject')) {
     db.exec('alter table people_audit add column subject text');
   }
+  /**
+   * move_cancelled to [m]'s Engine for a move ending without applying (read
+   * before it ends: finishing forgets to_number); none when its SMS never went.
+   */
+  const toldOff = (m) => {
+    if (m.sent_at == null || (m.kind === 'owner' && !m.to_number)) return;
+    const body = { kind: 'move_cancelled', ...(m.kind === 'owner' ? { masked: maskMoved(m.to_number) } : {}), effective: m.effective_at };
+    Promise.resolve().then(() => svc.notice(m.home, body))
+      .catch((e) => log(`verifier: move ${m.id} cancel notice not sent (${e && e.message})`));
+  };
   // A deleted person leaves the moves and the audit: a pending move to their number is void, and
   // their number (masked, as the audit keeps it), id and phones' ids are scrubbed from the rows that
   // named them (only those: another number may share the mask).
   people.onDelete((person) => {
+    const voided = db.prepare(`select * from people_moves where to_number = ? and ${pending}`).all(person.phone_number);
     db.prepare(`update people_moves set finished_at = ?, outcome = 'void' where to_number = ? and ${pending}`).run(now(), person.phone_number);
+    voided.forEach(toldOff);
     db.prepare('update people_moves set to_number = null where to_number = ?').run(person.phone_number);
     db.prepare('update people_moves set from_person = null where from_person = ?').run(person.id);
     const phones = people.phonesOf(person.id).map((p) => p.id);
@@ -171,7 +188,9 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
   /** Cancels the move [token] carries: its Home, or null when it can't. */
   const cancelByToken = (token) => {
     const m = moveOf(token);
-    return m && finish(m.id, 'cancelled by the owner\'s SMS') ? m.home : null;
+    if (!m || !finish(m.id, 'cancelled by the owner\'s SMS')) return null;
+    toldOff(m);
+    return m.home;
   };
 
   function page(res, status, lang, body, headers = {}) {
@@ -242,6 +261,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     }
     // The owner's own number never goes to the hub's phones.
     const masked = kind === 'owner' ? maskMoved(fields.number) : '****';
+    const told = kind === 'owner' ? { kind: 'owner_move', masked, effective: move.effective } : { kind: 'owner_phone', effective: move.effective };
     if (await signin.sendSms(owner.phone_number, MOVE_TEXT(kind, masked, move.effective, token)) !== 'sent') {
       db.prepare('delete from people_moves where id = ?').run(move.id);
       throw new Error('the SMS to the owner failed: nothing is moved');
@@ -261,12 +281,14 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       return { ...move, masked, sms: 'sent', notice };
     };
     if (noNotice && !svc.isOn(home)) return stands(false);
-    try { await svc.notice(home, { kind: 'owner_move', masked, effective: move.effective }); } catch (e) {
+    try { await svc.notice(home, told); } catch (e) {
       if (noNotice) {
         log(`verifier: move ${move.id} notice not sent (${e.message}); --no-notice, so the move stands`);
         return stands(false);
       }
-      finish(move.id, 'void: the Engine notice failed');
+      const row = db.prepare('select * from people_moves where id = ?').get(move.id);
+      // It may have reached the hub after all: told off too, best effort.
+      if (finish(move.id, 'void: the Engine notice failed')) toldOff(row);
       log(`verifier: move ${move.id} void after its SMS went (the Engine notice failed: ${e.message}); the owner was told of a move that won't happen`);
       throw new Error(`the Engine notice failed (${e.message}): the move is void, but the owner had its SMS: tell them (its link no longer works)`);
     }
@@ -410,14 +432,19 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       for (const m of db.prepare(`select * from people_moves where ${pending} and sent_at is not null and effective_at <= ? order by effective_at`).all(now())) {
         let outcome;
         try { outcome = apply(m); } catch (e) { log(`verifier: a move not applied (${e.message}); tried again next sweep`); continue; }
-        if (finish(m.id, outcome)) out[outcome]++;
+        if (finish(m.id, outcome)) {
+          out[outcome]++;
+          if (outcome === 'void') toldOff(m);
+        }
       }
       if (now() - retainedAt >= DAY) out.retained = retain();
       return out;
     },
     /** A deleted Home's pending moves end; finished ones are kept their 24 months. */
     dropHome: (home) => {
+      const voided = db.prepare(`select * from people_moves where home = ? and ${pending}`).all(home);
       db.prepare(`update people_moves set finished_at = ?, outcome = 'void', to_number = null where home = ? and ${pending}`).run(now(), home);
+      voided.forEach(toldOff);
     },
 
     /** POST /v1/people/move/cancel and the /m/ page. [send] and [phoneOf] are server.mjs's, [address] the client's. False when not one of them. */
@@ -466,9 +493,11 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       if (!home) return send(res, 400, { error: 'home missing' });
       const login = phoneOf(req, home);
       if (!login) return send(res, 401, { error: 'not a phone of this home' });
+      const m = db.prepare(`select * from people_moves where home = ? and ${pending} and effective_at > ?`).get(home, now());
       const done = db.prepare(`update people_moves set finished_at = ?, outcome = ?, to_number = null where home = ? and ${pending} and effective_at > ?`)
         .run(now(), `cancelled by a phone of the Home (${login.username})`, home, now());
       if (!done.changes) return send(res, 404, { error: 'no move' });
+      if (m) toldOff(m);
       return send(res, 200, { cancelled: true, home });
     },
   };

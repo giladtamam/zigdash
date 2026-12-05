@@ -7,7 +7,10 @@
 // signature over m's bytes; `at` is this verifier's ms, `n` a fresh nonce.
 // Never retained, QoS 1. An up message is taken only when the Home's stored
 // enginePub signed it, its type answers the one sent, and b.re is a nonce
-// this verifier sent and still waits for; anything else is dropped.
+// this verifier sent and still waits for; anything else is dropped. A
+// notice's body is support.mjs's: {kind: "owner_move", masked, effective},
+// {kind: "owner_phone", effective} or {kind: "move_cancelled", masked?,
+// effective}; the Engine drops anything else.
 //
 // Per Home, while People is on: an Ed25519 service pair (the private half
 // AES-256-GCM encrypted with the key in PEOPLE_KEY_FILE, bound to the Home)
