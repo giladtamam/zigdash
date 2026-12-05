@@ -135,8 +135,10 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     switch (r) {
       case PeopleStart.sent:
         _go(_Step.code);
-      case PeopleStart.badEmail || PeopleStart.badNumber:
+      case PeopleStart.badEmail:
         _fail(l10n.peopleBadEmail);
+      case PeopleStart.badNumber:
+        _fail(l10n.peopleBadNumber);
       case PeopleStart.tooMany:
         _fail(l10n.peopleTooMany);
       case PeopleStart.sendDown:

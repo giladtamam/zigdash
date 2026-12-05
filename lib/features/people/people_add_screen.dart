@@ -66,7 +66,8 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
       if (r == PeopleInvited.badName) _emailStep = false;
       _error = switch (r) {
         PeopleInvited.badName => l10n.peopleInviteBadName,
-        PeopleInvited.badEmail || PeopleInvited.badNumber => l10n.peopleBadEmail,
+        PeopleInvited.badEmail => l10n.peopleBadEmail,
+        PeopleInvited.badNumber => l10n.peopleBadNumber,
         PeopleInvited.member => l10n.peopleInviteMember,
         PeopleInvited.tooMany => l10n.peopleInviteTooMany,
         PeopleInvited.wait => l10n.peopleWaitMoment,
