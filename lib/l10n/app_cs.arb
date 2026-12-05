@@ -2040,5 +2040,12 @@
   "alertPeopleOwnerMove": "Ownership moving to {masked} on {date}",
   "alertPeopleOwnerMoveSoon": "Ownership moving to {masked}",
   "alertPeopleOwnerPhone": "A new owner phone on {date}",
-  "alertPeopleMoveCancelled": "Ownership move cancelled"
+  "alertPeopleMoveCancelled": "Ownership move cancelled",
+  "peopleMoveTitle": "Ownership move",
+  "peopleMoveCancel": "Cancel it",
+  "peopleMoveCancelConfirm": "Cancel this move?",
+  "peopleMoveKeep": "Keep it",
+  "peopleMoveCancelled": "Cancelled",
+  "peopleMoveNothing": "Nothing to cancel",
+  "peopleMoveNotPhone": "Not a phone of this home"
 }

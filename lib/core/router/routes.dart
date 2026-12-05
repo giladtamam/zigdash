@@ -186,6 +186,16 @@ class Routes {
   static String homeGateHistory(String connectionId, String ieee) =>
       '/connections/$connectionId/gates/$ieee/history';
 
+  /// A pending ownership move of a Home (people P19), opened only from its
+  /// notification: [kind] peopleOwnerMove or peopleOwnerPhone, with the
+  /// move's masked number and date (ms).
+  static String homePeopleMove(String connectionId, String kind, String? masked, int? effective) =>
+      Uri(path: '/connections/$connectionId/people/move', queryParameters: {
+        'kind': kind,
+        if (masked != null) 'masked': masked,
+        if (effective != null) 'effective': '$effective',
+      }).toString();
+
   /// Add device, full screen (3.9): pairing, then Add to dashboard on
   /// [dashboardId] when given (add-menu-device-pages.md §3).
   static String homePair(String connectionId, {String? dashboardId}) => Uri(

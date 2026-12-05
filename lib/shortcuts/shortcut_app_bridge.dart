@@ -158,7 +158,9 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
 
   Future<void> _openFromAlert(AlertTap tap) async {
     final AlertTap(connectionId: id, :ieee, home: name, :kind) = tap;
-    if (ieee == null) return;
+    // An ownership move has no device: its cancel screen, on its Home.
+    final move = kind == 'peopleOwnerMove' || kind == 'peopleOwnerPhone';
+    if (ieee == null && !move) return;
     // The id is the writing phone's Home id; find ours by it, else by name.
     final homes = await ref.read(appDatabaseProvider).select(ref.read(appDatabaseProvider).connections).get();
     final home = homes.where((c) => c.id == id).firstOrNull ??
@@ -166,6 +168,11 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
         (homes.length == 1 ? homes.single : null);
     if (home == null || !mounted) return;
     final router = ref.read(routerProvider);
+    if (move) {
+      router.push(Routes.homePeopleMove(home.id, kind!, tap.masked, tap.effective));
+      return;
+    }
+    if (ieee == null) return;
     for (final to in alertTapLocations(home.id, ieee, kind)) {
       router.push(to);
     }

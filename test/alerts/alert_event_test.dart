@@ -105,6 +105,21 @@ void main() {
       final t = AlertTap.parse('c1|0x1|Home | Beach|gateOpened')!;
       expect((t.home, t.kind), ('Home | Beach', 'gateOpened'));
     });
+
+    test("an ownership move's fields ride in its kind segment (people P19)", () {
+      final e = AlertEvent(kind: 'peopleOwnerMove', connectionId: 'c1', device: null,
+          name: '', home: 'Home | Beach', cleared: false, at: DateTime(2026),
+          masked: '+97250****123', effective: DateTime.fromMillisecondsSinceEpoch(1765281600000));
+      final payload = AlertTap.payload('mine', e);
+      expect(payload, 'mine||Home | Beach|peopleOwnerMove;+97250****123;1765281600000');
+      final t = AlertTap.parse(payload)!;
+      expect((t.connectionId, t.ieee, t.home, t.kind, t.masked, t.effective),
+          ('mine', null, 'Home | Beach', 'peopleOwnerMove', '+97250****123', 1765281600000));
+      final phone = AlertTap.parse('mine||Home|peopleOwnerPhone;;1765281600000')!;
+      expect((phone.kind, phone.masked, phone.effective), ('peopleOwnerPhone', null, 1765281600000));
+      final gate = AlertTap.parse('c1|0x1|Home|gateOpened')!;
+      expect((gate.kind, gate.masked, gate.effective), ('gateOpened', null, null));
+    });
   });
 
   group('People notices (people P19)', () {

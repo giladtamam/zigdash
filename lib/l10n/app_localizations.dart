@@ -12347,6 +12347,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ownership move cancelled'**
   String get alertPeopleMoveCancelled;
+
+  /// Title of the screen a pending ownership move's notification opens (ZigGate people).
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership move'**
+  String get peopleMoveTitle;
+
+  /// Button (and its confirm's button) on the ownership move screen: cancels the pending move of the home's ownership.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel it'**
+  String get peopleMoveCancel;
+
+  /// Confirm dialog title before cancelling a pending ownership move.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this move?'**
+  String get peopleMoveCancelConfirm;
+
+  /// Confirm dialog button: don't cancel the pending ownership move.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get peopleMoveKeep;
+
+  /// Ownership move screen: the move was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get peopleMoveCancelled;
+
+  /// Ownership move screen: there was no pending move to cancel (already cancelled or done).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to cancel'**
+  String get peopleMoveNothing;
+
+  /// Ownership move screen: the server didn't accept this phone as one of the home's phones.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a phone of this home'**
+  String get peopleMoveNotPhone;
 }
 
 class _AppLocalizationsDelegate

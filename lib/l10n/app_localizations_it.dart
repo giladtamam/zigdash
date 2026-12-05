@@ -7153,4 +7153,25 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get alertPeopleMoveCancelled => 'Ownership move cancelled';
+
+  @override
+  String get peopleMoveTitle => 'Ownership move';
+
+  @override
+  String get peopleMoveCancel => 'Cancel it';
+
+  @override
+  String get peopleMoveCancelConfirm => 'Cancel this move?';
+
+  @override
+  String get peopleMoveKeep => 'Keep it';
+
+  @override
+  String get peopleMoveCancelled => 'Cancelled';
+
+  @override
+  String get peopleMoveNothing => 'Nothing to cancel';
+
+  @override
+  String get peopleMoveNotPhone => 'Not a phone of this home';
 }

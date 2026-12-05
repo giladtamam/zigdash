@@ -2628,5 +2628,19 @@
   "alertPeopleOwnerPhone": "A new owner phone on {date}",
   "@alertPeopleOwnerPhone": {"description": "Notification (ZigGate people): a new phone becomes the owner's phone on date.", "placeholders": {"date": {"type": "DateTime", "format": "MMMd"}}},
   "alertPeopleMoveCancelled": "Ownership move cancelled",
-  "@alertPeopleMoveCancelled": {"description": "Notification (ZigGate people): a pending move of the home's ownership, or of the owner's phone, was cancelled."}
+  "@alertPeopleMoveCancelled": {"description": "Notification (ZigGate people): a pending move of the home's ownership, or of the owner's phone, was cancelled."},
+  "peopleMoveTitle": "Ownership move",
+  "@peopleMoveTitle": {"description": "Title of the screen a pending ownership move's notification opens (ZigGate people)."},
+  "peopleMoveCancel": "Cancel it",
+  "@peopleMoveCancel": {"description": "Button (and its confirm's button) on the ownership move screen: cancels the pending move of the home's ownership."},
+  "peopleMoveCancelConfirm": "Cancel this move?",
+  "@peopleMoveCancelConfirm": {"description": "Confirm dialog title before cancelling a pending ownership move."},
+  "peopleMoveKeep": "Keep it",
+  "@peopleMoveKeep": {"description": "Confirm dialog button: don't cancel the pending ownership move."},
+  "peopleMoveCancelled": "Cancelled",
+  "@peopleMoveCancelled": {"description": "Ownership move screen: the move was cancelled."},
+  "peopleMoveNothing": "Nothing to cancel",
+  "@peopleMoveNothing": {"description": "Ownership move screen: there was no pending move to cancel (already cancelled or done)."},
+  "peopleMoveNotPhone": "Not a phone of this home",
+  "@peopleMoveNotPhone": {"description": "Ownership move screen: the server didn't accept this phone as one of the home's phones."}
 }

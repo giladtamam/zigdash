@@ -124,6 +124,22 @@ void main() {
 
     tearDown(() => server.close(force: true));
 
+    test('a move cancel (P19): {home} with the phone login, unsigned; each answer', () async {
+      answers['POST /v1/people/move/cancel'] = (200, {'cancelled': true, 'home': _login.homeId});
+      expect(await client.cancelMove(_login), PeopleMoveCancel.cancelled);
+      expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef'});
+      expect(seen.single.$2['authorization'], 'Basic ${base64.encode(utf8.encode('phone-0123-01:pw'))}');
+      expect(seen.single.$2.keys.where((k) => k.startsWith('x-zd-')), isEmpty);
+      answers['POST /v1/people/move/cancel'] = (404, {'error': 'no move'});
+      expect(await client.cancelMove(_login), PeopleMoveCancel.nothing);
+      answers['POST /v1/people/move/cancel'] = (401, {'error': 'not a phone of this home'});
+      expect(await client.cancelMove(_login), PeopleMoveCancel.notPhone);
+      answers['POST /v1/people/move/cancel'] = (400, {'error': 'home missing'});
+      expect(await client.cancelMove(_login), PeopleMoveCancel.refused);
+      await server.close(force: true);
+      expect(await client.cancelMove(_login), PeopleMoveCancel.unreachable);
+    });
+
     test('sign-in: the notice, the start with its version, the code; the session kept', () async {
       answers['GET /v1/people/notice'] = (200, {'text': 'We keep your number.', 'version': '1'});
       answers['POST /v1/people/signin/start'] = (200, {'ok': true});

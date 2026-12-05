@@ -118,10 +118,22 @@ void main() {
     }
   });
 
-  for (final kind in ['gateOpened', 'gatePressed', 'gateLeftOpen', 'leak']) {
+  // (what, payload, the screen it opens; a gate notice's Back: its page).
+  final taps = [
+    for (final kind in ['gateOpened', 'gatePressed', 'gateLeftOpen'])
+      ("a $kind notice: the gate's history over its page", 'other-phone-id|0xgate|Home|$kind', 'history 0xgate'),
+    ('a leak: the device', 'other-phone-id|0xgate|Home|leak', 'device 0xgate'),
+    ('an older notification: the device', 'c1|0xgate|Home', 'device 0xgate'),
+    (
+      "an ownership move: its cancel screen, on the Home",
+      'other-phone-id||Home | Beach|peopleOwnerMove;+97250****123;1765281600000',
+      'move peopleOwnerMove +97250****123 1765281600000',
+    ),
+    ('an owner phone: its cancel screen', 'c1||Home|peopleOwnerPhone;;1765281600000', 'move peopleOwnerPhone null 1765281600000'),
+  ];
+  for (final (what, payload, opens) in taps) {
     testWidgets(
-      'a tap on a $kind notice opens '
-      '${kind == 'leak' ? 'the device' : "the gate's history over its page"}',
+      'a tap on $what',
       (tester) async {
         // Not Android: no notifications plugin to set up; taps still flow.
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
@@ -163,6 +175,13 @@ void main() {
               GoRoute(
                 path: '/connections/:id/gates/:ieee/history',
                 builder: (_, s) => page('history ${s.pathParameters['ieee']}'),
+              ),
+              GoRoute(
+                path: '/connections/:id/people/move',
+                builder: (_, s) {
+                  final q = s.uri.queryParameters;
+                  return page('move ${q['kind']} ${q['masked']} ${q['effective']}');
+                },
               ),
             ],
           );
@@ -211,15 +230,14 @@ void main() {
           expect(AlertPush.taps.hasListener, isTrue);
           await tester.runAsync(() async {
             AlertPush.taps.add(
-              AlertTap.parse('other-phone-id|0xgate|Home|$kind')!,
+              AlertTap.parse(payload)!,
             );
             await Future<void>.delayed(const Duration(milliseconds: 200));
           });
           await tester.pumpAndSettle();
-          if (kind == 'leak') {
-            expect(find.text('device 0xgate'), findsOneWidget);
-          } else {
-            expect(find.text('history 0xgate'), findsOneWidget);
+          expect(find.text(opens), findsOneWidget);
+          expect(router.state.pathParameters['id'], 'c1', reason: "this phone's Home");
+          if (opens.startsWith('history')) {
             router.pop();
             await tester.pumpAndSettle();
             expect(find.text('gate 0xgate'), findsOneWidget, reason: 'Back');

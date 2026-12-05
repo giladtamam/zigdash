@@ -12,6 +12,7 @@ import '../../features/people/people_account_screen.dart';
 import '../../features/people/people_home_screen.dart';
 import '../../features/people/people_homes.dart';
 import '../../features/people/people_invite_screen.dart';
+import '../../features/people/people_move_screen.dart';
 import '../../features/share_home/join_home_screen.dart';
 import '../../features/share_home/share_home_screen.dart';
 import '../../remote/pair_phone_screen.dart';
@@ -392,6 +393,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) => GateHistoryScreen(
               connectionId: state.pathParameters['id']!,
               ieee: state.pathParameters['ieee']!,
+            ),
+          ),
+          // A pending ownership move (people P19): only from its notification.
+          GoRoute(
+            path: ':id/people/move',
+            builder: (_, state) => PeopleMoveScreen(
+              connectionId: state.pathParameters['id']!,
+              kind: state.uri.queryParameters['kind'] ?? '',
+              masked: state.uri.queryParameters['masked'],
+              effective: int.tryParse(state.uri.queryParameters['effective'] ?? ''),
             ),
           ),
           // Add device (3.9): above the home's bottom bar.
