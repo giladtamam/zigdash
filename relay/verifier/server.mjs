@@ -72,6 +72,12 @@
 //   PEOPLE_CONTACTS (email)           comma-separated kinds of contact people sign in and are reached
 //                                     by: email, sms; a kind left out answers 400 contact, and with
 //                                     email only no SMS is ever sent
+// Email, by Resend, off until PEOPLE_EMAIL_KEY_FILE is set (start answers 503 email is off):
+//   PEOPLE_EMAIL_KEY_FILE             the Resend API key (mode 600)
+//   PEOPLE_EMAIL_FROM (ZigGate <codes@zigdash.app>)
+//                                     the sender, a domain Resend has checked (SPF, DKIM)
+//   PEOPLE_EMAIL_PER_HOUR (30)        emails sent an hour in all; over it (or the day's) start is 503 email busy
+//   PEOPLE_EMAIL_PER_DAY (90)         emails sent a day in all (Resend's free tier is about 100)
 // SMS, off until an SMS provider is given (only the tests' fake for now):
 //   PEOPLE_SMS_PREFIXES (+972)        comma-separated number prefixes codes are sent to (Israeli
 //                                     mobiles only, +9725XXXXXXXX, whatever they say)
@@ -157,7 +163,7 @@ import { verifyAppleTransaction } from './apple.mjs';
 import { signTicket } from './ticket.mjs';
 import { codeHash, newCode, rateKey } from './passes.mjs';
 import { createPeople } from './people.mjs';
-import { CONTACT_KINDS, createSignin, INVITE_BASE } from './signin.mjs';
+import { CONTACT_KINDS, createSignin, INVITE_BASE, readEmailKey, resendEmail } from './signin.mjs';
 import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
 import { createGates } from './gates.mjs';
 import { createInvites } from './invites.mjs';
@@ -235,7 +241,7 @@ const sameSecret = (a, b) => {
 /**
  * Hooks, tests only: [purchaseValid] stands in for Google Play (a refund, an outage); [now] for the
  * clock; [log] for console.error; [clearQuietMs] for the 3 s a clearing round waits; [pushTimeoutMs]
- * for the 5 s the chat service gets to answer; [sms] for the SMS provider (signin.mjs's fakeSms);
+ * for the 5 s the chat service gets to answer; [sms] for the SMS provider (signin.mjs's fakeSms); [email] for the email provider (fakeEmail);
  * [svcPingMs] for the 5 minutes between svc pings; [svcAnswerMs] for the 5 s an Engine gets to answer;
  * [pushFetch] for the fetch that reaches the push services.
  */
@@ -273,6 +279,9 @@ export function createVerifier(env = process.env, hooks = {}) {
     smsPrefixes: (env.PEOPLE_SMS_PREFIXES || '+972').split(',').map((p) => p.trim()).filter(Boolean),
     smsPerHour: positive(env.PEOPLE_SMS_PER_HOUR, 100, 'PEOPLE_SMS_PER_HOUR', log),
     smsPerDay: positive(env.PEOPLE_SMS_PER_DAY, 500, 'PEOPLE_SMS_PER_DAY', log),
+    emailFrom: env.PEOPLE_EMAIL_FROM || 'ZigGate <codes@zigdash.app>',
+    emailPerHour: positive(env.PEOPLE_EMAIL_PER_HOUR, 30, 'PEOPLE_EMAIL_PER_HOUR', log),
+    emailPerDay: positive(env.PEOPLE_EMAIL_PER_DAY, 90, 'PEOPLE_EMAIL_PER_DAY', log),
     trustedProxies: env.TRUSTED_PROXIES ?? PRIVATE_RANGES,
     inviteBase: linkBase(env.PEOPLE_INVITE_BASE, INVITE_BASE, 'PEOPLE_INVITE_BASE', log),
   };
@@ -311,8 +320,11 @@ export function createVerifier(env = process.env, hooks = {}) {
   }
   const people = createPeople(db, { key: cfg.peopleKey, now });
   const notices = createNotices(db, people, { vapid: readVapid(env.PEOPLE_VAPID_FILE, log), fetch: hooks.pushFetch, now, log });
+  const emailKey = hooks.email ? null : readEmailKey(env.PEOPLE_EMAIL_KEY_FILE, log);
   const signin = createSignin(db, people, {
-    sms: hooks.sms || null, contacts: cfg.contacts, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay, log, now, notices,
+    sms: hooks.sms || null, email: hooks.email || (emailKey ? resendEmail({ key: emailKey, from: cfg.emailFrom, log }) : null),
+    contacts: cfg.contacts, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay,
+    emailPerHour: cfg.emailPerHour, emailPerDay: cfg.emailPerDay, log, now, notices,
   });
   const svc = createSvc(db, people, {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,

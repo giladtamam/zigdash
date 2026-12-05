@@ -19,7 +19,8 @@
 //   GET  /v1/people/notice         -> {text, version}: shown before sign-in
 //   POST /v1/people/signin/start   {email | number, devicePub, model, notice} -> {ok:true}, for
 //                                  unknown contacts too; 400 contact | email | number | devicePub |
-//                                  notice, 429 {retry_after}, 503 sms is off | sms failed | sms busy
+//                                  notice, 429 {retry_after}, 503 email is off | email failed |
+//                                  email busy (sms … for a number)
 //   POST /v1/people/signin/verify  {email | number, code, devicePub} -> {phone, person, pending};
 //                                  401 code (also for another devicePub), 409 device in use |
 //                                  device revoked, 400 contact | bad body
@@ -33,20 +34,26 @@
 // Codes: kept only as a keyed hash (the key lives in memory: a restart ends
 // live codes), 10 minutes, single use, 5 wrong tries; a new start replaces
 // the last. Per contact (email:<address>, number:<number>) 3 codes an hour
-// and 10 a day; per client address (an IPv6 one by its /64) 10 starts an hour;
-// and at most smsPerHour (100) and smsPerDay (500) codes in all, over which
-// start answers 503 sms busy and the log says so once an hour.
+// and 10 a day; per client address (an IPv6 one by its /64, SMS and email
+// alike) 10 starts an hour; and at most smsPerHour (100) and smsPerDay (500)
+// SMS in all (the 'all' bucket), emailPerHour (30) and emailPerDay (90) emails
+// in all ('email'), over which start answers 503 sms busy or email busy and the
+// log says so once an hour.
 //
 // Invites (invites.mjs) take their SMS through takeInviteSms: they count against
 // the owner's address's limits, as codes do, and the invited number's in a
 // bucket of their own (invite-number:, the same 3 an hour and 10 a day), so
 // invites never lock a number out of sign-in; and the caps in all, of which
-// invites may take at most half (rounded down), so sign-in codes keep theirs.
+// invites may take at most half (rounded down; the 'invites' and 'emailInvites'
+// buckets), so sign-in codes keep theirs.
 //
-// The SMS provider is { async send(number, text) }: it throws when the message
-// was not accepted. fakeSms() below is the one for tests; a real one comes later.
+// Providers: SMS { async send(number, text) }, email { async send(to, subject,
+// text) }; each throws when the message was not accepted. send() picks one by
+// the contact's kind. fakeSms() and fakeEmail() below are for tests;
+// resendEmail() is Resend's API (PEOPLE_EMAIL_KEY_FILE); a real SMS one comes later.
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { cleanModel, contact, devicePublicKey, normaliseEmail, readBody } from './people.mjs';
 import { rateKey } from './passes.mjs';
 
@@ -95,6 +102,13 @@ export const NOTICE = {
     'Delete your account at any time in the app: everything above is deleted with it.',
 };
 
+/** The sign-in email's subject and text. */
+export const CODE_EMAIL = (code) => ({
+  subject: `Your ZigGate code: ${code}`,
+  text: `Your ZigGate code is ${code}. It works for 10 minutes. Never share it. If you didn't ask for it, ignore this email.`,
+});
+const CODE_SUBJECT_RE = /^Your ZigGate code: \d{6}$/;
+
 /** The sign-in SMS; its last line lets Android and iOS fill the code in. */
 export const SMS_TEXT = (code) => `ZigGate code ${code}. Never share it.\n@relay.zigdash.app #${code}`;
 
@@ -126,22 +140,94 @@ export function fakeSms() {
   };
 }
 
+/** An email provider that sends nothing: it keeps each message, for tests. */
+export function fakeEmail() {
+  const sent = [];
+  return {
+    sent,
+    fail: false,
+    async send(to, subject, text) {
+      if (this.fail) throw new Error('fake email: refused');
+      sent.push({ to, subject, text });
+    },
+    /** The code in the last sign-in email to [to], or null. */
+    lastCode: (to) => {
+      const m = sent.filter((s) => s.to === to && CODE_SUBJECT_RE.test(s.subject)).at(-1);
+      return (m && /\b(\d{6})\b/.exec(m.subject)?.[1]) ?? null;
+    },
+  };
+}
+
+/**
+ * Email by Resend: POST [base]/emails with the [key] as a bearer token, from
+ * [from], 10 s at most; a 2xx is accepted, anything else throws. The log has
+ * the status only: never the answer (it may echo the address), nor the key.
+ */
+export function resendEmail({ key, from, base = 'https://api.resend.com', fetch = globalThis.fetch, log = console.error }) {
+  return {
+    async send(to, subject, text) {
+      let res;
+      try {
+        res = await fetch(`${base}/emails`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from, to: [to], subject, text }),
+          signal: AbortSignal.timeout(10000),
+        });
+      } catch (e) {
+        log(`verifier: email not sent (${e?.name === 'TimeoutError' ? 'timed out' : 'no answer'})`);
+        throw new Error('email: not sent');
+      }
+      res.body?.cancel().catch(() => {});
+      if (res.status < 200 || res.status > 299) {
+        log(`verifier: email refused (${res.status})`);
+        throw new Error(`email: ${res.status}`);
+      }
+    },
+  };
+}
+
+/** The Resend key in [file] (mode 600, like PEOPLE_VAPID_FILE), or null (logged when set but unreadable). */
+export function readEmailKey(file, log = console.error) {
+  if (!file) return null;
+  try {
+    if (fs.statSync(file).mode & 0o077) throw new Error('open to group or others; chmod 600 it');
+    const key = fs.readFileSync(file, 'utf8').trim();
+    if (!/^[\x21-\x7e]{8,200}$/.test(key)) throw new Error('not a key');
+    return key;
+  } catch (e) {
+    log(`verifier: PEOPLE_EMAIL_KEY_FILE unreadable (${e.code ?? e.message}); email is off`);
+    return null;
+  }
+}
+
 const CODE_KEY = crypto.randomBytes(32);
 const hashCode = (salt, code) => crypto.createHmac('sha256', CODE_KEY).update(`${salt}:${code}`).digest();
 
 /**
- * Sign-in on [db] for [people] (createPeople's). [sms] is the provider (null:
- * sign-in is off); [prefixes] the number prefixes codes are sent to; [smsPerHour]
- * and [smsPerDay] the codes sent in all; [log] for the warning over them; [now] the clock;
- * [notices] createNotices's, or null.
+ * Sign-in on [db] for [people] (createPeople's). [sms] and [email] are the
+ * providers (null: that kind is off); [contacts] the kinds on (PEOPLE_CONTACTS);
+ * [prefixes] the number prefixes codes are sent to; [smsPerHour], [smsPerDay],
+ * [emailPerHour] and [emailPerDay] the messages sent in all; [log] for the
+ * warning over them; [now] the clock; [notices] createNotices's, or null.
  */
 export function createSignin(db, people, {
   sms = null, email = null, contacts = ['email'], prefixes = ['+972'], smsPerHour = 100, smsPerDay = 500,
-  log = () => {}, now = Date.now, notices = null,
+  emailPerHour = 30, emailPerDay = 90, log = () => {}, now = Date.now, notices = null,
 } = {}) {
-  const ALL_LIMITS = [[HOUR, smsPerHour], [DAY, smsPerDay]];
-  const INVITE_LIMITS = [[HOUR, Math.floor(smsPerHour / 2)], [DAY, Math.floor(smsPerDay / 2)]];
-  let warnedAt = -Infinity;
+  /** Per kind: its provider, its buckets in all and for invites, their limits, and when the log last said so. */
+  const caps = (provider, all, invites, perHour, perDay, said) => ({
+    provider, all, invites, said, warnedAt: -Infinity,
+    limits: [[HOUR, perHour], [DAY, perDay]],
+    inviteLimits: [[HOUR, Math.floor(perHour / 2)], [DAY, Math.floor(perDay / 2)]],
+    over: `over ${perHour} an hour or ${perDay} a day in all (invites half of it); they answer 503`,
+  });
+  const kinds = {
+    sms: caps(sms, 'all', 'invites', smsPerHour, smsPerDay, 'sign-in SMS and invites'),
+    email: caps(email, 'email', 'emailInvites', emailPerHour, emailPerDay, 'sign-in and invite emails'),
+  };
+  /** Whether [kind] is on (PEOPLE_CONTACTS) and has a provider. */
+  const canSend = (kind) => contacts.includes(kind) && !!kinds[kind].provider;
   db.exec(`
     create table if not exists people_codes (contact text primary key, hash blob, salt text, device_pub text, model text,
       expires_at integer, tries integer);
@@ -163,20 +249,21 @@ export function createSignin(db, people, {
   }
 
   /**
-   * Takes one SMS from the caps in all (sign-in codes and invites), an invite's
-   * from invites' half of them too: false, and the log line once an hour, when over them.
+   * Takes one message of [kind] from its caps in all (sign-in codes and invites),
+   * an invite's from invites' half of them too: false, and the log line once an
+   * hour, when over them.
    */
-  function takeSms(invite = false) {
-    const t = now();
-    if (waitFor('all', ALL_LIMITS) > 0 || (invite && waitFor('invites', INVITE_LIMITS) > 0)) {
-      if (t - warnedAt >= HOUR) {
-        warnedAt = t;
-        log(`verifier: sign-in SMS and invites over ${smsPerHour} an hour or ${smsPerDay} a day in all (invites half of it); they answer 503`);
+  function take(kind, invite = false) {
+    const k = kinds[kind], t = now();
+    if (waitFor(k.all, k.limits) > 0 || (invite && waitFor(k.invites, k.inviteLimits) > 0)) {
+      if (t - k.warnedAt >= HOUR) {
+        k.warnedAt = t;
+        log(`verifier: ${k.said} ${k.over}`);
       }
       return false;
     }
-    db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run('all', t);
-    if (invite) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run('invites', t);
+    db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(k.all, t);
+    if (invite) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(k.invites, t);
     return true;
   }
 
@@ -189,14 +276,13 @@ export function createSignin(db, people, {
     if (typeof c === 'string') return [400, { error: c }];
     if (!devicePublicKey(devicePub)) return [400, { error: 'devicePub' }];
     if (notice !== NOTICE.version) return [400, { error: 'notice' }];
-    if (c.kind === 'email') return [503, { error: 'email is off' }];
-    if (!sms) return [503, { error: 'sms is off' }];
+    if (!kinds[c.kind].provider) return [503, { error: `${c.kind} is off` }];
 
     // Counted before sending, so a failed send uses up quota too (the safe side against pumping).
     const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [limitKey(c), NUMBER_LIMITS]];
     const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
     if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
-    if (!takeSms()) return [503, { error: 'sms busy' }];
+    if (!take(c.kind)) return [503, { error: `${c.kind} busy` }];
     const t = now();
     db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY);
     db.prepare('delete from people_codes where expires_at <= ?').run(t);
@@ -207,13 +293,22 @@ export function createSignin(db, people, {
     const salt = crypto.randomBytes(16).toString('hex');
     db.prepare('insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries) values (?, ?, ?, ?, ?, ?, 0)')
       .run(c.key, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS);
-    try {
-      await sms.send(c.value, SMS_TEXT(code));
-    } catch {
+    const message = c.kind === 'email' ? CODE_EMAIL(code) : { subject: null, text: SMS_TEXT(code) };
+    if (await send(c, message.subject, message.text) !== 'sent') {
       db.prepare('delete from people_codes where contact = ? and salt = ?').run(c.key, salt);
-      return [503, { error: 'sms failed' }];
+      return [503, { error: `${c.kind} failed` }];
     }
     return [200, { ok: true }];
+  }
+
+  /** Sends [subject] and [text] to contact [c] by its kind's provider (an SMS takes the text only): 'sent' or 'failed'. */
+  async function send(c, subject, text) {
+    if (!canSend(c.kind) || !c.value) return 'failed';
+    try {
+      if (c.kind === 'email') await email.send(c.value, subject, text);
+      else await sms.send(c.value, text);
+    } catch { return 'failed'; }
+    return 'sent';
   }
 
   function verify(json) {
@@ -264,10 +359,12 @@ export function createSignin(db, people, {
     /** The contact [body] gives (contactOf's, under PEOPLE_CONTACTS and the prefixes), or its error. */
     contactOf: (body) => contactOf(body, { kinds: contacts, prefixes }),
     /** Whether SMS is on (PEOPLE_CONTACTS) and a provider for it is given. */
-    smsOn: () => contacts.includes('sms') && !!sms,
+    smsOn: () => canSend('sms'),
+    /** Whether [kind] ('email' or 'sms') is on and has a provider. */
+    canSend,
     /**
      * Takes one invite SMS to [number] (smsNumber's) asked from [address]: {ok: true}
-     * (counted: send it with sendSms), {retryAfter} (seconds) over the number's
+     * (counted: send it with send), {retryAfter} (seconds) over the number's
      * invite limits or the address's, or {busy: true} over the caps. Nothing is
      * counted unless ok.
      */
@@ -275,17 +372,14 @@ export function createSignin(db, people, {
       const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [`invite-number:${number}`, NUMBER_LIMITS]];
       const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
       if (wait > 0) return { retryAfter: wait };
-      if (!takeSms(true)) return { busy: true };
+      if (!take('sms', true)) return { busy: true };
       const t = now();
       db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY);
       for (const [key] of keys) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
       return { ok: true };
     },
-    /** Sends [text] to [number], taken already: 'sent' or 'failed'. */
-    async sendSms(number, text) {
-      try { await sms.send(number, text); } catch { return 'failed'; }
-      return 'sent';
-    },
+    /** Sends [subject] and [text] to contact [c], taken already: 'sent' or 'failed' (also when its kind is off). */
+    send,
     /** The sign-in routes. [send] is server.mjs's, [address] the client's. False when the request isn't for one of them. */
     async handle(req, res, { send, address }) {
       const route = `${req.method} ${new URL(req.url, 'http://x').pathname}`;

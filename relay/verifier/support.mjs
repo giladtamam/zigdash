@@ -66,7 +66,7 @@
 // approvals of a next sign-in (people.mjs) past their 7 days.
 
 import crypto from 'node:crypto';
-import { contactsOf, maskContact, readBody } from './people.mjs';
+import { contact, contactsOf, maskContact, readBody } from './people.mjs';
 import { normaliseNumber } from './signin.mjs';
 import { createHits, pageLang } from './links.mjs';
 import { rateKey } from './passes.mjs';
@@ -269,7 +269,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     // The owner's own number never goes to the hub's phones.
     const masked = kind === 'owner' ? maskMoved(fields.number) : '****';
     const told = kind === 'owner' ? { kind: 'owner_move', masked, effective: move.effective } : { kind: 'owner_phone', effective: move.effective };
-    if (await signin.sendSms(owner.phone_number, MOVE_TEXT(kind, masked, move.effective, token)) !== 'sent') {
+    if (await signin.send(contact('sms', owner.phone_number), null, MOVE_TEXT(kind, masked, move.effective, token)) !== 'sent') {
       db.prepare('delete from people_moves where id = ?').run(move.id);
       throw new Error('the SMS to the owner failed: nothing is moved');
     }

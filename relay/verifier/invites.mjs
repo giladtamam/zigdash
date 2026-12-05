@@ -1,6 +1,6 @@
 // ZigGate people: the owner invites people by phone number, keeps their names,
 // removes them, and approves their phones. The people, phones and sessions are
-// people.mjs's; the SMS goes through signin.mjs's takeInviteSms and sendSms (its
+// people.mjs's; the SMS goes through signin.mjs's takeInviteSms and send (its
 // numbers, its limits per number (a bucket of invites' own) and address, and its
 // caps in all).
 //
@@ -57,7 +57,7 @@
 // waiting for the Home a phone_waiting notice (notices.mjs).
 
 import crypto from 'node:crypto';
-import { cleanModel, contactsOf, plainText, readBody } from './people.mjs';
+import { cleanModel, contact, contactsOf, plainText, readBody } from './people.mjs';
 import { INVITE_BASE, INVITE_TEXT } from './signin.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
@@ -144,7 +144,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
     const { lastInsertRowid } = db.prepare('insert into people_invites (id, home, hash, number, name, created, expires_at, owner) values (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(row.id, home, hashToken(token), number, name, t, row.expires, signed.person.id);
     // Only a name that can't carry a link or a number reaches the SMS; none (sign-in leaves none) names no sender.
-    const sent = await signin.sendSms(number, INVITE_TEXT(senderName(signed.person.name), token, inviteBase));
+    const sent = await signin.send(contact('sms', number), null, INVITE_TEXT(senderName(signed.person.name), token, inviteBase));
     if (sent !== 'sent') {
       db.prepare('update people_invites set revoked_at = ? where id = ?').run(now(), row.id);
       return [503, { error: 'sms failed' }];
