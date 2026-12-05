@@ -96,6 +96,23 @@ class ConnectionRepo {
     }
   }
 
+  /// The home's broker login, nothing else: the username in the database,
+  /// the password in secure storage (as [update] keeps them).
+  Future<void> setCredentials(
+    String id, {
+    required String username,
+    required String password,
+  }) async {
+    await _dao.updateById(
+      id,
+      ConnectionsCompanion(
+        username: Value(username),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    await _secure.writePassword(id, password);
+  }
+
   /// A home connected through Home Assistant signed in again (2.10.1):
   /// the address it uses and the stored sign-in, nothing else.
   Future<void> setHomeAssistantSignIn(
