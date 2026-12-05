@@ -6682,7 +6682,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleInviteGone => 'ההזמנה הזו כבר לא בתוקף';
 
   @override
-  String get peopleHomePending => 'ממתין לאישור הבעלים לטלפון הזה';
+  String get peopleHomePending => 'ממתינים שהבעלים יאשרו את הטלפון הזה';
 
   @override
   String get peoplePressBusy => 'תפוס. נסו שוב';
@@ -6808,7 +6808,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleMembersList => 'אנשים';
 
   @override
-  String get peopleInvitedList => 'הוזמנו';
+  String get peopleInvitedList => 'מוזמנים';
 
   @override
   String get peopleApprove => 'אישור';
@@ -6983,7 +6983,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String alertPeopleCapReached(String name) {
-    return '🚪 $name: מגבלת People הושגה';
+    return '🚪 $name: מגבלת People הופעלה';
   }
 
   @override
@@ -7053,7 +7053,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleMoveCancelConfirm => 'לבטל את ההעברה?';
 
   @override
-  String get peopleMoveKeep => 'השארה';
+  String get peopleMoveKeep => 'לא לבטל';
 
   @override
   String get peopleMoveCancelled => 'בוטל';

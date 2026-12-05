@@ -6925,7 +6925,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleHomeName => 'Naam van het huis';
 
   @override
-  String get peopleWaitingList => 'Wachtend';
+  String get peopleWaitingList => 'In afwachting';
 
   @override
   String get peopleMembersList => 'Personen';

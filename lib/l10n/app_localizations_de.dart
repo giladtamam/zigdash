@@ -6834,7 +6834,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peoplePressBusy => 'Belegt. Erneut versuchen';
 
   @override
-  String get peoplePressMayBeOpen => 'Evtl. schon offen';
+  String get peoplePressMayBeOpen => 'Vielleicht schon offen';
 
   @override
   String get peoplePressLate => 'Zu spät. Erneut versuchen';
@@ -6952,7 +6952,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleHomeName => 'Name des Zuhauses';
 
   @override
-  String get peopleWaitingList => 'Wartend';
+  String get peopleWaitingList => 'Ausstehend';
 
   @override
   String get peopleMembersList => 'Personen';
@@ -6991,7 +6991,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleNoName => 'Kein Name';
 
   @override
-  String get peopleMemberName => 'Umbenennen';
+  String get peopleMemberName => 'Name ändern';
 
   @override
   String get peopleRemove => 'Entfernen';
@@ -7068,7 +7068,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleLinkDays => 'Tage';
 
   @override
-  String get peopleLinkPresses => 'Drücke';
+  String get peopleLinkPresses => 'Betätigungen';
 
   @override
   String get peopleLinkMake => 'Link erstellen';
@@ -7107,8 +7107,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Noch $count Drücke',
-      one: 'Noch 1 Druck',
+      other: 'Noch $count-mal drücken',
+      one: 'Noch einmal drücken',
     );
     return '$_temp0';
   }
@@ -7144,8 +7144,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Heute: $count Drücke über People',
-      one: 'Heute: 1 Druck über People',
+      other: 'Heute: $count-mal über People gedrückt',
+      one: 'Heute: einmal über People gedrückt',
     );
     return '$_temp0';
   }
@@ -7235,7 +7235,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleLimitsSent => 'Gesendet';
 
   @override
-  String get peoplePresses => 'Drücke';
+  String get peoplePresses => 'Betätigungen';
 
   @override
   String get gateHistoryPeople => 'People';

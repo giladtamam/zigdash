@@ -6841,7 +6841,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get peopleDeleteAccount => 'Elimina il mio account';
 
   @override
-  String get peopleDeleteConfirm => 'Eliminare il tuo account cancelli?';
+  String get peopleDeleteConfirm => 'Eliminare il tuo account per i cancelli?';
 
   @override
   String get peopleDeletePending => 'Prima approva questo telefono';

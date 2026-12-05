@@ -6863,7 +6863,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peopleDeleteAccount => 'Supprimer mon compte';
 
   @override
-  String get peopleDeleteConfirm => 'Supprimer votre compte portails ?';
+  String get peopleDeleteConfirm =>
+      'Supprimer votre compte d\'accès aux portails ?';
 
   @override
   String get peopleDeletePending => 'Approuvez d\'abord ce téléphone';
@@ -7200,13 +7201,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peopleMoveTitle => 'Transfert de propriété';
 
   @override
-  String get peopleMoveCancel => 'L\'annuler';
+  String get peopleMoveCancel => 'Annuler le transfert';
 
   @override
   String get peopleMoveCancelConfirm => 'Annuler ce transfert ?';
 
   @override
-  String get peopleMoveKeep => 'Le garder';
+  String get peopleMoveKeep => 'Conserver';
 
   @override
   String get peopleMoveCancelled => 'Annulé';
