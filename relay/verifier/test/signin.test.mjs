@@ -644,3 +644,47 @@ test('resendEmail: a bearer POST to /emails; the log has the status only', async
     'verifier: email not sent (no answer)', 'verifier: email not sent (timed out)']);
   assert.doesNotMatch(logged.join('\n'), /re_secret|noa@|bad to/, 'never the key, the address or the answer');
 });
+
+test('the code email\'s language: start\'s lang, kept by verify', async () => {
+  const email = fakeEmail();
+  const s = await serve({}, { email });
+  const call = async (path, body) => {
+    const res = await fetch(`http://127.0.0.1:${s.port}${path}`, { method: 'POST', body: JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+  try {
+    const key = deviceKey();
+    assert.equal((await call('/v1/people/signin/start', { email: 'he@x.com', devicePub: key.publicKey, notice: NOTICE.version, lang: 'he' })).status, 200);
+    const code = email.lastCode('he@x.com');
+    assert.deepEqual(email.sent.at(-1), { to: 'he@x.com', ...CODE_EMAIL(code, 'he') });
+    assert.equal(email.sent.at(-1).subject, `קוד ZigGate שלך: ${code}`);
+    assert.match(email.sent.at(-1).text, /10 דקות/);
+    // An unknown address: no person, and the lang only in the code's row.
+    assert.equal(s.v.db.prepare('select count(*) as n from people').get().n, 0, 'start creates nobody');
+    assert.deepEqual(s.v.db.prepare('select lang from people_codes').all().map((r) => r.lang), ['he']);
+    const r = await call('/v1/people/signin/verify', { email: 'he@x.com', code, devicePub: key.publicKey });
+    assert.equal(r.status, 200);
+    assert.equal(s.v.people.person(r.body.person).lang, 'he', 'verify keeps it');
+
+    for (const [lang, kept] of [[undefined, null], ['fr', null], ['en', 'en']]) {
+      const address = `en-${lang}@x.com`, k = deviceKey();
+      await call('/v1/people/signin/start', { email: address, devicePub: k.publicKey, notice: NOTICE.version, lang });
+      const c = email.lastCode(address);
+      assert.deepEqual(email.sent.at(-1), { to: address, ...CODE_EMAIL(c) }, `English for ${lang}`);
+      assert.equal(email.sent.at(-1).subject, `Your ZigGate code: ${c}`);
+      const v = await call('/v1/people/signin/verify', { email: address, code: c, devicePub: k.publicKey });
+      assert.equal(s.v.people.person(v.body.person).lang, kept);
+    }
+    // Signing in again without a lang keeps the one there is.
+    const again = deviceKey();
+    await call('/v1/people/signin/start', { email: 'he@x.com', devicePub: again.publicKey, notice: NOTICE.version });
+    await call('/v1/people/signin/verify', { email: 'he@x.com', code: email.lastCode('he@x.com'), devicePub: again.publicKey });
+    assert.equal(s.v.people.person(r.body.person).lang, 'he');
+  } finally { await s.stop(); }
+});
+
+test('the notice speaks of an email address', () => {
+  assert.equal(NOTICE.version, '2');
+  assert.match(NOTICE.text, /sign in with your email address/);
+  assert.doesNotMatch(NOTICE.text, /number/);
+});

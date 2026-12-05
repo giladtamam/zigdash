@@ -17,12 +17,12 @@
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   GET  /v1/people/notice         -> {text, version}: shown before sign-in
-//   POST /v1/people/signin/start   {email | number, devicePub, model, notice} -> {ok:true}, for
+//   POST /v1/people/signin/start   {email | number, devicePub, model, notice, lang?} -> {ok:true}, for
 //                                  unknown contacts too; 400 contact | email | number | devicePub |
 //                                  notice, 429 {retry_after}, 503 email is off | email failed |
 //                                  email busy (sms … for a number)
-//   POST /v1/people/signin/verify  {email | number, code, devicePub} -> {phone, person, pending};
-//                                  401 code (also for another devicePub), 409 device in use |
+//   POST /v1/people/signin/verify  {email | number, code, devicePub} -> {phone, person, pending},
+//                                  start's lang (he or en) kept as the person's; 401 code (also for another devicePub), 409 device in use |
 //                                  device revoked, 400 contact | bad body
 //
 // Contacts: exactly one of email and number, of a kind PEOPLE_CONTACTS lets in
@@ -30,6 +30,11 @@
 // EMAIL_RE. Numbers: Israeli mobiles only, +9725XXXXXXXX; a local 05XXXXXXXX
 // and +972 05XXXXXXXX (spaces and dashes allowed) are read as that, and only
 // within the SMS prefixes.
+//
+// The code email is in Hebrew when start's lang is he, else English. Start
+// never looks at the people (no enumeration): the lang waits in the code's row,
+// and verify keeps it as the person's (people.lang, for the emails that come
+// later; a person made by a move has none, and gets both languages).
 //
 // Codes: kept only as a keyed hash (the key lives in memory: a restart ends
 // live codes), 10 minutes, single use, 5 wrong tries; a new start replaces
@@ -95,19 +100,28 @@ export function contactOf(body, { kinds = ['email'], prefixes = ['+972'] } = {})
 
 /** What the app shows before sign-in; a new version must be accepted again. English only for now. */
 export const NOTICE = {
-  version: '1',
-  text: 'To open gates with ZigGate, sign in with your phone number. ' +
-    'ZigDash keeps your number, your phones and a log of the gates you open. ' +
-    'Your number and phones are kept until you delete your account; the gate log for 12 months. ' +
+  version: '2',
+  text: 'To open gates with ZigGate, sign in with your email address. ' +
+    'ZigDash keeps your email address, your phones and a log of the gates you open. ' +
+    'Your email address and phones are kept until you delete your account; the gate log for 12 months. ' +
     'Delete your account at any time in the app: everything above is deleted with it.',
 };
 
-/** The sign-in email's subject and text. */
-export const CODE_EMAIL = (code) => ({
-  subject: `Your ZigGate code: ${code}`,
-  text: `Your ZigGate code is ${code}. It works for 10 minutes. Never share it. If you didn't ask for it, ignore this email.`,
-});
-const CODE_SUBJECT_RE = /^Your ZigGate code: \d{6}$/;
+/** The sign-in email's subject and text: Hebrew for [lang] he, else English. */
+export const CODE_EMAIL = (code, lang = 'en') => (lang === 'he'
+  ? {
+    subject: `קוד ZigGate שלך: ${code}`,
+    text: `קוד ZigGate שלך הוא ${code}. הוא תקף ל-10 דקות. אין לשתף אותו. אם לא ביקשתם אותו, אפשר להתעלם מהמייל הזה.`,
+  }
+  : {
+    subject: `Your ZigGate code: ${code}`,
+    text: `Your ZigGate code is ${code}. It works for 10 minutes. Never share it. If you didn't ask for it, ignore this email.`,
+  });
+/** Whether [subject] is a sign-in email's, in either language. */
+const isCodeSubject = (subject) => {
+  const code = /\b(\d{6})$/.exec(subject ?? '')?.[1];
+  return !!code && [CODE_EMAIL(code, 'en').subject, CODE_EMAIL(code, 'he').subject].includes(subject);
+};
 
 /** The sign-in SMS; its last line lets Android and iOS fill the code in. */
 export const SMS_TEXT = (code) => `ZigGate code ${code}. Never share it.\n@relay.zigdash.app #${code}`;
@@ -152,7 +166,7 @@ export function fakeEmail() {
     },
     /** The code in the last sign-in email to [to], or null. */
     lastCode: (to) => {
-      const m = sent.filter((s) => s.to === to && CODE_SUBJECT_RE.test(s.subject)).at(-1);
+      const m = sent.filter((s) => s.to === to && isCodeSubject(s.subject)).at(-1);
       return (m && /\b(\d{6})\b/.exec(m.subject)?.[1]) ?? null;
     },
   };
@@ -230,7 +244,7 @@ export function createSignin(db, people, {
   const canSend = (kind) => contacts.includes(kind) && !!kinds[kind].provider;
   db.exec(`
     create table if not exists people_codes (contact text primary key, hash blob, salt text, device_pub text, model text,
-      expires_at integer, tries integer);
+      expires_at integer, tries integer, lang text);
     create table if not exists people_signin_starts (key text, at integer);
     create index if not exists people_signin_starts_key on people_signin_starts (key, at);
   `);
@@ -272,6 +286,7 @@ export function createSignin(db, people, {
 
   async function start(json, address) {
     const { devicePub, model, notice } = json;
+    const lang = json.lang === 'he' || json.lang === 'en' ? json.lang : null;
     const c = contactOf(json, { kinds: contacts, prefixes });
     if (typeof c === 'string') return [400, { error: c }];
     if (!devicePublicKey(devicePub)) return [400, { error: 'devicePub' }];
@@ -288,12 +303,12 @@ export function createSignin(db, people, {
     db.prepare('delete from people_codes where expires_at <= ?').run(t);
     for (const [key] of keys) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
 
-    // Known and unknown contacts alike: nothing here looks at the people.
+    // Known and unknown contacts alike: nothing here looks at the people (the language waits in the code's row for verify).
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
     const salt = crypto.randomBytes(16).toString('hex');
-    db.prepare('insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries) values (?, ?, ?, ?, ?, ?, 0)')
-      .run(c.key, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS);
-    const message = c.kind === 'email' ? CODE_EMAIL(code) : { subject: null, text: SMS_TEXT(code) };
+    db.prepare('insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries, lang) values (?, ?, ?, ?, ?, ?, 0, ?)')
+      .run(c.key, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS, lang);
+    const message = c.kind === 'email' ? CODE_EMAIL(code, lang ?? 'en') : { subject: null, text: SMS_TEXT(code) };
     if (await send(c, message.subject, message.text) !== 'sent') {
       db.prepare('delete from people_codes where contact = ? and salt = ?').run(c.key, salt);
       return [503, { error: `${c.kind} failed` }];
@@ -342,6 +357,7 @@ export function createSignin(db, people, {
       if (first) people.approvePhone(phone.id);
       phone = people.phone(phone.id);
     }
+    if (row.lang) people.setLang(person.id, row.lang);
     const moved = people.takePreapproved(person.id, phone.id);
     people.createSession(phone.id);
     if (added) {

@@ -87,7 +87,7 @@
 //                                     the invite SMS's link, the token appended; https and ending in /
 //                                     (the app opens only https://zigdash.app/i/ links)
 //   GET    /v1/people/notice          -> {text, version}
-//   POST   /v1/people/signin/start    {email | number, devicePub, model, notice} -> {ok:true}; 429 {retry_after}
+//   POST   /v1/people/signin/start    {email | number, devicePub, model, notice, lang?} -> {ok:true}; 429 {retry_after}
 //   POST   /v1/people/signin/verify   {email | number, code, devicePub} -> {phone, person, pending}
 // The svc channel to each Home's Engine (svc.mjs), off until PEOPLE_KEY_FILE is set:
 //   PEOPLE_KEY_FILE                   32 random bytes (hex or base64) encrypting the service keys at rest

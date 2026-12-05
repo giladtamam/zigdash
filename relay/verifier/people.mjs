@@ -2,7 +2,8 @@
 // the Home key, each signed in on their own phone.
 //
 // A person has a contact or two (an email address, a phone number in E.164;
-// one at least) and a name (none yet after sign-in), and belongs to Homes as their owner (one per Home) or a member.
+// one at least), a name (none yet after sign-in) and the language of their
+// emails (he or en, from sign-in; none when a move made them), and belongs to Homes as their owner (one per Home) or a member.
 // Each of their phones holds an Ed25519 device key (raw 32 bytes, base64url)
 // and is pending until approved. Approval is per Home: a phone acts in a Home
 // when it is approved for it (its owner approved it, or it claimed the Home),
@@ -117,7 +118,8 @@ export function maskContact(c, maskNumber = (n) => n) {
  */
 export function createPeople(db, { key = null, now = Date.now } = {}) {
   db.exec(`
-    create table if not exists people (id text primary key, name text, phone_number text unique, email text, created integer);
+    create table if not exists people (id text primary key, name text, phone_number text unique, email text, lang text,
+      created integer);
     create unique index if not exists people_email on people (email);
     create table if not exists people_phones (id text primary key, person text, public_key text unique, model text,
       approved integer, created integer, signed_in_at integer, revoked_at integer);
@@ -180,13 +182,17 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       if (email != null && normaliseEmail(email) !== email) throw new Error('email: an address, lower case');
       if (phoneNumber != null && db.prepare('select 1 from people where phone_number = ?').get(phoneNumber)) throw new Error('phone number taken');
       if (email != null && db.prepare('select 1 from people where email = ?').get(email)) throw new Error('email taken');
-      const person = { id: id(), name: name?.trim() ?? null, phone_number: phoneNumber, email, created: now() };
+      const person = { id: id(), name: name?.trim() ?? null, phone_number: phoneNumber, email, lang: null, created: now() };
       db.prepare('insert into people (id, name, phone_number, email, created) values (?, ?, ?, ?, ?)')
         .run(person.id, person.name, person.phone_number, person.email, person.created);
       return person;
     },
     person: (personId) => personRow(personId) ?? null,
     personByNumber: (phoneNumber) => db.prepare('select * from people where phone_number = ?').get(phoneNumber) ?? null,
+    /** Keeps [lang] (he or en; anything else is left out) as the language the person's emails are in. */
+    setLang(personId, lang) {
+      if (lang === 'he' || lang === 'en') db.prepare('update people set lang = ? where id = ?').run(lang, personId);
+    },
     /** The person with contact [c] (by email or number), or null. */
     personByContact: (c) => (c.kind === 'email'
       ? db.prepare('select * from people where email = ?').get(c.value)
