@@ -7045,4 +7045,9 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get peopleLinkCopied => 'Link copied';
+
+  @override
+  String peopleLinkUntil(String when) {
+    return 'Until $when';
+  }
 }

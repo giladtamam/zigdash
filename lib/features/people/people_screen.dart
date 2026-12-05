@@ -4,6 +4,8 @@
 /// change goes to the verifier (relay/verifier/invites.mjs, links.mjs).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -72,13 +74,14 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   /// Asks for the lists again; with [gates], the Home's People gates too
-  /// (for New link: a hub heard again brings them).
+  /// (for New link: a hub heard again brings them), not waited for: the
+  /// verifier may ping the hub for them.
   Future<void> _load({bool gates = false}) async {
     final load = ++_loads;
+    if (gates) unawaited(ref.read(peopleHomesProvider.notifier).refresh());
     final (m, members) = await _client.members(widget.home);
     final (i, invites) = await _client.invites(widget.home);
     final (l, links) = await _client.links(widget.home);
-    if (gates && mounted) await ref.read(peopleHomesProvider.notifier).refresh();
     if (!mounted || load != _loads) return;
     final r = [m, i, l].firstWhere((r) => r != PeopleCall.ok, orElse: () => PeopleCall.ok);
     setState(() {
@@ -384,7 +387,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                       subtitle: Text([
                         gateName(link.gate),
                         l10n.peopleLinkPressesLeft(link.pressesLeft),
-                        l10n.peopleInviteUntil(when.format(link.expires)),
+                        l10n.peopleLinkUntil(when.format(link.expires)),
                       ].join(' · ')),
                       trailing: IconButton(
                         key: ValueKey('people-link-revoke-${link.id}'),

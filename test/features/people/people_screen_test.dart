@@ -641,6 +641,11 @@ void main() {
       await tester.fling(find.byType(ListView), const Offset(0, 800), 1000);
       await tester.pumpAndSettle();
       expect(verifier.calls.where((c) => c == 'homes').length, 2);
+      await tester.tap(find.byKey(const Key('people-link-new')));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(verifier.calls.where((c) => c == 'homes').length, 3);
     });
 
     for (final (why, share) in [
@@ -769,6 +774,8 @@ void main() {
       PeopleLinkMade.tooMany: 'Too many links this hour',
       PeopleLinkMade.wait: 'Wait a moment',
       PeopleLinkMade.unreachable: "ZigDash can't be reached. Try again.",
+      PeopleLinkMade.signedOut: 'Signed out. Sign in again',
+      PeopleLinkMade.refused: "That didn't work. Try again.",
     };
     for (final MapEntry(:key, :value) in said.entries) {
       testWidgets('$key: said, the details stay', (tester) async {

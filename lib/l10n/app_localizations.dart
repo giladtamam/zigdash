@@ -12281,6 +12281,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Link copied'**
   String get peopleLinkCopied;
+
+  /// Links list: when a link stops working. when: a short date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String peopleLinkUntil(String when);
 }
 
 class _AppLocalizationsDelegate
