@@ -12,6 +12,7 @@ import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/people/people_move_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
@@ -179,8 +180,10 @@ void main() {
               GoRoute(
                 path: '/connections/:id/people/move',
                 builder: (_, s) {
-                  final q = s.uri.queryParameters;
-                  return page('move ${q['kind']} ${q['masked']} ${q['effective']}');
+                  // The move rides in `extra`, never in the address.
+                  expect(s.uri.queryParameters, isEmpty);
+                  final m = s.extra! as PeopleMove;
+                  return page('move ${m.kind} ${m.masked} ${m.effective}');
                 },
               ),
             ],

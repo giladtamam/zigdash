@@ -18,6 +18,7 @@ import '../data/database/daos/shortcut_dao.dart';
 import '../data/database/database.dart';
 import '../features/onboarding/setup/ha_handover.dart';
 import '../features/onboarding/setup/ha_link.dart' show haLinksProvider;
+import '../features/people/people_move_screen.dart' show PeopleMove;
 import '../features/settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../l10n/app_localizations.dart';
@@ -170,7 +171,8 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     final router = ref.read(routerProvider);
     if (move) {
       router.push(
-        Routes.homePeopleMove(home.id, kind!, tap.masked, tap.effective),
+        Routes.homePeopleMove(home.id),
+        extra: PeopleMove(kind!, masked: tap.masked, effective: tap.effective),
       );
       return;
     }

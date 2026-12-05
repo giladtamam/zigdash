@@ -12,6 +12,21 @@ import '../../core/l10n/l10n_ext.dart';
 import '../../remote/remote_home.dart' show remoteHomeStoreProvider;
 import 'people_client.dart';
 
+/// The move a notification tap opens [PeopleMoveScreen] on, as the route's
+/// `extra`: never from the address (a link can open that).
+class PeopleMove {
+  const PeopleMove(this.kind, {this.masked, this.effective});
+
+  /// peopleOwnerMove or peopleOwnerPhone.
+  final String kind;
+  final String? masked;
+  final int? effective;
+
+  /// [extra] when it is a move of a kind the screen shows; else null.
+  static PeopleMove? of(Object? extra) =>
+      extra is PeopleMove && AlertEvent.moveScreenKinds.contains(extra.kind) ? extra : null;
+}
+
 class PeopleMoveScreen extends ConsumerStatefulWidget {
   const PeopleMoveScreen({
     super.key,

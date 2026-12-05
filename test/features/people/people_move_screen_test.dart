@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:zigdash/core/router/app_router.dart' show peopleMoveRoute;
+import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_move_screen.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -93,6 +96,50 @@ void main() {
       expect(verifier.logins, ['0123456789abcdef'], reason: "the Home's relay login");
       expect(find.text(line), findsOneWidget);
       expect(find.byKey(const Key('people-move-cancel')), buttonStays ? findsOneWidget : findsNothing);
+    });
+  }
+
+  // The route: the move only from a notification's `extra`; a link to the
+  // address (any page can open zigdash://) lands on the Home's start.
+  for (final (what, extra, opens) in [
+    ('a link, no extra', null, 'dashboards c1'),
+    ('a link with the move in its query', null, 'dashboards c1'),
+    ('another kind', const PeopleMove('peopleMoveCancelled'), 'dashboards c1'),
+    ('something else', 'peopleOwnerMove', 'dashboards c1'),
+    ('a notification tap', PeopleMove('peopleOwnerMove', masked: '+97250****123', effective: effective),
+        'Ownership moving to +97250****123 on Dec 9'),
+  ]) {
+    testWidgets('the move route, from $what', (tester) async {
+      final router = GoRouter(
+        initialLocation: '/connections/c1/dashboards',
+        routes: [
+          GoRoute(
+            path: '/connections',
+            builder: (_, __) => const SizedBox(),
+            routes: [
+              GoRoute(path: ':id/dashboards', builder: (_, s) => Text('dashboards ${s.pathParameters['id']}')),
+              peopleMoveRoute,
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [peopleClientProvider.overrideWithValue(verifier)],
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final to = what.contains('query')
+          ? '${Routes.homePeopleMove('c1')}?kind=peopleOwnerMove&masked=%2B1****9&effective=$effective'
+          : Routes.homePeopleMove('c1');
+      router.push(to, extra: extra);
+      await tester.pumpAndSettle();
+      expect(find.text(opens), findsOneWidget);
+      expect(find.byType(PeopleMoveScreen), opens.startsWith('dashboards') ? findsNothing : findsOneWidget);
     });
   }
 
