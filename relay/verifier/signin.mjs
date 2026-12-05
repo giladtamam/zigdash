@@ -41,13 +41,15 @@
 // live codes), 10 minutes, single use, 5 wrong tries; a new start replaces
 // the last. Per contact (email:<address>, number:<number>) 3 codes an hour
 // and 10 a day; per client address (an IPv6 one by its /64, SMS and email
-// alike) 10 starts an hour; and at most smsPerHour (100) and smsPerDay (500)
+// alike) 10 starts an hour and 20 a day; and at most smsPerHour (100) and smsPerDay (500)
 // SMS in all (the 'all' bucket), emailPerHour (30) and emailPerDay (90) emails
 // in all ('email'), over which start answers 503 sms busy or email busy and the
 // log says so once an hour.
 //
 // Invites (invites.mjs) take their message through takeInvite: they count
-// against the owner's address's limits, as codes do, and the invited contact's
+// against the owner's address's own invite limit (invite-ip:<address>, 10 an
+// hour), apart from sign-in's, so a home that sends invites never locks its own
+// Wi-Fi out of signing in; and the invited contact's
 // in a bucket of their own (invite-email:<address>, invite-number:<number>, the
 // same 3 an hour and 10 a day), so invites never lock a contact out of
 // sign-in; and the caps in all, of which invites may take at most half
@@ -67,9 +69,10 @@ import { rateKey } from './passes.mjs';
 const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
 const CODE_MS = 10 * MINUTE;
 const CODE_TRIES = 5;
-// [window, most starts in it] per number and per client address.
+// [window, most starts in it] per number, per client address for sign-in, and per client address for invites.
 const NUMBER_LIMITS = [[HOUR, 3], [DAY, 10]];
-const ADDRESS_LIMITS = [[HOUR, 10]];
+const ADDRESS_LIMITS = [[HOUR, 10], [DAY, 20]];
+const INVITE_ADDRESS_LIMITS = [[HOUR, 10]];
 const MOBILE = /^\+9725[0-9]{8}$/;
 
 /** [number] as +9725XXXXXXXX, or null when it isn't an Israeli mobile number. */
@@ -262,6 +265,7 @@ export function createSignin(db, people, {
       expires_at integer, tries integer, lang text);
     create table if not exists people_signin_starts (key text, at integer);
     create index if not exists people_signin_starts_key on people_signin_starts (key, at);
+    create index if not exists people_signin_starts_at on people_signin_starts (at);
   `);
 
   /** Seconds until [key] may start again under [limits], or 0. */
@@ -394,7 +398,7 @@ export function createSignin(db, people, {
      * caps. Nothing is counted unless ok.
      */
     takeInvite(c, address) {
-      const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [`invite-${limitKey(c)}`, NUMBER_LIMITS]];
+      const keys = [[`invite-ip:${rateKey(address)}`, INVITE_ADDRESS_LIMITS], [`invite-${limitKey(c)}`, NUMBER_LIMITS]];
       const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
       if (wait > 0) return { retryAfter: wait };
       if (!take(c.kind, true)) return { busy: true };

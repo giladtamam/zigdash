@@ -601,7 +601,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal(v.db.prepare('select count(*) as n from people_deleted').get().n, 1, 'hashes over 30 days old are dropped');
   });
 
-  await t.test('invites have the sign-in limits per number in their own bucket, and share the address\'s', async () => {
+  await t.test('invites have the sign-in limits per number in their own bucket, and their own per address', async () => {
     clock += DAY;
     const number = '+972501000330';
     const owners = [];
@@ -626,6 +626,11 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.deepEqual(await as(o, 'POST', '/v1/people/invites', { home: H, name: 'P', number: '+972501000360' }, from),
       { status: 429, body: { error: 'too many', retry_after: 3600 } }, 'the address\'s 10 an hour');
     assert.equal((await as(o, 'POST', '/v1/people/invites', { home: H, name: 'P', number: '+972501000360' })).status, 200, 'from another address');
+    // Sign-in from the same address keeps its own 10: a home that invites can still sign in.
+    for (let i = 0; i < 10; i++) {
+      const r = await call('POST', '/v1/people/signin/start', { body: { number: `+97250100037${i}`, devicePub: deviceKey().publicKey, notice: NOTICE.version }, headers: from });
+      assert.equal(r.status, 200, `sign-in ${i} after the address's invites: ${JSON.stringify(r.body)}`);
+    }
     clock += DAY;
   });
 

@@ -261,6 +261,22 @@ test('SMS sign-in', async (t) => {
     assert.equal((await start('+972500000001', key, { ip })).status, 200, 'an hour later');
   });
 
+  await t.test('a client address: 20 starts a day, then 429 until the first is a day old', async () => {
+    clock += 24 * HOUR;
+    const ip = '203.0.113.8', key = deviceKey();
+    const first = clock;
+    for (let i = 0; i < 20; i++) {
+      if (i === 10) clock += HOUR; // past the hour's 10
+      assert.equal((await start(`+9725000001${String(i).padStart(2, '0')}`, key, { ip })).status, 200, `start ${i}`);
+    }
+    clock += HOUR;
+    const r = await start('+972500000199', key, { ip });
+    assert.equal(r.status, 429);
+    assert.equal(r.body.retry_after, Math.ceil((first + DAY - clock) / 1000));
+    clock = first + DAY + 1;
+    assert.equal((await start('+972500000199', key, { ip })).status, 200, 'a day after the first');
+  });
+
   await t.test('a number outside the prefixes is refused, and nothing is sent', async () => {
     const sent = sms.sent.length;
     for (const number of ['+15550000001', '0400000001', '+972', 42, '+972400000001', '+97250000001', '+9725000000011',
