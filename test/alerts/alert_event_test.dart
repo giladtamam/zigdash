@@ -163,4 +163,32 @@ void main() {
       }
     });
   });
+
+  group('notification ids (people P19)', () {
+    AlertEvent ev(String kind, {int? effective, String? device, DateTime? at}) => AlertEvent(
+        kind: kind, connectionId: 'c1', device: device, name: '', home: 'Home',
+        cleared: false, at: at ?? DateTime(2026, 12, 5),
+        masked: '+97250****123',
+        effective: effective == null ? null : DateTime.fromMillisecondsSinceEpoch(effective));
+    const first = 1765000000000, second = 1765600000000;
+
+    test('a cancel replaces only its own move', () {
+      final move1 = AlertPush.notificationId('c1', ev('peopleOwnerMove', effective: first));
+      final move2 = AlertPush.notificationId('c1', ev('peopleOwnerMove', effective: second));
+      final phone = AlertPush.notificationId('c1', ev('peopleOwnerPhone', effective: second));
+      final cancel1 = AlertPush.notificationId('c1', ev('peopleMoveCancelled', effective: first, at: DateTime(2026, 12, 6)));
+      expect(move1, isNot(move2));
+      expect(cancel1, move1);
+      expect(cancel1, isNot(move2));
+      expect(phone, move2); // the same move, told as an owner phone
+      expect(AlertPush.notificationId('c2', ev('peopleOwnerMove', effective: first)), isNot(move1));
+      expect(move1, greaterThanOrEqualTo(0));
+    });
+
+    test('other kinds keep their ids', () {
+      expect(AlertPush.notificationId('c1', ev('gateOpened', device: '0xgate')), '0xgate'.hashCode);
+      final at = DateTime(2026, 12, 5, 20);
+      expect(AlertPush.notificationId('c1', ev('peopleDigest', at: at)), at.millisecondsSinceEpoch ~/ 1000);
+    });
+  });
 }

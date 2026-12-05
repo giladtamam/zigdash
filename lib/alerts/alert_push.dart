@@ -333,7 +333,7 @@ abstract final class AlertPush {
     final (homeId, homeName) = homeOf(prefs, event.connectionId);
     await _channels();
     await _notes.show(
-      id: event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000,
+      id: notificationId(homeId, event),
       title: homeName ?? (event.home.isEmpty ? 'ZigDash' : event.home),
       body: event.text(l10n, oneHome: true),
       payload: AlertTap.payload(homeId, event),
@@ -350,6 +350,17 @@ abstract final class AlertPush {
         ),
       ),
     );
+  }
+
+  /// [event]'s notification id: an ownership move's (and its cancel's) from
+  /// the Home and the move's date, so a cancel replaces only its own move;
+  /// any other by its device, or its time.
+  static int notificationId(String? homeId, AlertEvent event) {
+    final effective = event.effective;
+    if (AlertEvent.moveKinds.contains(event.kind) && effective != null) {
+      return Object.hash('move', homeId, effective.millisecondsSinceEpoch) & 0x7fffffff;
+    }
+    return event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000;
   }
 
   /// Shows a People notice; titled by the people Home's name when this
