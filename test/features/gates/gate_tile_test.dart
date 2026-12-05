@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -562,5 +563,144 @@ void main() {
       expect(((m as dynamic).debugInkFeatures as List?)?.length ?? 0, 0);
     }
     await g.up();
+  });
+
+  group('the header, in a dashboard grid row', () {
+    // As panel_grid.dart's _GridRow: rows sized by IntrinsicHeight.
+    Future<void> pumpAt(
+      WidgetTester tester,
+      double width, {
+      String name = 'Front gate',
+      GateTileView view = openView,
+      double textScale = 1,
+      Locale locale = const Locale('en'),
+    }) => tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 118),
+                      child: GateTile(
+                        name: name,
+                        view: view,
+                        onHoldPress: () {},
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Rect card(WidgetTester tester) => tester.getRect(find.byType(GateTile));
+
+    testWidgets('half a phone: the chip goes under the name, and the whole '
+        'tile fits its row', (tester) async {
+      await pumpAt(tester, 185);
+      expect(tester.takeException(), isNull);
+      final title = find.text('Front gate');
+      final chip = find.text('Open');
+      expect(
+        tester.getTopLeft(chip).dy,
+        greaterThan(tester.getBottomLeft(title).dy),
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+        isFalse,
+      );
+      // The row is as tall as the tile asks: the warning line and the hold
+      // button end inside it.
+      final warning = find.text('May stop or close the gate');
+      expect(
+        tester.getBottomLeft(warning).dy,
+        lessThanOrEqualTo(card(tester).bottom),
+      );
+      expect(
+        tester.getRect(find.byType(GateHoldButton)).bottom,
+        lessThanOrEqualTo(card(tester).bottom),
+      );
+    });
+
+    testWidgets('a wide tile: name and chip on one row, the chip at the '
+        'end', (tester) async {
+      await pumpAt(tester, 400, name: 'Gate');
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getCenter(find.text('Open')).dy,
+        moreOrLessEquals(tester.getCenter(find.text('Gate')).dy, epsilon: 6),
+      );
+      final chip = tester.getRect(find.byType(GateChipLabel));
+      expect(card(tester).right - chip.right, lessThan(40));
+    });
+
+    testWidgets('Hebrew: the name at the right, the chip at the left end', (
+      tester,
+    ) async {
+      await pumpAt(tester, 400, name: 'Gate', locale: const Locale('he'));
+      expect(tester.takeException(), isNull);
+      final chip = tester.getRect(find.byType(GateChipLabel));
+      expect(chip.left - card(tester).left, lessThan(40));
+      expect(
+        tester.getRect(find.text('Gate')).right,
+        greaterThan(card(tester).center.dx),
+      );
+    });
+
+    testWidgets('half a phone with a long chip: it wraps inside its pill, '
+        'centred', (tester) async {
+      await pumpAt(
+        tester,
+        185,
+        view: const GateTileView(GateChip.cantReachGate, GateAction.none, null),
+      );
+      expect(tester.takeException(), isNull);
+      final text = find.text("Can't reach the gate");
+      expect(
+        tester.renderObject<RenderParagraph>(text).textAlign,
+        TextAlign.center,
+      );
+      final pill = tester.getRect(find.byType(GateChipLabel));
+      expect(pill.right, lessThanOrEqualTo(card(tester).right));
+    });
+
+    testWidgets('large text with a long chip: the chip moves down, the name '
+        'stays whole', (tester) async {
+      await pumpAt(
+        tester,
+        400,
+        name: 'Gate',
+        textScale: 1.6,
+        view: const GateTileView(GateChip.cantReachGate, GateAction.none, null),
+      );
+      expect(tester.takeException(), isNull);
+      final title = find.text('Gate');
+      expect(
+        tester.getTopLeft(find.text("Can't reach the gate")).dy,
+        greaterThan(tester.getBottomLeft(title).dy),
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+        isFalse,
+      );
+    });
   });
 }

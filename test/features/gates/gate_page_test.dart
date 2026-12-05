@@ -79,11 +79,12 @@ Map<String, Object?> _gateJson({
   num pressSeconds = 1,
   int v = 1,
   int rev = 1,
+  String name = 'Front gate',
 }) => {
   'v': v,
   'rev': rev,
   'ieee': _ieee,
-  'name': 'Front gate',
+  'name': name,
   'endpoint': ?endpoint,
   'input': input,
   'kind': kind,
@@ -100,6 +101,7 @@ HomeGates _gates({
   String? endpoint,
   num pressSeconds = 1,
   int v = 1,
+  String name = 'Front gate',
 }) => HomeGates()
   ..apply(
     GateTopics.gate(_ieee),
@@ -113,6 +115,7 @@ HomeGates _gates({
               endpoint: endpoint,
               pressSeconds: pressSeconds,
               v: v,
+              name: name,
             ),
     ),
   );
@@ -859,12 +862,52 @@ void main() {
     });
 
     testWidgets('a gate copy from a newer Engine: Update ZigDash, no gear, '
-        'its ieee as the title', (tester) async {
+        "the relay's own name as the title", (tester) async {
       await show(tester, _gates(v: 2), withHub: false);
       expect(find.text('Update ZigDash'), findsOneWidget);
       expect(find.byTooltip('Gate settings'), findsNothing);
       expect(find.text('Door sensor'), findsNothing);
-      expect(find.text(_ieee), findsOneWidget);
+      expect(find.text('Gate relay'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets("its dashboard tile's name comes first", (tester) async {
+      await tester.pumpWidget(
+        _app([
+          ..._overrides(gates: _gates(), prefs: prefs),
+          deviceTilesProvider.overrideWith(
+            (ref, _) => Stream.value([
+              (
+                _panel().copyWith(name: 'Driveway'),
+                Dashboard(
+                  id: 'd1',
+                  connectionId: 'c1',
+                  name: 'Home',
+                  topicPrefix: 'zigbee2mqtt',
+                  colorSeed: 0xFF3B82F6,
+                  iconCodepoint: 0xe318,
+                  locked: false,
+                  sortOrder: 0,
+                  createdAt: DateTime(2026, 12, 1),
+                  updatedAt: DateTime(2026, 12, 1),
+                ),
+                null,
+              ),
+            ]),
+          ),
+        ]),
+      );
+      await settle(tester);
+      expect(find.text('Driveway'), findsOneWidget);
+      expect(find.text('Front gate'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets("a gate set up under the relay's address: the relay's name "
+        'as the title, not the address', (tester) async {
+      await show(tester, _gates(name: _ieee), withHub: false);
+      expect(find.text('Gate relay'), findsOneWidget);
+      expect(find.text(_ieee), findsNothing);
       await _done(tester);
     });
   });
@@ -1392,6 +1435,36 @@ void main() {
       expect(find.byType(GatePage), findsOneWidget);
       expect(find.text('Front gate'), findsOneWidget);
       expect(r.canPop(), isTrue);
+      await _done(tester);
+    });
+    testWidgets("the tile when the broker can't be reached: no age chip over "
+        'its own state, and its header still opens the page', (tester) async {
+      final r = router('/dash');
+      addTearDown(r.dispose);
+      await tester.pumpWidget(
+        routed([
+          ..._overrides(gates: _gates(), prefs: prefs),
+          connectionStatusProvider.overrideWith(
+            (ref, _) => Stream.value(MqttStatus.disconnected),
+          ),
+          panelValueSnapshotProvider.overrideWith(
+            (ref, _) => Stream.value(
+              PanelValueSnapshot(
+                value: '{"state":"OFF"}',
+                receivedAt: DateTime(2026, 12, 1),
+                connectionGeneration: 1,
+                freshness: PanelFreshness.stale,
+              ),
+            ),
+          ),
+        ], r),
+      );
+      await settle(tester);
+      expect(find.text('Last known'), findsNothing);
+      expect(find.text('Dec 1'), findsNothing);
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GatePage), findsOneWidget);
       await _done(tester);
     });
   });
