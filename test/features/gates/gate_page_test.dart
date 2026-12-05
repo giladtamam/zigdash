@@ -41,6 +41,7 @@ import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/panel_tile.dart';
 import 'package:zigdash/features/people/people_hub.dart';
+import 'package:zigdash/features/people/people_on_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
@@ -326,19 +327,23 @@ void main() {
     Locale locale = const Locale('en'),
     double textScale = 1,
     bool? brokerOpen,
+    List<Override> extra = const [],
   }) async {
     addTearDown(hub.dispose);
     await tester.pumpWidget(
       _app(
-        _overrides(
-          gates: gates,
-          prefs: prefs,
-          hub: withHub ? hub : null,
-          phase: phase,
-          missing: missing,
-          now: () => now,
-          brokerOpen: brokerOpen,
-        ),
+        [
+          ..._overrides(
+            gates: gates,
+            prefs: prefs,
+            hub: withHub ? hub : null,
+            phase: phase,
+            missing: missing,
+            now: () => now,
+            brokerOpen: brokerOpen,
+          ),
+          ...extra,
+        ],
         opened: opened,
         locale: locale,
         textScale: textScale,
@@ -375,6 +380,40 @@ void main() {
       await show(tester, _gates(sensor: true), brokerOpen: true);
       await settle(tester);
       expect(find.byKey(const Key('gate-people-broker-open')), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('at home, a tap opens the broker-login guide alone', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
+      hub.send(PeopleTopics.state, {'v': 1, 'on': true}, retain: true);
+      await show(
+        tester,
+        _gates(sensor: true),
+        brokerOpen: true,
+        extra: [connectionRepoProvider.overrideWithValue(_NoHome())],
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('gate-people-broker-open')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final screen = tester.widget<PeopleOnScreen>(find.byType(PeopleOnScreen));
+      expect(screen.brokerOnly, isTrue);
+      expect(find.byType(SnackBar), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('away, a tap only says why', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
+      // The answer kept at home: away the page doesn't check again.
+      await peopleKeepBrokerCheck(prefs, 'c1', true, now);
+      hub.endpoint = MqttEndpoint.relay;
+      hub.send(PeopleTopics.state, {'v': 1, 'on': true}, retain: true);
+      await show(tester, _gates(sensor: true), brokerOpen: true);
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('gate-people-broker-open')));
+      await tester.pump();
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(find.text('Turn this on at home, connected to your broker.'), findsOneWidget);
       await _done(tester);
     });
 
@@ -1480,4 +1519,16 @@ void main() {
     expect(tester.takeException(), isNull);
     await _done(tester);
   });
+}
+
+/// No Home row: the guide opened from the page shows screen 1, empty.
+class _NoHome implements ConnectionRepo {
+  @override
+  Future<Connection?> getById(String id) async => null;
+
+  @override
+  Future<String?> readPassword(String id) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

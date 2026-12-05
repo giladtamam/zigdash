@@ -71,7 +71,9 @@ class EngineInstaller {
       return await done.future.timeout(within ?? answerWithin,
           onTimeout: () => (HubAnswer.noAnswer, null));
     } finally {
-      await sub.cancel();
+      // Not awaited: a cancel may wait on the manager's stream (the answer
+      // is in either way).
+      unawaited(sub.cancel());
     }
   }
 
@@ -160,8 +162,9 @@ class EngineInstaller {
       }
       return bridgeUser(info) == user ? BrokerLoginSave.ok : BrokerLoginSave.userNotSaved;
     } finally {
+      // Not awaited: a cancel may wait on the manager's stream.
       for (final s in subs) {
-        await s.cancel();
+        unawaited(s.cancel());
       }
     }
   }
