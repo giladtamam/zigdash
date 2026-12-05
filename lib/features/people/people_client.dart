@@ -18,6 +18,7 @@ import '../settings/providers/settings_controller.dart'
 import '../../remote/remote_home.dart';
 import '../../remote/remote_setup.dart' show relayApi;
 import '../gates/gate_phone.dart' show gatePhoneModelKey;
+import 'people_homes.dart' show PeopleHome;
 
 /// The device key's seed (32 bytes, base64) in secure storage.
 const peopleSeedKey = 'people_device_seed';
@@ -104,9 +105,18 @@ enum PeopleCall {
 
   /// 401 for this phone or its session: sign in again.
   signedOut,
+
+  /// 410: an invite that no longer works.
+  gone,
+
+  /// 429: too many asks; wait a moment.
+  tooMany,
   unreachable,
   refused,
 }
+
+/// What accepting an invite came to.
+enum PeopleAccept { accepted, gone, signedOut, unreachable, refused }
 
 /// The verifier's people routes, signed with this phone's device key.
 class PeopleClient {
@@ -287,9 +297,42 @@ class PeopleClient {
         409 when error == 'owned' => PeopleCall.owned,
         401 || 403 when error == 'pending' => PeopleCall.pending,
         403 => PeopleCall.notOwner,
+        410 => PeopleCall.gone,
+        429 => PeopleCall.tooMany,
         _ => PeopleCall.refused,
       },
       json,
+    );
+  }
+
+  /// `POST /v1/people/invites/accept`: this person joins the invite's
+  /// Home. Every 410 (wrong number, expired, used, revoked) is [PeopleAccept.gone].
+  Future<PeopleAccept> acceptInvite(String token) async {
+    final (r, json) = await signedCall('POST', '/v1/people/invites/accept', body: {'token': token});
+    return switch (r) {
+      PeopleCall.ok when json?['home'] is String => PeopleAccept.accepted,
+      PeopleCall.gone => PeopleAccept.gone,
+      PeopleCall.signedOut => PeopleAccept.signedOut,
+      PeopleCall.unreachable => PeopleAccept.unreachable,
+      _ => PeopleAccept.refused,
+    };
+  }
+
+  /// `GET /v1/people/home`: the Homes this person may open gates in. A
+  /// phone approved for none hears only how many wait (`pending`).
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    final (r, json) = await signedCall('GET', '/v1/people/home');
+    if (r != PeopleCall.ok) return (r, const <PeopleHome>[], 0);
+    final list = json?['homes'];
+    final pending = json?['pending'];
+    return (
+      r,
+      [
+        if (list is List)
+          for (final h in list)
+            if (PeopleHome.fromJson(h) case final home?) home,
+      ],
+      pending is int ? pending : 0,
     );
   }
 

@@ -174,7 +174,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
         await _loadNotice();
       case PeopleCall.unreachable:
         _fail(l10n.peopleUnreachable, _keys);
-      case PeopleCall.ok || PeopleCall.refused:
+      case PeopleCall.ok || PeopleCall.refused || PeopleCall.gone || PeopleCall.tooMany:
         _fail(l10n.peopleRefused, _keys);
     }
   }

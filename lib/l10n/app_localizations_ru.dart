@@ -6763,4 +6763,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get peopleDropLater =>
       'Couldn\'t reach the server; it will finish later';
+
+  @override
+  String get peopleInviteTitle => 'Invite';
+
+  @override
+  String get peopleInviteGone => 'This invite no longer works';
 }

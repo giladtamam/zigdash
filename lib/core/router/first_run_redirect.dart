@@ -31,6 +31,8 @@ String? firstRunRedirect({
   required String startLocation,
 }) {
   if (needsSetup) {
+    // A ZigGate invite (people P15): an invited person never sets up Zigbee.
+    if (location.startsWith('/i/')) return null;
     return _firstRunLocations.contains(location) ? null : Routes.setup;
   }
   if (location == Routes.onboarding) return startLocation;

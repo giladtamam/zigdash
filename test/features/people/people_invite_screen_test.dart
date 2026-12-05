@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/core/router/first_run_redirect.dart';
+import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_homes.dart';
+import 'package:zigdash/features/people/people_invite_screen.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+
+/// The verifier, as the invite screen uses it.
+class _Verifier extends PeopleClient {
+  _Verifier() : super(const FlutterSecureStorage());
+
+  final calls = <String>[];
+  PeopleSession? signedIn;
+  PeopleAccept accept = PeopleAccept.accepted;
+
+  @override
+  Future<PeopleSession?> session() async => signedIn;
+
+  @override
+  Future<PeopleNotice?> notice() async {
+    calls.add('notice');
+    return const PeopleNotice(text: 'We keep your number.', version: '1');
+  }
+
+  @override
+  Future<PeopleStart> startSignIn(String number, PeopleNotice notice) async {
+    calls.add('start $number');
+    return PeopleStart.sent;
+  }
+
+  @override
+  Future<PeopleVerify> verifySignIn(String number, String code) async {
+    calls.add('verify $code');
+    signedIn = const PeopleSession(phone: 'ph1', person: 'p1', number: '+97250****567');
+    return PeopleVerify.signedIn;
+  }
+
+  @override
+  Future<PeopleAccept> acceptInvite(String token) async {
+    calls.add('accept $token');
+    return accept;
+  }
+
+  @override
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    calls.add('homes');
+    return (
+      PeopleCall.ok,
+      const [PeopleHome(home: '0123456789abcdef', gates: [PeopleGate(key: 'g1', name: 'Front')])],
+      0,
+    );
+  }
+}
+
+void main() {
+  late SharedPreferences prefs;
+  late _Verifier verifier;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    verifier = _Verifier();
+  });
+
+  Future<ProviderContainer> pump(WidgetTester tester) async {
+    final container = ProviderContainer(overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      peopleClientProvider.overrideWithValue(verifier),
+    ]);
+    addTearDown(container.dispose);
+    final router = GoRouter(
+      initialLocation: '/i/tok1',
+      routes: [
+        GoRoute(
+          path: Routes.peopleInvite,
+          builder: (_, s) => PeopleInviteScreen(token: s.pathParameters['token']!),
+        ),
+        GoRoute(path: Routes.start, builder: (_, _) => const Text('start')),
+      ],
+    );
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  testWidgets('signed in: accepts at once and opens the Homes', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
+    final container = await pump(tester);
+    expect(verifier.calls, ['accept tok1', 'homes']);
+    expect(find.text('start'), findsOneWidget);
+    expect(container.read(peopleHomesProvider).single.home, '0123456789abcdef');
+  });
+
+  testWidgets('signed out: sign-in first, then the invite', (tester) async {
+    final container = await pump(tester);
+    expect(find.byKey(const Key('people-notice')), findsOneWidget);
+    expect(verifier.calls, ['notice']);
+    await tester.tap(find.byKey(const Key('people-agree')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-number')), '0501234567');
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-code')), '123456');
+    await tester.tap(find.byKey(const Key('people-sign-in')));
+    await tester.pumpAndSettle();
+    expect(verifier.calls, ['notice', 'start 0501234567', 'verify 123456', 'accept tok1', 'homes']);
+    expect(find.text('start'), findsOneWidget);
+    expect(container.read(peopleHomesProvider), hasLength(1));
+  });
+
+  testWidgets('410: one message, nothing joined', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
+    verifier.accept = PeopleAccept.gone;
+    final container = await pump(tester);
+    expect(find.text('This invite no longer works'), findsOneWidget);
+    expect(verifier.calls, ['accept tok1']);
+    expect(container.read(peopleHomesProvider), isEmpty);
+  });
+
+  testWidgets('not reached: says so, and tries again', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
+    verifier.accept = PeopleAccept.unreachable;
+    await pump(tester);
+    expect(find.byKey(const Key('people-error')), findsOneWidget);
+    verifier.accept = PeopleAccept.accepted;
+    await tester.tap(find.byKey(const Key('people-retry')));
+    await tester.pumpAndSettle();
+    expect(find.text('start'), findsOneWidget);
+  });
+
+  test('first run lets an invite through', () {
+    expect(firstRunRedirect(needsSetup: true, location: '/i/tok1', startLocation: Routes.start), isNull);
+    expect(firstRunRedirect(needsSetup: true, location: '/i', startLocation: Routes.start), Routes.setup);
+  });
+}

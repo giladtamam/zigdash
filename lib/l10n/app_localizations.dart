@@ -11783,6 +11783,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t reach the server; it will finish later'**
   String get peopleDropLater;
+
+  /// Title of the screen a ZigGate invite link opens: sign in, then join the home whose gate the person was invited to open.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get peopleInviteTitle;
+
+  /// A ZigGate invite link that is wrong, expired, used or revoked: one message for every case.
+  ///
+  /// In en, this message translates to:
+  /// **'This invite no longer works'**
+  String get peopleInviteGone;
 }
 
 class _AppLocalizationsDelegate

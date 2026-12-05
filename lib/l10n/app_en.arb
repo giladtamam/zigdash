@@ -2440,5 +2440,9 @@
   "peopleNotYou": "Not you? Sign in again",
   "@peopleNotYou": {"description": "Turning People on: the number shown isn't the owner's; sign in with another one."},
   "peopleDropLater": "Couldn't reach the server; it will finish later",
-  "@peopleDropLater": {"description": "People off: the hub is off, but ZigDash's server wasn't reached; the app tells it again at the next start."}
+  "@peopleDropLater": {"description": "People off: the hub is off, but ZigDash's server wasn't reached; the app tells it again at the next start."},
+  "peopleInviteTitle": "Invite",
+  "@peopleInviteTitle": {"description": "Title of the screen a ZigGate invite link opens: sign in, then join the home whose gate the person was invited to open."},
+  "peopleInviteGone": "This invite no longer works",
+  "@peopleInviteGone": {"description": "A ZigGate invite link that is wrong, expired, used or revoked: one message for every case."}
 }

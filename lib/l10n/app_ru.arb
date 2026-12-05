@@ -2024,5 +2024,7 @@
   "peopleSignedInAs": "Signed in as {number}",
   "peopleContinue": "Continue",
   "peopleNotYou": "Not you? Sign in again",
-  "peopleDropLater": "Couldn't reach the server; it will finish later"
+  "peopleDropLater": "Couldn't reach the server; it will finish later",
+  "peopleInviteTitle": "Invite",
+  "peopleInviteGone": "This invite no longer works"
 }

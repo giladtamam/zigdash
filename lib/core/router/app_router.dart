@@ -8,6 +8,7 @@ import '../../alerts/alerts_screen.dart';
 import '../../engine/automations_screen.dart';
 import '../../features/chat/chat_screen.dart';
 import '../../features/nfc/nfc_tags_screen.dart';
+import '../../features/people/people_invite_screen.dart';
 import '../../features/share_home/join_home_screen.dart';
 import '../../features/share_home/share_home_screen.dart';
 import '../../remote/pair_phone_screen.dart';
@@ -106,6 +107,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.haLink,
         redirect: (_, state) => ref.read(haLinksProvider).route(state.uri),
+      ),
+      // A ZigGate invite, opened from its SMS (people P15).
+      GoRoute(
+        path: Routes.peopleInvite,
+        builder: (_, state) =>
+            PeopleInviteScreen(token: state.pathParameters['token']!),
       ),
       GoRoute(
         path: '/pair-phone',
