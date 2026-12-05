@@ -1975,6 +1975,8 @@
   "peopleNoticeLinkRefused": "{label} couldn't open {gate}",
   "peopleNoticeMovePending": "The home's owner changes on {date}",
   "peopleNoticeMovePendingSoon": "The home's owner changes soon",
+  "peopleNoticePhonePending": "A new phone is being added as the owner's on {date}",
+  "peopleNoticePhonePendingSoon": "A new phone is being added as the owner's",
   "peopleNoticesChannel": "Gate access",
   "peopleNoticesChannelDescription": "Phones waiting, invites, links and moves",
   "peopleInviteAccept": "Accept the invite"

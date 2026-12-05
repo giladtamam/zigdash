@@ -87,6 +87,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     create table if not exists people_deleted (hash text primary key, deleted_at integer);
     create table if not exists people_secrets (name text primary key, value blob);
     create table if not exists people_preapproved (person text, home text, expires_at integer, primary key (person, home));
+    create table if not exists people_home_names (home text primary key, name text);
   `);
   if (!key) db.prepare('insert or ignore into people_secrets (name, value) values (?, ?)').run('deleted numbers', crypto.randomBytes(32));
   const numberKey = key ? crypto.createHmac('sha256', key).update('deleted numbers').digest()
@@ -231,6 +232,11 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     membership: (personId, home) => db.prepare('select * from people_homes where person = ? and home = ?').get(personId, home) ?? null,
     /** The Home's people, the owner first. */
     membersOf: (home) => db.prepare("select * from people_homes where home = ? order by role = 'owner' desc, rowid").all(home),
+    /** The Home's name, set by its owner (invites.mjs; kept through an ownership move), or null when none is set. */
+    homeName: (home) => db.prepare('select name from people_home_names where home = ?').get(home)?.name ?? null,
+    /** Names the Home ([name] already cleaned). */
+    setHomeName: (home, name) =>
+      db.prepare('insert into people_home_names (home, name) values (?, ?) on conflict (home) do update set name = excluded.name').run(home, name),
     /** False when the person isn't in the Home. */
     renameInHome: (personId, home, name) =>
       db.prepare('update people_homes set name = ? where person = ? and home = ?').run(name, personId, home).changes === 1,
@@ -311,6 +317,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       db.prepare('delete from people_homes where home = ?').run(home);
       db.prepare('delete from people_phone_homes where home = ?').run(home);
       db.prepare('delete from people_preapproved where home = ?').run(home);
+      db.prepare('delete from people_home_names where home = ?').run(home);
     },
 
     /**

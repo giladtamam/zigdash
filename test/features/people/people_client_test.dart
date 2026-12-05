@@ -322,7 +322,7 @@ void main() {
       test('homes: gates, pending and offline read; pending everywhere counted', () async {
         answers['GET /v1/people/home'] = (200, {
           'homes': [
-            {'home': '0123456789abcdef', 'role': 'member', 'gates': [{'key': 'g1', 'name': 'Front'}, {'key': 'g2', 'name': null}]},
+            {'home': '0123456789abcdef', 'name': 'Beach house', 'role': 'member', 'gates': [{'key': 'g1', 'name': 'Front'}, {'key': 'g2', 'name': null}]},
             {'home': 'fedcba9876543210', 'role': 'member', 'gates': [], 'offline': true},
             {'home': '1111111111111111', 'role': 'member', 'gates': [], 'pending': true},
           ],
@@ -336,8 +336,21 @@ void main() {
           ('1111111111111111', 0, false, true),
         ]);
         expect(homes.first.gates.last.name, isNull);
+        expect([for (final h in homes) h.name], ['Beach house', null, null], reason: 'no name: absent');
         answers['GET /v1/people/home'] = (200, {'homes': [], 'pending': 2});
         expect((await client.homes()).$3, 2);
+      });
+
+      test('home name: the owner puts it, signed', () async {
+        answers['PUT /v1/people/homes/0123456789abcdef/name'] = (200, {'home': '0123456789abcdef', 'name': 'Beach house'});
+        expect(await client.setHomeName('0123456789abcdef', 'Beach house'), PeopleCall.ok);
+        expect(seen.single.$1, 'PUT /v1/people/homes/0123456789abcdef/name');
+        expect(jsonDecode(seen.single.$3), {'name': 'Beach house'});
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        answers['PUT /v1/people/homes/0123456789abcdef/name'] = (400, {'error': 'name'});
+        expect(await client.setHomeName('0123456789abcdef', ''), PeopleCall.refused);
+        answers['PUT /v1/people/homes/0123456789abcdef/name'] = (403, {'error': 'not the owner'});
+        expect(await client.setHomeName('0123456789abcdef', 'Mine'), PeopleCall.notOwner);
       });
 
       test('press: the body with its id; answers mapped', () async {
@@ -436,5 +449,15 @@ void main() {
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     expect(manifest, contains('android:fullBackupContent="@xml/backup_rules"'));
     expect(manifest, contains('android:dataExtractionRules="@xml/data_extraction_rules"'));
+  });
+
+  test('the invite filter is on zigdash.app /i/, verified, and none on relay.zigdash.app', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final filters = RegExp('<intent-filter([^>]*)>(.*?)</intent-filter>', dotAll: true).allMatches(manifest);
+    final invite = filters.where((f) => f.group(2)!.contains('android:pathPrefix="/i/"')).toList();
+    expect(invite, hasLength(1));
+    expect(invite.single.group(1), contains('android:autoVerify="true"'));
+    expect(invite.single.group(2), contains('<data android:scheme="https" android:host="zigdash.app" android:pathPrefix="/i/" />'));
+    expect(manifest, isNot(contains('relay.zigdash.app')));
   });
 }

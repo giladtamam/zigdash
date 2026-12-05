@@ -30,6 +30,9 @@
 //   PATCH  /v1/people/members         owner, {home, person, name} -> {person, name}; 404 not a member
 //   DELETE /v1/people/members         owner, {home, person} -> {removed:true}, and the open invites
 //                                     to the Home for their number revoked; 409 owner, 404 not a member
+//   PUT    /v1/people/homes/<home>/name
+//                                     owner, {name} -> {home, name}: the Home's name, in GET
+//                                     /v1/people/home (gates.mjs); 400 name (1 to 40 after cleanName)
 //   POST   /v1/people/phones/<id>/approve | /reject
 //                                     owner, {home}, a phone of a person in the Home, pending for it
 //                                     -> {phone, approved}: for that Home only (a phone rejected for
@@ -45,14 +48,15 @@
 // revokes every open invite to their number; an owner who stops owning a Home
 // (an ownership move, support.mjs) has the open invites they sent to it
 // revoked. The SMS names the owner only when their name is letters, spaces, '
-// and - (at most 30); otherwise it names no sender (the landing page does). The text is signin.mjs's INVITE_TEXT. The name
+// and - (at most 30); otherwise it names no sender (the landing page does). The text is signin.mjs's INVITE_TEXT, its link
+// https://zigdash.app/i/<token> (env PEOPLE_INVITE_BASE). The name
 // is the owner's for the person and kept on the membership, not on the person.
 // An accepted invite is an invite_accepted notice to its owner, and a phone left
 // waiting for the Home a phone_waiting notice (notices.mjs).
 
 import crypto from 'node:crypto';
 import { readBody } from './people.mjs';
-import { INVITE_TEXT } from './signin.mjs';
+import { INVITE_BASE, INVITE_TEXT } from './signin.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
 export const INVITE_MS = 48 * HOUR;
@@ -79,7 +83,7 @@ export const maskNumber = (number) => number.slice(0, 6) + '*'.repeat(Math.max(0
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 /** The invite and member routes on [db] for [people] (createPeople's) and [signin] (createSignin's); [notices] createNotices's, or null. */
-export function createInvites(db, people, signin, { now = Date.now, notices = null } = {}) {
+export function createInvites(db, people, signin, { now = Date.now, notices = null, inviteBase = INVITE_BASE } = {}) {
   db.exec(`
     create table if not exists people_invites (id text primary key, home text, hash text unique, number text, name text,
       created integer, expires_at integer, used_at integer, revoked_at integer);
@@ -135,7 +139,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
     const { lastInsertRowid } = db.prepare('insert into people_invites (id, home, hash, number, name, created, expires_at, owner) values (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(row.id, home, hashToken(token), number, name, t, row.expires, signed.person.id);
     // Only a name that can't carry a link or a number reaches the SMS; none (sign-in leaves none) names no sender.
-    const sent = await signin.sendSms(number, INVITE_TEXT(senderName(signed.person.name), token));
+    const sent = await signin.sendSms(number, INVITE_TEXT(senderName(signed.person.name), token, inviteBase));
     if (sent !== 'sent') {
       db.prepare('update people_invites set revoked_at = ? where id = ?').run(now(), row.id);
       return [503, { error: 'sms failed' }];
@@ -209,9 +213,11 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       const path = url.pathname;
       const decision = /^\/v1\/people\/phones\/([^/]+)\/(approve|reject)$/.exec(path);
       const inviteId = /^\/v1\/people\/invites\/([0-9a-f]{16})$/.exec(path)?.[1];
-      const route = decision ? `${req.method} phones` : inviteId ? `${req.method} invite` : `${req.method} ${path}`;
+      const homeNamed = /^\/v1\/people\/homes\/([^/]+)\/name$/.exec(path)?.[1];
+      const route = decision ? `${req.method} phones` : inviteId ? `${req.method} invite`
+        : homeNamed !== undefined ? `${req.method} home name` : `${req.method} ${path}`;
       const routes = ['POST /v1/people/invites', 'POST /v1/people/invites/accept', 'GET /v1/people/invites', 'DELETE invite',
-        'GET /v1/people/members', 'PATCH /v1/people/members', 'DELETE /v1/people/members', 'POST phones'];
+        'GET /v1/people/members', 'PATCH /v1/people/members', 'DELETE /v1/people/members', 'POST phones', 'PUT home name'];
       if (!routes.includes(route)) return false;
       const body = await readBody(req);
       if (!body) {
@@ -225,7 +231,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       const reply = ([status, answer]) => send(res, status, answer);
 
       let json = {};
-      if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'DELETE') {
+      if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT' || req.method === 'DELETE') {
         try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
         if (!json || typeof json !== 'object') return send(res, 400, { error: 'bad body' });
       }
@@ -234,6 +240,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       // Every other route is the owner's of one Home.
       let home;
       if (inviteId) home = db.prepare('select home from people_invites where id = ?').get(inviteId)?.home;
+      else if (homeNamed !== undefined) home = homeNamed;
       else home = req.method === 'GET' ? url.searchParams.get('home') : json.home;
       const owner = (h) => signed.homes.some((m) => m.home === h && m.role === 'owner');
       const pendingOwner = (h) => signed.pendingHomes.some((m) => m.home === h && m.role === 'owner');
@@ -247,6 +254,12 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       }
 
       if (decision) return reply(decide(signed, decision[1], home, decision[2] === 'approve'));
+      if (route === 'PUT home name') {
+        const name = cleanName(json.name);
+        if (!name) return send(res, 400, { error: 'name' });
+        people.setHomeName(home, name);
+        return send(res, 200, { home, name });
+      }
 
       if (route === 'POST /v1/people/invites') return reply(await invite(signed, json, address));
       if (route === 'GET /v1/people/invites') {

@@ -114,9 +114,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.haLink,
         redirect: (_, state) => ref.read(haLinksProvider).route(state.uri),
       ),
-      // A ZigGate invite, opened from its SMS (people P15).
+      // A ZigGate invite, opened from its SMS (people P15): from
+      // zigdash.app only; anything else goes to the start.
       GoRoute(
         path: Routes.peopleInvite,
+        redirect: (_, state) => Routes.peopleInviteRedirect(state.uri),
         builder: (_, state) =>
             PeopleInviteScreen(token: state.pathParameters['token']!),
       ),

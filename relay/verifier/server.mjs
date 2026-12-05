@@ -73,6 +73,9 @@
 //                                     mobiles only, +9725XXXXXXXX, whatever they say)
 //   PEOPLE_SMS_PER_HOUR (100)         codes sent an hour in all; over it (or the day's) start is 503
 //   PEOPLE_SMS_PER_DAY (500)          codes sent a day in all
+//   PEOPLE_INVITE_BASE (https://zigdash.app/i/)
+//                                     the invite SMS's link, the token appended; https and ending in /
+//                                     (the app opens only https://zigdash.app/i/ links)
 //   GET    /v1/people/notice          -> {text, version}
 //   POST   /v1/people/signin/start    {number, devicePub, model, notice} -> {ok:true}; 429 {retry_after}
 //   POST   /v1/people/signin/verify   {number, code, devicePub} -> {phone, person, pending}
@@ -87,7 +90,7 @@
 // Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
 // phone in all of theirs; any later one by each Home's owner).
 // A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
-//   GET    /v1/people/home            -> {homes: [{home, role, gates: [{key, name}], offline?, pending?}]};
+//   GET    /v1/people/home            -> {homes: [{home, name?, role, gates: [{key, name}], offline?, pending?}]};
 //                                     approved for none: {homes: [], pending: <count>}
 //   GET    /v1/people/state?home=…&gate=…
 //                                     -> {state: open|closed|unknown|unavailable}; 403 not a member,
@@ -104,6 +107,7 @@
 //   GET    /v1/people/members?home=   -> {members: [{person, name, role, phones: [{phone, model, signedInAt, approved}]}]}
 //   PATCH  /v1/people/members         {home, person, name} -> {person, name}
 //   DELETE /v1/people/members         {home, person} -> {removed:true}, their open invites revoked; 409 owner
+//   PUT    /v1/people/homes/<home>/name {name} -> {home, name}: the Home's name in /home; 400 name
 //   POST   /v1/people/press           signed, approved for the Home, {home, gate, id} -> {ok:true} | {why}; 401 pending
 //                                     (approved for no Home), 403, 429
 //                                     (press.mjs: who may press; the Engine decides whether)
@@ -148,7 +152,7 @@ import { verifyAppleTransaction } from './apple.mjs';
 import { signTicket } from './ticket.mjs';
 import { codeHash, newCode, rateKey } from './passes.mjs';
 import { createPeople } from './people.mjs';
-import { createSignin } from './signin.mjs';
+import { createSignin, INVITE_BASE } from './signin.mjs';
 import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
 import { createGates } from './gates.mjs';
 import { createInvites } from './invites.mjs';
@@ -179,6 +183,14 @@ function proxyList(spec, log) {
     list.addSubnet(address, prefix, type);
   }
   return list;
+}
+
+/** [value] as a link base (https, ending in /), else [fallback], logged. */
+function linkBase(value, fallback, name, log) {
+  if (value === undefined || value === '') return fallback;
+  if (/^https:\/\/[^/?#\s]+\/(?:[^?#\s]*\/)?$/.test(value)) return value;
+  log(`verifier: ${name} is not an https link ending in /; ${fallback} it is`);
+  return fallback;
 }
 
 /** [value] as a whole number from 1 up, or [fallback] (with a log line naming [name] when it was set but bad). */
@@ -246,6 +258,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     smsPerHour: positive(env.PEOPLE_SMS_PER_HOUR, 100, 'PEOPLE_SMS_PER_HOUR', log),
     smsPerDay: positive(env.PEOPLE_SMS_PER_DAY, 500, 'PEOPLE_SMS_PER_DAY', log),
     trustedProxies: env.TRUSTED_PROXIES ?? PRIVATE_RANGES,
+    inviteBase: linkBase(env.PEOPLE_INVITE_BASE, INVITE_BASE, 'PEOPLE_INVITE_BASE', log),
   };
   const trustedProxies = proxyList(cfg.trustedProxies, log);
   const trusted = (address) => net.isIP(address) !== 0 && trustedProxies.check(address, net.isIPv4(address) ? 'ipv4' : 'ipv6');
@@ -290,7 +303,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     control: (commands) => control(commands), settle: (commands) => settle(commands),
   });
   const gates = createGates(people, svc, { now });
-  const invites = createInvites(db, people, signin, { now, notices });
+  const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
   const press = createPress(db, people, svc, { now });
   const links = createLinks(db, people, svc, press, { now, notices });
   // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.

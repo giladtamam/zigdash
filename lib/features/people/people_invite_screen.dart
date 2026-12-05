@@ -1,4 +1,4 @@
-/// ZigGate people: an invite link, `https://relay.zigdash.app/i/<token>`.
+/// ZigGate people: an invite link, `https://zigdash.app/i/<token>`.
 /// Signed out, the person signs in first (the notice, their number, the
 /// code); then the invite is accepted and its Home opens. Every invite that
 /// no longer works reads the same.

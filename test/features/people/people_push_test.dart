@@ -239,6 +239,15 @@ void main() {
       expect(text({'kind': 'move_pending'}), "The home's owner changes soon");
     });
 
+    test('move_pending: an owner move and the owner\'s new phone worded apart', () {
+      final effective = DateTime(2026, 12, 12).millisecondsSinceEpoch;
+      expect(text({'kind': 'move_pending', 'move': 'owner', 'effective': effective}), "The home's owner changes on Dec 12");
+      expect(text({'kind': 'move_pending', 'move': 'phone', 'effective': effective}),
+          "A new phone is being added as the owner's on Dec 12");
+      expect(text({'kind': 'move_pending', 'move': 'phone'}), "A new phone is being added as the owner's");
+      expect(text({'kind': 'move_pending', 'move': 'other', 'effective': effective}), "The home's owner changes on Dec 12");
+    });
+
     test('anything else is not shown', () {
       expect(text({'kind': 'gate_open'}), isNull);
       expect(PeoplePushNotice.decode(jsonEncode({'v': 2, 'kind': 'link_used', 'home': _a})), isNull);

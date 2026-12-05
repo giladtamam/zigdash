@@ -72,9 +72,15 @@ export const NOTICE = {
 /** The sign-in SMS; its last line lets Android and iOS fill the code in. */
 export const SMS_TEXT = (code) => `ZigGate code ${code}. Never share it.\n@relay.zigdash.app #${code}`;
 
+/** Where an invite link points: env PEOPLE_INVITE_BASE, the token appended. */
+export const INVITE_BASE = 'https://zigdash.app/i/';
+
+/** An invite's link: [base] (INVITE_BASE unless set) and its token. */
+export const INVITE_LINK = (token, base = INVITE_BASE) => `${base}${token}`;
+
 /** The invite SMS (invites.mjs); [ownerName] null names no sender. */
-export const INVITE_TEXT = (ownerName, token) =>
-  `${ownerName == null ? 'You are invited' : `${ownerName} invited you`} to open the gate with ZigDash: https://relay.zigdash.app/i/${token}`;
+export const INVITE_TEXT = (ownerName, token, base = INVITE_BASE) =>
+  `${ownerName == null ? 'You are invited' : `${ownerName} invited you`} to open the gate with ZigDash: ${INVITE_LINK(token, base)}`;
 
 /** An SMS provider that sends nothing: it keeps each message, for tests. */
 export function fakeSms() {

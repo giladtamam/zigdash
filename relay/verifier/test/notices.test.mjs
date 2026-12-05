@@ -21,7 +21,7 @@ const FIELDS = {
   phone_waiting: ['at', 'home', 'kind', 'model', 'name', 'v'],
   invite_accepted: ['at', 'home', 'kind', 'name', 'v'],
   link_used: ['at', 'gate', 'home', 'kind', 'label', 'result', 'v'],
-  move_pending: ['at', 'effective', 'home', 'kind', 'v'],
+  move_pending: ['at', 'effective', 'home', 'kind', 'move', 'v'],
 };
 
 test('pushEndpoint: https on a known push service only', () => {
@@ -303,7 +303,7 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
     assert.equal(status, 200, JSON.stringify(answer));
     const got = await pushed(from);
     assert.deepEqual(got.map((g) => g.phone).sort(), [owner.phone, next.phone].sort(), 'not a stranger\'s');
-    for (const g of got) assert.deepEqual(g.payload, { v: 1, kind: 'move_pending', home, at: clock, effective: answer.result.effective });
+    for (const g of got) assert.deepEqual(g.payload, { v: 1, kind: 'move_pending', home, at: clock, move: 'owner', effective: answer.result.effective });
 
     // An owner-phone move: the owner's approved phones and the new phone.
     const owner2 = await register(await signIn('+972501000511'));
@@ -312,7 +312,10 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
     const from2 = service.got.length;
     const [s2] = await v.command({ op: 'people owner-phone', args: { home: home2, phone: lost.phone }, by: 'installer' });
     assert.equal(s2, 200);
-    assert.deepEqual((await pushed(from2)).map((g) => g.phone).sort(), [owner2.phone, lost.phone].sort());
+    const got2 = await pushed(from2);
+    assert.deepEqual(got2.map((g) => g.phone).sort(), [owner2.phone, lost.phone].sort());
+    for (const g of got2) assert.deepEqual(g.payload, { v: 1, kind: 'move_pending', home: home2, at: clock, move: 'phone', effective: g.payload.effective });
+    assert.equal(typeof got2[0].payload.effective, 'number');
   });
 
   await t.test('move_pending: not for a move cancelled while the Engine was told', async () => {
