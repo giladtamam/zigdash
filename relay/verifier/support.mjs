@@ -42,9 +42,13 @@
 //   POST /v1/people/move/cancel {token}  the SMS's token, single use -> {cancelled:true, home};
 //                                        410 gone (unknown, used, cancelled or due alike);
 //                                        429 {retry_after} past 30 tries an hour per address
-//   POST /v1/people/move/cancel {home}   a full-home phone of the Home, its relay phone login (Basic)
+//   POST /v1/people/move/cancel {home, effective?}
+//                                        a full-home phone of the Home, its relay phone login (Basic)
 //                                        -> {cancelled:true, home}; 401 not a phone of this home,
-//                                        404 no move; the outcome names the login
+//                                        404 no move; 409 {error: "changed"} when effective (ms, the
+//                                        app's move) isn't the pending move's, so a stale screen never
+//                                        cancels a newer move (without it: the pending move, whichever);
+//                                        the outcome names the login
 // The SMS link opens a page without the app (HTML, no script, Hebrew or English
 // by Accept-Language, as links.mjs's):
 //   GET  /m/<token>          what is moving and a Cancel button; never cancels (chat apps fetch it
@@ -491,9 +495,13 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       }
       const home = typeof json.home === 'string' && HOME_RE.test(json.home) ? json.home : null;
       if (!home) return send(res, 400, { error: 'home missing' });
+      const effective = json.effective;
+      if (effective !== undefined && !Number.isSafeInteger(effective)) return send(res, 400, { error: 'bad effective' });
       const login = phoneOf(req, home);
       if (!login) return send(res, 401, { error: 'not a phone of this home' });
       const m = db.prepare(`select * from people_moves where home = ? and ${pending} and effective_at > ?`).get(home, now());
+      // A screen of an older move never cancels the one pending now.
+      if (m && effective !== undefined && m.effective_at !== effective) return send(res, 409, { error: 'changed' });
       const done = db.prepare(`update people_moves set finished_at = ?, outcome = ?, to_number = null where home = ? and ${pending} and effective_at > ?`)
         .run(now(), `cancelled by a phone of the Home (${login.username})`, home, now());
       if (!done.changes) return send(res, 404, { error: 'no move' });

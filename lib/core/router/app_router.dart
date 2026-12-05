@@ -12,6 +12,7 @@ import '../../features/people/people_account_screen.dart';
 import '../../features/people/people_home_screen.dart';
 import '../../features/people/people_homes.dart';
 import '../../features/people/people_invite_screen.dart';
+import '../../features/people/people_move_screen.dart';
 import '../../features/share_home/join_home_screen.dart';
 import '../../features/share_home/share_home_screen.dart';
 import '../../remote/pair_phone_screen.dart';
@@ -394,6 +395,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ieee: state.pathParameters['ieee']!,
             ),
           ),
+          peopleMoveRoute,
           // Add device (3.9): above the home's bottom bar.
           GoRoute(
             path: ':id/pair',
@@ -480,6 +482,25 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// A pending ownership move (people P19), under /connections: only from its
+/// notification, which pushes the move as `extra`. The address alone (a
+/// `zigdash://` link any page can open) goes to the Home's start.
+final peopleMoveRoute = GoRoute(
+  path: ':id/people/move',
+  redirect: (_, state) => PeopleMove.of(state.extra) == null
+      ? Routes.homeDashboards(state.pathParameters['id']!)
+      : null,
+  builder: (_, state) {
+    final move = PeopleMove.of(state.extra)!;
+    return PeopleMoveScreen(
+      connectionId: state.pathParameters['id']!,
+      kind: move.kind,
+      masked: move.masked,
+      effective: move.effective,
+    );
+  },
+);
 
 Page<dynamic> _slideUp(Widget child) => CustomTransitionPage(
   child: child,

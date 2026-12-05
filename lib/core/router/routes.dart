@@ -186,6 +186,12 @@ class Routes {
   static String homeGateHistory(String connectionId, String ieee) =>
       '/connections/$connectionId/gates/$ieee/history';
 
+  /// A pending ownership move of a Home (people P19), opened only from its
+  /// notification, with the move as the push's `extra` (a PeopleMove):
+  /// never in the address, which any page's link can open.
+  static String homePeopleMove(String connectionId) =>
+      '/connections/$connectionId/people/move';
+
   /// Add device, full screen (3.9): pairing, then Add to dashboard on
   /// [dashboardId] when given (add-menu-device-pages.md §3).
   static String homePair(String connectionId, {String? dashboardId}) => Uri(

@@ -12,6 +12,7 @@ import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/people/people_move_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
@@ -118,10 +119,25 @@ void main() {
     }
   });
 
-  for (final kind in ['gateOpened', 'gatePressed', 'gateLeftOpen', 'leak']) {
+  // (what, payload, the screen it opens; a gate notice's Back: its page).
+  final taps = [
+    for (final kind in ['gateOpened', 'gatePressed', 'gateLeftOpen'])
+      ("a $kind notice: the gate's history over its page", 'other-phone-id|0xgate|Home|$kind', 'history 0xgate'),
+    ('a leak: the device', 'other-phone-id|0xgate|Home|leak', 'device 0xgate'),
+    ('an older notification: the device', 'c1|0xgate|Home', 'device 0xgate'),
+    (
+      "an ownership move: its cancel screen, on the Home",
+      'c1||Home | Beach|peopleOwnerMove;+97250****123;1765281600000',
+      'move peopleOwnerMove +97250****123 1765281600000',
+    ),
+    ('an owner phone: its cancel screen', 'c1||Home|peopleOwnerPhone;;1765281600000', 'move peopleOwnerPhone null 1765281600000'),
+    // A move only on its own Home's id: no name or only-Home fallback.
+    for (final kind in ['peopleOwnerMove', 'peopleOwnerPhone'])
+      ('a $kind of another id, though the name matches: nothing', 'other-phone-id||Home|$kind;;1765281600000', 'dashboards'),
+  ];
+  for (final (what, payload, opens) in taps) {
     testWidgets(
-      'a tap on a $kind notice opens '
-      '${kind == 'leak' ? 'the device' : "the gate's history over its page"}',
+      'a tap on $what',
       (tester) async {
         // Not Android: no notifications plugin to set up; taps still flow.
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
@@ -163,6 +179,15 @@ void main() {
               GoRoute(
                 path: '/connections/:id/gates/:ieee/history',
                 builder: (_, s) => page('history ${s.pathParameters['ieee']}'),
+              ),
+              GoRoute(
+                path: '/connections/:id/people/move',
+                builder: (_, s) {
+                  // The move rides in `extra`, never in the address.
+                  expect(s.uri.queryParameters, isEmpty);
+                  final m = s.extra! as PeopleMove;
+                  return page('move ${m.kind} ${m.masked} ${m.effective}');
+                },
               ),
             ],
           );
@@ -211,15 +236,15 @@ void main() {
           expect(AlertPush.taps.hasListener, isTrue);
           await tester.runAsync(() async {
             AlertPush.taps.add(
-              AlertTap.parse('other-phone-id|0xgate|Home|$kind')!,
+              AlertTap.parse(payload)!,
             );
             await Future<void>.delayed(const Duration(milliseconds: 200));
           });
           await tester.pumpAndSettle();
-          if (kind == 'leak') {
-            expect(find.text('device 0xgate'), findsOneWidget);
-          } else {
-            expect(find.text('history 0xgate'), findsOneWidget);
+          expect(find.text(opens), findsOneWidget);
+          expect(router.state.pathParameters['id'], 'c1', reason: "this phone's Home");
+          expect(router.canPop(), opens != 'dashboards', reason: 'nothing pushed');
+          if (opens.startsWith('history')) {
             router.pop();
             await tester.pumpAndSettle();
             expect(find.text('gate 0xgate'), findsOneWidget, reason: 'Back');

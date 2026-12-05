@@ -12293,6 +12293,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again later'**
   String get peopleTryLater;
+
+  /// Notification: gate {name} was opened by a ZigGate person or link whose name is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name} opened via People'**
+  String alertGateOpenedViaPeople(String name);
+
+  /// Notification: a ZigGate person's press on gate {name} was refused by the hourly or daily limit of People presses.
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name}: People limit reached'**
+  String alertPeopleCapReached(String name);
+
+  /// Daily notification (ZigGate people): how many times People pressed the home's gates in the last 24 hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Today: 1 press by People} other{Today: {count} presses by People}}'**
+  String alertPeopleDigestPresses(int count);
+
+  /// Daily notification (ZigGate people): how many times a People limit refused a press in the last 24 hours (no presses went through).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Today: People limit reached once} other{Today: People limit reached {count} times}}'**
+  String alertPeopleDigestCapHits(int count);
+
+  /// Daily notification (ZigGate people): how many times People asked whether the gate is open in the last 24 hours (no presses, no limits reached).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Today: gate state asked once} other{Today: gate state asked {count} times}}'**
+  String alertPeopleDigestStateAnswers(int count);
+
+  /// Notification (ZigGate people): the home's ownership moves to the phone number {masked} (partly hidden, e.g. +97250****123) on date.
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership moving to {masked} on {date}'**
+  String alertPeopleOwnerMove(String masked, DateTime date);
+
+  /// Notification (ZigGate people): the home's ownership moves to the phone number {masked} (partly hidden); its date is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership moving to {masked}'**
+  String alertPeopleOwnerMoveSoon(String masked);
+
+  /// Notification (ZigGate people): a new phone becomes the owner's phone on date.
+  ///
+  /// In en, this message translates to:
+  /// **'A new owner phone on {date}'**
+  String alertPeopleOwnerPhone(DateTime date);
+
+  /// Notification (ZigGate people): a pending move of the home's ownership, or of the owner's phone, was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership move cancelled'**
+  String get alertPeopleMoveCancelled;
+
+  /// Title of the screen a pending ownership move's notification opens (ZigGate people).
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership move'**
+  String get peopleMoveTitle;
+
+  /// Button (and its confirm's button) on the ownership move screen: cancels the pending move of the home's ownership.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel it'**
+  String get peopleMoveCancel;
+
+  /// Confirm dialog title before cancelling a pending ownership move.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this move?'**
+  String get peopleMoveCancelConfirm;
+
+  /// Confirm dialog button: don't cancel the pending ownership move.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get peopleMoveKeep;
+
+  /// Ownership move screen: the move was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get peopleMoveCancelled;
+
+  /// Ownership move screen: there was no pending move to cancel (already cancelled or done).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to cancel'**
+  String get peopleMoveNothing;
+
+  /// Ownership move screen: the server didn't accept this phone as one of the home's phones.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a phone of this home'**
+  String get peopleMoveNotPhone;
 }
 
 class _AppLocalizationsDelegate

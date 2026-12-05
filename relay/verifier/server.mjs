@@ -129,7 +129,8 @@
 // cancels it before then:
 //   POST   /v1/people/move/cancel     {token} (the SMS's, single use) -> {cancelled:true, home}; 410 gone,
 //                                     429 {retry_after} past 30 tries an hour per address;
-//                                     or {home} with the Home's phone login -> {cancelled:true, home}; 404 no move
+//                                     or {home, effective?} with the Home's phone login -> {cancelled:true, home};
+//                                     404 no move, 409 changed (effective isn't the pending move's)
 //   GET    /m/<token>                 the SMS link's page (HTML): what is moving, a Cancel button; never cancels
 //   POST   /m/<token>/cancel          the page's button -> cancelled, or 410 for a token that no longer works
 // A move is refused unless the Home's Engine answers first (or --no-notice, kept in the audit).

@@ -29,9 +29,11 @@ enum PushAvailability {
 
 /// A tap on an alert's notification: the writing phone's Home id, the
 /// device, the Home's name (it finds the Home when the id isn't this
-/// phone's) and the alert's kind (a gate notice opens the gate's history).
+/// phone's) and the alert's kind (a gate notice opens the gate's history;
+/// an ownership move, its cancel screen).
 class AlertTap {
-  const AlertTap(this.connectionId, this.ieee, this.home, [this.kind]);
+  const AlertTap(this.connectionId, this.ieee, this.home,
+      [this.kind, this.masked, this.effective]);
 
   final String connectionId;
   final String? ieee;
@@ -40,8 +42,15 @@ class AlertTap {
   /// Null on a notification shown by a version before the kind was kept.
   final String? kind;
 
+  /// An ownership move's masked number and date (ms), from its kind
+  /// segment (people P19).
+  final String? masked;
+  final int? effective;
+
   /// The notification's payload `id|ieee|home|kind` (three parts before
-  /// gate notices); null when it has no Home.
+  /// gate notices); null when it has no Home. A move's kind segment also
+  /// carries its fields, `kind;masked;effective`: never in a `|` part of
+  /// its own, since the Home's name may hold one.
   static AlertTap? parse(String? payload) {
     if (payload == null || payload.isEmpty) return null;
     final parts = payload.split('|');
@@ -50,18 +59,29 @@ class AlertTap {
     if (parts.length < 4) {
       return AlertTap(parts[0], ieee, parts.length > 2 ? parts[2] : '');
     }
-    final kind = parts.last;
+    final segment = parts.last.split(';');
+    final kind = segment.first;
+    final masked =
+        segment.length > 1 && segment[1].isNotEmpty ? segment[1] : null;
     return AlertTap(
       parts[0],
       ieee,
       parts.sublist(2, parts.length - 1).join('|'),
       kind.isEmpty ? null : kind,
+      masked,
+      segment.length > 2 ? AlertEvent.effectiveMs(int.tryParse(segment[2])) : null,
     );
   }
 
   /// The payload [parse] reads.
-  static String payload(String? connectionId, AlertEvent event) =>
-      '${connectionId ?? ''}|${event.device ?? ''}|${event.home}|${event.kind}';
+  static String payload(String? connectionId, AlertEvent event) {
+    var kind = event.kind;
+    if (AlertEvent.moveKinds.contains(kind)) {
+      final ms = event.effective?.millisecondsSinceEpoch;
+      kind = '$kind;${event.masked ?? ''};${ms ?? ''}';
+    }
+    return '${connectionId ?? ''}|${event.device ?? ''}|${event.home}|$kind';
+  }
 }
 
 /// A registration's endpoint and keys, as the hub needs them.
@@ -327,11 +347,13 @@ abstract final class AlertPush {
     final prefs = _prefs;
     final code = prefs?.getString('locale');
     final l10n = appL10n(code == null || code.isEmpty ? null : Locale(code));
+    // People's dates (a move's), also in a headless start.
+    await initializeDateFormatting(l10n.localeName);
     final urgent = event.urgent;
     final (homeId, homeName) = homeOf(prefs, event.connectionId);
     await _channels();
     await _notes.show(
-      id: event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000,
+      id: notificationId(homeId, event),
       title: homeName ?? (event.home.isEmpty ? 'ZigDash' : event.home),
       body: event.text(l10n, oneHome: true),
       payload: AlertTap.payload(homeId, event),
@@ -348,6 +370,28 @@ abstract final class AlertPush {
         ),
       ),
     );
+  }
+
+  /// [event]'s notification id: an ownership move's (and its cancel's) from
+  /// the Home and the move's date, so a cancel replaces only its own move;
+  /// any other by its device, or its time.
+  static int notificationId(String? homeId, AlertEvent event) {
+    final effective = event.effective;
+    if (AlertEvent.moveKinds.contains(event.kind) && effective != null) {
+      final ms = effective.millisecondsSinceEpoch;
+      return _stableId('move|${homeId ?? ''}|$ms');
+    }
+    return event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000;
+  }
+
+  /// FNV-1a of [text], 31 bits: the same in every isolate and run, unlike
+  /// Object.hash, so a cancel shown days later still finds its move.
+  static int _stableId(String text) {
+    var h = 0x811c9dc5;
+    for (final b in utf8.encode(text)) {
+      h = ((h ^ b) * 0x01000193) & 0xffffffff;
+    }
+    return h & 0x7fffffff;
   }
 
   /// Shows a People notice; titled by the people Home's name when this
