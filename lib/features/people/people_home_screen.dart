@@ -28,16 +28,21 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(lastDashboardStoreProvider).remember(peopleHomeKey(widget.home));
+    _remember();
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  /// The start location, only for a Home this person has (not any deep link).
+  void _remember() {
+    if (ref.read(peopleHomesProvider).any((h) => h.home == widget.home)) {
+      ref.read(lastDashboardStoreProvider).remember(peopleHomeKey(widget.home));
+    }
   }
 
   @override
   void didUpdateWidget(PeopleHomeScreen old) {
     super.didUpdateWidget(old);
-    if (old.home != widget.home) {
-      ref.read(lastDashboardStoreProvider).remember(peopleHomeKey(widget.home));
-    }
+    if (old.home != widget.home) _remember();
   }
 
   Future<void> _refresh() async {
@@ -49,6 +54,8 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
         !ref.read(peopleHomesProvider).any((h) => h.home == widget.home)) {
       await ref.read(lastDashboardStoreProvider).forget(peopleHomeKey(widget.home));
       if (mounted) context.go(Routes.start);
+    } else {
+      _remember();
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_notice.dart';
 import 'package:zigdash/features/people/people_push.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations_en.dart';
 
@@ -252,5 +254,22 @@ void main() {
       expect(peopleHomeName(p, 'fedcba9876543210'), isNull);
       expect(peopleHomeName(null, _a), isNull);
     });
+  });
+
+  testWidgets('a notice field is capped; a Home id outside the safe set is dropped', (tester) async {
+    late AppLocalizations l10n;
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(builder: (c) {
+        l10n = AppLocalizations.of(c);
+        return const SizedBox();
+      }),
+    ));
+    final n = PeoplePushNotice(kind: 'invite_accepted', home: 'h', at: DateTime(2026), fields: {'name': 'x' * 500});
+    expect(n.text(l10n).length, lessThan(100));
+    expect(PeopleHome.fromJson({'home': '../setup', 'role': 'member'}), isNull);
+    expect(PeopleHome.fromJson({'home': 'a/b', 'role': 'member'}), isNull);
+    expect(PeopleHome.fromJson({'home': '0123456789abcdef', 'role': 'member'}), isNotNull);
   });
 }

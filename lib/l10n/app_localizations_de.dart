@@ -6913,4 +6913,7 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get peopleNoticesChannelDescription =>
       'Phones waiting, invites, links and moves';
+
+  @override
+  String get peopleInviteAccept => 'Accept the invite';
 }

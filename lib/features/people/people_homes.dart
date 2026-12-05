@@ -15,6 +15,9 @@ import 'people_client.dart';
 
 const _homesKey = 'people_homes';
 
+/// What a Home id may be: it goes into routes and prefs keys.
+final _homeIdRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
 /// A gate People may press: its key on the hub and its name.
 class PeopleGate {
   const PeopleGate({required this.key, this.name});
@@ -73,7 +76,7 @@ class PeopleHome {
   static PeopleHome? fromJson(Object? j) {
     if (j is! Map) return null;
     final home = j['home'], role = j['role'], name = j['name'], gates = j['gates'];
-    if (home is! String || home.isEmpty) return null;
+    if (home is! String || !_homeIdRe.hasMatch(home)) return null;
     return PeopleHome(
       home: home,
       role: role is String ? role : 'member',

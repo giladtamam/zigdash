@@ -74,16 +74,20 @@ class Routes {
   static const settingsGateAccess = '/settings/gate-access';
   static String settingsHome(String connectionId) =>
       '/settings/home/$connectionId';
+
   /// Remote control; [fromDoor] when the dashboard's door opened it (3.4.4).
   static String homeRemote(String connectionId, {bool fromDoor = false}) =>
       '/settings/home/$connectionId/remote${fromDoor ? '?from=door' : ''}';
+
   /// The Automations tab (3.1.1): the fourth destination of a home.
   static String homeAutomations(String connectionId) =>
       '/connections/$connectionId/automations';
+
   /// The Automations tab starting a new automation (3.9, ⊕ Add automation):
   /// the screen takes the flag once it knows the Engine's state.
   static String homeAutomationsNew(String connectionId) =>
       '/connections/$connectionId/automations?new=1';
+
   /// Joining a home another phone shared (3.1.7): zigdash://home/join?c=…
   static const joinHome = '/join';
 
@@ -93,11 +97,13 @@ class Routes {
 
   /// A Home this person opens gates in (people P15): only its gates.
   static const peopleHomePattern = '/people/:home';
-  static String peopleHome(String home) => '/people/$home';
+  static String peopleHome(String home) =>
+      '/people/${Uri.encodeComponent(home)}';
 
   /// Share this home with another phone at home (3.1.7).
   static String homeShare(String connectionId) =>
       '/settings/home/$connectionId/share';
+
   /// ZigDash Chat (3.7.0, chat-linking.md §3).
   static String homeChat(String connectionId) =>
       '/settings/home/$connectionId/chat';

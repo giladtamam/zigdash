@@ -17,7 +17,7 @@ import 'people_homes.dart';
 import 'people_account.dart' show peopleSessionProvider;
 import 'people_push.dart';
 
-enum _Step { accepting, notice, number, code, gone }
+enum _Step { confirm, accepting, notice, number, code, gone }
 
 class PeopleInviteScreen extends ConsumerStatefulWidget {
   const PeopleInviteScreen({super.key, required this.token});
@@ -77,7 +77,8 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
 
   Future<void> _start() async {
     if (await _client.session() == null) return _loadNotice();
-    if (mounted) await _accept();
+    // Signed in already: the person accepts with a tap, never by a link alone.
+    _go(_Step.confirm);
   }
 
   Future<void> _loadNotice() async {
@@ -159,6 +160,13 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
     final theme = Theme.of(context);
     final body = <Widget>[
       ...switch (_step) {
+        _Step.confirm => [
+            FilledButton(
+              key: const Key('people-accept'),
+              onPressed: _busy ? null : _accept,
+              child: Text(l10n.peopleInviteAccept),
+            ),
+          ],
         _Step.accepting => [
             if (_error == null) const Center(key: Key('people-busy'), child: CircularProgressIndicator()),
           ],

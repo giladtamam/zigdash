@@ -2059,5 +2059,6 @@
   "peopleNoticeMovePending": "The home's owner changes on {date}",
   "peopleNoticeMovePendingSoon": "The home's owner changes soon",
   "peopleNoticesChannel": "Gate access",
-  "peopleNoticesChannelDescription": "Phones waiting, invites, links and moves"
+  "peopleNoticesChannelDescription": "Phones waiting, invites, links and moves",
+  "peopleInviteAccept": "Accept the invite"
 }

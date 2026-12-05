@@ -100,9 +100,16 @@ void main() {
     return container;
   }
 
-  testWidgets('signed in: accepts at once and opens the new Home', (tester) async {
+  Future<void> accept(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('people-accept')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('signed in: nothing until Accept, then the new Home opens', (tester) async {
     verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
     final container = await pump(tester);
+    expect(verifier.calls, isEmpty, reason: 'a link alone never accepts');
+    await accept(tester);
     expect(verifier.calls, ['accept tok1', 'homes']);
     expect(find.text('people 0123456789abcdef'), findsOneWidget);
     expect(container.read(peopleHomesProvider).single.home, '0123456789abcdef');
@@ -129,6 +136,7 @@ void main() {
     verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
     verifier.homesAnswer = PeopleCall.unreachable;
     final container = await pump(tester);
+    await accept(tester);
     expect(find.text('people 0123456789abcdef'), findsOneWidget);
     expect(container.read(peopleHomesProvider).single.home, '0123456789abcdef');
   });
@@ -137,6 +145,7 @@ void main() {
     verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
     verifier.accept = PeopleAccept.gone;
     final container = await pump(tester);
+    await accept(tester);
     expect(find.text('This invite no longer works'), findsOneWidget);
     expect(verifier.calls, ['accept tok1']);
     expect(container.read(peopleHomesProvider), isEmpty);
@@ -149,6 +158,7 @@ void main() {
     verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
     verifier.accept = PeopleAccept.unreachable;
     await pump(tester);
+    await accept(tester);
     expect(find.byKey(const Key('people-error')), findsOneWidget);
     verifier.accept = PeopleAccept.accepted;
     await tester.tap(find.byKey(const Key('people-retry')));

@@ -11963,6 +11963,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Phones waiting, invites, links and moves'**
   String get peopleNoticesChannelDescription;
+
+  /// Button on an invite link screen when already signed in: the person accepts the gate invite with this tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the invite'**
+  String get peopleInviteAccept;
 }
 
 class _AppLocalizationsDelegate

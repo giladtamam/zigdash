@@ -43,7 +43,8 @@ class PeoplePushNotice {
 
   String? _text(String key) {
     final v = fields[key];
-    return v is String && v.isNotEmpty ? v : null;
+    if (v is! String || v.isEmpty) return null;
+    return v.length > 40 ? '${v.substring(0, 39)}…' : v;
   }
 
   /// The notification's text.
