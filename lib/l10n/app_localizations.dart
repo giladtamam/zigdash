@@ -11658,17 +11658,17 @@ abstract class AppLocalizations {
   /// **'Enter an Israeli mobile number (05…).'**
   String get peopleBadNumber;
 
-  /// People sign-in: too many codes were asked for this number or network.
+  /// People sign-in: too many codes were asked for this email address (or number) or network.
   ///
   /// In en, this message translates to:
   /// **'Too many codes. Try again later.'**
   String get peopleTooMany;
 
-  /// People sign-in: the SMS service is off or busy.
+  /// People sign-in: the email (or SMS) service is off, busy or failed.
   ///
   /// In en, this message translates to:
   /// **'Codes can\'t be sent right now. Try again later.'**
-  String get peopleSmsDown;
+  String get peopleSendDown;
 
   /// People sign-in: the code typed is wrong or expired.
   ///
@@ -11679,7 +11679,7 @@ abstract class AppLocalizations {
   /// People sign-in: this phone's key belongs to another person.
   ///
   /// In en, this message translates to:
-  /// **'This phone is signed in with another number.'**
+  /// **'This phone is signed in with another account.'**
   String get peopleDeviceTaken;
 
   /// People: the ZigDash server didn't answer.

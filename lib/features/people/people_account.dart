@@ -1,5 +1,5 @@
 /// ZigGate people: this phone's person account (people P15). Settings ›
-/// Gate access shows it while signed in as a person: the number, sign out,
+/// Gate access shows it while signed in as a person: the masked contact, sign out,
 /// and deleting the account (`DELETE /v1/people/me`, relay/verifier/people.mjs).
 library;
 

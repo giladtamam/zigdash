@@ -6697,7 +6697,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleTooMany => 'Too many codes. Try again later.';
 
   @override
-  String get peopleSmsDown =>
+  String get peopleSendDown =>
       'Codes can\'t be sent right now. Try again later.';
 
   @override
@@ -6705,7 +6705,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'This phone is signed in with another number.';
+      'This phone is signed in with another account.';
 
   @override
   String get peopleUnreachable => 'ZigDash can\'t be reached. Try again.';

@@ -100,7 +100,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
       case PeopleStart.tooMany:
         _fail(l10n.peopleTooMany);
       case PeopleStart.sendDown:
-        _fail(l10n.peopleSmsDown);
+        _fail(l10n.peopleSendDown);
       case PeopleStart.unreachable:
         _fail(l10n.peopleUnreachable);
       case PeopleStart.refused:
