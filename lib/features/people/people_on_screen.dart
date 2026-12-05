@@ -18,6 +18,7 @@ import '../../data/repositories/connection_repo.dart';
 import '../../engine/engine_installer.dart';
 import '../../engine/engine_providers.dart' show MqttHubLink, engineViewProvider;
 import '../../mqtt/connection_failure.dart';
+import '../../mqtt/mqtt_manager.dart' show MqttManager;
 import '../connections/discovery/hub_probe.dart' show HubKind;
 import '../scenes/scenes_providers.dart' show homeBaseTopic;
 import '../settings/providers/settings_controller.dart'
@@ -108,8 +109,12 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
       _error = null;
       _retry = null;
     });
-    await step();
-    if (mounted) setState(() => _busy = false);
+    try {
+      await step();
+    } finally {
+      // A throw must never leave the screen on its spinner.
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _fail(String error, [Future<void> Function()? retry]) {
@@ -180,6 +185,8 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     final user = _user.text.trim();
     final pass = _pass.text;
     final waits = ref.read(peopleBrokerWaitsProvider);
+    // Outlives this screen: the new login's manager is made even if it closes.
+    final container = ProviderScope.containerOf(context, listen: false);
     final r = await ref.read(peopleBrokerLoginProvider)(id, user, pass, pinnedIp: _pinnedIp);
     if (!mounted) return null;
     switch (r) {
@@ -193,11 +200,21 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
         return l10n.peopleBrokerNoAnswer;
     }
     // Proven: kept, whatever fails in Zigbee2MQTT after this.
-    await ref.read(connectionRepoProvider).setCredentials(id, username: user, password: pass);
+    try {
+      await container.read(connectionRepoProvider).setCredentials(id, username: user, password: pass);
+    } catch (_) {
+      return l10n.guidedSaveFailed;
+    }
+    // Saved: the managers with the old login go, whether or not this screen is still up.
+    container.invalidate(mqttManagerProvider(id));
+    container.invalidate(engineViewProvider(id));
     if (!mounted) return null;
-    ref.invalidate(mqttManagerProvider(id));
-    ref.invalidate(engineViewProvider(id));
-    final mgr = await ref.read(mqttManagerProvider(id).future);
+    final MqttManager mgr;
+    try {
+      mgr = await container.read(mqttManagerProvider(id).future);
+    } catch (_) {
+      return l10n.peopleBrokerNoAnswer;
+    }
     if (!mounted) return null;
     if (!await mgr.reconnectLocal(waits.local)) return l10n.peopleBrokerNoAnswer;
     if (!mounted) return null;

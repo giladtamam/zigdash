@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -176,6 +177,22 @@ void main() {
 
       expect(await brokerLogin(home(1883), hub, '', 'pw', dial: dial), BrokerLogin.refused);
       expect(await brokerLogin(home(1883), hub, 'zigdash', '', dial: dial), BrokerLogin.refused);
+      expect(dialed, 0);
+    });
+
+    test('a Home that is not an MQTT broker: no answer, without dialing', () async {
+      final hub = _Reached('127.0.0.1');
+      addTearDown(hub.dispose);
+      var dialed = 0;
+      Future<int?> dial(BrokerConfig c, String? u, String? p) async {
+        dialed++;
+        return 0;
+      }
+
+      for (final t in [ConnectionTransport.homeAssistant, ConnectionTransport.z2mPage]) {
+        final conn = home(1883).copyWith(transport: Value(t));
+        expect(await brokerLogin(conn, hub, 'zigdash', 'pw', dial: dial), BrokerLogin.noAnswer, reason: '$t');
+      }
       expect(dialed, 0);
     });
 

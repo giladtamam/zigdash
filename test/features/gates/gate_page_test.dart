@@ -417,6 +417,20 @@ void main() {
       await _done(tester);
     });
 
+    testWidgets('away on a remote broker, a tap only says why', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
+      await peopleKeepBrokerCheck(prefs, 'c1', true, now);
+      hub.endpoint = MqttEndpoint.remote;
+      hub.send(PeopleTopics.state, {'v': 1, 'on': true}, retain: true);
+      await show(tester, _gates(sensor: true), brokerOpen: true);
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('gate-people-broker-open')));
+      await tester.pump();
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(find.text('Turn this on at home, connected to your broker.'), findsOneWidget);
+      await _done(tester);
+    });
+
     testWidgets('People off: no check, no card', (tester) async {
       hub.send(PeopleTopics.state, {'v': 1, 'on': false}, retain: true);
       await show(tester, _gates(sensor: true), brokerOpen: true);

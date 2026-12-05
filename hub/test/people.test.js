@@ -1474,3 +1474,16 @@ test('state? on a gate People may not take answers unknownGate, as for no gate',
   setting(z, { autoClose: { gate: '0xgate', on: true } });
   assert.equal(ask('0xgate').state, 'open');
 });
+
+test('peopleUp: two ups in the same millisecond get strictly increasing `at`', async (t) => {
+  const { z, relay } = await ready(t);
+  turnOn(z);
+  const before = ups(z, relay).length;
+  z.engine.peopleUp('gates', { gates: [] });
+  z.engine.peopleUp('pong', { re: 'x', hub: Date.now(), gates: [] });
+  z.engine.peopleUp('gates', { gates: [] });
+  const ats = ups(z, relay).slice(before).map((m) => m.at);
+  assert.equal(ats.length, 3);
+  assert.ok(ats[0] >= Date.now(), 'not before the clock');
+  assert.ok(ats[0] < ats[1] && ats[1] < ats[2], `increasing: ${ats}`);
+});

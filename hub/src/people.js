@@ -716,7 +716,11 @@ Object.assign(ZigDashEngine.prototype, {
     const r = this.remote;
     if (!r || !r.client || !r.connected) return;
     const crypto = require('crypto');
-    const msg = { v: 1, t: type, at: Date.now(), n: peopleB64(crypto.randomBytes(16)), b: body };
+    // Strictly increasing per Engine: a pong and a gates push in the same
+    // millisecond never tie in the verifier's `at` order.
+    const p = peopleState(this);
+    p.upAt = Math.max(Date.now(), (p.upAt || 0) + 1);
+    const msg = { v: 1, t: type, at: p.upAt, n:peopleB64(crypto.randomBytes(16)), b: body };
     r.client.publish(`${r.prefix}/svc/s`, peopleSign(this.peoplePair().priv, msg), { qos: 1, retain: false });
   },
 

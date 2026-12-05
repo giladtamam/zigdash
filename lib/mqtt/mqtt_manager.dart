@@ -1101,7 +1101,7 @@ class MqttManager {
     final deadlineTimer = Timer(timeout, () {
       if (!deadline.isCompleted) deadline.complete();
     });
-    bool lost() => _disposed || attempt != _attempt;
+    bool lost() => _disposed || _userInitiatedDisconnect || attempt != _attempt;
     try {
       while (true) {
         final clientId = _clientIdOverride ?? _shortClientId(config.id);
@@ -1112,23 +1112,33 @@ class MqttManager {
           var sawBadCert = false;
           _watchCert(client, config, () => sawBadCert = true);
           Object? error;
-          final connecting = connectAsV31(client, config.username, password)
+          final tried = client;
+          // Set once this try is given up without adopting the client: a
+          // socket still connecting then (the deadline won) is closed when
+          // it lands, so no live session is left behind.
+          var abandoned = false;
+          final connecting = connectAsV31(tried, config.username, password)
               .timeout(Duration(milliseconds: tryMs))
               .then((_) => true, onError: (Object e) {
             error = e;
             return false;
           });
+          unawaited(connecting.whenComplete(() {
+            if (abandoned) tried.disconnect();
+          }));
           final done = await Future.any([connecting, deadline.future.then((_) => false)]);
           if (lost()) {
-            client.disconnect();
+            abandoned = true;
+            tried.disconnect();
             return false;
           }
-          if (done && client.connectionStatus?.state == mc.MqttConnectionState.connected) {
+          if (done && tried.connectionStatus?.state == mc.MqttConnectionState.connected) {
             _clientId = clientId;
-            _connectInFlight = false;
-            await _adopt(client, MqttEndpoint.local);
-            return true;
+            await _adopt(tried, MqttEndpoint.local);
+            // A disconnect, dispose or newer attempt during the adopt wins.
+            return !lost();
           }
+          abandoned = true;
           failure = error is TimeoutException || (error == null && !done)
               ? FailureKind.timedOut
               : _failureOf(error, client, sawBadCert: sawBadCert);
@@ -1138,7 +1148,6 @@ class MqttManager {
           // Configuration mismatch (e.g. TCP in a browser): not transient.
           _lastError = e.toString();
           _lastFailure = FailureKind.unknown;
-          _connectInFlight = false;
           _emit(MqttStatus.error);
           _failWaiters();
           return false;
@@ -1154,14 +1163,15 @@ class MqttManager {
         if (lost()) return false;
         if (deadline.isCompleted) break;
       }
+      if (lost()) return false;
       _log('local only failed: ${_lastFailure?.name}');
-      _connectInFlight = false;
       _emit(MqttStatus.error);
       _failWaiters();
       _scheduleReconnect();
       return false;
     } finally {
       deadlineTimer.cancel();
+      if (attempt == _attempt) _connectInFlight = false;
     }
   }
 

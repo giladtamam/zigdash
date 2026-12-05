@@ -143,6 +143,9 @@ class _Repo implements ConnectionRepo {
   /// Logins written with [setCredentials].
   final saved = <(String, String)>[];
 
+  /// [setCredentials] throws, as a full disk or a locked keystore would.
+  bool failSave = false;
+
   static Connection _home(String? username) => Connection(
         transport: ConnectionTransport.mqtt,
         id: 'c1',
@@ -165,6 +168,7 @@ class _Repo implements ConnectionRepo {
 
   @override
   Future<void> setCredentials(String id, {required String username, required String password}) async {
+    if (failSave) throw StateError('disk full');
     saved.add((username, password));
     conn = _home(username);
     this.password = password;
@@ -624,6 +628,24 @@ void main() {
       await save(tester);
       expect(screen2, findsOneWidget);
       expect(verifier.calls, isEmpty);
+    });
+
+    testWidgets('a login that cannot be kept: said under Save, and Save works again', (tester) async {
+      brokerOpen = true;
+      z2mRunning();
+      await open(tester);
+      loginAnswer = BrokerLogin.ok;
+      repo.failSave = true;
+      await save(tester);
+      onScreen1(tester, "Couldn't save the connection. Please try again.");
+      expect(screen2, findsNothing);
+      expect(saveEnabled(tester), isTrue, reason: 'not left busy');
+      expect(hub.localCalls, 0, reason: 'no reconnect without the saved login');
+
+      repo.failSave = false;
+      await save(tester);
+      expect(repo.saved, hasLength(1));
+      expect(screen2, findsOneWidget);
     });
 
     testWidgets('screen 2 is skipped when anonymous is already off', (tester) async {
