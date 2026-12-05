@@ -176,8 +176,10 @@ class AlertEvent {
       'peopleOwnerMove' => switch (_shownMasked) {
           null => _onDate(
               l10n.peopleNoticeMovePending, l10n.peopleNoticeMovePendingSoon),
-          final m => _onDate((d) => l10n.alertPeopleOwnerMove(m, d),
-              l10n.alertPeopleOwnerMoveSoon(m)),
+          // Isolated left-to-right: a +972… or an address keeps its order
+          // inside a Hebrew line.
+          final m => _onDate((d) => l10n.alertPeopleOwnerMove('\u2066$m\u2069', d),
+              l10n.alertPeopleOwnerMoveSoon('\u2066$m\u2069')),
         },
       'peopleOwnerPhone' =>
         _onDate(l10n.alertPeopleOwnerPhone, l10n.peopleNoticePhonePendingSoon),
