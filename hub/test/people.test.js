@@ -1074,6 +1074,113 @@ test('past 50 ownership moves waiting, the oldest is dropped with a warning', as
   assert.deepEqual(n.sent(), []);
 });
 
+test('an owner-phone move: {effective} only, told once as peopleOwnerPhone', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_phone', effective, masked: '+97250****234' })); // no number for this kind
+  send(relay, down('notice', { kind: 'owner_phone', effective: 'tomorrow' }));
+  send(relay, down('notice', { kind: 'owner_phone', effective }));
+  send(relay, down('notice', { kind: 'owner_phone', effective })); // the same move again
+  const sent = n.sent();
+  assert.deepEqual(kinds(sent), ['p1:peopleOwnerPhone', 'p2:peopleOwnerPhone']);
+  const { to, at, ...payload } = sent[0];
+  assert.deepEqual(payload, { v: 1, kind: 'peopleOwnerPhone', connection: 'c1', home: 'Home', device: null, name: null, cleared: false, value: null, effective });
+  assert.equal(z.engine.people.notices.length, 2, 'the two good ones kept; the bad ones refused');
+});
+
+test('a move\'s cancel is told for a move that was told, with the move\'s fields, once', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  send(relay, down('notice', { kind: 'owner_phone', effective: effective + 1 }));
+  n.sent();
+  send(relay, down('notice', { kind: 'move_cancelled', masked: '+97250****234', effective, text: 'Call us' }));
+  send(relay, down('notice', { kind: 'move_cancelled', masked: 'call 0500000000', effective }));
+  send(relay, down('notice', { kind: 'move_cancelled', masked: '+97250****234', effective }));
+  send(relay, down('notice', { kind: 'move_cancelled', masked: '+97250****234', effective })); // the same cancel again
+  send(relay, down('notice', { kind: 'move_cancelled', effective: effective + 1 }));
+  const sent = n.sent();
+  assert.deepEqual(kinds(sent), ['p1:peopleMoveCancelled', 'p2:peopleMoveCancelled', 'p1:peopleMoveCancelled', 'p2:peopleMoveCancelled']);
+  const { to, at, ...payload } = sent[0];
+  assert.deepEqual(payload, { v: 1, kind: 'peopleMoveCancelled', connection: 'c1', home: 'Home', device: null, name: null, cleared: false, value: null, masked: '+97250****234', effective });
+  assert.equal('masked' in sent[2], false, 'an owner-phone move\'s cancel has no number');
+  assert.equal(sent[2].effective, effective + 1);
+});
+
+test('a cancel for an unknown move is ignored; one for a move still waiting drops it and tells nobody', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'move_cancelled', masked: '+97250****234', effective }));
+  send(relay, down('notice', { kind: 'move_cancelled', effective }));
+  assert.deepEqual(n.sent(), []);
+  assert.deepEqual(z.engine.people.movePending, []);
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() }); // a Node-RED copy runs it
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****234', effective }));
+  send(relay, down('notice', { kind: 'owner_phone', effective: effective + 1 }));
+  send(relay, down('notice', { kind: 'move_cancelled', masked: '+97250****234', effective }));
+  assert.deepEqual(z.engine.people.movePending, [{ kind: 'phone', effective: effective + 1 }]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(z.dir, P.PEOPLE_FILE), 'utf8')).movePending, [{ kind: 'phone', effective: effective + 1 }]);
+  t.mock.timers.tick(120000); // the copy is gone: the Engine takes the flow over
+  assert.deepEqual(kinds(n.sent()), ['p1:peopleOwnerPhone', 'p2:peopleOwnerPhone'], 'the cancelled move never told, nor its cancel');
+});
+
+test('moves and cancels waiting go out in the order they came, a cancel after its move', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  const n = await withNotices(t, z);
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****111', effective }));
+  n.sent();
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() });
+  t.mock.timers.tick(1000);
+  send(relay, down('notice', { kind: 'owner_phone', effective: effective + 1 }));
+  t.mock.timers.tick(1000);
+  send(relay, down('notice', { kind: 'move_cancelled', masked: '+97250****111', effective }));
+  t.mock.timers.tick(1000);
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****222', effective: effective + 2 }));
+  assert.deepEqual(z.engine.people.movePending.map((m) => m.kind), ['phone', 'cancel', 'move']);
+  t.mock.timers.tick(120000);
+  const sent = n.sent().filter((m) => m.to === 'p1');
+  assert.deepEqual(sent.map((m) => [m.kind, m.masked ?? null, m.effective]), [
+    ['peopleOwnerPhone', null, effective + 1],
+    ['peopleMoveCancelled', '+97250****111', effective],
+    ['peopleOwnerMove', '+97250****222', effective + 2],
+  ]);
+});
+
+test('the waiting queue keeps each entry\'s kind across a restart; an old file\'s pairs load as owner moves', async (t) => {
+  const { z, relay } = await peopleReady(t);
+  await withNotices(t, z);
+  const effective = Date.now() + 48 * 3600000;
+  send(relay, down('notice', { kind: 'owner_move', masked: '+97250****111', effective }));
+  Object.assign(z.engine.flowState.alerts, { active: false, foreignAt: Date.now() });
+  send(relay, down('notice', { kind: 'owner_phone', effective: effective + 1 }));
+  send(relay, down('notice', { kind: 'move_cancelled', masked: '+97250****111', effective }));
+  await z.engine.stop();
+  const file = path.join(z.dir, P.PEOPLE_FILE);
+  const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(kept.movePending, [{ kind: 'phone', effective: effective + 1 }, { kind: 'cancel', masked: '+97250****111', effective }]);
+  // Before cancels: [masked, effective] pairs; junk entries dropped.
+  kept.movePending = [['+97250****234', effective + 2], ...kept.movePending, ['+972500000001', 1], { kind: 'move', effective: 3 }, { kind: 'phone', masked: '+97250****234', effective: 4 }, 'junk'];
+  fs.writeFileSync(file, JSON.stringify(kept));
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  const relay2 = fakeRelay();
+  z2.engine.mqttConnect = () => relay2;
+  await z2.engine.start();
+  assert.deepEqual(z2.engine.people.movePending, [
+    { kind: 'move', masked: '+97250****234', effective: effective + 2 },
+    { kind: 'phone', effective: effective + 1 },
+    { kind: 'cancel', masked: '+97250****111', effective },
+  ]);
+  t.mock.timers.tick(2001);
+  relay2.emit('connect');
+  const n2 = await withNotices(t, z2);
+  t.mock.timers.tick(20000);
+  assert.deepEqual(kinds(n2.sent()).filter((k) => k.startsWith('p1:')), ['p1:peopleOwnerMove', 'p1:peopleOwnerPhone', 'p1:peopleMoveCancelled']);
+});
+
 test('a press notice is skipped with a log line while the alerts flow is passive', async (t) => {
   const { z, press, result } = await peopleReady(t);
   const n = await withNotices(t, z);
