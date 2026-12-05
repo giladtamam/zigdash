@@ -51,10 +51,19 @@ class PeopleMoveScreen extends ConsumerStatefulWidget {
 
 class _PeopleMoveScreenState extends ConsumerState<PeopleMoveScreen> {
   var _busy = false;
+
+  /// The confirm is open: busy, with no spinner behind it.
+  var _asking = false;
   PeopleMoveCancel? _outcome;
 
   Future<void> _cancel() async {
     final l10n = context.l10n;
+    // Busy from the first tap: a second one opens no second confirm.
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _asking = true;
+    });
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -72,9 +81,10 @@ class _PeopleMoveScreenState extends ConsumerState<PeopleMoveScreen> {
         ],
       ),
     );
-    if (yes != true || !mounted) return;
+    if (!mounted) return;
+    if (yes != true) return setState(() => _busy = _asking = false);
     setState(() {
-      _busy = true;
+      _asking = false;
       _outcome = null;
     });
     final login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
@@ -124,7 +134,7 @@ class _PeopleMoveScreenState extends ConsumerState<PeopleMoveScreen> {
                 onPressed: _busy ? null : _cancel,
                 child: Text(l10n.peopleMoveCancel),
               ),
-            if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: Center(child: CircularProgressIndicator())),
+            if (_busy && !_asking) const Padding(padding: EdgeInsets.only(top: 16), child: Center(child: CircularProgressIndicator())),
             if (said != null) ...[
               const SizedBox(height: 16),
               Text(

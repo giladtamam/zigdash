@@ -78,6 +78,27 @@ void main() {
     expect(verifier.logins, isEmpty);
   });
 
+  testWidgets('a double tap opens one confirm and cancels once; Keep it frees the button', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    final button = find.byKey(const Key('people-move-cancel'));
+    await tester.tap(button);
+    await tester.tap(button, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'no spinner behind the confirm');
+    await tester.tap(find.text('Keep it'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull, reason: 'reset on No');
+    await tester.tap(button);
+    await tester.tap(button, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.byKey(const Key('people-move-cancel-yes')));
+    await tester.pumpAndSettle();
+    expect(verifier.logins, hasLength(1));
+  });
+
   testWidgets('an owner phone reads its own line', (tester) async {
     await tester.pumpWidget(app(kind: 'peopleOwnerPhone', masked: null));
     await tester.pumpAndSettle();
