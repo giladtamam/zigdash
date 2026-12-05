@@ -22,9 +22,13 @@ class PeopleMove {
   final String? masked;
   final int? effective;
 
-  /// [extra] when it is a move of a kind the screen shows; else null.
-  static PeopleMove? of(Object? extra) =>
-      extra is PeopleMove && AlertEvent.moveScreenKinds.contains(extra.kind) ? extra : null;
+  /// [extra] when it is a move of a kind the screen shows, with a date in
+  /// range (its cancel names that move only); else null.
+  static PeopleMove? of(Object? extra) => extra is PeopleMove &&
+          AlertEvent.moveScreenKinds.contains(extra.kind) &&
+          AlertEvent.effectiveMs(extra.effective) != null
+      ? extra
+      : null;
 }
 
 class PeopleMoveScreen extends ConsumerStatefulWidget {
@@ -109,7 +113,10 @@ class _PeopleMoveScreenState extends ConsumerState<PeopleMoveScreen> {
       cleared: false,
       at: DateTime.now(),
       masked: widget.masked,
-      effective: widget.effective == null ? null : DateTime.fromMillisecondsSinceEpoch(widget.effective!),
+      effective: switch (AlertEvent.effectiveMs(widget.effective)) {
+        null => null,
+        final ms => DateTime.fromMillisecondsSinceEpoch(ms),
+      },
     ).text(l10n, oneHome: true);
     final done = _outcome == PeopleMoveCancel.cancelled || _outcome == PeopleMoveCancel.nothing;
     final said = switch (_outcome) {

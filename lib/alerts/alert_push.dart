@@ -69,7 +69,7 @@ class AlertTap {
       parts.sublist(2, parts.length - 1).join('|'),
       kind.isEmpty ? null : kind,
       masked,
-      segment.length > 2 ? int.tryParse(segment[2]) : null,
+      segment.length > 2 ? AlertEvent.effectiveMs(int.tryParse(segment[2])) : null,
     );
   }
 

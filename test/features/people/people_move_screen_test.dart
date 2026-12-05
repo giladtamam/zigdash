@@ -49,13 +49,13 @@ void main() {
     verifier = _Verifier();
   });
 
-  Widget app({String connectionId = 'c1', String kind = 'peopleOwnerMove', String? masked = '+97250****123'}) =>
+  Widget app({String connectionId = 'c1', String kind = 'peopleOwnerMove', String? masked = '+97250****123', int? at}) =>
       ProviderScope(
         overrides: [peopleClientProvider.overrideWithValue(verifier)],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: PeopleMoveScreen(connectionId: connectionId, kind: kind, masked: masked, effective: effective),
+          home: PeopleMoveScreen(connectionId: connectionId, kind: kind, masked: masked, effective: at ?? effective),
         ),
       );
 
@@ -99,6 +99,13 @@ void main() {
     expect(verifier.logins, hasLength(1));
   });
 
+  testWidgets('a date out of range never throws: the line without it', (tester) async {
+    await tester.pumpWidget(app(at: 8640000000000001));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ownership moving to +97250****123'), findsOneWidget);
+  });
+
   testWidgets('an owner phone reads its own line', (tester) async {
     await tester.pumpWidget(app(kind: 'peopleOwnerPhone', masked: null));
     await tester.pumpAndSettle();
@@ -130,6 +137,8 @@ void main() {
     ('a link with the move in its query', null, 'dashboards c1'),
     ('another kind', const PeopleMove('peopleMoveCancelled'), 'dashboards c1'),
     ('something else', 'peopleOwnerMove', 'dashboards c1'),
+    ('a move with no date', const PeopleMove('peopleOwnerMove', masked: '+97250****123'), 'dashboards c1'),
+    ('a date out of range', const PeopleMove('peopleOwnerPhone', effective: 8640000000000001), 'dashboards c1'),
     ('a notification tap', PeopleMove('peopleOwnerMove', masked: '+97250****123', effective: effective),
         'Ownership moving to +97250****123 on Dec 9'),
   ]) {

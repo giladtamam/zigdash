@@ -119,7 +119,21 @@ void main() {
       expect((phone.kind, phone.masked, phone.effective), ('peopleOwnerPhone', null, 1765281600000));
       final gate = AlertTap.parse('c1|0x1|Home|gateOpened')!;
       expect((gate.kind, gate.masked, gate.effective), ('gateOpened', null, null));
+      // Out of DateTime's range: no date carried, never a throw later.
+      expect(AlertTap.parse('mine||Home|peopleOwnerMove;;8640000000000001')!.effective, isNull);
+      expect(AlertTap.parse('mine||Home|peopleOwnerMove;;99999999999999999999')!.effective, isNull);
     });
+  });
+
+  test('an effective that is not a date in range drops the notice', () {
+    String raw(String effective) =>
+        '{"v":1,"kind":"peopleOwnerMove","connection":"c1","home":"Home","at":"2026-12-05T10:00:00.000Z",'
+        '"masked":"+97250****123","effective":$effective}';
+    for (final bad in ['8640000000000001', '-8640000000000001', '1765281600000.5', '1e400', '"1765281600000"', 'true']) {
+      expect(AlertEvent.decode(raw(bad)), isNull, reason: bad);
+    }
+    expect(AlertEvent.decode(raw('8640000000000000'))!.effective!.millisecondsSinceEpoch, 8640000000000000);
+    expect(AlertEvent.decode(raw('null'))!.effective, isNull, reason: 'none: kept');
   });
 
   group('People notices (people P19)', () {

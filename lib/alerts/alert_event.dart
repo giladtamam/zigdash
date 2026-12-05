@@ -83,10 +83,17 @@ class AlertEvent {
 
   bool get isGate => gateKinds.contains(kind);
 
+  /// [v] when it is an int within DateTime's range (ms); else null.
+  static int? effectiveMs(Object? v) =>
+      v is int && v.abs() <= 8640000000000000 ? v : null;
+
   static AlertEvent? decode(String raw) {
     try {
       final j = jsonDecode(raw);
       if (j is! Map) return null;
+      // An effective that isn't a date drops the notice.
+      final effective = effectiveMs(j['effective']);
+      if (j['effective'] != null && effective == null) return null;
       return AlertEvent(
         kind: j['kind'] as String? ?? '',
         connectionId: j['connection'] as String?,
@@ -104,10 +111,9 @@ class AlertEvent {
         masked: j['masked'] is String && maskedShape.hasMatch(j['masked'] as String)
             ? j['masked'] as String
             : null,
-        effective: j['effective'] is num
-            ? DateTime.fromMillisecondsSinceEpoch(
-                (j['effective'] as num).toInt())
-            : null,
+        effective: effective == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(effective),
         gates: [
           if (j['gates'] is List)
             for (final g in j['gates'] as List)
