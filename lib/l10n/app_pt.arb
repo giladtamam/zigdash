@@ -2047,5 +2047,7 @@
   "peopleInviteBadName": "Enter a name",
   "peopleInviteMember": "Already in this home",
   "peopleInviteTooMany": "Too many invites today",
-  "peopleInviteSmsDown": "Can't send texts right now"
+  "peopleInviteSmsDown": "Can't send texts right now",
+  "peopleSignedOut": "Signed out. Sign in again",
+  "peopleWaitMoment": "Wait a moment"
 }

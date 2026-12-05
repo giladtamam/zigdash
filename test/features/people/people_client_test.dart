@@ -417,6 +417,7 @@ void main() {
           PeopleInvited.badNumber: (400, {'error': 'number'}),
           PeopleInvited.member: (409, {'error': 'member'}),
           PeopleInvited.tooMany: (429, {'error': 'too many', 'retry_after': 60}),
+          PeopleInvited.wait: (429, {'error': 'too_many'}),
           PeopleInvited.smsDown: (503, {'error': 'sms busy'}),
           PeopleInvited.refused: (400, {'error': 'home missing'}),
         };

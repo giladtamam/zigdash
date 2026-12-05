@@ -6960,4 +6960,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get peopleInviteSmsDown => 'Can\'t send texts right now';
+
+  @override
+  String get peopleSignedOut => 'Signed out. Sign in again';
+
+  @override
+  String get peopleWaitMoment => 'Wait a moment';
 }

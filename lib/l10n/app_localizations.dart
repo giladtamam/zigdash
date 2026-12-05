@@ -12125,6 +12125,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Can\'t send texts right now'**
   String get peopleInviteSmsDown;
+
+  /// People screen: this phone's gate sign-in has ended; the owner signs in again.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Sign in again'**
+  String get peopleSignedOut;
+
+  /// People screen: too many requests in a short time; try again shortly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a moment'**
+  String get peopleWaitMoment;
 }
 
 class _AppLocalizationsDelegate

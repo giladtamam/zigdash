@@ -2554,5 +2554,9 @@
   "peopleInviteTooMany": "Too many invites today",
   "@peopleInviteTooMany": {"description": "Invite: the daily invite limit is reached."},
   "peopleInviteSmsDown": "Can't send texts right now",
-  "@peopleInviteSmsDown": {"description": "Invite: the SMS service can't send now."}
+  "@peopleInviteSmsDown": {"description": "Invite: the SMS service can't send now."},
+  "peopleSignedOut": "Signed out. Sign in again",
+  "@peopleSignedOut": {"description": "People screen: this phone's gate sign-in has ended; the owner signs in again."},
+  "peopleWaitMoment": "Wait a moment",
+  "@peopleWaitMoment": {"description": "People screen: too many requests in a short time; try again shortly."}
 }

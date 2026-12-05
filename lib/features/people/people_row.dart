@@ -89,7 +89,8 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
   Widget build(BuildContext context) {
     final on = ref.watch(peopleOnProvider(widget.connectionId));
     final waiting = ref.watch(peopleDropWaitingProvider(widget.connectionId)).valueOrNull ?? false;
-    final owned = on ? ref.watch(peopleOwnedHomeProvider(widget.connectionId)).valueOrNull : null;
+    final owner = on ? ref.watch(peopleOwnedHomeProvider(widget.connectionId)) : null;
+    final owned = owner?.valueOrNull;
     if (owned != null) {
       return ListTile(
         key: const Key('people-row'),
@@ -111,7 +112,9 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
       title: Text(context.l10n.peopleTitle),
       subtitle: waiting && !on ? Text(context.l10n.peopleDropLater, key: const Key('people-drop-later')) : null,
       value: on,
-      onChanged: _busy ? null : (v) => v ? _turnOn() : _turnOff(),
+      // Not yet known whether it's the owner's: a tap meant for People
+      // mustn't turn it off.
+      onChanged: _busy || (owner?.isLoading ?? false) ? null : (v) => v ? _turnOn() : _turnOff(),
     );
   }
 }

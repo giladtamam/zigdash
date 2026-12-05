@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -48,9 +50,13 @@ class _Verifier extends PeopleClient {
     return answer;
   }
 
+  /// Set: decisions wait for it.
+  Completer<void>? hold;
+
   @override
   Future<PeopleCall> decidePhone(String home, String phone, {required bool approve}) async {
     calls.add('${approve ? 'approve' : 'reject'} $home $phone');
+    await hold?.future;
     if (answer == PeopleCall.ok) {
       memberList = [
         for (final m in memberList)
@@ -174,6 +180,18 @@ void main() {
     expect(verifier.calls, contains('approve $_home a2'));
     expect(find.byKey(const ValueKey('people-waiting-a2')), findsNothing);
     expect(find.text('Waiting'), findsNothing);
+  });
+
+  testWidgets('a double tap sends once', (tester) async {
+    await open(tester);
+    verifier.hold = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('people-approve-a2')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('people-approve-a2')), warnIfMissed: false);
+    await tester.tap(find.byKey(const ValueKey('people-reject-a2')), warnIfMissed: false);
+    verifier.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(verifier.calls.where((c) => c.startsWith('approve') || c.startsWith('reject')), ['approve $_home a2']);
   });
 
   testWidgets('reject a waiting phone', (tester) async {

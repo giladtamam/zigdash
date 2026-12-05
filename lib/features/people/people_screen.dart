@@ -33,8 +33,8 @@ final peopleOwnedHomeProvider = FutureProvider.autoDispose.family<PeopleHome?, S
 String? peopleCallError(AppLocalizations l10n, PeopleCall r) => switch (r) {
       PeopleCall.ok => null,
       PeopleCall.unreachable => l10n.peopleUnreachable,
-      PeopleCall.tooMany => l10n.peoplePressWait,
-      PeopleCall.signedOut => l10n.peopleDeleteSignedOut,
+      PeopleCall.tooMany => l10n.peopleWaitMoment,
+      PeopleCall.signedOut => l10n.peopleSignedOut,
       _ => l10n.peopleRefused,
     };
 
@@ -56,6 +56,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   List<PeopleMember>? _members;
   List<PeopleInvite> _invites = const [];
   String? _error;
+
+  /// A change on its way: no second one until it's answered.
+  var _working = false;
 
   PeopleClient get _client => ref.read(peopleClientProvider);
 
@@ -96,13 +99,27 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     if (!mounted) return;
     if (r == PeopleCall.ok) {
       setState(() => _name = name);
-      ref.read(peopleHomesProvider.notifier).refresh().ignore();
+      // The name as the verifier kept it (cleaned), when it lists it.
+      await ref.read(peopleHomesProvider.notifier).refresh();
+      final kept = ref.read(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.name;
+      if (kept != null && mounted) setState(() => _name = kept);
     }
     await _done(r);
   }
 
-  Future<void> _decide(PeopleMemberPhone phone, bool approve) async =>
-      _done(await _client.decidePhone(widget.home, phone.phone, approve: approve));
+  /// One change at a time: a second tap waits for the first's answer.
+  Future<void> _once(Future<PeopleCall> Function() call) async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      await _done(await call());
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _decide(PeopleMemberPhone phone, bool approve) =>
+      _once(() => _client.decidePhone(widget.home, phone.phone, approve: approve));
 
   Future<void> _member(PeopleMember m) async {
     final l10n = context.l10n;
@@ -130,9 +147,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
         ),
       );
       if (yes != true || !mounted) return;
-      await _done(await _client.removeMember(widget.home, m.person));
+      await _once(() => _client.removeMember(widget.home, m.person));
     } else if (action.name != null && action.name != m.name) {
-      await _done(await _client.renameMember(widget.home, m.person, action.name!));
+      await _once(() => _client.renameMember(widget.home, m.person, action.name!));
     }
   }
 
@@ -143,7 +160,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     if (sent == true && mounted) await _load();
   }
 
-  Future<void> _cancel(PeopleInvite i) async => _done(await _client.cancelInvite(i.id));
+  Future<void> _cancel(PeopleInvite i) => _once(() => _client.cancelInvite(i.id));
 
   @override
   Widget build(BuildContext context) {
@@ -195,18 +212,21 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                   ListTile(
                     key: ValueKey('people-waiting-${p.phone}'),
                     title: Text(m.name ?? l10n.peopleNoName),
-                    subtitle: Text([p.model, if (p.signedInAt != null) when.format(p.signedInAt!)].nonNulls.join(' · ')),
+                    subtitle: switch ([p.model, if (p.signedInAt != null) when.format(p.signedInAt!)].nonNulls.join(' · ')) {
+                      '' => null,
+                      final line => Text(line),
+                    },
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         TextButton(
                           key: ValueKey('people-reject-${p.phone}'),
-                          onPressed: () => _decide(p, false),
+                          onPressed: _working ? null : () => _decide(p, false),
                           child: Text(l10n.peopleReject),
                         ),
                         FilledButton(
                           key: ValueKey('people-approve-${p.phone}'),
-                          onPressed: () => _decide(p, true),
+                          onPressed: _working ? null : () => _decide(p, true),
                           child: Text(l10n.peopleApprove),
                         ),
                       ],
@@ -235,7 +255,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                       key: ValueKey('people-invite-cancel-${i.id}'),
                       tooltip: l10n.peopleCancelInvite,
                       icon: const Icon(Icons.close),
-                      onPressed: () => _cancel(i),
+                      onPressed: _working ? null : () => _cancel(i),
                     ),
                   ),
               ],

@@ -67,6 +67,7 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
         PeopleInvited.badNumber => l10n.peopleBadNumber,
         PeopleInvited.member => l10n.peopleInviteMember,
         PeopleInvited.tooMany => l10n.peopleInviteTooMany,
+        PeopleInvited.wait => l10n.peopleWaitMoment,
         PeopleInvited.smsDown => l10n.peopleInviteSmsDown,
         PeopleInvited.unreachable => l10n.peopleUnreachable,
         _ => l10n.peopleRefused,
