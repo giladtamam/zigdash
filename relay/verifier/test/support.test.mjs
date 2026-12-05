@@ -874,6 +874,9 @@ test('moves by email: the warning email in the owner\'s language, a move to an e
     assert.deepEqual((await run('people show', { who: 'NOA@gmail.com' })).contacts, ['noa@gmail.com']);
     await assert.rejects(run('people move-owner', { home, to: 'noa@gmail.com' }), /that contact owns the Home already/);
     await assert.rejects(run('people move-owner', { home, to: 'a..b@x.com' }), /the new owner's email/);
+    assert.deepEqual(JSON.parse(audit().at(-1).args), { home, to: '(an address)' }, 'a mistyped address isn\'t kept either');
+    await assert.rejects(run('people show', { who: 'noa@gmail..com' }), /no such person/);
+    assert.deepEqual(JSON.parse(audit().at(-1).args), { who: '(an address)' });
   });
 
   await t.test('the warning in the owner\'s language: Hebrew, or both when unknown; email first for an owner with both', async () => {

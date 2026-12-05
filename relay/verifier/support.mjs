@@ -118,10 +118,15 @@ export const maskMoved = (number) => number.slice(0, 6) + '*'.repeat(Math.max(4,
 /** The day and time a move takes effect, as the warning says it in [lang] (the Homes are in Israel for now). */
 export const moveDate = (t, lang = 'en') => new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem' }).format(new Date(t));
 
-/** An email address or phone number among an audit row's arguments, masked (maskContact, maskMoved); anything else as it is. */
+/**
+ * An email address or phone number among an audit row's arguments, masked
+ * (maskContact, maskMoved); anything else with an @ (a mistyped address) as
+ * (an address); anything else as it is.
+ */
 const maskArg = (v) => {
   const c = contactIn(v);
-  return c ? maskContact(c, maskMoved) : v;
+  if (c) return maskContact(c, maskMoved);
+  return typeof v === 'string' && v.includes('@') ? '(an address)' : v;
 };
 /** The contact (an email address, or a phone number in E.164) a command's argument gives, or null: an id is never one. */
 function contactIn(v) {

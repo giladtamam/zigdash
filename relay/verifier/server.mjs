@@ -84,7 +84,7 @@
 //   PEOPLE_SMS_PER_HOUR (100)         codes sent an hour in all; over it (or the day's) start is 503
 //   PEOPLE_SMS_PER_DAY (500)          codes sent a day in all
 //   PEOPLE_INVITE_BASE (https://zigdash.app/i/)
-//                                     the invite SMS's link, the token appended; https and ending in /
+//                                     the invite's link, the token appended; https and ending in /
 //                                     (the app opens only https://zigdash.app/i/ links)
 //   GET    /v1/people/notice          -> {text, version}
 //   POST   /v1/people/signin/start    {email | number, devicePub, model, notice, lang?} -> {ok:true}; 429 {retry_after}
@@ -141,7 +141,7 @@
 //                                     429 {retry_after} past 30 tries an hour per address;
 //                                     or {home, effective?} with the Home's phone login -> {cancelled:true, home};
 //                                     404 no move, 409 changed (effective isn't the pending move's)
-//   GET    /m/<token>                 the SMS link's page (HTML): what is moving, a Cancel button; never cancels
+//   GET    /m/<token>                 the warning link's page (HTML): what is moving, a Cancel button; never cancels
 //   POST   /m/<token>/cancel          the page's button -> cancelled, or 410 for a token that no longer works
 // A move is refused unless the Home's Engine answers first (or --no-notice, kept in the audit).
 // Press log rows and link uses are kept 12 months, finished moves and audit rows 24 (checked daily).
