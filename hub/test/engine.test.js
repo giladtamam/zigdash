@@ -568,6 +568,33 @@ test('remote: the saved config reconnects after a restart; off removes it', asyn
   await z2.engine.stop();
 });
 
+// mqtt.js 5: a publish on a client that is ending emits 'error' "client
+// disconnecting" at once (no callback). 2026-12-05: the owner's Engine was
+// reloaded while its relay link was still opening; the late 'connect' made
+// it "connected", each state went up the ending link, its error published a
+// new state, and Zigbee2MQTT ran out of stack.
+test('remote: a relay link that connects after the Engine stopped does not loop on its error', async () => {
+  const z = fakeZ2m();
+  const relay = fakeRelay();
+  relay.publish = (topic, payload, opts) => {
+    relay.published.push({ topic, payload, opts });
+    if (relay.ended) relay.emit('error', new Error('client disconnecting'));
+  };
+  z.engine.mqttConnect = () => relay;
+  await z.engine.start();
+  z.mqttIn('zigdash/remote/set', JSON.stringify(remoteCfg));
+  await z.engine.stop(); // the old copy, while its link still opens
+  const before = z.published.length;
+  let depth = 0;
+  let deepest = 0;
+  const emit = relay.emit.bind(relay);
+  relay.emit = (...a) => { depth++; deepest = Math.max(deepest, depth); try { if (depth > 50) throw new RangeError('runaway'); return emit(...a); } finally { depth--; } };
+  relay.emit('connect');
+  relay.emit('error', new Error('client disconnecting'));
+  assert.ok(deepest < 5, `relay events nested ${deepest} deep`);
+  assert.ok(z.published.length - before < 5, `${z.published.length - before} publishes after stop`);
+});
+
 test('remote: an error from the relay connection is caught and reported, never thrown', async () => {
   const { z, relay } = await withRemote();
   assert.doesNotThrow(() => relay.emit('error', Object.assign(new Error('nope'), { code: 'ECONNREFUSED' })));

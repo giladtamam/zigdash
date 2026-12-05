@@ -922,6 +922,10 @@ class ZigDashEngine {
   }
 
   caught(where, error) {
+    // Not from inside itself: its log line and state publish can land back in
+    // a guarded handler (3.11.2: one error looped until the stack ran out).
+    if (this.inCaught) return;
+    this.inCaught = true;
     try {
       this.log('warning', `caught in ${where}: ${error && error.message}`);
       const now = Date.now();
@@ -933,7 +937,9 @@ class ZigDashEngine {
         this.log('error', 'stopped itself after repeated errors; open ZigDash to start it again');
       }
       this.publishState();
-    } catch (_) { /* never throw from the guard */ }
+    } catch (_) { /* never throw from the guard */ } finally {
+      this.inCaught = false;
+    }
   }
 
   log(level, msg) {
@@ -1182,6 +1188,10 @@ class ZigDashEngine {
   onPublished(data) {
     const base = this.base();
     if (!data || typeof data.topic !== 'string' || !data.topic.startsWith(`${base}/`)) return;
+    // Zigbee2MQTT's own log lines, the Engine's among them: never device
+    // state. Without its broker each of our publishes logs two errors that
+    // come back here, so reacting to them fed itself (3.11.2).
+    if (data.topic === `${base}/bridge/logging`) return;
     this.remoteUp(data.topic, data.payload);
     for (const [name, def] of Object.entries(FLOWS)) {
       for (const input of def.inputs) {
@@ -1337,7 +1347,9 @@ class ZigDashEngine {
     const remote = { config: cfg, key, client, prefix, connected: false, error: undefined, sent: new Set(), pending: new Map(), retryMs: 0 };
     this.remote = remote;
     // An mqtt client without an error listener would crash Zigbee2MQTT.
-    const current = () => this.remote === remote;
+    // A stopped link ignores what it still says: mqtt.js can finish a connect
+    // after end() (3.11.2, see stopRemote).
+    const current = () => this.remote === remote && !remote.stopped;
     client.on('error', this.guard('remote error', (e) => {
       if (!current()) return;
       if (e && REFUSED.has(e.code)) {
@@ -1346,7 +1358,11 @@ class ZigDashEngine {
         if (client.options) client.options.reconnectPeriod = remote.retryMs;
         remote.error = 'refused';
       } else {
-        remote.error = String((e && (e.code || e.message)) || 'error').slice(0, 60);
+        const error = String((e && (e.code || e.message)) || 'error').slice(0, 60);
+        // The same error again says nothing new; republishing it can feed it
+        // (each state also goes up this link).
+        if (error === remote.error) return;
+        remote.error = error;
       }
       this.publishState();
     }));
@@ -1407,6 +1423,11 @@ class ZigDashEngine {
       }
     } catch (_) {}
     r.connected = false;
+    // 3.11.2: its events from here on are ignored. The owner's Engine was
+    // reloaded while this link still opened; the late 'connect' marked it
+    // connected, each state went up the ending link, and its "client
+    // disconnecting" error published the next state until the stack ran out.
+    r.stopped = true;
   }
 
   /** A device state Zigbee2MQTT published: sealed up to the relay, retained. */
@@ -1440,6 +1461,8 @@ class ZigDashEngine {
     const body = seal(r.key, { topic, payload, at: Date.now(), dir: 's' });
     const up = `${r.prefix}/s/${opaqueId(r.key, topic)}`;
     r.sent.add(up);
+    // Never on an ending link: mqtt.js answers with an 'error' at once.
+    if (r.stopped || r.client.disconnecting) return;
     r.client.publish(up, body, { qos: 0, retain: true });
   }
 
