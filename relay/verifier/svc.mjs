@@ -2,15 +2,21 @@
 // Engine (hub/src/people.js has the Engine's side; its header is the format).
 //
 //   homes/<id>/svc/c  down: press, ping, state?, notice  signed with the Home's service key
-//   homes/<id>/svc/s  up:   pong, result, state           signed with the Engine's key
+//   homes/<id>/svc/s  up:   pong, result, state, gates    signed with the Engine's key
 // Each is {m, s}: m = base64url of the JSON {v:1, t, at, n, b}, s = the Ed25519
 // signature over m's bytes; `at` is this verifier's ms, `n` a fresh nonce.
 // Never retained, QoS 1. An up message is taken only when the Home's stored
 // enginePub signed it, its type answers the one sent, and b.re is a nonce
-// this verifier sent and still waits for; anything else is dropped. A
-// notice's body is support.mjs's: {kind: "owner_move", masked, effective},
-// {kind: "owner_phone", effective} or {kind: "move_cancelled", masked?,
-// effective}; the Engine drops anything else.
+// this verifier sent and still waits for; anything else is dropped. The one
+// unasked up message is `gates` {gates} (no `re`): the Engine's gates changed.
+// It replaces the gates of the cached pong (never its hub or at, which press
+// timing reads; with no cached pong nothing is made) when the Engine key
+// signed it, its `at` is within 10 minutes of now and newer than the last
+// push or pong taken, so a replayed old one changes nothing. A pong older
+// than the last push keeps the pushed gates. A notice's body is support.mjs's:
+// {kind: "owner_move", masked, effective}, {kind: "owner_phone", effective}
+// or {kind: "move_cancelled", masked?, effective}; the Engine drops anything
+// else.
 //
 // Per Home, while People is on: an Ed25519 service pair (the private half
 // AES-256-GCM encrypted with the key in PEOPLE_KEY_FILE, bound to the Home)
@@ -54,6 +60,7 @@ const UP_PER_S = 20;
 const PING_GAP_MS = 1000; // the Engine ignores a ping this soon after the last (hub/src/people.js)
 const ROLES_PER_CALL = 100;
 const UP_MAX_BYTES = 65536;
+const GATES_AGE_MS = 10 * 60000; // a gates push's `at` this far from now at most (the Engine's own window)
 const HOME_RE = /^[0-9a-f]{16}$/;
 const UP_TOPIC_RE = /^homes\/([0-9a-f]{16})\/svc\/s$/;
 // What each down type waits for.
@@ -110,6 +117,7 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
   const endWaiting = new Set(); // settles start's retried steps when stopped first
   const waiting = new Map(); // nonce -> {home, want, resolve, reject, timer}
   const pongs = new Map(); // home -> {hub, gates, at}
+  const gatesAt = new Map(); // home -> the Engine's `at` of the newest gates taken (a push or a pong)
   const pinging = new Map(); // home -> the ping in flight
   const buckets = new Map(); // home -> {tokens, at}: up messages allowed
 
@@ -135,13 +143,49 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     await client.publishAsync(`homes/${home}/svc/c`, payload, { qos: 1, retain: false });
   }
 
+  /** svc.ask's work: the answer's b and the Engine's `at` on it, {b, at}. */
+  async function askAt(home, t, b) {
+    const r = row(home);
+    if (r && !r.engine_pub) throw Object.assign(new Error('engine unknown'), { code: 'engine' });
+    const n = nonce();
+    let w;
+    // Waiting before the publish, so a quick answer isn't missed.
+    const answer = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { waiting.delete(n); reject(Object.assign(new Error('timeout'), { code: 'timeout' })); }, answerMs ?? ANSWER_MS);
+      w = { home, want: ANSWERS[t], resolve, reject, timer };
+      waiting.set(n, w);
+    });
+    // Both handled now: the timer can fire while the publish still waits for its
+    // PUBACK, and the publish can fail after that; the timeout ends the ask either way.
+    answer.catch(() => {});
+    const sent = publishDown(home, t, b, n);
+    sent.catch(() => {});
+    try {
+      await Promise.race([sent, answer]);
+    } catch (e) {
+      waiting.delete(n);
+      clearTimeout(w.timer);
+      throw e;
+    }
+    return answer;
+  }
+
+  /** True when the Engine's [at] is a real time within GATES_AGE_MS of now (real time: the hub's clock). */
+  const fresh = (at) => typeof at === 'number' && Number.isFinite(at) && Math.abs(Date.now() - at) <= GATES_AGE_MS;
+
   /** A ping sent now, or the one already in flight to [home]. */
   function sendPing(home) {
     if (pinging.has(home)) return pinging.get(home);
-    const p = svc.ask(home, 'ping', {}).then((b) => {
+    const p = askAt(home, 'ping', {}).then(({ b, at }) => {
+      let gates = Array.isArray(b.gates) ? b.gates : [];
+      const last = pongs.get(home);
+      const pushed = gatesAt.get(home);
+      // Sent before the last push taken (in flight across it): the pushed gates are newer.
+      if (last && pushed !== undefined && typeof at === 'number' && at < pushed) gates = last.gates;
+      else if (fresh(at) && (pushed === undefined || at > pushed)) gatesAt.set(home, at);
       // `got` in real time, as the Engine's gap is.
-      pongs.set(home, { hub: b.hub, gates: Array.isArray(b.gates) ? b.gates : [], at: now(), got: Date.now() });
-      return { hub: b.hub, gates: Array.isArray(b.gates) ? b.gates : [] };
+      pongs.set(home, { hub: b.hub, gates, at: now(), got: Date.now() });
+      return { hub: b.hub, gates };
     }).finally(() => pinging.delete(home));
     pinging.set(home, p);
     return p;
@@ -237,6 +281,7 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
         .run(home, pub, priv, now());
       forget(home);
       pongs.delete(home);
+      gatesAt.delete(home);
       buckets.delete(home);
       return pub;
     },
@@ -248,36 +293,13 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
       db.prepare('delete from people_svc where home = ?').run(home);
       forget(home);
       pongs.delete(home);
+      gatesAt.delete(home);
       buckets.delete(home);
     },
     isOn: (home) => !!row(home),
 
     /** Sends [t] and waits for the Engine's answer to it (its b); rejects with code 'timeout' after 5 s, even with the publish still unacknowledged. */
-    async ask(home, t, b) {
-      const r = row(home);
-      if (r && !r.engine_pub) throw Object.assign(new Error('engine unknown'), { code: 'engine' });
-      const n = nonce();
-      let w;
-      // Waiting before the publish, so a quick answer isn't missed.
-      const answer = new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { waiting.delete(n); reject(Object.assign(new Error('timeout'), { code: 'timeout' })); }, answerMs ?? ANSWER_MS);
-        w = { home, want: ANSWERS[t], resolve, reject, timer };
-        waiting.set(n, w);
-      });
-      // Both handled now: the timer can fire while the publish still waits for its
-      // PUBACK, and the publish can fail after that; the timeout ends the ask either way.
-      answer.catch(() => {});
-      const sent = publishDown(home, t, b, n);
-      sent.catch(() => {});
-      try {
-        await Promise.race([sent, answer]);
-      } catch (e) {
-        waiting.delete(n);
-        clearTimeout(w.timer);
-        throw e;
-      }
-      return answer;
-    },
+    ask: async (home, t, b) => (await askAt(home, t, b)).b,
 
     /**
      * {hub, gates} from the Engine's pong (also kept for lastPong). The Engine
@@ -328,11 +350,20 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
         msg = JSON.parse(m.toString());
       } catch { return; }
       if (!msg || msg.v !== 1 || !msg.b || typeof msg.b !== 'object' || Array.isArray(msg.b)) return;
+      if (msg.t === 'gates' && msg.b.re === undefined) {
+        // Unasked: the Engine's gates changed. Only newer than the last taken, so an old one can't undo a new one.
+        const last = gatesAt.get(home);
+        if (!fresh(msg.at) || (last !== undefined && msg.at <= last) || !Array.isArray(msg.b.gates)) return;
+        gatesAt.set(home, msg.at);
+        const p = pongs.get(home);
+        if (p) pongs.set(home, { ...p, gates: msg.b.gates });
+        return;
+      }
       const w = typeof msg.b.re === 'string' ? waiting.get(msg.b.re) : null;
       if (!w || w.home !== home || w.want !== msg.t) return;
       waiting.delete(msg.b.re);
       clearTimeout(w.timer);
-      w.resolve(msg.b);
+      w.resolve({ b: msg.b, at: msg.at });
     },
 
     /**
