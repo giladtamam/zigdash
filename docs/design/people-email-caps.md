@@ -1,6 +1,6 @@
 # People: email caps (plan rev 3)
 
-Rev 1 (4/10) and rev 2 (5/10, both Gemini 4 Neon) gave people already in a Home a share of the cap that strangers couldn't use. Each time the reviewer found new ways to tell known from unknown emails (pool state, send timing, database writes, evicted counters). Any rule that treats known and unknown contacts differently on the sign-in path gives that away, so rev 3 drops the idea. The owner chose the per-address limits for now (2026-12-05); paid Resend and an invite-link share stay as options.
+Rev 1 (4/10) and rev 2 (5/10, both Gemini 4 Neon) gave people already in a Home a share of the cap that strangers couldn't use. Each time the reviewer found new ways to tell known from unknown emails (pool state, send timing, database writes, evicted counters). Any rule that treats known and unknown contacts differently on the sign-in path gives that away, so rev 3 drops the idea. The owner chose the per-address limits (2026-12-05) and keeps Resend's free tier: People doesn't need more than 100 emails a day.
 
 ## Problem
 Caps in all: 30 emails an hour and 90 a day (Resend's free tier is 100 a day). Per client address (IPv4, or IPv6 by /64): 10 starts an hour, shared by sign-in and invites. Three addresses fill the hourly cap; nine fill the day.
