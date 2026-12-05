@@ -2031,5 +2031,5 @@
   "peopleLinkRevokeConfirm": "Revoke {label}?",
   "peopleLinkCopied": "Link copied",
   "peopleLinkUntil": "Until {when}",
-  "peopleTryLater": "Try again later."
+  "peopleTryLater": "Try again later"
 }

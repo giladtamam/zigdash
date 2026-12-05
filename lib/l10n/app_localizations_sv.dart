@@ -7060,5 +7060,5 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get peopleTryLater => 'Try again later.';
+  String get peopleTryLater => 'Try again later';
 }
