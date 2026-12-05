@@ -172,6 +172,25 @@ void main() {
           'Ownership move cancelled');
     });
 
+    test("a move's number only in the Engine's shape; else the line without one", () {
+      for (final ok in ['+97250****123', '****', '972****1234', '+1****']) {
+        expect(people({'kind': 'peopleOwnerMove', 'masked': ok, 'effective': effective}).text(l10n, oneHome: true),
+            'Ownership moving to $ok on Dec 9', reason: ok);
+      }
+      for (final bad in ['Call +1 555 0100 now', '+97250***123', '+9725012****123', '+97250****12345', '+97250****123;1', 'a****']) {
+        final e = people({'kind': 'peopleOwnerMove', 'masked': bad, 'effective': effective});
+        expect(e.masked, isNull, reason: 'not decoded: $bad');
+        expect(e.text(l10n, oneHome: true), "The home's owner changes on Dec 9", reason: bad);
+        // Built from a tap's fields, as the move screen does.
+        final built = AlertEvent(kind: 'peopleOwnerMove', connectionId: 'c1', device: null, name: '', home: '',
+            cleared: false, at: DateTime(2026, 12, 5), masked: bad, effective: DateTime.fromMillisecondsSinceEpoch(effective));
+        expect(built.text(l10n, oneHome: true), "The home's owner changes on Dec 9", reason: bad);
+      }
+      expect(people({'kind': 'peopleOwnerMove', 'effective': effective}).text(l10n, oneHome: true),
+          "The home's owner changes on Dec 9", reason: 'no masked: no "?"');
+      expect(people({'kind': 'peopleOwnerMove'}).text(l10n, oneHome: true), "The home's owner changes soon");
+    });
+
     test('none of them rings', () {
       for (final kind in AlertEvent.peopleKinds) {
         expect(people({'kind': kind}).urgent, isFalse, reason: kind);

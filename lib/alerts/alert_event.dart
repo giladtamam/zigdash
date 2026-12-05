@@ -42,6 +42,16 @@ class AlertEvent {
   final String? masked;
   final DateTime? effective;
 
+  /// The Engine's masked number (+97250****123): any other [masked] is
+  /// never shown.
+  static final maskedShape = RegExp(r'^\+?[0-9]{0,6}\*{4,}[0-9]{0,4}$');
+
+  /// [masked] when it has the Engine's shape.
+  String? get _shownMasked {
+    final m = masked;
+    return m != null && maskedShape.hasMatch(m) ? m : null;
+  }
+
   /// The People digest: each gate's day, and how often the gate's state
   /// was asked.
   final List<PeopleDigestGate> gates;
@@ -90,7 +100,8 @@ class AlertEvent {
         by: j['by'] is String && (j['by'] as String).isNotEmpty
             ? j['by'] as String
             : null,
-        masked: j['masked'] is String && (j['masked'] as String).isNotEmpty
+        // Only the Engine's shape: anything else isn't shown or carried.
+        masked: j['masked'] is String && maskedShape.hasMatch(j['masked'] as String)
             ? j['masked'] as String
             : null,
         effective: j['effective'] is num
@@ -151,11 +162,13 @@ class AlertEvent {
           : l10n.alertGateOpened(_gate(l10n), by!),
       'peopleCapReached' => l10n.alertPeopleCapReached(_gate(l10n)),
       'peopleDigest' => _digest(l10n),
-      'peopleOwnerMove' => _onDate(
-          (d) => l10n.alertPeopleOwnerMove(masked ?? '?', d),
-          masked == null
-              ? l10n.peopleNoticeMovePendingSoon
-              : l10n.alertPeopleOwnerMoveSoon(masked!)),
+      // A number only in the Engine's shape; else the line without one.
+      'peopleOwnerMove' => switch (_shownMasked) {
+          null => _onDate(
+              l10n.peopleNoticeMovePending, l10n.peopleNoticeMovePendingSoon),
+          final m => _onDate((d) => l10n.alertPeopleOwnerMove(m, d),
+              l10n.alertPeopleOwnerMoveSoon(m)),
+        },
       'peopleOwnerPhone' =>
         _onDate(l10n.alertPeopleOwnerPhone, l10n.peopleNoticePhonePendingSoon),
       'peopleMoveCancelled' => l10n.alertPeopleMoveCancelled,
