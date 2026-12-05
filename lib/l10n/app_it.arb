@@ -2030,5 +2030,6 @@
   "peopleLinkPressesLeft": "{count, plural, =1{1 press left} other{{count} presses left}}",
   "peopleLinkRevokeConfirm": "Revoke {label}?",
   "peopleLinkCopied": "Link copied",
-  "peopleLinkUntil": "Until {when}"
+  "peopleLinkUntil": "Until {when}",
+  "peopleTryLater": "Try again later"
 }

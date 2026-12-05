@@ -12,10 +12,11 @@
 //                                     link; the number's open invite to the Home, if any, is replaced
 //                                     (its token no longer works) once this one is sent; 400 home
 //                                     missing | name | number, 409 member (already in the Home),
-//                                     429 {retry_after} over 20 a day for the Home, 30 a day for the
-//                                     owner across their Homes, or the number's invite SMS limits
-//                                     or the owner's address's (signin.mjs's; the address's shared
-//                                     with codes, the number's not),
+//                                     429 {error: "daily", retry_after} over 20 a day for the Home or
+//                                     30 a day for the owner across their Homes; 429 {error: "too
+//                                     many", retry_after} over the number's invite SMS limits or the
+//                                     owner's address's (signin.mjs's; the address's shared with
+//                                     codes, the number's not),
 //                                     503 sms is off | sms busy | sms failed
 //   POST   /v1/people/invites/accept  {token}, signed by a phone of the invited number, a pending
 //                                     one too (it stays pending for the Home until its owner
@@ -129,7 +130,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
     const ofOwner = db.prepare('select created from people_invites where owner = ? and created > ? order by created limit ?')
       .all(signed.person.id, t - DAY, OWNER_INVITES_PER_DAY);
     const wait = Math.max(dayWait(ofHome, INVITES_PER_DAY, t), dayWait(ofOwner, OWNER_INVITES_PER_DAY, t));
-    if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
+    if (wait > 0) return [429, { error: 'daily', retry_after: wait }];
     const taken = signin.takeInviteSms(number, address);
     if (taken.retryAfter) return [429, { error: 'too many', retry_after: taken.retryAfter }];
     if (taken.busy) return [503, { error: 'sms busy' }];

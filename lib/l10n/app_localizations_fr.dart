@@ -7103,4 +7103,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String peopleLinkUntil(String when) {
     return 'Until $when';
   }
+
+  @override
+  String get peopleTryLater => 'Try again later';
 }

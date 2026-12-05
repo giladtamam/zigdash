@@ -149,6 +149,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     const sent = sms.sent.length;
     const over = await as(boss, 'POST', '/v1/people/invites', { home: busy, name: 'One more', number: '+972501000199' });
     assert.equal(over.status, 429);
+    assert.equal(over.body.error, 'daily', 'the day cap, not the SMS limits');
     assert.equal(over.body.retry_after, Math.ceil((first + DAY - clock) / 1000));
     assert.equal(sms.sent.length, sent, 'nothing sent');
     assert.equal((await as(owner, 'POST', '/v1/people/invites', { home, name: 'Elsewhere', number: '+972501000199' })).status, 200,
@@ -639,7 +640,7 @@ test('ZigGate invites, members and approvals', async (t) => {
       clock += 60000;
     }
     const over = await as(o, 'POST', '/v1/people/invites', { home: H1, name: 'P', number: '+972501000499' });
-    assert.deepEqual(over, { status: 429, body: { error: 'too many', retry_after: Math.ceil((first + DAY - clock) / 1000) } });
+    assert.deepEqual(over, { status: 429, body: { error: 'daily', retry_after: Math.ceil((first + DAY - clock) / 1000) } });
     clock = first + DAY + 1;
     assert.equal((await as(o, 'POST', '/v1/people/invites', { home: H1, name: 'P', number: '+972501000499' })).status, 200);
     clock += DAY;
