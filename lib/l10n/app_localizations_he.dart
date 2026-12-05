@@ -6559,17 +6559,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleCheckingBroker => 'בודק את הברוקר שלכם…';
 
   @override
-  String get peopleBrokerOpen => 'הברוקר שלכם מכניס כל אחד. הפעילו קודם סיסמה.';
-
-  @override
-  String get peopleBrokerHowSmlight =>
-      'רכזת SMLIGHT: ב־Settings › MQTT כבו את Allow Anonymous.';
-
-  @override
-  String get peopleBrokerHowHa =>
-      'Home Assistant: באפליקציית Mosquitto broker הוסיפו משתמש תחת Logins.';
-
-  @override
   String get peopleBrokerNoAnswer => 'הברוקר שלכם לא ענה. נסו שוב מהבית.';
 
   @override
@@ -7091,4 +7080,52 @@ class AppLocalizationsHe extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'הרכזת שלכם מכניסה כל אחד. הוסיפו ברכזת משתמש וסיסמה, ואז הקלידו אותם כאן.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, ואז Save';
+
+  @override
+  String get peopleBrokerPassword => 'סיסמה';
+
+  @override
+  String get peopleBrokerAnonOff => 'עכשיו כבו ברכזת את Allow Anonymous.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'בדיקה חוזרת';
+
+  @override
+  String get peopleBrokerOneMoment => 'רגע אחד…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'הרכזת עדיין לא בודקת סיסמאות. שמרו קודם את המשתמש ברכזת.';
+
+  @override
+  String get peopleBrokerLoginRefused => 'ההתחברות הזו לא עבדה.';
+
+  @override
+  String get peopleZ2mUnreached => 'לא הצלחנו להגיע ל־Zigbee2MQTT.';
+
+  @override
+  String get peopleZ2mRefused => 'Zigbee2MQTT לא קיבל את פרטי ההתחברות.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT לא שמר את פרטי ההתחברות. הגדירו אותם ב־Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT לא חזר. בדקו את המשתמש ב־Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleBrokerStillOpen => 'עדיין מכניסה כל אחד.';
 }

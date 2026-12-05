@@ -21,6 +21,8 @@ import '../discovery/providers/discovery_provider.dart';
 import '../kiosk/kiosk.dart';
 import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import '../people/people_hub.dart' show peopleBrokerOpenProvider;
+import '../people/people_on_screen.dart';
+import '../../remote/remote_setup.dart' show atHomeProvider;
 import 'gate.dart';
 import 'gate_controls.dart';
 import 'gate_history.dart' show gateRowPreview;
@@ -171,6 +173,11 @@ class _GatePageState extends ConsumerState<GatePage> {
     final brokerOpen =
         ref.watch(peopleBrokerOpenProvider(widget.connectionId)).valueOrNull ??
         false;
+    // Straight to the broker at home (not the relay, nor the home's remote
+    // address): only there can the broker-login guide run. Watched, as a
+    // cold read of it can say false at home.
+    final brokerAtHome =
+        brokerOpen && ref.watch(atHomeProvider(widget.connectionId));
     final cause = controls.view.cause;
     // Presses work, but the Engine keeps no gate log: History is hidden and
     // the gear says the hub needs an update (in Automations, as before).
@@ -223,6 +230,7 @@ class _GatePageState extends ConsumerState<GatePage> {
                         color: Theme.of(context).colorScheme.error,
                       ),
                       title: Text(l10n.peopleBrokerWarning),
+                      onTap: () => _openBrokerGuide(brokerAtHome),
                     ),
                   ],
                 ),
@@ -273,6 +281,27 @@ class _GatePageState extends ConsumerState<GatePage> {
     }
     final now = ref.watch(gateNowProvider)();
     return context.l10n.gateLastSeen(formatValueAge(context, heard, now));
+  }
+
+  /// The broker warning's tap: at home the broker-login guide alone
+  /// (People stays as it is); away, why it can't run here.
+  void _openBrokerGuide(bool atHome) {
+    if (!atHome) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(context.l10n.remoteNotAtHome)));
+      return;
+    }
+    unawaited(
+      Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => PeopleOnScreen(
+            connectionId: widget.connectionId,
+            brokerOnly: true,
+          ),
+        ),
+      ),
+    );
   }
 
   /// The gear: why the gate can't be reached, and what fixes it; then Gate

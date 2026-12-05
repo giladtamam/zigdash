@@ -6670,18 +6670,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleCheckingBroker => 'Je broker controleren…';
 
   @override
-  String get peopleBrokerOpen =>
-      'Je broker laat iedereen binnen. Zet eerst een wachtwoord aan.';
-
-  @override
-  String get peopleBrokerHowSmlight =>
-      'SMLIGHT-hub: Settings › MQTT, zet Allow Anonymous uit.';
-
-  @override
-  String get peopleBrokerHowHa =>
-      'Home Assistant: voeg in de app Mosquitto broker een gebruiker toe onder Logins.';
-
-  @override
   String get peopleBrokerNoAnswer =>
       'Je broker antwoordde niet. Probeer het thuis opnieuw.';
 
@@ -7217,4 +7205,52 @@ class AppLocalizationsNl extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'Je hub laat iedereen binnen. Voeg op de hub een gebruiker en wachtwoord toe en typ ze hier.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, dan Save';
+
+  @override
+  String get peopleBrokerPassword => 'Wachtwoord';
+
+  @override
+  String get peopleBrokerAnonOff => 'Zet nu Allow Anonymous uit op je hub.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'Opnieuw controleren';
+
+  @override
+  String get peopleBrokerOneMoment => 'Even geduld…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'Je hub controleert nog geen wachtwoorden. Sla eerst de gebruiker op de hub op.';
+
+  @override
+  String get peopleBrokerLoginRefused => 'Die login werkte niet.';
+
+  @override
+  String get peopleZ2mUnreached => 'Zigbee2MQTT niet bereikt.';
+
+  @override
+  String get peopleZ2mRefused => 'Zigbee2MQTT nam de login niet aan.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT hield de login niet vast. Stel hem in via Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT kwam niet terug. Controleer de gebruiker in Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleBrokerStillOpen => 'Laat nog steeds iedereen binnen.';
 }

@@ -6675,18 +6675,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get peopleCheckingBroker => 'Comprobando tu broker…';
 
   @override
-  String get peopleBrokerOpen =>
-      'Tu broker deja entrar a cualquiera. Activa antes una contraseña.';
-
-  @override
-  String get peopleBrokerHowSmlight =>
-      'Hub SMLIGHT: Settings › MQTT, desactiva Allow Anonymous.';
-
-  @override
-  String get peopleBrokerHowHa =>
-      'Home Assistant: en la app Mosquitto broker, añade un usuario en Logins.';
-
-  @override
   String get peopleBrokerNoAnswer =>
       'Tu broker no respondió. Inténtalo de nuevo en casa.';
 
@@ -7221,4 +7209,53 @@ class AppLocalizationsEs extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'Tu hub deja entrar a cualquiera. Añade un usuario y una contraseña en el hub y escríbelos aquí.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, y luego Save';
+
+  @override
+  String get peopleBrokerPassword => 'Contraseña';
+
+  @override
+  String get peopleBrokerAnonOff =>
+      'Ahora desactiva Allow Anonymous en tu hub.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'Comprobar de nuevo';
+
+  @override
+  String get peopleBrokerOneMoment => 'Un momento…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'Tu hub aún no comprueba contraseñas. Guarda primero el usuario en el hub.';
+
+  @override
+  String get peopleBrokerLoginRefused => 'Ese inicio de sesión no funcionó.';
+
+  @override
+  String get peopleZ2mUnreached => 'No se pudo contactar con Zigbee2MQTT.';
+
+  @override
+  String get peopleZ2mRefused => 'Zigbee2MQTT no aceptó el inicio de sesión.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT no conservó el inicio de sesión. Configúralo en Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT no volvió. En Zigbee2MQTT › Settings › MQTT, revisa el usuario.';
+
+  @override
+  String get peopleBrokerStillOpen => 'Sigue dejando entrar a cualquiera.';
 }

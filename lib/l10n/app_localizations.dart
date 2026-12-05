@@ -11580,24 +11580,6 @@ abstract class AppLocalizations {
   /// **'Checking your broker…'**
   String get peopleCheckingBroker;
 
-  /// Turning People on stops here: the home MQTT broker accepts connections with no login.
-  ///
-  /// In en, this message translates to:
-  /// **'Your broker lets anyone in. Turn on a password first.'**
-  String get peopleBrokerOpen;
-
-  /// How to require a broker login on an SMLIGHT hub. Keep 'Settings › MQTT' and 'Allow Anonymous' as on the hub's page (English).
-  ///
-  /// In en, this message translates to:
-  /// **'SMLIGHT hub: Settings › MQTT, turn off Allow Anonymous.'**
-  String get peopleBrokerHowSmlight;
-
-  /// How to require a broker login with Home Assistant's Mosquitto broker app.
-  ///
-  /// In en, this message translates to:
-  /// **'Home Assistant: in the Mosquitto broker app, add a user under Logins.'**
-  String get peopleBrokerHowHa;
-
   /// Turning People on: the broker check got no answer.
   ///
   /// In en, this message translates to:
@@ -12461,6 +12443,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} · People'**
   String gateHistoryNamePeople(String name);
+
+  /// People's broker-login guide, screen 1: the hub's broker takes logins with no password. The owner adds a user and password on the hub, then types them in the two fields below.
+  ///
+  /// In en, this message translates to:
+  /// **'Your hub lets anyone in. Add a user and password on your hub, then type them here.'**
+  String get peopleBrokerAddLogin;
+
+  /// Screen 1, shown only on an SMLIGHT hub: where the hub's page sets the user. Keep 'Settings › MQTT › MQTT User Settings' and 'Save' in English, as on the hub's page.
+  ///
+  /// In en, this message translates to:
+  /// **'SMLIGHT: Settings › MQTT › MQTT User Settings, then Save'**
+  String get peopleBrokerAddLoginSmlight;
+
+  /// Label of the broker password field on the broker-login screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get peopleBrokerPassword;
+
+  /// People's broker-login guide, screen 2: Zigbee2MQTT has the login; now the owner turns anonymous logins off on the hub. Keep 'Allow Anonymous' in English, as on the hub's page.
+  ///
+  /// In en, this message translates to:
+  /// **'Now turn off Allow Anonymous on your hub.'**
+  String get peopleBrokerAnonOff;
+
+  /// Screen 2, shown only on an SMLIGHT hub: where Allow Anonymous is. Keep 'Settings › MQTT › Mosquitto MQTT Broker' in English, as on the hub's page.
+  ///
+  /// In en, this message translates to:
+  /// **'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker'**
+  String get peopleBrokerAnonOffSmlight;
+
+  /// Screen 2's only button: checks the broker again after the owner turned Allow Anonymous off.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get peopleBrokerCheckAgain;
+
+  /// Spinner text while the broker-login guide checks the login and gives it to Zigbee2MQTT.
+  ///
+  /// In en, this message translates to:
+  /// **'One moment…'**
+  String get peopleBrokerOneMoment;
+
+  /// Error line under Save: the broker took a made-up login, so the hub has no user saved yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your hub doesn\'t check passwords yet. Save the user on the hub first.'**
+  String get peopleBrokerNotChecked;
+
+  /// Error line under Save: the broker refused the username and password typed.
+  ///
+  /// In en, this message translates to:
+  /// **'That login didn\'t work.'**
+  String get peopleBrokerLoginRefused;
+
+  /// Error line under Save: Zigbee2MQTT didn't answer on this broker; nothing in it changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach Zigbee2MQTT.'**
+  String get peopleZ2mUnreached;
+
+  /// Error line under Save: Zigbee2MQTT refused to take the broker login; nothing in it changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT didn\'t take the login.'**
+  String get peopleZ2mRefused;
+
+  /// Error line under Save: Zigbee2MQTT restarted without the login. Keep 'Zigbee2MQTT › Settings › MQTT' in English, as in its frontend.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT didn\'t keep the login. Set it in Zigbee2MQTT › Settings › MQTT.'**
+  String get peopleZ2mNotKept;
+
+  /// Error line under Save: Zigbee2MQTT didn't come back after its restart. Keep 'Zigbee2MQTT › Settings › MQTT' in English, as in its frontend.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT didn\'t come back. In Zigbee2MQTT › Settings › MQTT, check the user.'**
+  String get peopleZ2mNotBack;
+
+  /// Error line under Check again: the broker still takes logins with no password.
+  ///
+  /// In en, this message translates to:
+  /// **'Still lets anyone in.'**
+  String get peopleBrokerStillOpen;
 }
 
 class _AppLocalizationsDelegate
