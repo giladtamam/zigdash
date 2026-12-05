@@ -273,6 +273,18 @@ void main() {
     expect(verifier.calls.where((c) => c.startsWith('approve') || c.startsWith('reject')), ['approve $_home a2']);
   });
 
+  testWidgets('a change on its way: a person isn\'t opened', (tester) async {
+    await open(tester);
+    verifier.hold = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('people-reject-a2')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('people-member-p2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('people-name-field')), findsNothing);
+    verifier.hold!.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('reject a waiting phone: one tap', (tester) async {
     await open(tester);
     await tester.tap(find.byKey(const ValueKey('people-reject-a2')));

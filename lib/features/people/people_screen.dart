@@ -154,6 +154,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   Future<void> _member(PeopleMember m) async {
+    if (_working) return;
     final l10n = context.l10n;
     final action = await showDialog<_NameAction>(
       context: context,
