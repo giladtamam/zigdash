@@ -46,7 +46,8 @@ class AlertEvent {
   /// never shown.
   static final maskedShape = RegExp(r'^\+?[0-9]{0,6}\*{4,}[0-9]{0,4}$');
 
-  /// [masked] when it has the Engine's shape.
+  /// [masked] when it has the Engine's shape: checked again here, since
+  /// the move screen builds an event from a tap's fields, not [decode].
   String? get _shownMasked {
     final m = masked;
     return m != null && maskedShape.hasMatch(m) ? m : null;
@@ -108,7 +109,8 @@ class AlertEvent {
             ? j['by'] as String
             : null,
         // Only the Engine's shape: anything else isn't shown or carried.
-        masked: j['masked'] is String && maskedShape.hasMatch(j['masked'] as String)
+        masked: j['masked'] is String &&
+                maskedShape.hasMatch(j['masked'] as String)
             ? j['masked'] as String
             : null,
         effective: effective == null
