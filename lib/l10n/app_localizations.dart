@@ -11801,6 +11801,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting for the owner to approve this phone'**
   String get peopleHomePending;
+
+  /// A person's gate press (ZigGate people): the gate was being pressed just now; nothing was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Busy. Try again'**
+  String get peoplePressBusy;
+
+  /// A person's gate press: the hub saw the gate open or couldn't read its sensor, so it didn't press.
+  ///
+  /// In en, this message translates to:
+  /// **'May be open already'**
+  String get peoplePressMayBeOpen;
+
+  /// A person's gate press: the press reached the hub too late to be safe, so it wasn't pressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Too late. Try again'**
+  String get peoplePressLate;
+
+  /// A person's gate press: the gate's press limit is reached for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many presses for now'**
+  String get peoplePressLimit;
+
+  /// A person's gate press: the owner no longer lets People press this gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Not open to you'**
+  String get peoplePressNotPeople;
+
+  /// A person's gate press: refused for another reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed'**
+  String get peoplePressRefused;
+
+  /// A person's gate press: the press may have gone out but the relay never confirmed it.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t confirm, check the gate'**
+  String get peoplePressNotConfirmed;
+
+  /// A person's gate press: too many presses in a short time; try again in a few seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a moment'**
+  String get peoplePressWait;
 }
 
 class _AppLocalizationsDelegate

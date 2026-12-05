@@ -2096,5 +2096,13 @@
   "peopleDropLater": "Couldn't reach the server; it will finish later",
   "peopleInviteTitle": "Invite",
   "peopleInviteGone": "This invite no longer works",
-  "peopleHomePending": "Waiting for the owner to approve this phone"
+  "peopleHomePending": "Waiting for the owner to approve this phone",
+  "peoplePressBusy": "Busy. Try again",
+  "peoplePressMayBeOpen": "May be open already",
+  "peoplePressLate": "Too late. Try again",
+  "peoplePressLimit": "Too many presses for now",
+  "peoplePressNotPeople": "Not open to you",
+  "peoplePressRefused": "Not pressed",
+  "peoplePressNotConfirmed": "Couldn't confirm, check the gate",
+  "peoplePressWait": "Wait a moment"
 }

@@ -6816,4 +6816,28 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get peopleHomePending => 'Waiting for the owner to approve this phone';
+
+  @override
+  String get peoplePressBusy => 'Busy. Try again';
+
+  @override
+  String get peoplePressMayBeOpen => 'May be open already';
+
+  @override
+  String get peoplePressLate => 'Too late. Try again';
+
+  @override
+  String get peoplePressLimit => 'Too many presses for now';
+
+  @override
+  String get peoplePressNotPeople => 'Not open to you';
+
+  @override
+  String get peoplePressRefused => 'Not pressed';
+
+  @override
+  String get peoplePressNotConfirmed => 'Couldn\'t confirm, check the gate';
+
+  @override
+  String get peoplePressWait => 'Wait a moment';
 }

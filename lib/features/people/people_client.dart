@@ -115,6 +115,29 @@ enum PeopleCall {
   refused,
 }
 
+/// What a person's press came to (press.mjs): the Engine's answer, the
+/// verifier's, or none ([unreachable]: send again with the same id).
+enum PeoplePress {
+  ok,
+  busy,
+  mayBeOpen,
+  late,
+  limit,
+  notPeople,
+  refused,
+
+  /// The press may have gone out unconfirmed: "Couldn't confirm, check the gate".
+  notPressed,
+  offline,
+
+  /// 429: one press per 3 s, 30 an hour.
+  tooMany,
+
+  /// This phone waits for the owner's approval.
+  pending,
+  unreachable,
+}
+
 /// What accepting an invite came to.
 enum PeopleAccept { accepted, gone, signedOut, unreachable, refused }
 
@@ -336,6 +359,41 @@ class PeopleClient {
       ],
       pending is int ? pending : 0,
     );
+  }
+
+  /// `POST /v1/people/press`: one press of [gate]. [id] is new for each
+  /// tap and the same on a retry, so a retry never presses twice.
+  Future<PeoplePress> press(String home, String gate, String id) async {
+    final (r, json) = await signedCall('POST', '/v1/people/press', body: {'home': home, 'gate': gate, 'id': id});
+    if (r == PeopleCall.ok) {
+      if (json?['ok'] == true) return PeoplePress.ok;
+      return switch (json?['why']) {
+        'busy' => PeoplePress.busy,
+        'may_be_open' => PeoplePress.mayBeOpen,
+        'late' => PeoplePress.late,
+        'limit' => PeoplePress.limit,
+        'not_people' => PeoplePress.notPeople,
+        'not_pressed' => PeoplePress.notPressed,
+        'offline' => PeoplePress.offline,
+        _ => PeoplePress.refused,
+      };
+    }
+    return switch (r) {
+      PeopleCall.tooMany => PeoplePress.tooMany,
+      PeopleCall.pending => PeoplePress.pending,
+      PeopleCall.unreachable => PeoplePress.unreachable,
+      PeopleCall.notOwner when json?['error'] == 'not a gate for people' => PeoplePress.notPeople,
+      _ => PeoplePress.refused,
+    };
+  }
+
+  /// `GET /v1/people/state`: open, closed or unknown; null when unavailable
+  /// or not to be had now (never an error to show).
+  Future<String?> gateState(String home, String gate) async {
+    final path = Uri(path: '/v1/people/state', queryParameters: {'home': home, 'gate': gate}).toString();
+    final (r, json) = await signedCall('GET', path);
+    final state = json?['state'];
+    return r == PeopleCall.ok && const {'open', 'closed', 'unknown'}.contains(state) ? state as String : null;
   }
 
   /// `POST /v1/people/owner`: this person becomes [login]'s Home's owner.
