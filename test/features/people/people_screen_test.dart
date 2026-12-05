@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/gates/gates_providers.dart' show gateAtHomeProvider;
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_link_screen.dart';
@@ -192,11 +193,13 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         peopleClientProvider.overrideWithValue(verifier),
+        // Away: no line about gates that can't be shared (people_screen_no_gate_test).
+        gateAtHomeProvider.overrideWith((ref, _) => false),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: PeopleScreen(home: _home, name: name),
+        home: PeopleScreen(home: _home, connectionId: 'c1', name: name),
       ),
     ));
     await tester.pumpAndSettle();

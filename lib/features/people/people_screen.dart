@@ -12,11 +12,18 @@ import 'package:intl/intl.dart';
 
 import '../../core/l10n/l10n_ext.dart';
 import '../../l10n/app_localizations.dart';
+import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/remote_home.dart';
+import '../gates/gate.dart';
+import '../gates/gate_guard.dart' show HomeGatesView;
+import '../gates/gate_setup_entry.dart';
+import '../gates/gate_store.dart' show gateOpenUnconfirmed;
+import '../gates/gates_providers.dart';
 import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_add_screen.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
+import 'people_hub.dart';
 import 'people_link_screen.dart';
 
 /// The Home this phone owns on the verifier for [connectionId], as `GET
@@ -40,11 +47,76 @@ String? peopleCallError(AppLocalizations l10n, PeopleCall r) => switch (r) {
       _ => l10n.peopleRefused,
     };
 
+/// Whether People may take [gate], as the Engine's `peopleCan` decides
+/// (hub/src/people.js): an OPEN input, or a door sensor and the owner's
+/// auto-close confirmation. The state lists only confirmations that still
+/// hold for the gate as it is.
+bool peopleCanTake(Gate gate, PeopleHubState state) =>
+    gate.input == GateInput.open ||
+    (gate.sensor?.closedValue != null && state.autoClose.any((k) => normalizeIeee(k) == normalizeIeee(gate.ieee)));
+
+/// What the owner's People screen says first when no gate can be shared.
+sealed class PeopleNoGate {
+  const PeopleNoGate();
+}
+
+/// A step-by-step gate with a sensor, not yet said to close by itself.
+class PeopleNoGateAsk extends PeopleNoGate {
+  const PeopleNoGateAsk(this.gate);
+  final Gate gate;
+}
+
+/// The one relay gate with no OPEN input and no sensor: its setup.
+class PeopleNoGateSetUp extends PeopleNoGate {
+  const PeopleNoGateSetUp(this.entry, this.gate);
+  final GateEntry entry;
+  final Gate gate;
+}
+
+/// Several such gates, none, or only triggers: nothing to tap.
+class PeopleNoGateNone extends PeopleNoGate {
+  const PeopleNoGateNone();
+}
+
+/// Null when a gate can be shared, or when [gates] isn't known yet.
+PeopleNoGate? peopleNoGate(HomeGatesView? gates, PeopleHubState state) {
+  if (gates == null || gates.gates.suspect) return null;
+  final all = [
+    for (final e in gates.gates.gates)
+      if (e.gate case final g?) (e, g),
+  ];
+  if (all.any((x) => peopleCanTake(x.$2, state))) return null;
+  for (final (_, g) in all) {
+    if (g.sensor?.closedValue != null) return PeopleNoGateAsk(g);
+  }
+  final bare = [
+    for (final x in all)
+      if (x.$2.kind == GateKind.relay && x.$2.input == GateInput.step && x.$2.sensor?.closedValue == null) x,
+  ];
+  return bare.length == 1 ? PeopleNoGateSetUp(bare.single.$1, bare.single.$2) : const PeopleNoGateNone();
+}
+
 class PeopleScreen extends ConsumerStatefulWidget {
-  const PeopleScreen({super.key, required this.home, this.name});
+  const PeopleScreen({
+    super.key,
+    required this.home,
+    required this.connectionId,
+    this.name,
+    this.openSetup = openGateSetup,
+  });
 
   /// The Home's id on the verifier.
   final String home;
+
+  /// The Home's connection on this phone.
+  final String connectionId;
+
+  /// Opens a gate's setup (tests replace it).
+  final GateSetupOpener openSetup;
+
+  /// The wait before the gates are asked once more, when the verifier
+  /// didn't list a gate just made shareable.
+  static const gatesRetry = Duration(seconds: 2);
 
   /// The Home's name, as last heard.
   final String? name;
@@ -66,12 +138,125 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   /// Counts the loads: only the last one's answer is shown.
   var _loads = 0;
 
+  /// The gates asked once more, after Yes or a gate's setup.
+  Timer? _gatesRetry;
+
   PeopleClient get _client => ref.read(peopleClientProvider);
 
   @override
   void initState() {
     super.initState();
     _load(gates: true);
+  }
+
+  @override
+  void dispose() {
+    _gatesRetry?.cancel();
+    super.dispose();
+  }
+
+  /// The Home's People gates asked again; once more after a moment when
+  /// gate [ieee] isn't among them yet.
+  Future<void> _gatesAgain(String ieee) async {
+    _gatesRetry?.cancel();
+    final homes = ref.read(peopleHomesProvider.notifier);
+    bool listed() =>
+        ref.read(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.gates.any((g) => normalizeIeee(g.key) == normalizeIeee(ieee)) ??
+        false;
+    await homes.refresh();
+    if (!mounted || listed()) return;
+    _gatesRetry = Timer(PeopleScreen.gatesRetry, () {
+      if (mounted) unawaited(homes.refresh());
+    });
+  }
+
+  /// "Yes, it closes by itself": told to the hub, then the gates asked again.
+  Future<void> _autoCloseYes(Gate gate) async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _working = true);
+    String? error;
+    try {
+      final login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
+      if (login == null) {
+        error = l10n.peopleRefused;
+      } else {
+        final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+        final state = await peopleSetAndWait(
+          mgr,
+          login.key,
+          {
+            'autoClose': {'gate': gate.ieee, 'on': true},
+          },
+          also: (s) => s.autoClose.contains(gate.ieee),
+        );
+        if (state == null) error = l10n.peopleHubNoAnswer;
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    if (mounted) await _gatesAgain(gate.ieee);
+  }
+
+  /// The gate's setup; what it ends with is read again from the hub.
+  Future<void> _setUp(GateEntry entry, Gate gate) async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      await widget.openSetup(
+        container: ProviderScope.containerOf(context, listen: false),
+        navigator: Navigator.of(context, rootNavigator: true),
+        messenger: ScaffoldMessenger.of(context),
+        notSent: context.l10n.controlNotSent,
+        connectionId: widget.connectionId,
+        ieee: gate.ieee,
+        endpoint: gate.endpoint,
+        existing: gate,
+        openUnconfirmed: gateOpenUnconfirmed(ref.read(gatesOpenUnconfirmedProvider(widget.connectionId)), entry),
+      );
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+    if (mounted) await _gatesAgain(gate.ieee);
+  }
+
+  /// The first line when no gate can be shared yet: only at home, with
+  /// People on and the hub's gates known.
+  Widget? _noGateRow(AppLocalizations l10n) {
+    if (!ref.watch(gateAtHomeProvider(widget.connectionId))) return null;
+    final state = ref.watch(peopleStateProvider(widget.connectionId)).valueOrNull;
+    if (state == null || !state.on) return null;
+    final gates = ref.watch(homeGatesProvider(widget.connectionId)).valueOrNull;
+    return switch (peopleNoGate(gates, state)) {
+      null => null,
+      PeopleNoGateAsk(:final gate) => ListTile(
+          key: const Key('people-no-gate-ask'),
+          leading: const Icon(Icons.fence),
+          title: Text(l10n.peopleAutoClose(gate.name)),
+          trailing: FilledButton(
+            key: const Key('people-no-gate-yes'),
+            onPressed: _working ? null : () => _autoCloseYes(gate),
+            child: Text(l10n.peopleYes),
+          ),
+        ),
+      PeopleNoGateSetUp(:final entry, :final gate) => ListTile(
+          key: const Key('people-no-gate-setup'),
+          leading: const Icon(Icons.fence),
+          title: Text(l10n.peopleNoGateSetUp(gate.name)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _working ? null : () => _setUp(entry, gate),
+        ),
+      PeopleNoGateNone() => ListTile(
+          key: const Key('people-no-gate'),
+          leading: const Icon(Icons.fence),
+          title: Text(l10n.peopleNoGateShareable),
+        ),
+    };
   }
 
   /// Asks for the lists again; with [gates], the Home's People gates too
@@ -283,6 +468,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
+              ?_noGateRow(l10n),
               ListTile(
                 key: const Key('people-home-name'),
                 title: Text(_name ?? l10n.peopleHomeNameEmpty, style: theme.textTheme.titleLarge),
