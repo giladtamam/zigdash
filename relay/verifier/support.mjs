@@ -4,18 +4,19 @@
 //
 // Commands (server.mjs's ops; each one, its arguments and its outcome is a
 // people_audit row: who ran it on the host, what, when):
-//   people show <number|person id>     the person, their Homes and roles, phones (model, approved
+//   people show <email|number|person id>  the person, their Homes and roles, phones (model, approved
 //                                      per Home, revoked), sessions and pending moves; no keys or ids
 //                                      of sessions
-//   people revoke <person|phone|number>  people.mjs's revokePerson or revokePhone
-//   people delete <person|number>      as DELETE /v1/people/me does; refused while they own a Home
+//   people revoke <person|phone|email|number>  people.mjs's revokePerson or revokePhone
+//   people delete <person|email|number>  as DELETE /v1/people/me does; refused while they own a Home
 //   people move-owner <home> <number> [--remove-old] [--no-notice]
 //                                      the number's person (created if needed) becomes the owner 48 h later
 //   people owner-phone <home> <phone> [--no-notice]
 //                                      the owner's phone approved for the Home 48 h later (every phone lost)
 //   people moves                       the pending moves
 //   people audit [--limit N]           the audit log, newest first (50)
-// The audit keeps phone numbers in the arguments masked (+97250****123).
+// The audit keeps email addresses and phone numbers in the arguments masked
+// (n***@g***.com, +97250****123).
 //
 // A move, at once: an SMS to the current owner's number (an owner move's names
 // the new number masked, +97250****123, and the day; an owner-phone move's says
@@ -66,7 +67,7 @@
 // approvals of a next sign-in (people.mjs) past their 7 days.
 
 import crypto from 'node:crypto';
-import { contact, contactsOf, maskContact, readBody } from './people.mjs';
+import { contact, contactsOf, maskContact, normaliseEmail, readBody } from './people.mjs';
 import { normaliseNumber } from './signin.mjs';
 import { createHits, pageLang } from './links.mjs';
 import { rateKey } from './passes.mjs';
@@ -112,16 +113,19 @@ export const maskMoved = (number) => number.slice(0, 6) + '*'.repeat(Math.max(4,
 /** The day and time a move takes effect, as the SMS says it (the Homes are in Israel for now). */
 export const moveDate = (t) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem' }).format(new Date(t));
 
-/** A phone number among an audit row's arguments, masked as maskMoved does; anything else as it is. */
+/** An email address or phone number among an audit row's arguments, masked (maskContact, maskMoved); anything else as it is. */
 const maskArg = (v) => {
-  const n = numberIn(v);
-  return n ? maskMoved(n) : v;
+  const c = contactIn(v);
+  return c ? maskContact(c, maskMoved) : v;
 };
-/** The phone number (E.164) a command's argument gives, or null: an id is never one. */
-function numberIn(v) {
+/** The contact (an email address, or a phone number in E.164) a command's argument gives, or null: an id is never one. */
+function contactIn(v) {
   if (typeof v !== 'string' || ID_RE.test(v)) return null;
+  const email = normaliseEmail(v);
+  if (email) return contact('email', email);
   const bare = v.replace(/[\s-]/g, '');
-  return normaliseNumber(v) ?? (/^\+[1-9][0-9]{6,14}$/.test(bare) ? bare : null);
+  const number = normaliseNumber(v) ?? (/^\+[1-9][0-9]{6,14}$/.test(bare) ? bare : null);
+  return number ? contact('sms', number) : null;
 }
 
 /** The SMS to the current owner's number. */
@@ -151,7 +155,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
   const cancelTries = createHits(now).over;
   let retainedAt = -Infinity;
   const pending = 'finished_at is null';
-  // subject: the person an audit row's arguments named (by number, id or phone), for the scrub below; added in place.
+  // subject: the person an audit row's arguments named (by email, number, id or phone), for the scrub below; added in place.
   if (!db.prepare('pragma table_info(people_audit)').all().some((c) => c.name === 'subject')) {
     db.exec('alter table people_audit add column subject text');
   }
@@ -225,11 +229,14 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     if (!db.prepare('select 1 from homes where id = ?').get(home)) throw new Error('no such Home');
     return home;
   }
-  /** A person by their id or number; throws when there's none. */
+  /** A person by their id, email address or number; throws when there's none. */
   function personOf(ref) {
     const text = String(ref ?? '');
+    const email = normaliseEmail(text);
     const number = normaliseNumber(text) ?? (/^\+[1-9][0-9]{6,14}$/.test(text) ? text : null);
-    const person = ID_RE.test(text) ? people.person(text) : number ? people.personByNumber(number) : null;
+    const person = ID_RE.test(text) ? people.person(text)
+      : email ? people.personByContact(contact('email', email))
+        : number ? people.personByNumber(number) : null;
     if (!person) throw new Error('no such person');
     return person;
   }
@@ -408,7 +415,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     retain,
     /**
      * One admin command's audit row: [actor] who ran it on the host, [op] and its
-     * [args] (as given, phone numbers masked; a pass's code is never kept, nor
+     * [args] (as given, email addresses and phone numbers masked; a pass's code is never kept, nor
      * whom a `people delete` deleted), [outcome] 'ok' ('ok: move <id>' for a move) or the error.
      */
     audit(actor, op, args, outcome) {
@@ -417,8 +424,8 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       // Whom they name, if anyone yet (a move's new number may have no person until it applies).
       const subject = Object.entries(given).filter(([k, v]) => k !== 'by' && k !== 'home' && typeof v === 'string').map(([, v]) => {
         if (ID_RE.test(v)) return people.person(v)?.id ?? people.phone(v)?.person ?? null;
-        const n = numberIn(v);
-        return n ? people.personByNumber(n)?.id ?? null : null;
+        const c = contactIn(v);
+        return c ? people.personByContact(c)?.id ?? null : null;
       }).find(Boolean) ?? null;
       delete kept.by;
       if ('pass' in kept) kept.pass = /^[0-9a-f]{6,64}$/.test(String(kept.pass)) ? kept.pass : '(a code)';

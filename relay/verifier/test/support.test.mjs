@@ -660,6 +660,21 @@ test('ZigGate people: admin and support', async (t) => {
     assert.ok(moves.some((a) => JSON.parse(a.args).number === '+97250****123'), '050-110-0123 masked as the SMS says it');
   });
 
+  await t.test('an email address is never kept whole in the audit; its person is the subject', async () => {
+    const noa = people.createPerson({ email: 'noa@gmail.com' });
+    assert.equal((await run('people show', { who: 'noa@gmail.com' })).person, noa.id, 'an email finds its person');
+    assert.equal((await run('people revoke', { who: ' Noa@Gmail.com ' })).person, noa.id, 'as kept: lower case, trimmed');
+    await assert.rejects(run('people show', { who: 'stranger@example.org' }), /no such person/);
+    const rows = audit().slice(-3);
+    assert.deepEqual(rows.map((a) => JSON.parse(a.args).who), ['n***@g***.com', 'n***@g***.com', 's***@e***.org'], 'masked only');
+    assert.deepEqual(rows.map((a) => a.subject), [noa.id, noa.id, null], 'the subject is the person when known');
+    assert.ok(!audit().some((a) => /noa@|stranger@/i.test(a.args)), 'no address in the audit');
+    await run('people delete', { who: 'noa@gmail.com' });
+    assert.equal(people.person(noa.id), null);
+    assert.deepEqual(audit().slice(-4).map((a) => [JSON.parse(a.args).who, a.subject]),
+      [['(deleted)', null], ['(deleted)', null], ['s***@e***.org', null], ['(deleted)', null]], 'their rows scrubbed with them');
+  });
+
   await t.test('people delete scrubs the person from the moves and the audit', async () => {
     const { home } = await ownedHome('+972501850001');
     const gone = await signIn('+972501850002');
