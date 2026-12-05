@@ -18,6 +18,7 @@ import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/remote_home.dart';
 import '../gates/gate.dart';
 import '../gates/gates_providers.dart' show homeGatesNow;
+import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_client.dart';
 import 'people_hub.dart';
 import 'people_account.dart' show peopleSessionProvider;
@@ -275,7 +276,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
             Text(l10n.peopleBrokerHowHa),
           ],
         _Step.signedIn => [
-            Text(l10n.peopleSignedInAs(_signedInAs ?? ''), key: const Key('people-signed-in'), style: theme.textTheme.titleMedium),
+            Text(l10n.peopleSignedInAs(ltr(_signedInAs ?? '')), key: const Key('people-signed-in'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 16),
             FilledButton(
               key: const Key('people-continue'),

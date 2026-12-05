@@ -327,7 +327,7 @@ void main() {
     verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: '+97250****123');
     await open(tester);
     // Signed in already: as whom, before the owner claim.
-    expect(find.text('Signed in as +97250****123'), findsOneWidget);
+    expect(find.text('Signed in as \u2066+97250****123\u2069'), findsOneWidget);
     expect(verifier.calls, isEmpty);
     await tester.tap(find.byKey(const Key('people-continue')));
     await tester.pumpAndSettle();
@@ -341,7 +341,7 @@ void main() {
   testWidgets('signed in as someone else: "not you?" signs in again before any claim', (tester) async {
     verifier.signedIn = const PeopleSession(phone: '99887766aabbccdd', person: 'p9', contact: '+97252****999');
     await open(tester);
-    expect(find.text('Signed in as +97252****999'), findsOneWidget);
+    expect(find.text('Signed in as \u2066+97252****999\u2069'), findsOneWidget);
     await tester.tap(find.byKey(const Key('people-not-you')));
     await tester.pumpAndSettle();
     expect(verifier.calls, ['forget', 'notice']);
@@ -366,7 +366,7 @@ void main() {
   testWidgets('an email session is kept: signed in as its masked address', (tester) async {
     verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: 'n***@g***.com');
     await open(tester);
-    expect(find.text('Signed in as n***@g***.com'), findsOneWidget);
+    expect(find.text('Signed in as \u2066n***@g***.com\u2069'), findsOneWidget);
     expect(verifier.calls, isEmpty);
   });
 
