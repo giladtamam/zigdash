@@ -376,6 +376,27 @@ void main() {
         answers['GET /v1/people/state'] = (429, {'error': 'too many', 'retry_after': 9});
         expect(await client.gateState('0123456789abcdef', 'g1'), isNull);
       });
+
+      test('delete account: deleted, pending, owner; the device key forgotten only by asking', () async {
+        answers['DELETE /v1/people/me'] = (200, {'deleted': true});
+        expect(await client.deleteAccount(), PeopleDelete.deleted);
+        expect(seen.single.$1, 'DELETE /v1/people/me');
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        answers['DELETE /v1/people/me'] = (403, {'error': 'pending'});
+        expect(await client.deleteAccount(), PeopleDelete.pending);
+        answers['DELETE /v1/people/me'] = (409, {'error': 'owner'});
+        expect(await client.deleteAccount(), PeopleDelete.owner);
+        answers['DELETE /v1/people/me'] = (503, {'error': 'down'});
+        expect(await client.deleteAccount(), PeopleDelete.unreachable);
+        final pub = await client.devicePub();
+        expect(pub, _pub);
+        await client.forgetDevice();
+        expect(await client.session(), isNull);
+        expect(await const FlutterSecureStorage().read(key: peopleSeedKey), isNull);
+        expect(await client.devicePub(), isNot(pub));
+        answers['DELETE /v1/people/me'] = (200, {'deleted': true});
+        expect(await client.deleteAccount(), PeopleDelete.signedOut);
+      });
     });
   });
 

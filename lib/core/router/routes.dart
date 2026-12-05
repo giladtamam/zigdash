@@ -69,6 +69,9 @@ class Routes {
   static const dashboards = '/dashboards';
   static const settings = '/settings';
   static const settingsLanguage = '/settings/language';
+
+  /// Settings › Gate access (people P15): this phone's sign-in as a person.
+  static const settingsGateAccess = '/settings/gate-access';
   static String settingsHome(String connectionId) =>
       '/settings/home/$connectionId';
   /// Remote control; [fromDoor] when the dashboard's door opened it (3.4.4).

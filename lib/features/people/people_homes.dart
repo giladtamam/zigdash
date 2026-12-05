@@ -122,6 +122,9 @@ class PeopleHomes extends Notifier<List<PeopleHome>> {
     await _keep([...state, PeopleHome(home: home)]);
   }
 
+  /// No Homes on this phone (signed out, or the account deleted).
+  Future<void> clear() => _keep(const []);
+
   /// Asks the verifier again. Signed out: no Homes. Not reached: the kept
   /// list stays. A phone approved for no Home keeps its Homes, all waiting.
   Future<PeopleCall> refresh() async {

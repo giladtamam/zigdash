@@ -6840,4 +6840,25 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get peoplePressWait => 'Wait a moment';
+
+  @override
+  String get peopleGateAccess => 'Gate access';
+
+  @override
+  String get peopleSignOut => 'Sign out';
+
+  @override
+  String get peopleDeleteAccount => 'Delete my account';
+
+  @override
+  String get peopleDeleteConfirm => 'Delete your gate account?';
+
+  @override
+  String get peopleDeletePending => 'Approve this phone first';
+
+  @override
+  String get peopleDeleteOwner => 'You own a home; move it first';
+
+  @override
+  String get peopleDeleteSignedOut => 'Signed out. Sign in again first';
 }

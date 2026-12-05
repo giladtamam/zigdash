@@ -8,6 +8,7 @@ import '../../alerts/alerts_screen.dart';
 import '../../engine/automations_screen.dart';
 import '../../features/chat/chat_screen.dart';
 import '../../features/nfc/nfc_tags_screen.dart';
+import '../../features/people/people_account_screen.dart';
 import '../../features/people/people_home_screen.dart';
 import '../../features/people/people_homes.dart';
 import '../../features/people/people_invite_screen.dart';
@@ -408,6 +409,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, __) => _slideUp(const SettingsScreen()),
         routes: [
           GoRoute(path: 'language', builder: (_, __) => const LanguageScreen()),
+          GoRoute(path: 'gate-access', builder: (_, __) => const PeopleAccountScreen()),
           GoRoute(
             path: 'home/:id',
             builder: (_, state) =>

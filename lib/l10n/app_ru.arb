@@ -2035,5 +2035,12 @@
   "peoplePressNotPeople": "Not open to you",
   "peoplePressRefused": "Not pressed",
   "peoplePressNotConfirmed": "Couldn't confirm, check the gate",
-  "peoplePressWait": "Wait a moment"
+  "peoplePressWait": "Wait a moment",
+  "peopleGateAccess": "Gate access",
+  "peopleSignOut": "Sign out",
+  "peopleDeleteAccount": "Delete my account",
+  "peopleDeleteConfirm": "Delete your gate account?",
+  "peopleDeletePending": "Approve this phone first",
+  "peopleDeleteOwner": "You own a home; move it first",
+  "peopleDeleteSignedOut": "Signed out. Sign in again first"
 }

@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/l10n/l10n_ext.dart';
+import '../../core/router/routes.dart';
+import '../panels/widgets/device_tile_panel.dart' show ltr;
+import 'people_account.dart';
+import 'people_client.dart';
+
+/// Settings › Gate access (people P15): the number this phone is signed in
+/// with, sign out, and Delete my account.
+class PeopleAccountScreen extends ConsumerStatefulWidget {
+  const PeopleAccountScreen({super.key});
+
+  @override
+  ConsumerState<PeopleAccountScreen> createState() => _PeopleAccountScreenState();
+}
+
+class _PeopleAccountScreenState extends ConsumerState<PeopleAccountScreen> {
+  var _busy = false;
+
+  Future<void> _signOut() async {
+    setState(() => _busy = true);
+    await ref.read(peopleAccountProvider).signOut();
+    if (mounted) context.go(Routes.start);
+  }
+
+  Future<void> _delete() async {
+    final l10n = context.l10n;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.peopleDeleteConfirm),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+          TextButton(
+            key: const Key('people-delete-yes'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    setState(() => _busy = true);
+    final r = await ref.read(peopleAccountProvider).delete();
+    if (!mounted) return;
+    if (r == PeopleDelete.deleted) return context.go(Routes.start);
+    setState(() => _busy = false);
+    final text = switch (r) {
+      PeopleDelete.pending => l10n.peopleDeletePending,
+      PeopleDelete.owner => l10n.peopleDeleteOwner,
+      PeopleDelete.signedOut => l10n.peopleDeleteSignedOut,
+      PeopleDelete.unreachable => l10n.peopleUnreachable,
+      _ => l10n.peopleRefused,
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final session = ref.watch(peopleSessionProvider).valueOrNull;
+    final error = Theme.of(context).colorScheme.error;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.peopleGateAccess)),
+      body: ListView(
+        children: [
+          if (session?.number case final number?)
+            ListTile(
+              leading: const Icon(Icons.phone_iphone),
+              title: Text(ltr(number), key: const Key('people-account-number')),
+            ),
+          ListTile(
+            key: const Key('people-sign-out'),
+            enabled: !_busy,
+            leading: const Icon(Icons.logout),
+            title: Text(l10n.peopleSignOut),
+            onTap: _signOut,
+          ),
+          ListTile(
+            key: const Key('people-delete'),
+            enabled: !_busy,
+            leading: Icon(Icons.delete_outline, color: error),
+            title: Text(l10n.peopleDeleteAccount, style: TextStyle(color: error)),
+            onTap: _delete,
+          ),
+        ],
+      ),
+    );
+  }
+}

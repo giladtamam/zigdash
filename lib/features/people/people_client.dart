@@ -141,6 +141,20 @@ enum PeoplePress {
 /// What accepting an invite came to.
 enum PeopleAccept { accepted, gone, signedOut, unreachable, refused }
 
+/// What deleting this person's account came to (`DELETE /v1/people/me`).
+enum PeopleDelete {
+  deleted,
+
+  /// 403 pending: this phone isn't approved in every Home of theirs.
+  pending,
+
+  /// 409 owner: they own a Home; it must move first.
+  owner,
+  signedOut,
+  unreachable,
+  refused,
+}
+
 /// The verifier's people routes, signed with this phone's device key.
 class PeopleClient {
   PeopleClient(
@@ -213,6 +227,15 @@ class PeopleClient {
   }
 
   Future<void> forgetSession() => _storage.delete(key: _sessionKey);
+
+  /// The sign-in and the device key, gone from this phone (an account
+  /// deleted): a later sign-in is a new phone. Waiting People offs stay:
+  /// they are the Home's, not the person's.
+  Future<void> forgetDevice() async {
+    await forgetSession();
+    await _storage.delete(key: peopleSeedKey);
+    _pair = null;
+  }
 
   Future<(int, Map<String, Object?>?)> _call(
     String method,
@@ -400,6 +423,20 @@ class PeopleClient {
     final (r, json) = await signedCall('GET', path);
     final state = json?['state'];
     return r == PeopleCall.ok && const {'open', 'closed', 'unknown', 'unavailable'}.contains(state) ? state as String : null;
+  }
+
+  /// `DELETE /v1/people/me`: this person, their phones and memberships,
+  /// deleted on the verifier.
+  Future<PeopleDelete> deleteAccount() async {
+    final (r, json) = await signedCall('DELETE', '/v1/people/me');
+    return switch (r) {
+      PeopleCall.ok when json?['deleted'] == true => PeopleDelete.deleted,
+      PeopleCall.pending => PeopleDelete.pending,
+      PeopleCall.refused when json?['error'] == 'owner' => PeopleDelete.owner,
+      PeopleCall.signedOut => PeopleDelete.signedOut,
+      PeopleCall.unreachable => PeopleDelete.unreachable,
+      _ => PeopleDelete.refused,
+    };
   }
 
   /// `POST /v1/people/owner`: this person becomes [login]'s Home's owner.

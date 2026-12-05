@@ -11849,6 +11849,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wait a moment'**
   String get peoplePressWait;
+
+  /// Settings row and screen title (ZigGate people): this phone's sign-in as a person who opens gates in other people's homes.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate access'**
+  String get peopleGateAccess;
+
+  /// Settings › Gate access: sign this phone out of ZigGate people; the gates it opens disappear until signed in again.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get peopleSignOut;
+
+  /// Settings › Gate access: delete this person's ZigGate account, their phones and their access to every home.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get peopleDeleteAccount;
+
+  /// Confirm dialog title before deleting the person's ZigGate account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your gate account?'**
+  String get peopleDeleteConfirm;
+
+  /// Deleting the account was refused: this phone isn't approved yet in every home of the person's.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve this phone first'**
+  String get peopleDeletePending;
+
+  /// Deleting the account was refused: the person owns a home; its ownership must move to someone else first.
+  ///
+  /// In en, this message translates to:
+  /// **'You own a home; move it first'**
+  String get peopleDeleteOwner;
+
+  /// Deleting the account: ZigDash's server no longer knows this phone's sign-in, so the phone is signed out; sign in again to delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Sign in again first'**
+  String get peopleDeleteSignedOut;
 }
 
 class _AppLocalizationsDelegate
