@@ -65,6 +65,12 @@ export function devicePublicKey(raw) {
   try { return crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: raw }, format: 'jwk' }); } catch { return null; }
 }
 
+/** [text] without control, zero-width and bidi characters, trimmed; '' for a non-string. */
+export const plainText = (text) => (typeof text === 'string' ? text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim() : '');
+
+/** A phone's model as the phone says it: plain text, at most 40 characters ('' when none). */
+export const cleanModel = (model) => [...plainText(model)].slice(0, 40).join('').trim();
+
 /**
  * The people store on [db] (the verifier's DatabaseSync). [key] (PEOPLE_KEY_FILE's,
  * or null: a random one kept in [db]) keys deleted numbers' hashes. [now] is the
@@ -140,7 +146,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       if (!personRow(personId)) throw new Error('no such person');
       if (!devicePublicKey(key)) throw new Error('public key: Ed25519, 32 bytes base64url');
       if (db.prepare('select 1 from people_phones where public_key = ?').get(key)) throw new Error('public key in use');
-      const phone = { id: id(), person: personId, public_key: key, model: String(model ?? '').slice(0, 100), approved: 0, created: now() };
+      const phone = { id: id(), person: personId, public_key: key, model: cleanModel(model), approved: 0, created: now() };
       db.prepare('insert into people_phones (id, person, public_key, model, approved, created) values (?, ?, ?, ?, ?, ?)')
         .run(phone.id, phone.person, phone.public_key, phone.model, phone.approved, phone.created);
       return phone;

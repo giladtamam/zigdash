@@ -58,6 +58,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   /// A change on its way: no second one until it's answered.
   var _working = false;
 
+  /// Counts the loads: only the last one's answer is shown.
+  var _loads = 0;
+
   PeopleClient get _client => ref.read(peopleClientProvider);
 
   @override
@@ -67,14 +70,16 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   Future<void> _load() async {
+    final load = ++_loads;
     final (m, members) = await _client.members(widget.home);
     final (i, invites) = await _client.invites(widget.home);
-    if (!mounted) return;
+    if (!mounted || load != _loads) return;
     final r = m != PeopleCall.ok ? m : i;
     setState(() {
       _error = peopleCallError(context.l10n, r);
-      if (m == PeopleCall.ok) _members = members;
-      if (i == PeopleCall.ok) _invites = invites;
+      // Not heard: no lists left to act on, only the error.
+      _members = m == PeopleCall.ok ? members : null;
+      _invites = i == PeopleCall.ok ? invites : const [];
     });
   }
 
@@ -94,16 +99,17 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     );
     final name = got?.name;
     if (name == null || name == _name || !mounted) return;
-    final r = await _client.setHomeName(widget.home, name);
-    if (!mounted) return;
-    if (r == PeopleCall.ok) {
-      setState(() => _name = name);
-      // The name as the verifier kept it (cleaned), when it lists it.
-      await ref.read(peopleHomesProvider.notifier).refresh();
-      final kept = ref.read(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.name;
-      if (kept != null && mounted) setState(() => _name = kept);
-    }
-    await _done(r);
+    await _once(() async {
+      final r = await _client.setHomeName(widget.home, name);
+      if (r == PeopleCall.ok && mounted) {
+        setState(() => _name = name);
+        // The name as the verifier kept it (cleaned), when it lists it.
+        await ref.read(peopleHomesProvider.notifier).refresh();
+        final kept = ref.read(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.name;
+        if (kept != null && mounted) setState(() => _name = kept);
+      }
+      return r;
+    });
   }
 
   /// One change at a time: a second tap waits for the first's answer.
@@ -117,8 +123,35 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     }
   }
 
-  Future<void> _decide(PeopleMemberPhone phone, bool approve) =>
-      _once(() => _client.decidePhone(widget.home, phone.phone, approve: approve));
+  Future<void> _reject(PeopleMemberPhone phone) =>
+      _once(() => _client.decidePhone(widget.home, phone.phone, approve: false));
+
+  /// Asks first, naming the person and the model the phone gave.
+  Future<void> _approve(PeopleMember m, PeopleMemberPhone phone) async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final name = m.name ?? l10n.peopleNoName;
+    final model = phone.model;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(model == null ? l10n.peopleApproveConfirmNoModel(name) : l10n.peopleApproveConfirm(name, model)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: const Key('people-approve-yes'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.peopleApprove),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await _once(() => _client.decidePhone(widget.home, phone.phone, approve: true));
+  }
 
   Future<void> _member(PeopleMember m) async {
     final l10n = context.l10n;
@@ -212,21 +245,36 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                   ListTile(
                     key: ValueKey('people-waiting-${p.phone}'),
                     title: Text(m.name ?? l10n.peopleNoName),
-                    subtitle: switch ([p.model, if (p.signedInAt != null) when.format(p.signedInAt!)].nonNulls.join(' · ')) {
-                      '' => null,
-                      final line => Text(line),
-                    },
+                    subtitle: p.model == null && p.signedInAt == null
+                        ? null
+                        : Row(
+                            children: [
+                              // What the phone said it is: anyone's words, kept to one line.
+                              if (p.model != null)
+                                Flexible(
+                                  child: Text(
+                                    l10n.peopleSaysModel(p.model!),
+                                    key: ValueKey('people-waiting-model-${p.phone}'),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              if (p.model != null && p.signedInAt != null) const Text(' · '),
+                              if (p.signedInAt != null) Text(when.format(p.signedInAt!), maxLines: 1),
+                            ],
+                          ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         TextButton(
                           key: ValueKey('people-reject-${p.phone}'),
-                          onPressed: _working ? null : () => _decide(p, false),
+                          onPressed: _working ? null : () => _reject(p),
                           child: Text(l10n.peopleReject),
                         ),
                         FilledButton(
                           key: ValueKey('people-approve-${p.phone}'),
-                          onPressed: _working ? null : () => _decide(p, true),
+                          onPressed: _working ? null : () => _approve(m, p),
                           child: Text(l10n.peopleApprove),
                         ),
                       ],

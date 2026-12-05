@@ -374,6 +374,21 @@ void main() {
         expect([for (final m in members) (m.person, m.name, m.owner)], [('p1', null, true), ('p2', 'Dana', false)]);
         expect([for (final p in members.last.phones) (p.phone, p.model, p.signedInAt?.millisecondsSinceEpoch, p.approved)],
             [('a1', 'Pixel 8', 1700000000000, true), ('a2', null, null, false)]);
+        answers['GET /v1/people/members'] = (200, {
+          'members': [
+            {
+              'person': 'p3',
+              'role': 'member',
+              'phones': [
+                {'phone': 'b1', 'model': '\u202eYour bank\u200b\n ${'y' * 60}', 'approved': false},
+                {'phone': 'b2', 'model': '\u2066\u200d', 'approved': false},
+              ],
+            },
+          ],
+        });
+        final (_, hostile) = await client.members('0123456789abcdef');
+        expect([for (final p in hostile.single.phones) p.model], ['Your bank ${'y' * 30}', null],
+            reason: 'control, zero-width and bidi characters out, 40 at most');
         answers['GET /v1/people/invites'] = (200, {
           'invites': [
             {'id': '00112233aabbccdd', 'name': 'Noa', 'number_masked': '+97250*****67', 'expires': 1700000000000},

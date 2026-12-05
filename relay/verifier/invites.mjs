@@ -26,7 +26,8 @@
 //   DELETE /v1/people/invites/<id>    owner -> {deleted:true}; 404 when not open
 //   GET    /v1/people/members?home=   owner -> {members: [{person, name, role,
 //                                     phones: [{phone, model, signedInAt, approved}]}]}: approved for
-//                                     this Home; phones rejected for it aren't listed
+//                                     this Home; phones rejected for it aren't listed. model is what
+//                                     the phone said at sign-in, after cleanModel (people.mjs)
 //   PATCH  /v1/people/members         owner, {home, person, name} -> {person, name}; 404 not a member
 //   DELETE /v1/people/members         owner, {home, person} -> {removed:true}, and the open invites
 //                                     to the Home for their number revoked; 409 owner, 404 not a member
@@ -55,7 +56,7 @@
 // waiting for the Home a phone_waiting notice (notices.mjs).
 
 import crypto from 'node:crypto';
-import { readBody } from './people.mjs';
+import { cleanModel, plainText, readBody } from './people.mjs';
 import { INVITE_BASE, INVITE_TEXT } from './signin.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
@@ -69,7 +70,7 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 /** [name] without control, zero-width and bidi characters, trimmed: 1 to [most] characters, or null. */
 export function cleanName(name, most = 40) {
   if (typeof name !== 'string') return null;
-  const clean = name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim();
+  const clean = plainText(name);
   const length = [...clean].length;
   return length >= 1 && length <= most ? clean : null;
 }
@@ -175,7 +176,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       role: m.role,
       phones: people.phonesOf(m.person).filter((p) => p.revoked_at == null)
         .map((p) => ({ p, state: people.phoneIn(p, home) })).filter(({ state }) => state !== 'rejected')
-        .map(({ p, state }) => ({ phone: p.id, model: p.model, signedInAt: p.signed_in_at ?? null, approved: state === 'approved' })),
+        .map(({ p, state }) => ({ phone: p.id, model: cleanModel(p.model), signedInAt: p.signed_in_at ?? null, approved: state === 'approved' })),
     }));
     return [200, { members: list }];
   }

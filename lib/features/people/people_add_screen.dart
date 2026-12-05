@@ -47,6 +47,8 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
   }
 
   Future<void> _send() async {
+    // One invite at a time: a tap while one is sending is dropped.
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -104,7 +106,7 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
         autofocus: true,
         keyboardType: TextInputType.phone,
         decoration: InputDecoration(labelText: l10n.peopleInviteNumber, hintText: '05…', errorText: _error),
-        onSubmitted: (_) => _busy ? null : _send(),
+        onSubmitted: (_) => _send(),
       );
       button = FilledButton(
         key: const Key('people-add-send'),

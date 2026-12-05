@@ -6907,6 +6907,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleReject => 'Reject';
 
   @override
+  String peopleSaysModel(String model) {
+    return 'Says: $model';
+  }
+
+  @override
+  String peopleApproveConfirm(String name, String model) {
+    return 'Let $name\'s phone ($model) open your gates?';
+  }
+
+  @override
+  String peopleApproveConfirmNoModel(String name) {
+    return 'Let $name\'s phone open your gates?';
+  }
+
+  @override
   String get peopleOwnerRole => 'Owner';
 
   @override

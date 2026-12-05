@@ -190,13 +190,25 @@ class PeopleMemberPhone {
   /// False: waits for the owner's approval for the Home.
   final bool approved;
 
+  /// Control, zero-width and bidi characters: never shown in a model.
+  static final _hidden = RegExp(r'[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]', unicode: true);
+
+  /// What the phone said it is, as the verifier cleans it (cleanModel,
+  /// people.mjs): plain text, at most 40 characters; null when none.
+  static String? cleanModel(Object? model) {
+    if (model is! String) return null;
+    final clean = model.replaceAll(_hidden, '').trim().runes.take(40);
+    final text = String.fromCharCodes(clean).trim();
+    return text.isEmpty ? null : text;
+  }
+
   static PeopleMemberPhone? fromJson(Object? j) {
     if (j is! Map) return null;
-    final phone = j['phone'], model = j['model'], at = j['signedInAt'];
+    final phone = j['phone'], at = j['signedInAt'];
     if (phone is! String) return null;
     return PeopleMemberPhone(
       phone: phone,
-      model: model is String && model.isNotEmpty ? model : null,
+      model: cleanModel(j['model']),
       signedInAt: at is int ? DateTime.fromMillisecondsSinceEpoch(at) : null,
       approved: j['approved'] == true,
     );

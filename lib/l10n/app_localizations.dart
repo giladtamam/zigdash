@@ -12024,6 +12024,24 @@ abstract class AppLocalizations {
   /// **'Reject'**
   String get peopleReject;
 
+  /// People screen: a waiting phone's model, as that phone said it when it signed in (anyone can type anything there). model: the phone's model.
+  ///
+  /// In en, this message translates to:
+  /// **'Says: {model}'**
+  String peopleSaysModel(String model);
+
+  /// Confirm dialog before approving a waiting phone. name: the person's name; model: the phone's model, as it said at sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name}\'s phone ({model}) open your gates?'**
+  String peopleApproveConfirm(String name, String model);
+
+  /// Confirm dialog before approving a waiting phone that gave no model. name: the person's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name}\'s phone open your gates?'**
+  String peopleApproveConfirmNoModel(String name);
+
   /// People screen: the role of the home's owner, under their name.
   ///
   /// In en, this message translates to:
