@@ -7167,4 +7167,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get peopleLimitsSent => 'Sent';
+
+  @override
+  String get peoplePresses => 'Presses';
+
+  @override
+  String get gateHistoryPeople => 'People';
+
+  @override
+  String gateHistoryNamePeople(String name) {
+    return '$name · People';
+  }
 }

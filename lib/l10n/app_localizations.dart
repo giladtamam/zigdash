@@ -12419,6 +12419,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent'**
   String get peopleLimitsSent;
+
+  /// Remote control row (ZigGate people): opens the gate's history showing only the presses that came through People.
+  ///
+  /// In en, this message translates to:
+  /// **'Presses'**
+  String get peoplePresses;
+
+  /// Gate history row's second line: the press came through ZigGate people, from a person or link with no name.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get gateHistoryPeople;
+
+  /// Gate history row's second line: the press came through ZigGate people. name: the person's or link's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · People'**
+  String gateHistoryNamePeople(String name);
 }
 
 class _AppLocalizationsDelegate

@@ -2135,5 +2135,8 @@
   "peopleLimitsChip": "{hour}/{day}",
   "peopleLimitsSaved": "Saved",
   "peopleLimitsNotSaved": "Not saved",
-  "peopleLimitsSent": "Sent"
+  "peopleLimitsSent": "Sent",
+  "peoplePresses": "Presses",
+  "gateHistoryPeople": "People",
+  "gateHistoryNamePeople": "{name} · People"
 }

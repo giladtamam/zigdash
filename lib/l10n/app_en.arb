@@ -2652,5 +2652,11 @@
   "peopleLimitsNotSaved": "Not saved",
   "@peopleLimitsNotSaved": {"description": "People limits screen: the hub didn't confirm the new limits."},
   "peopleLimitsSent": "Sent",
-  "@peopleLimitsSent": {"description": "People limits screen, away from home: the new limits were sent to the hub through the internet."}
+  "@peopleLimitsSent": {"description": "People limits screen, away from home: the new limits were sent to the hub through the internet."},
+  "peoplePresses": "Presses",
+  "@peoplePresses": {"description": "Remote control row (ZigGate people): opens the gate's history showing only the presses that came through People."},
+  "gateHistoryPeople": "People",
+  "@gateHistoryPeople": {"description": "Gate history row's second line: the press came through ZigGate people, from a person or link with no name."},
+  "gateHistoryNamePeople": "{name} · People",
+  "@gateHistoryNamePeople": {"description": "Gate history row's second line: the press came through ZigGate people. name: the person's or link's name.", "placeholders": {"name": {"type": "String"}}}
 }
