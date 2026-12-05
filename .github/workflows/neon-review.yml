@@ -12,8 +12,9 @@ name: neon-review
 # - the pull request is checked out in pr/, so its files (.npmrc, GEMINI.md,
 #   .gemini/, .env) never sit where the CLI installs or starts; those Gemini
 #   files are deleted from pr/ too;
-# - a system settings file (it overrides every other settings file) allows only
-#   the read tools, no MCP servers, no extensions, no context files;
+# - a system settings file in /etc/gemini-cli (root-owned; it overrides every
+#   other settings file) allows only the read tools, no MCP servers, no
+#   extensions, no context files;
 # - the CLI version and the action are pinned.
 # A second job, which never runs Neon, posts the answer only when it starts with
 # "Score:". GitHub drops a job output that contains a secret, so a review that
@@ -40,7 +41,9 @@ jobs:
       pull-requests: read
       issues: read
     env:
-      GEMINI_CLI_SYSTEM_SETTINGS_PATH: ${{ github.workspace }}/../gemini-system-settings.json
+      # Headless runs need a trusted folder. The pull request's own Gemini files
+      # are deleted first, and the system settings below override any others.
+      GEMINI_CLI_TRUST_WORKSPACE: 'true'
     outputs:
       review: ${{ steps.neon.outputs.summary }}
       ran: ${{ steps.key.outputs.set }}
@@ -61,7 +64,9 @@ jobs:
           # The pull request's own Gemini files: instructions, settings, env, ignore lists.
           find pr \( -name GEMINI.md -o -name .geminiignore -o -name .env -o -name '.env.*' \) -type f -delete
           find pr -name .gemini -type d -prune -exec rm -rf {} +
-          cat > "$GEMINI_CLI_SYSTEM_SETTINGS_PATH" <<'JSON'
+          # The CLI reads system settings only from a root-owned folder.
+          sudo install -d -o root -g root -m 755 /etc/gemini-cli
+          sudo tee /etc/gemini-cli/settings.json > /dev/null <<'JSON'
           {
             "tools": {
               "core": ["read_file", "read_many_files", "glob", "grep_search", "list_directory"],
@@ -77,6 +82,8 @@ jobs:
             "privacy": { "usageStatisticsEnabled": false }
           }
           JSON
+          sudo chmod 644 /etc/gemini-cli/settings.json
+          jq -e .tools.core /etc/gemini-cli/settings.json > /dev/null
 
       # Everything Neon reads about the pull request, gathered with the job's
       # read-only token before Neon starts. Rules come from the base branch.
