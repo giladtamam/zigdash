@@ -225,6 +225,16 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal((await call('PUT', path, { body: { name: 'Mine' } })).status, 401, 'unsigned');
     assert.equal((await homeOf(dan)).name, 'x'.repeat(40), 'none of those changed it');
 
+    // Dan in a second Home; his new phone approved for H only: the other Home, pending, has no name.
+    assert.equal((await as(owner, 'POST', '/v1/people/invites', { home, name: 'Dan', number: '+972501000601' })).status, 200);
+    assert.equal((await as(dan, 'POST', '/v1/people/invites/accept', { token: tokenTo('+972501000601') })).status, 200);
+    assert.equal((await as(owner, 'PUT', `/v1/people/homes/${home}/name`, { name: 'Main house' })).status, 200);
+    const dan2 = await signIn('+972501000601');
+    assert.equal((await as(o, 'POST', `/v1/people/phones/${dan2.phone}/approve`, { home: H })).status, 200);
+    const seen = (await as(dan2, 'GET', '/v1/people/home')).body.homes;
+    assert.equal(seen.find((h) => h.home === H).name, 'x'.repeat(40));
+    assert.deepEqual(seen.find((h) => h.home === home), { home, role: 'member', gates: [], pending: true }, 'a pending Home: no name');
+
     people.dropHome(H);
     assert.equal(people.homeName(H), null, 'a deleted Home\'s name goes with it');
   });

@@ -13,8 +13,8 @@
 //                            to be had (hub away, People off) is {home, role, gates: [], offline: true};
 //                            one the phone waits on its owner's approval for {home, role, gates: [], pending: true};
 //                            a phone approved for none gets {homes: [], pending: <count>}, no ids or roles;
-//                            name is the owner's for the Home (invites.mjs), absent when they set none;
-//                            a pending Home's too, as its id is already told
+//                            name is the owner's for the Home (invites.mjs), absent when they set none,
+//                            and on a pending Home (a swapped SIM learns no more than its id)
 //   GET /v1/people/state?home=…&gate=…
 //                         -> {state: "open"|"closed"|"unknown"|"unavailable"}: unavailable when the
 //                            Engine's budget is spent or the Home is offline; 400 home or gate
@@ -87,7 +87,7 @@ export function createGates(people, svc, { now = Date.now } = {}) {
           const gates = await gatesOf(home);
           return gates ? { ...named(home), role, gates: forPeople(gates) } : { ...named(home), role, gates: [], offline: true };
         }));
-        for (const { home, role } of signed.pendingHomes) homes.push({ ...named(home), role, gates: [], pending: true });
+        for (const { home, role } of signed.pendingHomes) homes.push({ home, role, gates: [], pending: true });
         return send(res, 200, { homes });
       }
 
