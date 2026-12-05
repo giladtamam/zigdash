@@ -192,7 +192,7 @@ test('ZigGate people: admin and support', async (t) => {
     const ownLink = link(home, owner.person), otherHome = link(other, owner.person), memberLink = link(home, member.person);
     const invite = (h) => {
       const id = crypto.randomBytes(8).toString('hex');
-      v.db.prepare('insert into people_invites (id, home, hash, number, name, created, expires_at, owner) values (?, ?, ?, ?, ?, ?, ?, ?)')
+      v.db.prepare('insert into people_invites (id, home, hash, contact, name, created, expires_at, owner) values (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(id, h, crypto.randomBytes(16).toString('hex'), '+972501200077', 'Dan', clock, clock + 72 * HOUR, owner.person);
       return id;
     };

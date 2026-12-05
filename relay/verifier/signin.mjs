@@ -46,10 +46,10 @@
 // in all ('email'), over which start answers 503 sms busy or email busy and the
 // log says so once an hour.
 //
-// Invites (invites.mjs) take their SMS through takeInviteSms: they count against
-// the owner's address's limits, as codes do, and the invited number's in a
-// bucket of their own (invite-number:, the same 3 an hour and 10 a day), so
-// invites never lock a number out of sign-in; and the caps in all, of which
+// Invites (invites.mjs) take their message through takeInvite: they count
+// against the owner's address's limits, as codes do, and the invited contact's
+// in a bucket of their own (invite-email:<address>, invite-number:<number>, the
+// same 3 an hour and 10 a day), so invites never lock a contact out of sign-in; and the caps in all, of which
 // invites may take at most half (rounded down; the 'invites' and 'emailInvites'
 // buckets), so sign-in codes keep theirs.
 //
@@ -132,6 +132,19 @@ export const INVITE_BASE = 'https://zigdash.app/i/';
 
 /** An invite's link: [base] (INVITE_BASE unless set) and its token. */
 export const INVITE_LINK = (token, base = INVITE_BASE) => `${base}${token}`;
+
+/**
+ * The invite email (invites.mjs): the invitee's language is unknown, so Hebrew
+ * first, then English; [ownerName] null names no sender.
+ */
+export const INVITE_EMAIL = (ownerName, token, base = INVITE_BASE) => {
+  const link = INVITE_LINK(token, base);
+  return {
+    subject: 'הזמנה לפתוח שער ב-ZigGate / You\'re invited to open a gate in ZigGate',
+    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ${ownerName}`} לפתוח שער ב-ZigGate: ${link}\n\n` +
+      `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigGate: ${link}`,
+  };
+};
 
 /** The invite SMS (invites.mjs); [ownerName] null names no sender. */
 export const INVITE_TEXT = (ownerName, token, base = INVITE_BASE) =>
@@ -381,16 +394,16 @@ export function createSignin(db, people, {
     /** Whether [kind] ('email' or 'sms') is on and has a provider. */
     canSend,
     /**
-     * Takes one invite SMS to [number] (smsNumber's) asked from [address]: {ok: true}
-     * (counted: send it with send), {retryAfter} (seconds) over the number's
-     * invite limits or the address's, or {busy: true} over the caps. Nothing is
-     * counted unless ok.
+     * Takes one invite message to contact [c] (contactOf's) asked from [address]:
+     * {ok: true} (counted: send it with send), {retryAfter} (seconds) over the
+     * contact's invite limits or the address's, or {busy: true} over its kind's
+     * caps. Nothing is counted unless ok.
      */
-    takeInviteSms(number, address) {
-      const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [`invite-number:${number}`, NUMBER_LIMITS]];
+    takeInvite(c, address) {
+      const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [`invite-${limitKey(c)}`, NUMBER_LIMITS]];
       const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
       if (wait > 0) return { retryAfter: wait };
-      if (!take('sms', true)) return { busy: true };
+      if (!take(c.kind, true)) return { busy: true };
       const t = now();
       db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY);
       for (const [key] of keys) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);

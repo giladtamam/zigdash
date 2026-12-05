@@ -106,13 +106,13 @@
 //                                     -> {state: open|closed|unknown|unavailable}; 403 not a member,
 //                                     pending or not a gate for People, 429 {retry_after} within 10 s of the last
 // Invites, members and phone approvals (invites.mjs), signed, approved phones only, the Home's owner
-// but for accept; invite SMS take at most half of PEOPLE_SMS_PER_HOUR and _PER_DAY, and count against
-// sign-in's limits per address (the owner's) and, in a bucket of their own, per number (the invited one):
-//   POST   /v1/people/invites         {home, name, number} -> {id, expires}, replacing the number's open
-//                                     invite to the Home; 429 {retry_after} over 20 a day for the Home,
-//                                     30 for the owner, or the number's or address's limits
-//   POST   /v1/people/invites/accept  {token}, by a phone of the invited number (a pending one too) -> {home, role:"member"}; 410 gone
-//   GET    /v1/people/invites?home=   -> {invites: [{id, name, number_masked, expires}]}
+// but for accept; invites take at most half of PEOPLE_SMS_PER_HOUR and _PER_DAY (PEOPLE_EMAIL_… by email), and count against
+// sign-in's limits per address (the owner's) and, in a bucket of their own, per contact (the invited one):
+//   POST   /v1/people/invites         {home, name, email | number} -> {id, expires}, replacing the contact's
+//                                     open invite to the Home; 429 {retry_after} over 20 a day for the Home,
+//                                     30 for the owner, or the contact's or address's limits
+//   POST   /v1/people/invites/accept  {token}, by a phone of a person with the invited contact (a pending one too) -> {home, role:"member"}; 410 gone
+//   GET    /v1/people/invites?home=   -> {invites: [{id, name, contact_masked, expires}]}
 //   DELETE /v1/people/invites/<id>    -> {deleted:true}
 //   GET    /v1/people/members?home=   -> {members: [{person, name, role, phones: [{phone, model, signedInAt, approved}]}]}
 //   PATCH  /v1/people/members         {home, person, name} -> {person, name}
