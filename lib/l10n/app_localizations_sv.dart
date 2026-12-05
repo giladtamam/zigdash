@@ -6675,7 +6675,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleEmail => 'Din e-postadress';
 
   @override
-  String get peopleEmailCode => 'Kod från mejlet';
+  String get peopleEmailCode => 'Kod från e-posten';
 
   @override
   String get peopleBadEmail => 'Ange en e-postadress';
@@ -6821,7 +6821,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleDeletePending => 'Godkänn den här telefonen först';
 
   @override
-  String get peopleDeleteOwner => 'Du äger ett hem; flytta det först';
+  String get peopleDeleteOwner => 'Du äger ett hem; överlåt det först';
 
   @override
   String get peopleDeleteSignedOut => 'Utloggad. Logga in igen först';
@@ -6951,7 +6951,7 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get peopleCancelInvite => 'Dra tillbaka';
+  String get peopleCancelInvite => 'Återkalla inbjudan';
 
   @override
   String peopleInviteUntil(String when) {
@@ -7025,7 +7025,8 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleLinkAnyone => 'Alla med den här länken kan öppna grinden';
 
   @override
-  String get peopleLinkSendBy => 'Skicka den via WhatsApp eller sms, inte mejl';
+  String get peopleLinkSendBy =>
+      'Skicka den via WhatsApp eller sms, inte e-post';
 
   @override
   String get peopleLinkShare => 'Dela';

@@ -6813,7 +6813,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleDeletePending => 'Godkjenn denne telefonen først';
 
   @override
-  String get peopleDeleteOwner => 'Du eier et hjem; flytt det først';
+  String get peopleDeleteOwner => 'Du eier et hjem; overfør det først';
 
   @override
   String get peopleDeleteSignedOut => 'Logget ut. Logg inn igjen først';
@@ -6899,7 +6899,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleMembersList => 'Personer';
 
   @override
-  String get peopleInvitedList => 'Invitert';
+  String get peopleInvitedList => 'Inviterte';
 
   @override
   String get peopleApprove => 'Godkjenn';
@@ -6943,7 +6943,7 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
-  String get peopleCancelInvite => 'Trekk tilbake';
+  String get peopleCancelInvite => 'Avbryt invitasjon';
 
   @override
   String peopleInviteUntil(String when) {

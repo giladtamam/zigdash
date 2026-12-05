@@ -6759,7 +6759,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleContinue => 'Pokračovat';
 
   @override
-  String get peopleNotYou => 'Nejste to vy? Přihlásit znovu';
+  String get peopleNotYou => 'Nejste to vy? Přihlásit se znovu';
 
   @override
   String get peopleDropLater => 'Server nedostupný; dokončí se později';
@@ -6786,7 +6786,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peoplePressLimit => 'Zatím příliš mnoho stisků';
 
   @override
-  String get peoplePressNotPeople => 'Pro vás není povolená';
+  String get peoplePressNotPeople => 'Pro vás nepovoleno';
 
   @override
   String get peoplePressRefused => 'Nestisknuto';

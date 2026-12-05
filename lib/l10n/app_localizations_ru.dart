@@ -6778,7 +6778,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleInviteGone => 'Это приглашение больше не действует';
 
   @override
-  String get peopleHomePending => 'Ждёт, пока владелец одобрит этот телефон';
+  String get peopleHomePending => 'Ожидает одобрения владельца';
 
   @override
   String get peoplePressBusy => 'Занято. Ещё раз';
@@ -6802,7 +6802,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peoplePressNotConfirmed => 'Не подтверждено, проверьте ворота';
 
   @override
-  String get peoplePressWait => 'Секунду';
+  String get peoplePressWait => 'Подождите';
 
   @override
   String get peopleGateAccess => 'Доступ к воротам';
@@ -6899,13 +6899,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleHomeName => 'Название дома';
 
   @override
-  String get peopleWaitingList => 'Ожидают';
+  String get peopleWaitingList => 'Ожидающие';
 
   @override
   String get peopleMembersList => 'Люди';
 
   @override
-  String get peopleInvitedList => 'Приглашены';
+  String get peopleInvitedList => 'Приглашённые';
 
   @override
   String get peopleApprove => 'Одобрить';
@@ -6990,7 +6990,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleSignedOut => 'Вход сброшен. Войдите снова';
 
   @override
-  String get peopleWaitMoment => 'Секунду';
+  String get peopleWaitMoment => 'Подождите';
 
   @override
   String get peopleLinksList => 'Ссылки';
@@ -7029,7 +7029,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleLinkShare => 'Поделиться';
 
   @override
-  String get peopleLinkEnded => 'Закончилась';
+  String get peopleLinkEnded => 'Не действует';
 
   @override
   String get peopleLinkRevoke => 'Отозвать';

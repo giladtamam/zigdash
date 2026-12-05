@@ -1993,7 +1993,7 @@
   "peopleSignedInAs": "Conectado como {contact}",
   "peopleContinue": "Continuar",
   "peopleNotYou": "Não é você? Entrar de novo",
-  "peopleDropLater": "Sem conexão com o servidor; termina depois",
+  "peopleDropLater": "Sem conexão com o servidor; será concluído depois",
   "peopleInviteTitle": "Convite",
   "peopleInviteGone": "Este convite não funciona mais",
   "peopleHomePending": "Aguardando o proprietário aprovar este celular",

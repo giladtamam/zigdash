@@ -6788,7 +6788,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleNotYou => 'Não é você? Entrar de novo';
 
   @override
-  String get peopleDropLater => 'Sem conexão com o servidor; termina depois';
+  String get peopleDropLater =>
+      'Sem conexão com o servidor; será concluído depois';
 
   @override
   String get peopleInviteTitle => 'Convite';

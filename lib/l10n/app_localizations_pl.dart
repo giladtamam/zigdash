@@ -6659,7 +6659,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleTitle => 'People';
 
   @override
-  String get peopleCheckingBroker => 'Sprawdzam twój broker…';
+  String get peopleCheckingBroker => 'Sprawdzam Twój broker…';
 
   @override
   String get peopleBrokerOpen =>
@@ -6778,7 +6778,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleContinue => 'Dalej';
 
   @override
-  String get peopleNotYou => 'To nie ty? Zaloguj się ponownie';
+  String get peopleNotYou => 'To nie Ty? Zaloguj się ponownie';
 
   @override
   String get peopleDropLater => 'Brak połączenia z serwerem; dokończę później';
@@ -6790,7 +6790,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleInviteGone => 'To zaproszenie już nie działa';
 
   @override
-  String get peopleHomePending => 'Czeka, aż właściciel zatwierdzi ten telefon';
+  String get peopleHomePending => 'Czeka na zatwierdzenie przez właściciela';
 
   @override
   String get peoplePressBusy => 'Zajęte. Spróbuj ponownie';
@@ -6805,7 +6805,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peoplePressLimit => 'Na razie za dużo naciśnięć';
 
   @override
-  String get peoplePressNotPeople => 'Niedostępna dla ciebie';
+  String get peoplePressNotPeople => 'Niedostępna dla Ciebie';
 
   @override
   String get peoplePressRefused => 'Nie naciśnięto';
@@ -6936,12 +6936,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String peopleApproveConfirm(String name, String model) {
-    return '$name: pozwolić telefonowi ($model) otwierać twoje bramy?';
+    return '$name: pozwolić telefonowi ($model) otwierać Twoje bramy?';
   }
 
   @override
   String peopleApproveConfirmNoModel(String name) {
-    return '$name: pozwolić telefonowi otwierać twoje bramy?';
+    return '$name: pozwolić telefonowi otwierać Twoje bramy?';
   }
 
   @override
