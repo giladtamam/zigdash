@@ -1,6 +1,6 @@
 /// ZigGate people at the hub (hub/src/people.js): People turned on and off
-/// with `zigdash/people/set`, the Engine's answer on the retained
-/// `zigdash/people/state`, and the broker check People needs (R1).
+/// and its caps set with `zigdash/people/set`, the Engine's answer on the
+/// retained `zigdash/people/state`, and the broker check People needs (R1).
 library;
 
 import 'dart:async';
@@ -40,6 +40,30 @@ class PeoplePhone {
   final String? name;
 }
 
+/// People's caps: accepted presses per gate an hour and a day.
+class PeopleCaps {
+  const PeopleCaps(this.hour, this.day);
+  final int hour;
+  final int day;
+
+  /// The Engine's own when none is set (people.js PEOPLE_CAPS).
+  static const standard = PeopleCaps(12, 60);
+
+  /// Whether both are at or below [other]'s: what the Engine takes from away.
+  bool atOrBelow(PeopleCaps other) => hour <= other.hour && day <= other.day;
+
+  Map<String, Object?> toJson() => {'hour': hour, 'day': day};
+
+  @override
+  bool operator ==(Object other) => other is PeopleCaps && other.hour == hour && other.day == day;
+
+  @override
+  int get hashCode => Object.hash(hour, day);
+
+  @override
+  String toString() => 'PeopleCaps($hour/$day)';
+}
+
 /// The Engine's retained `zigdash/people/state`.
 class PeopleHubState {
   const PeopleHubState({
@@ -48,6 +72,7 @@ class PeopleHubState {
     this.sealedAt,
     this.autoClose = const [],
     this.phones = const [],
+    this.caps,
   });
 
   final bool on;
@@ -60,6 +85,9 @@ class PeopleHubState {
   final int? sealedAt;
   final List<String> autoClose;
   final List<PeoplePhone> phones;
+
+  /// Null when the state doesn't say (People off, or an older Engine).
+  final PeopleCaps? caps;
 
   /// The state in [payload]; null when it isn't one. Without [key] no
   /// engine key is taken.
@@ -92,8 +120,13 @@ class PeopleHubState {
         if (p is Map && p['id'] is String) phones.add(PeoplePhone(p['id'] as String, p['n'] is String ? p['n'] as String : null));
       }
     }
+    PeopleCaps? caps;
+    if (j['caps'] case {'hour': final int hour, 'day': final int day} when hour >= 0 && day >= 0) {
+      caps = PeopleCaps(hour, day);
+    }
     return PeopleHubState(
       on: on,
+      caps: caps,
       enginePub: enginePub,
       sealedAt: sealedAt,
       autoClose: [if (j['autoClose'] case final List l) ...l.whereType<String>()],

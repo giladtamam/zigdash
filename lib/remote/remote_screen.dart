@@ -12,6 +12,7 @@ import '../engine/engine_providers.dart';
 import '../engine/engine_status.dart';
 import '../features/people/people_client.dart' show peopleClientProvider;
 import '../features/people/people_hub.dart' show peopleOnKey, peopleOnProvider;
+import '../features/people/people_limits_screen.dart' show PeopleLimitsRow;
 import '../features/people/people_row.dart';
 import '../features/pro/pro.dart';
 import '../features/pro/pro_screen.dart';
@@ -507,6 +508,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
               ),
             RemotePhonesSection(connectionId: id),
             PeopleRow(connectionId: id),
+            PeopleLimitsRow(connectionId: id),
             const SizedBox(height: 8),
             // Quoted when asking for the relay's data about this Home (privacy policy).
             SelectableText(l10n.remoteHomeId(login.value!.homeId), style: theme.textTheme.bodySmall),
