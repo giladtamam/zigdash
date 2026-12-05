@@ -1404,6 +1404,17 @@ test('gates push: two more changes within 2 s go out as one push when the 2 s en
   assert.equal(pushes(relay, pub).length, 2, 'nothing more');
 });
 
+test('gates push: a device renamed in Zigbee2MQTT pushes the new name (the 30 s pass commits it)', async (t) => {
+  const { z, relay } = await ready(t, { gates: { '0xside': gateRow('0xside', 'Side gate', { input: 'open' }) } });
+  turnOn(z);
+  const pub = enginePubOf(z);
+  z.devices['0xside'].name = 'Back gate';
+  t.mock.timers.tick(30000);
+  const all = pushes(relay, pub);
+  assert.equal(all.length, 1);
+  assert.deepEqual(all[0].b.gates, [{ key: '0xside', name: 'Back gate', input: 'open', autoClose: false, people: true }]);
+});
+
 test('gates push: a PIN, caps or mute change sends none', async (t) => {
   const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { input: 'open' }) } });
   turnOn(z);
