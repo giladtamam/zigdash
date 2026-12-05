@@ -596,6 +596,63 @@ test('remote: a relay link that connects after the Engine stopped does not loop 
   assert.ok(z.published.length - before < 5, `${z.published.length - before} publishes after stop`);
 });
 
+test('remote: the same relay error twice publishes one state; after a reconnect it is reported again', async () => {
+  const { z, relay } = await withRemote();
+  const states = () => z.published.filter((p) => p.topic === 'zigdash/automations/state').length;
+  const n0 = states();
+  relay.emit('error', new Error('client disconnecting'));
+  relay.emit('error', new Error('client disconnecting'));
+  assert.equal(states() - n0, 1);
+  relay.emit('connect');
+  assert.equal(z.last('state').remote.error, undefined);
+  relay.emit('error', new Error('client disconnecting'));
+  assert.equal(z.last('state').remote.error, 'client disconnecting');
+  await z.engine.stop();
+});
+
+test('remote: nothing goes up a link that is ending', async () => {
+  const { z, relay } = await withRemote();
+  relay.disconnecting = true;
+  const n0 = relay.published.length;
+  z.engine.remoteSend(z.engine.remote, 'zigdash/automations/state', '{}');
+  z.engine.remoteSendLive('zigdash/gate/x', '{}');
+  z.engine.peopleUp('pong', {});
+  z.engine.chatReply('c1', { relay: { res: 'homes/h1/x/res' } }, 'hi');
+  assert.equal(relay.published.length, n0);
+  relay.disconnecting = false;
+  await z.engine.stop();
+});
+
+test('remote: after stop, late relay messages reach neither People nor Chat', async () => {
+  const { z, relay } = await withRemote();
+  let people = 0;
+  let chat = 0;
+  z.engine.peopleDown = () => { people++; };
+  z.engine.chatRequest = () => { chat++; };
+  await z.engine.stop();
+  relay.emit('message', 'homes/h1/svc/c', Buffer.from('{}'), { retain: false });
+  relay.emit('message', 'homes/h1/x/anything', Buffer.from('{}'), { retain: false });
+  relay.emit('connect');
+  assert.equal(people, 0);
+  assert.equal(chat, 0);
+});
+
+test('Zigbee2MQTT\'s own log lines never reach the relay or the flows', async () => {
+  const { z } = await withRemote();
+  let ups = 0;
+  let flows = 0;
+  const up = z.engine.remoteUp.bind(z.engine);
+  z.engine.remoteUp = (...a) => { ups++; return up(...a); };
+  const deliver = z.engine.deliver.bind(z.engine);
+  z.engine.deliver = (...a) => { flows++; return deliver(...a); };
+  z.z2mPublished('zigbee2mqtt/bridge/logging', { message: 'Cannot send message', level: 'error' });
+  assert.equal(ups, 0);
+  assert.equal(flows, 0);
+  z.z2mPublished('zigbee2mqtt/Hallway light', { state: 'ON' });
+  assert.equal(ups, 1);
+  await z.engine.stop();
+});
+
 test('remote: an error from the relay connection is caught and reported, never thrown', async () => {
   const { z, relay } = await withRemote();
   assert.doesNotThrow(() => relay.emit('error', Object.assign(new Error('nope'), { code: 'ECONNREFUSED' })));
