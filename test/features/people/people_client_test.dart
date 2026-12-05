@@ -431,7 +431,7 @@ void main() {
           PeopleInvited.badName: (400, {'error': 'name'}),
           PeopleInvited.badNumber: (400, {'error': 'number'}),
           PeopleInvited.member: (409, {'error': 'member'}),
-          PeopleInvited.tooMany: (429, {'error': 'too many', 'retry_after': 60}),
+          PeopleInvited.tooMany: (429, {'error': 'daily', 'retry_after': 60}),
           PeopleInvited.wait: (429, {'error': 'too_many'}),
           PeopleInvited.smsDown: (503, {'error': 'sms busy'}),
           PeopleInvited.refused: (400, {'error': 'home missing'}),
@@ -440,6 +440,9 @@ void main() {
           answers['POST /v1/people/invites'] = value;
           expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), key, reason: '$value');
         }
+        answers['POST /v1/people/invites'] = (429, {'error': 'too many', 'retry_after': 3600});
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.wait,
+            reason: 'the SMS limits are not the day\'s invites');
         answers['POST /v1/people/invites'] = (503, {'error': 'sms is off'});
         expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.smsDown);
         seen.clear();

@@ -154,10 +154,11 @@ enum PeopleInvited {
   /// 409 member: already in the Home.
   member,
 
-  /// 429 too many: too many invites today.
+  /// 429 daily: the Home's (or the owner's) invites for today are used up.
   tooMany,
 
-  /// 429 too_many: too many asks from this phone; wait a moment.
+  /// Any other 429 (the number's or this address's SMS limits, too many
+  /// asks from this phone): wait a moment.
   wait,
 
   /// 503: texts can't be sent now.
@@ -575,7 +576,7 @@ class PeopleClient {
     final error = json?['error'];
     return switch (r) {
       PeopleCall.ok => PeopleInvited.sent,
-      PeopleCall.tooMany when error == 'too many' => PeopleInvited.tooMany,
+      PeopleCall.tooMany when error == 'daily' => PeopleInvited.tooMany,
       PeopleCall.tooMany => PeopleInvited.wait,
       // 503 sms is off | sms busy | sms failed.
       PeopleCall.unreachable when error is String && error.startsWith('sms') => PeopleInvited.smsDown,
