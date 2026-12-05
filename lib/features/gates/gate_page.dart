@@ -20,6 +20,7 @@ import '../devices/screens/device_page.dart';
 import '../discovery/providers/discovery_provider.dart';
 import '../kiosk/kiosk.dart';
 import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
+import '../people/people_hub.dart' show peopleBrokerOpenProvider;
 import 'gate.dart';
 import 'gate_controls.dart';
 import 'gate_history.dart' show gateRowPreview;
@@ -166,6 +167,10 @@ class _GatePageState extends ConsumerState<GatePage> {
               : null,
         ),
     ];
+    // People on, and the broker lets anyone in again (checked once a day).
+    final brokerOpen =
+        ref.watch(peopleBrokerOpenProvider(widget.connectionId)).valueOrNull ??
+        false;
     final cause = controls.view.cause;
     // Presses work, but the Engine keeps no gate log: History is hidden and
     // the gear says the hub needs an update (in Automations, as before).
@@ -207,6 +212,21 @@ class _GatePageState extends ConsumerState<GatePage> {
                     ? gateCauseText(cause, l10n)
                     : _status(controls),
               ),
+              if (brokerOpen) ...[
+                const SizedBox(height: 12),
+                _Card(
+                  children: [
+                    ListTile(
+                      key: const Key('gate-people-broker-open'),
+                      leading: Icon(
+                        Icons.warning_amber_rounded,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      title: Text(l10n.peopleBrokerWarning),
+                    ),
+                  ],
+                ),
+              ],
               if (rows.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 _Card(

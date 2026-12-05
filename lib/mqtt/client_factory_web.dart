@@ -38,3 +38,6 @@ void watchBadCert(mc.MqttClient client, BrokerConfig config, void Function() onB
 
 /// A browser can't open raw TCP: the relay never hands back to the LAN here.
 Future<bool> probeTcp(String host, int port, {Duration timeout = const Duration(seconds: 2)}) async => false;
+
+/// A browser never shows the address it connected to.
+String? connectedAddress(mc.MqttClient client) => null;

@@ -282,6 +282,12 @@ class MqttManager {
   bool get isConnected =>
       _client?.connectionStatus?.state == mc.MqttConnectionState.connected;
 
+  /// The IP address the live connection reached, or null ([connectedAddress]).
+  String? get connectedIp {
+    final client = _client;
+    return client == null || !isConnected ? null : connectedAddress(client);
+  }
+
   MqttStatus get status => _status.value;
 
   final _endpoint = BehaviorSubject<MqttEndpoint?>.seeded(null);
@@ -1236,8 +1242,7 @@ class MqttManager {
   /// [mc.MqttClient.connect] copies the global version into the CONNECT
   /// packet synchronously, before its first await, so switching the global
   /// for exactly that call is enough; everything after it, the CONNACK
-  /// included, runs under [useProtocolRules].
-  @visibleForTesting
+  /// included, runs under [useProtocolRules]. Also People's broker check.
   static Future<mc.MqttClientConnectionStatus?> connectAsV31(
       mc.MqttClient client, String? username, String? password) {
     mc.Protocol.version = mc.MqttClientConstants.mqttV31ProtocolVersion;

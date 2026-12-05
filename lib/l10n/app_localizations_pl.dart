@@ -6654,4 +6654,124 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'Na dashboardzie';
+
+  @override
+  String get peopleTitle => 'People';
+
+  @override
+  String get peopleCheckingBroker => 'Checking your broker…';
+
+  @override
+  String get peopleBrokerOpen =>
+      'Your broker lets anyone in. Turn on a password first.';
+
+  @override
+  String get peopleBrokerHowSmlight =>
+      'SMLIGHT hub: Settings › MQTT, turn off Allow Anonymous.';
+
+  @override
+  String get peopleBrokerHowHa =>
+      'Home Assistant: in the Mosquitto broker app, add a user under Logins.';
+
+  @override
+  String get peopleBrokerNoAnswer =>
+      'Your broker didn\'t answer. Try again at home.';
+
+  @override
+  String get peopleAgree => 'Agree';
+
+  @override
+  String get peopleNumber => 'Your mobile number';
+
+  @override
+  String get peopleSendCode => 'Send code';
+
+  @override
+  String get peopleCode => 'Code from the SMS';
+
+  @override
+  String get peopleSignIn => 'Sign in';
+
+  @override
+  String get peopleBadNumber => 'Enter an Israeli mobile number (05…).';
+
+  @override
+  String get peopleTooMany => 'Too many codes. Try again later.';
+
+  @override
+  String get peopleSmsDown =>
+      'Codes can\'t be sent right now. Try again later.';
+
+  @override
+  String get peopleWrongCode => 'Wrong code.';
+
+  @override
+  String get peopleDeviceTaken =>
+      'This phone is signed in with another number.';
+
+  @override
+  String get peopleUnreachable => 'ZigDash can\'t be reached. Try again.';
+
+  @override
+  String get peopleRefused => 'That didn\'t work. Try again.';
+
+  @override
+  String get peopleOwned => 'This home already has an owner.';
+
+  @override
+  String get peopleTurningOn => 'Turning People on…';
+
+  @override
+  String get peopleHubNoAnswer => 'The hub didn\'t answer. Try again.';
+
+  @override
+  String peopleAutoClose(String gate) {
+    return 'Does $gate close by itself?';
+  }
+
+  @override
+  String get peopleYes => 'Yes';
+
+  @override
+  String get peopleNo => 'No';
+
+  @override
+  String get peopleEveryone => 'Is this everyone?';
+
+  @override
+  String get peopleEveryoneNone => 'No phone gets gate notices yet.';
+
+  @override
+  String get peopleEveryoneYes => 'That\'s everyone';
+
+  @override
+  String get peopleTurnOff => 'Turn People off?';
+
+  @override
+  String get peopleTurnOffYes => 'Turn off';
+
+  @override
+  String get peopleBrokerWarning =>
+      'Your broker lets anyone in. Turn on a password.';
+
+  @override
+  String get peopleWaiting => 'This phone waits for approval.';
+
+  @override
+  String get peopleRevoked => 'This phone was removed from ZigGate.';
+
+  @override
+  String peopleSignedInAs(String number) {
+    return 'Signed in as $number';
+  }
+
+  @override
+  String get peopleContinue => 'Continue';
+
+  @override
+  String get peopleNotYou => 'Not you? Sign in again';
+
+  @override
+  String get peopleDropLater =>
+      'Couldn\'t reach the server; it will finish later';
 }

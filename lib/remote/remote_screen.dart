@@ -10,6 +10,9 @@ import '../data/database/tables/connections.dart';
 import '../data/repositories/connection_repo.dart';
 import '../engine/engine_providers.dart';
 import '../engine/engine_status.dart';
+import '../features/people/people_client.dart' show peopleClientProvider;
+import '../features/people/people_hub.dart' show peopleOnKey, peopleOnProvider;
+import '../features/people/people_row.dart';
 import '../features/pro/pro.dart';
 import '../features/pro/pro_screen.dart';
 import '../features/settings/providers/settings_controller.dart'
@@ -270,7 +273,21 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     );
     if (yes != true || !mounted) return;
     setState(() => _busy = true);
+    // The verifier drops its keys while this phone's relay login still
+    // works: one try, a few seconds at most. Remote off goes on whatever it
+    // answers: the hub turns People off with remote control.
+    final login = await ref.read(remoteHomeProvider(widget.connectionId).future);
+    final people = ref.read(peopleClientProvider);
+    // This phone's own setting too: a forged `on:false` must not keep the keys.
+    final peopleOn = ref.read(peopleOnProvider(widget.connectionId)) ||
+        ref.read(sharedPreferencesProvider).getBool(peopleOnKey(widget.connectionId)) == true;
+    try {
+      if (login != null && (peopleOn || await people.dropWaiting(widget.connectionId))) {
+        await people.dropServiceOnce(widget.connectionId, login);
+      }
+    } catch (_) {} // nothing here stops remote off
     await ref.read(remoteSetupProvider).turnOff(widget.connectionId);
+    await ref.read(sharedPreferencesProvider).remove(peopleOnKey(widget.connectionId));
     ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOff));
     if (!mounted) return;
     ref.invalidate(remoteHomeProvider(widget.connectionId));
@@ -489,6 +506,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
                 ),
               ),
             RemotePhonesSection(connectionId: id),
+            PeopleRow(connectionId: id),
             const SizedBox(height: 8),
             // Quoted when asking for the relay's data about this Home (privacy policy).
             SelectableText(l10n.remoteHomeId(login.value!.homeId), style: theme.textTheme.bodySmall),
