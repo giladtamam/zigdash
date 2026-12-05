@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:zigdash/alerts/alert_event.dart';
 import 'package:zigdash/alerts/alert_push.dart';
 import 'package:zigdash/l10n/app_localizations_en.dart';
@@ -103,6 +104,63 @@ void main() {
     test("a Home's name with a bar in it stays whole", () {
       final t = AlertTap.parse('c1|0x1|Home | Beach|gateOpened')!;
       expect((t.home, t.kind), ('Home | Beach', 'gateOpened'));
+    });
+  });
+
+  group('People notices (people P19)', () {
+    final effective = DateTime(2026, 12, 9, 12).millisecondsSinceEpoch;
+    AlertEvent people(Map<String, Object?> fields) => AlertEvent.decode(jsonEncode({
+          'v': 1, 'connection': 'c1', 'home': 'Home', 'device': null,
+          'name': null, 'cleared': false, 'value': null,
+          'at': '2026-12-05T10:00:00.000Z', ...fields,
+        }))!;
+
+    setUpAll(() => initializeDateFormatting('en'));
+
+    test('a press by a person, by name or via People', () {
+      final named = people({'kind': 'gateOpenedByPerson', 'device': '0xgate', 'name': 'Gate', 'by': 'Noa', 'via': 'people'});
+      expect(named.text(l10n, oneHome: true), '🚪 Gate opened by Noa');
+      expect(named.text(l10n), '🚪 Gate opened by Noa (Home)');
+      final anon = people({'kind': 'gateOpenedByPerson', 'device': '0xgate', 'name': 'Gate', 'by': null});
+      expect(anon.text(l10n, oneHome: true), '🚪 Gate opened via People');
+    });
+
+    test('a limit reached', () {
+      expect(people({'kind': 'peopleCapReached', 'device': '0xgate', 'name': 'Gate'}).text(l10n, oneHome: true),
+          '🚪 Gate: People limit reached');
+    });
+
+    test('the digest tells the first of presses, limits and state answers', () {
+      String digest(List<Map<String, Object?>> gates, int answers) =>
+          people({'kind': 'peopleDigest', 'gates': gates, 'stateAnswers': answers}).text(l10n, oneHome: true);
+      expect(
+          digest([
+            {'device': '0x1', 'name': 'Gate', 'presses': 3, 'capHits': 2},
+            {'device': '0x2', 'name': 'Back', 'presses': 1, 'capHits': 0},
+          ], 5),
+          'Today: 4 presses by People');
+      expect(digest([{'device': '0x1', 'name': 'Gate', 'presses': 0, 'capHits': 2}], 5),
+          'Today: People limit reached 2 times');
+      expect(digest([], 5), 'Today: gate state asked 5 times');
+      final e = people({'kind': 'peopleDigest', 'gates': [{'device': '0x1', 'name': 'Gate', 'presses': 1, 'capHits': 0}], 'stateAnswers': 2});
+      expect((e.gates.single.name, e.gates.single.presses, e.stateAnswers), ('Gate', 1, 2));
+    });
+
+    test('an ownership move, an owner phone and a cancel', () {
+      final move = people({'kind': 'peopleOwnerMove', 'masked': '+97250****123', 'effective': effective});
+      expect((move.masked, move.effective), ('+97250****123', DateTime.fromMillisecondsSinceEpoch(effective)));
+      expect(move.text(l10n, oneHome: true), 'Ownership moving to +97250****123 on Dec 9');
+      expect(move.text(l10n), 'Ownership moving to +97250****123 on Dec 9 (Home)');
+      expect(people({'kind': 'peopleOwnerPhone', 'effective': effective}).text(l10n, oneHome: true),
+          'A new owner phone on Dec 9');
+      expect(people({'kind': 'peopleMoveCancelled', 'masked': '+97250****123', 'effective': effective}).text(l10n, oneHome: true),
+          'Ownership move cancelled');
+    });
+
+    test('none of them rings', () {
+      for (final kind in AlertEvent.peopleKinds) {
+        expect(people({'kind': kind}).urgent, isFalse, reason: kind);
+      }
     });
   });
 }

@@ -327,6 +327,8 @@ abstract final class AlertPush {
     final prefs = _prefs;
     final code = prefs?.getString('locale');
     final l10n = appL10n(code == null || code.isEmpty ? null : Locale(code));
+    // People's dates (a move's), also in a headless start.
+    await initializeDateFormatting(l10n.localeName);
     final urgent = event.urgent;
     final (homeId, homeName) = homeOf(prefs, event.connectionId);
     await _channels();

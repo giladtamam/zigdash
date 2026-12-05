@@ -2075,5 +2075,14 @@
   "peopleLinkRevokeConfirm": "Revoke {label}?",
   "peopleLinkCopied": "Link copied",
   "peopleLinkUntil": "Until {when}",
-  "peopleTryLater": "Try again later"
+  "peopleTryLater": "Try again later",
+  "alertGateOpenedViaPeople": "🚪 {name} opened via People",
+  "alertPeopleCapReached": "🚪 {name}: People limit reached",
+  "alertPeopleDigestPresses": "{count, plural, =1{Today: 1 press by People} other{Today: {count} presses by People}}",
+  "alertPeopleDigestCapHits": "{count, plural, =1{Today: People limit reached once} other{Today: People limit reached {count} times}}",
+  "alertPeopleDigestStateAnswers": "{count, plural, =1{Today: gate state asked once} other{Today: gate state asked {count} times}}",
+  "alertPeopleOwnerMove": "Ownership moving to {masked} on {date}",
+  "alertPeopleOwnerMoveSoon": "Ownership moving to {masked}",
+  "alertPeopleOwnerPhone": "A new owner phone on {date}",
+  "alertPeopleMoveCancelled": "Ownership move cancelled"
 }
