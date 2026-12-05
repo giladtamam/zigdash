@@ -11981,6 +11981,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Accept the invite'**
   String get peopleInviteAccept;
+
+  /// People screen (ZigGate people, the home's owner): the title shown when the owner hasn't named the home yet; tap to name it.
+  ///
+  /// In en, this message translates to:
+  /// **'Name this home'**
+  String get peopleHomeNameEmpty;
+
+  /// Title of the dialog where the owner names the home people see in their app.
+  ///
+  /// In en, this message translates to:
+  /// **'Home name'**
+  String get peopleHomeName;
+
+  /// People screen: heading of the list of phones waiting for the owner's approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get peopleWaitingList;
+
+  /// People screen: heading of the list of people in the home.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get peopleMembersList;
+
+  /// People screen: heading of the list of invites not yet accepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Invited'**
+  String get peopleInvitedList;
+
+  /// People screen: button on a waiting phone; lets it open the home's gates.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get peopleApprove;
+
+  /// People screen: button on a waiting phone; keeps it out of the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get peopleReject;
+
+  /// People screen: a waiting phone's model, as that phone said it when it signed in (anyone can type anything there). model: the phone's model.
+  ///
+  /// In en, this message translates to:
+  /// **'Says: {model}'**
+  String peopleSaysModel(String model);
+
+  /// Confirm dialog before approving a waiting phone. name: the person's name; model: the phone's model, as it said at sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name}\'s phone ({model}) open your gates?'**
+  String peopleApproveConfirm(String name, String model);
+
+  /// Confirm dialog before approving a waiting phone that gave no model. name: the person's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name}\'s phone open your gates?'**
+  String peopleApproveConfirmNoModel(String name);
+
+  /// People screen: the role of the home's owner, under their name.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get peopleOwnerRole;
+
+  /// People screen: the role of a person invited to the home, under their name.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get peopleMemberRole;
+
+  /// People screen: shown for a person the owner hasn't named.
+  ///
+  /// In en, this message translates to:
+  /// **'No name'**
+  String get peopleNoName;
+
+  /// Title of the dialog where the owner renames a person in the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get peopleMemberName;
+
+  /// People screen: button that removes a person from the home (asks first).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get peopleRemove;
+
+  /// Confirm dialog before removing a person from the home. name: the person's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String peopleRemoveConfirm(String name);
+
+  /// People screen: button on an invite not yet accepted; its link stops working.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel invite'**
+  String get peopleCancelInvite;
+
+  /// People screen: when an invite stops working. when: a short date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String peopleInviteUntil(String when);
+
+  /// People screen: the + button's label; starts inviting a person to the home by phone number.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get peopleInviteAdd;
+
+  /// Invite step 1: field for the invited person's name, as the owner will see it.
+  ///
+  /// In en, this message translates to:
+  /// **'Their name'**
+  String get peopleInviteName;
+
+  /// Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there).
+  ///
+  /// In en, this message translates to:
+  /// **'Their mobile number'**
+  String get peopleInviteNumber;
+
+  /// Invite step 1: button to go on to the number.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get peopleNext;
+
+  /// Invite step 2: button that sends the invite by SMS.
+  ///
+  /// In en, this message translates to:
+  /// **'Send invite'**
+  String get peopleInviteSend;
+
+  /// Invite: the name was refused (empty or too long).
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name'**
+  String get peopleInviteBadName;
+
+  /// Invite: the number belongs to someone already in the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in this home'**
+  String get peopleInviteMember;
+
+  /// Invite: the daily invite limit is reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many invites today'**
+  String get peopleInviteTooMany;
+
+  /// Invite: the SMS service can't send now.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t send texts right now'**
+  String get peopleInviteSmsDown;
+
+  /// People screen: this phone's gate sign-in has ended; the owner signs in again.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Sign in again'**
+  String get peopleSignedOut;
+
+  /// People screen: too many requests in a short time; try again shortly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a moment'**
+  String get peopleWaitMoment;
 }
 
 class _AppLocalizationsDelegate

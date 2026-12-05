@@ -33,7 +33,7 @@
 // from the push service deletes that subscription (not one registered since).
 // Without a usable PEOPLE_VAPID_FILE nothing is sent (logged once).
 
-import { readBody } from './people.mjs';
+import { cleanModel, readBody } from './people.mjs';
 import { createVapid, sendPush, uaPublicKey, authSecret } from './webpush.mjs';
 
 const DAY = 86400000;
@@ -116,7 +116,7 @@ export function createNotices(db, people, { vapid = null, fetch = globalThis.fet
       const phone = people.phone(phoneId);
       if (!phone) return;
       const name = people.membership(phone.person, home)?.name ?? null;
-      deliver(approvedPhones(ownerOf(home), home).filter((id) => id !== phoneId), 'phone_waiting', home, { name, model: phone.model || null });
+      deliver(approvedPhones(ownerOf(home), home).filter((id) => id !== phoneId), 'phone_waiting', home, { name, model: cleanModel(phone.model) || null });
     },
     /** The invite [owner] (null: from before invites kept it, so the owner's) sent to [home] was accepted. */
     inviteAccepted(owner, home, name) {

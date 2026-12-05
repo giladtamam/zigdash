@@ -6928,4 +6928,101 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get peopleInviteAccept => 'Accept the invite';
+
+  @override
+  String get peopleHomeNameEmpty => 'Name this home';
+
+  @override
+  String get peopleHomeName => 'Home name';
+
+  @override
+  String get peopleWaitingList => 'Waiting';
+
+  @override
+  String get peopleMembersList => 'People';
+
+  @override
+  String get peopleInvitedList => 'Invited';
+
+  @override
+  String get peopleApprove => 'Approve';
+
+  @override
+  String get peopleReject => 'Reject';
+
+  @override
+  String peopleSaysModel(String model) {
+    return 'Says: $model';
+  }
+
+  @override
+  String peopleApproveConfirm(String name, String model) {
+    return 'Let $name\'s phone ($model) open your gates?';
+  }
+
+  @override
+  String peopleApproveConfirmNoModel(String name) {
+    return 'Let $name\'s phone open your gates?';
+  }
+
+  @override
+  String get peopleOwnerRole => 'Owner';
+
+  @override
+  String get peopleMemberRole => 'Member';
+
+  @override
+  String get peopleNoName => 'No name';
+
+  @override
+  String get peopleMemberName => 'Name';
+
+  @override
+  String get peopleRemove => 'Remove';
+
+  @override
+  String peopleRemoveConfirm(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String get peopleCancelInvite => 'Cancel invite';
+
+  @override
+  String peopleInviteUntil(String when) {
+    return 'Until $when';
+  }
+
+  @override
+  String get peopleInviteAdd => 'Invite';
+
+  @override
+  String get peopleInviteName => 'Their name';
+
+  @override
+  String get peopleInviteNumber => 'Their mobile number';
+
+  @override
+  String get peopleNext => 'Next';
+
+  @override
+  String get peopleInviteSend => 'Send invite';
+
+  @override
+  String get peopleInviteBadName => 'Enter a name';
+
+  @override
+  String get peopleInviteMember => 'Already in this home';
+
+  @override
+  String get peopleInviteTooMany => 'Too many invites today';
+
+  @override
+  String get peopleInviteSmsDown => 'Can\'t send texts right now';
+
+  @override
+  String get peopleSignedOut => 'Signed out. Sign in again';
+
+  @override
+  String get peopleWaitMoment => 'Wait a moment';
 }

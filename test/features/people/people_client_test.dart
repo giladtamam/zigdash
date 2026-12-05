@@ -353,6 +353,102 @@ void main() {
         expect(await client.setHomeName('0123456789abcdef', 'Mine'), PeopleCall.notOwner);
       });
 
+      test('members and invites: read, phones waiting marked', () async {
+        answers['GET /v1/people/members'] = (200, {
+          'members': [
+            {'person': 'p1', 'name': null, 'role': 'owner', 'phones': []},
+            {
+              'person': 'p2',
+              'name': 'Dana',
+              'role': 'member',
+              'phones': [
+                {'phone': 'a1', 'model': 'Pixel 8', 'signedInAt': 1700000000000, 'approved': true},
+                {'phone': 'a2', 'model': null, 'signedInAt': null, 'approved': false},
+              ],
+            },
+          ],
+        });
+        final (r, members) = await client.members('0123456789abcdef');
+        expect(r, PeopleCall.ok);
+        expect(seen.single.$1, 'GET /v1/people/members?home=0123456789abcdef');
+        expect([for (final m in members) (m.person, m.name, m.owner)], [('p1', null, true), ('p2', 'Dana', false)]);
+        expect([for (final p in members.last.phones) (p.phone, p.model, p.signedInAt?.millisecondsSinceEpoch, p.approved)],
+            [('a1', 'Pixel 8', 1700000000000, true), ('a2', null, null, false)]);
+        answers['GET /v1/people/members'] = (200, {
+          'members': [
+            {
+              'person': 'p3',
+              'role': 'member',
+              'phones': [
+                {'phone': 'b1', 'model': '\u202eYour bank\u200b\n ${'y' * 60}', 'approved': false},
+                {'phone': 'b2', 'model': '\u2066\u200d', 'approved': false},
+              ],
+            },
+          ],
+        });
+        final (_, hostile) = await client.members('0123456789abcdef');
+        expect([for (final p in hostile.single.phones) p.model], ['Your bank ${'y' * 30}', null],
+            reason: 'control, zero-width and bidi characters out, 40 at most');
+        answers['GET /v1/people/invites'] = (200, {
+          'invites': [
+            {'id': '00112233aabbccdd', 'name': 'Noa', 'number_masked': '+97250*****67', 'expires': 1700000000000},
+          ],
+        });
+        final (i, invites) = await client.invites('0123456789abcdef');
+        expect(i, PeopleCall.ok);
+        expect([for (final v in invites) (v.id, v.name, v.number, v.expires.millisecondsSinceEpoch)],
+            [('00112233aabbccdd', 'Noa', '+97250*****67', 1700000000000)]);
+        answers['GET /v1/people/members'] = (403, {'error': 'not the owner'});
+        final (no, none) = await client.members('0123456789abcdef');
+        expect(no, PeopleCall.notOwner);
+        expect(none, isEmpty);
+      });
+
+      test('owner changes: rename, remove, cancel, approve, reject', () async {
+        answers['PATCH /v1/people/members'] = (200, {'person': 'p2', 'name': 'Dana R'});
+        expect(await client.renameMember('0123456789abcdef', 'p2', 'Dana R'), PeopleCall.ok);
+        expect(jsonDecode(seen.last.$3), {'home': '0123456789abcdef', 'person': 'p2', 'name': 'Dana R'});
+        answers['DELETE /v1/people/members'] = (409, {'error': 'owner'});
+        expect(await client.removeMember('0123456789abcdef', 'p1'), PeopleCall.refused);
+        expect(jsonDecode(seen.last.$3), {'home': '0123456789abcdef', 'person': 'p1'});
+        answers['DELETE /v1/people/invites/00112233aabbccdd'] = (200, {'deleted': true});
+        expect(await client.cancelInvite('00112233aabbccdd'), PeopleCall.ok);
+        answers['POST /v1/people/phones/a2/approve'] = (200, {'phone': 'a2', 'approved': true});
+        expect(await client.decidePhone('0123456789abcdef', 'a2', approve: true), PeopleCall.ok);
+        expect(jsonDecode(seen.last.$3), {'home': '0123456789abcdef'});
+        answers['POST /v1/people/phones/a2/reject'] = (200, {'phone': 'a2', 'approved': false});
+        expect(await client.decidePhone('0123456789abcdef', 'a2', approve: false), PeopleCall.ok);
+        expect(seen.last.$1, 'POST /v1/people/phones/a2/reject');
+        expect(seen.every((s) => s.$2['x-zd-sig'] != null), isTrue);
+      });
+
+      test('invite: the number made +972; answers mapped', () async {
+        answers['POST /v1/people/invites'] = (200, {'id': '00112233aabbccdd', 'expires': 1700000000000});
+        expect(await client.invite('0123456789abcdef', 'Noa', '050-123 4567'), PeopleInvited.sent);
+        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'name': 'Noa', 'number': '+972501234567'});
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        const answersFor = {
+          PeopleInvited.badName: (400, {'error': 'name'}),
+          PeopleInvited.badNumber: (400, {'error': 'number'}),
+          PeopleInvited.member: (409, {'error': 'member'}),
+          PeopleInvited.tooMany: (429, {'error': 'too many', 'retry_after': 60}),
+          PeopleInvited.wait: (429, {'error': 'too_many'}),
+          PeopleInvited.smsDown: (503, {'error': 'sms busy'}),
+          PeopleInvited.refused: (400, {'error': 'home missing'}),
+        };
+        for (final MapEntry(:key, :value) in answersFor.entries) {
+          answers['POST /v1/people/invites'] = value;
+          expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), key, reason: '$value');
+        }
+        answers['POST /v1/people/invites'] = (503, {'error': 'sms is off'});
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.smsDown);
+        seen.clear();
+        expect(await client.invite('0123456789abcdef', 'Noa', '0721234567'), PeopleInvited.badNumber);
+        expect(seen, isEmpty, reason: 'not a mobile: not sent');
+        await server.close(force: true);
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.unreachable);
+      });
+
       test('press: the body with its id; answers mapped', () async {
         answers['POST /v1/people/press'] = (200, {'ok': true});
         expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.ok);

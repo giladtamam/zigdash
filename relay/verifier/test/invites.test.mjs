@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
-import { signedText } from '../people.mjs';
+import { cleanModel, signedText } from '../people.mjs';
 import { INVITE_BASE, INVITE_LINK, INVITE_TEXT, NOTICE, fakeSms } from '../signin.mjs';
 import { cleanName, maskNumber, senderName } from '../invites.mjs';
 
@@ -49,11 +49,11 @@ test('ZigGate invites, members and approvals', async (t) => {
     return call(method, path, { body, headers: { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url'), ...headers } });
   };
   /** Signs [number] in on a new device by SMS, as the app does: {person, phone, key, pending}. */
-  const signIn = async (number) => {
+  const signIn = async (number, model = 'Pixel 9') => {
     // Sign-in's own 3 codes an hour per number; these tests aren't about that limit.
     v.db.prepare('delete from people_signin_starts where key = ?').run(`number:${number}`);
     const key = deviceKey();
-    const s = await call('POST', '/v1/people/signin/start', { body: { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version } });
+    const s = await call('POST', '/v1/people/signin/start', { body: { number, devicePub: key.publicKey, model, notice: NOTICE.version } });
     assert.equal(s.status, 200, JSON.stringify(s.body));
     const r = await call('POST', '/v1/people/signin/verify', { body: { number, code: sms.lastCode(number), devicePub: key.publicKey } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -177,6 +177,26 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal((await as(owner, 'PATCH', '/v1/people/members', { home, person: mom.id, name: '​‮' })).status, 400);
     assert.equal((await as(owner, 'PATCH', '/v1/people/members', { home, person: mom.id, name: 'x'.repeat(41) })).status, 400);
     assert.equal((await as(owner, 'PATCH', '/v1/people/members', { home: second, person: mom.id, name: 'Mine' })).status, 403);
+    clock += DAY;
+  });
+
+  await t.test('a phone\'s model is stripped at sign-in and kept to 40 characters', async () => {
+    assert.equal(cleanModel(' ‮Pix​el⁦\n 9 '), 'Pixel 9');
+    assert.equal(cleanModel('x'.repeat(40)), 'x'.repeat(40));
+    assert.equal(cleanModel('x'.repeat(41)), 'x'.repeat(40), 'cut, not refused');
+    assert.equal(cleanModel('😀'.repeat(41)), '😀'.repeat(40), 'characters, not UTF-16 units');
+    assert.equal(cleanModel('‮'), '');
+    assert.equal(cleanModel(null), '');
+    assert.equal(cleanModel({ x: 1 }), '');
+
+    const number = '+972501000077';
+    await as(owner, 'POST', '/v1/people/invites', { home, name: 'Noa', number });
+    const noa = await signIn(number, `‮Your bank​ ${'y'.repeat(60)}`);
+    assert.equal(people.phone(noa.phone).model, `Your bank ${'y'.repeat(30)}`, 'kept clean');
+    assert.equal((await as(noa, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
+    // A phone kept before the cleaning is cleaned on its way out too.
+    v.db.prepare('update people_phones set model = ? where id = ?').run('Pix‮el\u0000 9', noa.phone);
+    assert.equal((await membersOf(owner, home)).find((m) => m.person === noa.person).phones[0].model, 'Pixel 9');
     clock += DAY;
   });
 

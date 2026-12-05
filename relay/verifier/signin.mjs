@@ -42,7 +42,7 @@
 // was not accepted. fakeSms() below is the one for tests; a real one comes later.
 
 import crypto from 'node:crypto';
-import { devicePublicKey, readBody } from './people.mjs';
+import { cleanModel, devicePublicKey, readBody } from './people.mjs';
 import { rateKey } from './passes.mjs';
 
 const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
@@ -175,7 +175,7 @@ export function createSignin(db, people, {
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
     const salt = crypto.randomBytes(16).toString('hex');
     db.prepare('insert or replace into people_codes (number, hash, salt, device_pub, model, expires_at, tries) values (?, ?, ?, ?, ?, ?, 0)')
-      .run(number, hashCode(salt, code), salt, devicePub, String(model ?? '').slice(0, 100), t + CODE_MS);
+      .run(number, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS);
     try {
       await sms.send(number, SMS_TEXT(code));
     } catch {

@@ -1,0 +1,375 @@
+/// ZigGate people: the owner's People screen (people P16b). The Home's name,
+/// then the phones waiting for approval, the people in the Home and the
+/// invites not yet accepted; + invites someone. Every change goes to the
+/// verifier (relay/verifier/invites.mjs).
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/l10n/l10n_ext.dart';
+import '../../l10n/app_localizations.dart';
+import '../../remote/remote_home.dart';
+import 'people_add_screen.dart';
+import 'people_client.dart';
+import 'people_homes.dart';
+
+/// The Home this phone owns on the verifier for [connectionId], as `GET
+/// /v1/people/home` lists it; null when it isn't the owner's here (signed
+/// out, another person's, or this phone still waiting), after asking the
+/// verifier again (not reached: the kept list).
+final peopleOwnedHomeProvider = FutureProvider.autoDispose.family<PeopleHome?, String>((ref, connectionId) async {
+  final login = await ref.watch(remoteHomeStoreProvider).read(connectionId);
+  if (login == null) return null;
+  if (await ref.watch(peopleClientProvider).session() == null) return null;
+  await ref.read(peopleHomesProvider.notifier).refresh();
+  return ref.read(peopleHomesProvider).where((h) => h.home == login.homeId && h.role == 'owner' && !h.pending).firstOrNull;
+});
+
+/// A short line for a call that didn't go through, or null.
+String? peopleCallError(AppLocalizations l10n, PeopleCall r) => switch (r) {
+      PeopleCall.ok => null,
+      PeopleCall.unreachable => l10n.peopleUnreachable,
+      PeopleCall.tooMany => l10n.peopleWaitMoment,
+      PeopleCall.signedOut => l10n.peopleSignedOut,
+      _ => l10n.peopleRefused,
+    };
+
+class PeopleScreen extends ConsumerStatefulWidget {
+  const PeopleScreen({super.key, required this.home, this.name});
+
+  /// The Home's id on the verifier.
+  final String home;
+
+  /// The Home's name, as last heard.
+  final String? name;
+
+  @override
+  ConsumerState<PeopleScreen> createState() => _PeopleScreenState();
+}
+
+class _PeopleScreenState extends ConsumerState<PeopleScreen> {
+  late String? _name = widget.name;
+  List<PeopleMember>? _members;
+  List<PeopleInvite> _invites = const [];
+  String? _error;
+
+  /// A change on its way: no second one until it's answered.
+  var _working = false;
+
+  /// Counts the loads: only the last one's answer is shown.
+  var _loads = 0;
+
+  PeopleClient get _client => ref.read(peopleClientProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final load = ++_loads;
+    final (m, members) = await _client.members(widget.home);
+    final (i, invites) = await _client.invites(widget.home);
+    if (!mounted || load != _loads) return;
+    final r = m != PeopleCall.ok ? m : i;
+    setState(() {
+      _error = peopleCallError(context.l10n, r);
+      // Not heard: no lists left to act on, only the error.
+      _members = m == PeopleCall.ok ? members : null;
+      _invites = i == PeopleCall.ok ? invites : const [];
+    });
+  }
+
+  /// [r] said when it didn't go through; the lists asked again either way.
+  Future<void> _done(PeopleCall r) async {
+    if (!mounted) return;
+    final error = peopleCallError(context.l10n, r);
+    if (error != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    await _load();
+  }
+
+  Future<void> _renameHome() async {
+    if (_working) return;
+    final got = await showDialog<_NameAction>(
+      context: context,
+      builder: (_) => _NameDialog(title: context.l10n.peopleHomeName, name: _name),
+    );
+    final name = got?.name;
+    if (name == null || name == _name || !mounted) return;
+    await _once(() async {
+      final r = await _client.setHomeName(widget.home, name);
+      if (r == PeopleCall.ok && mounted) {
+        setState(() => _name = name);
+        // The name as the verifier kept it (cleaned), when it lists it.
+        await ref.read(peopleHomesProvider.notifier).refresh();
+        final kept = ref.read(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.name;
+        if (kept != null && mounted) setState(() => _name = kept);
+      }
+      return r;
+    });
+  }
+
+  /// One change at a time: a second tap waits for the first's answer.
+  Future<void> _once(Future<PeopleCall> Function() call) async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      await _done(await call());
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _reject(PeopleMemberPhone phone) =>
+      _once(() => _client.decidePhone(widget.home, phone.phone, approve: false));
+
+  /// Asks first, naming the person and the model the phone gave.
+  Future<void> _approve(PeopleMember m, PeopleMemberPhone phone) async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final name = m.name ?? l10n.peopleNoName;
+    final model = phone.model;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(model == null ? l10n.peopleApproveConfirmNoModel(name) : l10n.peopleApproveConfirm(name, model)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: const Key('people-approve-yes'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.peopleApprove),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await _once(() => _client.decidePhone(widget.home, phone.phone, approve: true));
+  }
+
+  Future<void> _member(PeopleMember m) async {
+    final l10n = context.l10n;
+    final action = await showDialog<_NameAction>(
+      context: context,
+      builder: (_) => _NameDialog(title: l10n.peopleMemberName, name: m.name, removable: !m.owner),
+    );
+    if (action == null || !mounted) return;
+    if (action.remove) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.peopleRemoveConfirm(m.name ?? l10n.peopleNoName)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+            ),
+            FilledButton(
+              key: const Key('people-remove-yes'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l10n.peopleRemove),
+            ),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+      await _once(() => _client.removeMember(widget.home, m.person));
+    } else if (action.name != null && action.name != m.name) {
+      await _once(() => _client.renameMember(widget.home, m.person, action.name!));
+    }
+  }
+
+  Future<void> _add() async {
+    if (_working) return;
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => PeopleAddScreen(home: widget.home)),
+    );
+    if (sent == true && mounted) await _load();
+  }
+
+  Future<void> _cancel(PeopleInvite i) => _once(() => _client.cancelInvite(i.id));
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final when = DateFormat.MMMd(locale).add_Hm();
+    final members = _members;
+    final waiting = [
+      for (final m in members ?? const <PeopleMember>[])
+        for (final p in m.phones)
+          if (!p.approved) (m, p),
+    ];
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(text, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+        );
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.peopleTitle)),
+      floatingActionButton: FloatingActionButton(
+        key: const Key('people-add'),
+        tooltip: l10n.peopleInviteAdd,
+        onPressed: _add,
+        child: const Icon(Icons.add),
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              ListTile(
+                key: const Key('people-home-name'),
+                title: Text(_name ?? l10n.peopleHomeNameEmpty, style: theme.textTheme.titleLarge),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: _renameHome,
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(_error!, key: const Key('people-error'), style: TextStyle(color: theme.colorScheme.error)),
+                ),
+              if (members == null && _error == null)
+                const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+              if (waiting.isNotEmpty) ...[
+                heading(l10n.peopleWaitingList),
+                for (final (m, p) in waiting)
+                  ListTile(
+                    key: ValueKey('people-waiting-${p.phone}'),
+                    title: Text(m.name ?? l10n.peopleNoName),
+                    subtitle: p.model == null && p.signedInAt == null
+                        ? null
+                        : Row(
+                            children: [
+                              // What the phone said it is: anyone's words, kept to one line.
+                              if (p.model != null)
+                                Flexible(
+                                  child: Text(
+                                    l10n.peopleSaysModel(p.model!),
+                                    key: ValueKey('people-waiting-model-${p.phone}'),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              if (p.model != null && p.signedInAt != null) const Text(' · '),
+                              if (p.signedInAt != null) Text(when.format(p.signedInAt!), maxLines: 1),
+                            ],
+                          ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          key: ValueKey('people-reject-${p.phone}'),
+                          onPressed: _working ? null : () => _reject(p),
+                          child: Text(l10n.peopleReject),
+                        ),
+                        FilledButton(
+                          key: ValueKey('people-approve-${p.phone}'),
+                          onPressed: _working ? null : () => _approve(m, p),
+                          child: Text(l10n.peopleApprove),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              if (members != null && members.isNotEmpty) ...[
+                heading(l10n.peopleMembersList),
+                for (final m in members)
+                  ListTile(
+                    key: ValueKey('people-member-${m.person}'),
+                    leading: Icon(m.owner ? Icons.star_outline : Icons.person_outline),
+                    title: Text(m.name ?? l10n.peopleNoName),
+                    subtitle: Text(m.owner ? l10n.peopleOwnerRole : l10n.peopleMemberRole),
+                    onTap: () => _member(m),
+                  ),
+              ],
+              if (_invites.isNotEmpty) ...[
+                heading(l10n.peopleInvitedList),
+                for (final i in _invites)
+                  ListTile(
+                    key: ValueKey('people-invite-${i.id}'),
+                    title: Text(i.name),
+                    subtitle: Text('${i.number} · ${l10n.peopleInviteUntil(when.format(i.expires))}'),
+                    trailing: IconButton(
+                      key: ValueKey('people-invite-cancel-${i.id}'),
+                      tooltip: l10n.peopleCancelInvite,
+                      icon: const Icon(Icons.close),
+                      onPressed: _working ? null : () => _cancel(i),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the owner chose: a new name, or (a person) out of the Home.
+class _NameAction {
+  const _NameAction({this.name, this.remove = false});
+  final String? name;
+  final bool remove;
+}
+
+/// A name to change (1 to 40 characters); Remove when [removable].
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.title, this.name, this.removable = false});
+  final String title;
+  final String? name;
+  final bool removable;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.name);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final v = _controller.text.trim();
+    if (v.isNotEmpty) Navigator.pop(context, _NameAction(name: v));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final material = MaterialLocalizations.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        key: const Key('people-name-field'),
+        controller: _controller,
+        autofocus: true,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.words,
+        onSubmitted: (_) => _save(),
+      ),
+      actions: [
+        if (widget.removable)
+          TextButton(
+            key: const Key('people-remove'),
+            onPressed: () => Navigator.pop(context, const _NameAction(remove: true)),
+            child: Text(context.l10n.peopleRemove),
+          ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(material.cancelButtonLabel)),
+        FilledButton(key: const Key('people-name-save'), onPressed: _save, child: Text(material.saveButtonLabel)),
+      ],
+    );
+  }
+}
