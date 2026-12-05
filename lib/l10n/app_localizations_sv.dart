@@ -7192,4 +7192,21 @@ class AppLocalizationsSv extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get joinHomeUpdateLogin => 'Uppdatera inloggningen';
+
+  @override
+  String get peopleHomeOffline => 'Hemmet är offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Ingen grind har delats med dig än.';
+
+  @override
+  String get peopleNoGateShareable => 'Ingen grind kan delas än.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Ingen grind kan delas än. Ställ in $gate.';
+  }
 }

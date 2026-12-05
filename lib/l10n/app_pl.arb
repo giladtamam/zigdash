@@ -2137,5 +2137,10 @@
   "peopleLimitsSent": "Wysłano",
   "peoplePresses": "Naciśnięcia",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Zaktualizuj logowanie",
+  "peopleHomeOffline": "Dom jest offline.",
+  "peopleHomeNoGates": "Nie udostępniono Ci jeszcze żadnej bramy.",
+  "peopleNoGateShareable": "Żadnej bramy nie można jeszcze udostępnić.",
+  "peopleNoGateSetUp": "Żadnej bramy nie można jeszcze udostępnić. Skonfiguruj {gate}."
 }

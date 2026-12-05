@@ -7185,4 +7185,21 @@ class AppLocalizationsCs extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get joinHomeUpdateLogin => 'Aktualizovat přihlášení';
+
+  @override
+  String get peopleHomeOffline => 'Domov je offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Zatím s vámi není sdílena žádná brána.';
+
+  @override
+  String get peopleNoGateShareable => 'Zatím nelze sdílet žádnou bránu.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Zatím nelze sdílet žádnou bránu. Nastavte $gate.';
+  }
 }

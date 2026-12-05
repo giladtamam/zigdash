@@ -2142,5 +2142,10 @@
   "peopleLimitsSent": "Verstuurd",
   "peoplePresses": "Drukken",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Login bijwerken",
+  "peopleHomeOffline": "Het huis is offline.",
+  "peopleHomeNoGates": "Er is nog geen poort met je gedeeld.",
+  "peopleNoGateShareable": "Er kan nog geen poort gedeeld worden.",
+  "peopleNoGateSetUp": "Er kan nog geen poort gedeeld worden. Stel {gate} in."
 }

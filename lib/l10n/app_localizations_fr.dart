@@ -7245,4 +7245,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get joinHomeUpdateLogin => 'Mettre à jour l\'identifiant';
+
+  @override
+  String get peopleHomeOffline => 'La maison est hors ligne.';
+
+  @override
+  String get peopleHomeNoGates =>
+      'Aucun portail n\'est encore partagé avec vous.';
+
+  @override
+  String get peopleNoGateShareable =>
+      'Aucun portail ne peut encore être partagé.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Aucun portail ne peut encore être partagé. Configurez $gate.';
+  }
 }

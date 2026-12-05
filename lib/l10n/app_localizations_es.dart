@@ -7221,4 +7221,23 @@ class AppLocalizationsEs extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get joinHomeUpdateLogin => 'Actualizar el inicio de sesión';
+
+  @override
+  String get peopleHomeOffline => 'La casa está sin conexión.';
+
+  @override
+  String get peopleHomeNoGates =>
+      'Aún no se ha compartido ninguna puerta contigo.';
+
+  @override
+  String get peopleNoGateShareable =>
+      'Aún no se puede compartir ninguna puerta.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Aún no se puede compartir ninguna puerta. Configura $gate.';
+  }
 }

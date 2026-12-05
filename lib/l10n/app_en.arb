@@ -2666,5 +2666,15 @@
   "gateHistoryPeople": "People",
   "@gateHistoryPeople": {"description": "Gate history row's second line: the press came through ZigGate people, from a person or link with no name."},
   "gateHistoryNamePeople": "{name} · People",
-  "@gateHistoryNamePeople": {"description": "Gate history row's second line: the press came through ZigGate people. name: the person's or link's name.", "placeholders": {"name": {"type": "String"}}}
+  "@gateHistoryNamePeople": {"description": "Gate history row's second line: the press came through ZigGate people. name: the person's or link's name.", "placeholders": {"name": {"type": "String"}}},
+  "joinHomeUpdateLogin": "Update the login",
+  "@joinHomeUpdateLogin": {"description": "Share this home, on a phone that already has the home: the invite carries a new broker login; tap saves it and opens the home."},
+  "peopleHomeOffline": "The home is offline.",
+  "@peopleHomeOffline": {"description": "People member's gate page: no gates to show and the home's hub can't be heard."},
+  "peopleHomeNoGates": "No gate is shared with you yet.",
+  "@peopleHomeNoGates": {"description": "People member's gate page: the home is online but no gate is shared with this person."},
+  "peopleNoGateShareable": "No gate can be shared yet.",
+  "@peopleNoGateShareable": {"description": "Owner's People screen: no gate can be used by People or shared by link yet."},
+  "peopleNoGateSetUp": "No gate can be shared yet. Set up {gate}.",
+  "@peopleNoGateSetUp": {"description": "Owner's People screen: no gate can be shared yet; tapping opens the setup of the one gate, to add an Open input or a door sensor.", "placeholders": {"gate": {"type": "String", "example": "Front gate"}}}
 }

@@ -7217,4 +7217,21 @@ class AppLocalizationsNl extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get joinHomeUpdateLogin => 'Login bijwerken';
+
+  @override
+  String get peopleHomeOffline => 'Het huis is offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Er is nog geen poort met je gedeeld.';
+
+  @override
+  String get peopleNoGateShareable => 'Er kan nog geen poort gedeeld worden.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Er kan nog geen poort gedeeld worden. Stel $gate in.';
+  }
 }

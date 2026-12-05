@@ -2059,5 +2059,10 @@
   "peopleLimitsSent": "Odesláno",
   "peoplePresses": "Stisky",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Aktualizovat přihlášení",
+  "peopleHomeOffline": "Domov je offline.",
+  "peopleHomeNoGates": "Zatím s vámi není sdílena žádná brána.",
+  "peopleNoGateShareable": "Zatím nelze sdílet žádnou bránu.",
+  "peopleNoGateSetUp": "Zatím nelze sdílet žádnou bránu. Nastavte {gate}."
 }

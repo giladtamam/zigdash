@@ -2142,5 +2142,10 @@
   "peopleLimitsSent": "Skickat",
   "peoplePresses": "Tryck",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Uppdatera inloggningen",
+  "peopleHomeOffline": "Hemmet är offline.",
+  "peopleHomeNoGates": "Ingen grind har delats med dig än.",
+  "peopleNoGateShareable": "Ingen grind kan delas än.",
+  "peopleNoGateSetUp": "Ingen grind kan delas än. Ställ in {gate}."
 }

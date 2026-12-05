@@ -7244,4 +7244,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get joinHomeUpdateLogin => 'Anmeldung aktualisieren';
+
+  @override
+  String get peopleHomeOffline => 'Das Zuhause ist offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Noch kein Tor mit dir geteilt.';
+
+  @override
+  String get peopleNoGateShareable => 'Noch kein Tor kann geteilt werden.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Noch kein Tor kann geteilt werden. Richte $gate ein.';
+  }
 }

@@ -2142,5 +2142,10 @@
   "peopleLimitsSent": "Sendt",
   "peoplePresses": "Trykk",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Oppdater påloggingen",
+  "peopleHomeOffline": "Hjemmet er frakoblet.",
+  "peopleHomeNoGates": "Ingen port er delt med deg ennå.",
+  "peopleNoGateShareable": "Ingen port kan deles ennå.",
+  "peopleNoGateSetUp": "Ingen port kan deles ennå. Sett opp {gate}."
 }

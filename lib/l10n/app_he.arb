@@ -2206,5 +2206,10 @@
   "peopleLimitsSent": "נשלח",
   "peoplePresses": "לחיצות",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "עדכון פרטי ההתחברות",
+  "peopleHomeOffline": "הבית לא מחובר.",
+  "peopleHomeNoGates": "עדיין לא שותף איתך שער.",
+  "peopleNoGateShareable": "עדיין אין שער שאפשר לשתף.",
+  "peopleNoGateSetUp": "עדיין אין שער שאפשר לשתף. צריך להגדיר את {gate}."
 }

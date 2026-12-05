@@ -2059,5 +2059,10 @@
   "peopleLimitsSent": "Inviato",
   "peoplePresses": "Pressioni",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Aggiorna l'accesso",
+  "peopleHomeOffline": "La casa è offline.",
+  "peopleHomeNoGates": "Nessun cancello è ancora condiviso con te.",
+  "peopleNoGateShareable": "Nessun cancello può ancora essere condiviso.",
+  "peopleNoGateSetUp": "Nessun cancello può ancora essere condiviso. Configura {gate}."
 }

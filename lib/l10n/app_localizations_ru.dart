@@ -7196,4 +7196,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get joinHomeUpdateLogin => 'Обновить вход';
+
+  @override
+  String get peopleHomeOffline => 'Дом не в сети.';
+
+  @override
+  String get peopleHomeNoGates =>
+      'С вами пока не поделились ни одними воротами.';
+
+  @override
+  String get peopleNoGateShareable =>
+      'Пока нельзя поделиться ни одними воротами.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Пока нельзя поделиться ни одними воротами. Настройте $gate.';
+  }
 }

@@ -2142,5 +2142,10 @@
   "peopleLimitsSent": "Gesendet",
   "peoplePresses": "Drücke",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Anmeldung aktualisieren",
+  "peopleHomeOffline": "Das Zuhause ist offline.",
+  "peopleHomeNoGates": "Noch kein Tor mit dir geteilt.",
+  "peopleNoGateShareable": "Noch kein Tor kann geteilt werden.",
+  "peopleNoGateSetUp": "Noch kein Tor kann geteilt werden. Richte {gate} ein."
 }

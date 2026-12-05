@@ -2137,5 +2137,10 @@
   "peopleLimitsSent": "Отправлено",
   "peoplePresses": "Нажатия",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Обновить вход",
+  "peopleHomeOffline": "Дом не в сети.",
+  "peopleHomeNoGates": "С вами пока не поделились ни одними воротами.",
+  "peopleNoGateShareable": "Пока нельзя поделиться ни одними воротами.",
+  "peopleNoGateSetUp": "Пока нельзя поделиться ни одними воротами. Настройте {gate}."
 }

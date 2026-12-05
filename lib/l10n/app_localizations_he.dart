@@ -7091,4 +7091,21 @@ class AppLocalizationsHe extends AppLocalizations {
   String gateHistoryNamePeople(String name) {
     return '$name · People';
   }
+
+  @override
+  String get joinHomeUpdateLogin => 'עדכון פרטי ההתחברות';
+
+  @override
+  String get peopleHomeOffline => 'הבית לא מחובר.';
+
+  @override
+  String get peopleHomeNoGates => 'עדיין לא שותף איתך שער.';
+
+  @override
+  String get peopleNoGateShareable => 'עדיין אין שער שאפשר לשתף.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'עדיין אין שער שאפשר לשתף. צריך להגדיר את $gate.';
+  }
 }

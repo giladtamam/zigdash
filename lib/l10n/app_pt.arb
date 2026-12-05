@@ -2103,5 +2103,10 @@
   "peopleLimitsSent": "Enviado",
   "peoplePresses": "Impulsos",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Atualizar o login",
+  "peopleHomeOffline": "A casa está offline.",
+  "peopleHomeNoGates": "Ainda nenhum portão foi partilhado consigo.",
+  "peopleNoGateShareable": "Ainda não é possível partilhar nenhum portão.",
+  "peopleNoGateSetUp": "Ainda não é possível partilhar nenhum portão. Configure {gate}."
 }

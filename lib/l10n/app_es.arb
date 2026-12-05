@@ -2142,5 +2142,10 @@
   "peopleLimitsSent": "Enviado",
   "peoplePresses": "Pulsaciones",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Actualizar el inicio de sesión",
+  "peopleHomeOffline": "La casa está sin conexión.",
+  "peopleHomeNoGates": "Aún no se ha compartido ninguna puerta contigo.",
+  "peopleNoGateShareable": "Aún no se puede compartir ninguna puerta.",
+  "peopleNoGateSetUp": "Aún no se puede compartir ninguna puerta. Configura {gate}."
 }

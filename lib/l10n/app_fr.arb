@@ -2069,5 +2069,10 @@
   "peopleLimitsSent": "Envoyé",
   "peoplePresses": "Appuis",
   "gateHistoryPeople": "People",
-  "gateHistoryNamePeople": "{name} · People"
+  "gateHistoryNamePeople": "{name} · People",
+  "joinHomeUpdateLogin": "Mettre à jour l'identifiant",
+  "peopleHomeOffline": "La maison est hors ligne.",
+  "peopleHomeNoGates": "Aucun portail n'est encore partagé avec vous.",
+  "peopleNoGateShareable": "Aucun portail ne peut encore être partagé.",
+  "peopleNoGateSetUp": "Aucun portail ne peut encore être partagé. Configurez {gate}."
 }
