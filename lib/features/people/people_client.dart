@@ -258,6 +258,79 @@ class PeopleInvite {
   }
 }
 
+/// A one-time link to a gate, as its owner sees it (links.mjs).
+/// A link's id as the verifier makes it, and the only URL shown and shared
+/// (the verifier's link page, relay/verifier/links.mjs's LINK_BASE + token).
+final _linkIdRe = RegExp(r'^[0-9a-f]{16}$');
+final _linkUrlRe = RegExp(r'^https://relay\.zigdash\.app/l/[A-Za-z0-9_-]{22}$');
+
+class PeopleLink {
+  const PeopleLink({
+    required this.id,
+    required this.gate,
+    required this.label,
+    required this.expires,
+    required this.pressesLeft,
+    this.revoked = false,
+  });
+  final String id;
+
+  /// The gate's key on the hub.
+  final String gate;
+  final String label;
+  final DateTime expires;
+  final int pressesLeft;
+  final bool revoked;
+
+  /// Revoked, expired or used up at [now]: it no longer opens anything.
+  bool endedAt(DateTime now) => revoked || pressesLeft <= 0 || !expires.isAfter(now);
+
+  static PeopleLink? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = j['id'], gate = j['gate'], label = j['label'], expires = j['expires'], left = j['pressesLeft'];
+    if (id is! String || gate is! String || label is! String || expires is! int || left is! int) return null;
+    // The id goes into a DELETE path: the verifier's own shape only.
+    if (!_linkIdRe.hasMatch(id)) return null;
+    return PeopleLink(
+      id: id,
+      gate: gate,
+      label: label,
+      expires: DateTime.fromMillisecondsSinceEpoch(expires),
+      pressesLeft: left,
+      revoked: j['revoked'] == true,
+    );
+  }
+}
+
+/// What making a link came to (`POST /v1/people/links`).
+enum PeopleLinkMade {
+  made,
+
+  /// 400 label: 1 to 30 letters, digits and spaces.
+  badLabel,
+
+  /// 403 not a gate for people.
+  notPeopleGate,
+
+  /// 503 offline: the hub can't be heard.
+  offline,
+
+  /// 409 too many: the Home has 20 live links.
+  tooManyLive,
+
+  /// 429 too many: too many links made and revoked this hour.
+  tooMany,
+
+  /// 429 too_many: too many asks from this phone; wait a moment.
+  wait,
+  signedOut,
+  unreachable,
+  refused,
+}
+
+/// A label the verifier takes for a link: 1 to 30 letters, digits and spaces.
+final peopleLinkLabel = RegExp(r'^[\p{L}\p{N} ]{1,30}$', unicode: true);
+
 /// The verifier's people routes, signed with this phone's device key.
 class PeopleClient {
   PeopleClient(
@@ -565,6 +638,57 @@ class PeopleClient {
   /// [home], or kept out of it.
   Future<PeopleCall> decidePhone(String home, String phone, {required bool approve}) async =>
       (await signedCall('POST', '/v1/people/phones/$phone/${approve ? 'approve' : 'reject'}', body: {'home': home})).$1;
+
+  /// `GET /v1/people/links`: [home]'s links, newest first: the live ones and
+  /// those ended in the last 30 days (the owner's).
+  Future<(PeopleCall, List<PeopleLink>)> links(String home) async {
+    final path = Uri(path: '/v1/people/links', queryParameters: {'home': home}).toString();
+    final (r, json) = await signedCall('GET', path);
+    final list = json?['links'];
+    return (
+      r,
+      [
+        if (r == PeopleCall.ok && list is List)
+          for (final l in list)
+            if (PeopleLink.fromJson(l) case final link?) link,
+      ],
+    );
+  }
+
+  /// `POST /v1/people/links`: a link to [gate] of [home] for [days] (1 to 7)
+  /// and [presses] (1 to 10); its URL when made.
+  Future<(PeopleLinkMade, String?)> makeLink(
+    String home, {
+    required String gate,
+    required String label,
+    required int days,
+    required int presses,
+  }) async {
+    final (r, json) = await signedCall('POST', '/v1/people/links',
+        body: {'home': home, 'gate': gate, 'label': label, 'days': days, 'presses': presses});
+    final error = json?['error'];
+    final url = json?['url'];
+    return switch (r) {
+      PeopleCall.ok when url is String && _linkUrlRe.hasMatch(url) => (PeopleLinkMade.made, url),
+      PeopleCall.notOwner when error == 'not a gate for people' => (PeopleLinkMade.notPeopleGate, null),
+      PeopleCall.unreachable when error == 'offline' => (PeopleLinkMade.offline, null),
+      PeopleCall.unreachable => (PeopleLinkMade.unreachable, null),
+      PeopleCall.refused when error == 'too many' => (PeopleLinkMade.tooManyLive, null),
+      PeopleCall.refused when error == 'label' => (PeopleLinkMade.badLabel, null),
+      PeopleCall.tooMany when error == 'too many' => (PeopleLinkMade.tooMany, null),
+      PeopleCall.tooMany => (PeopleLinkMade.wait, null),
+      PeopleCall.signedOut => (PeopleLinkMade.signedOut, null),
+      _ => (PeopleLinkMade.refused, null),
+    };
+  }
+
+  /// `DELETE /v1/people/links/<id>`: the link no longer works, at once. True
+  /// with it when refused for too many links made and revoked this hour
+  /// (429 too many, not the per-phone too_many).
+  Future<(PeopleCall, bool)> revokeLink(String id) async {
+    final (r, json) = await signedCall('DELETE', '/v1/people/links/$id');
+    return (r, r == PeopleCall.tooMany && json?['error'] == 'too many');
+  }
 
   /// `POST /v1/people/press`: one press of [gate]. [id] is new for each
   /// tap and the same on a retry, so a retry never presses twice.

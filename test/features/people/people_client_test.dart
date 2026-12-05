@@ -449,6 +449,88 @@ void main() {
         expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.unreachable);
       });
 
+      test('links: read, newest first; ended ones known', () async {
+        answers['GET /v1/people/links'] = (200, {
+          'links': [
+            {'id': '00112233aabbccdd', 'gate': 'g1', 'label': 'Courier', 'expires': 1700000000000, 'pressesLeft': 1, 'revoked': false},
+            {'id': '1122334455667788', 'gate': 'g1', 'label': 'Cleaner', 'expires': 1700000000000, 'pressesLeft': 0, 'revoked': false},
+            {'id': '2233445566778899', 'gate': 'g2', 'label': 'Guest', 'expires': 1700000000000, 'pressesLeft': 3, 'revoked': true},
+            {'id': 'bad'},
+          ],
+        });
+        final (r, links) = await client.links('0123456789abcdef');
+        expect(r, PeopleCall.ok);
+        expect(seen.single.$1, 'GET /v1/people/links?home=0123456789abcdef');
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        expect([for (final l in links) (l.id, l.gate, l.label, l.pressesLeft, l.revoked)], [
+          ('00112233aabbccdd', 'g1', 'Courier', 1, false),
+          ('1122334455667788', 'g1', 'Cleaner', 0, false),
+          ('2233445566778899', 'g2', 'Guest', 3, true),
+        ]);
+        final before = DateTime.fromMillisecondsSinceEpoch(1700000000000 - 1);
+        expect([for (final l in links) l.endedAt(before)], [false, true, true], reason: 'used up, revoked');
+        expect(links.first.endedAt(DateTime.fromMillisecondsSinceEpoch(1700000000000)), isTrue, reason: 'expired');
+        answers['GET /v1/people/links'] = (403, {'error': 'not the owner'});
+        final (no, none) = await client.links('0123456789abcdef');
+        expect(no, PeopleCall.notOwner);
+        expect(none, isEmpty);
+      });
+
+      test('make a link: the body, its URL; answers mapped', () async {
+        answers['POST /v1/people/links'] = (200, {'id': '00112233aabbccdd', 'url': 'https://relay.zigdash.app/l/AbCdEfGhIjKlMnOpQrSt_-', 'expires': 1700000000000});
+        expect(await client.makeLink('0123456789abcdef', gate: 'g1', label: 'Courier', days: 2, presses: 3),
+            (PeopleLinkMade.made, 'https://relay.zigdash.app/l/AbCdEfGhIjKlMnOpQrSt_-'));
+        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'gate': 'g1', 'label': 'Courier', 'days': 2, 'presses': 3});
+        // Only the verifier's own link page is shown and shared.
+        for (final url in ['https://evil.example/l/AbCdEfGhIjKlMnOpQrSt_-', 'https://relay.zigdash.app/x/AbCdEfGhIjKlMnOpQrSt_-', 'http://relay.zigdash.app/l/AbCdEfGhIjKlMnOpQrSt_-']) {
+          answers['POST /v1/people/links'] = (200, {'id': '00112233aabbccdd', 'url': url, 'expires': 1700000000000});
+          expect((await client.makeLink('0123456789abcdef', gate: 'g1', label: 'Courier', days: 2, presses: 3)).$2, isNull, reason: url);
+        }
+        expect(seen.first.$2['x-zd-sig'], isNotNull);
+        const answersFor = {
+          PeopleLinkMade.badLabel: (400, {'error': 'label'}),
+          PeopleLinkMade.refused: (400, {'error': 'days'}),
+          PeopleLinkMade.notPeopleGate: (403, {'error': 'not a gate for people'}),
+          PeopleLinkMade.offline: (503, {'error': 'offline'}),
+          PeopleLinkMade.tooManyLive: (409, {'error': 'too many'}),
+          PeopleLinkMade.tooMany: (429, {'error': 'too many', 'retry_after': 600}),
+          PeopleLinkMade.wait: (429, {'error': 'too_many'}),
+        };
+        for (final MapEntry(:key, :value) in answersFor.entries) {
+          answers['POST /v1/people/links'] = value;
+          expect((await client.makeLink('0123456789abcdef', gate: 'g1', label: 'Courier', days: 1, presses: 1)).$1, key,
+              reason: '$value');
+        }
+        answers['POST /v1/people/links'] = (403, {'error': 'not the owner'});
+        expect((await client.makeLink('0123456789abcdef', gate: 'g1', label: 'Courier', days: 1, presses: 1)).$1,
+            PeopleLinkMade.refused);
+        await server.close(force: true);
+        expect((await client.makeLink('0123456789abcdef', gate: 'g1', label: 'Courier', days: 1, presses: 1)).$1,
+            PeopleLinkMade.unreachable);
+      });
+
+      test('revoke a link', () async {
+        answers['DELETE /v1/people/links/00112233aabbccdd'] = (200, {'revoked': true});
+        expect(await client.revokeLink('00112233aabbccdd'), (PeopleCall.ok, false));
+        expect(seen.single.$1, 'DELETE /v1/people/links/00112233aabbccdd');
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        answers['DELETE /v1/people/links/00112233aabbccdd'] = (404, {'error': 'no such link'});
+        expect(await client.revokeLink('00112233aabbccdd'), (PeopleCall.refused, false));
+        answers['DELETE /v1/people/links/00112233aabbccdd'] = (429, {'error': 'too many', 'retry_after': 600});
+        expect(await client.revokeLink('00112233aabbccdd'), (PeopleCall.tooMany, true), reason: 'the hour\'s limit');
+        answers['DELETE /v1/people/links/00112233aabbccdd'] = (429, {'error': 'too_many'});
+        expect(await client.revokeLink('00112233aabbccdd'), (PeopleCall.tooMany, false), reason: 'the phone\'s limit');
+      });
+
+      test('link labels: 1 to 30 letters, digits and spaces', () {
+        for (final ok in ['Courier', 'שליח 2', 'a' * 30]) {
+          expect(peopleLinkLabel.hasMatch(ok), isTrue, reason: ok);
+        }
+        for (final bad in ['', 'a' * 31, 'Hi!', 'a-b']) {
+          expect(peopleLinkLabel.hasMatch(bad), isFalse, reason: bad);
+        }
+      });
+
       test('press: the body with its id; answers mapped', () async {
         answers['POST /v1/people/press'] = (200, {'ok': true});
         expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.ok);

@@ -1,8 +1,10 @@
 /// ZigGate people: the owner's People screen (people P16b). The Home's name,
-/// then the phones waiting for approval, the people in the Home and the
-/// invites not yet accepted; + invites someone. Every change goes to the
-/// verifier (relay/verifier/invites.mjs).
+/// then the phones waiting for approval, the people in the Home, the
+/// invites not yet accepted and the one-time links; + invites someone. Every
+/// change goes to the verifier (relay/verifier/invites.mjs, links.mjs).
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +16,7 @@ import '../../remote/remote_home.dart';
 import 'people_add_screen.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
+import 'people_link_screen.dart';
 
 /// The Home this phone owns on the verifier for [connectionId], as `GET
 /// /v1/people/home` lists it; null when it isn't the owner's here (signed
@@ -53,6 +56,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   late String? _name = widget.name;
   List<PeopleMember>? _members;
   List<PeopleInvite> _invites = const [];
+  List<PeopleLink> _links = const [];
   String? _error;
 
   /// A change on its way: no second one until it's answered.
@@ -66,27 +70,34 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(gates: true);
   }
 
-  Future<void> _load() async {
+  /// Asks for the lists again; with [gates], the Home's People gates too
+  /// (for New link: a hub heard again brings them), not waited for: the
+  /// verifier may ping the hub for them.
+  Future<void> _load({bool gates = false}) async {
     final load = ++_loads;
+    if (gates) unawaited(ref.read(peopleHomesProvider.notifier).refresh());
     final (m, members) = await _client.members(widget.home);
     final (i, invites) = await _client.invites(widget.home);
+    final (l, links) = await _client.links(widget.home);
     if (!mounted || load != _loads) return;
-    final r = m != PeopleCall.ok ? m : i;
+    final r = [m, i, l].firstWhere((r) => r != PeopleCall.ok, orElse: () => PeopleCall.ok);
     setState(() {
       _error = peopleCallError(context.l10n, r);
       // Not heard: no lists left to act on, only the error.
       _members = m == PeopleCall.ok ? members : null;
       _invites = i == PeopleCall.ok ? invites : const [];
+      _links = l == PeopleCall.ok ? links : const [];
     });
   }
 
-  /// [r] said when it didn't go through; the lists asked again either way.
-  Future<void> _done(PeopleCall r) async {
+  /// [r] said when it didn't go through ([said] instead, when given); the
+  /// lists asked again either way.
+  Future<void> _done(PeopleCall r, {String? said}) async {
     if (!mounted) return;
-    final error = peopleCallError(context.l10n, r);
+    final error = said ?? peopleCallError(context.l10n, r);
     if (error != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
     await _load();
   }
@@ -113,11 +124,13 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   /// One change at a time: a second tap waits for the first's answer.
-  Future<void> _once(Future<PeopleCall> Function() call) async {
+  /// [said], when it gives a line, replaces the one for the call's answer.
+  Future<void> _once(Future<PeopleCall> Function() call, {String? Function()? said}) async {
     if (_working) return;
     setState(() => _working = true);
     try {
-      await _done(await call());
+      final r = await call();
+      await _done(r, said: said?.call());
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -154,6 +167,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   Future<void> _member(PeopleMember m) async {
+    if (_working) return;
     final l10n = context.l10n;
     final action = await showDialog<_NameAction>(
       context: context,
@@ -195,6 +209,45 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
 
   Future<void> _cancel(PeopleInvite i) => _once(() => _client.cancelInvite(i.id));
 
+  Future<void> _newLink(List<PeopleGate> gates) async {
+    if (_working) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => PeopleLinkScreen(home: widget.home, gates: gates)),
+    );
+    // Made or not, the list as the verifier has it now.
+    if (mounted) await _load(gates: true);
+  }
+
+  /// Asks first, naming the link.
+  Future<void> _revoke(PeopleLink link) async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.peopleLinkRevokeConfirm(link.label)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: const Key('people-link-revoke-yes'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.peopleLinkRevoke),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    var hourly = false;
+    await _once(() async {
+      final (r, overHour) = await _client.revokeLink(link.id);
+      hourly = overHour;
+      return r;
+    }, said: () => hourly ? l10n.peopleLinkTooMany : null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -202,6 +255,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final locale = Localizations.localeOf(context).toString();
     final when = DateFormat.MMMd(locale).add_Hm();
     final members = _members;
+    final now = DateTime.now();
+    final gates = ref.watch(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.gates ?? const <PeopleGate>[];
+    String gateName(String key) => gates.where((g) => g.key == key).firstOrNull?.name ?? l10n.peopleLinkGateNoName;
     final waiting = [
       for (final m in members ?? const <PeopleMember>[])
         for (final p in m.phones)
@@ -222,7 +278,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _load,
+          onRefresh: () => _load(gates: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
@@ -306,6 +362,50 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                       onPressed: _working ? null : () => _cancel(i),
                     ),
                   ),
+              ],
+              if (members != null && (gates.isNotEmpty || _links.isNotEmpty)) ...[
+                heading(l10n.peopleLinksList),
+                if (gates.isNotEmpty)
+                  ListTile(
+                    key: const Key('people-link-new'),
+                    leading: const Icon(Icons.add_link),
+                    title: Text(l10n.peopleLinkNew),
+                    onTap: _working ? null : () => _newLink(gates),
+                  ),
+                for (final link in _links)
+                  if (link.endedAt(now))
+                    ListTile(
+                      key: ValueKey('people-link-${link.id}'),
+                      enabled: false,
+                      title: Text(link.label),
+                      subtitle: Text('${gateName(link.gate)} · ${l10n.peopleLinkEnded}'),
+                      // Expired by this phone's clock only: the verifier's may
+                      // be behind, so it can still be revoked.
+                      trailing: link.revoked || link.pressesLeft <= 0
+                          ? null
+                          : IconButton(
+                              key: ValueKey('people-link-revoke-${link.id}'),
+                              tooltip: l10n.peopleLinkRevoke,
+                              icon: const Icon(Icons.link_off),
+                              onPressed: _working ? null : () => _revoke(link),
+                            ),
+                    )
+                  else
+                    ListTile(
+                      key: ValueKey('people-link-${link.id}'),
+                      title: Text(link.label),
+                      subtitle: Text([
+                        gateName(link.gate),
+                        l10n.peopleLinkPressesLeft(link.pressesLeft),
+                        l10n.peopleLinkUntil(when.format(link.expires)),
+                      ].join(' · ')),
+                      trailing: IconButton(
+                        key: ValueKey('people-link-revoke-${link.id}'),
+                        tooltip: l10n.peopleLinkRevoke,
+                        icon: const Icon(Icons.link_off),
+                        onPressed: _working ? null : () => _revoke(link),
+                      ),
+                    ),
               ],
             ],
           ),

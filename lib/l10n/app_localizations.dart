@@ -12155,6 +12155,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wait a moment'**
   String get peopleWaitMoment;
+
+  /// People screen: heading of the list of one-time links to a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get peopleLinksList;
+
+  /// People screen: opens the screen that makes a one-time link to a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'New link'**
+  String get peopleLinkNew;
+
+  /// New link: title of the step where the owner picks the gate the link opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Which gate?'**
+  String get peopleLinkGate;
+
+  /// A gate the owner hasn't named, in the links list and the New link screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate'**
+  String get peopleLinkGateNoName;
+
+  /// New link: the field for who the link is for (for example Courier); 1 to 30 letters, digits and spaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get peopleLinkLabel;
+
+  /// New link: the label is empty, too long, or has other characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Letters, digits and spaces'**
+  String get peopleLinkBadLabel;
+
+  /// New link: heading of the choice of how many days the link works (1 to 7).
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get peopleLinkDays;
+
+  /// New link: heading of the choice of how many times the link can open the gate (1 to 10).
+  ///
+  /// In en, this message translates to:
+  /// **'Presses'**
+  String get peopleLinkPresses;
+
+  /// New link: button that makes the link.
+  ///
+  /// In en, this message translates to:
+  /// **'Make link'**
+  String get peopleLinkMake;
+
+  /// New link, once made: a warning under the link.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with this link can open the gate'**
+  String get peopleLinkAnyone;
+
+  /// New link, once made: email scanners open links, which would use up a press.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it by WhatsApp or SMS, not email'**
+  String get peopleLinkSendBy;
+
+  /// New link, once made: opens the phone's share sheet with the link.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get peopleLinkShare;
+
+  /// Links list: a link that expired, was used up or was revoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get peopleLinkEnded;
+
+  /// Links list: button that stops a link working (asks first).
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get peopleLinkRevoke;
+
+  /// New link: the gate is no longer one of the home's People gates.
+  ///
+  /// In en, this message translates to:
+  /// **'This gate isn\'t open to People'**
+  String get peopleLinkNotPeopleGate;
+
+  /// New link: the home's hub isn't heard, so the gate can't be checked.
+  ///
+  /// In en, this message translates to:
+  /// **'The hub can\'t be reached'**
+  String get peopleLinkOffline;
+
+  /// New link: the home already has 20 links that still work.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many live links'**
+  String get peopleLinkTooManyLive;
+
+  /// New link or revoke: too many links made and revoked in the last hour.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many links this hour'**
+  String get peopleLinkTooMany;
+
+  /// Links list: how many more times a link can open the gate. count: presses left.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 press left} other{{count} presses left}}'**
+  String peopleLinkPressesLeft(int count);
+
+  /// Confirm dialog before revoking a link. label: the link's label, as the owner typed it.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke {label}?'**
+  String peopleLinkRevokeConfirm(String label);
+
+  /// New link: the phone has no share sheet, so the link was copied to paste in a chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get peopleLinkCopied;
+
+  /// Links list: when a link stops working. when: a short date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String peopleLinkUntil(String when);
 }
 
 class _AppLocalizationsDelegate

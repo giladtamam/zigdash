@@ -7005,4 +7005,82 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get peopleWaitMoment => 'Wait a moment';
+
+  @override
+  String get peopleLinksList => 'Links';
+
+  @override
+  String get peopleLinkNew => 'New link';
+
+  @override
+  String get peopleLinkGate => 'Which gate?';
+
+  @override
+  String get peopleLinkGateNoName => 'Gate';
+
+  @override
+  String get peopleLinkLabel => 'Label';
+
+  @override
+  String get peopleLinkBadLabel => 'Letters, digits and spaces';
+
+  @override
+  String get peopleLinkDays => 'Days';
+
+  @override
+  String get peopleLinkPresses => 'Presses';
+
+  @override
+  String get peopleLinkMake => 'Make link';
+
+  @override
+  String get peopleLinkAnyone => 'Anyone with this link can open the gate';
+
+  @override
+  String get peopleLinkSendBy => 'Send it by WhatsApp or SMS, not email';
+
+  @override
+  String get peopleLinkShare => 'Share';
+
+  @override
+  String get peopleLinkEnded => 'Ended';
+
+  @override
+  String get peopleLinkRevoke => 'Revoke';
+
+  @override
+  String get peopleLinkNotPeopleGate => 'This gate isn\'t open to People';
+
+  @override
+  String get peopleLinkOffline => 'The hub can\'t be reached';
+
+  @override
+  String get peopleLinkTooManyLive => 'Too many live links';
+
+  @override
+  String get peopleLinkTooMany => 'Too many links this hour';
+
+  @override
+  String peopleLinkPressesLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count presses left',
+      one: '1 press left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleLinkRevokeConfirm(String label) {
+    return 'Revoke $label?';
+  }
+
+  @override
+  String get peopleLinkCopied => 'Link copied';
+
+  @override
+  String peopleLinkUntil(String when) {
+    return 'Until $when';
+  }
 }
