@@ -252,7 +252,7 @@ ZigDashEngine.prototype.startRemote = function (cfg) {
   chatBase.startRemote.call(this, cfg);
   const remote = this.remote;
   if (!remote || !remote.client) return;
-  const current = () => this.remote === remote;
+  const current = () => this.remote === remote && !remote.stopped;
   remote.client.on('connect', this.guard('chat relay connect', () => { if (current()) this.chatRelaySubscribeAll(); }));
   remote.client.on('message', (topic, payload) => {
     try {
@@ -438,7 +438,7 @@ Object.assign(ZigDashEngine.prototype, {
       const t = chatRelayTopics(r.prefix, id, c.key);
       chat.relay.set(t.req, { id, res: t.res, revoked: false });
     }
-    if (!r.connected) return;
+    if (!r.connected || !this.remoteOpen(r)) return;
     for (const topic of chat.relay.keys()) {
       try { r.client.subscribe(topic, { qos: 1, nl: true }); } catch (_) {}
     }
@@ -448,7 +448,7 @@ Object.assign(ZigDashEngine.prototype, {
     const text = typeof body === 'string' ? body : JSON.stringify(body);
     if (via.relay) {
       const r = this.remote;
-      if (r && r.client && r.connected) {
+      if (this.remoteOpen(r) && r.connected) {
         try { r.client.publish(via.relay.res, text, { qos: 1, retain: false }); } catch (_) {}
       }
       return;

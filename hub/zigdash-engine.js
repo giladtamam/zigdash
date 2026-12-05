@@ -1374,6 +1374,7 @@ class ZigDashEngine {
         remote.retryMs = 0;
         if (client.options) client.options.reconnectPeriod = REMOTE_RETRY_MS;
       }
+      if (!this.remoteOpen(remote)) return;
       client.publish(`${prefix}/hub`, 'online', { qos: 1, retain: true });
       client.subscribe(`${prefix}/c`, { qos: 1, nl: true });
       const missed = new Map(remote.pending);
@@ -1407,9 +1408,18 @@ class ZigDashEngine {
     const r = this.remote;
     if (!r || !r.client) return;
     const client = r.client;
+    // Marked before the goodbye and end(): an event they raise (a 'close' at
+    // once, an error) or a late 'connect' must find the link stopped. The
+    // owner's Engine was reloaded while this link still opened; the late
+    // 'connect' marked it connected, each state went up the ending link, and
+    // its "client disconnecting" error published the next state until the
+    // stack ran out (3.11.2).
+    const wasConnected = r.connected && !client.disconnecting;
+    r.connected = false;
+    r.stopped = true;
     try {
-      if (wipe && r.connected) {
-        const clear = (t) => client.publish(t, '', { qos: 1, retain: true });
+      if (wipe && wasConnected) {
+        const clear = (t) => { if (!client.disconnecting) client.publish(t, '', { qos: 1, retain: true }); };
         r.sent.forEach(clear);
         clear(`${r.prefix}/hub`);
         client.on('message', this.guard('remote wipe', (topic, payload, packet) => {
@@ -1418,17 +1428,12 @@ class ZigDashEngine {
         client.subscribe(`${r.prefix}/s/#`, { qos: 1 });
         setTimeout(this.guard('remote wipe end', () => client.end(false)), this.remoteWipeMs);
       } else {
-        if (r.connected) client.publish(`${r.prefix}/hub`, 'offline', { qos: 1, retain: true });
+        if (wasConnected) client.publish(`${r.prefix}/hub`, 'offline', { qos: 1, retain: true });
         client.end(false);
       }
     } catch (_) {}
-    r.connected = false;
-    // 3.11.2: its events from here on are ignored. The owner's Engine was
-    // reloaded while this link still opened; the late 'connect' marked it
-    // connected, each state went up the ending link, and its "client
-    // disconnecting" error published the next state until the stack ran out.
-    r.stopped = true;
   }
+
 
   /** A device state Zigbee2MQTT published: sealed up to the relay, retained. */
   remoteUp(topic, payload) {
@@ -1458,12 +1463,21 @@ class ZigDashEngine {
   // The hub's seals say `dir: 's'` (3.10.0): a phone drops a hub seal that says
   // 'c', and the Engine drops a command that says 's' (a hub copy fed back in).
   remoteSend(r, topic, payload) {
+    if (!this.remoteOpen(r)) return;
     const body = seal(r.key, { topic, payload, at: Date.now(), dir: 's' });
     const up = `${r.prefix}/s/${opaqueId(r.key, topic)}`;
     r.sent.add(up);
-    // Never on an ending link: mqtt.js answers with an 'error' at once.
-    if (r.stopped || r.client.disconnecting) return;
     r.client.publish(up, body, { qos: 0, retain: true });
+  }
+
+  /**
+   * Whether the relay link can take a publish or subscribe now: never a
+   * stopped or ending one, where mqtt.js answers with an 'error' at once
+   * (3.11.2: that error fed the next state until the stack ran out).
+   * `connected` is checked by callers that need it.
+   */
+  remoteOpen(r = this.remote) {
+    return !!(r && r.client && !r.stopped && !r.client.disconnecting);
   }
 
   /**
@@ -1474,7 +1488,7 @@ class ZigDashEngine {
    */
   remoteSendLive(topic, payload) {
     const r = this.remote;
-    if (!r || !r.client || !r.connected) return;
+    if (!this.remoteOpen(r) || !r.connected) return;
     const body = seal(r.key, { topic, payload, at: Date.now(), dir: 's' });
     r.client.publish(`${r.prefix}/s/${opaqueId(r.key, topic)}`, body, { qos: 1, retain: false });
   }
@@ -3895,7 +3909,7 @@ ZigDashEngine.prototype.startRemote = function (cfg) {
   chatBase.startRemote.call(this, cfg);
   const remote = this.remote;
   if (!remote || !remote.client) return;
-  const current = () => this.remote === remote;
+  const current = () => this.remote === remote && !remote.stopped;
   remote.client.on('connect', this.guard('chat relay connect', () => { if (current()) this.chatRelaySubscribeAll(); }));
   remote.client.on('message', (topic, payload) => {
     try {
@@ -4081,7 +4095,7 @@ Object.assign(ZigDashEngine.prototype, {
       const t = chatRelayTopics(r.prefix, id, c.key);
       chat.relay.set(t.req, { id, res: t.res, revoked: false });
     }
-    if (!r.connected) return;
+    if (!r.connected || !this.remoteOpen(r)) return;
     for (const topic of chat.relay.keys()) {
       try { r.client.subscribe(topic, { qos: 1, nl: true }); } catch (_) {}
     }
@@ -4091,7 +4105,7 @@ Object.assign(ZigDashEngine.prototype, {
     const text = typeof body === 'string' ? body : JSON.stringify(body);
     if (via.relay) {
       const r = this.remote;
-      if (r && r.client && r.connected) {
+      if (this.remoteOpen(r) && r.connected) {
         try { r.client.publish(via.relay.res, text, { qos: 1, retain: false }); } catch (_) {}
       }
       return;
