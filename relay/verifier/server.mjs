@@ -241,7 +241,8 @@ const sameSecret = (a, b) => {
 /**
  * Hooks, tests only: [purchaseValid] stands in for Google Play (a refund, an outage); [now] for the
  * clock; [log] for console.error; [clearQuietMs] for the 3 s a clearing round waits; [pushTimeoutMs]
- * for the 5 s the chat service gets to answer; [sms] for the SMS provider (signin.mjs's fakeSms); [email] for the email provider (fakeEmail);
+ * for the 5 s the chat service gets to answer; [sms] for the SMS provider (signin.mjs's fakeSms); [email] for
+ * the email provider (fakeEmail);
  * [svcPingMs] for the 5 minutes between svc pings; [svcAnswerMs] for the 5 s an Engine gets to answer;
  * [pushFetch] for the fetch that reaches the push services.
  */

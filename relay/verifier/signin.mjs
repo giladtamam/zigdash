@@ -22,8 +22,9 @@
 //                                  notice, 429 {retry_after}, 503 email is off | email failed |
 //                                  email busy (sms … for a number)
 //   POST /v1/people/signin/verify  {email | number, code, devicePub} -> {phone, person, pending},
-//                                  start's lang (he or en) kept as the person's; 401 code (also for another devicePub), 409 device in use |
-//                                  device revoked, 400 contact | bad body
+//                                  start's lang (he or en) kept as the person's; 401 code (also for
+//                                  another devicePub, or a bad email or number: nothing tells them
+//                                  apart), 409 device in use | device revoked, 400 contact | bad body
 //
 // Contacts: exactly one of email and number, of a kind PEOPLE_CONTACTS lets in
 // (else 400 contact). Emails: lower-cased and trimmed, then people.mjs's
@@ -306,7 +307,8 @@ export function createSignin(db, people, {
     // Known and unknown contacts alike: nothing here looks at the people (the language waits in the code's row for verify).
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
     const salt = crypto.randomBytes(16).toString('hex');
-    db.prepare('insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries, lang) values (?, ?, ?, ?, ?, ?, 0, ?)')
+    db.prepare(`insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries, lang)
+      values (?, ?, ?, ?, ?, ?, 0, ?)`)
       .run(c.key, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS, lang);
     const message = c.kind === 'email' ? CODE_EMAIL(code, lang ?? 'en') : { subject: null, text: SMS_TEXT(code) };
     if (await send(c, message.subject, message.text) !== 'sent') {

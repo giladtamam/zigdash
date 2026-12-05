@@ -3,7 +3,8 @@
 //
 // A person has a contact or two (an email address, a phone number in E.164;
 // one at least), a name (none yet after sign-in) and the language of their
-// emails (he or en, from sign-in; none when a move made them), and belongs to Homes as their owner (one per Home) or a member.
+// emails (he or en, from sign-in; none when a move made them), and belongs to
+// Homes as their owner (one per Home) or a member.
 // Each of their phones holds an Ed25519 device key (raw 32 bytes, base64url)
 // and is pending until approved. Approval is per Home: a phone acts in a Home
 // when it is approved for it (its owner approved it, or it claimed the Home),

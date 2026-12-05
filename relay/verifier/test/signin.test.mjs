@@ -607,9 +607,21 @@ test('email off and its settings', async () => {
   assert.equal(readEmailKey(undefined), null);
   assert.equal(readEmailKey(path.join(dir, 'none'), (m) => logged.push(m)), null);
   assert.doesNotMatch(logged.join('\n'), /re_test/, 'never the key');
+  const before = logged.length;
   const on = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_EMAIL_KEY_FILE: file }, { log: (m) => logged.push(m) });
-  assert.equal(logged.length, 2, 'a readable key logs nothing');
+  assert.equal(logged.length, before, 'a readable key logs nothing');
   await on.stop();
+  // Email turned off by PEOPLE_CONTACTS: 400 contact, nothing sent.
+  const email = fakeEmail();
+  const smsOnly = await serve({ PEOPLE_CONTACTS: 'sms' }, { email, sms: fakeSms() });
+  try {
+    const res = await fetch(`http://127.0.0.1:${smsOnly.port}/v1/people/signin/start`, {
+      method: 'POST', body: JSON.stringify({ email: 'a@x.com', devicePub: deviceKey().publicKey, notice: NOTICE.version }),
+    });
+    assert.deepEqual([res.status, await res.json()], [400, { error: 'contact' }]);
+    assert.equal(email.sent.length, 0);
+    assert.equal((await smsOnly.start('+972500000098')).status, 200, 'a number is on');
+  } finally { await smsOnly.stop(); }
   fs.rmSync(dir, { recursive: true });
 });
 
