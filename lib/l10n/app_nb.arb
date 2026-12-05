@@ -2129,7 +2129,7 @@
   "alertPeopleOwnerPhone": "Ny eiertelefon den {date}",
   "alertPeopleMoveCancelled": "Eierbytte avbrutt",
   "peopleMoveTitle": "Eierbytte",
-  "peopleMoveCancel": "Avbryt det",
+  "peopleMoveCancel": "Avbryt byttet",
   "peopleMoveCancelConfirm": "Avbryte dette eierbyttet?",
   "peopleMoveKeep": "Behold",
   "peopleMoveCancelled": "Avbrutt",

@@ -7138,7 +7138,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleMoveTitle => 'Eierbytte';
 
   @override
-  String get peopleMoveCancel => 'Avbryt det';
+  String get peopleMoveCancel => 'Avbryt byttet';
 
   @override
   String get peopleMoveCancelConfirm => 'Avbryte dette eierbyttet?';

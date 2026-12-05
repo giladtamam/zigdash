@@ -7067,7 +7067,7 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get peopleLinkCopied => 'Länken kopierad';
+  String get peopleLinkCopied => 'Länk kopierad';
 
   @override
   String peopleLinkUntil(String when) {
@@ -7148,7 +7148,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleMoveTitle => 'Ägarbyte';
 
   @override
-  String get peopleMoveCancel => 'Avbryt det';
+  String get peopleMoveCancel => 'Avbryt bytet';
 
   @override
   String get peopleMoveCancelConfirm => 'Avbryta ägarbytet?';

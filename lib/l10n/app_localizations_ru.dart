@@ -6673,13 +6673,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleNumber => 'Ваш номер мобильного';
 
   @override
-  String get peopleEmail => 'Ваш адрес эл. почты';
+  String get peopleEmail => 'Ваш e-mail';
 
   @override
   String get peopleEmailCode => 'Код из письма';
 
   @override
-  String get peopleBadEmail => 'Введите адрес эл. почты';
+  String get peopleBadEmail => 'Введите e-mail';
 
   @override
   String get peopleSendCode => 'Отправить код';
@@ -6823,7 +6823,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleDeleteOwner => 'Вы владелец дома; сначала передайте его';
 
   @override
-  String get peopleDeleteSignedOut => 'Вход сброшен. Сначала войдите снова';
+  String get peopleDeleteSignedOut => 'Вы вышли. Сначала войдите снова';
 
   @override
   String peopleNoticePhoneWaiting(String name) {
@@ -6966,7 +6966,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleInviteNumber => 'Номер мобильного человека';
 
   @override
-  String get peopleInviteEmail => 'Эл. почта человека';
+  String get peopleInviteEmail => 'E-mail человека';
 
   @override
   String get peopleNext => 'Далее';
@@ -6987,7 +6987,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleInviteSendDown => 'Сейчас приглашение не отправить';
 
   @override
-  String get peopleSignedOut => 'Вход сброшен. Войдите снова';
+  String get peopleSignedOut => 'Вы вышли. Войдите снова';
 
   @override
   String get peopleWaitMoment => 'Подождите';
@@ -7152,7 +7152,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleMoveTitle => 'Передача дома';
 
   @override
-  String get peopleMoveCancel => 'Отменить';
+  String get peopleMoveCancel => 'Отменить передачу';
 
   @override
   String get peopleMoveCancelConfirm => 'Отменить эту передачу?';

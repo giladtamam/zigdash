@@ -6781,7 +6781,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleNotYou => 'To nie Ty? Zaloguj się ponownie';
 
   @override
-  String get peopleDropLater => 'Brak połączenia z serwerem; dokończę później';
+  String get peopleDropLater =>
+      'Brak połączenia z serwerem; zostanie dokończone później';
 
   @override
   String get peopleInviteTitle => 'Zaproszenie';
@@ -7145,12 +7146,12 @@ class AppLocalizationsPl extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'Własność przechodzi na $masked $dateString';
+    return 'Własność przejdzie na $masked $dateString';
   }
 
   @override
   String alertPeopleOwnerMoveSoon(String masked) {
-    return 'Własność przechodzi na $masked';
+    return 'Własność przejdzie na $masked';
   }
 
   @override

@@ -7170,7 +7170,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleMoveTitle => 'Transferência de propriedade';
 
   @override
-  String get peopleMoveCancel => 'Cancelar';
+  String get peopleMoveCancel => 'Cancelar transferência';
 
   @override
   String get peopleMoveCancelConfirm => 'Cancelar esta transferência?';

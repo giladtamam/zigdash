@@ -2090,7 +2090,7 @@
   "alertPeopleOwnerPhone": "Novo celular do proprietário em {date}",
   "alertPeopleMoveCancelled": "Transferência de propriedade cancelada",
   "peopleMoveTitle": "Transferência de propriedade",
-  "peopleMoveCancel": "Cancelar",
+  "peopleMoveCancel": "Cancelar transferência",
   "peopleMoveCancelConfirm": "Cancelar esta transferência?",
   "peopleMoveKeep": "Manter",
   "peopleMoveCancelled": "Cancelada",

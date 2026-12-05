@@ -6807,7 +6807,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleDeleteAccount => 'Smazat můj účet';
 
   @override
-  String get peopleDeleteConfirm => 'Smazat váš účet pro brány?';
+  String get peopleDeleteConfirm => 'Smazat svůj účet pro brány?';
 
   @override
   String get peopleDeletePending => 'Nejdřív schvalte tento telefon';
