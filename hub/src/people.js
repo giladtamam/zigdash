@@ -387,7 +387,7 @@ ZigDashEngine.prototype.startRemote = function (cfg) {
   peopleBase.startRemote.call(this, cfg);
   const remote = this.remote;
   if (!remote || !remote.client) return;
-  const current = () => this.remote === remote;
+  const current = () => this.remote === remote && !remote.stopped;
   remote.client.on('connect', this.guard('people relay connect', () => { if (current()) this.peopleSubscribe(); }));
   remote.client.on('message', (topic, payload, packet) => {
     try {
@@ -563,7 +563,7 @@ Object.assign(ZigDashEngine.prototype, {
     p.pushTimer = null;
     this.peopleSave();
     const r = this.remote;
-    try { if (r && r.client && r.connected && typeof r.client.unsubscribe === 'function') r.client.unsubscribe(`${r.prefix}/svc/c`); } catch (_) {}
+    try { if (this.remoteOpen(r) && r.connected && typeof r.client.unsubscribe === 'function') r.client.unsubscribe(`${r.prefix}/svc/c`); } catch (_) {}
     this.log('info', 'people: off');
     this.peoplePublishState();
   },
@@ -664,7 +664,7 @@ Object.assign(ZigDashEngine.prototype, {
 
   peopleSubscribe() {
     const r = this.remote;
-    if (r && r.client && r.connected && peopleState(this).servicePub) r.client.subscribe(`${r.prefix}/svc/c`, { qos: 1, nl: true });
+    if (this.remoteOpen(r) && r.connected && peopleState(this).servicePub) r.client.subscribe(`${r.prefix}/svc/c`, { qos: 1, nl: true });
   },
 
   /** A message on homes/<id>/svc/c: checked, then handed on, else dropped. */
@@ -714,7 +714,7 @@ Object.assign(ZigDashEngine.prototype, {
   /** Up on homes/<id>/svc/s, signed with the Engine's key; never retained, dropped while the relay is away. */
   peopleUp(type, body) {
     const r = this.remote;
-    if (!r || !r.client || !r.connected) return;
+    if (!this.remoteOpen(r) || !r.connected) return;
     const crypto = require('crypto');
     // Strictly increasing per Engine: a pong and a gates push in the same
     // millisecond never tie in the verifier's `at` order.
