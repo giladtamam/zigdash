@@ -23,6 +23,9 @@ const _keyKey = 'people.push.key';
 /// What the verifier holds: `<phone> <endpoint>`.
 const _sentKey = 'people.push.sent';
 
+/// Notifications permission asked once, not at every start.
+const _askedKey = 'people.push.asked';
+
 /// Where People's registration is made: [AlertPush] on a phone.
 class PeoplePushChannel {
   const PeoplePushChannel();
@@ -55,12 +58,23 @@ class PeoplePush {
   SharedPreferences get _prefs => _ref.read(sharedPreferencesProvider);
 
   Future<void>? _syncing;
+  var _again = false;
 
   /// Registers when signed in and not yet registered (or the verifier's key
   /// changed), and sends the registration when the verifier may not hold
-  /// it, or [again]. One at a time.
-  Future<void> sync({bool again = false}) =>
-      _syncing ??= _sync(again).whenComplete(() => _syncing = null);
+  /// it, or [again]. One at a time; an [again] asked meanwhile runs after.
+  Future<void> sync({bool again = false}) {
+    _again |= again;
+    return _syncing ??= _run().whenComplete(() => _syncing = null);
+  }
+
+  Future<void> _run() async {
+    do {
+      final again = _again;
+      _again = false;
+      await _sync(again);
+    } while (_again);
+  }
 
   Future<void> _sync(bool again) async {
     if (await _client.session() == null || !await _channel.usable) return;
@@ -68,7 +82,10 @@ class PeoplePush {
     if (key == null) return;
     final reg = _channel.registration(_prefs);
     if (reg == null || _prefs.getString(_keyKey) != key) {
-      if (reg == null) await _channel.askPermission();
+      if (reg == null && !(_prefs.getBool(_askedKey) ?? false)) {
+        await _channel.askPermission();
+        await _prefs.setBool(_askedKey, true);
+      }
       await _prefs.setString(_keyKey, key);
       // The endpoint comes back on [PeoplePushChannel.endpoints].
       return _channel.register(key);

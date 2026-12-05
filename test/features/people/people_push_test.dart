@@ -56,6 +56,9 @@ class _Channel extends PeoplePushChannel {
   PushRegistration? held;
   var pushable = true;
 
+  /// Set: no endpoint ever comes back (permission denied, no push service).
+  var registerDrops = false;
+
   @override
   Future<bool> get usable async => pushable;
 
@@ -68,6 +71,7 @@ class _Channel extends PeoplePushChannel {
   @override
   Future<void> register(String key) async {
     calls.add('register $key');
+    if (registerDrops) return;
     held = _reg;
     _endpoints.add(_reg);
   }
@@ -117,6 +121,26 @@ void main() {
       await idle();
       expect(channel.calls, hasLength(2));
       expect(verifier.calls, hasLength(1));
+    });
+
+    test('approved again while a sync runs: still sent again after it', () async {
+      final push = c.read(peoplePushProvider);
+      await push.sync();
+      await idle();
+      expect(verifier.calls, hasLength(1));
+      final first = push.sync();
+      final second = push.sync(again: true);
+      await Future.wait([first, second]);
+      await idle();
+      expect(verifier.calls, hasLength(2));
+    });
+
+    test('permission asked once, also when no registration came', () async {
+      channel.registerDrops = true;
+      await c.read(peoplePushProvider).sync();
+      await c.read(peoplePushProvider).sync();
+      await idle();
+      expect(channel.calls, ['permission', 'register vapid1', 'register vapid1']);
     });
 
     test('not signed in, push off on the verifier, or no push here: nothing', () async {

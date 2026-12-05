@@ -22,7 +22,11 @@ class _PeopleAccountScreenState extends ConsumerState<PeopleAccountScreen> {
 
   Future<void> _signOut() async {
     setState(() => _busy = true);
-    await ref.read(peopleAccountProvider).signOut();
+    try {
+      await ref.read(peopleAccountProvider).signOut();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
     if (mounted) context.go(Routes.start);
   }
 
@@ -48,6 +52,7 @@ class _PeopleAccountScreenState extends ConsumerState<PeopleAccountScreen> {
     if (!mounted) return;
     if (r == PeopleDelete.deleted) return context.go(Routes.start);
     setState(() => _busy = false);
+    final messenger = ScaffoldMessenger.of(context);
     final text = switch (r) {
       PeopleDelete.pending => l10n.peopleDeletePending,
       PeopleDelete.owner => l10n.peopleDeleteOwner,
@@ -55,7 +60,9 @@ class _PeopleAccountScreenState extends ConsumerState<PeopleAccountScreen> {
       PeopleDelete.unreachable => l10n.peopleUnreachable,
       _ => l10n.peopleRefused,
     };
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+    // Signed out here too: nothing left on this screen.
+    if (r == PeopleDelete.signedOut) context.go(Routes.start);
   }
 
   @override

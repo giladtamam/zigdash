@@ -357,7 +357,7 @@ abstract final class AlertPush {
     final code = prefs?.getString('locale');
     final l10n = appL10n(code == null || code.isEmpty ? null : Locale(code));
     // A move's date, also in a headless start.
-    await initializeDateFormatting();
+    await initializeDateFormatting(l10n.localeName);
     await _channels();
     await _notes.show(
       id: Object.hash(notice.kind, notice.home, notice.at) & 0x7fffffff,
