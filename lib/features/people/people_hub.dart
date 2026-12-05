@@ -5,6 +5,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show InternetAddress;
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -13,6 +14,8 @@ import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/repositories/connection_repo.dart';
+import '../../data/database/database.dart' show Connection;
+import '../../data/database/tables/connections.dart' show MqttProtocol;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../../mqtt/broker_config.dart';
@@ -196,13 +199,34 @@ Future<bool?> brokerLetsAnyoneIn(BrokerConfig config) async {
   return null;
 }
 
-/// The broker check for a Home (tests replace it).
+/// Where the broker check dials: the address the live connection reached
+/// ([connectedIp]), so a device on the LAN answering the broker's name
+/// can't fake a refusal. By name over TLS, where the certificate proves the
+/// broker, and over plain WebSocket, whose socket dart:io hides (an address
+/// typed as an IP is that IP). Null (no check) when the address isn't known.
+String? peopleCheckHost(String host, MqttProtocol protocol, String? connectedIp) {
+  if (isSecureProtocol(protocol)) return host;
+  if (connectedIp != null) return connectedIp;
+  if (InternetAddress.tryParse(host) != null || protocol == MqttProtocol.ws) return host;
+  return null;
+}
+
+/// The broker check for [conn], at [peopleCheckHost] of [mgr]'s live connection.
+Future<bool?> peopleBrokerCheck(
+  Connection conn,
+  MqttManager mgr, {
+  Future<bool?> Function(BrokerConfig config) dial = brokerLetsAnyoneIn,
+}) async {
+  final host = peopleCheckHost(conn.host, conn.protocol, mgr.connectedIp);
+  if (host == null) return null;
+  return dial(BrokerConfig(id: conn.id, host: host, port: conn.port, protocol: conn.protocol));
+}
+
+/// The broker check for a Home, at home (tests replace it).
 final peopleBrokerCheckProvider = Provider<Future<bool?> Function(String connectionId)>((ref) => (id) async {
       final conn = await ref.read(connectionRepoProvider).getById(id);
       if (conn == null) return null;
-      return brokerLetsAnyoneIn(
-        BrokerConfig(id: conn.id, host: conn.host, port: conn.port, protocol: conn.protocol),
-      );
+      return peopleBrokerCheck(conn, await ref.read(mqttManagerProvider(id).future));
     });
 
 /// The Engine's People state for a Home, as the broker hands it.
@@ -235,8 +259,8 @@ final peopleOnProvider = Provider.autoDispose.family<bool, String>((ref, connect
 
 /// People off for a Home: at home sealed with the Home key, waiting for
 /// the Engine's off; away through the relay (the hub takes off from away).
-/// Then the verifier drops the keys: its answer, or null when the hub
-/// wasn't told.
+/// Then the verifier drops the keys (again at the next start when it can't
+/// be reached): its answer, or null when the hub wasn't told.
 Future<PeopleCall?> peopleTurnOff({
   required MqttManager mgr,
   required RemoteHome login,
@@ -251,19 +275,29 @@ Future<PeopleCall?> peopleTurnOff({
     return null;
   }
   await prefs.setBool(peopleOnKey(connectionId), false);
-  return client.dropService(login);
+  return client.dropServiceFor(connectionId, login);
 }
+
+/// Whether a People off for a Home still waits for the server.
+final peopleDropWaitingProvider = FutureProvider.autoDispose.family<bool, String>((ref, connectionId) async {
+  final client = ref.watch(peopleClientProvider);
+  // After the start's retry, so a finished one isn't said.
+  await client.settleDrops();
+  return client.dropWaiting(connectionId);
+});
 
 String _checkKey(String connectionId) => 'people.brokerCheck.$connectionId';
 
 /// The time of the gate page's broker check, so it runs at most once a day.
 final peopleCheckNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Whether a Home with People on has a broker that lets anyone in again:
-/// checked at most once a day, the answer kept in between.
+/// Whether a Home this phone turned People on for has a broker that lets
+/// anyone in again: checked at most once a day, the answer kept in
+/// between. This phone's own setting, not the state's plain `on`: anyone
+/// on an open broker could publish `on:false` to hide it.
 final peopleBrokerOpenProvider = FutureProvider.autoDispose.family<bool, String>((ref, connectionId) async {
-  if (!ref.watch(peopleOnProvider(connectionId))) return false;
   final prefs = ref.read(sharedPreferencesProvider);
+  if (prefs.getBool(peopleOnKey(connectionId)) != true) return false;
   final mgr = await ref.read(mqttManagerProvider(connectionId).future);
   final now = ref.read(peopleCheckNowProvider)();
   final kept = prefs.getString(_checkKey(connectionId))?.split(':');

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12+. Last-known tile values, Support details, the Pro trial date (3.6) and the install marker (core/storage/install_binding.dart) (docs/design/support.md) stay on this phone: not in cloud
-     backup, not in device-to-device transfer (docs/adr/0004). Everything
-     else keeps the default behaviour. -->
+     backup, not in device-to-device transfer (docs/adr/0004); nor does
+     secure storage (FlutterSecureStorage.xml: People's device key and
+     sign-in, logins). Everything else keeps the default behaviour. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="app_flutter/last_known.sqlite" />
@@ -11,6 +12,7 @@
         <exclude domain="root" path="app_flutter/support_last.json" />
         <exclude domain="root" path="app_flutter/pro_trial.json" />
         <exclude domain="root" path="app_flutter/install_marker" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_flutter/last_known.sqlite" />
@@ -20,5 +22,6 @@
         <exclude domain="root" path="app_flutter/support_last.json" />
         <exclude domain="root" path="app_flutter/pro_trial.json" />
         <exclude domain="root" path="app_flutter/install_marker" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
     </device-transfer>
 </data-extraction-rules>

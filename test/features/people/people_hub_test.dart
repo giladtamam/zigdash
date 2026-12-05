@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/data/database/database.dart' show Connection;
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
@@ -31,6 +34,42 @@ String _state({Object? sealed, String? plain = _forged, bool on = true}) => json
 String _seal(Uint8List key, Map<String, Object?> m) => base64.encode(RemoteSeal.seal(key, m));
 
 void main() {
+  test('the broker check dials the address the live connection reached; by name over TLS and plain WebSocket', () {
+    expect(peopleCheckHost('broker.local', MqttProtocol.tcp, '192.168.1.20'), '192.168.1.20');
+    expect(peopleCheckHost('broker.local', MqttProtocol.tcp, null), isNull);
+    expect(peopleCheckHost('192.168.1.20', MqttProtocol.tcp, null), '192.168.1.20');
+    expect(peopleCheckHost('broker.local', MqttProtocol.ws, null), 'broker.local');
+    expect(peopleCheckHost('broker.local', MqttProtocol.tcpSsl, '192.168.1.20'), 'broker.local');
+    expect(peopleCheckHost('broker.local', MqttProtocol.wss, null), 'broker.local');
+  });
+
+  test('the check dials what the live connection reached, never the name', () async {
+    final hub = _Reached('192.168.1.20');
+    addTearDown(hub.dispose);
+    Connection home(MqttProtocol protocol) => Connection(
+          transport: ConnectionTransport.mqtt,
+          id: 'c1',
+          name: 'Home',
+          host: 'broker.local',
+          port: 1883,
+          protocol: protocol,
+          keepAliveSeconds: 60,
+          autoConnect: true,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+    final dialed = <String>[];
+    Future<bool?> dial(BrokerConfig c) async {
+      dialed.add('${c.host}:${c.port}');
+      return false;
+    }
+
+    expect(await peopleBrokerCheck(home(MqttProtocol.tcp), hub, dial: dial), isFalse);
+    hub.ip = null;
+    expect(await peopleBrokerCheck(home(MqttProtocol.tcp), hub, dial: dial), isNull);
+    expect(dialed, ['192.168.1.20:1883']);
+  });
+
   group('the state', () {
     test('the engine key only from `sealed`, opened with the Home key', () {
       final s = PeopleHubState.parse(_state(sealed: _seal(_key, {'enginePub': _real, 'at': 1, 'dir': 's'})), _key)!;
@@ -80,11 +119,13 @@ void main() {
       addTearDown(hub.dispose);
     });
 
-    ProviderContainer container({bool on = true}) {
+    /// [on]: this phone turned People on; [hubOn]: what the state says.
+    ProviderContainer container({bool on = true, bool? hubOn}) {
+      if (on) prefs.setBool(peopleOnKey('c1'), true);
       final c = ProviderContainer(overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         mqttManagerProvider.overrideWith((ref, _) async => hub),
-        peopleStateProvider.overrideWith((ref, _) => Stream.value(PeopleHubState(on: on))),
+        peopleStateProvider.overrideWith((ref, _) => Stream.value(PeopleHubState(on: hubOn ?? on))),
         peopleCheckNowProvider.overrideWithValue(() => now),
         peopleBrokerCheckProvider.overrideWithValue((_) async {
           checks++;
@@ -105,6 +146,16 @@ void main() {
 
     test('People off: never checked', () async {
       expect(await read(container(on: false)), isFalse);
+      expect(checks, 0);
+    });
+
+    test('a forged `on:false` on the broker: still checked, still warned', () async {
+      expect(await read(container(hubOn: false)), isTrue);
+      expect(checks, 1);
+    });
+
+    test('a forged `on:true` where this phone never turned People on: not checked', () async {
+      expect(await read(container(on: false, hubOn: true)), isFalse);
       expect(checks, 0);
     });
 
@@ -136,4 +187,13 @@ void main() {
       expect(checks, 2);
     });
   });
+}
+
+/// A live connection that reached [ip].
+class _Reached extends FakeHub {
+  _Reached(this.ip);
+  String? ip;
+
+  @override
+  String? get connectedIp => ip;
 }

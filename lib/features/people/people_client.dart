@@ -23,6 +23,19 @@ import '../gates/gate_phone.dart' show gatePhoneModelKey;
 const peopleSeedKey = 'people_device_seed';
 const _sessionKey = 'people_session';
 
+/// A People off the verifier hasn't heard yet, by connection id: the
+/// Home's relay login, to send it again.
+const _dropPrefix = 'people_drop::';
+
+/// Where People keeps its secrets: this phone only, never in a backup or
+/// a move to a new phone (iOS: this-device-only keychain items; Android:
+/// FlutterSecureStorage.xml is excluded in backup_rules.xml and
+/// data_extraction_rules.xml).
+const peopleSecureStorage = FlutterSecureStorage(
+  aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+);
+
 /// The text a request's signature covers, as people.mjs's `signedText`:
 /// METHOD, PATH (with its query), TIME, NONCE and the body's sha256 in hex,
 /// one per line.
@@ -42,19 +55,26 @@ String? peopleNumber(String number) {
   return RegExp(r'^\+9725[0-9]{8}$').hasMatch(n) ? n : null;
 }
 
+/// [number] (+9725XXXXXXXX) as shown: +97250****123.
+String peopleMaskNumber(String number) =>
+    number.length < 10 ? number : '${number.substring(0, 6)}****${number.substring(number.length - 3)}';
+
 /// This phone as the verifier knows it after sign-in.
 class PeopleSession {
-  const PeopleSession({required this.phone, required this.person});
+  const PeopleSession({required this.phone, required this.person, this.number});
   final String phone;
   final String person;
 
-  Map<String, Object?> toJson() => {'phone': phone, 'person': person};
+  /// The number signed in with, masked ([peopleMaskNumber]).
+  final String? number;
+
+  Map<String, Object?> toJson() => {'phone': phone, 'person': person, 'number': ?number};
 
   static PeopleSession? fromJson(Object? j) {
     if (j is! Map) return null;
-    final phone = j['phone'], person = j['person'];
+    final phone = j['phone'], person = j['person'], number = j['number'];
     if (phone is! String || person is! String) return null;
-    return PeopleSession(phone: phone, person: person);
+    return PeopleSession(phone: phone, person: person, number: number is String ? number : null);
   }
 }
 
@@ -226,8 +246,9 @@ class PeopleClient {
       'devicePub': await devicePub(),
     });
     if (status == 200) {
-      final session = PeopleSession.fromJson(body);
-      if (session == null) return PeopleVerify.refused;
+      final got = PeopleSession.fromJson(body);
+      if (got == null) return PeopleVerify.refused;
+      final session = PeopleSession(phone: got.phone, person: got.person, number: peopleMaskNumber(n));
       await _storage.write(key: _sessionKey, value: jsonEncode(session.toJson()));
       return PeopleVerify.signedIn;
     }
@@ -259,7 +280,10 @@ class PeopleClient {
     return (
       switch (status) {
         200 => PeopleCall.ok,
+        // No answer, or the server down for now: worth trying again (not
+        // a server set up without People).
         0 => PeopleCall.unreachable,
+        >= 500 when error != 'people key missing' => PeopleCall.unreachable,
         409 when error == 'owned' => PeopleCall.owned,
         401 || 403 when error == 'pending' => PeopleCall.pending,
         403 => PeopleCall.notOwner,
@@ -288,6 +312,98 @@ class PeopleClient {
   /// `DELETE /v1/people/service`: People off on the verifier.
   Future<PeopleCall> dropService(RemoteHome login) async =>
       (await signedCall('DELETE', '/v1/people/service', body: {'home': login.homeId}, login: login)).$1;
+
+  /// [dropService] for a Home; when the server can't be reached, kept with
+  /// [login] to send again at the next start ([finishDrops]). With [leave]
+  /// (remote off, the relay keeping the login for this), the retry then
+  /// removes this phone's relay login.
+  Future<PeopleCall> dropServiceFor(String connectionId, RemoteHome login, {bool leave = false}) async {
+    final r = await dropService(login);
+    if (r == PeopleCall.unreachable) {
+      await _keepDrop(connectionId, login, leave);
+    } else {
+      await forgetDrop(connectionId);
+    }
+    return r;
+  }
+
+  Future<void> _keepDrop(String connectionId, RemoteHome login, bool leave) =>
+      _storage.write(key: '$_dropPrefix$connectionId', value: jsonEncode({...login.toJson(), 'leave': leave}));
+
+  /// This phone off the Home's relay logins (as remote off does): false
+  /// when the server can't be reached.
+  Future<bool> _leaveRelay(RemoteHome login) async {
+    final (status, _) = await _call('DELETE', '/v1/homes/${login.homeId}/phones/${login.username}', login: login);
+    return status != 0 && status < 500;
+  }
+
+  /// A Home's waiting entry, or null.
+  Future<Map<String, Object?>?> _waiting(String connectionId) async {
+    try {
+      final j = jsonDecode(await _storage.read(key: '$_dropPrefix$connectionId') ?? 'null');
+      return j is Map<String, Object?> ? j : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whether a People off for a Home still waits for the server.
+  Future<bool> dropWaiting(String connectionId) async {
+    final j = await _waiting(connectionId);
+    return j != null && j['drop'] != false;
+  }
+
+  /// Forgets a waiting People off: People on again makes a new service key.
+  /// After [settleDrops], so a retry already on its way can't drop the new
+  /// key. A relay login kept for it is still removed later.
+  Future<void> forgetDrop(String connectionId) async {
+    final j = await _waiting(connectionId);
+    if (j != null && j['leave'] == true) {
+      await _storage.write(key: '$_dropPrefix$connectionId', value: jsonEncode({...j, 'drop': false}));
+    } else {
+      await _storage.delete(key: '$_dropPrefix$connectionId');
+    }
+  }
+
+  Future<void>? _finishing;
+
+  /// Sends every waiting People off again; each is kept until the server
+  /// answers. One run at a time.
+  Future<void> finishDrops() => _finishing ??= _finishDrops().whenComplete(() => _finishing = null);
+
+  /// Waits for a [finishDrops] on its way.
+  Future<void> settleDrops() => _finishing ?? Future<void>.value();
+
+  Future<void> _finishDrops() async {
+    final Map<String, String> all;
+    try {
+      all = await _storage.readAll();
+    } catch (_) {
+      return; // the next start tries again
+    }
+    for (final e in [...all.entries]) {
+      if (!e.key.startsWith(_dropPrefix)) continue;
+      final id = e.key.substring(_dropPrefix.length);
+      Object? j;
+      try {
+        j = jsonDecode(e.value);
+      } catch (_) {}
+      final login = RemoteHome.fromJson(j);
+      final key = '$_dropPrefix$id';
+      if (login == null || j is! Map) {
+        await _storage.delete(key: key);
+        continue;
+      }
+      if (j['drop'] != false) {
+        if (await dropService(login) == PeopleCall.unreachable) continue;
+        // Dropped; the relay login kept for it goes next (alone next time
+        // if the server isn't reached).
+        if (j['leave'] == true) await _storage.write(key: key, value: jsonEncode({...j, 'drop': false}));
+      }
+      if (j['leave'] == true && !await _leaveRelay(login)) continue;
+      await _storage.delete(key: key);
+    }
+  }
 }
 
 /// A raw Ed25519 public key in base64url (32 bytes).
@@ -296,7 +412,7 @@ final peopleKeyPattern = RegExp(r'^[A-Za-z0-9_-]{43}$');
 final peopleClientProvider = Provider<PeopleClient>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
   return PeopleClient(
-    const FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true)),
+    peopleSecureStorage,
     model: () => prefs.getString(gatePhoneModelKey) ?? '',
   );
 });

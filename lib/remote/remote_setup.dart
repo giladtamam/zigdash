@@ -368,9 +368,11 @@ class RemoteSetup {
 
   /// Removes this phone from the relay and forgets the Home's login here;
   /// with [everywhere], also tells ZigDash Engine on the hub to disconnect.
-  Future<void> turnOff(String connectionId, {bool everywhere = true}) async {
+  /// Without [leaveRelay] the relay keeps the login: a People off still
+  /// waiting for the server is sent with it, and removes it after.
+  Future<void> turnOff(String connectionId, {bool everywhere = true, bool leaveRelay = true}) async {
     final home = await _store.read(connectionId);
-    if (home != null) {
+    if (home != null && leaveRelay) {
       await _call('DELETE', '/v1/homes/${home.homeId}/phones/${home.username}', auth: home);
     }
     if (everywhere) {

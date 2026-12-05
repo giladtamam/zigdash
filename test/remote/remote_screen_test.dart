@@ -88,8 +88,8 @@ class _Relay extends RemoteSetup {
   }
 
   @override
-  Future<void> turnOff(String connectionId, {bool everywhere = true}) async {
-    calls.add('turnOff everywhere=$everywhere');
+  Future<void> turnOff(String connectionId, {bool everywhere = true, bool leaveRelay = true}) async {
+    calls.add('turnOff everywhere=$everywhere${leaveRelay ? '' : ' kept'}');
     login = null;
     founder = null;
   }
@@ -99,11 +99,12 @@ class _Relay extends RemoteSetup {
 class _People extends PeopleClient {
   _People() : super(const FlutterSecureStorage());
   final calls = <String>[];
+  PeopleCall drop = PeopleCall.ok;
 
   @override
   Future<PeopleCall> dropService(RemoteHome login) async {
     calls.add('drop ${login.homeId}');
-    return PeopleCall.ok;
+    return drop;
   }
 }
 
@@ -138,6 +139,7 @@ Future<_Sink> _page(
   EngineReport? report,
   Map<String, String> secure = const {},
   _People? people,
+  PeopleHubState? peopleState,
 }) async {
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 2.5;
@@ -188,7 +190,7 @@ Future<_Sink> _page(
           founderUpgraderProvider.overrideWith((ref) => FounderUpgrader(relay, p, delay: (_) => Duration.zero)),
         ],
         remotePhonesProvider.overrideWith((ref, _) async => const []),
-        peopleStateProvider.overrideWith((ref, _) => const Stream.empty()),
+        peopleStateProvider.overrideWith((ref, _) => peopleState == null ? const Stream.empty() : Stream.value(peopleState)),
         peopleClientProvider.overrideWithValue(people ?? _People()),
         connectionByIdProvider.overrideWith(
           (ref, _) async => home ?? _home(),
@@ -481,6 +483,33 @@ void main() {
     expect(relay.calls, ['turnOff everywhere=true']);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(peopleOnKey('c1')), isNull);
+  });
+
+  testWidgets('remote off with People on, the server not reached: kept for the next start, and said', (tester) async {
+    final relay = _Relay();
+    final people = _People()..drop = PeopleCall.unreachable;
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people, prefs: {peopleOnKey('c1'): true});
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't reach the server; it will finish later"), findsOneWidget);
+    // The relay keeps this phone's login: the retry is sent with it.
+    expect(relay.calls, ['turnOff everywhere=true kept']);
+    expect(await people.dropWaiting('c1'), isTrue);
+    expect(people.calls, ['drop a1b2']);
+  });
+
+  testWidgets('remote off, People on here, a forged `on:false` on the broker: the keys are still dropped', (tester) async {
+    final relay = _Relay();
+    final people = _People();
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people,
+        prefs: {peopleOnKey('c1'): true}, peopleState: const PeopleHubState(on: false));
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(people.calls, ['drop a1b2']);
   });
 
   testWidgets('remote off with People off: the verifier is not asked', (tester) async {

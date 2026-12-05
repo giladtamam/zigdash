@@ -360,11 +360,21 @@ void main() {
     setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
     testWidgets('the warning card', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
       hub.send(PeopleTopics.state, {'v': 1, 'on': true}, retain: true);
       await show(tester, _gates(sensor: true), brokerOpen: true);
       await settle(tester);
       expect(find.byKey(const Key('gate-people-broker-open')), findsOneWidget);
       expect(find.text('Your broker lets anyone in. Turn on a password.'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('a forged retained `on:false` doesn\'t hide it: this phone turned People on', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
+      hub.send(PeopleTopics.state, {'v': 1, 'on': false}, retain: true);
+      await show(tester, _gates(sensor: true), brokerOpen: true);
+      await settle(tester);
+      expect(find.byKey(const Key('gate-people-broker-open')), findsOneWidget);
       await _done(tester);
     });
 

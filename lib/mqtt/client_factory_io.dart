@@ -24,6 +24,17 @@ Future<bool> probeTcp(String host, int port, {Duration timeout = const Duration(
   }
 }
 
+/// See [connectedAddress] in client_factory.dart.
+String? connectedAddress(mc.MqttClient client) {
+  try {
+    // ignore: invalid_use_of_protected_member
+    final socket = client.connectionHandler?.connection.client;
+    return socket is Socket ? socket.remoteAddress.address : null;
+  } catch (_) {
+    return null; // no connection yet
+  }
+}
+
 mc.MqttClient buildPlatformClient(
   BrokerConfig config,
   String clientId, {

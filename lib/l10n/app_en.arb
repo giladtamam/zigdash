@@ -2432,5 +2432,13 @@
   "peopleWaiting": "This phone waits for approval.",
   "@peopleWaiting": {"description": "People: the owner's phone isn't approved for this home yet."},
   "peopleRevoked": "This phone was removed from ZigGate.",
-  "@peopleRevoked": {"description": "People sign-in: this phone was revoked and can't sign in again."}
+  "@peopleRevoked": {"description": "People sign-in: this phone was revoked and can't sign in again."},
+  "peopleSignedInAs": "Signed in as {number}",
+  "@peopleSignedInAs": {"description": "Turning People on, before the owner claim: the number this phone is signed in with, masked.", "placeholders": {"number": {"type": "String", "example": "+97250****123"}}},
+  "peopleContinue": "Continue",
+  "@peopleContinue": {"description": "Turning People on: go on as the number shown."},
+  "peopleNotYou": "Not you? Sign in again",
+  "@peopleNotYou": {"description": "Turning People on: the number shown isn't the owner's; sign in with another one."},
+  "peopleDropLater": "Couldn't reach the server; it will finish later",
+  "@peopleDropLater": {"description": "People off: the hub is off, but ZigDash's server wasn't reached; the app tells it again at the next start."}
 }

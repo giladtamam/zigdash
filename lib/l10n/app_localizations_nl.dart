@@ -6767,4 +6767,19 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get peopleRevoked => 'This phone was removed from ZigGate.';
+
+  @override
+  String peopleSignedInAs(String number) {
+    return 'Signed in as $number';
+  }
+
+  @override
+  String get peopleContinue => 'Continue';
+
+  @override
+  String get peopleNotYou => 'Not you? Sign in again';
+
+  @override
+  String get peopleDropLater =>
+      'Couldn\'t reach the server; it will finish later';
 }

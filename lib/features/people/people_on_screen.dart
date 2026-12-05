@@ -21,7 +21,7 @@ import '../gates/gates_providers.dart' show homeGatesNow;
 import 'people_client.dart';
 import 'people_hub.dart';
 
-enum _Step { broker, brokerOpen, notice, number, code, keys, owned, autoClose, everyone }
+enum _Step { broker, brokerOpen, signedIn, notice, number, code, keys, owned, autoClose, everyone }
 
 class PeopleOnScreen extends ConsumerStatefulWidget {
   const PeopleOnScreen({super.key, required this.connectionId});
@@ -43,6 +43,9 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   final _number = TextEditingController();
   final _code = TextEditingController();
   RemoteHome? _login;
+
+  /// The number this phone is signed in with, masked.
+  String? _signedInAs;
   PeopleHubState? _state;
   List<Gate> _gates = const [];
 
@@ -96,7 +99,19 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     final open = await ref.read(peopleBrokerCheckProvider)(widget.connectionId);
     if (open == null) return _fail(l10n.peopleBrokerNoAnswer, _checkBroker);
     if (open) return _go(_Step.brokerOpen);
-    if (await _client.session() != null) return _keys();
+    // Signed in before: the owner sees as whom before the claim.
+    final session = await _client.session();
+    if (session?.number case final number?) {
+      if (mounted) setState(() => _signedInAs = number);
+      return _go(_Step.signedIn);
+    }
+    if (session != null) await _client.forgetSession();
+    await _loadNotice();
+  }
+
+  /// Not the owner's number: signed out here, then sign-in again.
+  Future<void> _signInAgain() async {
+    await _client.forgetSession();
     await _loadNotice();
   }
 
@@ -173,6 +188,10 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     // Owned already: by this person (People on again) the service call goes through.
     if (claim != PeopleCall.ok && claim != PeopleCall.owned) return _callFailed(claim);
     if (!mounted) return;
+    // A People off still waiting for the server must not drop the new key:
+    // one on its way is let finish, then the rest forgotten.
+    await _client.settleDrops();
+    await _client.forgetDrop(widget.connectionId);
     final (r, servicePub) = await _client.newService(login);
     if (r != PeopleCall.ok) return _callFailed(r);
     if (!mounted) return;
@@ -239,6 +258,21 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
             Text(l10n.peopleBrokerHowSmlight),
             const SizedBox(height: 8),
             Text(l10n.peopleBrokerHowHa),
+          ],
+        _Step.signedIn => [
+            Text(l10n.peopleSignedInAs(_signedInAs ?? ''), key: const Key('people-signed-in'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-continue'),
+              onPressed: _busy ? null : () => _run(_keys),
+              child: Text(l10n.peopleContinue),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const Key('people-not-you'),
+              onPressed: _busy ? null : () => _run(_signInAgain),
+              child: Text(l10n.peopleNotYou),
+            ),
           ],
         _Step.notice => [
             if (_notice != null) ...[

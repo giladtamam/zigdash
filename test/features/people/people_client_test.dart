@@ -131,6 +131,9 @@ void main() {
       expect(jsonDecode(seen[2].$3), {'number': '+972501234567', 'code': '123456', 'devicePub': _pub});
       final s = await client.session();
       expect((s!.phone, s.person), ('00112233aabbccdd', 'p1'));
+      // The number kept with it, masked: shown before the owner claim.
+      expect(s.number, '+97250****567');
+      expect(await const FlutterSecureStorage().read(key: 'people_session'), isNot(contains('1234567')));
     });
 
     test('sign-in refusals', () async {
@@ -188,5 +191,130 @@ void main() {
       expect(await client.claimOwner(_login), PeopleCall.signedOut);
       expect(seen, hasLength(3));
     });
+
+    test('People off not heard: kept, sent at the next start until it is', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        peopleSeedKey: _seed,
+        'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
+      });
+      // The server down: as good as unreachable.
+      answers['DELETE /v1/people/service'] = (503, {'error': 'busy'});
+      expect(await client.dropServiceFor('c1', _login), PeopleCall.unreachable);
+      expect(await client.dropWaiting('c1'), isTrue);
+      await client.finishDrops();
+      expect(await client.dropWaiting('c1'), isTrue);
+      answers['DELETE /v1/people/service'] = (200, {'deleted': true});
+      await client.finishDrops();
+      expect(await client.dropWaiting('c1'), isFalse);
+      expect(seen.map((s) => s.$1), List.filled(3, 'DELETE /v1/people/service'));
+      // With the Home's login it was kept with.
+      expect(seen.last.$2['authorization'], 'Basic ${base64.encode(utf8.encode('phone-0123-01:pw'))}');
+      await client.finishDrops();
+      expect(seen, hasLength(3));
+    });
+
+    test('after remote off: the retry drops the keys, then removes the relay login it was sent with', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        peopleSeedKey: _seed,
+        'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
+      });
+      expect(await client.dropServiceFor('c1', _login, leave: true), PeopleCall.unreachable); // 500
+      answers['DELETE /v1/people/service'] = (200, {'deleted': true});
+      // Dropped; the relay not reached: only the removal is sent next time.
+      await client.finishDrops();
+      expect(await client.dropWaiting('c1'), isFalse);
+      answers['DELETE /v1/homes/${_login.homeId}/phones/${_login.username}'] = (200, {'ok': true});
+      await client.finishDrops();
+      await client.finishDrops();
+      expect(seen.map((s) => s.$1), [
+        'DELETE /v1/people/service',
+        'DELETE /v1/people/service',
+        'DELETE /v1/homes/${_login.homeId}/phones/${_login.username}',
+        'DELETE /v1/homes/${_login.homeId}/phones/${_login.username}',
+      ]);
+      expect(seen.last.$2['authorization'], 'Basic ${base64.encode(utf8.encode('phone-0123-01:pw'))}');
+    });
+
+    test('People on again after remote off: the keys stay, the old relay login still goes', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        peopleSeedKey: _seed,
+        'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
+      });
+      expect(await client.dropServiceFor('c1', _login, leave: true), PeopleCall.unreachable);
+      await client.forgetDrop('c1');
+      expect(await client.dropWaiting('c1'), isFalse);
+      answers['DELETE /v1/homes/${_login.homeId}/phones/${_login.username}'] = (200, {'ok': true});
+      await client.finishDrops();
+      expect(seen.map((s) => s.$1), [
+        'DELETE /v1/people/service',
+        'DELETE /v1/homes/${_login.homeId}/phones/${_login.username}',
+      ]);
+      await client.finishDrops();
+      expect(seen, hasLength(2));
+    });
+
+    test('a server without People (503 people key missing): not tried again', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        peopleSeedKey: _seed,
+        'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
+      });
+      answers['DELETE /v1/people/service'] = (503, {'error': 'people key missing'});
+      expect(await client.dropServiceFor('c1', _login), PeopleCall.refused);
+      expect(await client.dropWaiting('c1'), isFalse);
+    });
+
+    test('one retry at a time; People on waits for it', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        peopleSeedKey: _seed,
+        'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
+      });
+      expect(await client.dropServiceFor('c1', _login), PeopleCall.unreachable);
+      answers['DELETE /v1/people/service'] = (200, {'deleted': true});
+      final a = client.finishDrops();
+      expect(identical(client.finishDrops(), a), isTrue);
+      var settled = false;
+      final b = client.settleDrops().then((_) => settled = true);
+      await a;
+      await b;
+      expect(settled, isTrue);
+      expect(seen, hasLength(2));
+    });
+
+    test('a waiting People off ends on any answer, and with People on again', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        peopleSeedKey: _seed,
+        'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
+      });
+      answers['DELETE /v1/people/service'] = (403, {'error': 'not the owner'});
+      expect(await client.dropServiceFor('c1', _login), PeopleCall.notOwner);
+      expect(await client.dropWaiting('c1'), isFalse);
+      await server.close(force: true);
+      expect(await client.dropServiceFor('c1', _login), PeopleCall.unreachable);
+      expect(await client.dropWaiting('c1'), isTrue);
+      await client.forgetDrop('c1');
+      expect(await client.dropWaiting('c1'), isFalse);
+    });
+  });
+
+  test('numbers masked for display', () {
+    expect(peopleMaskNumber('+972501234123'), '+97250****123');
+  });
+
+  test('secrets on this phone only: no iCloud or iTunes backup, no move to a new phone', () {
+    expect(peopleSecureStorage.iOptions.toMap()['accessibility'], 'first_unlock_this_device');
+    expect(peopleSecureStorage.iOptions.toMap()['synchronizable'], 'false');
+    expect(peopleSecureStorage.aOptions.toMap()['encryptedSharedPreferences'], 'true');
+    // Android keeps FlutterSecureStorage.xml out of every backup and transfer.
+    const exclude = '<exclude domain="sharedpref" path="FlutterSecureStorage.xml" />';
+    final backup = File('android/app/src/main/res/xml/backup_rules.xml').readAsStringSync();
+    expect(exclude.allMatches(backup), hasLength(1));
+    final extraction = File('android/app/src/main/res/xml/data_extraction_rules.xml').readAsStringSync();
+    for (final part in ['cloud-backup', 'device-transfer']) {
+      final section = RegExp('<$part>(.*?)</$part>', dotAll: true).firstMatch(extraction)!.group(1)!;
+      expect(section, contains(exclude), reason: part);
+    }
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, contains('android:fullBackupContent="@xml/backup_rules"'));
+    expect(manifest, contains('android:dataExtractionRules="@xml/data_extraction_rules"'));
   });
 }

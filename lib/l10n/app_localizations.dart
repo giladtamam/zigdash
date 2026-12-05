@@ -11759,6 +11759,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This phone was removed from ZigGate.'**
   String get peopleRevoked;
+
+  /// Turning People on, before the owner claim: the number this phone is signed in with, masked.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {number}'**
+  String peopleSignedInAs(String number);
+
+  /// Turning People on: go on as the number shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get peopleContinue;
+
+  /// Turning People on: the number shown isn't the owner's; sign in with another one.
+  ///
+  /// In en, this message translates to:
+  /// **'Not you? Sign in again'**
+  String get peopleNotYou;
+
+  /// People off: the hub is off, but ZigDash's server wasn't reached; the app tells it again at the next start.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server; it will finish later'**
+  String get peopleDropLater;
 }
 
 class _AppLocalizationsDelegate

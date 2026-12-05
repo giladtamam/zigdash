@@ -50,6 +50,12 @@ class _Verifier extends PeopleClient {
   Future<PeopleSession?> session() async => signedIn;
 
   @override
+  Future<void> forgetSession() async {
+    calls.add('forget');
+    signedIn = null;
+  }
+
+  @override
   Future<PeopleNotice?> notice() async {
     calls.add('notice');
     return const PeopleNotice(text: 'We keep your number.', version: '1');
@@ -66,7 +72,7 @@ class _Verifier extends PeopleClient {
     calls.add('verify $code');
     if (code != '123456') return PeopleVerify.wrongCode;
     if (verify != PeopleVerify.signedIn) return verify;
-    signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+    signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', number: '+97250****567');
     return PeopleVerify.signedIn;
   }
 
@@ -296,14 +302,46 @@ void main() {
   });
 
   testWidgets('"no" to auto-close tells the hub nothing', (tester) async {
-    verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+    verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', number: '+97250****123');
     await open(tester);
-    // Signed in already: straight to the keys.
+    // Signed in already: as whom, before the owner claim.
+    expect(find.text('Signed in as +97250****123'), findsOneWidget);
+    expect(verifier.calls, isEmpty);
+    await tester.tap(find.byKey(const Key('people-continue')));
+    await tester.pumpAndSettle();
     expect(verifier.calls.first, 'owner ${_login.homeId}');
     await tester.tap(find.byKey(const Key('people-auto-close-no')));
     await tester.pumpAndSettle();
     expect(sets, hasLength(1));
     expect(find.byKey(const Key('people-everyone')), findsOneWidget);
+  });
+
+  testWidgets('signed in as someone else: "not you?" signs in again before any claim', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: '99887766aabbccdd', person: 'p9', number: '+97252****999');
+    await open(tester);
+    expect(find.text('Signed in as +97252****999'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('people-not-you')));
+    await tester.pumpAndSettle();
+    expect(verifier.calls, ['forget', 'notice']);
+    await signIn(tester);
+    expect(verifier.calls.where((c) => c.startsWith('owner')), hasLength(1));
+    expect(verifier.calls.indexOf('verify 123456'), lessThan(verifier.calls.indexOf('owner ${_login.homeId}')));
+  });
+
+  testWidgets('a session kept without its number: signed in again', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+    await open(tester);
+    expect(verifier.calls, ['forget', 'notice']);
+    expect(find.byKey(const Key('people-notice')), findsOneWidget);
+  });
+
+  testWidgets('People on again: a People off still waiting is forgotten, not sent later', (tester) async {
+    await const FlutterSecureStorage().write(key: 'people_drop::c1', value: jsonEncode(_login.toJson()));
+    await open(tester);
+    await signIn(tester);
+    expect(await verifier.dropWaiting('c1'), isFalse);
+    await verifier.finishDrops();
+    expect(verifier.calls.where((c) => c.startsWith('drop')), isEmpty);
   });
 
   testWidgets('a home with another owner: said, and nothing reaches the hub', (tester) async {
@@ -419,11 +457,17 @@ void main() {
       expect(prefs.getBool(peopleOnKey('c1')), isFalse);
     });
 
-    testWidgets('the verifier not reached: said', (tester) async {
+    testWidgets('the verifier not reached: said, kept, and sent at the next start', (tester) async {
       verifier.drop = PeopleCall.unreachable;
       await row(tester);
       expect(sets.single['off'], isTrue);
-      expect(find.text("ZigDash can't be reached. Try again."), findsOneWidget);
+      expect(find.text("Couldn't reach the server; it will finish later"), findsOneWidget);
+      expect(find.byKey(const Key('people-drop-later')), findsOneWidget);
+      expect(await verifier.dropWaiting('c1'), isTrue);
+      verifier.drop = PeopleCall.ok;
+      await verifier.finishDrops();
+      expect(verifier.calls, ['drop ${_login.homeId}', 'drop ${_login.homeId}']);
+      expect(await verifier.dropWaiting('c1'), isFalse);
     });
 
     testWidgets('on opens the steps', (tester) async {

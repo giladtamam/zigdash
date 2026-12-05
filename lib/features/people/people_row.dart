@@ -66,21 +66,25 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
       null => l10n.peopleHubNoAnswer,
       // Off at the hub: a phone that isn't the owner's can't drop the keys, and needn't.
       PeopleCall.ok || PeopleCall.notOwner || PeopleCall.signedOut => null,
-      PeopleCall.unreachable => l10n.peopleUnreachable,
+      // Kept: sent again at the next start; the row says so.
+      PeopleCall.unreachable => null,
       _ => l10n.peopleRefused,
     };
     if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
     ref.invalidate(peopleOnProvider(id));
+    ref.invalidate(peopleDropWaitingProvider(id));
   }
 
   @override
   Widget build(BuildContext context) {
     final on = ref.watch(peopleOnProvider(widget.connectionId));
+    final waiting = ref.watch(peopleDropWaitingProvider(widget.connectionId)).valueOrNull ?? false;
     return SwitchListTile(
       key: const Key('people-row'),
       contentPadding: EdgeInsets.zero,
       secondary: const Icon(Icons.group_outlined),
       title: Text(context.l10n.peopleTitle),
+      subtitle: waiting && !on ? Text(context.l10n.peopleDropLater, key: const Key('people-drop-later')) : null,
       value: on,
       onChanged: _busy ? null : (v) => v ? _turnOn() : _turnOff(),
     );

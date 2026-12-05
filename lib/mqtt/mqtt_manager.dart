@@ -282,6 +282,12 @@ class MqttManager {
   bool get isConnected =>
       _client?.connectionStatus?.state == mc.MqttConnectionState.connected;
 
+  /// The IP address the live connection reached, or null ([connectedAddress]).
+  String? get connectedIp {
+    final client = _client;
+    return client == null || !isConnected ? null : connectedAddress(client);
+  }
+
   MqttStatus get status => _status.value;
 
   final _endpoint = BehaviorSubject<MqttEndpoint?>.seeded(null);
