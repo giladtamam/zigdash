@@ -14,6 +14,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../alerts/alert_event.dart';
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../../remote/remote_home.dart';
@@ -278,19 +279,26 @@ class PeopleMember {
 
 /// An open invite to a Home: the name given, the contact masked.
 class PeopleInvite {
-  const PeopleInvite({required this.id, required this.name, required this.contact, required this.expires});
+  const PeopleInvite({required this.id, required this.name, this.contact, required this.expires});
   final String id;
   final String name;
 
-  /// The email address (n***@g***.com) or number (+97250*****67) it went to.
-  final String contact;
+  /// The email address (n***@g***.com) or number (+97250*****67) it went
+  /// to; null when not in a masked shape ([AlertEvent.maskedShape]), so
+  /// never a whole address.
+  final String? contact;
   final DateTime expires;
 
   static PeopleInvite? fromJson(Object? j) {
     if (j is! Map) return null;
     final id = j['id'], name = j['name'], contact = j['contact_masked'], expires = j['expires'];
-    if (id is! String || name is! String || contact is! String || expires is! int) return null;
-    return PeopleInvite(id: id, name: name, contact: contact, expires: DateTime.fromMillisecondsSinceEpoch(expires));
+    if (id is! String || name is! String || expires is! int) return null;
+    return PeopleInvite(
+      id: id,
+      name: name,
+      contact: contact is String && AlertEvent.maskedShape.hasMatch(contact) ? contact : null,
+      expires: DateTime.fromMillisecondsSinceEpoch(expires),
+    );
   }
 }
 

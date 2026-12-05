@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/alerts/alert_event.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/remote/remote_home.dart';
 
@@ -442,7 +443,8 @@ void main() {
           'invites': [
             {'id': '00112233aabbccdd', 'name': 'Noa', 'contact_masked': 'n***@g***.com', 'expires': 1700000000000},
             {'id': '00112233aabbccee', 'name': 'Dana', 'contact_masked': '+97250*****67', 'expires': 1700000000000},
-            // The field before email invites: not read.
+            // A whole address is never kept, and the field before email invites not read.
+            {'id': '00112233aabbcc11', 'name': 'Yael', 'contact_masked': 'yael@mail.com', 'expires': 1700000000000},
             {'id': '00112233aabbccff', 'name': 'Old', 'number_masked': '+97250*****68', 'expires': 1700000000000},
           ],
         });
@@ -451,6 +453,8 @@ void main() {
         expect([for (final v in invites) (v.id, v.name, v.contact, v.expires.millisecondsSinceEpoch)], [
           ('00112233aabbccdd', 'Noa', 'n***@g***.com', 1700000000000),
           ('00112233aabbccee', 'Dana', '+97250*****67', 1700000000000),
+          ('00112233aabbcc11', 'Yael', null, 1700000000000),
+          ('00112233aabbccff', 'Old', null, 1700000000000),
         ]);
         answers['GET /v1/people/members'] = (403, {'error': 'not the owner'});
         final (no, none) = await client.members('0123456789abcdef');
@@ -690,6 +694,13 @@ void main() {
     final long = '${'a' * 64}@${List.filled(4, 'b' * 61).join('.')}.com';
     expect(long.length, greaterThan(254));
     expect(peopleEmail(long), isNull);
+  });
+
+  test('one regex each with the verifier and the Engine', () {
+    String js(String file, String name) =>
+        RegExp('const $name = /(.+)/;').firstMatch(File(file).readAsStringSync())!.group(1)!;
+    expect(peopleEmailRe.pattern, js('relay/verifier/people.mjs', 'EMAIL_RE'));
+    expect(AlertEvent.maskedShape.pattern, js('hub/src/people.js', 'PEOPLE_MASKED_RE'));
   });
 
   test('emails masked for display, as the verifier masks them', () {

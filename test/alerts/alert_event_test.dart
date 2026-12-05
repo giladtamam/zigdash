@@ -186,12 +186,16 @@ void main() {
           'Ownership move cancelled');
     });
 
-    test("a move's number only in the Engine's shape; else the line without one", () {
-      for (final ok in ['+97250****123', '****', '972****1234', '+1****']) {
+    test("a move's contact only in the Engine's shape; else the line without one", () {
+      for (final ok in ['+97250****123', '****', '972****1234', '+1****', 'n***@g***.com', '****@****.co-il']) {
         expect(people({'kind': 'peopleOwnerMove', 'masked': ok, 'effective': effective}).text(l10n, oneHome: true),
             'Ownership moving to $ok on Dec 9', reason: ok);
       }
-      for (final bad in ['Call +1 555 0100 now', '+97250***123', '+9725012****123', '+97250****12345', '+97250****123;1', 'a****']) {
+      for (final bad in [
+        'Call +1 555 0100 now', '+97250***123', '+9725012****123', '+97250****12345', '+97250****123;1', 'a****',
+        // Never a whole address, nor one half masked.
+        'noa@gmail.com', 'n***@gmail.com', 'noa@g***.com', 'n***@g***.com.evil', 'N***@g***.com', 'n**@g***.com',
+      ]) {
         final e = people({'kind': 'peopleOwnerMove', 'masked': bad, 'effective': effective});
         expect(e.masked, isNull, reason: 'not decoded: $bad');
         expect(e.text(l10n, oneHome: true), "The home's owner changes on Dec 9", reason: bad);

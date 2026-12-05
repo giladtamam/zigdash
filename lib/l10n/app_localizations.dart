@@ -12348,13 +12348,13 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Today: gate state asked once} other{Today: gate state asked {count} times}}'**
   String alertPeopleDigestStateAnswers(int count);
 
-  /// Notification (ZigGate people): the home's ownership moves to the phone number {masked} (partly hidden, e.g. +97250****123) on date.
+  /// Notification (ZigGate people): the home's ownership moves to the email address or phone number {masked} (partly hidden, e.g. n***@g***.com or +97250****123) on date.
   ///
   /// In en, this message translates to:
   /// **'Ownership moving to {masked} on {date}'**
   String alertPeopleOwnerMove(String masked, DateTime date);
 
-  /// Notification (ZigGate people): the home's ownership moves to the phone number {masked} (partly hidden); its date is unknown.
+  /// Notification (ZigGate people): the home's ownership moves to the email address or phone number {masked} (partly hidden); its date is unknown.
   ///
   /// In en, this message translates to:
   /// **'Ownership moving to {masked}'**

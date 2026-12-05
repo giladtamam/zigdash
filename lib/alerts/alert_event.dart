@@ -38,13 +38,15 @@ class AlertEvent {
   final String? by;
 
   /// An ownership move's notices (people P19): the new owner's masked
-  /// number (an owner move and its cancel) and when the move takes effect.
+  /// contact (an owner move and its cancel) and when the move takes effect.
   final String? masked;
   final DateTime? effective;
 
-  /// The Engine's masked number (+97250****123): any other [masked] is
-  /// never shown.
-  static final maskedShape = RegExp(r'^\+?[0-9]{0,6}\*{4,}[0-9]{0,4}$');
+  /// The Engine's masked number (+97250****123) or email address
+  /// (n***@g***.com), as hub/src/people.js's PEOPLE_MASKED_RE: any other
+  /// [masked] is never shown, so never a whole address.
+  static final maskedShape = RegExp(
+      r'^\+?[0-9]{0,6}\*{4,}[0-9]{0,4}$|^[a-z0-9*]\*{3}@[a-z0-9*]\*{3}\.[a-z0-9-]{1,63}$');
 
   /// [masked] when it has the Engine's shape: checked again here, since
   /// the move screen builds an event from a tap's fields, not [decode].
@@ -170,7 +172,7 @@ class AlertEvent {
           : l10n.alertGateOpened(_gate(l10n), by!),
       'peopleCapReached' => l10n.alertPeopleCapReached(_gate(l10n)),
       'peopleDigest' => _digest(l10n),
-      // A number only in the Engine's shape; else the line without one.
+      // A contact only in the Engine's shape; else the line without one.
       'peopleOwnerMove' => switch (_shownMasked) {
           null => _onDate(
               l10n.peopleNoticeMovePending, l10n.peopleNoticeMovePendingSoon),

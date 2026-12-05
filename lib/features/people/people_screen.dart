@@ -355,7 +355,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                   ListTile(
                     key: ValueKey('people-invite-${i.id}'),
                     title: Text(i.name),
-                    subtitle: Text('${ltr(i.contact)} · ${l10n.peopleInviteUntil(when.format(i.expires))}'),
+                    subtitle: Text([if (i.contact case final c?) ltr(c), l10n.peopleInviteUntil(when.format(i.expires))].join(' · ')),
                     trailing: IconButton(
                       key: ValueKey('people-invite-cancel-${i.id}'),
                       tooltip: l10n.peopleCancelInvite,
