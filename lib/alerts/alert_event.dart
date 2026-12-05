@@ -176,10 +176,8 @@ class AlertEvent {
       'peopleOwnerMove' => switch (_shownMasked) {
           null => _onDate(
               l10n.peopleNoticeMovePending, l10n.peopleNoticeMovePendingSoon),
-          // Isolated left-to-right: a +972… or an address keeps its order
-          // inside a Hebrew line.
-          final m => _onDate((d) => l10n.alertPeopleOwnerMove('\u2066$m\u2069', d),
-              l10n.alertPeopleOwnerMoveSoon('\u2066$m\u2069')),
+          final m => _onDate((d) => l10n.alertPeopleOwnerMove(_ltr(m), d),
+              l10n.alertPeopleOwnerMoveSoon(_ltr(m))),
         },
       'peopleOwnerPhone' =>
         _onDate(l10n.alertPeopleOwnerPhone, l10n.peopleNoticePhonePendingSoon),
@@ -235,3 +233,9 @@ class PeopleDigestGate {
   Map<String, Object?> toJson() =>
       {'name': name, 'presses': presses, 'capHits': capHits};
 }
+
+/// [s] isolated left-to-right (U+2066…U+2069), so a +972… or an address
+/// keeps its order inside a Hebrew line. The same as the panels' `ltr`,
+/// kept here so the alerts code (also run with the app closed) imports no
+/// widget file.
+String _ltr(String s) => '\u2066$s\u2069';
