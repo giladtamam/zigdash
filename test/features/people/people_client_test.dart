@@ -477,11 +477,16 @@ void main() {
       });
 
       test('make a link: the body, its URL; answers mapped', () async {
-        answers['POST /v1/people/links'] = (200, {'id': '00112233aabbccdd', 'url': 'https://relay.zigdash.app/l/abc', 'expires': 1700000000000});
+        answers['POST /v1/people/links'] = (200, {'id': '00112233aabbccdd', 'url': 'https://relay.zigdash.app/l/AbCdEfGhIjKlMnOpQrSt_-', 'expires': 1700000000000});
         expect(await client.makeLink('0123456789abcdef', gate: 'g1', label: 'Courier', days: 2, presses: 3),
-            (PeopleLinkMade.made, 'https://relay.zigdash.app/l/abc'));
+            (PeopleLinkMade.made, 'https://relay.zigdash.app/l/AbCdEfGhIjKlMnOpQrSt_-'));
         expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'gate': 'g1', 'label': 'Courier', 'days': 2, 'presses': 3});
-        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        // Only the verifier's own link page is shown and shared.
+        for (final url in ['https://evil.example/l/AbCdEfGhIjKlMnOpQrSt_-', 'https://relay.zigdash.app/x/AbCdEfGhIjKlMnOpQrSt_-', 'http://relay.zigdash.app/l/AbCdEfGhIjKlMnOpQrSt_-']) {
+          answers['POST /v1/people/links'] = (200, {'id': '00112233aabbccdd', 'url': url, 'expires': 1700000000000});
+          expect((await client.makeLink('0123456789abcdef', gate: 'g1', label: 'Courier', days: 2, presses: 3)).$2, isNull, reason: url);
+        }
+        expect(seen.first.$2['x-zd-sig'], isNotNull);
         const answersFor = {
           PeopleLinkMade.badLabel: (400, {'error': 'label'}),
           PeopleLinkMade.refused: (400, {'error': 'days'}),

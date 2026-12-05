@@ -379,6 +379,16 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                       enabled: false,
                       title: Text(link.label),
                       subtitle: Text('${gateName(link.gate)} · ${l10n.peopleLinkEnded}'),
+                      // Expired by this phone's clock only: the verifier's may
+                      // be behind, so it can still be revoked.
+                      trailing: link.revoked || link.pressesLeft <= 0
+                          ? null
+                          : IconButton(
+                              key: ValueKey('people-link-revoke-${link.id}'),
+                              tooltip: l10n.peopleLinkRevoke,
+                              icon: const Icon(Icons.link_off),
+                              onPressed: _working ? null : () => _revoke(link),
+                            ),
                     )
                   else
                     ListTile(

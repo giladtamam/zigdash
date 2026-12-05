@@ -576,6 +576,8 @@ void main() {
       expect(tile(tester, 'l4').enabled, isFalse);
       expect(tile(tester, 'l5').enabled, isFalse);
       expect(find.byKey(const ValueKey('people-link-revoke-l4')), findsNothing);
+      expect(find.byKey(const ValueKey('people-link-revoke-l5')), findsOneWidget,
+          reason: 'expired by this phone\'s clock only: the verifier\'s may be behind');
     });
 
     testWidgets('revoke: asked first, then ended', (tester) async {

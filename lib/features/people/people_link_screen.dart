@@ -100,7 +100,8 @@ class _PeopleLinkScreenState extends ConsumerState<PeopleLinkScreen> {
   }
 
   /// Back from the details goes to the gates when there was a choice.
-  bool get _canPop => _url != null || _gate == null || widget.gates.length == 1;
+  // Not while a link is being made: its URL would be lost.
+  bool get _canPop => !_busy && (_url != null || _gate == null || widget.gates.length == 1);
 
   Widget _chips(String title, int count, int value, String key, ValueChanged<int> pick) {
     final theme = Theme.of(context);
@@ -197,7 +198,7 @@ class _PeopleLinkScreenState extends ConsumerState<PeopleLinkScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(gate?.name ?? l10n.peopleLinkNew)),
+        appBar: AppBar(title: Text(gate == null ? l10n.peopleLinkNew : gate.name ?? l10n.peopleLinkGateNoName)),
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(16), children: body),
         ),

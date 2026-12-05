@@ -259,6 +259,11 @@ class PeopleInvite {
 }
 
 /// A one-time link to a gate, as its owner sees it (links.mjs).
+/// A link's id as the verifier makes it, and the only URL shown and shared
+/// (the verifier's link page, relay/verifier/links.mjs's LINK_BASE + token).
+final _linkIdRe = RegExp(r'^[0-9a-f]{16}$');
+final _linkUrlRe = RegExp(r'^https://relay\.zigdash\.app/l/[A-Za-z0-9_-]{22}$');
+
 class PeopleLink {
   const PeopleLink({
     required this.id,
@@ -284,6 +289,8 @@ class PeopleLink {
     if (j is! Map) return null;
     final id = j['id'], gate = j['gate'], label = j['label'], expires = j['expires'], left = j['pressesLeft'];
     if (id is! String || gate is! String || label is! String || expires is! int || left is! int) return null;
+    // The id goes into a DELETE path: the verifier's own shape only.
+    if (!_linkIdRe.hasMatch(id)) return null;
     return PeopleLink(
       id: id,
       gate: gate,
@@ -662,7 +669,7 @@ class PeopleClient {
     final error = json?['error'];
     final url = json?['url'];
     return switch (r) {
-      PeopleCall.ok when url is String && url.startsWith('https://') => (PeopleLinkMade.made, url),
+      PeopleCall.ok when url is String && _linkUrlRe.hasMatch(url) => (PeopleLinkMade.made, url),
       PeopleCall.notOwner when error == 'not a gate for people' => (PeopleLinkMade.notPeopleGate, null),
       PeopleCall.unreachable when error == 'offline' => (PeopleLinkMade.offline, null),
       PeopleCall.unreachable => (PeopleLinkMade.unreachable, null),
