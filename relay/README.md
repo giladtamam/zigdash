@@ -32,11 +32,11 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    scp relay/deploy/Caddyfile.snippet grocery-vps:/tmp/zigdash-relay.caddy
    scp tool/zigdash-chat/deploy/Caddyfile.snippet grocery-vps:/tmp/zigdash-chat.caddy
    ssh grocery-vps 'set -e; C=israel-grocery-shopper-caddy-1; cd /opt/caddy-sites
-     mkdir -p /root/caddy-sites.bak && cp -p *.caddy /root/caddy-sites.bak/
+     rm -rf /root/caddy-sites.bak && mkdir -p /root/caddy-sites.bak && cp -p . /root/caddy-sites.bak/ -r
      install -m 644 /tmp/zigdash-relay.caddy /tmp/zigdash-chat.caddy . && rm /tmp/zigdash-*.caddy
      if docker exec $C caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
        docker exec $C caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-     else cp -p /root/caddy-sites.bak/*.caddy . && echo "invalid: rolled back"; exit 1; fi'
+     else rm -f ./*.caddy; cp -rp /root/caddy-sites.bak/. . && echo "invalid: rolled back"; exit 1; fi'
    ```
 
    A file that doesn't validate must never stay there: the next grocery
