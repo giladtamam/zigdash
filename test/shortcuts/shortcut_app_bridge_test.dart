@@ -127,10 +127,13 @@ void main() {
     ('an older notification: the device', 'c1|0xgate|Home', 'device 0xgate'),
     (
       "an ownership move: its cancel screen, on the Home",
-      'other-phone-id||Home | Beach|peopleOwnerMove;+97250****123;1765281600000',
+      'c1||Home | Beach|peopleOwnerMove;+97250****123;1765281600000',
       'move peopleOwnerMove +97250****123 1765281600000',
     ),
     ('an owner phone: its cancel screen', 'c1||Home|peopleOwnerPhone;;1765281600000', 'move peopleOwnerPhone null 1765281600000'),
+    // A move only on its own Home's id: no name or only-Home fallback.
+    for (final kind in ['peopleOwnerMove', 'peopleOwnerPhone'])
+      ('a $kind of another id, though the name matches: nothing', 'other-phone-id||Home|$kind;;1765281600000', 'dashboards'),
   ];
   for (final (what, payload, opens) in taps) {
     testWidgets(
@@ -240,6 +243,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text(opens), findsOneWidget);
           expect(router.state.pathParameters['id'], 'c1', reason: "this phone's Home");
+          expect(router.canPop(), opens != 'dashboards', reason: 'nothing pushed');
           if (opens.startsWith('history')) {
             router.pop();
             await tester.pumpAndSettle();

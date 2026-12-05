@@ -163,10 +163,13 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     final move = AlertEvent.moveScreenKinds.contains(kind);
     if (ieee == null && !move) return;
     // The id is the writing phone's Home id; find ours by it, else by name.
+    // A move only by its id: its cancel must never land on another Home.
     final homes = await ref.read(appDatabaseProvider).select(ref.read(appDatabaseProvider).connections).get();
     final home = homes.where((c) => c.id == id).firstOrNull ??
-        homes.where((c) => c.name == name).firstOrNull ??
-        (homes.length == 1 ? homes.single : null);
+        (move
+            ? null
+            : homes.where((c) => c.name == name).firstOrNull ??
+                (homes.length == 1 ? homes.single : null));
     if (home == null || !mounted) return;
     final router = ref.read(routerProvider);
     if (move) {
