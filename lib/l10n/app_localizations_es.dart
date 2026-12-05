@@ -6749,7 +6749,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String peopleAutoClose(String gate) {
-    return '¿$gate se cierra sola?';
+    return '¿$gate: cierre automático?';
   }
 
   @override

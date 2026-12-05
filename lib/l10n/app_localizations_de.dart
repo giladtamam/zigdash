@@ -7068,7 +7068,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleLinkDays => 'Tage';
 
   @override
-  String get peopleLinkPresses => 'Betätigungen';
+  String get peopleLinkPresses => 'Drücke';
 
   @override
   String get peopleLinkMake => 'Link erstellen';
@@ -7107,8 +7107,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Noch $count Betätigungen',
-      one: 'Noch 1 Betätigung',
+      other: 'Noch $count Drücke',
+      one: 'Noch 1 Druck',
     );
     return '$_temp0';
   }
@@ -7235,7 +7235,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleLimitsSent => 'Gesendet';
 
   @override
-  String get peoplePresses => 'Betätigungen';
+  String get peoplePresses => 'Drücke';
 
   @override
   String get gateHistoryPeople => 'People';

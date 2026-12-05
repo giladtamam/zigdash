@@ -2018,7 +2018,7 @@
   "peopleOwned": "Esta casa ya tiene propietario.",
   "peopleTurningOn": "Activando People…",
   "peopleHubNoAnswer": "El hub no respondió. Inténtalo de nuevo.",
-  "peopleAutoClose": "¿{gate} se cierra sola?",
+  "peopleAutoClose": "¿{gate}: cierre automático?",
   "peopleYes": "Sí",
   "peopleNo": "No",
   "peopleEveryone": "¿Están todos?",

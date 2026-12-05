@@ -2103,7 +2103,7 @@
   "peopleLinkLabel": "Bezeichnung",
   "peopleLinkBadLabel": "Buchstaben, Ziffern und Leerzeichen",
   "peopleLinkDays": "Tage",
-  "peopleLinkPresses": "Betätigungen",
+  "peopleLinkPresses": "Drücke",
   "peopleLinkMake": "Link erstellen",
   "peopleLinkAnyone": "Jeder mit diesem Link kann das Tor öffnen",
   "peopleLinkSendBy": "Per WhatsApp oder SMS senden, nicht per E-Mail",
@@ -2114,7 +2114,7 @@
   "peopleLinkOffline": "Der Hub ist nicht erreichbar",
   "peopleLinkTooManyLive": "Zu viele aktive Links",
   "peopleLinkTooMany": "Zu viele Links in dieser Stunde",
-  "peopleLinkPressesLeft": "{count, plural, =1{Noch 1 Betätigung} other{Noch {count} Betätigungen}}",
+  "peopleLinkPressesLeft": "{count, plural, =1{Noch 1 Druck} other{Noch {count} Drücke}}",
   "peopleLinkRevokeConfirm": "{label} widerrufen?",
   "peopleLinkCopied": "Link kopiert",
   "peopleLinkUntil": "Bis {when}",
@@ -2140,7 +2140,7 @@
   "peopleLimitsSaved": "Gespeichert",
   "peopleLimitsNotSaved": "Nicht gespeichert",
   "peopleLimitsSent": "Gesendet",
-  "peoplePresses": "Betätigungen",
+  "peoplePresses": "Drücke",
   "gateHistoryPeople": "People",
   "gateHistoryNamePeople": "{name} · People"
 }
