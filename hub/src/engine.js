@@ -748,7 +748,8 @@ class ZigDashEngine {
     // after end() (3.11.2, see stopRemote).
     const current = () => this.remote === remote && !remote.stopped;
     client.on('error', this.guard('remote error', (e) => {
-      if (!current()) return;
+      // Not from inside its own state publish, whatever the error says.
+      if (!current() || remote.inError) return;
       if (e && REFUSED.has(e.code)) {
         // Set before mqtt.js arms its next retry, which reads it.
         remote.retryMs = remote.retryMs ? Math.min(remote.retryMs * 2, REMOTE_RETRY_MAX_MS) : REMOTE_RETRY_MS;
@@ -761,17 +762,18 @@ class ZigDashEngine {
         if (error === remote.error) return;
         remote.error = error;
       }
-      this.publishState();
+      remote.inError = true;
+      try { this.publishState(); } finally { remote.inError = false; }
     }));
     client.on('connect', this.guard('remote connect', () => {
-      if (!current()) return;
+      // Not on an ending client: it would count as connected with nothing sent.
+      if (!current() || !this.remoteOpen(remote)) return;
       remote.connected = true;
       remote.error = undefined;
       if (remote.retryMs) {
         remote.retryMs = 0;
         if (client.options) client.options.reconnectPeriod = REMOTE_RETRY_MS;
       }
-      if (!this.remoteOpen(remote)) return;
       client.publish(`${prefix}/hub`, 'online', { qos: 1, retain: true });
       client.subscribe(`${prefix}/c`, { qos: 1, nl: true });
       const missed = new Map(remote.pending);

@@ -627,14 +627,34 @@ test('remote: after stop, late relay messages reach neither People nor Chat', as
   const { z, relay } = await withRemote();
   let people = 0;
   let chat = 0;
+  let peopleSubs = 0;
+  let chatSubs = 0;
   z.engine.peopleDown = () => { people++; };
   z.engine.chatRequest = () => { chat++; };
+  z.engine.peopleSubscribe = () => { peopleSubs++; };
+  z.engine.chatRelaySubscribeAll = () => { chatSubs++; };
+  // A linked Chat client's request topic, as chatRelaySubscribeAll keeps it.
+  z.engine.chat.relay.set('homes/h1/x/req1', { id: 'c1', res: 'homes/h1/x/res1', revoked: false });
+  // Live, both answer (so the checks below are not vacuous).
+  relay.emit('message', 'homes/h1/svc/c', Buffer.from('{}'), { retain: false });
+  relay.emit('message', 'homes/h1/x/req1', Buffer.from('{}'), { retain: false });
+  relay.emit('connect');
+  assert.deepEqual([people, chat, peopleSubs, chatSubs], [1, 1, 1, 1]);
   await z.engine.stop();
   relay.emit('message', 'homes/h1/svc/c', Buffer.from('{}'), { retain: false });
-  relay.emit('message', 'homes/h1/x/anything', Buffer.from('{}'), { retain: false });
+  relay.emit('message', 'homes/h1/x/req1', Buffer.from('{}'), { retain: false });
   relay.emit('connect');
-  assert.equal(people, 0);
-  assert.equal(chat, 0);
+  assert.deepEqual([people, chat, peopleSubs, chatSubs], [1, 1, 1, 1]);
+});
+
+test('remote: a connect on an ending client does not count as connected', async () => {
+  const { z, relay } = await withRemote();
+  relay.emit('close');
+  relay.disconnecting = true;
+  relay.emit('connect');
+  assert.equal(z.engine.remote.connected, false);
+  relay.disconnecting = false;
+  await z.engine.stop();
 });
 
 test('Zigbee2MQTT\'s own log lines never reach the relay or the flows', async () => {
