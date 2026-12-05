@@ -58,7 +58,11 @@ class AlertEvent {
   };
 
   /// An ownership move's notices, each tied to its move by [effective].
-  static const moveKinds = {'peopleOwnerMove', 'peopleOwnerPhone', 'peopleMoveCancelled'};
+  static const moveKinds = {
+    'peopleOwnerMove',
+    'peopleOwnerPhone',
+    'peopleMoveCancelled',
+  };
 
   /// The gate notices: opened by a press, pressed (a gate with no door
   /// sensor), left open for 5 minutes.
@@ -87,14 +91,17 @@ class AlertEvent {
             ? j['masked'] as String
             : null,
         effective: j['effective'] is num
-            ? DateTime.fromMillisecondsSinceEpoch((j['effective'] as num).toInt())
+            ? DateTime.fromMillisecondsSinceEpoch(
+                (j['effective'] as num).toInt())
             : null,
         gates: [
           if (j['gates'] is List)
             for (final g in j['gates'] as List)
               if (g is Map) PeopleDigestGate.fromJson(g),
         ],
-        stateAnswers: j['stateAnswers'] is num ? (j['stateAnswers'] as num).toInt() : 0,
+        stateAnswers: j['stateAnswers'] is num
+            ? (j['stateAnswers'] as num).toInt()
+            : 0,
       );
     } catch (_) {
       return null;
@@ -143,7 +150,9 @@ class AlertEvent {
       'peopleDigest' => _digest(l10n),
       'peopleOwnerMove' => _onDate(
           (d) => l10n.alertPeopleOwnerMove(masked ?? '?', d),
-          masked == null ? l10n.peopleNoticeMovePendingSoon : l10n.alertPeopleOwnerMoveSoon(masked!)),
+          masked == null
+              ? l10n.peopleNoticeMovePendingSoon
+              : l10n.alertPeopleOwnerMoveSoon(masked!)),
       'peopleOwnerPhone' =>
         _onDate(l10n.alertPeopleOwnerPhone, l10n.peopleNoticePhonePendingSoon),
       'peopleMoveCancelled' => l10n.alertPeopleMoveCancelled,
@@ -152,7 +161,8 @@ class AlertEvent {
     return oneHome || home.isEmpty ? body : '$body ($home)';
   }
 
-  String _gate(AppLocalizations l10n) => name.isEmpty ? l10n.gateDefaultName : name;
+  String _gate(AppLocalizations l10n) =>
+      name.isEmpty ? l10n.gateDefaultName : name;
 
   /// The first of the day's presses, cap hits and state answers that had any.
   String _digest(AppLocalizations l10n) {
@@ -183,7 +193,8 @@ class AlertEvent {
 class PeopleDigestGate {
   const PeopleDigestGate({this.name, this.presses = 0, this.capHits = 0});
 
-  factory PeopleDigestGate.fromJson(Map<dynamic, dynamic> j) => PeopleDigestGate(
+  factory PeopleDigestGate.fromJson(Map<dynamic, dynamic> j) =>
+      PeopleDigestGate(
         name: j['name'] is String ? j['name'] as String : null,
         presses: j['presses'] is num ? (j['presses'] as num).toInt() : 0,
         capHits: j['capHits'] is num ? (j['capHits'] as num).toInt() : 0,
@@ -193,5 +204,6 @@ class PeopleDigestGate {
   final int presses;
   final int capHits;
 
-  Map<String, Object?> toJson() => {'name': name, 'presses': presses, 'capHits': capHits};
+  Map<String, Object?> toJson() =>
+      {'name': name, 'presses': presses, 'capHits': capHits};
 }

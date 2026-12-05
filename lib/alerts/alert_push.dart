@@ -32,7 +32,8 @@ enum PushAvailability {
 /// phone's) and the alert's kind (a gate notice opens the gate's history;
 /// an ownership move, its cancel screen).
 class AlertTap {
-  const AlertTap(this.connectionId, this.ieee, this.home, [this.kind, this.masked, this.effective]);
+  const AlertTap(this.connectionId, this.ieee, this.home,
+      [this.kind, this.masked, this.effective]);
 
   final String connectionId;
   final String? ieee;
@@ -60,7 +61,8 @@ class AlertTap {
     }
     final segment = parts.last.split(';');
     final kind = segment.first;
-    final masked = segment.length > 1 && segment[1].isNotEmpty ? segment[1] : null;
+    final masked =
+        segment.length > 1 && segment[1].isNotEmpty ? segment[1] : null;
     return AlertTap(
       parts[0],
       ieee,
@@ -75,7 +77,8 @@ class AlertTap {
   static String payload(String? connectionId, AlertEvent event) {
     var kind = event.kind;
     if (AlertEvent.moveKinds.contains(kind)) {
-      kind = '$kind;${event.masked ?? ''};${event.effective?.millisecondsSinceEpoch ?? ''}';
+      final ms = event.effective?.millisecondsSinceEpoch;
+      kind = '$kind;${event.masked ?? ''};${ms ?? ''}';
     }
     return '${connectionId ?? ''}|${event.device ?? ''}|${event.home}|$kind';
   }
@@ -375,7 +378,8 @@ abstract final class AlertPush {
   static int notificationId(String? homeId, AlertEvent event) {
     final effective = event.effective;
     if (AlertEvent.moveKinds.contains(event.kind) && effective != null) {
-      return Object.hash('move', homeId, effective.millisecondsSinceEpoch) & 0x7fffffff;
+      return Object.hash('move', homeId, effective.millisecondsSinceEpoch) &
+          0x7fffffff;
     }
     return event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000;
   }

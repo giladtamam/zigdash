@@ -169,7 +169,9 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     if (home == null || !mounted) return;
     final router = ref.read(routerProvider);
     if (move) {
-      router.push(Routes.homePeopleMove(home.id, kind!, tap.masked, tap.effective));
+      router.push(
+        Routes.homePeopleMove(home.id, kind!, tap.masked, tap.effective),
+      );
       return;
     }
     if (ieee == null) return;

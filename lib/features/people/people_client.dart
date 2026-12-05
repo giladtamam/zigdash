@@ -90,10 +90,10 @@ enum PeopleStart { sent, badNumber, tooMany, smsDown, unreachable, refused }
 
 enum PeopleVerify { signedIn, wrongCode, deviceTaken, revoked, unreachable, refused }
 
-/// What a signed call came to.
 /// [PeopleClient.cancelMove]'s outcome.
 enum PeopleMoveCancel { cancelled, nothing, notPhone, unreachable, refused }
 
+/// What a signed call came to.
 enum PeopleCall {
   ok,
 
