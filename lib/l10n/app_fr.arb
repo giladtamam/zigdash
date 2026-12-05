@@ -2041,7 +2041,7 @@
   "peopleLinkOffline": "Le hub est injoignable",
   "peopleLinkTooManyLive": "Trop de liens actifs",
   "peopleLinkTooMany": "Trop de liens cette heure-ci",
-  "peopleLinkPressesLeft": "{count, plural, =1{Encore 1 appui} other{Encore {count} appuis}}",
+  "peopleLinkPressesLeft": "{count, plural, =1{1 appui restant} other{{count} appuis restants}}",
   "peopleLinkRevokeConfirm": "Révoquer {label} ?",
   "peopleLinkCopied": "Lien copié",
   "peopleLinkUntil": "Jusqu'à {when}",

@@ -7107,8 +7107,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Noch $count-mal drücken',
-      one: 'Noch einmal drücken',
+      other: 'Noch $count Betätigungen',
+      one: 'Noch 1 Betätigung',
     );
     return '$_temp0';
   }
@@ -7136,7 +7136,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String alertPeopleCapReached(String name) {
-    return '🚪 $name: People-Limit erreicht';
+    return '🚪 $name: People-Obergrenze erreicht';
   }
 
   @override
@@ -7155,8 +7155,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Heute: People-Limit $count-mal erreicht',
-      one: 'Heute: People-Limit einmal erreicht',
+      other: 'Heute: People-Obergrenze $count-mal erreicht',
+      one: 'Heute: People-Obergrenze einmal erreicht',
     );
     return '$_temp0';
   }

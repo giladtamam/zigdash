@@ -6804,13 +6804,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Wacht tot de eigenaar deze telefoon goedkeurt';
 
   @override
-  String get peoplePressBusy => 'Bezet. Opnieuw';
+  String get peoplePressBusy => 'Bezet. Opnieuw proberen';
 
   @override
   String get peoplePressMayBeOpen => 'Misschien al open';
 
   @override
-  String get peoplePressLate => 'Te laat. Opnieuw';
+  String get peoplePressLate => 'Te laat. Opnieuw proberen';
 
   @override
   String get peoplePressLimit => 'Voorlopig te vaak gedrukt';
@@ -7080,8 +7080,8 @@ class AppLocalizationsNl extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Nog $count keer drukken',
-      one: 'Nog 1 keer drukken',
+      other: 'Nog $count keer',
+      one: 'Nog 1 keer',
     );
     return '$_temp0';
   }
