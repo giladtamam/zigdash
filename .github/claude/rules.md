@@ -46,6 +46,11 @@ changed by the factory.
 
 ## Review score
 
-The reviewer scores the pull request 1–10. 9 or more means it is ready for
-the owner. Below 9, it lists what must change; the owner asks for fixes with
-`@claude fix the review`; the fix push is scored again.
+Two reviewers score the pull request 1–10: `claude-review` (a comment from
+github-actions) and `neon-review` (a pull request review headed "Neon review",
+Gemini 4 Neon). 9 or more from both means it is ready for the owner. Below 9,
+each lists what must change; the owner asks for fixes with
+`@claude fix the review`, which means the latest of BOTH reviews (`gh pr view
+<n> --comments` lists the comment and the review).
+Fix every must-change item; if the two disagree, follow the rules and say which
+you followed and why. The fix push is scored again by both.
