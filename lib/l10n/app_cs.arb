@@ -2028,5 +2028,6 @@
   "peopleLinkTooManyLive": "Too many live links",
   "peopleLinkTooMany": "Too many links this hour",
   "peopleLinkPressesLeft": "{count, plural, =1{1 press left} other{{count} presses left}}",
-  "peopleLinkRevokeConfirm": "Revoke {label}?"
+  "peopleLinkRevokeConfirm": "Revoke {label}?",
+  "peopleLinkCopied": "Link copied"
 }

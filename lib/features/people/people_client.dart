@@ -675,8 +675,13 @@ class PeopleClient {
     };
   }
 
-  /// `DELETE /v1/people/links/<id>`: the link no longer works, at once.
-  Future<PeopleCall> revokeLink(String id) async => (await signedCall('DELETE', '/v1/people/links/$id')).$1;
+  /// `DELETE /v1/people/links/<id>`: the link no longer works, at once. True
+  /// with it when refused for too many links made and revoked this hour
+  /// (429 too many, not the per-phone too_many).
+  Future<(PeopleCall, bool)> revokeLink(String id) async {
+    final (r, json) = await signedCall('DELETE', '/v1/people/links/$id');
+    return (r, r == PeopleCall.tooMany && json?['error'] == 'too many');
+  }
 
   /// `POST /v1/people/press`: one press of [gate]. [id] is new for each
   /// tap and the same on a retry, so a retry never presses twice.

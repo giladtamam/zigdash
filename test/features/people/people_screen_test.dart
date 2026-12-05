@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,8 +55,10 @@ class _Verifier extends PeopleClient {
   var gateList = const [PeopleGate(key: 'g1', name: 'Front'), PeopleGate(key: 'g2', name: 'Back')];
 
   @override
-  Future<(PeopleCall, List<PeopleHome>, int)> homes() async =>
-      (PeopleCall.ok, [PeopleHome(home: _home, role: 'owner', gates: gateList)], 0);
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    calls.add('homes');
+    return (PeopleCall.ok, [PeopleHome(home: _home, role: 'owner', gates: gateList)], 0);
+  }
 
   var linkList = <PeopleLink>[
     PeopleLink(id: 'l1', gate: 'g1', label: 'Courier', expires: DateTime.now().add(const Duration(days: 1)), pressesLeft: 1),
@@ -84,16 +87,20 @@ class _Verifier extends PeopleClient {
     return (made, 'https://relay.zigdash.app/l/abc');
   }
 
+  /// Set: a revoke is refused for too many this hour.
+  var revokeHourly = false;
+
   @override
-  Future<PeopleCall> revokeLink(String id) async {
+  Future<(PeopleCall, bool)> revokeLink(String id) async {
     calls.add('revoke $id');
+    if (revokeHourly) return (PeopleCall.tooMany, true);
     if (answer == PeopleCall.ok) {
       linkList = [
         for (final l in linkList)
           l.id == id ? PeopleLink(id: l.id, gate: l.gate, label: l.label, expires: l.expires, pressesLeft: l.pressesLeft, revoked: true) : l,
       ];
     }
-    return answer;
+    return (answer, false);
   }
 
   /// Set: a Home rename waits for it.
@@ -536,6 +543,15 @@ void main() {
   group('links', () {
     ListTile tile(WidgetTester tester, String id) => tester.widget<ListTile>(find.byKey(ValueKey('people-link-$id')));
 
+    Future<void> toDetails(WidgetTester tester) async {
+      await open(tester, tall: true);
+      await tester.tap(find.byKey(const Key('people-link-new')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('people-link-gate-g2')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-link-label')), ' Courier 2 ');
+    }
+
     testWidgets('listed: a live one with what\'s left, an ended one greyed', (tester) async {
       await open(tester, tall: true);
       expect(find.text('Links'), findsOneWidget);
@@ -584,16 +600,72 @@ void main() {
       expect(tile(tester, 'l1').enabled, isTrue);
     });
 
-    testWidgets('revoke refused: said, the link still live', (tester) async {
+    const revokeSaid = {
+      PeopleCall.refused: "That didn't work. Try again.",
+      PeopleCall.unreachable: "ZigDash can't be reached. Try again.",
+      PeopleCall.tooMany: 'Wait a moment',
+      PeopleCall.signedOut: 'Signed out. Sign in again',
+    };
+    for (final MapEntry(:key, :value) in revokeSaid.entries) {
+      testWidgets('revoke $key: said, the link still live', (tester) async {
+        await open(tester, tall: true);
+        verifier.answer = key;
+        await tester.tap(find.byKey(const ValueKey('people-link-revoke-l1')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('people-link-revoke-yes')));
+        await tester.pumpAndSettle();
+        expect(find.text(value), findsOneWidget);
+        expect(tile(tester, 'l1').enabled, isTrue);
+      });
+    }
+
+    testWidgets('revoke over the hour\'s limit: said so', (tester) async {
       await open(tester, tall: true);
-      verifier.answer = PeopleCall.refused;
+      verifier.revokeHourly = true;
       await tester.tap(find.byKey(const ValueKey('people-link-revoke-l1')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('people-link-revoke-yes')));
       await tester.pumpAndSettle();
-      expect(find.text("That didn't work. Try again."), findsOneWidget);
+      expect(find.text('Too many links this hour'), findsOneWidget);
       expect(tile(tester, 'l1').enabled, isTrue);
     });
+
+    testWidgets('changes don\'t ask for the gates again; a pull and New link do', (tester) async {
+      await open(tester, tall: true);
+      expect(verifier.calls.where((c) => c == 'homes').length, 1);
+      await tester.tap(find.byKey(const ValueKey('people-link-revoke-l1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('people-link-revoke-yes')));
+      await tester.pumpAndSettle();
+      expect(verifier.calls.where((c) => c == 'homes').length, 1);
+      await tester.fling(find.byType(ListView), const Offset(0, 800), 1000);
+      await tester.pumpAndSettle();
+      expect(verifier.calls.where((c) => c == 'homes').length, 2);
+    });
+
+    for (final (why, share) in [
+      ('no share sheet', () async => false),
+      ('the share sheet failing', () async => throw PlatformException(code: 'x')),
+    ]) {
+      testWidgets('$why: the link copied', (tester) async {
+        final saved = shareLink;
+        addTearDown(() => shareLink = saved);
+        shareLink = (text, title) => share();
+        String? copied;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+          return null;
+        });
+        addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+        await toDetails(tester);
+        await tester.tap(find.byKey(const Key('people-link-make')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('people-link-share')));
+        await tester.pumpAndSettle();
+        expect(copied, 'https://relay.zigdash.app/l/abc');
+        expect(find.text('Link copied'), findsOneWidget);
+      });
+    }
 
     testWidgets('no People gates and no links: no Links list', (tester) async {
       verifier.gateList = const [];
@@ -609,15 +681,6 @@ void main() {
       expect(find.byKey(const ValueKey('people-link-l1')), findsOneWidget);
       expect(find.byKey(const Key('people-link-new')), findsNothing);
     });
-
-    Future<void> toDetails(WidgetTester tester) async {
-      await open(tester, tall: true);
-      await tester.tap(find.byKey(const Key('people-link-new')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('people-link-gate-g2')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('people-link-label')), ' Courier 2 ');
-    }
 
     testWidgets('new: gate, label, days and presses; then the link to share', (tester) async {
       final shared = <(String, String)>[];

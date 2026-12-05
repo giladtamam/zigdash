@@ -7051,4 +7051,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String peopleLinkRevokeConfirm(String label) {
     return 'Revoke $label?';
   }
+
+  @override
+  String get peopleLinkCopied => 'Link copied';
 }

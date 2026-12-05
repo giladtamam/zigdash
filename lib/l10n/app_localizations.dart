@@ -12275,6 +12275,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Revoke {label}?'**
   String peopleLinkRevokeConfirm(String label);
+
+  /// New link: the phone has no share sheet, so the link was copied to paste in a chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get peopleLinkCopied;
 }
 
 class _AppLocalizationsDelegate

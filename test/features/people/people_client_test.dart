@@ -506,10 +506,15 @@ void main() {
 
       test('revoke a link', () async {
         answers['DELETE /v1/people/links/00112233aabbccdd'] = (200, {'revoked': true});
-        expect(await client.revokeLink('00112233aabbccdd'), PeopleCall.ok);
+        expect(await client.revokeLink('00112233aabbccdd'), (PeopleCall.ok, false));
+        expect(seen.single.$1, 'DELETE /v1/people/links/00112233aabbccdd');
         expect(seen.single.$2['x-zd-sig'], isNotNull);
         answers['DELETE /v1/people/links/00112233aabbccdd'] = (404, {'error': 'no such link'});
-        expect(await client.revokeLink('00112233aabbccdd'), PeopleCall.refused);
+        expect(await client.revokeLink('00112233aabbccdd'), (PeopleCall.refused, false));
+        answers['DELETE /v1/people/links/00112233aabbccdd'] = (429, {'error': 'too many', 'retry_after': 600});
+        expect(await client.revokeLink('00112233aabbccdd'), (PeopleCall.tooMany, true), reason: 'the hour\'s limit');
+        answers['DELETE /v1/people/links/00112233aabbccdd'] = (429, {'error': 'too_many'});
+        expect(await client.revokeLink('00112233aabbccdd'), (PeopleCall.tooMany, false), reason: 'the phone\'s limit');
       });
 
       test('link labels: 1 to 30 letters, digits and spaces', () {

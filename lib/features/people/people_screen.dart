@@ -68,17 +68,17 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(gates: true);
   }
 
-  Future<void> _load() async {
+  /// Asks for the lists again; with [gates], the Home's People gates too
+  /// (for New link: a hub heard again brings them).
+  Future<void> _load({bool gates = false}) async {
     final load = ++_loads;
     final (m, members) = await _client.members(widget.home);
     final (i, invites) = await _client.invites(widget.home);
     final (l, links) = await _client.links(widget.home);
-    if (!mounted) return;
-    // The Home's People gates, for New link: a hub heard again brings them.
-    await ref.read(peopleHomesProvider.notifier).refresh();
+    if (gates && mounted) await ref.read(peopleHomesProvider.notifier).refresh();
     if (!mounted || load != _loads) return;
     final r = [m, i, l].firstWhere((r) => r != PeopleCall.ok, orElse: () => PeopleCall.ok);
     setState(() {
@@ -90,10 +90,11 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     });
   }
 
-  /// [r] said when it didn't go through; the lists asked again either way.
-  Future<void> _done(PeopleCall r) async {
+  /// [r] said when it didn't go through ([said] instead, when given); the
+  /// lists asked again either way.
+  Future<void> _done(PeopleCall r, {String? said}) async {
     if (!mounted) return;
-    final error = peopleCallError(context.l10n, r);
+    final error = said ?? peopleCallError(context.l10n, r);
     if (error != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
     await _load();
   }
@@ -120,11 +121,13 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   /// One change at a time: a second tap waits for the first's answer.
-  Future<void> _once(Future<PeopleCall> Function() call) async {
+  /// [said], when it gives a line, replaces the one for the call's answer.
+  Future<void> _once(Future<PeopleCall> Function() call, {String? Function()? said}) async {
     if (_working) return;
     setState(() => _working = true);
     try {
-      await _done(await call());
+      final r = await call();
+      await _done(r, said: said?.call());
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -209,7 +212,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       MaterialPageRoute(builder: (_) => PeopleLinkScreen(home: widget.home, gates: gates)),
     );
     // Made or not, the list as the verifier has it now.
-    if (mounted) await _load();
+    if (mounted) await _load(gates: true);
   }
 
   /// Asks first, naming the link.
@@ -234,7 +237,12 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       ),
     );
     if (yes != true || !mounted) return;
-    await _once(() => _client.revokeLink(link.id));
+    var hourly = false;
+    await _once(() async {
+      final (r, overHour) = await _client.revokeLink(link.id);
+      hourly = overHour;
+      return r;
+    }, said: () => hourly ? l10n.peopleLinkTooMany : null);
   }
 
   @override
@@ -267,7 +275,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _load,
+          onRefresh: () => _load(gates: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [

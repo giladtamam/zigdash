@@ -2604,5 +2604,7 @@
   "peopleLinkPressesLeft": "{count, plural, =1{1 press left} other{{count} presses left}}",
   "@peopleLinkPressesLeft": {"description": "Links list: how many more times a link can open the gate. count: presses left.", "placeholders": {"count": {"type": "int"}}},
   "peopleLinkRevokeConfirm": "Revoke {label}?",
-  "@peopleLinkRevokeConfirm": {"description": "Confirm dialog before revoking a link. label: the link's label, as the owner typed it.", "placeholders": {"label": {"type": "String"}}}
+  "@peopleLinkRevokeConfirm": {"description": "Confirm dialog before revoking a link. label: the link's label, as the owner typed it.", "placeholders": {"label": {"type": "String"}}},
+  "peopleLinkCopied": "Link copied",
+  "@peopleLinkCopied": {"description": "New link: the phone has no share sheet, so the link was copied to paste in a chat."}
 }

@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
@@ -84,6 +85,20 @@ class _PeopleLinkScreenState extends ConsumerState<PeopleLinkScreen> {
     });
   }
 
+  /// The share sheet; where there is none (or it fails), the link copied.
+  Future<void> _share(String url) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    var shared = false;
+    try {
+      shared = await shareLink(url, l10n.peopleLinkShare);
+    } catch (_) {}
+    if (!shared) {
+      await Clipboard.setData(ClipboardData(text: url));
+      messenger.showSnackBar(SnackBar(content: Text(l10n.peopleLinkCopied)));
+    }
+  }
+
   /// Back from the details goes to the gates when there was a choice.
   bool get _canPop => _url != null || _gate == null || widget.gates.length == 1;
 
@@ -130,7 +145,7 @@ class _PeopleLinkScreenState extends ConsumerState<PeopleLinkScreen> {
           key: const Key('people-link-share'),
           icon: const Icon(Icons.share),
           label: Text(l10n.peopleLinkShare),
-          onPressed: () => shareLink(url, l10n.peopleLinkShare),
+          onPressed: () => _share(url),
         ),
       ];
     } else if (gate == null) {
