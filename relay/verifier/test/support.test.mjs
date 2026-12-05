@@ -153,7 +153,7 @@ test('ZigGate people: admin and support', async (t) => {
     assert.equal(people.membership(people.personByNumber('+972501100001').id, home).role, 'owner');
     clock += HOUR;
     assert.equal(v.support.tick().applied, 1, 'at 48 h');
-    assert.equal(moveRow(r.id).to_contact, null, 'a finished move forgets the number');
+    assert.equal(moveRow(r.id).to_contact, null, 'a finished move forgets the contact');
   });
 
   await t.test('two move-owner runs at once for one Home: one moves, the other is refused', async () => {

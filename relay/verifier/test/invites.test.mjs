@@ -808,7 +808,7 @@ test('invites by email: the link by email, accepted by a person with that addres
     const token = tokenIn(m);
     assert.deepEqual({ subject: m.subject, text: m.text }, INVITE_EMAIL('Gilad', token));
     assert.equal(m.subject, 'הזמנה לפתוח שער ב-ZigGate / You\'re invited to open a gate in ZigGate');
-    assert.equal(m.text, `קיבלת הזמנה מGilad לפתוח שער ב-ZigGate: https://zigdash.app/i/${token}\n\n` +
+    assert.equal(m.text, `קיבלת הזמנה מ-Gilad לפתוח שער ב-ZigGate: https://zigdash.app/i/${token}\n\n` +
       `Gilad invited you to open a gate in ZigGate: https://zigdash.app/i/${token}`);
     assert.ok(m.text.indexOf('קיבלת') < m.text.indexOf('invited'), 'Hebrew first');
     assert.equal(sms.sent.length, 0, 'no SMS');
@@ -833,7 +833,13 @@ test('invites by email: the link by email, accepted by a person with that addres
     people.approvePhone(phone.id);
     people.createSession(phone.id);
     assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Dan', number: '+972501700002' })).status, 200);
+    clock += HOUR; // each hour's email caps apart: the tests below count them
+    assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Dan', email: 'dan@example.com' })).status, 200);
+    const byEmail = tokenIn(email.sent.at(-1));
     assert.equal((await as({ phone: phone.id, key }, 'POST', '/v1/people/invites/accept', { token: tokenIn(sms.sent.at(-1)) })).status, 200);
+    assert.equal((await as({ phone: phone.id, key }, 'POST', '/v1/people/invites/accept', { token: byEmail })).status, 410,
+      'accepting one revokes their invite to the other contact');
+    clock += HOUR;
     assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Dan', email: 'dan@example.com' })).status, 409, 'a member by either contact');
   });
 
@@ -851,7 +857,8 @@ test('invites by email: the link by email, accepted by a person with that addres
   await t.test('invites by email: their own invite-email: bucket, half of the email caps, failures', async () => {
     const t0 = v.db.prepare("select count(*) as n from people_signin_starts where key = 'invite-email:tal@example.com'").get().n;
     assert.equal(t0, 1, 'counted in invite-email:<address>');
-    // 4 emails an hour in all, at most 2 of them invites: Noa's and Tal's used them up.
+    // 4 emails an hour in all, at most 2 of them invites: Tal's and this one.
+    assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Rina', email: 'rina@example.com' })).status, 200);
     assert.deepEqual(await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Rina', email: 'rina@example.com' }),
       { status: 503, body: { error: 'email busy' } });
     clock += HOUR;

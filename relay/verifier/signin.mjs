@@ -49,8 +49,8 @@
 // Invites (invites.mjs) take their message through takeInvite: they count
 // against the owner's address's limits, as codes do, and the invited contact's
 // in a bucket of their own (invite-email:<address>, invite-number:<number>, the
-// same 3 an hour and 10 a day), so invites never lock a contact out of sign-in; and the caps in all, of which
-// invites may take at most half (rounded down; the 'invites' and 'emailInvites'
+// same 3 an hour and 10 a day), so invites never lock a contact out of
+// sign-in; and the caps in all, of which invites may take at most half (rounded down; the 'invites' and 'emailInvites'
 // buckets), so sign-in codes keep theirs.
 //
 // Providers: SMS { async send(number, text) }, email { async send(to, subject,
@@ -141,7 +141,7 @@ export const INVITE_EMAIL = (ownerName, token, base = INVITE_BASE) => {
   const link = INVITE_LINK(token, base);
   return {
     subject: 'הזמנה לפתוח שער ב-ZigGate / You\'re invited to open a gate in ZigGate',
-    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ${ownerName}`} לפתוח שער ב-ZigGate: ${link}\n\n` +
+    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ-${ownerName}`} לפתוח שער ב-ZigGate: ${link}\n\n` +
       `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigGate: ${link}`,
   };
 };

@@ -80,15 +80,16 @@ with who ran it (`-e ZIGDASH_ADMIN=$USER` names them; without it they refuse to 
 
 | command | what it does |
 | --- | --- |
-| `docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs people show <number or person id>` | the person, their Homes, phones and sessions |
-| `... people revoke <person, phone or number>` | ends their sessions; their phones wait for approval again |
-| `... people delete <person or number>` | as Delete account in the app; not while they own a Home |
-| `... people move-owner <home id> <number> [--remove-old] [--no-notice]` | after checking the customer's identity: the number owns the Home 48 hours later, unless the owner (SMS link) or a phone of the Home cancels; the owner gets an SMS and the Engine a notice at once. Refused while the Home's Engine doesn't answer, unless `--no-notice` (kept in the audit) |
+| `docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs people show <email, number or person id>` | the person, their Homes, phones and sessions |
+| `... people revoke <person, phone, email or number>` | ends their sessions; their phones wait for approval again |
+| `... people delete <person, email or number>` | as Delete account in the app; not while they own a Home |
+| `... people move-owner <home id> <email or number> [--remove-old] [--no-notice]` | after checking the customer's identity: that contact's person owns the Home 48 hours later, unless the owner (the warning's link) or a phone of the Home cancels; the owner gets a warning (by email, else SMS) and the Engine a notice at once. Refused while the Home's Engine doesn't answer, unless `--no-notice` (kept in the audit) |
 | `... people owner-phone <home id> <phone id> [--no-notice]` | the owner's new phone (every old one lost) approved for the Home 48 hours later, told the same way and refused the same way while the Engine doesn't answer |
 | `... people moves` | the pending moves |
 | `... people audit [--limit N]` | the audit log, newest first |
 
-The audit log keeps phone numbers masked (+97250****123); a finished move
-forgets the new owner's number, and a deleted person's number, id and phones
+The audit log keeps email addresses and phone numbers masked (n***@g***.com,
++97250****123); a finished move forgets the new owner's contact, and a deleted
+person's contacts, id and phones
 leave the moves and the audit rows that name them. Press log rows and link uses are kept 12 months; finished
 moves and audit rows 24 months (the verifier deletes older ones daily).

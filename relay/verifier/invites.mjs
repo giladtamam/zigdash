@@ -24,7 +24,8 @@
 //                                     contact, a pending one too (it stays pending for the Home
 //                                     until its owner approves it) -> {home, role:"member"}; 410 gone
 //                                     for another contact, an expired, used or revoked invite alike.
-//                                     The contact's other open invites to the Home are revoked with it.
+//                                     The person's other open invites to the Home (to any of their
+//                                     contacts) are revoked with it.
 //   GET    /v1/people/invites?home=   owner -> {invites: [{id, name, contact_masked, expires}]}: open
 //                                     ones; contact_masked n***@g***.com or +97250*****67
 //   DELETE /v1/people/invites/<id>    owner -> {deleted:true}; 404 when not open
@@ -47,9 +48,9 @@
 //
 // Invites: a 128-bit token, kept only as a hash, 48 hours, single use, for one
 // contact (its key, people.mjs's contactKey); one open per Home and contact;
-// at most 20 a day per Home and 30 a day per owner across their Homes (failed sends count, refused ones don't). A
-// person's first phone acts in the Home they accept as sign-in approved it; any
-// later phone waits for the owner's approval for that Home. Deleting a person
+// at most 20 a day per Home and 30 a day per owner across their Homes (failed
+// sends count, refused ones don't). A person's first phone acts in the Home
+// they accept as sign-in approved it; any later phone waits for the owner's approval for that Home. Deleting a person
 // revokes every open invite to their contacts; an owner who stops owning a Home
 // (an ownership move, support.mjs) has the open invites they sent to it
 // revoked. The message names the owner only when their name is letters, spaces,
@@ -172,7 +173,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
     if (people.membership(signed.person.id, row.home)?.role === 'owner') return gone;
     tx(() => {
       db.prepare('update people_invites set used_at = ? where id = ?').run(now(), row.id);
-      revokeInvites(row.home, row.contact);
+      for (const c of contactsOf(signed.person)) revokeInvites(row.home, c.key);
       people.addToHome(signed.person.id, row.home, 'member', row.name);
     });
     notices?.inviteAccepted(row.owner, row.home, row.name);
