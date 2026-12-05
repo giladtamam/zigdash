@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/database.dart' show Connection;
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
+import 'package:zigdash/features/people/people_broker_login.dart';
 import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
@@ -73,6 +74,23 @@ void main() {
     // A broker restart cleared the live address: the pinned one is dialed.
     expect(await peopleBrokerCheck(home(MqttProtocol.tcp), hub, pinnedIp: '192.168.1.20', dial: dial), isFalse);
     expect(dialed, ['192.168.1.20:1883', '192.168.1.20:1883']);
+  });
+
+  test('the Zigbee2MQTT user rule: another user online is skipped; the same user, none or offline is written', () {
+    Z2mBridge bridge(Object? user, {bool online = true}) => (
+          online: online,
+          info: {
+            'config': {
+              'mqtt': {'server': 'mqtt://localhost:1883', 'user': ?user},
+            },
+          },
+        );
+    expect(z2mKeepsOwnLogin(bridge('homeassistant'), 'zigdash'), isTrue);
+    expect(z2mKeepsOwnLogin(bridge('zigdash'), 'zigdash'), isFalse);
+    expect(z2mKeepsOwnLogin(bridge(null), 'zigdash'), isFalse);
+    expect(z2mKeepsOwnLogin(bridge(''), 'zigdash'), isFalse);
+    expect(z2mKeepsOwnLogin(bridge(7), 'zigdash'), isFalse);
+    expect(z2mKeepsOwnLogin(bridge('homeassistant', online: false), 'zigdash'), isFalse);
   });
 
   test('peopleBrokerCheck: a home not on MQTT returns null, never dialing', () async {
