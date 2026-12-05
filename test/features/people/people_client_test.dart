@@ -441,8 +441,10 @@ void main() {
           expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), key, reason: '$value');
         }
         answers['POST /v1/people/invites'] = (429, {'error': 'too many', 'retry_after': 3600});
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.wait,
-            reason: 'the SMS limits are not the day\'s invites');
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.later,
+            reason: 'the SMS limits are not the day\'s invites, and an hour is no moment');
+        answers['POST /v1/people/invites'] = (429, {'error': 'too many', 'retry_after': 30});
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.wait);
         answers['POST /v1/people/invites'] = (503, {'error': 'sms is off'});
         expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.smsDown);
         seen.clear();

@@ -12287,6 +12287,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Until {when}'**
   String peopleLinkUntil(String when);
+
+  /// People: a limit on texts was reached; asking again works in an hour or so.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again later.'**
+  String get peopleTryLater;
 }
 
 class _AppLocalizationsDelegate
