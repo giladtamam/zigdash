@@ -150,7 +150,9 @@ class PeopleClient {
     String Function()? model,
     int Function()? now,
     String Function()? nonce,
+    Duration timeout = const Duration(seconds: 15),
   })  : _http = http ?? HttpClient(),
+        _timeout = timeout,
         _api = api,
         _model = model ?? (() => ''),
         _now = now ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000),
@@ -162,6 +164,9 @@ class PeopleClient {
   final String Function() _model;
   final int Function() _now;
   final String Function() _nonce;
+
+  /// For each of connecting, the answer's headers and its body.
+  final Duration _timeout;
   static final _ed = Ed25519();
   static final _random = Random.secure();
   SimpleKeyPair? _pair;
@@ -218,7 +223,7 @@ class PeopleClient {
   }) async {
     try {
       final bytes = body == null ? const <int>[] : utf8.encode(jsonEncode(body));
-      final req = await _http.openUrl(method, Uri.parse('$_api$path')).timeout(const Duration(seconds: 15));
+      final req = await _http.openUrl(method, Uri.parse('$_api$path')).timeout(_timeout);
       req.headers.contentType = ContentType.json;
       if (signed != null) {
         (await signHeaders(signed.phone, method, path, bytes)).forEach(req.headers.set);
@@ -228,8 +233,9 @@ class PeopleClient {
       }
       req.contentLength = bytes.length;
       req.add(bytes);
-      final res = await req.close().timeout(const Duration(seconds: 15));
-      final text = await res.transform(utf8.decoder).join();
+      final res = await req.close().timeout(_timeout);
+      // A body that never ends counts as no answer.
+      final text = await res.transform(utf8.decoder).join().timeout(_timeout);
       Map<String, Object?>? json;
       try {
         final d = jsonDecode(text);

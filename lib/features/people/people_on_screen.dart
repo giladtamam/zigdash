@@ -91,16 +91,20 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   Future<void> _checkBroker() async {
     final l10n = context.l10n;
     final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+    if (!mounted) return;
     _login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
+    if (!mounted) return;
     if (_login == null) return _fail(l10n.peopleRefused);
     if (!mgr.isConnected || mgr.activeEndpoint != MqttEndpoint.local) {
       return _fail(l10n.remoteNotAtHome, _checkBroker);
     }
     final open = await ref.read(peopleBrokerCheckProvider)(widget.connectionId);
+    if (!mounted) return;
     if (open == null) return _fail(l10n.peopleBrokerNoAnswer, _checkBroker);
     if (open) return _go(_Step.brokerOpen);
     // Signed in before: the owner sees as whom before the claim.
     final session = await _client.session();
+    if (!mounted) return;
     if (session?.number case final number?) {
       if (mounted) setState(() => _signedInAs = number);
       return _go(_Step.signedIn);
@@ -197,7 +201,9 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     await _client.forgetDrop(widget.connectionId);
     if (!mounted) return;
     final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+    if (!mounted) return;
     final state = await peopleSetAndWait(mgr, login.key, {'servicePub': servicePub});
+    if (!mounted) return;
     if (state == null) return _fail(l10n.peopleHubNoAnswer, _keys);
     if (!mounted) return;
     final engine = await _client.registerEngine(login, state.enginePub!);
@@ -219,6 +225,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     final gate = _gates.first;
     if (yes) {
       final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+      if (!mounted) return;
       final state = await peopleSetAndWait(
         mgr,
         _login!.key,
