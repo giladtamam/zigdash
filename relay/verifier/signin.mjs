@@ -112,7 +112,7 @@ export const NOTICE = {
 export const CODE_EMAIL = (code, lang = 'en') => (lang === 'he'
   ? {
     subject: `קוד ZigGate שלך: ${code}`,
-    text: `קוד ZigGate שלך הוא ${code}. הוא תקף ל-10 דקות. אין לשתף אותו. אם לא ביקשתם אותו, אפשר להתעלם מהמייל הזה.`,
+    text: `קוד ZigGate שלך הוא ${code}. הוא תקף ל-10 דקות. אין לשתף אותו. אם לא ביקשת אותו, אפשר להתעלם מהמייל הזה.`,
   }
   : {
     subject: `Your ZigGate code: ${code}`,
