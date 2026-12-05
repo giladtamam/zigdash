@@ -106,6 +106,22 @@ class Routes {
   static String? peopleInviteRedirect(Uri uri) =>
       isPeopleInviteLink(uri) ? null : start;
 
+  /// An invite token as the verifier mints it (its `TOKEN_RE`).
+  static final peopleInviteToken = RegExp(r'^[A-Za-z0-9_-]{22}$');
+
+  /// The invite for Google Play's install referrer `zigdash_invite=<token>`
+  /// (people P16c), or null for anything else.
+  static String? peopleInviteFromReferrer(String referrer) {
+    for (final pair in referrer.split('&')) {
+      if (!pair.startsWith('zigdash_invite=')) continue;
+      final token = pair.substring('zigdash_invite='.length);
+      return peopleInviteToken.hasMatch(token)
+          ? '$peopleInvitePrefix$token'
+          : null;
+    }
+    return null;
+  }
+
   /// A Home this person opens gates in (people P15): only its gates.
   static const peopleHomePattern = '/people/:home';
   static String peopleHome(String home) =>

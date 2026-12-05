@@ -129,8 +129,9 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
       } on MissingPluginException {
         // Not Android.
       }
-      // ha-link.md: a connect link opened before ZigDash was installed,
-      // through Google Play, on the first start only.
+      // ha-link.md: a connect link, or a ZigGate invite (people P16c),
+      // opened before ZigDash was installed, through Google Play, on the
+      // first start only.
       final linked = await ref.read(haLinksProvider).takeReferrer();
       if (linked != null && mounted) ref.read(routerProvider).go(linked);
       // Alerts (alerts-2.3.md): a tap on a notification opens the device;

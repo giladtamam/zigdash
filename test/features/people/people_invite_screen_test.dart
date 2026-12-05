@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/router/first_run_redirect.dart';
 import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/features/onboarding/setup/ha_link.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_invite_screen.dart';
@@ -219,5 +221,27 @@ void main() {
   test('first run lets an invite through', () {
     expect(firstRunRedirect(needsSetup: true, location: '/i/tok1', startLocation: Routes.start), isNull);
     expect(firstRunRedirect(needsSetup: true, location: '/i', startLocation: Routes.start), Routes.setup);
+  });
+
+  // people P16c: an invite through Google Play's install referrer.
+  testWidgets('a referrer invite opens the invite screen on a first start, and accepts nothing', (tester) async {
+    const channel = MethodChannel('zigdash/referrer');
+    const token = 'Ab3_-xYz0123456789AbCd';
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => 'zigdash_invite=$token');
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final links = ProviderContainer(overrides: [sharedPreferencesProvider.overrideWithValue(prefs)]);
+    addTearDown(links.dispose);
+    final route = (await tester.runAsync(() => links.read(haLinksProvider).takeReferrer()))!;
+    expect(firstRunRedirect(needsSetup: true, location: route, startLocation: Routes.start), isNull,
+        reason: 'no Home of its own: the invite, never setup');
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
+    await pump(tester, at: route);
+    expect(find.byKey(const Key('people-accept')), findsOneWidget);
+    expect(verifier.calls, isEmpty, reason: 'a referrer alone never accepts');
+    await accept(tester);
+    expect(verifier.calls, ['accept $token', 'homes']);
+    expect(await tester.runAsync(() => links.read(haLinksProvider).takeReferrer()), isNull,
+        reason: 'a second start opens nothing');
   });
 }
