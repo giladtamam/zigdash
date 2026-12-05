@@ -1,0 +1,2 @@
+Gate tile: a half-width tile shows the gate's full name, its state no longer covers the name when you're away, and the gate page is titled like its tile.
+Notify me… on a device opens its alert right after Set up, also on phones without Google push.

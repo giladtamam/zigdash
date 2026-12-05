@@ -438,8 +438,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
               GoRoute(
                 path: 'alerts',
-                builder: (_, state) =>
-                    AlertsScreen(connectionId: state.pathParameters['id']!),
+                builder: (_, state) => AlertsScreen(
+                  connectionId: state.pathParameters['id']!,
+                  kind: state.uri.queryParameters['kind'],
+                  ieee: state.uri.queryParameters['ieee'],
+                ),
                 routes: [
                   GoRoute(
                     path: ':alertId',
