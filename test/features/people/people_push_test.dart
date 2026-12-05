@@ -244,7 +244,7 @@ void main() {
       expect(text({'kind': 'move_pending', 'move': 'owner', 'effective': effective}), "The home's owner changes on Dec 12");
       expect(text({'kind': 'move_pending', 'move': 'phone', 'effective': effective}),
           "A new phone is being added as the owner's on Dec 12");
-      expect(text({'kind': 'move_pending', 'move': 'phone'}), "A new phone is being added as the owner's soon");
+      expect(text({'kind': 'move_pending', 'move': 'phone'}), "A new phone is being added as the owner's");
       expect(text({'kind': 'move_pending', 'move': 'other', 'effective': effective}), "The home's owner changes on Dec 12");
     });
 

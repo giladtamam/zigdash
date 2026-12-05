@@ -232,7 +232,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     membership: (personId, home) => db.prepare('select * from people_homes where person = ? and home = ?').get(personId, home) ?? null,
     /** The Home's people, the owner first. */
     membersOf: (home) => db.prepare("select * from people_homes where home = ? order by role = 'owner' desc, rowid").all(home),
-    /** The Home's name, its owner's (invites.mjs), or null when they set none. */
+    /** The Home's name, set by its owner (invites.mjs; kept through an ownership move), or null when none is set. */
     homeName: (home) => db.prepare('select name from people_home_names where home = ?').get(home)?.name ?? null,
     /** Names the Home ([name] already cleaned). */
     setHomeName: (home, name) =>

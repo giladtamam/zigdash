@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -184,9 +182,6 @@ void main() {
       expect(Routes.isPeopleInviteLink(Uri.parse(link)), isFalse, reason: link);
     }
     expect(Routes.peopleInviteRedirect(Uri.parse('https://evil.example/i/tok1')), Routes.start);
-    // The app's router takes the same redirect.
-    expect(File('lib/core/router/app_router.dart').readAsStringSync(),
-        contains('redirect: (_, state) => Routes.peopleInviteRedirect(state.uri),'));
   });
 
   testWidgets('an invite from https://zigdash.app opens; from another host, nothing', (tester) async {

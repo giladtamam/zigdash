@@ -11961,7 +11961,7 @@ abstract class AppLocalizations {
   /// Notification (ZigGate people): the owner's own new phone is being added as the owner's phone; its date is unknown.
   ///
   /// In en, this message translates to:
-  /// **'A new phone is being added as the owner\'s soon'**
+  /// **'A new phone is being added as the owner\'s'**
   String get peopleNoticePhonePendingSoon;
 
   /// Android notification channel name for ZigGate people notices (phones waiting, invites accepted, links used, ownership moves).

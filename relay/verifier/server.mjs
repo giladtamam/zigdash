@@ -75,6 +75,7 @@
 //   PEOPLE_SMS_PER_DAY (500)          codes sent a day in all
 //   PEOPLE_INVITE_BASE (https://zigdash.app/i/)
 //                                     the invite SMS's link, the token appended; https and ending in /
+//                                     (the app opens only https://zigdash.app/i/ links)
 //   GET    /v1/people/notice          -> {text, version}
 //   POST   /v1/people/signin/start    {number, devicePub, model, notice} -> {ok:true}; 429 {retry_after}
 //   POST   /v1/people/signin/verify   {number, code, devicePub} -> {phone, person, pending}
@@ -184,7 +185,6 @@ function proxyList(spec, log) {
   return list;
 }
 
-/** [value] as a whole number from 1 up, or [fallback] (with a log line naming [name] when it was set but bad). */
 /** [value] as a link base (https, ending in /), else [fallback], logged. */
 function linkBase(value, fallback, name, log) {
   if (value === undefined || value === '') return fallback;
@@ -193,6 +193,7 @@ function linkBase(value, fallback, name, log) {
   return fallback;
 }
 
+/** [value] as a whole number from 1 up, or [fallback] (with a log line naming [name] when it was set but bad). */
 function positive(value, fallback, name, log) {
   if (value === undefined || value === '') return fallback;
   const n = Number(value);

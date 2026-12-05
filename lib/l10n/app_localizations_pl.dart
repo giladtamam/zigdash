@@ -6884,7 +6884,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get peopleNoticePhonePendingSoon =>
-      'A new phone is being added as the owner\'s soon';
+      'A new phone is being added as the owner\'s';
 
   @override
   String get peopleNoticesChannel => 'Gate access';

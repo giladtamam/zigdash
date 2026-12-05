@@ -2499,7 +2499,7 @@
   "@peopleNoticeMovePendingSoon": {"description": "Notification (ZigGate people): a move of the home's ownership is set; its date is unknown."},
   "peopleNoticePhonePending": "A new phone is being added as the owner's on {date}",
   "@peopleNoticePhonePending": {"description": "Notification (ZigGate people): the owner's own new phone is being added as the owner's phone; it takes effect on date.", "placeholders": {"date": {"type": "DateTime", "format": "MMMd"}}},
-  "peopleNoticePhonePendingSoon": "A new phone is being added as the owner's soon",
+  "peopleNoticePhonePendingSoon": "A new phone is being added as the owner's",
   "@peopleNoticePhonePendingSoon": {"description": "Notification (ZigGate people): the owner's own new phone is being added as the owner's phone; its date is unknown."},
   "peopleNoticesChannel": "Gate access",
   "@peopleNoticesChannel": {"description": "Android notification channel name for ZigGate people notices (phones waiting, invites accepted, links used, ownership moves)."},
