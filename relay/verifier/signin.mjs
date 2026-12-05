@@ -50,8 +50,9 @@
 // against the owner's address's limits, as codes do, and the invited contact's
 // in a bucket of their own (invite-email:<address>, invite-number:<number>, the
 // same 3 an hour and 10 a day), so invites never lock a contact out of
-// sign-in; and the caps in all, of which invites may take at most half (rounded down; the 'invites' and 'emailInvites'
-// buckets), so sign-in codes keep theirs.
+// sign-in; and the caps in all, of which invites may take at most half
+// (rounded down; the 'invites' and 'emailInvites' buckets), so sign-in codes
+// keep theirs.
 //
 // Providers: SMS { async send(number, text) }, email { async send(to, subject,
 // text) }; each throws when the message was not accepted. send() picks one by

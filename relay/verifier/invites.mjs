@@ -50,10 +50,10 @@
 // contact (its key, people.mjs's contactKey); one open per Home and contact;
 // at most 20 a day per Home and 30 a day per owner across their Homes (failed
 // sends count, refused ones don't). A person's first phone acts in the Home
-// they accept as sign-in approved it; any later phone waits for the owner's approval for that Home. Deleting a person
-// revokes every open invite to their contacts; an owner who stops owning a Home
-// (an ownership move, support.mjs) has the open invites they sent to it
-// revoked. The message names the owner only when their name is letters, spaces,
+// they accept as sign-in approved it; any later phone waits for the owner's
+// approval for that Home. Deleting a person revokes every open invite to their
+// contacts; an owner who stops owning a Home (an ownership move, support.mjs)
+// has the open invites they sent to it revoked. The message names the owner only when their name is letters, spaces,
 // ' and - (at most 30); otherwise it names no sender (the landing page does),
 // and holds no other text the owner typed. Its text is signin.mjs's INVITE_EMAIL
 // (Hebrew first, then English) or INVITE_TEXT, its link
