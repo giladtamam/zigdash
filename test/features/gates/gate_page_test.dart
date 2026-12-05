@@ -156,7 +156,7 @@ List<Override> _overrides({
   bool? brokerOpen,
 }) => [
   if (now != null) gateNowProvider.overrideWithValue(now),
-  peopleBrokerCheckProvider.overrideWithValue((_) async => brokerOpen),
+  peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async => brokerOpen),
   mqttManagerProvider.overrideWith(
     (ref, _) async => hub ?? await Completer<FakeHub>().future,
   ),

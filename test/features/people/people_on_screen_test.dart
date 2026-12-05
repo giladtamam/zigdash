@@ -199,7 +199,7 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           mqttManagerProvider.overrideWith((ref, _) async => hub),
           peopleClientProvider.overrideWithValue(verifier),
-          peopleBrokerCheckProvider.overrideWithValue((_) async => brokerOpen),
+          peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async => brokerOpen),
           homeGatesProvider.overrideWith((ref, _) => const Stream<HomeGatesView>.empty()),
         ],
         child: MaterialApp(
