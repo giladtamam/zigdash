@@ -18,29 +18,36 @@ class _MemSecure implements SecureStore {
 }
 
 void main() {
-  test('setCredentials writes the username and password, nothing else', () async {
-    final db = AppDatabase.test(NativeDatabase.memory());
-    addTearDown(db.close);
-    final secure = _MemSecure();
-    final repo = ConnectionRepo(ConnectionDao(db), secure);
-    final id = await repo.create(
-      name: 'home',
-      host: '192.168.1.64',
-      port: 1883,
-      protocol: MqttProtocol.tcp,
-      remoteHost: 'hub.example',
-      keepAliveSeconds: 30,
-    );
+  test(
+    'setCredentials writes the username and password, nothing else',
+    () async {
+      final db = AppDatabase.test(NativeDatabase.memory());
+      addTearDown(db.close);
+      final secure = _MemSecure();
+      final repo = ConnectionRepo(ConnectionDao(db), secure);
+      final id = await repo.create(
+        name: 'home',
+        host: '192.168.1.64',
+        port: 1883,
+        protocol: MqttProtocol.tcp,
+        remoteHost: 'hub.example',
+        keepAliveSeconds: 30,
+      );
 
-    await repo.setCredentials(id, username: 'zigdash', password: ' p{value} ');
+      await repo.setCredentials(
+        id,
+        username: 'zigdash',
+        password: ' p{value} ',
+      );
 
-    final row = (await repo.getById(id))!;
-    expect(row.username, 'zigdash');
-    expect(await repo.readPassword(id), ' p{value} ');
-    expect(row.name, 'home');
-    expect(row.host, '192.168.1.64');
-    expect(row.remoteHost, 'hub.example');
-    expect(row.keepAliveSeconds, 30);
-    expect(row.protocol, MqttProtocol.tcp);
-  });
+      final row = (await repo.getById(id))!;
+      expect(row.username, 'zigdash');
+      expect(await repo.readPassword(id), ' p{value} ');
+      expect(row.name, 'home');
+      expect(row.host, '192.168.1.64');
+      expect(row.remoteHost, 'hub.example');
+      expect(row.keepAliveSeconds, 30);
+      expect(row.protocol, MqttProtocol.tcp);
+    },
+  );
 }

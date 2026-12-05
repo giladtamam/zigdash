@@ -176,11 +176,17 @@ class _Repo implements ConnectionRepo {
 
 /// A hub's web pages: an SMLIGHT hub on port 80 when [smlight].
 class _Prober implements HubProber {
-  _Prober(this.smlight);
+  _Prober(this.smlight, this.hosts);
   final bool smlight;
 
+  /// Every host probed.
+  final Set<String> hosts;
+
   @override
-  Future<HubKind?> probe(String host, int port) async => smlight && port == 80 ? HubKind.smlight : null;
+  Future<HubKind?> probe(String host, int port) async {
+    hosts.add(host);
+    return smlight && port == 80 ? HubKind.smlight : null;
+  }
 }
 
 /// The Home's broker connection: the address it reached ([ip]), and the
@@ -234,6 +240,7 @@ void main() {
   late List<(String, String, String?)> logins;
   late _Repo repo;
   late bool smlight;
+  late Set<String> probed;
 
   /// Zigbee2MQTT on the hub: its user ([z2mUser]), online, how it answers
   /// the options, whether it keeps the login and comes back after the
@@ -283,6 +290,7 @@ void main() {
     logins = [];
     repo = _Repo();
     smlight = true;
+    probed = {};
     z2mUser = null;
     z2mOnline = true;
     z2mInfo = true;
@@ -354,7 +362,7 @@ void main() {
             return loginAnswer;
           }),
           connectionRepoProvider.overrideWithValue(repo),
-          peopleHubProberProvider.overrideWithValue(_Prober(smlight)),
+          hubProberProvider.overrideWithValue(_Prober(smlight, probed)),
           peopleBrokerWaitsProvider.overrideWithValue(const PeopleBrokerWaits(
             local: Duration(seconds: 1),
             again: Duration(seconds: 1),
@@ -454,6 +462,8 @@ void main() {
       onScreen1(tester);
       expect(find.text('Your hub lets anyone in. Add a user and password on your hub, then type them here.'), findsOneWidget);
       expect(find.text('SMLIGHT: Settings › MQTT › MQTT User Settings, then Save'), findsOneWidget);
+      // Asked at the address the broker connection reached, not the name.
+      expect(probed, {'192.168.1.64'});
       // Home Assistant's broker already refuses anonymous logins: no line for it.
       expect(find.textContaining('Mosquitto'), findsNothing);
       expect(verifier.calls, isEmpty);

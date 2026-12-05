@@ -8,23 +8,20 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/repositories/connection_repo.dart';
 import '../../engine/engine_installer.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../connections/discovery/hub_probe.dart';
 import '../connections/discovery/hub_prober.dart';
 
 /// What finds a hub's kind by its web pages (tests replace it: no LAN calls).
-final peopleHubProberProvider = Provider<HubProber>((ref) => createHubProber());
+final hubProberProvider = Provider<HubProber>((ref) => createHubProber());
 
-/// The kind of hub a Home's broker runs on, from its web pages; null when
-/// unknown. Asked once per screen, in the background: the SMLIGHT lines
-/// show when it says so, and never wait for it.
-final peopleHubKindProvider = FutureProvider.autoDispose.family<HubKind?, String>((ref, connectionId) async {
-  final conn = await ref.read(connectionRepoProvider).getById(connectionId);
-  if (conn == null) return null;
-  return identifyHost(ref.read(peopleHubProberProvider), conn.host);
-});
+/// The kind of hub at [host] (the address the broker connection reached),
+/// from its web pages; null when unknown. Asked once per screen, in the
+/// background: the SMLIGHT lines show when it says so, and never wait for
+/// it.
+final hubKindProvider = FutureProvider.autoDispose.family<HubKind?, String>(
+    (ref, host) => identifyHost(ref.read(hubProberProvider), host));
 
 /// How long the guide waits for each thing (tests shorten them).
 class PeopleBrokerWaits {

@@ -64,8 +64,8 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   final _pass = TextEditingController();
   RemoteHome? _login;
 
-  /// The broker lets anyone in: the guide's screens show (and the hub's kind is asked).
-  var _open = false;
+  /// Where the hub's kind is asked, once the broker lets anyone in.
+  String? _hubHost;
 
   /// The address the live connection reached, kept while it was known: a
   /// Mosquitto restart clears the manager's, and a `.local` name can't be
@@ -143,14 +143,17 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     await peopleKeepBrokerCheck(ref.read(sharedPreferencesProvider), id, true, ref.read(peopleCheckNowProvider)());
     if (!mounted) return;
     ref.invalidate(peopleBrokerOpenProvider(id));
-    setState(() => _open = true);
+    final repo = ref.read(connectionRepoProvider);
+    final conn = await repo.getById(id);
+    final pass = await repo.readPassword(id) ?? '';
+    if (!mounted) return;
+    // The hub's kind, asked in the background at the address the broker
+    // connection reached.
+    setState(() => _hubHost = _pinnedIp ?? conn?.host);
     // A login saved on this phone already (anonymous back on after a hub
     // update): everything behind Save runs with it; on any failure screen 1
     // shows, filled in.
-    final repo = ref.read(connectionRepoProvider);
-    final user = (await repo.getById(id))?.username?.trim() ?? '';
-    final pass = await repo.readPassword(id) ?? '';
-    if (!mounted) return;
+    final user = conn?.username?.trim() ?? '';
     if (user.isNotEmpty && pass.isNotEmpty) {
       _user.text = user;
       _pass.text = pass;
@@ -427,7 +430,8 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
           ],
         );
     // Asked once the broker lets anyone in, in the background.
-    final smlight = _open && ref.watch(peopleHubKindProvider(widget.connectionId)).valueOrNull == HubKind.smlight;
+    final hubHost = _hubHost;
+    final smlight = hubHost != null && ref.watch(hubKindProvider(hubHost)).valueOrNull == HubKind.smlight;
     final canSave = _user.text.trim().isNotEmpty && _pass.text.isNotEmpty;
     final body = <Widget>[
       ...switch (_step) {
