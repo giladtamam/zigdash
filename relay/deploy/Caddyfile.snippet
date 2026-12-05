@@ -1,4 +1,7 @@
-# Add to the host's Caddyfile (Caddy must be on the EDGE_NETWORK).
+# The relay's site on the host Caddy, kept in this repo only: deploy it as
+# /opt/caddy-sites/zigdash-relay.caddy, which the host Caddy imports
+# (import /etc/caddy/sites/*.caddy, that folder mounted read-only), then reload
+# Caddy (README.md, step 2). Caddy must be on the EDGE_NETWORK.
 relay.zigdash.app {
 	handle /mqtt* {
 		reverse_proxy zigdash-relay-mosquitto-1:9001

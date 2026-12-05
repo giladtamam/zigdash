@@ -99,7 +99,7 @@ docker compose up -d --build verifier
 docker compose logs verifier | tail -1        # "... internal :8788, ... chat=on"
 ```
 
-Update the host Caddyfile from `relay/deploy/Caddyfile.snippet` (the new `handle /v1/internal/* { respond 404 }` before `/v1/*`) and reload Caddy.
+Deploy `relay/deploy/Caddyfile.snippet` (it has `handle /v1/internal/* { respond 404 }` before `/v1/*`) as in relay/README.md step 2.
 
 ### The broker role
 
@@ -113,16 +113,7 @@ ctrl addClientRole zigdash-chat zigdash-chat
 
 ### Caddy and DNS for chat.zigdash.app
 
-DNS: an A record `chat.zigdash.app` to grocery-vps (like `relay.zigdash.app`). Add to the host Caddyfile (Caddy is on the edge network) and reload:
-
-```
-chat.zigdash.app {
-	handle /v1/* {
-		reverse_proxy zigdash-chat-chat-1:8790
-	}
-	respond 404
-}
-```
+DNS: an A record `chat.zigdash.app` to grocery-vps (like `relay.zigdash.app`). The site is `deploy/Caddyfile.snippet`, deployed with the relay's as in relay/README.md step 2.
 
 Only 8790 is proxied. The internal port 8791 must never appear in a Caddyfile: the verifier reaches it directly on the edge network (and the service refuses any request carrying forwarding headers there).
 
