@@ -189,6 +189,111 @@ void main() {
           ['zigbee2mqtt/bridge/request/options', 'zigbee2mqtt/bridge/request/restart']);
     });
 
+    group('setBrokerLogin', () {
+      const base = 'home/z2m';
+      String info(Object? user) => jsonEncode({
+            'version': '2.6.0',
+            'config': {
+              'mqtt': {'server': 'mqtt://localhost:1883', 'user': ?user},
+            },
+          });
+
+      /// Zigbee2MQTT on [link]: takes the options ([optionsAnswer]), sends
+      /// the retained online and info a subscribe replays when asked
+      /// ([replay]), and on restart runs [onRestart].
+      FakeLink hub({
+        String optionsAnswer = 'ok',
+        bool replay = false,
+        void Function(FakeLink link)? onRestart,
+      }) {
+        final link = FakeLink();
+        link.onPublish = (topic, payload) {
+          if (topic == '$base/bridge/request/options') {
+            scheduleMicrotask(() {
+              if (replay) {
+                link.emit('$base/bridge/state', '{"state":"online"}');
+                link.emit('$base/bridge/info', info('zigdash'));
+              }
+              link.emit('$base/bridge/response/options',
+                  jsonEncode({'status': optionsAnswer, 'transaction': tx(payload)}));
+            });
+          }
+          if (topic == '$base/bridge/request/restart') scheduleMicrotask(() => onRestart?.call(link));
+        };
+        return link;
+      }
+
+      void comesBack(FakeLink link, {Object? user = 'zigdash', bool withInfo = true}) {
+        link.emit('$base/bridge/state', '{"state":"offline"}');
+        link.emit('$base/bridge/state', '{"state":"online"}');
+        if (withInfo) link.emit('$base/bridge/info', info(user));
+      }
+
+      const short = Duration(milliseconds: 50);
+
+      test('the exact options with a transaction, under the base topic, then the restart', () async {
+        final link = hub(onRestart: comesBack);
+        final r = await EngineInstaller(link, base: base).setBrokerLogin('zigdash', r'p{value}"\');
+        expect(r, BrokerLoginSave.ok);
+        expect(link.published.map((p) => p.$1), ['$base/bridge/request/options', '$base/bridge/request/restart']);
+        final sent = jsonDecode(link.published.first.$2) as Map;
+        expect(sent, {
+          'options': {
+            'mqtt': {'user': 'zigdash', 'password': r'p{value}"\'},
+          },
+          'transaction': isA<String>(),
+        });
+        expect(link.published.every((p) => !p.$3), isTrue, reason: 'never retained');
+      });
+
+      test('no restart before the options are ok', () async {
+        final link = hub(optionsAnswer: 'error', onRestart: comesBack);
+        expect(await EngineInstaller(link, base: base).setBrokerLogin('zigdash', 'pw'), BrokerLoginSave.refused);
+        expect(link.published.map((p) => p.$1), ['$base/bridge/request/options']);
+        final silent = FakeLink();
+        expect(await EngineInstaller(silent, base: base, answerWithin: short).setBrokerLogin('zigdash', 'pw'),
+            BrokerLoginSave.refused);
+        expect(silent.published, hasLength(1));
+      });
+
+      test('the online and info a subscribe replays before the restart are ignored', () async {
+        final link = hub(replay: true);
+        final r = await EngineInstaller(link, base: base).setBrokerLogin('zigdash', 'pw', backWithin: short);
+        expect(r, BrokerLoginSave.restartTimedOut);
+      });
+
+      test('offline, then online, then new info is required', () async {
+        final noInfo = hub(onRestart: (l) => comesBack(l, withInfo: false));
+        expect(await EngineInstaller(noInfo, base: base).setBrokerLogin('zigdash', 'pw', backWithin: short),
+            BrokerLoginSave.restartTimedOut);
+        final notBack = hub(onRestart: (l) => l.emit('$base/bridge/state', '{"state":"offline"}'));
+        expect(await EngineInstaller(notBack, base: base).setBrokerLogin('zigdash', 'pw', backWithin: short),
+            BrokerLoginSave.restartTimedOut);
+        // Info before the online, both after the offline: counts.
+        final early = hub(onRestart: (l) {
+          l.emit('$base/bridge/state', 'offline');
+          l.emit('$base/bridge/info', info('zigdash'));
+          l.emit('$base/bridge/state', 'online');
+        });
+        expect(await EngineInstaller(early, base: base).setBrokerLogin('zigdash', 'pw', backWithin: short),
+            BrokerLoginSave.ok);
+      });
+
+      test('back with another user, or none: userNotSaved', () async {
+        for (final user in ['someone', null]) {
+          final link = hub(onRestart: (l) => comesBack(l, user: user));
+          expect(await EngineInstaller(link, base: base).setBrokerLogin('zigdash', 'pw', backWithin: short),
+              BrokerLoginSave.userNotSaved, reason: '$user');
+        }
+      });
+
+      test('never back: restartTimedOut', () async {
+        final link = hub();
+        expect(await EngineInstaller(link, base: base).setBrokerLogin('zigdash', 'pw', backWithin: short),
+            BrokerLoginSave.restartTimedOut);
+      });
+    });
+
     test('start again publishes the control command', () {
       final link = FakeLink();
       EngineInstaller(link, base: 'zigbee2mqtt').startAgain();

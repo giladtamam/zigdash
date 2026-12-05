@@ -6645,18 +6645,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleCheckingBroker => 'Ověřuji váš broker…';
 
   @override
-  String get peopleBrokerOpen =>
-      'Váš broker pustí kohokoli. Nejdřív zapněte heslo.';
-
-  @override
-  String get peopleBrokerHowSmlight =>
-      'Hub SMLIGHT: Settings › MQTT, vypněte Allow Anonymous.';
-
-  @override
-  String get peopleBrokerHowHa =>
-      'Home Assistant: v aplikaci Mosquitto broker přidejte uživatele v Logins.';
-
-  @override
   String get peopleBrokerNoAnswer =>
       'Váš broker neodpověděl. Zkuste to znovu doma.';
 
@@ -7184,5 +7172,70 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String gateHistoryNamePeople(String name) {
     return '$name · People';
+  }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'Váš hub pustí kohokoli. Přidejte na hubu uživatele a heslo a pak je zadejte sem.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, pak Save';
+
+  @override
+  String get peopleBrokerPassword => 'Heslo';
+
+  @override
+  String get peopleBrokerAnonOff => 'Teď na hubu vypněte Allow Anonymous.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'Zkontrolovat znovu';
+
+  @override
+  String get peopleBrokerOneMoment => 'Okamžik…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'Váš hub zatím hesla nekontroluje. Nejdřív uložte uživatele na hubu.';
+
+  @override
+  String get peopleBrokerLoginRefused => 'Toto přihlášení nefungovalo.';
+
+  @override
+  String get peopleZ2mUnreached => 'Zigbee2MQTT se nepodařilo zastihnout.';
+
+  @override
+  String get peopleZ2mRefused => 'Zigbee2MQTT přihlášení nepřijal.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT si přihlášení neponechal. Nastavte ho v Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT se nevrátil. V Zigbee2MQTT › Settings › MQTT zkontrolujte uživatele.';
+
+  @override
+  String get peopleBrokerStillOpen => 'Pořád pustí kohokoli.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Aktualizovat přihlášení';
+
+  @override
+  String get peopleHomeOffline => 'Domov je offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Zatím s vámi není sdílena žádná brána.';
+
+  @override
+  String get peopleNoGateShareable => 'Zatím nelze sdílet žádnou bránu.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Zatím nelze sdílet žádnou bránu. Nastavte $gate.';
   }
 }

@@ -1,5 +1,8 @@
 /// Turning ZigGate People on for a Home (P14): the owner, at home, on a
-/// full-home phone. One step per screen: the broker check (R1), sign-in
+/// full-home phone. One step per screen: the broker check (R1) and, when
+/// the broker lets anyone in, the broker-login guide (a login for this
+/// phone and Zigbee2MQTT first, then anonymous off;
+/// docs/design/people-broker-login.md §1), sign-in
 /// with the owner's own email address, the owner claim, the service key
 /// handed to the hub and the Engine's key handed back, auto-close for each
 /// step-by-step gate with a sensor, and the phones told about every press.
@@ -11,6 +14,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
+import '../../data/repositories/connection_repo.dart';
+import '../../engine/engine_installer.dart';
+import '../../engine/engine_providers.dart' show MqttHubLink, engineViewProvider;
+import '../../mqtt/connection_failure.dart';
+import '../../mqtt/mqtt_manager.dart' show MqttManager;
+import '../connections/discovery/hub_probe.dart' show HubKind;
+import '../scenes/scenes_providers.dart' show homeBaseTopic;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../../mqtt/endpoint.dart';
@@ -20,16 +30,22 @@ import '../gates/gate.dart';
 import '../gates/gates_providers.dart' show homeGatesNow;
 import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_client.dart';
+import 'people_broker_login.dart';
 import 'people_hub.dart';
 import 'people_account.dart' show peopleSessionProvider;
 import 'people_push.dart';
 
-enum _Step { broker, brokerOpen, signedIn, notice, email, code, keys, owned, autoClose, everyone }
+enum _Step { broker, brokerLogin, brokerAnon, signedIn, notice, email, code, keys, owned, autoClose, everyone }
 
 class PeopleOnScreen extends ConsumerStatefulWidget {
-  const PeopleOnScreen({super.key, required this.connectionId});
+  const PeopleOnScreen({super.key, required this.connectionId, this.brokerOnly = false});
 
   final String connectionId;
+
+  /// Only the broker-login guide, from the gate page's warning (People is
+  /// on): done pops back, with no sign-in, no key change and no auto-close
+  /// question, and no need for the Home's remote login.
+  final bool brokerOnly;
 
   @override
   ConsumerState<PeopleOnScreen> createState() => _PeopleOnScreenState();
@@ -45,7 +61,17 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   PeopleNotice? _notice;
   final _email = TextEditingController();
   final _code = TextEditingController();
+  final _user = TextEditingController();
+  final _pass = TextEditingController();
   RemoteHome? _login;
+
+  /// Where the hub's kind is asked, once the broker lets anyone in.
+  String? _hubHost;
+
+  /// The address the live connection reached, kept while it was known: a
+  /// Mosquitto restart clears the manager's, and a `.local` name can't be
+  /// dialed for the checks.
+  String? _pinnedIp;
 
   /// The contact this phone is signed in with, masked.
   String? _signedInAs;
@@ -57,13 +83,21 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   @override
   void initState() {
     super.initState();
+    _user.addListener(_typed);
+    _pass.addListener(_typed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _run(_checkBroker));
+  }
+
+  void _typed() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _email.dispose();
     _code.dispose();
+    _user.dispose();
+    _pass.dispose();
     super.dispose();
   }
 
@@ -75,8 +109,12 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
       _error = null;
       _retry = null;
     });
-    await step();
-    if (mounted) setState(() => _busy = false);
+    try {
+      await step();
+    } finally {
+      // A throw must never leave the screen on its spinner.
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _fail(String error, [Future<void> Function()? retry]) {
@@ -93,22 +131,161 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
 
   Future<void> _checkBroker() async {
     final l10n = context.l10n;
-    final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+    final id = widget.connectionId;
+    final mgr = await ref.read(mqttManagerProvider(id).future);
     if (!mounted) return;
-    _login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
+    _login = await ref.read(remoteHomeStoreProvider).read(id);
     if (!mounted) return;
-    if (_login == null) return _fail(l10n.peopleRefused);
+    if (_login == null && !widget.brokerOnly) return _fail(l10n.peopleRefused);
     if (!mgr.isConnected || mgr.activeEndpoint != MqttEndpoint.local) {
       return _fail(l10n.remoteNotAtHome, _checkBroker);
     }
-    final open = await ref.read(peopleBrokerCheckProvider)(widget.connectionId);
+    _pinnedIp = mgr.connectedIp ?? _pinnedIp;
+    final open = await ref.read(peopleBrokerCheckProvider)(id, pinnedIp: _pinnedIp);
     if (!mounted) return;
     if (open == null) return _fail(l10n.peopleBrokerNoAnswer, _checkBroker);
-    await peopleKeepBrokerCheck(
-        ref.read(sharedPreferencesProvider), widget.connectionId, open, ref.read(peopleCheckNowProvider)());
+    if (!open) return _brokerClosed();
+    await peopleKeepBrokerCheck(ref.read(sharedPreferencesProvider), id, true, ref.read(peopleCheckNowProvider)());
     if (!mounted) return;
-    ref.invalidate(peopleBrokerOpenProvider(widget.connectionId));
-    if (open) return _go(_Step.brokerOpen);
+    ref.invalidate(peopleBrokerOpenProvider(id));
+    final repo = ref.read(connectionRepoProvider);
+    final conn = await repo.getById(id);
+    final pass = await repo.readPassword(id) ?? '';
+    if (!mounted) return;
+    // The hub's kind, asked in the background at the address the broker
+    // connection reached.
+    setState(() => _hubHost = _pinnedIp ?? conn?.host);
+    // A login saved on this phone already (anonymous back on after a hub
+    // update): everything behind Save runs with it; on any failure screen 1
+    // shows, filled in.
+    final user = conn?.username?.trim() ?? '';
+    if (user.isNotEmpty && pass.isNotEmpty) {
+      _user.text = user;
+      _pass.text = pass;
+      if (await _saveLogin() == null) return;
+    }
+    _go(_Step.brokerLogin);
+  }
+
+  /// Screen 1's Save: on failure, its one line under the button.
+  Future<void> _save() async {
+    final line = await _saveLogin();
+    if (line == null) return;
+    _go(_Step.brokerLogin);
+    _fail(line);
+  }
+
+  /// Everything behind Save: the login proven on the broker and kept on
+  /// this phone, the local connection with it, the login given to
+  /// Zigbee2MQTT, then the screen-2 check once. Null when it went on (to
+  /// screen 2 or past it), else the line saying what failed.
+  Future<String?> _saveLogin() async {
+    final l10n = context.l10n;
+    final id = widget.connectionId;
+    final user = _user.text.trim();
+    final pass = _pass.text;
+    final waits = ref.read(peopleBrokerWaitsProvider);
+    // Outlives this screen: the new login's manager is made even if it closes.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final r = await ref.read(peopleBrokerLoginProvider)(id, user, pass, pinnedIp: _pinnedIp);
+    if (!mounted) return null;
+    switch (r) {
+      case BrokerLogin.ok:
+        break;
+      case BrokerLogin.notChecked:
+        return l10n.peopleBrokerNotChecked;
+      case BrokerLogin.refused:
+        return l10n.peopleBrokerLoginRefused;
+      case BrokerLogin.noAnswer:
+        return l10n.peopleBrokerNoAnswer;
+    }
+    // Proven: kept, whatever fails in Zigbee2MQTT after this.
+    try {
+      await container.read(connectionRepoProvider).setCredentials(id, username: user, password: pass);
+    } catch (_) {
+      return l10n.guidedSaveFailed;
+    }
+    // Saved: the managers with the old login go, whether or not this screen is still up.
+    container.invalidate(mqttManagerProvider(id));
+    container.invalidate(engineViewProvider(id));
+    if (!mounted) return null;
+    final MqttManager mgr;
+    try {
+      mgr = await container.read(mqttManagerProvider(id).future);
+    } catch (_) {
+      return l10n.peopleBrokerNoAnswer;
+    }
+    if (!mounted) return null;
+    if (!await mgr.reconnectLocal(waits.local)) return l10n.peopleBrokerNoAnswer;
+    if (!mounted) return null;
+    _pinnedIp = mgr.connectedIp ?? _pinnedIp;
+
+    final base = await homeBaseTopic(ref, id) ?? 'zigbee2mqtt';
+    if (!mounted) return null;
+    final bridge = await readZ2mBridge(mgr, base, within: waits.bridge);
+    if (!mounted) return null;
+    if (!bridge.online || bridge.info == null) return l10n.peopleZ2mUnreached;
+    if (!z2mKeepsOwnLogin(bridge, user)) {
+      final saved = await EngineInstaller(MqttHubLink(mgr), base: base)
+          .setBrokerLogin(user, pass, backWithin: waits.restart);
+      if (!mounted) return null;
+      switch (saved) {
+        case BrokerLoginSave.ok:
+          break;
+        case BrokerLoginSave.refused:
+          return l10n.peopleZ2mRefused;
+        case BrokerLoginSave.restartTimedOut:
+          return l10n.peopleZ2mNotBack;
+        case BrokerLoginSave.userNotSaved:
+          return l10n.peopleZ2mNotKept;
+      }
+    }
+    // Anonymous may be off already: then screen 2 is skipped.
+    final open = await ref.read(peopleBrokerCheckProvider)(id, pinnedIp: _pinnedIp);
+    if (!mounted) return null;
+    if (open == false) {
+      await _brokerClosed();
+    } else {
+      _go(_Step.brokerAnon);
+    }
+    return null;
+  }
+
+  /// Screen 2's Check again: the local connection back after Mosquitto's
+  /// restart, then the broker check.
+  Future<void> _checkAgain() async {
+    final l10n = context.l10n;
+    final id = widget.connectionId;
+    final mgr = await ref.read(mqttManagerProvider(id).future);
+    if (!mounted) return;
+    if (!await mgr.reconnectLocal(ref.read(peopleBrokerWaitsProvider).again)) {
+      if (!mounted) return;
+      if (mgr.lastFailure == FailureKind.loginRejected) {
+        _go(_Step.brokerLogin);
+        return _fail(l10n.peopleBrokerLoginRefused);
+      }
+      return _fail(l10n.peopleBrokerNoAnswer);
+    }
+    if (!mounted) return;
+    _pinnedIp = mgr.connectedIp ?? _pinnedIp;
+    final open = await ref.read(peopleBrokerCheckProvider)(id, pinnedIp: _pinnedIp);
+    if (!mounted) return;
+    if (open == null) return _fail(l10n.peopleBrokerNoAnswer);
+    if (open) return _fail(l10n.peopleBrokerStillOpen);
+    await _brokerClosed();
+  }
+
+  /// The broker refuses anonymous logins: kept, so the gate page doesn't
+  /// warn from an old answer; then sign-in, or back to the gate page.
+  Future<void> _brokerClosed() async {
+    final id = widget.connectionId;
+    await peopleKeepBrokerCheck(ref.read(sharedPreferencesProvider), id, false, ref.read(peopleCheckNowProvider)());
+    if (!mounted) return;
+    ref.invalidate(peopleBrokerOpenProvider(id));
+    if (widget.brokerOnly) {
+      Navigator.of(context).pop(true);
+      return;
+    }
     // Signed in before: the owner sees as whom before the claim.
     final session = await _client.session();
     if (!mounted) return;
@@ -269,15 +446,58 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
             Text(text, textAlign: TextAlign.center),
           ],
         );
+    // Asked once the broker lets anyone in, in the background.
+    final hubHost = _hubHost;
+    final smlight = hubHost != null && ref.watch(hubKindProvider(hubHost)).valueOrNull == HubKind.smlight;
+    final canSave = _user.text.trim().isNotEmpty && _pass.text.isNotEmpty;
     final body = <Widget>[
       ...switch (_step) {
         _Step.broker => [if (_error == null) spinner(l10n.peopleCheckingBroker)],
-        _Step.brokerOpen => [
-            Text(l10n.peopleBrokerOpen, key: const Key('people-broker-open'), style: theme.textTheme.titleMedium),
+        _Step.brokerLogin || _Step.brokerAnon when _busy => [spinner(l10n.peopleBrokerOneMoment)],
+        _Step.brokerLogin => [
+            Text(l10n.peopleBrokerAddLogin, key: const Key('people-broker-open'), style: theme.textTheme.titleMedium),
+            if (smlight) ...[
+              const SizedBox(height: 8),
+              Text(l10n.peopleBrokerAddLoginSmlight, key: const Key('people-broker-smlight')),
+            ],
             const SizedBox(height: 16),
-            Text(l10n.peopleBrokerHowSmlight),
+            TextField(
+              key: const Key('people-broker-user'),
+              controller: _user,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: const [AutofillHints.username],
+              decoration: InputDecoration(labelText: l10n.connUsername),
+            ),
             const SizedBox(height: 8),
-            Text(l10n.peopleBrokerHowHa),
+            TextField(
+              key: const Key('people-broker-pass'),
+              controller: _pass,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: const [AutofillHints.password],
+              decoration: InputDecoration(labelText: l10n.peopleBrokerPassword),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-broker-save'),
+              onPressed: _busy || !canSave ? null : () => _run(_save),
+              child: Text(l10n.save),
+            ),
+          ],
+        _Step.brokerAnon => [
+            Text(l10n.peopleBrokerAnonOff, key: const Key('people-broker-anon'), style: theme.textTheme.titleMedium),
+            if (smlight) ...[
+              const SizedBox(height: 8),
+              Text(l10n.peopleBrokerAnonOffSmlight, key: const Key('people-broker-smlight')),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-broker-check-again'),
+              onPressed: _busy ? null : () => _run(_checkAgain),
+              child: Text(l10n.peopleBrokerCheckAgain),
+            ),
           ],
         _Step.signedIn => [
             Text(l10n.peopleSignedInAs(ltr(_signedInAs ?? '')), key: const Key('people-signed-in'), style: theme.textTheme.titleMedium),

@@ -298,13 +298,15 @@ class FakeHub extends MqttManager {
   }) {
     if (!connected) return;
     // A seal (base64 text, as zigdash/people/set at home) is kept as {raw}.
+    // As the manager renders it: [value] in place of the template's `{value}`.
+    final text = template.replaceAll('{value}', value.toString());
     Object? json;
     try {
-      json = jsonDecode(template);
+      json = jsonDecode(text);
     } catch (_) {}
     final body = json is Map
         ? Map<String, Object?>.from(json)
-        : <String, Object?>{'raw': template};
+        : <String, Object?>{'raw': text};
     if (topic == 'zigdash/gate/ping') {
       pings.add(body);
       final clock = _pingClock;

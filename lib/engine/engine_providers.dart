@@ -33,9 +33,11 @@ class MqttHubLink implements HubLink {
     return controller.stream;
   }
 
+  /// [payload] goes in as the value, never as the template: a template's
+  /// `{value}` is replaced, which would mangle a password holding it.
   @override
   void publish(String topic, String payload, {bool retain = false}) =>
-      _mgr.publish(topic, payload, '', qos: mc.MqttQos.atLeastOnce, retain: retain);
+      _mgr.publish(topic, '{value}', payload, qos: mc.MqttQos.atLeastOnce, retain: retain);
 }
 
 /// The Engine shipped inside this app (`hub/zigdash-engine.js`).

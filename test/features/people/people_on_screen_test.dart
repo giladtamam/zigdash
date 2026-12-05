@@ -6,10 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/data/database/database.dart' show Connection;
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/connections/discovery/hub_probe.dart';
+import 'package:zigdash/features/devices/devices_providers.dart' show baseTopicOverrideProvider;
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_guard.dart' show HomeGatesView;
 import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
 import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/people/people_broker_login.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
@@ -18,6 +24,7 @@ import 'package:zigdash/features/people/people_row.dart';
 import 'package:zigdash/features/people/people_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/mqtt/connection_failure.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/remote_home.dart';
@@ -36,6 +43,14 @@ final _login = RemoteHome(
 const _servicePub = 'c2VydmljZXNlcnZpY2VzZXJ2aWNlc2VydmljZXNlcnY';
 const _enginePub = 'ZW5naW5lZW5naW5lZW5naW5lZW5naW5lZW5naW5lZW4';
 const _forged = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+/// Zigbee2MQTT's `bridge/info`, logged in as [user].
+Map<String, Object?> _z2mInfo(String? user) => {
+      'version': '2.6.0',
+      'config': {
+        'mqtt': {'server': 'mqtt://localhost:1883', 'user': ?user},
+      },
+    };
 
 /// The verifier, as the screen uses it.
 class _Verifier extends PeopleClient {
@@ -118,6 +133,94 @@ class _Verifier extends PeopleClient {
   Future<(PeopleCall, List<PeopleInvite>)> invites(String home) async => (PeopleCall.ok, const <PeopleInvite>[]);
 }
 
+/// The Home's row and its password, as the screen reads and writes them.
+class _Repo implements ConnectionRepo {
+  _Repo({String? username, this.password}) : conn = _home(username);
+
+  Connection conn;
+  String? password;
+
+  /// Logins written with [setCredentials].
+  final saved = <(String, String)>[];
+
+  /// [setCredentials] throws, as a full disk or a locked keystore would.
+  bool failSave = false;
+
+  static Connection _home(String? username) => Connection(
+        transport: ConnectionTransport.mqtt,
+        id: 'c1',
+        name: 'Home',
+        host: 'smhub.local',
+        port: 1883,
+        protocol: MqttProtocol.tcp,
+        username: username,
+        keepAliveSeconds: 60,
+        autoConnect: true,
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+
+  @override
+  Future<Connection?> getById(String id) async => id == 'c1' ? conn : null;
+
+  @override
+  Future<String?> readPassword(String id) async => password;
+
+  @override
+  Future<void> setCredentials(String id, {required String username, required String password}) async {
+    if (failSave) throw StateError('disk full');
+    saved.add((username, password));
+    conn = _home(username);
+    this.password = password;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A hub's web pages: an SMLIGHT hub on port 80 when [smlight].
+class _Prober implements HubProber {
+  _Prober(this.smlight, this.hosts);
+  final bool smlight;
+
+  /// Every host probed.
+  final Set<String> hosts;
+
+  @override
+  Future<HubKind?> probe(String host, int port) async {
+    hosts.add(host);
+    return smlight && port == 80 ? HubKind.smlight : null;
+  }
+}
+
+/// The Home's broker connection: the address it reached ([ip]), and the
+/// local-only reconnect ([localOk]; [failure] when it fails).
+class _Hub extends FakeHub {
+  String? ip = '192.168.1.64';
+  var localOk = true;
+  FailureKind? failure;
+  int localCalls = 0;
+
+  /// Runs on each successful local reconnect (a test's moment to cut in).
+  void Function()? onLocal;
+
+  @override
+  String? get connectedIp => connected ? ip : null;
+
+  @override
+  FailureKind? get lastFailure => failure;
+
+  @override
+  Future<bool> reconnectLocal(Duration timeout) async {
+    localCalls++;
+    if (!localOk) return false;
+    failure = null;
+    reconnect();
+    onLocal?.call();
+    return true;
+  }
+}
+
 Gate _gate(String ieee, String name, {GateInput input = GateInput.step, bool sensor = true}) => Gate(
       ieee: ieee,
       name: name,
@@ -127,9 +230,33 @@ Gate _gate(String ieee, String name, {GateInput input = GateInput.step, bool sen
 
 void main() {
   late SharedPreferences prefs;
-  late FakeHub hub;
+  late _Hub hub;
   late _Verifier verifier;
   late bool? brokerOpen;
+
+  /// The broker check's answers in turn, then [brokerOpen]; and the
+  /// address each check was given.
+  late List<bool?> checks;
+  late List<String?> checkPins;
+
+  /// The login probe's answer, and its calls (user, password, pinned address).
+  late BrokerLogin loginAnswer;
+  late List<(String, String, String?)> logins;
+  late _Repo repo;
+  late bool smlight;
+  late Set<String> probed;
+
+  /// Zigbee2MQTT on the hub: its user ([z2mUser]), online, how it answers
+  /// the options, whether it keeps the login and comes back after the
+  /// restart; the options it was sent.
+  String? z2mUser;
+  late bool z2mOnline;
+  late bool z2mInfo;
+  late String z2mAnswer;
+  late bool z2mKeeps;
+  late bool z2mBack;
+  late List<Map<String, Object?>> z2mOptions;
+  late int z2mRestarts;
 
   /// What the hub took on zigdash/people/set: opened at home, plain away.
   late List<Map<String, Object?>> sets;
@@ -158,15 +285,46 @@ void main() {
     prefs = await SharedPreferences.getInstance();
     FlutterSecureStorage.setMockInitialValues({});
     await RemoteHomeStore(const FlutterSecureStorage()).write('c1', _login);
-    hub = FakeHub();
+    hub = _Hub();
     verifier = _Verifier();
     brokerOpen = false;
+    checks = [];
+    checkPins = [];
+    loginAnswer = BrokerLogin.ok;
+    logins = [];
+    repo = _Repo();
+    smlight = true;
+    probed = {};
+    z2mUser = null;
+    z2mOnline = true;
+    z2mInfo = true;
+    z2mAnswer = 'ok';
+    z2mKeeps = true;
+    z2mBack = true;
+    z2mOptions = [];
+    z2mRestarts = 0;
     sets = [];
     sealWith = _key;
     autoClose = [];
     sealedAt = null;
     engineUp = true;
     hub.onPublish = (topic, body) {
+      if (topic == 'zigbee2mqtt/bridge/request/options') {
+        z2mOptions.add(body);
+        hub.send('zigbee2mqtt/bridge/response/options', {'status': z2mAnswer, 'transaction': body['transaction']});
+        if (z2mAnswer == 'ok' && z2mKeeps) {
+          z2mUser = ((body['options'] as Map)['mqtt'] as Map)['user'] as String?;
+        }
+        return;
+      }
+      if (topic == 'zigbee2mqtt/bridge/request/restart') {
+        z2mRestarts++;
+        hub.send('zigbee2mqtt/bridge/state', {'state': 'offline'}, retain: true);
+        if (!z2mBack) return;
+        hub.send('zigbee2mqtt/bridge/state', {'state': 'online'}, retain: true);
+        hub.send('zigbee2mqtt/bridge/info', _z2mInfo(z2mUser), retain: true);
+        return;
+      }
       if (topic != PeopleTopics.set) return;
       final msg = hub.endpoint == MqttEndpoint.relay ? body : RemoteSeal.unseal(_key, base64.decode('${body['raw']}'));
       sets.add(msg!);
@@ -199,7 +357,24 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           mqttManagerProvider.overrideWith((ref, _) async => hub),
           peopleClientProvider.overrideWithValue(verifier),
-          peopleBrokerCheckProvider.overrideWithValue((_) async => brokerOpen),
+          peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async {
+            checkPins.add(pinnedIp);
+            return checks.isEmpty ? brokerOpen : checks.removeAt(0);
+          }),
+          peopleBrokerLoginProvider.overrideWithValue((_, user, pass, {pinnedIp}) async {
+            logins.add((user, pass, pinnedIp));
+            return loginAnswer;
+          }),
+          connectionRepoProvider.overrideWithValue(repo),
+          hubProberProvider.overrideWithValue(_Prober(smlight, probed)),
+          peopleBrokerWaitsProvider.overrideWithValue(const PeopleBrokerWaits(
+            local: Duration(seconds: 1),
+            again: Duration(seconds: 1),
+            bridge: Duration(seconds: 1),
+            restart: Duration(seconds: 2),
+          )),
+          connectionsStreamProvider.overrideWith((ref) => Stream.value(const <Connection>[])),
+          baseTopicOverrideProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
           homeGatesProvider.overrideWith((ref, _) => const Stream<HomeGatesView>.empty()),
         ],
         child: MaterialApp(
@@ -209,13 +384,19 @@ void main() {
         ),
       );
 
-  Future<void> open(WidgetTester tester) async {
+  /// Zigbee2MQTT's retained state and info, as it runs on the hub.
+  void z2mRunning() {
+    hub.send('zigbee2mqtt/bridge/state', {'state': z2mOnline ? 'online' : 'offline'}, retain: true);
+    if (z2mInfo) hub.send('zigbee2mqtt/bridge/info', _z2mInfo(z2mUser), retain: true);
+  }
+
+  Future<void> open(WidgetTester tester, {bool brokerOnly = false}) async {
     addTearDown(hub.dispose);
     await tester.pumpWidget(app(Builder(
       builder: (context) => Scaffold(
         body: TextButton(
           onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<bool>(builder: (_) => const PeopleOnScreen(connectionId: 'c1')),
+            MaterialPageRoute<bool>(builder: (_) => PeopleOnScreen(connectionId: 'c1', brokerOnly: brokerOnly)),
           ),
           child: const Text('open'),
         ),
@@ -237,16 +418,343 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a broker that lets anyone in: stopped, with how to add a password', (tester) async {
-    brokerOpen = true;
-    await open(tester);
-    expect(find.byKey(const Key('people-broker-open')), findsOneWidget);
-    expect(find.textContaining('SMLIGHT'), findsOneWidget);
-    expect(find.textContaining('Mosquitto'), findsOneWidget);
-    expect(verifier.calls, isEmpty);
-    expect(sets, isEmpty);
-    // Kept, so the gate page warns without checking again.
-    expect(prefs.getString('people.brokerCheck.c1'), endsWith(':1'));
+  group('the broker-login guide', () {
+    const noAnswer = "Your broker didn't answer. Try again at home.";
+    const loginFailed = "That login didn't work.";
+    final user = find.byKey(const Key('people-broker-user'));
+    final pass = find.byKey(const Key('people-broker-pass'));
+    final saveButton = find.byKey(const Key('people-broker-save'));
+    final screen2 = find.byKey(const Key('people-broker-anon'));
+    final checkAgain = find.byKey(const Key('people-broker-check-again'));
+
+    /// Screen 1's fields, then Save.
+    Future<void> save(WidgetTester tester, {String name = 'zigdash', String password = 'pw'}) async {
+      await tester.enterText(user, name);
+      await tester.enterText(pass, password);
+      await tester.pump();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+    }
+
+    /// Exactly one button on screen, no separate retry, and [line] (none:
+    /// no line) under it.
+    void oneButton(WidgetTester tester, [String? line]) {
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byKey(const Key('people-retry')), findsNothing);
+      if (line == null) {
+        expect(find.byKey(const Key('people-error')), findsNothing);
+      } else {
+        expect(find.text(line), findsOneWidget);
+        // Under the button.
+        expect(tester.getTopLeft(find.text(line)).dy, greaterThan(tester.getTopLeft(find.byType(FilledButton)).dy));
+      }
+    }
+
+    /// Screen 1, with [line] under Save.
+    void onScreen1(WidgetTester tester, [String? line]) {
+      expect(find.byKey(const Key('people-broker-open')), findsOneWidget);
+      expect(saveButton, findsOneWidget);
+      oneButton(tester, line);
+    }
+
+    bool saveEnabled(WidgetTester tester) => tester.widget<FilledButton>(saveButton).onPressed != null;
+
+    testWidgets('a broker that lets anyone in: screen 1, with the SMLIGHT line on an SMLIGHT hub', (tester) async {
+      brokerOpen = true;
+      await open(tester);
+      onScreen1(tester);
+      expect(find.text('Your hub lets anyone in. Add a user and password on your hub, then type them here.'), findsOneWidget);
+      expect(find.text('SMLIGHT: Settings › MQTT › MQTT User Settings, then Save'), findsOneWidget);
+      // Asked at the address the broker connection reached, not the name.
+      expect(probed, {'192.168.1.64'});
+      // Home Assistant's broker already refuses anonymous logins: no line for it.
+      expect(find.textContaining('Mosquitto'), findsNothing);
+      expect(verifier.calls, isEmpty);
+      expect(sets, isEmpty);
+      expect(checkPins, ['192.168.1.64']);
+      // Kept, so the gate page warns without checking again.
+      expect(prefs.getString('people.brokerCheck.c1'), endsWith(':1'));
+    });
+
+    testWidgets('another hub: no hub line', (tester) async {
+      brokerOpen = true;
+      smlight = false;
+      await open(tester);
+      onScreen1(tester);
+      expect(find.byKey(const Key('people-broker-smlight')), findsNothing);
+    });
+
+    testWidgets('Save is disabled while a field is empty', (tester) async {
+      brokerOpen = true;
+      await open(tester);
+      expect(saveEnabled(tester), isFalse);
+      await tester.enterText(user, 'zigdash');
+      await tester.pump();
+      expect(saveEnabled(tester), isFalse);
+      await tester.enterText(user, '   ');
+      await tester.enterText(pass, 'pw');
+      await tester.pump();
+      expect(saveEnabled(tester), isFalse, reason: 'a username of spaces');
+      await tester.enterText(user, ' zigdash ');
+      await tester.pump();
+      expect(saveEnabled(tester), isTrue);
+      await tester.enterText(pass, '');
+      await tester.pump();
+      expect(saveEnabled(tester), isFalse);
+    });
+
+    testWidgets('Save proves and keeps the login, reconnects locally, gives it to Zigbee2MQTT; then Check again',
+        (tester) async {
+      brokerOpen = true;
+      z2mRunning();
+      await open(tester);
+      await save(tester, name: ' zigdash ', password: ' p{value} ');
+      // The trimmed username; the password as typed.
+      expect(logins, [('zigdash', ' p{value} ', '192.168.1.64')]);
+      expect(repo.saved, [('zigdash', ' p{value} ')]);
+      expect(hub.localCalls, 1);
+      expect(z2mOptions.single['options'], {
+        'mqtt': {'user': 'zigdash', 'password': ' p{value} '},
+      });
+      expect(z2mOptions.single['transaction'], isA<String>());
+      expect(z2mRestarts, 1);
+
+      // Anonymous still on: screen 2.
+      expect(screen2, findsOneWidget);
+      expect(find.text('Now turn off Allow Anonymous on your hub.'), findsOneWidget);
+      expect(find.text('SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker'), findsOneWidget);
+      oneButton(tester);
+
+      brokerOpen = false;
+      await tester.tap(checkAgain);
+      await tester.pumpAndSettle();
+      expect(hub.localCalls, 2);
+      expect(find.byKey(const Key('people-notice')), findsOneWidget);
+      // The kept answer is false: the gate page won't warn from the old one.
+      expect(prefs.getString('people.brokerCheck.c1'), endsWith(':0'));
+      await prefs.setBool(peopleOnKey('c1'), true);
+      brokerOpen = true; // a new check would say open: the kept answer is used
+      final c = ProviderScope.containerOf(tester.element(find.byType(PeopleOnScreen)));
+      expect(await c.read(peopleBrokerOpenProvider('c1').future), isFalse);
+    });
+
+    testWidgets('Zigbee2MQTT logged in as another user, online: left alone', (tester) async {
+      brokerOpen = true;
+      z2mUser = 'homeassistant';
+      z2mRunning();
+      await open(tester);
+      await save(tester);
+      expect(z2mOptions, isEmpty);
+      expect(z2mRestarts, 0);
+      expect(screen2, findsOneWidget);
+    });
+
+    testWidgets('Zigbee2MQTT with the same user: the login is written again', (tester) async {
+      brokerOpen = true;
+      z2mUser = 'zigdash';
+      z2mRunning();
+      await open(tester);
+      await save(tester, password: 'new');
+      expect(z2mOptions.single['options'], {
+        'mqtt': {'user': 'zigdash', 'password': 'new'},
+      });
+      expect(z2mRestarts, 1);
+      expect(screen2, findsOneWidget);
+    });
+
+    testWidgets('another user, but offline: not reached, nothing sent', (tester) async {
+      brokerOpen = true;
+      z2mUser = 'homeassistant';
+      z2mOnline = false;
+      z2mRunning();
+      await open(tester);
+      await save(tester);
+      onScreen1(tester, "Couldn't reach Zigbee2MQTT.");
+      expect(z2mOptions, isEmpty);
+    });
+
+    testWidgets('each failure is one line under Save, on screen 1; Save again is the retry', (tester) async {
+      brokerOpen = true;
+      z2mRunning();
+      await open(tester);
+      Future<void> fails(String line) async {
+        await save(tester);
+        onScreen1(tester, line);
+        expect(screen2, findsNothing);
+      }
+
+      loginAnswer = BrokerLogin.notChecked;
+      await fails("Your hub doesn't check passwords yet. Save the user on the hub first.");
+      loginAnswer = BrokerLogin.refused;
+      await fails(loginFailed);
+      loginAnswer = BrokerLogin.noAnswer;
+      await fails(noAnswer);
+      expect(repo.saved, isEmpty, reason: 'nothing kept before the login is proven');
+      expect(hub.localCalls, 0);
+
+      loginAnswer = BrokerLogin.ok;
+      hub.localOk = false;
+      await fails(noAnswer);
+      expect(repo.saved, hasLength(1), reason: 'proven: kept');
+      hub.localOk = true;
+
+      z2mOnline = false;
+      z2mRunning();
+      await fails("Couldn't reach Zigbee2MQTT.");
+      z2mOnline = true;
+      z2mInfo = false;
+      hub.retained.remove('zigbee2mqtt/bridge/info');
+      z2mRunning();
+      await fails("Couldn't reach Zigbee2MQTT.");
+      z2mInfo = true;
+      z2mRunning();
+
+      z2mAnswer = 'error';
+      await fails("Zigbee2MQTT didn't take the login.");
+      expect(z2mRestarts, 0, reason: 'no restart before the options are ok');
+      z2mAnswer = 'ok';
+
+      z2mBack = false;
+      await fails("Zigbee2MQTT didn't come back. In Zigbee2MQTT › Settings › MQTT, check the user.");
+      z2mBack = true;
+
+      z2mKeeps = false;
+      z2mUser = null;
+      z2mRunning();
+      await fails("Zigbee2MQTT didn't keep the login. Set it in Zigbee2MQTT › Settings › MQTT.");
+      z2mKeeps = true;
+
+      await save(tester);
+      expect(screen2, findsOneWidget);
+      expect(verifier.calls, isEmpty);
+    });
+
+    testWidgets('a login that cannot be kept: said under Save, and Save works again', (tester) async {
+      brokerOpen = true;
+      z2mRunning();
+      await open(tester);
+      loginAnswer = BrokerLogin.ok;
+      repo.failSave = true;
+      await save(tester);
+      onScreen1(tester, "Couldn't save the connection. Please try again.");
+      expect(screen2, findsNothing);
+      expect(saveEnabled(tester), isTrue, reason: 'not left busy');
+      expect(hub.localCalls, 0, reason: 'no reconnect without the saved login');
+
+      repo.failSave = false;
+      await save(tester);
+      expect(repo.saved, hasLength(1));
+      expect(screen2, findsOneWidget);
+    });
+
+    testWidgets('screen 2 is skipped when anonymous is already off', (tester) async {
+      checks = [true, false];
+      z2mRunning();
+      await open(tester);
+      await save(tester);
+      expect(screen2, findsNothing);
+      expect(find.byKey(const Key('people-notice')), findsOneWidget);
+      expect(prefs.getString('people.brokerCheck.c1'), endsWith(':0'));
+    });
+
+    testWidgets('screen 1 is skipped when the saved login passes', (tester) async {
+      repo = _Repo(username: 'zigdash', password: 'pw');
+      brokerOpen = true;
+      z2mUser = 'zigdash';
+      z2mRunning();
+      await open(tester);
+      expect(screen2, findsOneWidget);
+      expect(saveButton, findsNothing);
+      expect(logins.single, ('zigdash', 'pw', '192.168.1.64'));
+      expect(hub.localCalls, 1);
+    });
+
+    testWidgets('a saved login that fails: screen 1, filled in', (tester) async {
+      repo = _Repo(username: 'zigdash', password: 'old');
+      brokerOpen = true;
+      loginAnswer = BrokerLogin.refused;
+      await open(tester);
+      onScreen1(tester);
+      expect(tester.widget<TextField>(user).controller!.text, 'zigdash');
+      expect(tester.widget<TextField>(pass).controller!.text, 'old');
+      expect(repo.saved, isEmpty);
+    });
+
+    testWidgets('a lost connectedIp: the pinned address is used', (tester) async {
+      brokerOpen = true;
+      z2mRunning();
+      // The broker restarted: the live connection no longer says where it went.
+      hub.onLocal = () => hub.ip = null;
+      await open(tester);
+      await save(tester);
+      expect(logins.single.$3, '192.168.1.64');
+      expect(screen2, findsOneWidget);
+      await tester.tap(checkAgain);
+      await tester.pumpAndSettle();
+      expect(checkPins, ['192.168.1.64', '192.168.1.64', '192.168.1.64']);
+    });
+
+    testWidgets('screen 2: no local connection stays; still open says so; a refused login goes back to screen 1',
+        (tester) async {
+      brokerOpen = true;
+      z2mRunning();
+      await open(tester);
+      await save(tester);
+      expect(screen2, findsOneWidget);
+
+      hub.localOk = false;
+      hub.failure = FailureKind.timedOut;
+      await tester.tap(checkAgain);
+      await tester.pumpAndSettle();
+      expect(screen2, findsOneWidget);
+      oneButton(tester, noAnswer);
+
+      hub.localOk = true;
+      await tester.tap(checkAgain);
+      await tester.pumpAndSettle();
+      expect(screen2, findsOneWidget);
+      oneButton(tester, 'Still lets anyone in.');
+
+      hub.localOk = false;
+      hub.failure = FailureKind.loginRejected;
+      await tester.tap(checkAgain);
+      await tester.pumpAndSettle();
+      onScreen1(tester, loginFailed);
+      expect(tester.widget<TextField>(user).controller!.text, 'zigdash');
+      expect(tester.widget<TextField>(pass).controller!.text, 'pw');
+    });
+
+    testWidgets('brokerOnly: back to the gate page, with no sign-in or key call; the kept answer is false',
+        (tester) async {
+      // No Home login: the guide alone doesn't need it.
+      FlutterSecureStorage.setMockInitialValues({});
+      await prefs.setBool(peopleOnKey('c1'), true);
+      checks = [true, true];
+      z2mRunning();
+      await open(tester, brokerOnly: true);
+      onScreen1(tester);
+      await save(tester);
+      expect(screen2, findsOneWidget);
+      brokerOpen = false;
+      await tester.tap(checkAgain);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(verifier.calls, isEmpty);
+      expect(sets, isEmpty);
+      expect(prefs.getString('people.brokerCheck.c1'), endsWith(':0'));
+      brokerOpen = true; // a new check would say open: the kept answer is used
+      final c = ProviderScope.containerOf(tester.element(find.text('open')));
+      expect(await c.read(peopleBrokerOpenProvider('c1').future), isFalse);
+    });
+
+    testWidgets('brokerOnly, the broker closed already: straight back', (tester) async {
+      await open(tester, brokerOnly: true);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(verifier.calls, isEmpty);
+      expect(prefs.getString('people.brokerCheck.c1'), endsWith(':0'));
+    });
   });
 
   testWidgets('away from home: not started', (tester) async {

@@ -6650,18 +6650,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleCheckingBroker => 'Kontrollerar din broker…';
 
   @override
-  String get peopleBrokerOpen =>
-      'Din broker släpper in vem som helst. Slå på ett lösenord först.';
-
-  @override
-  String get peopleBrokerHowSmlight =>
-      'SMLIGHT-hub: Settings › MQTT, stäng av Allow Anonymous.';
-
-  @override
-  String get peopleBrokerHowHa =>
-      'Home Assistant: lägg till en användare under Logins i appen Mosquitto broker.';
-
-  @override
   String get peopleBrokerNoAnswer =>
       'Din broker svarade inte. Försök igen hemma.';
 
@@ -7191,5 +7179,70 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String gateHistoryNamePeople(String name) {
     return '$name · People';
+  }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'Din hubb släpper in vem som helst. Lägg till en användare och ett lösenord på hubben och skriv in dem här.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, sedan Save';
+
+  @override
+  String get peopleBrokerPassword => 'Lösenord';
+
+  @override
+  String get peopleBrokerAnonOff => 'Stäng nu av Allow Anonymous på hubben.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'Kontrollera igen';
+
+  @override
+  String get peopleBrokerOneMoment => 'Ett ögonblick…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'Din hubb kontrollerar inga lösenord än. Spara användaren på hubben först.';
+
+  @override
+  String get peopleBrokerLoginRefused => 'Den inloggningen fungerade inte.';
+
+  @override
+  String get peopleZ2mUnreached => 'Kunde inte nå Zigbee2MQTT.';
+
+  @override
+  String get peopleZ2mRefused => 'Zigbee2MQTT tog inte emot inloggningen.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT behöll inte inloggningen. Ställ in den i Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT kom inte tillbaka. Kontrollera användaren i Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleBrokerStillOpen => 'Släpper fortfarande in vem som helst.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Uppdatera inloggningen';
+
+  @override
+  String get peopleHomeOffline => 'Hemmet är offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Ingen grind har delats med dig än.';
+
+  @override
+  String get peopleNoGateShareable => 'Ingen grind kan delas än.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Ingen grind kan delas än. Ställ in $gate.';
   }
 }
