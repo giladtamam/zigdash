@@ -99,6 +99,10 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
     // No answer: the next tap sends the same id, so it can't press twice.
     if (r != PeoplePress.unreachable) _id = null;
     if (r == PeoplePress.ok || r == PeoplePress.notPressed) _states.pressed(_key);
+    // The Home or its gates changed for this phone: the list catches up.
+    if (r == PeoplePress.pending || r == PeoplePress.notPeople) {
+      unawaited(ref.read(peopleHomesProvider.notifier).refresh());
+    }
     _pressedTimer?.cancel();
     if (r == PeoplePress.ok) {
       _pressedTimer = Timer(peoplePressedFor, () {

@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/features/gates/gate_tile.dart' show GateHoldButton;
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_gate_state.dart';
 import 'package:zigdash/features/people/people_gate_tile.dart';
 import 'package:zigdash/features/people/people_homes.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
 const _home = '0123456789abcdef';
@@ -32,6 +34,14 @@ class _Verifier extends PeopleClient {
     return answers.isEmpty ? PeoplePress.ok : answers.removeAt(0);
   }
 
+  var homesAsked = 0;
+
+  @override
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    homesAsked++;
+    return (PeopleCall.unreachable, const <PeopleHome>[], 0);
+  }
+
   @override
   Future<String?> gateState(String home, String gate) async {
     asks.add(gate);
@@ -41,12 +51,20 @@ class _Verifier extends PeopleClient {
 
 void main() {
   late _Verifier verifier;
+  late SharedPreferences prefs;
 
-  setUp(() => verifier = _Verifier());
+  setUp(() async {
+    verifier = _Verifier();
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+  });
 
   Future<void> pump(WidgetTester tester, {List<String> gates = const ['g1'], bool offline = false}) async {
     await tester.pumpWidget(ProviderScope(
-      overrides: [peopleClientProvider.overrideWithValue(verifier)],
+      overrides: [
+        peopleClientProvider.overrideWithValue(verifier),
+        sharedPreferencesProvider.overrideWithValue(prefs),
+      ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -146,6 +164,8 @@ void main() {
       await tapOpen(tester);
       expect(find.text(value), findsOneWidget, reason: '$key');
     }
+    // Not open to this person any more: the Homes are asked again.
+    expect(verifier.homesAsked, 1);
     await drain(tester);
   });
 
@@ -187,7 +207,7 @@ void main() {
       await tester.pump(peopleStateGap);
     }
     // At 0, 10 … 50 s; the minute is over before the 60 s ask.
-    expect(verifier.asks.length, inInclusiveRange(6, 7));
+    expect(verifier.asks, hasLength(6));
     final asked = verifier.asks.length;
     await tester.pump(const Duration(minutes: 5));
     expect(verifier.asks, hasLength(asked));

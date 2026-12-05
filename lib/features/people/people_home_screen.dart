@@ -58,7 +58,13 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
     final home = ref.watch(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull;
     final Widget body;
     if (home == null) {
-      body = const Center(child: CircularProgressIndicator());
+      // Scrollable, so a pull asks again when the verifier wasn't reached.
+      body = ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const [
+          Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+        ],
+      );
     } else if (home.pending) {
       body = ListView(
         padding: const EdgeInsets.all(16),
@@ -78,7 +84,7 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: PeopleGateTile(
-                key: ValueKey('people-gate-${g.key}'),
+                key: ValueKey('people-gate-${home.home}-${g.key}'),
                 home: home.home,
                 gate: g,
                 offline: home.offline,

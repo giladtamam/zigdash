@@ -133,7 +133,8 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
       case PeopleAccept.accepted when home != null:
         final homes = ref.read(peopleHomesProvider.notifier);
         await homes.added(home);
-        await homes.refresh();
+        // Signed out meanwhile: the Home went with the sign-in.
+        if (await homes.refresh() == PeopleCall.signedOut) return _loadNotice();
         if (mounted) context.go(Routes.peopleHome(home));
       case PeopleAccept.gone:
         _go(_Step.gone);
