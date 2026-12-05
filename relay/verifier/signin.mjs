@@ -382,15 +382,8 @@ export function createSignin(db, people, {
   }
 
   return {
-    /** [number] as +9725XXXXXXXX when SMS may go to it (an Israeli mobile within the prefixes), or null. */
-    smsNumber(number) {
-      const n = normaliseNumber(number);
-      return n && prefixes.some((p) => n.startsWith(p)) ? n : null;
-    },
     /** The contact [body] gives (contactOf's, under PEOPLE_CONTACTS and the prefixes), or its error. */
     contactOf: (body) => contactOf(body, { kinds: contacts, prefixes }),
-    /** Whether SMS is on (PEOPLE_CONTACTS) and a provider for it is given. */
-    smsOn: () => canSend('sms'),
     /** Whether [kind] ('email' or 'sms') is on and has a provider. */
     canSend,
     /**

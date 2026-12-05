@@ -299,7 +299,7 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
     const next = await register(await signIn('+972501000502'));
     ownedHome(await register(await signIn('+972501000503'))); // another Home's owner
     const from = service.got.length;
-    const [status, answer] = await v.command({ op: 'people move-owner', args: { home, number: '+972501000502' }, by: 'installer' });
+    const [status, answer] = await v.command({ op: 'people move-owner', args: { home, to: '+972501000502' }, by: 'installer' });
     assert.equal(status, 200, JSON.stringify(answer));
     const got = await pushed(from);
     assert.deepEqual(got.map((g) => g.phone).sort(), [owner.phone, next.phone].sort(), 'not a stranger\'s');
@@ -325,7 +325,7 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
     v.svc.notice = async (h) => { v.db.prepare('update people_moves set finished_at = ? where home = ? and finished_at is null').run(clock, h); };
     try {
       const from = service.got.length;
-      const [status] = await v.command({ op: 'people move-owner', args: { home, number: '+972501000522' }, by: 'installer' });
+      const [status] = await v.command({ op: 'people move-owner', args: { home, to: '+972501000522' }, by: 'installer' });
       assert.equal(status, 200);
       assert.deepEqual(await pushed(from), []);
     } finally { v.svc.notice = notice; }

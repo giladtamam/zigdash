@@ -8,7 +8,7 @@
 //        not_people, refused, not_pressed = "couldn't confirm, check the gate", ...)
 //        or the verifier's: offline (no answer from the hub in time)
 //     400 home, gate or id missing; 401 the signature or phone (people.mjs's reason; pending:
-//     a phone approved for no Home, e.g. a deleted person's number signed in again);
+//     a phone approved for no Home, e.g. a deleted person's contact signed in again);
 //     403 not a member, pending (the phone not approved for the Home), not a gate for people;
 //     429 {retry_after}: one press per 3 s and 30 an hour per person (refused ones count)
 //

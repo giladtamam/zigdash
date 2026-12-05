@@ -135,9 +135,9 @@
 //   POST   /l/<token>/press           the page's button, nonce=… -> the result page; 429 page over the limits
 // Admin and support (support.mjs): the installer's `people …` commands (cli.mjs) over the admin
 // socket, each a support audit row. An ownership move (or the owner's new phone) takes effect 48 h
-// later in the hourly sweep; the owner is told at once by SMS and the Engine notice, and either
+// later in the hourly sweep; the owner is told at once by email (or SMS) and the Engine notice, and either
 // cancels it before then:
-//   POST   /v1/people/move/cancel     {token} (the SMS's, single use) -> {cancelled:true, home}; 410 gone,
+//   POST   /v1/people/move/cancel     {token} (the warning's, single use) -> {cancelled:true, home}; 410 gone,
 //                                     429 {retry_after} past 30 tries an hour per address;
 //                                     or {home, effective?} with the Home's phone login -> {cancelled:true, home};
 //                                     404 no move, 409 changed (effective isn't the pending move's)
