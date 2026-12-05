@@ -96,17 +96,22 @@ void main() {
     late List<(String, Map<String, String>, String)> seen;
     late PeopleClient client;
 
+    /// Set: the server takes the request and never answers.
+    late bool silent;
+
     setUpAll(() => HttpOverrides.global = null);
 
     setUp(() async {
       answers = {};
       seen = [];
+      silent = false;
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((req) async {
         final text = await utf8.decoder.bind(req).join();
         final headers = <String, String>{};
         req.headers.forEach((k, v) => headers[k] = v.join(','));
         seen.add(('${req.method} ${req.uri}', headers, text));
+        if (silent) return;
         final (status, json) = answers['${req.method} ${req.uri.path}'] ?? (500, null);
         req.response.statusCode = status;
         req.response.headers.contentType = ContentType.json;
@@ -139,6 +144,8 @@ void main() {
     test('sign-in refusals', () async {
       const notice = PeopleNotice(text: '', version: '1');
       expect(await client.startSignIn('12345', notice), PeopleStart.badNumber);
+      // At the code step the number was taken already: one that doesn't read is refused.
+      expect(await client.verifySignIn('12345', '123456'), PeopleVerify.refused);
       expect(seen, isEmpty);
       answers['POST /v1/people/signin/start'] = (429, {'error': 'too many', 'retry_after': 60});
       expect(await client.startSignIn('0501234567', notice), PeopleStart.tooMany);
@@ -213,44 +220,31 @@ void main() {
       expect(seen, hasLength(3));
     });
 
-    test('after remote off: the retry drops the keys, then removes the relay login it was sent with', () async {
+    test('remote off: one try, nothing kept, a waiting People off forgotten with its login', () async {
       FlutterSecureStorage.setMockInitialValues({
         peopleSeedKey: _seed,
         'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
       });
-      expect(await client.dropServiceFor('c1', _login, leave: true), PeopleCall.unreachable); // 500
-      answers['DELETE /v1/people/service'] = (200, {'deleted': true});
-      // Dropped; the relay not reached: only the removal is sent next time.
-      await client.finishDrops();
+      expect(await client.dropServiceFor('c1', _login), PeopleCall.unreachable); // 500
+      expect(await client.dropWaiting('c1'), isTrue);
+      await client.dropServiceOnce('c1', _login);
       expect(await client.dropWaiting('c1'), isFalse);
-      answers['DELETE /v1/homes/${_login.homeId}/phones/${_login.username}'] = (200, {'ok': true});
+      expect((await const FlutterSecureStorage().readAll()).keys, isNot(contains(startsWith('people_drop::'))));
       await client.finishDrops();
-      await client.finishDrops();
-      expect(seen.map((s) => s.$1), [
-        'DELETE /v1/people/service',
-        'DELETE /v1/people/service',
-        'DELETE /v1/homes/${_login.homeId}/phones/${_login.username}',
-        'DELETE /v1/homes/${_login.homeId}/phones/${_login.username}',
-      ]);
-      expect(seen.last.$2['authorization'], 'Basic ${base64.encode(utf8.encode('phone-0123-01:pw'))}');
+      expect(seen.map((s) => s.$1), List.filled(2, 'DELETE /v1/people/service'));
     });
 
-    test('People on again after remote off: the keys stay, the old relay login still goes', () async {
+    test('remote off: a verifier that never answers is given up on', () async {
       FlutterSecureStorage.setMockInitialValues({
         peopleSeedKey: _seed,
         'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
       });
-      expect(await client.dropServiceFor('c1', _login, leave: true), PeopleCall.unreachable);
-      await client.forgetDrop('c1');
+      silent = true;
+      final watch = Stopwatch()..start();
+      await client.dropServiceOnce('c1', _login, within: const Duration(milliseconds: 200));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(seen, hasLength(1));
       expect(await client.dropWaiting('c1'), isFalse);
-      answers['DELETE /v1/homes/${_login.homeId}/phones/${_login.username}'] = (200, {'ok': true});
-      await client.finishDrops();
-      expect(seen.map((s) => s.$1), [
-        'DELETE /v1/people/service',
-        'DELETE /v1/homes/${_login.homeId}/phones/${_login.username}',
-      ]);
-      await client.finishDrops();
-      expect(seen, hasLength(2));
     });
 
     test('a server without People (503 people key missing): not tried again', () async {

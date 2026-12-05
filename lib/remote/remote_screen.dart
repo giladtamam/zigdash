@@ -10,7 +10,7 @@ import '../data/database/tables/connections.dart';
 import '../data/repositories/connection_repo.dart';
 import '../engine/engine_providers.dart';
 import '../engine/engine_status.dart';
-import '../features/people/people_client.dart' show PeopleCall, peopleClientProvider;
+import '../features/people/people_client.dart' show peopleClientProvider;
 import '../features/people/people_hub.dart' show peopleOnKey, peopleOnProvider;
 import '../features/people/people_row.dart';
 import '../features/pro/pro.dart';
@@ -272,23 +272,21 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       ),
     );
     if (yes != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
-    // The hub turns People off with remote control; the verifier drops its
-    // keys while this phone's relay login still works. Server not reached:
-    // sent again at the next start with the login, which the relay keeps
-    // until then (the retry removes it after).
+    // The verifier drops its keys while this phone's relay login still
+    // works: one try, a few seconds at most. Remote off goes on whatever it
+    // answers: the hub turns People off with remote control.
     final login = await ref.read(remoteHomeProvider(widget.connectionId).future);
-    var dropWaits = false;
+    final people = ref.read(peopleClientProvider);
     // This phone's own setting too: a forged `on:false` must not keep the keys.
     final peopleOn = ref.read(peopleOnProvider(widget.connectionId)) ||
         ref.read(sharedPreferencesProvider).getBool(peopleOnKey(widget.connectionId)) == true;
-    if (login != null && peopleOn) {
-      final r = await ref.read(peopleClientProvider).dropServiceFor(widget.connectionId, login, leave: true);
-      dropWaits = r == PeopleCall.unreachable;
-      if (dropWaits) messenger.showSnackBar(SnackBar(content: Text(l10n.peopleDropLater)));
-    }
-    await ref.read(remoteSetupProvider).turnOff(widget.connectionId, leaveRelay: !dropWaits);
+    try {
+      if (login != null && (peopleOn || await people.dropWaiting(widget.connectionId))) {
+        await people.dropServiceOnce(widget.connectionId, login);
+      }
+    } catch (_) {} // nothing here stops remote off
+    await ref.read(remoteSetupProvider).turnOff(widget.connectionId);
     await ref.read(sharedPreferencesProvider).remove(peopleOnKey(widget.connectionId));
     ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOff));
     if (!mounted) return;

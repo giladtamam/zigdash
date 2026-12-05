@@ -344,6 +344,16 @@ void main() {
     expect(verifier.calls.where((c) => c.startsWith('drop')), isEmpty);
   });
 
+  testWidgets('People on refused at the service step: a People off still waiting is kept', (tester) async {
+    await const FlutterSecureStorage().write(key: 'people_drop::c1', value: jsonEncode(_login.toJson()));
+    verifier.owner = PeopleCall.owned;
+    verifier.service = PeopleCall.notOwner;
+    await open(tester);
+    await signIn(tester);
+    expect(find.text('This home already has an owner.'), findsOneWidget);
+    expect(await verifier.dropWaiting('c1'), isTrue);
+  });
+
   testWidgets('a home with another owner: said, and nothing reaches the hub', (tester) async {
     verifier.owner = PeopleCall.owned;
     verifier.service = PeopleCall.notOwner;

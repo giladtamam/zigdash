@@ -189,11 +189,12 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     if (claim != PeopleCall.ok && claim != PeopleCall.owned) return _callFailed(claim);
     if (!mounted) return;
     // A People off still waiting for the server must not drop the new key:
-    // one on its way is let finish, then the rest forgotten.
+    // one on its way is let finish, the rest forgotten once the new key is
+    // made (a refused one leaves it waiting).
     await _client.settleDrops();
-    await _client.forgetDrop(widget.connectionId);
     final (r, servicePub) = await _client.newService(login);
     if (r != PeopleCall.ok) return _callFailed(r);
+    await _client.forgetDrop(widget.connectionId);
     if (!mounted) return;
     final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
     final state = await peopleSetAndWait(mgr, login.key, {'servicePub': servicePub});

@@ -239,7 +239,7 @@ class PeopleClient {
   /// `POST /v1/people/signin/verify`: keeps {phone, person} on a right code.
   Future<PeopleVerify> verifySignIn(String number, String code) async {
     final n = peopleNumber(number);
-    if (n == null) return PeopleVerify.wrongCode;
+    if (n == null) return PeopleVerify.refused;
     final (status, body) = await _call('POST', '/v1/people/signin/verify', body: {
       'number': n,
       'code': code.trim(),
@@ -314,56 +314,38 @@ class PeopleClient {
       (await signedCall('DELETE', '/v1/people/service', body: {'home': login.homeId}, login: login)).$1;
 
   /// [dropService] for a Home; when the server can't be reached, kept with
-  /// [login] to send again at the next start ([finishDrops]). With [leave]
-  /// (remote off, the relay keeping the login for this), the retry then
-  /// removes this phone's relay login.
-  Future<PeopleCall> dropServiceFor(String connectionId, RemoteHome login, {bool leave = false}) async {
+  /// [login] to send again at the next start ([finishDrops]).
+  Future<PeopleCall> dropServiceFor(String connectionId, RemoteHome login) async {
     final r = await dropService(login);
     if (r == PeopleCall.unreachable) {
-      await _keepDrop(connectionId, login, leave);
+      await _storage.write(key: '$_dropPrefix$connectionId', value: jsonEncode(login.toJson()));
     } else {
       await forgetDrop(connectionId);
     }
     return r;
   }
 
-  Future<void> _keepDrop(String connectionId, RemoteHome login, bool leave) =>
-      _storage.write(key: '$_dropPrefix$connectionId', value: jsonEncode({...login.toJson(), 'leave': leave}));
-
-  /// This phone off the Home's relay logins (as remote off does): false
-  /// when the server can't be reached.
-  Future<bool> _leaveRelay(RemoteHome login) async {
-    final (status, _) = await _call('DELETE', '/v1/homes/${login.homeId}/phones/${login.username}', login: login);
-    return status != 0 && status < 500;
-  }
-
-  /// A Home's waiting entry, or null.
-  Future<Map<String, Object?>?> _waiting(String connectionId) async {
-    try {
-      final j = jsonDecode(await _storage.read(key: '$_dropPrefix$connectionId') ?? 'null');
-      return j is Map<String, Object?> ? j : null;
-    } catch (_) {
-      return null;
-    }
+  /// [dropService] once, for remote off: given up after [within], nothing
+  /// kept to send again (the hub turns People off with remote control, so
+  /// a key the server still holds presses nothing). A People off still
+  /// waiting for the Home is forgotten with its login.
+  Future<void> dropServiceOnce(
+    String connectionId,
+    RemoteHome login, {
+    Duration within = const Duration(seconds: 4),
+  }) async {
+    await dropService(login).timeout(within, onTimeout: () => PeopleCall.unreachable);
+    await forgetDrop(connectionId);
   }
 
   /// Whether a People off for a Home still waits for the server.
-  Future<bool> dropWaiting(String connectionId) async {
-    final j = await _waiting(connectionId);
-    return j != null && j['drop'] != false;
-  }
+  Future<bool> dropWaiting(String connectionId) async =>
+      await _storage.read(key: '$_dropPrefix$connectionId') != null;
 
-  /// Forgets a waiting People off: People on again makes a new service key.
-  /// After [settleDrops], so a retry already on its way can't drop the new
-  /// key. A relay login kept for it is still removed later.
-  Future<void> forgetDrop(String connectionId) async {
-    final j = await _waiting(connectionId);
-    if (j != null && j['leave'] == true) {
-      await _storage.write(key: '$_dropPrefix$connectionId', value: jsonEncode({...j, 'drop': false}));
-    } else {
-      await _storage.delete(key: '$_dropPrefix$connectionId');
-    }
-  }
+  /// Forgets a waiting People off: People on again made a new service key,
+  /// or remote off. After [settleDrops], so a retry already on its way
+  /// can't drop a new key.
+  Future<void> forgetDrop(String connectionId) => _storage.delete(key: '$_dropPrefix$connectionId');
 
   Future<void>? _finishing;
 
@@ -383,25 +365,12 @@ class PeopleClient {
     }
     for (final e in [...all.entries]) {
       if (!e.key.startsWith(_dropPrefix)) continue;
-      final id = e.key.substring(_dropPrefix.length);
-      Object? j;
+      RemoteHome? login;
       try {
-        j = jsonDecode(e.value);
+        login = RemoteHome.fromJson(jsonDecode(e.value));
       } catch (_) {}
-      final login = RemoteHome.fromJson(j);
-      final key = '$_dropPrefix$id';
-      if (login == null || j is! Map) {
-        await _storage.delete(key: key);
-        continue;
-      }
-      if (j['drop'] != false) {
-        if (await dropService(login) == PeopleCall.unreachable) continue;
-        // Dropped; the relay login kept for it goes next (alone next time
-        // if the server isn't reached).
-        if (j['leave'] == true) await _storage.write(key: key, value: jsonEncode({...j, 'drop': false}));
-      }
-      if (j['leave'] == true && !await _leaveRelay(login)) continue;
-      await _storage.delete(key: key);
+      if (login != null && await dropService(login) == PeopleCall.unreachable) continue;
+      await _storage.delete(key: e.key);
     }
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -88,8 +89,8 @@ class _Relay extends RemoteSetup {
   }
 
   @override
-  Future<void> turnOff(String connectionId, {bool everywhere = true, bool leaveRelay = true}) async {
-    calls.add('turnOff everywhere=$everywhere${leaveRelay ? '' : ' kept'}');
+  Future<void> turnOff(String connectionId, {bool everywhere = true}) async {
+    calls.add('turnOff everywhere=$everywhere');
     login = null;
     founder = null;
   }
@@ -101,10 +102,13 @@ class _People extends PeopleClient {
   final calls = <String>[];
   PeopleCall drop = PeopleCall.ok;
 
+  /// The verifier never answering, when set.
+  Completer<PeopleCall>? hang;
+
   @override
   Future<PeopleCall> dropService(RemoteHome login) async {
     calls.add('drop ${login.homeId}');
-    return drop;
+    return hang?.future ?? drop;
   }
 }
 
@@ -485,7 +489,7 @@ void main() {
     expect(prefs.getBool(peopleOnKey('c1')), isNull);
   });
 
-  testWidgets('remote off with People on, the server not reached: kept for the next start, and said', (tester) async {
+  testWidgets('remote off with People on, the server not reached: remote off goes on and keeps nothing', (tester) async {
     final relay = _Relay();
     final people = _People()..drop = PeopleCall.unreachable;
     await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people, prefs: {peopleOnKey('c1'): true});
@@ -493,11 +497,45 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
     await tester.pumpAndSettle();
-    expect(find.text("Couldn't reach the server; it will finish later"), findsOneWidget);
-    // The relay keeps this phone's login: the retry is sent with it.
-    expect(relay.calls, ['turnOff everywhere=true kept']);
-    expect(await people.dropWaiting('c1'), isTrue);
     expect(people.calls, ['drop a1b2']);
+    // One try, then the relay login and the Home's login go as always.
+    expect(relay.calls, ['turnOff everywhere=true']);
+    expect(relay.login, isNull);
+    expect(await people.dropWaiting('c1'), isFalse);
+    expect(find.text("Couldn't reach the server; it will finish later"), findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(peopleOnKey('c1')), isNull);
+  });
+
+  testWidgets('remote off with People on, the verifier never answering: given up after a few seconds', (tester) async {
+    final relay = _Relay();
+    final people = _People()..hang = Completer();
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people, prefs: {peopleOnKey('c1'): true});
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(relay.calls, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(relay.calls, ['turnOff everywhere=true']);
+    expect(relay.login, isNull);
+    expect(await people.dropWaiting('c1'), isFalse);
+  });
+
+  testWidgets('remote off, a People off still waiting: tried once more, then forgotten with the login', (tester) async {
+    final relay = _Relay();
+    final people = _People()..drop = PeopleCall.unreachable;
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people,
+        secure: {'people_drop::c1': jsonEncode(_login.toJson())});
+    expect(await people.dropWaiting('c1'), isTrue);
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(people.calls, ['drop a1b2']);
+    expect(relay.calls, ['turnOff everywhere=true']);
+    expect(await people.dropWaiting('c1'), isFalse);
   });
 
   testWidgets('remote off, People on here, a forged `on:false` on the broker: the keys are still dropped', (tester) async {
