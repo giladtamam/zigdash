@@ -69,7 +69,7 @@ void main() {
   testWidgets("the move's line and one button; Keep it sends nothing", (tester) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    expect(find.text('Ownership moving to +97250****123 on Dec 9'), findsOneWidget);
+    expect(find.text('Ownership moving to \u2066+97250****123\u2069 on Dec 9'), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
     await tester.tap(find.byKey(const Key('people-move-cancel')));
     await tester.pumpAndSettle();
@@ -102,7 +102,7 @@ void main() {
   testWidgets('a move to an email: its masked address in the line; a whole address never', (tester) async {
     await tester.pumpWidget(app(masked: 'n***@g***.com'));
     await tester.pumpAndSettle();
-    expect(find.text('Ownership moving to n***@g***.com on Dec 9'), findsOneWidget);
+    expect(find.text('Ownership moving to \u2066n***@g***.com\u2069 on Dec 9'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(app(masked: 'noa@gmail.com'));
     await tester.pumpAndSettle();
@@ -114,7 +114,7 @@ void main() {
     await tester.pumpWidget(app(at: 8640000000000001));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Ownership moving to +97250****123'), findsOneWidget);
+    expect(find.text('Ownership moving to \u2066+97250****123\u2069'), findsOneWidget);
   });
 
   testWidgets('an owner phone reads its own line', (tester) async {
@@ -151,7 +151,7 @@ void main() {
     ('a move with no date', const PeopleMove('peopleOwnerMove', masked: '+97250****123'), 'dashboards c1'),
     ('a date out of range', const PeopleMove('peopleOwnerPhone', effective: 8640000000000001), 'dashboards c1'),
     ('a notification tap', PeopleMove('peopleOwnerMove', masked: '+97250****123', effective: effective),
-        'Ownership moving to +97250****123 on Dec 9'),
+        'Ownership moving to \u2066+97250****123\u2069 on Dec 9'),
   ]) {
     testWidgets('the move route, from $what', (tester) async {
       final router = GoRouter(

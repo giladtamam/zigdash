@@ -178,8 +178,8 @@ void main() {
     test('an ownership move, an owner phone and a cancel', () {
       final move = people({'kind': 'peopleOwnerMove', 'masked': '+97250****123', 'effective': effective});
       expect((move.masked, move.effective), ('+97250****123', DateTime.fromMillisecondsSinceEpoch(effective)));
-      expect(move.text(l10n, oneHome: true), 'Ownership moving to +97250****123 on Dec 9');
-      expect(move.text(l10n), 'Ownership moving to +97250****123 on Dec 9 (Home)');
+      expect(move.text(l10n, oneHome: true), 'Ownership moving to \u2066+97250****123\u2069 on Dec 9');
+      expect(move.text(l10n), 'Ownership moving to \u2066+97250****123\u2069 on Dec 9 (Home)');
       expect(people({'kind': 'peopleOwnerPhone', 'effective': effective}).text(l10n, oneHome: true),
           'A new owner phone on Dec 9');
       expect(people({'kind': 'peopleMoveCancelled', 'masked': '+97250****123', 'effective': effective}).text(l10n, oneHome: true),
@@ -189,7 +189,7 @@ void main() {
     test("a move's contact only in the Engine's shape; else the line without one", () {
       for (final ok in ['+97250****123', '****', '972****1234', '+1****', 'n***@g***.com', '****@****.co-il']) {
         expect(people({'kind': 'peopleOwnerMove', 'masked': ok, 'effective': effective}).text(l10n, oneHome: true),
-            'Ownership moving to $ok on Dec 9', reason: ok);
+            'Ownership moving to \u2066$ok\u2069 on Dec 9', reason: ok);
       }
       for (final bad in [
         'Call +1 555 0100 now', '+97250***123', '+9725012****123', '+97250****12345', '+97250****123;1', 'a****',
