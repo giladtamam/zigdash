@@ -66,8 +66,11 @@ class _Verifier extends PeopleClient {
   @override
   Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
     calls.add('start $contact ${notice.version} $lang${byNumber ? ' number' : ''}');
-    return peopleEmail(contact) == null ? PeopleStart.badEmail : PeopleStart.sent;
+    return peopleEmail(contact) == null ? PeopleStart.badEmail : start;
   }
+
+  /// What a start with an address comes to.
+  PeopleStart start = PeopleStart.sent;
 
   @override
   Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
@@ -345,6 +348,19 @@ void main() {
     await signIn(tester);
     expect(verifier.calls.where((c) => c.startsWith('owner')), hasLength(1));
     expect(verifier.calls.indexOf('verify 123456'), lessThan(verifier.calls.indexOf('owner ${_login.homeId}')));
+  });
+
+  testWidgets('email off on the verifier: said, the address step stays', (tester) async {
+    verifier.start = PeopleStart.sendDown;
+    await open(tester);
+    await tester.tap(find.byKey(const Key('people-agree')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    expect(find.text("Codes can't be sent right now. Try again later."), findsOneWidget);
+    expect(find.byKey(const Key('people-email')), findsOneWidget);
+    expect(find.byKey(const Key('people-code')), findsNothing);
   });
 
   testWidgets('an email session is kept: signed in as its masked address', (tester) async {

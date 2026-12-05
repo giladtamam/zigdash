@@ -33,8 +33,11 @@ class _Verifier extends PeopleClient {
   @override
   Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
     calls.add('start $contact $lang');
-    return PeopleStart.sent;
+    return peopleEmail(contact) == null ? PeopleStart.badEmail : start;
   }
+
+  /// What a start with an address comes to.
+  PeopleStart start = PeopleStart.sent;
 
   @override
   Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
@@ -133,6 +136,23 @@ void main() {
     expect(verifier.calls, ['notice', 'start noa@gmail.com en', 'verify noa@gmail.com 123456', 'accept tok1', 'homes']);
     expect(find.text('people 0123456789abcdef'), findsOneWidget);
     expect(container.read(peopleHomesProvider), hasLength(1));
+  });
+
+  testWidgets('signed out: a bad address, then email off, said on the address step', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('people-agree')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-email')), 'a.@x.com');
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter an email address'), findsOneWidget);
+    verifier.start = PeopleStart.sendDown;
+    await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    expect(find.text("Codes can't be sent right now. Try again later."), findsOneWidget);
+    expect(find.byKey(const Key('people-email')), findsOneWidget);
+    expect(verifier.calls.where((c) => c.startsWith('verify')), isEmpty);
   });
 
   testWidgets('accepted, the Homes not reached: the new Home opens all the same', (tester) async {

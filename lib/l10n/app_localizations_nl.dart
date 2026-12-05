@@ -6778,8 +6778,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleRevoked => 'This phone was removed from ZigGate.';
 
   @override
-  String peopleSignedInAs(String number) {
-    return 'Signed in as $number';
+  String peopleSignedInAs(String contact) {
+    return 'Signed in as $contact';
   }
 
   @override

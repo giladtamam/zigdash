@@ -11634,7 +11634,7 @@ abstract class AppLocalizations {
   /// **'Enter an email address'**
   String get peopleBadEmail;
 
-  /// Button: sends a sign-in code by SMS to the number typed.
+  /// Button: sends a sign-in code by email to the address typed.
   ///
   /// In en, this message translates to:
   /// **'Send code'**
@@ -11646,7 +11646,7 @@ abstract class AppLocalizations {
   /// **'Code from the SMS'**
   String get peopleCode;
 
-  /// Button: signs in with the code from the SMS.
+  /// Button: signs in with the code from the email.
   ///
   /// In en, this message translates to:
   /// **'Sign in'**
@@ -11781,16 +11781,16 @@ abstract class AppLocalizations {
   /// Turning People on, before the owner claim: the email address (or number) this phone is signed in with, masked.
   ///
   /// In en, this message translates to:
-  /// **'Signed in as {number}'**
-  String peopleSignedInAs(String number);
+  /// **'Signed in as {contact}'**
+  String peopleSignedInAs(String contact);
 
-  /// Turning People on: go on as the number shown.
+  /// Turning People on: go on as the email address shown.
   ///
   /// In en, this message translates to:
   /// **'Continue'**
   String get peopleContinue;
 
-  /// Turning People on: the number shown isn't the owner's; sign in with another one.
+  /// Turning People on: the email address shown isn't the owner's; sign in with another one.
   ///
   /// In en, this message translates to:
   /// **'Not you? Sign in again'**
@@ -12108,7 +12108,7 @@ abstract class AppLocalizations {
   /// **'Until {when}'**
   String peopleInviteUntil(String when);
 
-  /// People screen: the + button's label; starts inviting a person to the home by phone number.
+  /// People screen: the + button's label; starts inviting a person to the home by email address.
   ///
   /// In en, this message translates to:
   /// **'Invite'**
@@ -12138,7 +12138,7 @@ abstract class AppLocalizations {
   /// **'Next'**
   String get peopleNext;
 
-  /// Invite step 2: button that sends the invite by SMS.
+  /// Invite step 2: button that sends the invite by email.
   ///
   /// In en, this message translates to:
   /// **'Send invite'**
@@ -12150,7 +12150,7 @@ abstract class AppLocalizations {
   /// **'Enter a name'**
   String get peopleInviteBadName;
 
-  /// Invite: the number belongs to someone already in the home.
+  /// Invite: the email address belongs to someone already in the home.
   ///
   /// In en, this message translates to:
   /// **'Already in this home'**

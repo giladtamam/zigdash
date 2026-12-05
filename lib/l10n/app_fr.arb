@@ -1956,7 +1956,7 @@
   "peopleBrokerWarning": "Your broker lets anyone in. Turn on a password.",
   "peopleWaiting": "This phone waits for approval.",
   "peopleRevoked": "This phone was removed from ZigGate.",
-  "peopleSignedInAs": "Signed in as {number}",
+  "peopleSignedInAs": "Signed in as {contact}",
   "peopleContinue": "Continue",
   "peopleNotYou": "Not you? Sign in again",
   "peopleDropLater": "Couldn't reach the server; it will finish later",

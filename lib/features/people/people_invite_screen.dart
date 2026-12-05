@@ -187,6 +187,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
               key: const Key('people-email'),
               controller: _email,
               keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
               autofillHints: const [AutofillHints.email],
               decoration: InputDecoration(labelText: l10n.peopleEmail),
             ),

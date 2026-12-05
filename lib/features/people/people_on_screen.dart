@@ -1,7 +1,7 @@
 /// Turning ZigGate People on for a Home (P14): the owner, at home, on a
 /// full-home phone. One step per screen: the broker check (R1), sign-in
-/// with the owner's own email address, the owner claim, the service key handed to
-/// the hub and the Engine's key handed back, auto-close for each
+/// with the owner's own email address, the owner claim, the service key
+/// handed to the hub and the Engine's key handed back, auto-close for each
 /// step-by-step gate with a sensor, and the phones told about every press.
 library;
 
@@ -304,6 +304,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
               key: const Key('people-email'),
               controller: _email,
               keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
               autofillHints: const [AutofillHints.email],
               decoration: InputDecoration(labelText: l10n.peopleEmail),
             ),
