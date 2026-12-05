@@ -4,12 +4,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { NOTICE, SMS_TEXT, fakeSms, normaliseNumber } from '../signin.mjs';
+import { CODE_EMAIL, NOTICE, SMS_TEXT, contactOf, fakeEmail, fakeSms, normaliseNumber, readEmailKey, resendEmail } from '../signin.mjs';
 
-const MINUTE = 60000, HOUR = 3600000;
+const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
 
 function deviceKey() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
@@ -18,7 +21,7 @@ function deviceKey() {
 
 /** Another verifier with [env] on 127.0.0.1, and a sign-in start against it from [ip] (X-Forwarded-For). */
 async function serve(env, hooks) {
-  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', ...env }, hooks);
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms', ...env }, hooks);
   const srv = http.createServer((req, res) => { v.handle(req, res); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const start = async (number, ip) => {
@@ -28,13 +31,13 @@ async function serve(env, hooks) {
     });
     return { status: res.status, body: await res.json() };
   };
-  return { v, start, stop: async () => { await new Promise((r) => srv.close(r)); await v.stop(); } };
+  return { v, start, port: srv.address().port, stop: async () => { await new Promise((r) => srv.close(r)); await v.stop(); } };
 }
 
 test('SMS sign-in', async (t) => {
   let clock = Date.UTC(2026, 11, 1);
   const sms = fakeSms();
-  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock, sms });
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms' }, { now: () => clock, sms });
   const people = v.people;
   const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -215,7 +218,7 @@ test('SMS sign-in', async (t) => {
     await start(number, key);
     clock += 10 * MINUTE;
     await start('+972500000019', deviceKey());
-    assert.equal(v.db.prepare('select count(*) as n from people_codes where number = ?').get(number).n, 0);
+    assert.equal(v.db.prepare('select count(*) as n from people_codes where contact = ?').get(number).n, 0);
   });
 
   await t.test('a number per hour: 3 codes, then 429 with retry_after', async () => {
@@ -350,11 +353,11 @@ test('SMS sign-in', async (t) => {
       assert.equal(r.status, 503);
       assert.equal(r.body.error, 'sms failed');
     } finally { sms.fail = false; }
-    assert.equal(v.db.prepare('select count(*) as n from people_codes where number = ?').get(number).n, 0);
+    assert.equal(v.db.prepare('select count(*) as n from people_codes where contact = ?').get(number).n, 0);
   });
 
   await t.test('without a provider, sign-in is off', async () => {
-    const off = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock });
+    const off = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms' }, { now: () => clock });
     const srv = http.createServer((req, res) => { off.handle(req, res); });
     await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     try {
@@ -426,4 +429,274 @@ test('SMS sign-in', async (t) => {
     assert.deepEqual(v.cfg.smsPrefixes, ['+972'], 'the default');
     return other.stop();
   });
+});
+
+test('contactOf: one email or number, of a kind that is on', () => {
+  const both = { kinds: ['email', 'sms'] };
+  assert.deepEqual(contactOf({ email: ' Noa@Gmail.com' }), { kind: 'email', value: 'noa@gmail.com', key: 'email:noa@gmail.com' });
+  assert.deepEqual(contactOf({ number: '050-123 4567' }, both), { kind: 'sms', value: '+972501234567', key: '+972501234567' });
+  assert.equal(contactOf({}), 'contact', 'neither');
+  assert.equal(contactOf({ email: null, number: null }, both), 'contact', 'null is neither');
+  assert.equal(contactOf({ email: 'noa@gmail.com', number: '0501234567' }, both), 'contact', 'both');
+  assert.equal(contactOf({ number: '0501234567' }), 'contact', 'sms is off by default');
+  assert.equal(contactOf({ email: 'noa@gmail.com' }, { kinds: ['sms'] }), 'contact', 'email off');
+  for (const bad of ['a..b@x.com', '.a@x.com', 'a.@x.com', 'a@x..com', 42]) assert.equal(contactOf({ email: bad }), 'email', String(bad));
+  assert.equal(contactOf({ number: '+15551234567' }, both), 'number');
+  assert.equal(contactOf({ number: '+972501234567' }, { ...both, prefixes: ['+44'] }), 'number', 'outside the prefixes');
+  assert.equal(contactOf({ email: 'noa@gmail.com' }, { prefixes: ['+44'] }).kind, 'email', 'the prefixes are for numbers only');
+});
+
+test('PEOPLE_CONTACTS: email by default; sms answers 400 contact and sends nothing', async () => {
+  const sms = fakeSms(), logged = [];
+  const only = await serve({ PEOPLE_CONTACTS: '' }, { sms, log: (m) => logged.push(m) });
+  try {
+    assert.deepEqual(only.v.cfg.contacts, ['email']);
+    assert.deepEqual(await only.start('+972500000099'), { status: 400, body: { error: 'contact' } });
+    const r = await fetch(`http://127.0.0.1:${only.port}/v1/people/signin/verify`, {
+      method: 'POST', body: JSON.stringify({ number: '+972500000099', code: '123456', devicePub: deviceKey().publicKey }),
+    });
+    assert.deepEqual([r.status, await r.json()], [400, { error: 'contact' }]);
+    assert.equal(sms.sent.length, 0);
+  } finally { await only.stop(); }
+  const odd = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'sms, fax' }, { log: (m) => logged.push(m) });
+  assert.deepEqual(odd.cfg.contacts, ['sms']);
+  assert.match(logged.at(-1), /PEOPLE_CONTACTS has fax/);
+  await odd.stop();
+});
+
+test('email sign-in', async (t) => {
+  let clock = Date.UTC(2026, 11, 1);
+  const email = fakeEmail(), sms = fakeSms(), logged = [];
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_EMAIL_PER_HOUR: '20', PEOPLE_EMAIL_PER_DAY: '24' },
+    { now: () => clock, email, sms, log: (m) => logged.push(m) });
+  const people = v.people;
+  const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(async () => { await new Promise((r) => server.close(r)); await v.stop(); });
+  const port = server.address().port;
+  let lastIp = 0;
+  const call = async (path, body, ip = `198.51.100.${++lastIp}`) => {
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', headers: { 'X-Forwarded-For': ip }, body: JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+  const start = (address, key = deviceKey(), o = {}) =>
+    call('/v1/people/signin/start', { email: address, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version, ...o.body }, o.ip);
+  const verify = (address, code, key) => call('/v1/people/signin/verify', { email: address, code, devicePub: key.publicKey });
+
+  await t.test('the code arrives by email and signs in a new person by their address', async () => {
+    const key = deviceKey();
+    assert.deepEqual(await start(' Noa@Gmail.com ', key), { status: 200, body: { ok: true } });
+    const code = email.lastCode('noa@gmail.com');
+    assert.match(code, /^[0-9]{6}$/);
+    assert.deepEqual(email.sent.at(-1), { to: 'noa@gmail.com', ...CODE_EMAIL(code) });
+    assert.equal(sms.sent.length, 0, 'no SMS with email only');
+    assert.equal(v.db.prepare('select contact from people_codes').get().contact, 'email:noa@gmail.com');
+    const r = await verify('noa@gmail.com', code, key);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.pending, false, 'the first phone');
+    const person = people.person(r.body.person);
+    assert.deepEqual([person.email, person.phone_number], ['noa@gmail.com', null]);
+    const next = deviceKey();
+    await start('noa@gmail.com', next);
+    const again = await verify('NOA@gmail.com', email.lastCode('noa@gmail.com'), next);
+    assert.deepEqual([again.body.person, again.body.pending], [person.id, true], 'the same person; a second phone waits');
+  });
+
+  await t.test('a wrong code, or another address, is 401 code', async () => {
+    const key = deviceKey();
+    await start('dan@x.com', key);
+    const code = email.lastCode('dan@x.com');
+    assert.equal((await verify('dan2@x.com', code, key)).status, 401);
+    assert.equal((await verify('dan@x.com', code === '000000' ? '000001' : '000000', key)).status, 401);
+    assert.deepEqual(await verify('dan..@x.com', code, key), { status: 401, body: { error: 'code' } });
+    assert.equal((await verify('dan@x.com', code, key)).status, 200);
+  });
+
+  await t.test('neither, both, or a bad address is 400', async () => {
+    const key = deviceKey();
+    assert.deepEqual(await start(undefined, key), { status: 400, body: { error: 'contact' } });
+    assert.deepEqual(await start('a@x.com', key, { body: { number: '0501234567' } }), { status: 400, body: { error: 'contact' } });
+    for (const bad of ['a..b@x.com', '.a@x.com', 'a.@x.com', 'a@x..com']) {
+      assert.deepEqual(await start(bad, key), { status: 400, body: { error: 'email' } }, bad);
+    }
+    assert.deepEqual(await call('/v1/people/signin/verify', { code: '123456', devicePub: key.publicKey }), { status: 400, body: { error: 'contact' } });
+  });
+
+  await t.test('an unknown address answers as a known one and creates nobody', async () => {
+    const a = await start('noa@gmail.com');
+    const b = await start('nobody@gmail.com');
+    assert.deepEqual(a, b);
+    assert.equal(people.personByContact({ kind: 'email', value: 'nobody@gmail.com' }), null);
+    assert.equal(v.db.prepare('select count(*) as n from people where email = ?').get('nobody@gmail.com').n, 0);
+    clock += DAY;
+  });
+
+  await t.test('per address 3 codes an hour and 10 a day; per client address 10 starts an hour', async () => {
+    for (let i = 0; i < 3; i++) assert.equal((await start('lim@x.com')).status, 200);
+    const over = await start('lim@x.com');
+    assert.equal(over.status, 429);
+    assert.ok(over.body.retry_after > 0 && over.body.retry_after <= 3600);
+    assert.equal((await start('LIM@x.com')).status, 429, 'the same address in capitals');
+    for (let h = 0; h < 3; h++) {
+      clock += HOUR;
+      for (let i = 0; i < 3 && 3 * (h + 1) + i < 10; i++) assert.equal((await start('lim@x.com')).status, 200);
+    }
+    clock += HOUR;
+    assert.equal((await start('lim@x.com')).status, 429, 'ten a day');
+    // One client address, SMS and email alike.
+    clock += DAY;
+    const ip = '203.0.113.7';
+    for (let i = 0; i < 10; i++) assert.equal((await start(`ip${i}@x.com`, deviceKey(), { ip })).status, 200);
+    assert.equal((await start('ip10@x.com', deviceKey(), { ip })).status, 429);
+    clock += DAY;
+  });
+
+  await t.test('emails in all: over PEOPLE_EMAIL_PER_HOUR or _PER_DAY, 503 email busy and one log line an hour', async () => {
+    assert.deepEqual([v.cfg.emailPerHour, v.cfg.emailPerDay], [20, 24]);
+    for (let i = 0; i < 20; i++) assert.equal((await start(`cap${i}@x.com`)).status, 200, `email ${i + 1}`);
+    assert.deepEqual(await start('cap20@x.com'), { status: 503, body: { error: 'email busy' } });
+    assert.equal((await start('cap21@x.com')).status, 503);
+    assert.equal(logged.filter((m) => /sign-in and invite emails over 20 an hour or 24 a day/.test(m)).length, 1);
+    clock += HOUR;
+    for (let i = 0; i < 4; i++) assert.equal((await start(`cap${30 + i}@x.com`)).status, 200);
+    assert.equal((await start('cap40@x.com')).status, 503, '24 a day');
+    clock += DAY;
+  });
+
+  await t.test('a provider failure answers 503 email failed and leaves no code', async () => {
+    email.fail = true;
+    try {
+      assert.deepEqual(await start('fail@x.com'), { status: 503, body: { error: 'email failed' } });
+    } finally { email.fail = false; }
+    assert.equal(v.db.prepare('select count(*) as n from people_codes where contact = ?').get('email:fail@x.com').n, 0);
+  });
+
+  await t.test('deleting an email-only person keeps their hash; signing in again waits', async () => {
+    const key = deviceKey();
+    await start('gone@x.com', key);
+    const first = await verify('gone@x.com', email.lastCode('gone@x.com'), key);
+    assert.equal(people.deletePerson(first.body.person), 'deleted');
+    assert.equal(people.deletedLately('email:gone@x.com'), true);
+    const next = deviceKey();
+    await start('gone@x.com', next);
+    const back = await verify('gone@x.com', email.lastCode('gone@x.com'), next);
+    assert.equal(back.status, 200);
+    assert.notEqual(back.body.person, first.body.person);
+    assert.equal(back.body.pending, true, 'deleted lately by email: not a first phone');
+  });
+});
+
+test('email off and its settings', async () => {
+  const off = await serve({ PEOPLE_CONTACTS: '' }, {});
+  try {
+    const r = await fetch(`http://127.0.0.1:${off.port}/v1/people/signin/start`, {
+      method: 'POST', body: JSON.stringify({ email: 'a@x.com', devicePub: deviceKey().publicKey, notice: NOTICE.version }),
+    });
+    assert.deepEqual([r.status, await r.json()], [503, { error: 'email is off' }]);
+    assert.deepEqual([off.v.cfg.emailFrom, off.v.cfg.emailPerHour, off.v.cfg.emailPerDay], ['ZigGate <codes@zigdash.app>', 30, 90]);
+  } finally { await off.stop(); }
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-email-'));
+  const file = path.join(dir, 'resend.key');
+  fs.writeFileSync(file, 're_test_0123456789abcdef\n', { mode: 0o644 });
+  const logged = [];
+  assert.equal(readEmailKey(file, (m) => logged.push(m)), null, 'open to others');
+  assert.match(logged[0], /chmod 600/);
+  fs.chmodSync(file, 0o600);
+  assert.equal(readEmailKey(file), 're_test_0123456789abcdef');
+  assert.equal(readEmailKey(undefined), null);
+  assert.equal(readEmailKey(path.join(dir, 'none'), (m) => logged.push(m)), null);
+  assert.doesNotMatch(logged.join('\n'), /re_test/, 'never the key');
+  const before = logged.length;
+  const on = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_EMAIL_KEY_FILE: file }, { log: (m) => logged.push(m) });
+  assert.equal(logged.length, before, 'a readable key logs nothing');
+  await on.stop();
+  // Email turned off by PEOPLE_CONTACTS: 400 contact, nothing sent.
+  const email = fakeEmail();
+  const smsOnly = await serve({ PEOPLE_CONTACTS: 'sms' }, { email, sms: fakeSms() });
+  try {
+    const res = await fetch(`http://127.0.0.1:${smsOnly.port}/v1/people/signin/start`, {
+      method: 'POST', body: JSON.stringify({ email: 'a@x.com', devicePub: deviceKey().publicKey, notice: NOTICE.version }),
+    });
+    assert.deepEqual([res.status, await res.json()], [400, { error: 'contact' }]);
+    assert.equal(email.sent.length, 0);
+    assert.equal((await smsOnly.start('+972500000098')).status, 200, 'a number is on');
+  } finally { await smsOnly.stop(); }
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('resendEmail: a bearer POST to /emails; the log has the status only', async () => {
+  const key = 're_secret_key_123', calls = [], logged = [];
+  let answer = { status: 200 };
+  const fetch = async (url, init) => {
+    calls.push({ url, init });
+    if (answer.throw) throw answer.throw;
+    return new Response(JSON.stringify({ message: 'bad to: noa@gmail.com' }), { status: answer.status });
+  };
+  const mail = resendEmail({ key, from: 'ZigGate <codes@zigdash.app>', base: 'https://mail.test', fetch, log: (m) => logged.push(m) });
+  await mail.send('noa@gmail.com', 'Your ZigGate code: 123456', 'text');
+  assert.equal(calls[0].url, 'https://mail.test/emails');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.Authorization, `Bearer ${key}`);
+  assert.deepEqual(JSON.parse(calls[0].init.body), { from: 'ZigGate <codes@zigdash.app>', to: ['noa@gmail.com'], subject: 'Your ZigGate code: 123456', text: 'text' });
+  assert.ok(calls[0].init.signal instanceof AbortSignal, 'a timeout');
+  await mail.send('noa@gmail.com', 's', 't');
+  answer = { status: 202 };
+  await mail.send('noa@gmail.com', 's', 't');
+  assert.equal(logged.length, 0, 'a 2xx is accepted');
+  answer = { status: 422 };
+  await assert.rejects(mail.send('noa@gmail.com', 's', 't'));
+  answer = { status: 500 };
+  await assert.rejects(mail.send('noa@gmail.com', 's', 't'));
+  answer = { throw: Object.assign(new Error(`connect failed with ${key}`), { name: 'TypeError' }) };
+  await assert.rejects(mail.send('noa@gmail.com', 's', 't'));
+  answer = { throw: new DOMException('timed out', 'TimeoutError') };
+  await assert.rejects(mail.send('noa@gmail.com', 's', 't'));
+  assert.deepEqual(logged, ['verifier: email refused (422)', 'verifier: email refused (500)',
+    'verifier: email not sent (no answer)', 'verifier: email not sent (timed out)']);
+  assert.doesNotMatch(logged.join('\n'), /re_secret|noa@|bad to/, 'never the key, the address or the answer');
+});
+
+test('the code email\'s language: start\'s lang, kept by verify', async () => {
+  const email = fakeEmail();
+  const s = await serve({}, { email });
+  const call = async (path, body) => {
+    const res = await fetch(`http://127.0.0.1:${s.port}${path}`, { method: 'POST', body: JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+  try {
+    const key = deviceKey();
+    assert.equal((await call('/v1/people/signin/start', { email: 'he@x.com', devicePub: key.publicKey, notice: NOTICE.version, lang: 'he' })).status, 200);
+    const code = email.lastCode('he@x.com');
+    assert.deepEqual(email.sent.at(-1), { to: 'he@x.com', ...CODE_EMAIL(code, 'he') });
+    assert.equal(email.sent.at(-1).subject, `קוד ZigGate שלך: ${code}`);
+    assert.match(email.sent.at(-1).text, /10 דקות/);
+    // An unknown address: no person, and the lang only in the code's row.
+    assert.equal(s.v.db.prepare('select count(*) as n from people').get().n, 0, 'start creates nobody');
+    assert.deepEqual(s.v.db.prepare('select lang from people_codes').all().map((r) => r.lang), ['he']);
+    const r = await call('/v1/people/signin/verify', { email: 'he@x.com', code, devicePub: key.publicKey });
+    assert.equal(r.status, 200);
+    assert.equal(s.v.people.person(r.body.person).lang, 'he', 'verify keeps it');
+
+    for (const [lang, kept] of [[undefined, null], ['fr', null], ['en', 'en']]) {
+      const address = `en-${lang}@x.com`, k = deviceKey();
+      await call('/v1/people/signin/start', { email: address, devicePub: k.publicKey, notice: NOTICE.version, lang });
+      const c = email.lastCode(address);
+      assert.deepEqual(email.sent.at(-1), { to: address, ...CODE_EMAIL(c) }, `English for ${lang}`);
+      assert.equal(email.sent.at(-1).subject, `Your ZigGate code: ${c}`);
+      const v = await call('/v1/people/signin/verify', { email: address, code: c, devicePub: k.publicKey });
+      assert.equal(s.v.people.person(v.body.person).lang, kept);
+    }
+    // Signing in again without a lang keeps the one there is.
+    const again = deviceKey();
+    await call('/v1/people/signin/start', { email: 'he@x.com', devicePub: again.publicKey, notice: NOTICE.version });
+    await call('/v1/people/signin/verify', { email: 'he@x.com', code: email.lastCode('he@x.com'), devicePub: again.publicKey });
+    assert.equal(s.v.people.person(r.body.person).lang, 'he');
+  } finally { await s.stop(); }
+});
+
+test('the notice speaks of an email address', () => {
+  assert.equal(NOTICE.version, '2');
+  assert.match(NOTICE.text, /sign in with your email address/);
+  assert.doesNotMatch(NOTICE.text, /number/);
 });

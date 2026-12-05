@@ -54,7 +54,7 @@ test('cli: people commands', () => {
 
 /** A verifier on 127.0.0.1, its routes served without start(), and calls against it. */
 async function serve(hooks) {
-  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, hooks);
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms' }, hooks);
   const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
@@ -658,6 +658,21 @@ test('ZigGate people: admin and support', async (t) => {
     assert.ok(moves.length >= 5 && moves.some((a) => a.outcome.startsWith('error: ')) && moves.some((a) => /^ok: move [0-9a-f]{16}$/.test(a.outcome)));
     assert.ok(moves.every((a) => !/\+9725[0-9]{8}|05[0-9]-?[0-9]{3}-?[0-9]{4}/.test(a.args)), 'no whole number in any of them');
     assert.ok(moves.some((a) => JSON.parse(a.args).number === '+97250****123'), '050-110-0123 masked as the SMS says it');
+  });
+
+  await t.test('an email address is never kept whole in the audit; its person is the subject', async () => {
+    const noa = people.createPerson({ email: 'noa@gmail.com' });
+    assert.equal((await run('people show', { who: 'noa@gmail.com' })).person, noa.id, 'an email finds its person');
+    assert.equal((await run('people revoke', { who: ' Noa@Gmail.com ' })).person, noa.id, 'as kept: lower case, trimmed');
+    await assert.rejects(run('people show', { who: 'stranger@example.org' }), /no such person/);
+    const rows = audit().slice(-3);
+    assert.deepEqual(rows.map((a) => JSON.parse(a.args).who), ['n***@g***.com', 'n***@g***.com', 's***@e***.org'], 'masked only');
+    assert.deepEqual(rows.map((a) => a.subject), [noa.id, noa.id, null], 'the subject is the person when known');
+    assert.ok(!audit().some((a) => /noa@|stranger@/i.test(a.args)), 'no address in the audit');
+    await run('people delete', { who: 'noa@gmail.com' });
+    assert.equal(people.person(noa.id), null);
+    assert.deepEqual(audit().slice(-4).map((a) => [JSON.parse(a.args).who, a.subject]),
+      [['(deleted)', null], ['(deleted)', null], ['s***@e***.org', null], ['(deleted)', null]], 'their rows scrubbed with them');
   });
 
   await t.test('people delete scrubs the person from the moves and the audit', async () => {

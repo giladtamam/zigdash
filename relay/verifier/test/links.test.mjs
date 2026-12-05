@@ -89,7 +89,7 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
   const url = `mqtt://127.0.0.1:${port}`;
   const keyFile = path.join(dir, 'people.key');
   fs.writeFileSync(keyFile, crypto.randomBytes(32).toString('base64'), { mode: 0o600 });
-  const env = { VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', MQTT_URL: url, ADMIN_USER: 'admin', ADMIN_PASSWORD: adminPw, HUB_URL: url, PHONE_URL: url, DB: path.join(dir, 'verifier.db'), PEOPLE_KEY_FILE: keyFile };
+  const env = { VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', MQTT_URL: url, ADMIN_USER: 'admin', ADMIN_PASSWORD: adminPw, HUB_URL: url, PHONE_URL: url, DB: path.join(dir, 'verifier.db'), PEOPLE_KEY_FILE: keyFile, PEOPLE_CONTACTS: 'email,sms' };
   let offset = 0;
   const clock = () => Date.now() + offset;
   const advance = (ms) => { offset += ms; };

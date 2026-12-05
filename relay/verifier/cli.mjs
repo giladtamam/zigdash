@@ -11,9 +11,9 @@
 //   docker compose exec verifier node cli.mjs homes delete <home id>
 //
 // ZigGate people, for the installer (support.mjs):
-//   ... people show <number|person id>
-//   ... people revoke <person|phone|number>
-//   ... people delete <person|number>
+//   ... people show <email|number|person id>
+//   ... people revoke <person|phone|email|number>
+//   ... people delete <person|email|number>
 //   ... people move-owner <home id> <new owner's number> [--remove-old] [--no-notice]
 //   ... people owner-phone <home id> <phone id> [--no-notice]
 //   ... people moves
@@ -38,9 +38,9 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs passes reissue <home id> [--redeem-by YYYY-MM-DD]
        node cli.mjs passes sweep
        node cli.mjs homes delete <home id>
-       node cli.mjs people show <number|person id>
-       node cli.mjs people revoke <person|phone|number>
-       node cli.mjs people delete <person|number>
+       node cli.mjs people show <email|number|person id>
+       node cli.mjs people revoke <person|phone|email|number>
+       node cli.mjs people delete <person|email|number>
        node cli.mjs people move-owner <home id> <new owner's number> [--remove-old] [--no-notice]
        node cli.mjs people owner-phone <home id> <phone id> [--no-notice]
        node cli.mjs people moves
