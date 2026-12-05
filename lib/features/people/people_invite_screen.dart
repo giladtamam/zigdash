@@ -1,5 +1,5 @@
 /// ZigGate people: an invite link, `https://zigdash.app/i/<token>`.
-/// Signed out, the person signs in first (the notice, their number, the
+/// Signed out, the person signs in first (the notice, their email address, the
 /// code); then the invite is accepted and its Home opens. Every invite that
 /// no longer works reads the same.
 library;
@@ -17,7 +17,7 @@ import 'people_homes.dart';
 import 'people_account.dart' show peopleSessionProvider;
 import 'people_push.dart';
 
-enum _Step { confirm, accepting, notice, number, code, gone }
+enum _Step { confirm, accepting, notice, email, code, gone }
 
 class PeopleInviteScreen extends ConsumerStatefulWidget {
   const PeopleInviteScreen({super.key, required this.token});
@@ -34,7 +34,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
   String? _error;
   Future<void> Function()? _retry;
   PeopleNotice? _notice;
-  final _number = TextEditingController();
+  final _email = TextEditingController();
   final _code = TextEditingController();
 
   PeopleClient get _client => ref.read(peopleClientProvider);
@@ -47,7 +47,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
 
   @override
   void dispose() {
-    _number.dispose();
+    _email.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -91,12 +91,12 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
 
   Future<void> _sendCode() async {
     final l10n = context.l10n;
-    final r = await _client.startSignIn(_number.text, _notice!);
+    final r = await _client.startSignIn(_email.text, _notice!, lang: Localizations.localeOf(context).languageCode);
     switch (r) {
       case PeopleStart.sent:
         _go(_Step.code);
-      case PeopleStart.badNumber:
-        _fail(l10n.peopleBadNumber);
+      case PeopleStart.badEmail || PeopleStart.badNumber:
+        _fail(l10n.peopleBadEmail);
       case PeopleStart.tooMany:
         _fail(l10n.peopleTooMany);
       case PeopleStart.sendDown:
@@ -110,7 +110,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
 
   Future<void> _signIn() async {
     final l10n = context.l10n;
-    final r = await _client.verifySignIn(_number.text, _code.text);
+    final r = await _client.verifySignIn(_email.text, _code.text);
     if (!mounted) return;
     switch (r) {
       case PeopleVerify.signedIn:
@@ -176,19 +176,19 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
               const SizedBox(height: 16),
               FilledButton(
                 key: const Key('people-agree'),
-                onPressed: _busy ? null : () => _go(_Step.number),
+                onPressed: _busy ? null : () => _go(_Step.email),
                 child: Text(l10n.peopleAgree),
               ),
             ] else if (_error == null)
               const Center(child: CircularProgressIndicator()),
           ],
-        _Step.number => [
+        _Step.email => [
             TextField(
-              key: const Key('people-number'),
-              controller: _number,
-              keyboardType: TextInputType.phone,
-              autofillHints: const [AutofillHints.telephoneNumber],
-              decoration: InputDecoration(labelText: l10n.peopleNumber),
+              key: const Key('people-email'),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              decoration: InputDecoration(labelText: l10n.peopleEmail),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -203,7 +203,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
               controller: _code,
               keyboardType: TextInputType.number,
               autofillHints: const [AutofillHints.oneTimeCode],
-              decoration: InputDecoration(labelText: l10n.peopleCode),
+              decoration: InputDecoration(labelText: l10n.peopleEmailCode),
             ),
             const SizedBox(height: 16),
             FilledButton(

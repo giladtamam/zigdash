@@ -109,7 +109,7 @@ class PeopleNotice {
   final String version;
 }
 
-enum PeopleStart { sent, badNumber, tooMany, sendDown, unreachable, refused }
+enum PeopleStart { sent, badEmail, badNumber, tooMany, sendDown, unreachable, refused }
 
 enum PeopleVerify { signedIn, wrongCode, deviceTaken, revoked, unreachable, refused }
 
@@ -485,19 +485,31 @@ class PeopleClient {
     return PeopleNotice(text: text, version: version);
   }
 
-  /// `POST /v1/people/signin/start`: a code by SMS to [number].
-  Future<PeopleStart> startSignIn(String number, PeopleNotice notice) async {
-    final n = peopleNumber(number);
-    if (n == null) return PeopleStart.badNumber;
+  /// The contact body field for [text]: {email} by default, {number} with
+  /// [byNumber] (SMS sign-in, off on the verifier for now); null when
+  /// [text] isn't one.
+  static (String, String)? _contact(String text, bool byNumber) {
+    final value = byNumber ? peopleNumber(text) : peopleEmail(text);
+    return value == null ? null : (byNumber ? 'number' : 'email', value);
+  }
+
+  /// `POST /v1/people/signin/start`: a code sent to [contact], an email
+  /// address (or a number with [byNumber]). [lang] (he or en) is the code
+  /// email's language.
+  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
+    final c = _contact(contact, byNumber);
+    if (c == null) return byNumber ? PeopleStart.badNumber : PeopleStart.badEmail;
     final (status, body) = await _call('POST', '/v1/people/signin/start', body: {
-      'number': n,
+      c.$1: c.$2,
       'devicePub': await devicePub(),
       'model': _model(),
       'notice': notice.version,
+      'lang': lang == 'he' ? 'he' : 'en',
     });
     return switch (status) {
       200 => PeopleStart.sent,
       0 => PeopleStart.unreachable,
+      400 when body?['error'] == 'email' => PeopleStart.badEmail,
       400 when body?['error'] == 'number' => PeopleStart.badNumber,
       429 => PeopleStart.tooMany,
       // 503 email is off | email busy | email failed (or sms …).
@@ -506,19 +518,21 @@ class PeopleClient {
     };
   }
 
-  /// `POST /v1/people/signin/verify`: keeps {phone, person} on a right code.
-  Future<PeopleVerify> verifySignIn(String number, String code) async {
-    final n = peopleNumber(number);
-    if (n == null) return PeopleVerify.refused;
+  /// `POST /v1/people/signin/verify`: keeps {phone, person} on a right
+  /// code, with [contact] masked.
+  Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
+    final c = _contact(contact, byNumber);
+    if (c == null) return PeopleVerify.refused;
     final (status, body) = await _call('POST', '/v1/people/signin/verify', body: {
-      'number': n,
+      c.$1: c.$2,
       'code': code.trim(),
       'devicePub': await devicePub(),
     });
     if (status == 200) {
       final got = PeopleSession.fromJson(body);
       if (got == null) return PeopleVerify.refused;
-      final session = PeopleSession(phone: got.phone, person: got.person, contact: peopleMaskNumber(n));
+      final masked = byNumber ? peopleMaskNumber(c.$2) : peopleMaskEmail(c.$2);
+      final session = PeopleSession(phone: got.phone, person: got.person, contact: masked);
       await _storage.write(key: _sessionKey, value: jsonEncode(session.toJson()));
       return PeopleVerify.signedIn;
     }

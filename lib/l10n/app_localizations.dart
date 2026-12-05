@@ -11616,6 +11616,24 @@ abstract class AppLocalizations {
   /// **'Your mobile number'**
   String get peopleNumber;
 
+  /// Label of the email address field in People sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address'**
+  String get peopleEmail;
+
+  /// Label of the code field in People sign-in, once a code was emailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the email'**
+  String get peopleEmailCode;
+
+  /// People sign-in: what was typed is not an email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an email address'**
+  String get peopleBadEmail;
+
   /// Button: sends a sign-in code by SMS to the number typed.
   ///
   /// In en, this message translates to:
@@ -11760,7 +11778,7 @@ abstract class AppLocalizations {
   /// **'This phone was removed from ZigGate.'**
   String get peopleRevoked;
 
-  /// Turning People on, before the owner claim: the number this phone is signed in with, masked.
+  /// Turning People on, before the owner claim: the email address (or number) this phone is signed in with, masked.
   ///
   /// In en, this message translates to:
   /// **'Signed in as {number}'**

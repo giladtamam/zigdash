@@ -145,36 +145,65 @@ void main() {
     });
 
     test('sign-in: the notice, the start with its version, the code; the session kept', () async {
-      answers['GET /v1/people/notice'] = (200, {'text': 'We keep your number.', 'version': '1'});
+      answers['GET /v1/people/notice'] = (200, {'text': 'We keep your address.', 'version': '2'});
       answers['POST /v1/people/signin/start'] = (200, {'ok': true});
       answers['POST /v1/people/signin/verify'] = (200, {'phone': '00112233aabbccdd', 'person': 'p1', 'pending': false});
       final notice = await client.notice();
-      expect(notice!.text, 'We keep your number.');
-      expect(await client.startSignIn('050-1234567', notice), PeopleStart.sent);
-      expect(jsonDecode(seen[1].$3), {'number': '+972501234567', 'devicePub': _pub, 'model': 'Pixel 9', 'notice': '1'});
-      expect(await client.verifySignIn('0501234567', ' 123456 '), PeopleVerify.signedIn);
-      expect(jsonDecode(seen[2].$3), {'number': '+972501234567', 'code': '123456', 'devicePub': _pub});
+      expect(notice!.text, 'We keep your address.');
+      expect(await client.startSignIn(' Noa@Gmail.com ', notice, lang: 'he'), PeopleStart.sent);
+      expect(jsonDecode(seen[1].$3),
+          {'email': 'noa@gmail.com', 'devicePub': _pub, 'model': 'Pixel 9', 'notice': '2', 'lang': 'he'});
+      expect(await client.verifySignIn('noa@gmail.com', ' 123456 '), PeopleVerify.signedIn);
+      expect(jsonDecode(seen[2].$3), {'email': 'noa@gmail.com', 'code': '123456', 'devicePub': _pub});
       final s = await client.session();
       expect((s!.phone, s.person), ('00112233aabbccdd', 'p1'));
-      // The number kept with it, masked: shown before the owner claim.
-      expect(s.contact, '+97250****567');
-      expect(await const FlutterSecureStorage().read(key: 'people_session'), isNot(contains('1234567')));
+      // The address kept with it, masked: shown before the owner claim.
+      expect(s.contact, 'n***@g***.com');
+      expect(await const FlutterSecureStorage().read(key: 'people_session'), isNot(contains('noa@')));
+    });
+
+    test('sign-in: any language other than Hebrew asks for English', () async {
+      answers['POST /v1/people/signin/start'] = (200, {'ok': true});
+      const notice = PeopleNotice(text: '', version: '2');
+      expect(await client.startSignIn('noa@gmail.com', notice, lang: 'de'), PeopleStart.sent);
+      expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.sent);
+      expect([for (final s in seen) jsonDecode(s.$3)['lang']], ['en', 'en']);
+    });
+
+    test('sign-in by number: kept in the client, unused', () async {
+      answers['POST /v1/people/signin/start'] = (200, {'ok': true});
+      answers['POST /v1/people/signin/verify'] = (200, {'phone': '00112233aabbccdd', 'person': 'p1', 'pending': false});
+      const notice = PeopleNotice(text: '', version: '2');
+      expect(await client.startSignIn('050-1234567', notice, byNumber: true), PeopleStart.sent);
+      expect(jsonDecode(seen[0].$3), containsPair('number', '+972501234567'));
+      expect(jsonDecode(seen[0].$3), isNot(contains('email')));
+      expect(await client.verifySignIn('0501234567', '123456', byNumber: true), PeopleVerify.signedIn);
+      expect((await client.session())!.contact, '+97250****567');
+      expect(await client.startSignIn('12345', notice, byNumber: true), PeopleStart.badNumber);
     });
 
     test('sign-in refusals', () async {
-      const notice = PeopleNotice(text: '', version: '1');
-      expect(await client.startSignIn('12345', notice), PeopleStart.badNumber);
-      // At the code step the number was taken already: one that doesn't read is refused.
-      expect(await client.verifySignIn('12345', '123456'), PeopleVerify.refused);
+      const notice = PeopleNotice(text: '', version: '2');
+      for (final bad in ['a..b@x.com', '.a@x.com', 'a.@x.com', 'a@x..com', '0501234567']) {
+        expect(await client.startSignIn(bad, notice), PeopleStart.badEmail, reason: bad);
+      }
+      // At the code step the address was taken already: one that doesn't read is refused.
+      expect(await client.verifySignIn('noa', '123456'), PeopleVerify.refused);
       expect(seen, isEmpty);
+      answers['POST /v1/people/signin/start'] = (400, {'error': 'email'});
+      expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.badEmail);
+      answers['POST /v1/people/signin/start'] = (400, {'error': 'contact'});
+      expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.refused);
       answers['POST /v1/people/signin/start'] = (429, {'error': 'too many', 'retry_after': 60});
-      expect(await client.startSignIn('0501234567', notice), PeopleStart.tooMany);
-      answers['POST /v1/people/signin/start'] = (503, {'error': 'sms busy'});
-      expect(await client.startSignIn('0501234567', notice), PeopleStart.sendDown);
+      expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.tooMany);
+      for (final error in ['email is off', 'email busy', 'email failed', 'sms busy']) {
+        answers['POST /v1/people/signin/start'] = (503, {'error': error});
+        expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.sendDown, reason: error);
+      }
       answers['POST /v1/people/signin/verify'] = (401, {'error': 'code'});
-      expect(await client.verifySignIn('0501234567', '000000'), PeopleVerify.wrongCode);
+      expect(await client.verifySignIn('noa@gmail.com', '000000'), PeopleVerify.wrongCode);
       answers['POST /v1/people/signin/verify'] = (409, {'error': 'device in use'});
-      expect(await client.verifySignIn('0501234567', '000000'), PeopleVerify.deviceTaken);
+      expect(await client.verifySignIn('noa@gmail.com', '000000'), PeopleVerify.deviceTaken);
       expect(await client.session(), isNull);
     });
 

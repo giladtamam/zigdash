@@ -31,15 +31,15 @@ class _Verifier extends PeopleClient {
   }
 
   @override
-  Future<PeopleStart> startSignIn(String number, PeopleNotice notice) async {
-    calls.add('start $number');
+  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
+    calls.add('start $contact $lang');
     return PeopleStart.sent;
   }
 
   @override
-  Future<PeopleVerify> verifySignIn(String number, String code) async {
-    calls.add('verify $code');
-    signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: '+97250****567');
+  Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
+    calls.add('verify $contact $code');
+    signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com');
     return PeopleVerify.signedIn;
   }
 
@@ -122,13 +122,15 @@ void main() {
     expect(verifier.calls, ['notice']);
     await tester.tap(find.byKey(const Key('people-agree')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('people-number')), '0501234567');
+    expect(tester.widget<TextField>(find.byKey(const Key('people-email'))).keyboardType, TextInputType.emailAddress);
+    await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
     await tester.tap(find.byKey(const Key('people-send-code')));
     await tester.pumpAndSettle();
+    expect(find.text('Code from the email'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('people-code')), '123456');
     await tester.tap(find.byKey(const Key('people-sign-in')));
     await tester.pumpAndSettle();
-    expect(verifier.calls, ['notice', 'start 0501234567', 'verify 123456', 'accept tok1', 'homes']);
+    expect(verifier.calls, ['notice', 'start noa@gmail.com en', 'verify noa@gmail.com 123456', 'accept tok1', 'homes']);
     expect(find.text('people 0123456789abcdef'), findsOneWidget);
     expect(container.read(peopleHomesProvider), hasLength(1));
   });

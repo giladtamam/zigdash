@@ -6717,6 +6717,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peopleNumber => 'Your mobile number';
 
   @override
+  String get peopleEmail => 'Your email address';
+
+  @override
+  String get peopleEmailCode => 'Code from the email';
+
+  @override
+  String get peopleBadEmail => 'Enter an email address';
+
+  @override
   String get peopleSendCode => 'Send code';
 
   @override

@@ -1,6 +1,6 @@
 /// Turning ZigGate People on for a Home (P14): the owner, at home, on a
 /// full-home phone. One step per screen: the broker check (R1), sign-in
-/// with the owner's own number, the owner claim, the service key handed to
+/// with the owner's own email address, the owner claim, the service key handed to
 /// the hub and the Engine's key handed back, auto-close for each
 /// step-by-step gate with a sensor, and the phones told about every press.
 library;
@@ -23,7 +23,7 @@ import 'people_hub.dart';
 import 'people_account.dart' show peopleSessionProvider;
 import 'people_push.dart';
 
-enum _Step { broker, brokerOpen, signedIn, notice, number, code, keys, owned, autoClose, everyone }
+enum _Step { broker, brokerOpen, signedIn, notice, email, code, keys, owned, autoClose, everyone }
 
 class PeopleOnScreen extends ConsumerStatefulWidget {
   const PeopleOnScreen({super.key, required this.connectionId});
@@ -42,7 +42,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   /// What failed and can be run again from the error.
   Future<void> Function()? _retry;
   PeopleNotice? _notice;
-  final _number = TextEditingController();
+  final _email = TextEditingController();
   final _code = TextEditingController();
   RemoteHome? _login;
 
@@ -61,7 +61,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
 
   @override
   void dispose() {
-    _number.dispose();
+    _email.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -115,7 +115,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     await _loadNotice();
   }
 
-  /// Not the owner's number: signed out here, then sign-in again.
+  /// Not the owner's address: signed out here, then sign-in again.
   Future<void> _signInAgain() async {
     await _client.forgetSession();
     await _loadNotice();
@@ -131,12 +131,12 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
 
   Future<void> _sendCode() async {
     final l10n = context.l10n;
-    final r = await _client.startSignIn(_number.text, _notice!);
+    final r = await _client.startSignIn(_email.text, _notice!, lang: Localizations.localeOf(context).languageCode);
     switch (r) {
       case PeopleStart.sent:
         _go(_Step.code);
-      case PeopleStart.badNumber:
-        _fail(l10n.peopleBadNumber);
+      case PeopleStart.badEmail || PeopleStart.badNumber:
+        _fail(l10n.peopleBadEmail);
       case PeopleStart.tooMany:
         _fail(l10n.peopleTooMany);
       case PeopleStart.sendDown:
@@ -150,7 +150,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
 
   Future<void> _signIn() async {
     final l10n = context.l10n;
-    final r = await _client.verifySignIn(_number.text, _code.text);
+    final r = await _client.verifySignIn(_email.text, _code.text);
     if (!mounted) return;
     switch (r) {
       case PeopleVerify.signedIn:
@@ -293,19 +293,19 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
               const SizedBox(height: 16),
               FilledButton(
                 key: const Key('people-agree'),
-                onPressed: _busy ? null : () => _go(_Step.number),
+                onPressed: _busy ? null : () => _go(_Step.email),
                 child: Text(l10n.peopleAgree),
               ),
             ] else if (_error == null)
               const Center(child: CircularProgressIndicator()),
           ],
-        _Step.number => [
+        _Step.email => [
             TextField(
-              key: const Key('people-number'),
-              controller: _number,
-              keyboardType: TextInputType.phone,
-              autofillHints: const [AutofillHints.telephoneNumber],
-              decoration: InputDecoration(labelText: l10n.peopleNumber),
+              key: const Key('people-email'),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              decoration: InputDecoration(labelText: l10n.peopleEmail),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -320,7 +320,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
               controller: _code,
               keyboardType: TextInputType.number,
               autofillHints: const [AutofillHints.oneTimeCode],
-              decoration: InputDecoration(labelText: l10n.peopleCode),
+              decoration: InputDecoration(labelText: l10n.peopleEmailCode),
             ),
             const SizedBox(height: 16),
             FilledButton(
