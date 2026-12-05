@@ -11940,7 +11940,7 @@ abstract class AppLocalizations {
   /// **'{label} couldn\'t open {gate}'**
   String peopleNoticeLinkRefused(String label, String gate);
 
-  /// Notification (ZigGate people): a move of the home's ownership (or of the owner's phone) is set; it takes effect on date.
+  /// Notification (ZigGate people): a move of the home's ownership to another person is set; it takes effect on date.
   ///
   /// In en, this message translates to:
   /// **'The home\'s owner changes on {date}'**
@@ -11951,6 +11951,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The home\'s owner changes soon'**
   String get peopleNoticeMovePendingSoon;
+
+  /// Notification (ZigGate people): the owner's own new phone is being added as the owner's phone; it takes effect on date.
+  ///
+  /// In en, this message translates to:
+  /// **'A new phone is being added as the owner\'s on {date}'**
+  String peopleNoticePhonePending(DateTime date);
+
+  /// Notification (ZigGate people): the owner's own new phone is being added as the owner's phone; its date is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'A new phone is being added as the owner\'s soon'**
+  String get peopleNoticePhonePendingSoon;
 
   /// Android notification channel name for ZigGate people notices (phones waiting, invites accepted, links used, ownership moves).
   ///

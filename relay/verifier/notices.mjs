@@ -25,9 +25,10 @@
 //   link_used        {label, gate, result}  to the link's creator's phones approved for its Home,
 //                                   while they own it; result ok, unconfirmed or refused; at most
 //                                   one a minute per link (kept in memory: a restart forgets it)
-//   move_pending     {effective}    to the current owner's phones approved for the Home, and the
-//                                   new owner's phones, pending ones too (an owner move), or the
-//                                   new phone (an owner-phone move), once the move's SMS went
+//   move_pending     {move, effective}  to the current owner's phones approved for the Home, and the
+//                                   new owner's phones, pending ones too (move owner: an owner move),
+//                                   or the new phone (move phone: an owner-phone move), once the
+//                                   move's SMS went. The move's kind is `move`: `kind` is the notice's
 // At most 30 sends a day per receiving phone, failed ones too (more dropped, logged). A 404 or 410
 // from the push service deletes that subscription (not one registered since).
 // Without a usable PEOPLE_VAPID_FILE nothing is sent (logged once).
@@ -142,7 +143,7 @@ export function createNotices(db, people, { vapid = null, fetch = globalThis.fet
       const to = approvedPhones(owner, home);
       if (kind === 'owner' && toPerson) to.push(...people.phonesOf(toPerson).filter((p) => p.revoked_at == null).map((p) => p.id));
       if (kind === 'phone' && phone && people.phone(phone)?.revoked_at == null) to.push(phone);
-      deliver(to, 'move_pending', home, { effective });
+      deliver(to, 'move_pending', home, { move: kind, effective });
     },
     /** The notices still on their way (tests). */
     idle: () => Promise.all([...inFlight]),

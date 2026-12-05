@@ -64,14 +64,17 @@ class PeoplePushNotice {
           'unconfirmed' => l10n.peopleNoticeLinkUnconfirmed(label, gate),
           _ => l10n.peopleNoticeLinkRefused(label, gate),
         };
-      default: // move_pending
+      default: // move_pending: move owner (to another person) or phone (the owner's own new phone)
+        final phone = fields['move'] == 'phone';
+        final soon = phone ? l10n.peopleNoticePhonePendingSoon : l10n.peopleNoticeMovePendingSoon;
         final effective = fields['effective'];
-        if (effective is! int) return l10n.peopleNoticeMovePendingSoon;
+        if (effective is! int) return soon;
+        final date = DateTime.fromMillisecondsSinceEpoch(effective);
         try {
-          return l10n.peopleNoticeMovePending(DateTime.fromMillisecondsSinceEpoch(effective));
+          return phone ? l10n.peopleNoticePhonePending(date) : l10n.peopleNoticeMovePending(date);
         } catch (_) {
           // The language's dates not loaded (a headless start).
-          return l10n.peopleNoticeMovePendingSoon;
+          return soon;
         }
     }
   }

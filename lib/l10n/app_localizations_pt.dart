@@ -6881,6 +6881,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleNoticeMovePendingSoon => 'The home\'s owner changes soon';
 
   @override
+  String peopleNoticePhonePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'A new phone is being added as the owner\'s on $dateString';
+  }
+
+  @override
+  String get peopleNoticePhonePendingSoon =>
+      'A new phone is being added as the owner\'s soon';
+
+  @override
   String get peopleNoticesChannel => 'Gate access';
 
   @override
