@@ -262,8 +262,9 @@ final peopleBrokerCheckProvider = Provider<Future<bool?> Function(String connect
       return peopleBrokerCheck(conn, await ref.read(mqttManagerProvider(id).future));
     });
 
-/// The caps last seen in a Home's state: the Engine doesn't send its state
-/// through the relay, so a phone away knows only these.
+/// The caps last seen in a Home's sealed state, or last saved or sent from
+/// this phone: the Engine doesn't send its state through the relay, so a
+/// phone away knows only these.
 String peopleCapsKey(String connectionId) => 'people.caps.$connectionId';
 
 /// The caps kept by [peopleKeepCaps]; null when none were.
@@ -293,7 +294,8 @@ final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, St
     if (m.connectionGeneration < 0) continue;
     final s = PeopleHubState.parse(m.payload, login?.key);
     if (s == null) continue;
-    if (s.caps case final caps?) unawaited(peopleKeepCaps(prefs, connectionId, caps));
+    // Only from a state whose seal checked out: plain caps anyone on the broker could write.
+    if (s.caps case final caps? when s.enginePub != null) unawaited(peopleKeepCaps(prefs, connectionId, caps));
     yield s;
   }
 });
