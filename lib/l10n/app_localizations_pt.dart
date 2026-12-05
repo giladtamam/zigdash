@@ -7015,7 +7015,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleWaitMoment => 'Aguarde um pouco';
 
   @override
-  String get peopleLinksList => 'Links';
+  String get peopleLinksList => 'Links de acesso';
 
   @override
   String get peopleLinkNew => 'Novo link';
