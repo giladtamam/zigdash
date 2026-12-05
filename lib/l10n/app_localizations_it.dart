@@ -6729,7 +6729,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Questo telefono ha l\'accesso con un altro account.';
+      'Questo telefono è collegato a un altro account.';
 
   @override
   String get peopleUnreachable => 'ZigDash non è raggiungibile. Riprova.';
@@ -7082,8 +7082,8 @@ class AppLocalizationsIt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count pressioni rimaste',
-      one: '1 pressione rimasta',
+      other: 'Ancora $count pressioni',
+      one: 'Ancora 1 pressione',
     );
     return '$_temp0';
   }

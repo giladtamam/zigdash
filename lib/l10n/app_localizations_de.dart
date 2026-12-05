@@ -7047,7 +7047,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleWaitMoment => 'Einen Moment';
 
   @override
-  String get peopleLinksList => 'Einmal-Links';
+  String get peopleLinksList => 'Tor-Links';
 
   @override
   String get peopleLinkNew => 'Neuer Link';

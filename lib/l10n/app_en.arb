@@ -2554,7 +2554,7 @@
   "peopleInviteName": "Their name",
   "@peopleInviteName": {"description": "Invite step 1: field for the invited person's name, as the owner will see it."},
   "peopleInviteNumber": "Their mobile number",
-  "@peopleInviteNumber": {"description": "Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there) (SMS sign-in, not shown while email is the only way in)."},
+  "@peopleInviteNumber": {"description": "Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there; SMS sign-in, not shown while email is the only way in)."},
   "peopleInviteEmail": "Their email address",
   "@peopleInviteEmail": {"description": "Invite step 2: field for the invited person's email address (an email with the invite link goes there)."},
   "peopleNext": "Next",

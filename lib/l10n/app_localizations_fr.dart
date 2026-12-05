@@ -6746,7 +6746,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d\'envoyer des codes pour l\'instant. Réessayez plus tard.';
 
   @override
-  String get peopleWrongCode => 'Code erroné.';
+  String get peopleWrongCode => 'Code incorrect.';
 
   @override
   String get peopleDeviceTaken =>
@@ -6968,7 +6968,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String peopleSaysModel(String model) {
-    return 'Se dit : $model';
+    return 'Indique : $model';
   }
 
   @override
@@ -7177,12 +7177,12 @@ class AppLocalizationsFr extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'Propriété transférée à $masked le $dateString';
+    return 'Transfert de propriété à $masked le $dateString';
   }
 
   @override
   String alertPeopleOwnerMoveSoon(String masked) {
-    return 'Propriété transférée à $masked';
+    return 'Transfert de propriété à $masked';
   }
 
   @override

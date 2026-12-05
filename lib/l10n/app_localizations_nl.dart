@@ -7020,7 +7020,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleWaitMoment => 'Even wachten';
 
   @override
-  String get peopleLinksList => 'Eenmalige links';
+  String get peopleLinksList => 'Poortlinks';
 
   @override
   String get peopleLinkNew => 'Nieuwe link';
@@ -7041,7 +7041,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleLinkDays => 'Dagen';
 
   @override
-  String get peopleLinkPresses => 'Keer drukken';
+  String get peopleLinkPresses => 'Drukken';
 
   @override
   String get peopleLinkMake => 'Link maken';
@@ -7057,7 +7057,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleLinkShare => 'Delen';
 
   @override
-  String get peopleLinkEnded => 'Verlopen';
+  String get peopleLinkEnded => 'Beëindigd';
 
   @override
   String get peopleLinkRevoke => 'Intrekken';
@@ -7208,7 +7208,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleLimitsSent => 'Verstuurd';
 
   @override
-  String get peoplePresses => 'Keer gedrukt';
+  String get peoplePresses => 'Drukken';
 
   @override
   String get gateHistoryPeople => 'People';

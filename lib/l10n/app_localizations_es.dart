@@ -6810,13 +6810,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esperando a que el propietario apruebe este teléfono';
 
   @override
-  String get peoplePressBusy => 'Ocupada. Reintenta';
+  String get peoplePressBusy => 'Ocupada. Reintentar';
 
   @override
   String get peoplePressMayBeOpen => 'Puede que ya esté abierta';
 
   @override
-  String get peoplePressLate => 'Demasiado tarde. Reintenta';
+  String get peoplePressLate => 'Demasiado tarde. Reintentar';
 
   @override
   String get peoplePressLimit => 'Demasiadas pulsaciones por ahora';

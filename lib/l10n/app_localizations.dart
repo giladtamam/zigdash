@@ -12120,7 +12120,7 @@ abstract class AppLocalizations {
   /// **'Their name'**
   String get peopleInviteName;
 
-  /// Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there) (SMS sign-in, not shown while email is the only way in).
+  /// Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there; SMS sign-in, not shown while email is the only way in).
   ///
   /// In en, this message translates to:
   /// **'Their mobile number'**

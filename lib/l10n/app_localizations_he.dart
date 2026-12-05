@@ -6739,7 +6739,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String peopleNoticeInviteAccepted(String name) {
-    return 'ההזמנה של $name התקבלה';
+    return 'ההזמנה שלכם התקבלה על ידי $name';
   }
 
   @override
@@ -6983,7 +6983,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String alertPeopleCapReached(String name) {
-    return '🚪 $name: הגיע למגבלת People';
+    return '🚪 $name: מגבלת People הושגה';
   }
 
   @override
