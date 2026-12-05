@@ -179,10 +179,12 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     String? error;
     try {
       final login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
+      if (!mounted) return;
       if (login == null) {
         error = l10n.peopleRefused;
       } else {
         final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+        if (!mounted) return;
         final state = await peopleSetAndWait(
           mgr,
           login.key,

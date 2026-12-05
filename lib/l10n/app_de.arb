@@ -2145,7 +2145,7 @@
   "gateHistoryNamePeople": "{name} · People",
   "joinHomeUpdateLogin": "Anmeldung aktualisieren",
   "peopleHomeOffline": "Das Zuhause ist offline.",
-  "peopleHomeNoGates": "Noch kein Tor mit dir geteilt.",
+  "peopleHomeNoGates": "Noch kein Tor mit Ihnen geteilt.",
   "peopleNoGateShareable": "Noch kein Tor kann geteilt werden.",
-  "peopleNoGateSetUp": "Noch kein Tor kann geteilt werden. Richte {gate} ein."
+  "peopleNoGateSetUp": "Noch kein Tor kann geteilt werden. Richten Sie {gate} ein."
 }

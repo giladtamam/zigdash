@@ -20,9 +20,10 @@ import '../zha_move/zha_move.dart';
 import 'home_share.dart';
 
 /// The password saved for a home on this phone; null when it has none.
-final savedPasswordProvider = FutureProvider.autoDispose.family<String?, String>(
-  (ref, id) => ref.watch(connectionRepoProvider).readPassword(id),
-);
+final savedPasswordProvider = FutureProvider.autoDispose
+    .family<String?, String>(
+      (ref, id) => ref.watch(connectionRepoProvider).readPassword(id),
+    );
 
 /// Opened by the camera app from another phone's "Share this home" code
 /// (zigdash://home/join?c=…, 3.1.7): adds the Home with its login, then
@@ -73,9 +74,7 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
           remoteHost: invite.remoteHost,
         );
       } catch (_) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.guidedSaveFailed)),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(l10n.guidedSaveFailed)));
         return;
       }
       // First run ends as soon as the home is saved, before the wait for
@@ -153,7 +152,10 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
   Future<void> _update(String id, String username, String password) async {
     if (_updating) return;
     setState(() => _updating = true);
+    // Read before the first await: the screen can close meanwhile, and
+    // the home must still reconnect with the login saved.
     final connections = ref.read(connectionRepoProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     try {
@@ -167,9 +169,9 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
       if (mounted) setState(() => _updating = false);
       return;
     }
+    container.invalidate(mqttManagerProvider(id));
+    container.invalidate(engineViewProvider(id));
     if (!mounted) return;
-    ref.invalidate(mqttManagerProvider(id));
-    ref.invalidate(engineViewProvider(id));
     // _updating stays on: the password read before is old now, and Update
     // mustn't show again before the home opens.
     await _open(id);

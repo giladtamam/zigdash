@@ -2209,7 +2209,7 @@
   "gateHistoryNamePeople": "{name} · People",
   "joinHomeUpdateLogin": "עדכון פרטי ההתחברות",
   "peopleHomeOffline": "הבית לא מחובר.",
-  "peopleHomeNoGates": "עדיין לא שותף איתך שער.",
+  "peopleHomeNoGates": "עדיין לא שיתפו אתכם בשער.",
   "peopleNoGateShareable": "עדיין אין שער שאפשר לשתף.",
-  "peopleNoGateSetUp": "עדיין אין שער שאפשר לשתף. צריך להגדיר את {gate}."
+  "peopleNoGateSetUp": "עדיין אין שער שאפשר לשתף. הגדירו את {gate}."
 }

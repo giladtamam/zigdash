@@ -245,9 +245,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('a save error says so and gives the button back', (
-    tester,
-  ) async {
+  testWidgets('a save error says so and gives the button back', (tester) async {
     await saved(username: 'mqtt', password: 'old');
     final c = await open(
       tester,

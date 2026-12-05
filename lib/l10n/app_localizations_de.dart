@@ -7252,13 +7252,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleHomeOffline => 'Das Zuhause ist offline.';
 
   @override
-  String get peopleHomeNoGates => 'Noch kein Tor mit dir geteilt.';
+  String get peopleHomeNoGates => 'Noch kein Tor mit Ihnen geteilt.';
 
   @override
   String get peopleNoGateShareable => 'Noch kein Tor kann geteilt werden.';
 
   @override
   String peopleNoGateSetUp(String gate) {
-    return 'Noch kein Tor kann geteilt werden. Richte $gate ein.';
+    return 'Noch kein Tor kann geteilt werden. Richten Sie $gate ein.';
   }
 }

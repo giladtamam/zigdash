@@ -7099,13 +7099,13 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleHomeOffline => 'הבית לא מחובר.';
 
   @override
-  String get peopleHomeNoGates => 'עדיין לא שותף איתך שער.';
+  String get peopleHomeNoGates => 'עדיין לא שיתפו אתכם בשער.';
 
   @override
   String get peopleNoGateShareable => 'עדיין אין שער שאפשר לשתף.';
 
   @override
   String peopleNoGateSetUp(String gate) {
-    return 'עדיין אין שער שאפשר לשתף. צריך להגדיר את $gate.';
+    return 'עדיין אין שער שאפשר לשתף. הגדירו את $gate.';
   }
 }

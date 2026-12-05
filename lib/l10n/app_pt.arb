@@ -2106,7 +2106,7 @@
   "gateHistoryNamePeople": "{name} · People",
   "joinHomeUpdateLogin": "Atualizar o login",
   "peopleHomeOffline": "A casa está offline.",
-  "peopleHomeNoGates": "Ainda nenhum portão foi partilhado consigo.",
-  "peopleNoGateShareable": "Ainda não é possível partilhar nenhum portão.",
-  "peopleNoGateSetUp": "Ainda não é possível partilhar nenhum portão. Configure {gate}."
+  "peopleHomeNoGates": "Ainda nenhum portão foi compartilhado com você.",
+  "peopleNoGateShareable": "Ainda não dá para compartilhar nenhum portão.",
+  "peopleNoGateSetUp": "Ainda não dá para compartilhar nenhum portão. Configure {gate}."
 }
