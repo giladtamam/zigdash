@@ -1117,15 +1117,20 @@ class MqttManager {
           // socket still connecting then (the deadline won) is closed when
           // it lands, so no live session is left behind.
           var abandoned = false;
-          final connecting = connectAsV31(tried, config.username, password)
+          final raw = connectAsV31(tried, config.username, password);
+          // On the raw connect, not the timed one: a socket landing after
+          // tryMs is closed too.
+          unawaited(raw.then<void>((_) {
+            if (abandoned) tried.disconnect();
+          }, onError: (Object _) {
+            if (abandoned) tried.disconnect();
+          }));
+          final connecting = raw
               .timeout(Duration(milliseconds: tryMs))
               .then((_) => true, onError: (Object e) {
             error = e;
             return false;
           });
-          unawaited(connecting.whenComplete(() {
-            if (abandoned) tried.disconnect();
-          }));
           final done = await Future.any([connecting, deadline.future.then((_) => false)]);
           if (lost()) {
             abandoned = true;

@@ -720,7 +720,7 @@ Object.assign(ZigDashEngine.prototype, {
     // millisecond never tie in the verifier's `at` order.
     const p = peopleState(this);
     p.upAt = Math.max(Date.now(), (p.upAt || 0) + 1);
-    const msg = { v: 1, t: type, at: p.upAt, n:peopleB64(crypto.randomBytes(16)), b: body };
+    const msg = { v: 1, t: type, at: p.upAt, n: peopleB64(crypto.randomBytes(16)), b: body };
     r.client.publish(`${r.prefix}/svc/s`, peopleSign(this.peoplePair().priv, msg), { qos: 1, retain: false });
   },
 

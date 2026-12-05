@@ -39,6 +39,9 @@ enum _Behavior {
 
   /// Connects after 4 s (unless disconnected first).
   slow,
+
+  /// Lands at 7 s, after a try's 5 s limit.
+  slower,
 }
 
 /// Minimal [mc.MqttClient] that overrides only what [MqttManager] touches during
@@ -88,8 +91,9 @@ class _FakeClient extends mc.MqttClient {
         _status.returnCode = mc.MqttConnectReturnCode.notAuthorized;
         return Future.error(Exception('not authorized'));
       case _Behavior.slow:
+      case _Behavior.slower:
         // Like a socket mid-connect: an earlier disconnect doesn't stop it.
-        return Future.delayed(const Duration(seconds: 4), () {
+        return Future.delayed(Duration(seconds: behavior == _Behavior.slow ? 4 : 7), () {
           _status.state = mc.MqttConnectionState.connected;
           return _status;
         });
@@ -1587,6 +1591,28 @@ void main() {
         expect(clients[1].connectionStatus!.state, mc.MqttConnectionState.disconnected);
         manager.dispose();
         async.flushMicrotasks();
+      });
+    });
+    test('a socket landing after the 5 s try limit is closed too', () {
+      fakeAsync((async) {
+        final clients = <_FakeClient>[];
+        var i = 0;
+        final manager = MqttManager(
+          config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+          password: '',
+          clientFactory: (c, id, {host}) {
+            final client = _FakeClient(host ?? c.host, i++ == 0 ? _Behavior.succeed : _Behavior.slower);
+            clients.add(client);
+            return client;
+          },
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        manager.reconnectLocal(const Duration(seconds: 10));
+        async.elapse(const Duration(milliseconds: 7500)); // try 1 gave up at 5 s, its socket lands at 7 s
+        expect(clients[1].connectionStatus!.state, mc.MqttConnectionState.disconnected);
+        manager.dispose();
+        async.elapse(const Duration(seconds: 10));
       });
     });
   });
