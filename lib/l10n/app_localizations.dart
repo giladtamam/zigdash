@@ -12389,6 +12389,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not a phone of this home'**
   String get peopleMoveNotPhone;
+
+  /// Remote control row and screen title (ZigGate people): how many times People may open each gate an hour and a day.
+  ///
+  /// In en, this message translates to:
+  /// **'Limits'**
+  String get peopleLimits;
+
+  /// People limits screen: one choice of caps. hour: presses a gate takes an hour; day: presses a day.
+  ///
+  /// In en, this message translates to:
+  /// **'{hour}/{day}'**
+  String peopleLimitsChip(int hour, int day);
+
+  /// People limits screen: the hub took the new limits.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get peopleLimitsSaved;
+
+  /// People limits screen: the hub didn't confirm the new limits.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved'**
+  String get peopleLimitsNotSaved;
+
+  /// People limits screen, away from home: the new limits were sent to the hub through the internet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get peopleLimitsSent;
+
+  /// Remote control row (ZigGate people): opens the gate's history showing only the presses that came through People.
+  ///
+  /// In en, this message translates to:
+  /// **'Presses'**
+  String get peoplePresses;
+
+  /// Gate history row's second line: the press came through ZigGate people, from a person or link with no name.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get gateHistoryPeople;
+
+  /// Gate history row's second line: the press came through ZigGate people. name: the person's or link's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · People'**
+  String gateHistoryNamePeople(String name);
 }
 
 class _AppLocalizationsDelegate

@@ -7058,4 +7058,32 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get peopleMoveNotPhone => 'Not a phone of this home';
+
+  @override
+  String get peopleLimits => 'Limits';
+
+  @override
+  String peopleLimitsChip(int hour, int day) {
+    return '$hour/$day';
+  }
+
+  @override
+  String get peopleLimitsSaved => 'Saved';
+
+  @override
+  String get peopleLimitsNotSaved => 'Not saved';
+
+  @override
+  String get peopleLimitsSent => 'Sent';
+
+  @override
+  String get peoplePresses => 'Presses';
+
+  @override
+  String get gateHistoryPeople => 'People';
+
+  @override
+  String gateHistoryNamePeople(String name) {
+    return '$name · People';
+  }
 }

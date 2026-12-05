@@ -182,9 +182,13 @@ class Routes {
       '/connections/$connectionId/gates/$ieee';
 
   /// A gate's history (ziggate-history.md §1): from its page, or a gate
-  /// notice.
-  static String homeGateHistory(String connectionId, String ieee) =>
-      '/connections/$connectionId/gates/$ieee/history';
+  /// notice; with [people], only People's presses (People's Presses row).
+  static String homeGateHistory(
+    String connectionId,
+    String ieee, {
+    bool people = false,
+  }) =>
+      '/connections/$connectionId/gates/$ieee/history${people ? '?people=1' : ''}';
 
   /// A pending ownership move of a Home (people P19), opened only from its
   /// notification, with the move as the push's `extra` (a PeopleMove):

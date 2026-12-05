@@ -93,6 +93,42 @@ void main() {
     expect(row(h: 'nfc').how, 'nfc', reason: 'read, not shown');
   });
 
+  test('a People press (p from the Engine): "Noa · People", "People" with '
+      'no name; on its opening and its refusal too', () {
+    List<GateRow> rows(List<Map<String, Object?>> e) =>
+        gateRows(GateLog.decode(jsonEncode({'v': 1, 'e': e}))!, '0xg');
+    final named = rows([
+      {
+        't': 1,
+        'g': '0xg',
+        'k': 'p',
+        'i': 1,
+        'f': 'p_a',
+        'n': 'Noa',
+        'h': 'people',
+        'p': 1,
+      },
+      {'t': 2, 'g': '0xg', 'k': 'o', 'r': 1},
+      {'t': 3, 'g': '0xg', 'k': 'x', 'f': 'p_b', 'w': 'may_be_open', 'p': 1},
+      {'t': 4, 'g': '0xg', 'k': 'p', 'i': 2, 'f': 'p9', 'n': 'Dana'},
+    ]);
+    expect(named.map((r) => (r.people, gateRowDetail(r, l10n))), [
+      (false, 'Dana'),
+      (true, 'People · Gate may be open'),
+      (true, 'Noa · People'),
+    ]);
+    expect(named[2].kind, GateRowKind.opened);
+    expect(
+      gateRowDetail(
+        rows([
+          {'t': 1, 'g': '0xg', 'k': 'p', 'i': 1, 'p': 1},
+        ]).single,
+        l10n,
+      ),
+      'People',
+    );
+  });
+
   test('a press the hub names as the opening (r) is that Opened row, never '
       'a Pressed row too; one it did not name stays its own row', () {
     final rows = gateRows(

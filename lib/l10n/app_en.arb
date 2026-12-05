@@ -2642,5 +2642,21 @@
   "peopleMoveNothing": "Nothing to cancel",
   "@peopleMoveNothing": {"description": "Ownership move screen: there was no pending move to cancel (already cancelled or done)."},
   "peopleMoveNotPhone": "Not a phone of this home",
-  "@peopleMoveNotPhone": {"description": "Ownership move screen: the server didn't accept this phone as one of the home's phones."}
+  "@peopleMoveNotPhone": {"description": "Ownership move screen: the server didn't accept this phone as one of the home's phones."},
+  "peopleLimits": "Limits",
+  "@peopleLimits": {"description": "Remote control row and screen title (ZigGate people): how many times People may open each gate an hour and a day."},
+  "peopleLimitsChip": "{hour}/{day}",
+  "@peopleLimitsChip": {"description": "People limits screen: one choice of caps. hour: presses a gate takes an hour; day: presses a day.", "placeholders": {"hour": {"type": "int"}, "day": {"type": "int"}}},
+  "peopleLimitsSaved": "Saved",
+  "@peopleLimitsSaved": {"description": "People limits screen: the hub took the new limits."},
+  "peopleLimitsNotSaved": "Not saved",
+  "@peopleLimitsNotSaved": {"description": "People limits screen: the hub didn't confirm the new limits."},
+  "peopleLimitsSent": "Sent",
+  "@peopleLimitsSent": {"description": "People limits screen, away from home: the new limits were sent to the hub through the internet."},
+  "peoplePresses": "Presses",
+  "@peoplePresses": {"description": "Remote control row (ZigGate people): opens the gate's history showing only the presses that came through People."},
+  "gateHistoryPeople": "People",
+  "@gateHistoryPeople": {"description": "Gate history row's second line: the press came through ZigGate people, from a person or link with no name."},
+  "gateHistoryNamePeople": "{name} · People",
+  "@gateHistoryNamePeople": {"description": "Gate history row's second line: the press came through ZigGate people. name: the person's or link's name.", "placeholders": {"name": {"type": "String"}}}
 }

@@ -393,6 +393,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) => GateHistoryScreen(
               connectionId: state.pathParameters['id']!,
               ieee: state.pathParameters['ieee']!,
+              // People's presses only (people P19): a filter, not a route.
+              peopleOnly: state.uri.queryParameters['people'] == '1',
             ),
           ),
           peopleMoveRoute,

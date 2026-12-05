@@ -2047,5 +2047,13 @@
   "peopleMoveKeep": "Keep it",
   "peopleMoveCancelled": "Cancelled",
   "peopleMoveNothing": "Nothing to cancel",
-  "peopleMoveNotPhone": "Not a phone of this home"
+  "peopleMoveNotPhone": "Not a phone of this home",
+  "peopleLimits": "Limits",
+  "peopleLimitsChip": "{hour}/{day}",
+  "peopleLimitsSaved": "Saved",
+  "peopleLimitsNotSaved": "Not saved",
+  "peopleLimitsSent": "Sent",
+  "peoplePresses": "Presses",
+  "gateHistoryPeople": "People",
+  "gateHistoryNamePeople": "{name} · People"
 }

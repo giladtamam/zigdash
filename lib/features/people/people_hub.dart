@@ -1,6 +1,6 @@
 /// ZigGate people at the hub (hub/src/people.js): People turned on and off
-/// with `zigdash/people/set`, the Engine's answer on the retained
-/// `zigdash/people/state`, and the broker check People needs (R1).
+/// and its caps set with `zigdash/people/set`, the Engine's answer on the
+/// retained `zigdash/people/state`, and the broker check People needs (R1).
 library;
 
 import 'dart:async';
@@ -40,6 +40,30 @@ class PeoplePhone {
   final String? name;
 }
 
+/// People's caps: accepted presses per gate an hour and a day.
+class PeopleCaps {
+  const PeopleCaps(this.hour, this.day);
+  final int hour;
+  final int day;
+
+  /// The Engine's own when none is set (people.js PEOPLE_CAPS).
+  static const standard = PeopleCaps(12, 60);
+
+  /// Whether both are at or below [other]'s: what the Engine takes from away.
+  bool atOrBelow(PeopleCaps other) => hour <= other.hour && day <= other.day;
+
+  Map<String, Object?> toJson() => {'hour': hour, 'day': day};
+
+  @override
+  bool operator ==(Object other) => other is PeopleCaps && other.hour == hour && other.day == day;
+
+  @override
+  int get hashCode => Object.hash(hour, day);
+
+  @override
+  String toString() => 'PeopleCaps($hour/$day)';
+}
+
 /// The Engine's retained `zigdash/people/state`.
 class PeopleHubState {
   const PeopleHubState({
@@ -48,6 +72,7 @@ class PeopleHubState {
     this.sealedAt,
     this.autoClose = const [],
     this.phones = const [],
+    this.caps,
   });
 
   final bool on;
@@ -60,6 +85,9 @@ class PeopleHubState {
   final int? sealedAt;
   final List<String> autoClose;
   final List<PeoplePhone> phones;
+
+  /// Null when the state doesn't say (People off, or an older Engine).
+  final PeopleCaps? caps;
 
   /// The state in [payload]; null when it isn't one. Without [key] no
   /// engine key is taken.
@@ -92,8 +120,13 @@ class PeopleHubState {
         if (p is Map && p['id'] is String) phones.add(PeoplePhone(p['id'] as String, p['n'] is String ? p['n'] as String : null));
       }
     }
+    PeopleCaps? caps;
+    if (j['caps'] case {'hour': final int hour, 'day': final int day} when hour >= 0 && day >= 0) {
+      caps = PeopleCaps(hour, day);
+    }
     return PeopleHubState(
       on: on,
+      caps: caps,
       enginePub: enginePub,
       sealedAt: sealedAt,
       autoClose: [if (j['autoClose'] case final List l) ...l.whereType<String>()],
@@ -229,9 +262,26 @@ final peopleBrokerCheckProvider = Provider<Future<bool?> Function(String connect
       return peopleBrokerCheck(conn, await ref.read(mqttManagerProvider(id).future));
     });
 
+/// The caps last seen in a Home's sealed state, or last saved or sent from
+/// this phone: the Engine doesn't send its state through the relay, so a
+/// phone away knows only these.
+String peopleCapsKey(String connectionId) => 'people.caps.$connectionId';
+
+/// The caps kept by [peopleKeepCaps]; null when none were.
+PeopleCaps? peopleKeptCaps(SharedPreferences prefs, String connectionId) {
+  final kept = prefs.getString(peopleCapsKey(connectionId))?.split('/');
+  final hour = kept?.length == 2 ? int.tryParse(kept![0]) : null;
+  final day = kept?.length == 2 ? int.tryParse(kept![1]) : null;
+  return hour == null || day == null ? null : PeopleCaps(hour, day);
+}
+
+Future<void> peopleKeepCaps(SharedPreferences prefs, String connectionId, PeopleCaps caps) =>
+    prefs.setString(peopleCapsKey(connectionId), '${caps.hour}/${caps.day}');
+
 /// The Engine's People state for a Home, as the broker hands it.
 final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, String>((ref, connectionId) async* {
   final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+  final prefs = ref.read(sharedPreferencesProvider);
   RemoteHome? login;
   try {
     login = await ref.watch(remoteHomeProvider(connectionId).future);
@@ -243,7 +293,10 @@ final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, St
   await for (final m in stream) {
     if (m.connectionGeneration < 0) continue;
     final s = PeopleHubState.parse(m.payload, login?.key);
-    if (s != null) yield s;
+    if (s == null) continue;
+    // Only from a state whose seal checked out: plain caps anyone on the broker could write.
+    if (s.caps case final caps? when s.enginePub != null) unawaited(peopleKeepCaps(prefs, connectionId, caps));
+    yield s;
   }
 });
 
