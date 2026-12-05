@@ -120,7 +120,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             PeopleInviteScreen(token: state.pathParameters['token']!),
       ),
       GoRoute(
-        path: '/people/:home',
+        path: Routes.peopleHomePattern,
         builder: (_, state) =>
             PeopleHomeScreen(home: state.pathParameters['home']!),
       ),

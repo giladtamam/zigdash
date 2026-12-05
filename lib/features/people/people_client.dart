@@ -393,13 +393,13 @@ class PeopleClient {
     };
   }
 
-  /// `GET /v1/people/state`: open, closed or unknown; null when unavailable
-  /// or not to be had now (never an error to show).
+  /// `GET /v1/people/state`: open, closed, unknown or unavailable; null
+  /// when not to be had now (too soon, not reached), never an error to show.
   Future<String?> gateState(String home, String gate) async {
     final path = Uri(path: '/v1/people/state', queryParameters: {'home': home, 'gate': gate}).toString();
     final (r, json) = await signedCall('GET', path);
     final state = json?['state'];
-    return r == PeopleCall.ok && const {'open', 'closed', 'unknown'}.contains(state) ? state as String : null;
+    return r == PeopleCall.ok && const {'open', 'closed', 'unknown', 'unavailable'}.contains(state) ? state as String : null;
   }
 
   /// `POST /v1/people/owner`: this person becomes [login]'s Home's owner.

@@ -116,6 +116,12 @@ class PeopleHomes extends Notifier<List<PeopleHome>> {
     }
   }
 
+  /// A Home just joined: in the list at once, before the verifier is asked.
+  Future<void> added(String home) async {
+    if (state.any((h) => h.home == home)) return;
+    await _keep([...state, PeopleHome(home: home)]);
+  }
+
   /// Asks the verifier again. Signed out: no Homes. Not reached: the kept
   /// list stays. A phone approved for no Home keeps its Homes, all waiting.
   Future<PeopleCall> refresh() async {

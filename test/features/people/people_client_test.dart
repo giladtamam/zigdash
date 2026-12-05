@@ -367,12 +367,12 @@ void main() {
         expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.unreachable);
       });
 
-      test('state: open, closed, unknown; unavailable and refusals are none', () async {
+      test('state: open, closed, unknown, unavailable; refusals are none', () async {
         answers['GET /v1/people/state'] = (200, {'state': 'open'});
         expect(await client.gateState('0123456789abcdef', 'g1'), 'open');
         expect(seen.single.$1, 'GET /v1/people/state?home=0123456789abcdef&gate=g1');
         answers['GET /v1/people/state'] = (200, {'state': 'unavailable'});
-        expect(await client.gateState('0123456789abcdef', 'g1'), isNull);
+        expect(await client.gateState('0123456789abcdef', 'g1'), 'unavailable');
         answers['GET /v1/people/state'] = (429, {'error': 'too many', 'retry_after': 9});
         expect(await client.gateState('0123456789abcdef', 'g1'), isNull);
       });

@@ -11,6 +11,7 @@ import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/last_dashboard_store.dart';
 import '../../core/router/routes.dart';
 import '../home/home_shell.dart' show HomeTitle, SettingsAction;
+import 'people_client.dart' show PeopleCall;
 import 'people_gate_tile.dart';
 import 'people_homes.dart';
 
@@ -40,10 +41,12 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
   }
 
   Future<void> _refresh() async {
-    await ref.read(peopleHomesProvider.notifier).refresh();
+    final r = await ref.read(peopleHomesProvider.notifier).refresh();
     if (!mounted) return;
-    // No longer one of this person's Homes: the app opens another.
-    if (!ref.read(peopleHomesProvider).any((h) => h.home == widget.home)) {
+    // No longer one of this person's Homes, as the verifier says: the app
+    // opens another. Not reached, the Home stays.
+    if ((r == PeopleCall.ok || r == PeopleCall.signedOut) &&
+        !ref.read(peopleHomesProvider).any((h) => h.home == widget.home)) {
       await ref.read(lastDashboardStoreProvider).forget(peopleHomeKey(widget.home));
       if (mounted) context.go(Routes.start);
     }

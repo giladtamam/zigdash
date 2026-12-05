@@ -131,7 +131,9 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
     if (!mounted) return;
     switch (r) {
       case PeopleAccept.accepted when home != null:
-        await ref.read(peopleHomesProvider.notifier).refresh();
+        final homes = ref.read(peopleHomesProvider.notifier);
+        await homes.added(home);
+        await homes.refresh();
         if (mounted) context.go(Routes.peopleHome(home));
       case PeopleAccept.gone:
         _go(_Step.gone);
@@ -197,6 +199,12 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
           ],
         _Step.gone => [
             Text(l10n.peopleInviteGone, key: const Key('people-invite-gone'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-invite-continue'),
+              onPressed: () => context.go(Routes.start),
+              child: Text(l10n.peopleContinue),
+            ),
           ],
       },
       if (_error != null) ...[

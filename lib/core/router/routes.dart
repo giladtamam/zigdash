@@ -85,9 +85,11 @@ class Routes {
   static const joinHome = '/join';
 
   /// A ZigGate invite (people P15): `https://relay.zigdash.app/i/<token>`.
-  static const peopleInvite = '/i/:token';
+  static const peopleInvitePrefix = '/i/';
+  static const peopleInvite = '$peopleInvitePrefix:token';
 
   /// A Home this person opens gates in (people P15): only its gates.
+  static const peopleHomePattern = '/people/:home';
   static String peopleHome(String home) => '/people/$home';
 
   /// Share this home with another phone at home (3.1.7).

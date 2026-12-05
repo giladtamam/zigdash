@@ -19,6 +19,7 @@ class _Verifier extends PeopleClient {
   final calls = <String>[];
   PeopleSession? signedIn;
   PeopleAccept accept = PeopleAccept.accepted;
+  PeopleCall homesAnswer = PeopleCall.ok;
 
   @override
   Future<PeopleSession?> session() async => signedIn;
@@ -51,6 +52,7 @@ class _Verifier extends PeopleClient {
   @override
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
     calls.add('homes');
+    if (homesAnswer != PeopleCall.ok) return (homesAnswer, const <PeopleHome>[], 0);
     return (
       PeopleCall.ok,
       const [PeopleHome(home: '0123456789abcdef', gates: [PeopleGate(key: 'g1', name: 'Front')])],
@@ -82,6 +84,7 @@ void main() {
           path: Routes.peopleInvite,
           builder: (_, s) => PeopleInviteScreen(token: s.pathParameters['token']!),
         ),
+        GoRoute(path: Routes.start, builder: (_, _) => const Text('start')),
         GoRoute(path: '/people/:home', builder: (_, s) => Text('people ${s.pathParameters['home']}')),
       ],
     );
@@ -122,6 +125,14 @@ void main() {
     expect(container.read(peopleHomesProvider), hasLength(1));
   });
 
+  testWidgets('accepted, the Homes not reached: the new Home opens all the same', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
+    verifier.homesAnswer = PeopleCall.unreachable;
+    final container = await pump(tester);
+    expect(find.text('people 0123456789abcdef'), findsOneWidget);
+    expect(container.read(peopleHomesProvider).single.home, '0123456789abcdef');
+  });
+
   testWidgets('410: one message, nothing joined', (tester) async {
     verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
     verifier.accept = PeopleAccept.gone;
@@ -129,6 +140,9 @@ void main() {
     expect(find.text('This invite no longer works'), findsOneWidget);
     expect(verifier.calls, ['accept tok1']);
     expect(container.read(peopleHomesProvider), isEmpty);
+    await tester.tap(find.byKey(const Key('people-invite-continue')));
+    await tester.pumpAndSettle();
+    expect(find.text('start'), findsOneWidget);
   });
 
   testWidgets('not reached: says so, and tries again', (tester) async {

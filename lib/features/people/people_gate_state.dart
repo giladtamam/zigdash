@@ -82,8 +82,9 @@ class PeopleGateStates extends Notifier<Map<PeopleGateKey, String>> {
     }
     _asking = false;
     if (_disposed) return;
-    state = {...state}..remove(key);
-    if (got != null) state = {...state, key: got};
+    // Unavailable: no state shown. No answer: the last one stays.
+    if (got == 'unavailable') state = {...state}..remove(key);
+    if (got != null && got != 'unavailable') state = {...state, key: got};
     _cooling = Timer(peopleStateGap, () {
       _cooling = null;
       _next();

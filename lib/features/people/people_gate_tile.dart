@@ -81,6 +81,7 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
   void didUpdateWidget(PeopleGateTile old) {
     super.didUpdateWidget(old);
     if (old.offline && !widget.offline) _states.shown(_key);
+    if (!old.offline && widget.offline) _states.hidden(_key);
   }
 
   @override
@@ -111,7 +112,7 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
   }
 
   GateTileView _view(String? state) {
-    if (_pressing) return const GateTileView(GateChip.pressed, GateAction.pressing);
+    if (_pressing) return GateTileView(_chip(state), GateAction.pressing);
     if (widget.offline) return const GateTileView(GateChip.cantReachGate, GateAction.none);
     return switch (_answer) {
       PeoplePress.ok => const GateTileView(GateChip.pressed, GateAction.pressed),

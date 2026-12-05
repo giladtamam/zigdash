@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -20,9 +22,13 @@ class _Verifier extends PeopleClient {
   final answers = <PeoplePress>[];
   String? state = 'closed';
 
+  /// Set: the press waits for it.
+  Completer<void>? hold;
+
   @override
   Future<PeoplePress> press(String home, String gate, String id) async {
     presses.add(id);
+    await hold?.future;
     return answers.isEmpty ? PeoplePress.ok : answers.removeAt(0);
   }
 
@@ -74,6 +80,36 @@ void main() {
     expect(find.text('Pressed'), findsWidgets);
     await tester.pump(peoplePressedFor);
     expect(find.text('Open gate'), findsOneWidget);
+    await drain(tester);
+  });
+
+  testWidgets('waiting for the answer: Pressing…, never Pressed', (tester) async {
+    await pump(tester);
+    verifier.hold = Completer<void>();
+    await tapOpen(tester);
+    expect(find.text('Pressing…'), findsOneWidget);
+    expect(find.text('Pressed'), findsNothing);
+    expect(find.text('Closed'), findsOneWidget);
+    verifier.answers.add(PeoplePress.busy);
+    verifier.hold!.complete();
+    await tester.pump();
+    expect(find.text('Busy. Try again'), findsOneWidget);
+    expect(find.text('Pressed'), findsNothing);
+    await drain(tester);
+  });
+
+  testWidgets('a state ask with no answer keeps the last state', (tester) async {
+    await pump(tester);
+    expect(find.text('Closed'), findsOneWidget);
+    verifier.state = null;
+    await tapOpen(tester);
+    await tester.pump(peoplePressedFor);
+    await tester.pump(peopleStateGap);
+    expect(verifier.asks.length, greaterThan(1));
+    expect(find.text('Closed'), findsOneWidget);
+    verifier.state = 'unavailable';
+    await tester.pump(peopleStateGap);
+    expect(find.text('Closed'), findsNothing);
     await drain(tester);
   });
 
@@ -159,7 +195,7 @@ void main() {
   });
 
   testWidgets('state unavailable: no state shown, never an error', (tester) async {
-    verifier.state = null;
+    verifier.state = 'unavailable';
     await pump(tester);
     expect(verifier.asks, ['g1']);
     for (final t in ['Closed', 'Open', 'Unknown', "Can't reach the gate"]) {
