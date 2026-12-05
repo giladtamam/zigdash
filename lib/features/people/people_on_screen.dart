@@ -104,6 +104,10 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     final open = await ref.read(peopleBrokerCheckProvider)(widget.connectionId);
     if (!mounted) return;
     if (open == null) return _fail(l10n.peopleBrokerNoAnswer, _checkBroker);
+    await peopleKeepBrokerCheck(
+        ref.read(sharedPreferencesProvider), widget.connectionId, open, ref.read(peopleCheckNowProvider)());
+    ref.invalidate(peopleBrokerOpenProvider(widget.connectionId));
+    if (!mounted) return;
     if (open) return _go(_Step.brokerOpen);
     // Signed in before: the owner sees as whom before the claim.
     final session = await _client.session();

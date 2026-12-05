@@ -105,16 +105,26 @@ void main() {
   });
 
   group('brokerLetsAnyoneIn against a broker on a socket', () {
-    /// A broker on 127.0.0.1 that answers a CONNECT with [connack] (a return
-    /// code), or with nothing when null.
+    /// A broker on 127.0.0.1 that answers a CONNECT once with [connack] (a
+    /// return code), or with nothing when null.
     Future<int> broker(int? connack) async {
       final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      addTearDown(server.close);
+      final sockets = <Socket>[];
+      addTearDown(() async {
+        for (final s in sockets) {
+          s.destroy();
+        }
+        await server.close();
+      });
       server.listen((socket) {
+        sockets.add(socket);
+        unawaited(socket.done.catchError((_) {}));
+        var answered = false;
         socket.listen((_) {
-          if (connack != null) socket.add([0x20, 0x02, 0x00, connack]);
+          if (connack == null || answered) return;
+          answered = true;
+          socket.add([0x20, 0x02, 0x00, connack]);
         }, onError: (_) {});
-        addTearDown(socket.destroy);
       });
       return server.port;
     }
@@ -127,6 +137,20 @@ void main() {
 
     test('a broker that refuses it: false', () async {
       expect(await brokerLetsAnyoneIn(at(await broker(5))), isFalse);
+      expect(await brokerLetsAnyoneIn(at(await broker(4))), isFalse);
+    });
+
+    test('a broker that refuses for another reason: null', () async {
+      for (final code in [1, 2, 3]) {
+        expect(await brokerLetsAnyoneIn(at(await broker(code))), isNull, reason: 'code $code');
+      }
+    });
+
+    test('nothing on the port: null', () async {
+      final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = free.port;
+      await free.close();
+      expect(await brokerLetsAnyoneIn(at(port)), isNull);
     });
 
     test('a broker that never answers: null', () async {
@@ -175,6 +199,12 @@ void main() {
       sub.close();
       return r;
     }
+
+    test('an answer the People screen kept: used, not checked again', () async {
+      await peopleKeepBrokerCheck(prefs, 'c1', false, now);
+      expect(await read(container()), isFalse);
+      expect(checks, 0);
+    });
 
     test('People off: never checked', () async {
       expect(await read(container(on: false)), isFalse);
