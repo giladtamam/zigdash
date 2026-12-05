@@ -2688,5 +2688,15 @@
   "peopleZ2mNotBack": "Zigbee2MQTT didn't come back. In Zigbee2MQTT › Settings › MQTT, check the user.",
   "@peopleZ2mNotBack": {"description": "Error line under Save: Zigbee2MQTT didn't come back after its restart. Keep 'Zigbee2MQTT › Settings › MQTT' in English, as in its frontend."},
   "peopleBrokerStillOpen": "Still lets anyone in.",
-  "@peopleBrokerStillOpen": {"description": "Error line under Check again: the broker still takes logins with no password."}
+  "@peopleBrokerStillOpen": {"description": "Error line under Check again: the broker still takes logins with no password."},
+  "joinHomeUpdateLogin": "Update the login",
+  "@joinHomeUpdateLogin": {"description": "Share this home, on a phone that already has the home: the invite carries a new broker login; tap saves it and opens the home."},
+  "peopleHomeOffline": "The home is offline.",
+  "@peopleHomeOffline": {"description": "People member's gate page: no gates to show and the home's hub can't be heard."},
+  "peopleHomeNoGates": "No gate is shared with you yet.",
+  "@peopleHomeNoGates": {"description": "People member's gate page: the home is online but no gate is shared with this person."},
+  "peopleNoGateShareable": "No gate can be shared yet.",
+  "@peopleNoGateShareable": {"description": "Owner's People screen: no gate can be used by People or shared by link yet."},
+  "peopleNoGateSetUp": "No gate can be shared yet. Set up {gate}.",
+  "@peopleNoGateSetUp": {"description": "Owner's People screen: no gate can be shared yet; tapping opens the setup of the one gate, to add an Open input or a door sensor.", "placeholders": {"gate": {"type": "String", "example": "Front gate"}}}
 }

@@ -7251,4 +7251,23 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get peopleBrokerStillOpen => 'Ainda deixa qualquer um entrar.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Atualizar o login';
+
+  @override
+  String get peopleHomeOffline => 'A casa está offline.';
+
+  @override
+  String get peopleHomeNoGates =>
+      'Ainda nenhum portão foi compartilhado com você.';
+
+  @override
+  String get peopleNoGateShareable =>
+      'Ainda não dá para compartilhar nenhum portão.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Ainda não dá para compartilhar nenhum portão. Configure $gate.';
+  }
 }

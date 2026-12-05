@@ -2148,5 +2148,10 @@
   "peopleZ2mRefused": "Zigbee2MQTT не принял логин.",
   "peopleZ2mNotKept": "Zigbee2MQTT не сохранил логин. Укажите его в Zigbee2MQTT › Settings › MQTT.",
   "peopleZ2mNotBack": "Zigbee2MQTT не вернулся. Проверьте пользователя в Zigbee2MQTT › Settings › MQTT.",
-  "peopleBrokerStillOpen": "Всё ещё пускает всех."
+  "peopleBrokerStillOpen": "Всё ещё пускает всех.",
+  "joinHomeUpdateLogin": "Обновить вход",
+  "peopleHomeOffline": "Дом не в сети.",
+  "peopleHomeNoGates": "С вами пока не поделились ни одними воротами.",
+  "peopleNoGateShareable": "Пока нельзя поделиться ни одними воротами.",
+  "peopleNoGateSetUp": "Пока нельзя поделиться ни одними воротами. Настройте {gate}."
 }

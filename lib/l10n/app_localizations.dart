@@ -12527,6 +12527,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Still lets anyone in.'**
   String get peopleBrokerStillOpen;
+
+  /// Share this home, on a phone that already has the home: the invite carries a new broker login; tap saves it and opens the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the login'**
+  String get joinHomeUpdateLogin;
+
+  /// People member's gate page: no gates to show and the home's hub can't be heard.
+  ///
+  /// In en, this message translates to:
+  /// **'The home is offline.'**
+  String get peopleHomeOffline;
+
+  /// People member's gate page: the home is online but no gate is shared with this person.
+  ///
+  /// In en, this message translates to:
+  /// **'No gate is shared with you yet.'**
+  String get peopleHomeNoGates;
+
+  /// Owner's People screen: no gate can be used by People or shared by link yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No gate can be shared yet.'**
+  String get peopleNoGateShareable;
+
+  /// Owner's People screen: no gate can be shared yet; tapping opens the setup of the one gate, to add an Open input or a door sensor.
+  ///
+  /// In en, this message translates to:
+  /// **'No gate can be shared yet. Set up {gate}.'**
+  String peopleNoGateSetUp(String gate);
 }
 
 class _AppLocalizationsDelegate

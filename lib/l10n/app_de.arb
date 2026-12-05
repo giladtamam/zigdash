@@ -2153,5 +2153,10 @@
   "peopleZ2mRefused": "Zigbee2MQTT hat die Anmeldung nicht übernommen.",
   "peopleZ2mNotKept": "Zigbee2MQTT hat die Anmeldung nicht behalten. Tragen Sie sie in Zigbee2MQTT › Settings › MQTT ein.",
   "peopleZ2mNotBack": "Zigbee2MQTT ist nicht zurückgekommen. Prüfen Sie den Benutzer in Zigbee2MQTT › Settings › MQTT.",
-  "peopleBrokerStillOpen": "Lässt immer noch jeden herein."
+  "peopleBrokerStillOpen": "Lässt immer noch jeden herein.",
+  "joinHomeUpdateLogin": "Anmeldung aktualisieren",
+  "peopleHomeOffline": "Das Zuhause ist offline.",
+  "peopleHomeNoGates": "Noch kein Tor mit Ihnen geteilt.",
+  "peopleNoGateShareable": "Noch kein Tor kann geteilt werden.",
+  "peopleNoGateSetUp": "Noch kein Tor kann geteilt werden. Richten Sie {gate} ein."
 }

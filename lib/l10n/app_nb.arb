@@ -2153,5 +2153,10 @@
   "peopleZ2mRefused": "Zigbee2MQTT tok ikke imot påloggingen.",
   "peopleZ2mNotKept": "Zigbee2MQTT beholdt ikke påloggingen. Sett den i Zigbee2MQTT › Settings › MQTT.",
   "peopleZ2mNotBack": "Zigbee2MQTT kom ikke tilbake. Sjekk brukeren i Zigbee2MQTT › Settings › MQTT.",
-  "peopleBrokerStillOpen": "Slipper fortsatt inn hvem som helst."
+  "peopleBrokerStillOpen": "Slipper fortsatt inn hvem som helst.",
+  "joinHomeUpdateLogin": "Oppdater påloggingen",
+  "peopleHomeOffline": "Hjemmet er frakoblet.",
+  "peopleHomeNoGates": "Ingen port er delt med deg ennå.",
+  "peopleNoGateShareable": "Ingen port kan deles ennå.",
+  "peopleNoGateSetUp": "Ingen port kan deles ennå. Sett opp {gate}."
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
@@ -5,12 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/router/app_router.dart';
 import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_gate_state.dart';
+import 'package:zigdash/features/people/people_home_screen.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -24,8 +27,21 @@ class _Verifier extends PeopleClient {
 
   (PeopleCall, List<PeopleHome>, int) answer;
 
+  /// How many times the Homes were asked for.
+  var asked = 0;
+
+  /// Answers held back, first asked first: each waits for its completer,
+  /// then gives its own answer.
+  final held = <(Completer<void>, (PeopleCall, List<PeopleHome>, int))>[];
+
   @override
-  Future<(PeopleCall, List<PeopleHome>, int)> homes() async => answer;
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    asked++;
+    if (held.isEmpty) return answer;
+    final (wait, got) = held.removeAt(0);
+    await wait.future;
+    return got;
+  }
 
   @override
   Future<String?> gateState(String home, String gate) async => null;
@@ -149,5 +165,152 @@ void main() {
     expect(location(c), Routes.peopleHome(_b));
     expect(find.text('Garage'), findsOneWidget);
     await end(tester);
+  });
+
+  group('empty pages (people-broker-login.md §2)', () {
+    final spinner = find.byType(CircularProgressIndicator);
+    final failed = find.byKey(const Key('people-home-failed'));
+    final offline = find.byKey(const Key('people-home-offline'));
+    final noGates = find.byKey(const Key('people-home-no-gates'));
+
+    /// A Home just joined: in the list with no gates, the verifier held.
+    Future<(_Verifier, Completer<void>)> joined(WidgetTester tester, (PeopleCall, List<PeopleHome>, int) then) async {
+      await start(const [PeopleHome(home: _a)]);
+      final hold = Completer<void>();
+      final verifier = _Verifier(then)..held.add((hold, then));
+      await pump(tester, verifier);
+      expect(spinner, findsOneWidget, reason: 'asking: no line yet');
+      expect(failed, findsNothing);
+      expect(offline, findsNothing);
+      expect(noGates, findsNothing);
+      return (verifier, hold);
+    }
+
+    Future<void> answer(WidgetTester tester, Completer<void> hold) async {
+      hold.complete();
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    testWidgets('spinner, then the failure line', (tester) async {
+      final (_, hold) = await joined(tester, (PeopleCall.unreachable, const [], 0));
+      await answer(tester, hold);
+      expect(spinner, findsNothing);
+      expect(find.text("ZigDash can't be reached. Try again."), findsOneWidget);
+      expect(noGates, findsNothing, reason: 'never "no gate shared" when not heard');
+      await end(tester);
+    });
+
+    testWidgets('spinner, then the offline line', (tester) async {
+      final (_, hold) = await joined(tester, (PeopleCall.ok, const [PeopleHome(home: _a, offline: true)], 0));
+      await answer(tester, hold);
+      expect(spinner, findsNothing);
+      expect(find.text('The home is offline.'), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('spinner, then the no-gates line', (tester) async {
+      final (_, hold) = await joined(tester, (PeopleCall.ok, const [PeopleHome(home: _a)], 0));
+      await answer(tester, hold);
+      expect(spinner, findsNothing);
+      expect(find.text('No gate is shared with you yet.'), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('known gates stay during a refresh', (tester) async {
+      await start(const [PeopleHome(home: _a, gates: _gates)]);
+      final hold = Completer<void>();
+      const then = (PeopleCall.ok, [PeopleHome(home: _a, gates: _gates)], 0);
+      await pump(tester, _Verifier(then)..held.add((hold, then)));
+      expect(find.text('Front'), findsOneWidget);
+      expect(find.byKey(const Key('people-home-no-gates')), findsNothing);
+      await answer(tester, hold);
+      expect(find.text('Front'), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('a pending Home keeps its line during a refresh', (tester) async {
+      await start(const [PeopleHome(home: _a, pending: true)]);
+      final hold = Completer<void>();
+      const then = (PeopleCall.ok, [PeopleHome(home: _a, pending: true)], 0);
+      await pump(tester, _Verifier(then)..held.add((hold, then)));
+      expect(find.byKey(const Key('people-home-pending')), findsOneWidget);
+      await answer(tester, hold);
+      expect(find.byKey(const Key('people-home-pending')), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('pull to refresh works when the page is empty', (tester) async {
+      await start(const [PeopleHome(home: _a)]);
+      final verifier = _Verifier((PeopleCall.ok, const [PeopleHome(home: _a)], 0));
+      await pump(tester, verifier);
+      expect(noGates, findsOneWidget);
+      final before = verifier.asked;
+      await tester.fling(noGates, const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(verifier.asked, greaterThan(before));
+      expect(noGates, findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('switching homes refreshes again, and an older refresh is ignored', (tester) async {
+      await start(const [PeopleHome(home: _a), PeopleHome(home: _b)]);
+      final first = Completer<void>(), second = Completer<void>();
+      final verifier = _Verifier((PeopleCall.ok, const [PeopleHome(home: _a), PeopleHome(home: _b)], 0))
+        ..held.addAll([
+          // Home A's refresh: not reached, answered last.
+          (first, (PeopleCall.unreachable, const [], 0)),
+          // Home B's: heard, with no gates.
+          (second, (PeopleCall.ok, const [PeopleHome(home: _a), PeopleHome(home: _b)], 0)),
+        ]);
+      final which = ValueNotifier(_a);
+      addTearDown(which.dispose);
+      final router = GoRouter(routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => ValueListenableBuilder<String>(
+            valueListenable: which,
+            builder: (_, home, _) => PeopleHomeScreen(home: home),
+          ),
+        ),
+      ]);
+      addTearDown(router.dispose);
+      final c = ProviderContainer(overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        appDatabaseProvider.overrideWithValue(db),
+        peopleClientProvider.overrideWithValue(verifier),
+      ]);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ));
+      await tester.pump();
+      expect(verifier.asked, 1);
+      expect(spinner, findsOneWidget);
+
+      which.value = _b;
+      await tester.pump();
+      expect(verifier.asked, 2, reason: 'the new Home asks again');
+      expect(spinner, findsOneWidget);
+
+      await answer(tester, second);
+      expect(noGates, findsOneWidget);
+      await answer(tester, first);
+      expect(failed, findsNothing, reason: "the older refresh's answer is dropped");
+      expect(noGates, findsOneWidget);
+      await end(tester);
+    });
   });
 }

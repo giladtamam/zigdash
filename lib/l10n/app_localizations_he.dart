@@ -7128,4 +7128,21 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get peopleBrokerStillOpen => 'עדיין מכניסה כל אחד.';
+
+  @override
+  String get joinHomeUpdateLogin => 'עדכון פרטי ההתחברות';
+
+  @override
+  String get peopleHomeOffline => 'הבית לא מחובר.';
+
+  @override
+  String get peopleHomeNoGates => 'עדיין לא שיתפו אתכם בשער.';
+
+  @override
+  String get peopleNoGateShareable => 'עדיין אין שער שאפשר לשתף.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'עדיין אין שער שאפשר לשתף. הגדירו את $gate.';
+  }
 }

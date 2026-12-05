@@ -7215,4 +7215,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get peopleBrokerStillOpen => 'Still lets anyone in.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Update the login';
+
+  @override
+  String get peopleHomeOffline => 'The home is offline.';
+
+  @override
+  String get peopleHomeNoGates => 'No gate is shared with you yet.';
+
+  @override
+  String get peopleNoGateShareable => 'No gate can be shared yet.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'No gate can be shared yet. Set up $gate.';
+  }
 }

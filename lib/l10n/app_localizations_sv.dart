@@ -7228,4 +7228,21 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get peopleBrokerStillOpen => 'Släpper fortfarande in vem som helst.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Uppdatera inloggningen';
+
+  @override
+  String get peopleHomeOffline => 'Hemmet är offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Ingen grind har delats med dig än.';
+
+  @override
+  String get peopleNoGateShareable => 'Ingen grind kan delas än.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Ingen grind kan delas än. Ställ in $gate.';
+  }
 }

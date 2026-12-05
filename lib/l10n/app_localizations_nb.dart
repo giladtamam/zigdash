@@ -7218,4 +7218,21 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get peopleBrokerStillOpen => 'Slipper fortsatt inn hvem som helst.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Oppdater påloggingen';
+
+  @override
+  String get peopleHomeOffline => 'Hjemmet er frakoblet.';
+
+  @override
+  String get peopleHomeNoGates => 'Ingen port er delt med deg ennå.';
+
+  @override
+  String get peopleNoGateShareable => 'Ingen port kan deles ennå.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Ingen port kan deles ennå. Sett opp $gate.';
+  }
 }

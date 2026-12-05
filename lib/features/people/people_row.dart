@@ -80,7 +80,7 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
 
   Future<void> _open(PeopleHome home) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => PeopleScreen(home: home.home, name: home.name)),
+      MaterialPageRoute(builder: (_) => PeopleScreen(home: home.home, connectionId: widget.connectionId, name: home.name)),
     );
     if (mounted) ref.invalidate(peopleOwnedHomeProvider(widget.connectionId));
   }

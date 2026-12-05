@@ -7282,4 +7282,23 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get peopleBrokerStillOpen => 'Laisse toujours entrer n\'importe qui.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Mettre à jour l\'identifiant';
+
+  @override
+  String get peopleHomeOffline => 'La maison est hors ligne.';
+
+  @override
+  String get peopleHomeNoGates =>
+      'Aucun portail n\'est encore partagé avec vous.';
+
+  @override
+  String get peopleNoGateShareable =>
+      'Aucun portail ne peut encore être partagé.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Aucun portail ne peut encore être partagé. Configurez $gate.';
+  }
 }

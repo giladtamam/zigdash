@@ -2148,5 +2148,10 @@
   "peopleZ2mRefused": "Zigbee2MQTT nie przyjął logowania.",
   "peopleZ2mNotKept": "Zigbee2MQTT nie zachował logowania. Ustaw je w Zigbee2MQTT › Settings › MQTT.",
   "peopleZ2mNotBack": "Zigbee2MQTT nie wrócił. Sprawdź użytkownika w Zigbee2MQTT › Settings › MQTT.",
-  "peopleBrokerStillOpen": "Nadal wpuszcza każdego."
+  "peopleBrokerStillOpen": "Nadal wpuszcza każdego.",
+  "joinHomeUpdateLogin": "Zaktualizuj logowanie",
+  "peopleHomeOffline": "Dom jest offline.",
+  "peopleHomeNoGates": "Nie udostępniono Ci jeszcze żadnej bramy.",
+  "peopleNoGateShareable": "Żadnej bramy nie można jeszcze udostępnić.",
+  "peopleNoGateSetUp": "Żadnej bramy nie można jeszcze udostępnić. Skonfiguruj {gate}."
 }

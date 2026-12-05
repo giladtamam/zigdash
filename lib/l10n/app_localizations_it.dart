@@ -7256,4 +7256,22 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get peopleBrokerStillOpen => 'Fa ancora entrare chiunque.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Aggiorna l\'accesso';
+
+  @override
+  String get peopleHomeOffline => 'La casa è offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Nessun cancello è ancora condiviso con te.';
+
+  @override
+  String get peopleNoGateShareable =>
+      'Nessun cancello può ancora essere condiviso.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Nessun cancello può ancora essere condiviso. Configura $gate.';
+  }
 }

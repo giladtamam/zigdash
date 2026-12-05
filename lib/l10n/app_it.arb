@@ -2070,5 +2070,10 @@
   "peopleZ2mRefused": "Zigbee2MQTT non ha accettato l'accesso.",
   "peopleZ2mNotKept": "Zigbee2MQTT non ha mantenuto l'accesso. Impostalo in Zigbee2MQTT › Settings › MQTT.",
   "peopleZ2mNotBack": "Zigbee2MQTT non è tornato. In Zigbee2MQTT › Settings › MQTT, controlla l'utente.",
-  "peopleBrokerStillOpen": "Fa ancora entrare chiunque."
+  "peopleBrokerStillOpen": "Fa ancora entrare chiunque.",
+  "joinHomeUpdateLogin": "Aggiorna l'accesso",
+  "peopleHomeOffline": "La casa è offline.",
+  "peopleHomeNoGates": "Nessun cancello è ancora condiviso con te.",
+  "peopleNoGateShareable": "Nessun cancello può ancora essere condiviso.",
+  "peopleNoGateSetUp": "Nessun cancello può ancora essere condiviso. Configura {gate}."
 }
