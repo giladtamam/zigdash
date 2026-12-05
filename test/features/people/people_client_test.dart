@@ -437,4 +437,14 @@ void main() {
     expect(manifest, contains('android:fullBackupContent="@xml/backup_rules"'));
     expect(manifest, contains('android:dataExtractionRules="@xml/data_extraction_rules"'));
   });
+
+  test('the invite filter is on zigdash.app /i/, verified, and none on relay.zigdash.app', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final filters = RegExp('<intent-filter([^>]*)>(.*?)</intent-filter>', dotAll: true).allMatches(manifest);
+    final invite = filters.where((f) => f.group(2)!.contains('android:pathPrefix="/i/"')).toList();
+    expect(invite, hasLength(1));
+    expect(invite.single.group(1), contains('android:autoVerify="true"'));
+    expect(invite.single.group(2), contains('<data android:scheme="https" android:host="zigdash.app" android:pathPrefix="/i/" />'));
+    expect(manifest, isNot(contains('relay.zigdash.app')));
+  });
 }

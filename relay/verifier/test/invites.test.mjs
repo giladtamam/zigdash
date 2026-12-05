@@ -7,7 +7,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { INVITE_TEXT, NOTICE, fakeSms } from '../signin.mjs';
+import { INVITE_BASE, INVITE_LINK, INVITE_TEXT, NOTICE, fakeSms } from '../signin.mjs';
 import { cleanName, maskNumber, senderName } from '../invites.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
@@ -85,7 +85,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal(r.body.expires, clock + 48 * HOUR);
     assert.equal(sms.sent.length, sent + 1, 'one SMS');
     const token = tokenTo(number);
-    assert.equal(sms.sent.at(-1).text, `Gilad invited you to open the gate with ZigDash: https://relay.zigdash.app/i/${token}`);
+    assert.equal(sms.sent.at(-1).text, `Gilad invited you to open the gate with ZigDash: https://zigdash.app/i/${token}`);
     assert.equal(sms.sent.at(-1).text, INVITE_TEXT('Gilad', token));
     assert.ok(!JSON.stringify(v.db.prepare('select * from people_invites').all()).includes(token), 'only a hash of the token is kept');
 
@@ -198,7 +198,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     const { home: unnamed, owner: nobody } = await ownedHome('+972501000031', null);
     assert.equal((await as(nobody, 'POST', '/v1/people/invites', { home: unnamed, name: 'Dan', number: '+972501000032' })).status, 200);
     assert.equal(sms.sent.at(-1).text, INVITE_TEXT(null, tokenTo('+972501000032')), 'an owner with no name yet: no sender, their number not sent');
-    assert.match(sms.sent.at(-1).text, /^You are invited to open the gate with ZigDash: https:\/\/relay\.zigdash\.app\/i\//);
+    assert.match(sms.sent.at(-1).text, /^You are invited to open the gate with ZigDash: https:\/\/zigdash\.app\/i\//);
   });
 
   await t.test('a SIM swap (same number, new device) gets a pending phone that can\'t act until approved', async () => {
@@ -668,5 +668,35 @@ test('invites count toward the SMS caps in all, and need a provider', async () =
   } finally {
     await stop();
     await off.stop();
+  }
+});
+
+test('the invite link is https://zigdash.app/i/<token>, or env PEOPLE_INVITE_BASE', async () => {
+  assert.equal(INVITE_BASE, 'https://zigdash.app/i/');
+  assert.equal(INVITE_LINK('tok'), 'https://zigdash.app/i/tok');
+  assert.equal(INVITE_LINK('tok', 'https://test.zigdash.app/i/'), 'https://test.zigdash.app/i/tok');
+  const clock = Date.UTC(2026, 11, 1);
+  for (const [env, base] of [[{}, 'https://zigdash.app/i/'], [{ PEOPLE_INVITE_BASE: 'https://test.zigdash.app/i/' }, 'https://test.zigdash.app/i/']]) {
+    const sms = fakeSms();
+    const { v, call, stop } = await serve(env, { now: () => clock, sms });
+    try {
+      const key = deviceKey();
+      const person = v.people.createPerson({ name: 'Gilad', phoneNumber: '+972502000101' });
+      const phone = v.people.addPhone(person.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+      v.people.approvePhone(phone.id);
+      v.people.createSession(phone.id);
+      v.people.claimOwner(person.id, 'aaaaaaaaaaaaaaaa');
+      const path = '/v1/people/invites';
+      const body = { home: 'aaaaaaaaaaaaaaaa', name: 'Dan', number: '+972502000102' };
+      const time = String(Math.floor(clock / 1000)), nonce = crypto.randomBytes(12).toString('base64url');
+      const sig = crypto.sign(null, Buffer.from(signedText('POST', path, time, nonce, Buffer.from(JSON.stringify(body)))), key.privateKey);
+      const r = await call('POST', path, { body, headers: { 'X-ZD-Phone': phone.id, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') } });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      const text = sms.sent.at(-1).text;
+      const token = text.slice(text.lastIndexOf('/') + 1);
+      assert.equal(text, `Gilad invited you to open the gate with ZigDash: ${base}${token}`);
+    } finally {
+      await stop();
+    }
   }
 });

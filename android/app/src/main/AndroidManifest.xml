@@ -68,13 +68,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="zigdash.app" android:path="/c" />
             </intent-filter>
-            <!-- A ZigGate invite (people P15): https://relay.zigdash.app/i/<token>,
-                 sent by SMS to the invited number. -->
+            <!-- A ZigGate invite (people P15, P16a): https://zigdash.app/i/<token>,
+                 sent by SMS to the invited number. zigdash.app's assetlinks.json
+                 verifies it, as for /c. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="relay.zigdash.app" android:pathPrefix="/i/" />
+                <data android:scheme="https" android:host="zigdash.app" android:pathPrefix="/i/" />
             </intent-filter>
         </activity>
         <!-- The shutter pop-up, opened by a shutter's tile or widget. -->

@@ -148,7 +148,7 @@ import { verifyAppleTransaction } from './apple.mjs';
 import { signTicket } from './ticket.mjs';
 import { codeHash, newCode, rateKey } from './passes.mjs';
 import { createPeople } from './people.mjs';
-import { createSignin } from './signin.mjs';
+import { createSignin, INVITE_BASE } from './signin.mjs';
 import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
 import { createGates } from './gates.mjs';
 import { createInvites } from './invites.mjs';
@@ -246,6 +246,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     smsPerHour: positive(env.PEOPLE_SMS_PER_HOUR, 100, 'PEOPLE_SMS_PER_HOUR', log),
     smsPerDay: positive(env.PEOPLE_SMS_PER_DAY, 500, 'PEOPLE_SMS_PER_DAY', log),
     trustedProxies: env.TRUSTED_PROXIES ?? PRIVATE_RANGES,
+    inviteBase: env.PEOPLE_INVITE_BASE || INVITE_BASE,
   };
   const trustedProxies = proxyList(cfg.trustedProxies, log);
   const trusted = (address) => net.isIP(address) !== 0 && trustedProxies.check(address, net.isIPv4(address) ? 'ipv4' : 'ipv6');
@@ -290,7 +291,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     control: (commands) => control(commands), settle: (commands) => settle(commands),
   });
   const gates = createGates(people, svc, { now });
-  const invites = createInvites(db, people, signin, { now, notices });
+  const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
   const press = createPress(db, people, svc, { now });
   const links = createLinks(db, people, svc, press, { now, notices });
   // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.

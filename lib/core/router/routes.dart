@@ -91,9 +91,16 @@ class Routes {
   /// Joining a home another phone shared (3.1.7): zigdash://home/join?c=…
   static const joinHome = '/join';
 
-  /// A ZigGate invite (people P15): `https://relay.zigdash.app/i/<token>`.
+  /// A ZigGate invite (people P15): `https://zigdash.app/i/<token>`.
   static const peopleInvitePrefix = '/i/';
   static const peopleInvite = '$peopleInvitePrefix:token';
+
+  /// Whether [uri] may open an invite: a link from `https://zigdash.app`,
+  /// or the app going there itself (no scheme, no host). Any other host or
+  /// scheme, `zigdash://` from outside included, opens nothing.
+  static bool isPeopleInviteLink(Uri uri) =>
+      (uri.scheme == 'https' && uri.host == 'zigdash.app' && !uri.hasPort) ||
+      (uri.scheme.isEmpty && uri.host.isEmpty);
 
   /// A Home this person opens gates in (people P15): only its gates.
   static const peopleHomePattern = '/people/:home';

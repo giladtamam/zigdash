@@ -45,14 +45,15 @@
 // revokes every open invite to their number; an owner who stops owning a Home
 // (an ownership move, support.mjs) has the open invites they sent to it
 // revoked. The SMS names the owner only when their name is letters, spaces, '
-// and - (at most 30); otherwise it names no sender (the landing page does). The text is signin.mjs's INVITE_TEXT. The name
+// and - (at most 30); otherwise it names no sender (the landing page does). The text is signin.mjs's INVITE_TEXT, its link
+// https://zigdash.app/i/<token> (env PEOPLE_INVITE_BASE). The name
 // is the owner's for the person and kept on the membership, not on the person.
 // An accepted invite is an invite_accepted notice to its owner, and a phone left
 // waiting for the Home a phone_waiting notice (notices.mjs).
 
 import crypto from 'node:crypto';
 import { readBody } from './people.mjs';
-import { INVITE_TEXT } from './signin.mjs';
+import { INVITE_BASE, INVITE_TEXT } from './signin.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
 export const INVITE_MS = 48 * HOUR;
@@ -79,7 +80,7 @@ export const maskNumber = (number) => number.slice(0, 6) + '*'.repeat(Math.max(0
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 /** The invite and member routes on [db] for [people] (createPeople's) and [signin] (createSignin's); [notices] createNotices's, or null. */
-export function createInvites(db, people, signin, { now = Date.now, notices = null } = {}) {
+export function createInvites(db, people, signin, { now = Date.now, notices = null, inviteBase = INVITE_BASE } = {}) {
   db.exec(`
     create table if not exists people_invites (id text primary key, home text, hash text unique, number text, name text,
       created integer, expires_at integer, used_at integer, revoked_at integer);
@@ -135,7 +136,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
     const { lastInsertRowid } = db.prepare('insert into people_invites (id, home, hash, number, name, created, expires_at, owner) values (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(row.id, home, hashToken(token), number, name, t, row.expires, signed.person.id);
     // Only a name that can't carry a link or a number reaches the SMS; none (sign-in leaves none) names no sender.
-    const sent = await signin.sendSms(number, INVITE_TEXT(senderName(signed.person.name), token));
+    const sent = await signin.sendSms(number, INVITE_TEXT(senderName(signed.person.name), token, inviteBase));
     if (sent !== 'sent') {
       db.prepare('update people_invites set revoked_at = ? where id = ?').run(now(), row.id);
       return [503, { error: 'sms failed' }];

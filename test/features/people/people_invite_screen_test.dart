@@ -71,17 +71,18 @@ void main() {
     verifier = _Verifier();
   });
 
-  Future<ProviderContainer> pump(WidgetTester tester) async {
+  Future<ProviderContainer> pump(WidgetTester tester, {String at = '/i/tok1'}) async {
     final container = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       peopleClientProvider.overrideWithValue(verifier),
     ]);
     addTearDown(container.dispose);
     final router = GoRouter(
-      initialLocation: '/i/tok1',
+      initialLocation: at,
       routes: [
         GoRoute(
           path: Routes.peopleInvite,
+          redirect: (_, s) => Routes.isPeopleInviteLink(s.uri) ? null : Routes.start,
           builder: (_, s) => PeopleInviteScreen(token: s.pathParameters['token']!),
         ),
         GoRoute(path: Routes.start, builder: (_, _) => const Text('start')),
@@ -164,6 +165,32 @@ void main() {
     await tester.tap(find.byKey(const Key('people-retry')));
     await tester.pumpAndSettle();
     expect(find.text('people 0123456789abcdef'), findsOneWidget);
+  });
+
+  test('an invite opens from https://zigdash.app or the app itself only', () {
+    expect(Routes.isPeopleInviteLink(Uri.parse('https://zigdash.app/i/tok1')), isTrue);
+    expect(Routes.isPeopleInviteLink(Uri.parse('/i/tok1')), isTrue);
+    for (final link in [
+      'https://relay.zigdash.app/i/tok1',
+      'https://evil.example/i/tok1',
+      'https://zigdash.app.evil.example/i/tok1',
+      'https://zigdash.app:8443/i/tok1',
+      'http://zigdash.app/i/tok1',
+      'zigdash://home/i/tok1',
+      'zigdash://i/tok1',
+    ]) {
+      expect(Routes.isPeopleInviteLink(Uri.parse(link)), isFalse, reason: link);
+    }
+  });
+
+  testWidgets('an invite from https://zigdash.app opens; from another host, nothing', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
+    await pump(tester, at: 'https://zigdash.app/i/tok1');
+    expect(find.byKey(const Key('people-accept')), findsOneWidget);
+    await pump(tester, at: 'https://relay.zigdash.app/i/tok1');
+    expect(find.byKey(const Key('people-accept')), findsNothing);
+    expect(find.text('start'), findsOneWidget);
+    expect(verifier.calls.where((c) => c.startsWith('accept')), isEmpty);
   });
 
   test('first run lets an invite through', () {
