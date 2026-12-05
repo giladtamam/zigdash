@@ -1,5 +1,5 @@
 /// ZigGate people: the owner invites a person to a Home (people P16b). The
-/// name, then the number; the verifier texts them the invite link
+/// name, then the email address; the verifier emails them the invite link
 /// (relay/verifier/invites.mjs). Pops true once sent.
 library;
 
@@ -21,17 +21,17 @@ class PeopleAddScreen extends ConsumerStatefulWidget {
 
 class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
   final _name = TextEditingController();
-  final _number = TextEditingController();
+  final _email = TextEditingController();
 
-  /// The number step, once the name is in.
-  var _numberStep = false;
+  /// The email step, once the name is in.
+  var _emailStep = false;
   var _busy = false;
   String? _error;
 
   @override
   void dispose() {
     _name.dispose();
-    _number.dispose();
+    _email.dispose();
     super.dispose();
   }
 
@@ -41,7 +41,7 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
       return;
     }
     setState(() {
-      _numberStep = true;
+      _emailStep = true;
       _error = null;
     });
   }
@@ -53,7 +53,7 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
       _busy = true;
       _error = null;
     });
-    final r = await ref.read(peopleClientProvider).invite(widget.home, _name.text.trim(), _number.text);
+    final r = await ref.read(peopleClientProvider).invite(widget.home, _name.text.trim(), _email.text);
     if (!mounted) return;
     if (r == PeopleInvited.sent) {
       Navigator.of(context).pop(true);
@@ -63,24 +63,24 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
     setState(() {
       _busy = false;
       // A refused name: back to it.
-      if (r == PeopleInvited.badName) _numberStep = false;
+      if (r == PeopleInvited.badName) _emailStep = false;
       _error = switch (r) {
         PeopleInvited.badName => l10n.peopleInviteBadName,
-        PeopleInvited.badNumber => l10n.peopleBadNumber,
+        PeopleInvited.badEmail || PeopleInvited.badNumber => l10n.peopleBadEmail,
         PeopleInvited.member => l10n.peopleInviteMember,
         PeopleInvited.tooMany => l10n.peopleInviteTooMany,
         PeopleInvited.wait => l10n.peopleWaitMoment,
         PeopleInvited.later => l10n.peopleTryLater,
-        PeopleInvited.sendDown => l10n.peopleInviteSmsDown,
+        PeopleInvited.sendDown => l10n.peopleInviteSendDown,
         PeopleInvited.unreachable => l10n.peopleUnreachable,
         _ => l10n.peopleRefused,
       };
     });
   }
 
-  /// Back from the number goes to the name, not out.
+  /// Back from the email goes to the name, not out.
   void _back() => setState(() {
-        _numberStep = false;
+        _emailStep = false;
         _error = null;
       });
 
@@ -89,7 +89,7 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
     final l10n = context.l10n;
     final Widget field;
     final Widget button;
-    if (!_numberStep) {
+    if (!_emailStep) {
       field = TextField(
         key: const Key('people-add-name'),
         controller: _name,
@@ -102,11 +102,12 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
       button = FilledButton(key: const Key('people-add-next'), onPressed: _next, child: Text(l10n.peopleNext));
     } else {
       field = TextField(
-        key: const Key('people-add-number'),
-        controller: _number,
+        key: const Key('people-add-email'),
+        controller: _email,
         autofocus: true,
-        keyboardType: TextInputType.phone,
-        decoration: InputDecoration(labelText: l10n.peopleInviteNumber, hintText: '05…', errorText: _error),
+        keyboardType: TextInputType.emailAddress,
+        autocorrect: false,
+        decoration: InputDecoration(labelText: l10n.peopleInviteEmail, errorText: _error),
         onSubmitted: (_) => _send(),
       );
       button = FilledButton(
@@ -118,7 +119,7 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
       );
     }
     return PopScope(
-      canPop: !_numberStep,
+      canPop: !_emailStep,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_busy) _back();
       },

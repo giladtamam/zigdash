@@ -174,7 +174,10 @@ enum PeopleInvited {
   /// 400 name.
   badName,
 
-  /// 400 number, or not an Israeli mobile before asking.
+  /// 400 email, or not an address before asking.
+  badEmail,
+
+  /// 400 number, or not an Israeli mobile before asking (SMS invites).
   badNumber,
 
   /// 409 member: already in the Home.
@@ -187,8 +190,8 @@ enum PeopleInvited {
   /// this phone): wait a moment.
   wait,
 
-  /// Another 429 with a long wait (the number's or this address's invite
-  /// SMS limits, up to a day): try again later.
+  /// Another 429 with a long wait (the contact's or this address's invite
+  /// limits, up to a day): try again later.
   later,
 
   /// 503: the invite can't be sent now (email or SMS off, busy or failed).
@@ -273,19 +276,21 @@ class PeopleMember {
   }
 }
 
-/// An open invite to a Home: the name given, the number masked.
+/// An open invite to a Home: the name given, the contact masked.
 class PeopleInvite {
-  const PeopleInvite({required this.id, required this.name, required this.number, required this.expires});
+  const PeopleInvite({required this.id, required this.name, required this.contact, required this.expires});
   final String id;
   final String name;
-  final String number;
+
+  /// The email address (n***@g***.com) or number (+97250*****67) it went to.
+  final String contact;
   final DateTime expires;
 
   static PeopleInvite? fromJson(Object? j) {
     if (j is! Map) return null;
-    final id = j['id'], name = j['name'], number = j['number_masked'], expires = j['expires'];
-    if (id is! String || name is! String || number is! String || expires is! int) return null;
-    return PeopleInvite(id: id, name: name, number: number, expires: DateTime.fromMillisecondsSinceEpoch(expires));
+    final id = j['id'], name = j['name'], contact = j['contact_masked'], expires = j['expires'];
+    if (id is! String || name is! String || contact is! String || expires is! int) return null;
+    return PeopleInvite(id: id, name: name, contact: contact, expires: DateTime.fromMillisecondsSinceEpoch(expires));
   }
 }
 
@@ -612,12 +617,13 @@ class PeopleClient {
     );
   }
 
-  /// `POST /v1/people/invites`: one SMS with an invite link to [number]
-  /// (a local 05… is fine), for [name] in [home].
-  Future<PeopleInvited> invite(String home, String name, String number) async {
-    final n = peopleNumber(number);
-    if (n == null) return PeopleInvited.badNumber;
-    final (r, json) = await signedCall('POST', '/v1/people/invites', body: {'home': home, 'name': name, 'number': n});
+  /// `POST /v1/people/invites`: one email with an invite link to
+  /// [contact] (or an SMS to a number, a local 05… being fine, with
+  /// [byNumber]), for [name] in [home].
+  Future<PeopleInvited> invite(String home, String name, String contact, {bool byNumber = false}) async {
+    final c = _contact(contact, byNumber);
+    if (c == null) return byNumber ? PeopleInvited.badNumber : PeopleInvited.badEmail;
+    final (r, json) = await signedCall('POST', '/v1/people/invites', body: {'home': home, 'name': name, c.$1: c.$2});
     final error = json?['error'];
     return switch (r) {
       PeopleCall.ok => PeopleInvited.sent,
@@ -629,6 +635,7 @@ class PeopleClient {
         PeopleInvited.sendDown,
       PeopleCall.unreachable => PeopleInvited.unreachable,
       PeopleCall.refused when error == 'name' => PeopleInvited.badName,
+      PeopleCall.refused when error == 'email' => PeopleInvited.badEmail,
       PeopleCall.refused when error == 'number' => PeopleInvited.badNumber,
       PeopleCall.refused when error == 'member' => PeopleInvited.member,
       _ => PeopleInvited.refused,

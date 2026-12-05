@@ -12126,7 +12126,13 @@ abstract class AppLocalizations {
   /// **'Their mobile number'**
   String get peopleInviteNumber;
 
-  /// Invite step 1: button to go on to the number.
+  /// Invite step 2: field for the invited person's email address (an email with the invite link goes there).
+  ///
+  /// In en, this message translates to:
+  /// **'Their email address'**
+  String get peopleInviteEmail;
+
+  /// Invite step 1: button to go on to the email address.
   ///
   /// In en, this message translates to:
   /// **'Next'**
@@ -12156,11 +12162,11 @@ abstract class AppLocalizations {
   /// **'Too many invites today'**
   String get peopleInviteTooMany;
 
-  /// Invite: the SMS service can't send now.
+  /// Invite: the email (or SMS) service can't send now.
   ///
   /// In en, this message translates to:
-  /// **'Can\'t send texts right now'**
-  String get peopleInviteSmsDown;
+  /// **'Can\'t send the invite right now'**
+  String get peopleInviteSendDown;
 
   /// People screen: this phone's gate sign-in has ended; the owner signs in again.
   ///

@@ -440,13 +440,18 @@ void main() {
             reason: 'control, zero-width and bidi characters out, 40 at most');
         answers['GET /v1/people/invites'] = (200, {
           'invites': [
-            {'id': '00112233aabbccdd', 'name': 'Noa', 'number_masked': '+97250*****67', 'expires': 1700000000000},
+            {'id': '00112233aabbccdd', 'name': 'Noa', 'contact_masked': 'n***@g***.com', 'expires': 1700000000000},
+            {'id': '00112233aabbccee', 'name': 'Dana', 'contact_masked': '+97250*****67', 'expires': 1700000000000},
+            // The field before email invites: not read.
+            {'id': '00112233aabbccff', 'name': 'Old', 'number_masked': '+97250*****68', 'expires': 1700000000000},
           ],
         });
         final (i, invites) = await client.invites('0123456789abcdef');
         expect(i, PeopleCall.ok);
-        expect([for (final v in invites) (v.id, v.name, v.number, v.expires.millisecondsSinceEpoch)],
-            [('00112233aabbccdd', 'Noa', '+97250*****67', 1700000000000)]);
+        expect([for (final v in invites) (v.id, v.name, v.contact, v.expires.millisecondsSinceEpoch)], [
+          ('00112233aabbccdd', 'Noa', 'n***@g***.com', 1700000000000),
+          ('00112233aabbccee', 'Dana', '+97250*****67', 1700000000000),
+        ]);
         answers['GET /v1/people/members'] = (403, {'error': 'not the owner'});
         final (no, none) = await client.members('0123456789abcdef');
         expect(no, PeopleCall.notOwner);
@@ -471,36 +476,47 @@ void main() {
         expect(seen.every((s) => s.$2['x-zd-sig'] != null), isTrue);
       });
 
-      test('invite: the number made +972; answers mapped', () async {
+      test('invite: by email, lower-cased; answers mapped', () async {
         answers['POST /v1/people/invites'] = (200, {'id': '00112233aabbccdd', 'expires': 1700000000000});
-        expect(await client.invite('0123456789abcdef', 'Noa', '050-123 4567'), PeopleInvited.sent);
-        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'name': 'Noa', 'number': '+972501234567'});
+        expect(await client.invite('0123456789abcdef', 'Noa', ' Noa@Gmail.com '), PeopleInvited.sent);
+        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'name': 'Noa', 'email': 'noa@gmail.com'});
         expect(seen.single.$2['x-zd-sig'], isNotNull);
         const answersFor = {
           PeopleInvited.badName: (400, {'error': 'name'}),
+          PeopleInvited.badEmail: (400, {'error': 'email'}),
           PeopleInvited.badNumber: (400, {'error': 'number'}),
           PeopleInvited.member: (409, {'error': 'member'}),
           PeopleInvited.tooMany: (429, {'error': 'daily', 'retry_after': 60}),
           PeopleInvited.wait: (429, {'error': 'too_many'}),
-          PeopleInvited.sendDown: (503, {'error': 'sms busy'}),
-          PeopleInvited.refused: (400, {'error': 'home missing'}),
+          PeopleInvited.sendDown: (503, {'error': 'email busy'}),
+          PeopleInvited.refused: (400, {'error': 'contact'}),
         };
         for (final MapEntry(:key, :value) in answersFor.entries) {
           answers['POST /v1/people/invites'] = value;
-          expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), key, reason: '$value');
+          expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), key, reason: '$value');
         }
         answers['POST /v1/people/invites'] = (429, {'error': 'too many', 'retry_after': 3600});
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.later,
-            reason: 'the SMS limits are not the day\'s invites, and an hour is no moment');
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), PeopleInvited.later,
+            reason: 'the contact\'s limits are not the day\'s invites, and an hour is no moment');
         answers['POST /v1/people/invites'] = (429, {'error': 'too many', 'retry_after': 30});
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.wait);
-        answers['POST /v1/people/invites'] = (503, {'error': 'sms is off'});
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.sendDown);
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), PeopleInvited.wait);
+        for (final error in ['email is off', 'email failed', 'sms is off']) {
+          answers['POST /v1/people/invites'] = (503, {'error': error});
+          expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), PeopleInvited.sendDown, reason: error);
+        }
         seen.clear();
-        expect(await client.invite('0123456789abcdef', 'Noa', '0721234567'), PeopleInvited.badNumber);
-        expect(seen, isEmpty, reason: 'not a mobile: not sent');
+        expect(await client.invite('0123456789abcdef', 'Noa', 'a..b@x.com'), PeopleInvited.badEmail);
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.badEmail);
+        expect(seen, isEmpty, reason: 'not an address: not sent');
         await server.close(force: true);
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.unreachable);
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), PeopleInvited.unreachable);
+      });
+
+      test('invite by number: kept in the client, unused', () async {
+        answers['POST /v1/people/invites'] = (200, {'id': '00112233aabbccdd', 'expires': 1700000000000});
+        expect(await client.invite('0123456789abcdef', 'Noa', '050-123 4567', byNumber: true), PeopleInvited.sent);
+        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'name': 'Noa', 'number': '+972501234567'});
+        expect(await client.invite('0123456789abcdef', 'Noa', '0721234567', byNumber: true), PeopleInvited.badNumber);
       });
 
       test('links: read, newest first; ended ones known', () async {

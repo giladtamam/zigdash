@@ -6979,6 +6979,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleInviteNumber => 'Their mobile number';
 
   @override
+  String get peopleInviteEmail => 'Their email address';
+
+  @override
   String get peopleNext => 'Next';
 
   @override
@@ -6994,7 +6997,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleInviteTooMany => 'Too many invites today';
 
   @override
-  String get peopleInviteSmsDown => 'Can\'t send texts right now';
+  String get peopleInviteSendDown => 'Can\'t send the invite right now';
 
   @override
   String get peopleSignedOut => 'Signed out. Sign in again';
