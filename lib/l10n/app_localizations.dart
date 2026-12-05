@@ -11610,7 +11610,7 @@ abstract class AppLocalizations {
   /// **'Agree'**
   String get peopleAgree;
 
-  /// Label of the phone number field in People sign-in.
+  /// Label of the phone number field in People sign-in (SMS sign-in, not shown while email is the only way in).
   ///
   /// In en, this message translates to:
   /// **'Your mobile number'**
@@ -11640,7 +11640,7 @@ abstract class AppLocalizations {
   /// **'Send code'**
   String get peopleSendCode;
 
-  /// Label of the code field in People sign-in.
+  /// Label of the code field in People sign-in (SMS sign-in, not shown while email is the only way in).
   ///
   /// In en, this message translates to:
   /// **'Code from the SMS'**
@@ -12120,7 +12120,7 @@ abstract class AppLocalizations {
   /// **'Their name'**
   String get peopleInviteName;
 
-  /// Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there).
+  /// Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there; SMS sign-in, not shown while email is the only way in).
   ///
   /// In en, this message translates to:
   /// **'Their mobile number'**
