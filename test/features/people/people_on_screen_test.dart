@@ -74,7 +74,7 @@ class _Verifier extends PeopleClient {
     calls.add('verify $code');
     if (code != '123456') return PeopleVerify.wrongCode;
     if (verify != PeopleVerify.signedIn) return verify;
-    signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', number: '+97250****567');
+    signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: '+97250****567');
     return PeopleVerify.signedIn;
   }
 
@@ -316,7 +316,7 @@ void main() {
   });
 
   testWidgets('"no" to auto-close tells the hub nothing', (tester) async {
-    verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', number: '+97250****123');
+    verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: '+97250****123');
     await open(tester);
     // Signed in already: as whom, before the owner claim.
     expect(find.text('Signed in as +97250****123'), findsOneWidget);
@@ -331,7 +331,7 @@ void main() {
   });
 
   testWidgets('signed in as someone else: "not you?" signs in again before any claim', (tester) async {
-    verifier.signedIn = const PeopleSession(phone: '99887766aabbccdd', person: 'p9', number: '+97252****999');
+    verifier.signedIn = const PeopleSession(phone: '99887766aabbccdd', person: 'p9', contact: '+97252****999');
     await open(tester);
     expect(find.text('Signed in as +97252****999'), findsOneWidget);
     await tester.tap(find.byKey(const Key('people-not-you')));
@@ -342,7 +342,14 @@ void main() {
     expect(verifier.calls.indexOf('verify 123456'), lessThan(verifier.calls.indexOf('owner ${_login.homeId}')));
   });
 
-  testWidgets('a session kept without its number: signed in again', (tester) async {
+  testWidgets('an email session is kept: signed in as its masked address', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: 'n***@g***.com');
+    await open(tester);
+    expect(find.text('Signed in as n***@g***.com'), findsOneWidget);
+    expect(verifier.calls, isEmpty);
+  });
+
+  testWidgets('a session kept without its contact: signed in again', (tester) async {
     verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
     await open(tester);
     expect(verifier.calls, ['forget', 'notice']);

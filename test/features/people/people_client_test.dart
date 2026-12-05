@@ -157,7 +157,7 @@ void main() {
       final s = await client.session();
       expect((s!.phone, s.person), ('00112233aabbccdd', 'p1'));
       // The number kept with it, masked: shown before the owner claim.
-      expect(s.number, '+97250****567');
+      expect(s.contact, '+97250****567');
       expect(await const FlutterSecureStorage().read(key: 'people_session'), isNot(contains('1234567')));
     });
 
@@ -170,7 +170,7 @@ void main() {
       answers['POST /v1/people/signin/start'] = (429, {'error': 'too many', 'retry_after': 60});
       expect(await client.startSignIn('0501234567', notice), PeopleStart.tooMany);
       answers['POST /v1/people/signin/start'] = (503, {'error': 'sms busy'});
-      expect(await client.startSignIn('0501234567', notice), PeopleStart.smsDown);
+      expect(await client.startSignIn('0501234567', notice), PeopleStart.sendDown);
       answers['POST /v1/people/signin/verify'] = (401, {'error': 'code'});
       expect(await client.verifySignIn('0501234567', '000000'), PeopleVerify.wrongCode);
       answers['POST /v1/people/signin/verify'] = (409, {'error': 'device in use'});
@@ -453,7 +453,7 @@ void main() {
           PeopleInvited.member: (409, {'error': 'member'}),
           PeopleInvited.tooMany: (429, {'error': 'daily', 'retry_after': 60}),
           PeopleInvited.wait: (429, {'error': 'too_many'}),
-          PeopleInvited.smsDown: (503, {'error': 'sms busy'}),
+          PeopleInvited.sendDown: (503, {'error': 'sms busy'}),
           PeopleInvited.refused: (400, {'error': 'home missing'}),
         };
         for (final MapEntry(:key, :value) in answersFor.entries) {
@@ -466,7 +466,7 @@ void main() {
         answers['POST /v1/people/invites'] = (429, {'error': 'too many', 'retry_after': 30});
         expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.wait);
         answers['POST /v1/people/invites'] = (503, {'error': 'sms is off'});
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.smsDown);
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.sendDown);
         seen.clear();
         expect(await client.invite('0123456789abcdef', 'Noa', '0721234567'), PeopleInvited.badNumber);
         expect(seen, isEmpty, reason: 'not a mobile: not sent');
@@ -634,6 +634,29 @@ void main() {
 
   test('numbers masked for display', () {
     expect(peopleMaskNumber('+972501234123'), '+97250****123');
+  });
+
+  test('emails: lower-cased and trimmed, the verifier\'s regex, at most 254 characters', () {
+    expect(peopleEmail(' Noa@Gmail.COM '), 'noa@gmail.com');
+    expect(peopleEmail('noa.levi+gate@mail.example.co.il'), 'noa.levi+gate@mail.example.co.il');
+    for (final bad in ['a..b@x.com', '.a@x.com', 'a.@x.com', 'a@x..com', 'a@x', 'a@-x.com', 'noa', '', 'a b@x.com']) {
+      expect(peopleEmail(bad), isNull, reason: bad);
+    }
+    final long = '${'a' * 64}@${List.filled(4, 'b' * 61).join('.')}.com';
+    expect(long.length, greaterThan(254));
+    expect(peopleEmail(long), isNull);
+  });
+
+  test('emails masked for display, as the verifier masks them', () {
+    expect(peopleMaskEmail('noa@gmail.com'), 'n***@g***.com');
+    expect(peopleMaskEmail('_x@9mail.co.il'), '****@9***.il');
+  });
+
+  test('a session keeps its masked contact; one kept with a number still reads', () {
+    const s = PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com');
+    expect(PeopleSession.fromJson(jsonDecode(jsonEncode(s.toJson())))!.contact, 'n***@g***.com');
+    expect(PeopleSession.fromJson({'phone': 'ph1', 'person': 'p1', 'number': '+97250****567'})!.contact, '+97250****567');
+    expect(PeopleSession.fromJson({'phone': 'ph1', 'person': 'p1'})!.contact, isNull);
   });
 
   test('secrets on this phone only: no iCloud or iTunes backup, no move to a new phone', () {

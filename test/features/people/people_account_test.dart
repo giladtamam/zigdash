@@ -40,7 +40,7 @@ class _Channel extends PeoplePushChannel {
 class _Verifier extends PeopleClient {
   _Verifier() : super(const FlutterSecureStorage());
 
-  PeopleSession? signedIn = const PeopleSession(phone: 'ph1', person: 'p1', number: '+97250****567');
+  PeopleSession? signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: '+97250****567');
   PeopleDelete answer = PeopleDelete.deleted;
   var deviceForgotten = false;
   var deletes = 0;
@@ -173,6 +173,15 @@ void main() {
     expect(c.read(lastDashboardStoreProvider).lastConnectionId, isNull);
     // No Home left at all: first run again.
     expect(location(c), Routes.setup);
+    await end(tester);
+  });
+
+  testWidgets('Gate access: the masked email address', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com');
+    final c = await pump(tester);
+    await openGateAccess(tester, c);
+    expect(find.text('\u2066n***@g***.com\u2069'), findsOneWidget);
+    expect(find.byIcon(Icons.email_outlined), findsOneWidget);
     await end(tester);
   });
 

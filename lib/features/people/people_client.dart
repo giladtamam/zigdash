@@ -1,6 +1,7 @@
 /// ZigGate people: this phone talking to the verifier as a person
 /// (relay/verifier/people.mjs, signin.mjs, svc.mjs). A person signs in with
-/// their mobile number; every later request is signed with this phone's
+/// a code sent to their contact (an email address; a mobile number while the
+/// verifier has SMS on); every later request is signed with this phone's
 /// Ed25519 device key, made once and kept in secure storage.
 library;
 
@@ -60,22 +61,44 @@ String? peopleNumber(String number) {
 String peopleMaskNumber(String number) =>
     number.length < 10 ? number : '${number.substring(0, 6)}****${number.substring(number.length - 3)}';
 
+/// An email address as the verifier takes it (people.mjs's EMAIL_RE): checked
+/// after lower-casing and trimming, at most 254 characters.
+final peopleEmailRe = RegExp(
+    r'^(?!\.)(?!.*\.\.)[a-z0-9._%+-]{1,64}(?<!\.)@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$');
+
+/// [email] lower-cased and trimmed, or null when it isn't an address.
+String? peopleEmail(String email) {
+  final e = email.trim().toLowerCase();
+  return e.length <= 254 && peopleEmailRe.hasMatch(e) ? e : null;
+}
+
+/// [email] (as [peopleEmail] gives it) as shown, as people.mjs's
+/// maskContact: noa@gmail.com is n***@g***.com.
+String peopleMaskEmail(String email) {
+  final at = email.lastIndexOf('@');
+  final local = email.substring(0, at), domain = email.substring(at + 1);
+  String first(String s) => RegExp(r'^[a-z0-9]').hasMatch(s) ? s[0] : '*';
+  return '${first(local)}***@${first(domain)}***.${domain.split('.').last}';
+}
+
 /// This phone as the verifier knows it after sign-in.
 class PeopleSession {
-  const PeopleSession({required this.phone, required this.person, this.number});
+  const PeopleSession({required this.phone, required this.person, this.contact});
   final String phone;
   final String person;
 
-  /// The number signed in with, masked ([peopleMaskNumber]).
-  final String? number;
+  /// The contact signed in with, masked: an email address
+  /// ([peopleMaskEmail]) or a number ([peopleMaskNumber]).
+  final String? contact;
 
-  Map<String, Object?> toJson() => {'phone': phone, 'person': person, 'number': ?number};
+  Map<String, Object?> toJson() => {'phone': phone, 'person': person, 'contact': ?contact};
 
   static PeopleSession? fromJson(Object? j) {
     if (j is! Map) return null;
-    final phone = j['phone'], person = j['person'], number = j['number'];
+    // 'number': a session kept before email sign-in.
+    final phone = j['phone'], person = j['person'], contact = j['contact'] ?? j['number'];
     if (phone is! String || person is! String) return null;
-    return PeopleSession(phone: phone, person: person, number: number is String ? number : null);
+    return PeopleSession(phone: phone, person: person, contact: contact is String ? contact : null);
   }
 }
 
@@ -86,7 +109,7 @@ class PeopleNotice {
   final String version;
 }
 
-enum PeopleStart { sent, badNumber, tooMany, smsDown, unreachable, refused }
+enum PeopleStart { sent, badNumber, tooMany, sendDown, unreachable, refused }
 
 enum PeopleVerify { signedIn, wrongCode, deviceTaken, revoked, unreachable, refused }
 
@@ -168,8 +191,8 @@ enum PeopleInvited {
   /// SMS limits, up to a day): try again later.
   later,
 
-  /// 503: texts can't be sent now.
-  smsDown,
+  /// 503: the invite can't be sent now (email or SMS off, busy or failed).
+  sendDown,
   unreachable,
   refused,
 }
@@ -477,7 +500,8 @@ class PeopleClient {
       0 => PeopleStart.unreachable,
       400 when body?['error'] == 'number' => PeopleStart.badNumber,
       429 => PeopleStart.tooMany,
-      503 => PeopleStart.smsDown,
+      // 503 email is off | email busy | email failed (or sms …).
+      503 => PeopleStart.sendDown,
       _ => PeopleStart.refused,
     };
   }
@@ -494,7 +518,7 @@ class PeopleClient {
     if (status == 200) {
       final got = PeopleSession.fromJson(body);
       if (got == null) return PeopleVerify.refused;
-      final session = PeopleSession(phone: got.phone, person: got.person, number: peopleMaskNumber(n));
+      final session = PeopleSession(phone: got.phone, person: got.person, contact: peopleMaskNumber(n));
       await _storage.write(key: _sessionKey, value: jsonEncode(session.toJson()));
       return PeopleVerify.signedIn;
     }
@@ -586,8 +610,9 @@ class PeopleClient {
       PeopleCall.tooMany when error == 'daily' => PeopleInvited.tooMany,
       PeopleCall.tooMany when (json?['retry_after'] is num ? json!['retry_after'] as num : 0) > 60 => PeopleInvited.later,
       PeopleCall.tooMany => PeopleInvited.wait,
-      // 503 sms is off | sms busy | sms failed.
-      PeopleCall.unreachable when error is String && error.startsWith('sms') => PeopleInvited.smsDown,
+      // 503 email is off | email busy | email failed (or sms …).
+      PeopleCall.unreachable when error is String && (error.startsWith('email') || error.startsWith('sms')) =>
+        PeopleInvited.sendDown,
       PeopleCall.unreachable => PeopleInvited.unreachable,
       PeopleCall.refused when error == 'name' => PeopleInvited.badName,
       PeopleCall.refused when error == 'number' => PeopleInvited.badNumber,

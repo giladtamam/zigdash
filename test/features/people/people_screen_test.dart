@@ -507,7 +507,7 @@ void main() {
       PeopleInvited.member: 'Already in this home',
       PeopleInvited.tooMany: 'Too many invites today',
       PeopleInvited.later: 'Try again later',
-      PeopleInvited.smsDown: "Can't send texts right now",
+      PeopleInvited.sendDown: "Can't send texts right now",
       PeopleInvited.badNumber: 'Enter an Israeli mobile number (05…).',
       PeopleInvited.unreachable: "ZigDash can't be reached. Try again.",
     };

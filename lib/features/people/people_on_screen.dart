@@ -46,7 +46,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   final _code = TextEditingController();
   RemoteHome? _login;
 
-  /// The number this phone is signed in with, masked.
+  /// The contact this phone is signed in with, masked.
   String? _signedInAs;
   PeopleHubState? _state;
   List<Gate> _gates = const [];
@@ -107,8 +107,8 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     // Signed in before: the owner sees as whom before the claim.
     final session = await _client.session();
     if (!mounted) return;
-    if (session?.number case final number?) {
-      if (mounted) setState(() => _signedInAs = number);
+    if (session?.contact case final contact?) {
+      if (mounted) setState(() => _signedInAs = contact);
       return _go(_Step.signedIn);
     }
     if (session != null) await _client.forgetSession();
@@ -139,7 +139,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
         _fail(l10n.peopleBadNumber);
       case PeopleStart.tooMany:
         _fail(l10n.peopleTooMany);
-      case PeopleStart.smsDown:
+      case PeopleStart.sendDown:
         _fail(l10n.peopleSmsDown);
       case PeopleStart.unreachable:
         _fail(l10n.peopleUnreachable);

@@ -39,7 +39,7 @@ class _Verifier extends PeopleClient {
   @override
   Future<PeopleVerify> verifySignIn(String number, String code) async {
     calls.add('verify $code');
-    signedIn = const PeopleSession(phone: 'ph1', person: 'p1', number: '+97250****567');
+    signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: '+97250****567');
     return PeopleVerify.signedIn;
   }
 
