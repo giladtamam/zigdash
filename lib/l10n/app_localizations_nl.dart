@@ -7041,7 +7041,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleLinkDays => 'Dagen';
 
   @override
-  String get peopleLinkPresses => 'Drukken';
+  String get peopleLinkPresses => 'Aantal keer';
 
   @override
   String get peopleLinkMake => 'Link maken';

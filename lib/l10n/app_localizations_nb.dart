@@ -6639,217 +6639,218 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleTitle => 'People';
 
   @override
-  String get peopleCheckingBroker => 'Checking your broker…';
+  String get peopleCheckingBroker => 'Sjekker brokeren din…';
 
   @override
   String get peopleBrokerOpen =>
-      'Your broker lets anyone in. Turn on a password first.';
+      'Brokeren din slipper inn hvem som helst. Slå på et passord først.';
 
   @override
   String get peopleBrokerHowSmlight =>
-      'SMLIGHT hub: Settings › MQTT, turn off Allow Anonymous.';
+      'SMLIGHT-hub: Settings › MQTT, slå av Allow Anonymous.';
 
   @override
   String get peopleBrokerHowHa =>
-      'Home Assistant: in the Mosquitto broker app, add a user under Logins.';
+      'Home Assistant: i appen Mosquitto broker legger du til en bruker under Logins.';
 
   @override
   String get peopleBrokerNoAnswer =>
-      'Your broker didn\'t answer. Try again at home.';
+      'Brokeren din svarte ikke. Prøv igjen hjemme.';
 
   @override
-  String get peopleAgree => 'Agree';
+  String get peopleAgree => 'Godta';
 
   @override
-  String get peopleNumber => 'Your mobile number';
+  String get peopleNumber => 'Mobilnummeret ditt';
 
   @override
-  String get peopleEmail => 'Your email address';
+  String get peopleEmail => 'E-postadressen din';
 
   @override
-  String get peopleEmailCode => 'Code from the email';
+  String get peopleEmailCode => 'Kode fra e-posten';
 
   @override
-  String get peopleBadEmail => 'Enter an email address';
+  String get peopleBadEmail => 'Skriv inn en e-postadresse';
 
   @override
-  String get peopleSendCode => 'Send code';
+  String get peopleSendCode => 'Send kode';
 
   @override
-  String get peopleCode => 'Code from the SMS';
+  String get peopleCode => 'Kode fra SMS-en';
 
   @override
-  String get peopleSignIn => 'Sign in';
+  String get peopleSignIn => 'Logg inn';
 
   @override
-  String get peopleBadNumber => 'Enter an Israeli mobile number (05…).';
+  String get peopleBadNumber => 'Skriv inn et israelsk mobilnummer (05…).';
 
   @override
-  String get peopleTooMany => 'Too many codes. Try again later.';
+  String get peopleTooMany => 'For mange koder. Prøv igjen senere.';
 
   @override
   String get peopleSendDown =>
-      'Codes can\'t be sent right now. Try again later.';
+      'Koder kan ikke sendes akkurat nå. Prøv igjen senere.';
 
   @override
-  String get peopleWrongCode => 'Wrong code.';
+  String get peopleWrongCode => 'Feil kode.';
 
   @override
   String get peopleDeviceTaken =>
-      'This phone is signed in with another account.';
+      'Denne telefonen er logget inn med en annen konto.';
 
   @override
-  String get peopleUnreachable => 'ZigDash can\'t be reached. Try again.';
+  String get peopleUnreachable => 'Får ikke kontakt med ZigDash. Prøv igjen.';
 
   @override
-  String get peopleRefused => 'That didn\'t work. Try again.';
+  String get peopleRefused => 'Det gikk ikke. Prøv igjen.';
 
   @override
-  String get peopleOwned => 'This home already has an owner.';
+  String get peopleOwned => 'Dette hjemmet har allerede en eier.';
 
   @override
-  String get peopleTurningOn => 'Turning People on…';
+  String get peopleTurningOn => 'Slår på People…';
 
   @override
-  String get peopleHubNoAnswer => 'The hub didn\'t answer. Try again.';
+  String get peopleHubNoAnswer => 'Huben svarte ikke. Prøv igjen.';
 
   @override
   String peopleAutoClose(String gate) {
-    return 'Does $gate close by itself?';
+    return 'Lukkes $gate automatisk?';
   }
 
   @override
-  String get peopleYes => 'Yes';
+  String get peopleYes => 'Ja';
 
   @override
-  String get peopleNo => 'No';
+  String get peopleNo => 'Nei';
 
   @override
-  String get peopleEveryone => 'Is this everyone?';
+  String get peopleEveryone => 'Er dette alle?';
 
   @override
-  String get peopleEveryoneNone => 'No phone gets gate notices yet.';
+  String get peopleEveryoneNone => 'Ingen telefon får portvarsler ennå.';
 
   @override
-  String get peopleEveryoneYes => 'That\'s everyone';
+  String get peopleEveryoneYes => 'Det er alle';
 
   @override
-  String get peopleTurnOff => 'Turn People off?';
+  String get peopleTurnOff => 'Slå av People?';
 
   @override
-  String get peopleTurnOffYes => 'Turn off';
+  String get peopleTurnOffYes => 'Slå av';
 
   @override
   String get peopleBrokerWarning =>
-      'Your broker lets anyone in. Turn on a password.';
+      'Brokeren din slipper inn hvem som helst. Slå på et passord.';
 
   @override
-  String get peopleWaiting => 'This phone waits for approval.';
+  String get peopleWaiting => 'Denne telefonen venter på godkjenning.';
 
   @override
-  String get peopleRevoked => 'This phone was removed from ZigGate.';
+  String get peopleRevoked => 'Denne telefonen ble fjernet fra ZigGate.';
 
   @override
   String peopleSignedInAs(String contact) {
-    return 'Signed in as $contact';
+    return 'Logget inn som $contact';
   }
 
   @override
-  String get peopleContinue => 'Continue';
+  String get peopleContinue => 'Fortsett';
 
   @override
-  String get peopleNotYou => 'Not you? Sign in again';
+  String get peopleNotYou => 'Ikke deg? Logg inn på nytt';
 
   @override
-  String get peopleDropLater =>
-      'Couldn\'t reach the server; it will finish later';
+  String get peopleDropLater => 'Nådde ikke serveren; fullføres senere';
 
   @override
-  String get peopleInviteTitle => 'Invite';
+  String get peopleInviteTitle => 'Invitasjon';
 
   @override
-  String get peopleInviteGone => 'This invite no longer works';
+  String get peopleInviteGone => 'Denne invitasjonen virker ikke lenger';
 
   @override
-  String get peopleHomePending => 'Waiting for the owner to approve this phone';
+  String get peopleHomePending =>
+      'Venter på at eieren godkjenner denne telefonen';
 
   @override
-  String get peoplePressBusy => 'Busy. Try again';
+  String get peoplePressBusy => 'Opptatt. Prøv igjen';
 
   @override
-  String get peoplePressMayBeOpen => 'May be open already';
+  String get peoplePressMayBeOpen => 'Kan allerede være åpen';
 
   @override
-  String get peoplePressLate => 'Too late. Try again';
+  String get peoplePressLate => 'For sent. Prøv igjen';
 
   @override
-  String get peoplePressLimit => 'Too many presses for now';
+  String get peoplePressLimit => 'For mange trykk for nå';
 
   @override
-  String get peoplePressNotPeople => 'Not open to you';
+  String get peoplePressNotPeople => 'Ikke åpen for deg';
 
   @override
-  String get peoplePressRefused => 'Not pressed';
+  String get peoplePressRefused => 'Ikke trykket';
 
   @override
-  String get peoplePressNotConfirmed => 'Couldn\'t confirm, check the gate';
+  String get peoplePressNotConfirmed => 'Ikke bekreftet, sjekk porten';
 
   @override
-  String get peoplePressWait => 'Wait a moment';
+  String get peoplePressWait => 'Vent litt';
 
   @override
-  String get peopleGateAccess => 'Gate access';
+  String get peopleGateAccess => 'Porttilgang';
 
   @override
-  String get peopleSignOut => 'Sign out';
+  String get peopleSignOut => 'Logg ut';
 
   @override
-  String get peopleDeleteAccount => 'Delete my account';
+  String get peopleDeleteAccount => 'Slett kontoen min';
 
   @override
-  String get peopleDeleteConfirm => 'Delete your gate account?';
+  String get peopleDeleteConfirm => 'Slette portkontoen din?';
 
   @override
-  String get peopleDeletePending => 'Approve this phone first';
+  String get peopleDeletePending => 'Godkjenn denne telefonen først';
 
   @override
-  String get peopleDeleteOwner => 'You own a home; move it first';
+  String get peopleDeleteOwner => 'Du eier et hjem; overfør det først';
 
   @override
-  String get peopleDeleteSignedOut => 'Signed out. Sign in again first';
+  String get peopleDeleteSignedOut => 'Logget ut. Logg inn igjen først';
 
   @override
   String peopleNoticePhoneWaiting(String name) {
-    return '$name\'s new phone waits for approval';
+    return 'Den nye telefonen til $name venter på godkjenning';
   }
 
   @override
-  String get peopleNoticePhoneWaitingAnon => 'A new phone waits for approval';
+  String get peopleNoticePhoneWaitingAnon =>
+      'En ny telefon venter på godkjenning';
 
   @override
   String peopleNoticeInviteAccepted(String name) {
-    return '$name accepted your invite';
+    return '$name godtok invitasjonen din';
   }
 
   @override
-  String get peopleNoticeInviteAcceptedAnon => 'Your invite was accepted';
+  String get peopleNoticeInviteAcceptedAnon => 'Invitasjonen din ble godtatt';
 
   @override
-  String get peopleNoticeLink => 'A link';
+  String get peopleNoticeLink => 'En lenke';
 
   @override
   String peopleNoticeLinkOpened(String label, String gate) {
-    return '$label opened $gate';
+    return '$label åpnet $gate';
   }
 
   @override
   String peopleNoticeLinkUnconfirmed(String label, String gate) {
-    return '$label pressed $gate, not confirmed';
+    return '$label trykket på $gate, ikke bekreftet';
   }
 
   @override
   String peopleNoticeLinkRefused(String label, String gate) {
-    return '$label couldn\'t open $gate';
+    return '$label fikk ikke åpnet $gate';
   }
 
   @override
@@ -6857,223 +6858,223 @@ class AppLocalizationsNb extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'The home\'s owner changes on $dateString';
+    return 'Hjemmet får ny eier den $dateString';
   }
 
   @override
-  String get peopleNoticeMovePendingSoon => 'The home\'s owner changes soon';
+  String get peopleNoticeMovePendingSoon => 'Hjemmet får snart ny eier';
 
   @override
   String peopleNoticePhonePending(DateTime date) {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'A new phone is being added as the owner\'s on $dateString';
+    return 'En ny telefon blir eierens telefon den $dateString';
   }
 
   @override
   String get peopleNoticePhonePendingSoon =>
-      'A new phone is being added as the owner\'s';
+      'En ny telefon blir eierens telefon';
 
   @override
-  String get peopleNoticesChannel => 'Gate access';
+  String get peopleNoticesChannel => 'Porttilgang';
 
   @override
   String get peopleNoticesChannelDescription =>
-      'Phones waiting, invites, links and moves';
+      'Ventende telefoner, invitasjoner, lenker og eierbytter';
 
   @override
-  String get peopleInviteAccept => 'Accept the invite';
+  String get peopleInviteAccept => 'Godta invitasjonen';
 
   @override
-  String get peopleHomeNameEmpty => 'Name this home';
+  String get peopleHomeNameEmpty => 'Gi hjemmet et navn';
 
   @override
-  String get peopleHomeName => 'Home name';
+  String get peopleHomeName => 'Navn på hjemmet';
 
   @override
-  String get peopleWaitingList => 'Waiting';
+  String get peopleWaitingList => 'Venter';
 
   @override
-  String get peopleMembersList => 'People';
+  String get peopleMembersList => 'Personer';
 
   @override
-  String get peopleInvitedList => 'Invited';
+  String get peopleInvitedList => 'Inviterte';
 
   @override
-  String get peopleApprove => 'Approve';
+  String get peopleApprove => 'Godkjenn';
 
   @override
-  String get peopleReject => 'Reject';
+  String get peopleReject => 'Avvis';
 
   @override
   String peopleSaysModel(String model) {
-    return 'Says: $model';
+    return 'Oppgir: $model';
   }
 
   @override
   String peopleApproveConfirm(String name, String model) {
-    return 'Let $name\'s phone ($model) open your gates?';
+    return 'La telefonen til $name ($model) åpne portene dine?';
   }
 
   @override
   String peopleApproveConfirmNoModel(String name) {
-    return 'Let $name\'s phone open your gates?';
+    return 'La telefonen til $name åpne portene dine?';
   }
 
   @override
-  String get peopleOwnerRole => 'Owner';
+  String get peopleOwnerRole => 'Eier';
 
   @override
-  String get peopleMemberRole => 'Member';
+  String get peopleMemberRole => 'Medlem';
 
   @override
-  String get peopleNoName => 'No name';
+  String get peopleNoName => 'Uten navn';
 
   @override
-  String get peopleMemberName => 'Name';
+  String get peopleMemberName => 'Navn';
 
   @override
-  String get peopleRemove => 'Remove';
+  String get peopleRemove => 'Fjern';
 
   @override
   String peopleRemoveConfirm(String name) {
-    return 'Remove $name?';
+    return 'Fjerne $name?';
   }
 
   @override
-  String get peopleCancelInvite => 'Cancel invite';
+  String get peopleCancelInvite => 'Avbryt invitasjon';
 
   @override
   String peopleInviteUntil(String when) {
-    return 'Until $when';
+    return 'Til $when';
   }
 
   @override
-  String get peopleInviteAdd => 'Invite';
+  String get peopleInviteAdd => 'Inviter';
 
   @override
-  String get peopleInviteName => 'Their name';
+  String get peopleInviteName => 'Personens navn';
 
   @override
-  String get peopleInviteNumber => 'Their mobile number';
+  String get peopleInviteNumber => 'Personens mobilnummer';
 
   @override
-  String get peopleInviteEmail => 'Their email address';
+  String get peopleInviteEmail => 'Personens e-postadresse';
 
   @override
-  String get peopleNext => 'Next';
+  String get peopleNext => 'Neste';
 
   @override
-  String get peopleInviteSend => 'Send invite';
+  String get peopleInviteSend => 'Send invitasjon';
 
   @override
-  String get peopleInviteBadName => 'Enter a name';
+  String get peopleInviteBadName => 'Skriv inn et navn';
 
   @override
-  String get peopleInviteMember => 'Already in this home';
+  String get peopleInviteMember => 'Allerede i dette hjemmet';
 
   @override
-  String get peopleInviteTooMany => 'Too many invites today';
+  String get peopleInviteTooMany => 'For mange invitasjoner i dag';
 
   @override
-  String get peopleInviteSendDown => 'Can\'t send the invite right now';
+  String get peopleInviteSendDown => 'Kan ikke sende invitasjonen nå';
 
   @override
-  String get peopleSignedOut => 'Signed out. Sign in again';
+  String get peopleSignedOut => 'Logget ut. Logg inn igjen';
 
   @override
-  String get peopleWaitMoment => 'Wait a moment';
+  String get peopleWaitMoment => 'Vent litt';
 
   @override
-  String get peopleLinksList => 'Links';
+  String get peopleLinksList => 'Lenker';
 
   @override
-  String get peopleLinkNew => 'New link';
+  String get peopleLinkNew => 'Ny lenke';
 
   @override
-  String get peopleLinkGate => 'Which gate?';
+  String get peopleLinkGate => 'Hvilken port?';
 
   @override
-  String get peopleLinkGateNoName => 'Gate';
+  String get peopleLinkGateNoName => 'Port';
 
   @override
-  String get peopleLinkLabel => 'Label';
+  String get peopleLinkLabel => 'Etikett';
 
   @override
-  String get peopleLinkBadLabel => 'Letters, digits and spaces';
+  String get peopleLinkBadLabel => 'Bokstaver, sifre og mellomrom';
 
   @override
-  String get peopleLinkDays => 'Days';
+  String get peopleLinkDays => 'Dager';
 
   @override
-  String get peopleLinkPresses => 'Presses';
+  String get peopleLinkPresses => 'Antall trykk';
 
   @override
-  String get peopleLinkMake => 'Make link';
+  String get peopleLinkMake => 'Lag lenke';
 
   @override
-  String get peopleLinkAnyone => 'Anyone with this link can open the gate';
+  String get peopleLinkAnyone => 'Alle med denne lenken kan åpne porten';
 
   @override
-  String get peopleLinkSendBy => 'Send it by WhatsApp or SMS, not email';
+  String get peopleLinkSendBy => 'Send den på WhatsApp eller SMS, ikke e-post';
 
   @override
-  String get peopleLinkShare => 'Share';
+  String get peopleLinkShare => 'Del';
 
   @override
-  String get peopleLinkEnded => 'Ended';
+  String get peopleLinkEnded => 'Avsluttet';
 
   @override
-  String get peopleLinkRevoke => 'Revoke';
+  String get peopleLinkRevoke => 'Opphev';
 
   @override
-  String get peopleLinkNotPeopleGate => 'This gate isn\'t open to People';
+  String get peopleLinkNotPeopleGate => 'Denne porten er ikke åpen for People';
 
   @override
-  String get peopleLinkOffline => 'The hub can\'t be reached';
+  String get peopleLinkOffline => 'Når ikke huben';
 
   @override
-  String get peopleLinkTooManyLive => 'Too many live links';
+  String get peopleLinkTooManyLive => 'For mange aktive lenker';
 
   @override
-  String get peopleLinkTooMany => 'Too many links this hour';
+  String get peopleLinkTooMany => 'For mange lenker denne timen';
 
   @override
   String peopleLinkPressesLeft(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count presses left',
-      one: '1 press left',
+      other: '$count trykk igjen',
+      one: '1 trykk igjen',
     );
     return '$_temp0';
   }
 
   @override
   String peopleLinkRevokeConfirm(String label) {
-    return 'Revoke $label?';
+    return 'Oppheve $label?';
   }
 
   @override
-  String get peopleLinkCopied => 'Link copied';
+  String get peopleLinkCopied => 'Lenke kopiert';
 
   @override
   String peopleLinkUntil(String when) {
-    return 'Until $when';
+    return 'Til $when';
   }
 
   @override
-  String get peopleTryLater => 'Try again later';
+  String get peopleTryLater => 'Prøv igjen senere';
 
   @override
   String alertGateOpenedViaPeople(String name) {
-    return '🚪 $name opened via People';
+    return '🚪 $name åpnet via People';
   }
 
   @override
   String alertPeopleCapReached(String name) {
-    return '🚪 $name: People limit reached';
+    return '🚪 $name: People-grensen er nådd';
   }
 
   @override
@@ -7081,8 +7082,8 @@ class AppLocalizationsNb extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Today: $count presses by People',
-      one: 'Today: 1 press by People',
+      other: 'I dag: $count trykk via People',
+      one: 'I dag: 1 trykk via People',
     );
     return '$_temp0';
   }
@@ -7092,8 +7093,8 @@ class AppLocalizationsNb extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Today: People limit reached $count times',
-      one: 'Today: People limit reached once',
+      other: 'I dag: People-grensen nådd $count ganger',
+      one: 'I dag: People-grensen nådd én gang',
     );
     return '$_temp0';
   }
@@ -7103,8 +7104,8 @@ class AppLocalizationsNb extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Today: gate state asked $count times',
-      one: 'Today: gate state asked once',
+      other: 'I dag: portstatus spurt om $count ganger',
+      one: 'I dag: portstatus spurt om én gang',
     );
     return '$_temp0';
   }
@@ -7114,12 +7115,12 @@ class AppLocalizationsNb extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'Ownership moving to $masked on $dateString';
+    return 'Eierskapet flyttes til $masked den $dateString';
   }
 
   @override
   String alertPeopleOwnerMoveSoon(String masked) {
-    return 'Ownership moving to $masked';
+    return 'Eierskapet flyttes til $masked';
   }
 
   @override
@@ -7127,35 +7128,35 @@ class AppLocalizationsNb extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'A new owner phone on $dateString';
+    return 'Ny eiertelefon den $dateString';
   }
 
   @override
-  String get alertPeopleMoveCancelled => 'Ownership move cancelled';
+  String get alertPeopleMoveCancelled => 'Eierbytte avbrutt';
 
   @override
-  String get peopleMoveTitle => 'Ownership move';
+  String get peopleMoveTitle => 'Eierbytte';
 
   @override
-  String get peopleMoveCancel => 'Cancel it';
+  String get peopleMoveCancel => 'Avbryt byttet';
 
   @override
-  String get peopleMoveCancelConfirm => 'Cancel this move?';
+  String get peopleMoveCancelConfirm => 'Avbryte dette eierbyttet?';
 
   @override
-  String get peopleMoveKeep => 'Keep it';
+  String get peopleMoveKeep => 'Behold';
 
   @override
-  String get peopleMoveCancelled => 'Cancelled';
+  String get peopleMoveCancelled => 'Avbrutt';
 
   @override
-  String get peopleMoveNothing => 'Nothing to cancel';
+  String get peopleMoveNothing => 'Ingenting å avbryte';
 
   @override
-  String get peopleMoveNotPhone => 'Not a phone of this home';
+  String get peopleMoveNotPhone => 'Ikke en telefon i dette hjemmet';
 
   @override
-  String get peopleLimits => 'Limits';
+  String get peopleLimits => 'Grenser';
 
   @override
   String peopleLimitsChip(int hour, int day) {
@@ -7163,16 +7164,16 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
-  String get peopleLimitsSaved => 'Saved';
+  String get peopleLimitsSaved => 'Lagret';
 
   @override
-  String get peopleLimitsNotSaved => 'Not saved';
+  String get peopleLimitsNotSaved => 'Ikke lagret';
 
   @override
-  String get peopleLimitsSent => 'Sent';
+  String get peopleLimitsSent => 'Sendt';
 
   @override
-  String get peoplePresses => 'Presses';
+  String get peoplePresses => 'Trykk';
 
   @override
   String get gateHistoryPeople => 'People';
