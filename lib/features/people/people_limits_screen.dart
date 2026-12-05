@@ -3,7 +3,8 @@
 /// tap sets them. At home sealed on `zigdash/people/set`, then the state's
 /// caps must match within 10 s; away through the relay, where the Engine
 /// takes only lower caps (people.js peopleSettings), so only those chips
-/// are enabled.
+/// are enabled. The state doesn't come through the relay: away, the caps
+/// are the ones last seen or sent (else the Engine's own).
 library;
 
 import 'dart:async';
@@ -16,6 +17,8 @@ import '../../mqtt/endpoint.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/remote_home.dart' show remoteHomeStoreProvider;
 import '../gates/gates_providers.dart' show gateAtHomeProvider;
+import '../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
 import 'people_hub.dart';
 
 /// The chips, lower then higher (12/60 is the Engine's own).
@@ -68,6 +71,9 @@ class _PeopleLimitsScreenState extends ConsumerState<PeopleLimitsScreen> {
   PeopleCaps? _sending;
   _Outcome? _outcome;
 
+  /// The caps saved or sent, selected until the screen goes back.
+  PeopleCaps? _done;
+
   Future<void> _set(PeopleCaps caps, {required bool away}) async {
     if (_sending != null) return;
     setState(() {
@@ -75,23 +81,32 @@ class _PeopleLimitsScreenState extends ConsumerState<PeopleLimitsScreen> {
       _outcome = null;
     });
     final id = widget.connectionId;
-    final login = await ref.read(remoteHomeStoreProvider).read(id);
-    final mgr = await ref.read(mqttManagerProvider(id).future);
+    final prefs = ref.read(sharedPreferencesProvider);
     final body = {'caps': caps.toJson()};
-    _Outcome outcome;
-    if (login == null) {
+    var outcome = _Outcome.notSaved;
+    try {
+      final login = await ref.read(remoteHomeStoreProvider).read(id);
+      final mgr = await ref.read(mqttManagerProvider(id).future);
+      if (login == null) {
+        outcome = _Outcome.notSaved;
+      } else if (away || mgr.activeEndpoint == MqttEndpoint.relay) {
+        // The relay seals it; the Engine takes it only when lower.
+        outcome = peoplePublishSet(mgr, login.key, body) ? _Outcome.sent : _Outcome.notSaved;
+      } else {
+        // One deadline for the whole wait (the call times its steps apart).
+        final s = await peopleSetAndWait(mgr, login.key, body, also: (s) => s.caps == caps, timeout: widget.wait)
+            .timeout(widget.wait, onTimeout: () => null);
+        outcome = s == null ? _Outcome.notSaved : _Outcome.saved;
+      }
+      if (outcome != _Outcome.notSaved) await peopleKeepCaps(prefs, id, caps);
+    } catch (_) {
       outcome = _Outcome.notSaved;
-    } else if (away || mgr.activeEndpoint == MqttEndpoint.relay) {
-      // The relay seals it; the Engine takes it only when lower.
-      outcome = peoplePublishSet(mgr, login.key, body) ? _Outcome.sent : _Outcome.notSaved;
-    } else {
-      final s = await peopleSetAndWait(mgr, login.key, body, also: (s) => s.caps == caps, timeout: widget.wait);
-      outcome = s == null ? _Outcome.notSaved : _Outcome.saved;
     }
     if (!mounted) return;
     setState(() {
       _sending = null;
       _outcome = outcome;
+      if (outcome != _Outcome.notSaved) _done = caps;
     });
     if (outcome == _Outcome.notSaved) return;
     await Future<void>.delayed(const Duration(seconds: 1));
@@ -104,7 +119,9 @@ class _PeopleLimitsScreenState extends ConsumerState<PeopleLimitsScreen> {
     final theme = Theme.of(context);
     final id = widget.connectionId;
     final away = !ref.watch(gateAtHomeProvider(id));
-    final current = ref.watch(peopleStateProvider(id)).valueOrNull?.caps ?? PeopleCaps.standard;
+    final current = ref.watch(peopleStateProvider(id)).valueOrNull?.caps ??
+        peopleKeptCaps(ref.watch(sharedPreferencesProvider), id) ??
+        PeopleCaps.standard;
     final chips = [...peopleCapChoices, if (!peopleCapChoices.contains(current)) current];
     final busy = _sending != null || _outcome == _Outcome.saved || _outcome == _Outcome.sent;
     final said = switch (_outcome) {
@@ -127,7 +144,7 @@ class _PeopleLimitsScreenState extends ConsumerState<PeopleLimitsScreen> {
                   ChoiceChip(
                     key: Key('people-cap-${c.hour}-${c.day}'),
                     label: Text(l10n.peopleLimitsChip(c.hour, c.day)),
-                    selected: (_sending ?? current) == c,
+                    selected: (_sending ?? _done ?? current) == c,
                     onSelected: busy || (away && !c.atOrBelow(current))
                         ? null
                         : (_) => c == current ? null : _set(c, away: away),

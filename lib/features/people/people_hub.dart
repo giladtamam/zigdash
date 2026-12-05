@@ -262,9 +262,25 @@ final peopleBrokerCheckProvider = Provider<Future<bool?> Function(String connect
       return peopleBrokerCheck(conn, await ref.read(mqttManagerProvider(id).future));
     });
 
+/// The caps last seen in a Home's state: the Engine doesn't send its state
+/// through the relay, so a phone away knows only these.
+String peopleCapsKey(String connectionId) => 'people.caps.$connectionId';
+
+/// The caps kept by [peopleKeepCaps]; null when none were.
+PeopleCaps? peopleKeptCaps(SharedPreferences prefs, String connectionId) {
+  final kept = prefs.getString(peopleCapsKey(connectionId))?.split('/');
+  final hour = kept?.length == 2 ? int.tryParse(kept![0]) : null;
+  final day = kept?.length == 2 ? int.tryParse(kept![1]) : null;
+  return hour == null || day == null ? null : PeopleCaps(hour, day);
+}
+
+Future<void> peopleKeepCaps(SharedPreferences prefs, String connectionId, PeopleCaps caps) =>
+    prefs.setString(peopleCapsKey(connectionId), '${caps.hour}/${caps.day}');
+
 /// The Engine's People state for a Home, as the broker hands it.
 final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, String>((ref, connectionId) async* {
   final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
+  final prefs = ref.read(sharedPreferencesProvider);
   RemoteHome? login;
   try {
     login = await ref.watch(remoteHomeProvider(connectionId).future);
@@ -276,7 +292,9 @@ final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, St
   await for (final m in stream) {
     if (m.connectionGeneration < 0) continue;
     final s = PeopleHubState.parse(m.payload, login?.key);
-    if (s != null) yield s;
+    if (s == null) continue;
+    if (s.caps case final caps?) unawaited(peopleKeepCaps(prefs, connectionId, caps));
+    yield s;
   }
 });
 

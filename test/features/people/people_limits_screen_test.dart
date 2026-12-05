@@ -177,8 +177,51 @@ void main() {
       },
     ]);
     expect(find.text('Sent'), findsOneWidget);
+    expect(chip(tester, 1, 5).selected, isTrue);
     await tester.pumpAndSettle(const Duration(seconds: 2));
     expect(find.byType(PeopleLimitsScreen), findsNothing);
+    expect(peopleKeptCaps(prefs, 'c1'), const PeopleCaps(1, 5));
+  });
+
+  testWidgets('away, no caps in reach: the ones last seen or sent', (tester) async {
+    await peopleKeepCaps(prefs, 'c1', const PeopleCaps(60, 500));
+    await open(tester, atHome: false);
+    expect(chip(tester, 60, 500).selected, isTrue);
+    expect(chip(tester, 30, 250).onSelected, isNotNull);
+  });
+
+  testWidgets('away, kept caps with no chip: the extra chip, and only lower ones', (tester) async {
+    await peopleKeepCaps(prefs, 'c1', const PeopleCaps(4, 40));
+    await open(tester, atHome: false);
+    expect(chip(tester, 4, 40).selected, isTrue);
+    expect(chip(tester, 3, 15).onSelected, isNotNull);
+    expect(chip(tester, 6, 30).onSelected, isNull);
+  });
+
+  Future<void> row(WidgetTester tester, {required bool on}) async {
+    await prefs.setBool(peopleOnKey('c1'), on);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        peopleStateProvider.overrideWith((ref, _) => Stream.value(PeopleHubState(on: on))),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(body: PeopleLimitsRow(connectionId: 'c1')),
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the Limits row: while People is on', (tester) async {
+    await row(tester, on: true);
+    expect(find.text('Limits'), findsOneWidget);
+  });
+
+  testWidgets('the Limits row: none while People is off', (tester) async {
+    await row(tester, on: false);
+    expect(find.byKey(const Key('people-limits-row')), findsNothing);
   });
 
   test('the state reads caps', () {
