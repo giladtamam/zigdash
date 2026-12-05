@@ -69,16 +69,16 @@
 //   peopleDigest        once a day at the Home's 20:00, when the last 24 h had
 //                       any: {gates:[{device, name, presses, capHits}], stateAnswers}
 //   peopleOwnerMove     the verifier's ownership move: {masked, effective} only,
-//                       each new move (the same one again tells nobody
-//                       until a restart)
+//                       each new move (the same one again tells nobody)
 //   peopleOwnerPhone    the verifier's owner-phone move: {effective} only, kept,
 //                       retried and told once as an ownership move is
 //   peopleMoveCancelled the verifier's cancel of a move (or its void):
 //                       {masked?, effective}, the move's own fields. Told only
 //                       when that move was told; one still waiting is dropped
-//                       instead (nobody hears of either); any other is ignored
-//                       (what was told is kept in memory only: a cancel after
-//                       a restart for a move told before it is ignored too)
+//                       instead (nobody hears of either); any other is ignored.
+//                       The last 20 moves and the last 20 cancels told are
+//                       kept in the file, so a cancel after a restart still
+//                       finds its move, and a repeat still tells nobody
 // The verifier's notice body is fixed fields only: {kind:"owner_move", masked,
 // effective}, {kind:"owner_phone", effective} or {kind:"move_cancelled",
 // masked?, effective} (masked only for an owner move's cancel).
@@ -89,7 +89,9 @@
 // and a digest or ownership move that can't go out yet (the alerts flow
 // passive) waits for the next tick, the moves and cancels kept in the file
 // too, in one queue in arrival order (so a cancel never goes before its move,
-// each entry with its kind: move, phone or cancel); a cap
+// each entry with its kind: move, phone or cancel; an old file's [masked,
+// effective] pair loads as an owner move, or as an owner-phone move when
+// masked is "****", what the verifier sent for one before owner_phone); a cap
 // notice that can't is not taken as told, so the next refusal tries again.
 // A People press gets no gatePressed or gateOpened (gates.js): the press
 // notice is its only one; its history rows carry `p: 1` (gatesIsPeople: the
@@ -129,7 +131,8 @@ const PEOPLE_SPKI = Buffer.from('302a300506032b6570032100', 'hex');
 const PEOPLE_MUTED_MAX = 200;
 const PEOPLE_NOTICE_KINDS = { owner_move: 'move', owner_phone: 'phone', move_cancelled: 'cancel' }; // the verifier's kind -> a queue entry's
 const PEOPLE_MOVE_KINDS = { move: 'peopleOwnerMove', phone: 'peopleOwnerPhone', cancel: 'peopleMoveCancelled' }; // a queue entry's kind -> its notice
-const PEOPLE_MOVES_MAX = 50; // ownership moves waiting for the alerts flow (past that the oldest is dropped, with a warning)
+const PEOPLE_TOLD_MAX = 20; // moves told, and cancels told, remembered each (in the file) so a repeat tells nobody
+const PEOPLE_MOVES_MAX = 50; // moves and cancels waiting for the alerts flow (past that the oldest is dropped, with a warning)
 const PEOPLE_SENT_MAX = 5000; // presses kept for the digest (the last day, all gates)
 const PEOPLE_CAP_HITS_MAX = 1000;
 const PEOPLE_DIGEST_AT = '20:00'; // the Home's local time
@@ -160,8 +163,8 @@ function peopleState(engine) {
       lastPressAt: 0, // P2: when this Engine last accepted a service press
       stateLog: [], // when each limited state answer went up (the last 24 h), for P3's digest
       notices: [], // P3: notices taken, newest last
-      moveTold: new Map(), // peopleMoveKey -> when that move was handed to the alerts flow (the last 20)
-      cancelTold: new Map(), // peopleMoveKey -> when that move's cancel was (the last 20)
+      moveTold: new Map(), // peopleMoveKey -> when that move was handed to the alerts flow (the last 20, kept in the file)
+      cancelTold: new Map(), // peopleMoveKey -> when that move's cancel was (the last 20, kept in the file)
       movePending: [], // {kind: 'move'|'phone'|'cancel', masked?, effective} waiting for the alerts flow, in order, kept in the file
       caps: { ...PEOPLE_CAPS }, // accepted service presses per gate an hour and a day
       autoClose: {}, // gate key -> the gate's rev when the owner confirmed it closes by itself
@@ -190,6 +193,27 @@ function peopleState(engine) {
 /** Which move a queue entry is (or cancels): an owner move by its masked number and day, an owner-phone move by its day. */
 function peopleMoveKey(m) {
   return m.masked !== undefined ? `${m.masked}|${m.effective}` : `phone|${m.effective}`;
+}
+
+/** A told map from the file: [[peopleMoveKey, at]], only keys a move can have (rebuilt), the last PEOPLE_TOLD_MAX. */
+function peopleToldIn(a) {
+  const told = new Map();
+  if (!Array.isArray(a)) return told;
+  for (const e of a) {
+    if (!Array.isArray(e) || e.length !== 2 || typeof e[0] !== 'string' || typeof e[1] !== 'number' || !Number.isFinite(e[1])) continue;
+    const bar = e[0].lastIndexOf('|');
+    if (bar < 0) continue;
+    const head = e[0].slice(0, bar);
+    const tail = e[0].slice(bar + 1);
+    const effective = Number(tail);
+    if (!Number.isFinite(effective) || String(effective) !== tail) continue;
+    if (head !== 'phone' && !PEOPLE_MASKED_RE.test(head)) continue;
+    const key = peopleMoveKey(head === 'phone' ? { effective } : { masked: head, effective });
+    told.delete(key);
+    told.set(key, e[1]);
+  }
+  while (told.size > PEOPLE_TOLD_MAX) told.delete(told.keys().next().value);
+  return told;
 }
 
 /** A queue entry from the file, checked as the notice is: {kind, masked?, effective}, or null. */
@@ -290,11 +314,15 @@ ZigDashEngine.prototype.start = async function () {
       for (const [k, v] of Object.entries(kept.capNoticeAt)) if (k.length <= 64 && typeof v === 'number' && Number.isFinite(v)) p.capNoticeAt.set(k, v);
     }
     p.digestOn = typeof kept.digestOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(kept.digestOn) ? kept.digestOn : null;
-    // Each entry {kind, masked?, effective}; a [masked, effective] pair (before cancels) is an owner move.
+    // Each entry {kind, masked?, effective}; a [masked, effective] pair (before cancels) is an owner move,
+    // or an owner-phone move when masked is "****" (the old verifier's owner_move for one).
+    const pair = ([masked, effective]) => (masked === '****' ? { kind: 'phone', effective } : { kind: 'move', masked, effective });
     p.movePending = Array.isArray(kept.movePending)
-      ? kept.movePending.map((e) => (Array.isArray(e) && e.length === 2 ? { kind: 'move', masked: e[0], effective: e[1] } : e))
+      ? kept.movePending.map((e) => (Array.isArray(e) && e.length === 2 ? pair(e) : e))
         .map(peopleMoveEntry).filter(Boolean).slice(-PEOPLE_MOVES_MAX)
       : [];
+    p.moveTold = peopleToldIn(kept.moveTold);
+    p.cancelTold = peopleToldIn(kept.cancelTold);
   }
   p.startedAt = Date.now();
   await peopleBase.start.call(this);
@@ -516,6 +544,8 @@ Object.assign(ZigDashEngine.prototype, {
     if (p.sent.length) body.sent = p.sent;
     if (p.digestOn) body.digestOn = p.digestOn;
     if (p.movePending.length) body.movePending = p.movePending.map((m) => ({ ...m }));
+    if (p.moveTold.size) body.moveTold = [...p.moveTold];
+    if (p.cancelTold.size) body.cancelTold = [...p.cancelTold];
     if (p.stateLog.length) body.stateLog = p.stateLog;
     if (p.capHits.length) body.capHits = p.capHits.map((hit) => [hit.gate, hit.at]);
     if (p.capNoticeAt.size) body.capNoticeAt = Object.fromEntries(p.capNoticeAt);
@@ -762,7 +792,7 @@ Object.assign(ZigDashEngine.prototype, {
     p.movePending.push(entry);
     if (p.movePending.length > PEOPLE_MOVES_MAX) {
       p.movePending.shift(); // never a move with its cancel behind it: a cancel waits only for a move told
-      this.log('warning', `people: ${PEOPLE_MOVES_MAX} ownership moves waiting: the oldest was dropped`);
+      this.log('warning', `people: ${PEOPLE_MOVES_MAX} notices waiting: the oldest was dropped`);
     }
     if (!this.peopleMovesTell(true)) {
       try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
@@ -787,7 +817,7 @@ Object.assign(ZigDashEngine.prototype, {
       const key = peopleMoveKey(move);
       const told = move.kind === 'cancel' ? p.cancelTold : p.moveTold;
       told.set(key, Date.now());
-      if (told.size > 20) told.delete(told.keys().next().value);
+      if (told.size > PEOPLE_TOLD_MAX) told.delete(told.keys().next().value);
       const fields = { ...(move.masked !== undefined ? { masked: move.masked } : {}), effective: move.effective };
       this.peopleTell(PEOPLE_MOVE_KINDS[move.kind], fields);
     }
