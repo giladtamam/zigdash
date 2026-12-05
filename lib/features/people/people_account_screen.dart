@@ -74,10 +74,10 @@ class _PeopleAccountScreenState extends ConsumerState<PeopleAccountScreen> {
       appBar: AppBar(title: Text(l10n.peopleGateAccess)),
       body: ListView(
         children: [
-          if (session?.number case final number?)
+          if (session?.contact case final contact?)
             ListTile(
-              leading: const Icon(Icons.phone_iphone),
-              title: Text(ltr(number), key: const Key('people-account-number')),
+              leading: Icon(contact.contains('@') ? Icons.email_outlined : Icons.phone_iphone),
+              title: Text(ltr(contact), key: const Key('people-account-contact')),
             ),
           ListTile(
             key: const Key('people-sign-out'),

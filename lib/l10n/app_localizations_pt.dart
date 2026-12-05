@@ -6690,6 +6690,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleNumber => 'Your mobile number';
 
   @override
+  String get peopleEmail => 'Your email address';
+
+  @override
+  String get peopleEmailCode => 'Code from the email';
+
+  @override
+  String get peopleBadEmail => 'Enter an email address';
+
+  @override
   String get peopleSendCode => 'Send code';
 
   @override
@@ -6705,7 +6714,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleTooMany => 'Too many codes. Try again later.';
 
   @override
-  String get peopleSmsDown =>
+  String get peopleSendDown =>
       'Codes can\'t be sent right now. Try again later.';
 
   @override
@@ -6713,7 +6722,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'This phone is signed in with another number.';
+      'This phone is signed in with another account.';
 
   @override
   String get peopleUnreachable => 'ZigDash can\'t be reached. Try again.';
@@ -6767,8 +6776,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleRevoked => 'This phone was removed from ZigGate.';
 
   @override
-  String peopleSignedInAs(String number) {
-    return 'Signed in as $number';
+  String peopleSignedInAs(String contact) {
+    return 'Signed in as $contact';
   }
 
   @override
@@ -6976,6 +6985,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleInviteNumber => 'Their mobile number';
 
   @override
+  String get peopleInviteEmail => 'Their email address';
+
+  @override
   String get peopleNext => 'Next';
 
   @override
@@ -6991,7 +7003,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleInviteTooMany => 'Too many invites today';
 
   @override
-  String get peopleInviteSmsDown => 'Can\'t send texts right now';
+  String get peopleInviteSendDown => 'Can\'t send the invite right now';
 
   @override
   String get peopleSignedOut => 'Signed out. Sign in again';

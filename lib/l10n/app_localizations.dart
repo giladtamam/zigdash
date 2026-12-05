@@ -11616,7 +11616,25 @@ abstract class AppLocalizations {
   /// **'Your mobile number'**
   String get peopleNumber;
 
-  /// Button: sends a sign-in code by SMS to the number typed.
+  /// Label of the email address field in People sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address'**
+  String get peopleEmail;
+
+  /// Label of the code field in People sign-in, once a code was emailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the email'**
+  String get peopleEmailCode;
+
+  /// People sign-in: what was typed is not an email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an email address'**
+  String get peopleBadEmail;
+
+  /// Button: sends a sign-in code by email to the address typed.
   ///
   /// In en, this message translates to:
   /// **'Send code'**
@@ -11628,7 +11646,7 @@ abstract class AppLocalizations {
   /// **'Code from the SMS'**
   String get peopleCode;
 
-  /// Button: signs in with the code from the SMS.
+  /// Button: signs in with the code from the email.
   ///
   /// In en, this message translates to:
   /// **'Sign in'**
@@ -11640,17 +11658,17 @@ abstract class AppLocalizations {
   /// **'Enter an Israeli mobile number (05…).'**
   String get peopleBadNumber;
 
-  /// People sign-in: too many codes were asked for this number or network.
+  /// People sign-in: too many codes were asked for this email address (or number) or network.
   ///
   /// In en, this message translates to:
   /// **'Too many codes. Try again later.'**
   String get peopleTooMany;
 
-  /// People sign-in: the SMS service is off or busy.
+  /// People sign-in: the email (or SMS) service is off, busy or failed.
   ///
   /// In en, this message translates to:
   /// **'Codes can\'t be sent right now. Try again later.'**
-  String get peopleSmsDown;
+  String get peopleSendDown;
 
   /// People sign-in: the code typed is wrong or expired.
   ///
@@ -11661,7 +11679,7 @@ abstract class AppLocalizations {
   /// People sign-in: this phone's key belongs to another person.
   ///
   /// In en, this message translates to:
-  /// **'This phone is signed in with another number.'**
+  /// **'This phone is signed in with another account.'**
   String get peopleDeviceTaken;
 
   /// People: the ZigDash server didn't answer.
@@ -11760,19 +11778,19 @@ abstract class AppLocalizations {
   /// **'This phone was removed from ZigGate.'**
   String get peopleRevoked;
 
-  /// Turning People on, before the owner claim: the number this phone is signed in with, masked.
+  /// Turning People on, before the owner claim: the email address (or number) this phone is signed in with, masked.
   ///
   /// In en, this message translates to:
-  /// **'Signed in as {number}'**
-  String peopleSignedInAs(String number);
+  /// **'Signed in as {contact}'**
+  String peopleSignedInAs(String contact);
 
-  /// Turning People on: go on as the number shown.
+  /// Turning People on: go on as the email address shown.
   ///
   /// In en, this message translates to:
   /// **'Continue'**
   String get peopleContinue;
 
-  /// Turning People on: the number shown isn't the owner's; sign in with another one.
+  /// Turning People on: the email address shown isn't the owner's; sign in with another one.
   ///
   /// In en, this message translates to:
   /// **'Not you? Sign in again'**
@@ -12090,7 +12108,7 @@ abstract class AppLocalizations {
   /// **'Until {when}'**
   String peopleInviteUntil(String when);
 
-  /// People screen: the + button's label; starts inviting a person to the home by phone number.
+  /// People screen: the + button's label; starts inviting a person to the home by email address.
   ///
   /// In en, this message translates to:
   /// **'Invite'**
@@ -12108,13 +12126,19 @@ abstract class AppLocalizations {
   /// **'Their mobile number'**
   String get peopleInviteNumber;
 
-  /// Invite step 1: button to go on to the number.
+  /// Invite step 2: field for the invited person's email address (an email with the invite link goes there).
+  ///
+  /// In en, this message translates to:
+  /// **'Their email address'**
+  String get peopleInviteEmail;
+
+  /// Invite step 1: button to go on to the email address.
   ///
   /// In en, this message translates to:
   /// **'Next'**
   String get peopleNext;
 
-  /// Invite step 2: button that sends the invite by SMS.
+  /// Invite step 2: button that sends the invite by email.
   ///
   /// In en, this message translates to:
   /// **'Send invite'**
@@ -12126,7 +12150,7 @@ abstract class AppLocalizations {
   /// **'Enter a name'**
   String get peopleInviteBadName;
 
-  /// Invite: the number belongs to someone already in the home.
+  /// Invite: the email address belongs to someone already in the home.
   ///
   /// In en, this message translates to:
   /// **'Already in this home'**
@@ -12138,11 +12162,11 @@ abstract class AppLocalizations {
   /// **'Too many invites today'**
   String get peopleInviteTooMany;
 
-  /// Invite: the SMS service can't send now.
+  /// Invite: the email (or SMS) service can't send now.
   ///
   /// In en, this message translates to:
-  /// **'Can\'t send texts right now'**
-  String get peopleInviteSmsDown;
+  /// **'Can\'t send the invite right now'**
+  String get peopleInviteSendDown;
 
   /// People screen: this phone's gate sign-in has ended; the owner signs in again.
   ///
@@ -12324,13 +12348,13 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Today: gate state asked once} other{Today: gate state asked {count} times}}'**
   String alertPeopleDigestStateAnswers(int count);
 
-  /// Notification (ZigGate people): the home's ownership moves to the phone number {masked} (partly hidden, e.g. +97250****123) on date.
+  /// Notification (ZigGate people): the home's ownership moves to the email address or phone number {masked} (partly hidden, e.g. n***@g***.com or +97250****123) on date.
   ///
   /// In en, this message translates to:
   /// **'Ownership moving to {masked} on {date}'**
   String alertPeopleOwnerMove(String masked, DateTime date);
 
-  /// Notification (ZigGate people): the home's ownership moves to the phone number {masked} (partly hidden); its date is unknown.
+  /// Notification (ZigGate people): the home's ownership moves to the email address or phone number {masked} (partly hidden); its date is unknown.
   ///
   /// In en, this message translates to:
   /// **'Ownership moving to {masked}'**

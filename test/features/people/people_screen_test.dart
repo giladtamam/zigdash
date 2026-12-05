@@ -29,7 +29,7 @@ class _Verifier extends PeopleClient {
     ]),
   ];
   var inviteList = <PeopleInvite>[
-    PeopleInvite(id: 'i1', name: 'Noa', number: '+97250*****67', expires: DateTime(2026, 12, 6, 18, 0)),
+    PeopleInvite(id: 'i1', name: 'Noa', contact: 'n***@g***.com', expires: DateTime(2026, 12, 6, 18, 0)),
   ];
   PeopleCall answer = PeopleCall.ok;
   PeopleCall list = PeopleCall.ok;
@@ -154,11 +154,11 @@ class _Verifier extends PeopleClient {
   Completer<void>? holdInvite;
 
   @override
-  Future<PeopleInvited> invite(String home, String name, String number) async {
-    calls.add('invite $home $name $number');
+  Future<PeopleInvited> invite(String home, String name, String contact, {bool byNumber = false}) async {
+    calls.add('invite $home $name $contact${byNumber ? ' number' : ''}');
     await holdInvite?.future;
     if (invited == PeopleInvited.sent) {
-      inviteList = [...inviteList, PeopleInvite(id: 'i2', name: name, number: '+97250*****89', expires: DateTime(2026, 12, 7))];
+      inviteList = [...inviteList, PeopleInvite(id: 'i2', name: name, contact: 'y***@m***.com', expires: DateTime(2026, 12, 7))];
     }
     return invited;
   }
@@ -217,7 +217,7 @@ void main() {
     expect(find.text('Owner'), findsOneWidget);
     final invite = find.byKey(const ValueKey('people-invite-i1'));
     expect(find.descendant(of: invite, matching: find.text('Noa')), findsOneWidget);
-    expect(find.descendant(of: invite, matching: find.textContaining('+97250*****67')), findsOneWidget);
+    expect(find.descendant(of: invite, matching: find.textContaining('n***@g***.com')), findsOneWidget);
   });
 
   testWidgets('no name yet: asked for', (tester) async {
@@ -462,27 +462,30 @@ void main() {
   });
 
   group('invite', () {
-    Future<void> toNumber(WidgetTester tester) async {
+    Future<void> toEmail(WidgetTester tester) async {
       await open(tester);
       await tester.tap(find.byKey(const Key('people-add')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('people-add-name')), ' Yael ');
       await tester.tap(find.byKey(const Key('people-add-next')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('people-add-number')), '052-9876543');
+      final field = tester.widget<TextField>(find.byKey(const Key('people-add-email')));
+      expect(field.keyboardType, TextInputType.emailAddress);
+      expect(field.decoration?.hintText, isNull);
+      await tester.enterText(find.byKey(const Key('people-add-email')), 'yael@mail.com');
     }
 
     testWidgets('sent: back to the list with the invite in it', (tester) async {
-      await toNumber(tester);
+      await toEmail(tester);
       await tester.tap(find.byKey(const Key('people-add-send')));
       await tester.pumpAndSettle();
-      expect(verifier.calls, contains('invite $_home Yael 052-9876543'));
-      expect(find.byKey(const Key('people-add-number')), findsNothing);
+      expect(verifier.calls, contains('invite $_home Yael yael@mail.com'));
+      expect(find.byKey(const Key('people-add-email')), findsNothing);
       expect(find.byKey(const ValueKey('people-invite-i2')), findsOneWidget);
     });
 
     testWidgets('a double tap on Send: one invite', (tester) async {
-      await toNumber(tester);
+      await toEmail(tester);
       verifier.holdInvite = Completer<void>();
       await tester.tap(find.byKey(const Key('people-add-send')));
       // Again before the screen shows it busy, and from the keyboard.
@@ -490,50 +493,50 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       verifier.holdInvite!.complete();
       await tester.pumpAndSettle();
-      expect(verifier.calls.where((c) => c.startsWith('invite')), ['invite $_home Yael 052-9876543']);
+      expect(verifier.calls.where((c) => c.startsWith('invite')), ['invite $_home Yael yael@mail.com']);
     });
 
-    testWidgets('no name: not on to the number', (tester) async {
+    testWidgets('no name: not on to the address', (tester) async {
       await open(tester);
       await tester.tap(find.byKey(const Key('people-add')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('people-add-next')));
       await tester.pumpAndSettle();
       expect(find.text('Enter a name'), findsOneWidget);
-      expect(find.byKey(const Key('people-add-number')), findsNothing);
+      expect(find.byKey(const Key('people-add-email')), findsNothing);
     });
 
     const said = {
       PeopleInvited.member: 'Already in this home',
       PeopleInvited.tooMany: 'Too many invites today',
       PeopleInvited.later: 'Try again later',
-      PeopleInvited.smsDown: "Can't send texts right now",
-      PeopleInvited.badNumber: 'Enter an Israeli mobile number (05…).',
+      PeopleInvited.sendDown: "Can't send the invite right now",
+      PeopleInvited.badEmail: 'Enter an email address',
       PeopleInvited.unreachable: "ZigDash can't be reached. Try again.",
     };
     for (final MapEntry(:key, :value) in said.entries) {
-      testWidgets('$key: said under the number, which stays', (tester) async {
+      testWidgets('$key: said under the address, which stays', (tester) async {
         verifier.invited = key;
-        await toNumber(tester);
+        await toEmail(tester);
         await tester.tap(find.byKey(const Key('people-add-send')));
         await tester.pumpAndSettle();
         expect(find.text(value), findsOneWidget);
-        expect(find.byKey(const Key('people-add-number')), findsOneWidget);
-        expect(find.text('052-9876543'), findsOneWidget);
+        expect(find.byKey(const Key('people-add-email')), findsOneWidget);
+        expect(find.text('yael@mail.com'), findsOneWidget);
       });
     }
 
     testWidgets('a refused name: back to the name, said', (tester) async {
       verifier.invited = PeopleInvited.badName;
-      await toNumber(tester);
+      await toEmail(tester);
       await tester.tap(find.byKey(const Key('people-add-send')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('people-add-name')), findsOneWidget);
       expect(find.text('Enter a name'), findsOneWidget);
     });
 
-    testWidgets('back from the number: the name again, not out', (tester) async {
-      await toNumber(tester);
+    testWidgets('back from the address: the name again, not out', (tester) async {
+      await toEmail(tester);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('people-add-name')), findsOneWidget);

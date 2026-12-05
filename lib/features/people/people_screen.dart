@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../l10n/app_localizations.dart';
 import '../../remote/remote_home.dart';
+import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_add_screen.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
@@ -354,7 +355,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                   ListTile(
                     key: ValueKey('people-invite-${i.id}'),
                     title: Text(i.name),
-                    subtitle: Text('${i.number} · ${l10n.peopleInviteUntil(when.format(i.expires))}'),
+                    subtitle: Text([if (i.contact case final c?) ltr(c), l10n.peopleInviteUntil(when.format(i.expires))].join(' · ')),
                     trailing: IconButton(
                       key: ValueKey('people-invite-cancel-${i.id}'),
                       tooltip: l10n.peopleCancelInvite,

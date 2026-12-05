@@ -99,6 +99,17 @@ void main() {
     expect(verifier.logins, hasLength(1));
   });
 
+  testWidgets('a move to an email: its masked address in the line; a whole address never', (tester) async {
+    await tester.pumpWidget(app(masked: 'n***@g***.com'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ownership moving to n***@g***.com on Dec 9'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(masked: 'noa@gmail.com'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('noa@gmail.com'), findsNothing);
+    expect(find.textContaining('Ownership moving to'), findsNothing);
+  });
+
   testWidgets('a date out of range never throws: the line without it', (tester) async {
     await tester.pumpWidget(app(at: 8640000000000001));
     await tester.pumpAndSettle();

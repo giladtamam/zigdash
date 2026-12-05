@@ -64,17 +64,20 @@ class _Verifier extends PeopleClient {
   }
 
   @override
-  Future<PeopleStart> startSignIn(String number, PeopleNotice notice) async {
-    calls.add('start $number ${notice.version}');
-    return peopleNumber(number) == null ? PeopleStart.badNumber : PeopleStart.sent;
+  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
+    calls.add('start $contact ${notice.version} $lang${byNumber ? ' number' : ''}');
+    return peopleEmail(contact) == null ? PeopleStart.badEmail : start;
   }
 
+  /// What a start with an address comes to.
+  PeopleStart start = PeopleStart.sent;
+
   @override
-  Future<PeopleVerify> verifySignIn(String number, String code) async {
+  Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
     calls.add('verify $code');
     if (code != '123456') return PeopleVerify.wrongCode;
     if (verify != PeopleVerify.signedIn) return verify;
-    signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', number: '+97250****567');
+    signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: 'n***@g***.com');
     return PeopleVerify.signedIn;
   }
 
@@ -226,7 +229,7 @@ void main() {
     expect(find.text('We keep your number.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('people-agree')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('people-number')), '050-1234567');
+    await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
     await tester.tap(find.byKey(const Key('people-send-code')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('people-code')), '123456');
@@ -265,12 +268,17 @@ void main() {
     await open(tester);
     await tester.tap(find.byKey(const Key('people-agree')));
     await tester.pumpAndSettle();
-    // A number that isn't a mobile: said, and nothing sent.
-    await tester.enterText(find.byKey(const Key('people-number')), '03-1234567');
+    // The email step: an address keyboard and autofill.
+    final field = tester.widget<TextField>(find.byKey(const Key('people-email')));
+    expect(field.keyboardType, TextInputType.emailAddress);
+    expect(field.autofillHints, [AutofillHints.email]);
+    expect(find.text('Code from the SMS'), findsNothing);
+    // Not an address: said.
+    await tester.enterText(find.byKey(const Key('people-email')), 'a..b@x.com');
     await tester.tap(find.byKey(const Key('people-send-code')));
     await tester.pumpAndSettle();
-    expect(find.text('Enter an Israeli mobile number (05…).'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('people-number')), '050-1234567');
+    expect(find.text('Enter an email address'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('people-email')), 'Noa@Gmail.com');
     await tester.tap(find.byKey(const Key('people-send-code')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('people-code')), '000000');
@@ -286,8 +294,8 @@ void main() {
     expect(sets.first, {'servicePub': _servicePub, 'at': isA<int>(), 'dir': 'c'});
     expect(verifier.calls, [
       'notice',
-      'start 03-1234567 1',
-      'start 050-1234567 1',
+      'start a..b@x.com 1 en',
+      'start Noa@Gmail.com 1 en',
       'verify 000000',
       'verify 123456',
       'owner ${_login.homeId}',
@@ -316,10 +324,10 @@ void main() {
   });
 
   testWidgets('"no" to auto-close tells the hub nothing', (tester) async {
-    verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', number: '+97250****123');
+    verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: '+97250****123');
     await open(tester);
     // Signed in already: as whom, before the owner claim.
-    expect(find.text('Signed in as +97250****123'), findsOneWidget);
+    expect(find.text('Signed in as \u2066+97250****123\u2069'), findsOneWidget);
     expect(verifier.calls, isEmpty);
     await tester.tap(find.byKey(const Key('people-continue')));
     await tester.pumpAndSettle();
@@ -331,9 +339,9 @@ void main() {
   });
 
   testWidgets('signed in as someone else: "not you?" signs in again before any claim', (tester) async {
-    verifier.signedIn = const PeopleSession(phone: '99887766aabbccdd', person: 'p9', number: '+97252****999');
+    verifier.signedIn = const PeopleSession(phone: '99887766aabbccdd', person: 'p9', contact: '+97252****999');
     await open(tester);
-    expect(find.text('Signed in as +97252****999'), findsOneWidget);
+    expect(find.text('Signed in as \u2066+97252****999\u2069'), findsOneWidget);
     await tester.tap(find.byKey(const Key('people-not-you')));
     await tester.pumpAndSettle();
     expect(verifier.calls, ['forget', 'notice']);
@@ -342,7 +350,27 @@ void main() {
     expect(verifier.calls.indexOf('verify 123456'), lessThan(verifier.calls.indexOf('owner ${_login.homeId}')));
   });
 
-  testWidgets('a session kept without its number: signed in again', (tester) async {
+  testWidgets('email off on the verifier: said, the address step stays', (tester) async {
+    verifier.start = PeopleStart.sendDown;
+    await open(tester);
+    await tester.tap(find.byKey(const Key('people-agree')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    expect(find.text("Codes can't be sent right now. Try again later."), findsOneWidget);
+    expect(find.byKey(const Key('people-email')), findsOneWidget);
+    expect(find.byKey(const Key('people-code')), findsNothing);
+  });
+
+  testWidgets('an email session is kept: signed in as its masked address', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: 'n***@g***.com');
+    await open(tester);
+    expect(find.text('Signed in as \u2066n***@g***.com\u2069'), findsOneWidget);
+    expect(verifier.calls, isEmpty);
+  });
+
+  testWidgets('a session kept without its contact: signed in again', (tester) async {
     verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
     await open(tester);
     expect(verifier.calls, ['forget', 'notice']);

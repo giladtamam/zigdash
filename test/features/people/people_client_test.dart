@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/alerts/alert_event.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/remote/remote_home.dart';
 
@@ -145,36 +146,65 @@ void main() {
     });
 
     test('sign-in: the notice, the start with its version, the code; the session kept', () async {
-      answers['GET /v1/people/notice'] = (200, {'text': 'We keep your number.', 'version': '1'});
+      answers['GET /v1/people/notice'] = (200, {'text': 'We keep your address.', 'version': '2'});
       answers['POST /v1/people/signin/start'] = (200, {'ok': true});
       answers['POST /v1/people/signin/verify'] = (200, {'phone': '00112233aabbccdd', 'person': 'p1', 'pending': false});
       final notice = await client.notice();
-      expect(notice!.text, 'We keep your number.');
-      expect(await client.startSignIn('050-1234567', notice), PeopleStart.sent);
-      expect(jsonDecode(seen[1].$3), {'number': '+972501234567', 'devicePub': _pub, 'model': 'Pixel 9', 'notice': '1'});
-      expect(await client.verifySignIn('0501234567', ' 123456 '), PeopleVerify.signedIn);
-      expect(jsonDecode(seen[2].$3), {'number': '+972501234567', 'code': '123456', 'devicePub': _pub});
+      expect(notice!.text, 'We keep your address.');
+      expect(await client.startSignIn(' Noa@Gmail.com ', notice, lang: 'he'), PeopleStart.sent);
+      expect(jsonDecode(seen[1].$3),
+          {'email': 'noa@gmail.com', 'devicePub': _pub, 'model': 'Pixel 9', 'notice': '2', 'lang': 'he'});
+      expect(await client.verifySignIn('noa@gmail.com', ' 123456 '), PeopleVerify.signedIn);
+      expect(jsonDecode(seen[2].$3), {'email': 'noa@gmail.com', 'code': '123456', 'devicePub': _pub});
       final s = await client.session();
       expect((s!.phone, s.person), ('00112233aabbccdd', 'p1'));
-      // The number kept with it, masked: shown before the owner claim.
-      expect(s.number, '+97250****567');
-      expect(await const FlutterSecureStorage().read(key: 'people_session'), isNot(contains('1234567')));
+      // The address kept with it, masked: shown before the owner claim.
+      expect(s.contact, 'n***@g***.com');
+      expect(await const FlutterSecureStorage().read(key: 'people_session'), isNot(contains('noa@')));
+    });
+
+    test('sign-in: any language other than Hebrew asks for English', () async {
+      answers['POST /v1/people/signin/start'] = (200, {'ok': true});
+      const notice = PeopleNotice(text: '', version: '2');
+      expect(await client.startSignIn('noa@gmail.com', notice, lang: 'de'), PeopleStart.sent);
+      expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.sent);
+      expect([for (final s in seen) jsonDecode(s.$3)['lang']], ['en', 'en']);
+    });
+
+    test('sign-in by number: kept in the client, unused', () async {
+      answers['POST /v1/people/signin/start'] = (200, {'ok': true});
+      answers['POST /v1/people/signin/verify'] = (200, {'phone': '00112233aabbccdd', 'person': 'p1', 'pending': false});
+      const notice = PeopleNotice(text: '', version: '2');
+      expect(await client.startSignIn('050-1234567', notice, byNumber: true), PeopleStart.sent);
+      expect(jsonDecode(seen[0].$3), containsPair('number', '+972501234567'));
+      expect(jsonDecode(seen[0].$3), isNot(contains('email')));
+      expect(await client.verifySignIn('0501234567', '123456', byNumber: true), PeopleVerify.signedIn);
+      expect((await client.session())!.contact, '+97250****567');
+      expect(await client.startSignIn('12345', notice, byNumber: true), PeopleStart.badNumber);
     });
 
     test('sign-in refusals', () async {
-      const notice = PeopleNotice(text: '', version: '1');
-      expect(await client.startSignIn('12345', notice), PeopleStart.badNumber);
-      // At the code step the number was taken already: one that doesn't read is refused.
-      expect(await client.verifySignIn('12345', '123456'), PeopleVerify.refused);
+      const notice = PeopleNotice(text: '', version: '2');
+      for (final bad in ['a..b@x.com', '.a@x.com', 'a.@x.com', 'a@x..com', '0501234567']) {
+        expect(await client.startSignIn(bad, notice), PeopleStart.badEmail, reason: bad);
+      }
+      // At the code step the address was taken already: one that doesn't read is refused.
+      expect(await client.verifySignIn('noa', '123456'), PeopleVerify.refused);
       expect(seen, isEmpty);
+      answers['POST /v1/people/signin/start'] = (400, {'error': 'email'});
+      expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.badEmail);
+      answers['POST /v1/people/signin/start'] = (400, {'error': 'contact'});
+      expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.refused);
       answers['POST /v1/people/signin/start'] = (429, {'error': 'too many', 'retry_after': 60});
-      expect(await client.startSignIn('0501234567', notice), PeopleStart.tooMany);
-      answers['POST /v1/people/signin/start'] = (503, {'error': 'sms busy'});
-      expect(await client.startSignIn('0501234567', notice), PeopleStart.smsDown);
+      expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.tooMany);
+      for (final error in ['email is off', 'email busy', 'email failed', 'sms busy']) {
+        answers['POST /v1/people/signin/start'] = (503, {'error': error});
+        expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.sendDown, reason: error);
+      }
       answers['POST /v1/people/signin/verify'] = (401, {'error': 'code'});
-      expect(await client.verifySignIn('0501234567', '000000'), PeopleVerify.wrongCode);
+      expect(await client.verifySignIn('noa@gmail.com', '000000'), PeopleVerify.wrongCode);
       answers['POST /v1/people/signin/verify'] = (409, {'error': 'device in use'});
-      expect(await client.verifySignIn('0501234567', '000000'), PeopleVerify.deviceTaken);
+      expect(await client.verifySignIn('noa@gmail.com', '000000'), PeopleVerify.deviceTaken);
       expect(await client.session(), isNull);
     });
 
@@ -411,13 +441,21 @@ void main() {
             reason: 'control, zero-width and bidi characters out, 40 at most');
         answers['GET /v1/people/invites'] = (200, {
           'invites': [
-            {'id': '00112233aabbccdd', 'name': 'Noa', 'number_masked': '+97250*****67', 'expires': 1700000000000},
+            {'id': '00112233aabbccdd', 'name': 'Noa', 'contact_masked': 'n***@g***.com', 'expires': 1700000000000},
+            {'id': '00112233aabbccee', 'name': 'Dana', 'contact_masked': '+97250*****67', 'expires': 1700000000000},
+            // A whole address is never kept, and the field before email invites not read.
+            {'id': '00112233aabbcc11', 'name': 'Yael', 'contact_masked': 'yael@mail.com', 'expires': 1700000000000},
+            {'id': '00112233aabbccff', 'name': 'Old', 'number_masked': '+97250*****68', 'expires': 1700000000000},
           ],
         });
         final (i, invites) = await client.invites('0123456789abcdef');
         expect(i, PeopleCall.ok);
-        expect([for (final v in invites) (v.id, v.name, v.number, v.expires.millisecondsSinceEpoch)],
-            [('00112233aabbccdd', 'Noa', '+97250*****67', 1700000000000)]);
+        expect([for (final v in invites) (v.id, v.name, v.contact, v.expires.millisecondsSinceEpoch)], [
+          ('00112233aabbccdd', 'Noa', 'n***@g***.com', 1700000000000),
+          ('00112233aabbccee', 'Dana', '+97250*****67', 1700000000000),
+          ('00112233aabbcc11', 'Yael', null, 1700000000000),
+          ('00112233aabbccff', 'Old', null, 1700000000000),
+        ]);
         answers['GET /v1/people/members'] = (403, {'error': 'not the owner'});
         final (no, none) = await client.members('0123456789abcdef');
         expect(no, PeopleCall.notOwner);
@@ -442,36 +480,47 @@ void main() {
         expect(seen.every((s) => s.$2['x-zd-sig'] != null), isTrue);
       });
 
-      test('invite: the number made +972; answers mapped', () async {
+      test('invite: by email, lower-cased; answers mapped', () async {
         answers['POST /v1/people/invites'] = (200, {'id': '00112233aabbccdd', 'expires': 1700000000000});
-        expect(await client.invite('0123456789abcdef', 'Noa', '050-123 4567'), PeopleInvited.sent);
-        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'name': 'Noa', 'number': '+972501234567'});
+        expect(await client.invite('0123456789abcdef', 'Noa', ' Noa@Gmail.com '), PeopleInvited.sent);
+        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'name': 'Noa', 'email': 'noa@gmail.com'});
         expect(seen.single.$2['x-zd-sig'], isNotNull);
         const answersFor = {
           PeopleInvited.badName: (400, {'error': 'name'}),
+          PeopleInvited.badEmail: (400, {'error': 'email'}),
           PeopleInvited.badNumber: (400, {'error': 'number'}),
           PeopleInvited.member: (409, {'error': 'member'}),
           PeopleInvited.tooMany: (429, {'error': 'daily', 'retry_after': 60}),
           PeopleInvited.wait: (429, {'error': 'too_many'}),
-          PeopleInvited.smsDown: (503, {'error': 'sms busy'}),
-          PeopleInvited.refused: (400, {'error': 'home missing'}),
+          PeopleInvited.sendDown: (503, {'error': 'email busy'}),
+          PeopleInvited.refused: (400, {'error': 'contact'}),
         };
         for (final MapEntry(:key, :value) in answersFor.entries) {
           answers['POST /v1/people/invites'] = value;
-          expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), key, reason: '$value');
+          expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), key, reason: '$value');
         }
         answers['POST /v1/people/invites'] = (429, {'error': 'too many', 'retry_after': 3600});
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.later,
-            reason: 'the SMS limits are not the day\'s invites, and an hour is no moment');
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), PeopleInvited.later,
+            reason: 'the contact\'s limits are not the day\'s invites, and an hour is no moment');
         answers['POST /v1/people/invites'] = (429, {'error': 'too many', 'retry_after': 30});
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.wait);
-        answers['POST /v1/people/invites'] = (503, {'error': 'sms is off'});
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.smsDown);
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), PeopleInvited.wait);
+        for (final error in ['email is off', 'email failed', 'sms is off']) {
+          answers['POST /v1/people/invites'] = (503, {'error': error});
+          expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), PeopleInvited.sendDown, reason: error);
+        }
         seen.clear();
-        expect(await client.invite('0123456789abcdef', 'Noa', '0721234567'), PeopleInvited.badNumber);
-        expect(seen, isEmpty, reason: 'not a mobile: not sent');
+        expect(await client.invite('0123456789abcdef', 'Noa', 'a..b@x.com'), PeopleInvited.badEmail);
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.badEmail);
+        expect(seen, isEmpty, reason: 'not an address: not sent');
         await server.close(force: true);
-        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.unreachable);
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@gmail.com'), PeopleInvited.unreachable);
+      });
+
+      test('invite by number: kept in the client, unused', () async {
+        answers['POST /v1/people/invites'] = (200, {'id': '00112233aabbccdd', 'expires': 1700000000000});
+        expect(await client.invite('0123456789abcdef', 'Noa', '050-123 4567', byNumber: true), PeopleInvited.sent);
+        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'name': 'Noa', 'number': '+972501234567'});
+        expect(await client.invite('0123456789abcdef', 'Noa', '0721234567', byNumber: true), PeopleInvited.badNumber);
       });
 
       test('links: read, newest first; ended ones known', () async {
@@ -634,6 +683,36 @@ void main() {
 
   test('numbers masked for display', () {
     expect(peopleMaskNumber('+972501234123'), '+97250****123');
+  });
+
+  test('emails: lower-cased and trimmed, the verifier\'s regex, at most 254 characters', () {
+    expect(peopleEmail(' Noa@Gmail.COM '), 'noa@gmail.com');
+    expect(peopleEmail('noa.levi+gate@mail.example.co.il'), 'noa.levi+gate@mail.example.co.il');
+    for (final bad in ['a..b@x.com', '.a@x.com', 'a.@x.com', 'a@x..com', 'a@x', 'a@-x.com', 'noa', '', 'a b@x.com']) {
+      expect(peopleEmail(bad), isNull, reason: bad);
+    }
+    final long = '${'a' * 64}@${List.filled(4, 'b' * 61).join('.')}.com';
+    expect(long.length, greaterThan(254));
+    expect(peopleEmail(long), isNull);
+  });
+
+  test('one regex each with the verifier and the Engine', () {
+    String js(String file, String name) =>
+        RegExp('const $name = /(.+)/;').firstMatch(File(file).readAsStringSync())!.group(1)!;
+    expect(peopleEmailRe.pattern, js('relay/verifier/people.mjs', 'EMAIL_RE'));
+    expect(AlertEvent.maskedShape.pattern, js('hub/src/people.js', 'PEOPLE_MASKED_RE'));
+  });
+
+  test('emails masked for display, as the verifier masks them', () {
+    expect(peopleMaskEmail('noa@gmail.com'), 'n***@g***.com');
+    expect(peopleMaskEmail('_x@9mail.co.il'), '****@9***.il');
+  });
+
+  test('a session keeps its masked contact; one kept with a number still reads', () {
+    const s = PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com');
+    expect(PeopleSession.fromJson(jsonDecode(jsonEncode(s.toJson())))!.contact, 'n***@g***.com');
+    expect(PeopleSession.fromJson({'phone': 'ph1', 'person': 'p1', 'number': '+97250****567'})!.contact, '+97250****567');
+    expect(PeopleSession.fromJson({'phone': 'ph1', 'person': 'p1'})!.contact, isNull);
   });
 
   test('secrets on this phone only: no iCloud or iTunes backup, no move to a new phone', () {
