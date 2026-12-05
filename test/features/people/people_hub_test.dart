@@ -107,7 +107,7 @@ void main() {
   group('brokerLetsAnyoneIn against a broker on a socket', () {
     /// A broker on 127.0.0.1 that answers a CONNECT once with [connack] (a
     /// return code), or with nothing when null.
-    Future<int> broker(int? connack) async {
+    Future<int> broker(int? connack, {bool hangUp = false}) async {
       final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final sockets = <Socket>[];
       addTearDown(() async {
@@ -124,6 +124,7 @@ void main() {
           if (connack == null || answered) return;
           answered = true;
           socket.add([0x20, 0x02, 0x00, connack]);
+          if (hangUp) unawaited(socket.flush().then((_) => socket.destroy(), onError: (_) {}));
         }, onError: (_) {});
       });
       return server.port;
@@ -133,6 +134,10 @@ void main() {
 
     test('a broker that lets an anonymous login in: true', () async {
       expect(await brokerLetsAnyoneIn(at(await broker(0))), isTrue);
+    });
+
+    test('a broker that lets it in, then hangs up: true', () async {
+      expect(await brokerLetsAnyoneIn(at(await broker(0, hangUp: true))), isTrue);
     });
 
     test('a broker that refuses it: false', () async {

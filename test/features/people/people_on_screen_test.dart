@@ -245,6 +245,8 @@ void main() {
     expect(find.textContaining('Mosquitto'), findsOneWidget);
     expect(verifier.calls, isEmpty);
     expect(sets, isEmpty);
+    // Kept, so the gate page warns without checking again.
+    expect(prefs.getString('people.brokerCheck.c1'), endsWith(':1'));
   });
 
   testWidgets('away from home: not started', (tester) async {
@@ -262,6 +264,7 @@ void main() {
     await tester.tap(find.byKey(const Key('people-retry')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('people-notice')), findsOneWidget);
+    expect(prefs.getString('people.brokerCheck.c1'), endsWith(':0'));
   });
 
   testWidgets('sign-in, owner, keys, auto-close and everyone', (tester) async {
@@ -472,7 +475,10 @@ void main() {
     }
 
     testWidgets('at home: sealed with the Home key, then the verifier drops the keys', (tester) async {
+      await prefs.setString('people.brokerCheck.c1', '1:1');
       await row(tester);
+      // An old answer would warn when People is on again.
+      expect(prefs.getString('people.brokerCheck.c1'), isNull);
       expect(sets, [
         {'off': true, 'at': isA<int>(), 'dir': 'c'},
       ]);
