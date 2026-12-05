@@ -9,6 +9,7 @@ import 'package:typed_data/typed_data.dart' as typed;
 import 'package:zigdash/alerts/alert_push.dart';
 import 'package:zigdash/alerts/alerts_config.dart';
 import 'package:zigdash/alerts/alerts_service.dart';
+import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
@@ -90,6 +91,15 @@ void main() {
       connectionId: 'home', home: 'My Home', base: 'zigbee2mqtt',
       timeZone: 'Asia/Jerusalem',
       vapid: VapidKeys(publicKey: 'PUB', privateJwk: {'d': 'D'}));
+
+  test("Notify me…: the Alerts screen until alerts are set up, then the "
+      "device's alert", () async {
+    expect(await service.notifyMeLocation('home', 'contact', '0x01'),
+        Routes.homeAlertsFor('home', 'contact', '0x01'));
+    await service.save(config());
+    expect(await service.notifyMeLocation('home', 'contact', '0x01'),
+        Routes.homeAlertFor('home', 'contact', '0x01'));
+  });
 
   test('saving and publishing: the hub gets the config retained at QoS 1',
       () async {

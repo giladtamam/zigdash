@@ -67,19 +67,31 @@ class GateTile extends StatelessWidget {
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge,
-                      ),
+                // The chip goes under the name when both don't fit on one
+                // line (a half-width tile, large text, a long translation),
+                // so the name keeps its room. A Wrap, not a LayoutBuilder:
+                // the grid sizes its rows with IntrinsicHeight.
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  // Full width, so a chip on the name's line sits at the end.
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                        GateChipLabel(view.chip),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    GateChipLabel(view.chip),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -119,7 +131,8 @@ class GateActionButton extends StatelessWidget {
   final VoidCallback? onPress;
   final VoidCallback? onHoldPress;
 
-  /// The hold button's [GateHoldButton.claimEarly].
+  /// The hold button's [GateHoldButton.claimEarly]: on wherever a parent
+  /// has its own long press (a dashboard tile), or that parent wins.
   final bool claimEarly;
 
   @override
@@ -245,6 +258,8 @@ class GateChipLabel extends StatelessWidget {
             : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Text(
           gateChipText(chip, context.l10n),
+          // A long state that wraps in a half-width tile stays centred in its pill.
+          textAlign: TextAlign.center,
           style:
               (large
                       ? Theme.of(context).textTheme.titleMedium
@@ -507,7 +522,9 @@ class _GateHoldRecognizer extends LongPressGestureRecognizer {
   void rejectGesture(int pointer) {
     // Losing the arena calls no callback of its own.
     if (pointer == primaryPointer && state == GestureRecognizerState.possible) {
-      onLongPressCancel?.call();
+      if (onLongPressCancel != null) {
+        invokeCallback<void>('onLongPressCancel', onLongPressCancel!);
+      }
     }
     super.rejectGesture(pointer);
   }

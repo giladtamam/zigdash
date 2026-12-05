@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../core/analytics/analytics.dart';
 import '../core/l10n/l10n_ext.dart';
@@ -38,11 +39,21 @@ class AlertEditorScreen extends ConsumerStatefulWidget {
 class _AlertEditorScreenState extends ConsumerState<AlertEditorScreen> {
   AlertRule? _rule;
   bool _loaded = false;
+  bool _left = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final config = ref.watch(alertsConfigProvider(widget.connectionId)).valueOrNull;
+    final configAsync = ref.watch(alertsConfigProvider(widget.connectionId));
+    final config = configAsync.valueOrNull;
+    // No alerts on this Home (turned off on another phone while this was
+    // open): nothing to edit, back to where it came from.
+    if (configAsync.hasValue && config == null && !_left) {
+      _left = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && context.canPop()) context.pop();
+      });
+    }
     final base = ref.watch(homeBaseTopicProvider(widget.connectionId)) ?? 'zigbee2mqtt';
     final devices = ref
             .watch(bridgeDevicesStreamProvider(
@@ -76,7 +87,7 @@ class _AlertEditorScreenState extends ConsumerState<AlertEditorScreen> {
               ]);
     }
     final rule = _rule;
-    if (rule == null) {
+    if (rule == null || config == null) {
       return Scaffold(appBar: AppBar(title: Text(l10n.alertsEditTitle)));
     }
     final candidates = [
@@ -88,7 +99,7 @@ class _AlertEditorScreenState extends ConsumerState<AlertEditorScreen> {
               name: d.friendlyName),
     ];
     final chosen = {for (final d in rule.devices) d.ieee};
-    final isNew = !config!.alerts.any((a) => a.id == rule.id);
+    final isNew = !config.alerts.any((a) => a.id == rule.id);
     return Scaffold(
       appBar: AppBar(
         title: Text(isNew ? l10n.alertsAdd : l10n.alertsEditTitle),

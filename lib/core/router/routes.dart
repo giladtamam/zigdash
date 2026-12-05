@@ -95,6 +95,11 @@ class Routes {
   static String homeAlerts(String connectionId) =>
       '/settings/home/$connectionId/alerts';
 
+  /// The Alerts screen from a device's Notify me… on a Home without alerts:
+  /// once this phone sets them up, it opens that device's alert.
+  static String homeAlertsFor(String connectionId, String kind, String ieee) =>
+      '/settings/home/$connectionId/alerts?kind=$kind&ieee=${Uri.encodeQueryComponent(ieee)}';
+
   /// Copies of Zigbee2MQTT's data folder (docs/design/hub-backup.md).
   static String homeHubBackup(String connectionId) =>
       '/settings/home/$connectionId/hub-backup';
