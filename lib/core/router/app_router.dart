@@ -118,8 +118,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // zigdash.app only; anything else goes to the start.
       GoRoute(
         path: Routes.peopleInvite,
-        redirect: (_, state) =>
-            Routes.isPeopleInviteLink(state.uri) ? null : Routes.start,
+        redirect: (_, state) => Routes.peopleInviteRedirect(state.uri),
         builder: (_, state) =>
             PeopleInviteScreen(token: state.pathParameters['token']!),
       ),

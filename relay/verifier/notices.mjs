@@ -28,7 +28,7 @@
 //   move_pending     {move, effective}  to the current owner's phones approved for the Home, and the
 //                                   new owner's phones, pending ones too (move owner: an owner move),
 //                                   or the new phone (move phone: an owner-phone move), once the
-//                                   move's SMS went. The move's kind is `move`: `kind` is the notice's
+//                                   move's SMS went. The move's kind is `move`, as `kind` is the notice's own.
 // At most 30 sends a day per receiving phone, failed ones too (more dropped, logged). A 404 or 410
 // from the push service deletes that subscription (not one registered since).
 // Without a usable PEOPLE_VAPID_FILE nothing is sent (logged once).

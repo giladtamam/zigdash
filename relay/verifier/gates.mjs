@@ -13,7 +13,8 @@
 //                            to be had (hub away, People off) is {home, role, gates: [], offline: true};
 //                            one the phone waits on its owner's approval for {home, role, gates: [], pending: true};
 //                            a phone approved for none gets {homes: [], pending: <count>}, no ids or roles;
-//                            name is the owner's for the Home (invites.mjs), absent when they set none
+//                            name is the owner's for the Home (invites.mjs), absent when they set none;
+//                            a pending Home's too, as its id is already told
 //   GET /v1/people/state?home=…&gate=…
 //                         -> {state: "open"|"closed"|"unknown"|"unavailable"}: unavailable when the
 //                            Engine's budget is spent or the Home is offline; 400 home or gate

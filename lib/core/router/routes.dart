@@ -102,6 +102,10 @@ class Routes {
       (uri.scheme == 'https' && uri.host == 'zigdash.app' && !uri.hasPort) ||
       (uri.scheme.isEmpty && uri.host.isEmpty);
 
+  /// The invite route's redirect: none for an invite link, else the start.
+  static String? peopleInviteRedirect(Uri uri) =>
+      isPeopleInviteLink(uri) ? null : start;
+
   /// A Home this person opens gates in (people P15): only its gates.
   static const peopleHomePattern = '/people/:home';
   static String peopleHome(String home) =>

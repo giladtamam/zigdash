@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -82,7 +84,7 @@ void main() {
       routes: [
         GoRoute(
           path: Routes.peopleInvite,
-          redirect: (_, s) => Routes.isPeopleInviteLink(s.uri) ? null : Routes.start,
+          redirect: (_, s) => Routes.peopleInviteRedirect(s.uri),
           builder: (_, s) => PeopleInviteScreen(token: s.pathParameters['token']!),
         ),
         GoRoute(path: Routes.start, builder: (_, _) => const Text('start')),
@@ -181,6 +183,10 @@ void main() {
     ]) {
       expect(Routes.isPeopleInviteLink(Uri.parse(link)), isFalse, reason: link);
     }
+    expect(Routes.peopleInviteRedirect(Uri.parse('https://evil.example/i/tok1')), Routes.start);
+    // The app's router takes the same redirect.
+    expect(File('lib/core/router/app_router.dart').readAsStringSync(),
+        contains('redirect: (_, state) => Routes.peopleInviteRedirect(state.uri),'));
   });
 
   testWidgets('an invite from https://zigdash.app opens; from another host, nothing', (tester) async {

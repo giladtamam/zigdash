@@ -64,7 +64,8 @@ class PeoplePushNotice {
           'unconfirmed' => l10n.peopleNoticeLinkUnconfirmed(label, gate),
           _ => l10n.peopleNoticeLinkRefused(label, gate),
         };
-      default: // move_pending: move owner (to another person) or phone (the owner's own new phone)
+      default: // move_pending
+        // move: owner (to another person) or phone (the owner's new phone).
         final phone = fields['move'] == 'phone';
         final soon = phone ? l10n.peopleNoticePhonePendingSoon : l10n.peopleNoticeMovePendingSoon;
         final effective = fields['effective'];

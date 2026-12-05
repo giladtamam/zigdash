@@ -704,9 +704,11 @@ test('the invite link is https://zigdash.app/i/<token>, or env PEOPLE_INVITE_BAS
   assert.equal(INVITE_LINK('tok'), 'https://zigdash.app/i/tok');
   assert.equal(INVITE_LINK('tok', 'https://test.zigdash.app/i/'), 'https://test.zigdash.app/i/tok');
   const clock = Date.UTC(2026, 11, 1);
-  for (const [env, base] of [[{}, 'https://zigdash.app/i/'], [{ PEOPLE_INVITE_BASE: 'https://test.zigdash.app/i/' }, 'https://test.zigdash.app/i/']]) {
+  const logged = [];
+  for (const [env, base] of [[{}, 'https://zigdash.app/i/'], [{ PEOPLE_INVITE_BASE: 'https://test.zigdash.app/i/' }, 'https://test.zigdash.app/i/'],
+    [{ PEOPLE_INVITE_BASE: 'http://test.zigdash.app/i/' }, 'https://zigdash.app/i/'], [{ PEOPLE_INVITE_BASE: 'https://test.zigdash.app/i' }, 'https://zigdash.app/i/']]) {
     const sms = fakeSms();
-    const { v, call, stop } = await serve(env, { now: () => clock, sms });
+    const { v, call, stop } = await serve(env, { now: () => clock, sms, log: (m) => logged.push(m) });
     try {
       const key = deviceKey();
       const person = v.people.createPerson({ name: 'Gilad', phoneNumber: '+972502000101' });
@@ -727,4 +729,5 @@ test('the invite link is https://zigdash.app/i/<token>, or env PEOPLE_INVITE_BAS
       await stop();
     }
   }
+  assert.equal(logged.filter((m) => m.includes('PEOPLE_INVITE_BASE')).length, 2, 'a bad base logged, the default used');
 });

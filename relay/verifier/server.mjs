@@ -73,6 +73,8 @@
 //                                     mobiles only, +9725XXXXXXXX, whatever they say)
 //   PEOPLE_SMS_PER_HOUR (100)         codes sent an hour in all; over it (or the day's) start is 503
 //   PEOPLE_SMS_PER_DAY (500)          codes sent a day in all
+//   PEOPLE_INVITE_BASE (https://zigdash.app/i/)
+//                                     the invite SMS's link, the token appended; https and ending in /
 //   GET    /v1/people/notice          -> {text, version}
 //   POST   /v1/people/signin/start    {number, devicePub, model, notice} -> {ok:true}; 429 {retry_after}
 //   POST   /v1/people/signin/verify   {number, code, devicePub} -> {phone, person, pending}
@@ -183,6 +185,14 @@ function proxyList(spec, log) {
 }
 
 /** [value] as a whole number from 1 up, or [fallback] (with a log line naming [name] when it was set but bad). */
+/** [value] as a link base (https, ending in /), else [fallback], logged. */
+function linkBase(value, fallback, name, log) {
+  if (value === undefined || value === '') return fallback;
+  if (/^https:\/\/[^/?#\s]+\/(?:[^?#\s]*\/)?$/.test(value)) return value;
+  log(`verifier: ${name} is not an https link ending in /; ${fallback} it is`);
+  return fallback;
+}
+
 function positive(value, fallback, name, log) {
   if (value === undefined || value === '') return fallback;
   const n = Number(value);
@@ -247,7 +257,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     smsPerHour: positive(env.PEOPLE_SMS_PER_HOUR, 100, 'PEOPLE_SMS_PER_HOUR', log),
     smsPerDay: positive(env.PEOPLE_SMS_PER_DAY, 500, 'PEOPLE_SMS_PER_DAY', log),
     trustedProxies: env.TRUSTED_PROXIES ?? PRIVATE_RANGES,
-    inviteBase: env.PEOPLE_INVITE_BASE || INVITE_BASE,
+    inviteBase: linkBase(env.PEOPLE_INVITE_BASE, INVITE_BASE, 'PEOPLE_INVITE_BASE', log),
   };
   const trustedProxies = proxyList(cfg.trustedProxies, log);
   const trusted = (address) => net.isIP(address) !== 0 && trustedProxies.check(address, net.isIPv4(address) ? 'ipv4' : 'ipv6');
