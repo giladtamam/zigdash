@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,6 +102,36 @@ void main() {
     expect(a, {'servicePub': _real, 'at': 5000, 'dir': 'c'});
     final b = RemoteSeal.unseal(_key, base64.decode(peopleSetPayload(_key, {'off': true}, now: () => 5000)))!;
     expect(b['at'], 5001);
+  });
+
+  group('brokerLetsAnyoneIn against a broker on a socket', () {
+    /// A broker on 127.0.0.1 that answers a CONNECT with [connack] (a return
+    /// code), or with nothing when null.
+    Future<int> broker(int? connack) async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      server.listen((socket) {
+        socket.listen((_) {
+          if (connack != null) socket.add([0x20, 0x02, 0x00, connack]);
+        }, onError: (_) {});
+        addTearDown(socket.destroy);
+      });
+      return server.port;
+    }
+
+    BrokerConfig at(int port) => BrokerConfig(id: 'c', host: '127.0.0.1', port: port, protocol: MqttProtocol.tcp);
+
+    test('a broker that lets an anonymous login in: true', () async {
+      expect(await brokerLetsAnyoneIn(at(await broker(0))), isTrue);
+    });
+
+    test('a broker that refuses it: false', () async {
+      expect(await brokerLetsAnyoneIn(at(await broker(5))), isFalse);
+    });
+
+    test('a broker that never answers: null', () async {
+      expect(await brokerLetsAnyoneIn(at(await broker(null))), isNull);
+    }, timeout: const Timeout(Duration(seconds: 20)));
   });
 
   group('the gate page\'s broker check', () {

@@ -220,12 +220,14 @@ Future<bool?> brokerLetsAnyoneIn(BrokerConfig config) async {
   } catch (_) {
     // Refused (with a return code) or no answer: the status says which.
   }
-  final status = client?.connectionStatus;
+  // Read before disconnecting: disconnect() rewrites the same status object, so a
+  // broker that let us in would read as no answer.
+  final state = client?.connectionStatus?.state;
+  final code = client?.connectionStatus?.returnCode;
   try {
     client?.disconnect();
   } catch (_) {}
-  if (status?.state == mc.MqttConnectionState.connected) return true;
-  final code = status?.returnCode;
+  if (state == mc.MqttConnectionState.connected) return true;
   if (code == mc.MqttConnectReturnCode.notAuthorized || code == mc.MqttConnectReturnCode.badUsernameOrPassword) {
     return false;
   }
