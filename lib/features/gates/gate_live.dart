@@ -14,6 +14,7 @@ import '../../engine/engine_status.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../../mqtt/mqtt_status.dart';
+import 'gate.dart' show ShellyGateState;
 import 'gate_store.dart' show saveGateEngine;
 import 'gate_tile_view.dart';
 
@@ -244,7 +245,12 @@ class GateEngineWatch {
 
 /// A gate's door sensor as its tile needs it.
 class GateSensorState {
-  const GateSensorState(this.value, {this.silent = false, this.heardAt});
+  const GateSensorState(
+    this.value, {
+    this.silent = false,
+    this.heardAt,
+    this.offline = false,
+  });
 
   /// Its property's last value (kept ones included); null: none yet.
   final Object? value;
@@ -259,10 +265,16 @@ class GateSensorState {
   /// silent); null before its first live report, whatever value was kept
   /// or saved from before.
   final DateTime? heardAt;
+
+  /// A Shelly gate the hub hears offline (`online: false` in its /state,
+  /// from the Shelly's Last Will): nothing presses. For a Shelly, [heardAt]
+  /// and [silent] count the Engine's /state (at home, sent every 30 s).
+  final bool offline;
 }
 
 /// Follows a door sensor's topic ([topic], the device's Zigbee2MQTT
-/// name) for [property].
+/// name) for [property]; with [shelly], a Shelly gate's
+/// `zigdash/gate/<id>/state` for its input and whether it is online.
 class GateSensorWatch {
   GateSensorWatch(
     this._mgr,
@@ -270,6 +282,7 @@ class GateSensorWatch {
     this.property, {
     DateTime Function()? now,
     this.silentAfter = const Duration(hours: 3),
+    this.shelly = false,
   }) : _now = now ?? DateTime.now {
     _gen = _mgr.connectionGeneration;
     _since = _connectionStart();
@@ -289,12 +302,16 @@ class GateSensorWatch {
   /// No live message for this long: silent.
   final Duration silentAfter;
 
+  /// [topic] is a Shelly gate's state ([ShellyGateState]).
+  final bool shelly;
+
   late final List<StreamSubscription<Object?>> _subs;
   final _out = StreamController<GateSensorState>.broadcast();
   Timer? _timer;
   var _disposed = false;
 
   Object? _value;
+  var _offline = false;
   late int _gen;
   // Since when this connection has listened, and when it last heard the
   // sensor live.
@@ -314,6 +331,7 @@ class GateSensorWatch {
       _value,
       silent: _now().difference(from) > silentAfter,
       heardAt: _heardAt,
+      offline: _offline,
     );
   }
 
@@ -350,13 +368,21 @@ class GateSensorWatch {
 
   void _onMessage(MqttRxMessage m) {
     _connection();
-    Object? j;
-    try {
-      j = jsonDecode(m.payload);
-    } catch (_) {
-      j = null;
+    if (shelly) {
+      final st = ShellyGateState.parse(m.payload);
+      if (st != null) {
+        _value = st.input;
+        _offline = st.online == false;
+      }
+    } else {
+      Object? j;
+      try {
+        j = jsonDecode(m.payload);
+      } catch (_) {
+        j = null;
+      }
+      if (j is Map && j.containsKey(property)) _value = j[property];
     }
-    if (j is Map && j.containsKey(property)) _value = j[property];
     if (!m.retained &&
         m.connectionGeneration >= 0 &&
         m.connectionGeneration == _gen) {

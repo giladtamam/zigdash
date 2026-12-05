@@ -83,6 +83,24 @@ void main() {
       expect(GateTopics.result('<ieee>'), topics['result']);
       expect(GateTopics.ping, topics['ping']);
       expect(GateTopics.pong, topics['pong']);
+      expect(GateTopics.state('<ieee>'), topics['state']);
+    });
+
+    test("a Shelly gate's state carries the agreed fields", () {
+      final fields = (_contract['fields']! as Map)['state']! as List;
+      final st = ShellyGateState.parse(
+        jsonEncode({for (final f in fields) f: f == 'v' ? 1 : true}),
+      );
+      expect(st?.output, isTrue);
+      expect(st?.input, isTrue);
+      expect(st?.online, isTrue);
+    });
+
+    test('every shelly_* why is a reason the app says', () {
+      final why = (_contract['why']! as Map).keys.cast<String>();
+      expect(why.where((w) => w.startsWith('shelly_')).toSet(), {
+        for (final r in GateOutOfService.values) r.why,
+      });
     });
 
     test('every why the Engine answers is mapped as agreed', () {
@@ -378,6 +396,10 @@ void main() {
         ({'why': 'stopped'}, false, GatePressResult.engineStopped),
         ({'why': 'blocked'}, false, GatePressResult.missingOnHub),
         ({'why': 'newer'}, true, GatePressResult.missingOnHub),
+        // A Shelly gate.
+        ({'why': 'cant_reach'}, false, GatePressResult.unreachable),
+        ({'why': 'unconfirmed'}, false, GatePressResult.unconfirmed),
+        ({'why': 'shelly_cloud'}, true, GatePressResult.outOfService),
       ];
       for (final (answer, hold, want) in cases) {
         _answer(r.hub, answer);
@@ -514,6 +536,23 @@ void main() {
   });
 
   group('what the tile shows', () {
+    test('out of service: why, for 10 s', () {
+      fakeAsync((async) {
+        final r = _rig(async);
+        _answer(r.hub, {'why': 'shelly_auto_off'});
+        r.client.press(_gate, hold: false, how: GateHow.app);
+        async.elapse(Duration.zero);
+        expect(r.client.shown(_ieee), GatePressResult.outOfService);
+        expect(r.client.record(_ieee)?.outOfService, GateOutOfService.autoOff);
+        async.elapse(const Duration(seconds: 10));
+        expect(r.client.shown(_ieee), GatePressResult.none);
+        _answer(r.hub, {'why': 'busy'});
+        r.client.press(_gate, hold: false, how: GateHow.app);
+        async.elapse(Duration.zero);
+        expect(r.client.record(_ieee)?.outOfService, isNull);
+      });
+    });
+
     test('Pressed for the 3 s gap; other results for 10 s', () {
       fakeAsync((async) {
         final r = _rig(async);

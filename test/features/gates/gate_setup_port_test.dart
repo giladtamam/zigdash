@@ -10,9 +10,11 @@ import 'package:zigdash/features/gates/gate_pin.dart';
 import 'package:zigdash/features/gates/gate_setup.dart';
 import 'package:zigdash/features/gates/gate_setup_port.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
+import 'package:zigdash/features/gates/shelly_setup.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 
 import 'fake_hub.dart';
+import 'fake_shelly_link.dart';
 
 const _relay = '0x00124b0012345678';
 const _lamp = '0x00124b00aaaaaaaa';
@@ -84,6 +86,7 @@ final _devices = jsonEncode([
   Duration ack = Duration.zero,
   Map<String, Object?>? pinHash,
   Duration? pinAck,
+  ShellySetup? shelly,
 }) {
   final hub = FakeHub()..ackDelay = ack;
   if (pinHash != null) hub.retained[GateTopics.pinHash] = jsonEncode(pinHash);
@@ -102,10 +105,11 @@ final _devices = jsonEncode([
   final port = MqttGateSetupPort(
     mgr: hub,
     base: 'zigbee2mqtt',
-    ieee: _relay,
-    name: 'Gate relay',
+    ieee: shelly == null ? _relay : shellyTestId,
+    name: shelly == null ? 'Gate relay' : 'Gate',
     endpoint: endpoint,
     pressSeconds: pressSeconds,
+    shelly: shelly,
     engine: () async => engine ?? _engine(),
     // The Engine's views after an install: the first that passes.
     engineUntil: (ok, wait) => (views ?? Stream.value(engine ?? _engine()))
@@ -699,8 +703,7 @@ void main() {
           'power_on_behavior': 'off',
         });
       };
-      final state = await s.port.writeRelaySettings(1);
-      expect(state['power_on_behavior'], 'off');
+      expect(await s.port.writeRelaySettings(1), isTrue);
       final (topic, body) = s.hub.published.single;
       expect(topic, 'zigbee2mqtt/Gate relay/set');
       expect(body, gateRelaySettings(1));
@@ -848,6 +851,141 @@ void main() {
     s.hub.send('zigbee2mqtt/Gate door', {'battery': 90});
     await pumpEventQueue();
     expect(got, [false]);
+  });
+
+  test("a Shelly gate's input: from the Engine's /state, only new readings "
+      'the hub heard', () async {
+    final s = _setup();
+    const shelly = 'shelly1g4-a0b1c2d3e4f5';
+    const input = (ieee: shelly, name: 'Gate', property: shellyGateInput);
+    Map<String, Object?> st(bool? input) => {
+      'v': 1,
+      'output': false,
+      'input': input,
+      'online': true,
+      'at': 1,
+    };
+    s.hub.send(GateTopics.state(shelly), st(false), retain: true);
+    expect(s.port.sensorValueNow(input), false);
+    final got = <Object?>[];
+    final sub = s.port.sensorReadings(input).listen(got.add);
+    addTearDown(sub.cancel);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(got, isEmpty, reason: 'the stored state is not a new reading');
+    s.hub.send(GateTopics.state(shelly), st(true));
+    s.hub.send(GateTopics.state(shelly), st(null));
+    s.hub.send('zigbee2mqtt/Gate', {'input:0': false});
+    s.hub.send(GateTopics.state(shelly), st(false));
+    await pumpEventQueue();
+    expect(got, [true, false], reason: 'its input, never null');
+  });
+
+  group('a Shelly gate', () {
+    ({FakeHub hub, MqttGateSetupPort port}) shellySetup(
+      FakeShellyLink link, {
+      bool knownGate = false,
+      bool lists = true,
+    }) => _setup(
+      knownGate: knownGate,
+      lists: lists,
+      shelly: ShellySetup(
+        link: link,
+        host: shellyTestHost,
+        id: shellyTestId,
+        password: 'gate-pass',
+      ),
+    );
+
+    test('its no-stick config over the local network, read back', () async {
+      final link = FakeShellyLink(password: 'gate-pass');
+      final s = shellySetup(link);
+      expect(s.port.kind, GateKind.shelly);
+      expect(await s.port.writeRelaySettings(1), isTrue);
+      expect(link.config['switch'], containsPair('auto_off', true));
+      expect(link.config['switch'], containsPair('in_mode', 'detached'));
+      expect(s.hub.published, isEmpty, reason: 'no Zigbee /set');
+    });
+
+    test('a read-back mismatch: not kept', () async {
+      final link = FakeShellyLink(password: 'gate-pass')
+        ..ignore.add('Switch.SetConfig');
+      expect(await shellySetup(link).port.writeRelaySettings(1), isFalse);
+    });
+
+    test('no answer from it: throws', () async {
+      final link = FakeShellyLink(password: 'gate-pass')..gone = true;
+      await expectLater(
+        shellySetup(link).port.writeRelaySettings(1),
+        throwsStateError,
+      );
+    });
+
+    test('the test press: Switch.Set with toggle_after, never /set', () async {
+      final link = FakeShellyLink(password: 'gate-pass');
+      final s = shellySetup(link);
+      final r = await s.port.testPress(0.3);
+      expect(
+        judgeTestPress(onAt: r.onAt, offAt: r.offAt, pressSeconds: 0.3),
+        GateTestResult.works,
+      );
+      final (method, params) = link.calls.first;
+      expect(method, 'Switch.Set');
+      expect(params, {'id': 0, 'on': true, 'toggle_after': 0.3});
+      expect(s.hub.published, isEmpty);
+    });
+
+    test('an output that stays on: the press did not end', () async {
+      final link = FakeShellyLink(password: 'gate-pass')..stuck = true;
+      final r = await shellySetup(link).port.testPress(0.1);
+      expect(
+        judgeTestPress(onAt: r.onAt, offAt: r.offAt, pressSeconds: 0.1),
+        GateTestResult.didNotEnd,
+      );
+      expect(link.output, isFalse, reason: 'switched off by setup');
+    });
+
+    test('never on a Shelly this phone counts as a gate', () async {
+      final link = FakeShellyLink(password: 'gate-pass');
+      final s = shellySetup(link, knownGate: true);
+      await expectLater(s.port.writeRelaySettings(1), throwsStateError);
+      await expectLater(s.port.testPress(1), throwsStateError);
+      expect(link.calls, isEmpty);
+    });
+
+    test(
+      'blockers: no Zigbee list needed; its input is the only sensor',
+      () async {
+        final s = shellySetup(FakeShellyLink(), lists: false);
+        expect(await s.port.blockers(), isEmpty);
+        expect(s.port.sensors, [
+          (ieee: shellyTestId, name: 'Gate', property: shellyGateInput),
+        ]);
+      },
+    );
+
+    test('saved as kind shelly, keyed by its Shelly id', () async {
+      final s = shellySetup(FakeShellyLink());
+      s.hub.onPublish = (topic, body) => s.hub.send(
+        GateTopics.result(shellyTestId),
+        {'id': body['id'], 'ok': true},
+      );
+      const sensor = GateSensor(
+        ieee: shellyTestId,
+        property: shellyGateInput,
+        closedValue: true,
+      );
+      expect(await s.port.mark(input: GateInput.step, sensor: sensor), isNull);
+      final (topic, body) = s.hub.published.single;
+      expect(topic, GateTopics.mark(shellyTestId));
+      expect(body['gate'], {
+        'ieee': shellyTestId,
+        'name': 'Gate',
+        'input': 'step',
+        'kind': 'shelly',
+        'sensor': sensor.toJson(),
+        'pressSeconds': 1,
+      });
+    });
   });
 
   test('every subscription is released', () async {

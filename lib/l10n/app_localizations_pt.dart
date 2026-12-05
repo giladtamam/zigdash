@@ -6352,6 +6352,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'O relé não manteve as configurações de energia';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'O Shelly não manteve as configurações do impulso';
+
+  @override
   String get gateSetupInputTitle => 'Pressione duas vezes';
 
   @override
@@ -6660,4 +6664,149 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'Em um painel';
+
+  @override
+  String get shellySetupFindTitle => 'Encontrar o Shelly';
+
+  @override
+  String get shellySetupAddress => 'Endereço';
+
+  @override
+  String get shellySetupFind => 'Procurar';
+
+  @override
+  String get shellySetupNotFound => 'Nenhum Shelly neste endereço';
+
+  @override
+  String get shellySetupGen1 => 'Shelly antigo (Gen1): não suportado';
+
+  @override
+  String get shellySetupModel => 'Este modelo de Shelly não é suportado';
+
+  @override
+  String get shellySetupFirmware => 'Atualize o firmware do Shelly';
+
+  @override
+  String get shellySetupPasswordTitle => 'Senha do Shelly';
+
+  @override
+  String get shellySetupPassword => 'Senha';
+
+  @override
+  String get shellySetupWrongPassword => 'Senha incorreta';
+
+  @override
+  String get shellySetupNoAnswer => 'O Shelly não respondeu';
+
+  @override
+  String get shellySetupWifiTitle => 'Wi-Fi no portão';
+
+  @override
+  String get shellySetupWifiGood => 'O Wi-Fi está bom';
+
+  @override
+  String get shellySetupWifiWeak => 'O Wi-Fi no portão está fraco';
+
+  @override
+  String get shellySetupWifiNotConnected => 'O Shelly não está no Wi-Fi';
+
+  @override
+  String get shellySetupNewPasswordTitle => 'Defina uma senha para o Shelly';
+
+  @override
+  String get shellySetupNewPassword => 'Nova senha';
+
+  @override
+  String shellySetupPasswordShort(int count) {
+    return 'Pelo menos $count caracteres';
+  }
+
+  @override
+  String get shellySetupPasswordNotKept => 'O Shelly não manteve a senha';
+
+  @override
+  String get shellySetupHasScripts =>
+      'Este Shelly tem scripts. Remova-os primeiro no app do Shelly.';
+
+  @override
+  String get shellySetupHasSchedules =>
+      'Este Shelly tem agendamentos. Remova-os primeiro no app do Shelly.';
+
+  @override
+  String get shellySetupHasWebhooks =>
+      'Este Shelly tem webhooks. Remova-os primeiro no app do Shelly.';
+
+  @override
+  String get shellySetupCloudOn => 'O Shelly Cloud ainda está ligado';
+
+  @override
+  String get shellySetupBluetoothOn => 'O Bluetooth ainda está ligado';
+
+  @override
+  String get shellySetupMatterOn => 'O Matter ainda está ligado';
+
+  @override
+  String get shellySetupMqttNotKept =>
+      'O Shelly não manteve as configurações MQTT';
+
+  @override
+  String get shellySetupNoBroker =>
+      'O Shelly não pode usar o broker desta casa';
+
+  @override
+  String get shellySetupOffline => 'O Shelly não se conectou ao broker';
+
+  @override
+  String get shellySetupJoinTitle => 'Configurando o Shelly';
+
+  @override
+  String get gateChipOffline => 'Offline';
+
+  @override
+  String get gateChipOutOfService => 'Fora de serviço';
+
+  @override
+  String get gateChipUnconfirmed => 'Não confirmado';
+
+  @override
+  String get gateWarnCheckGate => 'Verifique o portão';
+
+  @override
+  String get gateShellyUnchecked =>
+      'Configurações do Shelly ainda não verificadas';
+
+  @override
+  String get gateShellyAutoOff =>
+      'Desligamento automático do Shelly desativado';
+
+  @override
+  String get gateShellyAutoOffDelay =>
+      'Tempo de desligamento automático do Shelly alterado';
+
+  @override
+  String get gateShellyInitialState => 'Estado do Shelly ao ligar alterado';
+
+  @override
+  String get gateShellyInMode => 'Modo de entrada do Shelly alterado';
+
+  @override
+  String get gateShellyCloud => 'Shelly Cloud ligado';
+
+  @override
+  String get gateShellyBluetooth => 'Bluetooth do Shelly ligado';
+
+  @override
+  String get gateShellyMatter => 'Matter do Shelly ligado';
+
+  @override
+  String get gateShellyMqttControl => 'Controle MQTT do Shelly ligado';
+
+  @override
+  String get gateShellyScripts => 'O Shelly tem scripts';
+
+  @override
+  String get gateShellySchedules => 'O Shelly tem agendamentos';
+
+  @override
+  String get gateShellyWebhooks => 'O Shelly tem webhooks';
 }

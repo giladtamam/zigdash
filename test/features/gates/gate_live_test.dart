@@ -352,6 +352,58 @@ void main() {
     });
   });
 
+  group("a Shelly gate's state", () {
+    const topic = 'zigdash/gate/shelly1g4-a0b1c2d3e4f5/state';
+    Map<String, Object?> st({bool? input, bool? online}) => {
+      'v': 1,
+      'output': false,
+      'input': input,
+      'online': online,
+      'at': 1,
+    };
+
+    test('its input is the value, online false is offline', () {
+      fakeAsync((async) {
+        final phone = _Phone(async);
+        final hub = FakeHub(now: phone.now)
+          ..send(
+            topic,
+            st(input: false, online: true),
+            retain: true,
+            handedOver: true,
+          );
+        final watch = GateSensorWatch(
+          hub,
+          topic,
+          'input',
+          now: phone.now,
+          shelly: true,
+        );
+        async.elapse(Duration.zero);
+        expect(watch.now.value, false);
+        expect(watch.now.offline, isFalse);
+        hub.send(topic, st(input: true, online: false), at: phone.now());
+        async.elapse(Duration.zero);
+        expect(watch.now.value, true);
+        expect(watch.now.offline, isTrue);
+        expect(watch.now.heardAt, phone.now());
+        // Not heard yet by the hub: no value; online unknown isn't offline.
+        hub.send(topic, st(), at: phone.now());
+        async.elapse(Duration.zero);
+        expect(watch.now.value, isNull);
+        expect(watch.now.offline, isFalse);
+        // Anything else changes nothing.
+        hub.send(topic, {'v': 2, 'input': true, 'online': false});
+        hub.send(topic, 'not json');
+        async.elapse(Duration.zero);
+        expect(watch.now.value, isNull);
+        expect(watch.now.offline, isFalse);
+        watch.dispose();
+        hub.dispose();
+      });
+    });
+  });
+
   group('the door sensor', () {
     const topic = 'zigbee2mqtt/Gate door';
 

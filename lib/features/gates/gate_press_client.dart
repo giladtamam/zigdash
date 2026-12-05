@@ -38,6 +38,12 @@ GatePressResult gatePressResultOf(
     // before tile presses): nothing went out, the same press may work now.
     'not_ready' || 'unsupported' => GatePressResult.notSent,
     'stopped' => GatePressResult.engineStopped,
+    // A Shelly gate: offline when pressed (its /state says so), offline
+    // before confirming, out of service.
+    'cant_reach' => GatePressResult.unreachable,
+    'unconfirmed' => GatePressResult.unconfirmed,
+    final String why when GateOutOfService.of(why) != null =>
+      GatePressResult.outOfService,
     // `blocked` (not a gate on the hub) and anything newer.
     _ => GatePressResult.missingOnHub,
   };
@@ -46,10 +52,19 @@ GatePressResult gatePressResultOf(
 /// A gate's last press: its result, when it came (on the client's
 /// monotonic clock) and what the tile kept with it ([keep]).
 class GatePressRecord {
-  const GatePressRecord(this.result, this.at, {this.id, this.keep});
+  const GatePressRecord(
+    this.result,
+    this.at, {
+    this.id,
+    this.keep,
+    this.outOfService,
+  });
 
   final GatePressResult result;
   final Duration at;
+
+  /// Why, with [GatePressResult.outOfService].
+  final GateOutOfService? outOfService;
 
   /// The press's id, while its answer may still come.
   final String? id;
@@ -281,7 +296,12 @@ class GatePressClient {
       }
       final result = gatePressResultOf(got, hold: hold);
       if (result == GatePressResult.late) _mgr.hubClock.late();
-      return _record(ieee, result, keep: keep);
+      return _record(
+        ieee,
+        result,
+        keep: keep,
+        outOfService: GateOutOfService.of(got['why']),
+      );
     } finally {
       _inFlight.remove(ieee);
     }
@@ -324,7 +344,12 @@ class GatePressClient {
     _sent.remove(id);
     final result = gatePressResultOf(r, hold: sent.hold);
     if (result == GatePressResult.late) _mgr.hubClock.late();
-    _record(sent.ieee, result, keep: now.keep);
+    _record(
+      sent.ieee,
+      result,
+      keep: now.keep,
+      outOfService: GateOutOfService.of(r['why']),
+    );
   }
 
   GatePressResult _record(
@@ -332,9 +357,16 @@ class GatePressClient {
     GatePressResult result, {
     String? id,
     Object? keep,
+    GateOutOfService? outOfService,
   }) {
     if (_disposed) return result;
-    _last[ieee] = GatePressRecord(result, _elapsed(), id: id, keep: keep);
+    _last[ieee] = GatePressRecord(
+      result,
+      _elapsed(),
+      id: id,
+      keep: keep,
+      outOfService: outOfService,
+    );
     _forgetOldIds();
     // Redraw when the result stops being shown.
     _expiry.remove(ieee)?.cancel();

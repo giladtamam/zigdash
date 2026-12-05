@@ -6335,6 +6335,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Reläet behöll inte sina ströminställningar';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'Shellyn behöll inte sina tryckinställningar';
+
+  @override
   String get gateSetupInputTitle => 'Tryck två gånger';
 
   @override
@@ -6642,4 +6646,147 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'På en dashboard';
+
+  @override
+  String get shellySetupFindTitle => 'Hitta Shellyn';
+
+  @override
+  String get shellySetupAddress => 'Adress';
+
+  @override
+  String get shellySetupFind => 'Sök';
+
+  @override
+  String get shellySetupNotFound => 'Ingen Shelly på den här adressen';
+
+  @override
+  String get shellySetupGen1 => 'Äldre Shelly (Gen1): stöds inte';
+
+  @override
+  String get shellySetupModel => 'Den här Shelly-modellen stöds inte';
+
+  @override
+  String get shellySetupFirmware => 'Uppdatera Shellyns firmware';
+
+  @override
+  String get shellySetupPasswordTitle => 'Shelly-lösenord';
+
+  @override
+  String get shellySetupPassword => 'Lösenord';
+
+  @override
+  String get shellySetupWrongPassword => 'Fel lösenord';
+
+  @override
+  String get shellySetupNoAnswer => 'Shellyn svarade inte';
+
+  @override
+  String get shellySetupWifiTitle => 'Wifi vid grinden';
+
+  @override
+  String get shellySetupWifiGood => 'Wifi är bra';
+
+  @override
+  String get shellySetupWifiWeak => 'Wifi vid grinden är svagt';
+
+  @override
+  String get shellySetupWifiNotConnected => 'Shellyn är inte på wifi';
+
+  @override
+  String get shellySetupNewPasswordTitle => 'Ange ett lösenord för Shellyn';
+
+  @override
+  String get shellySetupNewPassword => 'Nytt lösenord';
+
+  @override
+  String shellySetupPasswordShort(int count) {
+    return 'Minst $count tecken';
+  }
+
+  @override
+  String get shellySetupPasswordNotKept => 'Shellyn behöll inte lösenordet';
+
+  @override
+  String get shellySetupHasScripts =>
+      'Den här Shellyn har skript. Ta bort dem i Shelly-appen först.';
+
+  @override
+  String get shellySetupHasSchedules =>
+      'Den här Shellyn har scheman. Ta bort dem i Shelly-appen först.';
+
+  @override
+  String get shellySetupHasWebhooks =>
+      'Den här Shellyn har webhooks. Ta bort dem i Shelly-appen först.';
+
+  @override
+  String get shellySetupCloudOn => 'Shelly Cloud är fortfarande på';
+
+  @override
+  String get shellySetupBluetoothOn => 'Bluetooth är fortfarande på';
+
+  @override
+  String get shellySetupMatterOn => 'Matter är fortfarande på';
+
+  @override
+  String get shellySetupMqttNotKept =>
+      'Shellyn behöll inte MQTT-inställningarna';
+
+  @override
+  String get shellySetupNoBroker =>
+      'Shellyn kan inte använda det här hemmets broker';
+
+  @override
+  String get shellySetupOffline => 'Shellyn anslöt inte till brokern';
+
+  @override
+  String get shellySetupJoinTitle => 'Shellyn ställs in';
+
+  @override
+  String get gateChipOffline => 'Offline';
+
+  @override
+  String get gateChipOutOfService => 'Ur funktion';
+
+  @override
+  String get gateChipUnconfirmed => 'Inte bekräftad';
+
+  @override
+  String get gateWarnCheckGate => 'Kontrollera grinden';
+
+  @override
+  String get gateShellyUnchecked =>
+      'Shelly-inställningar inte kontrollerade än';
+
+  @override
+  String get gateShellyAutoOff => 'Shellyns auto-av är avstängt';
+
+  @override
+  String get gateShellyAutoOffDelay => 'Shellyns auto-av-tid ändrad';
+
+  @override
+  String get gateShellyInitialState => 'Shellyns starttillstånd ändrat';
+
+  @override
+  String get gateShellyInMode => 'Shellyns ingångsläge ändrat';
+
+  @override
+  String get gateShellyCloud => 'Shelly Cloud är på';
+
+  @override
+  String get gateShellyBluetooth => 'Shellyns Bluetooth är på';
+
+  @override
+  String get gateShellyMatter => 'Shellyns Matter är på';
+
+  @override
+  String get gateShellyMqttControl => 'Shellyns MQTT-styrning är på';
+
+  @override
+  String get gateShellyScripts => 'Shellyn har skript';
+
+  @override
+  String get gateShellySchedules => 'Shellyn har scheman';
+
+  @override
+  String get gateShellyWebhooks => 'Shellyn har webhooks';
 }

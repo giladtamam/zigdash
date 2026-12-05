@@ -20,6 +20,7 @@ typedef GateControls = ({
   GateTileView view,
   GateEngine engine,
   GateSensorState? sensor,
+  GateOutOfService? outOfService,
   VoidCallback? onPress,
   VoidCallback? onHoldPress,
 });
@@ -48,11 +49,13 @@ GateControls? gateControls(WidgetRef ref, String connectionId, String? ieee) {
           ref.watch(gateAtHomeOnlyProvider(connectionId)),
       sensorValue: live.sensor?.value,
       sensorFresh: !(live.sensor?.silent ?? false),
+      offline: live.sensor?.offline ?? false,
       last: live.last,
       openUnconfirmed: openUnconfirmed,
     ),
     engine: live.engine,
     sensor: live.sensor,
+    outOfService: live.outOfService,
     onPress: live.press == null ? null : () => live.press!(hold: false),
     onHoldPress: live.press == null ? null : () => live.press!(hold: true),
   );
@@ -72,15 +75,15 @@ GateChip? gateListWord(WidgetRef ref, String connectionId, String? ieee) {
   if (entry.status != GateStatus.active || gate == null) {
     return GateChip.updateApp;
   }
-  final sensor = gate.sensor;
-  final state = sensor == null
+  final source = gateSensorSource(gate);
+  final state = source == null
       ? null
       : ref
             .watch(
               gateSensorProvider((
                 connectionId: connectionId,
-                ieee: sensor.ieee,
-                property: sensor.property,
+                ieee: source.ieee,
+                property: source.property,
               )),
             )
             .valueOrNull;
@@ -88,5 +91,6 @@ GateChip? gateListWord(WidgetRef ref, String connectionId, String? ieee) {
     gate,
     sensorValue: state?.value,
     sensorFresh: !(state?.silent ?? false),
+    offline: state?.offline ?? false,
   );
 }

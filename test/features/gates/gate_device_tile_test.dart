@@ -95,7 +95,7 @@ const _relay = [
   },
 ];
 
-Panel _panel([List<Object?> exposes = _relay]) => Panel(
+Panel _panel([List<Object?> exposes = _relay, String ieee = _ieee]) => Panel(
   id: 'p1',
   dashboardId: 'd1',
   name: 'Gate',
@@ -111,7 +111,7 @@ Panel _panel([List<Object?> exposes = _relay]) => Panel(
   mergeFlags: 0,
   createdAt: DateTime(2026, 11, 30),
   updatedAt: DateTime(2026, 11, 30),
-  deviceIeee: _ieee,
+  deviceIeee: ieee,
 );
 
 const _door = '0x00124b00dddddddd';
@@ -149,6 +149,7 @@ Widget _wrap({
   FakeHub? hub,
   DateTime Function()? now,
   List<Override> extra = const [],
+  String ieee = _ieee,
 }) => ProviderScope(
   overrides: [
     ...extra,
@@ -211,7 +212,7 @@ Widget _wrap({
           connectionId: 'c1',
           dashboardId: 'd1',
           topicPrefix: 'zigbee2mqtt',
-          panel: _panel(exposes),
+          panel: _panel(exposes, ieee),
           locked: true,
         ),
       ),
@@ -635,6 +636,113 @@ void main() {
       expect(find.text("Can't reach the gate"), findsNothing);
       expect(find.text('Hold to press'), findsOneWidget);
       await _done(tester);
+    });
+
+    group("a Shelly gate: its state from the Engine's /state", () {
+      const shelly = 'shelly1g4-a0b1c2d3e4f5';
+      final gates = HomeGates()
+        ..apply(
+          GateTopics.gate(shelly),
+          jsonEncode({
+            'v': 1,
+            'rev': 1,
+            'ieee': shelly,
+            'name': 'Gate',
+            'input': 'step',
+            'kind': 'shelly',
+            'sensor': {
+              'ieee': shelly,
+              'property': shellyGateInput,
+              'closedValue': false,
+            },
+            'pressSeconds': 1,
+          }),
+        );
+      Map<String, Object?> st({bool? input, bool? online = true}) => {
+        'v': 1,
+        'output': false,
+        'input': input,
+        'online': online,
+        'at': 1,
+      };
+
+      Future<void> showShelly(WidgetTester tester) async {
+        addTearDown(hub.dispose);
+        await tester.pumpWidget(
+          _wrap(
+            gates: Stream.value(HomeGatesView(gates, const {})),
+            prefs: prefs,
+            hub: hub,
+            now: () => now,
+            ieee: shelly,
+          ),
+        );
+        await settle(tester);
+        hub.send(EngineTopics.state, state, at: now);
+        await settle(tester);
+      }
+
+      testWidgets('closed, open and offline', (tester) async {
+        hub.retained[GateTopics.state(shelly)] = jsonEncode(st(input: false));
+        await showShelly(tester);
+        expect(find.text('Closed'), findsOneWidget);
+        expect(find.text('Open gate'), findsOneWidget);
+
+        hub.send(GateTopics.state(shelly), st(input: true), retain: true);
+        await settle(tester);
+        expect(find.text('Open'), findsOneWidget);
+        expect(find.text('Hold to press'), findsOneWidget);
+
+        hub.send(
+          GateTopics.state(shelly),
+          st(input: true, online: false),
+          retain: true,
+        );
+        await settle(tester);
+        expect(find.text('Offline'), findsOneWidget);
+        expect(find.text('Hold to press'), findsNothing);
+        expect(find.text('Open gate'), findsNothing);
+
+        hub.send(GateTopics.state(shelly), st(input: false), retain: true);
+        await settle(tester);
+        expect(find.text('Open gate'), findsOneWidget);
+        await _done(tester);
+      });
+
+      testWidgets('input not heard yet: Unknown, never one tap', (
+        tester,
+      ) async {
+        hub.retained[GateTopics.state(shelly)] = jsonEncode(st());
+        await showShelly(tester);
+        expect(find.text('Unknown'), findsOneWidget);
+        expect(find.text('Open gate'), findsNothing);
+        await _done(tester);
+      });
+
+      testWidgets("a press the Shelly couldn't confirm: Check the gate", (
+        tester,
+      ) async {
+        hub.answerPings(() => now.millisecondsSinceEpoch);
+        hub.retained[GateTopics.state(shelly)] = jsonEncode(st(input: false));
+        hub.onPublish = (topic, body) {
+          if (topic != GateTopics.press(shelly)) return;
+          hub.send(GateTopics.state(shelly), st(input: false, online: false));
+          hub.send(GateTopics.result(shelly), {
+            'id': body['id'],
+            'why': 'unconfirmed',
+            'hub': now.millisecondsSinceEpoch,
+          });
+        };
+        await showShelly(tester);
+        hub.setGates({shelly}, from: 'phone-a');
+        await settle(tester);
+        await tester.tap(find.text('Open gate'));
+        await settle(tester);
+        expect(find.text("Couldn't confirm"), findsOneWidget);
+        expect(find.text('Check the gate'), findsOneWidget);
+        expect(find.text('Open gate'), findsNothing);
+        await _done(tester);
+      });
     });
 
     testWidgets("away with the hub off the relay: Can't reach the gate", (

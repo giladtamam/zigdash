@@ -159,7 +159,7 @@ test('dormant: subscribes only to the client config topic, beside everything the
   const z = fakeZ2m();
   await z.engine.start();
   t.after(() => z.engine.stop());
-  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
+  assert.deepEqual(z.subscribed.sort(), ['zg/+/events/rpc', 'zg/+/online', 'zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
   assert.equal(JSON.parse(z.at('zigdash/automations/state')).engine, '3.10.0');
   assert.equal(z.engine.chat.active, false);
 });

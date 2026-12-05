@@ -6335,6 +6335,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateSetupTestSettings => 'Реле не сохранило настройки питания';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'Shelly не сохранил настройки нажатия';
+
+  @override
   String get gateSetupInputTitle => 'Нажмите дважды';
 
   @override
@@ -6643,4 +6647,146 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'На дашборде';
+
+  @override
+  String get shellySetupFindTitle => 'Поиск Shelly';
+
+  @override
+  String get shellySetupAddress => 'Адрес';
+
+  @override
+  String get shellySetupFind => 'Найти';
+
+  @override
+  String get shellySetupNotFound => 'По этому адресу нет Shelly';
+
+  @override
+  String get shellySetupGen1 => 'Старый Shelly (Gen1): не поддерживается';
+
+  @override
+  String get shellySetupModel => 'Эта модель Shelly не поддерживается';
+
+  @override
+  String get shellySetupFirmware => 'Обновите прошивку Shelly';
+
+  @override
+  String get shellySetupPasswordTitle => 'Пароль Shelly';
+
+  @override
+  String get shellySetupPassword => 'Пароль';
+
+  @override
+  String get shellySetupWrongPassword => 'Неверный пароль';
+
+  @override
+  String get shellySetupNoAnswer => 'Shelly не ответил';
+
+  @override
+  String get shellySetupWifiTitle => 'Wi-Fi у ворот';
+
+  @override
+  String get shellySetupWifiGood => 'Wi-Fi в порядке';
+
+  @override
+  String get shellySetupWifiWeak => 'Wi-Fi у ворот слабый';
+
+  @override
+  String get shellySetupWifiNotConnected => 'Shelly не подключён к Wi-Fi';
+
+  @override
+  String get shellySetupNewPasswordTitle => 'Задайте пароль для Shelly';
+
+  @override
+  String get shellySetupNewPassword => 'Новый пароль';
+
+  @override
+  String shellySetupPasswordShort(int count) {
+    return 'Не меньше $count символов';
+  }
+
+  @override
+  String get shellySetupPasswordNotKept => 'Shelly не сохранил пароль';
+
+  @override
+  String get shellySetupHasScripts =>
+      'На этом Shelly есть скрипты. Сначала удалите их в приложении Shelly.';
+
+  @override
+  String get shellySetupHasSchedules =>
+      'На этом Shelly есть расписания. Сначала удалите их в приложении Shelly.';
+
+  @override
+  String get shellySetupHasWebhooks =>
+      'На этом Shelly есть вебхуки. Сначала удалите их в приложении Shelly.';
+
+  @override
+  String get shellySetupCloudOn => 'Shelly Cloud всё ещё включён';
+
+  @override
+  String get shellySetupBluetoothOn => 'Bluetooth всё ещё включён';
+
+  @override
+  String get shellySetupMatterOn => 'Matter всё ещё включён';
+
+  @override
+  String get shellySetupMqttNotKept => 'Shelly не сохранил настройки MQTT';
+
+  @override
+  String get shellySetupNoBroker =>
+      'Shelly не может использовать брокер этого дома';
+
+  @override
+  String get shellySetupOffline => 'Shelly не подключился к брокеру';
+
+  @override
+  String get shellySetupJoinTitle => 'Настройка Shelly';
+
+  @override
+  String get gateChipOffline => 'Офлайн';
+
+  @override
+  String get gateChipOutOfService => 'Не в работе';
+
+  @override
+  String get gateChipUnconfirmed => 'Не подтверждено';
+
+  @override
+  String get gateWarnCheckGate => 'Проверьте ворота';
+
+  @override
+  String get gateShellyUnchecked => 'Настройки Shelly ещё не проверены';
+
+  @override
+  String get gateShellyAutoOff => 'Автоотключение Shelly выключено';
+
+  @override
+  String get gateShellyAutoOffDelay => 'Время автоотключения Shelly изменено';
+
+  @override
+  String get gateShellyInitialState =>
+      'Состояние Shelly при включении питания изменено';
+
+  @override
+  String get gateShellyInMode => 'Режим входа Shelly изменён';
+
+  @override
+  String get gateShellyCloud => 'Shelly Cloud включён';
+
+  @override
+  String get gateShellyBluetooth => 'Bluetooth Shelly включён';
+
+  @override
+  String get gateShellyMatter => 'Matter Shelly включён';
+
+  @override
+  String get gateShellyMqttControl => 'Управление Shelly по MQTT включено';
+
+  @override
+  String get gateShellyScripts => 'На Shelly есть скрипты';
+
+  @override
+  String get gateShellySchedules => 'На Shelly есть расписания';
+
+  @override
+  String get gateShellyWebhooks => 'На Shelly есть вебхуки';
 }

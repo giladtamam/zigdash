@@ -10998,6 +10998,12 @@ abstract class AppLocalizations {
   /// **'The relay didn\'t keep its power settings'**
   String get gateSetupTestSettings;
 
+  /// Gate setup test step, Shelly gate: the output's settings (off by itself after the press, off after a power cut, input detached) read back different; the gate can't be set up.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t keep its press settings'**
+  String get gateSetupTestShellySettings;
+
   /// No description provided for @gateSetupInputTitle.
   ///
   /// In en, this message translates to:
@@ -11567,6 +11573,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On a dashboard'**
   String get pairOnDashboard;
+
+  /// Title of the first Shelly gate setup screen: the installer types the Shelly's address on the local network.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the Shelly'**
+  String get shellySetupFindTitle;
+
+  /// Label of the field for the Shelly's address on the local network: an IP address or a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get shellySetupAddress;
+
+  /// Main button of the Find the Shelly screen: looks for a Shelly at the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get shellySetupFind;
+
+  /// Shelly gate setup: nothing answered as a Shelly at the address typed.
+  ///
+  /// In en, this message translates to:
+  /// **'No Shelly at this address'**
+  String get shellySetupNotFound;
+
+  /// Shelly gate setup: the Shelly found is a first-generation one, which can't be a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Older Shelly (Gen1): not supported'**
+  String get shellySetupGen1;
+
+  /// Shelly gate setup: the Shelly found is a model ZigDash doesn't use as a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'This Shelly model isn\'t supported'**
+  String get shellySetupModel;
+
+  /// Shelly gate setup: the Shelly's firmware is older than ZigDash needs (or a beta).
+  ///
+  /// In en, this message translates to:
+  /// **'Update the Shelly\'s firmware'**
+  String get shellySetupFirmware;
+
+  /// Title of the Shelly gate setup screen asking for the password set on the Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly password'**
+  String get shellySetupPasswordTitle;
+
+  /// Label of the Shelly password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get shellySetupPassword;
+
+  /// Shelly gate setup: the Shelly refused the password.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password'**
+  String get shellySetupWrongPassword;
+
+  /// Shelly gate setup: the Shelly stopped answering on the local network.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t answer'**
+  String get shellySetupNoAnswer;
+
+  /// Title of the Shelly gate setup screen that checks the Shelly's Wi-Fi signal.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi at the gate'**
+  String get shellySetupWifiTitle;
+
+  /// Shelly gate setup: the Shelly's Wi-Fi signal is strong enough.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi is good'**
+  String get shellySetupWifiGood;
+
+  /// Shelly gate setup: the Shelly's Wi-Fi signal is below -70 dBm; setup stops here.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi at the gate is weak'**
+  String get shellySetupWifiWeak;
+
+  /// Shelly gate setup: the Shelly isn't connected to a Wi-Fi network as a client.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly isn\'t on Wi-Fi'**
+  String get shellySetupWifiNotConnected;
+
+  /// Title of the Shelly gate setup screen where the installer chooses a password for a Shelly that has none.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a password for the Shelly'**
+  String get shellySetupNewPasswordTitle;
+
+  /// Label of the field for the new Shelly password.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get shellySetupNewPassword;
+
+  /// Shelly gate setup: the new password typed is shorter than {count} characters.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {count} characters'**
+  String shellySetupPasswordShort(int count);
+
+  /// Shelly gate setup: the password was written but reading it back failed; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t keep the password'**
+  String get shellySetupPasswordNotKept;
+
+  /// Shelly gate setup refuses a Shelly with scripts on it.
+  ///
+  /// In en, this message translates to:
+  /// **'This Shelly has scripts. Remove them in the Shelly app first.'**
+  String get shellySetupHasScripts;
+
+  /// Shelly gate setup refuses a Shelly with schedules on it.
+  ///
+  /// In en, this message translates to:
+  /// **'This Shelly has schedules. Remove them in the Shelly app first.'**
+  String get shellySetupHasSchedules;
+
+  /// Shelly gate setup refuses a Shelly with webhooks (actions) on it.
+  ///
+  /// In en, this message translates to:
+  /// **'This Shelly has webhooks. Remove them in the Shelly app first.'**
+  String get shellySetupHasWebhooks;
+
+  /// Shelly gate setup: turning Shelly Cloud off didn't hold when read back; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly Cloud is still on'**
+  String get shellySetupCloudOn;
+
+  /// Shelly gate setup: turning the Shelly's Bluetooth control off didn't hold when read back; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth is still on'**
+  String get shellySetupBluetoothOn;
+
+  /// Shelly gate setup: turning Matter off on the Shelly didn't hold when read back; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Matter is still on'**
+  String get shellySetupMatterOn;
+
+  /// Shelly gate setup: the broker settings written to the Shelly read back different; setup stops.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t keep the MQTT settings'**
+  String get shellySetupMqttNotKept;
+
+  /// Shelly gate setup: the Home isn't reached over plain MQTT (TLS, WebSocket, Home Assistant), so its broker can't be given to the Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly can\'t use this Home\'s broker'**
+  String get shellySetupNoBroker;
+
+  /// Shelly gate setup: after the broker settings, the Shelly never reported online on the Home's broker.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly didn\'t connect to the broker'**
+  String get shellySetupOffline;
+
+  /// Title of the Shelly gate setup screen that turns off Cloud, Bluetooth and Matter and connects the Shelly to the Home's broker.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting up the Shelly'**
+  String get shellySetupJoinTitle;
+
+  /// A Wi-Fi (Shelly) gate's state when the hub hears it offline; nothing to press.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get gateChipOffline;
+
+  /// A Wi-Fi (Shelly) gate's state after the hub refused a press because the Shelly's settings aren't safe or not read yet; why is said on the gate page.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of service'**
+  String get gateChipOutOfService;
+
+  /// A gate's state after a press went out and the Wi-Fi (Shelly) relay went offline before confirming it: the gate may have moved.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t confirm'**
+  String get gateChipUnconfirmed;
+
+  /// Line under a gate's action after a press that couldn't be confirmed: look at the gate before pressing again.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the gate'**
+  String get gateWarnCheckGate;
+
+  /// Gate page, under Out of service: the hub hasn't read the Shelly's settings yet (or couldn't).
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly settings not checked yet'**
+  String get gateShellyUnchecked;
+
+  /// Gate page, under Out of service: the Shelly's auto-off setting was turned off, so its relay could stay on.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly auto-off is off'**
+  String get gateShellyAutoOff;
+
+  /// Gate page, under Out of service: the Shelly's auto-off time isn't the gate's press length.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly auto-off time changed'**
+  String get gateShellyAutoOffDelay;
+
+  /// Gate page, under Out of service: the Shelly no longer starts with its relay off after a power cut.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly power-on state changed'**
+  String get gateShellyInitialState;
+
+  /// Gate page, under Out of service: the Shelly's input is no longer detached from its relay.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly input mode changed'**
+  String get gateShellyInMode;
+
+  /// Gate page, under Out of service: Shelly Cloud was turned on for the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly Cloud is on'**
+  String get gateShellyCloud;
+
+  /// Gate page, under Out of service: Bluetooth control was turned on for the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly Bluetooth is on'**
+  String get gateShellyBluetooth;
+
+  /// Gate page, under Out of service: Matter was turned on for the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly Matter is on'**
+  String get gateShellyMatter;
+
+  /// Gate page, under Out of service: the Shelly's MQTT control setting was turned on, so others on the broker could switch it.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelly MQTT control is on'**
+  String get gateShellyMqttControl;
+
+  /// Gate page, under Out of service: scripts were added to the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly has scripts'**
+  String get gateShellyScripts;
+
+  /// Gate page, under Out of service: schedules were added to the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly has schedules'**
+  String get gateShellySchedules;
+
+  /// Gate page, under Out of service: webhooks (actions) were added to the gate's Shelly.
+  ///
+  /// In en, this message translates to:
+  /// **'The Shelly has webhooks'**
+  String get gateShellyWebhooks;
 }
 
 class _AppLocalizationsDelegate

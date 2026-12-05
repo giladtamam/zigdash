@@ -14,6 +14,7 @@ import 'package:zigdash/features/gates/gate_setup_entry.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
+import 'package:zigdash/features/gates/shelly.dart';
 import 'package:flutter/material.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/engine/engine_providers.dart' show engineViewProvider;
@@ -26,6 +27,7 @@ import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
 import 'fake_hub.dart';
+import 'fake_shelly_link.dart';
 
 Map<String, Object?> _switch(String type, {String? ep}) => {
   'type': type,
@@ -458,6 +460,191 @@ void main() {
     expect(hub.published.where((p) => p.$1.endsWith('/set')), isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a Shelly: its no-stick config and test press over the local '
+      'network, then saved as kind shelly under its id', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final hub = FakeHub()
+      ..retained['zigbee2mqtt/bridge/devices'] = '[]'
+      ..retained['zigbee2mqtt/bridge/groups'] = '[]';
+    addTearDown(hub.dispose);
+    // The Engine stated itself on this connection.
+    hub.send(EngineTopics.state, {'engine': '3.9.0', 'gates': 1});
+    hub.onPublish = (topic, body) {
+      if (topic == GateTopics.mark(shellyTestId)) {
+        hub.send(GateTopics.result(shellyTestId), {
+          'id': body['id'],
+          'ok': true,
+        });
+      }
+    };
+    final link = FakeShellyLink(password: 'gate-pass');
+    final results = <GateSetupResult?>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          mqttManagerProvider.overrideWith((ref, _) async => hub),
+          connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
+          baseTopicOverrideProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
+          homeGateGuardProvider.overrideWith(
+            (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+          ),
+          engineViewProvider.overrideWith(
+            (ref, _) => Stream.value(
+              EngineView(
+                phase: HubEnginePhase.running,
+                report: EngineReport.decode('{"engine":"3.9.0","gates":1}'),
+              ),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => results.add(
+                await openShellyGateSetupOn(
+                  container: ProviderScope.containerOf(context),
+                  navigator: Navigator.of(context),
+                  messenger: ScaffoldMessenger.of(context),
+                  notSent: 'not sent',
+                  connectionId: 'c1',
+                  link: link,
+                  found: (
+                    host: shellyTestHost,
+                    info: const ShellyInfo(
+                      id: shellyTestId,
+                      model: 'S4SW-001X16EU',
+                      gen: 4,
+                      ver: '1.4.4',
+                      authEn: true,
+                      name: 'Front gate',
+                    ),
+                    password: 'gate-pass',
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> run(int steps) async {
+      for (var i = 0; i < steps; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      }
+    }
+
+    await tester.tap(find.text('open'));
+    await run(40);
+    await tester.tap(find.text('Wire is off: Test'));
+    await run(30);
+    expect(link.config['switch'], containsPair('auto_off', true));
+    expect(link.config['switch'], containsPair('auto_off_delay', 1));
+    expect(link.config['switch'], containsPair('initial_state', 'off'));
+    expect(link.config['switch'], containsPair('in_mode', 'detached'));
+    final (method, params) = link.calls.firstWhere((c) => c.$1 == 'Switch.Set');
+    expect(method, 'Switch.Set');
+    expect(params, {'id': 0, 'on': true, 'toggle_after': 1});
+    expect(find.textContaining('Works: off by itself'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await run(20);
+    final marks = [
+      for (final (t, b) in hub.published)
+        if (t == GateTopics.mark(shellyTestId)) b,
+    ];
+    final gate = marks.single['gate']! as Map;
+    expect(gate['kind'], 'shelly');
+    expect(gate['ieee'], shellyTestId);
+    expect(gate['name'], 'Front gate');
+    expect(gate.containsKey('endpoint'), isFalse);
+    // Then the existing steps: the input check.
+    expect(find.text('Press twice'), findsOneWidget);
+    // Never a Zigbee relay command.
+    expect(hub.published.where((p) => p.$1.endsWith('/set')), isEmpty);
+    await tester.tap(find.text('Back'));
+    await run(5);
+    expect(results, [GateSetupResult.leftAsGate]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  group('openShellyGateSetup', () {
+    Future<List<GateSetupResult?>> open(
+      WidgetTester tester,
+      FakeShellyLink link, {
+      required bool reachable,
+    }) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final hub = FakeHub();
+      addTearDown(hub.dispose);
+      final results = <GateSetupResult?>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            mqttManagerProvider.overrideWith(
+              (ref, _) async =>
+                  reachable ? hub : throw StateError('unreachable'),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async => results.add(
+                    await openShellyGateSetup(
+                      container: ProviderScope.containerOf(context),
+                      navigator: Navigator.of(context),
+                      messenger: ScaffoldMessenger.of(context),
+                      notSent: 'not sent',
+                      connectionId: 'c1',
+                      link: link,
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return results;
+    }
+
+    testWidgets('the Shelly screens first; left there, nothing more', (
+      tester,
+    ) async {
+      final link = FakeShellyLink();
+      final results = await open(tester, link, reachable: true);
+      expect(find.text('Find the Shelly'), findsOneWidget);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(results, [null]);
+      expect(find.text('Test the relay'), findsNothing);
+      expect(link.calls, isEmpty);
+    });
+
+    testWidgets("the Home can't be reached: says so, opens nothing", (
+      tester,
+    ) async {
+      final link = FakeShellyLink();
+      final results = await open(tester, link, reachable: false);
+      expect(results, [null]);
+      expect(find.text('not sent'), findsOneWidget);
+      expect(find.text('Find the Shelly'), findsNothing);
+    });
   });
 
   test('left before any copy was heard: held until saved', () async {

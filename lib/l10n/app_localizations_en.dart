@@ -6327,6 +6327,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The relay didn\'t keep its power settings';
 
   @override
+  String get gateSetupTestShellySettings =>
+      'The Shelly didn\'t keep its press settings';
+
+  @override
   String get gateSetupInputTitle => 'Press twice';
 
   @override
@@ -6632,4 +6636,146 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'On a dashboard';
+
+  @override
+  String get shellySetupFindTitle => 'Find the Shelly';
+
+  @override
+  String get shellySetupAddress => 'Address';
+
+  @override
+  String get shellySetupFind => 'Find';
+
+  @override
+  String get shellySetupNotFound => 'No Shelly at this address';
+
+  @override
+  String get shellySetupGen1 => 'Older Shelly (Gen1): not supported';
+
+  @override
+  String get shellySetupModel => 'This Shelly model isn\'t supported';
+
+  @override
+  String get shellySetupFirmware => 'Update the Shelly\'s firmware';
+
+  @override
+  String get shellySetupPasswordTitle => 'Shelly password';
+
+  @override
+  String get shellySetupPassword => 'Password';
+
+  @override
+  String get shellySetupWrongPassword => 'Wrong password';
+
+  @override
+  String get shellySetupNoAnswer => 'The Shelly didn\'t answer';
+
+  @override
+  String get shellySetupWifiTitle => 'Wi-Fi at the gate';
+
+  @override
+  String get shellySetupWifiGood => 'Wi-Fi is good';
+
+  @override
+  String get shellySetupWifiWeak => 'Wi-Fi at the gate is weak';
+
+  @override
+  String get shellySetupWifiNotConnected => 'The Shelly isn\'t on Wi-Fi';
+
+  @override
+  String get shellySetupNewPasswordTitle => 'Set a password for the Shelly';
+
+  @override
+  String get shellySetupNewPassword => 'New password';
+
+  @override
+  String shellySetupPasswordShort(int count) {
+    return 'At least $count characters';
+  }
+
+  @override
+  String get shellySetupPasswordNotKept =>
+      'The Shelly didn\'t keep the password';
+
+  @override
+  String get shellySetupHasScripts =>
+      'This Shelly has scripts. Remove them in the Shelly app first.';
+
+  @override
+  String get shellySetupHasSchedules =>
+      'This Shelly has schedules. Remove them in the Shelly app first.';
+
+  @override
+  String get shellySetupHasWebhooks =>
+      'This Shelly has webhooks. Remove them in the Shelly app first.';
+
+  @override
+  String get shellySetupCloudOn => 'Shelly Cloud is still on';
+
+  @override
+  String get shellySetupBluetoothOn => 'Bluetooth is still on';
+
+  @override
+  String get shellySetupMatterOn => 'Matter is still on';
+
+  @override
+  String get shellySetupMqttNotKept =>
+      'The Shelly didn\'t keep the MQTT settings';
+
+  @override
+  String get shellySetupNoBroker => 'The Shelly can\'t use this Home\'s broker';
+
+  @override
+  String get shellySetupOffline => 'The Shelly didn\'t connect to the broker';
+
+  @override
+  String get shellySetupJoinTitle => 'Setting up the Shelly';
+
+  @override
+  String get gateChipOffline => 'Offline';
+
+  @override
+  String get gateChipOutOfService => 'Out of service';
+
+  @override
+  String get gateChipUnconfirmed => 'Couldn\'t confirm';
+
+  @override
+  String get gateWarnCheckGate => 'Check the gate';
+
+  @override
+  String get gateShellyUnchecked => 'Shelly settings not checked yet';
+
+  @override
+  String get gateShellyAutoOff => 'Shelly auto-off is off';
+
+  @override
+  String get gateShellyAutoOffDelay => 'Shelly auto-off time changed';
+
+  @override
+  String get gateShellyInitialState => 'Shelly power-on state changed';
+
+  @override
+  String get gateShellyInMode => 'Shelly input mode changed';
+
+  @override
+  String get gateShellyCloud => 'Shelly Cloud is on';
+
+  @override
+  String get gateShellyBluetooth => 'Shelly Bluetooth is on';
+
+  @override
+  String get gateShellyMatter => 'Shelly Matter is on';
+
+  @override
+  String get gateShellyMqttControl => 'Shelly MQTT control is on';
+
+  @override
+  String get gateShellyScripts => 'The Shelly has scripts';
+
+  @override
+  String get gateShellySchedules => 'The Shelly has schedules';
+
+  @override
+  String get gateShellyWebhooks => 'The Shelly has webhooks';
 }

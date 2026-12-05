@@ -207,12 +207,15 @@ class _GatePageState extends ConsumerState<GatePage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              // Why it can't be reached, said on the page (never the tile);
-              // what to do about it is behind the gear.
+              // Why it can't be reached or is out of service, said on the
+              // page (never the tile); what to do about it is behind the gear.
               _Hero(
                 controls: controls,
                 status: cause != null
                     ? gateCauseText(cause, l10n)
+                    : controls.view.chip == GateChip.outOfService &&
+                          controls.outOfService != null
+                    ? gateOutOfServiceText(controls.outOfService!, l10n)
                     : _status(controls),
               ),
               if (rows.isNotEmpty) ...[
@@ -554,6 +557,23 @@ String gateCauseText(GateCause cause, AppLocalizations l10n) => switch (cause) {
   GateCause.hubNotSetUp => l10n.gateCauseHubNotSetUp,
   GateCause.settingsMissing => l10n.gateCauseSettingsMissing,
 };
+
+/// Why a Shelly gate is out of service, in a few words.
+String gateOutOfServiceText(GateOutOfService why, AppLocalizations l10n) =>
+    switch (why) {
+      GateOutOfService.unchecked => l10n.gateShellyUnchecked,
+      GateOutOfService.autoOff => l10n.gateShellyAutoOff,
+      GateOutOfService.autoOffDelay => l10n.gateShellyAutoOffDelay,
+      GateOutOfService.initialState => l10n.gateShellyInitialState,
+      GateOutOfService.inMode => l10n.gateShellyInMode,
+      GateOutOfService.cloud => l10n.gateShellyCloud,
+      GateOutOfService.ble => l10n.gateShellyBluetooth,
+      GateOutOfService.matter => l10n.gateShellyMatter,
+      GateOutOfService.mqttControl => l10n.gateShellyMqttControl,
+      GateOutOfService.scripts => l10n.gateShellyScripts,
+      GateOutOfService.schedules => l10n.gateShellySchedules,
+      GateOutOfService.webhooks => l10n.gateShellyWebhooks,
+    };
 
 /// Why the gate can't be reached, on the gear's sheet, with Turn on, Set
 /// up or Update when [onFix] is given.

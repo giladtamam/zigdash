@@ -1532,10 +1532,14 @@ module.exports = ZigDashEngine;
 //
 // The file zigdash-gates.json in the data folder is the truth:
 //   {v:1, gates:{<ieee>: gate}, removed:{<ieee>: rev}, pin:{salt, iter, hash}|null}
+//   (a gate also keeps `from`, the phone that set it up, in the file only)
 // and the Engine publishes read-only retained copies of it:
 //   zigdash/gates/<ieee>   {v:1, rev, ieee, endpoint?, name, input, kind, sensor, pressSeconds, by, at}
 //                          or a tombstone {v:1, rev, removed:true}
 //   zigdash/gate/pinhash   {v:1, salt, iter, hash} (base64) or {v:1, none:true}
+//   zigdash/gate/<id>/state  a Shelly gate's {v:1, output, input, online, at}
+//                          (each true, false or null until heard; `at` hub ms of
+//                          the last change), cleared when it is no longer a gate
 // Phones ask:
 //   zigdash/gate/pin           {id, old?, new}        -> zigdash/gate/pin/result        at home only
 //   zigdash/gate/<ieee>/mark   {id, gate|removed, pin} -> zigdash/gate/<ieee>/result     at home only
@@ -1553,6 +1557,35 @@ module.exports = ZigDashEngine;
 // Every change is written to the file first and taken into memory only once
 // the write succeeded, so what is published is always what a restart loads.
 // Nothing here counts toward CRASH_LIMIT: a gate problem never stops the rules.
+//
+// A gate's key is a Zigbee ieee, or for kind `shelly` (a Shelly 1 Gen4 on the
+// same broker, Gen2+ RPC over MQTT) the Shelly's id: a press is Switch.Set
+// {id:0, on:true, toggle_after: pressSeconds} on zg/<id>/rpc at QoS 0, never
+// retained, answered on zigdash/gate/shelly/rpc (the request's `src`). Its
+// sensor is its own input:0, heard only from the Shelly: Input.GetStatus
+// replies (polled every 60 s, as it notifies only on a change) and
+// NotifyStatus on zg/<id>/events/rpc; zg/<id>/online (its Last Will) false
+// means every press answers cant_reach, and a press in flight `unconfirmed`.
+// It must never stay on: until its Switch.GetConfig {id:0} has been read
+// since this Engine started and says auto_off true, auto_off_delay =
+// pressSeconds, initial_state "off" and in_mode "detached", every press
+// answers why the gate is out of service (shelly_unchecked, or the first
+// field that drifted: shelly_auto_off, shelly_auto_off_delay,
+// shelly_initial_state, shelly_in_mode). Read with it, every time, and
+// checked in this order after it: nothing else may switch the Shelly or
+// reach it (Cloud.GetConfig enable false, BLE.GetConfig rpc.enable false,
+// Matter.GetConfig enable false, MQTT.GetConfig enable_control false;
+// Script.List, Schedule.List and Webhook.List empty), else shelly_cloud,
+// shelly_ble, shelly_matter, shelly_mqtt_control, shelly_scripts,
+// shelly_schedules or shelly_webhooks. The Engine writes auto_off_delay
+// alone (Switch.SetConfig), only when a mark gives the gate a new press
+// length; a field that drifted, or anything above, is never put right by
+// the Engine. Its sensor is always its input:0: a mark's or a copy's
+// sensor ieee and property are replaced (only closedValue, a boolean, is kept).
+// The app can't see a Shelly in Zigbee2MQTT's device list: its /state (above)
+// says what the hub last heard, published on every change of its output
+// (NotifyStatus switch:0), input or online, and mirrored like every copy. It
+// is only ever written: a /state heard on the broker (ours or not) is dropped.
 //
 // History and notices (H1, docs/design/ziggate-history.md; the part below the
 // guards): the last 300 gate events in zigdash-gate-log.json, published
@@ -1604,6 +1637,34 @@ const GATE_NAME_MAX = 24;
 const GATE_PHONE_RE = /^[A-Za-z0-9_-]{1,64}$/; // a gate phone id, and a phone's id in the Alerts config
 const GATE_HOW_RE = /^[a-z_]{1,16}$/; // app, widget, qs, nfc, shortcut, controls, car (the app names them)
 const GATE_LOG_KINDS = new Set(['p', 'x', 'o', 'c', 'l']);
+const GATE_SHELLY_RE = /^shelly[a-z0-9]+-[0-9a-f]{12}$/; // a Shelly's id: <model>-<mac>
+const GATE_SHELLY_BASE = 'zg'; // a Shelly gate's MQTT topic_prefix is zg/<id>
+const GATE_SHELLY_SRC = `${ROOT}/gate/shelly`; // the Engine's RPC `src`: answers come on <src>/rpc
+const GATE_SHELLY_SWITCH = 'switch:0'; // a Shelly gate's key in the OFF timers (Shelly's component name)
+const GATE_SHELLY_INPUT = 'input:0'; // a Shelly gate's sensor: its own wired input (Shelly's component name)
+const GATE_SHELLY_POLL_MS = 60000; // Input.GetStatus: a Shelly notifies its input only on a change
+const GATE_SHELLY_SENSOR_MS = 3 * 60000; // its input is fresh this long after its last reply or notice
+const GATE_SHELLY_ONLINE_MAX = 200; // Shellies whose online is kept, gate or not yet (its retained copy comes once, at subscribe)
+// What a Shelly gate's Switch.GetConfig {id:0} must say, besides auto_off_delay = pressSeconds.
+const GATE_SHELLY_CONFIG = { auto_off: true, initial_state: 'off', in_mode: 'detached' };
+// What else a Shelly gate's check reads, in the order a drift is reported:
+// [method, why, drifted(result)]: true, false, or undefined when unreadable.
+const gateFlag = (v) => (typeof v === 'boolean' ? v : undefined);
+const gateAny = (v) => (Array.isArray(v) ? v.length > 0 : undefined);
+const GATE_SHELLY_HARDENING = [
+  ['Cloud.GetConfig', 'shelly_cloud', (r) => gateFlag(r.enable)],
+  ['BLE.GetConfig', 'shelly_ble', (r) => gateFlag(r.rpc && r.rpc.enable)],
+  ['Matter.GetConfig', 'shelly_matter', (r) => gateFlag(r.enable)],
+  ['MQTT.GetConfig', 'shelly_mqtt_control', (r) => gateFlag(r.enable_control)],
+  ['Script.List', 'shelly_scripts', (r) => gateAny(r.scripts)],
+  ['Schedule.List', 'shelly_schedules', (r) => gateAny(r.jobs)],
+  ['Webhook.List', 'shelly_webhooks', (r) => gateAny(r.hooks)],
+];
+// Every read of a Shelly gate's check, in the order its verdict is taken.
+const GATE_SHELLY_READS = ['Switch.GetConfig', ...GATE_SHELLY_HARDENING.map(([method]) => method)];
+// A config_changed of these components has the check read again.
+const GATE_SHELLY_WATCHED = new Set([GATE_SHELLY_SWITCH, 'cloud', 'ble', 'matter', 'mqtt']);
+const GATE_SHELLY_SUBS = [`${GATE_SHELLY_BASE}/+/online`, `${GATE_SHELLY_BASE}/+/events/rpc`];
 
 const gateBase = {
   start: ZigDashEngine.prototype.start,
@@ -1688,6 +1749,21 @@ function gatesState(engine) {
         passes: 0,
       },
       lastOff: new Map(), // ieee -> time the hub last sent OFF
+      // The last Shelly RPC request id; a random start, so an answer from before a restart matches no press.
+      rpcId: require('crypto').randomInt(2 ** 30),
+      shellyOnline: new Map(), // shelly id -> its zg/<id>/online, true or false (also before it is a gate)
+      shellySeen: new Map(), // shelly id -> when the hub last heard its input (a reply or a NotifyStatus)
+      shellyPolls: new Map(), // rpc id -> {id, at, method}: an Input.GetStatus or Switch.GetStatus waiting for its reply
+      shellyPoll: null, // the next poll's timer
+      // shelly id -> {why, delay, from, reads, read}: why its gate is out of
+      // service (null: its config was read and is safe), whether its
+      // auto_off_delay is still to be written (its press length changed, and
+      // no SetConfig was answered yet), the first RPC id whose reply counts
+      // (older ones may predate a change), each read's verdict since then
+      // (method -> why or null), and the last verdict (for the log).
+      shellyConfig: new Map(),
+      shellyAsks: new Map(), // rpc id -> {id, method, at}: a config read or Switch.SetConfig waiting for its reply
+      shellyState: new Map(), // shelly id -> {output, input, online, at}: what its zigdash/gate/<id>/state says
       checks: new Map(), // ieee -> times of ok check presses
       pending: new Map(), // ieee -> the press waiting for its report
       offTimers: new Map(), // ieee -> {timer, key}: the hub's OFF for the last press
@@ -1709,6 +1785,8 @@ ZigDashEngine.prototype.start = async function () {
   const g = gatesState(this);
   g.startedAt = Date.now();
   g.stopping = false;
+  // Every Shelly gate's config is read again after a start (a press length still to be written stays so).
+  for (const c of g.shellyConfig.values()) this.gatesShellyUnknown(c); // a reply to a read from before the stop no longer counts
   try { this.gatesReadLog(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
   // The gates come from the file before anything is subscribed, so nothing
   // reaches a gate before the Engine knows it is one (gate-press.md §3.3).
@@ -1729,14 +1807,18 @@ ZigDashEngine.prototype.start = async function () {
   await gateBase.start.call(this);
   // Before the subscribe: the broker hands retained requests over at once.
   g.quietUntil = Date.now() + GATE_REQUEST_QUIET_MS;
-  for (const filter of [`${ROOT}/gates/#`, `${ROOT}/gate/#`]) {
+  for (const filter of [`${ROOT}/gates/#`, `${ROOT}/gate/#`, ...GATE_SHELLY_SUBS]) {
     const sub = this.mqtt.subscribe(filter);
     if (sub && typeof sub.catch === 'function') sub.catch((e) => this.log('warning', `gates: subscribe: ${e && e.message}`));
   }
   // The broker hands the retained log and phones over with the subscribe;
   // ours go out once those were taken back, or after the same 2 s.
   g.timers.push(this.gatesTimeout(() => this.gatesHistoryTake(), GATE_REQUEST_QUIET_MS));
-  if (g.ready) this.gatesSeedWatch();
+  if (g.ready) {
+    this.gatesSeedWatch();
+    this.gatesShellyPollAll();
+    this.gatesShellyCheckAll();
+  }
 };
 
 // Everything up to the first await is synchronous: the OFFs, then every
@@ -1760,6 +1842,8 @@ ZigDashEngine.prototype.stop = async function () {
   g.watch.clear();
   g.timers.forEach((t) => clearTimeout(t));
   g.timers = [];
+  clearTimeout(g.shellyPoll);
+  g.shellyPoll = null;
   // A press still waiting for its relay's report gets its answer now (its
   // OFF went out above), before history halts, so its row is logged.
   for (const p of [...g.pending.values()]) {
@@ -1767,7 +1851,7 @@ ZigDashEngine.prototype.stop = async function () {
   }
   g.pending.clear();
   try { this.gatesHaltHistory(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
-  for (const filter of [`${ROOT}/gates/#`, `${ROOT}/gate/#`]) {
+  for (const filter of [`${ROOT}/gates/#`, `${ROOT}/gate/#`, ...GATE_SHELLY_SUBS]) {
     try { await this.mqtt.unsubscribe(filter); } catch (_) {}
   }
   try { await this.gatesStopHistory(); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
@@ -1778,6 +1862,10 @@ ZigDashEngine.prototype.onMqtt = function (data) {
   if (data && typeof data.topic === 'string' &&
       (data.topic.startsWith(`${ROOT}/gates/`) || data.topic.startsWith(`${ROOT}/gate/`))) {
     try { return this.gatesOnMqtt(data.topic, data.message); } catch (e) { this.log('warning', `gates: ${e && e.message}`); return undefined; }
+  }
+  // A Shelly gate's online and notices; the base still sees them, as before.
+  if (data && typeof data.topic === 'string' && data.topic.startsWith(`${GATE_SHELLY_BASE}/`)) {
+    try { this.gatesOnShelly(data.topic, data.message); } catch (e) { this.log('warning', `gates: ${e && e.message}`); }
   }
   const out = gateBase.onMqtt.call(this, data);
   // A rule the base just loaded that sends to a gate is kept out (validateRule
@@ -1929,7 +2017,10 @@ Object.assign(ZigDashEngine.prototype, {
   gatesLoad(j) {
     const g = gatesState(this);
     for (const [ieee, gate] of Object.entries(j.gates || {})) {
-      if (gate && typeof gate === 'object') g.gates.set(ieee, gate);
+      // `from` came after v:1 (the format stays 1: older Engines load v === 1 only).
+      if (!gate || typeof gate !== 'object') continue;
+      const sensor = gate.kind === 'shelly' ? gateShellySensor(ieee, gate.sensor) : gate.sensor;
+      g.gates.set(ieee, { ...gate, sensor, from: gatePhoneId(gate.from) || null });
     }
     for (const [ieee, rev] of Object.entries(j.removed || {})) {
       if (Number.isInteger(rev) && !g.gates.has(ieee)) g.removed.set(ieee, rev);
@@ -1944,13 +2035,15 @@ Object.assign(ZigDashEngine.prototype, {
    * endpoint is a whole-device gate: every gang is the gate, the safe side
    * on a multi-gang relay. A gone device with an unreadable copy keeps an
    * empty name, which the app reads as "a gate, presses off" (gate.dart):
-   * never a plain switch.
+   * never a plain switch. A Shelly gate stays one (its key a Shelly id), with
+   * the copy's name and no endpoint.
    */
   gateAdopted(ieee, raw, rev) {
     const c = gateParse(raw);
-    const entity = this.gatesEntity(ieee);
     const readable = c && typeof c === 'object' ? c : {};
-    const endpoint = typeof readable.endpoint === 'string' && GATE_ENDPOINT_RE.test(readable.endpoint) &&
+    const shelly = readable.kind === 'shelly' && GATE_SHELLY_RE.test(ieee);
+    const entity = shelly ? null : this.gatesEntity(ieee);
+    const endpoint = !shelly && typeof readable.endpoint === 'string' && GATE_ENDPOINT_RE.test(readable.endpoint) &&
       readable.endpoint !== 'default' ? readable.endpoint : undefined;
     return {
       rev,
@@ -1958,10 +2051,11 @@ Object.assign(ZigDashEngine.prototype, {
       ...(endpoint ? { endpoint } : {}),
       name: entity ? entity.name : (typeof readable.name === 'string' ? readable.name : ''),
       input: 'step',
-      kind: readable.kind === 'trigger' ? 'trigger' : 'relay',
-      sensor: gateSensor(readable.sensor),
+      kind: shelly ? 'shelly' : readable.kind === 'trigger' ? 'trigger' : 'relay',
+      sensor: shelly ? gateShellySensor(ieee, readable.sensor) : gateSensor(readable.sensor),
       pressSeconds: gatePressSeconds(readable.pressSeconds),
       by: null,
+      from: null,
       at: this.clock().toISOString(),
     };
   },
@@ -1996,13 +2090,18 @@ Object.assign(ZigDashEngine.prototype, {
     if (g.gates.size) this.log('info', `gates: adopted ${g.gates.size} gate(s) from the broker as step-by-step, no PIN`);
     this.publishGates(true);
     this.gatesSeedWatch();
+    this.gatesShellyPollAll();
+    this.gatesShellyCheckAll();
     this.gatesRecheckRules(); // the rules loaded during the settle
     this.publishState();
   },
 
   // ----- the copies -----
 
+  /** The gate's Zigbee device, or null. A Shelly gate has none: its id must never resolve as a friendly name. */
   gatesEntity(ieee) {
+    const gate = gatesState(this).gates.get(ieee);
+    if (gate && gate.kind === 'shelly') return null;
     try {
       const e = this.zigbee.resolveEntity(ieee);
       return e && typeof e.isDevice === 'function' && e.isDevice() ? e : null;
@@ -2090,6 +2189,7 @@ Object.assign(ZigDashEngine.prototype, {
         if (full || g.current.get(topic) !== payload) this.gatesPut(topic, payload);
       } catch (e) { this.log('warning', `gates: ${ieee}: ${e && e.message}`); }
     }
+    this.gatesPublishShellyStates(full);
     try {
       const topic = `${ROOT}/gate/pinhash`;
       const payload = this.gatePinCopy();
@@ -2109,6 +2209,8 @@ Object.assign(ZigDashEngine.prototype, {
     }
     this.publishGates(true);
     this.publishState();
+    // A Shelly's config_changed sent while the hub's broker was away was lost: read every config again.
+    if (g.ready) this.gatesShellyCheckAll();
   },
 
   /** True when [message] on [topic] is one of our own copies of the last minute, heard back. */
@@ -2208,6 +2310,8 @@ Object.assign(ZigDashEngine.prototype, {
 
   /** A request from a phone at home (or one of our own answers and copies, heard back). */
   gatesOnMqtt(topic, message) {
+    if (topic === `${GATE_SHELLY_SRC}/rpc`) return this.gatesShellyAnswer(message);
+    if (/^zigdash\/gate\/[^/]+\/state$/.test(topic)) return undefined; // only ever written (ours, or a forgery)
     if (topic.startsWith(`${ROOT}/gates/`) || topic === `${ROOT}/gate/pinhash`) return this.gatesOnCopy(topic, message);
     if (topic === `${ROOT}/gate/log` || topic === `${ROOT}/gate/phones`) return this.gatesOnHistoryCopy(topic, message);
     if (topic === `${ROOT}/gate/ping`) return this.gatesPing(message, false);
@@ -2353,20 +2457,31 @@ Object.assign(ZigDashEngine.prototype, {
         if (p) p.answer('not_pressed');
         this.gatesStopWatch(ieee);
         try { this.gatesForgetHistory(ieee); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
+        // A Shelly's input is heard again once it is a gate again (its online is the device's, kept).
+        if (existing.kind === 'shelly') {
+          g.sensors.delete(gateSensorKey(existing));
+          g.shellySeen.delete(ieee);
+          g.shellyConfig.delete(ieee);
+        }
         this.log('info', `gates: ${existing.name || ieee} is no longer a gate`);
       }
       return null;
     }
     const asked = r.gate;
     if (!asked || typeof asked !== 'object') return 'blocked';
-    const entity = this.gatesEntity(ieee);
-    if (!entity) return 'blocked';
+    // A Shelly gate: keyed by its id, one switch, no Zigbee device (rules and
+    // groups only reach Zigbee2MQTT, so there is nothing for gatesUsedBy).
+    const shelly = asked.kind === 'shelly';
+    const entity = shelly ? null : this.gatesEntity(ieee);
+    if (shelly ? !GATE_SHELLY_RE.test(ieee) : !entity) return 'blocked';
     const endpoint = asked.endpoint == null ? undefined : asked.endpoint;
-    if (endpoint !== undefined && (typeof endpoint !== 'string' || !GATE_ENDPOINT_RE.test(endpoint) || endpoint === 'default')) return 'blocked';
+    if (endpoint !== undefined && (shelly || typeof endpoint !== 'string' || !GATE_ENDPOINT_RE.test(endpoint) || endpoint === 'default')) return 'blocked';
     // One gate per device: another gang of a gate's device is refused.
     if (existing && (existing.endpoint || undefined) !== endpoint) return 'blocked';
-    if (asked.kind != null && asked.kind !== 'relay') return 'blocked'; // trigger controllers: C6b
-    if (this.gatesUsedBy(ieee, entity.name)) return 'blocked';
+    if (existing && (existing.kind === 'shelly') !== shelly) return 'blocked';
+    if (asked.kind != null && asked.kind !== 'relay' && !shelly) return 'blocked'; // trigger controllers: C6b
+    const name = shelly ? gateName(asked.name) || (existing && existing.name) || ieee : entity.name;
+    if (!shelly && this.gatesUsedBy(ieee, name)) return 'blocked';
     const input = asked.input === 'open' ? 'open' : 'step';
     // OPEN only after the guided check pair, and only when the gate isn't
     // OPEN already (a new gate asked OPEN is refused, never stored as step
@@ -2376,19 +2491,24 @@ Object.assign(ZigDashEngine.prototype, {
       const ok = (g.checks.get(ieee) || []).filter((t) => now - t < GATE_PAIR_MS);
       if (ok.length < 2) return 'check_expired';
     }
-    const sensor = gateSensor(asked.sensor);
+    const sensor = shelly ? gateShellySensor(ieee, asked.sensor) : gateSensor(asked.sensor);
+    const pressSeconds = gatePressSeconds(asked.pressSeconds);
+    // A Shelly gate's own press length: new, or changed by this mark.
+    const delay = shelly && (!existing || existing.pressSeconds !== pressSeconds);
     const reset = !existing || existing.input !== input || JSON.stringify(gateCanonical(existing.sensor || null)) !== JSON.stringify(gateCanonical(sensor));
     this.gatesCommit((s) => {
       s.gates.set(ieee, {
         rev: this.gatesNextRev(ieee, s),
         ieee,
         ...(endpoint ? { endpoint } : {}),
-        name: entity.name,
+        name,
         input,
-        kind: 'relay',
+        kind: shelly ? 'shelly' : 'relay',
         sensor,
-        pressSeconds: gatePressSeconds(asked.pressSeconds),
+        pressSeconds,
         by: typeof r.from === 'string' ? r.from.slice(0, 64) : null,
+        // The phone that set it up: a re-mark keeps it (a gate from before `from` takes the re-marking phone's).
+        from: (existing && existing.from) || gatePhoneId(r.from) || null,
         at: this.clock().toISOString(),
       });
       s.removed.delete(ieee);
@@ -2399,7 +2519,12 @@ Object.assign(ZigDashEngine.prototype, {
     // History's baseline and left open come from the cache only when the
     // re-mark reset them: a plain one would arm a second left open.
     this.gatesSeedWatch(ieee, reset);
-    this.log('info', `gates: ${entity.name} marked (${input})`);
+    if (shelly) {
+      this.gatesShellyPoll(ieee);
+      if (delay) this.gatesShellyConfigEntry(ieee).delay = true;
+      this.gatesShellyCheck(ieee, { unknown: delay });
+    }
+    this.log('info', `gates: ${name} marked (${input})`);
     return null;
   },
 
@@ -2444,9 +2569,11 @@ Object.assign(ZigDashEngine.prototype, {
    * zigdash/gate/<ieee>/press {id, at, expect, check?}: a tile press, or the
    * setup's guided check (`check: true`, at home only). Refusals in order
    * (gate-press.md §3.3; the quiet window and a repeated id came before):
-   * not_ready (the no-file settle), stopped, blocked (not a relay gate),
+   * not_ready (the no-file settle), stopped, blocked (not a relay or Shelly gate),
    * late (`at` in hub time: older than 10 s, over 2 s ahead, or before this
-   * Engine started), busy (a press on this gate < 3 s ago), may_be_open.
+   * Engine started), cant_reach (a Shelly gate whose zg/<id>/online is false),
+   * shelly_* (a Shelly gate out of service: gatesShellyConfigWhy),
+   * busy (a press on this gate < 3 s ago), may_be_open.
    * Only `expect: 'any'` skips the sensor check (the app sends it for a hold,
    * the car's confirm and the guided check; the Engine can't tell them from
    * a tap); anything else, or none, counts as 'closed'. On an OPEN-input gate
@@ -2471,9 +2598,10 @@ Object.assign(ZigDashEngine.prototype, {
     if (!g.ready) return answer('not_ready');
     if (this.stoppedSelf || g.stopping) return answer('stopped');
     const gate = g.gates.get(ieee);
-    if (!gate || gate.kind !== 'relay') return answer('blocked');
-    const entity = this.gatesEntity(ieee);
-    if (!entity) return answer('blocked');
+    if (!gate || (gate.kind !== 'relay' && gate.kind !== 'shelly')) return answer('blocked');
+    const shelly = gate.kind === 'shelly';
+    const entity = shelly ? null : this.gatesEntity(ieee);
+    if (shelly ? !GATE_SHELLY_RE.test(ieee) : !entity) return answer('blocked');
     const now = Date.now();
     const at = r.at;
     // Before this Engine started is late, unless the hub clock itself has
@@ -2481,6 +2609,14 @@ Object.assign(ZigDashEngine.prototype, {
     // before the start too, and only the age rules apply.
     const beforeStart = at < g.startedAt && now >= g.startedAt;
     if (typeof at !== 'number' || !Number.isFinite(at) || now - at > GATE_LATE_MS || at - now > GATE_AHEAD_MS || beforeStart) return answer('late');
+    if (shelly && g.shellyOnline.get(ieee) === false) return answer('cant_reach');
+    if (shelly) {
+      const why = this.gatesShellyConfigWhy(ieee);
+      if (why) {
+        this.gatesShellyCheck(ieee); // read again, so the next press goes once it is put right
+        return answer(why);
+      }
+    }
     const sinceLast = now - (g.lastPress.get(ieee) || 0);
     if (sinceLast >= 0 && sinceLast < GATE_BUSY_MS) return answer('busy');
     if (r.expect !== 'any' && gate.input !== 'open') {
@@ -2489,7 +2625,7 @@ Object.assign(ZigDashEngine.prototype, {
     }
     // Only an accepted press counts for busy: a may_be_open tap followed by a hold presses.
     g.lastPress.set(ieee, now);
-    const key = gate.endpoint ? `state_${gate.endpoint}` : 'state';
+    const key = shelly ? GATE_SHELLY_SWITCH : gate.endpoint ? `state_${gate.endpoint}` : 'state';
     // A press still waiting (3.0–3.5 s old) gets its answer now.
     const old = g.pending.get(ieee);
     if (old) old.answer('not_pressed');
@@ -2522,10 +2658,17 @@ Object.assign(ZigDashEngine.prototype, {
     // History's record of the press, just before the ON: a sensor may
     // report the opening before the relay's report answers.
     try { rec = this.gatesPressRecord(ieee, r, sealed, now); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
-    // Its own path, not send(): the rule guards (C6b) never block a press.
-    // Plain ON: on_time waits for the bench (layers 1 and 3 end the press).
-    this.mqtt.onMessage(`${this.base()}/${entity.name}/set`, Buffer.from(JSON.stringify({ [key]: 'ON' })));
-    this.log('info', `gates: ${entity.name} pressed${check ? ' (guided check)' : ''}${sealed ? ' from away' : ''}`);
+    if (shelly) {
+      // The Shelly ends the press itself (toggle_after); its answer to this
+      // id is the press's (gatesShellyAnswer). Layer 3's OFF still goes out.
+      pending.rpc = ++g.rpcId;
+      this.gatesShellyRpc(ieee, pending.rpc, { id: 0, on: true, toggle_after: gate.pressSeconds });
+    } else {
+      // Its own path, not send(): the rule guards (C6b) never block a press.
+      // Plain ON: on_time waits for the bench (layers 1 and 3 end the press).
+      this.mqtt.onMessage(`${this.base()}/${entity.name}/set`, Buffer.from(JSON.stringify({ [key]: 'ON' })));
+    }
+    this.log('info', `gates: ${shelly ? gate.name || ieee : entity.name} pressed${check ? ' (guided check)' : ''}${sealed ? ' from away' : ''}`);
     return undefined;
   },
 
@@ -2533,18 +2676,27 @@ Object.assign(ZigDashEngine.prototype, {
   gatesSensorWhy(gate) {
     const s = gate.sensor;
     if (!s) return 'may_be_open';
-    const v = gatesState(this).sensors.get(`${s.ieee}|${s.property}`);
+    const v = gatesState(this).sensors.get(gateSensorKey(gate));
     if (v === undefined || v === null || v !== s.closedValue) return 'may_be_open';
-    if (!this.gatesSensorFresh(s.ieee)) return 'may_be_open';
+    if (!this.gatesSensorFresh(gate)) return 'may_be_open';
     return null;
   },
 
   /**
-   * True when the hub heard the sensor within its window: 0 <= now - lastSeen
-   * (Zigbee2MQTT's own, every message the hub receives from it) <= window.
-   * A clock that jumped back, or no lastSeen, reads stale.
+   * True when the hub heard the gate's sensor within its window: 0 <= now -
+   * lastSeen <= window. A Zigbee sensor's lastSeen is Zigbee2MQTT's own
+   * (every message the hub receives from it); a Shelly gate's is when its
+   * input last reported (gatesShellyInput), 3 min. A clock that jumped back,
+   * or no lastSeen, reads stale.
    */
-  gatesSensorFresh(ieee) {
+  gatesSensorFresh(gate) {
+    if (gate.kind === 'shelly') {
+      const last = gatesState(this).shellySeen.get(gate.ieee);
+      if (typeof last !== 'number') return false;
+      const age = Date.now() - last;
+      return age >= 0 && age <= GATE_SHELLY_SENSOR_MS;
+    }
+    const ieee = gate.sensor.ieee;
     let entity = null;
     try { entity = this.zigbee.resolveEntity(ieee); } catch (_) { return false; }
     const last = entity && entity.zh ? entity.zh.lastSeen : undefined;
@@ -2769,18 +2921,359 @@ Object.assign(ZigDashEngine.prototype, {
     if (changed) this.publishState();
   },
 
-  /** Switches [key] of the gate's device; an OFF is remembered so its report isn't taken for a press. */
+  /**
+   * Switches [key] of the gate's device; an OFF is remembered so its report
+   * isn't taken for a press. A Shelly gate's key is its switch, and only
+   * ever switched OFF here (its ON is the press's): also after an unmark, so
+   * the OFF of a press before it still goes out.
+   */
   gatesSend(ieee, key, value) {
+    if (key === GATE_SHELLY_SWITCH) {
+      if (value === 'OFF' && GATE_SHELLY_RE.test(ieee)) this.gatesShellyRpc(ieee, ++gatesState(this).rpcId, { id: 0, on: false });
+      return;
+    }
     const entity = this.gatesEntity(ieee);
     if (!entity) return;
     if (value === 'OFF') gatesState(this).lastOff.set(ieee, Date.now());
     this.mqtt.onMessage(`${this.base()}/${entity.name}/set`, Buffer.from(JSON.stringify({ [key]: value })));
   },
 
+  /** An RPC (Switch.Set unless [method]) to a Shelly gate on zg/<id>/rpc: QoS 0, never retained (a late or replayed press is worse than a lost one). */
+  gatesShellyRpc(id, rpc, params, method = 'Switch.Set') {
+    const body = JSON.stringify({ id: rpc, src: GATE_SHELLY_SRC, method, params });
+    try {
+      const p = this.mqtt.publish(`${id}/rpc`, body, { clientOptions: { retain: false, qos: 0 }, baseTopic: GATE_SHELLY_BASE });
+      if (p && typeof p.catch === 'function') p.catch((e) => this.log('warning', `gates: ${id}: ${e && e.message}`));
+    } catch (e) { this.log('warning', `gates: ${id}: ${e && e.message}`); }
+  },
+
+  /**
+   * A Shelly's answer on <src>/rpc: {id, src: <shelly id>, result | error}.
+   * The reply to an Input.GetStatus the hub sent that Shelly is its input,
+   * to a Switch.GetStatus its output (for its /state only),
+   * to a Switch.GetConfig or SetConfig its config check's (gatesShellyConfigAnswer).
+   * Only the answer to the waiting press's own request answers it: a result
+   * is pressed, an error not_pressed. Anything else is dropped.
+   */
+  gatesShellyAnswer(message) {
+    const g = gatesState(this);
+    const r = gateParse(message);
+    if (!r || typeof r !== 'object' || typeof r.src !== 'string') return;
+    const poll = g.shellyPolls.get(r.id);
+    if (poll && poll.id === r.src) {
+      g.shellyPolls.delete(r.id);
+      if (!r.result || typeof r.result !== 'object' || r.result.id !== 0) return;
+      if (poll.method === 'Switch.GetStatus') {
+        if (typeof r.result.output === 'boolean') this.gatesShellyStateSet(r.src, { output: r.result.output });
+      } else this.gatesShellyInput(r.src, r.result.state);
+      return;
+    }
+    const ask = g.shellyAsks.get(r.id);
+    if (ask && ask.id === r.src) {
+      g.shellyAsks.delete(r.id);
+      this.gatesShellyConfigAnswer(ask, r);
+      return;
+    }
+    const gate = g.gates.get(r.src);
+    const p = g.pending.get(r.src);
+    if (!gate || gate.kind !== 'shelly' || !p || p.rpc === undefined || r.id !== p.rpc) return;
+    if (r.error) {
+      const e = typeof r.error === 'object' ? `${r.error.code} ${r.error.message}` : String(r.error);
+      this.log('warning', `gates: ${gate.name || r.src}: Switch.Set refused (${e})`);
+      p.answer('not_pressed');
+    } else if ('result' in r) p.answer(null);
+  },
+
+  /**
+   * zg/<id>/online and zg/<id>/events/rpc of a Shelly gate; any other topic
+   * under zg/ is dropped. online is kept for any Shelly id, a gate or not
+   * yet: its retained copy comes only at subscribe, before an adopt or a
+   * mark makes it a gate. online false: every press answers cant_reach, and
+   * the press in flight `unconfirmed` (its QoS 0 Switch.Set may have landed,
+   * and a second press on a step-by-step gate would stop it). online true:
+   * its input and config are asked at once. A NotifyStatus with input:0 is its
+   * input; a NotifyEvent config_changed of switch:0, cloud, ble, matter or mqtt
+   * has its config read again.
+   */
+  gatesOnShelly(topic, message) {
+    const g = gatesState(this);
+    const m = /^zg\/([^/]+)\/(online|events\/rpc)$/.exec(topic);
+    if (!m) return;
+    const id = m[1];
+    if (!GATE_SHELLY_RE.test(id)) return;
+    const gate = g.gates.get(id);
+    const isGate = !!gate && gate.kind === 'shelly';
+    if (m[2] === 'online') {
+      const v = String(message == null ? '' : message).trim();
+      if (v !== 'true' && v !== 'false') return;
+      const was = g.shellyOnline.get(id);
+      // Full: an online true of a Shelly that is no gate goes first, oldest
+      // first; a false is never pushed out (a flood of made-up ids can't
+      // undo a cant_reach), so a newcomer that is no gate is not kept then.
+      if (!g.shellyOnline.has(id) && g.shellyOnline.size >= GATE_SHELLY_ONLINE_MAX) {
+        for (const [k, on] of g.shellyOnline) if (on && !g.gates.has(k)) { g.shellyOnline.delete(k); break; }
+        if (g.shellyOnline.size >= GATE_SHELLY_ONLINE_MAX && !isGate) return;
+      }
+      g.shellyOnline.delete(id); // newest last
+      g.shellyOnline.set(id, v === 'true');
+      if (!isGate) return;
+      this.gatesShellyStateSet(id, { online: v === 'true' });
+      if (v === 'true') {
+        if (was !== true) {
+          this.gatesShellyPoll(id);
+          // And its config: it may have changed while the hub couldn't hear (a press length still to be written goes now).
+          this.gatesShellyCheck(id, { unknown: true });
+        }
+        return;
+      }
+      const p = g.pending.get(id);
+      if (p && p.rpc !== undefined) {
+        this.log('warning', `gates: ${gate.name || id}: went offline during a press, not confirmed`);
+        p.answer('unconfirmed');
+      }
+      return;
+    }
+    if (!isGate) return;
+    const n = gateParse(message);
+    if (!n || n.src !== id || !n.params || typeof n.params !== 'object') return;
+    if (n.method === 'NotifyEvent') {
+      // Its switch, cloud, BLE, Matter or MQTT config changed (the Shelly app,
+      // its web page, or us): out of service until it is read again; read
+      // only, never written back.
+      const events = Array.isArray(n.params.events) ? n.params.events : [];
+      if (events.some((e) => e && e.event === 'config_changed' && GATE_SHELLY_WATCHED.has(e.component))) this.gatesShellyCheck(id, { unknown: true, write: false });
+      return;
+    }
+    if (n.method !== 'NotifyStatus') return;
+    // Its output and input in one /state when one notice carries both.
+    const sw = n.params[GATE_SHELLY_SWITCH];
+    const output = sw && typeof sw === 'object' && typeof sw.output === 'boolean' ? { output: sw.output } : {};
+    const input = n.params[GATE_SHELLY_INPUT];
+    if (input && typeof input === 'object' && typeof input.state === 'boolean') this.gatesShellyInput(id, input.state, output);
+    else if ('output' in output) this.gatesShellyStateSet(id, output);
+  },
+
+  /**
+   * A Shelly gate's input, from its own reply or notice: the gate's sensor
+   * value and when the hub last heard it, then history's rows (as a Zigbee
+   * sensor's report). Only a boolean counts. [also]: more for its /state
+   * (its output, from the same notice).
+   */
+  gatesShellyInput(id, state, also = {}) {
+    const g = gatesState(this);
+    const gate = g.gates.get(id);
+    if (!gate || gate.kind !== 'shelly' || typeof state !== 'boolean') return;
+    const key = gateSensorKey(gate);
+    g.sensors.set(key, state);
+    g.shellySeen.set(id, Date.now());
+    this.gatesShellyStateSet(id, { ...also, input: state });
+    try { this.gatesSensorHistory([{ gate, key, after: state }]); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
+  },
+
+  /** A Shelly gate's /state record, made on first use: its online if already heard, the rest unknown. */
+  gatesShellyStateOf(id) {
+    const g = gatesState(this);
+    let st = g.shellyState.get(id);
+    if (!st) {
+      const online = g.shellyOnline.get(id);
+      st = { output: null, input: null, online: online === undefined ? null : online, at: Date.now() };
+      g.shellyState.set(id, st);
+    }
+    return st;
+  },
+
+  /** [patch] into a Shelly gate's /state: published (and mirrored) at once when a value changed. */
+  gatesShellyStateSet(id, patch) {
+    const g = gatesState(this);
+    const gate = g.gates.get(id);
+    if (!g.ready || !gate || gate.kind !== 'shelly') return;
+    const st = this.gatesShellyStateOf(id);
+    if (Object.keys(patch).every((k) => st[k] === patch[k])) return;
+    Object.assign(st, patch, { at: Date.now() });
+    try {
+      this.gatesPut(`${ROOT}/gate/${id}/state`, JSON.stringify({ v: 1, ...st }));
+    } catch (e) { this.log('warning', `gates: ${id}: state: ${e && e.message}`); }
+  },
+
+  /**
+   * Every Shelly gate's /state, [full] even unchanged (publishGates); the
+   * /state of one that is no longer a Shelly gate is cleared, at home and
+   * on the relay.
+   */
+  gatesPublishShellyStates(full) {
+    const g = gatesState(this);
+    for (const [id, gate] of g.gates) {
+      if (gate.kind !== 'shelly') continue;
+      try {
+        const topic = `${ROOT}/gate/${id}/state`;
+        const payload = JSON.stringify({ v: 1, ...this.gatesShellyStateOf(id) });
+        if (full || g.current.get(topic) !== payload) this.gatesPut(topic, payload);
+      } catch (e) { this.log('warning', `gates: ${id}: state: ${e && e.message}`); }
+    }
+    for (const id of [...g.shellyState.keys()]) {
+      const gate = g.gates.get(id);
+      if (gate && gate.kind === 'shelly') continue;
+      g.shellyState.delete(id);
+      // gatesPut's steps for an empty copy: '' never stays in `mirrored` (a reconnect would send it again).
+      const topic = `${ROOT}/gate/${id}/state`;
+      g.current.delete(topic);
+      g.recent.delete(topic);
+      try {
+        this.publishFull(topic, '', true, true);
+        this.mirrored.delete(topic);
+        this.remoteForward(topic, '');
+      } catch (e) { this.log('warning', `gates: ${id}: state: ${e && e.message}`); }
+    }
+  },
+
+  /** Input.GetStatus and Switch.GetStatus {id:0} to one Shelly gate (not one known offline: it would be lost). */
+  gatesShellyPoll(id) {
+    const g = gatesState(this);
+    if (g.stopping || !GATE_SHELLY_RE.test(id) || g.shellyOnline.get(id) === false) return;
+    const now = Date.now();
+    for (const [rpc, p] of g.shellyPolls) if (now - p.at > GATE_SHELLY_POLL_MS || now < p.at) g.shellyPolls.delete(rpc);
+    for (const method of ['Input.GetStatus', 'Switch.GetStatus']) {
+      const rpc = ++g.rpcId;
+      g.shellyPolls.set(rpc, { id, at: now, method });
+      this.gatesShellyRpc(id, rpc, { id: 0 }, method);
+    }
+  },
+
+  /** Every Shelly gate's input, now and every 60 s (one timer, re-armed by each round); in those rounds an unread config too. */
+  gatesShellyPollAll(round = false) {
+    const g = gatesState(this);
+    clearTimeout(g.shellyPoll);
+    g.shellyPoll = null;
+    if (g.stopping) return;
+    for (const [id, gate] of g.gates) {
+      if (gate.kind !== 'shelly') continue;
+      this.gatesShellyPoll(id);
+      // A config read whose reply was lost: asked again (one still unread after a change, too).
+      if (round && this.gatesShellyConfigWhy(id) === 'shelly_unchecked') this.gatesShellyCheck(id);
+    }
+    g.shellyPoll = this.gatesTimeout(() => this.gatesShellyPollAll(true), GATE_SHELLY_POLL_MS);
+  },
+
+  // ----- a Shelly gate's config: it must never stay on -----
+
+  /** A Shelly gate's config check, made on first use: out of service until read. */
+  gatesShellyConfigEntry(id) {
+    const g = gatesState(this);
+    let c = g.shellyConfig.get(id);
+    if (!c) {
+      c = { why: 'shelly_unchecked', delay: false, from: 0, reads: new Map(), read: undefined };
+      g.shellyConfig.set(id, c);
+    }
+    return c;
+  },
+
+  /** Its config may have changed: out of service until every read is answered again, and earlier replies no longer count. */
+  gatesShellyUnknown(c) {
+    c.why = 'shelly_unchecked';
+    c.from = gatesState(this).rpcId + 1;
+    c.reads.clear();
+  },
+
+  /** Why the Shelly gate [id] is out of service, or null: its config was read since this Engine started, and is safe. */
+  gatesShellyConfigWhy(id) {
+    const c = gatesState(this).shellyConfig.get(id);
+    return c ? c.why : 'shelly_unchecked';
+  },
+
+  /**
+   * Reads a Shelly gate's Switch.GetConfig {id:0} and everything in
+   * GATE_SHELLY_HARDENING; the switch reply writes auto_off_delay when its
+   * press length changed, the Shelly's differs and [write] allows it.
+   * [unknown]: its config may have changed, so it is out of service until
+   * every read is answered, and replies to earlier reads no longer count.
+   * Not sent to a Shelly known offline (it would be lost): its online true
+   * asks again.
+   */
+  gatesShellyCheck(id, { unknown = false, write = true } = {}) {
+    const g = gatesState(this);
+    const gate = g.gates.get(id);
+    if (!gate || gate.kind !== 'shelly') return;
+    const c = this.gatesShellyConfigEntry(id);
+    if (unknown) this.gatesShellyUnknown(c);
+    if (g.stopping || !GATE_SHELLY_RE.test(id) || g.shellyOnline.get(id) === false) return;
+    this.gatesShellyAsk(id, 'Switch.GetConfig', { id: 0 }, write);
+    for (const [method] of GATE_SHELLY_HARDENING) this.gatesShellyAsk(id, method);
+  },
+
+  /** Every Shelly gate's config, read again (an Engine start, an adopt, the hub's broker back). */
+  gatesShellyCheckAll() {
+    for (const [id, gate] of gatesState(this).gates) if (gate.kind === 'shelly') this.gatesShellyCheck(id, { unknown: true });
+  },
+
+  /** One config RPC to a Shelly gate, its reply awaited in shellyAsks (a minute at most). */
+  gatesShellyAsk(id, method, params, write = false) {
+    const g = gatesState(this);
+    const now = Date.now();
+    for (const [rpc, a] of g.shellyAsks) if (now - a.at > GATE_SHELLY_POLL_MS || now < a.at) g.shellyAsks.delete(rpc);
+    const rpc = ++g.rpcId;
+    g.shellyAsks.set(rpc, { id, method, at: now, write });
+    this.gatesShellyRpc(id, rpc, params, method);
+  },
+
+  /**
+   * A Shelly gate's reply to its config check, unless a change came after
+   * it was asked. Switch.GetConfig: its switch's verdict (gateShellyDrift);
+   * when its press length changed and the Shelly's auto_off_delay differs,
+   * that is written first (Switch.SetConfig, out of service meanwhile).
+   * Switch.SetConfig, answered either way: written once, read it all now.
+   * Any other read: its verdict (GATE_SHELLY_HARDENING); refused, or a
+   * reply without the field or list, is unchecked. Once every read has a
+   * verdict, the gate's is the first that is not null.
+   */
+  gatesShellyConfigAnswer(ask, r) {
+    const g = gatesState(this);
+    const gate = g.gates.get(ask.id);
+    const c = g.shellyConfig.get(ask.id);
+    if (!gate || gate.kind !== 'shelly' || !c) return;
+    const name = gate.name || ask.id;
+    const failed = r.error ? (typeof r.error === 'object' ? `${r.error.code} ${r.error.message}` : String(r.error)) : null;
+    if (ask.method === 'Switch.SetConfig') {
+      // Answered, so written once: refused, the read below keeps the gate out of service (never retried on its own).
+      c.delay = false;
+      if (failed) this.log('warning', `gates: ${name}: Switch.SetConfig refused (${failed})`);
+      this.gatesShellyCheck(ask.id, { write: false });
+      return;
+    }
+    if (r.id < c.from) return;
+    if (failed) this.log('warning', `gates: ${name}: ${ask.method} refused (${failed})`);
+    const result = !failed && r.result && typeof r.result === 'object' ? r.result : null;
+    if (ask.method === 'Switch.GetConfig') {
+      if (result && result.auto_off_delay === gate.pressSeconds) c.delay = false;
+      if (result && c.delay && ask.write) {
+        this.gatesShellyUnknown(c); // the reads after the write
+        this.gatesShellyAsk(ask.id, 'Switch.SetConfig', { id: 0, config: { auto_off_delay: gate.pressSeconds } });
+        return;
+      }
+      c.reads.set(ask.method, gateShellyDrift(result, gate.pressSeconds));
+    } else {
+      const h = GATE_SHELLY_HARDENING.find(([method]) => method === ask.method);
+      if (!h) return;
+      const drifted = result ? h[2](result) : undefined;
+      c.reads.set(ask.method, drifted === undefined ? 'shelly_unchecked' : drifted ? h[1] : null);
+    }
+    if (GATE_SHELLY_READS.some((method) => !c.reads.has(method))) return; // unchecked until every read is in
+    const why = GATE_SHELLY_READS.map((method) => c.reads.get(method)).find((v) => v) || null;
+    // Logged when the verdict read changes (a re-read after a change is no news).
+    if (why && why !== c.read) this.log('warning', `gates: ${name}: out of service (${why})`);
+    else if (!why && c.read) this.log('info', `gates: ${name}: back in service`);
+    c.why = why;
+    c.read = why;
+  },
+
   // ----- device reports -----
 
-  /** The keys of [gate]'s switch: `state_<ep>`, or `state` and every `state_*` for a whole device. */
+  /**
+   * The keys of [gate]'s switch: `state_<ep>`, or `state` and every `state_*`
+   * for a whole device. None for a Shelly gate: it answers over RPC, never
+   * in Zigbee2MQTT's state.
+   */
   gateKeys(gate, payload) {
+    if (gate.kind === 'shelly') return [];
     if (gate.endpoint) return [`state_${gate.endpoint}`];
     return Object.keys(payload).filter((k) => k === 'state' || k.startsWith('state_'));
   },
@@ -2804,7 +3297,7 @@ Object.assign(ZigDashEngine.prototype, {
       try { this.gatesSensorHistory(moved); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
     }
     const gate = g.gates.get(entity.ieeeAddr);
-    if (!gate) return;
+    if (!gate || gate.kind === 'shelly') return; // a Zigbee report never answers a Shelly press
     const keys = this.gateKeys(gate, payload).filter((k) => k in payload);
     if (!keys.length) return;
     const p = g.pending.get(entity.ieeeAddr);
@@ -2871,7 +3364,8 @@ Object.assign(ZigDashEngine.prototype, {
     const moved = [];
     for (const gate of g.gates.values()) {
       const s = gate.sensor;
-      if (!s || s.ieee !== ieee || !(s.property in values)) continue;
+      // A Shelly gate's sensor is its own input, never a Zigbee report.
+      if (!s || gate.kind === 'shelly' || s.ieee !== ieee || !(s.property in values)) continue;
       const key = `${s.ieee}|${s.property}`;
       g.sensors.set(key, values[s.property]);
       moved.push({ gate, key, after: values[s.property] });
@@ -2891,7 +3385,7 @@ Object.assign(ZigDashEngine.prototype, {
     for (const [ieee, gate] of g.gates) {
       if (only && ieee !== only) continue;
       const s = gate.sensor;
-      if (s) {
+      if (s && gate.kind !== 'shelly') { // a Shelly gate's input comes from its own replies only
         let seen;
         try {
           const sensor = this.zigbee.resolveEntity(s.ieee);
@@ -3321,11 +3815,11 @@ Object.assign(ZigDashEngine.prototype, {
       const g = gatesState(this);
       const gate = g.gates.get(ieee);
       if (!gate || !gateHasSensor(gate)) return;
-      const v = g.sensors.get(`${gate.sensor.ieee}|${gate.sensor.property}`);
+      const v = g.sensors.get(gateSensorKey(gate));
       if (v === undefined || v === null || v === gate.sensor.closedValue) return;
       // A sensor not heard from lately (a dead one whose cached "open" armed
       // this at start) says nothing about the gate now.
-      if (!this.gatesSensorFresh(gate.sensor.ieee)) {
+      if (!this.gatesSensorFresh(gate)) {
         this.log('info', `gates: ${gate.name || ieee}: left open not logged, its sensor has not reported lately`);
         return;
       }
@@ -3474,6 +3968,34 @@ Object.assign(ZigDashEngine.prototype, {
     this.gatesWriteLog();
   },
 });
+
+/**
+ * Why a Shelly gate's Switch.GetConfig {id:0} result [c] could leave its
+ * switch on, or null: auto_off after [pressSeconds], off at power-up, its
+ * input detached from the switch. The first field that drifted.
+ */
+function gateShellyDrift(c, pressSeconds) {
+  if (!c || c.id !== 0) return 'shelly_unchecked';
+  if (c.auto_off !== GATE_SHELLY_CONFIG.auto_off) return 'shelly_auto_off';
+  if (c.auto_off_delay !== pressSeconds) return 'shelly_auto_off_delay';
+  if (c.initial_state !== GATE_SHELLY_CONFIG.initial_state) return 'shelly_initial_state';
+  if (c.in_mode !== GATE_SHELLY_CONFIG.in_mode) return 'shelly_in_mode';
+  return null;
+}
+
+/**
+ * A Shelly gate's sensor: always its own input:0, whatever ieee and property
+ * a mark or copy says; only a boolean closedValue is kept (its input is one).
+ */
+function gateShellySensor(id, s) {
+  if (!s || typeof s !== 'object') return null;
+  return { ieee: id, property: GATE_SHELLY_INPUT, closedValue: typeof s.closedValue === 'boolean' ? s.closedValue : null };
+}
+
+/** Where a gate's sensor value is kept (g.sensors): a Shelly gate's own input, else the sensor's property. */
+function gateSensorKey(gate) {
+  return gate.kind === 'shelly' ? `${gate.ieee}|${GATE_SHELLY_INPUT}` : `${gate.sensor.ieee}|${gate.sensor.property}`;
+}
 
 /** A gate with a sensor whose closed value was learnt: the only kind with Opened, Closed and Left open. */
 function gateHasSensor(gate) {
