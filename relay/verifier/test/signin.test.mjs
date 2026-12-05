@@ -282,8 +282,8 @@ test('SMS sign-in', async (t) => {
     assert.equal((await start('+972500000198', key)).status, 200, 'another address meanwhile');
     clock = first + DAY;
     assert.equal((await start('+972500000199', key, { ip })).status, 200, 'once the first is a day old');
-    const indexes = v.db.prepare("select name from pragma_index_list('people_signin_starts')").all().map((x) => x.name);
-    assert.ok(indexes.includes('people_signin_starts_at'), 'an index on the time, for the expiry delete');
+    const columns = v.db.prepare("select name from pragma_index_info('people_signin_starts_at')").all().map((x) => x.name);
+    assert.deepEqual(columns, ['at'], 'an index on the time, for the expiry delete');
   });
 
   await t.test('a number outside the prefixes is refused, and nothing is sent', async () => {
@@ -556,7 +556,7 @@ test('email sign-in', async (t) => {
     clock += DAY;
   });
 
-  await t.test('per address 3 codes an hour and 10 a day; per client address 10 starts an hour (and 20 a day)', async () => {
+  await t.test('per address 3 codes an hour and 10 a day; per client address 10 starts an hour', async () => {
     for (let i = 0; i < 3; i++) assert.equal((await start('lim@x.com')).status, 200);
     const over = await start('lim@x.com');
     assert.equal(over.status, 429);
