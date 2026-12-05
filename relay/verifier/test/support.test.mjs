@@ -568,6 +568,15 @@ test('ZigGate people: admin and support', async (t) => {
     await run('people delete', { who: gone.person });
     assert.deepEqual(await told(from), [{ home, body: { kind: 'move_cancelled', masked: '+97250****126', effective: r.effective } }]);
 
+    // Void because the move's notice failed: the cancel still goes where it can (the move may have arrived).
+    const sendNotice = v.svc.notice;
+    v.svc.notice = async (h, body) => { if (body.kind === 'owner_move') throw new Error('broker away'); return sendNotice(h, body); };
+    from = notices.length;
+    try {
+      await assert.rejects(run('people move-owner', { home, number: '+972501750128' }), /the move is void/);
+      assert.deepEqual((await told(from)).map((n) => n.body.masked), ['+97250****128']);
+    } finally { v.svc.notice = sendNotice; }
+
     // The Home deleted, People already off there: best effort, logged, never a throw.
     const notice = v.svc.notice;
     r = await run('people move-owner', { home, number: '+972501750127' });
