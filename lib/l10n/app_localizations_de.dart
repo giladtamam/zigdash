@@ -6687,4 +6687,83 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'Auf einem Dashboard';
+
+  @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 Der Taster für $name braucht eine neue Batterie';
+  }
+
+  @override
+  String get gateHistoryHoldAlone =>
+      'Nicht gedrückt: direkt nach einem Druck halten';
+
+  @override
+  String get gateHistoryJustPressed => 'Nicht gedrückt: gerade erst gedrückt';
+
+  @override
+  String get gateHistoryTooLate => 'Nicht gedrückt: kam zu spät an';
+
+  @override
+  String get gateButtonsTitle => 'Taster';
+
+  @override
+  String get gateButtonsNone => 'Keine';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Taster',
+      one: '1 Taster',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Taster hinzufügen';
+
+  @override
+  String get gateButtonsRemove => 'Entfernen';
+
+  @override
+  String get gateButtonsPick => 'Welcher Taster?';
+
+  @override
+  String get gateButtonsPairFirst => 'Zuerst einen SONOFF SNZB-01P koppeln.';
+
+  @override
+  String get gateButtonsPressOnce => 'Einmal auf den Taster drücken';
+
+  @override
+  String get gateButtonsAnyone => 'Wer ihn hat, kann das Tor öffnen.';
+
+  @override
+  String get gateButtonsTest =>
+      'Jetzt 3-mal drücken, von dort, wo du ihn nutzt';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n von 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Funktioniert von dort';
+
+  @override
+  String get gateButtonsHowTo =>
+      'Drücken: öffnet ein geschlossenes Tor. Drücken, dann 3 s halten: drückt trotzdem.';
+
+  @override
+  String get gateButtonsDone => 'Fertig';
+
+  @override
+  String get gateButtonsLater => 'Später';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Taster werden zu Hause im Heim-WLAN eingerichtet.';
+
+  @override
+  String get gateButtonsNotSaved => 'Nicht gespeichert. Noch einmal versuchen.';
 }
