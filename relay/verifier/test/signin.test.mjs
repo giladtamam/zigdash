@@ -261,6 +261,31 @@ test('SMS sign-in', async (t) => {
     assert.equal((await start('+972500000001', key, { ip })).status, 200, 'an hour later');
   });
 
+  await t.test('a client address: 20 starts a day, then 429 until the first is a day old', async () => {
+    clock += 24 * HOUR;
+    const ip = '203.0.113.8', key = deviceKey();
+    const first = clock;
+    for (let i = 0; i < 20; i++) {
+      if (i === 10) clock += HOUR; // past the hour's 10
+      assert.equal((await start(`+9725000001${String(i).padStart(2, '0')}`, key, { ip })).status, 200, `start ${i}`);
+    }
+    const sent = sms.sent.length;
+    // Over the hour's 10 and the day's 20 at once: the day's wait wins.
+    let r = await start('+972500000199', key, { ip });
+    assert.deepEqual(r, { status: 429, body: { error: 'too many', retry_after: 23 * 3600 } });
+    clock += HOUR;
+    r = await start('+972500000199', key, { ip });
+    assert.deepEqual(r, { status: 429, body: { error: 'too many', retry_after: 22 * 3600 } });
+    clock = first + DAY - 1000;
+    assert.equal((await start('+972500000199', key, { ip })).body.retry_after, 1, 'a second before the first is a day old');
+    assert.equal(sms.sent.length, sent, 'nothing sent while over');
+    assert.equal((await start('+972500000198', key)).status, 200, 'another address meanwhile');
+    clock = first + DAY;
+    assert.equal((await start('+972500000199', key, { ip })).status, 200, 'once the first is a day old');
+    const columns = v.db.prepare("select name from pragma_index_info('people_signin_starts_at')").all().map((x) => x.name);
+    assert.deepEqual(columns, ['at'], 'an index on the time, for the expiry delete');
+  });
+
   await t.test('a number outside the prefixes is refused, and nothing is sent', async () => {
     const sent = sms.sent.length;
     for (const number of ['+15550000001', '0400000001', '+972', 42, '+972400000001', '+97250000001', '+9725000000011',
