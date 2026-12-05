@@ -11,6 +11,7 @@ import 'package:zigdash/features/dashboards/screens/dashboards_screen.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+import 'package:zigdash/features/people/people_homes.dart';
 
 /// Backup to and from a .json file (asked for in a Play review), through a
 /// fake file picker.
@@ -62,6 +63,12 @@ final _home = Connection(
   updatedAt: DateTime(2026),
 );
 
+/// No people Homes (their list reads prefs, which this test doesn't set up).
+class _NoPeopleHomes extends PeopleHomes {
+  @override
+  List<PeopleHome> build() => const [];
+}
+
 Future<void> _pump(
   WidgetTester tester,
   _FakeFiles files,
@@ -71,6 +78,7 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         connectionByIdProvider.overrideWith((ref, id) async => _home),
+        peopleHomesProvider.overrideWith(_NoPeopleHomes.new),
         connectionsStreamProvider.overrideWith((ref) => Stream.value([_home])),
         dashboardsForConnectionProvider.overrideWith(
           (ref, id) => Stream.value([]),
