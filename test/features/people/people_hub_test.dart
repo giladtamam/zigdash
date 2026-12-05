@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,6 +104,65 @@ void main() {
     expect(b['at'], 5001);
   });
 
+  group('brokerLetsAnyoneIn against a broker on a socket', () {
+    /// A broker on 127.0.0.1 that answers a CONNECT once with [connack] (a
+    /// return code), or with nothing when null.
+    Future<int> broker(int? connack, {bool hangUp = false}) async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final sockets = <Socket>[];
+      addTearDown(() async {
+        for (final s in sockets) {
+          s.destroy();
+        }
+        await server.close();
+      });
+      server.listen((socket) {
+        sockets.add(socket);
+        unawaited(socket.done.catchError((_) {}));
+        var answered = false;
+        socket.listen((_) {
+          if (connack == null || answered) return;
+          answered = true;
+          socket.add([0x20, 0x02, 0x00, connack]);
+          if (hangUp) unawaited(socket.flush().then((_) => socket.destroy(), onError: (_) {}));
+        }, onError: (_) {});
+      });
+      return server.port;
+    }
+
+    BrokerConfig at(int port) => BrokerConfig(id: 'c', host: '127.0.0.1', port: port, protocol: MqttProtocol.tcp);
+
+    test('a broker that lets an anonymous login in: true', () async {
+      expect(await brokerLetsAnyoneIn(at(await broker(0))), isTrue);
+    });
+
+    test('a broker that lets it in, then hangs up: true', () async {
+      expect(await brokerLetsAnyoneIn(at(await broker(0, hangUp: true))), isTrue);
+    });
+
+    test('a broker that refuses it: false', () async {
+      expect(await brokerLetsAnyoneIn(at(await broker(5))), isFalse);
+      expect(await brokerLetsAnyoneIn(at(await broker(4))), isFalse);
+    });
+
+    test('a broker that refuses for another reason: null', () async {
+      for (final code in [1, 2, 3]) {
+        expect(await brokerLetsAnyoneIn(at(await broker(code))), isNull, reason: 'code $code');
+      }
+    });
+
+    test('nothing on the port: null', () async {
+      final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = free.port;
+      await free.close();
+      expect(await brokerLetsAnyoneIn(at(port)), isNull);
+    });
+
+    test('a broker that never answers: null', () async {
+      expect(await brokerLetsAnyoneIn(at(await broker(null))), isNull);
+    }, timeout: const Timeout(Duration(seconds: 20)));
+  });
+
   group('the gate page\'s broker check', () {
     late SharedPreferences prefs;
     late DateTime now;
@@ -143,6 +204,12 @@ void main() {
       sub.close();
       return r;
     }
+
+    test('an answer the People screen kept: used, not checked again', () async {
+      await peopleKeepBrokerCheck(prefs, 'c1', false, now);
+      expect(await read(container()), isFalse);
+      expect(checks, 0);
+    });
 
     test('People off: never checked', () async {
       expect(await read(container(on: false)), isFalse);

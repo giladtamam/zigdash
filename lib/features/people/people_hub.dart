@@ -220,12 +220,14 @@ Future<bool?> brokerLetsAnyoneIn(BrokerConfig config) async {
   } catch (_) {
     // Refused (with a return code) or no answer: the status says which.
   }
-  final status = client?.connectionStatus;
+  // Read before disconnecting: disconnect() rewrites the same status object, so a
+  // broker that let us in would read as no answer.
+  final state = client?.connectionStatus?.state;
+  final code = client?.connectionStatus?.returnCode;
   try {
     client?.disconnect();
   } catch (_) {}
-  if (status?.state == mc.MqttConnectionState.connected) return true;
-  final code = status?.returnCode;
+  if (state == mc.MqttConnectionState.connected || code == mc.MqttConnectReturnCode.connectionAccepted) return true;
   if (code == mc.MqttConnectReturnCode.notAuthorized || code == mc.MqttConnectReturnCode.badUsernameOrPassword) {
     return false;
   }
@@ -328,6 +330,7 @@ Future<PeopleCall?> peopleTurnOff({
     return null;
   }
   await prefs.setBool(peopleOnKey(connectionId), false);
+  await prefs.remove(_checkKey(connectionId));
   return client.dropServiceFor(connectionId, login);
 }
 
@@ -340,6 +343,10 @@ final peopleDropWaitingProvider = FutureProvider.autoDispose.family<bool, String
 });
 
 String _checkKey(String connectionId) => 'people.brokerCheck.$connectionId';
+
+/// Keeps a broker check's answer, so the gate page's daily check starts from it.
+Future<void> peopleKeepBrokerCheck(SharedPreferences prefs, String connectionId, bool open, DateTime now) =>
+    prefs.setString(_checkKey(connectionId), '${now.millisecondsSinceEpoch}:${open ? 1 : 0}');
 
 /// The time of the gate page's broker check, so it runs at most once a day.
 final peopleCheckNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -361,6 +368,6 @@ final peopleBrokerOpenProvider = FutureProvider.autoDispose.family<bool, String>
   if (!mgr.isConnected || mgr.activeEndpoint != MqttEndpoint.local) return open;
   final r = await ref.read(peopleBrokerCheckProvider)(connectionId);
   if (r == null) return open;
-  await prefs.setString(_checkKey(connectionId), '${now.millisecondsSinceEpoch}:${r ? 1 : 0}');
+  await peopleKeepBrokerCheck(prefs, connectionId, r, now);
   return r;
 });
