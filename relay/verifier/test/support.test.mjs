@@ -54,7 +54,7 @@ test('cli: people commands', () => {
 
 /** A verifier on 127.0.0.1, its routes served without start(), and calls against it. */
 async function serve(hooks) {
-  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, hooks);
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms' }, hooks);
   const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;

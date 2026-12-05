@@ -7,7 +7,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { NOTICE, SMS_TEXT, fakeSms, normaliseNumber } from '../signin.mjs';
+import { NOTICE, SMS_TEXT, contactOf, fakeSms, normaliseNumber } from '../signin.mjs';
 
 const MINUTE = 60000, HOUR = 3600000;
 
@@ -18,7 +18,7 @@ function deviceKey() {
 
 /** Another verifier with [env] on 127.0.0.1, and a sign-in start against it from [ip] (X-Forwarded-For). */
 async function serve(env, hooks) {
-  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', ...env }, hooks);
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms', ...env }, hooks);
   const srv = http.createServer((req, res) => { v.handle(req, res); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const start = async (number, ip) => {
@@ -28,13 +28,13 @@ async function serve(env, hooks) {
     });
     return { status: res.status, body: await res.json() };
   };
-  return { v, start, stop: async () => { await new Promise((r) => srv.close(r)); await v.stop(); } };
+  return { v, start, port: srv.address().port, stop: async () => { await new Promise((r) => srv.close(r)); await v.stop(); } };
 }
 
 test('SMS sign-in', async (t) => {
   let clock = Date.UTC(2026, 11, 1);
   const sms = fakeSms();
-  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock, sms });
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms' }, { now: () => clock, sms });
   const people = v.people;
   const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -215,7 +215,7 @@ test('SMS sign-in', async (t) => {
     await start(number, key);
     clock += 10 * MINUTE;
     await start('+972500000019', deviceKey());
-    assert.equal(v.db.prepare('select count(*) as n from people_codes where number = ?').get(number).n, 0);
+    assert.equal(v.db.prepare('select count(*) as n from people_codes where contact = ?').get(number).n, 0);
   });
 
   await t.test('a number per hour: 3 codes, then 429 with retry_after', async () => {
@@ -350,11 +350,11 @@ test('SMS sign-in', async (t) => {
       assert.equal(r.status, 503);
       assert.equal(r.body.error, 'sms failed');
     } finally { sms.fail = false; }
-    assert.equal(v.db.prepare('select count(*) as n from people_codes where number = ?').get(number).n, 0);
+    assert.equal(v.db.prepare('select count(*) as n from people_codes where contact = ?').get(number).n, 0);
   });
 
   await t.test('without a provider, sign-in is off', async () => {
-    const off = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock });
+    const off = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms' }, { now: () => clock });
     const srv = http.createServer((req, res) => { off.handle(req, res); });
     await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     try {
@@ -426,4 +426,37 @@ test('SMS sign-in', async (t) => {
     assert.deepEqual(v.cfg.smsPrefixes, ['+972'], 'the default');
     return other.stop();
   });
+});
+
+test('contactOf: one email or number, of a kind that is on', () => {
+  const both = { kinds: ['email', 'sms'] };
+  assert.deepEqual(contactOf({ email: ' Noa@Gmail.com' }), { kind: 'email', value: 'noa@gmail.com', key: 'email:noa@gmail.com' });
+  assert.deepEqual(contactOf({ number: '050-123 4567' }, both), { kind: 'sms', value: '+972501234567', key: '+972501234567' });
+  assert.equal(contactOf({}), 'contact', 'neither');
+  assert.equal(contactOf({ email: null, number: null }, both), 'contact', 'null is neither');
+  assert.equal(contactOf({ email: 'noa@gmail.com', number: '0501234567' }, both), 'contact', 'both');
+  assert.equal(contactOf({ number: '0501234567' }), 'contact', 'sms is off by default');
+  assert.equal(contactOf({ email: 'noa@gmail.com' }, { kinds: ['sms'] }), 'contact', 'email off');
+  for (const bad of ['a..b@x.com', '.a@x.com', 'a.@x.com', 'a@x..com', 42]) assert.equal(contactOf({ email: bad }), 'email', String(bad));
+  assert.equal(contactOf({ number: '+15551234567' }, both), 'number');
+  assert.equal(contactOf({ number: '+972501234567' }, { ...both, prefixes: ['+44'] }), 'number', 'outside the prefixes');
+  assert.equal(contactOf({ email: 'noa@gmail.com' }, { prefixes: ['+44'] }).kind, 'email', 'the prefixes are for numbers only');
+});
+
+test('PEOPLE_CONTACTS: email by default; sms answers 400 contact and sends nothing', async () => {
+  const sms = fakeSms(), logged = [];
+  const only = await serve({ PEOPLE_CONTACTS: '' }, { sms, log: (m) => logged.push(m) });
+  try {
+    assert.deepEqual(only.v.cfg.contacts, ['email']);
+    assert.deepEqual(await only.start('+972500000099'), { status: 400, body: { error: 'contact' } });
+    const r = await fetch(`http://127.0.0.1:${only.port}/v1/people/signin/verify`, {
+      method: 'POST', body: JSON.stringify({ number: '+972500000099', code: '123456', devicePub: deviceKey().publicKey }),
+    });
+    assert.deepEqual([r.status, await r.json()], [400, { error: 'contact' }]);
+    assert.equal(sms.sent.length, 0);
+  } finally { await only.stop(); }
+  const odd = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'sms, fax' }, { log: (m) => logged.push(m) });
+  assert.deepEqual(odd.cfg.contacts, ['sms']);
+  assert.match(logged.at(-1), /PEOPLE_CONTACTS has fax/);
+  await odd.stop();
 });

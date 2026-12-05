@@ -68,7 +68,11 @@
 //   POST   /v1/people/owner           signed (pending too, in no Home) and phone login, {home}
 //                                     -> {home, role:"owner"}; 409 owned,
 //                                     401 not a phone of this home, 400 home missing
-// SMS sign-in (signin.mjs), off until an SMS provider is given (only the tests' fake for now):
+// Sign-in (signin.mjs) by an emailed code, or by SMS where PEOPLE_CONTACTS lets it:
+//   PEOPLE_CONTACTS (email)           comma-separated kinds of contact people sign in and are reached
+//                                     by: email, sms; a kind left out answers 400 contact, and with
+//                                     email only no SMS is ever sent
+// SMS, off until an SMS provider is given (only the tests' fake for now):
 //   PEOPLE_SMS_PREFIXES (+972)        comma-separated number prefixes codes are sent to (Israeli
 //                                     mobiles only, +9725XXXXXXXX, whatever they say)
 //   PEOPLE_SMS_PER_HOUR (100)         codes sent an hour in all; over it (or the day's) start is 503
@@ -77,11 +81,11 @@
 //                                     the invite SMS's link, the token appended; https and ending in /
 //                                     (the app opens only https://zigdash.app/i/ links)
 //   GET    /v1/people/notice          -> {text, version}
-//   POST   /v1/people/signin/start    {number, devicePub, model, notice} -> {ok:true}; 429 {retry_after}
-//   POST   /v1/people/signin/verify   {number, code, devicePub} -> {phone, person, pending}
+//   POST   /v1/people/signin/start    {email | number, devicePub, model, notice} -> {ok:true}; 429 {retry_after}
+//   POST   /v1/people/signin/verify   {email | number, code, devicePub} -> {phone, person, pending}
 // The svc channel to each Home's Engine (svc.mjs), off until PEOPLE_KEY_FILE is set:
 //   PEOPLE_KEY_FILE                   32 random bytes (hex or base64) encrypting the service keys at rest
-//                                     and keying deleted numbers' hashes (without it, a key kept in the
+//                                     and keying deleted contacts' hashes (without it, a key kept in the
 //                                     database: set it in production, and keep it, or those hashes lapse)
 //   POST   /v1/people/service         signed by the owner and phone login, {home} -> {servicePub}
 //   POST   /v1/people/engine          signed by the owner and phone login, {home, enginePub} -> {home}
@@ -153,7 +157,7 @@ import { verifyAppleTransaction } from './apple.mjs';
 import { signTicket } from './ticket.mjs';
 import { codeHash, newCode, rateKey } from './passes.mjs';
 import { createPeople } from './people.mjs';
-import { createSignin, INVITE_BASE } from './signin.mjs';
+import { CONTACT_KINDS, createSignin, INVITE_BASE } from './signin.mjs';
 import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
 import { createGates } from './gates.mjs';
 import { createInvites } from './invites.mjs';
@@ -201,6 +205,16 @@ function positive(value, fallback, name, log) {
   if (Number.isInteger(n) && n > 0) return n;
   log(`verifier: ${name} is not a whole number from 1 up; ${fallback} it is`);
   return fallback;
+}
+
+/** PEOPLE_CONTACTS's kinds (email, sms; comma-separated), or ['email'] when unset; an unknown one is logged and left out. */
+function contactKinds(value, log) {
+  if (value === undefined || value === '') return ['email'];
+  const kinds = value.split(',').map((k) => k.trim()).filter(Boolean);
+  const unknown = kinds.filter((k) => !CONTACT_KINDS.includes(k));
+  if (unknown.length) log(`verifier: PEOPLE_CONTACTS has ${unknown.join(', ')}; only email and sms are kinds`);
+  const known = CONTACT_KINDS.filter((k) => kinds.includes(k));
+  return known.length ? known : ['email'];
 }
 
 /** An address without its IPv4-mapped prefix (::ffff:1.2.3.4 is 1.2.3.4). */
@@ -255,6 +269,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     sweepMs: Number(env.SWEEP_MS ?? 3600000),
     codeFailsLogged: Number(env.CODE_FAILS_LOGGED_PER_HOUR || 1000),
     peopleKey: readPeopleKey(env.PEOPLE_KEY_FILE, log),
+    contacts: contactKinds(env.PEOPLE_CONTACTS, log),
     smsPrefixes: (env.PEOPLE_SMS_PREFIXES || '+972').split(',').map((p) => p.trim()).filter(Boolean),
     smsPerHour: positive(env.PEOPLE_SMS_PER_HOUR, 100, 'PEOPLE_SMS_PER_HOUR', log),
     smsPerDay: positive(env.PEOPLE_SMS_PER_DAY, 500, 'PEOPLE_SMS_PER_DAY', log),
@@ -297,7 +312,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   const people = createPeople(db, { key: cfg.peopleKey, now });
   const notices = createNotices(db, people, { vapid: readVapid(env.PEOPLE_VAPID_FILE, log), fetch: hooks.pushFetch, now, log });
   const signin = createSignin(db, people, {
-    sms: hooks.sms || null, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay, log, now, notices,
+    sms: hooks.sms || null, contacts: cfg.contacts, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay, log, now, notices,
   });
   const svc = createSvc(db, people, {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,

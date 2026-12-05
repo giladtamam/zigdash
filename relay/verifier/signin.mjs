@@ -1,13 +1,15 @@
-// ZigGate people: SMS sign-in on the verifier (people.mjs keeps the people,
-// their phones and sessions).
+// ZigGate people: sign-in on the verifier, by an emailed code or (where
+// PEOPLE_CONTACTS lets it) an SMS one (people.mjs keeps the people, their
+// contacts, phones and sessions).
 //
-// A person signs in with their phone number: the verifier sends a 6-digit code
-// by SMS, the phone sends it back with its device key, and gets a session.
+// A person signs in with a contact (contactOf: an email address, or a phone
+// number): the verifier sends a 6-digit code to it, the phone sends it back
+// with its device key, and gets a session.
 // The first phone of a person is approved; any later one, any phone of a
-// revoked person (the same one too), any on a number deleted in the last
+// revoked person (the same one too), any on a contact deleted in the last
 // 30 days (people.mjs's deletedLately), and the first of a person already in a
 // Home (an ownership move made them owner before they had a phone), waits for
-// approval. A Home whose ownership moved to the number (support.mjs) approves
+// approval. A Home whose ownership moved to the contact (support.mjs) approves
 // the next phone signed in on it within 7 days for that Home only (people.mjs's
 // takePreapproved): after them, a swapped SIM on the number gets nothing.
 // A new phone left waiting in a Home is a phone_waiting notice to its owner
@@ -15,22 +17,25 @@
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   GET  /v1/people/notice         -> {text, version}: shown before sign-in
-//   POST /v1/people/signin/start   {number, devicePub, model, notice} -> {ok:true}, for unknown
-//                                  numbers too; 400 number | devicePub | notice, 429 {retry_after},
-//                                  503 sms is off | sms failed | sms busy
-//   POST /v1/people/signin/verify  {number, code, devicePub} -> {phone, person, pending};
+//   POST /v1/people/signin/start   {email | number, devicePub, model, notice} -> {ok:true}, for
+//                                  unknown contacts too; 400 contact | email | number | devicePub |
+//                                  notice, 429 {retry_after}, 503 sms is off | sms failed | sms busy
+//   POST /v1/people/signin/verify  {email | number, code, devicePub} -> {phone, person, pending};
 //                                  401 code (also for another devicePub), 409 device in use |
-//                                  device revoked, 400 bad body
+//                                  device revoked, 400 contact | bad body
 //
-// Numbers: Israeli mobiles only, +9725XXXXXXXX; a local 05XXXXXXXX and
-// +972 05XXXXXXXX (spaces and dashes allowed) are read as that.
+// Contacts: exactly one of email and number, of a kind PEOPLE_CONTACTS lets in
+// (else 400 contact). Emails: lower-cased and trimmed, then people.mjs's
+// EMAIL_RE. Numbers: Israeli mobiles only, +9725XXXXXXXX; a local 05XXXXXXXX
+// and +972 05XXXXXXXX (spaces and dashes allowed) are read as that, and only
+// within the SMS prefixes.
 //
 // Codes: kept only as a keyed hash (the key lives in memory: a restart ends
 // live codes), 10 minutes, single use, 5 wrong tries; a new start replaces
-// the last. Per number 3 codes an hour and 10 a day; per client address
-// (an IPv6 one by its /64) 10 starts an hour; and at most smsPerHour (100)
-// and smsPerDay (500) codes in all, over which start answers 503 sms busy and
-// the log says so once an hour.
+// the last. Per contact (email:<address>, number:<number>) 3 codes an hour
+// and 10 a day; per client address (an IPv6 one by its /64) 10 starts an hour;
+// and at most smsPerHour (100) and smsPerDay (500) codes in all, over which
+// start answers 503 sms busy and the log says so once an hour.
 //
 // Invites (invites.mjs) take their SMS through takeInviteSms: they count against
 // the owner's address's limits, as codes do, and the invited number's in a
@@ -42,7 +47,7 @@
 // was not accepted. fakeSms() below is the one for tests; a real one comes later.
 
 import crypto from 'node:crypto';
-import { cleanModel, devicePublicKey, readBody } from './people.mjs';
+import { cleanModel, contact, devicePublicKey, normaliseEmail, readBody } from './people.mjs';
 import { rateKey } from './passes.mjs';
 
 const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
@@ -58,6 +63,27 @@ export function normaliseNumber(number) {
   if (typeof number !== 'string') return null;
   const n = number.replace(/[\s-]/g, '').replace(/^0(?=5)/, '+972').replace(/^\+9720(?=5)/, '+972');
   return MOBILE.test(n) ? n : null;
+}
+
+/** The contact kinds there are: an email address, a phone number (by SMS). */
+export const CONTACT_KINDS = ['email', 'sms'];
+
+/**
+ * The contact (people.mjs's {kind, value, key}) [body] gives in its email or
+ * number, or the error: 'contact' for neither, both, or a kind not in [kinds];
+ * 'email' or 'number' for a bad one; a number outside [prefixes] is a bad one.
+ */
+export function contactOf(body, { kinds = ['email'], prefixes = ['+972'] } = {}) {
+  const hasEmail = body?.email != null, hasNumber = body?.number != null;
+  if (hasEmail === hasNumber) return 'contact';
+  const kind = hasEmail ? 'email' : 'sms';
+  if (!kinds.includes(kind)) return 'contact';
+  if (kind === 'email') {
+    const email = normaliseEmail(body.email);
+    return email ? contact('email', email) : 'email';
+  }
+  const number = normaliseNumber(body.number);
+  return number && prefixes.some((p) => number.startsWith(p)) ? contact('sms', number) : 'number';
 }
 
 /** What the app shows before sign-in; a new version must be accepted again. English only for now. */
@@ -110,13 +136,14 @@ const hashCode = (salt, code) => crypto.createHmac('sha256', CODE_KEY).update(`$
  * [notices] createNotices's, or null.
  */
 export function createSignin(db, people, {
-  sms = null, prefixes = ['+972'], smsPerHour = 100, smsPerDay = 500, log = () => {}, now = Date.now, notices = null,
+  sms = null, email = null, contacts = ['email'], prefixes = ['+972'], smsPerHour = 100, smsPerDay = 500,
+  log = () => {}, now = Date.now, notices = null,
 } = {}) {
   const ALL_LIMITS = [[HOUR, smsPerHour], [DAY, smsPerDay]];
   const INVITE_LIMITS = [[HOUR, Math.floor(smsPerHour / 2)], [DAY, Math.floor(smsPerDay / 2)]];
   let warnedAt = -Infinity;
   db.exec(`
-    create table if not exists people_codes (number text primary key, hash blob, salt text, device_pub text, model text,
+    create table if not exists people_codes (contact text primary key, hash blob, salt text, device_pub text, model text,
       expires_at integer, tries integer);
     create table if not exists people_signin_starts (key text, at integer);
     create index if not exists people_signin_starts_key on people_signin_starts (key, at);
@@ -153,16 +180,20 @@ export function createSignin(db, people, {
     return true;
   }
 
+  /** A contact's own rate-limit key: email:<address> (its contact key), number:<number>. */
+  const limitKey = (c) => (c.kind === 'email' ? c.key : `number:${c.value}`);
+
   async function start(json, address) {
     const { devicePub, model, notice } = json;
-    const number = normaliseNumber(json.number);
-    if (!number || !prefixes.some((p) => number.startsWith(p))) return [400, { error: 'number' }];
+    const c = contactOf(json, { kinds: contacts, prefixes });
+    if (typeof c === 'string') return [400, { error: c }];
     if (!devicePublicKey(devicePub)) return [400, { error: 'devicePub' }];
     if (notice !== NOTICE.version) return [400, { error: 'notice' }];
+    if (c.kind === 'email') return [503, { error: 'email is off' }];
     if (!sms) return [503, { error: 'sms is off' }];
 
     // Counted before sending, so a failed send uses up quota too (the safe side against pumping).
-    const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [`number:${number}`, NUMBER_LIMITS]];
+    const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [limitKey(c), NUMBER_LIMITS]];
     const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
     if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
     if (!takeSms()) return [503, { error: 'sms busy' }];
@@ -171,15 +202,15 @@ export function createSignin(db, people, {
     db.prepare('delete from people_codes where expires_at <= ?').run(t);
     for (const [key] of keys) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
 
-    // Known and unknown numbers alike: nothing here looks at the people.
+    // Known and unknown contacts alike: nothing here looks at the people.
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
     const salt = crypto.randomBytes(16).toString('hex');
-    db.prepare('insert or replace into people_codes (number, hash, salt, device_pub, model, expires_at, tries) values (?, ?, ?, ?, ?, ?, 0)')
-      .run(number, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS);
+    db.prepare('insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries) values (?, ?, ?, ?, ?, ?, 0)')
+      .run(c.key, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS);
     try {
-      await sms.send(number, SMS_TEXT(code));
+      await sms.send(c.value, SMS_TEXT(code));
     } catch {
-      db.prepare('delete from people_codes where number = ? and salt = ?').run(number, salt);
+      db.prepare('delete from people_codes where contact = ? and salt = ?').run(c.key, salt);
       return [503, { error: 'sms failed' }];
     }
     return [200, { ok: true }];
@@ -187,29 +218,30 @@ export function createSignin(db, people, {
 
   function verify(json) {
     const { code, devicePub } = json;
-    if (typeof json.number !== 'string' || typeof code !== 'string' || typeof devicePub !== 'string') return [400, { error: 'bad body' }];
-    const number = normaliseNumber(json.number);
-    if (!number) return [401, { error: 'code' }];
-    const row = db.prepare('select * from people_codes where number = ?').get(number);
+    if (typeof code !== 'string' || typeof devicePub !== 'string') return [400, { error: 'bad body' }];
+    const c = contactOf(json, { kinds: contacts, prefixes });
+    if (c === 'contact') return [400, { error: 'contact' }];
+    if (typeof c === 'string') return [401, { error: 'code' }];
+    const row = db.prepare('select * from people_codes where contact = ?').get(c.key);
     if (!row || row.expires_at <= now()) return [401, { error: 'code' }];
     const right = /^[0-9]{6}$/.test(code) && crypto.timingSafeEqual(hashCode(row.salt, code), Buffer.from(row.hash));
     if (!right || devicePub !== row.device_pub) {
       // A wrong code or another phone uses up a try; the fifth kills the code.
-      if (row.tries + 1 >= CODE_TRIES) db.prepare('delete from people_codes where number = ?').run(number);
-      else db.prepare('update people_codes set tries = tries + 1 where number = ?').run(number);
+      if (row.tries + 1 >= CODE_TRIES) db.prepare('delete from people_codes where contact = ?').run(c.key);
+      else db.prepare('update people_codes set tries = tries + 1 where contact = ?').run(c.key);
       return [401, { error: 'code' }];
     }
-    db.prepare('delete from people_codes where number = ?').run(number);
+    db.prepare('delete from people_codes where contact = ?').run(c.key);
 
     // Refused before anyone is created; nothing below awaits, so no other request comes between.
-    const known = people.personByNumber(number);
+    const known = people.personByContact(c);
     let phone = people.phoneByKey(devicePub);
     if (phone && phone.person !== known?.id) return [409, { error: 'device in use' }];
     if (phone && phone.revoked_at != null) return [409, { error: 'device revoked' }];
-    const person = known ?? people.createPerson({ phoneNumber: number });
+    const person = known ?? people.createPerson(c.kind === 'email' ? { email: c.value } : { phoneNumber: c.value });
     const added = !phone;
     if (!phone) {
-      const first = people.phonesOf(person.id).length === 0 && person.revoked_at == null && !people.deletedLately(number) &&
+      const first = people.phonesOf(person.id).length === 0 && person.revoked_at == null && !people.deletedLately(c.key) &&
         people.homesOf(person.id).length === 0;
       phone = people.addPhone(person.id, { publicKey: devicePub, model: row.model });
       if (first) people.approvePhone(phone.id);
@@ -229,8 +261,10 @@ export function createSignin(db, people, {
       const n = normaliseNumber(number);
       return n && prefixes.some((p) => n.startsWith(p)) ? n : null;
     },
-    /** Whether an SMS provider is given. */
-    smsOn: () => !!sms,
+    /** The contact [body] gives (contactOf's, under PEOPLE_CONTACTS and the prefixes), or its error. */
+    contactOf: (body) => contactOf(body, { kinds: contacts, prefixes }),
+    /** Whether SMS is on (PEOPLE_CONTACTS) and a provider for it is given. */
+    smsOn: () => contacts.includes('sms') && !!sms,
     /**
      * Takes one invite SMS to [number] (smsNumber's) asked from [address]: {ok: true}
      * (counted: send it with sendSms), {retryAfter} (seconds) over the number's

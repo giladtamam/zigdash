@@ -36,7 +36,7 @@ test('pushEndpoint: https on a known push service only', () => {
 
 /** A verifier on 127.0.0.1 with [env], its routes served without start(). */
 async function serve(env, hooks) {
-  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', ...env }, hooks);
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms', ...env }, hooks);
   const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;

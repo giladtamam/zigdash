@@ -1,17 +1,22 @@
 // ZigGate people on the verifier: people who may open a Home's gate without
 // the Home key, each signed in on their own phone.
 //
-// A person has a phone number (E.164) and a name (none yet after SMS
-// sign-in), and belongs to Homes as their owner (one per Home) or a member.
+// A person has a contact or two (an email address, a phone number in E.164;
+// one at least) and a name (none yet after sign-in), and belongs to Homes as their owner (one per Home) or a member.
 // Each of their phones holds an Ed25519 device key (raw 32 bytes, base64url)
 // and is pending until approved. Approval is per Home: a phone acts in a Home
 // when it is approved for it (its owner approved it, or it claimed the Home),
 // or approved for all of the person's Homes (a person's first phone, as sign-in
 // decides). Revoking a person makes their phones pending again everywhere and
 // marks them revoked: any later sign-in of theirs waits for approval.
-// A deleted person's number is kept 30 days as a keyed hash: a sign-in on it
-// within them is not a first phone (pending), so a swapped SIM can't delete
-// someone and come back approved.
+// A deleted person's contacts are kept 30 days as keyed hashes: a sign-in on one
+// within them is not a first phone (pending), so a swapped SIM (or a taken
+// mailbox) can't delete someone and come back approved.
+//
+// A contact is {kind: 'email' | 'sms', value, key}: the value a lower-cased,
+// trimmed address (EMAIL_RE, at most 254 characters) or an E.164 number; the
+// key (contactKey) email:<address> or the number, the one key codes, invites,
+// moves, rate limits and deleted hashes go by.
 // An ownership move (support.mjs) makes another person the Home's owner: the
 // old owner stays a member or leaves. When the new owner has no phone approved
 // for that Home, their next sign-in within 7 days of the move is approved for it
@@ -30,7 +35,7 @@
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   DELETE /v1/people/me     signed: the person, their phones, sessions and memberships
-//                            deleted, their number's open invites revoked; 409 owner while
+//                            deleted, their contacts' open invites revoked; 409 owner while
 //                            they own a Home, 403 pending unless the phone is approved in
 //                            every Home of theirs (with none, approved by sign-in)
 //   POST   /v1/people/owner  signed (pending too, for a person in no Home) and the Home's
@@ -38,7 +43,7 @@
 //                            the signing phone approved for it; 409 owned when it has one
 //   A refused signature answers 401 {error: <reason>}, or 429 {error: too_many}.
 //
-// SMS sign-in is signin.mjs; invites, members and approvals invites.mjs.
+// Sign-in (by email or SMS) is signin.mjs; invites, members and approvals invites.mjs.
 // Presses come later; they use the functions returned here.
 
 import crypto from 'node:crypto';
@@ -48,7 +53,7 @@ export const SESSION_DAYS = 90;
 const SKEW_MS = 60000;      // the most a request's time may be off
 const NONCE_MS = 5 * 60000; // a nonce is remembered this long per phone
 const PHONE_PER_MINUTE = 30; // signed requests a phone may make a minute
-export const DELETED_DAYS = 30; // a deleted number's sign-in is not a first phone this long
+export const DELETED_DAYS = 30; // a deleted contact's sign-in is not a first phone this long
 export const PREAPPROVED_DAYS = 7; // a move's approval of the new owner's next sign-in lasts this long
 
 const id = () => crypto.randomBytes(8).toString('hex');
@@ -71,14 +76,49 @@ export const plainText = (text) => (typeof text === 'string' ? text.replace(/[\p
 /** A phone's model as the phone says it: plain text, at most 40 characters ('' when none). */
 export const cleanModel = (model) => [...plainText(model)].slice(0, 40).join('').trim();
 
+/** An email address as kept: lower-cased and trimmed, nothing else rewritten. The app has the same one. */
+export const EMAIL_RE = /^(?!\.)(?!.*\.\.)[a-z0-9._%+-]{1,64}(?<!\.)@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+/** [email] lower-cased and trimmed, or null when it isn't an address (EMAIL_RE, at most 254 characters). */
+export function normaliseEmail(email) {
+  if (typeof email !== 'string') return null;
+  const e = email.trim().toLowerCase();
+  return e.length <= 254 && EMAIL_RE.test(e) ? e : null;
+}
+
+/** A contact's key: email:<address> for an email, the E.164 number for a phone. */
+export const contactKey = (c) => (c.kind === 'email' ? `email:${c.value}` : c.value);
+
+/** A contact of [kind] with [value] (normalised already), its key filled in. */
+export const contact = (kind, value) => ({ kind, value, key: contactKey({ kind, value }) });
+
+/** A person's (a row's) contacts, the email first. */
+export const contactsOf = (person) => [
+  ...(person.email ? [contact('email', person.email)] : []),
+  ...(person.phone_number ? [contact('sms', person.phone_number)] : []),
+];
+
+/**
+ * [c] masked: an email as n***@g***.com (the local part's and the domain's
+ * first character, * when not a letter or digit, and the last label); a number
+ * by [maskNumber], each site's own (as it is when not given).
+ */
+export function maskContact(c, maskNumber = (n) => n) {
+  if (c.kind !== 'email') return maskNumber(c.value);
+  const [local, domain] = c.value.split('@');
+  const first = (s) => (/^[a-z0-9]/.test(s) ? s[0] : '*');
+  return `${first(local)}***@${first(domain)}***.${domain.split('.').at(-1)}`;
+}
+
 /**
  * The people store on [db] (the verifier's DatabaseSync). [key] (PEOPLE_KEY_FILE's,
- * or null: a random one kept in [db]) keys deleted numbers' hashes. [now] is the
+ * or null: a random one kept in [db]) keys deleted contacts' hashes. [now] is the
  * clock (tests move it).
  */
 export function createPeople(db, { key = null, now = Date.now } = {}) {
   db.exec(`
-    create table if not exists people (id text primary key, name text, phone_number text unique, created integer);
+    create table if not exists people (id text primary key, name text, phone_number text unique, email text, created integer);
+    create unique index if not exists people_email on people (email);
     create table if not exists people_phones (id text primary key, person text, public_key text unique, model text,
       approved integer, created integer, signed_in_at integer, revoked_at integer);
     create table if not exists people_sessions (id text primary key, phone text, created integer, expires_at integer, revoked_at integer);
@@ -98,7 +138,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
   if (!key) db.prepare('insert or ignore into people_secrets (name, value) values (?, ?)').run('deleted numbers', crypto.randomBytes(32));
   const numberKey = key ? crypto.createHmac('sha256', key).update('deleted numbers').digest()
     : db.prepare('select value from people_secrets where name = ?').get('deleted numbers').value;
-  const numberHash = (number) => crypto.createHmac('sha256', numberKey).update(number).digest('hex');
+  const contactHash = (key) => crypto.createHmac('sha256', numberKey).update(key).digest('hex');
   const onDelete = []; // called with the person's row inside deletePerson's transaction
   const onOwnerLeft = []; // called with (person id, home) inside moveOwner's transaction
   const onPhoneGone = []; // called with a phone's id when it is revoked, its person revoked, or deleted
@@ -128,18 +168,29 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     db.prepare(`update people_sessions set revoked_at = ? where revoked_at is null and ${where}`).run(now(), ...args);
 
   const people = {
-    /** A new person, named or not (null); throws on a bad name or number, or a number already taken. */
-    createPerson({ name = null, phoneNumber }) {
+    /**
+     * A new person, named or not (null), with a phone number, an email address
+     * (normalised already) or both; throws on a bad name, number or address, on
+     * neither, or on one already taken.
+     */
+    createPerson({ name = null, phoneNumber = null, email = null }) {
       if (name !== null && (typeof name !== 'string' || !name.trim() || name.length > 100)) throw new Error('name: 1 to 100 characters');
-      if (typeof phoneNumber !== 'string' || !/^\+[1-9][0-9]{6,14}$/.test(phoneNumber)) throw new Error('phone number: E.164');
-      if (db.prepare('select 1 from people where phone_number = ?').get(phoneNumber)) throw new Error('phone number taken');
-      const person = { id: id(), name: name?.trim() ?? null, phone_number: phoneNumber, created: now() };
-      db.prepare('insert into people (id, name, phone_number, created) values (?, ?, ?, ?)')
-        .run(person.id, person.name, person.phone_number, person.created);
+      if (phoneNumber == null && email == null) throw new Error('a phone number or an email address');
+      if (phoneNumber != null && (typeof phoneNumber !== 'string' || !/^\+[1-9][0-9]{6,14}$/.test(phoneNumber))) throw new Error('phone number: E.164');
+      if (email != null && normaliseEmail(email) !== email) throw new Error('email: an address, lower case');
+      if (phoneNumber != null && db.prepare('select 1 from people where phone_number = ?').get(phoneNumber)) throw new Error('phone number taken');
+      if (email != null && db.prepare('select 1 from people where email = ?').get(email)) throw new Error('email taken');
+      const person = { id: id(), name: name?.trim() ?? null, phone_number: phoneNumber, email, created: now() };
+      db.prepare('insert into people (id, name, phone_number, email, created) values (?, ?, ?, ?, ?)')
+        .run(person.id, person.name, person.phone_number, person.email, person.created);
       return person;
     },
     person: (personId) => personRow(personId) ?? null,
     personByNumber: (phoneNumber) => db.prepare('select * from people where phone_number = ?').get(phoneNumber) ?? null,
+    /** The person with contact [c] (by email or number), or null. */
+    personByContact: (c) => (c.kind === 'email'
+      ? db.prepare('select * from people where email = ?').get(c.value)
+      : db.prepare('select * from people where phone_number = ?').get(c.value)) ?? null,
 
     /** A phone of [personId], pending approval; throws on a bad or already used key. */
     addPhone(personId, { publicKey: key, model }) {
@@ -328,7 +379,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
 
     /**
      * Deletes the person with their phones, sessions, nonces and memberships, and
-     * keeps their number's hash 30 days (deletedLately): 'deleted', 'owner' or 'missing'.
+     * keeps each of their contacts' hash 30 days (deletedLately): 'deleted', 'owner' or 'missing'.
      */
     deletePerson: (personId) => tx(() => {
       const person = personRow(personId);
@@ -337,7 +388,9 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       for (const fn of onDelete) fn(person);
       for (const p of people.phonesOf(personId)) for (const fn of onPhoneGone) fn(p.id);
       db.prepare('delete from people_deleted where deleted_at <= ?').run(now() - DELETED_DAYS * DAY);
-      db.prepare('insert or replace into people_deleted (hash, deleted_at) values (?, ?)').run(numberHash(person.phone_number), now());
+      for (const c of contactsOf(person)) {
+        db.prepare('insert or replace into people_deleted (hash, deleted_at) values (?, ?)').run(contactHash(c.key), now());
+      }
       const phones = "(select id from people_phones where person = ?)";
       db.prepare(`delete from people_sessions where phone in ${phones}`).run(personId);
       db.prepare(`delete from people_nonces where phone in ${phones}`).run(personId);
@@ -348,9 +401,9 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       db.prepare('delete from people where id = ?').run(personId);
       return 'deleted';
     }),
-    /** Whether a person with [phoneNumber] was deleted in the last 30 days. */
-    deletedLately: (phoneNumber) =>
-      !!db.prepare('select 1 from people_deleted where hash = ? and deleted_at > ?').get(numberHash(phoneNumber), now() - DELETED_DAYS * DAY),
+    /** Whether a person with the contact key [key] (contactKey's; a number is its own) was deleted in the last 30 days. */
+    deletedLately: (key) =>
+      !!db.prepare('select 1 from people_deleted where hash = ? and deleted_at > ?').get(contactHash(key), now() - DELETED_DAYS * DAY),
     /** [fn] (the person's row) runs when a person is deleted, inside the deletion. */
     onDelete: (fn) => { onDelete.push(fn); },
     /** [fn] (a phone's id) runs when the phone is revoked, its person revoked or deleted, inside the change. */

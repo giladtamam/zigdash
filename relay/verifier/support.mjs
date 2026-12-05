@@ -66,7 +66,7 @@
 // approvals of a next sign-in (people.mjs) past their 7 days.
 
 import crypto from 'node:crypto';
-import { readBody } from './people.mjs';
+import { contactsOf, maskContact, readBody } from './people.mjs';
 import { normaliseNumber } from './signin.mjs';
 import { createHits, pageLang } from './links.mjs';
 import { rateKey } from './passes.mjs';
@@ -165,18 +165,21 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     Promise.resolve().then(() => svc.notice(m.home, body))
       .catch((e) => log(`verifier: move ${m.id} cancel notice not sent (${e && e.message})`));
   };
-  // A deleted person leaves the moves and the audit: a pending move to their number is void, and
-  // their number (masked, as the audit keeps it), id and phones' ids are scrubbed from the rows that
-  // named them (only those: another number may share the mask).
+  // A deleted person leaves the moves and the audit: a pending move to one of their contacts is void,
+  // and their contacts (masked, as the audit keeps them), id and phones' ids are scrubbed from the rows
+  // that named them (only those: another contact may share the mask).
   people.onDelete((person) => {
-    const voided = db.prepare(`select * from people_moves where to_number = ? and ${pending}`).all(person.phone_number);
-    db.prepare(`update people_moves set finished_at = ?, outcome = 'void' where to_number = ? and ${pending}`).run(now(), person.phone_number);
-    voided.forEach(toldOff);
-    db.prepare('update people_moves set to_number = null where to_number = ?').run(person.phone_number);
+    const contacts = contactsOf(person);
+    for (const c of contacts) {
+      const voided = db.prepare(`select * from people_moves where to_number = ? and ${pending}`).all(c.key);
+      db.prepare(`update people_moves set finished_at = ?, outcome = 'void' where to_number = ? and ${pending}`).run(now(), c.key);
+      voided.forEach(toldOff);
+      db.prepare('update people_moves set to_number = null where to_number = ?').run(c.key);
+    }
     db.prepare('update people_moves set from_person = null where from_person = ?').run(person.id);
     const phones = people.phonesOf(person.id).map((p) => p.id);
     for (const phone of phones) db.prepare('update people_moves set phone = null where phone = ?').run(phone);
-    for (const s of [maskMoved(person.phone_number), person.id, ...phones]) {
+    for (const s of [...contacts.map((c) => maskContact(c, maskMoved)), person.id, ...phones]) {
       db.prepare("update people_audit set args = replace(args, ?, '(deleted)') where subject = ?").run(s, person.id);
     }
     db.prepare('update people_audit set subject = null where subject = ?').run(person.id);

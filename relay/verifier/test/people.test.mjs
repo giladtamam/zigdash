@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
-import { signedText } from '../people.mjs';
+import { EMAIL_RE, contact, contactKey, contactsOf, maskContact, normaliseEmail, signedText } from '../people.mjs';
 
 const DAY = 86400000;
 const nonce = () => crypto.randomBytes(12).toString('base64url');
@@ -20,7 +20,7 @@ function deviceKey() {
 
 test('ZigGate people', async (t) => {
   let clock = Date.UTC(2026, 11, 1);
-  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock });
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_CONTACTS: 'email,sms' }, { now: () => clock });
   const people = v.people;
   const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -351,4 +351,66 @@ test('ZigGate people', async (t) => {
     clock += 60000;
     assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true, 'a minute later');
   });
+});
+
+test('contacts: emails, keys, masks', () => {
+  for (const ok of ['noa@gmail.com', 'a.b+c_d%e-f@x.co.il', 'a@b-c.io', '1@2.3a']) assert.equal(normaliseEmail(ok), ok, ok);
+  assert.equal(normaliseEmail('  Noa@GMail.com '), 'noa@gmail.com', 'lower-cased and trimmed');
+  assert.equal(normaliseEmail('n.o.a@gmail.com'), 'n.o.a@gmail.com', 'no Gmail dot rewriting');
+  for (const bad of ['a..b@x.com', '.a@x.com', 'a.@x.com', 'a@x..com', 'a@x', 'a@-x.com', 'a@x-.com', '@x.com', 'a b@x.com',
+    'a@x.com.', `${'a'.repeat(65)}@x.com`, `a@${'b'.repeat(64)}.com`, 'a"b@x.com', 'a@x.com\nb', 42, null]) {
+    assert.equal(normaliseEmail(bad), null, String(bad));
+  }
+  const long = `${'a'.repeat(64)}@${['b'.repeat(63), 'c'.repeat(63), 'd'.repeat(59)].join('.')}.io`;
+  assert.equal(long.length, 255);
+  assert.ok(EMAIL_RE.test(long), 'the regex takes it');
+  assert.equal(normaliseEmail(long), null, 'longer than 254');
+  assert.equal(normaliseEmail(long.slice(1)), long.slice(1), '254');
+
+  assert.equal(contactKey({ kind: 'email', value: 'noa@gmail.com' }), 'email:noa@gmail.com');
+  assert.equal(contactKey({ kind: 'sms', value: '+972501234567' }), '+972501234567', 'a number is its own key');
+  assert.deepEqual(contactsOf({ email: 'noa@gmail.com', phone_number: '+972501234567' }).map((c) => c.key),
+    ['email:noa@gmail.com', '+972501234567']);
+  assert.deepEqual(contactsOf({ email: null, phone_number: '+972501234567' }).map((c) => c.kind), ['sms']);
+
+  assert.equal(maskContact(contact('email', 'noa@gmail.com')), 'n***@g***.com');
+  assert.equal(maskContact(contact('email', '_x@1mail.co.il')), '****@1***.il');
+  assert.equal(maskContact(contact('email', 'a@b.c.org')), 'a***@b***.org');
+  assert.equal(maskContact(contact('email', '%a@x.com')), '****@x***.com', 'not a letter or digit: *');
+  assert.equal(maskContact(contact('sms', '+972501234567'), (n) => `${n.slice(0, 6)}*`), '+97250*', 'a number by the site\'s mask');
+});
+
+test('a person by email: made, found, deleted', () => {
+  let clock = Date.UTC(2026, 11, 1);
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock });
+  const people = v.people;
+  assert.throws(() => people.createPerson({}), /a phone number or an email address/);
+  assert.throws(() => people.createPerson({ email: 'Noa@gmail.com' }), /email/, 'normalised first');
+  assert.throws(() => people.createPerson({ email: 'a..b@x.com' }), /email/);
+  const noa = people.createPerson({ email: 'noa@gmail.com' });
+  assert.equal(noa.phone_number, null);
+  assert.throws(() => people.createPerson({ email: 'noa@gmail.com' }), /email taken/);
+  assert.equal(people.personByContact(contact('email', 'noa@gmail.com')).id, noa.id);
+  assert.equal(people.personByContact(contact('email', 'dan@gmail.com')), null);
+  // Both, and two without an email: the unique index takes many nulls.
+  const both = people.createPerson({ email: 'dan@gmail.com', phoneNumber: '+972501111111' });
+  people.createPerson({ phoneNumber: '+972501111112' });
+  people.createPerson({ phoneNumber: '+972501111113' });
+  assert.equal(people.personByContact(contact('sms', '+972501111111')).id, both.id);
+  assert.equal(people.personByContact(contact('email', 'dan@gmail.com')).id, both.id);
+
+  // Deleted with every onDelete hook in place (invites, moves and the audit, presses, links).
+  people.addToHome(noa.id, 'aaaaaaaaaaaaaaaa', 'member');
+  assert.equal(people.deletePerson(noa.id), 'deleted');
+  assert.equal(people.personByContact(contact('email', 'noa@gmail.com')), null);
+  assert.equal(people.deletedLately('email:noa@gmail.com'), true, 'deleted lately by email');
+  assert.equal(people.deletedLately('noa@gmail.com'), false, 'by its key only');
+  assert.equal(v.db.prepare('select count(*) as n from people_deleted').get().n, 1, 'one hash, none for the missing number');
+  assert.equal(people.deletePerson(both.id), 'deleted');
+  assert.equal(v.db.prepare('select count(*) as n from people_deleted').get().n, 3, 'one per contact');
+  assert.equal(people.deletedLately('+972501111111'), true);
+  assert.equal(people.deletedLately('email:dan@gmail.com'), true);
+  clock += 31 * DAY;
+  assert.equal(people.deletedLately('email:noa@gmail.com'), false, 'after 30 days');
+  return v.stop();
 });
