@@ -14,7 +14,9 @@
   .qr { display: inline-block; background: #fff; padding: 12px; border-radius: 8px; }
   .qr svg { display: block; width: 220px; height: 220px; }
   [hidden] { display: none !important; }
+  .pending .handoff { visibility: hidden; }
 </style>
+<script>document.documentElement.className = 'pending';</script>
 </head>
 <body>
 <header>
@@ -30,8 +32,7 @@
 <p class="lead" data-t="lead">With ZigGate in the ZigDash app. Free.</p>
 
 <section id="android" hidden>
-  <a class="btn primary" id="open" href="#" data-goatcounter-click="i-open" data-t="open">Open in ZigDash</a>
-  <a class="btn" id="play" href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash" data-goatcounter-click="i-play" data-t="play">Get ZigDash on Google Play</a>
+  <a class="btn primary" id="open" href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash" data-goatcounter-click="i-open" data-t="open">Open the invite</a>
 </section>
 
 <section id="iphone" hidden>
@@ -57,8 +58,7 @@
   var he = {
     title: 'הוזמנת לפתוח שער',
     lead: 'עם ZigGate באפליקציית ZigDash. בחינם.',
-    open: 'פתיחה ב-ZigDash',
-    play: 'הורדת ZigDash מ-Google Play',
+    open: 'פתיחת ההזמנה',
     iphone: 'בינתיים הזמנות לשער נפתחות באנדרואיד. ZigGate לאייפון יגיע בקרוב.',
     computer: 'פתחו את הקישור בטלפון: סרקו את הקוד במצלמה.',
     bad: 'הקישור להזמנה לא שלם. בקשו קישור חדש.',
@@ -73,6 +73,7 @@
       if (t) el.textContent = t;
     });
   }
+  document.documentElement.className = '';
   var show = function (id) { document.getElementById(id).hidden = false; };
   var m = /^\/i\/([A-Za-z0-9_-]{22})\/?$/.exec(location.pathname);
   if (!m) {
@@ -86,9 +87,9 @@
     // Google Play hands this to ZigDash once, on its first start.
     var play = 'https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&referrer=' +
       encodeURIComponent('zigdash_invite=' + token);
-    document.getElementById('play').href = play;
-    // For phones where the link didn't open ZigDash by itself (an in-app
-    // browser): Chrome hands it to the app without fetching it.
+    // One button: Chrome opens ZigDash with the invite when it's installed
+    // (an in-app browser didn't by itself), else Google Play, which hands the
+    // invite to ZigDash on its first start.
     document.getElementById('open').href = 'intent://zigdash.app/i/' + token +
       '#Intent;scheme=https;package=com.giladtamam.zigdash;S.browser_fallback_url=' +
       encodeURIComponent(play) + ';end';
