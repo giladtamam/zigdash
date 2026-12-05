@@ -11,9 +11,11 @@ import 'package:zigdash/features/gates/gate_guard.dart' show HomeGatesView;
 import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/people/people_on_screen.dart';
 import 'package:zigdash/features/people/people_row.dart';
+import 'package:zigdash/features/people/people_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
@@ -99,6 +101,18 @@ class _Verifier extends PeopleClient {
     calls.add('drop ${login.homeId}');
     return drop;
   }
+
+  /// The Homes `GET /v1/people/home` lists for this person.
+  List<PeopleHome> homesList = const [];
+
+  @override
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async => (PeopleCall.ok, homesList, 0);
+
+  @override
+  Future<(PeopleCall, List<PeopleMember>)> members(String home) async => (PeopleCall.ok, const <PeopleMember>[]);
+
+  @override
+  Future<(PeopleCall, List<PeopleInvite>)> invites(String home) async => (PeopleCall.ok, const <PeopleInvite>[]);
 }
 
 Gate _gate(String ieee, String name, {GateInput input = GateInput.step, bool sensor = true}) => Gate(
@@ -478,6 +492,47 @@ void main() {
       await verifier.finishDrops();
       expect(verifier.calls, ['drop ${_login.homeId}', 'drop ${_login.homeId}']);
       expect(await verifier.dropWaiting('c1'), isFalse);
+    });
+
+    group('on the owner\'s phone', () {
+      Future<void> owner(WidgetTester tester) async {
+        await prefs.setBool(peopleOnKey('c1'), true);
+        verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+        verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner', name: 'Beach house')];
+        addTearDown(hub.dispose);
+        await tester.pumpWidget(app(const Scaffold(body: PeopleRow(connectionId: 'c1'))));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('the row opens the People screen', (tester) async {
+        await owner(tester);
+        await tester.tap(find.byKey(const Key('people-row')));
+        await tester.pumpAndSettle();
+        expect(find.byType(PeopleScreen), findsOneWidget);
+        expect(find.text('Beach house'), findsOneWidget);
+        expect(verifier.calls.where((c) => c.startsWith('drop')), isEmpty);
+      });
+
+      testWidgets('the switch still turns People off', (tester) async {
+        await owner(tester);
+        await tester.tap(find.byKey(const Key('people-switch')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Turn off'));
+        await tester.pumpAndSettle();
+        expect(verifier.calls, ['drop ${_login.homeId}']);
+        expect(find.byType(PeopleScreen), findsNothing);
+      });
+
+      testWidgets('another person\'s Home: the row stays a switch', (tester) async {
+        await prefs.setBool(peopleOnKey('c1'), true);
+        verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+        verifier.homesList = [PeopleHome(home: _login.homeId)];
+        addTearDown(hub.dispose);
+        await tester.pumpWidget(app(const Scaffold(body: PeopleRow(connectionId: 'c1'))));
+        await tester.pumpAndSettle();
+        expect(find.byType(SwitchListTile), findsOneWidget);
+        expect(find.byKey(const Key('people-switch')), findsNothing);
+      });
     });
 
     testWidgets('on opens the steps', (tester) async {

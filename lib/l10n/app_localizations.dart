@@ -11981,6 +11981,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Accept the invite'**
   String get peopleInviteAccept;
+
+  /// People screen (ZigGate people, the home's owner): the title shown when the owner hasn't named the home yet; tap to name it.
+  ///
+  /// In en, this message translates to:
+  /// **'Name this home'**
+  String get peopleHomeNameEmpty;
+
+  /// Title of the dialog where the owner names the home people see in their app.
+  ///
+  /// In en, this message translates to:
+  /// **'Home name'**
+  String get peopleHomeName;
+
+  /// People screen: heading of the list of phones waiting for the owner's approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get peopleWaitingList;
+
+  /// People screen: heading of the list of people in the home.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get peopleMembersList;
+
+  /// People screen: heading of the list of invites not yet accepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Invited'**
+  String get peopleInvitedList;
+
+  /// People screen: button on a waiting phone; lets it open the home's gates.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get peopleApprove;
+
+  /// People screen: button on a waiting phone; keeps it out of the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get peopleReject;
+
+  /// People screen: the role of the home's owner, under their name.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get peopleOwnerRole;
+
+  /// People screen: the role of a person invited to the home, under their name.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get peopleMemberRole;
+
+  /// People screen: shown for a person the owner hasn't named.
+  ///
+  /// In en, this message translates to:
+  /// **'No name'**
+  String get peopleNoName;
+
+  /// Title of the dialog where the owner renames a person in the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get peopleMemberName;
+
+  /// People screen: button that removes a person from the home (asks first).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get peopleRemove;
+
+  /// Confirm dialog before removing a person from the home. name: the person's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String peopleRemoveConfirm(String name);
+
+  /// People screen: button on an invite not yet accepted; its link stops working.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel invite'**
+  String get peopleCancelInvite;
+
+  /// People screen: when an invite stops working. when: a short date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String peopleInviteUntil(String when);
 }
 
 class _AppLocalizationsDelegate

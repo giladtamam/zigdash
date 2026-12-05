@@ -155,6 +155,72 @@ enum PeopleDelete {
   refused,
 }
 
+/// A phone of a person in a Home, as its owner sees it (invites.mjs).
+class PeopleMemberPhone {
+  const PeopleMemberPhone({required this.phone, this.model, this.signedInAt, required this.approved});
+  final String phone;
+  final String? model;
+  final DateTime? signedInAt;
+
+  /// False: waits for the owner's approval for the Home.
+  final bool approved;
+
+  static PeopleMemberPhone? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final phone = j['phone'], model = j['model'], at = j['signedInAt'];
+    if (phone is! String) return null;
+    return PeopleMemberPhone(
+      phone: phone,
+      model: model is String && model.isNotEmpty ? model : null,
+      signedInAt: at is int ? DateTime.fromMillisecondsSinceEpoch(at) : null,
+      approved: j['approved'] == true,
+    );
+  }
+}
+
+/// A person in a Home: the owner's name for them, their role, their phones.
+class PeopleMember {
+  const PeopleMember({required this.person, this.name, this.role = 'member', this.phones = const []});
+  final String person;
+  final String? name;
+  final String role;
+  final List<PeopleMemberPhone> phones;
+
+  bool get owner => role == 'owner';
+
+  static PeopleMember? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final person = j['person'], name = j['name'], role = j['role'], phones = j['phones'];
+    if (person is! String) return null;
+    return PeopleMember(
+      person: person,
+      name: name is String && name.isNotEmpty ? name : null,
+      role: role is String ? role : 'member',
+      phones: [
+        if (phones is List)
+          for (final p in phones)
+            if (PeopleMemberPhone.fromJson(p) case final phone?) phone,
+      ],
+    );
+  }
+}
+
+/// An open invite to a Home: the name given, the number masked.
+class PeopleInvite {
+  const PeopleInvite({required this.id, required this.name, required this.number, required this.expires});
+  final String id;
+  final String name;
+  final String number;
+  final DateTime expires;
+
+  static PeopleInvite? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = j['id'], name = j['name'], number = j['number_masked'], expires = j['expires'];
+    if (id is! String || name is! String || number is! String || expires is! int) return null;
+    return PeopleInvite(id: id, name: name, number: number, expires: DateTime.fromMillisecondsSinceEpoch(expires));
+  }
+}
+
 /// The verifier's people routes, signed with this phone's device key.
 class PeopleClient {
   PeopleClient(
@@ -394,6 +460,53 @@ class PeopleClient {
   /// characters once the verifier strips control, zero-width and bidi ones).
   Future<PeopleCall> setHomeName(String home, String name) async =>
       (await signedCall('PUT', '/v1/people/homes/$home/name', body: {'name': name})).$1;
+
+  /// `GET /v1/people/members`: the people in [home] and their phones (the
+  /// owner's).
+  Future<(PeopleCall, List<PeopleMember>)> members(String home) async {
+    final path = Uri(path: '/v1/people/members', queryParameters: {'home': home}).toString();
+    final (r, json) = await signedCall('GET', path);
+    final list = json?['members'];
+    return (
+      r,
+      [
+        if (r == PeopleCall.ok && list is List)
+          for (final m in list)
+            if (PeopleMember.fromJson(m) case final member?) member,
+      ],
+    );
+  }
+
+  /// `GET /v1/people/invites`: [home]'s open invites (the owner's).
+  Future<(PeopleCall, List<PeopleInvite>)> invites(String home) async {
+    final path = Uri(path: '/v1/people/invites', queryParameters: {'home': home}).toString();
+    final (r, json) = await signedCall('GET', path);
+    final list = json?['invites'];
+    return (
+      r,
+      [
+        if (r == PeopleCall.ok && list is List)
+          for (final i in list)
+            if (PeopleInvite.fromJson(i) case final invite?) invite,
+      ],
+    );
+  }
+
+  /// `PATCH /v1/people/members`: the owner's name for [person] in [home].
+  Future<PeopleCall> renameMember(String home, String person, String name) async =>
+      (await signedCall('PATCH', '/v1/people/members', body: {'home': home, 'person': person, 'name': name})).$1;
+
+  /// `DELETE /v1/people/members`: [person] out of [home] (never its owner).
+  Future<PeopleCall> removeMember(String home, String person) async =>
+      (await signedCall('DELETE', '/v1/people/members', body: {'home': home, 'person': person})).$1;
+
+  /// `DELETE /v1/people/invites/<id>`: an open invite no longer works.
+  Future<PeopleCall> cancelInvite(String id) async => (await signedCall('DELETE', '/v1/people/invites/$id')).$1;
+
+  /// `POST /v1/people/phones/<id>/approve|reject`: a waiting [phone] let into
+  /// [home], or kept out of it.
+  Future<PeopleCall> decidePhone(String home, String phone, {required bool approve}) async =>
+      (await signedCall('POST', '/v1/people/phones/$phone/${approve ? 'approve' : 'reject'}', body: {'home': home})).$1;
 
   /// `POST /v1/people/press`: one press of [gate]. [id] is new for each
   /// tap and the same on a retry, so a retry never presses twice.

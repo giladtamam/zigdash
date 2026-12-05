@@ -7,12 +7,15 @@ import '../settings/providers/settings_controller.dart'
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/remote_home.dart';
 import 'people_client.dart';
+import 'people_homes.dart' show PeopleHome;
 import 'people_hub.dart';
 import 'people_on_screen.dart';
+import 'people_screen.dart';
 
 /// People on the Remote control page (People needs remote control): on
 /// opens the steps that turn it on; off asks, then turns it off at home or
-/// from away.
+/// from away. On, on the owner's signed-in phone, the row opens the People
+/// screen and its switch turns People off.
 class PeopleRow extends ConsumerStatefulWidget {
   const PeopleRow({super.key, required this.connectionId});
 
@@ -75,10 +78,32 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
     ref.invalidate(peopleDropWaitingProvider(id));
   }
 
+  Future<void> _open(PeopleHome home) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => PeopleScreen(home: home.home, name: home.name)),
+    );
+    if (mounted) ref.invalidate(peopleOwnedHomeProvider(widget.connectionId));
+  }
+
   @override
   Widget build(BuildContext context) {
     final on = ref.watch(peopleOnProvider(widget.connectionId));
     final waiting = ref.watch(peopleDropWaitingProvider(widget.connectionId)).valueOrNull ?? false;
+    final owned = on ? ref.watch(peopleOwnedHomeProvider(widget.connectionId)).valueOrNull : null;
+    if (owned != null) {
+      return ListTile(
+        key: const Key('people-row'),
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.group_outlined),
+        title: Text(context.l10n.peopleTitle),
+        onTap: () => _open(owned),
+        trailing: Switch(
+          key: const Key('people-switch'),
+          value: true,
+          onChanged: _busy ? null : (v) => v ? null : _turnOff(),
+        ),
+      );
+    }
     return SwitchListTile(
       key: const Key('people-row'),
       contentPadding: EdgeInsets.zero,

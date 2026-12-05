@@ -1979,5 +1979,20 @@
   "peopleNoticePhonePendingSoon": "A new phone is being added as the owner's",
   "peopleNoticesChannel": "Gate access",
   "peopleNoticesChannelDescription": "Phones waiting, invites, links and moves",
-  "peopleInviteAccept": "Accept the invite"
+  "peopleInviteAccept": "Accept the invite",
+  "peopleHomeNameEmpty": "Name this home",
+  "peopleHomeName": "Home name",
+  "peopleWaitingList": "Waiting",
+  "peopleMembersList": "People",
+  "peopleInvitedList": "Invited",
+  "peopleApprove": "Approve",
+  "peopleReject": "Reject",
+  "peopleOwnerRole": "Owner",
+  "peopleMemberRole": "Member",
+  "peopleNoName": "No name",
+  "peopleMemberName": "Name",
+  "peopleRemove": "Remove",
+  "peopleRemoveConfirm": "Remove {name}?",
+  "peopleCancelInvite": "Cancel invite",
+  "peopleInviteUntil": "Until {when}"
 }

@@ -6928,4 +6928,53 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get peopleInviteAccept => 'Accept the invite';
+
+  @override
+  String get peopleHomeNameEmpty => 'Name this home';
+
+  @override
+  String get peopleHomeName => 'Home name';
+
+  @override
+  String get peopleWaitingList => 'Waiting';
+
+  @override
+  String get peopleMembersList => 'People';
+
+  @override
+  String get peopleInvitedList => 'Invited';
+
+  @override
+  String get peopleApprove => 'Approve';
+
+  @override
+  String get peopleReject => 'Reject';
+
+  @override
+  String get peopleOwnerRole => 'Owner';
+
+  @override
+  String get peopleMemberRole => 'Member';
+
+  @override
+  String get peopleNoName => 'No name';
+
+  @override
+  String get peopleMemberName => 'Name';
+
+  @override
+  String get peopleRemove => 'Remove';
+
+  @override
+  String peopleRemoveConfirm(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String get peopleCancelInvite => 'Cancel invite';
+
+  @override
+  String peopleInviteUntil(String when) {
+    return 'Until $when';
+  }
 }
