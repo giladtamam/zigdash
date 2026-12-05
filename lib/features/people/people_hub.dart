@@ -15,7 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/repositories/connection_repo.dart';
 import '../../data/database/database.dart' show Connection;
-import '../../data/database/tables/connections.dart' show MqttProtocol;
+import '../../data/database/tables/connections.dart' show ConnectionTransport, MqttProtocol, transportOf;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../../mqtt/broker_config.dart';
@@ -204,9 +204,11 @@ Future<PeopleHubState?> peopleSetAndWait(
   }
 }
 
-/// Whether the broker at [config]'s address takes a connection with no
-/// login: true accepted, false refused, null no answer.
-Future<bool?> brokerLetsAnyoneIn(BrokerConfig config) async {
+/// The broker's CONNACK return code for a login at [config]'s address
+/// ([user] null: none), as MQTT numbers it: 0 accepted, 1–5 refused; null
+/// no answer. As MQTT 3.1, as the manager connects (the SMHUB's broker
+/// drops 3.1.1).
+Future<int?> brokerConnack(BrokerConfig config, String? user, String? pass) async {
   final open = BrokerConfig(id: config.id, host: config.host, port: config.port, protocol: config.protocol);
   final id = 'zd-check-${Random.secure().nextInt(1 << 32).toRadixString(16)}';
   mc.MqttClient? client;
@@ -215,21 +217,83 @@ Future<bool?> brokerLetsAnyoneIn(BrokerConfig config) async {
       ..logging(on: false)
       ..keepAlivePeriod = 20
       ..connectTimeoutPeriod = 5000;
-    // As MQTT 3.1, as the manager connects (the SMHUB's broker drops 3.1.1).
-    await MqttManager.connectAsV31(client, null, null).timeout(const Duration(seconds: 8));
+    await MqttManager.connectAsV31(client, user, pass).timeout(const Duration(seconds: 8));
   } catch (_) {
     // Refused (with a return code) or no answer: the status says which.
   }
-  final status = client?.connectionStatus;
+  // Read before disconnecting: disconnect() rewrites the same status object, so a
+  // broker that let us in would read as no answer.
+  final state = client?.connectionStatus?.state;
+  final code = client?.connectionStatus?.returnCode;
   try {
     client?.disconnect();
   } catch (_) {}
-  if (status?.state == mc.MqttConnectionState.connected) return true;
-  final code = status?.returnCode;
-  if (code == mc.MqttConnectReturnCode.notAuthorized || code == mc.MqttConnectReturnCode.badUsernameOrPassword) {
-    return false;
+  if (state == mc.MqttConnectionState.connected || code == mc.MqttConnectReturnCode.connectionAccepted) return 0;
+  return switch (code) {
+    mc.MqttConnectReturnCode.unacceptedProtocolVersion => 1,
+    mc.MqttConnectReturnCode.identifierRejected => 2,
+    mc.MqttConnectReturnCode.brokerUnavailable => 3,
+    mc.MqttConnectReturnCode.badUsernameOrPassword => 4,
+    mc.MqttConnectReturnCode.notAuthorized => 5,
+    _ => null,
+  };
+}
+
+/// Whether the broker at [config]'s address takes a connection with no
+/// login: true accepted, false refused, null no answer.
+Future<bool?> brokerLetsAnyoneIn(BrokerConfig config) async => switch (await brokerConnack(config, null, null)) {
+      0 => true,
+      4 || 5 => false,
+      _ => null,
+    };
+
+/// What [brokerLogin] found.
+enum BrokerLogin {
+  /// The broker checks passwords, and took this login.
+  ok,
+
+  /// The broker took a random login: it checks no passwords yet.
+  notChecked,
+
+  /// The broker checks passwords, and refused this login.
+  refused,
+
+  /// No answer, or a refusal for another reason.
+  noAnswer,
+}
+
+/// Whether the broker of [conn] checks passwords, and takes [user] /
+/// [pass]: first a random login (taken: no password file yet), then the
+/// owner's. At [peopleCheckHost] of [mgr]'s live connection, else
+/// [pinnedIp], the address it reached earlier (a broker restart clears
+/// it). Empty values are refused without dialing.
+Future<BrokerLogin> brokerLogin(
+  Connection conn,
+  MqttManager mgr,
+  String user,
+  String pass, {
+  String? pinnedIp,
+  Future<int?> Function(BrokerConfig config, String? user, String? pass) dial = brokerConnack,
+}) async {
+  if (user.isEmpty || pass.isEmpty) return BrokerLogin.refused;
+  if (transportOf(conn.transport) != ConnectionTransport.mqtt) return BrokerLogin.noAnswer;
+  final host = peopleCheckHost(conn.host, conn.protocol, mgr.connectedIp ?? pinnedIp);
+  if (host == null) return BrokerLogin.noAnswer;
+  final at = BrokerConfig(id: conn.id, host: host, port: conn.port, protocol: conn.protocol);
+  String random() => Random.secure().nextInt(1 << 32).toRadixString(16).padLeft(8, '0');
+  switch (await dial(at, 'zd-${random()}', random() + random())) {
+    case 0:
+      return BrokerLogin.notChecked;
+    case 4 || 5:
+      break;
+    default:
+      return BrokerLogin.noAnswer;
   }
-  return null;
+  return switch (await dial(at, user, pass)) {
+    0 => BrokerLogin.ok,
+    4 || 5 => BrokerLogin.refused,
+    _ => BrokerLogin.noAnswer,
+  };
 }
 
 /// Where the broker check dials: the address the live connection reached
@@ -244,22 +308,39 @@ String? peopleCheckHost(String host, MqttProtocol protocol, String? connectedIp)
   return null;
 }
 
-/// The broker check for [conn], at [peopleCheckHost] of [mgr]'s live connection.
+/// The broker check for [conn], at [peopleCheckHost] of [mgr]'s live
+/// connection, else [pinnedIp] (the address it reached earlier). Null (no
+/// check) for a home that isn't on MQTT: Home Assistant and Zigbee2MQTT-page
+/// homes have no broker of theirs to check.
 Future<bool?> peopleBrokerCheck(
   Connection conn,
   MqttManager mgr, {
+  String? pinnedIp,
   Future<bool?> Function(BrokerConfig config) dial = brokerLetsAnyoneIn,
 }) async {
-  final host = peopleCheckHost(conn.host, conn.protocol, mgr.connectedIp);
+  if (transportOf(conn.transport) != ConnectionTransport.mqtt) return null;
+  final host = peopleCheckHost(conn.host, conn.protocol, mgr.connectedIp ?? pinnedIp);
   if (host == null) return null;
   return dial(BrokerConfig(id: conn.id, host: host, port: conn.port, protocol: conn.protocol));
 }
 
+typedef PeopleBrokerCheck = Future<bool?> Function(String connectionId, {String? pinnedIp});
+
 /// The broker check for a Home, at home (tests replace it).
-final peopleBrokerCheckProvider = Provider<Future<bool?> Function(String connectionId)>((ref) => (id) async {
+final peopleBrokerCheckProvider = Provider<PeopleBrokerCheck>((ref) => (id, {pinnedIp}) async {
       final conn = await ref.read(connectionRepoProvider).getById(id);
       if (conn == null) return null;
-      return peopleBrokerCheck(conn, await ref.read(mqttManagerProvider(id).future));
+      return peopleBrokerCheck(conn, await ref.read(mqttManagerProvider(id).future), pinnedIp: pinnedIp);
+    });
+
+typedef PeopleBrokerLoginCheck = Future<BrokerLogin> Function(String connectionId, String user, String pass,
+    {String? pinnedIp});
+
+/// [brokerLogin] for a Home, at home (tests replace it).
+final peopleBrokerLoginProvider = Provider<PeopleBrokerLoginCheck>((ref) => (id, user, pass, {pinnedIp}) async {
+      final conn = await ref.read(connectionRepoProvider).getById(id);
+      if (conn == null) return BrokerLogin.noAnswer;
+      return brokerLogin(conn, await ref.read(mqttManagerProvider(id).future), user, pass, pinnedIp: pinnedIp);
     });
 
 /// The caps last seen in a Home's sealed state, or last saved or sent from
@@ -328,6 +409,7 @@ Future<PeopleCall?> peopleTurnOff({
     return null;
   }
   await prefs.setBool(peopleOnKey(connectionId), false);
+  await prefs.remove(_checkKey(connectionId));
   return client.dropServiceFor(connectionId, login);
 }
 
@@ -340,6 +422,10 @@ final peopleDropWaitingProvider = FutureProvider.autoDispose.family<bool, String
 });
 
 String _checkKey(String connectionId) => 'people.brokerCheck.$connectionId';
+
+/// Keeps a broker check's answer, so the gate page's daily check starts from it.
+Future<void> peopleKeepBrokerCheck(SharedPreferences prefs, String connectionId, bool open, DateTime now) =>
+    prefs.setString(_checkKey(connectionId), '${now.millisecondsSinceEpoch}:${open ? 1 : 0}');
 
 /// The time of the gate page's broker check, so it runs at most once a day.
 final peopleCheckNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -361,6 +447,6 @@ final peopleBrokerOpenProvider = FutureProvider.autoDispose.family<bool, String>
   if (!mgr.isConnected || mgr.activeEndpoint != MqttEndpoint.local) return open;
   final r = await ref.read(peopleBrokerCheckProvider)(connectionId);
   if (r == null) return open;
-  await prefs.setString(_checkKey(connectionId), '${now.millisecondsSinceEpoch}:${r ? 1 : 0}');
+  await peopleKeepBrokerCheck(prefs, connectionId, r, now);
   return r;
 });

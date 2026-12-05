@@ -285,8 +285,10 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     const b = msg.t === 'ping' ? { re: msg.n, hub: 1234, gates: [{ key: 'g1', name: 'Gate', input: 'open', people: true }] }
       : msg.t === 'state?' ? { re: msg.n, gate: msg.b.gate, state: 'closed' }
         : { re: msg.n, id: msg.b.id, why: 'not_ready' };
-    const up = (key, t, body) => hub.publish(`homes/${H}/svc/s`, signMsg(key, { v: 1, t, at: Date.now(), n: b64(crypto.randomBytes(16)), b: body }), { qos: 1 });
+    const up = (key, t, body, at = Date.now()) => hub.publish(`homes/${H}/svc/s`, signMsg(key, { v: 1, t, at, n: b64(crypto.randomBytes(16)), b: body }), { qos: 1 });
     if (mode === 'right') up(engine.privateKey, answer, b);
+    if (mode === 'old pong') up(engine.privateKey, answer, b, Date.now() - 60000); // sent a minute ago, as one in flight across a push
+    // 'silent': no answer, so the cached pong stays as it is.
     if (mode === 'forged') up(keyPair().privateKey, answer, b);
     if (mode === 'unrequested') up(engine.privateKey, answer, { ...b, re: b64(crypto.randomBytes(16)) });
     if (mode === 'wrong type') up(engine.privateKey, answer === 'pong' ? 'state' : 'pong', b);
@@ -431,6 +433,101 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     assert.ok(pings() - before >= 2, `${pings() - before} pings`);
     assert.ok(v.svc.lastPong(H).at > at, 'the last pong is kept');
     assert.equal(off.length, 0, 'a Home with People off is not pinged');
+  });
+
+  // The Engine's unasked gates push, handed to onUp as the relay client would.
+  const G1 = [{ key: 'g1', name: 'Gate', input: 'open', people: true }];
+  const G2 = [{ key: 'g1', name: 'Gate', input: 'open', people: true }, { key: 'g2', name: 'Side gate', input: 'open', people: true }];
+  const G3 = [{ key: 'g3', name: 'Back gate', input: 'open', people: true }];
+  const gatesUp = (b, { at = Date.now(), key = engine.privateKey, t = 'gates' } = {}) =>
+    v.svc.onUp(`homes/${H}/svc/s`, Buffer.from(signMsg(key, { v: 1, t, at, n: b64(crypto.randomBytes(16)), b })), { retain: false });
+  let pushedAt;
+  /** A ping that gets its pong: one the silent Engine left waiting, or one within its 1 s gap, times out first. */
+  const pingAnswered = async () => {
+    for (let i = 0; ; i++) {
+      try { return await v.svc.ping(H); } catch (e) { if (e.code !== 'timeout' || i === 4) throw e; }
+    }
+  };
+
+  await t.test('gates push: a signed one replaces the cached gates, and leaves hub and at alone', async () => {
+    mode = 'silent';
+    await sleep(300); // a pong already on its way lands first
+    const before = v.svc.lastPong(H);
+    assert.deepEqual(before.gates, G1);
+    pushedAt = Date.now();
+    gatesUp({ gates: G2 }, { at: pushedAt });
+    assert.deepEqual(v.svc.lastPong(H), { ...before, gates: G2 });
+  });
+
+  await t.test('gates push: an older or 10-minute-old at is dropped', async () => {
+    gatesUp({ gates: G3 }, { at: pushedAt }); // the same at again: a replay
+    gatesUp({ gates: G3 }, { at: pushedAt - 1 });
+    gatesUp({ gates: G3 }, { at: Date.now() - 10 * 60000 - 1000 });
+    gatesUp({ gates: G3 }, { at: Date.now() + 10 * 60000 + 1000 });
+    gatesUp({ gates: G3 }, { at: Number.NaN });
+    gatesUp({ gates: G3 }, { at: String(Date.now() + 1) });
+    gatesUp({ gates: 'g3' }, { at: Date.now() + 1 }); // gates not a list
+    assert.deepEqual(v.svc.lastPong(H).gates, G2);
+  });
+
+  await t.test('gates push: an unsigned or wrongly signed one is dropped', async () => {
+    await sleep(1100); // a fresh bucket for this Home
+    gatesUp({ gates: G3 }, { key: keyPair().privateKey });
+    const m = Buffer.from(JSON.stringify({ v: 1, t: 'gates', at: Date.now(), n: b64(crypto.randomBytes(16)), b: { gates: G3 } }));
+    v.svc.onUp(`homes/${H}/svc/s`, Buffer.from(JSON.stringify({ m: b64(m) })), { retain: false });
+    v.svc.onUp(`homes/${H}/svc/s`, Buffer.from(JSON.stringify({ m: b64(m), s: b64(Buffer.alloc(64)) })), { retain: false });
+    // A signed message changed after signing.
+    const signed = JSON.parse(signMsg(engine.privateKey, { v: 1, t: 'gates', at: Date.now(), n: b64(crypto.randomBytes(16)), b: { gates: G2 } }));
+    v.svc.onUp(`homes/${H}/svc/s`, Buffer.from(JSON.stringify({ ...signed, m: b64(m) })), { retain: false });
+    assert.deepEqual(v.svc.lastPong(H).gates, G2);
+  });
+
+  await t.test('gates push: one with re is still treated as an answer (and none waits for gates)', async () => {
+    gatesUp({ re: b64(crypto.randomBytes(16)), gates: G3 });
+    const waiting = down.findLast((d) => d.msg?.t === 'ping').msg.n; // a ping the silent Engine left waiting, or a spent one
+    gatesUp({ re: waiting, gates: G3 });
+    assert.deepEqual(v.svc.lastPong(H).gates, G2);
+  });
+
+  await t.test('gates push: one older than the last pong is dropped', async () => {
+    mode = 'right';
+    const pong = await pingAnswered();
+    assert.deepEqual(pong.gates, G1, 'a newer pong takes its own gates');
+    mode = 'silent';
+    await sleep(300);
+    gatesUp({ gates: G3 }, { at: Date.now() - 5000 });
+    assert.deepEqual(v.svc.lastPong(H).gates, G1);
+  });
+
+  await t.test('gates push: a pong older than the last push keeps the push\'s gates', async () => {
+    await sleep(1100); // a fresh bucket, and the last pong 1 s old
+    gatesUp({ gates: G3 });
+    const at = v.svc.lastPong(H).at;
+    mode = 'old pong';
+    await pongStale();
+    const pong = await pingAnswered();
+    assert.deepEqual(pong, { hub: 1234, gates: G3 });
+    assert.deepEqual(v.svc.lastPong(H).gates, G3);
+    assert.ok(v.svc.lastPong(H).at > at, 'the pong itself is taken');
+    mode = 'silent';
+    await sleep(300);
+  });
+
+  await t.test('gates push: with no cached pong nothing is made; a new service key starts the order again', async () => {
+    servicePub = v.svc.makeServiceKey(H); // the fake Engine follows the new key
+    assert.equal(v.svc.setEnginePub(H, engine.publicKey), true);
+    assert.equal(v.svc.lastPong(H), null);
+    gatesUp({ gates: G2 }, { at: Date.now() - 120000 });
+    assert.equal(v.svc.lastPong(H), null);
+    mode = 'old pong';
+    const pong = await pingAnswered(); // a minute old: newer than that push
+    assert.deepEqual(pong.gates, G1);
+    mode = 'silent';
+    await sleep(300);
+    // Older than the pushes before the new key, newer than this key's pong: taken.
+    gatesUp({ gates: G3 }, { at: Date.now() - 30000 });
+    assert.deepEqual(v.svc.lastPong(H).gates, G3);
+    mode = 'right';
   });
 
   await t.test('People off drops the keys; asks fail at once', async () => {

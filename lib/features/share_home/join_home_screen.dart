@@ -9,6 +9,7 @@ import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../data/repositories/backup_service.dart';
 import '../../data/repositories/connection_repo.dart';
+import '../../engine/engine_providers.dart' show engineViewProvider;
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../onboarding/first_run.dart';
 import '../onboarding/onboarding_provider.dart';
@@ -17,6 +18,12 @@ import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../zha_move/zha_move.dart';
 import 'home_share.dart';
+
+/// The password saved for a home on this phone; null when it has none.
+final savedPasswordProvider = FutureProvider.autoDispose
+    .family<String?, String>(
+      (ref, id) => ref.watch(connectionRepoProvider).readPassword(id),
+    );
 
 /// Opened by the camera app from another phone's "Share this home" code
 /// (zigdash://home/join?c=…, 3.1.7): adds the Home with its login, then
@@ -35,6 +42,9 @@ class JoinHomeScreen extends ConsumerStatefulWidget {
 
 class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
   var _joining = false;
+
+  /// The login from the code on its way to a home already here.
+  var _updating = false;
 
   Future<void> _join(HomeInvite invite) async {
     setState(() => _joining = true);
@@ -64,9 +74,7 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
           remoteHost: invite.remoteHost,
         );
       } catch (_) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.guidedSaveFailed)),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(l10n.guidedSaveFailed)));
         return;
       }
       // First run ends as soon as the home is saved, before the wait for
@@ -139,6 +147,36 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
     if (mounted) context.go(Routes.homeDashboards(id));
   }
 
+  /// The home is here with another login: the one in the code is saved
+  /// and the home opens with it.
+  Future<void> _update(String id, String username, String password) async {
+    if (_updating) return;
+    setState(() => _updating = true);
+    // Read before the first await: the screen can close meanwhile, and
+    // the home must still reconnect with the login saved.
+    final connections = ref.read(connectionRepoProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    try {
+      await connections.setCredentials(
+        id,
+        username: username,
+        password: password,
+      );
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.guidedSaveFailed)));
+      if (mounted) setState(() => _updating = false);
+      return;
+    }
+    container.invalidate(mqttManagerProvider(id));
+    container.invalidate(engineViewProvider(id));
+    if (!mounted) return;
+    // _updating stays on: the password read before is old now, and Update
+    // mustn't show again before the home opens.
+    await _open(id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -149,6 +187,19 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
     final existing = invite == null || homes == null || _joining
         ? null
         : sameHome(homes, invite);
+    final saved = existing == null
+        ? null
+        : ref.watch(savedPasswordProvider(existing.id));
+    final user = invite?.username ?? '';
+    final pass = invite?.password ?? '';
+    // A new login in the code: both given, and either one not what's saved.
+    final newLogin =
+        existing != null &&
+        saved != null &&
+        saved.hasValue &&
+        user.isNotEmpty &&
+        pass.isNotEmpty &&
+        ((existing.username ?? '') != user || (saved.value ?? '') != pass);
     return Scaffold(
       appBar: AppBar(
         // Opened from the camera app, so there may be nothing to go back to.
@@ -165,7 +216,8 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
         children: [
           if (invite == null)
             Text(l10n.joinHomeInvalid, style: theme.textTheme.bodyLarge)
-          else if (homes == null)
+          else if (homes == null ||
+              (saved != null && !saved.hasValue && !saved.hasError))
             const LinearProgressIndicator()
           else if (existing != null) ...[
             Text(
@@ -173,10 +225,25 @@ class _JoinHomeScreenState extends ConsumerState<JoinHomeScreen> {
               style: theme.textTheme.bodyLarge,
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => _open(existing.id),
-              child: Text(l10n.joinHomeOpen),
-            ),
+            if (newLogin || _updating)
+              FilledButton(
+                key: const Key('join-home-update'),
+                onPressed: _updating
+                    ? null
+                    : () => _update(existing.id, user, pass),
+                child: _updating
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.joinHomeUpdateLogin),
+              )
+            else
+              FilledButton(
+                key: const Key('join-home-open'),
+                onPressed: () => _open(existing.id),
+                child: Text(l10n.joinHomeOpen),
+              ),
           ] else ...[
             Text(
               l10n.joinHomeAsk(invite.name),

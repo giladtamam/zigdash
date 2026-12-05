@@ -2,8 +2,8 @@
 // phone number where PEOPLE_CONTACTS lets SMS in), keeps their names, removes
 // them, and approves their phones. The people, phones and sessions are
 // people.mjs's; the message goes through signin.mjs's takeInvite and send (its
-// limits per contact (a bucket of invites' own) and address, and its caps in
-// all, of email or SMS).
+// limits per contact and per address, both in buckets of invites' own, apart
+// from sign-in's, and its caps in all, of email or SMS).
 //
 // Routes (server.mjs mounts them under /v1/people/), signed by a phone approved
 // for some Home (a refused signature, a pending or revoked phone: 401 {error:
@@ -17,8 +17,8 @@
 //                                     429 {error: "daily", retry_after} over 20 a day for the Home or
 //                                     30 a day for the owner across their Homes; 429 {error: "too
 //                                     many", retry_after} over the contact's invite limits or the
-//                                     owner's address's (signin.mjs's; the address's shared with
-//                                     codes, the contact's not),
+//                                     owner's address's (signin.mjs's; both in buckets of invites'
+//                                     own, apart from sign-in codes),
 //                                     503 email is off | email busy | email failed (sms … for a number)
 //   POST   /v1/people/invites/accept  {token}, signed by a phone of a person with the invited
 //                                     contact, a pending one too (it stays pending for the Home

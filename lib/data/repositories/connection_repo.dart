@@ -122,6 +122,23 @@ class ConnectionRepo {
     await _secure.writePassword(id, signIn);
   }
 
+  /// The broker login only (People's broker-login guide): the username and
+  /// the stored password, nothing else of the home.
+  Future<void> setCredentials(
+    String id, {
+    required String username,
+    required String password,
+  }) async {
+    await _dao.updateById(
+      id,
+      ConnectionsCompanion(
+        username: Value(username),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    await _secure.writePassword(id, password);
+  }
+
   Future<void> rename(String id, String name) => _dao.updateById(
     id,
     ConnectionsCompanion(name: Value(name), updatedAt: Value(DateTime.now())),

@@ -242,8 +242,10 @@ test('a nonce is remembered 20 minutes: after that the 10-minute age check still
 });
 
 test('state?: open, closed or unknown from the gate sensor; an unknown gate says so', async (t) => {
-  const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }), '0xside': gateRow('0xside', 'Side gate') } });
+  // Both People may take: a sensor with auto-close confirmed, and an OPEN input.
+  const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }), '0xside': gateRow('0xside', 'Side gate', { input: 'open' }) } });
   turnOn(z);
+  setting(z, { autoClose: { gate: '0xgate', on: true } });
   z.engine.people.lastPressAt = Date.now(); // inside the free window: no limits here
   const ask = (gate) => { send(relay, down('state?', { gate })); return ups(z, relay).at(-1).b; };
   assert.equal(ask('0xgate').state, 'unknown'); // never heard
@@ -259,6 +261,7 @@ test('state?: open, closed or unknown from the gate sensor; an unknown gate says
 test('state? limits: free for 60 s after an accepted press, otherwise one per 10 s and 50 a day, then unavailable', async (t) => {
   const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) } });
   turnOn(z);
+  setting(z, { autoClose: { gate: '0xgate', on: true } });
   const ask = () => { send(relay, down('state?', { gate: '0xgate' })); return ups(z, relay).at(-1).b; };
   const p = z.engine.people;
 
@@ -1349,4 +1352,138 @@ test('a cap notice that can\'t go out (the alerts flow passive) is not taken as 
   t.mock.timers.tick(60000);
   press();
   assert.deepEqual(n.sent(), [], 'then one an hour, as before');
+});
+
+// The gates push (docs/design/people-broker-login.md, "New link appears right away").
+
+/** The `gates` pushes that went up, opened with the Engine key [pub] (taken while People is on). */
+const pushes = (relay, pub) => relay.published.filter((p) => p.topic === 'homes/h1/svc/s')
+  .map((p) => P.peopleOpen(pub, p.payload)).filter((m) => m && m.t === 'gates');
+const enginePubOf = (z) => JSON.parse(z.at('zigdash/people/state')).enginePub;
+const addGate = (z, ieee, name, over) => z.engine.gatesCommit((s) => { s.gates.set(ieee, gateRow(ieee, name, over)); });
+
+test('gates push: one change goes up at once, unasked and signed, with the pong\'s gates', async (t) => {
+  const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) } });
+  turnOn(z);
+  const pub = enginePubOf(z);
+  assert.deepEqual(pushes(relay, pub), [], 'turning on pushes nothing');
+  addGate(z, '0xside', 'Side gate', { input: 'open' });
+  const [push] = pushes(relay, pub);
+  assert.equal(push.at, Date.now());
+  assert.equal(push.b.re, undefined);
+  assert.deepEqual(push.b.gates, [
+    { key: '0xgate', name: 'Gate', input: 'step', autoClose: false, people: false },
+    { key: '0xside', name: 'Side gate', input: 'open', autoClose: false, people: true },
+  ]);
+  assert.deepEqual(push.b.gates, z.engine.peopleGates());
+  // Auto-close confirmed (peopleSettings), past the 2 s: at once again.
+  t.mock.timers.tick(2000);
+  setting(z, { autoClose: { gate: '0xgate', on: true } });
+  assert.equal(pushes(relay, pub).length, 2);
+  assert.equal(pushes(relay, pub)[1].b.gates[0].people, true);
+});
+
+test('gates push: two more changes within 2 s go out as one push when the 2 s end', async (t) => {
+  const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { input: 'open' }) } });
+  turnOn(z);
+  const pub = enginePubOf(z);
+  addGate(z, '0xside', 'Side gate', { input: 'open' });
+  assert.equal(pushes(relay, pub).length, 1);
+  t.mock.timers.tick(500);
+  z.engine.gatesCommit((s) => { s.gates.set('0xside', { ...s.gates.get('0xside'), input: 'step', rev: 2 }); }); // set up again
+  t.mock.timers.tick(500);
+  z.engine.gatesCommit((s) => { s.gates.delete('0xgate'); });
+  assert.equal(pushes(relay, pub).length, 1, 'held until the 2 s end');
+  t.mock.timers.tick(999);
+  assert.equal(pushes(relay, pub).length, 1);
+  t.mock.timers.tick(1);
+  const all = pushes(relay, pub);
+  assert.equal(all.length, 2);
+  assert.deepEqual(all[1].b.gates, [{ key: '0xside', name: 'Side gate', input: 'step', autoClose: false, people: false }]);
+  t.mock.timers.tick(5000);
+  assert.equal(pushes(relay, pub).length, 2, 'nothing more');
+});
+
+test('gates push: a device renamed in Zigbee2MQTT pushes the new name (the 30 s pass commits it)', async (t) => {
+  const { z, relay } = await ready(t, { gates: { '0xside': gateRow('0xside', 'Side gate', { input: 'open' }) } });
+  turnOn(z);
+  const pub = enginePubOf(z);
+  z.devices['0xside'].name = 'Back gate';
+  t.mock.timers.tick(30000);
+  const all = pushes(relay, pub);
+  assert.equal(all.length, 1);
+  assert.deepEqual(all[0].b.gates, [{ key: '0xside', name: 'Back gate', input: 'open', autoClose: false, people: true }]);
+});
+
+test('gates push: a PIN, caps or mute change sends none', async (t) => {
+  const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { input: 'open' }) } });
+  turnOn(z);
+  const pub = enginePubOf(z);
+  z.engine.gatesCommit((s) => { s.pin = { salt: 'c2FsdA==', iter: 1000, hash: 'aGFzaA==' }; });
+  setting(z, { caps: { hour: 5, day: 20 } });
+  setting(z, { mute: { person: 'dana1', on: true } });
+  assert.equal(z.engine.people.caps.hour, 5);
+  assert.ok(z.engine.people.muted.has('dana1'));
+  t.mock.timers.tick(5000);
+  assert.deepEqual(pushes(relay, pub), []);
+});
+
+test('gates push: nothing is sent while People is off', async (t) => {
+  const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { input: 'open' }) } });
+  addGate(z, '0xside', 'Side gate', { input: 'open' }); // never on yet
+  turnOn(z);
+  turnOff(z);
+  addGate(z, '0xback', 'Back gate', { input: 'open' });
+  t.mock.timers.tick(5000);
+  assert.equal(relay.published.filter((p) => p.topic === 'homes/h1/svc/s').length, 0);
+});
+
+test('gates push: a push waiting for the 2 s is dropped by People off and by stop()', async (t) => {
+  const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { input: 'open' }) } });
+  turnOn(z);
+  const pub = enginePubOf(z);
+  addGate(z, '0xside', 'Side gate', { input: 'open' });
+  addGate(z, '0xback', 'Back gate', { input: 'open' });
+  assert.ok(z.engine.people.pushTimer, 'one waiting');
+  turnOff(z);
+  assert.equal(z.engine.people.pushTimer, null);
+  t.mock.timers.tick(5000);
+  assert.equal(pushes(relay, pub).length, 1);
+
+  turnOn(z);
+  addGate(z, '0xpool', 'Pool gate', { input: 'open' });
+  addGate(z, '0xyard', 'Yard gate', { input: 'open' });
+  assert.equal(pushes(relay, pub).length, 2);
+  assert.ok(z.engine.people.pushTimer, 'one waiting');
+  await z.engine.stop();
+  assert.equal(z.engine.people.pushTimer, null);
+  t.mock.timers.tick(5000);
+  assert.equal(pushes(relay, pub).length, 2);
+});
+
+test('state? on a gate People may not take answers unknownGate, as for no gate', async (t) => {
+  const { z, relay } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }), '0xside': gateRow('0xside', 'Side gate') } });
+  turnOn(z);
+  z.engine.people.lastPressAt = Date.now(); // inside the free window: no limits here
+  z.devices['0xdoor'].zh.lastSeen = Date.now();
+  z.device('0xdoor', { contact: false });
+  const ask = (gate) => { send(relay, down('state?', { gate })); return ups(z, relay).at(-1).b; };
+  const sensorOnly = ask('0xgate');
+  assert.deepEqual(sensorOnly, { re: sensorOnly.re, gate: '0xgate', unknownGate: true }, 'a sensor, auto-close not confirmed: no state');
+  assert.deepEqual(ask('0xside').unknownGate, true, 'a step gate with no sensor');
+  setting(z, { autoClose: { gate: '0xgate', on: true } });
+  assert.equal(ask('0xgate').state, 'open');
+});
+
+test('peopleUp: two ups in the same millisecond get strictly increasing `at`', async (t) => {
+  const { z, relay } = await ready(t);
+  turnOn(z);
+  const before = ups(z, relay).length;
+  z.engine.peopleUp('gates', { gates: [] });
+  z.engine.peopleUp('pong', { re: 'x', hub: Date.now(), gates: [] });
+  z.engine.peopleUp('gates', { gates: [] });
+  const ats = ups(z, relay).slice(before).map((m) => m.at);
+  assert.equal(ats.length, 3);
+  assert.ok(ats[0] >= Date.now(), 'not before the clock');
+  assert.ok(ats[0] < ats[1] && ats[1] < ats[2], `increasing: ${ats}`);
 });

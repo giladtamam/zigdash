@@ -6642,18 +6642,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleCheckingBroker => 'Sjekker brokeren din…';
 
   @override
-  String get peopleBrokerOpen =>
-      'Brokeren din slipper inn hvem som helst. Slå på et passord først.';
-
-  @override
-  String get peopleBrokerHowSmlight =>
-      'SMLIGHT-hub: Settings › MQTT, slå av Allow Anonymous.';
-
-  @override
-  String get peopleBrokerHowHa =>
-      'Home Assistant: i appen Mosquitto broker legger du til en bruker under Logins.';
-
-  @override
   String get peopleBrokerNoAnswer =>
       'Brokeren din svarte ikke. Prøv igjen hjemme.';
 
@@ -7181,5 +7169,70 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String gateHistoryNamePeople(String name) {
     return '$name · People';
+  }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'Huben din slipper inn hvem som helst. Legg til en bruker og et passord på huben, og skriv dem inn her.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, så Save';
+
+  @override
+  String get peopleBrokerPassword => 'Passord';
+
+  @override
+  String get peopleBrokerAnonOff => 'Slå nå av Allow Anonymous på huben.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'Sjekk igjen';
+
+  @override
+  String get peopleBrokerOneMoment => 'Et øyeblikk…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'Huben din sjekker ikke passord ennå. Lagre brukeren på huben først.';
+
+  @override
+  String get peopleBrokerLoginRefused => 'Den påloggingen virket ikke.';
+
+  @override
+  String get peopleZ2mUnreached => 'Fikk ikke kontakt med Zigbee2MQTT.';
+
+  @override
+  String get peopleZ2mRefused => 'Zigbee2MQTT tok ikke imot påloggingen.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT beholdt ikke påloggingen. Sett den i Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT kom ikke tilbake. Sjekk brukeren i Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleBrokerStillOpen => 'Slipper fortsatt inn hvem som helst.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Oppdater påloggingen';
+
+  @override
+  String get peopleHomeOffline => 'Hjemmet er frakoblet.';
+
+  @override
+  String get peopleHomeNoGates => 'Ingen port er delt med deg ennå.';
+
+  @override
+  String get peopleNoGateShareable => 'Ingen port kan deles ennå.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Ingen port kan deles ennå. Sett opp $gate.';
   }
 }
