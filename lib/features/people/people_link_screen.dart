@@ -165,6 +165,7 @@ class _PeopleLinkScreenState extends ConsumerState<PeopleLinkScreen> {
         TextField(
           key: const Key('people-link-label'),
           controller: _label,
+          enabled: !_busy,
           autofocus: true,
           maxLength: 30,
           textCapitalization: TextCapitalization.sentences,
