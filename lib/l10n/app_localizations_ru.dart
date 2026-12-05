@@ -6814,7 +6814,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleDeleteAccount => 'Удалить мой аккаунт';
 
   @override
-  String get peopleDeleteConfirm => 'Удалить ваш аккаунт ворот?';
+  String get peopleDeleteConfirm => 'Удалить аккаунт доступа к воротам?';
 
   @override
   String get peopleDeletePending => 'Сначала одобрите этот телефон';
@@ -6887,7 +6887,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get peopleNoticesChannelDescription =>
-      'Ждущие телефоны, приглашения, ссылки и передачи';
+      'Ожидающие телефоны, приглашения, ссылки и передачи';
 
   @override
   String get peopleInviteAccept => 'Принять приглашение';

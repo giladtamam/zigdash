@@ -6666,7 +6666,7 @@ class AppLocalizationsSv extends AppLocalizations {
       'Din broker svarade inte. Försök igen hemma.';
 
   @override
-  String get peopleAgree => 'Godkänn';
+  String get peopleAgree => 'Jag godkänner';
 
   @override
   String get peopleNumber => 'Ditt mobilnummer';
@@ -6828,7 +6828,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String peopleNoticePhoneWaiting(String name) {
-    return 'Ny telefon från $name väntar på godkännande';
+    return '$name: ny telefon väntar på godkännande';
   }
 
   @override
@@ -7031,7 +7031,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleLinkShare => 'Dela';
 
   @override
-  String get peopleLinkEnded => 'Slut';
+  String get peopleLinkEnded => 'Avslutad';
 
   @override
   String get peopleLinkRevoke => 'Återkalla';

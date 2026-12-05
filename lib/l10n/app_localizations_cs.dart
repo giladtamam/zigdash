@@ -6706,7 +6706,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleRefused => 'Nepovedlo se. Zkuste to znovu.';
 
   @override
-  String get peopleOwned => 'Tato domácnost už má vlastníka.';
+  String get peopleOwned => 'Tento domov už má vlastníka.';
 
   @override
   String get peopleTurningOn => 'Zapínám People…';
@@ -6771,8 +6771,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleInviteGone => 'Tato pozvánka už neplatí';
 
   @override
-  String get peopleHomePending =>
-      'Čeká na schválení tohoto telefonu vlastníkem';
+  String get peopleHomePending => 'Čeká se, až vlastník schválí tento telefon';
 
   @override
   String get peoplePressBusy => 'Obsazeno. Zkuste znovu';
@@ -6814,7 +6813,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleDeletePending => 'Nejdřív schvalte tento telefon';
 
   @override
-  String get peopleDeleteOwner => 'Vlastníte domácnost; nejdřív ji převeďte';
+  String get peopleDeleteOwner => 'Vlastníte domov; nejdřív ho převeďte';
 
   @override
   String get peopleDeleteSignedOut => 'Odhlášeno. Nejdřív se přihlaste znovu';
@@ -6858,11 +6857,11 @@ class AppLocalizationsCs extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'Vlastník domácnosti se změní $dateString';
+    return 'Vlastník domova se změní $dateString';
   }
 
   @override
-  String get peopleNoticeMovePendingSoon => 'Vlastník domácnosti se brzy změní';
+  String get peopleNoticeMovePendingSoon => 'Vlastník domova se brzy změní';
 
   @override
   String peopleNoticePhonePending(DateTime date) {
@@ -6887,10 +6886,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleInviteAccept => 'Přijmout pozvánku';
 
   @override
-  String get peopleHomeNameEmpty => 'Pojmenujte domácnost';
+  String get peopleHomeNameEmpty => 'Pojmenujte domov';
 
   @override
-  String get peopleHomeName => 'Název domácnosti';
+  String get peopleHomeName => 'Název domova';
 
   @override
   String get peopleWaitingList => 'Čekající';
@@ -6972,7 +6971,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleInviteBadName => 'Zadejte jméno';
 
   @override
-  String get peopleInviteMember => 'Už je v této domácnosti';
+  String get peopleInviteMember => 'Už je v tomto domově';
 
   @override
   String get peopleInviteTooMany => 'Dnes příliš mnoho pozvánek';
@@ -7142,7 +7141,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleMoveTitle => 'Převod vlastnictví';
 
   @override
-  String get peopleMoveCancel => 'Zrušit ho';
+  String get peopleMoveCancel => 'Zrušit převod';
 
   @override
   String get peopleMoveCancelConfirm => 'Zrušit tento převod?';
@@ -7157,7 +7156,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleMoveNothing => 'Není co rušit';
 
   @override
-  String get peopleMoveNotPhone => 'Není telefon této domácnosti';
+  String get peopleMoveNotPhone => 'Není telefon tohoto domova';
 
   @override
   String get peopleLimits => 'Limity';

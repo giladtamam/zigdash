@@ -6845,7 +6845,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String peopleNoticeLinkUnconfirmed(String label, String gate) {
-    return '$label trykket $gate, ikke bekreftet';
+    return '$label trykket på $gate, ikke bekreftet';
   }
 
   @override
@@ -6954,13 +6954,13 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleInviteAdd => 'Inviter';
 
   @override
-  String get peopleInviteName => 'Navnet deres';
+  String get peopleInviteName => 'Personens navn';
 
   @override
-  String get peopleInviteNumber => 'Mobilnummeret deres';
+  String get peopleInviteNumber => 'Personens mobilnummer';
 
   @override
-  String get peopleInviteEmail => 'E-postadressen deres';
+  String get peopleInviteEmail => 'Personens e-postadresse';
 
   @override
   String get peopleNext => 'Neste';
@@ -7023,7 +7023,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleLinkShare => 'Del';
 
   @override
-  String get peopleLinkEnded => 'Utløpt';
+  String get peopleLinkEnded => 'Avsluttet';
 
   @override
   String get peopleLinkRevoke => 'Opphev';

@@ -6781,8 +6781,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleNotYou => 'To nie ty? Zaloguj się ponownie';
 
   @override
-  String get peopleDropLater =>
-      'Brak połączenia z serwerem; dokończy się później';
+  String get peopleDropLater => 'Brak połączenia z serwerem; dokończę później';
 
   @override
   String get peopleInviteTitle => 'Zaproszenie';
@@ -6815,7 +6814,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peoplePressNotConfirmed => 'Brak potwierdzenia, sprawdź bramę';
 
   @override
-  String get peoplePressWait => 'Chwilę';
+  String get peoplePressWait => 'Poczekaj chwilę';
 
   @override
   String get peopleGateAccess => 'Dostęp do bram';
@@ -6827,7 +6826,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleDeleteAccount => 'Usuń moje konto';
 
   @override
-  String get peopleDeleteConfirm => 'Usunąć twoje konto bram?';
+  String get peopleDeleteConfirm => 'Usunąć konto dostępu do bram?';
 
   @override
   String get peopleDeletePending => 'Najpierw zatwierdź ten telefon';
@@ -6952,7 +6951,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleMemberRole => 'Członek';
 
   @override
-  String get peopleNoName => 'Bez nazwy';
+  String get peopleNoName => 'Bez imienia';
 
   @override
   String get peopleMemberName => 'Imię';
@@ -7007,7 +7006,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleSignedOut => 'Wylogowano. Zaloguj się ponownie';
 
   @override
-  String get peopleWaitMoment => 'Chwilę';
+  String get peopleWaitMoment => 'Poczekaj chwilę';
 
   @override
   String get peopleLinksList => 'Linki';

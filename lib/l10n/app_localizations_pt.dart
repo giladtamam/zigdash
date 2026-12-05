@@ -6810,7 +6810,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peoplePressLate => 'Tarde demais. Tente de novo';
 
   @override
-  String get peoplePressLimit => 'Impulsos demais por agora';
+  String get peoplePressLimit => 'Impulsos demais por enquanto';
 
   @override
   String get peoplePressNotPeople => 'Não liberado para você';
