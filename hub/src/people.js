@@ -90,8 +90,10 @@
 // each entry with its kind: move, phone or cancel); a cap
 // notice that can't is not taken as told, so the next refusal tries again.
 // A People press gets no gatePressed or gateOpened (gates.js): the press
-// notice is its only one. People's state lists the phones that
-// get them (`phones`: [{id, n?}]), so the app can ask "Is this everyone?".
+// notice is its only one; its history rows carry `p: 1` (gatesIsPeople: the
+// press peoplePress made, never anything in the request). People's state
+// lists the phones that get them (`phones`: [{id, n?}]), so the app can ask
+// "Is this everyone?".
 
 const PEOPLE_FILE = 'zigdash-people.json';
 const PEOPLE_KEY_FILE = 'zigdash-people-key.json';
@@ -376,11 +378,15 @@ ZigDashEngine.prototype.gatesNotice = function (kind, gate, rec) {
   return peopleBase.gatesNotice.call(this, kind, gate, rec);
 };
 
-// A history record of a press peoplePress made is marked as People's (not
-// by its `h`, which a phone's own press may carry too).
+// A press peoplePress made is People's (not by its `h`, which a phone's own
+// press may carry too): its history record and its rows (`p: 1`) say so.
+ZigDashEngine.prototype.gatesIsPeople = function (r) {
+  return !!r && typeof r === 'object' && peopleState(this).own.has(r);
+};
+
 ZigDashEngine.prototype.gatesPressRecord = function (ieee, r, sealed, at) {
   const rec = peopleBase.gatesPressRecord.call(this, ieee, r, sealed, at);
-  if (rec && r && peopleState(this).own.has(r)) rec.people = true;
+  if (rec && this.gatesIsPeople(r)) rec.people = true;
   return rec;
 };
 

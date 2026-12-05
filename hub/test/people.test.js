@@ -332,6 +332,43 @@ test('a service press on a closed gate: pressed through the gate path, answered 
   assert.deepEqual([row.h, row.n, row.f, row.a], ['people', 'Dana', 'p_dana1', 1]);
 });
 
+test('a People press and a refused People row are marked p in the history, and the mark survives the file', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  z.device('0xdoor', { contact: false });
+  press();
+  assert.equal(result().why, 'may_be_open');
+  const refused = z.engine.gates.hist.e.at(-1);
+  assert.deepEqual([refused.k, refused.p], ['x', 1]);
+  z.device('0xdoor', { contact: true });
+  t.mock.timers.tick(30000);
+  press();
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  const row = z.engine.gates.hist.e.filter((e) => e.k === 'p').at(-1);
+  assert.deepEqual([row.k, row.p, row.n], ['p', 1, 'Dana']);
+  assert.deepEqual(G.gateEntry(JSON.parse(JSON.stringify(row))), row, 'kept through the file and the broker copy');
+  assert.equal('p' in G.gateEntry({ ...row, p: true }), false, 'only p: 1');
+  t.mock.timers.tick(60000);
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  assert.deepEqual(z2.engine.gates.hist.e.filter((e) => e.p === 1).map((e) => e.k), ['x', 'p']);
+});
+
+test('a phone\'s press never gets p, whatever its body says', async (t) => {
+  const { z } = await peopleReady(t);
+  z.mqttIn('zigdash/gate/0xgate/press', JSON.stringify({ id: 'own1', at: Date.now(), expect: 'closed', p: 1, people: true, h: 'people' }));
+  z.device('0xgate', { state: 'ON' });
+  t.mock.timers.tick(60000);
+  z.device('0xdoor', { contact: false });
+  t.mock.timers.tick(1000);
+  z.mqttIn('zigdash/gate/0xgate/press', JSON.stringify({ id: 'own2', at: Date.now(), expect: 'closed', p: 1, people: true, h: 'people' }));
+  const rows = z.engine.gates.hist.e.filter((e) => e.k === 'p' || e.k === 'x');
+  assert.deepEqual(rows.map((e) => [e.k, e.h]), [['p', 'people'], ['x', 'people']], 'both written, h as the phone said');
+  assert.ok(rows.every((e) => !('p' in e)));
+});
+
 test('refused: expect other than closed, no id, a gate People may not take, an open or stale sensor, late, busy', async (t) => {
   const { z, relay, press, result } = await peopleReady(t, {
     '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }),
