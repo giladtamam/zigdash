@@ -114,7 +114,10 @@ const PEOPLE_DAY_MS = 24 * 3600000;
 const PEOPLE_DOWN = new Set(['press', 'ping', 'state?', 'notice']);
 const PEOPLE_NONCE_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const PEOPLE_KEY_RE = /^[A-Za-z0-9_-]{43}$/; // 32 bytes, base64url without padding
-const PEOPLE_MASKED_RE = /^\+?[0-9]{0,6}\*{4,}[0-9]{0,4}$/; // never a whole number: at least four hidden digits
+// A move's masked contact: a number with at least four hidden digits, or an
+// email as n***@g***.com (one character of each part, the last label); never a
+// whole number or address.
+const PEOPLE_MASKED_RE = /^\+?[0-9]{0,6}\*{4,}[0-9]{0,4}$|^[a-z0-9*]\*{3}@[a-z0-9*]\*{3}\.[a-z0-9-]{1,63}$/;
 const PEOPLE_PRESS_AGE_MS = 60000; // a press older (or further ahead) than this is refused
 const PEOPLE_IN_PER_SECOND = 20; // svc/c messages looked at per second, before any signature check
 const PEOPLE_IN_BURST = 40;

@@ -209,7 +209,7 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     db.prepare('insert into people_link_nonces (hash, link, expires_at) values (?, ?, ?)').run(hash(nonce), link.id, t + NONCE_MS);
     const s = TEXT[lang];
     const until = new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', {
-      // The Homes are in Israel for now (sign-in takes Israeli numbers only).
+      // The Homes are in Israel for now.
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem',
     }).format(new Date(link.expires_at));
     html(res, status, lang,

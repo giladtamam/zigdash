@@ -14,7 +14,7 @@
 //   ... people show <email|number|person id>
 //   ... people revoke <person|phone|email|number>
 //   ... people delete <person|email|number>
-//   ... people move-owner <home id> <new owner's number> [--remove-old] [--no-notice]
+//   ... people move-owner <home id> <new owner's email|number> [--remove-old] [--no-notice]
 //   ... people owner-phone <home id> <phone id> [--no-notice]
 //   ... people moves
 //   ... people audit [--limit 50]
@@ -41,7 +41,7 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs people show <email|number|person id>
        node cli.mjs people revoke <person|phone|email|number>
        node cli.mjs people delete <person|email|number>
-       node cli.mjs people move-owner <home id> <new owner's number> [--remove-old] [--no-notice]
+       node cli.mjs people move-owner <home id> <new owner's email|number> [--remove-old] [--no-notice]
        node cli.mjs people owner-phone <home id> <phone id> [--no-notice]
        node cli.mjs people moves
        node cli.mjs people audit [--limit N]`;
@@ -85,7 +85,7 @@ export function commandOf(argv) {
     case 'people show': case 'people revoke': case 'people delete': return { op, args: { who: need() } };
     case 'people move-owner': {
       if (!words[3]) throw new Error(USAGE);
-      return { op, args: { home: need(), number: words[3], remove_old: flags['remove-old'] === true, no_notice: flags['no-notice'] === true } };
+      return { op, args: { home: need(), to: words[3], remove_old: flags['remove-old'] === true, no_notice: flags['no-notice'] === true } };
     }
     case 'people owner-phone': {
       if (!words[3]) throw new Error(USAGE);
@@ -145,7 +145,7 @@ export function format(op, r) {
     return table(head, r.passes.map((p) => [p.hash, p.state, day(p.created), day(p.redeem_by), String(p.days), day(p.redeemed_at), day(p.expires_at), day(p.revoked_at), p.home || '-']));
   }
   if (op === 'people show') {
-    const lines = [`person ${r.person}  ${r.name ?? '(no name)'}  ${r.number}  since ${day(r.created)}${r.revoked_at ? `  revoked ${day(r.revoked_at)}` : ''}`];
+    const lines = [`person ${r.person}  ${r.name ?? '(no name)'}  ${r.contacts.join('  ')}  since ${day(r.created)}${r.revoked_at ? `  revoked ${day(r.revoked_at)}` : ''}`];
     lines.push('', r.homes.length ? table(['home', 'role', 'name'], r.homes.map((h) => [h.home, h.role, h.name ?? '-'])) : 'in no Home');
     lines.push('', r.phones.length ? table(['phone', 'model', 'signed in', 'revoked', 'approved'], r.phones.map((p) => [
       p.phone, p.model || '-', day(p.signed_in_at), day(p.revoked_at),
@@ -161,7 +161,7 @@ export function format(op, r) {
   if (op === 'people delete') return `person ${r.person}: ${r.outcome}`;
   if (op === 'people move-owner' || op === 'people owner-phone') {
     return `move ${r.id}: ${r.kind === 'owner' ? `ownership of Home ${r.home} to ${r.masked}` : `the owner's phone for Home ${r.home}`}` +
-      ` on ${day(r.effective)} UTC unless cancelled. SMS to the owner sent; Engine notice ${r.notice ? 'sent' : 'not sent (--no-notice)'}.`;
+      ` on ${day(r.effective)} UTC unless cancelled. ${r.warned === 'email' ? 'Email' : 'SMS'} to the owner sent; Engine notice ${r.notice ? 'sent' : 'not sent (--no-notice)'}.`;
   }
   if (op === 'people moves') return r.moves.length ? movesTable(r.moves) : 'no pending moves';
   if (op === 'people audit') {

@@ -84,7 +84,7 @@
 //   PEOPLE_SMS_PER_HOUR (100)         codes sent an hour in all; over it (or the day's) start is 503
 //   PEOPLE_SMS_PER_DAY (500)          codes sent a day in all
 //   PEOPLE_INVITE_BASE (https://zigdash.app/i/)
-//                                     the invite SMS's link, the token appended; https and ending in /
+//                                     the invite's link, the token appended; https and ending in /
 //                                     (the app opens only https://zigdash.app/i/ links)
 //   GET    /v1/people/notice          -> {text, version}
 //   POST   /v1/people/signin/start    {email | number, devicePub, model, notice, lang?} -> {ok:true}; 429 {retry_after}
@@ -106,13 +106,14 @@
 //                                     -> {state: open|closed|unknown|unavailable}; 403 not a member,
 //                                     pending or not a gate for People, 429 {retry_after} within 10 s of the last
 // Invites, members and phone approvals (invites.mjs), signed, approved phones only, the Home's owner
-// but for accept; invite SMS take at most half of PEOPLE_SMS_PER_HOUR and _PER_DAY, and count against
-// sign-in's limits per address (the owner's) and, in a bucket of their own, per number (the invited one):
-//   POST   /v1/people/invites         {home, name, number} -> {id, expires}, replacing the number's open
-//                                     invite to the Home; 429 {retry_after} over 20 a day for the Home,
-//                                     30 for the owner, or the number's or address's limits
-//   POST   /v1/people/invites/accept  {token}, by a phone of the invited number (a pending one too) -> {home, role:"member"}; 410 gone
-//   GET    /v1/people/invites?home=   -> {invites: [{id, name, number_masked, expires}]}
+// but for accept; invites take at most half of PEOPLE_SMS_PER_HOUR and _PER_DAY (PEOPLE_EMAIL_…
+// by email), and count against sign-in's limits per address (the owner's) and, in a bucket of
+// their own, per contact (the invited one):
+//   POST   /v1/people/invites         {home, name, email | number} -> {id, expires}, replacing the contact's
+//                                     open invite to the Home; 429 {retry_after} over 20 a day for the Home,
+//                                     30 for the owner, or the contact's or address's limits
+//   POST   /v1/people/invites/accept  {token}, by a phone of a person with the invited contact (a pending one too) -> {home, role:"member"}; 410 gone
+//   GET    /v1/people/invites?home=   -> {invites: [{id, name, contact_masked, expires}]}
 //   DELETE /v1/people/invites/<id>    -> {deleted:true}
 //   GET    /v1/people/members?home=   -> {members: [{person, name, role, phones: [{phone, model, signedInAt, approved}]}]}
 //   PATCH  /v1/people/members         {home, person, name} -> {person, name}
@@ -135,13 +136,13 @@
 //   POST   /l/<token>/press           the page's button, nonce=… -> the result page; 429 page over the limits
 // Admin and support (support.mjs): the installer's `people …` commands (cli.mjs) over the admin
 // socket, each a support audit row. An ownership move (or the owner's new phone) takes effect 48 h
-// later in the hourly sweep; the owner is told at once by SMS and the Engine notice, and either
+// later in the hourly sweep; the owner is told at once by email (or SMS) and the Engine notice, and either
 // cancels it before then:
-//   POST   /v1/people/move/cancel     {token} (the SMS's, single use) -> {cancelled:true, home}; 410 gone,
+//   POST   /v1/people/move/cancel     {token} (the warning's, single use) -> {cancelled:true, home}; 410 gone,
 //                                     429 {retry_after} past 30 tries an hour per address;
 //                                     or {home, effective?} with the Home's phone login -> {cancelled:true, home};
 //                                     404 no move, 409 changed (effective isn't the pending move's)
-//   GET    /m/<token>                 the SMS link's page (HTML): what is moving, a Cancel button; never cancels
+//   GET    /m/<token>                 the warning link's page (HTML): what is moving, a Cancel button; never cancels
 //   POST   /m/<token>/cancel          the page's button -> cancelled, or 410 for a token that no longer works
 // A move is refused unless the Home's Engine answers first (or --no-notice, kept in the audit).
 // Press log rows and link uses are kept 12 months, finished moves and audit rows 24 (checked daily).

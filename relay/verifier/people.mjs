@@ -94,6 +94,9 @@ export const contactKey = (c) => (c.kind === 'email' ? `email:${c.value}` : c.va
 /** A contact of [kind] with [value] (normalised already), its key filled in. */
 export const contact = (kind, value) => ({ kind, value, key: contactKey({ kind, value }) });
 
+/** The contact a key (contactKey's) is for. */
+export const contactByKey = (key) => (key.startsWith('email:') ? contact('email', key.slice(6)) : contact('sms', key));
+
 /** A person's (a row's) contacts, the email first. */
 export const contactsOf = (person) => [
   ...(person.email ? [contact('email', person.email)] : []),

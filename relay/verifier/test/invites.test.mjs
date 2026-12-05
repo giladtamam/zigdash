@@ -7,7 +7,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
 import { cleanModel, signedText } from '../people.mjs';
-import { INVITE_BASE, INVITE_LINK, INVITE_TEXT, NOTICE, fakeSms } from '../signin.mjs';
+import { INVITE_BASE, INVITE_EMAIL, INVITE_LINK, INVITE_TEXT, NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
 import { cleanName, maskNumber, senderName } from '../invites.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
@@ -90,7 +90,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.ok(!JSON.stringify(v.db.prepare('select * from people_invites').all()).includes(token), 'only a hash of the token is kept');
 
     const listed = await as(owner, 'GET', `/v1/people/invites?home=${home}`);
-    assert.deepEqual(listed.body, { invites: [{ id: r.body.id, name: 'Mom', number_masked: '+97250*****02', expires: r.body.expires }] });
+    assert.deepEqual(listed.body, { invites: [{ id: r.body.id, name: 'Mom', contact_masked: '+97250*****02', expires: r.body.expires }] });
 
     const mom = await signIn(number);
     assert.equal(mom.pending, false, 'a first phone stays approved');
@@ -689,7 +689,7 @@ test('invites count toward the SMS caps in all, and need a provider', async () =
     assert.equal((await as(v, call, '+972502000010')).status, 200);
     assert.equal((await as(v, call, '+972502000011')).status, 200);
     assert.deepEqual(await as(v, call, '+972502000015'), { status: 503, body: { error: 'sms busy' } }, 'invites take at most half of the 4');
-    assert.equal(v.db.prepare('select count(*) as n from people_invites where number = ?').get('+972502000015').n, 0, 'refused: not kept or counted');
+    assert.equal(v.db.prepare('select count(*) as n from people_invites where contact = ?').get('+972502000015').n, 0, 'refused: not kept or counted');
     assert.equal((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000012', devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status,
       200, 'sign-in keeps its share');
     assert.deepEqual((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000016', devicePub: deviceKey().publicKey, notice: NOTICE.version } })),
@@ -761,4 +761,151 @@ test('the invite link is https://zigdash.app/i/<token>, or env PEOPLE_INVITE_BAS
     }
   }
   assert.equal(logged.filter((m) => m.includes('PEOPLE_INVITE_BASE')).length, 2, 'a bad base logged, the default used');
+});
+
+test('invites by email: the link by email, accepted by a person with that address only; email only turns numbers away', async (t) => {
+  let clock = Date.UTC(2026, 11, 1);
+  const email = fakeEmail(), sms = fakeSms();
+  const { v, call, stop } = await serve({ PEOPLE_EMAIL_PER_HOUR: '4' }, { now: () => clock, email, sms, log: () => {} });
+  const only = await serve({ PEOPLE_CONTACTS: 'email' }, { now: () => clock, email: fakeEmail(), sms: fakeSms() });
+  t.after(async () => { await stop(); await only.stop(); });
+  const people = v.people;
+  const as = (who, method, path, body, callOn = call) => {
+    const raw = body === undefined ? '' : JSON.stringify(body);
+    const time = String(Math.floor(clock / 1000)), nonce = crypto.randomBytes(12).toString('base64url');
+    const sig = crypto.sign(null, Buffer.from(signedText(method, path, time, nonce, Buffer.from(raw))), who.key.privateKey);
+    return callOn(method, path, { body, headers: { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') } });
+  };
+  /** Signs [address] in by email on a new device: {person, phone, key, pending}. */
+  const signIn = async (address) => {
+    const key = deviceKey();
+    const s = await call('POST', '/v1/people/signin/start', { body: { email: address, devicePub: key.publicKey, notice: NOTICE.version } });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    const r = await call('POST', '/v1/people/signin/verify', { body: { email: address, code: email.lastCode(address), devicePub: key.publicKey } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return { ...r.body, key };
+  };
+  /** A person owning [home] on [verifier], signed in by hand: {phone, key}. */
+  const owner = (verifier, home, fields) => {
+    const key = deviceKey();
+    const person = verifier.people.createPerson(fields);
+    const phone = verifier.people.addPhone(person.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+    verifier.people.approvePhone(phone.id);
+    verifier.people.createSession(phone.id);
+    assert.equal(verifier.people.claimOwner(person.id, home), 'ok');
+    return { phone: phone.id, key };
+  };
+  const home = 'aaaaaaaaaaaaaaaa';
+  const gilad = owner(v, home, { name: 'Gilad', email: 'gilad@example.com' });
+  const tokenIn = (m) => /\/i\/([A-Za-z0-9_-]{22})$/.exec(m.text)[1];
+
+  await t.test('one email with the link, Hebrew first, then English; listed masked', async () => {
+    const r = await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Noa', email: ' Noa@Gmail.com ' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(email.sent.length, 1);
+    const m = email.sent.at(-1);
+    assert.equal(m.to, 'noa@gmail.com');
+    const token = tokenIn(m);
+    assert.deepEqual({ subject: m.subject, text: m.text }, INVITE_EMAIL('Gilad', token));
+    assert.equal(m.subject, 'הזמנה לפתוח שער ב-ZigGate / You\'re invited to open a gate in ZigGate');
+    assert.equal(m.text, `קיבלת הזמנה מ-Gilad לפתוח שער ב-ZigGate: https://zigdash.app/i/${token}\n\n` +
+      `Gilad invited you to open a gate in ZigGate: https://zigdash.app/i/${token}`);
+    assert.ok(m.text.indexOf('קיבלת') < m.text.indexOf('invited'), 'Hebrew first');
+    assert.equal(sms.sent.length, 0, 'no SMS');
+    assert.equal(v.db.prepare('select contact from people_invites where id = ?').get(r.body.id).contact, 'email:noa@gmail.com');
+    assert.deepEqual((await as(gilad, 'GET', `/v1/people/invites?home=${home}`)).body,
+      { invites: [{ id: r.body.id, name: 'Noa', contact_masked: 'n***@g***.com', expires: r.body.expires }] });
+
+    const other = await signIn('noa@gmail.co.il');
+    assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token }), { status: 410, body: { error: 'gone' } },
+      'a person whose contacts don\'t include it');
+    const byNumber = owner(v, 'bbbbbbbbbbbbbbbb', { phoneNumber: '+972501700001' });
+    assert.equal((await as(byNumber, 'POST', '/v1/people/invites/accept', { token })).status, 410, 'nor by a number');
+    const noa = await signIn('noa@gmail.com');
+    assert.deepEqual(await as(noa, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home, role: 'member' } });
+    assert.deepEqual((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Noa', email: 'noa@gmail.com' })).body, { error: 'member' });
+  });
+
+  await t.test('a person with both contacts accepts an invite to either', async () => {
+    const both = people.createPerson({ email: 'dan@example.com', phoneNumber: '+972501700002' });
+    const key = deviceKey();
+    const phone = people.addPhone(both.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+    people.approvePhone(phone.id);
+    people.createSession(phone.id);
+    assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Dan', number: '+972501700002' })).status, 200);
+    clock += HOUR; // each hour's email caps apart: the tests below count them
+    assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Dan', email: 'dan@example.com' })).status, 200);
+    const byEmail = tokenIn(email.sent.at(-1));
+    assert.equal((await as({ phone: phone.id, key }, 'POST', '/v1/people/invites/accept', { token: tokenIn(sms.sent.at(-1)) })).status, 200);
+    assert.equal((await as({ phone: phone.id, key }, 'POST', '/v1/people/invites/accept', { token: byEmail })).status, 410,
+      'accepting one revokes their invite to the other contact');
+    clock += HOUR;
+    assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Dan', email: 'dan@example.com' })).status, 409, 'a member by either contact');
+  });
+
+  await t.test('the email names the owner only by senderName; a name with a link names nobody', async () => {
+    const H = 'cccccccccccccccc';
+    const evil = owner(v, H, { name: 'Win at https://x.io', email: 'evil@example.com' });
+    assert.equal((await as(evil, 'POST', '/v1/people/invites', { home: H, name: 'Go to https://y.io', email: 'tal@example.com' })).status, 200);
+    const m = email.sent.at(-1);
+    assert.deepEqual({ subject: m.subject, text: m.text }, INVITE_EMAIL(null, tokenIn(m)));
+    assert.ok(m.text.startsWith('קיבלת הזמנה לפתוח שער ב-ZigGate: '));
+    assert.ok(m.text.includes('\n\nYou\'re invited to open a gate in ZigGate: '));
+    assert.ok(!m.text.includes('x.io') && !m.text.includes('y.io') && !m.subject.includes('io'), 'no owner-typed text');
+  });
+
+  await t.test('invites by email: their own invite-email: bucket, half of the email caps, failures', async () => {
+    const t0 = v.db.prepare("select count(*) as n from people_signin_starts where key = 'invite-email:tal@example.com'").get().n;
+    assert.equal(t0, 1, 'counted in invite-email:<address>');
+    // 4 emails an hour in all, at most 2 of them invites: Tal's and this one.
+    assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Rina', email: 'rina@example.com' })).status, 200);
+    assert.deepEqual(await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Rina', email: 'rina@example.com' }),
+      { status: 503, body: { error: 'email busy' } });
+    clock += HOUR;
+    for (const status of [200, 200, 503]) {
+      assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Rina', email: 'rina@example.com' })).status, status);
+    }
+    const key = deviceKey();
+    assert.equal((await call('POST', '/v1/people/signin/start', { body: { email: 'rina@example.com', devicePub: key.publicKey, notice: NOTICE.version } })).status,
+      200, 'invites don\'t use up the address\'s sign-in codes');
+    clock += 2 * HOUR;
+    email.fail = true;
+    assert.deepEqual(await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Avi', email: 'avi@example.com' }),
+      { status: 503, body: { error: 'email failed' } });
+    email.fail = false;
+    for (const [body, error] of [[{ email: 'a..b@x.com' }, 'email'], [{}, 'contact'], [{ email: 'a@x.com', number: '+972501700009' }, 'contact']]) {
+      assert.deepEqual(await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Avi', ...body }), { status: 400, body: { error } });
+    }
+  });
+
+  await t.test('with email only, an invite by number is 400 contact and no SMS goes', async () => {
+    const o = owner(only.v, home, { name: 'Gilad', email: 'gilad@example.com' });
+    assert.deepEqual(await as(o, 'POST', '/v1/people/invites', { home, name: 'Dan', number: '+972501700003' }, only.call),
+      { status: 400, body: { error: 'contact' } });
+    for (let i = 0; i < 3; i++) {
+      assert.equal((await as(o, 'POST', '/v1/people/invites', { home, name: 'Dan', email: 'dan@example.com' }, only.call)).status, 200);
+    }
+    assert.deepEqual(await as(o, 'POST', '/v1/people/invites', { home, name: 'Dan', email: 'dan@example.com' }, only.call),
+      { status: 429, body: { error: 'too many', retry_after: 3600 } }, 'the address\'s 3 invites an hour');
+  });
+
+  await t.test('without an email provider: 503 email is off', async () => {
+    const off = await serve({}, { now: () => clock, sms: fakeSms() });
+    try {
+      const o = owner(off.v, home, { name: 'Gilad', phoneNumber: '+972501700004' });
+      assert.deepEqual(await as(o, 'POST', '/v1/people/invites', { home, name: 'Dan', email: 'dan@example.com' }, off.call),
+        { status: 503, body: { error: 'email is off' } });
+    } finally { await off.stop(); }
+  });
+
+  await t.test('deleting an email-only person revokes their open invites', async () => {
+    const H = 'dddddddddddddddd';
+    const o = owner(v, H, { name: 'Gilad', phoneNumber: '+972501700005' });
+    clock += DAY;
+    assert.equal((await as(o, 'POST', '/v1/people/invites', { home: H, name: 'Lia', email: 'lia@example.com' })).status, 200);
+    clock += DAY; // the person's sign-in after the invite email
+    const lia = await signIn('lia@example.com');
+    assert.equal((await as(lia, 'DELETE', '/v1/people/me')).status, 200);
+    assert.equal(v.db.prepare("select count(*) as n from people_invites where contact = 'email:lia@example.com' and revoked_at is null").get().n, 0);
+  });
 });

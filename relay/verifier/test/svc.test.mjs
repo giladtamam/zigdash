@@ -453,7 +453,7 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     for (const home of [D, H]) {
       v.people.addToHome(ella.person.id, home, 'member');
       assert.equal(v.people.approvePhone(phone2.id, home), true);
-      v.db.prepare('insert into people_invites (id, home, hash, number, name, created, expires_at) values (?, ?, ?, ?, ?, ?, ?)')
+      v.db.prepare('insert into people_invites (id, home, hash, contact, name, created, expires_at) values (?, ?, ?, ?, ?, ?, ?)')
         .run(crypto.randomBytes(8).toString('hex'), home, crypto.randomBytes(32).toString('hex'), '+972500000005', 'Dan', Date.now(), Date.now() + 86400000);
     }
     const rows = (table, home) => v.db.prepare(`select count(*) as n from ${table} where home = ?`).get(home).n;
