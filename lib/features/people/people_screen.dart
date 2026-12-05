@@ -1,7 +1,7 @@
 /// ZigGate people: the owner's People screen (people P16b). The Home's name,
-/// then the phones waiting for approval, the people in the Home and the
-/// invites not yet accepted; + invites someone. Every change goes to the
-/// verifier (relay/verifier/invites.mjs).
+/// then the phones waiting for approval, the people in the Home, the
+/// invites not yet accepted and the one-time links; + invites someone. Every
+/// change goes to the verifier (relay/verifier/invites.mjs, links.mjs).
 library;
 
 import 'package:flutter/material.dart';
@@ -14,6 +14,7 @@ import '../../remote/remote_home.dart';
 import 'people_add_screen.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
+import 'people_link_screen.dart';
 
 /// The Home this phone owns on the verifier for [connectionId], as `GET
 /// /v1/people/home` lists it; null when it isn't the owner's here (signed
@@ -53,6 +54,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   late String? _name = widget.name;
   List<PeopleMember>? _members;
   List<PeopleInvite> _invites = const [];
+  List<PeopleLink> _links = const [];
   String? _error;
 
   /// A change on its way: no second one until it's answered.
@@ -73,13 +75,18 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final load = ++_loads;
     final (m, members) = await _client.members(widget.home);
     final (i, invites) = await _client.invites(widget.home);
+    final (l, links) = await _client.links(widget.home);
+    if (!mounted) return;
+    // The Home's People gates, for New link: a hub heard again brings them.
+    await ref.read(peopleHomesProvider.notifier).refresh();
     if (!mounted || load != _loads) return;
-    final r = m != PeopleCall.ok ? m : i;
+    final r = [m, i, l].firstWhere((r) => r != PeopleCall.ok, orElse: () => PeopleCall.ok);
     setState(() {
       _error = peopleCallError(context.l10n, r);
       // Not heard: no lists left to act on, only the error.
       _members = m == PeopleCall.ok ? members : null;
       _invites = i == PeopleCall.ok ? invites : const [];
+      _links = l == PeopleCall.ok ? links : const [];
     });
   }
 
@@ -196,6 +203,40 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
 
   Future<void> _cancel(PeopleInvite i) => _once(() => _client.cancelInvite(i.id));
 
+  Future<void> _newLink(List<PeopleGate> gates) async {
+    if (_working) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => PeopleLinkScreen(home: widget.home, gates: gates)),
+    );
+    // Made or not, the list as the verifier has it now.
+    if (mounted) await _load();
+  }
+
+  /// Asks first, naming the link.
+  Future<void> _revoke(PeopleLink link) async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.peopleLinkRevokeConfirm(link.label)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: const Key('people-link-revoke-yes'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.peopleLinkRevoke),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await _once(() => _client.revokeLink(link.id));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -203,6 +244,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final locale = Localizations.localeOf(context).toString();
     final when = DateFormat.MMMd(locale).add_Hm();
     final members = _members;
+    final now = DateTime.now();
+    final gates = ref.watch(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.gates ?? const <PeopleGate>[];
+    String gateName(String key) => gates.where((g) => g.key == key).firstOrNull?.name ?? l10n.peopleLinkGateNoName;
     final waiting = [
       for (final m in members ?? const <PeopleMember>[])
         for (final p in m.phones)
@@ -307,6 +351,40 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                       onPressed: _working ? null : () => _cancel(i),
                     ),
                   ),
+              ],
+              if (members != null && (gates.isNotEmpty || _links.isNotEmpty)) ...[
+                heading(l10n.peopleLinksList),
+                if (gates.isNotEmpty)
+                  ListTile(
+                    key: const Key('people-link-new'),
+                    leading: const Icon(Icons.add_link),
+                    title: Text(l10n.peopleLinkNew),
+                    onTap: _working ? null : () => _newLink(gates),
+                  ),
+                for (final link in _links)
+                  if (link.endedAt(now))
+                    ListTile(
+                      key: ValueKey('people-link-${link.id}'),
+                      enabled: false,
+                      title: Text(link.label),
+                      subtitle: Text('${gateName(link.gate)} · ${l10n.peopleLinkEnded}'),
+                    )
+                  else
+                    ListTile(
+                      key: ValueKey('people-link-${link.id}'),
+                      title: Text(link.label),
+                      subtitle: Text([
+                        gateName(link.gate),
+                        l10n.peopleLinkPressesLeft(link.pressesLeft),
+                        l10n.peopleInviteUntil(when.format(link.expires)),
+                      ].join(' · ')),
+                      trailing: IconButton(
+                        key: ValueKey('people-link-revoke-${link.id}'),
+                        tooltip: l10n.peopleLinkRevoke,
+                        icon: const Icon(Icons.link_off),
+                        onPressed: _working ? null : () => _revoke(link),
+                      ),
+                    ),
               ],
             ],
           ),

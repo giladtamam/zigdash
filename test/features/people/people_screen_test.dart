@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_homes.dart';
+import 'package:zigdash/features/people/people_link_screen.dart';
 import 'package:zigdash/features/people/people_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -49,8 +50,51 @@ class _Verifier extends PeopleClient {
   Future<(PeopleCall, List<PeopleInvite>)> invites(String home) async =>
       (list, list == PeopleCall.ok ? inviteList : const <PeopleInvite>[]);
 
+  /// The Home's People gates, as `GET /v1/people/home` lists them.
+  var gateList = const [PeopleGate(key: 'g1', name: 'Front'), PeopleGate(key: 'g2', name: 'Back')];
+
   @override
-  Future<(PeopleCall, List<PeopleHome>, int)> homes() async => (PeopleCall.ok, const <PeopleHome>[], 0);
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async =>
+      (PeopleCall.ok, [PeopleHome(home: _home, role: 'owner', gates: gateList)], 0);
+
+  var linkList = <PeopleLink>[
+    PeopleLink(id: 'l1', gate: 'g1', label: 'Courier', expires: DateTime.now().add(const Duration(days: 1)), pressesLeft: 1),
+    PeopleLink(id: 'l2', gate: 'g2', label: 'Cleaner', expires: DateTime.now().add(const Duration(days: 1)), pressesLeft: 2, revoked: true),
+  ];
+
+  @override
+  Future<(PeopleCall, List<PeopleLink>)> links(String home) async =>
+      (list, list == PeopleCall.ok ? linkList : const <PeopleLink>[]);
+
+  PeopleLinkMade made = PeopleLinkMade.made;
+
+  /// Set: making a link waits for it.
+  Completer<void>? holdLink;
+
+  @override
+  Future<(PeopleLinkMade, String?)> makeLink(String home,
+      {required String gate, required String label, required int days, required int presses}) async {
+    calls.add('link $home $gate $label $days $presses');
+    await holdLink?.future;
+    if (made != PeopleLinkMade.made) return (made, null);
+    linkList = [
+      PeopleLink(id: 'l3', gate: gate, label: label, expires: DateTime.now().add(Duration(days: days)), pressesLeft: presses),
+      ...linkList,
+    ];
+    return (made, 'https://relay.zigdash.app/l/abc');
+  }
+
+  @override
+  Future<PeopleCall> revokeLink(String id) async {
+    calls.add('revoke $id');
+    if (answer == PeopleCall.ok) {
+      linkList = [
+        for (final l in linkList)
+          l.id == id ? PeopleLink(id: l.id, gate: l.gate, label: l.label, expires: l.expires, pressesLeft: l.pressesLeft, revoked: true) : l,
+      ];
+    }
+    return answer;
+  }
 
   /// Set: a Home rename waits for it.
   Completer<void>? holdName;
@@ -130,7 +174,13 @@ void main() {
     verifier = _Verifier();
   });
 
-  Future<void> open(WidgetTester tester, {String? name = 'Beach house'}) async {
+  Future<void> open(WidgetTester tester, {String? name = 'Beach house', bool tall = false}) async {
+    if (tall) {
+      // Every list on screen at once, the links last.
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
     await tester.pumpWidget(ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
@@ -481,5 +531,192 @@ void main() {
       expect(find.byKey(const Key('people-add-name')), findsOneWidget);
       expect(verifier.calls.where((c) => c.startsWith('invite')), isEmpty);
     });
+  });
+
+  group('links', () {
+    ListTile tile(WidgetTester tester, String id) => tester.widget<ListTile>(find.byKey(ValueKey('people-link-$id')));
+
+    testWidgets('listed: a live one with what\'s left, an ended one greyed', (tester) async {
+      await open(tester, tall: true);
+      expect(find.text('Links'), findsOneWidget);
+      final live = find.byKey(const ValueKey('people-link-l1'));
+      expect(find.descendant(of: live, matching: find.text('Courier')), findsOneWidget);
+      expect(find.descendant(of: live, matching: find.textContaining('Front · 1 press left · Until ')), findsOneWidget);
+      expect(tile(tester, 'l1').enabled, isTrue);
+      expect(find.byKey(const ValueKey('people-link-revoke-l1')), findsOneWidget);
+      final ended = find.byKey(const ValueKey('people-link-l2'));
+      expect(find.descendant(of: ended, matching: find.text('Back · Ended')), findsOneWidget);
+      expect(tile(tester, 'l2').enabled, isFalse);
+      expect(find.byKey(const ValueKey('people-link-revoke-l2')), findsNothing);
+    });
+
+    testWidgets('used up or expired: ended too', (tester) async {
+      final past = DateTime.now().subtract(const Duration(minutes: 1));
+      verifier.linkList = [
+        PeopleLink(id: 'l4', gate: 'g1', label: 'Used', expires: DateTime.now().add(const Duration(days: 1)), pressesLeft: 0),
+        PeopleLink(id: 'l5', gate: 'g1', label: 'Old', expires: past, pressesLeft: 1),
+      ];
+      await open(tester, tall: true);
+      expect(tile(tester, 'l4').enabled, isFalse);
+      expect(tile(tester, 'l5').enabled, isFalse);
+      expect(find.byKey(const ValueKey('people-link-revoke-l4')), findsNothing);
+    });
+
+    testWidgets('revoke: asked first, then ended', (tester) async {
+      await open(tester, tall: true);
+      await tester.tap(find.byKey(const ValueKey('people-link-revoke-l1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Revoke Courier?'), findsOneWidget);
+      expect(verifier.calls.where((c) => c.startsWith('revoke')), isEmpty, reason: 'not before yes');
+      await tester.tap(find.byKey(const Key('people-link-revoke-yes')));
+      await tester.pumpAndSettle();
+      expect(verifier.calls, contains('revoke l1'));
+      expect(tile(tester, 'l1').enabled, isFalse);
+    });
+
+    testWidgets('revoke, then cancel: nothing sent', (tester) async {
+      await open(tester, tall: true);
+      await tester.tap(find.byKey(const ValueKey('people-link-revoke-l1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(verifier.calls.where((c) => c.startsWith('revoke')), isEmpty);
+      expect(tile(tester, 'l1').enabled, isTrue);
+    });
+
+    testWidgets('revoke refused: said, the link still live', (tester) async {
+      await open(tester, tall: true);
+      verifier.answer = PeopleCall.refused;
+      await tester.tap(find.byKey(const ValueKey('people-link-revoke-l1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('people-link-revoke-yes')));
+      await tester.pumpAndSettle();
+      expect(find.text("That didn't work. Try again."), findsOneWidget);
+      expect(tile(tester, 'l1').enabled, isTrue);
+    });
+
+    testWidgets('no People gates and no links: no Links list', (tester) async {
+      verifier.gateList = const [];
+      verifier.linkList = [];
+      await open(tester, tall: true);
+      expect(find.text('Links'), findsNothing);
+      expect(find.byKey(const Key('people-link-new')), findsNothing);
+    });
+
+    testWidgets('no People gates: the old links, no New link', (tester) async {
+      verifier.gateList = const [];
+      await open(tester, tall: true);
+      expect(find.byKey(const ValueKey('people-link-l1')), findsOneWidget);
+      expect(find.byKey(const Key('people-link-new')), findsNothing);
+    });
+
+    Future<void> toDetails(WidgetTester tester) async {
+      await open(tester, tall: true);
+      await tester.tap(find.byKey(const Key('people-link-new')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('people-link-gate-g2')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-link-label')), ' Courier 2 ');
+    }
+
+    testWidgets('new: gate, label, days and presses; then the link to share', (tester) async {
+      final shared = <(String, String)>[];
+      final saved = shareLink;
+      addTearDown(() => shareLink = saved);
+      shareLink = (text, title) async {
+        shared.add((text, title));
+        return true;
+      };
+      await open(tester, tall: true);
+      await tester.tap(find.byKey(const Key('people-link-new')));
+      await tester.pumpAndSettle();
+      expect(find.text('Which gate?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('people-link-gate-g1')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('people-link-gate-g2')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-link-label')), ' Courier 2 ');
+      final days1 = tester.widget<ChoiceChip>(find.byKey(const ValueKey('people-link-days-1')));
+      final presses1 = tester.widget<ChoiceChip>(find.byKey(const ValueKey('people-link-presses-1')));
+      expect((days1.selected, presses1.selected), (true, true), reason: 'one day, one press by default');
+      expect(find.byKey(const ValueKey('people-link-days-8')), findsNothing);
+      expect(find.byKey(const ValueKey('people-link-presses-10')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('people-link-days-3')));
+      await tester.tap(find.byKey(const ValueKey('people-link-presses-2')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('people-link-make')));
+      await tester.pumpAndSettle();
+      expect(verifier.calls, contains('link $_home g2 Courier 2 3 2'));
+      expect(find.text('https://relay.zigdash.app/l/abc'), findsOneWidget);
+      expect(find.text('Anyone with this link can open the gate'), findsOneWidget);
+      expect(find.text('Send it by WhatsApp or SMS, not email'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('people-link-share')));
+      await tester.pump();
+      expect(shared, [('https://relay.zigdash.app/l/abc', 'Share')]);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('people-link-l3')), findsOneWidget, reason: 'back to the list with the link in it');
+      expect(find.descendant(of: find.byKey(const ValueKey('people-link-l3')), matching: find.textContaining('Back · 2 presses left')),
+          findsOneWidget);
+    });
+
+    testWidgets('one People gate: no choice', (tester) async {
+      verifier.gateList = const [PeopleGate(key: 'g1', name: 'Front')];
+      await open(tester, tall: true);
+      await tester.tap(find.byKey(const Key('people-link-new')));
+      await tester.pumpAndSettle();
+      expect(find.text('Which gate?'), findsNothing);
+      await tester.enterText(find.byKey(const Key('people-link-label')), 'Courier');
+      await tester.tap(find.byKey(const Key('people-link-make')));
+      await tester.pumpAndSettle();
+      expect(verifier.calls, contains('link $_home g1 Courier 1 1'));
+    });
+
+    testWidgets('back from the details: the gates again, not out', (tester) async {
+      await toDetails(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Which gate?'), findsOneWidget);
+    });
+
+    testWidgets('a label with other characters: said, not sent', (tester) async {
+      await toDetails(tester);
+      await tester.enterText(find.byKey(const Key('people-link-label')), 'Hi!');
+      await tester.tap(find.byKey(const Key('people-link-make')));
+      await tester.pumpAndSettle();
+      expect(find.text('Letters, digits and spaces'), findsOneWidget);
+      expect(verifier.calls.where((c) => c.startsWith('link')), isEmpty);
+    });
+
+    testWidgets('a double tap on Make link: one link', (tester) async {
+      await toDetails(tester);
+      verifier.holdLink = Completer<void>();
+      await tester.tap(find.byKey(const Key('people-link-make')));
+      await tester.tap(find.byKey(const Key('people-link-make')));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      verifier.holdLink!.complete();
+      await tester.pumpAndSettle();
+      expect(verifier.calls.where((c) => c.startsWith('link')).length, 1);
+    });
+
+    const said = {
+      PeopleLinkMade.badLabel: 'Letters, digits and spaces',
+      PeopleLinkMade.notPeopleGate: "This gate isn't open to People",
+      PeopleLinkMade.offline: "The hub can't be reached",
+      PeopleLinkMade.tooManyLive: 'Too many live links',
+      PeopleLinkMade.tooMany: 'Too many links this hour',
+      PeopleLinkMade.wait: 'Wait a moment',
+      PeopleLinkMade.unreachable: "ZigDash can't be reached. Try again.",
+    };
+    for (final MapEntry(:key, :value) in said.entries) {
+      testWidgets('$key: said, the details stay', (tester) async {
+        verifier.made = key;
+        await toDetails(tester);
+        await tester.tap(find.byKey(const Key('people-link-make')));
+        await tester.pumpAndSettle();
+        expect(find.text(value), findsOneWidget);
+        expect(find.text(' Courier 2 '), findsOneWidget, reason: 'the label kept');
+        expect(find.byKey(const Key('people-link-share')), findsNothing);
+      });
+    }
   });
 }
