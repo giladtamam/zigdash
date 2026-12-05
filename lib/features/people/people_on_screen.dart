@@ -20,6 +20,8 @@ import '../gates/gate.dart';
 import '../gates/gates_providers.dart' show homeGatesNow;
 import 'people_client.dart';
 import 'people_hub.dart';
+import 'people_account.dart' show peopleSessionProvider;
+import 'people_push.dart';
 
 enum _Step { broker, brokerOpen, signedIn, notice, number, code, keys, owned, autoClose, everyone }
 
@@ -91,16 +93,20 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   Future<void> _checkBroker() async {
     final l10n = context.l10n;
     final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+    if (!mounted) return;
     _login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
+    if (!mounted) return;
     if (_login == null) return _fail(l10n.peopleRefused);
     if (!mgr.isConnected || mgr.activeEndpoint != MqttEndpoint.local) {
       return _fail(l10n.remoteNotAtHome, _checkBroker);
     }
     final open = await ref.read(peopleBrokerCheckProvider)(widget.connectionId);
+    if (!mounted) return;
     if (open == null) return _fail(l10n.peopleBrokerNoAnswer, _checkBroker);
     if (open) return _go(_Step.brokerOpen);
     // Signed in before: the owner sees as whom before the claim.
     final session = await _client.session();
+    if (!mounted) return;
     if (session?.number case final number?) {
       if (mounted) setState(() => _signedInAs = number);
       return _go(_Step.signedIn);
@@ -145,8 +151,11 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   Future<void> _signIn() async {
     final l10n = context.l10n;
     final r = await _client.verifySignIn(_number.text, _code.text);
+    if (!mounted) return;
     switch (r) {
       case PeopleVerify.signedIn:
+        ref.invalidate(peopleSessionProvider);
+        unawaited(ref.read(peoplePushProvider).sync());
         return _keys();
       case PeopleVerify.wrongCode:
         _fail(l10n.peopleWrongCode);
@@ -174,7 +183,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
         await _loadNotice();
       case PeopleCall.unreachable:
         _fail(l10n.peopleUnreachable, _keys);
-      case PeopleCall.ok || PeopleCall.refused:
+      case PeopleCall.ok || PeopleCall.refused || PeopleCall.gone || PeopleCall.tooMany:
         _fail(l10n.peopleRefused, _keys);
     }
   }
@@ -197,7 +206,9 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     await _client.forgetDrop(widget.connectionId);
     if (!mounted) return;
     final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+    if (!mounted) return;
     final state = await peopleSetAndWait(mgr, login.key, {'servicePub': servicePub});
+    if (!mounted) return;
     if (state == null) return _fail(l10n.peopleHubNoAnswer, _keys);
     if (!mounted) return;
     final engine = await _client.registerEngine(login, state.enginePub!);
@@ -219,6 +230,7 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     final gate = _gates.first;
     if (yes) {
       final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+      if (!mounted) return;
       final state = await peopleSetAndWait(
         mgr,
         _login!.key,

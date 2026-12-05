@@ -18,6 +18,7 @@ import '../settings/providers/settings_controller.dart'
 import '../../remote/remote_home.dart';
 import '../../remote/remote_setup.dart' show relayApi;
 import '../gates/gate_phone.dart' show gatePhoneModelKey;
+import 'people_homes.dart' show PeopleHome;
 
 /// The device key's seed (32 bytes, base64) in secure storage.
 const peopleSeedKey = 'people_device_seed';
@@ -104,6 +105,52 @@ enum PeopleCall {
 
   /// 401 for this phone or its session: sign in again.
   signedOut,
+
+  /// 410: an invite that no longer works.
+  gone,
+
+  /// 429: too many asks; wait a moment.
+  tooMany,
+  unreachable,
+  refused,
+}
+
+/// What a person's press came to (press.mjs): the Engine's answer, the
+/// verifier's, or none ([unreachable]: send again with the same id).
+enum PeoplePress {
+  ok,
+  busy,
+  mayBeOpen,
+  late,
+  limit,
+  notPeople,
+  refused,
+
+  /// The press may have gone out unconfirmed: "Couldn't confirm, check the gate".
+  notPressed,
+  offline,
+
+  /// 429: one press per 3 s, 30 an hour.
+  tooMany,
+
+  /// This phone waits for the owner's approval.
+  pending,
+  unreachable,
+}
+
+/// What accepting an invite came to.
+enum PeopleAccept { accepted, gone, signedOut, unreachable, refused }
+
+/// What deleting this person's account came to (`DELETE /v1/people/me`).
+enum PeopleDelete {
+  deleted,
+
+  /// 403 pending: this phone isn't approved in every Home of theirs.
+  pending,
+
+  /// 409 owner: they own a Home; it must move first.
+  owner,
+  signedOut,
   unreachable,
   refused,
 }
@@ -117,7 +164,9 @@ class PeopleClient {
     String Function()? model,
     int Function()? now,
     String Function()? nonce,
+    Duration timeout = const Duration(seconds: 15),
   })  : _http = http ?? HttpClient(),
+        _timeout = timeout,
         _api = api,
         _model = model ?? (() => ''),
         _now = now ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000),
@@ -129,6 +178,9 @@ class PeopleClient {
   final String Function() _model;
   final int Function() _now;
   final String Function() _nonce;
+
+  /// For each of connecting, the answer's headers and its body.
+  final Duration _timeout;
   static final _ed = Ed25519();
   static final _random = Random.secure();
   SimpleKeyPair? _pair;
@@ -176,6 +228,15 @@ class PeopleClient {
 
   Future<void> forgetSession() => _storage.delete(key: _sessionKey);
 
+  /// The sign-in and the device key, gone from this phone (an account
+  /// deleted): a later sign-in is a new phone. Waiting People offs stay:
+  /// they are the Home's, not the person's.
+  Future<void> forgetDevice() async {
+    await forgetSession();
+    await _storage.delete(key: peopleSeedKey);
+    _pair = null;
+  }
+
   Future<(int, Map<String, Object?>?)> _call(
     String method,
     String path, {
@@ -185,7 +246,7 @@ class PeopleClient {
   }) async {
     try {
       final bytes = body == null ? const <int>[] : utf8.encode(jsonEncode(body));
-      final req = await _http.openUrl(method, Uri.parse('$_api$path')).timeout(const Duration(seconds: 15));
+      final req = await _http.openUrl(method, Uri.parse('$_api$path')).timeout(_timeout);
       req.headers.contentType = ContentType.json;
       if (signed != null) {
         (await signHeaders(signed.phone, method, path, bytes)).forEach(req.headers.set);
@@ -195,8 +256,9 @@ class PeopleClient {
       }
       req.contentLength = bytes.length;
       req.add(bytes);
-      final res = await req.close().timeout(const Duration(seconds: 15));
-      final text = await res.transform(utf8.decoder).join();
+      final res = await req.close().timeout(_timeout);
+      // A body that never ends counts as no answer.
+      final text = await res.transform(utf8.decoder).join().timeout(_timeout);
       Map<String, Object?>? json;
       try {
         final d = jsonDecode(text);
@@ -287,11 +349,111 @@ class PeopleClient {
         409 when error == 'owned' => PeopleCall.owned,
         401 || 403 when error == 'pending' => PeopleCall.pending,
         403 => PeopleCall.notOwner,
+        410 => PeopleCall.gone,
+        429 => PeopleCall.tooMany,
         _ => PeopleCall.refused,
       },
       json,
     );
   }
+
+  /// `POST /v1/people/invites/accept`: this person joins the invite's
+  /// Home, given back. Every 410 (wrong number, expired, used, revoked) is
+  /// [PeopleAccept.gone].
+  Future<(PeopleAccept, String?)> acceptInvite(String token) async {
+    final (r, json) = await signedCall('POST', '/v1/people/invites/accept', body: {'token': token});
+    final home = json?['home'];
+    return switch (r) {
+      PeopleCall.ok when home is String => (PeopleAccept.accepted, home),
+      PeopleCall.gone => (PeopleAccept.gone, null),
+      PeopleCall.signedOut => (PeopleAccept.signedOut, null),
+      PeopleCall.unreachable => (PeopleAccept.unreachable, null),
+      _ => (PeopleAccept.refused, null),
+    };
+  }
+
+  /// `GET /v1/people/home`: the Homes this person may open gates in. A
+  /// phone approved for none hears only how many wait (`pending`).
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    final (r, json) = await signedCall('GET', '/v1/people/home');
+    if (r != PeopleCall.ok) return (r, const <PeopleHome>[], 0);
+    final list = json?['homes'];
+    final pending = json?['pending'];
+    return (
+      r,
+      [
+        if (list is List)
+          for (final h in list)
+            if (PeopleHome.fromJson(h) case final home?) home,
+      ],
+      pending is int ? pending : 0,
+    );
+  }
+
+  /// `POST /v1/people/press`: one press of [gate]. [id] is new for each
+  /// tap and the same on a retry, so a retry never presses twice.
+  Future<PeoplePress> press(String home, String gate, String id) async {
+    final (r, json) = await signedCall('POST', '/v1/people/press', body: {'home': home, 'gate': gate, 'id': id});
+    if (r == PeopleCall.ok) {
+      if (json?['ok'] == true) return PeoplePress.ok;
+      return switch (json?['why']) {
+        'busy' => PeoplePress.busy,
+        'may_be_open' => PeoplePress.mayBeOpen,
+        'late' => PeoplePress.late,
+        'limit' => PeoplePress.limit,
+        'not_people' => PeoplePress.notPeople,
+        'not_pressed' => PeoplePress.notPressed,
+        'offline' => PeoplePress.offline,
+        _ => PeoplePress.refused,
+      };
+    }
+    return switch (r) {
+      PeopleCall.tooMany => PeoplePress.tooMany,
+      PeopleCall.pending => PeoplePress.pending,
+      PeopleCall.unreachable => PeoplePress.unreachable,
+      PeopleCall.notOwner when json?['error'] == 'not a gate for people' => PeoplePress.notPeople,
+      _ => PeoplePress.refused,
+    };
+  }
+
+  /// `GET /v1/people/state`: open, closed, unknown or unavailable; null
+  /// when not to be had now (too soon, not reached), never an error to show.
+  Future<String?> gateState(String home, String gate) async {
+    final path = Uri(path: '/v1/people/state', queryParameters: {'home': home, 'gate': gate}).toString();
+    final (r, json) = await signedCall('GET', path);
+    final state = json?['state'];
+    return r == PeopleCall.ok && const {'open', 'closed', 'unknown', 'unavailable'}.contains(state) ? state as String : null;
+  }
+
+  /// `DELETE /v1/people/me`: this person, their phones and memberships,
+  /// deleted on the verifier.
+  Future<PeopleDelete> deleteAccount() async {
+    final (r, json) = await signedCall('DELETE', '/v1/people/me');
+    return switch (r) {
+      PeopleCall.ok when json?['deleted'] == true => PeopleDelete.deleted,
+      PeopleCall.pending => PeopleDelete.pending,
+      PeopleCall.refused when json?['error'] == 'owner' => PeopleDelete.owner,
+      PeopleCall.signedOut => PeopleDelete.signedOut,
+      PeopleCall.unreachable => PeopleDelete.unreachable,
+      _ => PeopleDelete.refused,
+    };
+  }
+
+  /// `GET /v1/people/push/key`: the verifier's VAPID public key, or null
+  /// (push off, or not reached).
+  Future<String?> pushKey() async {
+    final (status, body) = await _call('GET', '/v1/people/push/key');
+    final key = body?['publicKey'];
+    return status == 200 && key is String && key.isNotEmpty ? key : null;
+  }
+
+  /// `POST /v1/people/push`: this phone's one subscription for notices,
+  /// replacing any earlier.
+  Future<PeopleCall> registerPush({required String endpoint, required String p256dh, required String auth}) async =>
+      (await signedCall('POST', '/v1/people/push', body: {'endpoint': endpoint, 'p256dh': p256dh, 'auth': auth})).$1;
+
+  /// `DELETE /v1/people/push`: no more notices to this phone.
+  Future<PeopleCall> dropPush() async => (await signedCall('DELETE', '/v1/people/push')).$1;
 
   /// `POST /v1/people/owner`: this person becomes [login]'s Home's owner.
   Future<PeopleCall> claimOwner(RemoteHome login) async =>

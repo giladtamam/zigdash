@@ -11783,6 +11783,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t reach the server; it will finish later'**
   String get peopleDropLater;
+
+  /// Title of the screen a ZigGate invite link opens: sign in, then join the home whose gate the person was invited to open.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get peopleInviteTitle;
+
+  /// A ZigGate invite link that is wrong, expired, used or revoked: one message for every case.
+  ///
+  /// In en, this message translates to:
+  /// **'This invite no longer works'**
+  String get peopleInviteGone;
+
+  /// A ZigGate people Home whose owner hasn't approved this phone yet: shown instead of its gates.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the owner to approve this phone'**
+  String get peopleHomePending;
+
+  /// A person's gate press (ZigGate people): the gate was being pressed just now; nothing was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Busy. Try again'**
+  String get peoplePressBusy;
+
+  /// A person's gate press: the hub saw the gate open or couldn't read its sensor, so it didn't press.
+  ///
+  /// In en, this message translates to:
+  /// **'May be open already'**
+  String get peoplePressMayBeOpen;
+
+  /// A person's gate press: the press reached the hub too late to be safe, so it wasn't pressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Too late. Try again'**
+  String get peoplePressLate;
+
+  /// A person's gate press: the gate's press limit is reached for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many presses for now'**
+  String get peoplePressLimit;
+
+  /// A person's gate press: the owner no longer lets People press this gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Not open to you'**
+  String get peoplePressNotPeople;
+
+  /// A person's gate press: refused for another reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed'**
+  String get peoplePressRefused;
+
+  /// A person's gate press: the press may have gone out but the relay never confirmed it.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t confirm, check the gate'**
+  String get peoplePressNotConfirmed;
+
+  /// A person's gate press: too many presses in a short time; try again in a few seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a moment'**
+  String get peoplePressWait;
+
+  /// Settings row and screen title (ZigGate people): this phone's sign-in as a person who opens gates in other people's homes.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate access'**
+  String get peopleGateAccess;
+
+  /// Settings › Gate access: sign this phone out of ZigGate people; the gates it opens disappear until signed in again.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get peopleSignOut;
+
+  /// Settings › Gate access: delete this person's ZigGate account, their phones and their access to every home.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get peopleDeleteAccount;
+
+  /// Confirm dialog title before deleting the person's ZigGate account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your gate account?'**
+  String get peopleDeleteConfirm;
+
+  /// Deleting the account was refused: this phone isn't approved yet in every home of the person's.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve this phone first'**
+  String get peopleDeletePending;
+
+  /// Deleting the account was refused: the person owns a home; its ownership must move to someone else first.
+  ///
+  /// In en, this message translates to:
+  /// **'You own a home; move it first'**
+  String get peopleDeleteOwner;
+
+  /// Deleting the account: ZigDash's server no longer knows this phone's sign-in, so the phone is signed out; sign in again to delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Sign in again first'**
+  String get peopleDeleteSignedOut;
+
+  /// Notification to a home's owner (ZigGate people): a person's new phone waits for the owner's approval in the home. name: the owner's name for that person.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s new phone waits for approval'**
+  String peopleNoticePhoneWaiting(String name);
+
+  /// Notification to a home's owner (ZigGate people): a person's new phone waits for approval; the owner gave the person no name.
+  ///
+  /// In en, this message translates to:
+  /// **'A new phone waits for approval'**
+  String get peopleNoticePhoneWaitingAnon;
+
+  /// Notification to a home's owner (ZigGate people): the person they invited joined the home. name: the owner's name for that person.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} accepted your invite'**
+  String peopleNoticeInviteAccepted(String name);
+
+  /// Notification to a home's owner (ZigGate people): an invite was accepted; the owner gave the person no name.
+  ///
+  /// In en, this message translates to:
+  /// **'Your invite was accepted'**
+  String get peopleNoticeInviteAcceptedAnon;
+
+  /// Stands in for a gate link's label in a notification when the link has none.
+  ///
+  /// In en, this message translates to:
+  /// **'A link'**
+  String get peopleNoticeLink;
+
+  /// Notification to a gate link's creator (ZigGate people): someone pressed the gate through the link. label: the link's label; gate: the gate's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} opened {gate}'**
+  String peopleNoticeLinkOpened(String label, String gate);
+
+  /// Notification to a gate link's creator: a press through the link may have gone out, but the relay never confirmed it.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} pressed {gate}, not confirmed'**
+  String peopleNoticeLinkUnconfirmed(String label, String gate);
+
+  /// Notification to a gate link's creator: a press through the link was refused.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} couldn\'t open {gate}'**
+  String peopleNoticeLinkRefused(String label, String gate);
+
+  /// Notification (ZigGate people): a move of the home's ownership (or of the owner's phone) is set; it takes effect on date.
+  ///
+  /// In en, this message translates to:
+  /// **'The home\'s owner changes on {date}'**
+  String peopleNoticeMovePending(DateTime date);
+
+  /// Notification (ZigGate people): a move of the home's ownership is set; its date is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The home\'s owner changes soon'**
+  String get peopleNoticeMovePendingSoon;
+
+  /// Android notification channel name for ZigGate people notices (phones waiting, invites accepted, links used, ownership moves).
+  ///
+  /// In en, this message translates to:
+  /// **'Gate access'**
+  String get peopleNoticesChannel;
+
+  /// Android notification channel description for ZigGate people notices.
+  ///
+  /// In en, this message translates to:
+  /// **'Phones waiting, invites, links and moves'**
+  String get peopleNoticesChannelDescription;
+
+  /// Button on an invite link screen when already signed in: the person accepts the gate invite with this tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the invite'**
+  String get peopleInviteAccept;
 }
 
 class _AppLocalizationsDelegate

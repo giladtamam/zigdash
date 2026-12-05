@@ -288,6 +288,132 @@ void main() {
       await client.forgetDrop('c1');
       expect(await client.dropWaiting('c1'), isFalse);
     });
+
+    test('a body that never ends: no answer, in time', () async {
+      await server.close(force: true);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((req) async {
+        req.response.headers.contentType = ContentType.json;
+        req.response.write('{"text": "We');
+        await req.response.flush(); // and never closed
+      });
+      final client = PeopleClient(const FlutterSecureStorage(),
+          api: 'http://127.0.0.1:${server.port}', timeout: const Duration(milliseconds: 300));
+      final watch = Stopwatch()..start();
+      expect(await client.notice(), isNull);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    });
+
+    group('the person\'s side (P15)', () {
+      setUp(() => FlutterSecureStorage.setMockInitialValues({
+            peopleSeedKey: _seed,
+            'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
+          }));
+
+      test('accept: the Home; every 410 is gone', () async {
+        answers['POST /v1/people/invites/accept'] = (200, {'home': '0123456789abcdef', 'role': 'member'});
+        expect(await client.acceptInvite('tok'), (PeopleAccept.accepted, '0123456789abcdef'));
+        expect(jsonDecode(seen.single.$3), {'token': 'tok'});
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        answers['POST /v1/people/invites/accept'] = (410, {'error': 'gone'});
+        expect(await client.acceptInvite('tok'), (PeopleAccept.gone, null));
+      });
+
+      test('homes: gates, pending and offline read; pending everywhere counted', () async {
+        answers['GET /v1/people/home'] = (200, {
+          'homes': [
+            {'home': '0123456789abcdef', 'role': 'member', 'gates': [{'key': 'g1', 'name': 'Front'}, {'key': 'g2', 'name': null}]},
+            {'home': 'fedcba9876543210', 'role': 'member', 'gates': [], 'offline': true},
+            {'home': '1111111111111111', 'role': 'member', 'gates': [], 'pending': true},
+          ],
+        });
+        final (r, homes, pending) = await client.homes();
+        expect(r, PeopleCall.ok);
+        expect(pending, 0);
+        expect([for (final h in homes) (h.home, h.gates.length, h.offline, h.pending)], [
+          ('0123456789abcdef', 2, false, false),
+          ('fedcba9876543210', 0, true, false),
+          ('1111111111111111', 0, false, true),
+        ]);
+        expect(homes.first.gates.last.name, isNull);
+        answers['GET /v1/people/home'] = (200, {'homes': [], 'pending': 2});
+        expect((await client.homes()).$3, 2);
+      });
+
+      test('press: the body with its id; answers mapped', () async {
+        answers['POST /v1/people/press'] = (200, {'ok': true});
+        expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.ok);
+        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'gate': 'g1', 'id': 'id1'});
+        const whys = {
+          'busy': PeoplePress.busy,
+          'may_be_open': PeoplePress.mayBeOpen,
+          'late': PeoplePress.late,
+          'limit': PeoplePress.limit,
+          'not_people': PeoplePress.notPeople,
+          'refused': PeoplePress.refused,
+          'not_pressed': PeoplePress.notPressed,
+          'offline': PeoplePress.offline,
+          'something_new': PeoplePress.refused,
+        };
+        for (final MapEntry(:key, :value) in whys.entries) {
+          answers['POST /v1/people/press'] = (200, {'why': key});
+          expect(await client.press('0123456789abcdef', 'g1', 'id1'), value, reason: key);
+        }
+        answers['POST /v1/people/press'] = (429, {'error': 'too many', 'retry_after': 3});
+        expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.tooMany);
+        answers['POST /v1/people/press'] = (403, {'error': 'pending'});
+        expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.pending);
+        answers['POST /v1/people/press'] = (503, {'error': 'down'});
+        expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.unreachable);
+      });
+
+      test('state: open, closed, unknown, unavailable; refusals are none', () async {
+        answers['GET /v1/people/state'] = (200, {'state': 'open'});
+        expect(await client.gateState('0123456789abcdef', 'g1'), 'open');
+        expect(seen.single.$1, 'GET /v1/people/state?home=0123456789abcdef&gate=g1');
+        answers['GET /v1/people/state'] = (200, {'state': 'unavailable'});
+        expect(await client.gateState('0123456789abcdef', 'g1'), 'unavailable');
+        answers['GET /v1/people/state'] = (429, {'error': 'too many', 'retry_after': 9});
+        expect(await client.gateState('0123456789abcdef', 'g1'), isNull);
+      });
+
+      test('push: the key unsigned; the subscription signed; dropped', () async {
+        answers['GET /v1/people/push/key'] = (200, {'publicKey': 'BPub'});
+        expect(await client.pushKey(), 'BPub');
+        expect(seen.single.$2['x-zd-sig'], isNull);
+        answers['GET /v1/people/push/key'] = (503, {'error': 'push is off'});
+        expect(await client.pushKey(), isNull);
+        seen.clear();
+        answers['POST /v1/people/push'] = (200, {'registered': true});
+        expect(await client.registerPush(endpoint: 'https://fcm.googleapis.com/x', p256dh: 'pk', auth: 'au'), PeopleCall.ok);
+        expect(jsonDecode(seen.single.$3), {'endpoint': 'https://fcm.googleapis.com/x', 'p256dh': 'pk', 'auth': 'au'});
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        answers['DELETE /v1/people/push'] = (200, {'deleted': true});
+        expect(await client.dropPush(), PeopleCall.ok);
+        expect(seen.last.$1, 'DELETE /v1/people/push');
+      });
+
+      test('delete account: deleted, pending, owner; the device key forgotten only by asking', () async {
+        answers['DELETE /v1/people/me'] = (200, {'deleted': true});
+        expect(await client.deleteAccount(), PeopleDelete.deleted);
+        expect(seen.single.$1, 'DELETE /v1/people/me');
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        answers['DELETE /v1/people/me'] = (403, {'error': 'pending'});
+        expect(await client.deleteAccount(), PeopleDelete.pending);
+        answers['DELETE /v1/people/me'] = (409, {'error': 'owner'});
+        expect(await client.deleteAccount(), PeopleDelete.owner);
+        answers['DELETE /v1/people/me'] = (503, {'error': 'down'});
+        expect(await client.deleteAccount(), PeopleDelete.unreachable);
+        final pub = await client.devicePub();
+        expect(pub, _pub);
+        await client.forgetDevice();
+        expect(await client.session(), isNull);
+        expect(await const FlutterSecureStorage().read(key: peopleSeedKey), isNull);
+        expect(await client.devicePub(), isNot(pub));
+        answers['DELETE /v1/people/me'] = (200, {'deleted': true});
+        expect(await client.deleteAccount(), PeopleDelete.signedOut);
+      });
+    });
   });
 
   test('numbers masked for display', () {

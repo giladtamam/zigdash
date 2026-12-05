@@ -27,6 +27,7 @@ import 'core/storage/install_binding.dart';
 import 'features/gates/gate_phone.dart' show rememberGatePhoneModel;
 import 'features/gates/gate_store.dart' show forgetZigGateView;
 import 'features/people/people_client.dart' show peopleClientProvider;
+import 'features/people/people_push.dart' show peoplePushProvider;
 import 'features/settings/providers/settings_controller.dart';
 
 Future<void> main([List<String> args = const []]) async {
@@ -64,6 +65,8 @@ Future<void> main([List<String> args = const []]) async {
   );
   // A People off the server didn't hear yet is sent again (until it is).
   if (!kIsWeb) unawaited(container.read(peopleClientProvider).finishDrops());
+  // People's notices (people P15): registered, or sent again, if signed in.
+  if (!kIsWeb) unawaited(container.read(peoplePushProvider).sync());
   // 3.9.1: before the first redirect reads first run. The app's own
   // database, so the file is opened once.
   try {

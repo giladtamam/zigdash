@@ -1,0 +1,248 @@
+/// ZigGate people: an invite link, `https://relay.zigdash.app/i/<token>`.
+/// Signed out, the person signs in first (the notice, their number, the
+/// code); then the invite is accepted and its Home opens. Every invite that
+/// no longer works reads the same.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/l10n/l10n_ext.dart';
+import '../../core/router/routes.dart';
+import 'people_client.dart';
+import 'people_homes.dart';
+import 'people_account.dart' show peopleSessionProvider;
+import 'people_push.dart';
+
+enum _Step { confirm, accepting, notice, number, code, gone }
+
+class PeopleInviteScreen extends ConsumerStatefulWidget {
+  const PeopleInviteScreen({super.key, required this.token});
+
+  final String token;
+
+  @override
+  ConsumerState<PeopleInviteScreen> createState() => _PeopleInviteScreenState();
+}
+
+class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
+  var _step = _Step.accepting;
+  var _busy = false;
+  String? _error;
+  Future<void> Function()? _retry;
+  PeopleNotice? _notice;
+  final _number = TextEditingController();
+  final _code = TextEditingController();
+
+  PeopleClient get _client => ref.read(peopleClientProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run(_start));
+  }
+
+  @override
+  void dispose() {
+    _number.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() step) async {
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _retry = null;
+    });
+    await step();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _fail(String error, [Future<void> Function()? retry]) {
+    if (!mounted) return;
+    setState(() {
+      _error = error;
+      _retry = retry;
+    });
+  }
+
+  void _go(_Step step) {
+    if (mounted) setState(() => _step = step);
+  }
+
+  Future<void> _start() async {
+    if (await _client.session() == null) return _loadNotice();
+    // Signed in already: the person accepts with a tap, never by a link alone.
+    _go(_Step.confirm);
+  }
+
+  Future<void> _loadNotice() async {
+    final l10n = context.l10n;
+    _go(_Step.notice);
+    final notice = await _client.notice();
+    if (notice == null) return _fail(l10n.peopleUnreachable, _loadNotice);
+    if (mounted) setState(() => _notice = notice);
+  }
+
+  Future<void> _sendCode() async {
+    final l10n = context.l10n;
+    final r = await _client.startSignIn(_number.text, _notice!);
+    switch (r) {
+      case PeopleStart.sent:
+        _go(_Step.code);
+      case PeopleStart.badNumber:
+        _fail(l10n.peopleBadNumber);
+      case PeopleStart.tooMany:
+        _fail(l10n.peopleTooMany);
+      case PeopleStart.smsDown:
+        _fail(l10n.peopleSmsDown);
+      case PeopleStart.unreachable:
+        _fail(l10n.peopleUnreachable);
+      case PeopleStart.refused:
+        _fail(l10n.peopleRefused);
+    }
+  }
+
+  Future<void> _signIn() async {
+    final l10n = context.l10n;
+    final r = await _client.verifySignIn(_number.text, _code.text);
+    if (!mounted) return;
+    switch (r) {
+      case PeopleVerify.signedIn:
+        ref.invalidate(peopleSessionProvider);
+        unawaited(ref.read(peoplePushProvider).sync());
+        return _accept();
+      case PeopleVerify.wrongCode:
+        _fail(l10n.peopleWrongCode);
+      case PeopleVerify.deviceTaken:
+        _fail(l10n.peopleDeviceTaken);
+      case PeopleVerify.revoked:
+        _fail(l10n.peopleRevoked);
+      case PeopleVerify.unreachable:
+        _fail(l10n.peopleUnreachable);
+      case PeopleVerify.refused:
+        _fail(l10n.peopleRefused);
+    }
+  }
+
+  /// Accepts the invite, then opens the Homes with the new one in them.
+  Future<void> _accept() async {
+    final l10n = context.l10n;
+    _go(_Step.accepting);
+    final (r, home) = await _client.acceptInvite(widget.token);
+    if (!mounted) return;
+    switch (r) {
+      case PeopleAccept.accepted when home != null:
+        final homes = ref.read(peopleHomesProvider.notifier);
+        await homes.added(home);
+        // Signed out meanwhile: the Home went with the sign-in.
+        if (await homes.refresh() == PeopleCall.signedOut) return _loadNotice();
+        if (mounted) context.go(Routes.peopleHome(home));
+      case PeopleAccept.gone:
+        _go(_Step.gone);
+      case PeopleAccept.signedOut:
+        await _loadNotice();
+      case PeopleAccept.unreachable:
+        _fail(l10n.peopleUnreachable, _accept);
+      case PeopleAccept.accepted || PeopleAccept.refused:
+        _fail(l10n.peopleRefused, _accept);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final body = <Widget>[
+      ...switch (_step) {
+        _Step.confirm => [
+            FilledButton(
+              key: const Key('people-accept'),
+              onPressed: _busy ? null : _accept,
+              child: Text(l10n.peopleInviteAccept),
+            ),
+          ],
+        _Step.accepting => [
+            if (_error == null) const Center(key: Key('people-busy'), child: CircularProgressIndicator()),
+          ],
+        _Step.notice => [
+            if (_notice != null) ...[
+              Text(_notice!.text, key: const Key('people-notice')),
+              const SizedBox(height: 16),
+              FilledButton(
+                key: const Key('people-agree'),
+                onPressed: _busy ? null : () => _go(_Step.number),
+                child: Text(l10n.peopleAgree),
+              ),
+            ] else if (_error == null)
+              const Center(child: CircularProgressIndicator()),
+          ],
+        _Step.number => [
+            TextField(
+              key: const Key('people-number'),
+              controller: _number,
+              keyboardType: TextInputType.phone,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              decoration: InputDecoration(labelText: l10n.peopleNumber),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-send-code'),
+              onPressed: _busy ? null : () => _run(_sendCode),
+              child: Text(l10n.peopleSendCode),
+            ),
+          ],
+        _Step.code => [
+            TextField(
+              key: const Key('people-code'),
+              controller: _code,
+              keyboardType: TextInputType.number,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              decoration: InputDecoration(labelText: l10n.peopleCode),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-sign-in'),
+              onPressed: _busy ? null : () => _run(_signIn),
+              child: Text(l10n.peopleSignIn),
+            ),
+          ],
+        _Step.gone => [
+            Text(l10n.peopleInviteGone, key: const Key('people-invite-gone'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('people-invite-continue'),
+              onPressed: () => context.go(Routes.start),
+              child: Text(l10n.peopleContinue),
+            ),
+          ],
+      },
+      if (_error != null) ...[
+        const SizedBox(height: 16),
+        Text(_error!, key: const Key('people-error'), style: TextStyle(color: theme.colorScheme.error)),
+        if (_retry != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton(
+              key: const Key('people-retry'),
+              onPressed: _busy ? null : () => _run(_retry!),
+              child: Text(l10n.retry),
+            ),
+          ),
+        ],
+      ],
+    ];
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.peopleInviteTitle)),
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(16), children: body),
+      ),
+    );
+  }
+}

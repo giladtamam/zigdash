@@ -6671,4 +6671,113 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get peopleDropLater =>
       'Couldn\'t reach the server; it will finish later';
+
+  @override
+  String get peopleInviteTitle => 'Invite';
+
+  @override
+  String get peopleInviteGone => 'This invite no longer works';
+
+  @override
+  String get peopleHomePending => 'Waiting for the owner to approve this phone';
+
+  @override
+  String get peoplePressBusy => 'Busy. Try again';
+
+  @override
+  String get peoplePressMayBeOpen => 'May be open already';
+
+  @override
+  String get peoplePressLate => 'Too late. Try again';
+
+  @override
+  String get peoplePressLimit => 'Too many presses for now';
+
+  @override
+  String get peoplePressNotPeople => 'Not open to you';
+
+  @override
+  String get peoplePressRefused => 'Not pressed';
+
+  @override
+  String get peoplePressNotConfirmed => 'Couldn\'t confirm, check the gate';
+
+  @override
+  String get peoplePressWait => 'Wait a moment';
+
+  @override
+  String get peopleGateAccess => 'Gate access';
+
+  @override
+  String get peopleSignOut => 'Sign out';
+
+  @override
+  String get peopleDeleteAccount => 'Delete my account';
+
+  @override
+  String get peopleDeleteConfirm => 'Delete your gate account?';
+
+  @override
+  String get peopleDeletePending => 'Approve this phone first';
+
+  @override
+  String get peopleDeleteOwner => 'You own a home; move it first';
+
+  @override
+  String get peopleDeleteSignedOut => 'Signed out. Sign in again first';
+
+  @override
+  String peopleNoticePhoneWaiting(String name) {
+    return '$name\'s new phone waits for approval';
+  }
+
+  @override
+  String get peopleNoticePhoneWaitingAnon => 'A new phone waits for approval';
+
+  @override
+  String peopleNoticeInviteAccepted(String name) {
+    return '$name accepted your invite';
+  }
+
+  @override
+  String get peopleNoticeInviteAcceptedAnon => 'Your invite was accepted';
+
+  @override
+  String get peopleNoticeLink => 'A link';
+
+  @override
+  String peopleNoticeLinkOpened(String label, String gate) {
+    return '$label opened $gate';
+  }
+
+  @override
+  String peopleNoticeLinkUnconfirmed(String label, String gate) {
+    return '$label pressed $gate, not confirmed';
+  }
+
+  @override
+  String peopleNoticeLinkRefused(String label, String gate) {
+    return '$label couldn\'t open $gate';
+  }
+
+  @override
+  String peopleNoticeMovePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'The home\'s owner changes on $dateString';
+  }
+
+  @override
+  String get peopleNoticeMovePendingSoon => 'The home\'s owner changes soon';
+
+  @override
+  String get peopleNoticesChannel => 'Gate access';
+
+  @override
+  String get peopleNoticesChannelDescription =>
+      'Phones waiting, invites, links and moves';
+
+  @override
+  String get peopleInviteAccept => 'Accept the invite';
 }
