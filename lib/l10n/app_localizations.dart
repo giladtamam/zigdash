@@ -11795,6 +11795,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This invite no longer works'**
   String get peopleInviteGone;
+
+  /// A ZigGate people Home whose owner hasn't approved this phone yet: shown instead of its gates.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the owner to approve this phone'**
+  String get peopleHomePending;
 }
 
 class _AppLocalizationsDelegate

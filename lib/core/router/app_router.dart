@@ -8,6 +8,8 @@ import '../../alerts/alerts_screen.dart';
 import '../../engine/automations_screen.dart';
 import '../../features/chat/chat_screen.dart';
 import '../../features/nfc/nfc_tags_screen.dart';
+import '../../features/people/people_home_screen.dart';
+import '../../features/people/people_homes.dart';
 import '../../features/people/people_invite_screen.dart';
 import '../../features/share_home/join_home_screen.dart';
 import '../../features/share_home/share_home_screen.dart';
@@ -83,7 +85,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     // available below the Router.
     redirect: (context, state) =>
         firstRunRedirect(
-          needsSetup: ref.read(onboardingProvider).needsOnboarding,
+          // A phone with only people Homes (people P15) never sets up Zigbee.
+          needsSetup:
+              ref.read(onboardingProvider).needsOnboarding &&
+              ref.read(peopleHomesProvider).isEmpty,
           location: state.matchedLocation,
           startLocation: ref.read(lastDashboardStoreProvider).startLocation,
         ) ??
@@ -113,6 +118,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.peopleInvite,
         builder: (_, state) =>
             PeopleInviteScreen(token: state.pathParameters['token']!),
+      ),
+      GoRoute(
+        path: '/people/:home',
+        builder: (_, state) =>
+            PeopleHomeScreen(home: state.pathParameters['home']!),
       ),
       GoRoute(
         path: '/pair-phone',

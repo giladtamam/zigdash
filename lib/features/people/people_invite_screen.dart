@@ -127,19 +127,19 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
   Future<void> _accept() async {
     final l10n = context.l10n;
     _go(_Step.accepting);
-    final r = await _client.acceptInvite(widget.token);
+    final (r, home) = await _client.acceptInvite(widget.token);
     if (!mounted) return;
     switch (r) {
-      case PeopleAccept.accepted:
+      case PeopleAccept.accepted when home != null:
         await ref.read(peopleHomesProvider.notifier).refresh();
-        if (mounted) context.go(Routes.start);
+        if (mounted) context.go(Routes.peopleHome(home));
       case PeopleAccept.gone:
         _go(_Step.gone);
       case PeopleAccept.signedOut:
         await _loadNotice();
       case PeopleAccept.unreachable:
         _fail(l10n.peopleUnreachable, _accept);
-      case PeopleAccept.refused:
+      case PeopleAccept.accepted || PeopleAccept.refused:
         _fail(l10n.peopleRefused, _accept);
     }
   }

@@ -6788,4 +6788,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get peopleInviteGone => 'This invite no longer works';
+
+  @override
+  String get peopleHomePending => 'Waiting for the owner to approve this phone';
 }

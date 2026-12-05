@@ -43,9 +43,9 @@ class _Verifier extends PeopleClient {
   }
 
   @override
-  Future<PeopleAccept> acceptInvite(String token) async {
+  Future<(PeopleAccept, String?)> acceptInvite(String token) async {
     calls.add('accept $token');
-    return accept;
+    return (accept, accept == PeopleAccept.accepted ? '0123456789abcdef' : null);
   }
 
   @override
@@ -82,7 +82,7 @@ void main() {
           path: Routes.peopleInvite,
           builder: (_, s) => PeopleInviteScreen(token: s.pathParameters['token']!),
         ),
-        GoRoute(path: Routes.start, builder: (_, _) => const Text('start')),
+        GoRoute(path: '/people/:home', builder: (_, s) => Text('people ${s.pathParameters['home']}')),
       ],
     );
     await tester.pumpWidget(UncontrolledProviderScope(
@@ -97,11 +97,11 @@ void main() {
     return container;
   }
 
-  testWidgets('signed in: accepts at once and opens the Homes', (tester) async {
+  testWidgets('signed in: accepts at once and opens the new Home', (tester) async {
     verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
     final container = await pump(tester);
     expect(verifier.calls, ['accept tok1', 'homes']);
-    expect(find.text('start'), findsOneWidget);
+    expect(find.text('people 0123456789abcdef'), findsOneWidget);
     expect(container.read(peopleHomesProvider).single.home, '0123456789abcdef');
   });
 
@@ -118,7 +118,7 @@ void main() {
     await tester.tap(find.byKey(const Key('people-sign-in')));
     await tester.pumpAndSettle();
     expect(verifier.calls, ['notice', 'start 0501234567', 'verify 123456', 'accept tok1', 'homes']);
-    expect(find.text('start'), findsOneWidget);
+    expect(find.text('people 0123456789abcdef'), findsOneWidget);
     expect(container.read(peopleHomesProvider), hasLength(1));
   });
 
@@ -139,7 +139,7 @@ void main() {
     verifier.accept = PeopleAccept.accepted;
     await tester.tap(find.byKey(const Key('people-retry')));
     await tester.pumpAndSettle();
-    expect(find.text('start'), findsOneWidget);
+    expect(find.text('people 0123456789abcdef'), findsOneWidget);
   });
 
   test('first run lets an invite through', () {

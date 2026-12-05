@@ -306,15 +306,17 @@ class PeopleClient {
   }
 
   /// `POST /v1/people/invites/accept`: this person joins the invite's
-  /// Home. Every 410 (wrong number, expired, used, revoked) is [PeopleAccept.gone].
-  Future<PeopleAccept> acceptInvite(String token) async {
+  /// Home, given back. Every 410 (wrong number, expired, used, revoked) is
+  /// [PeopleAccept.gone].
+  Future<(PeopleAccept, String?)> acceptInvite(String token) async {
     final (r, json) = await signedCall('POST', '/v1/people/invites/accept', body: {'token': token});
+    final home = json?['home'];
     return switch (r) {
-      PeopleCall.ok when json?['home'] is String => PeopleAccept.accepted,
-      PeopleCall.gone => PeopleAccept.gone,
-      PeopleCall.signedOut => PeopleAccept.signedOut,
-      PeopleCall.unreachable => PeopleAccept.unreachable,
-      _ => PeopleAccept.refused,
+      PeopleCall.ok when home is String => (PeopleAccept.accepted, home),
+      PeopleCall.gone => (PeopleAccept.gone, null),
+      PeopleCall.signedOut => (PeopleAccept.signedOut, null),
+      PeopleCall.unreachable => (PeopleAccept.unreachable, null),
+      _ => (PeopleAccept.refused, null),
     };
   }
 
