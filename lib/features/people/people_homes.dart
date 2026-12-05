@@ -7,6 +7,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
@@ -86,6 +87,21 @@ class PeopleHome {
       offline: j['offline'] == true,
     );
   }
+}
+
+/// The owner's name for people Home [home] as kept on this phone, or null
+/// (for a notification's title, also in a headless start).
+String? peopleHomeName(SharedPreferences? prefs, String home) {
+  final raw = prefs?.getString(_homesKey);
+  if (raw == null) return null;
+  try {
+    final list = jsonDecode(raw);
+    if (list is! List) return null;
+    for (final h in list) {
+      if (PeopleHome.fromJson(h) case final got? when got.home == home) return got.name;
+    }
+  } catch (_) {}
+  return null;
 }
 
 /// The person's Homes: the kept list at once, the verifier's on [refresh].

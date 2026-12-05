@@ -439,6 +439,22 @@ class PeopleClient {
     };
   }
 
+  /// `GET /v1/people/push/key`: the verifier's VAPID public key, or null
+  /// (push off, or not reached).
+  Future<String?> pushKey() async {
+    final (status, body) = await _call('GET', '/v1/people/push/key');
+    final key = body?['publicKey'];
+    return status == 200 && key is String && key.isNotEmpty ? key : null;
+  }
+
+  /// `POST /v1/people/push`: this phone's one subscription for notices,
+  /// replacing any earlier.
+  Future<PeopleCall> registerPush({required String endpoint, required String p256dh, required String auth}) async =>
+      (await signedCall('POST', '/v1/people/push', body: {'endpoint': endpoint, 'p256dh': p256dh, 'auth': auth})).$1;
+
+  /// `DELETE /v1/people/push`: no more notices to this phone.
+  Future<PeopleCall> dropPush() async => (await signedCall('DELETE', '/v1/people/push')).$1;
+
   /// `POST /v1/people/owner`: this person becomes [login]'s Home's owner.
   Future<PeopleCall> claimOwner(RemoteHome login) async =>
       (await signedCall('POST', '/v1/people/owner', body: {'home': login.homeId}, login: login)).$1;

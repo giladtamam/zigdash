@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/alerts/alert_push.dart' show PushRegistration;
 import 'package:zigdash/core/router/app_router.dart';
 import 'package:zigdash/core/router/last_dashboard_store.dart';
 import 'package:zigdash/core/router/routes.dart';
@@ -14,11 +15,26 @@ import 'package:zigdash/features/people/people_account_screen.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_gate_state.dart';
 import 'package:zigdash/features/people/people_homes.dart';
+import 'package:zigdash/features/people/people_push.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
 const _a = '0123456789abcdef';
 const _home = PeopleHome(home: _a, gates: [PeopleGate(key: 'g1', name: 'Front')]);
+
+/// No push on this phone; what was asked of it.
+class _Channel extends PeoplePushChannel {
+  var unregistered = false;
+
+  @override
+  Future<bool> get usable async => false;
+
+  @override
+  Future<void> unregister() async => unregistered = true;
+
+  @override
+  Stream<PushRegistration> get endpoints => const Stream.empty();
+}
 
 /// The verifier and this phone's secure storage, as Gate access uses them.
 class _Verifier extends PeopleClient {
@@ -28,6 +44,7 @@ class _Verifier extends PeopleClient {
   PeopleDelete answer = PeopleDelete.deleted;
   var deviceForgotten = false;
   var deletes = 0;
+  var pushDropped = false;
 
   @override
   Future<PeopleSession?> session() async => signedIn;
@@ -39,6 +56,12 @@ class _Verifier extends PeopleClient {
   Future<void> forgetDevice() async {
     signedIn = null;
     deviceForgotten = true;
+  }
+
+  @override
+  Future<PeopleCall> dropPush() async {
+    pushDropped = true;
+    return PeopleCall.ok;
   }
 
   @override
@@ -60,12 +83,14 @@ void main() {
   late SharedPreferences prefs;
   late AppDatabase db;
   late _Verifier verifier;
+  late _Channel channel;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'people_homes': jsonEncode([_home.toJson()])});
     prefs = await SharedPreferences.getInstance();
     db = AppDatabase.test(NativeDatabase.memory());
     verifier = _Verifier();
+    channel = _Channel();
   });
   tearDown(() => db.close());
 
@@ -81,6 +106,7 @@ void main() {
       sharedPreferencesProvider.overrideWithValue(prefs),
       appDatabaseProvider.overrideWithValue(db),
       peopleClientProvider.overrideWithValue(verifier),
+      peoplePushChannelProvider.overrideWithValue(channel),
     ]);
     addTearDown(c.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
@@ -139,6 +165,9 @@ void main() {
     await settle(tester);
     expect(verifier.signedIn, isNull);
     expect(verifier.deviceForgotten, isFalse);
+    // No more notices: the verifier told, the registration gone.
+    expect(verifier.pushDropped, isTrue);
+    expect(channel.unregistered, isTrue);
     expect(c.read(peopleHomesProvider), isEmpty);
     expect(prefs.getString('people_homes'), isNull);
     expect(c.read(lastDashboardStoreProvider).lastConnectionId, isNull);
@@ -159,6 +188,9 @@ void main() {
     await delete(tester);
     expect(verifier.deletes, 1);
     expect(verifier.deviceForgotten, isTrue);
+    // The verifier deleted the subscription with the account.
+    expect(verifier.pushDropped, isFalse);
+    expect(channel.unregistered, isTrue);
     expect(c.read(peopleHomesProvider), isEmpty);
     expect(prefs.getString('people_homes'), isNull);
     expect(location(c), Routes.setup);

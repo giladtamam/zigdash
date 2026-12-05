@@ -11891,6 +11891,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed out. Sign in again first'**
   String get peopleDeleteSignedOut;
+
+  /// Notification to a home's owner (ZigGate people): a person's new phone waits for the owner's approval in the home. name: the owner's name for that person.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s new phone waits for approval'**
+  String peopleNoticePhoneWaiting(String name);
+
+  /// Notification to a home's owner (ZigGate people): a person's new phone waits for approval; the owner gave the person no name.
+  ///
+  /// In en, this message translates to:
+  /// **'A new phone waits for approval'**
+  String get peopleNoticePhoneWaitingAnon;
+
+  /// Notification to a home's owner (ZigGate people): the person they invited joined the home. name: the owner's name for that person.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} accepted your invite'**
+  String peopleNoticeInviteAccepted(String name);
+
+  /// Notification to a home's owner (ZigGate people): an invite was accepted; the owner gave the person no name.
+  ///
+  /// In en, this message translates to:
+  /// **'Your invite was accepted'**
+  String get peopleNoticeInviteAcceptedAnon;
+
+  /// Stands in for a gate link's label in a notification when the link has none.
+  ///
+  /// In en, this message translates to:
+  /// **'A link'**
+  String get peopleNoticeLink;
+
+  /// Notification to a gate link's creator (ZigGate people): someone pressed the gate through the link. label: the link's label; gate: the gate's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} opened {gate}'**
+  String peopleNoticeLinkOpened(String label, String gate);
+
+  /// Notification to a gate link's creator: a press through the link may have gone out, but the relay never confirmed it.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} pressed {gate}, not confirmed'**
+  String peopleNoticeLinkUnconfirmed(String label, String gate);
+
+  /// Notification to a gate link's creator: a press through the link was refused.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} couldn\'t open {gate}'**
+  String peopleNoticeLinkRefused(String label, String gate);
+
+  /// Notification (ZigGate people): a move of the home's ownership (or of the owner's phone) is set; it takes effect on date.
+  ///
+  /// In en, this message translates to:
+  /// **'The home\'s owner changes on {date}'**
+  String peopleNoticeMovePending(DateTime date);
+
+  /// Notification (ZigGate people): a move of the home's ownership is set; its date is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The home\'s owner changes soon'**
+  String get peopleNoticeMovePendingSoon;
+
+  /// Android notification channel name for ZigGate people notices (phones waiting, invites accepted, links used, ownership moves).
+  ///
+  /// In en, this message translates to:
+  /// **'Gate access'**
+  String get peopleNoticesChannel;
+
+  /// Android notification channel description for ZigGate people notices.
+  ///
+  /// In en, this message translates to:
+  /// **'Phones waiting, invites, links and moves'**
+  String get peopleNoticesChannelDescription;
 }
 
 class _AppLocalizationsDelegate

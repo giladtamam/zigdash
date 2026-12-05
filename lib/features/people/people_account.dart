@@ -9,17 +9,20 @@ import '../../core/router/last_dashboard_store.dart';
 import 'people_client.dart';
 import 'people_gate_state.dart';
 import 'people_homes.dart';
+import 'people_push.dart';
 
 /// This phone's sign-in as a person, or null. Invalidated on sign-out.
 final peopleSessionProvider = FutureProvider.autoDispose<PeopleSession?>(
   (ref) => ref.watch(peopleClientProvider).session(),
 );
 
-/// The person's side, gone from this phone: their Homes, the one the app
-/// would open, the gates' states. [device]: the device key too, so nothing
-/// People made is left (an account deleted).
+/// The person's side, gone from this phone: their notices, their Homes,
+/// the one the app would open, the gates' states. [device]: the device key
+/// too, so nothing People made is left (an account deleted, its
+/// subscription with it on the verifier).
 Future<void> peopleForget(Ref ref, {bool device = false}) async {
   final client = ref.read(peopleClientProvider);
+  await ref.read(peoplePushProvider).forget(tell: !device);
   if (device) {
     await client.forgetDevice();
   } else {

@@ -7,11 +7,14 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unifiedpush_platform_interface/unifiedpush_platform_interface.dart';
 
 import '../core/l10n/app_l10n.dart';
+import '../features/people/people_homes.dart' show peopleHomeName;
+import '../features/people/people_notice.dart';
 import 'alert_event.dart';
 
 /// Where this phone's notifications come from (docs/design/alerts-2.3.md,
@@ -98,6 +101,12 @@ abstract final class AlertPush {
   static const urgentChannel = 'alerts';
   static const noticeChannel = 'notices';
 
+  /// ZigGate people's one registration (people P15), made with the
+  /// verifier's key rather than a Home's: its notices aren't a Home's alerts.
+  static const peopleInstance = 'people';
+  static const peopleChannel = 'people';
+  static const _peopleEndpointKey = 'people.push.endpoint';
+
   static final _notes = FlutterLocalNotificationsPlugin();
   static SharedPreferences? _prefs;
   static bool _ready = false;
@@ -105,6 +114,9 @@ abstract final class AlertPush {
   /// A Home's registration arrived or changed: (connectionId, registration).
   static final endpoints =
       StreamController<(String, PushRegistration)>.broadcast();
+
+  /// People's registration arrived or changed.
+  static final peopleEndpoints = StreamController<PushRegistration>.broadcast();
 
   /// A notification was tapped while the app runs.
   static final taps = StreamController<AlertTap>.broadcast();
@@ -131,6 +143,12 @@ abstract final class AlertPush {
       onNewEndpoint: (endpoint, instance) {
         final conn = _connectionOf(instance);
         final keys = endpoint.pubKeySet;
+        if (instance == peopleInstance && keys != null) {
+          final reg = PushRegistration(endpoint: endpoint.url, p256dh: keys.pubKey, auth: keys.auth);
+          prefs.setString(_peopleEndpointKey, jsonEncode(reg.toJson()));
+          peopleEndpoints.add(reg);
+          return;
+        }
         if (conn == null || keys == null) return;
         final reg = PushRegistration(
             endpoint: endpoint.url, p256dh: keys.pubKey, auth: keys.auth);
@@ -144,10 +162,19 @@ abstract final class AlertPush {
         debugPrint('alerts: registration failed: $reason');
       },
       onUnregistered: (instance) {
+        if (instance == peopleInstance) prefs.remove(_peopleEndpointKey);
         final conn = _connectionOf(instance);
         if (conn != null) prefs.remove(_endpointKey(conn));
       },
       onMessage: (message, instance) async {
+        if (instance == peopleInstance) {
+          final notice = PeoplePushNotice.decode(utf8.decode(message.content, allowMalformed: true));
+          if (notice == null || !message.decrypted) {
+            debugPrint('people: unreadable push');
+            return;
+          }
+          return showPeople(notice);
+        }
         final event = AlertEvent.decode(
             utf8.decode(message.content, allowMalformed: true));
         if (event == null || !message.decrypted) {
@@ -250,6 +277,36 @@ abstract final class AlertPush {
     await _prefs?.remove(_endpointKey(connectionId));
   }
 
+  /// Registers this phone for People's notices with the verifier's VAPID
+  /// public key. The endpoint comes back on [peopleEndpoints].
+  static Future<void> registerPeople(String vapidPublicKey) async {
+    try {
+      final own = (await PackageInfo.fromPlatform()).packageName;
+      final push = UnifiedPushPlatform.instance;
+      await push.saveDistributor(own);
+      await push.register(peopleInstance, const [], null, vapidPublicKey);
+    } on UnimplementedError {
+      // No push plugin (tests, other platforms).
+    } on MissingPluginException {
+      // Same.
+    }
+  }
+
+  static Future<void> unregisterPeople() async {
+    try {
+      await UnifiedPushPlatform.instance.unregister(peopleInstance);
+    } on UnimplementedError {
+      // No push plugin (tests, other platforms).
+    } on MissingPluginException {
+      // Same.
+    }
+    await _prefs?.remove(_peopleEndpointKey);
+  }
+
+  /// People's registration on this phone, if any.
+  static PushRegistration? peopleRegistration(SharedPreferences prefs) =>
+      PushRegistration.fromJson(prefs.getString(_peopleEndpointKey));
+
   /// The registration this phone holds for [connectionId], if any.
   static PushRegistration? registration(SharedPreferences prefs, String connectionId) =>
       PushRegistration.fromJson(prefs.getString(_endpointKey(connectionId)));
@@ -293,6 +350,33 @@ abstract final class AlertPush {
     );
   }
 
+  /// Shows a People notice; titled by the people Home's name when this
+  /// phone keeps one.
+  static Future<void> showPeople(PeoplePushNotice notice) async {
+    final prefs = _prefs;
+    final code = prefs?.getString('locale');
+    final l10n = appL10n(code == null || code.isEmpty ? null : Locale(code));
+    // A move's date, also in a headless start.
+    await initializeDateFormatting();
+    await _channels();
+    await _notes.show(
+      id: Object.hash(notice.kind, notice.home, notice.at) & 0x7fffffff,
+      title: peopleHomeName(prefs, notice.home) ?? 'ZigDash',
+      body: notice.text(l10n),
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          peopleChannel,
+          l10n.peopleNoticesChannel,
+          channelDescription: l10n.peopleNoticesChannelDescription,
+          importance: Importance.high,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.status,
+          when: notice.at.millisecondsSinceEpoch,
+        ),
+      ),
+    );
+  }
+
   static Future<void> _channels() async {
     final prefs = _prefs;
     final code = prefs?.getString('locale');
@@ -306,6 +390,9 @@ abstract final class AlertPush {
     await android.createNotificationChannel(AndroidNotificationChannel(
         noticeChannel, l10n.noticesChannel,
         description: l10n.noticesChannelDescription, importance: Importance.high));
+    await android.createNotificationChannel(AndroidNotificationChannel(
+        peopleChannel, l10n.peopleNoticesChannel,
+        description: l10n.peopleNoticesChannelDescription, importance: Importance.high));
   }
 
   static String _instance(String connectionId) => 'alerts:$connectionId';

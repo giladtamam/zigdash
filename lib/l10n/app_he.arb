@@ -2111,5 +2111,17 @@
   "peopleDeleteConfirm": "Delete your gate account?",
   "peopleDeletePending": "Approve this phone first",
   "peopleDeleteOwner": "You own a home; move it first",
-  "peopleDeleteSignedOut": "Signed out. Sign in again first"
+  "peopleDeleteSignedOut": "Signed out. Sign in again first",
+  "peopleNoticePhoneWaiting": "{name}'s new phone waits for approval",
+  "peopleNoticePhoneWaitingAnon": "A new phone waits for approval",
+  "peopleNoticeInviteAccepted": "{name} accepted your invite",
+  "peopleNoticeInviteAcceptedAnon": "Your invite was accepted",
+  "peopleNoticeLink": "A link",
+  "peopleNoticeLinkOpened": "{label} opened {gate}",
+  "peopleNoticeLinkUnconfirmed": "{label} pressed {gate}, not confirmed",
+  "peopleNoticeLinkRefused": "{label} couldn't open {gate}",
+  "peopleNoticeMovePending": "The home's owner changes on {date}",
+  "peopleNoticeMovePendingSoon": "The home's owner changes soon",
+  "peopleNoticesChannel": "Gate access",
+  "peopleNoticesChannelDescription": "Phones waiting, invites, links and moves"
 }

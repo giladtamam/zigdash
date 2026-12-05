@@ -20,6 +20,7 @@ import '../gates/gate.dart';
 import '../gates/gates_providers.dart' show homeGatesNow;
 import 'people_client.dart';
 import 'people_hub.dart';
+import 'people_push.dart';
 
 enum _Step { broker, brokerOpen, signedIn, notice, number, code, keys, owned, autoClose, everyone }
 
@@ -149,8 +150,10 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   Future<void> _signIn() async {
     final l10n = context.l10n;
     final r = await _client.verifySignIn(_number.text, _code.text);
+    if (!mounted) return;
     switch (r) {
       case PeopleVerify.signedIn:
+        unawaited(ref.read(peoplePushProvider).sync());
         return _keys();
       case PeopleVerify.wrongCode:
         _fail(l10n.peopleWrongCode);

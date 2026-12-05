@@ -377,6 +377,22 @@ void main() {
         expect(await client.gateState('0123456789abcdef', 'g1'), isNull);
       });
 
+      test('push: the key unsigned; the subscription signed; dropped', () async {
+        answers['GET /v1/people/push/key'] = (200, {'publicKey': 'BPub'});
+        expect(await client.pushKey(), 'BPub');
+        expect(seen.single.$2['x-zd-sig'], isNull);
+        answers['GET /v1/people/push/key'] = (503, {'error': 'push is off'});
+        expect(await client.pushKey(), isNull);
+        seen.clear();
+        answers['POST /v1/people/push'] = (200, {'registered': true});
+        expect(await client.registerPush(endpoint: 'https://fcm.googleapis.com/x', p256dh: 'pk', auth: 'au'), PeopleCall.ok);
+        expect(jsonDecode(seen.single.$3), {'endpoint': 'https://fcm.googleapis.com/x', 'p256dh': 'pk', 'auth': 'au'});
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        answers['DELETE /v1/people/push'] = (200, {'deleted': true});
+        expect(await client.dropPush(), PeopleCall.ok);
+        expect(seen.last.$1, 'DELETE /v1/people/push');
+      });
+
       test('delete account: deleted, pending, owner; the device key forgotten only by asking', () async {
         answers['DELETE /v1/people/me'] = (200, {'deleted': true});
         expect(await client.deleteAccount(), PeopleDelete.deleted);
