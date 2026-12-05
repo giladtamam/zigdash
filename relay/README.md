@@ -19,16 +19,31 @@ The relay never reads device data: hubs and phones seal it with the Home's key
 ## Deploying (each step needs the owner's OK; nothing here has been run)
 
 1. DNS: `relay.zigdash.app` A record to the host (GoDaddy, owner).
-2. Caddy: the host's Caddy (the grocery app's) imports `/etc/caddy/sites/*.caddy`,
-   the host folder `/opt/caddy-sites` mounted read-only; nothing of ZigDash is
-   in the grocery repo. Copy `deploy/Caddyfile.snippet` to
-   `/opt/caddy-sites/zigdash-relay.caddy` (and the chat service's
-   `tool/zigdash-chat/deploy/Caddyfile.snippet` to `zigdash-chat.caddy`), check
-   with `docker exec <caddy> caddy validate --config /etc/caddy/Caddyfile`, then
-   `docker exec <caddy> caddy reload --config /etc/caddy/Caddyfile`. Caddy must be
-   on the shared network named in `EDGE_NETWORK`; it obtains the certificate.
-   Needs Caddy 2.8 or later (`log_skip` keeps the one-time link paths `/l/*` out
-   of the access log).
+2. Caddy: the host's Caddy (the grocery app's, container
+   `israel-grocery-shopper-caddy-1`) imports `/etc/caddy/sites/*.caddy`, the
+   host folder `/opt/caddy-sites` mounted read-only (grocery repo
+   `deploy/Caddyfile` and `compose.production.yml`, from its MR !624; until a
+   grocery release with it, the live Caddyfile still holds these blocks
+   inline). Nothing of ZigDash is in the grocery repo, and grocery deploys
+   never write `/opt/caddy-sites`: whoever changes a ZigDash site file deploys
+   it and reloads Caddy, from this checkout:
+
+   ```sh
+   scp relay/deploy/Caddyfile.snippet grocery-vps:/tmp/zigdash-relay.caddy
+   scp tool/zigdash-chat/deploy/Caddyfile.snippet grocery-vps:/tmp/zigdash-chat.caddy
+   ssh grocery-vps 'set -e; C=israel-grocery-shopper-caddy-1; cd /opt/caddy-sites
+     mkdir -p /root/caddy-sites.bak && cp -p *.caddy /root/caddy-sites.bak/
+     install -m 644 /tmp/zigdash-relay.caddy /tmp/zigdash-chat.caddy . && rm /tmp/zigdash-*.caddy
+     if docker exec $C caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
+       docker exec $C caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+     else cp -p /root/caddy-sites.bak/*.caddy . && echo "invalid: rolled back"; exit 1; fi'
+   ```
+
+   A file that doesn't validate must never stay there: the next grocery
+   deploy would restart Caddy on it and take all nine sites down. Caddy must
+   be on the shared network named in `EDGE_NETWORK`; it obtains the
+   certificates. Needs Caddy 2.8 or later (`log_skip` keeps the token paths
+   `/l/*` and `/m/*` out of any access log).
 3. Firewall: open 8883/tcp (ufw).
 4. Broker admin: `mosquitto_ctrl dynsec init deploy/data/dynsec.json admin <pw>`.
 5. Play: a service account with "View financial data" on the Play Console app,
