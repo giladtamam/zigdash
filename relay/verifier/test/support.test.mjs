@@ -403,6 +403,19 @@ test('ZigGate people: admin and support', async (t) => {
     assert.equal(v.db.prepare('select outcome from people_moves where home = ?').get(home).outcome,
       `cancelled by a phone of the Home (phone-${home}-abcdef)`, 'which login');
 
+    // A stale screen (an older move's effective) never cancels the move pending now.
+    const stale = v.db.prepare('select effective_at from people_moves where home = ?').get(home).effective_at;
+    clock += HOUR;
+    await run('people move-owner', { home, number: '+972501500125' });
+    const current = v.db.prepare(`select effective_at from people_moves where home = ? and finished_at is null`).get(home).effective_at;
+    assert.notEqual(current, stale);
+    assert.deepEqual(await call('POST', '/v1/people/move/cancel', { body: { home, effective: stale }, headers: basic }), { status: 409, body: { error: 'changed' } });
+    assert.deepEqual(await call('POST', '/v1/people/move/cancel', { body: { home, effective: String(current) }, headers: basic }), { status: 400, body: { error: 'bad effective' } });
+    assert.deepEqual(await call('POST', '/v1/people/move/cancel', { body: { home, effective: current + 0.5 }, headers: basic }), { status: 400, body: { error: 'bad effective' } });
+    assert.equal(v.db.prepare('select count(*) n from people_moves where home = ? and finished_at is null').get(home).n, 1, 'still pending');
+    assert.deepEqual(await call('POST', '/v1/people/move/cancel', { body: { home, effective: current }, headers: basic }), { status: 200, body: { cancelled: true, home } });
+    assert.deepEqual(await call('POST', '/v1/people/move/cancel', { body: { home, effective: current }, headers: basic }), { status: 404, body: { error: 'no move' } });
+
     await run('people move-owner', { home, number: '+972501500124' });
     const token = tokenIn(lastSms('+972501500001'));
     clock += 48 * HOUR;

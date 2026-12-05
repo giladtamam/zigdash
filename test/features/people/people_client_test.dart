@@ -132,6 +132,10 @@ void main() {
       expect(seen.single.$2.keys.where((k) => k.startsWith('x-zd-')), isEmpty);
       answers['POST /v1/people/move/cancel'] = (404, {'error': 'no move'});
       expect(await client.cancelMove(_login), PeopleMoveCancel.nothing);
+      // The screen's move only: a newer one pending is nothing to cancel.
+      answers['POST /v1/people/move/cancel'] = (409, {'error': 'changed'});
+      expect(await client.cancelMove(_login, effective: 1765281600000), PeopleMoveCancel.nothing);
+      expect(jsonDecode(seen.last.$3), {'home': '0123456789abcdef', 'effective': 1765281600000});
       answers['POST /v1/people/move/cancel'] = (401, {'error': 'not a phone of this home'});
       expect(await client.cancelMove(_login), PeopleMoveCancel.notPhone);
       answers['POST /v1/people/move/cancel'] = (400, {'error': 'home missing'});

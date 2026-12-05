@@ -26,11 +26,13 @@ class _Verifier extends PeopleClient {
   _Verifier() : super(const FlutterSecureStorage());
 
   final logins = <String>[];
+  final effectives = <int?>[];
   PeopleMoveCancel answer = PeopleMoveCancel.cancelled;
 
   @override
-  Future<PeopleMoveCancel> cancelMove(RemoteHome login) async {
+  Future<PeopleMoveCancel> cancelMove(RemoteHome login, {int? effective}) async {
     logins.add(login.homeId);
+    effectives.add(effective);
     return answer;
   }
 }
@@ -94,6 +96,7 @@ void main() {
       await tester.pumpAndSettle();
       await cancel(tester);
       expect(verifier.logins, ['0123456789abcdef'], reason: "the Home's relay login");
+      expect(verifier.effectives, [effective], reason: "this screen's move only");
       expect(find.text(line), findsOneWidget);
       expect(find.byKey(const Key('people-move-cancel')), buttonStays ? findsOneWidget : findsNothing);
     });

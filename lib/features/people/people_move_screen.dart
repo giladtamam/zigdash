@@ -1,7 +1,7 @@
 /// ZigGate people P19: a pending ownership move of a Home, opened only from
 /// its notification. One action: cancel it, from any full-home phone with
 /// the Home's relay phone login (support.mjs, `POST /v1/people/move/cancel
-/// {home}`).
+/// {home, effective}`: this move only, never a newer one).
 library;
 
 import 'package:flutter/material.dart';
@@ -78,7 +78,7 @@ class _PeopleMoveScreenState extends ConsumerState<PeopleMoveScreen> {
       _outcome = null;
     });
     final login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
-    final r = login == null ? PeopleMoveCancel.notPhone : await ref.read(peopleClientProvider).cancelMove(login);
+    final r = login == null ? PeopleMoveCancel.notPhone : await ref.read(peopleClientProvider).cancelMove(login, effective: widget.effective);
     if (!mounted) return;
     setState(() {
       _busy = false;

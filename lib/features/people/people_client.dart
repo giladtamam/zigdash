@@ -764,14 +764,16 @@ class PeopleClient {
   /// `DELETE /v1/people/push`: no more notices to this phone.
   Future<PeopleCall> dropPush() async => (await signedCall('DELETE', '/v1/people/push')).$1;
 
-  /// `POST /v1/people/move/cancel {home}` (people P19): any full-home
-  /// phone cancels the Home's pending ownership move with its relay phone
-  /// login, unsigned (no sign-in: the safe direction).
-  Future<PeopleMoveCancel> cancelMove(RemoteHome login) async {
-    final (status, json) = await _call('POST', '/v1/people/move/cancel', body: {'home': login.homeId}, login: login);
+  /// `POST /v1/people/move/cancel {home, effective}` (people P19): any
+  /// full-home phone cancels the Home's pending ownership move with its
+  /// relay phone login, unsigned (no sign-in: the safe direction). Only the
+  /// move of [effective] (ms): a newer one is 409 changed, nothing to cancel.
+  Future<PeopleMoveCancel> cancelMove(RemoteHome login, {int? effective}) async {
+    final (status, json) = await _call('POST', '/v1/people/move/cancel',
+        body: {'home': login.homeId, if (effective != null) 'effective': effective}, login: login);
     return switch (status) {
       200 when json?['cancelled'] == true => PeopleMoveCancel.cancelled,
-      404 => PeopleMoveCancel.nothing,
+      404 || 409 => PeopleMoveCancel.nothing,
       401 => PeopleMoveCancel.notPhone,
       0 => PeopleMoveCancel.unreachable,
       _ => PeopleMoveCancel.refused,
