@@ -6642,217 +6642,215 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleTitle => 'People';
 
   @override
-  String get peopleCheckingBroker => 'Checking your broker…';
+  String get peopleCheckingBroker => 'Ověřuji váš broker…';
 
   @override
   String get peopleBrokerOpen =>
-      'Your broker lets anyone in. Turn on a password first.';
+      'Váš broker pustí kohokoli. Nejdřív zapněte heslo.';
 
   @override
   String get peopleBrokerHowSmlight =>
-      'SMLIGHT hub: Settings › MQTT, turn off Allow Anonymous.';
+      'Hub SMLIGHT: Settings › MQTT, vypněte Allow Anonymous.';
 
   @override
   String get peopleBrokerHowHa =>
-      'Home Assistant: in the Mosquitto broker app, add a user under Logins.';
+      'Home Assistant: v aplikaci Mosquitto broker přidejte uživatele v Logins.';
 
   @override
   String get peopleBrokerNoAnswer =>
-      'Your broker didn\'t answer. Try again at home.';
+      'Váš broker neodpověděl. Zkuste to znovu doma.';
 
   @override
-  String get peopleAgree => 'Agree';
+  String get peopleAgree => 'Souhlasím';
 
   @override
-  String get peopleNumber => 'Your mobile number';
+  String get peopleNumber => 'Vaše číslo mobilu';
 
   @override
-  String get peopleEmail => 'Your email address';
+  String get peopleEmail => 'Vaše e-mailová adresa';
 
   @override
-  String get peopleEmailCode => 'Code from the email';
+  String get peopleEmailCode => 'Kód z e-mailu';
 
   @override
-  String get peopleBadEmail => 'Enter an email address';
+  String get peopleBadEmail => 'Zadejte e-mailovou adresu';
 
   @override
-  String get peopleSendCode => 'Send code';
+  String get peopleSendCode => 'Poslat kód';
 
   @override
-  String get peopleCode => 'Code from the SMS';
+  String get peopleCode => 'Kód z SMS';
 
   @override
-  String get peopleSignIn => 'Sign in';
+  String get peopleSignIn => 'Přihlásit se';
 
   @override
-  String get peopleBadNumber => 'Enter an Israeli mobile number (05…).';
+  String get peopleBadNumber => 'Zadejte izraelské číslo mobilu (05…).';
 
   @override
-  String get peopleTooMany => 'Too many codes. Try again later.';
+  String get peopleTooMany => 'Příliš mnoho kódů. Zkuste to později.';
 
   @override
-  String get peopleSendDown =>
-      'Codes can\'t be sent right now. Try again later.';
+  String get peopleSendDown => 'Kódy teď nejde poslat. Zkuste to později.';
 
   @override
-  String get peopleWrongCode => 'Wrong code.';
+  String get peopleWrongCode => 'Špatný kód.';
 
   @override
-  String get peopleDeviceTaken =>
-      'This phone is signed in with another account.';
+  String get peopleDeviceTaken => 'Tento telefon je přihlášen k jinému účtu.';
 
   @override
-  String get peopleUnreachable => 'ZigDash can\'t be reached. Try again.';
+  String get peopleUnreachable => 'ZigDash je nedostupný. Zkuste to znovu.';
 
   @override
-  String get peopleRefused => 'That didn\'t work. Try again.';
+  String get peopleRefused => 'Nepovedlo se. Zkuste to znovu.';
 
   @override
-  String get peopleOwned => 'This home already has an owner.';
+  String get peopleOwned => 'Tato domácnost už má vlastníka.';
 
   @override
-  String get peopleTurningOn => 'Turning People on…';
+  String get peopleTurningOn => 'Zapínám People…';
 
   @override
-  String get peopleHubNoAnswer => 'The hub didn\'t answer. Try again.';
+  String get peopleHubNoAnswer => 'Hub neodpověděl. Zkuste to znovu.';
 
   @override
   String peopleAutoClose(String gate) {
-    return 'Does $gate close by itself?';
+    return 'Zavírá se $gate automaticky?';
   }
 
   @override
-  String get peopleYes => 'Yes';
+  String get peopleYes => 'Ano';
 
   @override
-  String get peopleNo => 'No';
+  String get peopleNo => 'Ne';
 
   @override
-  String get peopleEveryone => 'Is this everyone?';
+  String get peopleEveryone => 'Jsou to všichni?';
 
   @override
-  String get peopleEveryoneNone => 'No phone gets gate notices yet.';
+  String get peopleEveryoneNone =>
+      'Upozornění brány zatím nedostává žádný telefon.';
 
   @override
-  String get peopleEveryoneYes => 'That\'s everyone';
+  String get peopleEveryoneYes => 'To jsou všichni';
 
   @override
-  String get peopleTurnOff => 'Turn People off?';
+  String get peopleTurnOff => 'Vypnout People?';
 
   @override
-  String get peopleTurnOffYes => 'Turn off';
+  String get peopleTurnOffYes => 'Vypnout';
 
   @override
-  String get peopleBrokerWarning =>
-      'Your broker lets anyone in. Turn on a password.';
+  String get peopleBrokerWarning => 'Váš broker pustí kohokoli. Zapněte heslo.';
 
   @override
-  String get peopleWaiting => 'This phone waits for approval.';
+  String get peopleWaiting => 'Tento telefon čeká na schválení.';
 
   @override
-  String get peopleRevoked => 'This phone was removed from ZigGate.';
+  String get peopleRevoked => 'Tento telefon byl ze ZigGate odebrán.';
 
   @override
   String peopleSignedInAs(String contact) {
-    return 'Signed in as $contact';
+    return 'Přihlášeno jako $contact';
   }
 
   @override
-  String get peopleContinue => 'Continue';
+  String get peopleContinue => 'Pokračovat';
 
   @override
-  String get peopleNotYou => 'Not you? Sign in again';
+  String get peopleNotYou => 'Nejste to vy? Přihlásit znovu';
 
   @override
-  String get peopleDropLater =>
-      'Couldn\'t reach the server; it will finish later';
+  String get peopleDropLater => 'Server nedostupný; dokončí se později';
 
   @override
-  String get peopleInviteTitle => 'Invite';
+  String get peopleInviteTitle => 'Pozvánka';
 
   @override
-  String get peopleInviteGone => 'This invite no longer works';
+  String get peopleInviteGone => 'Tato pozvánka už neplatí';
 
   @override
-  String get peopleHomePending => 'Waiting for the owner to approve this phone';
+  String get peopleHomePending =>
+      'Čeká na schválení tohoto telefonu vlastníkem';
 
   @override
-  String get peoplePressBusy => 'Busy. Try again';
+  String get peoplePressBusy => 'Obsazeno. Zkuste znovu';
 
   @override
-  String get peoplePressMayBeOpen => 'May be open already';
+  String get peoplePressMayBeOpen => 'Možná už otevřená';
 
   @override
-  String get peoplePressLate => 'Too late. Try again';
+  String get peoplePressLate => 'Pozdě. Zkuste znovu';
 
   @override
-  String get peoplePressLimit => 'Too many presses for now';
+  String get peoplePressLimit => 'Zatím příliš mnoho stisků';
 
   @override
-  String get peoplePressNotPeople => 'Not open to you';
+  String get peoplePressNotPeople => 'Pro vás není povolená';
 
   @override
-  String get peoplePressRefused => 'Not pressed';
+  String get peoplePressRefused => 'Nestisknuto';
 
   @override
-  String get peoplePressNotConfirmed => 'Couldn\'t confirm, check the gate';
+  String get peoplePressNotConfirmed => 'Nepotvrzeno, zkontrolujte bránu';
 
   @override
-  String get peoplePressWait => 'Wait a moment';
+  String get peoplePressWait => 'Chvíli počkejte';
 
   @override
-  String get peopleGateAccess => 'Gate access';
+  String get peopleGateAccess => 'Přístup k bránám';
 
   @override
-  String get peopleSignOut => 'Sign out';
+  String get peopleSignOut => 'Odhlásit se';
 
   @override
-  String get peopleDeleteAccount => 'Delete my account';
+  String get peopleDeleteAccount => 'Smazat můj účet';
 
   @override
-  String get peopleDeleteConfirm => 'Delete your gate account?';
+  String get peopleDeleteConfirm => 'Smazat váš účet pro brány?';
 
   @override
-  String get peopleDeletePending => 'Approve this phone first';
+  String get peopleDeletePending => 'Nejdřív schvalte tento telefon';
 
   @override
-  String get peopleDeleteOwner => 'You own a home; move it first';
+  String get peopleDeleteOwner => 'Vlastníte domácnost; nejdřív ji převeďte';
 
   @override
-  String get peopleDeleteSignedOut => 'Signed out. Sign in again first';
+  String get peopleDeleteSignedOut => 'Odhlášeno. Nejdřív se přihlaste znovu';
 
   @override
   String peopleNoticePhoneWaiting(String name) {
-    return '$name\'s new phone waits for approval';
+    return '$name: nový telefon čeká na schválení';
   }
 
   @override
-  String get peopleNoticePhoneWaitingAnon => 'A new phone waits for approval';
+  String get peopleNoticePhoneWaitingAnon => 'Nový telefon čeká na schválení';
 
   @override
   String peopleNoticeInviteAccepted(String name) {
-    return '$name accepted your invite';
+    return '$name: pozvánka přijata';
   }
 
   @override
-  String get peopleNoticeInviteAcceptedAnon => 'Your invite was accepted';
+  String get peopleNoticeInviteAcceptedAnon => 'Vaše pozvánka byla přijata';
 
   @override
-  String get peopleNoticeLink => 'A link';
+  String get peopleNoticeLink => 'Odkaz';
 
   @override
   String peopleNoticeLinkOpened(String label, String gate) {
-    return '$label opened $gate';
+    return '$gate: otevřeno ($label)';
   }
 
   @override
   String peopleNoticeLinkUnconfirmed(String label, String gate) {
-    return '$label pressed $gate, not confirmed';
+    return '$gate: stisknuto ($label), nepotvrzeno';
   }
 
   @override
   String peopleNoticeLinkRefused(String label, String gate) {
-    return '$label couldn\'t open $gate';
+    return '$gate: neotevřeno ($label)';
   }
 
   @override
@@ -6860,223 +6858,224 @@ class AppLocalizationsCs extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'The home\'s owner changes on $dateString';
+    return 'Vlastník domácnosti se změní $dateString';
   }
 
   @override
-  String get peopleNoticeMovePendingSoon => 'The home\'s owner changes soon';
+  String get peopleNoticeMovePendingSoon => 'Vlastník domácnosti se brzy změní';
 
   @override
   String peopleNoticePhonePending(DateTime date) {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'A new phone is being added as the owner\'s on $dateString';
+    return 'Nový telefon se $dateString stane telefonem vlastníka';
   }
 
   @override
   String get peopleNoticePhonePendingSoon =>
-      'A new phone is being added as the owner\'s';
+      'Nový telefon se stane telefonem vlastníka';
 
   @override
-  String get peopleNoticesChannel => 'Gate access';
+  String get peopleNoticesChannel => 'Přístup k bránám';
 
   @override
   String get peopleNoticesChannelDescription =>
-      'Phones waiting, invites, links and moves';
+      'Čekající telefony, pozvánky, odkazy a převody';
 
   @override
-  String get peopleInviteAccept => 'Accept the invite';
+  String get peopleInviteAccept => 'Přijmout pozvánku';
 
   @override
-  String get peopleHomeNameEmpty => 'Name this home';
+  String get peopleHomeNameEmpty => 'Pojmenujte domácnost';
 
   @override
-  String get peopleHomeName => 'Home name';
+  String get peopleHomeName => 'Název domácnosti';
 
   @override
-  String get peopleWaitingList => 'Waiting';
+  String get peopleWaitingList => 'Čekající';
 
   @override
-  String get peopleMembersList => 'People';
+  String get peopleMembersList => 'Lidé';
 
   @override
-  String get peopleInvitedList => 'Invited';
+  String get peopleInvitedList => 'Pozvaní';
 
   @override
-  String get peopleApprove => 'Approve';
+  String get peopleApprove => 'Schválit';
 
   @override
-  String get peopleReject => 'Reject';
+  String get peopleReject => 'Odmítnout';
 
   @override
   String peopleSaysModel(String model) {
-    return 'Says: $model';
+    return 'Uvádí: $model';
   }
 
   @override
   String peopleApproveConfirm(String name, String model) {
-    return 'Let $name\'s phone ($model) open your gates?';
+    return '$name: povolit telefonu ($model) otevírat vaše brány?';
   }
 
   @override
   String peopleApproveConfirmNoModel(String name) {
-    return 'Let $name\'s phone open your gates?';
+    return '$name: povolit telefonu otevírat vaše brány?';
   }
 
   @override
-  String get peopleOwnerRole => 'Owner';
+  String get peopleOwnerRole => 'Vlastník';
 
   @override
-  String get peopleMemberRole => 'Member';
+  String get peopleMemberRole => 'Člen';
 
   @override
-  String get peopleNoName => 'No name';
+  String get peopleNoName => 'Bez jména';
 
   @override
-  String get peopleMemberName => 'Name';
+  String get peopleMemberName => 'Jméno';
 
   @override
-  String get peopleRemove => 'Remove';
+  String get peopleRemove => 'Odebrat';
 
   @override
   String peopleRemoveConfirm(String name) {
-    return 'Remove $name?';
+    return 'Odebrat $name?';
   }
 
   @override
-  String get peopleCancelInvite => 'Cancel invite';
+  String get peopleCancelInvite => 'Zrušit pozvánku';
 
   @override
   String peopleInviteUntil(String when) {
-    return 'Until $when';
+    return 'Do $when';
   }
 
   @override
-  String get peopleInviteAdd => 'Invite';
+  String get peopleInviteAdd => 'Pozvat';
 
   @override
-  String get peopleInviteName => 'Their name';
+  String get peopleInviteName => 'Jméno osoby';
 
   @override
-  String get peopleInviteNumber => 'Their mobile number';
+  String get peopleInviteNumber => 'Číslo mobilu osoby';
 
   @override
-  String get peopleInviteEmail => 'Their email address';
+  String get peopleInviteEmail => 'E-mail osoby';
 
   @override
-  String get peopleNext => 'Next';
+  String get peopleNext => 'Další';
 
   @override
-  String get peopleInviteSend => 'Send invite';
+  String get peopleInviteSend => 'Poslat pozvánku';
 
   @override
-  String get peopleInviteBadName => 'Enter a name';
+  String get peopleInviteBadName => 'Zadejte jméno';
 
   @override
-  String get peopleInviteMember => 'Already in this home';
+  String get peopleInviteMember => 'Už je v této domácnosti';
 
   @override
-  String get peopleInviteTooMany => 'Too many invites today';
+  String get peopleInviteTooMany => 'Dnes příliš mnoho pozvánek';
 
   @override
-  String get peopleInviteSendDown => 'Can\'t send the invite right now';
+  String get peopleInviteSendDown => 'Pozvánku teď nejde poslat';
 
   @override
-  String get peopleSignedOut => 'Signed out. Sign in again';
+  String get peopleSignedOut => 'Odhlášeno. Přihlaste se znovu';
 
   @override
-  String get peopleWaitMoment => 'Wait a moment';
+  String get peopleWaitMoment => 'Chvíli počkejte';
 
   @override
-  String get peopleLinksList => 'Links';
+  String get peopleLinksList => 'Odkazy';
 
   @override
-  String get peopleLinkNew => 'New link';
+  String get peopleLinkNew => 'Nový odkaz';
 
   @override
-  String get peopleLinkGate => 'Which gate?';
+  String get peopleLinkGate => 'Která brána?';
 
   @override
-  String get peopleLinkGateNoName => 'Gate';
+  String get peopleLinkGateNoName => 'Brána';
 
   @override
-  String get peopleLinkLabel => 'Label';
+  String get peopleLinkLabel => 'Pro koho';
 
   @override
-  String get peopleLinkBadLabel => 'Letters, digits and spaces';
+  String get peopleLinkBadLabel => 'Písmena, číslice a mezery';
 
   @override
-  String get peopleLinkDays => 'Days';
+  String get peopleLinkDays => 'Dny';
 
   @override
-  String get peopleLinkPresses => 'Presses';
+  String get peopleLinkPresses => 'Stisky';
 
   @override
-  String get peopleLinkMake => 'Make link';
+  String get peopleLinkMake => 'Vytvořit odkaz';
 
   @override
-  String get peopleLinkAnyone => 'Anyone with this link can open the gate';
+  String get peopleLinkAnyone => 'Kdokoli s tímto odkazem může otevřít bránu';
 
   @override
-  String get peopleLinkSendBy => 'Send it by WhatsApp or SMS, not email';
+  String get peopleLinkSendBy => 'Pošlete přes WhatsApp nebo SMS, ne e-mailem';
 
   @override
-  String get peopleLinkShare => 'Share';
+  String get peopleLinkShare => 'Sdílet';
 
   @override
-  String get peopleLinkEnded => 'Ended';
+  String get peopleLinkEnded => 'Skončil';
 
   @override
-  String get peopleLinkRevoke => 'Revoke';
+  String get peopleLinkRevoke => 'Zrušit';
 
   @override
-  String get peopleLinkNotPeopleGate => 'This gate isn\'t open to People';
+  String get peopleLinkNotPeopleGate => 'Tato brána není otevřená pro People';
 
   @override
-  String get peopleLinkOffline => 'The hub can\'t be reached';
+  String get peopleLinkOffline => 'Hub je nedostupný';
 
   @override
-  String get peopleLinkTooManyLive => 'Too many live links';
+  String get peopleLinkTooManyLive => 'Příliš mnoho platných odkazů';
 
   @override
-  String get peopleLinkTooMany => 'Too many links this hour';
+  String get peopleLinkTooMany => 'Příliš mnoho odkazů za tuto hodinu';
 
   @override
   String peopleLinkPressesLeft(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count presses left',
-      one: '1 press left',
+      other: 'Zbývá $count stisků',
+      few: 'Zbývají $count stisky',
+      one: 'Zbývá 1 stisk',
     );
     return '$_temp0';
   }
 
   @override
   String peopleLinkRevokeConfirm(String label) {
-    return 'Revoke $label?';
+    return 'Zrušit $label?';
   }
 
   @override
-  String get peopleLinkCopied => 'Link copied';
+  String get peopleLinkCopied => 'Odkaz zkopírován';
 
   @override
   String peopleLinkUntil(String when) {
-    return 'Until $when';
+    return 'Do $when';
   }
 
   @override
-  String get peopleTryLater => 'Try again later';
+  String get peopleTryLater => 'Zkuste to později';
 
   @override
   String alertGateOpenedViaPeople(String name) {
-    return '🚪 $name opened via People';
+    return '🚪 $name: otevřeno přes People';
   }
 
   @override
   String alertPeopleCapReached(String name) {
-    return '🚪 $name: People limit reached';
+    return '🚪 $name: dosažen limit People';
   }
 
   @override
@@ -7084,8 +7083,9 @@ class AppLocalizationsCs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Today: $count presses by People',
-      one: 'Today: 1 press by People',
+      other: 'Dnes: $count stisků přes People',
+      few: 'Dnes: $count stisky přes People',
+      one: 'Dnes: 1 stisk přes People',
     );
     return '$_temp0';
   }
@@ -7095,8 +7095,9 @@ class AppLocalizationsCs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Today: People limit reached $count times',
-      one: 'Today: People limit reached once',
+      other: 'Dnes: limit People dosažen ${count}krát',
+      few: 'Dnes: limit People dosažen ${count}krát',
+      one: 'Dnes: limit People dosažen jednou',
     );
     return '$_temp0';
   }
@@ -7106,8 +7107,9 @@ class AppLocalizationsCs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Today: gate state asked $count times',
-      one: 'Today: gate state asked once',
+      other: 'Dnes: stav brány zjišťován ${count}krát',
+      few: 'Dnes: stav brány zjišťován ${count}krát',
+      one: 'Dnes: stav brány zjišťován jednou',
     );
     return '$_temp0';
   }
@@ -7117,12 +7119,12 @@ class AppLocalizationsCs extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'Ownership moving to $masked on $dateString';
+    return 'Vlastnictví přejde na $masked $dateString';
   }
 
   @override
   String alertPeopleOwnerMoveSoon(String masked) {
-    return 'Ownership moving to $masked';
+    return 'Vlastnictví přejde na $masked';
   }
 
   @override
@@ -7130,35 +7132,35 @@ class AppLocalizationsCs extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'A new owner phone on $dateString';
+    return 'Nový telefon vlastníka $dateString';
   }
 
   @override
-  String get alertPeopleMoveCancelled => 'Ownership move cancelled';
+  String get alertPeopleMoveCancelled => 'Převod vlastnictví zrušen';
 
   @override
-  String get peopleMoveTitle => 'Ownership move';
+  String get peopleMoveTitle => 'Převod vlastnictví';
 
   @override
-  String get peopleMoveCancel => 'Cancel it';
+  String get peopleMoveCancel => 'Zrušit ho';
 
   @override
-  String get peopleMoveCancelConfirm => 'Cancel this move?';
+  String get peopleMoveCancelConfirm => 'Zrušit tento převod?';
 
   @override
-  String get peopleMoveKeep => 'Keep it';
+  String get peopleMoveKeep => 'Ponechat';
 
   @override
-  String get peopleMoveCancelled => 'Cancelled';
+  String get peopleMoveCancelled => 'Zrušeno';
 
   @override
-  String get peopleMoveNothing => 'Nothing to cancel';
+  String get peopleMoveNothing => 'Není co rušit';
 
   @override
-  String get peopleMoveNotPhone => 'Not a phone of this home';
+  String get peopleMoveNotPhone => 'Není telefon této domácnosti';
 
   @override
-  String get peopleLimits => 'Limits';
+  String get peopleLimits => 'Limity';
 
   @override
   String peopleLimitsChip(int hour, int day) {
@@ -7166,16 +7168,16 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get peopleLimitsSaved => 'Saved';
+  String get peopleLimitsSaved => 'Uloženo';
 
   @override
-  String get peopleLimitsNotSaved => 'Not saved';
+  String get peopleLimitsNotSaved => 'Neuloženo';
 
   @override
-  String get peopleLimitsSent => 'Sent';
+  String get peopleLimitsSent => 'Odesláno';
 
   @override
-  String get peoplePresses => 'Presses';
+  String get peoplePresses => 'Stisky';
 
   @override
   String get gateHistoryPeople => 'People';
