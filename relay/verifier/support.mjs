@@ -21,10 +21,12 @@
 // A move, at once: a warning to the current owner's contact, their email first
 // (MOVE_EMAIL: in their language, people.lang, or Hebrew then English when it is
 // unknown), else their number by SMS (MOVE_TEXT); an owner move's names the new
-// contact masked (n***@g***.com, +97250****123) and the day, an owner-phone move's
-// says a new phone is being added as the owner; its link carries a 128-bit
-// cancel token, kept only as a hash. With it the Engine notice (svc.mjs):
-// {kind: "owner_move", masked, effective} for an owner move, {kind:
+// contact and the day: an email whole (the warning goes only to the owner's own
+// contact, and the short mask can match their own address), a number masked
+// (+97250****123); an owner-phone move's says a new phone is being added as the
+// owner; its link carries a 128-bit cancel token, kept only as a hash. With it
+// the Engine notice (svc.mjs): {kind: "owner_move", masked, effective} for an
+// owner move (masked as the audit's: n***@g***.com for an email), {kind:
 // "owner_phone", effective} for an owner-phone move (the owner's own contact
 // never goes to the hub's phones). A move needs a contact of the owner's whose
 // kind is on (PEOPLE_CONTACTS) and can send.
@@ -138,15 +140,18 @@ function contactIn(v) {
   return number ? contact('sms', number) : null;
 }
 
-/** The warning to the current owner: the SMS, and the email's English text. */
-export const MOVE_TEXT = (kind, masked, effective, token) =>
-  (kind === 'owner' ? `Ownership of your ZigDash gate is moving to ${masked} on ${moveDate(effective)}.`
+/**
+ * The warning to the current owner: the SMS, and the email's English text. [to]
+ * names an owner move's new contact: an email whole, a number masked.
+ */
+export const MOVE_TEXT = (kind, to, effective, token) =>
+  (kind === 'owner' ? `Ownership of your ZigDash gate is moving to ${to} on ${moveDate(effective)}.`
     : `A new phone is being added as the owner of your ZigDash gate on ${moveDate(effective)}.`) +
   ` Not you? Open ZigDash to cancel: ${MOVE_BASE}${token}`;
 
 /** The warning's Hebrew text. */
-const MOVE_TEXT_HE = (kind, masked, effective, token) =>
-  (kind === 'owner' ? `הבעלות על השער שלך ב-ZigDash עוברת אל ${masked} ב-${moveDate(effective, 'he')}.`
+const MOVE_TEXT_HE = (kind, to, effective, token) =>
+  (kind === 'owner' ? `הבעלות על השער שלך ב-ZigDash עוברת אל ${to} ב-${moveDate(effective, 'he')}.`
     : `טלפון חדש מתווסף כבעלים של השער שלך ב-ZigDash ב-${moveDate(effective, 'he')}.`) +
   ` לא את/ה? לביטול: ${MOVE_BASE}${token}`;
 
@@ -154,12 +159,12 @@ const MOVE_TEXT_HE = (kind, masked, effective, token) =>
  * The warning email to the current owner: in [lang] (he or en), or Hebrew first,
  * then English, when it is unknown (null).
  */
-export const MOVE_EMAIL = (kind, masked, effective, token, lang = null) => {
+export const MOVE_EMAIL = (kind, to, effective, token, lang = null) => {
   const subject = {
     en: kind === 'owner' ? 'Your ZigGate gate\'s ownership is moving' : 'A new owner phone for your ZigGate gate',
     he: kind === 'owner' ? 'הבעלות על השער שלך ב-ZigGate עוברת' : 'טלפון בעלים חדש לשער שלך ב-ZigGate',
   };
-  const text = { en: MOVE_TEXT(kind, masked, effective, token), he: MOVE_TEXT_HE(kind, masked, effective, token) };
+  const text = { en: MOVE_TEXT(kind, to, effective, token), he: MOVE_TEXT_HE(kind, to, effective, token) };
   if (lang === 'he' || lang === 'en') return { subject: subject[lang], text: text[lang] };
   return { subject: `${subject.he} / ${subject.en}`, text: `${text.he}\n\n${text.en}` };
 };
@@ -305,8 +310,11 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     // The owner's own contact never goes to the hub's phones.
     const masked = kind === 'owner' ? maskContact(fields.contact, maskMoved) : '****';
     const notice = kind === 'owner' ? { kind: 'owner_move', masked, effective: move.effective } : { kind: 'owner_phone', effective: move.effective };
-    const message = told.kind === 'email' ? MOVE_EMAIL(kind, masked, move.effective, token, owner.lang ?? null)
-      : { subject: null, text: MOVE_TEXT(kind, masked, move.effective, token) };
+    // The warning goes only to the owner's own contact: an email target whole, since
+    // n***@g***.com can match the owner's own address and read as housekeeping.
+    const to = kind === 'owner' && fields.contact.kind === 'email' ? fields.contact.value : masked;
+    const message = told.kind === 'email' ? MOVE_EMAIL(kind, to, move.effective, token, owner.lang ?? null)
+      : { subject: null, text: MOVE_TEXT(kind, to, move.effective, token) };
     if (await signin.send(told, message.subject, message.text) !== 'sent') {
       db.prepare('delete from people_moves where id = ?').run(move.id);
       throw new Error(`the ${told.kind === 'email' ? 'email' : 'SMS'} to the owner failed: nothing is moved`);

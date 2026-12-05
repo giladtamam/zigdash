@@ -843,14 +843,15 @@ test('moves by email: the warning email in the owner\'s language, a move to an e
     assert.equal(both.text, `${he.text}\n\n${MOVE_TEXT('owner', 'n***@g***.com', t0, 'TOKEN')}`);
   });
 
-  await t.test('an owner move to an email: the owner warned by email, the notice and audit masked; the new owner made by email', async () => {
+  await t.test('an owner move to an email: the owner warned by email with the whole address, the notice and audit masked; the new owner made by email', async () => {
     const { home, person: owner } = ownedHome({ email: 'gilad@example.com' }, 'en');
     const r = await run('people move-owner', { home, to: ' Noa@Gmail.com ' });
     assert.equal(r.masked, 'n***@g***.com');
     assert.equal(r.warned, 'email');
     const m = email.sent.at(-1);
     assert.equal(m.to, 'gilad@example.com');
-    assert.deepEqual({ subject: m.subject, text: m.text }, MOVE_EMAIL('owner', 'n***@g***.com', r.effective, tokenIn(m.text), 'en'));
+    assert.deepEqual({ subject: m.subject, text: m.text }, MOVE_EMAIL('owner', 'noa@gmail.com', r.effective, tokenIn(m.text), 'en'));
+    assert.ok(m.text.includes('moving to noa@gmail.com on') && !m.text.includes('***'), 'the warning names the whole address');
     assert.equal(sms.sent.length, 0);
     assert.deepEqual(notices.at(-1).body, { kind: 'owner_move', masked: 'n***@g***.com', effective: r.effective });
     assert.ok(ENGINE_MASKED_RE.test(notices.at(-1).body.masked), 'a shape the Engine takes');
@@ -894,6 +895,25 @@ test('moves by email: the warning email in the owner\'s language, a move to an e
     assert.equal(m.to, 'avi@example.com');
     assert.deepEqual({ subject: m.subject, text: m.text }, MOVE_EMAIL('owner', '+97250****002', r2.effective, tokenIn(m.text), null));
     assert.ok(m.subject.startsWith('הבעלות') && m.text.indexOf('הבעלות') < m.text.indexOf('Ownership'), 'Hebrew first');
+    assert.ok(!m.text.includes('+972501900002'), 'a number target stays masked (maskMoved)');
+  });
+
+  await t.test('an owner warned by SMS of a move to an email: the whole address in the text; the notice, move_cancelled and audit masked', async () => {
+    const { home } = ownedHome({ phoneNumber: '+972501900020' });
+    people.createPerson({ email: 'noam@gmail.com' });
+    const sent = email.sent.length, from = notices.length;
+    const r = await run('people move-owner', { home, to: 'noam@gmail.com' });
+    assert.equal(r.warned, 'sms');
+    assert.equal(email.sent.length, sent);
+    const s = sms.sent.at(-1);
+    assert.equal(s.number, '+972501900020');
+    assert.equal(s.text, MOVE_TEXT('owner', 'noam@gmail.com', r.effective, tokenIn(s.text)));
+    assert.ok(!s.text.includes('***'), 'the SMS names the whole address');
+    assert.deepEqual(notices.slice(from).map((n) => n.body), [{ kind: 'owner_move', masked: 'n***@g***.com', effective: r.effective }]);
+    assert.equal(JSON.parse(audit().at(-1).args).to, 'n***@g***.com');
+    await run('people delete', { who: 'noam@gmail.com' });
+    assert.deepEqual(notices.at(-1).body, { kind: 'move_cancelled', masked: 'n***@g***.com', effective: r.effective }, 'the hub\'s phones never see the whole address');
+    assert.ok(!notices.some((n) => JSON.stringify(n.body).includes('noam@')) && !audit().some((a) => a.args.includes('noam@')));
   });
 
   await t.test('a warning email that fails moves nothing; deleting the email person voids and scrubs', async () => {
