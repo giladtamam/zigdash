@@ -296,6 +296,20 @@ test('notice: only an ownership move with fixed fields is taken; free text and e
   assert.equal(relay.published.filter((p) => p.topic === 'homes/h1/svc/s').length, 0);
 });
 
+test('notice: a masked email is taken; a whole address or a half-masked one never is', async (t) => {
+  const { z, relay } = await ready(t);
+  turnOn(z);
+  const effective = Date.now() + 48 * 3600000;
+  for (const masked of ['noa@gmail.com', 'n***@gmail.com', 'noa@g***.com', 'n***@g***.co.il', 'N***@G***.COM', 'no***@g***.com', 'n***@g***.']) {
+    send(relay, down('notice', { kind: 'owner_move', masked, effective }));
+  }
+  assert.deepEqual(z.engine.people.notices, [], 'none taken');
+  send(relay, down('notice', { kind: 'owner_move', masked: 'n***@g***.com', effective }));
+  send(relay, down('notice', { kind: 'owner_move', masked: '****@****.il', effective: effective + 1 }));
+  assert.deepEqual(z.engine.people.notices.map(({ at, ...n }) => n),
+    [{ kind: 'owner_move', masked: 'n***@g***.com', effective }, { kind: 'owner_move', masked: '****@****.il', effective: effective + 1 }]);
+});
+
 /** A setting at home: zigdash/people/set sealed, with a fresh `at`. */
 const setting = (z, obj) => z.mqttIn('zigdash/people/set', setMsg({ ...obj, at: setAt(), dir: 'c' }));
 /** A sealed command from a full-home phone away, through the relay. */

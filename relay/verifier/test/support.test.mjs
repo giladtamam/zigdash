@@ -12,8 +12,8 @@ import { MOVE_EMAIL, MOVE_TEXT, maskMoved, moveDate } from '../support.mjs';
 import { commandOf, format, parseArgs, whoRuns } from '../cli.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
-// The Engine's check on a notice's masked number (hub/src/people.js).
-const ENGINE_MASKED_RE = /^\+?[0-9]{0,6}\*{4,}[0-9]{0,4}$/;
+// The Engine's check on a notice's masked contact (hub/src/people.js).
+const ENGINE_MASKED_RE = /^\+?[0-9]{0,6}\*{4,}[0-9]{0,4}$|^[a-z0-9*]\*{3}@[a-z0-9*]\*{3}\.[a-z0-9-]{1,63}$/;
 
 function deviceKey() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
@@ -853,6 +853,8 @@ test('moves by email: the warning email in the owner\'s language, a move to an e
     assert.deepEqual({ subject: m.subject, text: m.text }, MOVE_EMAIL('owner', 'n***@g***.com', r.effective, tokenIn(m.text), 'en'));
     assert.equal(sms.sent.length, 0);
     assert.deepEqual(notices.at(-1).body, { kind: 'owner_move', masked: 'n***@g***.com', effective: r.effective });
+    assert.ok(ENGINE_MASKED_RE.test(notices.at(-1).body.masked), 'a shape the Engine takes');
+    assert.ok(!ENGINE_MASKED_RE.test('noa@gmail.com') && !ENGINE_MASKED_RE.test('n***@gmail.com'), 'never a whole address');
     assert.equal(v.db.prepare('select to_contact from people_moves where id = ?').get(r.id).to_contact, 'email:noa@gmail.com');
     assert.equal(JSON.parse(audit().at(-1).args).to, 'n***@g***.com', 'the audit keeps the address masked');
     assert.ok(!audit().some((a) => a.args.includes('noa@') || a.args.includes('gmail')), 'no whole address');
