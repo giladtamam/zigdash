@@ -19,9 +19,16 @@ The relay never reads device data: hubs and phones seal it with the Home's key
 ## Deploying (each step needs the owner's OK; nothing here has been run)
 
 1. DNS: `relay.zigdash.app` A record to the host (GoDaddy, owner).
-2. Caddy: add `deploy/Caddyfile.snippet`, put Caddy on a shared network named in
-   `EDGE_NETWORK`; Caddy obtains the certificate. Needs Caddy 2.8 or later
-   (`log_skip` keeps the one-time link paths `/l/*` out of the access log).
+2. Caddy: the host's Caddy (the grocery app's) imports `/etc/caddy/sites/*.caddy`,
+   the host folder `/opt/caddy-sites` mounted read-only; nothing of ZigDash is
+   in the grocery repo. Copy `deploy/Caddyfile.snippet` to
+   `/opt/caddy-sites/zigdash-relay.caddy` (and the chat service's
+   `tool/zigdash-chat/deploy/Caddyfile.snippet` to `zigdash-chat.caddy`), check
+   with `docker exec <caddy> caddy validate --config /etc/caddy/Caddyfile`, then
+   `docker exec <caddy> caddy reload --config /etc/caddy/Caddyfile`. Caddy must be
+   on the shared network named in `EDGE_NETWORK`; it obtains the certificate.
+   Needs Caddy 2.8 or later (`log_skip` keeps the one-time link paths `/l/*` out
+   of the access log).
 3. Firewall: open 8883/tcp (ufw).
 4. Broker admin: `mosquitto_ctrl dynsec init deploy/data/dynsec.json admin <pw>`.
 5. Play: a service account with "View financial data" on the Play Console app,
