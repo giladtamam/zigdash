@@ -57,6 +57,9 @@ class AlertEvent {
     'peopleMoveCancelled',
   };
 
+  /// The move notices whose tap opens the move's cancel screen.
+  static const moveScreenKinds = {'peopleOwnerMove', 'peopleOwnerPhone'};
+
   /// An ownership move's notices, each tied to its move by [effective].
   static const moveKinds = {
     'peopleOwnerMove',

@@ -403,7 +403,8 @@ final routerProvider = Provider<GoRouter>((ref) {
               kind: state.uri.queryParameters['kind'] ?? '',
               masked: state.uri.queryParameters['masked'],
               effective: int.tryParse(
-                  state.uri.queryParameters['effective'] ?? ''),
+                state.uri.queryParameters['effective'] ?? '',
+              ),
             ),
           ),
           // Add device (3.9): above the home's bottom bar.

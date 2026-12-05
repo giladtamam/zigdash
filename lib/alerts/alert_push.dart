@@ -378,10 +378,20 @@ abstract final class AlertPush {
   static int notificationId(String? homeId, AlertEvent event) {
     final effective = event.effective;
     if (AlertEvent.moveKinds.contains(event.kind) && effective != null) {
-      return Object.hash('move', homeId, effective.millisecondsSinceEpoch) &
-          0x7fffffff;
+      final ms = effective.millisecondsSinceEpoch;
+      return _stableId('move|${homeId ?? ''}|$ms');
     }
     return event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000;
+  }
+
+  /// FNV-1a of [text], 31 bits: the same in every isolate and run, unlike
+  /// Object.hash, so a cancel shown days later still finds its move.
+  static int _stableId(String text) {
+    var h = 0x811c9dc5;
+    for (final b in utf8.encode(text)) {
+      h = ((h ^ b) * 0x01000193) & 0xffffffff;
+    }
+    return h & 0x7fffffff;
   }
 
   /// Shows a People notice; titled by the people Home's name when this

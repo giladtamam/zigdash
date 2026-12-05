@@ -159,7 +159,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
   Future<void> _openFromAlert(AlertTap tap) async {
     final AlertTap(connectionId: id, :ieee, home: name, :kind) = tap;
     // An ownership move has no device: its cancel screen, on its Home.
-    final move = kind == 'peopleOwnerMove' || kind == 'peopleOwnerPhone';
+    final move = AlertEvent.moveScreenKinds.contains(kind);
     if (ieee == null && !move) return;
     // The id is the writing phone's Home id; find ours by it, else by name.
     final homes = await ref.read(appDatabaseProvider).select(ref.read(appDatabaseProvider).connections).get();

@@ -200,6 +200,11 @@ void main() {
       expect(move1, greaterThanOrEqualTo(0));
     });
 
+    test("a move's id is the same in every run (not Object.hash's seed)", () {
+      // FNV-1a of 'move|c1|1765281600000', as Node computes it.
+      expect(AlertPush.notificationId('c1', ev('peopleMoveCancelled', effective: 1765281600000)), 1770104844);
+    });
+
     test('other kinds keep their ids', () {
       expect(AlertPush.notificationId('c1', ev('gateOpened', device: '0xgate')), '0xgate'.hashCode);
       final at = DateTime(2026, 12, 5, 20);
