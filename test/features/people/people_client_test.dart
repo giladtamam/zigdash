@@ -407,6 +407,32 @@ void main() {
         expect(seen.every((s) => s.$2['x-zd-sig'] != null), isTrue);
       });
 
+      test('invite: the number made +972; answers mapped', () async {
+        answers['POST /v1/people/invites'] = (200, {'id': '00112233aabbccdd', 'expires': 1700000000000});
+        expect(await client.invite('0123456789abcdef', 'Noa', '050-123 4567'), PeopleInvited.sent);
+        expect(jsonDecode(seen.single.$3), {'home': '0123456789abcdef', 'name': 'Noa', 'number': '+972501234567'});
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        const answersFor = {
+          PeopleInvited.badName: (400, {'error': 'name'}),
+          PeopleInvited.badNumber: (400, {'error': 'number'}),
+          PeopleInvited.member: (409, {'error': 'member'}),
+          PeopleInvited.tooMany: (429, {'error': 'too many', 'retry_after': 60}),
+          PeopleInvited.smsDown: (503, {'error': 'sms busy'}),
+          PeopleInvited.refused: (400, {'error': 'home missing'}),
+        };
+        for (final MapEntry(:key, :value) in answersFor.entries) {
+          answers['POST /v1/people/invites'] = value;
+          expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), key, reason: '$value');
+        }
+        answers['POST /v1/people/invites'] = (503, {'error': 'sms is off'});
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.smsDown);
+        seen.clear();
+        expect(await client.invite('0123456789abcdef', 'Noa', '0721234567'), PeopleInvited.badNumber);
+        expect(seen, isEmpty, reason: 'not a mobile: not sent');
+        await server.close(force: true);
+        expect(await client.invite('0123456789abcdef', 'Noa', '0501234567'), PeopleInvited.unreachable);
+      });
+
       test('press: the body with its id; answers mapped', () async {
         answers['POST /v1/people/press'] = (200, {'ok': true});
         expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.ok);

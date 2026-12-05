@@ -79,6 +79,17 @@ class _Verifier extends PeopleClient {
     return answer;
   }
 
+  PeopleInvited invited = PeopleInvited.sent;
+
+  @override
+  Future<PeopleInvited> invite(String home, String name, String number) async {
+    calls.add('invite $home $name $number');
+    if (invited == PeopleInvited.sent) {
+      inviteList = [...inviteList, PeopleInvite(id: 'i2', name: name, number: '+97250*****89', expires: DateTime(2026, 12, 7))];
+    }
+    return invited;
+  }
+
   @override
   Future<PeopleCall> cancelInvite(String id) async {
     calls.add('cancel $id');
@@ -246,5 +257,72 @@ void main() {
     expect(find.byKey(const Key('people-error')), findsNothing);
     expect(find.byKey(const ValueKey('people-member-p1')), findsOneWidget);
     expect(verifier.calls.where((c) => c.startsWith('members')).length, 2);
+  });
+
+  group('invite', () {
+    Future<void> toNumber(WidgetTester tester) async {
+      await open(tester);
+      await tester.tap(find.byKey(const Key('people-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-add-name')), ' Yael ');
+      await tester.tap(find.byKey(const Key('people-add-next')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-add-number')), '052-9876543');
+    }
+
+    testWidgets('sent: back to the list with the invite in it', (tester) async {
+      await toNumber(tester);
+      await tester.tap(find.byKey(const Key('people-add-send')));
+      await tester.pumpAndSettle();
+      expect(verifier.calls, contains('invite $_home Yael 052-9876543'));
+      expect(find.byKey(const Key('people-add-number')), findsNothing);
+      expect(find.byKey(const ValueKey('people-invite-i2')), findsOneWidget);
+    });
+
+    testWidgets('no name: not on to the number', (tester) async {
+      await open(tester);
+      await tester.tap(find.byKey(const Key('people-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('people-add-next')));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a name'), findsOneWidget);
+      expect(find.byKey(const Key('people-add-number')), findsNothing);
+    });
+
+    const said = {
+      PeopleInvited.member: 'Already in this home',
+      PeopleInvited.tooMany: 'Too many invites today',
+      PeopleInvited.smsDown: "Can't send texts right now",
+      PeopleInvited.badNumber: 'Enter an Israeli mobile number (05…).',
+      PeopleInvited.unreachable: "ZigDash can't be reached. Try again.",
+    };
+    for (final MapEntry(:key, :value) in said.entries) {
+      testWidgets('$key: said under the number, which stays', (tester) async {
+        verifier.invited = key;
+        await toNumber(tester);
+        await tester.tap(find.byKey(const Key('people-add-send')));
+        await tester.pumpAndSettle();
+        expect(find.text(value), findsOneWidget);
+        expect(find.byKey(const Key('people-add-number')), findsOneWidget);
+        expect(find.text('052-9876543'), findsOneWidget);
+      });
+    }
+
+    testWidgets('a refused name: back to the name, said', (tester) async {
+      verifier.invited = PeopleInvited.badName;
+      await toNumber(tester);
+      await tester.tap(find.byKey(const Key('people-add-send')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-add-name')), findsOneWidget);
+      expect(find.text('Enter a name'), findsOneWidget);
+    });
+
+    testWidgets('back from the number: the name again, not out', (tester) async {
+      await toNumber(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-add-name')), findsOneWidget);
+      expect(verifier.calls.where((c) => c.startsWith('invite')), isEmpty);
+    });
   });
 }

@@ -12071,6 +12071,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Until {when}'**
   String peopleInviteUntil(String when);
+
+  /// People screen: the + button's label; starts inviting a person to the home by phone number.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get peopleInviteAdd;
+
+  /// Invite step 1: field for the invited person's name, as the owner will see it.
+  ///
+  /// In en, this message translates to:
+  /// **'Their name'**
+  String get peopleInviteName;
+
+  /// Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there).
+  ///
+  /// In en, this message translates to:
+  /// **'Their mobile number'**
+  String get peopleInviteNumber;
+
+  /// Invite step 1: button to go on to the number.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get peopleNext;
+
+  /// Invite step 2: button that sends the invite by SMS.
+  ///
+  /// In en, this message translates to:
+  /// **'Send invite'**
+  String get peopleInviteSend;
+
+  /// Invite: the name was refused (empty or too long).
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name'**
+  String get peopleInviteBadName;
+
+  /// Invite: the number belongs to someone already in the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in this home'**
+  String get peopleInviteMember;
+
+  /// Invite: the daily invite limit is reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many invites today'**
+  String get peopleInviteTooMany;
+
+  /// Invite: the SMS service can't send now.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t send texts right now'**
+  String get peopleInviteSmsDown;
 }
 
 class _AppLocalizationsDelegate

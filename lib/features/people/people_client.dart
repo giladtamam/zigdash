@@ -141,6 +141,28 @@ enum PeoplePress {
 /// What accepting an invite came to.
 enum PeopleAccept { accepted, gone, signedOut, unreachable, refused }
 
+/// What an invite came to (`POST /v1/people/invites`).
+enum PeopleInvited {
+  sent,
+
+  /// 400 name.
+  badName,
+
+  /// 400 number, or not an Israeli mobile before asking.
+  badNumber,
+
+  /// 409 member: already in the Home.
+  member,
+
+  /// 429: too many invites today.
+  tooMany,
+
+  /// 503: texts can't be sent now.
+  smsDown,
+  unreachable,
+  refused,
+}
+
 /// What deleting this person's account came to (`DELETE /v1/people/me`).
 enum PeopleDelete {
   deleted,
@@ -454,6 +476,26 @@ class PeopleClient {
       ],
       pending is int ? pending : 0,
     );
+  }
+
+  /// `POST /v1/people/invites`: one SMS with an invite link to [number]
+  /// (a local 05… is fine), for [name] in [home].
+  Future<PeopleInvited> invite(String home, String name, String number) async {
+    final n = peopleNumber(number);
+    if (n == null) return PeopleInvited.badNumber;
+    final (r, json) = await signedCall('POST', '/v1/people/invites', body: {'home': home, 'name': name, 'number': n});
+    final error = json?['error'];
+    return switch (r) {
+      PeopleCall.ok => PeopleInvited.sent,
+      PeopleCall.tooMany => PeopleInvited.tooMany,
+      // 503 sms is off | sms busy | sms failed.
+      PeopleCall.unreachable when error is String && error.startsWith('sms') => PeopleInvited.smsDown,
+      PeopleCall.unreachable => PeopleInvited.unreachable,
+      PeopleCall.refused when error == 'name' => PeopleInvited.badName,
+      PeopleCall.refused when error == 'number' => PeopleInvited.badNumber,
+      PeopleCall.refused when error == 'member' => PeopleInvited.member,
+      _ => PeopleInvited.refused,
+    };
   }
 
   /// `PUT /v1/people/homes/<home>/name`: the owner names [home] (1 to 40

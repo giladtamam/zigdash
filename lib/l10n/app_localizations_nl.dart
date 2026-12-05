@@ -6952,4 +6952,31 @@ class AppLocalizationsNl extends AppLocalizations {
   String peopleInviteUntil(String when) {
     return 'Until $when';
   }
+
+  @override
+  String get peopleInviteAdd => 'Invite';
+
+  @override
+  String get peopleInviteName => 'Their name';
+
+  @override
+  String get peopleInviteNumber => 'Their mobile number';
+
+  @override
+  String get peopleNext => 'Next';
+
+  @override
+  String get peopleInviteSend => 'Send invite';
+
+  @override
+  String get peopleInviteBadName => 'Enter a name';
+
+  @override
+  String get peopleInviteMember => 'Already in this home';
+
+  @override
+  String get peopleInviteTooMany => 'Too many invites today';
+
+  @override
+  String get peopleInviteSmsDown => 'Can\'t send texts right now';
 }

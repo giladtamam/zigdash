@@ -1994,5 +1994,14 @@
   "peopleRemove": "Remove",
   "peopleRemoveConfirm": "Remove {name}?",
   "peopleCancelInvite": "Cancel invite",
-  "peopleInviteUntil": "Until {when}"
+  "peopleInviteUntil": "Until {when}",
+  "peopleInviteAdd": "Invite",
+  "peopleInviteName": "Their name",
+  "peopleInviteNumber": "Their mobile number",
+  "peopleNext": "Next",
+  "peopleInviteSend": "Send invite",
+  "peopleInviteBadName": "Enter a name",
+  "peopleInviteMember": "Already in this home",
+  "peopleInviteTooMany": "Too many invites today",
+  "peopleInviteSmsDown": "Can't send texts right now"
 }

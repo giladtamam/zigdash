@@ -1,7 +1,7 @@
 /// ZigGate people: the owner's People screen (people P16b). The Home's name,
 /// then the phones waiting for approval, the people in the Home and the
-/// invites not yet accepted. Every change goes to the verifier
-/// (relay/verifier/invites.mjs).
+/// invites not yet accepted; + invites someone. Every change goes to the
+/// verifier (relay/verifier/invites.mjs).
 library;
 
 import 'package:flutter/material.dart';
@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../l10n/app_localizations.dart';
 import '../../remote/remote_home.dart';
+import 'people_add_screen.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
 
@@ -135,6 +136,13 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     }
   }
 
+  Future<void> _add() async {
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => PeopleAddScreen(home: widget.home)),
+    );
+    if (sent == true && mounted) await _load();
+  }
+
   Future<void> _cancel(PeopleInvite i) async => _done(await _client.cancelInvite(i.id));
 
   @override
@@ -156,6 +164,12 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.peopleTitle)),
+      floatingActionButton: FloatingActionButton(
+        key: const Key('people-add'),
+        tooltip: l10n.peopleInviteAdd,
+        onPressed: _add,
+        child: const Icon(Icons.add),
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
