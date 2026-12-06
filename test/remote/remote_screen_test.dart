@@ -158,7 +158,7 @@ Future<_Sink> _page(
         analyticsSinkProvider.overrideWithValue(sink),
         _pro.overrideWith((ref) => pro),
         proStatusProvider.overrideWith((ref) => ref.watch(_pro)),
-        proPurchaseProvider.overrideWithValue(() {}),
+        proPurchaseProvider.overrideWithValue(() async => null),
         proPriceProvider.overrideWith((ref) async => price),
         proOfferProvider.overrideWith((ref) async => offer),
         remoteSoldProvider.overrideWithValue(sold),

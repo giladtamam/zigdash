@@ -4317,6 +4317,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de joindre Google Play. Réessayez dans un instant.';
 
   @override
+  String get proPending =>
+      'Votre paiement est en attente sur Google Play. Pro se débloque dès qu\'il est validé.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play ne peut pas vendre Pro sur ce téléphone pour le moment.';
+
+  @override
+  String get proPlayUnreachable => 'Impossible de joindre Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Seules les valeurs affichées sur un tableau de bord sont enregistrées. Ajoutez celle-ci en tuile pour démarrer son historique.';
 

@@ -4298,6 +4298,17 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się połączyć z Google Play. Spróbuj ponownie za chwilę.';
 
   @override
+  String get proPending =>
+      'Płatność czeka w Google Play. Pro odblokuje się, gdy przejdzie.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play nie może teraz sprzedać Pro na tym telefonie.';
+
+  @override
+  String get proPlayUnreachable => 'Nie udało się połączyć z Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Zapisywane są tylko liczby widoczne na pulpicie. Dodaj tę wartość jako kafelek, aby zacząć jej historię.';
 

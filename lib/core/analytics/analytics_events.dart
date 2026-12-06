@@ -1271,8 +1271,45 @@ class HaImportEvent extends AnalyticsEvent {
 
 /// A step of ZigDash Pro in the Play build (2.7): a locked view was shown,
 /// the Pro screen opened (2.9.6), Unlock was tapped, or Play reported Pro
-/// unlocked afterwards. Nothing about the payment.
-enum ProStep { lockedShown, screenShown, unlockTapped, unlocked }
+/// unlocked afterwards. From pro-billing-fixes.md: what a purchase ended
+/// with ([ProStep.buyResult]), an acknowledgement Play kept refusing
+/// ([ProStep.ackFailed]) and what Restore found ([ProStep.restore]).
+/// Nothing about the payment: no token, price or id.
+enum ProStep {
+  lockedShown,
+  screenShown,
+  unlockTapped,
+  unlocked,
+  buyResult,
+  ackFailed,
+  restore,
+}
+
+/// The Play code names a `pro` event may carry; anything else is `other`.
+const proCodeNames = {
+  'service_timeout',
+  'feature_not_supported',
+  'service_disconnected',
+  'user_canceled',
+  'service_unavailable',
+  'billing_unavailable',
+  'item_unavailable',
+  'developer_error',
+  'error',
+  'item_already_owned',
+  'item_not_owned',
+  'network_error',
+  // ZigDash's own: no connection to Play, the sheet failed to open, the
+  // screen was gone, or Play's answer took too long.
+  'no_connection',
+  'launch_failed',
+  'activity_gone',
+  'timeout',
+};
+
+/// [code] when it is on [proCodeNames], else `other`.
+String proCodeName(String? code) =>
+    code != null && proCodeNames.contains(code) ? code : 'other';
 
 /// Where the Pro screen was opened from (3.4.4).
 enum ProFrom {
@@ -1289,7 +1326,14 @@ enum ProFrom {
 }
 
 class ProEvent extends AnalyticsEvent {
-  const ProEvent(this.step, {this.from, this.sale, this.trial});
+  const ProEvent(
+    this.step, {
+    this.from,
+    this.sale,
+    this.trial,
+    this.result,
+    this.code,
+  });
 
   final ProStep step;
 
@@ -1303,6 +1347,13 @@ class ProEvent extends AnalyticsEvent {
   /// Whether a sale price was on the button when it was tapped.
   final bool? sale;
 
+  /// `buy_result`: a purchase answer of the contract; `restore`: unlocked,
+  /// none, pending, unavailable or failed.
+  final String? result;
+
+  /// A Play code name, already passed through [proCodeName].
+  final String? code;
+
   @override
   String get name => 'pro';
 
@@ -1315,6 +1366,8 @@ class ProEvent extends AnalyticsEvent {
     if (from != null) 'path': '${_snake(from!.name)}/${_snake(step.name)}',
     if (sale != null) 'sale': sale! ? 'yes' : 'no',
     if (trial != null) 'trial': trial!,
+    if (result != null) 'result': result!,
+    if (code != null) 'code': code!,
   };
 }
 

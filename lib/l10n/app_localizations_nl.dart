@@ -4301,6 +4301,17 @@ class AppLocalizationsNl extends AppLocalizations {
       'Google Play was niet bereikbaar. Probeer het zo opnieuw.';
 
   @override
+  String get proPending =>
+      'Je betaling wacht in Google Play. Pro wordt ontgrendeld zodra die rond is.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play kan Pro nu niet verkopen op deze telefoon.';
+
+  @override
+  String get proPlayUnreachable => 'Google Play was niet bereikbaar.';
+
+  @override
   String get historyNotRecorded =>
       'Alleen getallen die op een dashboard staan worden opgenomen. Voeg deze toe als tegel om de geschiedenis te starten.';
 

@@ -390,14 +390,12 @@ final remoteSetupProvider = Provider<RemoteSetup>((ref) => RemoteSetup(
 final remoteHomeProvider = FutureProvider.autoDispose.family<RemoteHome?, String>(
     (ref, connectionId) => ref.watch(remoteHomeStoreProvider).read(connectionId));
 
-/// Whether this build sells Pro, and so remote control: the Play build
-/// where Play offers Pro. Before Play answers, its last answer stands, so
-/// the door to remote control doesn't pop in a moment after every start.
+/// Whether this build sells Pro, and so remote control: the Settings row's
+/// rule ([proShownProvider]): the Play build, Pro live, and Play hasn't
+/// refused. Before Play answers, its last refusal stands, so the door
+/// doesn't flash at every start where Play can't sell Pro.
 final remoteSoldProvider = Provider.autoDispose<bool>(
-  (ref) =>
-      proFlavor == 'play' &&
-      (ref.watch(proStatusProvider) != ProStatus.unavailable ||
-          ref.watch(proOfferedProvider)),
+  (ref) => ref.watch(proShownProvider),
 );
 
 /// Whether remote control can work for [home] at all (3.4.4): a real home
