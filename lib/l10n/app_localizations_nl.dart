@@ -6819,6 +6819,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get setupGateSignIn => 'Inloggen om een poort te openen';
 
   @override
+  String get peopleSignInNone =>
+      'Er is hier geen poort met je gedeeld. Heb je een uitnodiging, open dan de link daarin.';
+
+  @override
   String get peopleSignInEmailHint =>
       'Het adres waar je uitnodiging naartoe ging';
 

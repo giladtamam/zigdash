@@ -119,6 +119,27 @@ void main() {
     await end(tester);
   });
 
+  testWidgets('a new phone waiting: the app opens on that, until it is over', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'people_session': '{"phone":"ph1","person":"p1","contact":"n***@g***.com"}',
+    });
+    SharedPreferences.setMockInitialValues({'people_waiting': true});
+    prefs = await SharedPreferences.getInstance();
+    final c = await pump(tester, _Verifier((PeopleCall.ok, const [], 1)));
+    expect(location(c), Routes.peopleSignIn);
+    expect(find.text('Waiting for the owner to approve this phone'), findsOneWidget);
+    await c.read(peopleHomesProvider.notifier).refresh();
+    expect(c.read(peopleHomesProvider.notifier).waiting, isTrue);
+    // Back is the way to a setup of one's own, not a loop.
+    await tester.tap(find.byKey(const Key('people-invite-back')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(location(c), Routes.setup);
+    await c.read(peopleHomesProvider.notifier).clear(); // signed out
+    expect(prefs.containsKey('people_waiting'), isFalse);
+    await end(tester);
+  });
+
   testWidgets('pending: waits for the owner, no gates', (tester) async {
     await start(const [PeopleHome(home: _a, gates: _gates)]);
     await pump(tester, _Verifier((PeopleCall.ok, const [PeopleHome(home: _a, pending: true)], 0)));

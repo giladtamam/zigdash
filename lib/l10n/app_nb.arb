@@ -2041,6 +2041,7 @@
   "peopleInviteTitle": "Invitasjon",
   "peopleInviteGone": "Denne invitasjonen virker ikke lenger",
   "setupGateSignIn": "Logg inn for å åpne en port",
+  "peopleSignInNone": "Ingen port er delt med deg her. Har du en invitasjon, åpner du lenken i den.",
   "peopleSignInEmailHint": "Adressen invitasjonen ble sendt til",
   "peopleHomePending": "Venter på at eieren godkjenner denne telefonen",
   "peoplePressBusy": "Opptatt. Prøv igjen",

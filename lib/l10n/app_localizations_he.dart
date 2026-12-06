@@ -6700,6 +6700,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get setupGateSignIn => 'כניסה כדי לפתוח שער';
 
   @override
+  String get peopleSignInNone =>
+      'אין כאן שער ששותף איתכם. אם קיבלתם הזמנה, פתחו את הקישור שבה.';
+
+  @override
   String get peopleSignInEmailHint => 'הכתובת שאליה נשלחה ההזמנה';
 
   @override

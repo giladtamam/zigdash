@@ -6811,6 +6811,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get setupGateSignIn => 'Zaloguj się, aby otworzyć bramę';
 
   @override
+  String get peopleSignInNone =>
+      'Nie masz tu dostępu do żadnej bramy. Jeśli masz zaproszenie, otwórz jego link.';
+
+  @override
   String get peopleSignInEmailHint => 'Adres, na który przyszło zaproszenie';
 
   @override

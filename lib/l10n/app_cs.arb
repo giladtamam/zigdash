@@ -1958,6 +1958,7 @@
   "peopleInviteTitle": "Pozvánka",
   "peopleInviteGone": "Tato pozvánka už neplatí",
   "setupGateSignIn": "Přihlásit se a otevřít bránu",
+  "peopleSignInNone": "Není tu sdílená žádná brána. Pokud máte pozvánku, otevřete odkaz v ní.",
   "peopleSignInEmailHint": "Adresa, na kterou přišla pozvánka",
   "peopleHomePending": "Čeká se, až vlastník schválí tento telefon",
   "peoplePressBusy": "Obsazeno. Zkuste znovu",

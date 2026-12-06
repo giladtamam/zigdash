@@ -6787,6 +6787,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get setupGateSignIn => 'Logg inn for å åpne en port';
 
   @override
+  String get peopleSignInNone =>
+      'Ingen port er delt med deg her. Har du en invitasjon, åpner du lenken i den.';
+
+  @override
   String get peopleSignInEmailHint => 'Adressen invitasjonen ble sendt til';
 
   @override

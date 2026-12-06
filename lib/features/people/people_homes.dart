@@ -14,6 +14,7 @@ import '../settings/providers/settings_controller.dart'
 import 'people_client.dart';
 
 const _homesKey = 'people_homes';
+const _waitingKey = 'people_waiting';
 
 /// What a Home id may be: it goes into routes and prefs keys.
 final _homeIdRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
@@ -125,9 +126,14 @@ class PeopleHomes extends Notifier<List<PeopleHome>> {
     }
   }
 
-  Future<void> _keep(List<PeopleHome> homes) async {
+  Future<void> _keep(List<PeopleHome> homes, {bool waiting = false}) async {
     state = homes;
     final prefs = ref.read(sharedPreferencesProvider);
+    if (waiting) {
+      await prefs.setBool(_waitingKey, true);
+    } else {
+      await prefs.remove(_waitingKey);
+    }
     if (homes.isEmpty) {
       await prefs.remove(_homesKey);
     } else {
@@ -144,11 +150,10 @@ class PeopleHomes extends Notifier<List<PeopleHome>> {
   /// No Homes on this phone (signed out, or the account deleted).
   Future<void> clear() => _keep(const []);
 
-  /// Homes this phone waits for the owner's approval in, at the last answer.
-  /// A phone approved for none is told how many, not which: with none kept
-  /// (a new phone), the list is empty and this says it waits.
-  int get waiting => _waiting;
-  var _waiting = 0;
+  /// A new phone waits for the owner's approval, with no Home to list: a
+  /// phone approved for none is told how many it has, not which. Kept, so the
+  /// app opens on the waiting and not on the Zigbee setup.
+  bool get waiting => ref.read(sharedPreferencesProvider).getBool(_waitingKey) ?? false;
 
   /// Asks the verifier again. Signed out: no Homes. Not reached: the kept
   /// list stays. A phone approved for no Home keeps its Homes, all waiting.
@@ -156,10 +161,9 @@ class PeopleHomes extends Notifier<List<PeopleHome>> {
     final (r, homes, pending) = await ref.read(peopleClientProvider).homes();
     switch (r) {
       case PeopleCall.ok:
-        _waiting = homes.isEmpty ? pending : homes.where((h) => h.pending).length;
-        await _keep(homes.isEmpty && pending > 0 ? [for (final h in state) h.copyWith(pending: true)] : homes);
+        final none = homes.isEmpty && pending > 0;
+        await _keep(none ? [for (final h in state) h.copyWith(pending: true)] : homes, waiting: none && state.isEmpty);
       case PeopleCall.signedOut:
-        _waiting = 0;
         await _keep(const []);
       default:
         break;

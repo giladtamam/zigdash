@@ -6846,6 +6846,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setupGateSignIn => 'Anmelden, um ein Tor zu öffnen';
 
   @override
+  String get peopleSignInNone =>
+      'Für Sie ist hier kein Tor freigegeben. Wenn Sie eine Einladung haben, öffnen Sie deren Link.';
+
+  @override
   String get peopleSignInEmailHint => 'Die Adresse, an die Ihre Einladung ging';
 
   @override

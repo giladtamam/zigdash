@@ -325,6 +325,26 @@ void main() {
     expect(verifier.calls.where((c) => c.startsWith('accept')), isEmpty);
   });
 
+  testWidgets('an owner with an old link: not their own Home as a person', (tester) async {
+    verifier
+      ..accept = PeopleAccept.gone
+      ..has = const [PeopleHome(home: 'mine', role: 'owner')];
+    await pump(tester);
+    await signIn(tester);
+    expect(find.text('This invite no longer works'), findsOneWidget);
+  });
+
+  testWidgets("another person signs in: the last one's kept Homes are not theirs", (tester) async {
+    await prefs.setString('people_homes', '[{"home":"theirs","role":"member","name":"Beach","gates":[]}]');
+    verifier
+      ..has = const []
+      ..waiting = 1;
+    final container = await pump(tester, at: Routes.peopleSignIn);
+    await signIn(tester);
+    expect(find.text('Waiting for the owner to approve this phone'), findsOneWidget);
+    expect(container.read(peopleHomesProvider), isEmpty);
+  });
+
   testWidgets('without an invite, signed in already: no second sign-in; waiting or nothing shared is said', (tester) async {
     verifier
       ..signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com')
@@ -336,7 +356,7 @@ void main() {
     verifier.waiting = 0;
     await tester.tap(find.byKey(const Key('people-invite-check')));
     await tester.pumpAndSettle();
-    expect(find.text('No gate is shared with you yet.'), findsOneWidget);
+    expect(find.text('No gate is shared with you here. If you have an invite, open its link.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('people-not-you')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('people-notice')), findsOneWidget);

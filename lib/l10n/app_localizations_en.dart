@@ -6785,6 +6785,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupGateSignIn => 'Sign in to open a gate';
 
   @override
+  String get peopleSignInNone =>
+      'No gate is shared with you here. If you have an invite, open its link.';
+
+  @override
   String get peopleSignInEmailHint => 'The address your invite was sent to';
 
   @override

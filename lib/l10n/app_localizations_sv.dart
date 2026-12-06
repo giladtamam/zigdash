@@ -6795,6 +6795,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get setupGateSignIn => 'Logga in för att öppna en grind';
 
   @override
+  String get peopleSignInNone =>
+      'Ingen grind är delad med dig här. Om du har en inbjudan, öppna länken i den.';
+
+  @override
   String get peopleSignInEmailHint => 'Adressen som inbjudan skickades till';
 
   @override

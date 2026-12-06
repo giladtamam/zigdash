@@ -6797,6 +6797,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setupGateSignIn => 'Войти, чтобы открыть ворота';
 
   @override
+  String get peopleSignInNone =>
+      'Здесь нет ворот, открытых для вас. Если у вас есть приглашение, откройте ссылку из него.';
+
+  @override
   String get peopleSignInEmailHint => 'Адрес, на который пришло приглашение';
 
   @override

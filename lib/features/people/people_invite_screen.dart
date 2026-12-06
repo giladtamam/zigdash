@@ -155,6 +155,8 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
       case PeopleVerify.signedIn:
         ref.invalidate(peopleSessionProvider);
         unawaited(ref.read(peoplePushProvider).sync());
+        // Homes kept from a sign-in that ended by itself may be someone else's.
+        await ref.read(peopleHomesProvider.notifier).clear();
         final session = await _client.session();
         if (!mounted) return;
         setState(() => _signedInAs = session?.contact);
@@ -187,12 +189,17 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
     switch (r) {
       case PeopleCall.ok:
         final list = ref.read(peopleHomesProvider);
-        final open = list.where((h) => !h.pending).firstOrNull ?? list.firstOrNull;
+        // Their own Home is not what an invite is about: an owner trying
+        // an old link stays with their dashboards.
+        final shared = list.where((h) => h.role != 'owner');
+        final open = shared.where((h) => !h.pending).firstOrNull ??
+            shared.firstOrNull ??
+            (widget.token == null ? list.firstOrNull : null);
         if (open != null) {
           if (waited) unawaited(ref.read(peoplePushProvider).sync(again: true));
           return context.go(Routes.peopleHome(open.home));
         }
-        _go(homes.waiting > 0
+        _go(homes.waiting
             ? _Step.waiting
             : widget.token == null
                 ? _Step.none
@@ -341,7 +348,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
             ...signedInAs,
           ],
         _Step.none => [
-            Text(l10n.peopleHomeNoGates, key: const Key('people-invite-none'), style: theme.textTheme.titleMedium),
+            Text(l10n.peopleSignInNone, key: const Key('people-invite-none'), style: theme.textTheme.titleMedium),
             ...signedInAs,
           ],
       },

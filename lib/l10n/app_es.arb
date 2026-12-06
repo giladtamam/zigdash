@@ -2041,6 +2041,7 @@
   "peopleInviteTitle": "Invitación",
   "peopleInviteGone": "Esta invitación ya no funciona",
   "setupGateSignIn": "Iniciar sesión para abrir una puerta",
+  "peopleSignInNone": "Aquí no tienes ninguna puerta compartida. Si tienes una invitación, abre su enlace.",
   "peopleSignInEmailHint": "La dirección a la que llegó tu invitación",
   "peopleHomePending": "Esperando a que el propietario apruebe este teléfono",
   "peoplePressBusy": "Ocupada. Reintentar",

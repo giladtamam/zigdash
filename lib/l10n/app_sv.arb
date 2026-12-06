@@ -2041,6 +2041,7 @@
   "peopleInviteTitle": "Inbjudan",
   "peopleInviteGone": "Den här inbjudan fungerar inte längre",
   "setupGateSignIn": "Logga in för att öppna en grind",
+  "peopleSignInNone": "Ingen grind är delad med dig här. Om du har en inbjudan, öppna länken i den.",
   "peopleSignInEmailHint": "Adressen som inbjudan skickades till",
   "peopleHomePending": "Väntar på att ägaren godkänner den här telefonen",
   "peoplePressBusy": "Upptagen. Försök igen",

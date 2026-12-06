@@ -1968,6 +1968,7 @@
   "peopleInviteTitle": "Invitation",
   "peopleInviteGone": "Cette invitation ne fonctionne plus",
   "setupGateSignIn": "Se connecter pour ouvrir un portail",
+  "peopleSignInNone": "Aucun portail n'est partagé avec vous ici. Si vous avez une invitation, ouvrez son lien.",
   "peopleSignInEmailHint": "L'adresse où vous avez reçu votre invitation",
   "peopleHomePending": "En attente de l'approbation du propriétaire",
   "peoplePressBusy": "Occupé. Réessayez",

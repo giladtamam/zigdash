@@ -2041,6 +2041,7 @@
   "peopleInviteTitle": "Uitnodiging",
   "peopleInviteGone": "Deze uitnodiging werkt niet meer",
   "setupGateSignIn": "Inloggen om een poort te openen",
+  "peopleSignInNone": "Er is hier geen poort met je gedeeld. Heb je een uitnodiging, open dan de link daarin.",
   "peopleSignInEmailHint": "Het adres waar je uitnodiging naartoe ging",
   "peopleHomePending": "Wacht tot de eigenaar deze telefoon goedkeurt",
   "peoplePressBusy": "Bezet. Opnieuw proberen",

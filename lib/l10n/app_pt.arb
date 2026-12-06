@@ -2002,6 +2002,7 @@
   "peopleInviteTitle": "Convite",
   "peopleInviteGone": "Este convite não funciona mais",
   "setupGateSignIn": "Entrar para abrir um portão",
+  "peopleSignInNone": "Nenhum portão foi compartilhado com você aqui. Se você tem um convite, abra o link dele.",
   "peopleSignInEmailHint": "O endereço que recebeu o convite",
   "peopleHomePending": "Aguardando o proprietário aprovar este celular",
   "peoplePressBusy": "Ocupado. Tente de novo",

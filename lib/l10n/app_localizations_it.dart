@@ -6822,6 +6822,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get setupGateSignIn => 'Accedi per aprire un cancello';
 
   @override
+  String get peopleSignInNone =>
+      'Qui non c\'è nessun cancello condiviso con te. Se hai un invito, apri il suo link.';
+
+  @override
   String get peopleSignInEmailHint => 'L\'indirizzo a cui è arrivato l\'invito';
 
   @override

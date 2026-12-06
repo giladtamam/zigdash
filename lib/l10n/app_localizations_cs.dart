@@ -6791,6 +6791,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get setupGateSignIn => 'Přihlásit se a otevřít bránu';
 
   @override
+  String get peopleSignInNone =>
+      'Není tu sdílená žádná brána. Pokud máte pozvánku, otevřete odkaz v ní.';
+
+  @override
   String get peopleSignInEmailHint => 'Adresa, na kterou přišla pozvánka';
 
   @override

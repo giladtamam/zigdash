@@ -2036,6 +2036,7 @@
   "peopleInviteTitle": "Приглашение",
   "peopleInviteGone": "Это приглашение больше не действует",
   "setupGateSignIn": "Войти, чтобы открыть ворота",
+  "peopleSignInNone": "Здесь нет ворот, открытых для вас. Если у вас есть приглашение, откройте ссылку из него.",
   "peopleSignInEmailHint": "Адрес, на который пришло приглашение",
   "peopleHomePending": "Ожидает одобрения владельца",
   "peoplePressBusy": "Занято. Ещё раз",

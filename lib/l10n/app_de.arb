@@ -2041,6 +2041,7 @@
   "peopleInviteTitle": "Einladung",
   "peopleInviteGone": "Diese Einladung gilt nicht mehr",
   "setupGateSignIn": "Anmelden, um ein Tor zu öffnen",
+  "peopleSignInNone": "Für Sie ist hier kein Tor freigegeben. Wenn Sie eine Einladung haben, öffnen Sie deren Link.",
   "peopleSignInEmailHint": "Die Adresse, an die Ihre Einladung ging",
   "peopleHomePending": "Wartet auf Freigabe durch den Eigentümer",
   "peoplePressBusy": "Belegt. Erneut versuchen",

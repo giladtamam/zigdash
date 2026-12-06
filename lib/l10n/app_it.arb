@@ -1958,6 +1958,7 @@
   "peopleInviteTitle": "Invito",
   "peopleInviteGone": "Questo invito non funziona più",
   "setupGateSignIn": "Accedi per aprire un cancello",
+  "peopleSignInNone": "Qui non c'è nessun cancello condiviso con te. Se hai un invito, apri il suo link.",
   "peopleSignInEmailHint": "L'indirizzo a cui è arrivato l'invito",
   "peopleHomePending": "In attesa che il proprietario approvi questo telefono",
   "peoplePressBusy": "Occupato. Riprova",

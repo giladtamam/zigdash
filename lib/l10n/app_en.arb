@@ -2459,6 +2459,8 @@
   "@peopleInviteGone": {"description": "A ZigGate invite link that is wrong, expired, used or revoked: one message for every case."},
   "setupGateSignIn": "Sign in to open a gate",
   "@setupGateSignIn": {"description": "Small link on the first screen: for someone who was given access to a gate before, on a new phone or after signing out."},
+  "peopleSignInNone": "No gate is shared with you here. If you have an invite, open its link.",
+  "@peopleSignInNone": {"description": "Signed in to open a gate without an invite link, and no gate is shared with this person (an invite not yet accepted needs its link)."},
   "peopleSignInEmailHint": "The address your invite was sent to",
   "@peopleSignInEmailHint": {"description": "Under the email field when signing in to open a gate without an invite link: only an invited address gets a code."},
   "peopleHomePending": "Waiting for the owner to approve this phone",

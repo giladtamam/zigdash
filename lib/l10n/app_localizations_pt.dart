@@ -6816,6 +6816,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get setupGateSignIn => 'Entrar para abrir um portão';
 
   @override
+  String get peopleSignInNone =>
+      'Nenhum portão foi compartilhado com você aqui. Se você tem um convite, abra o link dele.';
+
+  @override
   String get peopleSignInEmailHint => 'O endereço que recebeu o convite';
 
   @override

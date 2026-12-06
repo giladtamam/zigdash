@@ -2105,6 +2105,7 @@
   "peopleInviteTitle": "הזמנה",
   "peopleInviteGone": "ההזמנה הזו כבר לא בתוקף",
   "setupGateSignIn": "כניסה כדי לפתוח שער",
+  "peopleSignInNone": "אין כאן שער ששותף איתכם. אם קיבלתם הזמנה, פתחו את הקישור שבה.",
   "peopleSignInEmailHint": "הכתובת שאליה נשלחה ההזמנה",
   "peopleHomePending": "ממתינים שהבעלים יאשרו את הטלפון הזה",
   "peoplePressBusy": "תפוס. נסו שוב",

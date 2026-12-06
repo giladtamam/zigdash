@@ -2036,6 +2036,7 @@
   "peopleInviteTitle": "Zaproszenie",
   "peopleInviteGone": "To zaproszenie już nie działa",
   "setupGateSignIn": "Zaloguj się, aby otworzyć bramę",
+  "peopleSignInNone": "Nie masz tu dostępu do żadnej bramy. Jeśli masz zaproszenie, otwórz jego link.",
   "peopleSignInEmailHint": "Adres, na który przyszło zaproszenie",
   "peopleHomePending": "Czeka na zatwierdzenie przez właściciela",
   "peoplePressBusy": "Zajęte. Spróbuj ponownie",

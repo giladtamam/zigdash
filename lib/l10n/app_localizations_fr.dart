@@ -6844,6 +6844,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setupGateSignIn => 'Se connecter pour ouvrir un portail';
 
   @override
+  String get peopleSignInNone =>
+      'Aucun portail n\'est partagé avec vous ici. Si vous avez une invitation, ouvrez son lien.';
+
+  @override
   String get peopleSignInEmailHint =>
       'L\'adresse où vous avez reçu votre invitation';
 

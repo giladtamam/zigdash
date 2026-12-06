@@ -6824,6 +6824,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setupGateSignIn => 'Iniciar sesión para abrir una puerta';
 
   @override
+  String get peopleSignInNone =>
+      'Aquí no tienes ninguna puerta compartida. Si tienes una invitación, abre su enlace.';
+
+  @override
   String get peopleSignInEmailHint =>
       'La dirección a la que llegó tu invitación';
 

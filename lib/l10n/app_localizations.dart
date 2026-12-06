@@ -11850,6 +11850,12 @@ abstract class AppLocalizations {
   /// **'Sign in to open a gate'**
   String get setupGateSignIn;
 
+  /// Signed in to open a gate without an invite link, and no gate is shared with this person (an invite not yet accepted needs its link).
+  ///
+  /// In en, this message translates to:
+  /// **'No gate is shared with you here. If you have an invite, open its link.'**
+  String get peopleSignInNone;
+
   /// Under the email field when signing in to open a gate without an invite link: only an invited address gets a code.
   ///
   /// In en, this message translates to:
