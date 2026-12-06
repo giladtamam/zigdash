@@ -83,10 +83,15 @@ export function createGates(people, svc, { now = Date.now } = {}) {
           const name = people.homeName(home);
           return name == null ? { home } : { home, name };
         };
-        const homes = await Promise.all(signed.homes.map(async ({ home, role }) => {
-          const gates = await gatesOf(home);
-          return gates ? { ...named(home), role, gates: forPeople(gates) } : { ...named(home), role, gates: [], offline: true };
-        }));
+        const asked = await Promise.all(signed.homes.map(async ({ home }) => ({ home, gates: await gatesOf(home) })));
+        // Read again after the hubs' waits: signed out, removed or no longer approved meanwhile.
+        if (!people.stillSigned(signed)) return send(res, 401, { error: 'revoked' });
+        const homes = [];
+        for (const { home, gates } of asked) {
+          const role = people.roleNow(signed, home);
+          if (role !== 'owner' && role !== 'member') continue;
+          homes.push(gates ? { ...named(home), role, gates: forPeople(gates) } : { ...named(home), role, gates: [], offline: true });
+        }
         for (const { home, role } of signed.pendingHomes) homes.push({ home, role, gates: [], pending: true });
         return send(res, 200, { homes });
       }
@@ -104,10 +109,21 @@ export function createGates(people, svc, { now = Date.now } = {}) {
       for (const [p, at] of asked) if (now() - at >= STATE_GAP_MS) asked.delete(p); // only the last 10 s kept
       asked.set(person, now());
 
+      // After each wait for the hub: still signed in, and still in the Home on an approved phone.
+      const still = () => {
+        if (!people.stillSigned(signed)) return [401, { error: 'revoked' }];
+        const role = people.roleNow(signed, home);
+        if (role === 'pending') return [403, { error: 'pending' }];
+        return role === 'owner' || role === 'member' ? null : [403, { error: 'not a member' }];
+      };
       const gates = await gatesOf(home);
+      let refused = still();
+      if (refused) return send(res, ...refused);
       if (!gates) return send(res, 200, { state: 'unavailable' });
       if (!forPeople(gates).some((g) => g.key === gate)) return send(res, 403, { error: 'not a gate for people' });
       const answer = await stateOf(home, gate);
+      refused = still();
+      if (refused) return send(res, ...refused);
       if (!answer) return send(res, 403, { error: 'not a gate for people' });
       return send(res, 200, answer);
     },

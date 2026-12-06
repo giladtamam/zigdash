@@ -112,6 +112,7 @@ test('ZigGate people: a person\'s gates and gate state', { skip }, async (t) => 
       let t, b;
       if (msg.t === 'ping') {
         fake.pings++;
+        fake.onPing?.(); // something happens on the verifier while the hub is asked
         [t, b] = ['pong', { re: msg.n, hub: Date.now(), gates: fake.gates }];
       } else if (msg.t === 'state?') {
         fake.states++;
@@ -241,6 +242,39 @@ test('ZigGate people: a person\'s gates and gate state', { skip }, async (t) => 
       assert.deepEqual(await get(owner, p), { status: 401, body: { error: 'revoked' } }, p);
     }
     assert.equal((await api('GET', '/v1/people/home')).status, 401, 'unsigned');
+  });
+
+  await t.test('checked again after the hub\'s wait: removed or signed out meanwhile sees nothing', async () => {
+    const E = await newHome('test-pro-E');
+    E.gates = [{ key: 'e1', name: 'Yard', input: 'open', autoClose: false, people: true }];
+    // /home: removed from E while its hub is asked: E is left out.
+    const gone = signUp('+972500000016');
+    v.people.addToHome(gone.person.id, E.home, 'member');
+    E.onPing = () => v.people.removeFromHome(gone.person.id, E.home);
+    const listed = await get(gone, '/v1/people/home');
+    assert.equal(listed.status, 200);
+    assert.equal(byHome(listed)[E.home], undefined);
+    // state: removed meanwhile → 403 not a member, no state asked.
+    const F = await newHome('test-pro-F');
+    F.gates = [{ key: 'f1', name: 'Yard', input: 'open', autoClose: false, people: true }];
+    const left = signUp('+972500000017');
+    v.people.addToHome(left.person.id, F.home, 'member');
+    F.onPing = () => v.people.removeFromHome(left.person.id, F.home);
+    const states = F.states;
+    assert.deepEqual(await get(left, stateUrl(F.home, 'f1')), { status: 403, body: { error: 'not a member' } });
+    assert.equal(F.states, states, 'the gate\'s state never asked');
+    // Signed out meanwhile → 401 revoked, for both routes.
+    const G = await newHome('test-pro-G');
+    G.gates = [{ key: 'h1', name: 'Yard', input: 'open', autoClose: false, people: true }];
+    const out = signUp('+972500000018');
+    v.people.addToHome(out.person.id, G.home, 'member');
+    G.onPing = () => v.db.prepare('update people_sessions set revoked_at = ? where phone = ?').run(Date.now(), out.phone.id);
+    assert.deepEqual(await get(out, stateUrl(G.home, 'h1')), { status: 401, body: { error: 'revoked' } });
+    const H = await newHome('test-pro-H');
+    const out2 = signUp('+972500000019');
+    v.people.addToHome(out2.person.id, H.home, 'member');
+    H.onPing = () => v.db.prepare('update people_sessions set revoked_at = ? where phone = ?').run(Date.now(), out2.phone.id);
+    assert.deepEqual(await get(out2, '/v1/people/home'), { status: 401, body: { error: 'revoked' } });
   });
 
   await t.test('past a phone\'s 30 signed requests a minute: 429 too_many, not 401', async () => {
