@@ -100,5 +100,6 @@ Feature? featureForPath(String path) {
   final i = parts.indexOf('devices');
   if (i >= 0) return i == parts.length - 1 ? Feature.devicesTab : Feature.devicePage;
   if (parts.isNotEmpty && parts.last == 'scenes') return Feature.scenes;
+  if (parts.isNotEmpty && parts.last == 'automations') return Feature.automations;
   return null;
 }

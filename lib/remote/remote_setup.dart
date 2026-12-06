@@ -150,10 +150,10 @@ class RemoteSetup {
     final homeId = body['homeId'] as String?;
     if (hub == null || phone == null || homeId == null) return RemoteSetupResult.refused;
     final key = RemoteSeal.newKey();
-    mgr.publish(engineRemoteTopic, jsonEncode({
+    mgr.publishRaw(engineRemoteTopic, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
-    }), '', qos: mc.MqttQos.atLeastOnce);
+    }), qos: mc.MqttQos.atLeastOnce);
     await _store.write(connectionId, RemoteHome(
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
@@ -204,10 +204,10 @@ class RemoteSetup {
     final homeId = body?['homeId'] as String?;
     if (status != 200 || hub == null || phone == null || homeId == null) return FounderRedeemResult.refused;
     final key = RemoteSeal.newKey();
-    mgr.publish(engineRemoteTopic, jsonEncode({
+    mgr.publishRaw(engineRemoteTopic, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
-    }), '', qos: mc.MqttQos.atLeastOnce);
+    }), qos: mc.MqttQos.atLeastOnce);
     await _store.write(connectionId, RemoteHome(
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
@@ -322,10 +322,10 @@ class RemoteSetup {
     if (status == 0) return RemoteSetupResult.unreachable;
     final hub = body?['hub'] as Map?;
     if (status != 200 || hub == null) return RemoteSetupResult.refused;
-    mgr.publish(engineRemoteTopic, jsonEncode({
+    mgr.publishRaw(engineRemoteTopic, jsonEncode({
       'url': hub['url'], 'homeId': home.homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(home.key),
-    }), '', qos: mc.MqttQos.atLeastOnce);
+    }), qos: mc.MqttQos.atLeastOnce);
     return RemoteSetupResult.ready;
   }
 
@@ -375,7 +375,7 @@ class RemoteSetup {
     }
     if (everywhere) {
       final mgr = await _managerOf(connectionId);
-      if (mgr.isConnected) mgr.publish(engineRemoteTopic, jsonEncode({'off': true}), '', qos: mc.MqttQos.atLeastOnce);
+      if (mgr.isConnected) mgr.publishRaw(engineRemoteTopic, jsonEncode({'off': true}), qos: mc.MqttQos.atLeastOnce);
     }
     await _store.delete(connectionId);
   }
@@ -390,14 +390,12 @@ final remoteSetupProvider = Provider<RemoteSetup>((ref) => RemoteSetup(
 final remoteHomeProvider = FutureProvider.autoDispose.family<RemoteHome?, String>(
     (ref, connectionId) => ref.watch(remoteHomeStoreProvider).read(connectionId));
 
-/// Whether this build sells Pro, and so remote control: the Play build
-/// where Play offers Pro. Before Play answers, its last answer stands, so
-/// the door to remote control doesn't pop in a moment after every start.
+/// Whether this build sells Pro, and so remote control: the Settings row's
+/// rule ([proShownProvider]): the Play build, Pro live, and Play hasn't
+/// refused. Before Play answers, its last refusal stands, so the door
+/// doesn't flash at every start where Play can't sell Pro.
 final remoteSoldProvider = Provider.autoDispose<bool>(
-  (ref) =>
-      proFlavor == 'play' &&
-      (ref.watch(proStatusProvider) != ProStatus.unavailable ||
-          ref.watch(proOfferedProvider)),
+  (ref) => ref.watch(proShownProvider),
 );
 
 /// Whether remote control can work for [home] at all (3.4.4): a real home

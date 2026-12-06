@@ -112,16 +112,15 @@ class _Hub extends MqttManager {
   bool get isConnected => true;
 
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
     published.add((
       topic,
-      Map<String, Object?>.from(jsonDecode(template) as Map),
+      Map<String, Object?>.from(jsonDecode(payload) as Map),
     ));
   }
 }

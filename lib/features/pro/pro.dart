@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,13 +45,37 @@ const proLive = bool.fromEnvironment('ZIGDASH_PRO_LIVE');
 
 const _billing = MethodChannel('zigdash/billing');
 
-ProStatus _parse(Object? s) => switch (s) {
-  'unlocked' => ProStatus.unlocked,
-  // "changed": the price shown is no longer the price Play would charge,
-  // so nothing was launched (3.4.4).
-  'locked' || 'pending' || 'changed' => ProStatus.locked,
-  _ => ProStatus.unavailable,
+/// The words of the billing contract (pro-billing-fixes.md): what Kotlin
+/// may answer. `status` answers one of the first six; `buy` also
+/// `cancelled`, `changed` and `busy`.
+const proAnswers = {
+  'unlocked',
+  'unlocked_unacked',
+  'pending',
+  'locked',
+  'unavailable',
+  'error',
+  'cancelled',
+  'changed',
+  'busy',
 };
+
+/// What `statusChanged` may carry: only what Play confirmed.
+const _confirmed = {'unlocked', 'unlocked_unacked', 'pending', 'locked'};
+
+/// One billing answer: its plain [word] and, for `error` and `unavailable`,
+/// Play's [code] after the colon (`error:network_error`).
+typedef ProAnswer = ({String word, String? code});
+
+/// Splits every billing answer (status, buy, Restore, `statusChanged`)
+/// before anything else reads it. An unknown value, or none, is `error`.
+ProAnswer splitAnswer(Object? raw) {
+  if (raw is! String) return (word: 'error', code: null);
+  final i = raw.indexOf(':');
+  final word = i < 0 ? raw : raw.substring(0, i);
+  if (!proAnswers.contains(word)) return (word: 'error', code: null);
+  return (word: word, code: i < 0 ? null : raw.substring(i + 1));
+}
 
 /// "1"/"0": Play's last answer to "is Pro offered on this phone" (bought or
 /// buyable). Play answers a moment after start; until it does, views that
@@ -89,6 +114,19 @@ const proRetryDelays = [
   Duration(seconds: 30),
 ];
 
+/// How long `status`, `offer` and `token` wait for Play.
+const proAskLimit = Duration(seconds: 20);
+
+/// While a purchase may still be unacknowledged (or a payment pending),
+/// Play is asked again this often while the app stays open.
+const proAckCheckEvery = Duration(hours: 6);
+
+/// Back from Play's sheet with no answer: wait this long, then settle.
+const proSettleAfterResume = Duration(seconds: 5);
+
+/// A purchase that never answers: settle, and stop waiting.
+const proBuyCeiling = Duration(minutes: 10);
+
 /// Where the Pro screen was opened from, for the purchase events: set by
 /// `openPro`, read when Unlock is tapped.
 final proFromProvider = StateProvider<ProFrom?>((ref) => null);
@@ -97,13 +135,53 @@ final proFromProvider = StateProvider<ProFrom?>((ref) => null);
 /// so, and shows the price Play charges now.
 final proSaleEndedProvider = StateProvider<bool>((ref) => false);
 
+/// A payment waits in Play (pending-billing). Pro stays locked; the Pro
+/// screen shows only the pending line and the sale card hides.
+final proPendingProvider = StateProvider<bool>((ref) => false);
+
+/// True while Play's last `status` answer was `unavailable` (it can't sell
+/// Pro on this phone). Before Play answers, its last answer stands
+/// ([proOfferedKey] "0"), so the Settings row and the remote door don't
+/// flash at every start where Play refuses. Never seeded for an owner:
+/// an older ZigDash wrote "0" on any refusal, an updating Play Store too.
+final proPlayRefusedProvider = StateProvider<bool>((ref) {
+  try {
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs.getString(proOwnedKey) == '1') return false;
+    return prefs.getString(proOfferedKey) == '0';
+  } catch (_) {
+    return false;
+  }
+});
+
+/// A purchase is open: Unlock gives no callback, Get Pro shows a spinner.
+final proBuyingProvider = StateProvider<bool>((ref) => false);
+
+/// Play answered `status` at least once this run; until then the Pro
+/// screen shows a spinner, not "can't sell".
+final proAnsweredProvider = StateProvider<bool>((ref) => false);
+
 /// Play's answer: asked at start, again whenever the app comes back while
-/// Pro isn't unlocked, after a purchase, and from Restore purchase. When Play
-/// doesn't answer, the last known answer stands and Play is asked again after
-/// [proRetryDelays].
+/// Pro isn't unlocked and acknowledged, after a purchase, and from Restore
+/// purchase. When Play doesn't answer, the last known answer stands and
+/// Play is asked again after [proRetryDelays]. Every answer goes through
+/// [applyStatus] or [applyPurchase] (pro-billing-fixes.md, the contract).
 class ProBilling extends Notifier<ProStatus> {
   Timer? _retry;
   int _tries = 0;
+
+  /// The channel's handler belongs to the latest notifier only.
+  static ProBilling? _channelOwner;
+
+  /// Play said plain `unlocked` this run: the purchase is acknowledged and
+  /// resumes stop asking. Until then (a cold start from [proOwnedKey]
+  /// included) every resume asks, and so does [proAckCheckEvery].
+  bool _ackedThisRun = false;
+  Timer? _ackChecks;
+
+  bool _buying = false;
+  Timer? _settleSoon;
+  Timer? _ceiling;
 
   /// The last Unlock tap (3.8.6): what `unlocked` is sent with when Play
   /// confirms the purchase, at once, minutes later (a resume or a retry
@@ -180,19 +258,31 @@ class ProBilling extends Notifier<ProStatus> {
   ProStatus build() {
     AppLifecycleListener? life;
     try {
-      life = AppLifecycleListener(
-        onResume: () {
-          if (state != ProStatus.unlocked) unawaited(refresh());
-        },
-      );
+      life = AppLifecycleListener(onResume: _onResume);
     } catch (_) {
       // No Flutter binding (plain unit tests): no resume to listen to.
     }
+    try {
+      _billing.setMethodCallHandler(_fromPlay);
+      _channelOwner = this;
+    } catch (_) {
+      // No binding: nothing arrives from Play.
+    }
+    _ackChecks = Timer.periodic(proAckCheckEvery, (_) => _check());
     ref.onDispose(() {
       _retry?.cancel();
+      _ackChecks?.cancel();
+      _settleSoon?.cancel();
+      _ceiling?.cancel();
       life?.dispose();
+      if (identical(_channelOwner, this)) {
+        _channelOwner = null;
+        try {
+          _billing.setMethodCallHandler(null);
+        } catch (_) {}
+      }
     });
-    unawaited(Future.microtask(() => _ask('status')));
+    unawaited(Future.microtask(_askStatus));
     // An Unlock tap from an earlier run that expired is forgotten (3.8.6).
     unawaited(Future.microtask(_currentTap));
     bool owned;
@@ -204,71 +294,229 @@ class ProBilling extends Notifier<ProStatus> {
     return owned ? ProStatus.unlocked : ProStatus.unavailable;
   }
 
+  bool get _pending {
+    try {
+      return ref.read(proPendingProvider);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether Play is still asked on resume and every [proAckCheckEvery].
+  bool get _checking =>
+      !_ackedThisRun || state != ProStatus.unlocked || _pending;
+
+  /// Whether the 6-hourly check runs (for tests).
+  @visibleForTesting
+  bool get ackChecksOn => _ackChecks != null;
+
+  void _onResume() {
+    if (_buying) {
+      // Back from Play's sheet without an answer yet: give Play's own
+      // answer a moment, then settle.
+      _settleSoon?.cancel();
+      _settleSoon = Timer(proSettleAfterResume, () {
+        if (_buying) unawaited(_settle());
+      });
+      return;
+    }
+    if (_checking) unawaited(refresh());
+  }
+
+  void _check() {
+    if (!_buying && _checking) unawaited(refresh());
+  }
+
+  /// Starts or stops the 6-hourly check after an answer.
+  void _syncChecks() {
+    if (_checking) {
+      _ackChecks ??= Timer.periodic(proAckCheckEvery, (_) => _check());
+    } else {
+      _ackChecks?.cancel();
+      _ackChecks = null;
+    }
+  }
+
   /// Asks Play again now (Restore purchase, the app coming back) and returns
-  /// its raw answer ("error" when it didn't answer; the status then stays).
+  /// its plain answer ("error" when it didn't answer; the status then stays).
   Future<String?> refresh() async {
     _retry?.cancel();
     _tries = 0;
-    return _ask('status');
+    return _askStatus();
   }
 
-  /// Play's raw answer, or null where there is no Play to ask. "error" (and
-  /// a timeout or a channel error) leaves the status as it was and tries
-  /// again later.
-  Future<String?> _ask(String method, [Object? arguments]) async {
-    String? answer;
+  /// Restore purchase: [refresh], counted with what it found.
+  Future<String?> restore() async {
+    final word = await refresh();
+    _track(
+      ProEvent(
+        ProStep.restore,
+        result: switch (word) {
+          'unlocked' || 'unlocked_unacked' => 'unlocked',
+          'locked' => 'none',
+          'pending' => 'pending',
+          'unavailable' => 'unavailable',
+          _ => 'failed',
+        },
+      ),
+    );
+    return word;
+  }
+
+  Future<String> _askStatus() async {
+    String? raw;
     try {
-      answer = await _billing
-          .invokeMethod<String>(method, arguments)
-          .timeout(const Duration(seconds: 20));
+      raw = await _billing.invokeMethod<String>('status').timeout(proAskLimit);
     } on MissingPluginException {
-      answer = 'unavailable';
+      raw = 'unavailable';
     } on PlatformException {
-      answer = 'error';
+      raw = 'error';
     } on TimeoutException {
-      answer = 'error';
+      raw = 'error';
     }
-    if (answer == 'error') {
-      if (method == 'status' && _tries < proRetryDelays.length) {
-        _retry?.cancel();
-        _retry = Timer(
-          proRetryDelays[_tries++],
-          () => unawaited(_ask('status')),
-        );
-      }
-      return answer;
-    }
-    if (method == 'status') _tries = 0;
-    final was = state;
-    state = _parse(answer);
-    if (was != ProStatus.unlocked && state == ProStatus.unlocked) {
-      _trackUnlocked();
-    }
+    return applyStatus(raw);
+  }
+
+  void _set<T>(StateProvider<T> p, T value) {
     try {
-      final prefs = ref.read(sharedPreferencesProvider);
-      await prefs.setString(
-        proOfferedKey,
-        state == ProStatus.unavailable ? '0' : '1',
-      );
-      if (state == ProStatus.unlocked) {
-        await prefs.setString(proOwnedKey, '1');
-      } else if (answer == 'locked') {
-        // Play says it isn't owned (a refund, another account): forget it.
-        await prefs.remove(proOwnedKey);
+      ref.read(p.notifier).state = value;
+    } catch (_) {}
+  }
+
+  /// Play's answer to `status`, as the contract's table says; returns the
+  /// word it counted as (an owner's `unavailable` counts as `error`).
+  Future<String> applyStatus(Object? raw) async {
+    var word = splitAnswer(raw).word;
+    _set(proAnsweredProvider, true);
+    // Only `status`'s six words; anything else is no answer.
+    if (!{..._confirmed, 'unavailable'}.contains(word)) word = 'error';
+    // An updating Play Store must not take Pro away.
+    if (word == 'unavailable' && _prefs?.getString(proOwnedKey) == '1') {
+      word = 'error';
+    }
+    if (word == 'error') {
+      if (_tries < proRetryDelays.length) {
+        _retry?.cancel();
+        _retry = Timer(proRetryDelays[_tries++], () => unawaited(_askStatus()));
       }
+      return word;
+    }
+    _tries = 0;
+    _retry?.cancel();
+    if (word == 'unavailable') {
+      state = ProStatus.unavailable;
+      _set(proPendingProvider, false);
+      _set(proPlayRefusedProvider, true);
+      await _write((p) => p.setString(proOfferedKey, '0'));
+    } else {
+      await _applyConfirmed(word);
+    }
+    _syncChecks();
+    return word;
+  }
+
+  /// A purchase's answer, as the contract's table says. Only what Play
+  /// confirmed changes anything; the rest is for the screen's message.
+  Future<String> applyPurchase(Object? raw) async {
+    final word = splitAnswer(raw).word;
+    if (_confirmed.contains(word)) {
+      await _applyConfirmed(word);
+      _syncChecks();
+    }
+    return word;
+  }
+
+  /// `unlocked`, `unlocked_unacked`, `pending` or `locked`, from any source.
+  Future<void> _applyConfirmed(String word) async {
+    _set(proPlayRefusedProvider, false);
+    _set(proPendingProvider, word == 'pending');
+    if (word == 'unlocked' || word == 'unlocked_unacked') {
+      if (word == 'unlocked') _ackedThisRun = true;
+      _unlock();
+      await _write((p) async {
+        await p.setString(proOfferedKey, '1');
+        await p.setString(proOwnedKey, '1');
+      });
+    } else {
+      state = ProStatus.locked;
+      // Play says it isn't owned (a refund, another account): forget it.
+      await _write((p) async {
+        await p.setString(proOfferedKey, '1');
+        await p.remove(proOwnedKey);
+      });
+    }
+  }
+
+  /// Every unlock goes here: `unlocked` is counted once per install.
+  void _unlock() {
+    final was = state;
+    state = ProStatus.unlocked;
+    if (was != ProStatus.unlocked) _trackUnlocked();
+  }
+
+  Future<void> _write(Future<void> Function(SharedPreferences) write) async {
+    final p = _prefs;
+    if (p == null) return;
+    try {
+      await write(p);
     } catch (_) {
       // Preferences are a convenience here; Play's answer stands without.
     }
-    return answer;
   }
 
-  /// Opens Play's purchase sheet for the price that is on the button; the
-  /// status follows what Play says after. When that price is gone (a sale
-  /// ended between showing and tapping) nothing opens: the price is asked
-  /// again and the screen says the sale has ended, so nobody is charged
-  /// more than they were shown.
-  Future<void> buy() async {
-    final analytics = ref.read(analyticsProvider);
+  /// What Kotlin sends unasked: a purchase confirmed later, an
+  /// acknowledgement that succeeded on a retry, or one Play kept refusing.
+  Future<Object?> _fromPlay(MethodCall call) async {
+    switch (call.method) {
+      case 'statusChanged':
+        final word = splitAnswer(call.arguments).word;
+        if (_confirmed.contains(word)) {
+          await _applyConfirmed(word);
+          _syncChecks();
+        }
+      case 'ackFailed':
+        _track(
+          ProEvent(
+            ProStep.ackFailed,
+            code: proCodeName(call.arguments as String?),
+          ),
+        );
+    }
+    return null;
+  }
+
+  void _track(ProEvent e) {
+    try {
+      ref.read(analyticsProvider).track(e);
+    } catch (_) {}
+  }
+
+  void _setBuying(bool on) {
+    _buying = on;
+    _set(proBuyingProvider, on);
+    if (!on) {
+      _settleSoon?.cancel();
+      _ceiling?.cancel();
+    }
+  }
+
+  /// Asks Kotlin to answer a purchase that still waits. Called directly:
+  /// a phone without it (iPhone, for now) gives no answer, never
+  /// `unavailable`.
+  Future<void> _settle() async {
+    try {
+      await _billing.invokeMethod<Object?>('settle');
+    } catch (_) {}
+  }
+
+  /// Opens Play's sheet for the price that is on the button and returns
+  /// the purchase's plain answer (null when it never came). When that price
+  /// is gone (a sale ended between showing and tapping) nothing opens: the
+  /// price is asked again and the screen says the sale has ended, so nobody
+  /// is charged more than they were shown.
+  Future<String?> buy() async {
+    if (_buying) return 'busy';
+    _setBuying(true);
     final from = ref.read(proFromProvider);
     final shown = ref.read(proOfferProvider).valueOrNull;
     final sale = shown?.onSale(DateTime.now()) ?? false;
@@ -278,7 +526,7 @@ class ProBilling extends Notifier<ProStatus> {
       trial,
       DateTime.now(),
     );
-    analytics.track(
+    _track(
       ProEvent(ProStep.unlockTapped, from: from, sale: sale, trial: trialWire),
     );
     _saveTap((
@@ -288,17 +536,57 @@ class ProBilling extends Notifier<ProStatus> {
       trialEnd: trial.end,
       at: DateTime.now(),
     ));
-    final answer = await _ask('buy', {
-      'offerId': shown?.offerId,
-      'priceMicros': shown?.priceMicros,
+    void result(String word, String? code) => _track(
+      ProEvent(
+        ProStep.buyResult,
+        from: from,
+        sale: sale,
+        trial: trialWire,
+        result: word,
+        code: word == 'error' || word == 'unavailable'
+            ? proCodeName(code)
+            : null,
+      ),
+    );
+    final done = Completer<String?>();
+    _ceiling = Timer(proBuyCeiling, () {
+      if (done.isCompleted) return;
+      unawaited(_settle());
+      result('error', 'timeout');
+      _setBuying(false);
+      done.complete(null);
     });
-    if (answer == 'changed') {
-      // The other way round (a sale began in between) only shows the new,
-      // lower price: nothing to explain.
-      if (sale) ref.read(proSaleEndedProvider.notifier).state = true;
-      ref.invalidate(proOfferProvider);
-      return;
-    }
+    // No time limit: Play's sheet may stay open for a bank app's approval.
+    unawaited(
+      _billing
+          .invokeMethod<String>('buy', {
+            'offerId': shown?.offerId,
+            'priceMicros': shown?.priceMicros,
+          })
+          .then<Object?>(
+            (raw) => raw,
+            onError: (Object e) =>
+                e is MissingPluginException ? 'unavailable' : 'error',
+          )
+          .then((raw) async {
+            final answer = splitAnswer(raw);
+            final late = done.isCompleted;
+            if (!late) result(answer.word, answer.code);
+            final word = await applyPurchase(raw);
+            if (word == 'changed') {
+              // The other way round (a sale began in between) only shows
+              // the new, lower price: nothing to explain.
+              if (sale) _set(proSaleEndedProvider, true);
+              try {
+                ref.invalidate(proOfferProvider);
+              } catch (_) {}
+            }
+            if (late) return;
+            _setBuying(false);
+            done.complete(word);
+          }),
+    );
+    return done.future;
   }
 
   /// `unlocked`, once per install, when Pro turns owned after an Unlock tap
@@ -349,26 +637,51 @@ final proStatusProvider = Provider<ProStatus>((ref) {
   return ref.watch(proBillingProvider);
 });
 
-/// Starts buying Pro; null when this build can't (outside Play, before Pro
-/// is live, or once it's bought), which disables Unlock.
-final proPurchaseProvider = Provider<VoidCallback?>((ref) {
+/// Whether this build sells Pro at all: the Play build with Pro live.
+final proSoldBuildProvider = Provider<bool>(
+  (ref) => proFlavor == 'play' && proLive,
+);
+
+/// Whether Pro is shown where it is sold (the Settings row, the remote
+/// door, the founder's Get Pro): the Play build, Pro live, and Play hasn't
+/// refused. A slow or failed start still shows it.
+final proShownProvider = Provider<bool>((ref) {
+  if (!ref.watch(proSoldBuildProvider)) return false;
+  // Keeps Play being asked, so the refused flag follows its answers.
+  ref.watch(proBillingProvider);
+  return !ref.watch(proPlayRefusedProvider);
+});
+
+/// Starts buying Pro and returns the purchase's answer; null when this
+/// build can't (outside Play, before Pro is live, once it's bought, or
+/// while a purchase is open), which disables Unlock.
+final proPurchaseProvider = Provider<Future<String?> Function()?>((ref) {
   if (proFlavor != 'play' || !proLive) return null;
   if (ref.watch(proStatusProvider) != ProStatus.locked) return null;
+  if (ref.watch(proBuyingProvider)) return null;
   return () => ref.read(proBillingProvider.notifier).buy();
 });
+
+/// Asks Play for [method] with [proAskLimit]; null on no answer, an error,
+/// or no Play (`offer` and `token`).
+Future<T?> proAskPlay<T>(String method) async {
+  try {
+    return await _billing.invokeMethod<T>(method).timeout(proAskLimit);
+  } on PlatformException {
+    return null;
+  } on MissingPluginException {
+    return null;
+  } on TimeoutException {
+    return null;
+  }
+}
 
 /// The Play purchase token of an owned Pro, for the ZigDash relay (3.1);
 /// null outside Play or without Pro.
 Future<String?> proPurchaseToken() async {
   if (proFlavor != 'play') return null;
-  try {
-    final t = await _billing.invokeMethod<String>('token');
-    return (t == null || t.isEmpty) ? null : t;
-  } on PlatformException {
-    return null;
-  } on MissingPluginException {
-    return null;
-  }
+  final t = await proAskPlay<String>('token');
+  return (t == null || t.isEmpty) ? null : t;
 }
 
 /// What Play sells Pro for right now: the price, and during a sale the
@@ -460,14 +773,7 @@ class ProOffer {
 /// line never outlives the sale.
 final proOfferProvider = FutureProvider.autoDispose<ProOffer?>((ref) async {
   if (proFlavor != 'play' || !proLive) return null;
-  try {
-    final m = await _billing.invokeMethod<Map<Object?, Object?>>('offer');
-    return ProOffer.fromChannel(m);
-  } on PlatformException {
-    return null;
-  } on MissingPluginException {
-    return null;
-  }
+  return ProOffer.fromChannel(await proAskPlay<Map<Object?, Object?>>('offer'));
 });
 
 /// Pro's price as Play formats it for this user ("€7.99"), or null where
@@ -475,15 +781,3 @@ final proOfferProvider = FutureProvider.autoDispose<ProOffer?>((ref) async {
 final proPriceProvider = FutureProvider.autoDispose<String?>(
   (ref) async => (await ref.watch(proOfferProvider.future))?.price,
 );
-
-/// Whether Pro is offered on this phone, as far as is known: Play's answer
-/// once it came, its last answer before that.
-final proOfferedProvider = Provider<bool>((ref) {
-  if (proFlavor != 'play' || !proLive) return false;
-  if (ref.watch(proBillingProvider) != ProStatus.unavailable) return true;
-  try {
-    return ref.watch(sharedPreferencesProvider).getString(proOfferedKey) == '1';
-  } catch (_) {
-    return false;
-  }
-});

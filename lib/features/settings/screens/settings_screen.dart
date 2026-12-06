@@ -263,9 +263,9 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: Text(l10n.settingsRateAppSubtitle),
                 onTap: openPlayListing,
               ),
-              // ZigDash Pro (history-2.7.md): only where it can be bought.
-              if (proFlavor == 'play' &&
-                  ref.watch(proStatusProvider) != ProStatus.unavailable)
+              // ZigDash Pro (history-2.7.md): only where it can be bought;
+              // a slow or failed start still shows it (pro-billing-fixes §7).
+              if (ref.watch(proShownProvider))
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
                   title: Text(l10n.proTitle),

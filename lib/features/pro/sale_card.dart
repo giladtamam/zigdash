@@ -40,6 +40,8 @@ enum SaleCardLine { remote, homeAssistant }
 final saleCardLineProvider = Provider.autoDispose.family<SaleCardLine?, String>(
   (ref, connectionId) {
     if (ref.watch(proStatusProvider) != ProStatus.locked) return null;
+    // A payment waiting in Play: nothing to sell.
+    if (ref.watch(proPendingProvider)) return null;
     final prefs = ref.watch(sharedPreferencesProvider);
     final days = prefs.getInt(ReviewPromptController.kSessions) ?? 0;
     if (days < saleCardAfterDays) return null;

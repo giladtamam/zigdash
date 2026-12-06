@@ -4242,6 +4242,17 @@ class AppLocalizationsHe extends AppLocalizations {
       'לא הצלחנו להגיע ל-Google Play. נסו שוב בעוד רגע.';
 
   @override
+  String get proPending =>
+      'התשלום ממתין ב-Google Play. ‏Pro ייפתח כשהוא יעבור.';
+
+  @override
+  String get proPlayCantSell =>
+      '‏Google Play לא יכול למכור Pro בטלפון הזה כרגע.';
+
+  @override
+  String get proPlayUnreachable => 'לא הצלחנו להגיע ל-Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'מוקלטים רק מספרים שמוצגים בלוח בקרה. הוסיפו את הערך הזה כאריח כדי להתחיל את ההיסטוריה שלו.';
 
@@ -4459,6 +4470,9 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'אתם מחוץ לבית, והרכזת לא מחוברת לגישה מרחוק של ZigDash, או שאין לה אינטרנט. האוטומציות ממשיכות לרוץ ברכזת.';
+
+  @override
+  String get engineDemoHub => 'אוטומציות רצות על הרכזת שלכם.';
 
   @override
   String get engineAwayReinstallAtHome =>

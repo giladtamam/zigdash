@@ -4289,6 +4289,17 @@ class AppLocalizationsSv extends AppLocalizations {
       'Kunde inte nå Google Play. Försök igen om en stund.';
 
   @override
+  String get proPending =>
+      'Betalningen väntar i Google Play. Pro låses upp när den har gått igenom.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play kan inte sälja Pro på den här telefonen just nu.';
+
+  @override
+  String get proPlayUnreachable => 'Kunde inte nå Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Bara siffror som visas på en instrumentpanel spelas in. Lägg till den här som en ruta för att starta historiken.';
 
@@ -4509,6 +4520,9 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Du är borta, och hubben är inte ansluten till ZigDash fjärråtkomst, eller så saknar den internet. Dina automatiseringar fortsätter att köras på hubben.';
+
+  @override
+  String get engineDemoHub => 'Automatiseringar körs på din egen hubb.';
 
   @override
   String get engineAwayReinstallAtHome =>

@@ -39,11 +39,11 @@ class _Recorder extends MqttManager {
   bool get isConnected => true;
 
   @override
-  void publish(String topic, String template, Object value,
+  void publishRaw(String topic, String payload,
       {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) {
     // State requests (once per connection) are not commands.
     if (topic.endsWith('/get')) return;
-    sent.add((topic, json.decode(template) as Map<String, Object?>));
+    sent.add((topic, json.decode(payload) as Map<String, Object?>));
   }
 }
 

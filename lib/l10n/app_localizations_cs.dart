@@ -4289,6 +4289,17 @@ class AppLocalizationsCs extends AppLocalizations {
       'Nepodařilo se spojit s Google Play. Zkuste to za chvíli znovu.';
 
   @override
+  String get proPending =>
+      'Vaše platba čeká v Google Play. Pro se odemkne, jakmile projde.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play teď na tomto telefonu nemůže Pro prodat.';
+
+  @override
+  String get proPlayUnreachable => 'Nepodařilo se spojit s Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Zaznamenávají se jen čísla zobrazená na nástěnce. Přidej tohle jako dlaždici a začne se zaznamenávat jeho historie.';
 
@@ -4512,6 +4523,9 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Jste pryč a váš hub není připojen ke vzdálenému přístupu ZigDash, nebo nemá internet. Vaše automatizace na hubu dál běží.';
+
+  @override
+  String get engineDemoHub => 'Automatizace běží na vašem vlastním hubu.';
 
   @override
   String get engineAwayReinstallAtHome =>

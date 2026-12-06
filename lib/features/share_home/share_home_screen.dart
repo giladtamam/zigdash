@@ -14,6 +14,15 @@ import '../../mqtt/mqtt_manager.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import 'home_share.dart';
 
+/// Puts [dashboards] on [invite]'s topic, retained, as they are: a tile's
+/// own "{value}" in the export must reach the other phone unchanged.
+void shareDashboards(MqttManager mgr, HomeInvite invite, String dashboards) =>
+    mgr.publishRaw(invite.dashboardsTopic, dashboards, retain: true);
+
+/// Clears [invite]'s retained dashboards (an empty payload).
+void clearSharedDashboards(MqttManager mgr, HomeInvite invite) =>
+    mgr.publishRaw(invite.dashboardsTopic, '', retain: true);
+
 /// Share this home (3.1.7): shows, on a tap, the QR code another phone at
 /// home scans to join. While it shows, the dashboards wait on the home
 /// broker under its one-time topic; they are cleared when it hides.
@@ -48,7 +57,7 @@ class _ShareHomeScreenState extends ConsumerState<ShareHomeScreen> {
     _hide = null;
     final invite = _invite, mgr = _mgr;
     if (invite != null && mgr != null) {
-      mgr.publish(invite.dashboardsTopic, '{value}', '', retain: true);
+      clearSharedDashboards(mgr, invite);
     }
     _invite = null;
   }
@@ -74,9 +83,7 @@ class _ShareHomeScreenState extends ConsumerState<ShareHomeScreen> {
         password: password,
         code: newShareCode(),
       );
-      // The template is only the placeholder: a tile's own "{value}" in the
-      // export must reach the other phone unchanged.
-      mgr.publish(invite.dashboardsTopic, '{value}', dashboards, retain: true);
+      shareDashboards(mgr, invite, dashboards);
       ref
           .read(analyticsProvider)
           .track(const HomeShareEvent(HomeShareStep.codeShown));

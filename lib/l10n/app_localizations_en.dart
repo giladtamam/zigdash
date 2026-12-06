@@ -4282,6 +4282,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t reach Google Play. Try again in a moment.';
 
   @override
+  String get proPending =>
+      'Your payment is waiting in Google Play. Pro unlocks when it goes through.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play can\'t sell Pro on this phone right now.';
+
+  @override
+  String get proPlayUnreachable => 'Couldn\'t reach Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Only numbers shown on a dashboard are recorded. Add this one as a tile to start its history.';
 
@@ -4504,6 +4515,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'You\'re away, and your hub isn\'t connected to ZigDash\'s remote access, or its internet is down. Your automations keep running on the hub.';
+
+  @override
+  String get engineDemoHub => 'Automations run on your own hub.';
 
   @override
   String get engineAwayReinstallAtHome =>

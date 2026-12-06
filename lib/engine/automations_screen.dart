@@ -48,8 +48,8 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
   _Busy _busy = _Busy.none;
   String? _error;
 
-  void _track(EngineStep step) => ref.read(analyticsProvider).track(EngineEvent(step,
-      z2m: ref.read(engineViewProvider(widget.connectionId)).valueOrNull?.hub?.version));
+  void _track(EngineStep step, {EngineWhy? why}) => ref.read(analyticsProvider).track(EngineEvent(step,
+      z2m: ref.read(engineViewProvider(widget.connectionId)).valueOrNull?.hub?.version, why: why));
 
   final _seen = <HubEnginePhase>{};
 
@@ -197,8 +197,10 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     ref.invalidate(engineViewProvider(widget.connectionId));
   }
 
-  /// Each phase worth counting, once per visit to this screen.
-  void _seenPhase(HubEnginePhase phase) {
+  /// Each phase worth counting, once per visit to this screen; paused with
+  /// why (automation-reliability.md 1.7).
+  void _seenPhase(EngineView v) {
+    final phase = v.phase;
     if (!_seen.add(phase)) return;
     switch (phase) {
       case HubEnginePhase.notInstalled:
@@ -208,13 +210,20 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
       case HubEnginePhase.tooOld:
         _track(EngineStep.tooOld);
       case HubEnginePhase.paused:
-        _track(EngineStep.seenPaused);
+        _track(EngineStep.seenPaused, why: switch (v.pausedWhy) {
+          PausedWhy.noReport => EngineWhy.noReport,
+          PausedWhy.stale => EngineWhy.stale,
+          PausedWhy.silent => EngineWhy.silent,
+          null => null,
+        });
       case HubEnginePhase.stoppedSelf:
         _track(EngineStep.seenStopped);
       case HubEnginePhase.checking:
       case HubEnginePhase.running:
       case HubEnginePhase.unreachable:
       case HubEnginePhase.needsBroker:
+      // 1.5: the Demo home has no hub: nothing to count as Engine setup.
+      case HubEnginePhase.demo:
         break;
     }
   }
@@ -486,7 +495,7 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
 
   List<Widget> _body(BuildContext context, AppLocalizations l10n, EngineView v) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _seenPhase(v.phase);
+      if (mounted) _seenPhase(v);
     });
     if (_busy == _Busy.restarting) {
       return [_Progress(text: l10n.engineRestarting)];
@@ -497,6 +506,12 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     switch (v.phase) {
       case HubEnginePhase.checking:
         return [_Progress(text: l10n.engineChecking)];
+      case HubEnginePhase.demo:
+        // 1.5: one line, no check, no Engine prompt.
+        return [
+          Text(l10n.engineDemoHub,
+              key: const Key('engine-demo'), style: Theme.of(context).textTheme.bodyLarge),
+        ];
       case HubEnginePhase.unreachable:
         // 3.6.2: an Engine this phone never saw: made at home.
         if (_awayWithoutEngine(v)) return [const _SlimCard(away: true)];
