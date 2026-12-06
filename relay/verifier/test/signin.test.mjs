@@ -406,15 +406,16 @@ test('SMS sign-in', async (t) => {
     try {
       let n = 50;
       const next = () => capped.start(`+9725000000${n++}`, `203.0.113.${n}`);
-      for (let i = 0; i < 3; i++) assert.equal((await next()).status, 200);
+      // Sign-in codes take two thirds (rounded down) of the caps: 2 of 3 an hour, 3 of 5 a day.
+      for (let i = 0; i < 2; i++) assert.equal((await next()).status, 200);
       const over = await next();
       assert.deepEqual(over, { status: 503, body: { error: 'sms busy' } });
       assert.equal((await next()).status, 503);
       assert.equal(logged.length, 1, 'once an hour');
       assert.match(logged[0], /sign-in SMS/);
       at += HOUR;
-      for (let i = 0; i < 2; i++) assert.equal((await next()).status, 200);
-      assert.equal((await next()).status, 503, 'five a day');
+      assert.equal((await next()).status, 200);
+      assert.equal((await next()).status, 503, 'three of five a day');
       assert.equal(logged.length, 2, 'an hour after the last line');
     } finally { await capped.stop(); }
     assert.equal(v.cfg.smsPerHour, 100);
@@ -579,15 +580,33 @@ test('email sign-in', async (t) => {
     clock += DAY;
   });
 
+  await t.test('per mailbox: a +tag, or a Gmail address\'s dots, are the same address\'s 3 an hour; the given one is kept', async () => {
+    assert.equal((await start('A.Bc+one@gmail.com')).status, 200);
+    assert.equal((await start('abc+two@googlemail.com')).status, 200);
+    assert.equal((await start('a.b.c@gmail.com')).status, 200);
+    assert.equal((await start('abc@gmail.com')).status, 429);
+    assert.equal((await start('abc+x@gmail.com')).status, 429);
+    assert.equal(v.db.prepare('select count(*) as n from people_codes where contact = ?').get('email:a.bc+one@gmail.com').n, 1, 'kept as given');
+    assert.ok(email.lastCode('a.bc+one@gmail.com'), 'sent to the address given');
+    // Elsewhere dots are the address's own; a +tag is not.
+    assert.equal((await start('d.an+1@x.com')).status, 200);
+    assert.equal((await start('d.an+2@x.com')).status, 200);
+    assert.equal((await start('d.an@x.com')).status, 200);
+    assert.equal((await start('d.an+3@x.com')).status, 429);
+    assert.equal((await start('dan2@x.com')).status, 200, 'another address');
+    clock += DAY;
+  });
+
   await t.test('emails in all: over PEOPLE_EMAIL_PER_HOUR or _PER_DAY, 503 email busy and one log line an hour', async () => {
     assert.deepEqual([v.cfg.emailPerHour, v.cfg.emailPerDay], [20, 24]);
-    for (let i = 0; i < 20; i++) assert.equal((await start(`cap${i}@x.com`)).status, 200, `email ${i + 1}`);
+    // Sign-in codes take two thirds of the caps (13 of 20 an hour, 16 of 24 a day): the rest is the owners' invites'.
+    for (let i = 0; i < 13; i++) assert.equal((await start(`cap${i}@x.com`)).status, 200, `email ${i + 1}`);
     assert.deepEqual(await start('cap20@x.com'), { status: 503, body: { error: 'email busy' } });
     assert.equal((await start('cap21@x.com')).status, 503);
     assert.equal(logged.filter((m) => /sign-in and invite emails over 20 an hour or 24 a day/.test(m)).length, 1);
     clock += HOUR;
-    for (let i = 0; i < 4; i++) assert.equal((await start(`cap${30 + i}@x.com`)).status, 200);
-    assert.equal((await start('cap40@x.com')).status, 503, '24 a day');
+    for (let i = 0; i < 3; i++) assert.equal((await start(`cap${30 + i}@x.com`)).status, 200);
+    assert.equal((await start('cap40@x.com')).status, 503, '16 of 24 a day');
     clock += DAY;
   });
 

@@ -708,7 +708,7 @@ test('invites count toward the SMS caps in all, and need a provider', async () =
     assert.equal((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000012', devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status,
       200, 'sign-in keeps its share');
     assert.deepEqual((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000016', devicePub: deviceKey().publicKey, notice: NOTICE.version } })),
-      { status: 503, body: { error: 'sms busy' } }, 'invites used up sign-in SMS from the 4 in all');
+      { status: 503, body: { error: 'sms busy' } }, 'the 4 in all used up (and sign-in\'s 2)');
     assert.equal(sms.sent.length, 4);
     sms.fail = true;
     clock += HOUR;
@@ -892,6 +892,13 @@ test('invites by email: the link by email, accepted by a person with that addres
     for (const [body, error] of [[{ email: 'a..b@x.com' }, 'email'], [{}, 'contact'], [{ email: 'a@x.com', number: '+972501700009' }, 'contact']]) {
       assert.deepEqual(await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Avi', ...body }), { status: 400, body: { error } });
     }
+    // Anonymous sign-in starts take at most two thirds of the 4 (2): the owners' invites keep theirs.
+    clock += HOUR;
+    for (const [address, status] of [['s1@x.com', 200], ['s2@x.com', 200], ['s3@x.com', 503]]) {
+      assert.equal((await call('POST', '/v1/people/signin/start', { body: { email: address, devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status,
+        status, address);
+    }
+    assert.equal((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Avi', email: 'avi@example.com' })).status, 200, 'an invite still goes');
   });
 
   await t.test('with email only, an invite by number is 400 contact and no SMS goes', async () => {

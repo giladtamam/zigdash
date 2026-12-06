@@ -39,7 +39,7 @@
 //
 // Codes: kept only as a keyed hash (the key lives in memory: a restart ends
 // live codes), 10 minutes, single use, 5 wrong tries; a new start replaces
-// the last. Per contact (email:<address>, number:<number>) 3 codes an hour
+// the last. Per contact (email:<mailbox>, number:<number>) 3 codes an hour
 // and 10 a day; per client address (an IPv6 one by its /64, SMS and email
 // alike) 10 starts an hour and 20 a day; and at most smsPerHour (100) and smsPerDay (500)
 // SMS in all (the 'all' bucket), emailPerHour (30) and emailPerDay (90) emails
@@ -53,8 +53,12 @@
 // in a bucket of their own (invite-email:<address>, invite-number:<number>, the
 // same 3 an hour and 10 a day), so invites never lock a contact out of
 // sign-in; and the caps in all, of which invites may take at most half
-// (rounded down; the 'invites' and 'emailInvites' buckets), so sign-in codes
-// keep theirs.
+// (rounded down; the 'invites' and 'emailInvites' buckets) and sign-in codes
+// at most two thirds ('signins', 'emailSignins'), so each keeps a share the
+// other can't take. A contact's own limits count its mailbox: an email's
+// +tag, and a Gmail address's dots, don't make a new one (canonicalEmail);
+// the address kept and sent to is the one given. A later option against
+// sign-in abuse, not built: Play Integrity or a proof of work on start.
 //
 // Providers: SMS { async send(number, text) }, email { async send(to, subject,
 // text) }; each throws when the message was not accepted. send() picks one by
@@ -63,7 +67,7 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { cleanModel, contact, contactsOf, devicePublicKey, normaliseEmail, readBody } from './people.mjs';
+import { canonicalEmail, cleanModel, contact, contactsOf, devicePublicKey, normaliseEmail, readBody } from './people.mjs';
 import { rateKey } from './passes.mjs';
 
 const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
@@ -269,15 +273,16 @@ export function createSignin(db, people, {
   emailPerHour = 30, emailPerDay = 90, log = () => {}, now = Date.now, notices = null,
 } = {}) {
   /** Per kind: its provider, its buckets in all and for invites, their limits, and when the log last said so. */
-  const caps = (provider, all, invites, perHour, perDay, said) => ({
-    provider, all, invites, said, warnedAt: -Infinity,
+  const caps = (provider, all, invites, signins, perHour, perDay, said) => ({
+    provider, all, invites, signins, said, warnedAt: -Infinity,
     limits: [[HOUR, perHour], [DAY, perDay]],
     inviteLimits: [[HOUR, Math.floor(perHour / 2)], [DAY, Math.floor(perDay / 2)]],
-    over: `over ${perHour} an hour or ${perDay} a day in all (invites half of it); they answer 503`,
+    signinLimits: [[HOUR, Math.max(1, Math.floor((perHour * 2) / 3))], [DAY, Math.max(1, Math.floor((perDay * 2) / 3))]],
+    over: `over ${perHour} an hour or ${perDay} a day in all (invites half of it, sign-in codes two thirds, at least 1); they answer 503`,
   });
   const kinds = {
-    sms: caps(sms, 'all', 'invites', smsPerHour, smsPerDay, 'sign-in SMS and invites'),
-    email: caps(email, 'email', 'emailInvites', emailPerHour, emailPerDay, 'sign-in and invite emails'),
+    sms: caps(sms, 'all', 'invites', 'signins', smsPerHour, smsPerDay, 'sign-in SMS and invites'),
+    email: caps(email, 'email', 'emailInvites', 'emailSignins', emailPerHour, emailPerDay, 'sign-in and invite emails'),
   };
   /** Whether [kind] is on (PEOPLE_CONTACTS) and has a provider. */
   const canSend = (kind) => contacts.includes(kind) && !!kinds[kind].provider;
@@ -304,12 +309,14 @@ export function createSignin(db, people, {
 
   /**
    * Takes one message of [kind] from its caps in all (sign-in codes and invites),
-   * an invite's from invites' half of them too: false, and the log line once an
-   * hour, when over them.
+   * and from its own share of them: invites half, sign-in codes two thirds, so
+   * anonymous sign-in starts can't use up the owners' invites (nor invites
+   * sign-in). False, and the log line once an hour, when over them.
    */
   function take(kind, invite = false) {
     const k = kinds[kind], t = now();
-    if (waitFor(k.all, k.limits) > 0 || (invite && waitFor(k.invites, k.inviteLimits) > 0)) {
+    const [own, ownLimits] = invite ? [k.invites, k.inviteLimits] : [k.signins, k.signinLimits];
+    if (waitFor(k.all, k.limits) > 0 || waitFor(own, ownLimits) > 0) {
       if (t - k.warnedAt >= HOUR) {
         k.warnedAt = t;
         log(`verifier: ${k.said} ${k.over}`);
@@ -317,12 +324,15 @@ export function createSignin(db, people, {
       return false;
     }
     db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(k.all, t);
-    if (invite) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(k.invites, t);
+    db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(own, t);
     return true;
   }
 
-  /** A contact's own rate-limit key: email:<address> (its contact key), number:<number>. */
-  const limitKey = (c) => (c.kind === 'email' ? c.key : `number:${c.value}`);
+  /**
+   * A contact's own rate-limit key: email:<mailbox> (canonicalEmail's: a.b+x@gmail.com and
+   * ab@gmail.com share one), number:<number>.
+   */
+  const limitKey = (c) => (c.kind === 'email' ? `email:${canonicalEmail(c.value)}` : `number:${c.value}`);
 
   // A deleted person's address leaves the sign-in tables in the deletion: a live code and the
   // rate-limit rows keyed by it (its own and its invite bucket), not left for the timed prune.

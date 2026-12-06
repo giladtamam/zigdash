@@ -92,6 +92,20 @@ export function normaliseEmail(email) {
   return e.length <= 254 && EMAIL_RE.test(e) ? e : null;
 }
 
+/**
+ * The mailbox an address (normaliseEmail's) reaches, for rate limits only: no +tag,
+ * and for Gmail no dots and gmail.com for googlemail.com. Never kept or sent to.
+ */
+export function canonicalEmail(email) {
+  const at = email.lastIndexOf('@');
+  let local = email.slice(0, at), domain = email.slice(at + 1);
+  const plus = local.indexOf('+');
+  if (plus > 0) local = local.slice(0, plus);
+  if (domain === 'googlemail.com') domain = 'gmail.com';
+  if (domain === 'gmail.com') local = local.replaceAll('.', '') || local;
+  return `${local}@${domain}`;
+}
+
 /** A contact's key: email:<address> for an email, the E.164 number for a phone. */
 export const contactKey = (c) => (c.kind === 'email' ? `email:${c.value}` : c.value);
 
