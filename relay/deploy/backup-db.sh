@@ -13,8 +13,17 @@
 #                          changed backup fails to decrypt instead of restoring altered rows
 #   BACKUP_KEEP_DAYS       older backups in BACKUP_DIR are deleted (30)
 #   VERIFIER_DB            the database (deploy/verifier-data/verifier.db)
+#   DYNSEC_JSON            Mosquitto's dynamic security file, encrypted next to the
+#                          database (deploy/data/dynsec.json; it changes with every
+#                          new Home and phone)
+#   R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+#                          when all set, both encrypted files are also uploaded
+#                          (S3 API, curl --aws-sigv4) to a Cloudflare R2 bucket whose
+#                          30-day lock refuses deletes; only after both uploads
+#                          succeed is BACKUP_DIR/uploaded.stamp touched (monitored)
 # Restore: `age -d -i key.txt verifier-….db.age > verifier.db`; stop the
-# verifier, put it in deploy/verifier-data/, start it. Keep the age identity
+# verifier, put it in deploy/verifier-data/, start it. Same for
+# dynsec-….json.age → deploy/data/dynsec.json (stop Mosquitto first). Keep the age identity
 # off this host: without it no backup can be read.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -42,5 +51,30 @@ mv "$tmp/out" "$out.part"
 mv "$out.part" "$out"
 written=$out
 out=
-find "$dest" -maxdepth 1 -name 'verifier-*.db.age' -mtime +"$keep" -delete
-echo "backup written: $written"
+stamp=$(basename "$written" .db.age | sed 's/^verifier-//')
+dyn="${DYNSEC_JSON:-$here/data/dynsec.json}"
+dynout=
+if [ -f "$dyn" ]; then
+  dynout="$dest/dynsec-$stamp.json.age"
+  age -r "$BACKUP_AGE_RECIPIENT" -o "$tmp/dyn" "$dyn"
+  mv "$tmp/dyn" "$dynout.part"
+  mv "$dynout.part" "$dynout"
+fi
+find "$dest" -maxdepth 1 \( -name 'verifier-*.db.age' -o -name 'dynsec-*.json.age' \) -mtime +"$keep" -delete
+echo "backup written: $written${dynout:+ and $dynout}"
+
+# Off the box: Cloudflare R2 (EU), write key only usable for this bucket.
+if [ -n "${R2_ENDPOINT:-}" ] && [ -n "${R2_BUCKET:-}" ] && [ -n "${R2_ACCESS_KEY_ID:-}" ] && [ -n "${R2_SECRET_ACCESS_KEY:-}" ]; then
+  up() {
+    sum=$(sha256sum "$1" | cut -d' ' -f1)
+    # The key goes in a curl config read from stdin, never on the command line.
+    printf 'user = "%s:%s"\n' "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" |
+      curl -sS -f --max-time 300 --retry 3 -K - --aws-sigv4 "aws:amz:auto:s3" \
+        -H "x-amz-content-sha256: $sum" -T "$1" \
+        "$R2_ENDPOINT/$R2_BUCKET/$(basename "$1")" -o /dev/null
+  }
+  up "$written"
+  [ -z "$dynout" ] || up "$dynout"
+  touch "$dest/uploaded.stamp"
+  echo "uploaded to R2: $R2_BUCKET"
+fi
