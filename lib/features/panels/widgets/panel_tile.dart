@@ -252,7 +252,12 @@ class PanelTile extends ConsumerWidget {
               )
               .valueOrNull
         : null;
-    final stale = snapshot?.freshness == PanelFreshness.stale;
+    // A gate tells its own state (Can't reach the gate, At home only): no
+    // dimming, age chip or blocked header over it, so its page still opens.
+    final gate =
+        panel.type == PanelType.device &&
+        homeGatesNow(ref, connectionId).gateOf(panel.deviceIeee) != null;
+    final stale = !gate && snapshot?.freshness == PanelFreshness.stale;
     final controlsEnabled = switch (reliability.controlGate) {
       PanelControlGate.connected => connectionStatus == MqttStatus.connected,
       PanelControlGate.always || PanelControlGate.autoClose => true,
@@ -384,7 +389,7 @@ class PanelTile extends ConsumerWidget {
         onLongPress: locked ? null : () => _openOptions(context, ref),
         child: PanelReliabilityFrame(
           stale: stale,
-          controlsEnabled: controlsEnabled,
+          controlsEnabled: controlsEnabled || gate,
           valueLabel: panelReliabilityValueLabel(
               config, snapshot?.value, context.l10n),
           receivedAt: snapshot?.receivedAt,

@@ -29,10 +29,12 @@ App Store access, analytics keys, founder codes or relay logins.
    one bug, one Engine rule.
 2. Comment `@claude build this`. A run starts (Actions tab), Claude replies on
    the issue with progress, pushes `claude/issue-N-…` and links a pull request.
-3. Open the pull request from that link. `check` (analyze, tests, goldens, Engine tests) and
-   `claude-review` (score 1–10) run on it.
-4. Below 9: comment `@claude fix the review` on the pull request. 9 or more and
-   `check` green: read the diff and merge it yourself.
+3. Open the pull request from that link. `check` (analyze, tests, goldens, Engine tests),
+   `claude-review` (score 1–10, a comment) and `neon-review` (Gemini 4 Neon,
+   score 1–10, a pull request review) run on it.
+4. Below 9 from either reviewer: comment `@claude fix the review` on the pull
+   request (Claude reads both). 9 or more from both and `check` green: read the
+   diff and merge it yourself.
 
 ## Safety
 
@@ -46,6 +48,11 @@ App Store access, analytics keys, founder codes or relay logins.
 - Other people's comments on your issues and pull requests are left out of
   Claude's context. Commands Claude runs can still see the API key, so keep
   billing limits on it.
+- `neon-review` gets no GitHub token, read-only tools (a pinned CLI with a
+  system settings file) and the pull request in a folder of its own; a separate
+  job posts its answer. It needs the secret `GEMINI_API_KEY` (Google AI Studio)
+  and does nothing without it. As with the Anthropic key, a pull request branch
+  could change the workflow itself, so keep a spending cap on the Gemini key.
 - Rules both runs follow: [rules.md](rules.md).
 
 ## Not for the factory

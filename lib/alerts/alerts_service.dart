@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/router/routes.dart';
 import '../data/database/database.dart';
 import '../features/settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
@@ -44,6 +45,14 @@ class AlertsService {
         .getSingleOrNull();
     return row == null ? null : AlertsConfig.decode(row.config);
   }
+
+  /// Where a device page's Notify me… goes: the alert editor, or the
+  /// Alerts screen first while alerts aren't set up on this Home.
+  Future<String> notifyMeLocation(
+          String connectionId, String kind, String ieee) async =>
+      await load(connectionId) == null
+          ? Routes.homeAlertsFor(connectionId, kind, ieee)
+          : Routes.homeAlertFor(connectionId, kind, ieee);
 
   Stream<AlertsConfig?> watch(String connectionId) => (_db.select(_db.alertConfigs)
         ..where((t) => t.connectionId.equals(connectionId)))
