@@ -33,6 +33,7 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
   var _restoreOk = false;
 
   Future<void> _restore(HubBackupEntry entry, String when) async {
+    if (_busy) return;
     final l10n = context.l10n;
     final go = await showDialog<bool>(
       context: context,
@@ -54,9 +55,10 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
         ],
       ),
     );
-    if (go != true || !mounted) return;
+    if (go != true || !mounted || _busy) return;
     final stage = ValueNotifier<HubRestoreStage?>(null);
-    final navigator = Navigator.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    var dialogOpen = true;
     unawaited(
       showDialog<void>(
         context: context,
@@ -79,7 +81,10 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
             ),
           ),
         ),
-      ),
+        // [stage] is left to the garbage collector, never disposed: a fast
+        // answer pops the dialog before it first builds, and it would then
+        // listen to a disposed notifier during its exit.
+      ).whenComplete(() => dialogOpen = false),
     );
     setState(() => _busy = true);
     HubRestoreBlocked? blocked;
@@ -91,8 +96,7 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
     } catch (_) {
       // Shown as "didn't go through" below; the dialog must still close.
     } finally {
-      navigator.pop();
-      stage.dispose();
+      if (dialogOpen) navigator.pop();
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
@@ -114,6 +118,7 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
   }
 
   Future<void> _backUp() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _last = null;
@@ -147,6 +152,7 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
     try {
       final store = await ref.read(hubBackupStoreProvider.future);
       final zip = await store.read(entry);
+      if (!mounted) return;
       if (zip == null) {
         messenger.showSnackBar(
           SnackBar(content: Text(l10n.hubBackupUnreadable)),
@@ -156,6 +162,7 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
       final home = await ref
           .read(connectionRepoProvider)
           .getById(widget.connectionId);
+      if (!mounted) return;
       final saved = await ref
           .read(hubBackupFilesProvider)
           .saveZip(hubBackupFileName(home?.name ?? '', entry.at), zip);
@@ -165,7 +172,11 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
           .track(const HubBackupEvent(HubBackupStep.savedCopy));
       messenger.showSnackBar(SnackBar(content: Text(l10n.hubBackupSaved)));
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.hubBackupUnreadable)));
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.hubBackupUnreadable)),
+        );
+      }
     } finally {
       _saving = false;
     }

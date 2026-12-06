@@ -54,6 +54,15 @@ Future<HubBackupAnswer> requestHubBackup(
   Duration within = hubBackupWait,
   bool Function()? abandoned,
 }) async {
+  bool gone() {
+    try {
+      return abandoned?.call() ?? false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  if (gone()) return const HubBackupNoAnswer();
   final tx = 'zigdash-backup-${DateTime.now().millisecondsSinceEpoch}';
   final done = Completer<HubBackupAnswer>();
   final sub = link.listen('$base/bridge/response/backup').listen((raw) {
@@ -64,7 +73,7 @@ Future<HubBackupAnswer> requestHubBackup(
   final watch = abandoned == null
       ? null
       : Timer.periodic(const Duration(seconds: 1), (_) {
-          if (!done.isCompleted && abandoned()) {
+          if (!done.isCompleted && gone()) {
             done.complete(const HubBackupNoAnswer());
           }
         });
@@ -228,16 +237,18 @@ class HubBackupStore {
 
 /// Waits until [lastAsked] (when the dashboard last asked a device for its
 /// state) is [quiet] in the past, so the automatic backup isn't queued
-/// behind those requests; gives up waiting after [atMost].
+/// behind those requests; gives up waiting after [atMost], or once [stop].
 Future<void> waitForQuiet(
   DateTime? Function() lastAsked, {
   Duration quiet = const Duration(seconds: 10),
   Duration atMost = const Duration(seconds: 40),
   Duration tick = const Duration(seconds: 1),
   DateTime Function() now = DateTime.now,
+  bool Function()? stop,
 }) async {
   final until = now().add(atMost);
   while (now().isBefore(until)) {
+    if (stop?.call() ?? false) return;
     final last = lastAsked();
     if (last == null || now().difference(last) >= quiet) return;
     await Future<void>.delayed(tick);

@@ -6,7 +6,11 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart'
-    show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
+    show
+        AppLifecycleListener,
+        AppLifecycleState,
+        WidgetsBinding,
+        visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
@@ -114,6 +118,7 @@ class HubBackupRunner {
     required bool auto,
     int? attempt,
     DateTime? now,
+    int? generation,
   }) async {
     final home = await _ref.read(connectionRepoProvider).getById(connectionId);
     if (transportOf(home?.transport) == ConnectionTransport.z2mPage) {
@@ -121,12 +126,15 @@ class HubBackupRunner {
     }
     final mgr = await _ref.read(mqttManagerProvider(connectionId).future);
     if (mgr.status != MqttStatus.connected) return HubBackupOutcome.offline;
+    // An automatic run belongs to one connection: a newer one gets its own.
+    if (generation != null && mgr.connectionGeneration != generation) {
+      return HubBackupOutcome.offline;
+    }
     if (mgr.activeEndpoint == MqttEndpoint.relay) return HubBackupOutcome.away;
     final base =
         _ref.read(homeBaseTopicProvider(connectionId)) ?? 'zigbee2mqtt';
-    final generation = mgr.connectionGeneration;
-    bool dropped() =>
-        !mgr.isConnected || mgr.connectionGeneration != generation;
+    final gen = mgr.connectionGeneration;
+    bool dropped() => !mgr.isConnected || mgr.connectionGeneration != gen;
     // Already in the background (a run that waited for a quiet dashboard):
     // counted as leaving from the start.
     final now0 = WidgetsBinding.instance.lifecycleState;
@@ -288,16 +296,16 @@ final hubRestoreRunnerProvider = Provider<HubRestoreRunner>(
 /// home network and its newest backup is a day old, takes one quietly.
 /// Waits until the dashboard has finished asking its devices for their
 /// state (Zigbee2MQTT's backup queues behind those requests), and tries a
-/// second time a few minutes later if Zigbee2MQTT didn't answer. At most
-/// two tries per connection, one run at a time, and tries at least
-/// [hubBackupAutoApart] apart, so a flapping or failing hub isn't asked
-/// again and again.
+/// second time a few minutes later if Zigbee2MQTT didn't answer. One run
+/// per connection and one at a time; requests that reach the hub go at
+/// least [hubBackupAutoApart] apart, so a flapping or failing hub isn't
+/// asked again and again.
 final hubBackupAutoProvider = Provider.autoDispose.family<void, String>((
   ref,
   connectionId,
 ) {
   StreamSubscription<MqttStatus>? sub;
-  var tried = false;
+  int? triedGeneration;
   var running = false;
   var disposed = false;
   ref.onDispose(() {
@@ -308,66 +316,92 @@ final hubBackupAutoProvider = Provider.autoDispose.family<void, String>((
     final mgr = await ref.read(mqttManagerProvider(connectionId).future);
     if (disposed) return;
 
+    bool fresh() =>
+        mgr.isConnected && mgr.connectionGeneration != triedGeneration;
+
     Future<void> runOnce() async {
-      tried = true;
       running = true;
-      final generation = mgr.connectionGeneration;
+      final generation = triedGeneration = mgr.connectionGeneration;
       bool gone() =>
           disposed ||
           !mgr.isConnected ||
           mgr.connectionGeneration != generation;
       try {
         // Let the dashboard's own subscriptions and state requests go
-        // first, and keep tries apart across reconnects (a flapping
+        // first, and keep requests apart across reconnects (a flapping
         // connection asked five times in an hour).
         final last = _lastAutoTry[connectionId];
         final since = last == null ? null : DateTime.now().difference(last);
         final apart =
             since == null ? Duration.zero : hubBackupAutoApart - since;
-        await Future<void>.delayed(
+        if (!await sleepUnless(
           apart > hubBackupAutoDelay ? apart : hubBackupAutoDelay,
-        );
-        if (gone()) return;
+          gone,
+        )) {
+          return;
+        }
         final refresher = await ref.read(
           deviceStateRefresherProvider(connectionId).future,
         );
-        await waitForQuiet(() => refresher.lastAskedAt);
+        await waitForQuiet(() => refresher.lastAskedAt, stop: gone);
         for (var attempt = 1; attempt <= 2; attempt++) {
           if (gone()) return;
           final store = await ref.read(hubBackupStoreProvider.future);
           final list = await store.list(connectionId);
+          if (gone()) return;
           if (!hubBackupDue(list.firstOrNull?.at, DateTime.now())) return;
-          _lastAutoTry[connectionId] = DateTime.now();
+          final started = DateTime.now();
           final outcome = await ref
               .read(hubBackupRunnerProvider)
-              .run(connectionId, auto: true, attempt: attempt);
+              .run(
+                connectionId,
+                auto: true,
+                attempt: attempt,
+                generation: generation,
+              );
+          // Only a request that reached the hub counts for the spacing:
+          // away (mobile data) or offline asked nothing.
+          if (outcome == HubBackupOutcome.made ||
+              outcome == HubBackupOutcome.refused ||
+              outcome == HubBackupOutcome.noAnswer) {
+            _lastAutoTry[connectionId] = started;
+          }
           if (outcome != HubBackupOutcome.noAnswer) return;
           // Dropped meanwhile: the next connection tries again (apart).
-          if (attempt == 2 || gone()) return;
-          await Future<void>.delayed(hubBackupRetryAfter);
+          if (attempt == 2) return;
+          if (!await sleepUnless(hubBackupRetryAfter, gone)) return;
         }
       } catch (_) {
         // A backup never gets in the way of the dashboard.
       } finally {
         running = false;
         // A connection that came up while this run was still going was
-        // skipped above: give it its own run now.
-        if (!disposed && !tried && mgr.isConnected) unawaited(runOnce());
+        // skipped below: give it its own run now.
+        if (!disposed && fresh()) unawaited(runOnce());
       }
     }
 
     sub = mgr.status$.listen((status) {
-      if (status != MqttStatus.connected) {
-        tried = false;
-        return;
-      }
-      // One run at a time: a reconnect while the last run still winds down
+      // One run at a time: a reconnect while the last run winds down
       // doesn't start a second one beside it (that run starts it after).
-      if (tried || running) return;
+      if (status != MqttStatus.connected || running || !fresh()) return;
       unawaited(runOnce());
     });
   }());
 });
+
+/// Waits [d], checking [stop] every second; false when it stopped early.
+Future<bool> sleepUnless(Duration d, bool Function() stop) async {
+  const tick = Duration(seconds: 1);
+  var left = d;
+  while (left > Duration.zero) {
+    if (stop()) return false;
+    final step = left < tick ? left : tick;
+    await Future<void>.delayed(step);
+    left -= step;
+  }
+  return !stop();
+}
 
 /// When the automatic backup starts after a home connects, at the earliest.
 const hubBackupAutoDelay = Duration(seconds: 20);
@@ -376,8 +410,12 @@ const hubBackupAutoDelay = Duration(seconds: 20);
 /// reconnects meanwhile.
 const hubBackupAutoApart = Duration(minutes: 10);
 
-/// When each home's last automatic try started, in this run of the app.
+/// When each home's last automatic request started, in this run of the app.
 final _lastAutoTry = <String, DateTime>{};
+
+/// Forgets [_lastAutoTry], between tests.
+@visibleForTesting
+void resetHubBackupAutoTries() => _lastAutoTry.clear();
 
 /// When the automatic backup tries again after Zigbee2MQTT didn't answer.
 const hubBackupRetryAfter = Duration(minutes: 3);

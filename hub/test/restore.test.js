@@ -12,7 +12,7 @@ function zip(entries, deflate = true) {
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const [name, content] of Object.entries(entries)) {
+  for (const [name, content] of Array.isArray(entries) ? entries : Object.entries(entries)) {
     const data = Buffer.from(content);
     const body = deflate ? zlib.deflateRawSync(data) : data;
     const n = Buffer.from(name);
@@ -152,4 +152,56 @@ test('a write that fails half way puts every file back and answers', async () =>
   assert.strictEqual(h.ext.busy, false);
   await new Promise((r) => setTimeout(r, 1700));
   assert.strictEqual(h.exited(), 0);
+});
+
+test('a failed restore keeps the older copies and leaves no copy of its own', async () => {
+  const h = harness();
+  const previous = path.join(h.dir, 'zigdash-restore-previous');
+  for (const old of ['2026-01-01T00-00-00-000Z', '2026-02-01T00-00-00-000Z']) {
+    fs.mkdirSync(path.join(previous, old), { recursive: true });
+  }
+  h.ext.fs = { ...fs, renameSync: (from, to) => {
+    if (to.endsWith('database.db')) throw Object.assign(new Error('no space'), { code: 'ENOSPC' });
+    return fs.renameSync(from, to);
+  } };
+  h.send({ tx: 't4', zip: zip({ 'configuration.yaml': 'x\n', 'database.db': 'y\n' }).toString('base64') });
+  assert.deepStrictEqual(fs.readdirSync(previous).sort(), ['2026-01-01T00-00-00-000Z', '2026-02-01T00-00-00-000Z']);
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'configuration.yaml'), 'utf8'), 'pan_id: GENERATE\n');
+  await new Promise((r) => setTimeout(r, 1700));
+});
+
+test('copying the current files fails: nothing changes and it answers', async () => {
+  const h = harness();
+  h.ext.fs = { ...fs, copyFileSync: () => { throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); } };
+  h.send({ tx: 't5', zip: zip({ 'configuration.yaml': 'x\n' }).toString('base64') });
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'configuration.yaml'), 'utf8'), 'pan_id: GENERATE\n');
+  assert.strictEqual(h.published[0][1].status, 'error');
+  assert.ok(!fs.existsSync(path.join(h.dir, 'zigdash-restore-previous')) ||
+    fs.readdirSync(path.join(h.dir, 'zigdash-restore-previous')).length === 0);
+  assert.strictEqual(h.ext.busy, false);
+  await new Promise((r) => setTimeout(r, 1700));
+  assert.strictEqual(h.exited(), 0);
+});
+
+test('a file listed twice is put back as it was, not deleted', async () => {
+  const h = harness();
+  h.ext.fs = { ...fs, renameSync: (from, to) => {
+    if (to.endsWith('state.json')) throw new Error('read-only');
+    return fs.renameSync(from, to);
+  } };
+  h.send({ tx: 't6', zip: zip([
+    ['configuration.yaml', 'a\n'], ['configuration.yaml', 'b\n'], ['state.json', '{}'],
+  ]).toString('base64') });
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'configuration.yaml'), 'utf8'), 'pan_id: GENERATE\n');
+  await new Promise((r) => setTimeout(r, 1700));
+});
+
+test('start waits for its subscription and survives a refused one', async () => {
+  let errors = 0;
+  const ext = new Restore(
+    {}, { subscribe: async () => { throw new Error('nope'); }, unsubscribe: async () => {} },
+    {}, () => {}, { onMQTTMessage: () => {}, removeListeners: () => {} },
+    () => {}, () => {}, () => {}, {}, { info() {}, warning() {}, error() { errors++; } });
+  await ext.start();
+  assert.strictEqual(errors, 1);
 });
