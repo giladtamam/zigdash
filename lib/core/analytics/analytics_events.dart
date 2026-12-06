@@ -679,6 +679,10 @@ enum Feature {
   /// A scene was run from the Scenes tab or a dashboard tile (3.1.2).
   /// Widget runs are `shortcut_used` with kind `scene_widget`.
   sceneRun,
+
+  /// The Automations tab was opened (automation-reliability.md 1.7), the
+  /// Demo home's too.
+  automations,
 }
 
 /// The first use of a feature in a session.
@@ -1484,11 +1488,16 @@ enum EngineStep {
   /// 3.8.8: the hub check on the Automations screen gave up after 20 s,
   /// with why.
   checkTimeout,
+
+  /// The app silently re-saved an older Engine (automation-reliability.md
+  /// 1.7), `from: update`.
+  updated,
 }
 
 /// Which screen led to the Engine: Automations, Alerts or History; from
-/// 3.6.2 also saving an Automation.
-enum EngineFrom { automations, alerts, history, historyOn, save }
+/// 3.6.2 also saving an Automation; `update`: the app's silent update of an
+/// older Engine (automation-reliability.md 1.7).
+enum EngineFrom { automations, alerts, history, historyOn, save, update }
 
 /// Why the Engine couldn't go on the hub (3.6.2): away through the relay,
 /// no broker connection, no `bridge/info`, info but no `bridge/extensions`,
@@ -1504,6 +1513,12 @@ enum EngineWhy {
   refused,
   noAnswer,
   other,
+
+  /// Why `seen_paused` (automation-reliability.md 1.7): listed with no
+  /// report, a kept report stale by the hub's clock, or silent for 90 s.
+  noReport,
+  stale,
+  silent,
 }
 
 class EngineEvent extends AnalyticsEvent {
@@ -1520,7 +1535,8 @@ class EngineEvent extends AnalyticsEvent {
   final String? z2m;
   final EngineFrom from;
 
-  /// 3.6.2: why a `failed` failed; 3.8.8: why a `check_timeout` gave up.
+  /// 3.6.2: why a `failed` failed; 3.8.8: why a `check_timeout` gave up;
+  /// why `seen_paused` (automation-reliability.md 1.7).
   final EngineWhy? why;
 
   @override

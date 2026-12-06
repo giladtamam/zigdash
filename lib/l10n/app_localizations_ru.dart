@@ -4507,6 +4507,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Вы не дома, и хаб не подключён к удалённому доступу ZigDash или у него нет интернета. Автоматизации продолжают работать на хабе.';
 
   @override
+  String get engineDemoHub =>
+      'Автоматизации работают на вашем собственном хабе.';
+
+  @override
   String get engineAwayReinstallAtHome =>
       'Переустановить Engine можно, когда будете дома.';
 

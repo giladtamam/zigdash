@@ -187,7 +187,16 @@ enum HubEnginePhase {
   /// isn't connected to the relay, or its internet is down. Automations
   /// still run on the hub.
   unreachable,
+
+  /// The Demo home, which has no hub (automation-reliability.md 1.5).
+  demo,
 }
+
+/// Why the phase is [HubEnginePhase.paused] (automation-reliability.md 1.7):
+/// listed by Zigbee2MQTT with no report after the grace, a kept report
+/// older than [EngineHealth.staleReport] by the hub's clock, or no word for
+/// [EngineHealth.pausedAfter].
+enum PausedWhy { noReport, stale, silent }
 
 /// Decides the phase from what the hub reported. Pure, so it is tested
 /// without a broker.
@@ -207,33 +216,69 @@ abstract final class EngineHealth {
     required DateTime now,
     bool viaRelay = false,
     bool gaveUp = false,
+    bool retained = true,
+    bool inGrace = false,
+  }) =>
+      judge(
+        hub: hub,
+        extensions: extensions,
+        report: report,
+        lastHeardAt: lastHeardAt,
+        now: now,
+        viaRelay: viaRelay,
+        gaveUp: gaveUp,
+        retained: retained,
+        inGrace: inGrace,
+      ).phase;
+
+  /// The phase, and why when it is paused. [retained]: the report was
+  /// handed over as kept; only then is an old hub time stale (a live
+  /// heartbeat with an old hub time is a slow hub clock, not a stopped
+  /// Engine). [inGrace]: the Engine is listed and its report may still be
+  /// on its way (automation-reliability.md 1.3): checking, not paused.
+  static ({HubEnginePhase phase, PausedWhy? why}) judge({
+    required HubInfo? hub,
+    required List<String>? extensions,
+    required EngineReport? report,
+    required DateTime? lastHeardAt,
+    required DateTime now,
+    bool viaRelay = false,
+    bool gaveUp = false,
+    bool retained = true,
+    bool inGrace = false,
   }) {
+    ({HubEnginePhase phase, PausedWhy? why}) of(HubEnginePhase p, [PausedWhy? why]) =>
+        (phase: p, why: why);
+    ({HubEnginePhase phase, PausedWhy? why}) reported(EngineReport report, DateTime lastHeardAt) {
+      if (report.stoppedSelf) return of(HubEnginePhase.stoppedSelf);
+      final at = report.at;
+      if (retained && at != null && now.difference(at) > staleReport) {
+        return of(HubEnginePhase.paused, PausedWhy.stale);
+      }
+      if (now.difference(lastHeardAt) > pausedAfter) return of(HubEnginePhase.paused, PausedWhy.silent);
+      return of(HubEnginePhase.running);
+    }
+
     // 3.1.7: through the relay Zigbee2MQTT's bridge topics never arrive;
     // the Engine's own report, forwarded by the Engine, is all there is.
     if (viaRelay) {
       if (report == null || lastHeardAt == null) {
-        return gaveUp ? HubEnginePhase.unreachable : HubEnginePhase.checking;
+        return of(gaveUp ? HubEnginePhase.unreachable : HubEnginePhase.checking);
       }
-      if (report.stoppedSelf) return HubEnginePhase.stoppedSelf;
-      if (now.difference(lastHeardAt) > pausedAfter) return HubEnginePhase.paused;
-      final at = report.at;
-      if (at != null && now.difference(at) > staleReport) return HubEnginePhase.paused;
-      return HubEnginePhase.running;
+      return reported(report, lastHeardAt);
     }
-    if (hub == null) return HubEnginePhase.checking;
-    if (!hub.versionSupported) return HubEnginePhase.tooOld;
+    if (hub == null) return of(HubEnginePhase.checking);
+    if (!hub.versionSupported) return of(HubEnginePhase.tooOld);
     // 3.8.8: with external JS off, Zigbee2MQTT never loads its extensions,
     // so `bridge/extensions` never comes and the Engine never runs, whatever
     // a retained, older extensions list says: the consent screen, not a wait.
-    if (!hub.externalJsAllowed) return HubEnginePhase.needsConsent;
-    if (extensions == null) return HubEnginePhase.checking;
-    if (!extensions.contains(engineExtensionName)) return HubEnginePhase.notInstalled;
-    if (report == null || lastHeardAt == null) return HubEnginePhase.paused;
-    if (report.stoppedSelf) return HubEnginePhase.stoppedSelf;
-    if (now.difference(lastHeardAt) > pausedAfter) return HubEnginePhase.paused;
-    final at = report.at;
-    if (at != null && now.difference(at) > staleReport) return HubEnginePhase.paused;
-    return HubEnginePhase.running;
+    if (!hub.externalJsAllowed) return of(HubEnginePhase.needsConsent);
+    if (extensions == null) return of(HubEnginePhase.checking);
+    if (!extensions.contains(engineExtensionName)) return of(HubEnginePhase.notInstalled);
+    if (report == null || lastHeardAt == null) {
+      return inGrace ? of(HubEnginePhase.checking) : of(HubEnginePhase.paused, PausedWhy.noReport);
+    }
+    return reported(report, lastHeardAt);
   }
 
   /// True when the hub runs an older Engine than the one bundled.

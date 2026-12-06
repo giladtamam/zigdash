@@ -117,6 +117,10 @@ class MqttManager {
     return 'zd-$tail$instance';
   }
 
+  /// The manager's clock: the one [MqttRxMessage.receivedAt], [connectedAt]
+  /// and [subscribeSentAt] are stamped with (a test's fake clock).
+  DateTime now() => _now();
+
   /// Visible for tests: the client identifier this manager sends in CONNECT.
   String get clientId => _clientId;
 
@@ -322,6 +326,19 @@ class MqttManager {
   FailureKind? _attemptFailure;
 
   final Map<String, _SubEntry> _subs = {};
+
+  /// When each pattern's SUBSCRIBE last went on the wire on the current
+  /// connection ([subscribeSentAt]).
+  final Map<String, DateTime> _subscribeSentAt = {};
+
+  /// When [pattern]'s SUBSCRIBE last went on the wire on the current
+  /// connection: set when [subscribe] sends one and when a new connection
+  /// re-sends every pattern; null while not connected, or when no
+  /// SUBSCRIBE went out (it threw). The broker's retained copies follow it,
+  /// so a message received before it may be one the broker has since
+  /// replaced (docs/design/automation-reliability.md 1.3).
+  DateTime? subscribeSentAt(String pattern) =>
+      isConnected ? _subscribeSentAt[pattern] : null;
 
   /// Values saved from earlier sessions, by exact topic, until live data
   /// replaces them. They carry connection generation -1, so readers treat
@@ -584,8 +601,10 @@ class MqttManager {
     _updatesSub = client.updates?.listen(
       (events) => _onUpdates(events, connectionGeneration),
     );
+    _subscribeSentAt.clear();
     for (final pattern in _subs.keys) {
       client.subscribe(pattern, mc.MqttQos.atLeastOnce);
+      _subscribeSentAt[pattern] = _now();
     }
     _emit(MqttStatus.connected);
     _reconnectInProgress = false;
@@ -1130,6 +1149,7 @@ class MqttManager {
       if (client?.connectionStatus?.state == mc.MqttConnectionState.connected) {
         try {
           client!.subscribe(pattern, mc.MqttQos.atLeastOnce);
+          _subscribeSentAt[pattern] = _now();
         } catch (e) {
           // ignore: avoid_print
           print('[MqttManager] subscribe failed for pattern "$pattern": $e');
@@ -1191,6 +1211,7 @@ class MqttManager {
       e.subject.close();
       e.ackWaiters.clear();
       _subs.remove(pattern);
+      _subscribeSentAt.remove(pattern);
     });
   }
 

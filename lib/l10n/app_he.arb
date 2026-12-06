@@ -1451,6 +1451,7 @@
   "engineChecking": "בודק את הרכזת…",
   "engineAwayNoHubTitle": "אי אפשר להגיע לרכזת כרגע",
   "engineAwayNoHubBody": "אתם מחוץ לבית, והרכזת לא מחוברת לגישה מרחוק של ZigDash, או שאין לה אינטרנט. האוטומציות ממשיכות לרוץ ברכזת.",
+  "engineDemoHub": "אוטומציות רצות על הרכזת שלכם.",
   "engineAwayReinstallAtHome": "אפשר להתקין מחדש את ה-Engine כשתהיו בבית.",
   "engineNoConnection": "ZigDash לא מצליח להגיע כרגע לברוקר של הבית הזה. אוטומציות מגדירים בבית, עם חיבור.",
   "engineCheckNoBrokerTitle": "אי אפשר להגיע לברוקר של הרכזת",

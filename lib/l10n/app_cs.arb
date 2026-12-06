@@ -1304,6 +1304,7 @@
   "engineChecking": "Kontrola hubu…",
   "engineAwayNoHubTitle": "Teď se nedaří spojit s vaším hubem",
   "engineAwayNoHubBody": "Jste pryč a váš hub není připojen ke vzdálenému přístupu ZigDash, nebo nemá internet. Vaše automatizace na hubu dál běží.",
+  "engineDemoHub": "Automatizace běží na vašem vlastním hubu.",
   "engineAwayReinstallAtHome": "Engine můžete přeinstalovat, až budete doma.",
   "engineNoConnection": "ZigDash teď nedosáhne na broker této domácnosti. Automatizace se nastavují doma, s připojením.",
   "engineCheckNoBrokerTitle": "Broker vašeho hubu není dostupný",

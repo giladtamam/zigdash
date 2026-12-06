@@ -1387,6 +1387,7 @@
   "engineChecking": "Sjekker huben…",
   "engineAwayNoHubTitle": "Huben din kan ikke nås akkurat nå",
   "engineAwayNoHubBody": "Du er borte, og huben er ikke koblet til ZigDash sin fjerntilgang, eller den mangler internett. Automasjonene dine fortsetter å kjøre på huben.",
+  "engineDemoHub": "Automasjoner kjører på din egen hub.",
   "engineAwayReinstallAtHome": "Du kan installere Engine på nytt når du er hjemme.",
   "engineNoConnection": "ZigDash når ikke brokeren i dette hjemmet akkurat nå. Automasjoner settes opp hjemme, med tilkobling.",
   "engineCheckNoBrokerTitle": "Megleren til huben kan ikke nås",

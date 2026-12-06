@@ -1314,6 +1314,7 @@
   "engineChecking": "Vérification du hub…",
   "engineAwayNoHubTitle": "Votre hub est injoignable pour le moment",
   "engineAwayNoHubBody": "Vous êtes absent, et votre hub n'est pas connecté à l'accès à distance de ZigDash, ou son internet est coupé. Vos automatisations continuent sur le hub.",
+  "engineDemoHub": "Les automatisations tournent sur votre propre hub.",
   "engineAwayReinstallAtHome": "Vous pourrez réinstaller l'Engine une fois chez vous.",
   "engineNoConnection": "ZigDash ne joint pas le broker de ce domicile pour l'instant. Les automatisations se configurent connecté, à la maison.",
   "engineCheckNoBrokerTitle": "Impossible de joindre le broker de votre hub",

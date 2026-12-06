@@ -4537,6 +4537,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Du bist unterwegs, und dein Hub ist nicht mit dem Fernzugriff von ZigDash verbunden, oder sein Internet ist weg. Deine Automationen laufen auf dem Hub weiter.';
 
   @override
+  String get engineDemoHub => 'Automationen laufen auf deinem eigenen Hub.';
+
+  @override
   String get engineAwayReinstallAtHome =>
       'Du kannst die Engine neu installieren, wenn du zu Hause bist.';
 

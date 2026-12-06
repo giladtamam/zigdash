@@ -1567,6 +1567,8 @@
   "engineChecking": "Checking your hub…",
   "engineAwayNoHubTitle": "Can't reach your hub right now",
   "engineAwayNoHubBody": "You're away, and your hub isn't connected to ZigDash's remote access, or its internet is down. Your automations keep running on the hub.",
+  "engineDemoHub": "Automations run on your own hub.",
+  "@engineDemoHub": {"description": "Automations tab on the Demo home, which has no hub: one line."},
   "engineAwayReinstallAtHome": "You can reinstall the Engine when you're at home.",
   "engineNoConnection": "ZigDash can't reach this Home's broker right now. Automations are set up while connected at home.",
   "engineCheckNoBrokerTitle": "Can't reach your hub's broker",

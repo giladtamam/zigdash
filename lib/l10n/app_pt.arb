@@ -1348,6 +1348,7 @@
   "engineChecking": "Verificando o hub…",
   "engineAwayNoHubTitle": "Não é possível chegar ao seu hub agora",
   "engineAwayNoHubBody": "Você está fora e o seu hub não está conectado ao acesso remoto do ZigDash, ou está sem internet. Suas automações continuam funcionando no hub.",
+  "engineDemoHub": "As automações funcionam no seu próprio hub.",
   "engineAwayReinstallAtHome": "Você pode reinstalar o Engine quando estiver em casa.",
   "engineNoConnection": "O ZigDash não alcança o broker desta casa agora. As automações são configuradas com conexão, em casa.",
   "engineCheckNoBrokerTitle": "Não é possível chegar ao broker do seu hub",

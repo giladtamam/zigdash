@@ -4511,6 +4511,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Du är borta, och hubben är inte ansluten till ZigDash fjärråtkomst, eller så saknar den internet. Dina automatiseringar fortsätter att köras på hubben.';
 
   @override
+  String get engineDemoHub => 'Automatiseringar körs på din egen hubb.';
+
+  @override
   String get engineAwayReinstallAtHome =>
       'Du kan installera om Engine när du är hemma.';
 

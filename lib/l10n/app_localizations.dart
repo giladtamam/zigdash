@@ -7926,6 +7926,12 @@ abstract class AppLocalizations {
   /// **'You\'re away, and your hub isn\'t connected to ZigDash\'s remote access, or its internet is down. Your automations keep running on the hub.'**
   String get engineAwayNoHubBody;
 
+  /// Automations tab on the Demo home, which has no hub: one line.
+  ///
+  /// In en, this message translates to:
+  /// **'Automations run on your own hub.'**
+  String get engineDemoHub;
+
   /// No description provided for @engineAwayReinstallAtHome.
   ///
   /// In en, this message translates to:

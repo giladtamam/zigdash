@@ -4461,6 +4461,9 @@ class AppLocalizationsHe extends AppLocalizations {
       'אתם מחוץ לבית, והרכזת לא מחוברת לגישה מרחוק של ZigDash, או שאין לה אינטרנט. האוטומציות ממשיכות לרוץ ברכזת.';
 
   @override
+  String get engineDemoHub => 'אוטומציות רצות על הרכזת שלכם.';
+
+  @override
   String get engineAwayReinstallAtHome =>
       'אפשר להתקין מחדש את ה-Engine כשתהיו בבית.';
 

@@ -4514,6 +4514,9 @@ class AppLocalizationsCs extends AppLocalizations {
       'Jste pryč a váš hub není připojen ke vzdálenému přístupu ZigDash, nebo nemá internet. Vaše automatizace na hubu dál běží.';
 
   @override
+  String get engineDemoHub => 'Automatizace běží na vašem vlastním hubu.';
+
+  @override
   String get engineAwayReinstallAtHome =>
       'Engine můžete přeinstalovat, až budete doma.';
 
