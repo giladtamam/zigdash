@@ -154,9 +154,14 @@ class _ProScreenState extends ConsumerState<ProScreen>
           key: const Key('pro-try-again'),
           onPressed: _retrying ? null : _retry,
           child: _retrying
-              ? const SizedBox.square(
+              ? SizedBox.square(
                   dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  // The button's own text colour: the default (primary) is
+                  // the button's background, so it couldn't be seen.
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: theme.colorScheme.onPrimary,
+                  ),
                 )
               : Text(l10n.setupTryAgain),
         ),
@@ -308,9 +313,12 @@ class _ProScreenState extends ConsumerState<ProScreen>
                 key: const Key('pro-buy'),
                 onPressed: buy == null ? null : () => _buy(buy),
                 child: buying
-                    ? const SizedBox.square(
+                    ? SizedBox.square(
                         dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.colorScheme.onPrimary,
+                        ),
                       )
                     : Text(
                         price == null ? l10n.proBuy : l10n.proBuyPrice(price),
