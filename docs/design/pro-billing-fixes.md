@@ -190,7 +190,7 @@ reuses the existing retry string).
 *Test:* `testPlayDebugUnitTest` and `testFossDebugUnitTest`.
 
 **9. Analytics** (no tokens, prices or ids):
-- `pro` step `buy_result`, with `result` (a purchase answer from the contract), `code` on `error` and `unavailable` (the Play code name from an allowlist, `no_connection`, `launch_failed`, `activity_gone`, else `other`; Kotlin sends it alongside the answer), `from`, `sale` and `trial`;
+- `pro` step `buy_result`, with `result` (a purchase answer from the contract), `code` on `error` and `unavailable` (the Play code name from an allowlist, `no_connection`, `launch_failed`, `activity_gone`, else `other`; Kotlin answers `error:<code>` / `unavailable:<code>` and Dart splits at the first colon before the contract applies, so `status` keeps working with today's plain answers), `from`, `sale` and `trial`;
 - step `ack_failed`, with `code` from an allowlist of Play code names (otherwise `other`);
 - step `restore`, with `result` (`unlocked`, `none`, `pending`, `failed`).
 
