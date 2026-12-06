@@ -6784,6 +6784,12 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleInviteGone => 'Denne invitasjonen virker ikke lenger';
 
   @override
+  String get setupGateSignIn => 'Logg inn for å åpne en port';
+
+  @override
+  String get peopleSignInEmailHint => 'Adressen invitasjonen ble sendt til';
+
+  @override
   String get peopleHomePending =>
       'Venter på at eieren godkjenner denne telefonen';
 

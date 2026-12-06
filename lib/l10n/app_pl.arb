@@ -2035,6 +2035,8 @@
   "peopleDropLater": "Brak połączenia z serwerem; zostanie dokończone później",
   "peopleInviteTitle": "Zaproszenie",
   "peopleInviteGone": "To zaproszenie już nie działa",
+  "setupGateSignIn": "Zaloguj się, aby otworzyć bramę",
+  "peopleSignInEmailHint": "Adres, na który przyszło zaproszenie",
   "peopleHomePending": "Czeka na zatwierdzenie przez właściciela",
   "peoplePressBusy": "Zajęte. Spróbuj ponownie",
   "peoplePressMayBeOpen": "Może być już otwarta",

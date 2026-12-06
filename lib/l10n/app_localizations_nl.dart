@@ -6816,6 +6816,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleInviteGone => 'Deze uitnodiging werkt niet meer';
 
   @override
+  String get setupGateSignIn => 'Inloggen om een poort te openen';
+
+  @override
+  String get peopleSignInEmailHint =>
+      'Het adres waar je uitnodiging naartoe ging';
+
+  @override
   String get peopleHomePending =>
       'Wacht tot de eigenaar deze telefoon goedkeurt';
 

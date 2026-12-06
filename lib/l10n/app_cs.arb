@@ -1957,6 +1957,8 @@
   "peopleDropLater": "Server nedostupný; dokončí se později",
   "peopleInviteTitle": "Pozvánka",
   "peopleInviteGone": "Tato pozvánka už neplatí",
+  "setupGateSignIn": "Přihlásit se a otevřít bránu",
+  "peopleSignInEmailHint": "Adresa, na kterou přišla pozvánka",
   "peopleHomePending": "Čeká se, až vlastník schválí tento telefon",
   "peoplePressBusy": "Obsazeno. Zkuste znovu",
   "peoplePressMayBeOpen": "Možná už otevřená",

@@ -2040,6 +2040,8 @@
   "peopleDropLater": "Server nicht erreicht; wird später abgeschlossen",
   "peopleInviteTitle": "Einladung",
   "peopleInviteGone": "Diese Einladung gilt nicht mehr",
+  "setupGateSignIn": "Anmelden, um ein Tor zu öffnen",
+  "peopleSignInEmailHint": "Die Adresse, an die Ihre Einladung ging",
   "peopleHomePending": "Wartet auf Freigabe durch den Eigentümer",
   "peoplePressBusy": "Belegt. Erneut versuchen",
   "peoplePressMayBeOpen": "Vielleicht schon offen",

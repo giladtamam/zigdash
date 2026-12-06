@@ -2035,6 +2035,8 @@
   "peopleDropLater": "Нет связи с сервером; завершится позже",
   "peopleInviteTitle": "Приглашение",
   "peopleInviteGone": "Это приглашение больше не действует",
+  "setupGateSignIn": "Войти, чтобы открыть ворота",
+  "peopleSignInEmailHint": "Адрес, на который пришло приглашение",
   "peopleHomePending": "Ожидает одобрения владельца",
   "peoplePressBusy": "Занято. Ещё раз",
   "peoplePressMayBeOpen": "Возможно, уже открыты",

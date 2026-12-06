@@ -6819,6 +6819,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get peopleInviteGone => 'Questo invito non funziona più';
 
   @override
+  String get setupGateSignIn => 'Accedi per aprire un cancello';
+
+  @override
+  String get peopleSignInEmailHint => 'L\'indirizzo a cui è arrivato l\'invito';
+
+  @override
   String get peopleHomePending =>
       'In attesa che il proprietario approvi questo telefono';
 

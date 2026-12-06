@@ -2001,6 +2001,8 @@
   "peopleDropLater": "Sem conexão com o servidor; será concluído depois",
   "peopleInviteTitle": "Convite",
   "peopleInviteGone": "Este convite não funciona mais",
+  "setupGateSignIn": "Entrar para abrir um portão",
+  "peopleSignInEmailHint": "O endereço que recebeu o convite",
   "peopleHomePending": "Aguardando o proprietário aprovar este celular",
   "peoplePressBusy": "Ocupado. Tente de novo",
   "peoplePressMayBeOpen": "Talvez já esteja aberto",

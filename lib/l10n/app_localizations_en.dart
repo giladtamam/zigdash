@@ -6782,6 +6782,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleInviteGone => 'This invite no longer works';
 
   @override
+  String get setupGateSignIn => 'Sign in to open a gate';
+
+  @override
+  String get peopleSignInEmailHint => 'The address your invite was sent to';
+
+  @override
   String get peopleHomePending => 'Waiting for the owner to approve this phone';
 
   @override

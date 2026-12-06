@@ -6788,6 +6788,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleInviteGone => 'Tato pozvánka už neplatí';
 
   @override
+  String get setupGateSignIn => 'Přihlásit se a otevřít bránu';
+
+  @override
+  String get peopleSignInEmailHint => 'Adresa, na kterou přišla pozvánka';
+
+  @override
   String get peopleHomePending => 'Čeká se, až vlastník schválí tento telefon';
 
   @override

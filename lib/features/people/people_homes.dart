@@ -144,14 +144,22 @@ class PeopleHomes extends Notifier<List<PeopleHome>> {
   /// No Homes on this phone (signed out, or the account deleted).
   Future<void> clear() => _keep(const []);
 
+  /// Homes this phone waits for the owner's approval in, at the last answer.
+  /// A phone approved for none is told how many, not which: with none kept
+  /// (a new phone), the list is empty and this says it waits.
+  int get waiting => _waiting;
+  var _waiting = 0;
+
   /// Asks the verifier again. Signed out: no Homes. Not reached: the kept
   /// list stays. A phone approved for no Home keeps its Homes, all waiting.
   Future<PeopleCall> refresh() async {
     final (r, homes, pending) = await ref.read(peopleClientProvider).homes();
     switch (r) {
       case PeopleCall.ok:
+        _waiting = homes.isEmpty ? pending : homes.where((h) => h.pending).length;
         await _keep(homes.isEmpty && pending > 0 ? [for (final h in state) h.copyWith(pending: true)] : homes);
       case PeopleCall.signedOut:
+        _waiting = 0;
         await _keep(const []);
       default:
         break;

@@ -1967,6 +1967,8 @@
   "peopleDropLater": "Serveur injoignable ; ce sera terminé plus tard",
   "peopleInviteTitle": "Invitation",
   "peopleInviteGone": "Cette invitation ne fonctionne plus",
+  "setupGateSignIn": "Se connecter pour ouvrir un portail",
+  "peopleSignInEmailHint": "L'adresse où vous avez reçu votre invitation",
   "peopleHomePending": "En attente de l'approbation du propriétaire",
   "peoplePressBusy": "Occupé. Réessayez",
   "peoplePressMayBeOpen": "Peut-être déjà ouvert",

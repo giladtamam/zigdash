@@ -6843,6 +6843,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleInviteGone => 'Diese Einladung gilt nicht mehr';
 
   @override
+  String get setupGateSignIn => 'Anmelden, um ein Tor zu öffnen';
+
+  @override
+  String get peopleSignInEmailHint => 'Die Adresse, an die Ihre Einladung ging';
+
+  @override
   String get peopleHomePending => 'Wartet auf Freigabe durch den Eigentümer';
 
   @override

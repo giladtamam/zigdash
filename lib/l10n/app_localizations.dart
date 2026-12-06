@@ -11844,6 +11844,18 @@ abstract class AppLocalizations {
   /// **'This invite no longer works'**
   String get peopleInviteGone;
 
+  /// Small link on the first screen: for someone who was given access to a gate before, on a new phone or after signing out.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to open a gate'**
+  String get setupGateSignIn;
+
+  /// Under the email field when signing in to open a gate without an invite link: only an invited address gets a code.
+  ///
+  /// In en, this message translates to:
+  /// **'The address your invite was sent to'**
+  String get peopleSignInEmailHint;
+
   /// A ZigGate people Home whose owner hasn't approved this phone yet: shown instead of its gates.
   ///
   /// In en, this message translates to:

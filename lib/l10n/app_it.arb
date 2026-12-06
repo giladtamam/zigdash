@@ -1957,6 +1957,8 @@
   "peopleDropLater": "Server non raggiunto; finirà più tardi",
   "peopleInviteTitle": "Invito",
   "peopleInviteGone": "Questo invito non funziona più",
+  "setupGateSignIn": "Accedi per aprire un cancello",
+  "peopleSignInEmailHint": "L'indirizzo a cui è arrivato l'invito",
   "peopleHomePending": "In attesa che il proprietario approvi questo telefono",
   "peoplePressBusy": "Occupato. Riprova",
   "peoplePressMayBeOpen": "Forse è già aperto",

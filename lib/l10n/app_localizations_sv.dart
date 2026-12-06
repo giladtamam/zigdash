@@ -6792,6 +6792,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleInviteGone => 'Den här inbjudan fungerar inte längre';
 
   @override
+  String get setupGateSignIn => 'Logga in för att öppna en grind';
+
+  @override
+  String get peopleSignInEmailHint => 'Adressen som inbjudan skickades till';
+
+  @override
   String get peopleHomePending =>
       'Väntar på att ägaren godkänner den här telefonen';
 

@@ -6808,6 +6808,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleInviteGone => 'To zaproszenie już nie działa';
 
   @override
+  String get setupGateSignIn => 'Zaloguj się, aby otworzyć bramę';
+
+  @override
+  String get peopleSignInEmailHint => 'Adres, na który przyszło zaproszenie';
+
+  @override
   String get peopleHomePending => 'Czeka na zatwierdzenie przez właściciela';
 
   @override

@@ -124,6 +124,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             PeopleInviteScreen(token: state.pathParameters['token']!),
       ),
       GoRoute(
+        path: Routes.peopleSignIn,
+        builder: (_, _) => const PeopleInviteScreen(),
+      ),
+      GoRoute(
         path: Routes.peopleHomePattern,
         builder: (_, state) =>
             PeopleHomeScreen(home: state.pathParameters['home']!),

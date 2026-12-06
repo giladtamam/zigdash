@@ -2040,6 +2040,8 @@
   "peopleDropLater": "Nådde ikke serveren; fullføres senere",
   "peopleInviteTitle": "Invitasjon",
   "peopleInviteGone": "Denne invitasjonen virker ikke lenger",
+  "setupGateSignIn": "Logg inn for å åpne en port",
+  "peopleSignInEmailHint": "Adressen invitasjonen ble sendt til",
   "peopleHomePending": "Venter på at eieren godkjenner denne telefonen",
   "peoplePressBusy": "Opptatt. Prøv igjen",
   "peoplePressMayBeOpen": "Kan allerede være åpen",

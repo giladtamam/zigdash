@@ -17,6 +17,8 @@ const _firstRunLocations = {
   Routes.getHelp,
   // ha-link.md: a connect link waits on the Welcome question.
   Routes.haLink,
+  // 3.12: someone with gate access already, on a new phone.
+  Routes.peopleSignIn,
 };
 
 /// Router redirect for first run: one door, no carousel.

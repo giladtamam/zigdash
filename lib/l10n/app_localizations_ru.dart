@@ -6794,6 +6794,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleInviteGone => 'Это приглашение больше не действует';
 
   @override
+  String get setupGateSignIn => 'Войти, чтобы открыть ворота';
+
+  @override
+  String get peopleSignInEmailHint => 'Адрес, на который пришло приглашение';
+
+  @override
   String get peopleHomePending => 'Ожидает одобрения владельца';
 
   @override

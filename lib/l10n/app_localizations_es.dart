@@ -6821,6 +6821,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get peopleInviteGone => 'Esta invitación ya no funciona';
 
   @override
+  String get setupGateSignIn => 'Iniciar sesión para abrir una puerta';
+
+  @override
+  String get peopleSignInEmailHint =>
+      'La dirección a la que llegó tu invitación';
+
+  @override
   String get peopleHomePending =>
       'Esperando a que el propietario apruebe este teléfono';
 

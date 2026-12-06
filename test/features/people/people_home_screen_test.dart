@@ -107,6 +107,15 @@ void main() {
     await start(const []);
     final c = await pump(tester, _Verifier((PeopleCall.signedOut, const [], 0)));
     expect(location(c), Routes.setup);
+    // 3.12: from there, someone with gate access already signs in.
+    final link = find.byKey(const Key('setup-gate-sign-in'));
+    await tester.scrollUntilVisible(link, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(link);
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Gate access'), findsOneWidget);
     await end(tester);
   });
 

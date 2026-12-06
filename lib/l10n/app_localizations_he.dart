@@ -6697,6 +6697,12 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleInviteGone => 'ההזמנה הזו כבר לא בתוקף';
 
   @override
+  String get setupGateSignIn => 'כניסה כדי לפתוח שער';
+
+  @override
+  String get peopleSignInEmailHint => 'הכתובת שאליה נשלחה ההזמנה';
+
+  @override
   String get peopleHomePending => 'ממתינים שהבעלים יאשרו את הטלפון הזה';
 
   @override

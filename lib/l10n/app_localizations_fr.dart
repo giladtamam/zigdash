@@ -6841,6 +6841,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peopleInviteGone => 'Cette invitation ne fonctionne plus';
 
   @override
+  String get setupGateSignIn => 'Se connecter pour ouvrir un portail';
+
+  @override
+  String get peopleSignInEmailHint =>
+      'L\'adresse où vous avez reçu votre invitation';
+
+  @override
   String get peopleHomePending =>
       'En attente de l\'approbation du propriétaire';
 

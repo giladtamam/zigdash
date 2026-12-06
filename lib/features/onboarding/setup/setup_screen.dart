@@ -749,6 +749,13 @@ class _WelcomeState extends ConsumerState<_Welcome> {
             label: Text(l10n.setupZ2mPageEntry),
           ),
         TextButton(onPressed: onManual, child: Text(l10n.setupManualEntryAdvanced)),
+        // 3.12: someone another home gave gate access, on a new phone. Not
+        // a setup answer, so it settles nothing here.
+        TextButton(
+          key: const Key('setup-gate-sign-in'),
+          onPressed: () => context.push(Routes.peopleSignIn),
+          child: Text(l10n.setupGateSignIn),
+        ),
         if (_asking) ...[
           const SizedBox(height: 24),
           CheckboxListTile(

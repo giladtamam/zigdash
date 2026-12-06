@@ -6813,6 +6813,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleInviteGone => 'Este convite não funciona mais';
 
   @override
+  String get setupGateSignIn => 'Entrar para abrir um portão';
+
+  @override
+  String get peopleSignInEmailHint => 'O endereço que recebeu o convite';
+
+  @override
   String get peopleHomePending =>
       'Aguardando o proprietário aprovar este celular';
 
