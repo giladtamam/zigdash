@@ -93,17 +93,30 @@ test('phone logins', async (t) => {
     assert.equal(hashes, before + 22);
   });
 
-  await t.test('past 100 wrong logins to one Home from many addresses, its logins are not hashed', async () => {
-    const { home, logins: [a] } = homeWith();
+  await t.test('past 100 wrong tries of one login from many addresses: that login is not hashed; its Home\'s other phones are', async () => {
+    const { home, logins: [a, sibling] } = homeWith(2);
     const other = homeWith();
     const before = hashes;
     for (let i = 0; i < 100; i++) assert.equal(await get(home, { ...a, password: 'x' }, `192.0.2.${i + 1}`), 401);
     assert.equal(hashes, before + 100);
     assert.equal(await get(home, a, '192.0.2.200'), 429);
     assert.equal(hashes, before + 100);
-    // Another Home is not touched.
+    // A leaked username locks only itself: the Home's other phone and another Home go on.
+    assert.equal(await get(home, sibling, '192.0.2.202'), 200);
     assert.equal(await get(other.home, other.logins[0], '192.0.2.201'), 200);
     clock += 61 * 60000;
+  });
+
+  await t.test('a login whose password changed while it was checked passes not, and is not remembered', async () => {
+    const { home, logins: [a] } = homeWith();
+    const salt = crypto.randomBytes(16);
+    onHash = () => v.db.prepare('update phones set pw_hash = ? where username = ?')
+      .run(`${salt.toString('hex')}:${crypto.scryptSync('new', salt, 32).toString('hex')}`, a.username);
+    assert.equal(await get(home, a, '100.64.4.1'), 401);
+    onHash = null;
+    const before = hashes;
+    assert.equal(await get(home, a, '100.64.4.1'), 401, 'the old password: checked again, wrong');
+    assert.equal(hashes, before + 1);
   });
 
   await t.test('many logins at once: all checked, at most 4 hashing together', async () => {

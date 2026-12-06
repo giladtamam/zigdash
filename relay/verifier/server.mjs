@@ -801,13 +801,14 @@ export function createVerifier(env = process.env, hooks = {}) {
     req.on('close', () => resolve(null)); // after 'end' (settled already) or without it
     req.on('error', () => resolve(null));
   });
-  // Wrong phone logins, per client address and per Home: past these an hour, a login isn't even
+  // Wrong phone logins, per client address and per login (username): past these an hour, a login isn't even
   // hashed (only a username of the Home costs a hash at all); the route answers 429. Each check
   // counts before it hashes (so many at once can't all slip under) and is taken back when it
   // passes. A login that passed is remembered 10 minutes by a hash of its stored hash and the
   // password (never the password), so a phone's calls don't hash each time, and a Home's own
   // phones keep working while someone else is limited.
-  const PW_FAILS_PER_ADDRESS = 20, PW_FAILS_PER_HOME = 100, PW_OK_MS = 10 * 60000;
+  // Per login, not per Home: one leaked username can't lock its Home's other phones out.
+  const PW_FAILS_PER_ADDRESS = 20, PW_FAILS_PER_LOGIN = 100, PW_OK_MS = 10 * 60000;
   const pwFails = new Map();
   const pwOk = new Map();
   const failsOf = (key) => (pwFails.get(key) || []).filter((x) => now() - x < 3600000);
@@ -839,8 +840,8 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (!row) return null;
     const remembered = sha(`${row.pw_hash}\n${password}`);
     if ((pwOk.get(remembered) ?? 0) > now()) return row;
-    const address = `pw-ip:${rateKey(clientAddress(req))}`, home = `pw-home:${homeId}`;
-    if (failsOf(address).length >= PW_FAILS_PER_ADDRESS || failsOf(home).length >= PW_FAILS_PER_HOME) {
+    const address = `pw-ip:${rateKey(clientAddress(req))}`, home = `pw-login:${homeId}:${username}`;
+    if (failsOf(address).length >= PW_FAILS_PER_ADDRESS || failsOf(home).length >= PW_FAILS_PER_LOGIN) {
       throw refusal(429, 'too many attempts');
     }
     const at = now();
@@ -855,15 +856,18 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (!ok) return null;
     pwPassed(address, at);
     pwPassed(home, at);
+    // Removed (or its password changed) while it was checked: no longer a phone of the Home, and not remembered.
+    const after = rowOf();
+    if (!after || after.pw_hash !== row.pw_hash) return null;
     pwOk.set(remembered, now() + PW_OK_MS);
     if (pwOk.size > 5000) for (const [k, until] of pwOk) { if (pwOk.size <= 4000) break; if (until <= now() || pwOk.size > 4500) pwOk.delete(k); }
-    // Removed while it was checked: no longer a phone of the Home.
-    return rowOf() ?? null;
+    return after;
   }
   async function newPhone(homeId) {
     const count = db.prepare('select count(*) as n from phones where home = ?').get(homeId).n;
     if (count >= cfg.maxPhones) return null;
-    const username = `phone-${homeId}-${crypto.randomBytes(3).toString('hex')}`;
+    // 64 random bits (phones made before kept their 24-bit suffix; any username still logs in).
+    const username = `phone-${homeId}-${crypto.randomBytes(8).toString('hex')}`;
     const password = secret();
     await createClient(username, password, homeId);
     db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)').run(username, homeId, hashPw(password), now());
