@@ -37,9 +37,12 @@
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   DELETE /v1/people/me     signed: the person, their phones, sessions and memberships
-//                            deleted, their contacts' open invites revoked; 409 owner while
-//                            they own a Home, 403 pending unless the phone is approved in
-//                            every Home of theirs (with none, approved by sign-in)
+//                            deleted, their contacts' open invites revoked; an owner's Homes
+//                            leave People with them (onOwnedHomeGone: every member and link
+//                            ends, the service keys, the Home's name and its invites' contacts
+//                            go, a pending move is void and its Engine told, best effort, within
+//                            5 s, before the answer); 403 pending unless the phone is approved
+//                            in every Home of theirs (with none, approved by sign-in)
 //   POST   /v1/people/owner  signed (pending too, for a person in no Home) and the Home's
 //                            phone login (Basic), {home}: the person becomes the Home's owner,
 //                            the signing phone approved for it; 409 owned when it has one
@@ -146,6 +149,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     : db.prepare('select value from people_secrets where name = ?').get('deleted numbers').value;
   const contactHash = (key) => crypto.createHmac('sha256', numberKey).update(key).digest('hex');
   const onDelete = []; // called with the person's row inside deletePerson's transaction
+  const onOwnedHomeGone = []; // called with (home, person row) per owned Home inside it; may return the work after it
   const onOwnerLeft = []; // called with (person id, home) inside moveOwner's transaction
   const onPhoneGone = []; // called with a phone's id when it is revoked, its person revoked, or deleted
   // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
@@ -160,7 +164,9 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
   if (!db.prepare('pragma table_info(people_homes)').all().some((c) => c.name === 'name')) {
     db.exec('alter table people_homes add column name text');
   }
+  // Inside another module's transaction (one deletion spans several), the work joins it.
   const tx = (fn) => {
+    if (db.isTransaction) return fn();
     db.exec('begin');
     try { const r = fn(); db.exec('commit'); return r; } catch (e) { db.exec('rollback'); throw e; }
   };
@@ -172,6 +178,38 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     !!db.prepare('select 1 from people_phone_homes where phone = ? and home = ? and approved = 1').get(phone.id, home);
   const endSessions = (where, ...args) =>
     db.prepare(`update people_sessions set revoked_at = ? where revoked_at is null and ${where}`).run(now(), ...args);
+
+  /** deletePerson's transaction: {outcome, after}, [after] the hooks' work for once it is committed. */
+  function deleteNow(personId) {
+    const after = [];
+    const outcome = tx(() => {
+      const person = personRow(personId);
+      if (!person) return 'missing';
+      for (const { home } of homesOf(personId).filter((h) => h.role === 'owner')) {
+        for (const fn of onOwnedHomeGone) {
+          const then = fn(home, person);
+          if (typeof then === 'function') after.push(then);
+        }
+        people.dropHome(home);
+      }
+      for (const fn of onDelete) fn(person);
+      for (const p of people.phonesOf(personId)) for (const fn of onPhoneGone) fn(p.id);
+      db.prepare('delete from people_deleted where deleted_at <= ?').run(now() - DELETED_DAYS * DAY);
+      for (const c of contactsOf(person)) {
+        db.prepare('insert or replace into people_deleted (hash, deleted_at) values (?, ?)').run(contactHash(c.key), now());
+      }
+      const phones = "(select id from people_phones where person = ?)";
+      db.prepare(`delete from people_sessions where phone in ${phones}`).run(personId);
+      db.prepare(`delete from people_nonces where phone in ${phones}`).run(personId);
+      db.prepare(`delete from people_phone_homes where phone in ${phones}`).run(personId);
+      db.prepare('delete from people_phones where person = ?').run(personId);
+      db.prepare('delete from people_homes where person = ?').run(personId);
+      db.prepare('delete from people_preapproved where person = ?').run(personId);
+      db.prepare('delete from people where id = ?').run(personId);
+      return 'deleted';
+    });
+    return { outcome, after: outcome === 'deleted' ? after : [] };
+  }
 
   const people = {
     /**
@@ -389,33 +427,39 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
 
     /**
      * Deletes the person with their phones, sessions, nonces and memberships, and
-     * keeps each of their contacts' hash 30 days (deletedLately): 'deleted', 'owner' or 'missing'.
+     * keeps each of their contacts' hash 30 days (deletedLately): 'deleted' or 'missing'.
+     * Each Home they own leaves People in the same transaction (the onOwnedHomeGone
+     * hooks, then dropHome); the work those hooks hand back runs after it, not waited
+     * for here (deletePersonAndTell waits).
      */
-    deletePerson: (personId) => tx(() => {
-      const person = personRow(personId);
-      if (!person) return 'missing';
-      if (db.prepare("select 1 from people_homes where person = ? and role = 'owner'").get(personId)) return 'owner';
-      for (const fn of onDelete) fn(person);
-      for (const p of people.phonesOf(personId)) for (const fn of onPhoneGone) fn(p.id);
-      db.prepare('delete from people_deleted where deleted_at <= ?').run(now() - DELETED_DAYS * DAY);
-      for (const c of contactsOf(person)) {
-        db.prepare('insert or replace into people_deleted (hash, deleted_at) values (?, ?)').run(contactHash(c.key), now());
-      }
-      const phones = "(select id from people_phones where person = ?)";
-      db.prepare(`delete from people_sessions where phone in ${phones}`).run(personId);
-      db.prepare(`delete from people_nonces where phone in ${phones}`).run(personId);
-      db.prepare(`delete from people_phone_homes where phone in ${phones}`).run(personId);
-      db.prepare('delete from people_phones where person = ?').run(personId);
-      db.prepare('delete from people_homes where person = ?').run(personId);
-      db.prepare('delete from people_preapproved where person = ?').run(personId);
-      db.prepare('delete from people where id = ?').run(personId);
-      return 'deleted';
-    }),
+    deletePerson: (personId) => {
+      const { outcome, after } = deleteNow(personId);
+      for (const fn of after) Promise.resolve().then(fn).catch(() => {});
+      return outcome;
+    },
+    /**
+     * deletePerson, then the hooks' work after it (an Engine told its move is off),
+     * each given at most [waitMs]; a failing or slow one doesn't undo the deletion.
+     */
+    deletePersonAndTell: async (personId, { waitMs = 5000 } = {}) => {
+      const { outcome, after } = deleteNow(personId);
+      await Promise.all(after.map((fn) => {
+        let timer;
+        const limit = new Promise((resolve) => { timer = setTimeout(resolve, waitMs); timer.unref?.(); });
+        return Promise.race([Promise.resolve().then(fn).catch(() => {}), limit]).finally(() => clearTimeout(timer));
+      }));
+      return outcome;
+    },
     /** Whether a person with the contact key [key] (contactKey's; a number is its own) was deleted in the last 30 days. */
     deletedLately: (key) =>
       !!db.prepare('select 1 from people_deleted where hash = ? and deleted_at > ?').get(contactHash(key), now() - DELETED_DAYS * DAY),
     /** [fn] (the person's row) runs when a person is deleted, inside the deletion. */
     onDelete: (fn) => { onDelete.push(fn); },
+    /**
+     * [fn] (home, the person's row) runs for each Home a deleted person owned, inside the
+     * deletion and before the Home's memberships go; it may return a function to run after it.
+     */
+    onOwnedHomeGone: (fn) => { onOwnedHomeGone.push(fn); },
     /** [fn] (a phone's id) runs when the phone is revoked, its person revoked or deleted, inside the change. */
     onPhoneGone: (fn) => { onPhoneGone.push(fn); },
 
@@ -502,8 +546,8 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       if (deleting) {
         // A phone one Home's owner approved doesn't speak for the person in the others.
         if (!signed.whole) return send(res, 403, { error: 'pending' });
-        const outcome = people.deletePerson(signed.person.id);
-        if (outcome === 'owner') return send(res, 409, { error: 'owner' });
+        // No await between verify() and the deletion: the person checked is the one deleted.
+        await people.deletePersonAndTell(signed.person.id);
         return send(res, 200, { deleted: true });
       }
 

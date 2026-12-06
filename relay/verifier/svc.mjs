@@ -131,12 +131,15 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     }
   }
 
-  /** One down message on homes/<home>/svc/c, signed with the Home's service key. */
-  async function publishDown(home, t, b, n) {
-    const r = row(home);
-    if (!r) throw Object.assign(new Error('people off'), { code: 'off' });
+  /**
+   * One down message on homes/<home>/svc/c, signed with the Home's service key
+   * ([der], its private half as takeKey gave it, when the row is gone already).
+   */
+  async function publishDown(home, t, b, n, der = null) {
+    const r = der ? null : row(home);
+    if (!der && !r) throw Object.assign(new Error('people off'), { code: 'off' });
     if (!client || !client.connected) throw Object.assign(new Error('relay away'), { code: 'away' });
-    const priv = crypto.createPrivateKey({ key: unseal(home, r.service_priv), format: 'der', type: 'pkcs8' });
+    const priv = crypto.createPrivateKey({ key: der ?? unseal(home, r.service_priv), format: 'der', type: 'pkcs8' });
     // Real time, not the [now] hook: the Engine checks `at` against the hub's clock.
     const m = Buffer.from(JSON.stringify({ v: 1, t, at: Date.now(), n, b }));
     const payload = JSON.stringify({ m: b64(m), s: b64(crypto.sign(null, m, priv)) });
@@ -291,6 +294,21 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     /** People off for [home] here: its keys and last pong dropped. */
     dropHome(home) {
       db.prepare('delete from people_svc where home = ?').run(home);
+      svc.forgetHome(home);
+    },
+    /**
+     * People off for [home] inside a caller's transaction (an owner's deletion): its keys'
+     * row deleted, and the private half handed back (DER), or null when it had none or
+     * it can't be read; forgetHome once the transaction is committed.
+     */
+    takeKey(home) {
+      const r = row(home);
+      if (!r) return null;
+      db.prepare('delete from people_svc where home = ?').run(home);
+      try { return key ? unseal(home, r.service_priv) : null; } catch { return null; }
+    },
+    /** What this verifier holds in memory for [home] (waiting answers, the last pong, its bucket), dropped. */
+    forgetHome(home) {
       forget(home);
       pongs.delete(home);
       gatesAt.delete(home);
@@ -317,6 +335,8 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     press: (home, body) => svc.ask(home, 'press', body),
     /** A notice; the Engine doesn't answer. */
     notice: (home, body) => publishDown(home, 'notice', body, nonce()),
+    /** A notice signed with [der], a service key takeKey took (People is off there now). */
+    noticeWith: (home, der, body) => publishDown(home, 'notice', body, nonce(), der),
     /** The last pong's {hub, gates, at} for [home], or null. */
     lastPong: (home) => {
       const p = pongs.get(home);

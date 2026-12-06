@@ -112,10 +112,14 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
   const revokeInvites = (home, key) =>
     db.prepare(`update people_invites set revoked_at = ? where home = ? and contact = ? and ${openInvite}`).run(now(), home, key, now());
   // A deleted person's open invites go with them: a new sign-in on their contacts takes none of them.
+  // Every invite to them or from them keeps no address or name (home, sender and time stay, for the
+  // daily caps, until retain() prunes the expired ones).
   people.onDelete((person) => {
     for (const c of contactsOf(person)) {
       db.prepare(`update people_invites set revoked_at = ? where contact = ? and ${openInvite}`).run(now(), c.key, now());
+      db.prepare("update people_invites set contact = '', name = '' where contact = ?").run(c.key);
     }
+    db.prepare("update people_invites set contact = '', name = '' where owner = ?").run(person.id);
   });
   // An owner who stops owning a Home (an ownership move: demoted or removed) has their open
   // invites to it revoked; those from before invites kept their sender were the owner's too.
@@ -216,6 +220,13 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
   return {
     /** A deleted Home's invites. */
     dropHome: (home) => { db.prepare('delete from people_invites where home = ?').run(home); },
+    /** A deleted owner's Home (inside the deletion): its open invites revoked, and no invite of it keeps an address or a name. */
+    closeHome: (home) => {
+      db.prepare(`update people_invites set revoked_at = ? where home = ? and ${openInvite}`).run(now(), home, now());
+      db.prepare("update people_invites set contact = '', name = '' where home = ?").run(home);
+    },
+    /** Expired invites, gone (support's daily retention): the number of rows. */
+    prune: () => Number(db.prepare('delete from people_invites where expires_at <= ?').run(now()).changes),
 
     /**
      * The invite, member and approval routes. [send] is server.mjs's, [address] the
@@ -276,7 +287,7 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
 
       if (route === 'POST /v1/people/invites') return reply(await invite(signed, json, address));
       if (route === 'GET /v1/people/invites') {
-        const invites = db.prepare(`select * from people_invites where home = ? and ${openInvite} order by created`).all(home, now())
+        const invites = db.prepare(`select * from people_invites where home = ? and contact <> '' and ${openInvite} order by created`).all(home, now())
           .map((i) => ({ id: i.id, name: i.name, contact_masked: maskContact(contactByKey(i.contact), maskNumber), expires: i.expires_at }));
         return send(res, 200, { invites });
       }

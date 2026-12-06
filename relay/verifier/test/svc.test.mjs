@@ -530,6 +530,20 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     mode = 'right';
   });
 
+  await t.test('a key taken for an owner\'s deletion still signs a notice the Engine reads with servicePub', async () => {
+    const from = down.length;
+    v.db.exec('begin');
+    const der = v.svc.takeKey(H);
+    assert.equal(v.svc.isOn(H), false, 'the row is gone inside the deletion');
+    v.db.exec('rollback'); // this test's Home stays on for the next ones
+    assert.ok(Buffer.isBuffer(der) && der.length > 0);
+    await v.svc.noticeWith(H, der, { kind: 'move_cancelled', masked: '+97250****03', effective: 3 });
+    await sleep(200);
+    const got = down.slice(from).find((d) => d.msg?.t === 'notice');
+    assert.ok(got, 'verified with servicePub by the fake Engine');
+    assert.deepEqual(got.msg.b, { kind: 'move_cancelled', masked: '+97250****03', effective: 3 });
+  });
+
   await t.test('People off drops the keys; asks fail at once', async () => {
     assert.equal((await call(member, 'DELETE', '/v1/people/service', { home: H })).status, 403);
     const r = await call(owner, 'DELETE', '/v1/people/service', { home: H });

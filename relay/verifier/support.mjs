@@ -8,7 +8,7 @@
 //                                      per Home, revoked), sessions and pending moves; no keys or ids
 //                                      of sessions
 //   people revoke <person|phone|email|number>  people.mjs's revokePerson or revokePhone
-//   people delete <person|email|number>  as DELETE /v1/people/me does; refused while they own a Home
+//   people delete <person|email|number>  as DELETE /v1/people/me does (an owner's Homes leave People)
 //   people move-owner <home> <email|number> [--remove-old] [--no-notice]
 //                                      the contact's person (created if needed) becomes the owner 48 h later
 //   people owner-phone <home> <phone> [--no-notice]
@@ -71,7 +71,12 @@
 //
 // Retention, once a day (tick): press log rows and link uses older than 12
 // months deleted; finished moves and audit rows older than 24 months; moves'
-// approvals of a next sign-in (people.mjs) past their 7 days.
+// approvals of a next sign-in (people.mjs) past their 7 days; and, so a quiet
+// server keeps nothing it only trims on use: sign-in codes past their 10
+// minutes, sign-in starts older than 24 hours (these two every hour too),
+// expired invites, deleted contacts' hashes past their 30 days, request nonces
+// past their 5 minutes, push counts older than a day, expired link nonces, and
+// links ended more than 30 days ago with their nonces and uses.
 
 import crypto from 'node:crypto';
 import { contact, contactByKey, contactsOf, maskContact, normaliseEmail, readBody } from './people.mjs';
@@ -79,6 +84,8 @@ import { normaliseNumber } from './signin.mjs';
 import { createHits, pageLang } from './links.mjs';
 import { rateKey } from './passes.mjs';
 import { LOG_KEEP_MS } from './press.mjs';
+import { KEEP_MS as LINK_KEEP_MS } from './links.mjs';
+import { DELETED_DAYS } from './people.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
 export const MOVE_MS = 48 * HOUR;
@@ -198,9 +205,11 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
    * move_cancelled to [m]'s Engine for a move ending without applying (read
    * before it ends: finishing forgets to_contact); none when its warning never went.
    */
+  const cancelledBody = (m) => (m.sent_at == null || (m.kind === 'owner' && !m.to_contact) ? null
+    : { kind: 'move_cancelled', ...(m.kind === 'owner' ? { masked: maskContact(contactByKey(m.to_contact), maskMoved) } : {}), effective: m.effective_at });
   const toldOff = (m) => {
-    if (m.sent_at == null || (m.kind === 'owner' && !m.to_contact)) return;
-    const body = { kind: 'move_cancelled', ...(m.kind === 'owner' ? { masked: maskContact(contactByKey(m.to_contact), maskMoved) } : {}), effective: m.effective_at };
+    const body = cancelledBody(m);
+    if (!body) return;
     Promise.resolve().then(() => svc.notice(m.home, body))
       .catch((e) => log(`verifier: move ${m.id} cancel notice not sent (${e && e.message})`));
   };
@@ -397,10 +406,9 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       const person = personOf(text);
       return { person: person.id, sessions_ended: people.revokePerson(person.id) };
     },
-    'people delete': ({ who } = {}) => {
+    'people delete': async ({ who } = {}) => {
       const person = personOf(who);
-      const outcome = people.deletePerson(person.id);
-      if (outcome === 'owner') throw new Error('they own a Home: move it first (people move-owner)');
+      const outcome = await people.deletePersonAndTell(person.id);
       return { person: person.id, outcome };
     },
     'people move-owner': async ({ home: ref, to: raw, remove_old: removeOld = false, no_notice: noNotice = false, by } = {}) => {
@@ -444,10 +452,25 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
    * Deletes what is kept no longer: {presses, link_uses, moves, audit}, the rows
    * deleted (press.mjs also trims its log hourly, on use).
    */
+  /** The sign-in rows that last minutes or a day (signin.mjs trims them on use): every hour and with retain. */
+  const pruneSignin = (t) => ({
+    codes: Number(db.prepare('delete from people_codes where expires_at <= ?').run(t).changes),
+    signin_starts: Number(db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY).changes),
+  });
+
   function retain() {
     const t = now();
     retainedAt = t;
+    const ended = `select id from people_links where min(coalesce(revoked_at, expires_at), expires_at) <= ${Number(t - LINK_KEEP_MS)}`;
     return {
+      ...pruneSignin(t),
+      invites: Number(db.prepare('delete from people_invites where expires_at <= ?').run(t).changes),
+      deleted: Number(db.prepare('delete from people_deleted where deleted_at <= ?').run(t - DELETED_DAYS * DAY).changes),
+      nonces: Number(db.prepare('delete from people_nonces where seen_at < ?').run(t - 5 * 60000).changes),
+      push_sent: Number(db.prepare('delete from people_push_sent where at <= ?').run(t - DAY).changes),
+      link_nonces: Number(db.prepare(`delete from people_link_nonces where expires_at <= ? or link in (${ended})`).run(t).changes),
+      links: (db.prepare(`delete from people_link_uses where link in (${ended})`).run(),
+        Number(db.prepare(`delete from people_links where id in (${ended})`).run().changes)),
       presses: Number(db.prepare('delete from people_presses where at < ?').run(t - LOG_KEEP_MS).changes),
       link_uses: Number(db.prepare('delete from people_link_uses where at < ?').run(t - LOG_KEEP_MS).changes),
       moves: Number(db.prepare('delete from people_moves where finished_at is not null and finished_at < ?').run(t - SUPPORT_KEEP_MS).changes),
@@ -498,7 +521,18 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
         }
       }
       if (now() - retainedAt >= DAY) out.retained = retain();
+      else pruneSignin(now());
       return out;
+    },
+    /**
+     * A deleted owner's Home (inside the deletion): its pending moves void, and the
+     * move_cancelled bodies for its Engine (the moves whose warning went), for the
+     * caller to send once People's keys for it are gone.
+     */
+    voidHome: (home) => {
+      const voided = db.prepare(`select * from people_moves where home = ? and ${pending}`).all(home);
+      db.prepare(`update people_moves set finished_at = ?, outcome = 'void', to_contact = null where home = ? and ${pending}`).run(now(), home);
+      return voided.map(cancelledBody).filter(Boolean);
     },
     /** A deleted Home's pending moves end; finished ones are kept their 24 months. */
     dropHome: (home) => {

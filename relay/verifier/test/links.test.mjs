@@ -457,13 +457,9 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     assert.equal((await tap(link, ready.nonce)).status, 200);
     const fresh = await page(link);
     assert.ok(fresh.nonce);
-    // Refused (still B's owner): the deletion's hooks leave the link as it was.
-    assert.equal(v.people.deletePerson(creator.person.id), 'owner');
-    assert.deepEqual({ ...v.db.prepare('select creator, revoked_at from people_links where id = ?').get(link.id) },
-      { creator: creator.person.id, revoked_at: null });
-    assert.equal(v.db.prepare('select count(*) as n from people_link_nonces where link = ?').get(link.id).n, 2, 'its nonces kept (the press result page and the fresh page)');
-    assert.equal((await list(creator, B.home)).body.links.find((l) => l.id === link.id).revoked, false);
-    // No route moves a Home's ownership yet; an owner can't be deleted, so the creator stops owning B here.
+    assert.equal(v.db.prepare('select count(*) as n from people_link_nonces where link = ?').get(link.id).n, 2, 'its nonces (the press result page and the fresh page)');
+    // A deleted owner's Home takes its links with it (owner deletion has its own test); here the
+    // creator stops owning B first, so their link outlives them without them.
     v.db.prepare('delete from people_homes where person = ?').run(creator.person.id);
     assert.equal(v.people.deletePerson(creator.person.id), 'deleted');
     const row = v.db.prepare('select * from people_links where id = ?').get(link.id);

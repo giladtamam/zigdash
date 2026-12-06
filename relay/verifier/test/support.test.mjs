@@ -15,6 +15,8 @@ const HOUR = 3600000, DAY = 86400000;
 // The Engine's check on a notice's masked contact (hub/src/people.js).
 const ENGINE_MASKED_RE = /^\+?[0-9]{0,6}\*{4,}[0-9]{0,4}$|^[a-z0-9*]\*{3}@[a-z0-9*]\*{3}\.[a-z0-9-]{1,63}$/;
 
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+
 function deviceKey() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
   return { publicKey: publicKey.export({ format: 'jwk' }).x, privateKey };
@@ -134,6 +136,13 @@ test('ZigGate people: admin and support', async (t) => {
     return people.verify({ method: 'GET', path: '/v1/people/home', headers: { 'x-zd-phone': phone, 'x-zd-time': time, 'x-zd-nonce': nonce, 'x-zd-sig': sig.toString('base64url') }, body: Buffer.alloc(0) });
   };
 
+  /** Headers signing [method] [path] with [body] (a string) for [who] ({phone, key}). */
+  const signBody = (who, method, path, body) => {
+    const time = String(Math.floor(clock / 1000)), nonce = crypto.randomBytes(12).toString('base64url');
+    const sig = crypto.sign(null, Buffer.from(signedText(method, path, time, nonce, Buffer.from(body))), who.key.privateKey);
+    return { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') };
+  };
+
   await t.test('move-owner: an SMS to the owner and the Engine notice at once; nothing moves before 48 h', async () => {
     const { home } = await ownedHome('+972501100001');
     const from = notices.length;
@@ -149,7 +158,9 @@ test('ZigGate people: admin and support', async (t) => {
     assert.deepEqual((await run('people moves', {})).moves.map((m) => [m.id, m.home, m.to, m.by]), [[r.id, home, '+972501100123', 'installer']]);
     await assert.rejects(run('people move-owner', { home, to: '+972501100124' }), /a move is already pending/, 'one pending move per Home');
     clock += 47 * HOUR;
-    assert.deepEqual(v.support.tick(), { applied: 0, void: 0, retained: { presses: 0, link_uses: 0, moves: 0, audit: 0, preapproved: 0 } });
+    const ticked = v.support.tick();
+    assert.deepEqual([ticked.applied, ticked.void], [0, 0]);
+    assert.deepEqual(pick(ticked.retained, ['presses', 'link_uses', 'moves', 'audit', 'preapproved']), { presses: 0, link_uses: 0, moves: 0, audit: 0, preapproved: 0 });
     assert.equal(people.membership(people.personByNumber('+972501100001').id, home).role, 'owner');
     clock += HOUR;
     assert.equal(v.support.tick().applied, 1, 'at 48 h');
@@ -220,8 +231,6 @@ test('ZigGate people: admin and support', async (t) => {
     assert.equal(people.phoneIn(people.phone(signed.phone), home), 'approved');
     assert.equal(people.phone(signed.phone).approved, 0);
     assert.equal(v.db.prepare('select count(*) as n from people_preapproved where person = ?').get(newOwner.id).n, 0, 'taken once');
-    // Still owning their other Home, the old owner can't be deleted.
-    await assert.rejects(run('people delete', { who: '+972501200001' }), /own a Home/);
   });
 
   await t.test('an existing person becomes owner; with --remove-old the old owner leaves the Home', async () => {
@@ -604,6 +613,106 @@ test('ZigGate people: admin and support', async (t) => {
     assert.ok(logged.slice(logs).every((l) => !l.includes('+97250')), 'no number in the log');
   });
 
+  await t.test('an owner deleted: their Home leaves People, its pending move is called off at the hub, everything else is untouched', async () => {
+    const { home, owner, basic } = await ownedHome('+972501900001');
+    const { home: kept } = await ownedHome('+972501900009');
+    const member = await signIn('+972501900002');
+    people.addToHome(member.person, home, 'member', 'Noa');
+    people.addToHome(member.person, kept, 'member');
+    people.setHomeName(home, 'Beach house');
+    // People on here: a service key row, as svc.mjs keeps it (no PEOPLE_KEY in this harness: the key taken is stood in for).
+    for (const h of [home, kept]) v.db.prepare('insert or replace into people_svc (home, service_pub, service_priv, engine_pub, created) values (?, ?, ?, ?, ?)').run(h, 'pub', Buffer.from('x'), 'e', clock);
+    const ownLink = link(home, owner.person), keptLink = link(kept, member.person);
+    v.db.prepare('insert into people_link_uses (id, link, home, creator, at, why) values (?, ?, ?, ?, ?, ?)').run(crypto.randomBytes(8).toString('hex'), ownLink, home, owner.person, clock, 'ok');
+    const invite = (h, contact, by) => {
+      const id = crypto.randomBytes(8).toString('hex');
+      v.db.prepare('insert into people_invites (id, home, hash, contact, name, created, expires_at, owner) values (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, h, crypto.randomBytes(16).toString('hex'), contact, 'Dan', clock, clock + 72 * HOUR, by);
+      return id;
+    };
+    const ownInvite = invite(home, '+972501900077', owner.person), keptInvite = invite(kept, '+972501900078', null);
+    const move = await run('people move-owner', { home, to: '050-190-0123' });
+    const taken = [], told = [];
+    const { takeKey, noticeWith } = v.svc;
+    v.svc.takeKey = (h) => { taken.push(h); takeKey(h); return Buffer.from('der'); };
+    v.svc.noticeWith = async (h, der, body) => { told.push({ home: h, der: der.toString(), body }); };
+    const sign = (who, method, path) => {
+      const time = String(Math.floor(clock / 1000)), nonce = crypto.randomBytes(12).toString('base64url');
+      const sig = crypto.sign(null, Buffer.from(signedText(method, path, time, nonce, Buffer.alloc(0))), who.key.privateKey);
+      return { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') };
+    };
+    let boom = false;
+    people.onOwnedHomeGone(() => { if (boom) throw new Error('boom'); });
+    const snapshot = () => JSON.stringify(['people', 'people_homes', 'people_svc', 'people_links', 'people_link_uses', 'people_invites', 'people_moves', 'people_home_names']
+      .map((t) => v.db.prepare(`select * from ${t} order by rowid`).all()));
+    try {
+      // A failure mid-way leaves everything as it was.
+      boom = true;
+      const before = snapshot();
+      const failed = await call('DELETE', '/v1/people/me', { headers: sign(owner, 'DELETE', '/v1/people/me') });
+      assert.equal(failed.status, 500);
+      assert.equal(snapshot(), before, 'the transaction rolled back');
+      assert.deepEqual(told, [], 'nothing told for a deletion that didn\'t happen');
+      taken.length = 0;
+      boom = false;
+
+      const r = await call('DELETE', '/v1/people/me', { headers: sign(owner, 'DELETE', '/v1/people/me') });
+      assert.deepEqual(r, { status: 200, body: { deleted: true } });
+      assert.equal(people.person(owner.person), null);
+      // Members' presses refused: the Home is in nobody's list, its service keys are gone, and its name.
+      assert.deepEqual(people.membersOf(home), []);
+      assert.ok(!act(member.phone, member.key).homes.some((h) => h.home === home));
+      assert.ok(act(member.phone, member.key).homes.some((h) => h.home === kept), 'their other Home stays');
+      assert.equal(v.db.prepare('select count(*) as n from people_svc where home = ?').get(home).n, 0);
+      assert.equal(v.db.prepare('select count(*) as n from people_svc where home = ?').get(kept).n, 1);
+      assert.equal(people.homeName(home), null);
+      assert.deepEqual(taken, [home]);
+      // Links dead, no use left without its link.
+      assert.equal(v.db.prepare('select count(*) as n from people_links where id = ?').get(ownLink).n, 0);
+      assert.equal(revoked(keptLink), false);
+      assert.equal(v.db.prepare('select count(*) as n from people_link_uses u where not exists (select 1 from people_links l where l.id = u.link)').get().n, 0);
+      // The pending move is void, and the Engine heard it's off, signed with the taken key.
+      assert.equal(moveRow(move.id).outcome, 'void');
+      assert.equal(moveRow(move.id).to_contact, null);
+      assert.deepEqual(told, [{ home, der: 'der', body: { kind: 'move_cancelled', masked: '+97250****123', effective: moveRow(move.id).effective_at } }]);
+      // Invites: the Home's open one revoked, no address or name kept; another Home's untouched.
+      const inv = (id) => v.db.prepare('select contact, name, revoked_at from people_invites where id = ?').get(id);
+      assert.deepEqual({ ...inv(ownInvite), revoked_at: inv(ownInvite).revoked_at != null }, { contact: '', name: '', revoked_at: true });
+      assert.deepEqual({ ...inv(keptInvite) }, { contact: '+972501900078', name: 'Dan', revoked_at: null });
+      // Someone may claim it again (its hub login).
+      const again = await signIn('+972501900003');
+      const claimed = await call('POST', '/v1/people/owner', { body: { home }, headers: { ...signBody(again, 'POST', '/v1/people/owner', JSON.stringify({ home })), ...basic } });
+      assert.deepEqual(claimed, { status: 200, body: { home, role: 'owner' } });
+    } finally {
+      boom = false;
+      v.svc.takeKey = takeKey;
+      v.svc.noticeWith = noticeWith;
+    }
+  });
+
+  await t.test('an owner deleted: a failing or silent Engine notice doesn\'t hold up the deletion', async () => {
+    const { home: a, owner: one } = await ownedHome('+972501910001');
+    const { home: b, owner: two } = await ownedHome('+972501910002');
+    for (const h of [a, b]) v.db.prepare('insert or replace into people_svc (home, service_pub, service_priv, engine_pub, created) values (?, ?, ?, ?, ?)').run(h, 'pub', Buffer.from('x'), 'e', clock);
+    await run('people move-owner', { home: a, to: '050-191-0123' });
+    await run('people move-owner', { home: b, to: '050-191-0124' });
+    const { takeKey, noticeWith } = v.svc;
+    v.svc.takeKey = (h) => { takeKey(h); return Buffer.from('der'); };
+    try {
+      v.svc.noticeWith = async () => { throw new Error('relay away'); };
+      assert.equal(await people.deletePersonAndTell(one.person), 'deleted');
+      assert.equal(people.person(one.person), null);
+      v.svc.noticeWith = () => new Promise(() => {}); // never answers
+      const started = Date.now();
+      assert.equal(await people.deletePersonAndTell(two.person, { waitMs: 50 }), 'deleted');
+      assert.ok(Date.now() - started < 2000);
+      assert.equal(people.person(two.person), null);
+    } finally {
+      v.svc.takeKey = takeKey;
+      v.svc.noticeWith = noticeWith;
+    }
+  });
+
   await t.test('show, revoke and delete; every command an audit row', async () => {
     const { home, owner } = await ownedHome('+972501800001');
     const r = await run('people show', { who: '0501800001' }, 'dana');
@@ -626,10 +735,17 @@ test('ZigGate people: admin and support', async (t) => {
     assert.deepEqual(await run('people revoke', { who: owner.person }), { person: owner.person, sessions_ended: 1 });
     assert.equal(people.person(owner.person).revoked_at, clock);
     assert.equal(people.phone(later.phone).approved, 0);
-    await assert.rejects(run('people delete', { who: owner.person }), /own a Home: move it first/);
 
     const member = await signIn('+972501800002');
     people.addToHome(member.person, home, 'member');
+    // Kept as given until the person they name is deleted.
+    const before = audit().slice(-5);
+    assert.deepEqual(JSON.parse(before[0].args), { who: '+97250****001' }, 'numbers kept masked');
+    assert.deepEqual(JSON.parse(before[1].args), { who: owner.person }, 'ids as they are');
+    // An owner too (the email path of the deletion page): their Home leaves People, the member with it.
+    assert.deepEqual(await run('people delete', { who: owner.person }), { person: owner.person, outcome: 'deleted' });
+    assert.equal(people.person(owner.person), null);
+    assert.deepEqual(people.homesOf(member.person), []);
     assert.deepEqual(await run('people delete', { who: '+972501800002' }), { person: member.person, outcome: 'deleted' });
     assert.equal(people.person(member.person), null);
 
@@ -640,11 +756,12 @@ test('ZigGate people: admin and support', async (t) => {
       ['installer', 'people show', 'error: no such person'],
       ['installer', 'people revoke', 'ok'],
       ['installer', 'people revoke', 'ok'],
-      ['installer', 'people delete', 'error: they own a Home: move it first (people move-owner)'],
+      ['installer', 'people delete', 'ok'],
       ['installer', 'people delete', 'ok'],
     ]);
-    assert.deepEqual(JSON.parse(rows[0].args), { who: '+97250****001' }, 'numbers kept masked');
-    assert.deepEqual(JSON.parse(rows[1].args), { who: owner.person }, 'ids as they are');
+    assert.deepEqual(JSON.parse(rows[0].args), { who: '(deleted)' }, 'a deleted person leaves the audit rows that named them');
+    assert.deepEqual(JSON.parse(rows[1].args), { who: '(deleted)' });
+    assert.deepEqual(JSON.parse(rows[5].args), { who: '(deleted)' }, 'not whom a delete deleted');
     assert.deepEqual(JSON.parse(rows[6].args), { who: '(deleted)' }, 'not whom a delete deleted');
     assert.equal(rows[0].at, clock);
     const listed = await run('people audit', { limit: 2 });
@@ -751,7 +868,7 @@ test('ZigGate people: admin and support', async (t) => {
     const lapsed = v.db.prepare('select count(*) as n from people_preapproved where expires_at <= ?').get(clock).n;
     v.db.prepare('insert into people_preapproved (person, home, expires_at) values (?, ?, ?)').run('p-lapsed', 'h', clock - 1);
     const out = v.support.tick().retained;
-    assert.deepEqual(out, { presses: 1, link_uses: 1, moves: 1, audit: 1, preapproved: lapsed + 1 });
+    assert.deepEqual(pick(out, ['presses', 'link_uses', 'moves', 'audit', 'preapproved']), { presses: 1, link_uses: 1, moves: 1, audit: 1, preapproved: lapsed + 1 });
     assert.equal(v.db.prepare('select count(*) as n from people_preapproved where expires_at <= ?').get(clock).n, 0);
     const ids = (table) => v.db.prepare(`select id from ${table} where id in ('p-old','p-new','u-old','u-new','m-older','m-old')`).all().map((r) => r.id).sort();
     assert.deepEqual(ids('people_presses'), ['p-new']);
@@ -761,6 +878,71 @@ test('ZigGate people: admin and support', async (t) => {
     assert.equal(v.support.tick().retained, undefined, 'once a day');
     clock += DAY;
     assert.ok(v.support.tick().retained, 'the next day');
+  });
+
+  await t.test('retention: a quiet server\'s expired rows are gone after retain(); the minutes-long ones every hour', async () => {
+    const t0 = clock;
+    const ins = (sql, ...a) => v.db.prepare(sql).run(...a);
+    ins('insert into people_codes (contact, hash, salt, expires_at, tries) values (?, ?, ?, ?, ?)', 'q-code-old', Buffer.from('h'), 's', t0 - 1, 0);
+    ins('insert into people_codes (contact, hash, salt, expires_at, tries) values (?, ?, ?, ?, ?)', 'q-code-live', Buffer.from('h'), 's', t0 + 60000, 0);
+    ins('insert into people_signin_starts (key, at) values (?, ?)', 'q-start-old', t0 - DAY - 1);
+    ins('insert into people_signin_starts (key, at) values (?, ?)', 'q-start-new', t0 - HOUR);
+    // An hourly tick (retain ran less than a day ago) already takes these two.
+    const hourly = v.support.tick();
+    assert.equal(hourly.retained, undefined);
+    const has = (sql, ...a) => v.db.prepare(sql).get(...a) != null;
+    assert.equal(has('select 1 from people_codes where contact = ?', 'q-code-old'), false);
+    assert.equal(has('select 1 from people_codes where contact = ?', 'q-code-live'), true);
+    assert.equal(has('select 1 from people_signin_starts where key = ?', 'q-start-old'), false);
+    assert.equal(has('select 1 from people_signin_starts where key = ?', 'q-start-new'), true);
+
+    ins('insert into people_invites (id, home, hash, contact, name, created, expires_at) values (?, ?, ?, ?, ?, ?, ?)', 'q-inv-old', 'h', 'q-h1', 'x', 'X', t0 - 4 * DAY, t0 - DAY);
+    ins('insert into people_invites (id, home, hash, contact, name, created, expires_at) values (?, ?, ?, ?, ?, ?, ?)', 'q-inv-open', 'h', 'q-h2', 'x', 'X', t0, t0 + DAY);
+    ins('insert into people_deleted (hash, deleted_at) values (?, ?)', 'q-del-old', t0 - 31 * DAY);
+    ins('insert into people_deleted (hash, deleted_at) values (?, ?)', 'q-del-new', t0 - DAY);
+    ins('insert into people_nonces (phone, nonce, seen_at) values (?, ?, ?)', 'q', 'n-old', t0 - 6 * 60000);
+    ins('insert into people_nonces (phone, nonce, seen_at) values (?, ?, ?)', 'q', 'n-new', t0 - 60000);
+    ins('insert into people_push_sent (phone, at) values (?, ?)', 'q-push-old', t0 - DAY - 1);
+    ins('insert into people_push_sent (phone, at) values (?, ?)', 'q-push-new', t0 - HOUR);
+    const linkRow = (id, expires, revoked = null) => ins('insert into people_links (id, home, gate, label, hash, created, expires_at, presses, revoked_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id, 'h', 'g', 'L', `hash-${id}`, t0 - 90 * DAY, expires, 3, revoked);
+    linkRow('q-link-ended', t0 - 31 * DAY);
+    linkRow('q-link-revoked', t0 + DAY, t0 - 31 * DAY);
+    linkRow('q-link-recent', t0 - DAY);
+    ins('insert into people_link_uses (id, link, home, at, why) values (?, ?, ?, ?, ?)', 'q-use', 'q-link-ended', 'h', t0 - 32 * DAY, 'ok');
+    ins('insert into people_link_nonces (hash, link, expires_at) values (?, ?, ?)', 'q-ln-old', 'q-link-recent', t0 - 1);
+    ins('insert into people_link_nonces (hash, link, expires_at) values (?, ?, ?)', 'q-ln-ended', 'q-link-ended', t0 + 60000);
+    ins('insert into people_link_nonces (hash, link, expires_at) values (?, ?, ?)', 'q-ln-live', 'q-link-recent', t0 + 60000);
+
+    v.support.retain();
+    assert.equal(has('select 1 from people_invites where id = ?', 'q-inv-old'), false);
+    assert.equal(has('select 1 from people_invites where id = ?', 'q-inv-open'), true);
+    assert.equal(has('select 1 from people_deleted where hash = ?', 'q-del-old'), false);
+    assert.equal(has('select 1 from people_deleted where hash = ?', 'q-del-new'), true);
+    assert.equal(has('select 1 from people_nonces where nonce = ?', 'n-old'), false);
+    assert.equal(has('select 1 from people_nonces where nonce = ?', 'n-new'), true);
+    assert.equal(has('select 1 from people_push_sent where phone = ?', 'q-push-old'), false);
+    assert.equal(has('select 1 from people_push_sent where phone = ?', 'q-push-new'), true);
+    assert.deepEqual(v.db.prepare("select id from people_links where id like 'q-link-%' order by id").all().map((r) => r.id), ['q-link-recent']);
+    assert.equal(has('select 1 from people_link_uses where id = ?', 'q-use'), false);
+    assert.deepEqual(v.db.prepare("select hash from people_link_nonces where hash like 'q-ln-%'").all().map((r) => r.hash), ['q-ln-live']);
+  });
+
+  await t.test('a deleted person\'s invite rows keep no address or name: to them, or sent by them', async () => {
+    const { home, owner } = await ownedHome('+972501920001');
+    const invitee = await signIn('+972501920002');
+    const ins = (id, contact, by) => v.db.prepare('insert into people_invites (id, home, hash, contact, name, created, expires_at, owner) values (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, home, `hash-${id}`, contact, 'Someone', clock, clock + DAY, by);
+    ins('d-to', '+972501920002', owner.person);
+    ins('d-other', '+972501920003', owner.person);
+    v.db.prepare("update people_invites set used_at = ? where id = 'd-to'").run(clock);
+    assert.equal(people.deletePerson(invitee.person), 'deleted');
+    const row = (id) => ({ ...v.db.prepare('select contact, name, home, owner from people_invites where id = ?').get(id) });
+    assert.deepEqual(row('d-to'), { contact: '', name: '', home, owner: owner.person }, 'home, sender and time kept for the caps');
+    assert.deepEqual(row('d-other'), { contact: '+972501920003', name: 'Someone', home, owner: owner.person });
+    // The sender deleted too: every invite they sent keeps nothing of whom it was to.
+    assert.equal(await people.deletePersonAndTell(owner.person, { waitMs: 50 }), 'deleted');
+    assert.deepEqual(row('d-other'), { contact: '', name: '', home, owner: owner.person });
   });
 
   assert.ok(!logged.some((l) => l.includes('move not applied')), logged.join('\n'));

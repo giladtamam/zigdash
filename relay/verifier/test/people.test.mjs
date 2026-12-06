@@ -224,19 +224,7 @@ test('ZigGate people', async (t) => {
     assert.equal((await call('POST', '/v1/people/owner', { body: badBody, headers: { ...sign(other, 'POST', '/v1/people/owner', badBody), ...basic(login) } })).status, 400);
   });
 
-  await t.test('DELETE /v1/people/me: an owner gets 409; anyone else is deleted with everything', async () => {
-    const owner = people.personByNumber('+972500000014');
-    const ownerPhone = people.phonesOf(owner.id)[0];
-    // The owner's key isn't kept here: a new phone, approved and signed in, for the request.
-    const key = deviceKey();
-    const phone = people.addPhone(owner.id, { publicKey: key.publicKey, model: 'x' });
-    people.approvePhone(phone.id);
-    people.createSession(phone.id);
-    const refused = await call('DELETE', '/v1/people/me', { headers: sign({ phone, key }, 'DELETE', '/v1/people/me') });
-    assert.equal(refused.status, 409);
-    assert.equal(refused.body.error, 'owner');
-    assert.ok(people.person(owner.id) && people.phone(ownerPhone.id));
-
+  await t.test('DELETE /v1/people/me: a member is deleted with everything', async () => {
     const a = signUp('+972500000016');
     people.addToHome(a.person.id, home, 'member');
     const headers = sign(a, 'DELETE', '/v1/people/me');
@@ -290,10 +278,11 @@ test('ZigGate people', async (t) => {
 
   await t.test('a signed route refuses a replayed request', async () => {
     const a = signUp('+972500000017');
-    const headers = sign(a, 'DELETE', '/v1/people/me');
-    people.addToHome(a.person.id, crypto.randomBytes(8).toString('hex'), 'owner');
-    assert.equal((await call('DELETE', '/v1/people/me', { headers })).status, 409);
-    const replay = await call('DELETE', '/v1/people/me', { headers });
+    // Taken (its nonce kept), then refused for its body: the same request again is a replay.
+    const body = JSON.stringify({});
+    const headers = sign(a, 'POST', '/v1/people/owner', body);
+    assert.equal((await call('POST', '/v1/people/owner', { body, headers })).status, 400);
+    const replay = await call('POST', '/v1/people/owner', { body, headers });
     assert.equal(replay.status, 401);
     assert.equal(replay.body.error, 'replay');
   });

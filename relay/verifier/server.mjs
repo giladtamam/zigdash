@@ -344,6 +344,24 @@ export function createVerifier(env = process.env, hooks = {}) {
   // Links follow the owner: one who stops owning a Home (an ownership move) has their links for it revoked.
   people.onOwnerLeft((person, home) => links.forgetOwner(person, home));
   const support = createSupport(db, people, signin, svc, { now, log, notices });
+  // A deleted owner's Homes leave People with them, in the deletion's transaction: the service keys
+  // (taken, to tell the Engine a pending move is off), pending moves, links, the invites' contacts;
+  // people.mjs then drops every membership and the Home's name. The verifier never sends People
+  // `off` (it holds no Home key): without the service keys every press is refused. Afterwards,
+  // best effort: the memory of the Home, then each move_cancelled signed with the taken key.
+  people.onOwnedHomeGone((home) => {
+    const der = svc.takeKey(home);
+    const cancels = support.voidHome(home);
+    links.dropHome(home);
+    invites.closeHome(home);
+    return async () => {
+      svc.forgetHome(home);
+      if (!der) return;
+      for (const body of cancels) {
+        await svc.noticeWith(home, der, body).catch((e) => log(`verifier: a deleted owner's move cancel notice not sent (${e && e.message})`));
+      }
+    };
+  });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
