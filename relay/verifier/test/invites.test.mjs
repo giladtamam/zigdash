@@ -548,7 +548,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal((await as(swapped, 'POST', '/v1/people/invites/accept', { token: tokenTo(number) })).status, 200);
     assert.equal((await as(eve, 'POST', `/v1/people/phones/${swapped.phone}/approve`, { home: X })).status, 200);
     // Approved in every Home the person is in (only Eve's): the issue's rule lets it delete.
-    assert.deepEqual(await as(swapped, 'DELETE', '/v1/people/me'), { status: 200, body: { deleted: true } });
+    assert.deepEqual(await as(swapped, 'DELETE', '/v1/people/me'), { status: 200, body: { deleted: true, homes: [] } });
     assert.equal(people.phone(victim.phone), null);
     const fresh = await signIn(number);
     assert.equal(fresh.pending, true, 'not a first phone');
@@ -573,7 +573,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal((await as(owner, 'POST', `/v1/people/phones/${second.phone}/approve`, { home })).status, 200);
     assert.deepEqual(await as(second, 'DELETE', '/v1/people/me'), { status: 403, body: { error: 'pending' } }, 'pending in B');
     assert.equal((await as(bOwner, 'POST', `/v1/people/phones/${second.phone}/approve`, { home: B })).status, 200);
-    assert.deepEqual(await as(second, 'DELETE', '/v1/people/me'), { status: 200, body: { deleted: true } }, 'approved in both');
+    assert.deepEqual(await as(second, 'DELETE', '/v1/people/me'), { status: 200, body: { deleted: true, homes: [] } }, 'approved in both');
     assert.equal(people.personByNumber(number), null);
   });
 
@@ -582,7 +582,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     const ziv = await signIn(number);
     await as(owner, 'POST', '/v1/people/invites', { home, name: 'Ziv', number });
     const token = tokenTo(number);
-    assert.deepEqual(await as(ziv, 'DELETE', '/v1/people/me'), { status: 200, body: { deleted: true } }, 'no Homes: its first phone may');
+    assert.deepEqual(await as(ziv, 'DELETE', '/v1/people/me'), { status: 200, body: { deleted: true, homes: [] } }, 'no Homes: its first phone may');
     assert.ok(!(await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body.invites.some((i) => i.name === 'Ziv'), 'revoked');
     const kept = v.db.prepare('select * from people_deleted').all();
     assert.ok(!JSON.stringify(kept).includes(number) && !JSON.stringify(kept).includes(number.slice(1)), 'only a keyed hash of the number');

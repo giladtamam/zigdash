@@ -448,16 +448,18 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     };
   }
 
-  /**
-   * Deletes what is kept no longer: {presses, link_uses, moves, audit}, the rows
-   * deleted (press.mjs also trims its log hourly, on use).
-   */
   /** The sign-in rows that last minutes or a day (signin.mjs trims them on use): every hour and with retain. */
   const pruneSignin = (t) => ({
     codes: Number(db.prepare('delete from people_codes where expires_at <= ?').run(t).changes),
     signin_starts: Number(db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY).changes),
   });
 
+  /**
+   * Deletes what is kept no longer, daily: the sign-in rows, expired invites, deleted-contact
+   * hashes after 30 days, old nonces and push marks, ended links after 30 days, and presses,
+   * link uses, finished moves and audit rows past their time. The rows deleted per table
+   * (press.mjs also trims its log hourly, on use).
+   */
   function retain() {
     const t = now();
     retainedAt = t;

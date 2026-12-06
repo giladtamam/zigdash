@@ -62,9 +62,10 @@
 // ZigGate people (people.mjs): people, their phones' device keys, signed sessions and Home
 // memberships; a deleted Home's memberships go with it. Requests signed by the phone's device key
 // (X-ZD-Phone, X-ZD-Time, X-ZD-Nonce, X-ZD-Sig); a refused signature is 401 {error: <reason>}.
-//   DELETE /v1/people/me              signed -> {deleted:true}, the number's open invites revoked and,
+//   DELETE /v1/people/me              signed -> {deleted:true, homes}, the number's open invites revoked and,
 //                                     for 30 days, a sign-in on it not a first phone; 409 owner while they
-//                                     own a Home, 403 pending unless the phone is approved in all their Homes
+//                                     own a Home unless ?homes=off (then [homes], the ones they owned, leave
+//                                     People); 403 pending unless the phone is approved in all their Homes
 //   POST   /v1/people/owner           signed (pending too, in no Home) and phone login, {home}
 //                                     -> {home, role:"owner"}; 409 owned,
 //                                     401 not a phone of this home, 400 home missing
@@ -345,7 +346,8 @@ export function createVerifier(env = process.env, hooks = {}) {
   people.onOwnerLeft((person, home) => links.forgetOwner(person, home));
   const support = createSupport(db, people, signin, svc, { now, log, notices });
   // A deleted owner's Homes leave People with them, in the deletion's transaction: the service keys
-  // (taken, to tell the Engine a pending move is off), pending moves, links, the invites' contacts;
+  // (taken, to tell the Engine a pending move is off), pending moves, links, the invites' contacts,
+  // the people in its press log (the presses kept without them);
   // people.mjs then drops every membership and the Home's name. The verifier never sends People
   // `off` (it holds no Home key): without the service keys every press is refused. Afterwards,
   // best effort: the memory of the Home, then each move_cancelled signed with the taken key.
@@ -354,6 +356,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     const cancels = support.voidHome(home);
     links.dropHome(home);
     invites.closeHome(home);
+    press.forgetHome(home);
     return async () => {
       svc.forgetHome(home);
       if (!der) return;

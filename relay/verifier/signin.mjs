@@ -63,7 +63,7 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { cleanModel, contact, devicePublicKey, normaliseEmail, readBody } from './people.mjs';
+import { cleanModel, contact, contactsOf, devicePublicKey, normaliseEmail, readBody } from './people.mjs';
 import { rateKey } from './passes.mjs';
 
 const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
@@ -115,18 +115,18 @@ export const LOG_LINE = {
  */
 export const NOTICE_TEXT = {
   en: 'To open gates with ZigGate, sign in with your email address. ' +
-    'ZigDash keeps your email address, your phones and a log of the gates you open. ' +
+    'ZigDash keeps your email address, your name, your phones and a log of the gates you open. ' +
     `${LOG_LINE.en} ` +
-    'Your email address and phones are kept until you delete your account; the gate log for 12 months. ' +
+    'Your email address, name and phones are kept until you delete your account; the gate log for 12 months. ' +
     'You can delete your account at any time in the app. After that, ZigDash keeps your gate presses without your name ' +
     'for 12 months, and for 30 days a scrambled copy of your address, so that signing in again within 30 days ' +
     'needs the home owner\'s approval again.',
   he: 'כדי לפתוח שערים עם ZigGate, נכנסים עם כתובת המייל. ' +
-    'ZigDash שומרת את כתובת המייל שלך, את הטלפונים שלך ויומן של השערים שפתחת. ' +
+    'ZigDash שומרת את כתובת המייל שלך, את שמך, את הטלפונים שלך ויומן של השערים שפתחת. ' +
     `${LOG_LINE.he} ` +
-    'כתובת המייל והטלפונים נשמרים עד שתמחק/י את החשבון; יומן השער נשמר 12 חודשים. ' +
+    'כתובת המייל, השם והטלפונים נשמרים עד שתמחק/י את החשבון; יומן השער נשמר 12 חודשים. ' +
     'אפשר למחוק את החשבון בכל עת באפליקציה. אחרי זה ZigDash שומרת את הפתיחות שלך בלי שמך ' +
-    'למשך 12 חודשים, ולמשך 30 יום עותק מוצפן של הכתובת שלך, כך שכניסה מחדש בתוך 30 יום ' +
+    'למשך 12 חודשים, ולמשך 30 יום עותק מעורבל של הכתובת שלך, כך שכניסה מחדש בתוך 30 יום ' +
     'צריכה שוב את אישור בעל הבית.',
 };
 export const NOTICE = { version: '3', text: NOTICE_TEXT.en };
@@ -323,6 +323,15 @@ export function createSignin(db, people, {
 
   /** A contact's own rate-limit key: email:<address> (its contact key), number:<number>. */
   const limitKey = (c) => (c.kind === 'email' ? c.key : `number:${c.value}`);
+
+  // A deleted person's address leaves the sign-in tables in the deletion: a live code and the
+  // rate-limit rows keyed by it (its own and its invite bucket), not left for the timed prune.
+  people.onDelete((person) => {
+    for (const c of contactsOf(person)) {
+      db.prepare('delete from people_codes where contact = ?').run(c.key);
+      db.prepare('delete from people_signin_starts where key in (?, ?)').run(limitKey(c), `invite-${limitKey(c)}`);
+    }
+  });
 
   async function start(json, address) {
     const { devicePub, model, notice } = json;

@@ -641,23 +641,54 @@ test('ZigGate people: admin and support', async (t) => {
       const sig = crypto.sign(null, Buffer.from(signedText(method, path, time, nonce, Buffer.alloc(0))), who.key.privateKey);
       return { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') };
     };
+    // Their presses in the Home, their address in the sign-in tables (a live code, both rate buckets).
+    const pressed = (h, who) => v.db.prepare('insert into people_presses (id, home, gate, person, phone, at, why, method) values (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(crypto.randomBytes(8).toString('hex'), h, 'g', who.person, who.phone, clock, 'ok', 'app');
+    pressed(home, member); pressed(home, owner); pressed(kept, member);
+    const ownerNumber = '+972501900001';
+    assert.equal((await call('POST', '/v1/people/signin/start', { body: { number: ownerNumber, devicePub: deviceKey().publicKey, model: 'Pixel 9', notice: NOTICE.version } })).status, 200);
+    v.db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(`invite-number:${ownerNumber}`, clock);
+    const signinRows = () => [
+      v.db.prepare('select count(*) as n from people_codes where contact = ?').get(ownerNumber).n,
+      v.db.prepare('select count(*) as n from people_signin_starts where key in (?, ?)').get(`number:${ownerNumber}`, `invite-number:${ownerNumber}`).n,
+    ];
+    assert.deepEqual(signinRows(), [1, 3], "a live code; two starts of its own and one invite");
     let boom = false;
-    people.onOwnedHomeGone(() => { if (boom) throw new Error('boom'); });
-    const snapshot = () => JSON.stringify(['people', 'people_homes', 'people_svc', 'people_links', 'people_link_uses', 'people_invites', 'people_moves', 'people_home_names']
+    // The failure comes after every deletion hook (onOwnedHomeGone, onDelete) has run.
+    people.onPhoneGone(() => { if (boom) throw new Error('boom'); });
+    const snapshot = () => JSON.stringify(['people', 'people_homes', 'people_svc', 'people_links', 'people_link_uses', 'people_invites', 'people_moves',
+      'people_home_names', 'people_phones', 'people_sessions', 'people_presses', 'people_audit', 'people_deleted', 'people_codes', 'people_signin_starts']
       .map((t) => v.db.prepare(`select * from ${t} order by rowid`).all()));
     try {
+      // An app before 3.12 (no ?homes=off): refused as before, nothing changed.
+      const unchanged = snapshot();
+      assert.deepEqual(await call('DELETE', '/v1/people/me', { headers: sign(owner, 'DELETE', '/v1/people/me') }), { status: 409, body: { error: 'owner' } });
+      assert.equal(snapshot(), unchanged);
+      // The flag is signed with the path: a signature for the bare path doesn't carry it.
+      const bare = await call('DELETE', '/v1/people/me?homes=off', { headers: sign(owner, 'DELETE', '/v1/people/me') });
+      assert.equal(bare.status, 401);
+      assert.equal(snapshot(), unchanged);
+      assert.deepEqual(taken, []);
+
       // A failure mid-way leaves everything as it was.
       boom = true;
       const before = snapshot();
-      const failed = await call('DELETE', '/v1/people/me', { headers: sign(owner, 'DELETE', '/v1/people/me') });
+      const failed = await call('DELETE', '/v1/people/me?homes=off', { headers: sign(owner, 'DELETE', '/v1/people/me?homes=off') });
       assert.equal(failed.status, 500);
       assert.equal(snapshot(), before, 'the transaction rolled back');
       assert.deepEqual(told, [], 'nothing told for a deletion that didn\'t happen');
+      assert.deepEqual(taken, [home], 'it got as far as the Home');
       taken.length = 0;
       boom = false;
 
-      const r = await call('DELETE', '/v1/people/me', { headers: sign(owner, 'DELETE', '/v1/people/me') });
-      assert.deepEqual(r, { status: 200, body: { deleted: true } });
+      const r = await call('DELETE', '/v1/people/me?homes=off', { headers: sign(owner, 'DELETE', '/v1/people/me?homes=off') });
+      assert.deepEqual(r, { status: 200, body: { deleted: true, homes: [home] } });
+      // Nothing of the address left in the sign-in tables.
+      assert.deepEqual(signinRows(), [0, 0]);
+      // The Home's press log keeps the presses without anyone; another Home's keeps its member.
+      assert.deepEqual(v.db.prepare('select person, phone from people_presses where home = ?').all(home).map((x) => ({ ...x })),
+        [{ person: null, phone: null }, { person: null, phone: null }]);
+      assert.deepEqual({ ...v.db.prepare('select person from people_presses where home = ?').get(kept) }, { person: member.person });
       assert.equal(people.person(owner.person), null);
       // Members' presses refused: the Home is in nobody's list, its service keys are gone, and its name.
       assert.deepEqual(people.membersOf(home), []);

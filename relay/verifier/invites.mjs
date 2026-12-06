@@ -225,8 +225,6 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       db.prepare(`update people_invites set revoked_at = ? where home = ? and ${openInvite}`).run(now(), home, now());
       db.prepare("update people_invites set contact = '', name = '' where home = ?").run(home);
     },
-    /** Expired invites, gone (support's daily retention): the number of rows. */
-    prune: () => Number(db.prepare('delete from people_invites where expires_at <= ?').run(now()).changes),
 
     /**
      * The invite, member and approval routes. [send] is server.mjs's, [address] the

@@ -198,5 +198,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     dropHome: (home) => db.prepare('delete from people_presses where home = ?').run(home),
     /** A deleted person's log rows keep the press but lose the person (kept anonymised to the retention date). */
     forgetPerson: (person) => db.prepare("update people_presses set person = null, phone = null where person = ?").run(person),
+    /** A Home that left People (its owner deleted): its presses kept without anyone's id. */
+    forgetHome: (home) => db.prepare('update people_presses set person = null, phone = null where home = ?').run(home),
   };
 }

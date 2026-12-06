@@ -36,9 +36,10 @@
 // At most 30 signed requests a minute per phone (429 {error: too_many}).
 //
 // Routes (server.mjs mounts them under /v1/people/):
-//   DELETE /v1/people/me     signed: the person, their phones, sessions and memberships
-//                            deleted, their contacts' open invites revoked; an owner's Homes
-//                            leave People with them (onOwnedHomeGone: every member and link
+//   DELETE /v1/people/me     signed -> {deleted:true, homes}: the person, their phones, sessions
+//                            and memberships deleted, their contacts' open invites revoked; 409
+//                            owner for an owner unless ?homes=off (3.12 on), then [homes], the
+//                            Homes they owned, leave People with them (onOwnedHomeGone: every member and link
 //                            ends, the service keys, the Home's name and its invites' contacts
 //                            go, a pending move is void and its Engine told, best effort, within
 //                            5 s, before the answer); 403 pending unless the phone is approved
@@ -179,13 +180,21 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
   const endSessions = (where, ...args) =>
     db.prepare(`update people_sessions set revoked_at = ? where revoked_at is null and ${where}`).run(now(), ...args);
 
-  /** deletePerson's transaction: {outcome, after}, [after] the hooks' work for once it is committed. */
-  function deleteNow(personId) {
+  /**
+   * deletePerson's transaction: {outcome, after, homes}, [after] the hooks' work for once it is
+   * committed, [homes] the Homes they owned (left People). [owner] false: 'owner' for someone
+   * who owns a Home, nothing deleted (the app before 3.12 can't turn their People off).
+   */
+  function deleteNow(personId, { owner = true } = {}) {
     const after = [];
+    const homes = [];
     const outcome = tx(() => {
       const person = personRow(personId);
       if (!person) return 'missing';
-      for (const { home } of homesOf(personId).filter((h) => h.role === 'owner')) {
+      const owned = homesOf(personId).filter((h) => h.role === 'owner').map((h) => h.home);
+      if (owned.length && !owner) return 'owner';
+      for (const home of owned) {
+        homes.push(home);
         for (const fn of onOwnedHomeGone) {
           const then = fn(home, person);
           if (typeof then === 'function') after.push(then);
@@ -208,7 +217,8 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       db.prepare('delete from people where id = ?').run(personId);
       return 'deleted';
     });
-    return { outcome, after: outcome === 'deleted' ? after : [] };
+    const deleted = outcome === 'deleted';
+    return { outcome, after: deleted ? after : [], homes: deleted ? homes : [] };
   }
 
   const people = {
@@ -441,14 +451,20 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
      * deletePerson, then the hooks' work after it (an Engine told its move is off),
      * each given at most [waitMs]; a failing or slow one doesn't undo the deletion.
      */
-    deletePersonAndTell: async (personId, { waitMs = 5000 } = {}) => {
-      const { outcome, after } = deleteNow(personId);
+    deletePersonAndTell: async (personId, { waitMs = 5000 } = {}) =>
+      (await people.deleteAccount(personId, { waitMs })).outcome,
+    /**
+     * deletePersonAndTell for DELETE /v1/people/me: {outcome, homes}, [homes] the
+     * Homes they owned; [owner] false refuses ('owner') someone who owns one.
+     */
+    deleteAccount: async (personId, { waitMs = 5000, owner = true } = {}) => {
+      const { outcome, after, homes } = deleteNow(personId, { owner });
       await Promise.all(after.map((fn) => {
         let timer;
         const limit = new Promise((resolve) => { timer = setTimeout(resolve, waitMs); timer.unref?.(); });
         return Promise.race([Promise.resolve().then(fn).catch(() => {}), limit]).finally(() => clearTimeout(timer));
       }));
-      return outcome;
+      return { outcome, homes };
     },
     /** Whether a person with the contact key [key] (contactKey's; a number is its own) was deleted in the last 30 days. */
     deletedLately: (key) =>
@@ -547,8 +563,11 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
         // A phone one Home's owner approved doesn't speak for the person in the others.
         if (!signed.whole) return send(res, 403, { error: 'pending' });
         // No await between verify() and the deletion: the person checked is the one deleted.
-        await people.deletePersonAndTell(signed.person.id);
-        return send(res, 200, { deleted: true });
+        // An owner's Homes leave People only when the app says it knows (?homes=off, signed
+        // with the path): an app before 3.12 gets 409 owner, as before.
+        const { outcome, homes } = await people.deleteAccount(signed.person.id, { owner: url.searchParams.get('homes') === 'off' });
+        if (outcome === 'owner') return send(res, 409, { error: 'owner' });
+        return send(res, 200, { deleted: true, homes });
       }
 
       let json;
