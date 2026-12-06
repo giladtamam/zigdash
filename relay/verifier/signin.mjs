@@ -17,10 +17,18 @@
 //
 // Routes (server.mjs mounts them under /v1/people/):
 //   GET  /v1/people/notice?lang=   -> {text, version}: shown before sign-in, Hebrew for lang=he, else English
-//   POST /v1/people/signin/start   {email | number, devicePub, model, notice, lang?} -> {ok:true}, for
-//                                  unknown contacts too; 400 contact | email | number | devicePub |
-//                                  notice, 429 {retry_after}, 503 email is off | email failed |
-//                                  email busy (sms … for a number)
+//   POST /v1/people/signin/start   {email | number, devicePub, model, notice, lang?, home?} (and, with
+//                                  home, the Home's relay phone login as Basic: an owner turning
+//                                  People on) -> {ok:true}, for unknown contacts too; 400 contact |
+//                                  email | number | devicePub | notice, 429 {retry_after}, 503 email
+//                                  is off | email failed | email busy (sms … for a number)
+//
+// A code goes only to an expected contact: a person's, an open invite's, a pending
+// ownership move's, or any with a valid Home relay login. Any other is answered
+// the same {ok:true}, after about as long as a send takes, counted against the
+// address's and the contact's limits but not the caps in all, and sent nothing,
+// so nobody can spend the email budget (or find out who has an account) by
+// starting sign-ins to random addresses.
 //   POST /v1/people/signin/verify  {email | number, code, devicePub} -> {phone, person, pending},
 //                                  start's lang (he or en) kept as the person's; 401 code (also for
 //                                  another devicePub, or a bad email or number: nothing tells them
@@ -32,8 +40,8 @@
 // and +972 05XXXXXXXX (spaces and dashes allowed) are read as that, and only
 // within the SMS prefixes.
 //
-// The code email is in Hebrew when start's lang is he, else English. Start
-// never looks at the people (no enumeration): the lang waits in the code's row,
+// The code email is in Hebrew when start's lang is he, else English. Start's
+// answer is the same for every contact (no enumeration): the lang waits in the code's row,
 // and verify keeps it as the person's (people.lang, for the emails that come
 // later; a person made by a move has none, and gets both languages).
 //
@@ -270,7 +278,7 @@ const hashCode = (salt, code) => crypto.createHmac('sha256', CODE_KEY).update(`$
  */
 export function createSignin(db, people, {
   sms = null, email = null, contacts = ['email'], prefixes = ['+972'], smsPerHour = 100, smsPerDay = 500,
-  emailPerHour = 30, emailPerDay = 90, log = () => {}, now = Date.now, notices = null,
+  emailPerHour = 30, emailPerDay = 90, log = () => {}, now = Date.now, notices = null, unexpectedMs = null,
 } = {}) {
   /** Per kind: its provider, its buckets in all and for invites, their limits, and when the log last said so. */
   const caps = (provider, all, invites, signins, perHour, perDay, said) => ({
@@ -345,7 +353,24 @@ export function createSignin(db, people, {
     }
   });
 
-  async function start(json, address) {
+  /**
+   * Whether a code to [c] is expected: a person has it, an open invite or a pending ownership
+   * move is to it, or the phone asking holds a Home's relay login ([hubLogin]: an owner turning
+   * People on). A code goes only then; any other contact is answered alike and sent nothing.
+   */
+  function expected(c, hubLogin) {
+    if (hubLogin || people.personByContact(c)) return true;
+    try {
+      if (db.prepare('select 1 from people_invites where contact = ? and used_at is null and revoked_at is null and expires_at > ?').get(c.key, now())) return true;
+      if (db.prepare('select 1 from people_moves where to_contact = ? and finished_at is null').get(c.key)) return true;
+    } catch { /* tables not made (a bare createSignin) */ }
+    return false;
+  }
+  // How long a real send takes lately (none measured yet: 300 ms): an unexpected contact's answer waits about as long.
+  let sendMs = null;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function start(json, address, { hubLogin = false } = {}) {
     const { devicePub, model, notice } = json;
     const lang = json.lang === 'he' || json.lang === 'en' ? json.lang : null;
     const c = contactOf(json, { kinds: contacts, prefixes });
@@ -358,20 +383,31 @@ export function createSignin(db, people, {
     const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [limitKey(c), NUMBER_LIMITS]];
     const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
     if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
-    if (!take(c.kind)) return [503, { error: `${c.kind} busy` }];
+    const expecting = expected(c, hubLogin);
+    // Not expected: the caps in all are only looked at (the same 503 when full), never taken.
+    if (expecting ? !take(c.kind) : waitFor(kinds[c.kind].all, kinds[c.kind].limits) > 0 ||
+        waitFor(kinds[c.kind].signins, kinds[c.kind].signinLimits) > 0) return [503, { error: `${c.kind} busy` }];
     const t = now();
     db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY);
     db.prepare('delete from people_codes where expires_at <= ?').run(t);
     for (const [key] of keys) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
+    if (!expecting) {
+      await sleep(unexpectedMs ?? (sendMs ?? 300) * (0.8 + Math.random() * 0.4));
+      return [200, { ok: true }];
+    }
 
-    // Known and unknown contacts alike: nothing here looks at the people (the language waits in the code's row for verify).
+    // The language waits in the code's row for verify.
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
     const salt = crypto.randomBytes(16).toString('hex');
     db.prepare(`insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries, lang)
       values (?, ?, ?, ?, ?, ?, 0, ?)`)
       .run(c.key, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS, lang);
     const message = c.kind === 'email' ? CODE_EMAIL(code, lang ?? 'en') : { subject: null, text: SMS_TEXT(code) };
-    if (await send(c, message.subject, message.text) !== 'sent') {
+    const began = Date.now();
+    const sent = await send(c, message.subject, message.text);
+    const took = Date.now() - began;
+    sendMs = Math.min(5000, Math.round(sendMs == null ? took : sendMs * 0.8 + took * 0.2));
+    if (sent !== 'sent') {
       db.prepare('delete from people_codes where contact = ? and salt = ?').run(c.key, salt);
       return [503, { error: `${c.kind} failed` }];
     }
@@ -452,7 +488,7 @@ export function createSignin(db, people, {
     /** Sends [subject] and [text] to contact [c], taken already: 'sent' or 'failed' (also when its kind is off). */
     send,
     /** The sign-in routes. [send] is server.mjs's, [address] the client's. False when the request isn't for one of them. */
-    async handle(req, res, { send, address }) {
+    async handle(req, res, { send, address, phoneOf = null }) {
       const url = new URL(req.url, 'http://x');
       const route = `${req.method} ${url.pathname}`;
       if (route === 'GET /v1/people/notice') return send(res, 200, noticeIn(url.searchParams.get('lang')));
@@ -465,7 +501,10 @@ export function createSignin(db, people, {
       let json;
       try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
       if (!json || typeof json !== 'object') return send(res, 400, { error: 'bad body' });
-      const [status, answer] = route.endsWith('/start') ? await start(json, address) : verify(json);
+      // An owner turning People on sends the Home and its relay login (Basic) with start.
+      const hubLogin = route.endsWith('/start') && !!phoneOf && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) &&
+        !!req.headers.authorization && !!(await phoneOf(req, json.home));
+      const [status, answer] = route.endsWith('/start') ? await start(json, address, { hubLogin }) : verify(json);
       return send(res, status, answer);
     },
   };

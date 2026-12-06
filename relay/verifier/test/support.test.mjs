@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { expectContact } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
@@ -97,6 +98,7 @@ test('ZigGate people: admin and support', async (t) => {
   const signIn = async (number) => {
     v.db.prepare('delete from people_signin_starts where key = ?').run(`number:${number}`);
     const key = deviceKey();
+    expectContact(v, { number });
     const s = await call('POST', '/v1/people/signin/start', { body: { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version } });
     assert.equal(s.status, 200, JSON.stringify(s.body));
     const r = await call('POST', '/v1/people/signin/verify', { body: { number, code: sms.lastCode(number), devicePub: key.publicKey } });

@@ -83,8 +83,10 @@ class _Verifier extends PeopleClient {
   }
 
   @override
-  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
-    calls.add('start $contact ${notice.version} $lang${byNumber ? ' number' : ''}');
+  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice,
+      {String lang = 'en', bool byNumber = false, RemoteHome? login}) async {
+    // The owner's start carries the Home's relay login (the verifier expects the contact by it).
+    calls.add('start $contact ${notice.version} $lang${byNumber ? ' number' : ''}${login == null ? '' : ' ${login.homeId}'}');
     return peopleEmail(contact) == null ? PeopleStart.badEmail : start;
   }
 
@@ -810,8 +812,8 @@ void main() {
     expect(sets.first, {'servicePub': _servicePub, 'at': isA<int>(), 'dir': 'c'});
     expect(verifier.calls, [
       'notice',
-      'start a..b@x.com 1 en',
-      'start Noa@Gmail.com 1 en',
+      'start a..b@x.com 1 en ${_login.homeId}',
+      'start Noa@Gmail.com 1 en ${_login.homeId}',
       'verify 000000',
       'verify 123456',
       'owner ${_login.homeId}',

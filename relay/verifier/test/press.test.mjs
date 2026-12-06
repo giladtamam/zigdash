@@ -11,6 +11,7 @@ import path from 'node:path';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import mqtt from 'mqtt';
+import { expectContact } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { NOTICE, fakeSms } from '../signin.mjs';
@@ -359,6 +360,7 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     const key = keyPair();
     const call = (p, body) => fetch(`http://127.0.0.1:${httpPort}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(async (r) => ({ status: r.status, body: await r.json() }));
+    expectContact(v, { number }); // as the owner's new invite would
     assert.equal((await call('/v1/people/signin/start', { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version })).status, 200);
     const code = /#(\d{6})$/.exec(sms.sent.at(-1).text)[1];
     const signed = await call('/v1/people/signin/verify', { number, code, devicePub: key.publicKey });

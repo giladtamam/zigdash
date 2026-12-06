@@ -313,7 +313,8 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
 
   Future<void> _sendCode() async {
     final l10n = context.l10n;
-    final r = await _client.startSignIn(_email.text, _notice!, lang: Localizations.localeOf(context).languageCode);
+    final r = await _client.startSignIn(_email.text, _notice!,
+        lang: Localizations.localeOf(context).languageCode, login: _login);
     switch (r) {
       case PeopleStart.sent:
         _go(_Step.code);

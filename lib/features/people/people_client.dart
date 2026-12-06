@@ -530,8 +530,11 @@ class PeopleClient {
 
   /// `POST /v1/people/signin/start`: a code sent to [contact], an email
   /// address (or a number with [byNumber]). [lang] (he or en) is the code
-  /// email's language.
-  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
+  /// email's language. [login]: the Home's relay phone login, for an owner
+  /// turning People on (the verifier sends codes only to contacts it
+  /// expects: a person's, an invite's, or with a Home's login).
+  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice,
+      {String lang = 'en', bool byNumber = false, RemoteHome? login}) async {
     final c = _contact(contact, byNumber);
     if (c == null) return byNumber ? PeopleStart.badNumber : PeopleStart.badEmail;
     final (status, body) = await _call('POST', '/v1/people/signin/start', body: {
@@ -540,7 +543,8 @@ class PeopleClient {
       'model': _model(),
       'notice': notice.version,
       'lang': lang == 'he' ? 'he' : 'en',
-    });
+      if (login != null) 'home': login.homeId,
+    }, login: login);
     return switch (status) {
       200 => PeopleStart.sent,
       0 => PeopleStart.unreachable,

@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { expectContact } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { cleanModel, signedText } from '../people.mjs';
 import { INVITE_BASE, INVITE_EMAIL, INVITE_LINK, INVITE_TEXT, LOG_LINE, NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
@@ -53,6 +54,7 @@ test('ZigGate invites, members and approvals', async (t) => {
     // Sign-in's own 3 codes an hour per number; these tests aren't about that limit.
     v.db.prepare('delete from people_signin_starts where key = ?').run(`number:${number}`);
     const key = deviceKey();
+    expectContact(v, { number });
     const s = await call('POST', '/v1/people/signin/start', { body: { number, devicePub: key.publicKey, model, notice: NOTICE.version } });
     assert.equal(s.status, 200, JSON.stringify(s.body));
     const r = await call('POST', '/v1/people/signin/verify', { body: { number, code: sms.lastCode(number), devicePub: key.publicKey } });
@@ -700,6 +702,8 @@ test('invites count toward the SMS caps in all, and need a provider', async () =
       const sig = crypto.sign(null, Buffer.from(signedText('POST', path, time, nonce, Buffer.from(JSON.stringify(body)))), on.who.key.privateKey);
       return callOn('POST', path, { body, headers: { 'X-ZD-Phone': on.who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') } });
     };
+    // Sign-ins by people the verifier knows: only theirs take from the caps.
+    for (const number of ['+972502000009', '+972502000012', '+972502000016']) expectContact(v, { number });
     assert.equal((await call('POST', '/v1/people/signin/start', { body: { number: '+972502000009', devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status, 200);
     assert.equal((await as(v, call, '+972502000010')).status, 200);
     assert.equal((await as(v, call, '+972502000011')).status, 200);
@@ -733,6 +737,7 @@ test('invites count toward the SMS caps in all, and need a provider', async () =
           clock += HOUR;
         }
         assert.deepEqual(await as(daily.v, daily.call, '+972502000029'), { status: 503, body: { error: 'sms busy' } }, `${invites} a day of ${perDay}`);
+        expectContact(daily.v, { number: '+972502000030' });
         assert.equal((await daily.call('POST', '/v1/people/signin/start', { body: { number: '+972502000030', devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status,
           200, 'sign-in keeps its share');
       } finally {
@@ -794,6 +799,7 @@ test('invites by email: the link by email, accepted by a person with that addres
   /** Signs [address] in by email on a new device: {person, phone, key, pending}. */
   const signIn = async (address) => {
     const key = deviceKey();
+    expectContact(v, { email: address });
     const s = await call('POST', '/v1/people/signin/start', { body: { email: address, devicePub: key.publicKey, notice: NOTICE.version } });
     assert.equal(s.status, 200, JSON.stringify(s.body));
     const r = await call('POST', '/v1/people/signin/verify', { body: { email: address, code: email.lastCode(address), devicePub: key.publicKey } });
@@ -895,6 +901,7 @@ test('invites by email: the link by email, accepted by a person with that addres
     // Anonymous sign-in starts take at most two thirds of the 4 (2): the owners' invites keep theirs.
     clock += HOUR;
     for (const [address, status] of [['s1@x.com', 200], ['s2@x.com', 200], ['s3@x.com', 503]]) {
+      expectContact(v, { email: address });
       assert.equal((await call('POST', '/v1/people/signin/start', { body: { email: address, devicePub: deviceKey().publicKey, notice: NOTICE.version } })).status,
         status, address);
     }

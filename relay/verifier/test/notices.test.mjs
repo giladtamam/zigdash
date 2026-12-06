@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { expectContact } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { NOTICE, fakeSms } from '../signin.mjs';
@@ -87,6 +88,7 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
     v.db.prepare('delete from people_signin_starts').run();
     const { publicKey, privateKey } = device;
     const devicePub = publicKey.export({ format: 'jwk' }).x;
+    expectContact(v, { number });
     assert.equal((await call('POST', '/v1/people/signin/start', { body: { number, devicePub, model, notice: NOTICE.version } })).status, 200);
     const r = await call('POST', '/v1/people/signin/verify', { body: { number, code: sms.lastCode(number), devicePub } });
     assert.equal(r.status, 200, JSON.stringify(r.body));

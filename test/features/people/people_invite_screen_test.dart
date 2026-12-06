@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/core/router/first_run_redirect.dart';
 import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/features/onboarding/setup/ha_link.dart';
@@ -37,8 +38,9 @@ class _Verifier extends PeopleClient {
   }
 
   @override
-  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
-    calls.add('start $contact $lang');
+  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice,
+      {String lang = 'en', bool byNumber = false, RemoteHome? login}) async {
+    calls.add('start $contact $lang${login == null ? '' : ' login'}');
     return peopleEmail(contact) == null ? PeopleStart.badEmail : start;
   }
 

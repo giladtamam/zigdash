@@ -164,6 +164,18 @@ void main() {
       expect(await const FlutterSecureStorage().read(key: 'people_session'), isNot(contains('noa@')));
     });
 
+    test('sign-in by an owner turning People on: the Home and its relay login go with the start', () async {
+      answers['POST /v1/people/signin/start'] = (200, {'ok': true});
+      const notice = PeopleNotice(text: '', version: '2');
+      expect(await client.startSignIn('noa@gmail.com', notice, login: _login), PeopleStart.sent);
+      expect(jsonDecode(seen.single.$3)['home'], '0123456789abcdef');
+      expect(seen.single.$2['authorization'], 'Basic ${base64.encode(utf8.encode('phone-0123-01:pw'))}');
+      // Without one (an invite's sign-in): neither.
+      expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.sent);
+      expect(jsonDecode(seen.last.$3).containsKey('home'), isFalse);
+      expect(seen.last.$2['authorization'], isNull);
+    });
+
     test('sign-in: any language other than Hebrew asks for English', () async {
       answers['POST /v1/people/signin/start'] = (200, {'ok': true});
       const notice = PeopleNotice(text: '', version: '2');
