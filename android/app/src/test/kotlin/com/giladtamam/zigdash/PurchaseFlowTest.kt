@@ -247,17 +247,31 @@ class PurchaseFlowTest {
     }
 
     @Test
-    fun settleWithASilentStatusAnswersAfterTenSeconds() {
+    fun settleWithASilentStatusAnswersAfterFifteenSeconds() {
         val got = answers()
         openSheet(got)
         flow.settle()
-        clock.advance(9_999)
+        clock.advance(14_999)
         assertTrue(got.isEmpty())
         clock.advance(1)
         assertEquals(listOf("error:timeout"), got)
         assertFalse(flow.buying)
         play.answerPurchases(OK, bought.copy(acknowledged = true))
         assertEquals(1, got.size)
+        // Play confirmed it late: it still goes on as statusChanged.
+        assertEquals(listOf("statusChanged" to "unlocked"), sent)
+    }
+
+    @Test
+    fun settleFindingAPurchaseWithASilentAckAnswersUnlockedUnacked() {
+        val got = answers()
+        openSheet(got)
+        flow.settle()
+        play.answerPurchases(OK, bought) // paid, not acknowledged
+        assertEquals(1, play.acks.size)
+        clock.advance(10_000) // the acknowledgement's own cap
+        assertEquals(listOf("unlocked_unacked"), got)
+        assertFalse(flow.buying)
     }
 
     @Test
@@ -550,7 +564,7 @@ class PurchaseFlowTest {
             flow.onPurchasesUpdated(code, emptyList())
             flow.settle() // stands down: the purchase is being resolved
             assertEquals(1, play.purchaseQueries.size)
-            clock.advance(10_000)
+            clock.advance(15_000)
             assertEquals(listOf("error:timeout"), got)
             assertFalse(flow.buying)
             // Play answering late changes nothing for the buy.

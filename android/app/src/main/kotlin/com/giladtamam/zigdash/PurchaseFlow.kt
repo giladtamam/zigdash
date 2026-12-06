@@ -278,7 +278,12 @@ class PurchaseFlow<P>(
         val cap = later(SETTLE_LIMIT_MS) { finishBuy(b, error(TIMEOUT)) }
         status { s ->
             cap()
-            finishBuy(b, s)
+            if (buy === b) {
+                finishBuy(b, s)
+            } else if (plain(s) in STATUS_CHANGED) {
+                // The cap answered first: what Play confirmed still goes on.
+                send(STATUS_CHANGED_METHOD, s)
+            }
         }
     }
 
@@ -408,7 +413,10 @@ class PurchaseFlow<P>(
         const val CONNECT_LIMIT_MS = 15_000L
         const val CONNECTING_AGAIN_MS = 1_000L
         const val BUY_LIMIT_MS = 20_000L
-        const val SETTLE_LIMIT_MS = 10_000L
+        // Longer than ACK_LIMIT_MS: a status that finds a purchase waits on
+        // its acknowledgement (capped there), so a paid buy answers
+        // `unlocked_unacked` before this cap can call it a timeout.
+        const val SETTLE_LIMIT_MS = 15_000L
         const val ACK_LIMIT_MS = 10_000L
         val ACK_RETRY_MS = listOf(5_000L, 30_000L, 120_000L)
 

@@ -195,6 +195,18 @@ void main() {
     );
 
     test(
+      'an owner upgrading with offered "0" from an older ZigDash still sees Pro',
+      () async {
+        _status = () => 'unavailable:billing_unavailable';
+        final c = await _start(prefs: {proOwnedKey: '1', proOfferedKey: '0'});
+        expect(c.read(proPlayRefusedProvider), isFalse);
+        await _settled();
+        expect(c.read(proBillingProvider), ProStatus.unlocked);
+        expect(c.read(proPlayRefusedProvider), isFalse);
+      },
+    );
+
+    test(
       'unavailable without Pro: hidden, and Play counted as refusing',
       () async {
         _status = () => 'unavailable:item_unavailable';

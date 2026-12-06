@@ -142,10 +142,13 @@ final proPendingProvider = StateProvider<bool>((ref) => false);
 /// True while Play's last `status` answer was `unavailable` (it can't sell
 /// Pro on this phone). Before Play answers, its last answer stands
 /// ([proOfferedKey] "0"), so the Settings row and the remote door don't
-/// flash at every start where Play refuses.
+/// flash at every start where Play refuses. Never seeded for an owner:
+/// an older ZigDash wrote "0" on any refusal, an updating Play Store too.
 final proPlayRefusedProvider = StateProvider<bool>((ref) {
   try {
-    return ref.read(sharedPreferencesProvider).getString(proOfferedKey) == '0';
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs.getString(proOwnedKey) == '1') return false;
+    return prefs.getString(proOfferedKey) == '0';
   } catch (_) {
     return false;
   }
