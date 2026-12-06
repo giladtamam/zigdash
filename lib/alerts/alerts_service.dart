@@ -11,6 +11,7 @@ import '../data/database/database.dart';
 import '../features/settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../l10n/app_localizations.dart';
+import '../mqtt/endpoint.dart';
 import '../mqtt/mqtt_manager.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
 import '../shortcuts/shortcut_service.dart' show appChannel;
@@ -202,15 +203,49 @@ class AlertsService {
   }
 
   /// Follows the broker's retained copy of the Home's config while the Home
-  /// is connected, so another phone's changes reach this one.
+  /// is connected, so another phone's changes reach this one. A battery
+  /// text that lost its `{value}` (automation-reliability.md 1.2) is
+  /// repaired and published again, only from a live message on a direct
+  /// connection (the relay drops alert config).
   Future<StreamSubscription<Object?>?> followRetained(String connectionId) async {
     final mgr = await _managerOf(connectionId);
     if (mgr == null) return null;
     final sub = mgr.subscribe(AlertsConfig.configTopic).listen((m) {
-      unawaited(onRetained(connectionId, m.payload));
+      final repaired = m.connectionGeneration >= 0 && mgr.activeEndpoint != MqttEndpoint.relay
+          ? repairBatteryText(m.payload)
+          : null;
+      unawaited(_followed(connectionId, repaired ?? m.payload, republish: repaired != null));
     });
     sub.onDone(() => mgr.unsubscribe(AlertsConfig.configTopic));
     return sub;
+  }
+
+  Future<void> _followed(String connectionId, String raw, {required bool republish}) async {
+    await onRetained(connectionId, raw);
+    if (republish) await publish(connectionId);
+  }
+
+  /// [raw] with its battery text put back when it is some language's
+  /// default with `{value}` erased (the template bug before 3.10.3), in
+  /// that same language; null when there is nothing to repair (a custom
+  /// text, a whole one, or no config).
+  static String? repairBatteryText(String raw) {
+    try {
+      final j = jsonDecode(raw);
+      if (j is! Map) return null;
+      final text = j['text'];
+      if (text is! Map) return null;
+      final battery = text['battery'];
+      if (battery is! String || battery.contains('{value}')) return null;
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l10n = lookupAppLocalizations(locale);
+        if (battery == l10n.alertBattery('{name}', '')) {
+          text['battery'] = l10n.alertBattery('{name}', '{value}');
+          return jsonEncode(j);
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   /// Asks the hub to push a test alert to this phone and waits for its
