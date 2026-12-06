@@ -54,10 +54,28 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    `docker compose up -d --build` in `deploy/`.
 7. Certificate renewals: `zigdash-relay-certs.timer` runs `sync-certs.sh` daily;
    it copies a renewed certificate and sends Mosquitto SIGHUP.
-8. Database backups: the verifier's database holds email addresses and phone numbers, so it is only
-   ever backed up encrypted: run `deploy/backup-db.sh` daily (cron or a timer)
-   with `BACKUP_DIR` and `BACKUP_AGE_RECIPIENT` (an age public key; age
-   authenticates the backup); its header says how to restore.
+8. Backups: the verifier's database holds email addresses and phone numbers, so it is only
+   ever backed up encrypted: `deploy/backup-db.sh` runs daily from root's crontab
+   (03:47) with its settings in `/etc/zigdash-verifier-backup.env` (root, 600):
+   `BACKUP_DIR=/var/backups/zigdash-verifier`, `BACKUP_AGE_RECIPIENT` (an age
+   public key; age authenticates the backup; the identity stays off the host),
+   `BACKUP_KEEP_DAYS`, and for the off-box copy `R2_ENDPOINT`, `R2_BUCKET`,
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (a write key for that bucket only;
+   the bucket's 30-day lock refuses deletes). Each run encrypts the database
+   and Mosquitto's `data/dynsec.json` (required, checked as JSON), uploads both,
+   then touches `uploaded.stamp`. Its header says how to restore.
+   Monitoring: `deploy/monitor.sh` runs every 5 minutes from root's crontab,
+   settings in `/etc/zigdash-monitor.env` (root, 600: `TELEGRAM_BOT_TOKEN`,
+   `TELEGRAM_CHAT_ID`):
+   `*/5 * * * * set -a; . /etc/zigdash-monitor.env; set +a; flock -n /run/zigdash-monitor.lock sh /opt/zigdash-relay/deploy/monitor.sh 2>&1 | logger -t zigdash-monitor`
+   It checks `/v1/health` through Caddy, an MQTT connect on 8883, email
+   sending errors in the verifier's log and the upload stamp's age (< 26 h), and
+   messages the owner through @zigdash_bot (one alert per check an hour, plus a
+   daily "alive" message at 09:00 Israel time). Its output is in syslog
+   (`journalctl -t zigdash-monitor`). From outside, the Cloudflare Worker
+   `zigdash-uptime` (`tool/uptime-worker/`, cron every 5 minutes, KV
+   `zigdash-uptime`, secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`) checks
+   `/v1/health` too, so the host being down alerts as well.
 9. Before go-live: the legal groundwork (wayfinder ticket 11).
 
 ## Founders' passes (docs/design/founders-pass.md)

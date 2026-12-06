@@ -5,7 +5,7 @@
 # folder. The plain copy only ever sits in a private temporary folder.
 #
 # Run on the host, from cron or a timer, with sqlite3 and age:
-#   BACKUP_DIR=/var/backups/zigdash-relay BACKUP_AGE_RECIPIENT=age1… deploy/backup-db.sh
+#   BACKUP_DIR=/var/backups/zigdash-verifier BACKUP_AGE_RECIPIENT=age1… deploy/backup-db.sh
 # Settings, from the environment:
 #   BACKUP_DIR             the folder the encrypted backups go to (required)
 #   BACKUP_AGE_RECIPIENT   an age public key (required): encrypted with `age -r`, which
@@ -15,7 +15,8 @@
 #   VERIFIER_DB            the database (deploy/verifier-data/verifier.db)
 #   DYNSEC_JSON            Mosquitto's dynamic security file, encrypted next to the
 #                          database (deploy/data/dynsec.json; it changes with every
-#                          new Home and phone)
+#                          new Home and phone). Required: missing or not valid JSON,
+#                          the run fails and nothing is uploaded
 #   R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
 #                          when all set, both encrypted files are also uploaded
 #                          (S3 API, curl --aws-sigv4) to a Cloudflare R2 bucket whose
@@ -34,14 +35,23 @@ keep="${BACKUP_KEEP_DAYS:-30}"
 [ -n "${BACKUP_AGE_RECIPIENT:-}" ] || { echo "set BACKUP_AGE_RECIPIENT: a backup is never written unencrypted"; exit 1; }
 command -v age >/dev/null || { echo "age is not installed"; exit 1; }
 command -v sqlite3 >/dev/null || { echo "sqlite3 is not installed"; exit 1; }
+command -v python3 >/dev/null || { echo "python3 is not installed"; exit 1; }
+dyn="${DYNSEC_JSON:-$here/data/dynsec.json}"
+[ -f "$dyn" ] || { echo "no dynsec.json at $dyn"; exit 1; }
 
 umask 077
 tmp=$(mktemp -d)
 out=
-trap 'rm -rf "$tmp"; [ -z "$out" ] || rm -f "$out.part"' EXIT
+dynout=
+# Removes a half-written backup (either file) when the run stops early.
+trap 'rm -rf "$tmp"; [ -z "$out" ] || rm -f "$out.part"; [ -z "$dynout" ] || rm -f "$dynout.part"' EXIT
 trap 'exit 1' INT TERM
 sqlite3 "$db" ".backup '$tmp/verifier.db'"
 [ "$(sqlite3 "$tmp/verifier.db" 'pragma integrity_check')" = ok ] || { echo "the copy failed its integrity check"; exit 1; }
+# dynsec.json: a copy, checked as JSON, is what gets encrypted (Mosquitto may
+# rewrite the file meanwhile).
+cp "$dyn" "$tmp/dynsec.json"
+python3 -m json.tool "$tmp/dynsec.json" >/dev/null || { echo "dynsec.json is not valid JSON"; exit 1; }
 
 mkdir -p "$dest"
 out="$dest/verifier-$(date -u +%Y%m%dT%H%M%SZ).db.age"
@@ -52,16 +62,16 @@ mv "$out.part" "$out"
 written=$out
 out=
 stamp=$(basename "$written" .db.age | sed 's/^verifier-//')
-dyn="${DYNSEC_JSON:-$here/data/dynsec.json}"
+dynout="$dest/dynsec-$stamp.json.age"
+age -r "$BACKUP_AGE_RECIPIENT" -o "$tmp/dyn" "$tmp/dynsec.json"
+mv "$tmp/dyn" "$dynout.part"
+mv "$dynout.part" "$dynout"
+dynwritten=$dynout
 dynout=
-if [ -f "$dyn" ]; then
-  dynout="$dest/dynsec-$stamp.json.age"
-  age -r "$BACKUP_AGE_RECIPIENT" -o "$tmp/dyn" "$dyn"
-  mv "$tmp/dyn" "$dynout.part"
-  mv "$dynout.part" "$dynout"
-fi
 find "$dest" -maxdepth 1 \( -name 'verifier-*.db.age' -o -name 'dynsec-*.json.age' \) -mtime +"$keep" -delete
-echo "backup written: $written${dynout:+ and $dynout}"
+# Stray half-written files from a run that was killed (older than a day).
+find "$dest" -maxdepth 1 -name '*.part' -mtime +0 -delete
+echo "backup written: $written and $dynwritten"
 
 # Off the box: Cloudflare R2 (EU), write key only usable for this bucket.
 if [ -n "${R2_ENDPOINT:-}" ] && [ -n "${R2_BUCKET:-}" ] && [ -n "${R2_ACCESS_KEY_ID:-}" ] && [ -n "${R2_SECRET_ACCESS_KEY:-}" ]; then
@@ -74,7 +84,7 @@ if [ -n "${R2_ENDPOINT:-}" ] && [ -n "${R2_BUCKET:-}" ] && [ -n "${R2_ACCESS_KEY
         "$R2_ENDPOINT/$R2_BUCKET/$(basename "$1")" -o /dev/null
   }
   up "$written"
-  [ -z "$dynout" ] || up "$dynout"
+  up "$dynwritten"
   touch "$dest/uploaded.stamp"
   echo "uploaded to R2: $R2_BUCKET"
 fi
