@@ -199,6 +199,11 @@ final engineViewProvider =
   DateTime? reconnectAt;
   var everConnected = connected;
 
+  /// When a running Engine's state was cleared (every update stops it):
+  /// the last view is held through that grace, as for a reconnect, so the
+  /// list doesn't vanish behind a spinner for the restart.
+  DateTime? clearedAt;
+
   /// Emissions: the last view, when, and the late-tick hold's end.
   EngineView? last;
   DateTime? lastEmitAt;
@@ -265,11 +270,13 @@ final engineViewProvider =
     return m.receivedAt.add(lateHold);
   }
 
-  /// The reconnect hold's end, when one is on.
+  /// The reconnect (or cleared-state) hold's end, when one is on.
   DateTime? reconnectHoldUntil(DateTime now) {
     final at = reconnectAt;
-    if (at == null) return null;
-    final end = at.add(viaRelay() ? reconnectHoldRelay : reconnectHoldDirect);
+    final cleared = clearedAt?.add(engineReportGrace);
+    if (at == null) return cleared;
+    var end = at.add(viaRelay() ? reconnectHoldRelay : reconnectHoldDirect);
+    if (cleared != null && cleared.isAfter(end)) end = cleared;
     final slow = slowClockWaitUntil(now);
     return slow != null && slow.isAfter(end) ? slow : end;
   }
@@ -384,7 +391,10 @@ final engineViewProvider =
     last = v;
     out.add(v);
     if (!held) {
-      if (v.phase != HubEnginePhase.checking) reconnectAt = null;
+      if (v.phase != HubEnginePhase.checking) {
+        reconnectAt = null;
+        clearedAt = null;
+      }
       rememberEngine(prefs, connectionId, v);
       // A silent update needs Zigbee2MQTT's bridge, which the relay never
       // carries: it waits until the phone is home.
@@ -419,8 +429,10 @@ final engineViewProvider =
           m.connectionGeneration >= 0 &&
           m.connectionGeneration == mgr.connectionGeneration &&
           (extensions?.contains(engineExtensionName) ?? false)) {
-        // Cleared (every update stops the Engine): a new grace.
+        // Cleared (every update stops the Engine): a new grace, held on
+        // the last view when the Engine was running.
         engineListedAt = m.receivedAt;
+        if (last?.phase == HubEnginePhase.running) clearedAt = m.receivedAt;
       }
       if (r != null && clockOff && !m.retained && counts(m, mgr.now())) knownSlowClock = true;
       lateHoldUntil = null;

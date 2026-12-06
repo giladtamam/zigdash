@@ -208,11 +208,26 @@ void main() {
     a.elapse(const Duration(milliseconds: 100));
     expect(views.last.phase, HubEnginePhase.running);
     // Zigbee2MQTT stops the Engine (clears its state), 2 s later it reports.
+    final from = views.length;
     b.now.emit(EngineTopics.state, '');
     a.elapse(const Duration(seconds: 2));
-    // ignore: avoid_print
+    // Held on the last view: no spinner, the list stays.
+    expect(views.skip(from).map((v) => v.phase), everyElement(HubEnginePhase.running));
+    expect(views.last.installed, isTrue);
     b.now.emit(EngineTopics.state, rep(now()));
     a.elapse(const Duration(milliseconds: 100));
     expect(views.last.phase, HubEnginePhase.running);
+  });
+
+  run('real manager: a cleared Engine that never comes back is paused at 10 s', (a, b, mgr, now, views, c) {
+    watch(c, views, a);
+    a.elapse(const Duration(milliseconds: 100));
+    expect(views.last.phase, HubEnginePhase.running);
+    b.now.emit(EngineTopics.state, '');
+    a.elapse(const Duration(seconds: 9));
+    expect(views.last.phase, HubEnginePhase.running);
+    a.elapse(const Duration(seconds: 2));
+    expect(views.last.phase, HubEnginePhase.paused);
+    expect(views.last.pausedWhy, PausedWhy.noReport);
   });
 }
