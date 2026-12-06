@@ -53,11 +53,25 @@ int _matching(String s, int open) {
   return -1;
 }
 
-/// The text inside `<name>{…}` at the top level of a plural's body.
+/// The text inside `<name>{…}` at the top level of a plural's body: a
+/// selector only counts at brace depth 0, so an `other{` inside another
+/// branch's text is never taken.
 String? _branch(String body, String name) {
-  final m = RegExp('(^|\\s)${RegExp.escape(name)}\\s*\\{').firstMatch(body);
-  if (m == null) return null;
-  final open = m.end - 1;
-  final close = _matching(body, open);
-  return close < 0 ? null : body.substring(open + 1, close);
+  final selector = RegExp('${RegExp.escape(name)}\\s*\\{');
+  var depth = 0;
+  for (var i = 0; i < body.length; i++) {
+    final c = body[i];
+    if (c == '{') {
+      depth++;
+    } else if (c == '}') {
+      depth--;
+    } else if (depth == 0 &&
+        (i == 0 || RegExp(r'\s').hasMatch(body[i - 1])) &&
+        selector.matchAsPrefix(body, i) != null) {
+      final open = selector.matchAsPrefix(body, i)!.end - 1;
+      final close = _matching(body, open);
+      return close < 0 ? null : body.substring(open + 1, close);
+    }
+  }
+  return null;
 }

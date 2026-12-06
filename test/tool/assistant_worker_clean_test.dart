@@ -34,6 +34,17 @@ void main() {
     );
   });
 
+  test('an other{ inside another branch is not the other branch', () {
+    expect(
+      replacePlurals('{n, plural, =1{one, not other{x}} other{many}}'),
+      'many',
+    );
+    expect(
+      replacePlurals('{n, plural, =1{see other{x} too}}'),
+      '{n, plural, =1{see other{x} too}}',
+    );
+  });
+
   test('no other branch or unbalanced braces: left as written', () {
     expect(replacePlurals('{n, plural, =1{x}}'), '{n, plural, =1{x}}');
     expect(replacePlurals('{n, plural, other{x'), '{n, plural, other{x');
