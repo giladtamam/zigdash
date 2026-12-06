@@ -451,7 +451,7 @@ class ShortcutEngine {
               0;
       if (get == null || fresh) continue;
       if (asked++ > 0) await Future<void>.delayed(spacing);
-      mgr.publish('${d.subscribeTopic}/get', jsonEncode(get), '');
+      mgr.publishRaw('${d.subscribeTopic}/get', jsonEncode(get));
     }
     return {'outcome': 'sent', 'asked': asked};
   }

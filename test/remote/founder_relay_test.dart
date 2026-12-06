@@ -28,8 +28,8 @@ class _Mgr implements MqttManager {
   MqttEndpoint? get activeEndpoint => home ? MqttEndpoint.local : MqttEndpoint.relay;
 
   @override
-  void publish(String topic, String template, Object value, {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
-      published.add((topic, template));
+  void publishRaw(String topic, String payload, {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
+      published.add((topic, payload));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

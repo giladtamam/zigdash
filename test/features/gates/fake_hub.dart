@@ -289,15 +289,14 @@ class FakeHub extends MqttManager {
   }
 
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
     if (!connected) return;
-    final body = Map<String, Object?>.from(jsonDecode(template) as Map);
+    final body = Map<String, Object?>.from(jsonDecode(payload) as Map);
     if (topic == 'zigdash/gate/ping') {
       pings.add(body);
       final clock = _pingClock;

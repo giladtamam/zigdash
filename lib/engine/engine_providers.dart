@@ -35,7 +35,7 @@ class MqttHubLink implements HubLink {
 
   @override
   void publish(String topic, String payload, {bool retain = false}) =>
-      _mgr.publish(topic, payload, '', qos: mc.MqttQos.atLeastOnce, retain: retain);
+      _mgr.publishRaw(topic, payload, qos: mc.MqttQos.atLeastOnce, retain: retain);
 }
 
 /// The Engine shipped inside this app (`hub/zigdash-engine.js`).

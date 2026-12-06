@@ -104,10 +104,9 @@ class TogglePanel extends ConsumerWidget {
       ref,
       connectionId,
       publishTopic,
-      (mgr) => mgr.publish(
+      (mgr) => mgr.publishRaw(
         publishTopic,
         currentlyOn ? config.offPayload : config.onPayload,
-        '',
         qos: mc.MqttQos.values[panel.qos.clamp(0, 2)],
         retain: panel.retain,
       ),

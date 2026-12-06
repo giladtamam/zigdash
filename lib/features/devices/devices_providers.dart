@@ -277,7 +277,7 @@ Future<void> restartZigbee2mqtt(
 ) async {
   final mgr = await ref.read(mqttManagerProvider(connectionId).future);
   final request = restartRequest(base);
-  mgr.publish(request.topic, request.payload, '');
+  mgr.publishRaw(request.topic, request.payload);
 }
 
 /// Asks Zigbee2MQTT to rename a device; null when it did, otherwise its
@@ -321,7 +321,7 @@ Future<String?> renameDeviceOn(
   });
   try {
     final request = renameRequest(base, from, to);
-    mgr.publish(request.topic, request.payload, '');
+    mgr.publishRaw(request.topic, request.payload);
     return await answer.future
         .timeout(renameAnswerWait, onTimeout: () => '');
   } finally {
@@ -339,5 +339,5 @@ Future<void> setPermitJoin(
 }) async {
   final mgr = await ref.read(mqttManagerProvider(connectionId).future);
   final request = permitJoinRequest(base, enable: enable);
-  mgr.publish(request.topic, request.payload, '');
+  mgr.publishRaw(request.topic, request.payload);
 }

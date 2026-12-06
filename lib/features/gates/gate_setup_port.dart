@@ -329,7 +329,7 @@ class MqttGateSetupPort implements GateSetupPort {
         await _mgr.subscribedOn(resultTopic).timeout(listWait);
       } catch (_) {}
       if (!_mgr.isConnected) return GateSetupError.noAnswer;
-      _mgr.publish(topic, jsonEncode({'id': id, ...body}), '');
+      _mgr.publishRaw(topic, jsonEncode({'id': id, ...body}));
       try {
         return await answer.future.timeout(answerWait);
       } on TimeoutException {
@@ -370,7 +370,7 @@ class MqttGateSetupPort implements GateSetupPort {
       }
       final at = _mgr.hubClock.hubNow();
       if (at == null || !_mgr.isConnected) return false;
-      _mgr.publish(
+      _mgr.publishRaw(
         GateTopics.press(ieee),
         jsonEncode({
           'id': id,
@@ -381,7 +381,6 @@ class MqttGateSetupPort implements GateSetupPort {
           if (phoneName != null && phoneName!.isNotEmpty) 'n': phoneName,
           'h': GateHow.app.name,
         }),
-        '',
       );
       return await answer.future.timeout(answerWait, onTimeout: () => false);
     } finally {
@@ -405,10 +404,9 @@ class MqttGateSetupPort implements GateSetupPort {
       return gateRelaySettingsReadBack(s);
     }, listWait);
     _stillFree();
-    _mgr.publish(
+    _mgr.publishRaw(
       '$_stateTopic/set',
       jsonEncode(gateRelaySettings(pressSeconds)),
-      '',
     );
     final state = await report ?? last;
     if (state == null) throw TimeoutException('no state after the settings');
@@ -450,7 +448,7 @@ class MqttGateSetupPort implements GateSetupPort {
       // A direct ON with no on_time and no hub OFF: the relay isn't a gate
       // yet, and the wire to the board is off (§3.2 layer 1).
       _stillFree();
-      _mgr.publish('$_stateTopic/set', jsonEncode({_switchKey: 'ON'}), '');
+      _mgr.publishRaw('$_stateTopic/set', jsonEncode({_switchKey: 'ON'}));
       arm();
       await done.future;
     } finally {
@@ -460,7 +458,7 @@ class MqttGateSetupPort implements GateSetupPort {
     if (offAt == null) {
       // It didn't end the press itself: end it here (safe with the wire
       // off), and it can't be a gate.
-      _mgr.publish('$_stateTopic/set', jsonEncode({_switchKey: 'OFF'}), '');
+      _mgr.publishRaw('$_stateTopic/set', jsonEncode({_switchKey: 'OFF'}));
     }
     return (onAt: onAt, offAt: offAt);
   }

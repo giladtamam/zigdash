@@ -47,7 +47,7 @@ class DeviceStateRefresher {
     final generation = _generation;
     _queue = _queue.then((_) async {
       if (!_mgr.isConnected || _mgr.connectionGeneration != generation) return;
-      _mgr.publish('$stateTopic/get', json.encode(payload), '');
+      _mgr.publishRaw('$stateTopic/get', json.encode(payload));
       _askedAt[stateTopic] = _lastAskedAt = DateTime.now();
       if (!_askedController.isClosed) _askedController.add(stateTopic);
       await Future<void>.delayed(spacing);

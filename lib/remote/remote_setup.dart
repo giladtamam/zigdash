@@ -150,10 +150,10 @@ class RemoteSetup {
     final homeId = body['homeId'] as String?;
     if (hub == null || phone == null || homeId == null) return RemoteSetupResult.refused;
     final key = RemoteSeal.newKey();
-    mgr.publish(engineRemoteTopic, jsonEncode({
+    mgr.publishRaw(engineRemoteTopic, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
-    }), '', qos: mc.MqttQos.atLeastOnce);
+    }), qos: mc.MqttQos.atLeastOnce);
     await _store.write(connectionId, RemoteHome(
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
@@ -204,10 +204,10 @@ class RemoteSetup {
     final homeId = body?['homeId'] as String?;
     if (status != 200 || hub == null || phone == null || homeId == null) return FounderRedeemResult.refused;
     final key = RemoteSeal.newKey();
-    mgr.publish(engineRemoteTopic, jsonEncode({
+    mgr.publishRaw(engineRemoteTopic, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
-    }), '', qos: mc.MqttQos.atLeastOnce);
+    }), qos: mc.MqttQos.atLeastOnce);
     await _store.write(connectionId, RemoteHome(
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
@@ -322,10 +322,10 @@ class RemoteSetup {
     if (status == 0) return RemoteSetupResult.unreachable;
     final hub = body?['hub'] as Map?;
     if (status != 200 || hub == null) return RemoteSetupResult.refused;
-    mgr.publish(engineRemoteTopic, jsonEncode({
+    mgr.publishRaw(engineRemoteTopic, jsonEncode({
       'url': hub['url'], 'homeId': home.homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(home.key),
-    }), '', qos: mc.MqttQos.atLeastOnce);
+    }), qos: mc.MqttQos.atLeastOnce);
     return RemoteSetupResult.ready;
   }
 
@@ -375,7 +375,7 @@ class RemoteSetup {
     }
     if (everywhere) {
       final mgr = await _managerOf(connectionId);
-      if (mgr.isConnected) mgr.publish(engineRemoteTopic, jsonEncode({'off': true}), '', qos: mc.MqttQos.atLeastOnce);
+      if (mgr.isConnected) mgr.publishRaw(engineRemoteTopic, jsonEncode({'off': true}), qos: mc.MqttQos.atLeastOnce);
     }
     await _store.delete(connectionId);
   }

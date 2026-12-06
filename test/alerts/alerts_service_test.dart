@@ -111,6 +111,14 @@ void main() {
     expect(jsonDecode(payload)['home'], 'My Home');
   });
 
+  // automation-reliability.md 1.1: the battery text keeps its {value}.
+  test('the published config keeps {value} in the alert texts', () async {
+    await service.save(config().copyWith(text: {'battery': '{name} battery at {value}%'}));
+    expect(await service.publish('home'), isTrue);
+    final (_, payload, _) = broker.sent.single;
+    expect((jsonDecode(payload)['text'] as Map)['battery'], '{name} battery at {value}%');
+  });
+
   test('a push registration puts this phone into the config and republishes',
       () async {
     await service.save(config());

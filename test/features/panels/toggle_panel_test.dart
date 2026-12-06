@@ -51,14 +51,13 @@ class _Manager extends MqttManager {
   @override
   void unsubscribe(String pattern) {}
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
-    sent.add(template);
+    sent.add(payload);
   }
 
   void emit(String payload) => incoming.add(

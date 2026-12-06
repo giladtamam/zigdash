@@ -378,7 +378,8 @@ class MqttManager {
   final _commandsSent = StreamController<String>.broadcast();
   final _messages = StreamController<MqttRxMessage>.broadcast();
 
-  /// Topics of commands published through [publish], as they are sent.
+  /// Topics of commands published through [publishRaw] (and [publish]), as
+  /// they are sent.
   Stream<String> get commandsSent => _commandsSent.stream;
 
   /// Every message received on this connection's subscriptions.
@@ -1249,11 +1250,25 @@ class MqttManager {
     }
   }
 
-  /// Publishes [value] using [template], substituting `{value}` with [value]'s string form.
+  /// Publishes [value] using [template], substituting `{value}` with
+  /// [value]'s string form. Only for a tile's own template (a slider, a
+  /// cover's position, a text input); a finished payload goes through
+  /// [publishRaw], so a `{value}` inside it arrives as it is.
   void publish(
     String topic,
     String template,
     Object value, {
+    mc.MqttQos qos = mc.MqttQos.atLeastOnce,
+    bool retain = false,
+  }) =>
+      publishRaw(topic, template.replaceAll('{value}', value.toString()),
+          qos: qos, retain: retain);
+
+  /// Publishes [payload] exactly as given (docs/design/automation-reliability.md
+  /// 1.1): the Engine's code, alert texts and names may hold `{value}`.
+  void publishRaw(
+    String topic,
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
@@ -1262,7 +1277,6 @@ class MqttManager {
         client.connectionStatus?.state != mc.MqttConnectionState.connected) {
       return;
     }
-    final payload = template.replaceAll('{value}', value.toString());
     // addUTF8String, NOT addString: addString delegates to addUTF16String,
     // which mangles any code unit > 255 (e.g. Hebrew device/panel names),
     // corrupting the published bytes. addUTF8String encodes proper UTF-8.

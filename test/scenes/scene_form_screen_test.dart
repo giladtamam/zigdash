@@ -46,14 +46,13 @@ class _Recording extends MqttManager {
   @override
   bool get isConnected => true;
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
-    published.add((topic, template.replaceAll('{value}', '$value')));
+    published.add((topic, payload));
   }
 }
 

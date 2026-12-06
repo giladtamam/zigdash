@@ -243,7 +243,7 @@ Future<void> requestDeviceStates(
   for (final device in devices) {
     final payload = buildGetPayload(device);
     if (payload.isEmpty) continue;
-    mgr.publish('$base/${device.friendlyName}/get', jsonEncode(payload), '');
+    mgr.publishRaw('$base/${device.friendlyName}/get', jsonEncode(payload));
   }
 }
 
@@ -271,7 +271,7 @@ Future<SceneRun> activateScene(
   var sent = 0;
   for (final action in runnable) {
     // payload is the full JSON; publish it verbatim ({value} is unused).
-    mgr.publish(action.setTopic, action.payload, '');
+    mgr.publishRaw(action.setTopic, action.payload);
     sent++;
     if (gap > Duration.zero && action != runnable.last) {
       await Future<void>.delayed(gap);

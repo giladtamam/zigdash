@@ -114,7 +114,7 @@ class AlertsService {
     final config = await load(connectionId);
     final mgr = await _managerOf(connectionId);
     if (mgr == null || !mgr.isConnected) return false;
-    mgr.publish(AlertsConfig.configTopic, config?.encode() ?? '', '',
+    mgr.publishRaw(AlertsConfig.configTopic, config?.encode() ?? '',
         qos: mc.MqttQos.atLeastOnce, retain: true);
     return true;
   }
@@ -232,7 +232,7 @@ class AlertsService {
       } catch (_) {}
     });
     try {
-      mgr.publish(AlertsConfig.testTopic, jsonEncode({'phone': phoneId}), '',
+      mgr.publishRaw(AlertsConfig.testTopic, jsonEncode({'phone': phoneId}),
           qos: mc.MqttQos.atLeastOnce);
       return await answer.future
           .timeout(within, onTimeout: () => const AlertTestResult(ok: false, timedOut: true));

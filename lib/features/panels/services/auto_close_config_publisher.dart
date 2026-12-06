@@ -77,7 +77,7 @@ class AutoCloseConfigPublisher {
       }
       if (!mgr.isConnected) return HubConfigPublish.offline;
     }
-    mgr.publish(
+    mgr.publishRaw(
       configTopic(panelId),
       buildPayload(
         name: name,
@@ -85,7 +85,6 @@ class AutoCloseConfigPublisher {
         target: target,
         config: config,
       ),
-      '',
       qos: mc.MqttQos.atLeastOnce,
       retain: true,
     );
@@ -100,7 +99,7 @@ class AutoCloseConfigPublisher {
   }) async {
     final mgr = await _ref.read(mqttManagerProvider(connectionId).future);
     if (!mgr.isConnected) return;
-    mgr.publish(configTopic(panelId), '', '', retain: true);
+    mgr.publishRaw(configTopic(panelId), '', retain: true);
   }
 }
 

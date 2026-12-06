@@ -43,9 +43,9 @@ class RecordingManager extends MqttManager {
   @override
   bool get isConnected => true;
   @override
-  void publish(String topic, String template, Object value,
+  void publishRaw(String topic, String payload,
       {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) {
-    published.add((topic, template, retain));
+    published.add((topic, payload, retain));
   }
 
   /// The rules published, in order: id and enabled.
