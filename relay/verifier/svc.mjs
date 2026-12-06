@@ -37,8 +37,9 @@
 //   missing | enginePub, 503 people key missing (no PEOPLE_KEY_FILE).
 //
 // PEOPLE_KEY_FILE holds 32 random bytes as hex or base64 (e.g. `openssl rand
-// -base64 32`); without it the routes answer 503 and the relay client stays off.
-// Open to group or others, it is still used, with a warning.
+// -base64 32`), mode 600 or 400, owned by the verifier's user; without it (or
+// open to group or others, or not exactly 32 bytes) the routes answer 503 and
+// the relay client stays off.
 //
 // Start never blocks the verifier: the login and the relay client are retried
 // with backoff until the broker takes them, and the svc/c deny pass on Home
@@ -69,13 +70,24 @@ const ANSWERS = { ping: 'pong', 'state?': 'state', press: 'result' };
 /** The ACL that keeps a Home's own logins (hub, full-home phones) off its svc/c. */
 export const svcDeny = (home) => ({ acltype: 'publishClientSend', topic: `homes/${home}/svc/c`, priority: 10, allow: false });
 
-/** The 32-byte key in [file] (hex or base64), or null when the file is missing or isn't one. */
+/**
+ * The 32-byte key in [file]: 64 hex digits, or 44 base64 characters (one '=' at the end;
+ * base64url without it too). Null, with a log line, when the file is missing, open to
+ * group or others (like PEOPLE_EMAIL_KEY_FILE and the VAPID key), or isn't one.
+ */
 export function readPeopleKey(file, log = console.error) {
-  if (!file || !fs.existsSync(file)) return null;
-  if (fs.statSync(file).mode & 0o077) log(`verifier: ${file} is open to group or others; chmod 600 it`);
-  const text = fs.readFileSync(file, 'utf8').trim();
-  const key = /^[0-9a-fA-F]{64}$/.test(text) ? Buffer.from(text, 'hex') : Buffer.from(text, 'base64');
-  return key.length === 32 ? key : null;
+  if (!file) return null;
+  try {
+    if (fs.statSync(file).mode & 0o077) throw new Error('open to group or others; chmod 600 it');
+    const text = fs.readFileSync(file, 'utf8').trim();
+    if (/^[0-9a-fA-F]{64}$/.test(text)) return Buffer.from(text, 'hex');
+    if (/^[A-Za-z0-9+/]{43}=$/.test(text)) return Buffer.from(text, 'base64');
+    if (/^[A-Za-z0-9_-]{43}$/.test(text)) return Buffer.from(text, 'base64url');
+    throw new Error('not 32 bytes in hex or base64');
+  } catch (e) {
+    log(`verifier: PEOPLE_KEY_FILE unreadable (${e.code ?? e.message}); the svc routes stay off`);
+    return null;
+  }
 }
 
 const b64 = (buf) => Buffer.from(buf).toString('base64url');

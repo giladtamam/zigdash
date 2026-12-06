@@ -302,7 +302,6 @@ export function createVerifier(env = process.env, hooks = {}) {
     return net.isIP(last) ? last : socket;
   }
 
-  if (env.PEOPLE_KEY_FILE && !cfg.peopleKey) log('verifier: PEOPLE_KEY_FILE is not 32 bytes in hex or base64; the svc routes stay off');
 
   // ---------- storage ----------
   const db = new DatabaseSync(cfg.db);
