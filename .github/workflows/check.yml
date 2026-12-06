@@ -70,6 +70,8 @@ jobs:
           node-version: 24
       - name: Engine tests (hub/)
         run: node --test hub/test/*.test.js
+      - name: Uptime Worker tests (tool/uptime-worker/)
+        run: node --test tool/uptime-worker/test/*.test.mjs
 
   verifier:
     runs-on: ubuntu-latest

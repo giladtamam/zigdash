@@ -1,15 +1,19 @@
 // The relay's external uptime check (docs/design/people-release.md, A5). Every
 // 5 minutes it fetches the verifier's health route: at most one Telegram
-// message an hour while it fails; a short "recovered" message after two passes
-// in a row following an alert. The monitor on the VPS (relay/deploy/monitor.sh)
-// does the same from inside; this one also sees the whole VPS being down.
+// message an hour while it fails (but after a "recovered", 3 failing runs in a
+// row alert again at once); "recovered" after two passes in a row following an
+// alert; a daily "alive" message at 09:00 Israel time. The monitor on the VPS
+// (relay/deploy/monitor.sh) does the same from inside; this one also sees the
+// whole VPS being down.
 
 const QUIET_MS = 60 * 60 * 1000;
-// One KV key, {last, down, passes}: last = time of the last alert (kept across
-// recoveries, so a flapping check alerts at most once an hour), down = alerted
-// and not yet recovered, passes = passes in a row while down. Written only
-// when it changes (KV's free tier caps writes).
+const REALERT_FAILS = 3; // failing runs in a row that re-alert after a recovery
+const ALIVE_HOUR = 9;
+const TZ = 'Asia/Jerusalem';
+// One KV key, "health", holding the state below; written once per run and only
+// when it changed (KV's free tier caps writes).
 const KEY = 'health';
+const EMPTY = { last: 0, down: false, passes: 0, fails: 0, recovered: false, aliveDay: '' };
 
 async function healthy(url, retryMs) {
   for (let i = 0; i < 2; i++) { // one retry, so a single blip doesn't alert
@@ -39,28 +43,56 @@ async function send(env, text) {
   }
 }
 
+// The state in KV, or the empty state when it can't be read or parsed (so a KV
+// problem never silences an alert).
+async function load(env) {
+  try {
+    const raw = await env.STATE.get(KEY);
+    return { ...EMPTY, ...(raw ? JSON.parse(raw) : {}) };
+  } catch (e) {
+    console.log(`state unreadable (${e?.message ?? e}); starting empty`);
+    return { ...EMPTY };
+  }
+}
+
+const parts = (now) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+  timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+}).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+
 /** One run; returns what it did (for logs and tests). */
 export async function check(env, now = Date.now(), { retryMs = 5_000 } = {}) {
   const ok = await healthy(env.HEALTH_URL, retryMs);
-  const raw = await env.STATE.get(KEY);
-  const s = { last: 0, down: false, passes: 0, ...(raw ? JSON.parse(raw) : {}) };
-  const save = (next) => env.STATE.put(KEY, JSON.stringify(next));
+  const s = await load(env);
+  const next = { ...s };
+  let result;
   if (ok) {
-    if (!s.down) return 'ok';
-    if (s.passes + 1 < 2) { await save({ ...s, passes: s.passes + 1 }); return 'ok (1 pass after alert)'; }
-    if (await send(env, 'ZigDash relay (external check): health recovered.')) {
-      await save({ last: s.last, down: false, passes: 0 });
-      return 'recovered';
-    }
-    return 'ok (recovered not sent)';
+    next.fails = 0;
+    if (!s.down) result = 'ok';
+    else if (s.passes + 1 < 2) { next.passes = s.passes + 1; result = 'ok (1 pass after alert)'; }
+    else if (await send(env, 'ZigDash relay (external check): health recovered.')) {
+      Object.assign(next, { down: false, passes: 0, recovered: true });
+      result = 'recovered';
+    } else result = 'ok (recovered not sent)';
+  } else {
+    next.passes = 0;
+    next.fails = s.fails + 1;
+    const due = now - s.last >= QUIET_MS || (s.recovered && next.fails >= REALERT_FAILS);
+    if (!due) result = 'failed (quiet)';
+    else if (await send(env, `ZigDash relay (external check): health failed. ${env.HEALTH_URL} does not answer 200 (VPS or Caddy down?).`)) {
+      Object.assign(next, { last: now, down: true, recovered: false });
+      result = 'failed (alerted)';
+    } else result = 'failed (alert not sent)';
   }
-  if (s.passes) await save({ ...s, passes: 0 });
-  if (now - s.last < QUIET_MS) return 'failed (quiet)';
-  if (await send(env, `ZigDash relay (external check): health failed. ${env.HEALTH_URL} does not answer 200 (VPS or Caddy down?).`)) {
-    await save({ last: now, down: true, passes: 0 });
-    return 'failed (alerted)';
+  const p = parts(now);
+  const day = `${p.year}-${p.month}-${p.day}`;
+  if (Number(p.hour) === ALIVE_HOUR && s.aliveDay !== day) {
+    const status = ok ? 'health ok' : 'health failing';
+    if (await send(env, `ZigDash relay external check alive (${status}).`)) { next.aliveDay = day; result += ', alive sent'; }
   }
-  return 'failed (alert not sent)';
+  if (JSON.stringify(next) !== JSON.stringify(s)) {
+    try { await env.STATE.put(KEY, JSON.stringify(next)); } catch (e) { console.log(`state not saved (${e?.message ?? e})`); }
+  }
+  return result;
 }
 
 export default {

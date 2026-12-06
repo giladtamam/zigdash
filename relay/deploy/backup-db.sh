@@ -2,10 +2,13 @@
 # An encrypted backup of the verifier's database, which holds phone numbers
 # (ZigGate people): a consistent copy by `sqlite3 .backup` (safe while the
 # verifier runs), checked, then encrypted before it is written to the backup
-# folder. The plain copy only ever sits in a private temporary folder.
+# folder. The plain copy only ever sits in a private temporary folder
+# (BACKUP_DIR/tmp, root only).
 #
-# Run on the host, from cron or a timer, with sqlite3 and age:
+# Run on the host, from cron or a timer, with sqlite3, age and python3:
 #   BACKUP_DIR=/var/backups/zigdash-verifier BACKUP_AGE_RECIPIENT=age1… deploy/backup-db.sh
+# As installed (root's crontab, settings in /etc/zigdash-verifier-backup.env):
+#   47 3 * * * set -a; . /etc/zigdash-verifier-backup.env; set +a; { sh /opt/zigdash-relay/deploy/backup-db.sh 2>&1 || echo "backup failed"; } | logger -t zigdash-backup
 # Settings, from the environment:
 #   BACKUP_DIR             the folder the encrypted backups go to (required)
 #   BACKUP_AGE_RECIPIENT   an age public key (required): encrypted with `age -r`, which
@@ -40,20 +43,23 @@ dyn="${DYNSEC_JSON:-$here/data/dynsec.json}"
 [ -f "$dyn" ] || { echo "no dynsec.json at $dyn"; exit 1; }
 
 umask 077
-tmp=$(mktemp -d)
+mkdir -p "$dest"
+mkdir -p -m 700 "$dest/tmp"
+chmod 700 "$dest/tmp"
+tmp=$(mktemp -d "$dest/tmp/run.XXXXXX")
 out=
 dynout=
 # Removes a half-written backup (either file) when the run stops early.
 trap 'rm -rf "$tmp"; [ -z "$out" ] || rm -f "$out.part"; [ -z "$dynout" ] || rm -f "$dynout.part"' EXIT
 trap 'exit 1' INT TERM
-sqlite3 "$db" ".backup '$tmp/verifier.db'"
+# .timeout: wait up to 5 s for a write the verifier is doing instead of failing.
+sqlite3 "$db" ".timeout 5000" ".backup '$tmp/verifier.db'"
 [ "$(sqlite3 "$tmp/verifier.db" 'pragma integrity_check')" = ok ] || { echo "the copy failed its integrity check"; exit 1; }
 # dynsec.json: a copy, checked as JSON, is what gets encrypted (Mosquitto may
 # rewrite the file meanwhile).
 cp "$dyn" "$tmp/dynsec.json"
 python3 -m json.tool "$tmp/dynsec.json" >/dev/null || { echo "dynsec.json is not valid JSON"; exit 1; }
 
-mkdir -p "$dest"
 out="$dest/verifier-$(date -u +%Y%m%dT%H%M%SZ).db.age"
 age -r "$BACKUP_AGE_RECIPIENT" -o "$tmp/out" "$tmp/verifier.db"
 # Whole or not at all: a backup appears under its name only once written.
@@ -71,6 +77,7 @@ dynout=
 find "$dest" -maxdepth 1 \( -name 'verifier-*.db.age' -o -name 'dynsec-*.json.age' \) -mtime +"$keep" -delete
 # Stray half-written files from a run that was killed (older than a day).
 find "$dest" -maxdepth 1 -name '*.part' -mtime +0 -delete
+find "$dest/tmp" -mindepth 1 -maxdepth 1 -mtime +0 -exec rm -rf {} +
 echo "backup written: $written and $dynwritten"
 
 # Off the box: Cloudflare R2 (EU), write key only usable for this bucket.
