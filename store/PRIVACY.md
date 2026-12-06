@@ -144,7 +144,7 @@ All data stays on your device (People's sign-in excepted, see
   starts and counts them (see `gate_press` below); they are then deleted,
   whether usage data is on or off.
 
-This data is never uploaded to the developer. You can remove it at any time by
+This data is never uploaded to the developer (People's sign-in excepted). You can remove it at any time by
 deleting a connection (which removes its dashboards, panels, and saved password or Home Assistant sign-in)
 or by uninstalling the app.
 
@@ -155,6 +155,8 @@ address and credentials you provide. MQTT messages flow directly between your
 device and your broker. Only if you turn on Remote control does your hub also
 connect to the ZigDash relay, and your phone uses it while you are away; what
 passes through it is encrypted (see [Remote control](#remote-control-from-31)).
+If you sign in to open gates with People, the app also talks to the People
+server (see [Gate access for People](#gate-access-for-people-from-312)).
 
 The app requests the **INTERNET** permission to connect to your broker and,
 unless you opt out, to send the anonymous usage events described below. On
@@ -520,7 +522,8 @@ listens on your own broker for a Chat setup and sends nothing anywhere.
 
 A relay you set up as a gate (the relay wired to your gate's control
 board) is pressed only through ZigDash Engine on your hub. What the gates
-need is kept on your own hub and broker, not by the developer:
+need is kept on your own hub and broker, not by the developer (People,
+below, is the exception: its server keeps who opened which gate):
 
 - **Gate settings.** For each gate: the relay, its name, how the gate
   board's input works, its door sensor and the reading that means closed,
@@ -572,7 +575,9 @@ need is kept on your own hub and broker, not by the developer:
   the hub's answers pass through it sealed too, and are never kept.
 
 Nothing of this is sent to the developer, apart from the anonymous
-`gate_press` count described under [Anonymous usage data](#anonymous-usage-data).
+`gate_press` count described under [Anonymous usage data](#anonymous-usage-data)
+and, for a Home with People on, what
+[Gate access for People](#gate-access-for-people-from-312) describes.
 
 ## Gate access for People (from 3.12)
 
@@ -593,15 +598,17 @@ work in the home or are a guest, that includes you.**
 | Your email address, your name and the app's language | to sign you in, to show who you are to the Homes you belong to, and to write to you in your language | until you delete your account |
 | Your Homes: owner or member, and the name the owner gave you there | to know which gates you may open | until you leave the Home, are removed, or delete your account |
 | Your phones: model (such as "Pixel 8"), public key, which Homes approved it, when it was added and last signed in | to check that a request comes from your phone; the owner sees the model when approving a new phone | until the phone is removed or you delete your account |
-| Sign-in sessions | to keep you signed in | at most 90 days; deleted a day after they end or you sign out |
+| Sign-in sessions | to keep you signed in | 90 days after the phone last used it; deleted a day after it ends or you sign out |
 | Request ids (nonces) | to stop a request being sent twice | 5 minutes |
 | Push subscriptions: the push address and keys for your phone | to send you notices (below) | until you sign out, the phone is removed or you delete your account; a count of notices sent, 24 hours |
 | Invites: the invitee's email address and the name the inviter typed | to send the invite and let only that address accept it | until the invite expires (48 hours) |
+| Gate link ids used once (nonces) | to stop a link press being sent twice | 10 minutes |
 | Gate links: their label, the gate and its name, and each use (when and whether the gate opened) | so the owner can share and stop a link and see it was used | until 30 days after the link ends; uses at most 12 months |
 | Gate presses: who, from which phone, which gate, when and the result | the owner's gate log | 12 months; if you delete your account, kept without your name |
+| A new owner's approval for their next sign-in, after an ownership move | so the new owner's phone is let in | 7 days |
 | Ownership moves and the support log of changes made on request | to move a Home to a new owner or phone safely and to answer questions about it | 24 months after they finish |
 | Sign-in starts: the email address and the IP address | to limit how often codes are sent | 24 hours |
-| Sign-in codes (only as a salted hash) | to sign you in | 10 minutes |
+| Sign-in codes (only as a salted hash), with the signing-in phone's public key, model and language | to sign you in | 10 minutes |
 | A scrambled copy (keyed hash) of a deleted account's email address | so that signing in again within 30 days needs the owner's approval again | 30 days |
 | Each Home's name, its People service keys and its hub's public key | to show the Home's name and to sign presses for its hub | until People is turned off for the Home |
 | Wrong-login and rate counts per IP address | to stop abuse | in memory, at most an hour (sign-in starts: 24 hours, above) |
@@ -610,7 +617,8 @@ The server keeps no access logs; its error messages are capped and
 overwritten.
 
 **Backups.** The server's database is copied daily, encrypted, to the
-server itself and to a private cloud storage bucket. Each copy is deleted
+server itself and to a private cloud storage bucket (**TBD: provider and
+region**). Each copy is deleted
 after 30 days, so data you delete leaves the backups within 30 days.
 
 **Emails.** Sign-in codes and invites are sent by [Resend](https://resend.com/legal/privacy-policy),
@@ -628,11 +636,15 @@ in the system's secure storage, on this phone only: they are never in a
 backup or moved to a new phone. Signing out deletes the session;
 deleting your account deletes both.
 
-**On the owner's hub.** ZigDash Engine keeps whether People is on, the
-People server's public key and its own key pair (`zigdash-people.json`,
-`zigdash-people-key.json`), and notices about ownership moves until the
-owner's phone has them. A person's press is added to the gate history (see
-[Gates](#gates-from-310)) with the person's name.
+**On the owner's hub.** A person's press is added to the gate history (see
+[Gates](#gates-from-310)) with the person's name and an id made from their
+account id. Like every history event it drops off as newer ones come (the
+last 300 are kept); deleting the account does not remove it there. ZigDash
+Engine also keeps, in `zigdash-people.json` and `zigdash-people-key.json`:
+whether People is on, the People server's public key and its own key pair,
+the account ids of people whose press notices the owner muted, the last
+day's press and limit counts for the owner's daily summary, and notices
+about ownership moves until the owner's phone has them.
 
 **Not sold or shared.** People data is used only to run People, never sold,
 and shared with no one beyond Resend and the push services above.
@@ -649,8 +661,9 @@ subscriptions and Home memberships at once; if you own Homes, People turns
 off for them and everyone you invited loses access. Or email
 **support@zigdash.app** from the account's address and we delete it within
 30 days. What stays is listed above: presses without your name for up to
-12 months, the scrambled address for 30 days, and backups for up to 30
-days. See [zigdash.app/delete-account](https://zigdash.app/delete-account/).
+12 months, the scrambled address for 30 days, backups for up to 30 days,
+and your name in the gate history on the owner's hub until newer events
+push it out. See [zigdash.app/delete-account](https://zigdash.app/delete-account/).
 
 ## Optional automation panels
 
