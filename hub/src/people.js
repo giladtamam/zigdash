@@ -1030,7 +1030,8 @@ Object.assign(ZigDashEngine.prototype, {
       at: body.at,
       expect: 'closed',
       from: person ? peoplePhoneId(body.person) : 'people',
-      n: typeof body.name === 'string' ? body.name.replace(PEOPLE_NAME_STRIP, '').trim() || undefined : undefined,
+      // The press log's own bound (gateName: 24 units), before the press, its log and the tell.
+      n: typeof body.name === 'string' ? gateName(body.name.replace(PEOPLE_NAME_STRIP, '')) : undefined,
       h: 'people',
     };
     p.own.add(r);

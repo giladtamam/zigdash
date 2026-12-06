@@ -740,6 +740,20 @@ test('a name loses control, zero-width and direction characters', async (t) => {
   assert.equal(z.engine.gates.hist.e.at(-1).n, 'Dana');
 });
 
+test('a long name is cut to the press log\'s 24 units, a pair never split; a blank one is none', async (t) => {
+  const { z, press, result } = await peopleReady(t);
+  press({ name: `${'x'.repeat(23)}\u{1F600}${'y'.repeat(300)}` });
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  assert.equal(z.engine.gates.hist.e.at(-1).n, 'x'.repeat(23));
+  t.mock.timers.tick(61000);
+  z.device('0xgate', { state: 'OFF' });
+  press({ name: '\u200b \u0007' });
+  z.device('0xgate', { state: 'ON' });
+  assert.equal(result().ok, true);
+  assert.equal(z.engine.gates.hist.e.at(-1).n, undefined);
+});
+
 test('a People press that sent an ON is always in the history, even right after a refused row', async (t) => {
   const { z, press, result } = await peopleReady(t);
   z.device('0xdoor', { contact: false });
