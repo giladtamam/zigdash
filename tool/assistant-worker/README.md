@@ -52,16 +52,20 @@ the dashboard paste (a Durable Object needs a migration).
    ```sh
    cd tool/assistant-worker
    f=$(mktemp); openssl rand -hex 32 | tr -d '\n' > "$f"
-   env -u NODE_OPTIONS npx wrangler secret put IP_SALT < "$f"; rm -f "$f"
-   env -u NODE_OPTIONS npx wrangler secret list   # shows ANTHROPIC_API_KEY and IP_SALT
+   env -u NODE_OPTIONS pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4 secret put IP_SALT < "$f"; rm -f "$f"
+   env -u NODE_OPTIONS pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4 secret list   # shows ANTHROPIC_API_KEY and IP_SALT
    ```
 
    Without `IP_SALT` every call answers 503.
 3. Rebuild (above), run the tests, then:
 
+   (pnpm is this Mac's package runner; `--allow-build` lets wrangler's
+   esbuild and workerd install. The dry run was checked on 2026-12-06 with
+   wrangler 4.171.0, and `wrangler dev` ran the Limiter locally.)
+
    ```sh
-   env -u NODE_OPTIONS npx wrangler deploy --dry-run
-   env -u NODE_OPTIONS npx wrangler deploy
+   env -u NODE_OPTIONS pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4 deploy --dry-run
+   env -u NODE_OPTIONS pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4 deploy
    ```
 
 4. Check: the dashboard (Worker › Settings › Variables and Secrets) shows
@@ -139,7 +143,7 @@ cd tool/assistant-worker
 #   IP_SALT=local
 #   PER_HOUR_IP=1000
 #   DAY_STOP_USD=50  HOME_DAY_STOP_USD=50  COST_STOP_USD=50  HOME_STOP_USD=50
-env -u NODE_OPTIONS npx wrangler dev &
+env -u NODE_OPTIONS pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4 dev &
 eval/run.sh http://127.0.0.1:8787/v1/chat
 CASES=cases_home.json eval/run.sh http://127.0.0.1:8787/v1/chat
 rm .dev.vars

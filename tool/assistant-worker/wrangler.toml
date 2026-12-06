@@ -1,6 +1,6 @@
 # The ZigDash assistant Worker (docs/design/help-chat-fixes.md, W6).
 # Deploy only with the owner's OK, from this folder:
-#   env -u NODE_OPTIONS npx wrangler deploy
+#   env -u NODE_OPTIONS pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4 deploy
 # Secrets (never here): ANTHROPIC_API_KEY, IP_SALT (README.md).
 # No keep_vars: the [vars] below replace what the dashboard had, so the old
 # $60 / $15 stops can't win over these.
