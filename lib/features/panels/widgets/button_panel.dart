@@ -22,10 +22,9 @@ class ButtonPanel extends ConsumerWidget {
   final ButtonConfig config;
 
   Future<void> _press(BuildContext context, WidgetRef ref) async {
-    await runControlAction(context, ref, connectionId, publishTopic, (mgr) => mgr.publish(
+    await runControlAction(context, ref, connectionId, publishTopic, (mgr) => mgr.publishRaw(
       publishTopic,
       config.payload,
-      '', // template carries the full payload, no {value} substitution
       qos: mc.MqttQos.values[panel.qos.clamp(0, 2)],
       retain: panel.retain,
     ));

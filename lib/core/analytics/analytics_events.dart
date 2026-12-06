@@ -679,6 +679,10 @@ enum Feature {
   /// A scene was run from the Scenes tab or a dashboard tile (3.1.2).
   /// Widget runs are `shortcut_used` with kind `scene_widget`.
   sceneRun,
+
+  /// The Automations tab was opened (automation-reliability.md 1.7), the
+  /// Demo home's too.
+  automations,
 }
 
 /// The first use of a feature in a session.
@@ -1267,8 +1271,45 @@ class HaImportEvent extends AnalyticsEvent {
 
 /// A step of ZigDash Pro in the Play build (2.7): a locked view was shown,
 /// the Pro screen opened (2.9.6), Unlock was tapped, or Play reported Pro
-/// unlocked afterwards. Nothing about the payment.
-enum ProStep { lockedShown, screenShown, unlockTapped, unlocked }
+/// unlocked afterwards. From pro-billing-fixes.md: what a purchase ended
+/// with ([ProStep.buyResult]), an acknowledgement Play kept refusing
+/// ([ProStep.ackFailed]) and what Restore found ([ProStep.restore]).
+/// Nothing about the payment: no token, price or id.
+enum ProStep {
+  lockedShown,
+  screenShown,
+  unlockTapped,
+  unlocked,
+  buyResult,
+  ackFailed,
+  restore,
+}
+
+/// The Play code names a `pro` event may carry; anything else is `other`.
+const proCodeNames = {
+  'service_timeout',
+  'feature_not_supported',
+  'service_disconnected',
+  'user_canceled',
+  'service_unavailable',
+  'billing_unavailable',
+  'item_unavailable',
+  'developer_error',
+  'error',
+  'item_already_owned',
+  'item_not_owned',
+  'network_error',
+  // ZigDash's own: no connection to Play, the sheet failed to open, the
+  // screen was gone, or Play's answer took too long.
+  'no_connection',
+  'launch_failed',
+  'activity_gone',
+  'timeout',
+};
+
+/// [code] when it is on [proCodeNames], else `other`.
+String proCodeName(String? code) =>
+    code != null && proCodeNames.contains(code) ? code : 'other';
 
 /// Where the Pro screen was opened from (3.4.4).
 enum ProFrom {
@@ -1285,7 +1326,14 @@ enum ProFrom {
 }
 
 class ProEvent extends AnalyticsEvent {
-  const ProEvent(this.step, {this.from, this.sale, this.trial});
+  const ProEvent(
+    this.step, {
+    this.from,
+    this.sale,
+    this.trial,
+    this.result,
+    this.code,
+  });
 
   final ProStep step;
 
@@ -1299,6 +1347,13 @@ class ProEvent extends AnalyticsEvent {
   /// Whether a sale price was on the button when it was tapped.
   final bool? sale;
 
+  /// `buy_result`: a purchase answer of the contract; `restore`: unlocked,
+  /// none, pending, unavailable or failed.
+  final String? result;
+
+  /// A Play code name, already passed through [proCodeName].
+  final String? code;
+
   @override
   String get name => 'pro';
 
@@ -1311,6 +1366,8 @@ class ProEvent extends AnalyticsEvent {
     if (from != null) 'path': '${_snake(from!.name)}/${_snake(step.name)}',
     if (sale != null) 'sale': sale! ? 'yes' : 'no',
     if (trial != null) 'trial': trial!,
+    if (result != null) 'result': result!,
+    if (code != null) 'code': code!,
   };
 }
 
@@ -1345,8 +1402,9 @@ enum HubBackupStep {
   restoreFailed,
 }
 
-/// Why a backup request got no answer.
-enum HubBackupWhy { noAnswer, background, disconnected }
+/// Why a backup failed: no answer (and what happened meanwhile), or
+/// Zigbee2MQTT answered with an error other than "can't back up".
+enum HubBackupWhy { noAnswer, background, disconnected, hubError }
 
 class HubBackupEvent extends AnalyticsEvent {
   const HubBackupEvent(
@@ -1483,11 +1541,16 @@ enum EngineStep {
   /// 3.8.8: the hub check on the Automations screen gave up after 20 s,
   /// with why.
   checkTimeout,
+
+  /// The app silently re-saved an older Engine (automation-reliability.md
+  /// 1.7), `from: update`.
+  updated,
 }
 
 /// Which screen led to the Engine: Automations, Alerts or History; from
-/// 3.6.2 also saving an Automation.
-enum EngineFrom { automations, alerts, history, historyOn, save }
+/// 3.6.2 also saving an Automation; `update`: the app's silent update of an
+/// older Engine (automation-reliability.md 1.7).
+enum EngineFrom { automations, alerts, history, historyOn, save, update }
 
 /// Why the Engine couldn't go on the hub (3.6.2): away through the relay,
 /// no broker connection, no `bridge/info`, info but no `bridge/extensions`,
@@ -1503,6 +1566,12 @@ enum EngineWhy {
   refused,
   noAnswer,
   other,
+
+  /// Why `seen_paused` (automation-reliability.md 1.7): listed with no
+  /// report, a kept report stale by the hub's clock, or silent for 90 s.
+  noReport,
+  stale,
+  silent,
 }
 
 class EngineEvent extends AnalyticsEvent {
@@ -1519,7 +1588,8 @@ class EngineEvent extends AnalyticsEvent {
   final String? z2m;
   final EngineFrom from;
 
-  /// 3.6.2: why a `failed` failed; 3.8.8: why a `check_timeout` gave up.
+  /// 3.6.2: why a `failed` failed; 3.8.8: why a `check_timeout` gave up;
+  /// why `seen_paused` (automation-reliability.md 1.7).
   final EngineWhy? why;
 
   @override

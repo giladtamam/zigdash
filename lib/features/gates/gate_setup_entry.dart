@@ -218,11 +218,13 @@ Future<MqttGateSetupPort?> _openPort(
       name: device.friendlyName,
       endpoint: endpoint,
       pressSeconds: pressSeconds,
+      // Until the phase leaves checking, past the relay's 15.1 s; at once
+      // while the manager isn't connected (automation-reliability.md 1.3).
       engine: () => _value(
         container,
         engineViewProvider(connectionId),
-        engineSettled,
-        const Duration(seconds: 6),
+        (v) => engineSettled(v) || !mgr.isConnected,
+        engineSettleWait,
         orLast: true,
       ),
       engineUntil: (ok, wait) => _value(
@@ -246,14 +248,18 @@ Future<MqttGateSetupPort?> _openPort(
   }
 }
 
+/// How long setup waits for the Engine's phase to leave checking: past the
+/// relay's 15.1 s (automation-reliability.md 1.3).
+const engineSettleWait = Duration(seconds: 16);
+
 /// Whether [v] is the Engine's settled phase for setup. The hub's extension
 /// list comes a moment before the Engine's own report, and in between the
-/// phase reads `paused`: a running Engine would look off. So `paused` with
-/// no report yet is not an answer (the wait ends on the report, or keeps
-/// the last view when the time runs out).
+/// view reads checking (the grace). `paused` with no report is an answer
+/// once the grace has run ([EngineView.graceOver]): the Engine is listed
+/// but not running, and setup offers the reinstall.
 bool engineSettled(EngineView v) =>
     v.phase != HubEnginePhase.checking &&
-    !(v.phase == HubEnginePhase.paused && v.report == null);
+    !(v.phase == HubEnginePhase.paused && v.report == null && !v.graceOver);
 
 /// The setup's route: a loading screen until the port opens, then the
 /// setup. Disposes the port when the route goes.

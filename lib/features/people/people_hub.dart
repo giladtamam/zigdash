@@ -159,7 +159,7 @@ bool peoplePublishSet(MqttManager mgr, Uint8List key, Map<String, Object?> body)
   // Stamped with the hub's time (gate-press §3.3): the Engine drops a set
   // more than 5 minutes off its own clock.
   final payload = away ? jsonEncode(body) : peopleSetPayload(key, body, now: mgr.hubClock.sealTime);
-  mgr.publish(PeopleTopics.set, payload, '', qos: mc.MqttQos.atLeastOnce);
+  mgr.publishRaw(PeopleTopics.set, payload, qos: mc.MqttQos.atLeastOnce);
   return true;
 }
 

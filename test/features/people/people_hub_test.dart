@@ -328,6 +328,13 @@ void main() {
     expect(prefs.getBool(peopleOnKey('c1')), isNull);
   });
 
+  test('a set goes out as it is: a `{value}` in it is never replaced', () {
+    final hub = FakeHub()..endpoint = MqttEndpoint.relay;
+    addTearDown(hub.dispose);
+    expect(peoplePublishSet(hub, _key, {'name': 'a {value} b'}), isTrue);
+    expect(hub.published.single.$2, {'name': 'a {value} b'});
+  });
+
   test('a set at home: the body sealed with `at` (always later) and dir "c"', () {
     final a = RemoteSeal.unseal(_key, base64.decode(peopleSetPayload(_key, {'servicePub': _real}, now: () => 5000)))!;
     expect(a, {'servicePub': _real, 'at': 5000, 'dir': 'c'});

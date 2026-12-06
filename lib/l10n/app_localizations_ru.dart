@@ -4290,6 +4290,17 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось связаться с Google Play. Попробуйте ещё раз через минуту.';
 
   @override
+  String get proPending =>
+      'Платёж ожидает подтверждения в Google Play. Pro откроется, когда он пройдёт.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play сейчас не может продать Pro на этом телефоне.';
+
+  @override
+  String get proPlayUnreachable => 'Не удалось связаться с Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Записываются только числа, показанные на панели. Добавьте это значение плиткой, чтобы начать его историю.';
 
@@ -4505,6 +4516,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Вы не дома, и хаб не подключён к удалённому доступу ZigDash или у него нет интернета. Автоматизации продолжают работать на хабе.';
+
+  @override
+  String get engineDemoHub =>
+      'Автоматизации работают на вашем собственном хабе.';
 
   @override
   String get engineAwayReinstallAtHome =>

@@ -4298,6 +4298,17 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się połączyć z Google Play. Spróbuj ponownie za chwilę.';
 
   @override
+  String get proPending =>
+      'Płatność czeka w Google Play. Pro odblokuje się, gdy przejdzie.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play nie może teraz sprzedać Pro na tym telefonie.';
+
+  @override
+  String get proPlayUnreachable => 'Nie udało się połączyć z Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Zapisywane są tylko liczby widoczne na pulpicie. Dodaj tę wartość jako kafelek, aby zacząć jej historię.';
 
@@ -4514,6 +4525,9 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Jesteś poza domem, a hub nie jest połączony ze zdalnym dostępem ZigDash albo nie ma internetu. Twoje automatyzacje nadal działają na hubie.';
+
+  @override
+  String get engineDemoHub => 'Automatyzacje działają na Twoim własnym hubie.';
 
   @override
   String get engineAwayReinstallAtHome =>

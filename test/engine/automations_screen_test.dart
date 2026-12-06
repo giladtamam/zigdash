@@ -18,7 +18,9 @@ import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/net_switch.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
-import 'package:zigdash/data/database/tables/connections.dart' show MqttProtocol;
+import 'package:zigdash/data/database/database.dart' show Connection;
+import 'package:zigdash/data/database/tables/connections.dart' show ConnectionTransport, MqttProtocol;
+import 'package:zigdash/features/onboarding/demo_service.dart' show demoHost;
 import 'package:zigdash/l10n/app_localizations.dart';
 
 import 'package:zigdash/data/repositories/connection_repo.dart';
@@ -29,7 +31,8 @@ import 'engine_view_connected_test.dart' show FakeHubManager, NoHomeRepo, extern
 
 const _id = 'home-1';
 
-Future<FakeLink> _pump(WidgetTester tester, EngineView view, {Map<String, Object> prefs = const {}}) async {
+Future<FakeLink> _pump(WidgetTester tester, EngineView view,
+    {Map<String, Object> prefs = const {}, _Sink? sink}) async {
   SharedPreferences.setMockInitialValues(prefs);
   final p = await SharedPreferences.getInstance();
   final link = FakeLink();
@@ -43,6 +46,7 @@ Future<FakeLink> _pump(WidgetTester tester, EngineView view, {Map<String, Object
   await tester.pumpWidget(ProviderScope(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(p),
+      if (sink != null) analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
       engineViewProvider.overrideWith((ref, _) => Stream.value(view)),
       engineInstallerProvider.overrideWith((ref, _) async => EngineInstaller(link, base: 'zigbee2mqtt')),
       engineSourceProvider.overrideWith((ref) async => "const ENGINE_VERSION = '3.0.0';"),
@@ -157,6 +161,25 @@ Future<_Live> _pumpLive(WidgetTester tester,
   return live;
 }
 
+/// The Demo home's row.
+class _DemoRepo implements ConnectionRepo {
+  @override
+  Future<Connection?> getById(String id) async => Connection(
+        transport: ConnectionTransport.mqtt,
+        id: id,
+        name: 'Demo',
+        host: demoHost,
+        port: 1883,
+        protocol: MqttProtocol.tcp,
+        keepAliveSeconds: 60,
+        autoConnect: true,
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 const _checking = EngineView(phase: HubEnginePhase.checking);
 const _silent = EngineView(phase: HubEnginePhase.checking, connected: true);
 const _noExtensions = EngineView(phase: HubEnginePhase.checking, hub: _hub, connected: true);
@@ -198,6 +221,43 @@ void main() {
     await _pump(tester, const EngineView(phase: HubEnginePhase.paused, hub: _hub));
     expect(find.text('Automations paused'), findsOneWidget);
     expect(find.text('Reinstall on hub'), findsOneWidget);
+  });
+
+  // automation-reliability.md 1.7: seen_paused says why.
+  testWidgets('seen_paused carries why', (tester) async {
+    final sink = _Sink();
+    await _pump(tester, const EngineView(phase: HubEnginePhase.paused, hub: _hub, pausedWhy: PausedWhy.noReport),
+        sink: sink);
+    final paused = [for (final (name, props) in sink.sent) if (name == 'engine_setup') props];
+    expect(paused, [
+      {'step': 'seen_paused', 'from': 'automations', 'z2m': '2.8', 'why': 'no_report'},
+    ]);
+  });
+
+  // automation-reliability.md 1.5: the Demo home has no hub.
+  group('the Demo home', () {
+    testWidgets('one line, no check, no engine_setup event', (tester) async {
+      final sink = _Sink();
+      await _pump(tester, const EngineView(phase: HubEnginePhase.demo), sink: sink);
+      expect(find.byKey(const Key('engine-demo')), findsOneWidget);
+      expect(find.text('Automations run on your own hub.'), findsOneWidget);
+      expect(find.byKey(const Key('auto-new')), findsNothing);
+      await tester.pump(const Duration(seconds: 25));
+      expect(find.byKey(const Key('engine-check-noConnection')), findsNothing);
+      expect(find.text('Checking your hub…'), findsNothing);
+      expect([for (final (name, _) in sink.sent) name], isNot(contains('engine_setup')));
+    });
+
+    test('the view says demo for the Demo home, without a manager', () async {
+      final container = ProviderContainer(overrides: [
+        connectionRepoProvider.overrideWithValue(_DemoRepo()),
+        mqttManagerProvider.overrideWith((ref, _) => throw StateError('no manager for the demo')),
+      ]);
+      addTearDown(container.dispose);
+      final v = await container.read(engineViewProvider(_id).future);
+      expect(v.phase, HubEnginePhase.demo);
+      expect(v.installed, isFalse);
+    });
   });
 
   testWidgets('stopped itself offers Start again', (tester) async {

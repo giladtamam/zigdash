@@ -140,7 +140,7 @@ class _ManagerPipe implements ChatPipe {
   }
 
   @override
-  void publish(String topic, String payload) => _mgr.publish(topic, payload, '', qos: mc.MqttQos.atLeastOnce);
+  void publish(String topic, String payload) => _mgr.publishRaw(topic, payload, qos: mc.MqttQos.atLeastOnce);
 
   @override
   Future<void> close() async {
@@ -206,14 +206,14 @@ class MqttChatHub implements ChatHub {
   Future<void> createClient(String connectionId, String clientId, String config) async {
     final mgr = await _atHome(connectionId);
     if (mgr == null) throw const ChatException(ChatFail.notAtHome);
-    mgr.publish(ChatWire.clientTopic(clientId), config, '', qos: mc.MqttQos.atLeastOnce, retain: true);
+    mgr.publishRaw(ChatWire.clientTopic(clientId), config, qos: mc.MqttQos.atLeastOnce, retain: true);
   }
 
   @override
   Future<bool> revokeClient(String connectionId, String clientId) async {
     final mgr = await _atHome(connectionId);
     if (mgr == null) return false;
-    mgr.publish(ChatWire.clientTopic(clientId), ChatWire.deleteConfig, '', qos: mc.MqttQos.atLeastOnce, retain: true);
+    mgr.publishRaw(ChatWire.clientTopic(clientId), ChatWire.deleteConfig, qos: mc.MqttQos.atLeastOnce, retain: true);
     return true;
   }
 

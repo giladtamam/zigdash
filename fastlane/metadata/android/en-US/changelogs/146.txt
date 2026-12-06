@@ -1,0 +1,1 @@
+Automations: no more false "paused", and ZigDash Engine 3.10.3 repairs alert texts that lost their reading. Pro: purchases that take longer (bank approval, pending payments) now finish reliably, with a clear message when Google Play can't.

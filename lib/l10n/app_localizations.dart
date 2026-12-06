@@ -7566,6 +7566,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t reach Google Play. Try again in a moment.'**
   String get proRestoreFailed;
 
+  /// Pro screen while a Play payment is pending (slow card, cash): the only line shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is waiting in Google Play. Pro unlocks when it goes through.'**
+  String get proPending;
+
+  /// Google Play answered that it can't sell Pro on this phone (no billing, product unavailable).
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play can\'t sell Pro on this phone right now.'**
+  String get proPlayCantSell;
+
+  /// Pro screen: Google Play has not answered; shown with a Try again button.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach Google Play.'**
+  String get proPlayUnreachable;
+
   /// No description provided for @historyNotRecorded.
   ///
   /// In en, this message translates to:
@@ -7925,6 +7943,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You\'re away, and your hub isn\'t connected to ZigDash\'s remote access, or its internet is down. Your automations keep running on the hub.'**
   String get engineAwayNoHubBody;
+
+  /// Automations tab on the Demo home, which has no hub: one line.
+  ///
+  /// In en, this message translates to:
+  /// **'Automations run on your own hub.'**
+  String get engineDemoHub;
 
   /// No description provided for @engineAwayReinstallAtHome.
   ///

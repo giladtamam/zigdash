@@ -58,10 +58,9 @@ class _CoverPanelState extends ConsumerState<CoverPanel> {
       ref,
       widget.connectionId,
       widget.publishTopic,
-      (mgr) => mgr.publish(
+      (mgr) => mgr.publishRaw(
         widget.publishTopic,
         payload,
-        '',
         qos: mc.MqttQos.values[widget.panel.qos.clamp(0, 2)],
         retain: widget.panel.retain,
       ),

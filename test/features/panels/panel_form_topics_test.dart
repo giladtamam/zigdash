@@ -354,7 +354,7 @@ class _Broker extends MqttManager {
   void unsubscribe(String pattern) {}
 
   @override
-  void publish(String topic, String template, Object value,
+  void publishRaw(String topic, String payload,
           {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
       published.add(topic);
 }

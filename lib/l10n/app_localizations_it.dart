@@ -4304,6 +4304,17 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile raggiungere Google Play. Riprova tra un momento.';
 
   @override
+  String get proPending =>
+      'Il pagamento è in attesa su Google Play. Pro si sblocca quando va a buon fine.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play non può vendere Pro su questo telefono al momento.';
+
+  @override
+  String get proPlayUnreachable => 'Impossibile raggiungere Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Vengono registrati solo i numeri mostrati su una dashboard. Aggiungi questo come riquadro per iniziare la sua cronologia.';
 
@@ -4528,6 +4539,9 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Sei fuori casa e il tuo hub non è collegato all\'accesso remoto di ZigDash, oppure è senza internet. Le tue automazioni continuano a funzionare sull\'hub.';
+
+  @override
+  String get engineDemoHub => 'Le automazioni funzionano sul tuo hub.';
 
   @override
   String get engineAwayReinstallAtHome =>

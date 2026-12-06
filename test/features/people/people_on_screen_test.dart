@@ -610,7 +610,7 @@ void main() {
       await fails("Couldn't reach Zigbee2MQTT.");
       z2mOnline = true;
       z2mInfo = false;
-      hub.retained.remove('zigbee2mqtt/bridge/info');
+      hub.forget('zigbee2mqtt/bridge/info');
       z2mRunning();
       await fails("Couldn't reach Zigbee2MQTT.");
       z2mInfo = true;
