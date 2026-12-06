@@ -54,7 +54,7 @@
 
 'use strict';
 
-const ENGINE_VERSION = '3.11.2';
+const ENGINE_VERSION = '3.11.3';
 const ROOT = 'zigdash';
 const PREFIX = 'automations';
 const REMOTE_RETRY_MS = 15000;
