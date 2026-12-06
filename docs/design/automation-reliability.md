@@ -1,4 +1,4 @@
-# Automations: reliability fixes (rev 1)
+# Automations: reliability fixes (rev 2)
 
 A Neon review (2026-12-06, main d6b05408) scored automation reliability
 5.5/10. Data, 30 days, Play robot excluded: the Engine was offered on the
@@ -8,6 +8,14 @@ Hub checks timed out 15 times (11 "no connection"), "paused" showed 10
 times (5 on 3.8.8, 3 on 3.10.0, the versions that updated the Engine),
 installs got no answer 4 times, and 7 automations were saved, all
 time-of-day with no conditions.
+
+Rev 1 scored 7/10: restricting the age check to retained messages would
+let a cached state (last-known store, replay) show a dead Engine as
+running; the 10 s grace had no timer of its own; waiting for the base topic
+hangs homes with no dashboards; the alert repair needed every language and
+must not run on cached or relay messages; installer gaps; the share-home
+call that must not be migrated blindly; 18 test fakes; the silent update
+using a disposed `ref`; the Engine version bump's files. Rev 2 answers each.
 
 Three steps, each its own branch and release. This file is step 1 in
 full; steps 2 and 3 are outlined and get their own plan.
@@ -46,13 +54,13 @@ Checked in the code before writing:
 
 | # | What | Test |
 |---|---|---|
-| 1.1 | `MqttManager.publishRaw(topic, payload, {qos, retain})` sends the payload as is; `publish` keeps the template behaviour and calls it. Every caller that passes a finished payload with `''` moves to `publishRaw` (list from a script over `lib/`). Panels with a user template and a real value (slider, cover position, text input, share-home `'{value}'`) keep `publish`. | unit: a payload holding `{value}` arrives unchanged; the Engine source sent by `MqttHubLink` equals the asset byte for byte; alert config keeps `{value}`; a slider template still fills `{value}` |
-| 1.2 | **Repair what was already damaged.** The Engine: the next silent update re-sends it intact (bump the bundled Engine to 3.10.3 so every hub updates; no Engine code change beyond the version). Alert texts on hubs: when the app next reads an alerts config whose built-in texts lack `{value}`, it re-publishes them from the current translations (only the app's own default texts; user-typed text is left alone). | unit: a stripped default battery text is re-published with `{value}`; a custom text isn't touched |
-| 1.3 | **No false "paused".** `phase` gets `engineListedAt` (when the extensions list first showed the Engine, or the state was cleared): with no report it stays `checking` for 10 s, then `paused`. `staleReport` is applied only to a retained state message (the provider subscribes to the state topic through `mgr.subscribe` to see `retained`). | unit: extensions before state → checking, then running when state comes; state cleared then back within 10 s → never paused; a live heartbeat with an old hub time → running + clockOff; a retained 20-min-old state → paused |
-| 1.4 | **Installer.** `HubLink` gains `connected` and `ready(topic)` (MqttHubLink: `isConnected`, `subscribedOn` bounded to 3 s). `request` returns `noAnswer` at once when not connected, waits for `ready`, and accepts only its own transaction (an answer without one is ignored). `extension/save` gets 30 s. | unit: not connected → no publish; answer without transaction ignored; publish only after ready |
-| 1.5 | **Demo home.** `engineViewProvider` yields a new `demo` phase for a demo connection; Automations shows one line ("Automations run on your own hub.") and logs nothing. | widget test |
-| 1.6 | **Base topic.** `engineViewProvider` and `engineInstallerProvider` watch `homeBaseTopicProvider` and wait (checking) while it is null. | unit |
-| 1.7 | **Analytics.** `seen_paused` gets `why`: `no_report`, `silent` (no heartbeat 90 s), `stale` (retained, old). The silent update logs `engine_setup` `updated` / `failed` with `from: update`. `feature_used` gains `automations` for the tab. Privacy policy lines for the new values (published only with the owner's OK). | event tests |
+| 1.1 | `MqttManager.publishRaw(topic, payload, {qos, retain})` sends the payload as is; `publish` keeps the template behaviour and calls it. Every caller with a finished payload moves to `publishRaw` **by hand, one by one** (no script). Only the 3 real templates keep `publish`: `slider_panel.dart:60`, `cover_panel.dart:77`, `text_input_panel.dart:41`. `share_home_screen.dart:51` becomes `publishRaw(topic, '', retain: true)` and `:79` `publishRaw(topic, dashboards, retain: true)` (its `'{value}'` workaround goes). The 18 `MqttManager` test fakes override `publishRaw` (which `publish` goes through). | unit: a payload holding `{value}` arrives unchanged; the Engine source sent by `MqttHubLink` equals the asset; alert config keeps `{value}`; slider still fills `{value}`; share-home clear sends `''` |
+| 1.2 | **Repair what was already damaged.** Engine: bump to **3.10.3** so every hub re-saves a clean copy (`node hub/build.mjs`, `engineSourceUrl` tag, the 3 version-pinned tests: `hub/test/chat.test.js`, `test/engine/engine_test.dart`, `engine_on_save_test.dart`); the tag must match the release that ships it (if step 1 rides in 3.12.0, the bump is 3.12.0 and merged with `feat/people`'s Engine). Alerts: only `text['battery']` holds `{value}`. In `followRetained`, a battery text equal to some supported language's stripped default (`lookupAppLocalizations(l).alertBattery('{name}', '')`) is replaced by that **same language's** full default and re-published; custom text untouched. Runs only for a live message (`connectionGeneration >= 0`) on a direct connection (not the relay, which drops alert config). | unit: a stripped Hebrew text on an English phone is repaired in Hebrew; custom text untouched; a cached (`-1`) or relay message publishes nothing |
+| 1.3 | **No false "paused", no false "running".** The state topic is followed through `mgr.subscribe` (unsubscribed on dispose). Messages from the last-known store (`connectionGeneration < 0`) are ignored for health, as `gate_live.dart` does; `heardAt` and `clockOff` use `m.receivedAt`, not now. `staleReport` applies to a retained report in both the direct and relay branches; a live heartbeat with an old hub time is running + `clockOff`. With the Engine listed and no report, `checking` for 10 s from `engineListedAt` (set on first listing or when the state is cleared; not reset by a repeated list; cleared if unlisted), with its own one-shot timer, then `paused`. | unit: extensions before state → checking → running; cleared and back within 10 s → never paused; a last-known (`-1`) state never yields running; a replay older than 90 s isn't running; retained 20-min-old → paused; live old-clock heartbeat → running + clockOff; the grace timer fires inside the 20 s check |
+| 1.4 | **Installer.** `HubLink` gains `connected` and `Future<bool> ready(topic)` (MqttHubLink: `subscribedOn` with a 3 s limit; false on timeout or refused subscription). `request` and `allowExtensionsAndRestart` check `connected` before and after `ready`, return `noAnswer` without publishing when either fails, and accept only their own transaction. `install` gets `saveWithin` (default 30 s; tests pass a short one); `gate_setup_port.dart`'s `installWait` goes to 30 s. Hub backup's `HubLink` fakes (`fix/hub-backup-flow`, PR #99) get the two members. | unit: not connected → no publish; refused subscription → noAnswer, no publish; drop during ready → noAnswer; answer without transaction ignored; restart waits for `bridge/state` ready |
+| 1.5 | **Demo home.** `engineViewProvider` yields a new `demo` phase for a demo connection (both exhaustive switches in `automations_screen.dart` handle it); Automations shows one line ("Automations run on your own hub.") and sends no `engine_setup` event. `feature_used: automations` still counts the visit, as for other tabs. | widget test |
+| 1.6 | **Base topic.** `engineViewProvider` watches `homeBaseTopicProvider`; while it is null it waits only as long as connections or the home's dashboards are still loading, then uses `zigbee2mqtt` (a home with no dashboards). `engineInstallerProvider` awaits both loads the same way (as `scenes_providers.dart` does). The editor's `_devices()` watches it too. | unit: loaded empty dashboards → `zigbee2mqtt`, no hang |
+| 1.7 | **Analytics.** `EngineView` carries `pausedWhy` (`no_report`, `stale` checked before `silent`), sent with `seen_paused`. The silent update takes `analytics` before its first await (the provider can be gone after a 30 s save) and logs `engine_setup` `updated` / `failed` with `from: update`, `why` and `z2m`. `feature_used` gains `automations`. Privacy policy lines for the new values (published only with the owner's OK). | event tests |
 
 ### Not in step 1
 
@@ -86,7 +94,9 @@ Engine change, so after the People branch's Engine work is merged
   doesn't erase the town; allowed over the relay.
 - Sun offset clamped to ±2 h and compared with the full date; a missed
   minute (stall, DST) caught up within 5 min.
-- `stop()` no longer clears the retained state on an update.
+- `stop()` no longer clears the retained state (Zigbee2MQTT gives no
+  reason for a stop, so removal and shutdown then rely on 1.3's
+  retained-age check).
 
 ## Step 3 (outline): getting to a first automation
 
