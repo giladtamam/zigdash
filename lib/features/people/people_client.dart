@@ -579,14 +579,17 @@ class PeopleClient {
 
   Future<void> _gone = Future<void>.value();
 
-  /// [phone] is unknown to the verifier: the waiting offs taken (once, so
-  /// two calls hearing it at once send them once), [onAccountGone] run,
-  /// then the sign-in forgotten. One at a time.
+  /// [phone] is unknown to the verifier: its waiting offs taken (once, so
+  /// two calls hearing it at once send them once); while it is still this
+  /// phone's sign-in, [onAccountGone] run, then the sign-in forgotten. A
+  /// late answer for a phone signed out since touches nothing of the new
+  /// sign-in. One at a time.
   Future<void> heardGone(String phone) {
     final run = _gone.then((_) async {
       final pending = await readPendingOff();
       final homes = pending != null && pending.$1 == phone ? pending.$2 : const <String>{};
-      await clearPendingOff();
+      await _clearPendingOffOf(phone);
+      if ((await session())?.phone != phone) return;
       try {
         await onAccountGone?.call(phone, homes);
       } catch (_) {}
@@ -596,11 +599,17 @@ class PeopleClient {
     return run;
   }
 
+  /// Bumped by [keepPendingOff]: an answer to a call sent before it says
+  /// nothing about the delete after it.
+  int _pendingGen = 0;
+
   /// A signed call, with the Home's relay phone login when [login] is
   /// given. A 401 for this phone or its session forgets the sign-in (and
   /// any off waiting for a delete's lost answer: only unknown_phone says
-  /// the account went); any 200 says the account is there, so no delete
-  /// happened and nothing waits.
+  /// the account went); an answer that shows the phone is still known (a
+  /// 200, or 401 signature, pending or replay) says no delete happened, so
+  /// nothing waits. Only for the phone the call was made as, and only if
+  /// no delete was asked since it was sent.
   Future<(PeopleCall, Map<String, Object?>?)> signedCall(
     String method,
     String path, {
@@ -609,6 +618,7 @@ class PeopleClient {
   }) async {
     final s = await session();
     if (s == null) return (PeopleCall.signedOut, null);
+    final gen = _pendingGen;
     final (status, json) = await _call(method, path, body: body, signed: s, login: login);
     final error = json?['error'];
     if (status == 401 && error == 'unknown_phone') {
@@ -616,11 +626,14 @@ class PeopleClient {
       return (PeopleCall.signedOut, json);
     }
     if (status == 401 && const {'no_session', 'expired', 'revoked'}.contains(error)) {
-      await forgetSession();
+      // A late answer for a phone signed out since: the new sign-in stays.
+      if ((await session())?.phone == s.phone) await forgetSession();
       return (PeopleCall.signedOut, json);
     }
     // A delete's own 200 is the one answer that keeps them: PeopleAccount sends them.
-    if (status == 200 && !(method == 'DELETE' && path.startsWith('/v1/people/me'))) await _clearPendingOffOf(s.phone);
+    final known = (status == 200 && !(method == 'DELETE' && path.startsWith('/v1/people/me'))) ||
+        (status == 401 && const {'signature', 'pending', 'replay'}.contains(error));
+    if (known && gen == _pendingGen) await _clearPendingOffOf(s.phone);
     return (
       switch (status) {
         200 => PeopleCall.ok,
@@ -642,6 +655,7 @@ class PeopleClient {
   /// Before a delete: the owned [homes] kept for this phone's sign-in, so
   /// a lost answer still turns their People off (none: nothing kept).
   Future<void> keepPendingOff(Set<String> homes) async {
+    _pendingGen++;
     final s = await session();
     if (s == null || homes.isEmpty) return clearPendingOff();
     await _storage.write(key: peoplePendingOffKey, value: jsonEncode({'phone': s.phone, 'homes': homes.toList()}));

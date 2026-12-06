@@ -71,8 +71,10 @@ class PeopleAccount {
 
   Future<void> _finishAtStart() async {
     final client = _ref.read(peopleClientProvider);
-    if (await client.readPendingOff() == null) return;
-    if (await client.session() == null) return client.clearPendingOff();
+    final pending = await client.readPendingOff();
+    if (pending == null) return;
+    // Not signed in, or signed in as another phone since: nothing of that delete to settle.
+    if ((await client.session())?.phone != pending.$1) return client.clearPendingOff();
     await client.homes();
   }
 

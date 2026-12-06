@@ -47,6 +47,10 @@ void main() {
 
   late HttpServer server;
   late Map<String, (int, Object?)> answers;
+
+  /// While set, requests for this method and path wait for [release] (answered as [answers] say then).
+  String? hold;
+  late Completer<void> release;
   late List<String> seen;
   late PeopleClient client;
   late ProviderContainer c;
@@ -61,10 +65,13 @@ void main() {
   setUp(() async {
     answers = {};
     seen = [];
+    hold = null;
+    release = Completer<void>();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((req) async {
       await utf8.decoder.bind(req).join();
       seen.add('${req.method} ${req.uri}');
+      if ('${req.method} ${req.uri.path}' == hold) await release.future;
       final (status, json) = answers['${req.method} ${req.uri.path}'] ?? (500, null);
       req.response.statusCode = status;
       req.response.headers.contentType = ContentType.json;
@@ -193,6 +200,79 @@ void main() {
     await storage.delete(key: 'people_session');
     await account.finishAtStart();
     expect(seen.where((s) => s.startsWith('GET')), isEmpty);
+    expect(await client.readPendingOff(), isNull);
+    expect(offs, isEmpty);
+  });
+
+  /// Starts a homes call and waits until the verifier holds it (till [release]); the call, in a record.
+  Future<(Future<(PeopleCall, List<PeopleHome>, int)>,)> slowHomes() async {
+    hold = 'GET /v1/people/home';
+    final call = client.homes();
+    while (!seen.contains('GET /v1/people/home')) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    return (call,);
+  }
+
+  /// Signs this phone in again as ph2 (same device key).
+  Future<void> signInAsPh2() async {
+    answers['POST /v1/people/signin/verify'] = (200, {'phone': 'ph2', 'person': 'p2'});
+    expect(await client.verifySignIn('noa@gmail.com', '123456'), PeopleVerify.signedIn);
+  }
+
+  for (final error in ['unknown_phone', 'revoked']) {
+    test('a slow call for ph1 answering 401 $error after ph2 signed in: ph2\'s sign-in, key and waiting list stay', () async {
+      final (slow,) = await slowHomes();
+      await signInAsPh2();
+      await client.keepPendingOff({_a});
+      answers['GET /v1/people/home'] = (401, {'error': error});
+      release.complete();
+      expect((await slow).$1, PeopleCall.signedOut);
+      expect((await client.session())?.phone, 'ph2');
+      expect(await deviceForgotten(), isFalse);
+      final pending = await client.readPendingOff();
+      expect(pending?.$1, 'ph2');
+      expect(pending?.$2, {_a});
+      expect(offs, isEmpty);
+    });
+  }
+
+  test('a slow call sent before the delete answering 200 during it: the waiting list stays', () async {
+    final (slow,) = await slowHomes();
+    await lostDelete();
+    answers['GET /v1/people/home'] = (200, {'homes': <Object>[]});
+    release.complete();
+    expect((await slow).$1, PeopleCall.ok);
+    expect((await client.readPendingOff())?.$2, {_a});
+    // A call sent after it: the account is there, nothing waits.
+    expect((await client.homes()).$1, PeopleCall.ok);
+    expect(await client.readPendingOff(), isNull);
+  });
+
+  test('401 signature, pending or replay: the phone is known, nothing waits; 401 time or headers: kept', () async {
+    for (final error in ['time', 'headers']) {
+      await lostDelete();
+      answers['GET /v1/people/home'] = (401, {'error': error});
+      await client.homes();
+      expect((await client.readPendingOff())?.$2, {_a}, reason: error);
+      expect((await client.session())?.phone, 'ph1');
+    }
+    for (final error in ['signature', 'pending', 'replay']) {
+      await lostDelete();
+      answers['GET /v1/people/home'] = (401, {'error': error});
+      await client.homes();
+      expect(await client.readPendingOff(), isNull, reason: error);
+      expect((await client.session())?.phone, 'ph1');
+    }
+    expect(offs, isEmpty);
+  });
+
+  test('at start, signed in as another phone than the delete\'s: dropped, nothing asked', () async {
+    await lostDelete();
+    await storage.write(key: 'people_session', value: jsonEncode({'phone': 'ph2', 'person': 'p2'}));
+    final asked = seen.length;
+    await account.finishAtStart();
+    expect(seen.length, asked);
     expect(await client.readPendingOff(), isNull);
     expect(offs, isEmpty);
   });
