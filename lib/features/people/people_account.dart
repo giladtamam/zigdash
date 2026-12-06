@@ -56,11 +56,12 @@ class PeopleAccount {
   /// The verifier knows [phone] no more (401 unknown_phone, from any
   /// call; PeopleClient runs this before forgetting the sign-in): the
   /// account is gone, so everything People kept leaves the phone, the
-  /// device key too; [homes], those a delete from this phone left waiting
-  /// (its answer lost), hear People is off first.
+  /// device key too, first (a sign-in made while the hubs are told stays);
+  /// then [homes], those a delete from this phone left waiting (its answer
+  /// lost), hear People is off.
   Future<void> accountGone(String phone, Set<String> homes) async {
-    if (homes.isNotEmpty) await _offAll(homes);
     await peopleForget(_ref, device: true, tell: false);
+    if (homes.isNotEmpty) await _offAll(homes);
   }
 
   /// At app start: a delete whose answer may be lost is settled by one
@@ -112,9 +113,11 @@ class PeopleAccount {
     final (r, homes) = await client.deleteAccount();
     switch (r) {
       case PeopleDelete.deleted:
-        // The verifier's list is the one that counts.
-        await client.clearPendingOff();
+        // The verifier's list is the one that counts; kept until the hubs
+        // are told, so an app stopped meanwhile finishes at its next start.
+        await client.keepPendingOff(homes);
         if (homes.isNotEmpty) await _offAll(homes);
+        await client.clearPendingOff();
         await peopleForget(_ref, device: true);
       case PeopleDelete.signedOut:
         // The verifier no longer knows this sign-in: nothing to tell it.

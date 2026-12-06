@@ -6833,7 +6833,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get peopleDeleteOwnerConfirm =>
-      'O People desliga-se nas tuas casas e todas as pessoas que convidaste perdem o acesso.';
+      'O People será desativado nas suas casas e todas as pessoas que você convidou perderão o acesso.';
 
   @override
   String get peopleDeleteSignedOut => 'Desconectado. Entre de novo primeiro';

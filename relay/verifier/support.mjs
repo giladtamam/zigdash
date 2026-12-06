@@ -207,10 +207,11 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
    */
   const cancelledBody = (m) => (m.sent_at == null || (m.kind === 'owner' && !m.to_contact) ? null
     : { kind: 'move_cancelled', ...(m.kind === 'owner' ? { masked: maskContact(contactByKey(m.to_contact), maskMoved) } : {}), effective: m.effective_at });
+  /** The move_cancelled notice for [m], best effort: its Promise (never rejects). */
   const toldOff = (m) => {
     const body = cancelledBody(m);
-    if (!body) return;
-    Promise.resolve().then(() => svc.notice(m.home, body))
+    if (!body) return Promise.resolve();
+    return Promise.resolve().then(() => svc.notice(m.home, body))
       .catch((e) => log(`verifier: move ${m.id} cancel notice not sent (${e && e.message})`));
   };
   // A deleted person leaves the moves and the audit: a pending move to one of their contacts is void,
@@ -232,7 +233,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       db.prepare("update people_audit set args = replace(args, ?, '(deleted)') where subject = ?").run(s, person.id);
     }
     db.prepare('update people_audit set subject = null where subject = ?').run(person.id);
-    return () => voided.forEach(toldOff);
+    return () => Promise.all(voided.map(toldOff));
   });
   // A finished move forgets the new owner's contact: only a pending one needs it.
   const finish = (id, outcome) =>

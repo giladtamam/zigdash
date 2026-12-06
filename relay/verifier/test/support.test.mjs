@@ -866,6 +866,27 @@ test('ZigGate people: admin and support', async (t) => {
     assert.deepEqual(notices.slice(before).map((n) => [n.home, n.body.kind]), [[home, 'move_cancelled']]);
   });
 
+  await t.test('deleting a person waits for their voided move\'s notice, at most waitMs', async () => {
+    const send = v.svc.notice;
+    try {
+      const { home } = await ownedHome('+972501890001');
+      const to = await signIn('+972501890002');
+      await run('people move-owner', { home, to: '+972501890002' });
+      let told = false;
+      v.svc.notice = async () => { await new Promise((res) => setTimeout(res, 100)); told = true; };
+      assert.equal(await people.deletePersonAndTell(to.person), 'deleted');
+      assert.equal(told, true, 'the answer came after the Engine was told');
+
+      const { home: h2 } = await ownedHome('+972501890003');
+      const slow = await signIn('+972501890004');
+      await run('people move-owner', { home: h2, to: '+972501890004' });
+      v.svc.notice = () => new Promise(() => {}); // never answers
+      const started = Date.now();
+      assert.equal(await people.deletePersonAndTell(slow.person, { waitMs: 50 }), 'deleted');
+      assert.ok(Date.now() - started < 2000);
+    } finally { v.svc.notice = send; }
+  });
+
   await t.test('people delete scrubs the person from the moves and the audit', async () => {
     const { home } = await ownedHome('+972501850001');
     const gone = await signIn('+972501850002');

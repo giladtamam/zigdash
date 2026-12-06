@@ -60,12 +60,16 @@ void main() {
   late SharedPreferences prefs;
   late AppDatabase db;
   late String conn;
+
+  /// While set, the hub's manager waits for it (a slow connection).
+  Completer<void>? hubGate;
   const storage = FlutterSecureStorage();
 
   setUp(() async {
     answers = {};
     seen = [];
     hold = null;
+    hubGate = null;
     release = Completer<void>();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((req) async {
@@ -96,7 +100,10 @@ void main() {
       appDatabaseProvider.overrideWithValue(db),
       peopleClientProvider.overrideWithValue(client),
       peoplePushChannelProvider.overrideWithValue(_Channel()),
-      mqttManagerProvider.overrideWith((ref, _) async => hub),
+      mqttManagerProvider.overrideWith((ref, _) async {
+        await hubGate?.future;
+        return hub;
+      }),
     ]);
     account = c.read(peopleAccountProvider);
     conn = await c.read(connectionRepoProvider).create(name: 'Home', host: '192.168.1.5', port: 1883, protocol: MqttProtocol.tcp);
@@ -275,5 +282,44 @@ void main() {
     expect(seen.length, asked);
     expect(await client.readPendingOff(), isNull);
     expect(offs, isEmpty);
+  });
+
+  test('a new sign-in while a gone account\'s hubs are told: its sign-in and device key stay', () async {
+    await lostDelete();
+    hubGate = Completer<void>();
+    answers['GET /v1/people/home'] = (401, {'error': 'unknown_phone'});
+    final gone = client.homes();
+    // The old sign-in and key go first; the hubs are still being told.
+    while (await client.session() != null) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(await deviceForgotten(), isTrue);
+    await signInAsPh2();
+    final key = await storage.read(key: peopleSeedKey);
+    hubGate!.complete();
+    await gone;
+    expect(offs, hasLength(1));
+    expect((await client.session())?.phone, 'ph2');
+    expect(await storage.read(key: peopleSeedKey), key);
+  });
+
+  test('deleted, and the app stopped while the hubs are told: the list is there for the next start', () async {
+    hubGate = Completer<void>();
+    answers['DELETE /v1/people/me'] = (200, {'deleted': true, 'homes': [_a]});
+    final deleting = account.delete(owned: {_a});
+    while (!seen.any((s) => s.startsWith('DELETE'))) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Stopped here: what the next start reads.
+    final pending = await client.readPendingOff();
+    expect(pending?.$1, 'ph1');
+    expect(pending?.$2, {_a});
+    expect((await client.session())?.phone, 'ph1', reason: 'so the next start can ask');
+    hubGate!.complete();
+    expect(await deleting, PeopleDelete.deleted);
+    expect(offs, hasLength(1));
+    expect(await client.readPendingOff(), isNull);
+    expect(await deviceForgotten(), isTrue);
   });
 }

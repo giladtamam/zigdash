@@ -593,7 +593,8 @@ class PeopleClient {
       try {
         await onAccountGone?.call(phone, homes);
       } catch (_) {}
-      await forgetSession();
+      // A sign-in made meanwhile (while the hubs were told) stays.
+      if ((await session())?.phone == phone) await forgetSession();
     });
     _gone = run.catchError((Object _) {});
     return run;
