@@ -83,7 +83,7 @@ Future<void> openPlayListing() async {
 /// Where feature requests and problem reports go: a GitHub issue (public, votable) or an email to
 /// the developer (private). The app only opens a browser or mail app; it
 /// sends nothing itself.
-const featureRequestEmail = 'giladtamam1@gmail.com';
+const featureRequestEmail = 'support@zigdash.app';
 
 /// A new GitHub issue from the feature-request template, with the app version
 /// filled in.

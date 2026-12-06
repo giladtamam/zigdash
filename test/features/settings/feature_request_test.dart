@@ -32,6 +32,7 @@ void main() {
     );
     expect(url.scheme, 'mailto');
     expect(url.path, featureRequestEmail);
+    expect(featureRequestEmail, 'support@zigdash.app', reason: 'one support address');
     expect(url.query, contains('subject=ZigDash%20feature%20request'));
     expect(url.query, isNot(contains('+')), reason: 'mail apps show + literally');
     final body = Uri.decodeComponent(url.query.split('&body=').last);

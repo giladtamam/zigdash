@@ -386,6 +386,7 @@ void main() {
     );
     expect(url.scheme, 'mailto');
     expect(url.path, supportEmail);
+    expect(supportEmail, 'support@zigdash.app', reason: 'one support address');
     expect(url.query, isNot(contains('+')));
     final body = Uri.decodeComponent(url.query.split('&body=').last);
     expect(body, startsWith('What happened?'));

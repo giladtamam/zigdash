@@ -17,8 +17,9 @@ import 'support_facts.dart';
 import 'support_sender.dart';
 
 /// Where Support requests went until 3.4.7, and still the address shown
-/// when nothing else works (docs/design/support.md §1).
-const supportEmail = 'giladtamam1@gmail.com';
+/// when nothing else works (docs/design/support.md §1). One address for
+/// support and privacy, as the policy and zigdash.app give it.
+const supportEmail = 'support@zigdash.app';
 
 /// A new email to [supportEmail]: [subject], a [prompt] to answer, and the
 /// Support details [details] at the bottom, where the user can read or
