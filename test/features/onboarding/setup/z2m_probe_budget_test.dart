@@ -109,6 +109,44 @@ void main() {
     expect(r.otherBases, ['home/zigbee']);
   });
 
+  for (final (why, said, bases) in [
+    (
+      "ZigDash's own heartbeats are no Zigbee2MQTT",
+      {
+        'zigdash/alerts/bridge/state': 'online',
+        'zigdash/history/bridge/state': 'online',
+      },
+      <String>[],
+    ),
+    (
+      'one that runs goes before one that is offline',
+      {'a/bridge/state': '{"state":"offline"}', 'b/bridge/state': '{"state":"online"}'},
+      ['b'],
+    ),
+    (
+      'ours is there: an offline one is nothing to try',
+      {'z/bridge/state': '{"state":"offline"}', 'a/bridge/state': '{"state":"offline"}'},
+      <String>[],
+    ),
+    (
+      'nothing else: the offline one',
+      {'a/bridge/state': '{"state":"offline"}'},
+      ['a'],
+    ),
+  ]) {
+    test('other base topics: $why', () async {
+      late _SlowClient client;
+      final fetcher = Z2mProbeFetcher(
+        window: const Duration(milliseconds: 1200),
+        clientFactory: (c, id, {host}) => client = _SlowClient(Duration.zero),
+      );
+      final result = fetcher.fetch(config(ConnectionTransport.mqtt), '', 'z');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      said.forEach(client.say);
+      expect((await result).otherBases, bases);
+    });
+  }
+
   for (final (said, offline) in [
     (['{"state":"offline"}'], true),
     (['offline'], true),

@@ -699,21 +699,30 @@ void main() {
       });
     }
 
-    for (final (phase, text) in [
-      (HubEnginePhase.running, 'Your hub is connected to the relay'),
-      (HubEnginePhase.paused, "Your hub isn't connected to the relay"),
+    for (final (phase, connected, onRelay, text, reconnect) in [
+      (HubEnginePhase.running, true, true, 'Your hub is connected to the relay', false),
+      (HubEnginePhase.running, true, false, "Your hub isn't connected to the relay", true),
+      // An old report: no claim, and no new login no one would take.
+      (HubEnginePhase.paused, true, true, "Your hub isn't connected to the relay", false),
+      (HubEnginePhase.paused, true, false, "Your hub isn't connected to the relay", false),
+      (HubEnginePhase.notInstalled, true, true, "Your hub isn't connected to the relay", false),
+      // This phone isn't connected: it can't tell.
+      (HubEnginePhase.running, false, true, null, false),
     ]) {
-      testWidgets('the hub line, ${phase.name}: a silent hub is not connected', (tester) async {
+      testWidgets('the hub line: ${phase.name}, connected $connected, reported $onRelay', (tester) async {
         await _page(
           tester,
           login: _login,
           pro: ProStatus.unlocked,
           phase: phase,
-          report: const EngineReport(
-              version: '3.12.0', runningOn: 'hub', rulesLoaded: 0, rulesUnknown: [], stoppedSelf: false, at: null,
-              remoteConnected: true),
+          connected: connected,
+          report: EngineReport(
+              version: '3.12.0', runningOn: 'hub', rulesLoaded: 0, rulesUnknown: const [], stoppedSelf: false, at: null,
+              remoteConnected: onRelay),
         );
-        expect(tester.widget<Text>(find.byKey(const Key('remote-hub-status'))).data, text);
+        final line = find.byKey(const Key('remote-hub-status'));
+        expect(text == null ? line.evaluate().isEmpty : tester.widget<Text>(line).data == text, isTrue);
+        expect(find.byKey(const Key('remote-reconnect-hub')), reconnect ? findsOneWidget : findsNothing);
       });
     }
 

@@ -834,10 +834,33 @@ void main() {
 
     test('an old base topic left offline: the other one is tried', () async {
       final h = _Harness(
+        reports: [ok(), ok(), ok(), ok()],
         fetch: const Z2mFetchResult(detected: true, devices: [], offline: true, otherBases: ['home/zigbee']),
       );
       await h.coordinator.selectCandidate(candidate);
-      expect(h.coordinator.base, 'home/zigbee');
+      expect(h.fetchedBases, ['zigbee2mqtt', 'home/zigbee']);
+      // Nothing there either: Try again starts from the first one.
+      expect(h.coordinator.base, 'zigbee2mqtt');
+      await h.coordinator.retry();
+      expect(h.fetchedBases, ['zigbee2mqtt', 'home/zigbee', 'zigbee2mqtt', 'home/zigbee']);
+    });
+
+    test('an old base topic left offline, the other one empty: pairing is on the other', () async {
+      final h = _Harness(
+        reports: [ok(), ok()],
+        fetchFor: (base) => base == 'home/zigbee'
+            ? const Z2mFetchResult(detected: true, devices: [])
+            : const Z2mFetchResult(detected: true, devices: [], offline: true, otherBases: ['home/zigbee']),
+      );
+      await h.coordinator.selectCandidate(candidate);
+      await h.coordinator.createAndPair();
+      expect(h.creator.lastBase, 'home/zigbee');
+    });
+
+    test("Zigbee2MQTT's own page answered: never stopped", () async {
+      final h = _Harness(fetch: const Z2mFetchResult(detected: true, devices: [], offline: true));
+      await h.coordinator.adoptZ2mPage(host: '192.168.1.10', port: 8080);
+      expect((h.coordinator.state as SetupFailed).kind, SetupErrorKind.noDevices);
     });
 
     test('Zigbee2MQTT detected but no devices → noDevices', () async {

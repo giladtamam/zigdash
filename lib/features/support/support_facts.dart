@@ -80,21 +80,6 @@ String? z2mVersionOf(String payload) {
 
 final _versionRe = RegExp(r'^[0-9A-Za-z._+-]{1,24}$');
 
-/// Whether `bridge/state` says online; it is plain text before Zigbee2MQTT
-/// 1.29 and `{"state":"online"}` after.
-bool? bridgeOnlineOf(String payload) {
-  final t = payload.trim();
-  if (t == 'online') return true;
-  if (t == 'offline') return false;
-  try {
-    final j = jsonDecode(t);
-    final s = j is Map ? j['state'] : null;
-    return s == 'online' ? true : (s == 'offline' ? false : null);
-  } catch (_) {
-    return null;
-  }
-}
-
 /// Reads Zigbee2MQTT's version, bridge state and device count from their
 /// retained topics, waiting at most [wait]. Null when nothing arrives.
 Future<Z2mFacts?> z2mFactsOf(

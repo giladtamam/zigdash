@@ -1,5 +1,6 @@
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/support/support_facts.dart';
 
 void main() {

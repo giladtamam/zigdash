@@ -237,3 +237,22 @@ List<Z2mExpose> _flattenExposes(List<dynamic> rawExposes) {
 
   return result;
 }
+
+/// ZigDash's own heartbeats (`zigdash/alerts/bridge/state` and the like)
+/// look like a Zigbee2MQTT under another base topic; they are none.
+bool isOwnHeartbeat(String topic) => topic.startsWith('zigdash/');
+
+/// Whether `bridge/state` says online; it is plain text before Zigbee2MQTT
+/// 1.29 and `{"state":"online"}` after.
+bool? bridgeOnlineOf(String payload) {
+  final t = payload.trim();
+  if (t == 'online') return true;
+  if (t == 'offline') return false;
+  try {
+    final j = jsonDecode(t);
+    final s = j is Map ? j['state'] : null;
+    return s == 'online' ? true : (s == 'offline' ? false : null);
+  } catch (_) {
+    return null;
+  }
+}

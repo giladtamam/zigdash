@@ -46,7 +46,7 @@ class Z2mFetchResult {
   final bool detected;
   final List<Z2mDevice> devices;
 
-  /// Other base topics with a Zigbee2MQTT bridge on the same broker (their
+  /// Other base topics to try, with a Zigbee2MQTT bridge on the same broker (their
   /// `<base>/bridge/state`), for a Zigbee2MQTT set up with its own base
   /// topic (2.9.2, a German user on 2026-10-17).
   final List<String> otherBases;
@@ -1060,6 +1060,7 @@ class SetupCoordinator {
         // candidate; a fixed certificate shows only to a fresh look.
         await startScan(widen: _widen);
       } else if (s.candidate != null) {
+        _triedOtherBase = false;
         await _verify(s.candidate!);
       }
     }
@@ -1248,8 +1249,19 @@ class SetupCoordinator {
       final other = fetch.otherBases.where((b) => b != _base).firstOrNull;
       if (other != null && !_triedOtherBase) {
         _triedOtherBase = true;
+        final was = _base;
         _base = other;
         await _verify(candidate);
+        // Nothing there either: the next try starts from the first one.
+        final s = _state;
+        if (s is SetupFailed &&
+            s.candidate == candidate &&
+            _base == other &&
+            s.kind != SetupErrorKind.noDevices &&
+            s.kind != SetupErrorKind.devicesListMissing &&
+            !s.failedAtCreation) {
+          _base = was;
+        }
         return;
       }
     }
@@ -1284,7 +1296,7 @@ class SetupCoordinator {
       if (fromPage == null) {
         _emit(
           SetupFailed(
-            fetch.offline
+            fetch.offline && !candidate.viaZ2mPage
                 ? SetupErrorKind.z2mStopped
                 : SetupErrorKind.devicesListMissing,
             candidate: candidate,
@@ -1296,7 +1308,8 @@ class SetupCoordinator {
     }
     if (devices.isEmpty) {
       // A list from its page means it runs, whatever the broker kept.
-      final stopped = fetch.offline && !fetch.devicesMissing;
+      final stopped =
+          fetch.offline && !fetch.devicesMissing && !candidate.viaZ2mPage;
       _emit(
         SetupFailed(
           stopped ? SetupErrorKind.z2mStopped : SetupErrorKind.noDevices,

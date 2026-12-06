@@ -64,20 +64,21 @@ class Z2mProbeFetcher {
     var sawDevices = false;
     var offline = false;
     var devices = <Z2mDevice>[];
-    final others = <String>{};
+    // Base topic → whether its Zigbee2MQTT is offline.
+    final others = <String, bool>{};
     final sub = client.updates?.listen((events) {
       for (final event in events) {
         final pub = event.payload;
         if (pub is! mc.MqttPublishMessage) continue;
         // Another Zigbee2MQTT on this broker, under its own base topic.
         if (event.topic.endsWith('/bridge/state') &&
-            !event.topic.startsWith('$base/')) {
-          others.add(
-            event.topic.substring(
-              0,
-              event.topic.length - '/bridge/state'.length,
-            ),
-          );
+            !event.topic.startsWith('$base/') &&
+            !isOwnHeartbeat(event.topic)) {
+          others[event.topic.substring(
+                0,
+                event.topic.length - '/bridge/state'.length,
+              )] =
+              _offline(pub);
         }
         final rest = event.topic.startsWith('$base/')
             ? event.topic.substring(base.length + 1)
@@ -93,10 +94,7 @@ class Z2mProbeFetcher {
           detected = true;
         } else if (rest == 'bridge/state') {
           detected = true;
-          // `{"state":"offline"}`, or the bare word from older versions.
-          offline = mc.MqttPublishPayload.bytesToStringAsString(
-            pub.payload.message,
-          ).contains('offline');
+          offline = _offline(pub);
         }
       }
     });
@@ -113,14 +111,27 @@ class Z2mProbeFetcher {
       unawaited(sub?.cancel());
       _dispose(client);
     }
+    final running = [
+      for (final MapEntry(:key, :value) in others.entries)
+        if (!value) key,
+    ];
     return Z2mFetchResult(
       detected: detected,
       devices: devices,
-      otherBases: others.toList()..sort(),
+      // One that runs; an offline one only when there is nothing else.
+      otherBases:
+          (detected || running.isNotEmpty ? running : others.keys.toList())
+            ..sort(),
       devicesMissing: detected && !sawDevices,
       offline: offline,
     );
   }
+
+  static bool _offline(mc.MqttPublishMessage pub) =>
+      bridgeOnlineOf(
+        mc.MqttPublishPayload.bytesToStringAsString(pub.payload.message),
+      ) ==
+      false;
 
   void _dispose(mc.MqttClient client) {
     try {
