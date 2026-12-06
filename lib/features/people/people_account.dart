@@ -55,8 +55,16 @@ class PeopleAccount {
   /// ones they own (whose People turn off with the account). Signed out on
   /// the verifier: signed out here too.
   Future<(PeopleCall, Set<String>)> beforeDelete() async {
+    final kept = _ref.read(peopleHomesProvider);
     final r = await _ref.read(peopleHomesProvider.notifier).refresh();
-    if (r == PeopleCall.signedOut) await peopleForget(_ref, tell: false);
+    if (r == PeopleCall.signedOut) {
+      await peopleForget(_ref, tell: false);
+      // The refresh emptied the list first: the Homes the app may open, too.
+      final store = _ref.read(lastDashboardStoreProvider);
+      for (final h in kept) {
+        await store.forget(peopleHomeKey(h.home));
+      }
+    }
     final owned = {
       for (final h in _ref.read(peopleHomesProvider))
         if (h.role == 'owner' && !h.pending) h.home,

@@ -22,6 +22,7 @@ import '../../mqtt/broker_config.dart';
 import '../../mqtt/client_factory.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
+import '../../mqtt/mqtt_status.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/remote_home.dart';
 import '../../remote/remote_seal.dart';
@@ -427,8 +428,14 @@ Future<bool> peopleOffAfterDelete({
 }) async {
   const body = {'off': true};
   try {
+    // A manager made just now is still connecting.
+    if (!mgr.isConnected) {
+      await mgr.status$.firstWhere((s) => s == MqttStatus.connected).timeout(timeout);
+    }
     if (mgr.activeEndpoint == MqttEndpoint.relay) return peoplePublishSet(mgr, login.key, body);
     return await peopleSetAndWait(mgr, login.key, body, off: true, timeout: timeout) != null;
+  } catch (_) {
+    return false;
   } finally {
     await peopleForgetOn(prefs, connectionId);
   }

@@ -282,6 +282,7 @@ void main() {
     expect(verifier.signedIn, isNull);
     expect(verifier.deviceForgotten, isFalse);
     expect(c.read(peopleHomesProvider), isEmpty);
+    expect(c.read(lastDashboardStoreProvider).lastConnectionId, isNull);
     expect(location(c), Routes.setup);
     await end(tester);
   });
