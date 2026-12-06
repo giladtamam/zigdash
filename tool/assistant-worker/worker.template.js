@@ -329,13 +329,16 @@ async function ask(env, model, messages, mode) {
 
 /// Whether Anthropic's usage object can price the call: input and output
 /// token counts that are finite and not negative, and cache counts that are
-/// absent or the same.
+/// absent or the same, with some input counted.
 export function usageUsable(u) {
   if (!u || typeof u !== 'object') return false;
   const count = (v) => Number.isFinite(v) && v >= 0;
   const optional = (v) => v === undefined || v === null || count(v);
-  return count(u.input_tokens) && count(u.output_tokens) &&
-    optional(u.cache_read_input_tokens) && optional(u.cache_creation_input_tokens);
+  if (!(count(u.input_tokens) && count(u.output_tokens) &&
+    optional(u.cache_read_input_tokens) && optional(u.cache_creation_input_tokens))) return false;
+  // Every real call reads the system prompt, so no input at all means the
+  // counts are wrong, not that the call was free.
+  return u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) > 0;
 }
 
 function num(v) {

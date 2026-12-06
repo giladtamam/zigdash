@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { fitTotal, costMicros, addressKey } from '../worker.js';
+import worker, { fitTotal, costMicros, addressKey, usageUsable } from '../worker.js';
 import { reserve, settle, memoryStore } from '../limiter.mjs';
 
 const DETAILS = 'ZigDash 3.10.3 (146) · Android 14 · Google Pixel 8\nOpened from: Setup\nConnection: none';
@@ -134,6 +134,8 @@ test('a 200 without usable usage keeps the whole reservation', async (t) => {
     { usage: { input_tokens: 1000, output_tokens: Number.NaN } },
     { usage: { input_tokens: 1000, output_tokens: -5 } },
     { usage: { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 'x' } },
+    { usage: { input_tokens: 0, output_tokens: 200, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } },
+    { usage: { input_tokens: 0, output_tokens: 0 } },
   ];
   for (const [i, over] of cases.entries()) {
     api(t, () => answer(over));
@@ -146,6 +148,12 @@ test('a 200 without usable usage keeps the whole reservation', async (t) => {
     const settles = e.LIMITER.calls.filter((c) => c.path === '/settle');
     assert.deepEqual(settles.map((c) => c.body.outcome), [{}], `case ${i}`);
   }
+});
+
+test('usage with only cached input still prices the call', () => {
+  assert.equal(usageUsable({ input_tokens: 0, cache_read_input_tokens: 9000, output_tokens: 100 }), true);
+  assert.equal(usageUsable({ input_tokens: 0, cache_creation_input_tokens: 9000, output_tokens: 100 }), true);
+  assert.equal(usageUsable({ input_tokens: 0, output_tokens: 100 }), false);
 });
 
 test('adjacent user turns after an assistant turn merge into one', async (t) => {
