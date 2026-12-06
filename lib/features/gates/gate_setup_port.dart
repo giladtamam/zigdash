@@ -617,7 +617,7 @@ class MqttGateSetupPort implements GateSetupPort {
 
   /// Saves the Engine this app ships over Zigbee2MQTT's bridge (it
   /// installs, updates and restarts it), then waits for it to run with
-  /// gates: the blockers' own 6 s wait would still see the old phase. A
+  /// gates: the blockers' own wait would still see the old phase. A
   /// first install while rules wait for the Engine is the 3.6.2 question,
   /// asked in Automations; a hub with external JavaScript off needs the
   /// consent there too.

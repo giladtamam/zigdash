@@ -151,6 +151,10 @@ const engineReportGrace = Duration(seconds: 10);
 /// late-tick hold; one deadline timer is re-armed on every emit.
 final engineViewProvider =
     StreamProvider.autoDispose.family<EngineView, String>((ref, connectionId) async* {
+  // A build superseded while it waited (the base topic loaded, a new
+  // manager) starts nothing: the new build does.
+  var superseded = false;
+  ref.onDispose(() => superseded = true);
   // 3.2: through Zigbee2MQTT's page there is no broker for the Engine's
   // topics (Automations, Alerts, history): ask for it before anything.
   final home = await ref.read(connectionRepoProvider).getById(connectionId);
@@ -165,6 +169,7 @@ final engineViewProvider =
   }
   final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
   final base = await engineBaseTopic(ref, connectionId);
+  if (superseded) return;
   final prefs = ref.read(sharedPreferencesProvider);
   final link = MqttHubLink(mgr);
 
