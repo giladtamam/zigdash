@@ -127,8 +127,10 @@ export default {
 
     const model = (env.MODEL || DEFAULT_MODEL).trim();
     const reply = await ask(env, model, buildMessages(input), input.mode);
+    // A 200 without usable token counts keeps the whole reservation: only
+    // a real cost replaces it, never a guessed $0.
     const outcome = reply.ok
-      ? { usageMicros: reply.micros }
+      ? Number.isInteger(reply.micros) ? { usageMicros: reply.micros } : {}
       : reply.unbilled ? { unbilled: true } : {};
     try {
       await limiter(env, input.mode, '/settle', { slot, outcome });
@@ -304,13 +306,14 @@ async function ask(env, model, messages, mode) {
     .map((b) => b.text)
     .join('')
     .trim();
-  const u = data.usage || {};
-  const usage = {
+  const u = data.usage;
+  const usable = usageUsable(u);
+  const usage = usable ? {
     input: num(u.input_tokens),
     cache_read: num(u.cache_read_input_tokens),
     cache_write: num(u.cache_creation_input_tokens),
     output: num(u.output_tokens),
-  };
+  } : null;
   const served = typeof data.model === 'string' ? data.model : model;
   const refused = data.stop_reason === 'refusal';
   return {
@@ -320,8 +323,19 @@ async function ask(env, model, messages, mode) {
     truncated: data.stop_reason === 'max_tokens',
     usage,
     model: served,
-    micros: costMicros(served, usage),
+    micros: usable ? costMicros(served, usage) : null,
   };
+}
+
+/// Whether Anthropic's usage object can price the call: input and output
+/// token counts that are finite and not negative, and cache counts that are
+/// absent or the same.
+export function usageUsable(u) {
+  if (!u || typeof u !== 'object') return false;
+  const count = (v) => Number.isFinite(v) && v >= 0;
+  const optional = (v) => v === undefined || v === null || count(v);
+  return count(u.input_tokens) && count(u.output_tokens) &&
+    optional(u.cache_read_input_tokens) && optional(u.cache_creation_input_tokens);
 }
 
 function num(v) {
