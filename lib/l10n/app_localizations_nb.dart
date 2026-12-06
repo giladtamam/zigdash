@@ -2209,11 +2209,8 @@ class AppLocalizationsNb extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Velg en annen';
 
   @override
-  String get setupErrNoDevicesTitle => 'Ingen enheter mottatt';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT kjører, men ingen enheter ble publisert under sjekken. Par enheter i Zigbee2MQTT først.';
+      'Zigbee2MQTT kjører og har ingen enheter ennå. Par den første her.';
 
   @override
   String get setupErrNoDevicesAction => 'Sjekk igjen';
@@ -6784,7 +6781,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleInviteGone => 'Denne invitasjonen virker ikke lenger';
 
   @override
-  String get setupGateSignIn => 'Logg inn for å åpne en port';
+  String get setupGateSignIn => 'Invitert til en port? Logg inn';
 
   @override
   String get peopleSignInNone =>

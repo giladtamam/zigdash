@@ -2226,11 +2226,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setupErrNotZ2mAction => 'En choisir un autre';
 
   @override
-  String get setupErrNoDevicesTitle => 'Aucun appareil reçu';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT est lancé, mais aucun appareil n\'a été publié pendant la vérification. Appairez d\'abord des appareils dans Zigbee2MQTT.';
+      'Zigbee2MQTT fonctionne et n\'a pas encore d\'appareils. Appairez le premier ici.';
 
   @override
   String get setupErrNoDevicesAction => 'Vérifier à nouveau';
@@ -6841,7 +6838,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peopleInviteGone => 'Cette invitation ne fonctionne plus';
 
   @override
-  String get setupGateSignIn => 'Se connecter pour ouvrir un portail';
+  String get setupGateSignIn => 'Invité à ouvrir un portail ? Se connecter';
 
   @override
   String get peopleSignInNone =>

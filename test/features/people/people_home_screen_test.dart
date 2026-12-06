@@ -119,6 +119,11 @@ void main() {
     await end(tester);
   });
 
+  test('a gate called by its address has no name', () {
+    expect(PeopleGate.fromJson({'key': 'g', 'name': '0x6ce4a4fffe6d2f80'})!.name, isNull);
+    expect(PeopleGate.fromJson({'key': 'g', 'name': 'Front'})!.name, 'Front');
+  });
+
   testWidgets('a new phone waiting: the app opens on that, until it is over', (tester) async {
     FlutterSecureStorage.setMockInitialValues({
       'people_session': '{"phone":"ph1","person":"p1","contact":"n***@g***.com"}',

@@ -2207,11 +2207,8 @@ class AppLocalizationsSv extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Välj en annan';
 
   @override
-  String get setupErrNoDevicesTitle => 'Inga enheter mottogs';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT körs, men inga enheter publicerades under kontrollen. Parkoppla enheter i Zigbee2MQTT först.';
+      'Zigbee2MQTT körs och har inga enheter ännu. Parkoppla den första här.';
 
   @override
   String get setupErrNoDevicesAction => 'Kontrollera igen';
@@ -6792,7 +6789,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleInviteGone => 'Den här inbjudan fungerar inte längre';
 
   @override
-  String get setupGateSignIn => 'Logga in för att öppna en grind';
+  String get setupGateSignIn => 'Inbjuden till en grind? Logga in';
 
   @override
   String get peopleSignInNone =>

@@ -168,7 +168,7 @@ SetupGuidance guidanceFor(SetupErrorKind kind) => switch (kind) {
     actionKey: 'setupErrHaNoZ2mAction',
   ),
   SetupErrorKind.noDevices => const SetupGuidance(
-    titleKey: 'setupErrNoDevicesTitle',
+    titleKey: 'noDevicesTitle',
     explanationKey: 'setupErrNoDevicesBody',
     actionKey: 'setupErrNoDevicesAction',
   ),

@@ -2217,11 +2217,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Kies een andere';
 
   @override
-  String get setupErrNoDevicesTitle => 'Geen apparaten ontvangen';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT draait, maar er zijn tijdens de controle geen apparaten gepubliceerd. Koppel eerst apparaten in Zigbee2MQTT.';
+      'Zigbee2MQTT draait en heeft nog geen apparaten. Koppel het eerste hier.';
 
   @override
   String get setupErrNoDevicesAction => 'Opnieuw controleren';
@@ -6816,7 +6813,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleInviteGone => 'Deze uitnodiging werkt niet meer';
 
   @override
-  String get setupGateSignIn => 'Inloggen om een poort te openen';
+  String get setupGateSignIn => 'Uitgenodigd voor een poort? Inloggen';
 
   @override
   String get peopleSignInNone =>

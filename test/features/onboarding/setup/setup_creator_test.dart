@@ -57,6 +57,34 @@ void main() {
     row('shutter', const Z2mExpose(type: 'cover')),
   ];
 
+  // save_failed, 2026-12: a never-named device is called by its description,
+  // which can be longer than a tile's name may be.
+  test('long and empty device names still save', () async {
+    Z2mDevice device(String name, String ieee) => Z2mDevice(
+      friendlyName: name,
+      ieeeAddress: ieee,
+      type: 'Router',
+      description: 'TRADFRI bulb E26/E27, white spectrum, globe, opal, 1055 lm, dimmable',
+      exposes: const [Z2mExpose(type: 'light')],
+      rawExposes: const [{'type': 'light', 'features': <Object>[]}],
+    );
+    final rows = recommendDevices([
+      device('0x00158d0001a2f66f', '0x00158d0001a2f66f'),
+      device('a' * 70, '0x00158d0001a2f670'),
+      device('', '0x00158d0001a2f671'),
+    ]).map((r) => r.selected ? r : r.copyWith(selected: true)).toList();
+    final result = await creator.create(
+      host: 'h',
+      port: 1883,
+      protocol: MqttProtocol.tcp,
+      selected: rows,
+    );
+    final names = [for (final p in await PanelDao(db).getByDashboard(result.dashboardId)) p.name];
+    expect(names, hasLength(3));
+    expect(names.every((n) => n.isNotEmpty && n.length <= 64), isTrue);
+    expect(names.where((n) => n.startsWith('TRADFRI bulb') && n.endsWith(' f66f')), hasLength(1));
+  });
+
   test(
     'creates connection, dashboard and one panel per selected row',
     () async {

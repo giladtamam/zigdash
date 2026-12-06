@@ -3942,16 +3942,10 @@ abstract class AppLocalizations {
   /// **'Pick another'**
   String get setupErrNotZ2mAction;
 
-  /// No description provided for @setupErrNoDevicesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No devices received'**
-  String get setupErrNoDevicesTitle;
-
   /// No description provided for @setupErrNoDevicesBody.
   ///
   /// In en, this message translates to:
-  /// **'Zigbee2MQTT is running, but no devices were published during the check. Pair devices in Zigbee2MQTT first.'**
+  /// **'Zigbee2MQTT is running and has no devices yet. Pair the first one here.'**
   String get setupErrNoDevicesBody;
 
   /// No description provided for @setupErrNoDevicesAction.
@@ -11847,7 +11841,7 @@ abstract class AppLocalizations {
   /// Small link on the first screen: for someone who was given access to a gate before, on a new phone or after signing out.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to open a gate'**
+  /// **'Invited to a gate? Sign in'**
   String get setupGateSignIn;
 
   /// Signed in to open a gate without an invite link, and no gate is shared with this person (an invite not yet accepted needs its link).

@@ -11,6 +11,7 @@ import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/router/routes.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shortcuts/shortcut_service.dart' show appChannel;
+import '../../../data/database/tables/connections.dart' show MqttProtocol;
 import '../../connections/discovery/address_check.dart';
 import '../../connections/discovery/hub_probe.dart';
 import '../../connections/discovery/no_network.dart';
@@ -120,7 +121,19 @@ class SetupScreen extends ConsumerWidget {
         // 3.8: a move from ZHA ends with a working home.
         ref.read(zhaMovingProvider.notifier).end();
         ref.read(setupReminderProvider).cancel();
-        context.go(Routes.homeDashboards(s.result.connectionId));
+        final router = GoRouter.of(context)
+          ..go(Routes.homeDashboards(s.result.connectionId));
+        if (s.pair) {
+          // On top of the new home, once it is there.
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => router.push(
+              Routes.homePair(
+                s.result.connectionId,
+                dashboardId: s.result.dashboardId,
+              ),
+            ),
+          );
+        }
       }
     });
 
@@ -284,7 +297,14 @@ class SetupScreen extends ConsumerWidget {
             ),
             SetupFailed() => _Failure(
               state: state,
-              onRetry: coordinator.retry,
+              // The same address would fail the same way: it opens again,
+              // to be corrected.
+              onRetry: state.kind == SetupErrorKind.pageNoAnswer
+                  ? () => _askZ2mPage(context, coordinator, from: state.candidate)
+                  : coordinator.retry,
+              onPair: state.kind == SetupErrorKind.noDevices
+                  ? coordinator.createAndPair
+                  : null,
               onManual: manual,
               // 3.8.5: an encrypted broker the phone can't use; the form
               // opens on the same address with the unencrypted port.
@@ -367,7 +387,7 @@ String _guidanceText(AppLocalizations l10n, String key) => switch (key) {
   'setupErrHaNoZ2mTitle' => l10n.setupErrHaNoZ2mTitle,
   'setupErrHaNoZ2mBody' => l10n.setupErrHaNoZ2mBody,
   'setupErrHaNoZ2mAction' => l10n.setupErrHaNoZ2mAction,
-  'setupErrNoDevicesTitle' => l10n.setupErrNoDevicesTitle,
+  'noDevicesTitle' => l10n.noDevicesTitle,
   'setupErrNoDevicesBody' => l10n.setupErrNoDevicesBody,
   'setupErrNoDevicesAction' => l10n.setupErrNoDevicesAction,
   'setupErrScanFailedTitle' => l10n.setupErrScanFailedTitle,
@@ -1483,7 +1503,10 @@ class _AuthPromptState extends State<_AuthPrompt> {
         ],
         // 3.1.2: no MQTT user at hand? Home Assistant's own sign-in needs
         // none (48 asked for a login and 20 were refused in 30 days).
-        if (platform == SetupPlatform.homeAssistant) ...[
+        // Also where Home Assistant answers on the broker's machine,
+        // whatever was picked first: "Zigbee2MQTT" is true there too.
+        if (platform == SetupPlatform.homeAssistant ||
+            widget.state.brokerHost == HubKind.homeAssistant) ...[
           const SizedBox(height: 12),
           _HaShortcut(
             onPressed: () => widget.onConnectViaHa(
@@ -1699,8 +1722,13 @@ class _Failure extends StatelessWidget {
     required this.onManual,
     this.onZhaMove,
     this.onEditTls,
+    this.onPair,
   });
   final SetupFailed state;
+
+  /// Connected, with no devices yet: saves the home and opens pairing. It
+  /// leads, and checking again follows.
+  final VoidCallback? onPair;
   final VoidCallback onRetry;
   final VoidCallback onManual;
 
@@ -1720,7 +1748,10 @@ class _Failure extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
+        if (onPair != null)
+          Icon(Icons.check_circle, size: 48, color: theme.colorScheme.tertiary)
+        else
+          Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
         const SizedBox(height: 16),
         Semantics(
           liveRegion: true,
@@ -1737,7 +1768,20 @@ class _Failure extends StatelessWidget {
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: 24),
-        if (onEditTls case final onEdit?) ...[
+        if (onPair case final pair?) ...[
+          FilledButton.icon(
+            key: const Key('setup-failed-pair'),
+            onPressed: pair,
+            icon: const Icon(Icons.add),
+            label: Text(l10n.startPairing),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: Text(_guidanceText(l10n, guidance.actionKey)),
+          ),
+        ] else if (onEditTls case final onEdit?) ...[
           FilledButton.icon(
             key: const Key('setup-failed-edit-tls'),
             onPressed: onEdit,
@@ -2142,17 +2186,41 @@ Future<void> _askBeforeLeavingReview(
 
 /// 3.2 spike: the address of Zigbee2MQTT's web page, as the browser shows it
 /// (`192.168.1.20:8080`, `http://zigbee.local:8080/#/devices`): host and port.
-(String, int)? z2mPageAddress(String input) {
+/// Without a port, https is 443; http may be 80 (as in a browser) or
+/// Zigbee2MQTT's 8080; a bare address is 8080.
+Z2mPageAddress? z2mPageAddress(String input) {
   var text = input.trim();
   if (text.isEmpty) return null;
-  if (!text.contains('://')) text = 'http://$text';
+  final typedScheme = text.contains('://');
+  if (!typedScheme) text = 'http://$text';
   final uri = Uri.tryParse(text);
   if (uri == null || uri.host.isEmpty) return null;
-  return (uri.host, uri.hasPort ? uri.port : 8080);
+  if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+  // Uri drops a port that is its scheme's own (http://x:80).
+  final typedPort = uri.hasPort ||
+      RegExp(r'^[a-zA-Z]+://[^/?#]*:\d+(?:[/?#]|$)').hasMatch(text);
+  final secure = uri.scheme == 'https' || (!typedScheme && uri.port == 443);
+  return (
+    host: uri.host,
+    port: secure || typedPort ? uri.port : 8080,
+    secure: secure,
+    maybe80: typedScheme && !secure && !typedPort,
+  );
 }
 
-Future<void> _askZ2mPage(BuildContext context, SetupCoordinator coordinator) async {
-  final controller = TextEditingController();
+typedef Z2mPageAddress = ({String host, int port, bool secure, bool maybe80});
+
+/// [candidate]'s page address, to correct.
+String _pageText(SetupCandidate? candidate) => candidate == null || !candidate.viaZ2mPage
+    ? ''
+    : '${candidate.protocol == MqttProtocol.wss ? 'https://' : ''}${candidate.host}:${candidate.port}';
+
+Future<void> _askZ2mPage(
+  BuildContext context,
+  SetupCoordinator coordinator, {
+  SetupCandidate? from,
+}) async {
+  final controller = TextEditingController(text: _pageText(from));
   final address = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
@@ -2173,15 +2241,24 @@ Future<void> _askZ2mPage(BuildContext context, SetupCoordinator coordinator) asy
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.cancel)),
-        FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(context.l10n.z2mPageConnect)),
+        ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => FilledButton(
+            onPressed: z2mPageAddress(controller.text) == null
+                ? null
+                : () => Navigator.pop(context, controller.text),
+            child: Text(context.l10n.z2mPageConnect),
+          ),
+        ),
       ],
     ),
   );
   final parsed = address == null ? null : z2mPageAddress(address);
   if (parsed == null) return;
-  var host = parsed.$1;
+  var host = parsed.host;
   // 3.2 spike: a .local name Android may not resolve, looked up by ZigDash.
-  if (host.toLowerCase().endsWith('.local')) {
+  // An https page keeps its name: the certificate is made for it.
+  if (!parsed.secure && host.toLowerCase().endsWith('.local')) {
     final ip = await mdnsLookup(host);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -2190,6 +2267,11 @@ Future<void> _askZ2mPage(BuildContext context, SetupCoordinator coordinator) asy
     }
     if (ip != null) host = ip.address;
   }
-  await coordinator.adoptZ2mPage(host: host, port: parsed.$2);
+  await coordinator.adoptZ2mPage(
+    host: host,
+    port: parsed.port,
+    secure: parsed.secure,
+    maybe80: parsed.maybe80,
+  );
 }
 

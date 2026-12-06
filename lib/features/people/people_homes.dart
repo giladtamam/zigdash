@@ -19,6 +19,8 @@ const _waitingKey = 'people_waiting';
 /// What a Home id may be: it goes into routes and prefs keys.
 final _homeIdRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
+final _addressRe = RegExp(r'^0x[0-9a-fA-F]{16}$');
+
 /// A gate People may press: its key on the hub and its name.
 class PeopleGate {
   const PeopleGate({required this.key, this.name});
@@ -31,7 +33,8 @@ class PeopleGate {
     if (j is! Map) return null;
     final key = j['key'], name = j['name'];
     if (key is! String || key.isEmpty) return null;
-    return PeopleGate(key: key, name: name is String && name.isNotEmpty ? name : null);
+    // A device never named in Zigbee2MQTT is called by its address: no name.
+    return PeopleGate(key: key, name: name is String && name.isNotEmpty && !_addressRe.hasMatch(name) ? name : null);
   }
 }
 

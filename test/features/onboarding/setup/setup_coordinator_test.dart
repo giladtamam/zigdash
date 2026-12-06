@@ -775,6 +775,29 @@ void main() {
       });
     });
 
+    test('a check that never connected blames the connection, not Zigbee2MQTT', () async {
+      const none = Z2mFetchResult(detected: false, devices: [], noConnection: true);
+      final h = _Harness(fetch: none);
+      await h.coordinator.selectCandidate(candidate);
+      expect((h.coordinator.state as SetupFailed).kind, SetupErrorKind.hostUnreachable);
+    });
+
+    test('http without a port: 80 when Zigbee2MQTT answers there, else 8080', () async {
+      for (final (look, port) in [(PageLook.found, 80), (PageLook.none, 8080)]) {
+        final h = _Harness(pagePresent: (_, p) async => p == 80 ? look : PageLook.none);
+        await h.coordinator.adoptZ2mPage(host: 'z2m.lan', maybe80: true);
+        expect((h.coordinator.state as SetupReview).candidate.port, port);
+      }
+    });
+
+    test('no devices, then pairing: the home is saved empty and opens pairing', () async {
+      final h = _Harness(fetch: const Z2mFetchResult(detected: true, devices: []));
+      await h.coordinator.selectCandidate(candidate);
+      await h.coordinator.createAndPair();
+      final s = h.coordinator.state as SetupComplete;
+      expect((s.pair, s.result.panelCount, h.creator.calls), (true, 0, 1));
+    });
+
     test('Zigbee2MQTT detected but no devices → noDevices', () async {
       final h = _Harness(
         fetch: const Z2mFetchResult(detected: true, devices: []),

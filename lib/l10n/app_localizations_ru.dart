@@ -2208,11 +2208,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Выбрать другой';
 
   @override
-  String get setupErrNoDevicesTitle => 'Устройства не получены';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT запущен, но во время проверки не опубликовал ни одного устройства. Сначала выполните сопряжение устройств в Zigbee2MQTT.';
+      'Zigbee2MQTT запущен, устройств пока нет. Добавьте первое здесь.';
 
   @override
   String get setupErrNoDevicesAction => 'Проверить снова';
@@ -6794,7 +6791,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleInviteGone => 'Это приглашение больше не действует';
 
   @override
-  String get setupGateSignIn => 'Войти, чтобы открыть ворота';
+  String get setupGateSignIn => 'Пригласили к воротам? Войти';
 
   @override
   String get peopleSignInNone =>

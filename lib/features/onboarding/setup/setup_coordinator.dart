@@ -25,7 +25,11 @@ class Z2mFetchResult {
     required this.devices,
     this.otherBases = const [],
     this.devicesMissing = false,
+    this.noConnection = false,
   });
+
+  /// The check never connected, so it says nothing about Zigbee2MQTT.
+  final bool noConnection;
 
   /// Zigbee2MQTT answered (state or info) but its retained `bridge/devices`
   /// never came (3.1.13): a broker that lost its retained messages, which
@@ -339,8 +343,11 @@ class SetupCreating extends SetupState {
 
 /// Done — the dashboard is ready.
 class SetupComplete extends SetupState {
-  const SetupComplete(this.result, {this.via = SetupVia.scan});
+  const SetupComplete(this.result, {this.via = SetupVia.scan, this.pair = false});
   final SetupResult result;
+
+  /// A home without devices: pairing opens on it.
+  final bool pair;
 
   /// The scan's review, or Home Assistant's sign-in (3.1.3, analytics).
   final SetupVia via;
@@ -916,11 +923,42 @@ class SetupCoordinator {
   }
 
   /// Setup through Zigbee2MQTT's own web page (3.2 spike): no broker, no
-  /// MQTT login; [token] only when the page has one.
-  Future<void> adoptZ2mPage({required String host, int port = 8080, String? token}) async {
+  /// MQTT login; [token] only when the page has one. [secure]: an https
+  /// page. [maybe80]: an http address without a port, which a browser opens
+  /// on port 80; used when Zigbee2MQTT answers there, else [port].
+  Future<void> adoptZ2mPage({
+    required String host,
+    int port = 8080,
+    String? token,
+    bool secure = false,
+    bool maybe80 = false,
+  }) async {
     _username = null;
     _password = token;
-    await _verify(SetupCandidate(host: host, port: port, protocol: MqttProtocol.ws, transport: ConnectionTransport.z2mPage));
+    SetupCandidate at(int port) => SetupCandidate(
+      host: host,
+      port: port,
+      protocol: secure ? MqttProtocol.wss : MqttProtocol.ws,
+      transport: ConnectionTransport.z2mPage,
+    );
+    final present = _pagePresent;
+    if (maybe80 && present != null) {
+      final op = ++_op;
+      _emit(SetupVerifying(at(port)));
+      final look = await present(host, 80).catchError((_) => PageLook.none);
+      if (op != _op) return;
+      if (look == PageLook.found) port = 80;
+    }
+    await _verify(at(port));
+  }
+
+  /// From "no devices yet": saves the home with an empty dashboard, and
+  /// opens pairing on it.
+  Future<void> createAndPair() async {
+    final s = _state;
+    if (s is! SetupFailed || s.kind != SetupErrorKind.noDevices) return;
+    _rows = const [];
+    await createDashboard();
   }
 
   Future<void> submitCredentials(String username, String password) async {
@@ -979,6 +1017,7 @@ class SetupCoordinator {
             ConnectionTransport.z2mPage => SetupVia.z2mPage,
             ConnectionTransport.mqtt => SetupVia.scan,
           },
+          pair: rows.isEmpty,
         ),
       );
     } catch (_) {
@@ -1210,10 +1249,15 @@ class SetupCoordinator {
       // or a stopped add-on; no broker to pick (3.1.13).
       _emit(
         SetupFailed(
-          candidate.viaHomeAssistant
-              ? SetupErrorKind.haNoZigbee2Mqtt
-              : candidate.viaZ2mPage
+          candidate.viaZ2mPage
               ? SetupErrorKind.pageNoAnswer
+              // No connection this time: not Zigbee2MQTT's fault.
+              : fetch.noConnection
+              ? (_username == null
+                    ? SetupErrorKind.hostUnreachable
+                    : SetupErrorKind.loginNoAnswer)
+              : candidate.viaHomeAssistant
+              ? SetupErrorKind.haNoZigbee2Mqtt
               : SetupErrorKind.notZigbee2Mqtt,
           candidate: candidate,
         ),

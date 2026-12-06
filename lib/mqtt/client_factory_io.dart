@@ -46,7 +46,7 @@ mc.MqttClient buildPlatformClient(
     return RelayMqttClient(relay, clientId);
   }
   if (config.viaZ2mPage) {
-    return Z2mFrontendClient(Uri(scheme: 'ws', host: target, port: config.port, path: '/api'), clientId);
+    return Z2mFrontendClient(Uri(scheme: config.protocol == MqttProtocol.wss ? 'wss' : 'ws', host: target, port: config.port, path: '/api'), clientId);
   }
   if (config.viaHomeAssistant) {
     final base = haBaseUri(target);

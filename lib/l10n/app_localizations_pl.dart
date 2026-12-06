@@ -2212,11 +2212,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Wybierz inny';
 
   @override
-  String get setupErrNoDevicesTitle => 'Nie odebrano urządzeń';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT działa, ale podczas sprawdzania nie opublikowano żadnych urządzeń. Najpierw sparuj urządzenia w Zigbee2MQTT.';
+      'Zigbee2MQTT działa i nie ma jeszcze urządzeń. Sparuj pierwsze tutaj.';
 
   @override
   String get setupErrNoDevicesAction => 'Sprawdź ponownie';
@@ -6808,7 +6805,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleInviteGone => 'To zaproszenie już nie działa';
 
   @override
-  String get setupGateSignIn => 'Zaloguj się, aby otworzyć bramę';
+  String get setupGateSignIn => 'Masz zaproszenie do bramy? Zaloguj się';
 
   @override
   String get peopleSignInNone =>

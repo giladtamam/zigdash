@@ -2214,11 +2214,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Vybrat jiný';
 
   @override
-  String get setupErrNoDevicesTitle => 'Nepřišla žádná zařízení';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT běží, ale během kontroly nepublikoval žádná zařízení. Nejdřív spáruj zařízení v Zigbee2MQTT.';
+      'Zigbee2MQTT běží a zatím nemá žádná zařízení. Spáruj první tady.';
 
   @override
   String get setupErrNoDevicesAction => 'Zkontrolovat znovu';
@@ -6788,7 +6785,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleInviteGone => 'Tato pozvánka už neplatí';
 
   @override
-  String get setupGateSignIn => 'Přihlásit se a otevřít bránu';
+  String get setupGateSignIn => 'Pozvánka k bráně? Přihlásit se';
 
   @override
   String get peopleSignInNone =>

@@ -2187,11 +2187,8 @@ class AppLocalizationsHe extends AppLocalizations {
   String get setupErrNotZ2mAction => 'בחרו אחר';
 
   @override
-  String get setupErrNoDevicesTitle => 'לא התקבלו מכשירים';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT פועל, אבל אף מכשיר לא פורסם במהלך הבדיקה. צמידו מכשירים ב-Zigbee2MQTT קודם.';
+      'Zigbee2MQTT פועל ועדיין אין בו מכשירים. צמדו את הראשון כאן.';
 
   @override
   String get setupErrNoDevicesAction => 'בדקו שוב';
@@ -6697,7 +6694,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleInviteGone => 'ההזמנה הזו כבר לא בתוקף';
 
   @override
-  String get setupGateSignIn => 'כניסה כדי לפתוח שער';
+  String get setupGateSignIn => 'הוזמנתם לשער? כניסה';
 
   @override
   String get peopleSignInNone =>

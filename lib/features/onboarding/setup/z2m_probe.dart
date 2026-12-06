@@ -35,6 +35,10 @@ class Z2mProbeFetcher {
     // sign-in and a probe, often over the internet: more than [window].
     final connectBudget = config.viaHomeAssistant
         ? const Duration(milliseconds: homeAssistantConnectTimeoutMs)
+        // A broker that checks a login may take its time, here as in the
+        // check before.
+        : config.username?.isNotEmpty ?? false
+        ? const Duration(milliseconds: loginConnectTimeoutMs)
         : window;
     client
       ..logging(on: false)
@@ -49,11 +53,11 @@ class Z2mProbeFetcher {
       await client.connect(config.username, password).timeout(connectBudget);
     } catch (_) {
       _dispose(client);
-      return const Z2mFetchResult(detected: false, devices: []);
+      return const Z2mFetchResult(detected: false, devices: [], noConnection: true);
     }
     if (client.connectionStatus?.state != mc.MqttConnectionState.connected) {
       _dispose(client);
-      return const Z2mFetchResult(detected: false, devices: []);
+      return const Z2mFetchResult(detected: false, devices: [], noConnection: true);
     }
 
     var detected = false;
@@ -74,7 +78,7 @@ class Z2mProbeFetcher {
             ),
           );
         }
-        final rest = event.topic.length > base.length + 1
+        final rest = event.topic.startsWith('$base/')
             ? event.topic.substring(base.length + 1)
             : '';
         if (rest == 'bridge/devices') {

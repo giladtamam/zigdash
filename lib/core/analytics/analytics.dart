@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:aptabase_flutter/aptabase_flutter.dart';
 import 'package:aptabase_flutter/storage_manager.dart';
 import 'package:flutter/services.dart';
@@ -91,7 +92,7 @@ class AptabaseSink implements AnalyticsSink {
 
   final String _key;
   final String _host;
-  final _queue = _ConsentQueue();
+  final _queue = ConsentQueue();
   bool _initialized = false;
 
   @override
@@ -119,7 +120,9 @@ class AptabaseSink implements AnalyticsSink {
   }
 }
 
-class _ConsentQueue extends StorageManager {
+/// Aptabase's unsent events, kept only while the user shares usage data.
+@visibleForTesting
+class ConsentQueue extends StorageManager {
   static const _prefix = 'aptabase_';
   final _events = <String, String>{};
   bool enabled = false;
@@ -140,8 +143,14 @@ class _ConsentQueue extends StorageManager {
   @override
   Future<void> addEvent(String key, String event) async {
     if (!enabled) return;
-    _events[key] = event;
-    await (await SharedPreferences.getInstance()).setString(key, event);
+    // Aptabase's key is the millisecond and the event's name: two setup
+    // steps in one tap had the same one, and the second replaced the first.
+    var own = key;
+    for (var n = 2; _events.containsKey(own); n++) {
+      own = '${key}_$n';
+    }
+    _events[own] = event;
+    await (await SharedPreferences.getInstance()).setString(own, event);
   }
 
   @override
