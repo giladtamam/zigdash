@@ -4305,6 +4305,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo conectar con Google Play. Inténtalo de nuevo en un momento.';
 
   @override
+  String get proPending =>
+      'Tu pago está pendiente en Google Play. Pro se desbloquea cuando se complete.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play no puede vender Pro en este teléfono ahora mismo.';
+
+  @override
+  String get proPlayUnreachable => 'No se pudo conectar con Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Solo se graban los números que aparecen en un panel. Añade este como mosaico para empezar su historial.';
 

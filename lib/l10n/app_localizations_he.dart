@@ -4242,6 +4242,17 @@ class AppLocalizationsHe extends AppLocalizations {
       'לא הצלחנו להגיע ל-Google Play. נסו שוב בעוד רגע.';
 
   @override
+  String get proPending =>
+      'התשלום ממתין ב-Google Play. ‏Pro ייפתח כשהוא יעבור.';
+
+  @override
+  String get proPlayCantSell =>
+      '‏Google Play לא יכול למכור Pro בטלפון הזה כרגע.';
+
+  @override
+  String get proPlayUnreachable => 'לא הצלחנו להגיע ל-Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'מוקלטים רק מספרים שמוצגים בלוח בקרה. הוסיפו את הערך הזה כאריח כדי להתחיל את ההיסטוריה שלו.';
 

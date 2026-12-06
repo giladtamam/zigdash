@@ -4289,6 +4289,17 @@ class AppLocalizationsSv extends AppLocalizations {
       'Kunde inte nå Google Play. Försök igen om en stund.';
 
   @override
+  String get proPending =>
+      'Betalningen väntar i Google Play. Pro låses upp när den har gått igenom.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play kan inte sälja Pro på den här telefonen just nu.';
+
+  @override
+  String get proPlayUnreachable => 'Kunde inte nå Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Bara siffror som visas på en instrumentpanel spelas in. Lägg till den här som en ruta för att starta historiken.';
 
