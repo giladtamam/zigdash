@@ -280,3 +280,16 @@ test('early-access notices go through the support bot without an answer line', a
   assert.equal(notice.token, `${BOT}:tok`);
   assert.ok(!notice.body.text.includes('answer by email'));
 });
+
+test('a 12 KB message with an assistant handoff is accepted; 17 KB is 413 (K7)', async (t) => {
+  const w = setup(t);
+  const hebrew = 'א'.repeat(2000); // 4,000 bytes in UTF-8
+  const details = `ZigDash 3.10.3 (146) · Android 14\n— Assistant —\nAssistant: ${'ש'.repeat(1200)}\nAssistant: ${'ש'.repeat(1200)}`;
+  // The app's HttpClient sends Content-Length in bytes; the Worker checks it.
+  const send = (body) => w.post('/v1/message', body, { 'content-length': String(Buffer.byteLength(JSON.stringify(body))) });
+  const body = { text: hebrew, app: '3.10.3', build: '146', locale: 'he', details };
+  const size = Buffer.byteLength(JSON.stringify(body));
+  assert.ok(size > 8 * 1024 && size < 16 * 1024, `body is ${size} bytes`);
+  assert.equal((await send(body)).status, 200);
+  assert.equal((await send({ ...body, text: 'x'.repeat(17 * 1024) })).status, 413);
+});
