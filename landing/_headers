@@ -12,3 +12,9 @@
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
+
+# The account deletion page (landing/delete-account/, people-release A7):
+# static, no script and no counter; only the site's own CSS and icon.
+/delete-account/*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
