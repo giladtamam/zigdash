@@ -597,7 +597,7 @@ work in the home or are a guest, that includes you.**
 |---|---|---|
 | Your email address, your name and the app's language | to sign you in, to show who you are to the Homes you belong to, and to write to you in your language | until you delete your account |
 | Your Homes: owner or member, and the name the owner gave you there | to know which gates you may open | until you leave the Home, are removed, or delete your account |
-| Your phones: model (such as "Pixel 8"), public key, which Homes approved it, when it was added and last signed in | to check that a request comes from your phone; the owner sees the model when approving a new phone | until the phone is removed or you delete your account |
+| Your phones: model (such as "Pixel 8"), public key, which Homes approved it, when it was added and last signed in | to check that a request comes from your phone; the owner sees the model when approving a new phone | until you delete your account; when a phone is removed its model is deleted at once and its public key kept, so that phone can't sign in again |
 | Sign-in sessions | to keep you signed in | 90 days after the phone last used it; deleted a day after it ends or you sign out |
 | Request ids (nonces) | to stop a request being sent twice | 5 minutes |
 | Push subscriptions: the push address and keys for your phone | to send you notices (below) | until you sign out, the phone is removed or you delete your account; a count of notices sent, 24 hours |
@@ -607,22 +607,26 @@ work in the home or are a guest, that includes you.**
 | Gate presses: who, from which phone, which gate, when and the result | the owner's gate log | 12 months; if you delete your account, kept without your name |
 | A new owner's approval for their next sign-in, after an ownership move | so the new owner's phone is let in | 7 days |
 | Ownership moves and the support log of changes made on request | to move a Home to a new owner or phone safely and to answer questions about it | 24 months after they finish |
-| Sign-in starts: the email address and the IP address | to limit how often codes are sent | 24 hours |
-| Sign-in codes (only as a salted hash), with the signing-in phone's public key, model and language | to sign you in | 10 minutes |
+| Sign-in starts: the email address and the IP address; for invites, the inviter's IP address and the invitee's email address | to limit how often codes and invites are sent | 24 hours |
+| Sign-in codes (only as a salted hash), with the email address, the signing-in phone's public key, model and language | to sign you in | 10 minutes |
 | A scrambled copy (keyed hash) of a deleted account's email address | so that signing in again within 30 days needs the owner's approval again | 30 days |
-| Each Home's name, its People service keys and its hub's public key | to show the Home's name and to sign presses for its hub | until People is turned off for the Home |
+| Each Home's name, as its owner set it | to show the Home's name to its people | until the Home is deleted or its owner deletes their account |
+| Each Home's People service keys and its hub's public key | to sign presses for its hub | until People is turned off for the Home |
 | Wrong-login and rate counts per IP address | to stop abuse | in memory, at most an hour (sign-in starts: 24 hours, above) |
 
-The server keeps no access logs; its error messages are capped and
-overwritten.
+Rows past their time are removed by a daily cleanup. The server keeps no
+access logs; its error messages are capped and overwritten.
 
 **Backups.** The server's database is copied daily, encrypted, to the
-server itself and to a private cloud storage bucket (**TBD: provider and
-region**). Each copy is deleted
-after 30 days, so data you delete leaves the backups within 30 days.
+server itself and to a private Cloudflare R2 storage bucket in Cloudflare's
+EU jurisdiction. Each copy is locked against changes for 30 days and
+deleted after 30 days, so data you delete leaves the backups within 30
+days. Cloudflare stores only the encrypted copies and cannot read them.
 
-**Emails.** Sign-in codes and invites are sent by [Resend](https://resend.com/legal/privacy-policy),
-which receives the address and the email's text.
+**Emails.** Sign-in codes, invites, and the warning to a Home's owner when
+the Home or its owner phone is being moved, are sent by
+[Resend](https://resend.com/legal/privacy-policy), which receives the
+address and the email's text and keeps a log of sent emails for 30 days.
 
 **Notices.** On Android, the server can tell your phone that a new phone
 waits for approval, an invite was accepted, a link was used or an ownership
@@ -633,8 +637,10 @@ phone.
 
 **On your phone.** ZigDash keeps your phone's People key and your session
 in the system's secure storage, on this phone only: they are never in a
-backup or moved to a new phone. Signing out deletes the session;
-deleting your account deletes both.
+backup or moved to a new phone. It also keeps, in its own settings, your
+Homes and their gates (so they show at once) and this phone's push
+registration. Signing out deletes the session, the Homes and the push
+registration; deleting your account deletes the key too.
 
 **On the owner's hub.** A person's press is added to the gate history (see
 [Gates](#gates-from-310)) with the person's name and an id made from their
@@ -643,11 +649,14 @@ last 300 are kept); deleting the account does not remove it there. ZigDash
 Engine also keeps, in `zigdash-people.json` and `zigdash-people-key.json`:
 whether People is on, the People server's public key and its own key pair,
 the account ids of people whose press notices the owner muted, the last
-day's press and limit counts for the owner's daily summary, and notices
-about ownership moves until the owner's phone has them.
+day's press and limit counts for the owner's daily summary, notices about
+ownership moves until the owner's phone has them (at most 50), and the
+last 20 moves and 20 cancellations told (the masked contact and the date),
+so a repeat tells nobody.
 
 **Not sold or shared.** People data is used only to run People, never sold,
-and shared with no one beyond Resend and the push services above.
+and shared with no one beyond Resend, the push services and Cloudflare's
+encrypted backup storage above.
 
 **Why we may process it:** to provide People to the people who sign in and
 to the owner who invites them (Art. 6(1)(b) GDPR); the IP and sign-in
@@ -661,9 +670,10 @@ subscriptions and Home memberships at once; if you own Homes, People turns
 off for them and everyone you invited loses access. Or email
 **support@zigdash.app** from the account's address and we delete it within
 30 days. What stays is listed above: presses without your name for up to
-12 months, the scrambled address for 30 days, backups for up to 30 days,
-and your name in the gate history on the owner's hub until newer events
-push it out. See [zigdash.app/delete-account](https://zigdash.app/delete-account/).
+12 months, the scrambled address for 30 days, ownership-move and support
+records about you for 24 months with your address removed, backups for up
+to 30 days, and your name in the gate history on the owner's hub until
+newer events push it out. See [zigdash.app/delete-account](https://zigdash.app/delete-account/).
 
 ## Optional automation panels
 
