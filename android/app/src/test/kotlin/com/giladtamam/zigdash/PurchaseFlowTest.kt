@@ -540,4 +540,22 @@ class PurchaseFlowTest {
         assertTrue(play.acks.isEmpty())
         assertTrue(sent.isEmpty())
     }
+
+    @Test
+    fun aSilentStatusAfterAPurchaseStillFreesTheBuy() {
+        for (code in listOf(ITEM_ALREADY_OWNED, OK)) {
+            setUp()
+            val got = answers()
+            openSheet(got)
+            flow.onPurchasesUpdated(code, emptyList())
+            flow.settle() // stands down: the purchase is being resolved
+            assertEquals(1, play.purchaseQueries.size)
+            clock.advance(10_000)
+            assertEquals(listOf("error:timeout"), got)
+            assertFalse(flow.buying)
+            // Play answering late changes nothing for the buy.
+            play.answerPurchases(OK)
+            assertEquals(1, got.size)
+        }
+    }
 }

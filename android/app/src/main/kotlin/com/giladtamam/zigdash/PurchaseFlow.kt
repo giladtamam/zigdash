@@ -221,6 +221,16 @@ class PurchaseFlow<P>(
                 send(STATUS_CHANGED_METHOD, answer)
             }
         }
+        // Status, capped while a buy waits on it: settle stands down while
+        // the purchase is resolved, so this must always end.
+        fun fromStatus(map: (String) -> String) {
+            b?.resolving = true
+            val cap = if (b != null) later(SETTLE_LIMIT_MS) { finishBuy(b, error(TIMEOUT)) } else null
+            status { s ->
+                cap?.invoke()
+                deliver(map(s))
+            }
+        }
         val bought = list.firstOrNull { it.state == PURCHASED }
         when {
             code == OK && bought != null -> {
@@ -229,16 +239,11 @@ class PurchaseFlow<P>(
             }
             code == OK && list.any { it.state == PENDING } -> deliver(A_PENDING)
             code == USER_CANCELED -> deliver(A_CANCELLED)
-            code == ITEM_ALREADY_OWNED -> {
-                b?.resolving = true
-                // Owned or pending: status tells them apart. A `locked` here
-                // is Play disagreeing with itself: nothing is removed.
-                status { s -> deliver(if (s == A_LOCKED) error(ITEM_ALREADY_OWNED) else s) }
-            }
-            code == OK -> {
-                b?.resolving = true
-                status(::deliver)
-            }
+            // Owned or pending: status tells them apart. A `locked` here is
+            // Play disagreeing with itself: nothing is removed.
+            code == ITEM_ALREADY_OWNED ->
+                fromStatus { s -> if (s == A_LOCKED) error(ITEM_ALREADY_OWNED) else s }
+            code == OK -> fromStatus { it }
             else -> deliver(failure(code))
         }
     }
