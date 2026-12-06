@@ -2111,6 +2111,7 @@
   "peopleDeleteConfirm": "למחוק את חשבון השערים שלכם?",
   "peopleDeletePending": "אשרו קודם את הטלפון הזה",
   "peopleDeleteOwner": "אתם הבעלים של בית; העבירו אותו קודם",
+  "peopleDeleteOwnerConfirm": "People בבתים שלך יכובה וכל מי שהזמנת יאבד גישה.",
   "peopleDeleteSignedOut": "יצאתם מהחשבון. היכנסו שוב קודם",
   "peopleNoticePhoneWaiting": "הטלפון החדש של {name} ממתין לאישור",
   "peopleNoticePhoneWaitingAnon": "טלפון חדש ממתין לאישור",

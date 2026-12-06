@@ -6835,6 +6835,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je bent eigenaar van een huis; draag het eerst over';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People gaat uit in je huizen en iedereen die je uitnodigde verliest de toegang.';
+
+  @override
   String get peopleDeleteSignedOut => 'Uitgelogd. Log eerst opnieuw in';
 
   @override

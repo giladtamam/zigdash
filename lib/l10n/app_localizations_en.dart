@@ -6802,6 +6802,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleDeleteOwner => 'You own a home; move it first';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'Your homes\' People turn off and everyone you invited loses access.';
+
+  @override
   String get peopleDeleteSignedOut => 'Signed out. Sign in again first';
 
   @override

@@ -2047,6 +2047,7 @@
   "peopleDeleteConfirm": "¿Eliminar tu cuenta de puertas?",
   "peopleDeletePending": "Primero aprueba este teléfono",
   "peopleDeleteOwner": "Eres propietario de una casa; transfiérela antes",
+  "peopleDeleteOwnerConfirm": "People se apaga en tus casas y todas las personas que invitaste pierden el acceso.",
   "peopleDeleteSignedOut": "Sesión cerrada. Inicia sesión antes",
   "peopleNoticePhoneWaiting": "El nuevo teléfono de {name} espera aprobación",
   "peopleNoticePhoneWaitingAnon": "Un teléfono nuevo espera aprobación",

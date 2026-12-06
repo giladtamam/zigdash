@@ -2008,6 +2008,7 @@
   "peopleDeleteConfirm": "Excluir sua conta de portões?",
   "peopleDeletePending": "Aprove este celular primeiro",
   "peopleDeleteOwner": "Você tem uma casa; transfira-a primeiro",
+  "peopleDeleteOwnerConfirm": "O People desliga-se nas tuas casas e todas as pessoas que convidaste perdem o acesso.",
   "peopleDeleteSignedOut": "Desconectado. Entre de novo primeiro",
   "peopleNoticePhoneWaiting": "O novo celular de {name} aguarda aprovação",
   "peopleNoticePhoneWaitingAnon": "Um novo celular aguarda aprovação",

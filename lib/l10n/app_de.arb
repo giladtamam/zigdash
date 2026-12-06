@@ -2047,6 +2047,7 @@
   "peopleDeleteConfirm": "Ihr Torkonto löschen?",
   "peopleDeletePending": "Erst dieses Telefon freigeben",
   "peopleDeleteOwner": "Ihnen gehört ein Zuhause; erst übertragen",
+  "peopleDeleteOwnerConfirm": "People in deinen Zuhause wird ausgeschaltet und alle, die du eingeladen hast, verlieren den Zugang.",
   "peopleDeleteSignedOut": "Abgemeldet. Erst neu anmelden",
   "peopleNoticePhoneWaiting": "Neues Telefon von {name} wartet auf Freigabe",
   "peopleNoticePhoneWaitingAnon": "Ein neues Telefon wartet auf Freigabe",

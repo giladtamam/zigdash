@@ -6804,6 +6804,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleDeleteOwner => 'Du eier et hjem; overfør det først';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People slås av i hjemmene dine, og alle du inviterte mister tilgangen.';
+
+  @override
   String get peopleDeleteSignedOut => 'Logget ut. Logg inn igjen først';
 
   @override

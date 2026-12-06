@@ -1964,6 +1964,7 @@
   "peopleDeleteConfirm": "Smazat svůj účet pro brány?",
   "peopleDeletePending": "Nejdřív schvalte tento telefon",
   "peopleDeleteOwner": "Vlastníte domov; nejdřív ho převeďte",
+  "peopleDeleteOwnerConfirm": "People ve vašich domácnostech se vypne a všichni, které jste pozvali, ztratí přístup.",
   "peopleDeleteSignedOut": "Odhlášeno. Nejdřív se přihlaste znovu",
   "peopleNoticePhoneWaiting": "{name}: nový telefon čeká na schválení",
   "peopleNoticePhoneWaitingAnon": "Nový telefon čeká na schválení",

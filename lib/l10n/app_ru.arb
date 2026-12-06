@@ -2042,6 +2042,7 @@
   "peopleDeleteConfirm": "Удалить аккаунт доступа к воротам?",
   "peopleDeletePending": "Сначала одобрите этот телефон",
   "peopleDeleteOwner": "Вы владелец дома; сначала передайте его",
+  "peopleDeleteOwnerConfirm": "People в ваших домах выключится, и все приглашённые потеряют доступ.",
   "peopleDeleteSignedOut": "Вы вышли. Сначала войдите снова",
   "peopleNoticePhoneWaiting": "{name}: новый телефон ждёт одобрения",
   "peopleNoticePhoneWaitingAnon": "Новый телефон ждёт одобрения",

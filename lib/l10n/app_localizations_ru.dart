@@ -6811,6 +6811,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleDeleteOwner => 'Вы владелец дома; сначала передайте его';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People в ваших домах выключится, и все приглашённые потеряют доступ.';
+
+  @override
   String get peopleDeleteSignedOut => 'Вы вышли. Сначала войдите снова';
 
   @override

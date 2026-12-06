@@ -6812,6 +6812,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleDeleteOwner => 'Du äger ett hem; överlåt det först';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People stängs av i dina hem och alla du bjöd in förlorar åtkomsten.';
+
+  @override
   String get peopleDeleteSignedOut => 'Utloggad. Logga in igen först';
 
   @override

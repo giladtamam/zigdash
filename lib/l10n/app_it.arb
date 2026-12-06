@@ -1964,6 +1964,7 @@
   "peopleDeleteConfirm": "Eliminare il tuo account per i cancelli?",
   "peopleDeletePending": "Prima approva questo telefono",
   "peopleDeleteOwner": "Possiedi una casa; prima trasferiscila",
+  "peopleDeleteOwnerConfirm": "People si spegne nelle tue case e tutte le persone che hai invitato perdono l'accesso.",
   "peopleDeleteSignedOut": "Disconnesso. Prima accedi di nuovo",
   "peopleNoticePhoneWaiting": "Il nuovo telefono di {name} attende l'approvazione",
   "peopleNoticePhoneWaitingAnon": "Un nuovo telefono attende l'approvazione",

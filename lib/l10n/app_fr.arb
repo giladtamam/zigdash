@@ -1974,6 +1974,7 @@
   "peopleDeleteConfirm": "Supprimer votre compte d'accès aux portails ?",
   "peopleDeletePending": "Approuvez d'abord ce téléphone",
   "peopleDeleteOwner": "Vous possédez une maison ; transférez-la d'abord",
+  "peopleDeleteOwnerConfirm": "People s'arrête dans vos maisons et toutes les personnes invitées perdent l'accès.",
   "peopleDeleteSignedOut": "Déconnecté. Reconnectez-vous d'abord",
   "peopleNoticePhoneWaiting": "Le nouveau téléphone de {name} attend une approbation",
   "peopleNoticePhoneWaitingAnon": "Un nouveau téléphone attend une approbation",

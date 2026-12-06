@@ -6841,6 +6841,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Eres propietario de una casa; transfiérela antes';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People se apaga en tus casas y todas las personas que invitaste pierden el acceso.';
+
+  @override
   String get peopleDeleteSignedOut => 'Sesión cerrada. Inicia sesión antes';
 
   @override

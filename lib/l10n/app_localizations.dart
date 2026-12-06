@@ -11886,6 +11886,12 @@ abstract class AppLocalizations {
   /// **'You own a home; move it first'**
   String get peopleDeleteOwner;
 
+  /// Delete-account confirm, shown to a home owner: deleting turns People (gate sharing) off in the homes they own and everyone they invited loses access.
+  ///
+  /// In en, this message translates to:
+  /// **'Your homes\' People turn off and everyone you invited loses access.'**
+  String get peopleDeleteOwnerConfirm;
+
   /// Deleting the account: ZigDash's server no longer knows this phone's sign-in, so the phone is signed out; sign in again to delete.
   ///
   /// In en, this message translates to:

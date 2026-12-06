@@ -2042,6 +2042,7 @@
   "peopleDeleteConfirm": "Usunąć konto dostępu do bram?",
   "peopleDeletePending": "Najpierw zatwierdź ten telefon",
   "peopleDeleteOwner": "Posiadasz dom; najpierw go przekaż",
+  "peopleDeleteOwnerConfirm": "People wyłączy się w Twoich domach, a wszyscy zaproszeni stracą dostęp.",
   "peopleDeleteSignedOut": "Wylogowano. Najpierw zaloguj się ponownie",
   "peopleNoticePhoneWaiting": "{name}: nowy telefon czeka na zatwierdzenie",
   "peopleNoticePhoneWaitingAnon": "Nowy telefon czeka na zatwierdzenie",

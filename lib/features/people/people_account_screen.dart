@@ -32,10 +32,30 @@ class _PeopleAccountScreenState extends ConsumerState<PeopleAccountScreen> {
 
   Future<void> _delete() async {
     final l10n = context.l10n;
+    final account = ref.read(peopleAccountProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    // The Homes asked again first: who owns which may have changed.
+    final (checked, owned) = await account.beforeDelete();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (checked != PeopleCall.ok) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(switch (checked) {
+          PeopleCall.signedOut => l10n.peopleDeleteSignedOut,
+          PeopleCall.unreachable => l10n.peopleUnreachable,
+          PeopleCall.tooMany => l10n.peopleWaitMoment,
+          _ => l10n.peopleRefused,
+        }),
+      ));
+      if (checked == PeopleCall.signedOut) context.go(Routes.start);
+      return;
+    }
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.peopleDeleteConfirm),
+        content: owned.isEmpty ? null : Text(l10n.peopleDeleteOwnerConfirm, key: const Key('people-delete-owner')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
           TextButton(
@@ -48,11 +68,10 @@ class _PeopleAccountScreenState extends ConsumerState<PeopleAccountScreen> {
     );
     if (yes != true || !mounted) return;
     setState(() => _busy = true);
-    final r = await ref.read(peopleAccountProvider).delete();
+    final r = await account.delete(owned: owned);
     if (!mounted) return;
     if (r == PeopleDelete.deleted) return context.go(Routes.start);
     setState(() => _busy = false);
-    final messenger = ScaffoldMessenger.of(context);
     final text = switch (r) {
       PeopleDelete.pending => l10n.peopleDeletePending,
       PeopleDelete.owner => l10n.peopleDeleteOwner,

@@ -6824,6 +6824,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleDeleteOwner => 'Posiadasz dom; najpierw go przekaż';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People wyłączy się w Twoich domach, a wszyscy zaproszeni stracą dostęp.';
+
+  @override
   String get peopleDeleteSignedOut =>
       'Wylogowano. Najpierw zaloguj się ponownie';
 

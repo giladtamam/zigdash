@@ -2047,6 +2047,7 @@
   "peopleDeleteConfirm": "Radera ditt grindkonto?",
   "peopleDeletePending": "Godkänn den här telefonen först",
   "peopleDeleteOwner": "Du äger ett hem; överlåt det först",
+  "peopleDeleteOwnerConfirm": "People stängs av i dina hem och alla du bjöd in förlorar åtkomsten.",
   "peopleDeleteSignedOut": "Utloggad. Logga in igen först",
   "peopleNoticePhoneWaiting": "{name}: ny telefon väntar på godkännande",
   "peopleNoticePhoneWaitingAnon": "En ny telefon väntar på godkännande",

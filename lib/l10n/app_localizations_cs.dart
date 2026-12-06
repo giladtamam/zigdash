@@ -6804,6 +6804,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleDeleteOwner => 'Vlastníte domov; nejdřív ho převeďte';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People ve vašich domácnostech se vypne a všichni, které jste pozvali, ztratí přístup.';
+
+  @override
   String get peopleDeleteSignedOut => 'Odhlášeno. Nejdřív se přihlaste znovu';
 
   @override

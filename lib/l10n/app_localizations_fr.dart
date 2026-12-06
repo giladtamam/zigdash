@@ -6862,6 +6862,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vous possédez une maison ; transférez-la d\'abord';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People s\'arrête dans vos maisons et toutes les personnes invitées perdent l\'accès.';
+
+  @override
   String get peopleDeleteSignedOut => 'Déconnecté. Reconnectez-vous d\'abord';
 
   @override

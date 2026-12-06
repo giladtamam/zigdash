@@ -6716,6 +6716,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleDeleteOwner => 'אתם הבעלים של בית; העבירו אותו קודם';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People בבתים שלך יכובה וכל מי שהזמנת יאבד גישה.';
+
+  @override
   String get peopleDeleteSignedOut => 'יצאתם מהחשבון. היכנסו שוב קודם';
 
   @override

@@ -2047,6 +2047,7 @@
   "peopleDeleteConfirm": "Slette portkontoen din?",
   "peopleDeletePending": "Godkjenn denne telefonen først",
   "peopleDeleteOwner": "Du eier et hjem; overfør det først",
+  "peopleDeleteOwnerConfirm": "People slås av i hjemmene dine, og alle du inviterte mister tilgangen.",
   "peopleDeleteSignedOut": "Logget ut. Logg inn igjen først",
   "peopleNoticePhoneWaiting": "Den nye telefonen til {name} venter på godkjenning",
   "peopleNoticePhoneWaitingAnon": "En ny telefon venter på godkjenning",

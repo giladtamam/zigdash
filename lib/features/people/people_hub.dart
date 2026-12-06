@@ -413,6 +413,33 @@ Future<PeopleCall?> peopleTurnOff({
   return client.dropServiceFor(connectionId, login);
 }
 
+/// People off for a Home after its owner deleted their account: the
+/// verifier dropped its keys already, so only the hub is told, best effort
+/// (at home sealed with the Home key, waiting at most [timeout]; away
+/// through the relay). Whether it was sent; this phone forgets its People
+/// setting either way.
+Future<bool> peopleOffAfterDelete({
+  required MqttManager mgr,
+  required RemoteHome login,
+  required SharedPreferences prefs,
+  required String connectionId,
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  const body = {'off': true};
+  try {
+    if (mgr.activeEndpoint == MqttEndpoint.relay) return peoplePublishSet(mgr, login.key, body);
+    return await peopleSetAndWait(mgr, login.key, body, off: true, timeout: timeout) != null;
+  } finally {
+    await peopleForgetOn(prefs, connectionId);
+  }
+}
+
+/// Forgets that this phone turned People on for a Home, and its broker check.
+Future<void> peopleForgetOn(SharedPreferences prefs, String connectionId) async {
+  await prefs.remove(peopleOnKey(connectionId));
+  await prefs.remove(_checkKey(connectionId));
+}
+
 /// Whether a People off for a Home still waits for the server.
 final peopleDropWaitingProvider = FutureProvider.autoDispose.family<bool, String>((ref, connectionId) async {
   final client = ref.watch(peopleClientProvider);

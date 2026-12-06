@@ -2047,6 +2047,7 @@
   "peopleDeleteConfirm": "Je poortaccount verwijderen?",
   "peopleDeletePending": "Keur eerst deze telefoon goed",
   "peopleDeleteOwner": "Je bent eigenaar van een huis; draag het eerst over",
+  "peopleDeleteOwnerConfirm": "People gaat uit in je huizen en iedereen die je uitnodigde verliest de toegang.",
   "peopleDeleteSignedOut": "Uitgelogd. Log eerst opnieuw in",
   "peopleNoticePhoneWaiting": "De nieuwe telefoon van {name} wacht op goedkeuring",
   "peopleNoticePhoneWaitingAnon": "Een nieuwe telefoon wacht op goedkeuring",

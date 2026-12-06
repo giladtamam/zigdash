@@ -6838,6 +6838,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get peopleDeleteOwner => 'Possiedi una casa; prima trasferiscila';
 
   @override
+  String get peopleDeleteOwnerConfirm =>
+      'People si spegne nelle tue case e tutte le persone che hai invitato perdono l\'accesso.';
+
+  @override
   String get peopleDeleteSignedOut => 'Disconnesso. Prima accedi di nuovo';
 
   @override
