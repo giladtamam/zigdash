@@ -39,8 +39,9 @@ const skipKeys = {
   'loginGuidePick', 'loginGuidePi2', 'loginGuidePi3', 'loginGuidePi4', 'loginGuideSmlight3',
   'setupErrUnknownTitle', 'setupErrUnknownBody', 'setupErrSaveFailedTitle', 'setupErrSaveFailedBody',
   'tipFindSetupTitle', 'tipFindSetupBody',
-  // W4 (help-chat-fixes.md): one copy of each line. Each of these repeats
-  // a string the knowledge already has.
+  // W4 (help-chat-fixes.md): lines that repeat another line here or in the
+  // facts, or add little to them. Judgment cuts to keep the setup part near
+  // 8k tokens; the K6 eval checks nothing needed went.
   'tipSameNetworkTitle', 'tipSameNetworkBody', 'tipStartBrokerTitle', 'tipStartBrokerBody',
   'tipMosquitto2Title', 'tipMosquitto2Body', 'tipHomeAddressChangedTitle', 'tipHomeAddressChangedBody',
   'tipCantConnectTitle', 'tipCantConnectBody', 'tipSetupAtHomeTitle', 'tipSetupAtHomeBody',

@@ -286,7 +286,7 @@
     "details": "ZigDash 3.10.3 (146) · iOS 18.2 · iPhone16,1\nOpened from: Setup › Nothing found › help button\nConnection: none\nZigbee2MQTT: not found\nLast error: none\nLast scan: /24 · 254 hosts tried · 0 brokers · Wi-Fi",
     "messages": [],
     "expected": [
-      "One of the three checks is iOS's local-network permission: ZigDash must be allowed (iPhone Settings › ZigDash › Local Network)",
+      "One of the three checks is iOS's local-network permission: ZigDash must be allowed (Settings › Privacy & Security › Local Network)",
       "The others: same Wi-Fi as the hub, Allow External on the SMHUB",
       "Does not name Android-only things (Quick Settings, widgets, Android settings paths)"
     ]

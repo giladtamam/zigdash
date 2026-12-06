@@ -324,7 +324,7 @@
    "running": null,
    "platform": null
   },
-  "details": "ZigDash 3.10.3 (146) · Android 14 · Pixel 7a\nOpened from: Dashboard › help bubble\nConnection: relay\nZigbee2MQTT: 2.7.1 · bridge offline · 12 devices\nLast error: timeout\nLast scan: none",
+  "details": "ZigDash 3.10.3 (146) · Android 14 · Pixel 7a\nOpened from: Dashboard › help bubble\nConnection: relay\nZigbee2MQTT: 2.7.1 · bridge offline · 12 devices\nLast error: timed out\nLast scan: none",
   "messages": [
    {
     "role": "user",
