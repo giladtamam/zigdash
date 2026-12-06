@@ -18,7 +18,7 @@ crons = ["*/5 * * * *"]
 [vars]
 HEALTH_URL = "https://relay.zigdash.app/v1/health"
 
-# Holds one key, the time of the last alert, written only when the state changes.
+# Holds one key, "health": {last, down, passes} (worker.js), written only when it changes.
 [[kv_namespaces]]
 binding = "STATE"
 id = "f6b7369db03249d7872859adc2d67950"

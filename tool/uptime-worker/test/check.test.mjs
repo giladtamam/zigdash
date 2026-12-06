@@ -1,4 +1,4 @@
-// node --test tool/uptime-worker/test/ : check() with a fake KV, fetch and clock.
+// node --test tool/uptime-worker/test/check.test.mjs : check() with a fake KV, fetch and clock.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { check } from '../worker.js';
