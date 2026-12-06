@@ -14,7 +14,10 @@
 #   VERIFIER_CONTAINER    for the email check (zigdash-relay-verifier-1)
 #   STATE_DIR             alert stamps (/var/lib/zigdash-monitor)
 #   QUIET_SECONDS         quiet time per check after an alert (3600)
-# Needs curl, python3 and docker on the host.
+#   UPLOAD_STAMP          touched by backup-db.sh after each off-box upload
+#                         (/var/backups/zigdash-verifier/uploaded.stamp)
+#   UPLOAD_MAX_MINUTES    the stamp's allowed age (1560 = 26 h)
+# Needs curl, python3, find and docker on the host.
 set -u
 : "${TELEGRAM_BOT_TOKEN:?}" "${TELEGRAM_CHAT_ID:?}"
 health_url="${HEALTH_URL:-https://relay.zigdash.app/v1/health}"
@@ -23,6 +26,8 @@ mqtt_port="${MQTT_PORT:-8883}"
 verifier="${VERIFIER_CONTAINER:-zigdash-relay-verifier-1}"
 state="${STATE_DIR:-/var/lib/zigdash-monitor}"
 quiet="${QUIET_SECONDS:-3600}"
+upload_stamp="${UPLOAD_STAMP:-/var/backups/zigdash-verifier/uploaded.stamp}"
+upload_max_min="${UPLOAD_MAX_MINUTES:-1560}"
 umask 077
 mkdir -p "$state"
 
@@ -90,7 +95,12 @@ else
   report email fail "Can't read the logs of $verifier."
 fi
 
-# (d) Off-box backup upload age: not wired yet (no uploaded.stamp). When it is:
-# [ -n "$(find /var/backups/zigdash-relay/uploaded.stamp -mmin -1560 2>/dev/null)" ] && report backup ok || report backup fail "No off-box upload in 26 hours."
+# (d) The off-box backup upload (backup-db.sh touches uploaded.stamp after each
+# successful upload, daily at 03:47): the stamp is younger than 26 hours.
+if [ -n "$(find "$upload_stamp" -mmin -"$upload_max_min" 2>/dev/null)" ]; then
+  report backup ok
+else
+  report backup fail "No off-box backup upload in $((upload_max_min / 60)) hours ($upload_stamp missing or old)."
+fi
 
 exit "$failed"
