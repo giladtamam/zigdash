@@ -64,7 +64,8 @@ class Z2mProbeFetcher {
     var sawDevices = false;
     var offline = false;
     var devices = <Z2mDevice>[];
-    // Base topic → whether its Zigbee2MQTT is offline.
+    // Base topic → whether its Zigbee2MQTT is online. Anything else said on
+    // such a topic is no Zigbee2MQTT.
     final others = <String, bool>{};
     final sub = client.updates?.listen((events) {
       for (final event in events) {
@@ -74,11 +75,16 @@ class Z2mProbeFetcher {
         if (event.topic.endsWith('/bridge/state') &&
             !event.topic.startsWith('$base/') &&
             !isOwnHeartbeat(event.topic)) {
-          others[event.topic.substring(
-                0,
-                event.topic.length - '/bridge/state'.length,
-              )] =
-              _offline(pub);
+          final other = event.topic.substring(
+            0,
+            event.topic.length - '/bridge/state'.length,
+          );
+          final online = _online(pub);
+          if (online == null) {
+            others.remove(other);
+          } else {
+            others[other] = online;
+          }
         }
         final rest = event.topic.startsWith('$base/')
             ? event.topic.substring(base.length + 1)
@@ -94,7 +100,7 @@ class Z2mProbeFetcher {
           detected = true;
         } else if (rest == 'bridge/state') {
           detected = true;
-          offline = _offline(pub);
+          offline = _online(pub) == false;
         }
       }
     });
@@ -113,7 +119,7 @@ class Z2mProbeFetcher {
     }
     final running = [
       for (final MapEntry(:key, :value) in others.entries)
-        if (!value) key,
+        if (value) key,
     ];
     return Z2mFetchResult(
       detected: detected,
@@ -127,11 +133,9 @@ class Z2mProbeFetcher {
     );
   }
 
-  static bool _offline(mc.MqttPublishMessage pub) =>
-      bridgeOnlineOf(
-        mc.MqttPublishPayload.bytesToStringAsString(pub.payload.message),
-      ) ==
-      false;
+  static bool? _online(mc.MqttPublishMessage pub) => bridgeOnlineOf(
+    mc.MqttPublishPayload.bytesToStringAsString(pub.payload.message),
+  );
 
   void _dispose(mc.MqttClient client) {
     try {

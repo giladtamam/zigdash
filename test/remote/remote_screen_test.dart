@@ -706,6 +706,7 @@ void main() {
       (HubEnginePhase.paused, true, true, "Your hub isn't connected to the relay", false),
       (HubEnginePhase.paused, true, false, "Your hub isn't connected to the relay", false),
       (HubEnginePhase.notInstalled, true, true, "Your hub isn't connected to the relay", false),
+      (HubEnginePhase.checking, true, true, null, false),
       // This phone isn't connected: it can't tell.
       (HubEnginePhase.running, false, true, null, false),
     ]) {

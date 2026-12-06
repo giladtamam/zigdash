@@ -108,6 +108,14 @@ void main() {
     });
     test('stopped itself', () {
       expect(phase(ext: const [engineExtensionName], r: report(stopped: true), heard: now), HubEnginePhase.stoppedSelf);
+      // It keeps reporting while stopped; an old report is a quiet hub.
+      for (final (at, heard) in [
+        (now.subtract(const Duration(hours: 1)), now),
+        (now, now.subtract(const Duration(seconds: 91))),
+      ]) {
+        expect(phase(ext: const [engineExtensionName], r: report(stopped: true, at: at), heard: heard),
+            HubEnginePhase.paused);
+      }
     });
     // 3.1.7: through the relay the bridge topics never come; the Engine's
     // forwarded report decides alone.

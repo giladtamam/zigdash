@@ -387,6 +387,7 @@ class SetupCoordinator {
     String base = 'zigbee2mqtt',
     this.onCreated,
   }) : _base = base,
+       _firstBase = base,
        _scan = scan,
        _deviceIp = deviceIp,
        _diagnostics = diagnostics,
@@ -516,9 +517,8 @@ class SetupCoordinator {
   String get base => _base;
   String _base;
 
-  /// The base topic was switched to one found on the broker (2.9.2); only
-  /// once per verification, so two bridges can't bounce between each other.
-  bool _triedOtherBase = false;
+  /// What [_base] starts from, again after [cancel].
+  final String _firstBase;
 
   final _states = StreamController<SetupState>.broadcast();
   SetupState _state = const SetupIdle();
@@ -562,7 +562,6 @@ class SetupCoordinator {
 
   Future<void> startScan({bool widen = false}) async {
     _widen = widen;
-    _triedOtherBase = false;
     final op = ++_op;
     _cancelScan();
     _z2mUser = null;
@@ -891,7 +890,6 @@ class SetupCoordinator {
   }
 
   Future<void> selectCandidate(SetupCandidate candidate) async {
-    _triedOtherBase = false;
     // A card the scan named answers "where does Zigbee2MQTT run?" when the
     // user has not, so the login step's hint fits (2.7.1).
     final s = _state;
@@ -1060,7 +1058,6 @@ class SetupCoordinator {
         // candidate; a fixed certificate shows only to a fresh look.
         await startScan(widen: _widen);
       } else if (s.candidate != null) {
-        _triedOtherBase = false;
         await _verify(s.candidate!);
       }
     }
@@ -1085,6 +1082,7 @@ class SetupCoordinator {
     _password = null;
     _rows = null;
     _platform = null;
+    _base = _firstBase;
     answeredFirst = false;
     _emit(const SetupIdle());
   }
@@ -1143,7 +1141,15 @@ class SetupCoordinator {
     _ => null,
   };
 
-  Future<void> _verify(SetupCandidate candidate, {int? lateHosts}) async {
+  /// [otherBase]: a base topic found on the broker (2.9.2), checked in place
+  /// of [_base] and kept only when Zigbee2MQTT is there. Checked once, so two
+  /// bridges can't bounce between each other.
+  Future<void> _verify(
+    SetupCandidate candidate, {
+    int? lateHosts,
+    String? otherBase,
+  }) async {
+    final base = otherBase ?? _base;
     // 3.2: a broker that wants a login, and Zigbee2MQTT's page next to it:
     // the page needs none. 23 of 30 people at the login never tried one.
     var page = PageLook.notTried;
@@ -1246,22 +1252,9 @@ class SetupCoordinator {
     // left no devices (an old base topic stays on the broker that way).
     if (!fetch.detected || (fetch.offline && fetch.devices.isEmpty)) {
       // Zigbee2MQTT under another base topic: use it and check again, once.
-      final other = fetch.otherBases.where((b) => b != _base).firstOrNull;
-      if (other != null && !_triedOtherBase) {
-        _triedOtherBase = true;
-        final was = _base;
-        _base = other;
-        await _verify(candidate);
-        // Nothing there either: the next try starts from the first one.
-        final s = _state;
-        if (s is SetupFailed &&
-            s.candidate == candidate &&
-            _base == other &&
-            s.kind != SetupErrorKind.noDevices &&
-            s.kind != SetupErrorKind.devicesListMissing &&
-            !s.failedAtCreation) {
-          _base = was;
-        }
+      final other = fetch.otherBases.where((b) => b != base).firstOrNull;
+      if (other != null && otherBase == null) {
+        await _verify(candidate, otherBase: other);
         return;
       }
     }
@@ -1294,6 +1287,7 @@ class SetupCoordinator {
           : await page(candidate.host).catchError((_) => null);
       if (op != _op) return;
       if (fromPage == null) {
+        if (!fetch.offline) _base = base;
         _emit(
           SetupFailed(
             fetch.offline && !candidate.viaZ2mPage
@@ -1310,6 +1304,7 @@ class SetupCoordinator {
       // A list from its page means it runs, whatever the broker kept.
       final stopped =
           fetch.offline && !fetch.devicesMissing && !candidate.viaZ2mPage;
+      if (!stopped) _base = base;
       _emit(
         SetupFailed(
           stopped ? SetupErrorKind.z2mStopped : SetupErrorKind.noDevices,
@@ -1320,6 +1315,7 @@ class SetupCoordinator {
     }
     final rows = recommendDevices(devices, base: base);
     _rows = rows;
+    _base = base;
     _emit(SetupReview(candidate, rows));
   }
 }

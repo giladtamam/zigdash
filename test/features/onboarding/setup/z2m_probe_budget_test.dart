@@ -129,6 +129,11 @@ void main() {
       <String>[],
     ),
     (
+      'something else on such a topic is no Zigbee2MQTT',
+      {'a/bridge/state': 'connected', 'b/bridge/state': '{"status":"ok"}', 'c/bridge/state': ''},
+      <String>[],
+    ),
+    (
       'nothing else: the offline one',
       {'a/bridge/state': '{"state":"offline"}'},
       ['a'],

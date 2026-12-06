@@ -495,18 +495,20 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
               ),
               const SizedBox(height: 8),
             ],
-            // Not connected, this phone can't tell.
-            if (connected)
+            // Not connected, or still checking: this phone can't tell.
+            if (connected && engine != null && engine.phase != HubEnginePhase.checking)
               ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(hubOnRelay ? Icons.cloud_done_outlined : Icons.cloud_off_outlined),
-              title: Text(hubOnRelay
-                  ? l10n.remoteHubOnline
-                  : heard?.remoteRefused == true
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(hubOnRelay ? Icons.cloud_done_outlined : Icons.cloud_off_outlined),
+                title: Text(
+                  hubOnRelay
+                      ? l10n.remoteHubOnline
+                      : heard?.remoteRefused == true
                       ? l10n.remoteHubRefused
                       : l10n.remoteHubOffline,
-                  key: const Key('remote-hub-status')),
-            ),
+                  key: const Key('remote-hub-status'),
+                ),
+              ),
             // Gives the hub a new login, which only a running Engine takes.
             if (heard != null && !hubOnRelay && !viaRelay)
               Align(
