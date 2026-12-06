@@ -149,6 +149,7 @@ Future<SetupCoordinator> _pump(
   _FakeReminder? reminder,
   Z2mBrokerLookup? askZ2m,
   HubIdentifier? identifyHub,
+  Future<void> Function(SetupResult)? onCreated,
   Future<void>? holdDiagnostics,
 }) async {
   // The setup screens are lists that grew in 2.5 (progress, the platform
@@ -178,6 +179,7 @@ Future<SetupCoordinator> _pump(
     networkFacts: () async => (kind: 'wifi', vpn: vpn),
     askZ2m: askZ2m,
     identifyHub: identifyHub,
+    onCreated: onCreated,
     probeBroker: askZ2m == null ? null : (host, port) async => null,
   );
   addTearDown(coordinator.dispose);
@@ -1200,9 +1202,11 @@ void main() {
   });
 
   testWidgets('connected with no devices: saves the home and opens pairing on it', (tester) async {
+    final hold = Completer<void>();
     final coordinator = await _pump(
       tester,
       fetch: const Z2mFetchResult(detected: true, devices: []),
+      onCreated: (_) => hold.future,
     );
     await coordinator.selectCandidate(
       const SetupCandidate(host: '192.168.1.10', port: 1883, protocol: MqttProtocol.tcp),
@@ -1211,6 +1215,12 @@ void main() {
     expect(find.text('Connected — no devices found yet'), findsOneWidget);
     expect(find.text('Check again'), findsOneWidget);
     await tester.tap(find.byKey(const Key('setup-failed-pair')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    // Not the list to choose from: there is nothing in it.
+    expect(find.text('Saving…'), findsOneWidget);
+    expect(find.text('Create an empty dashboard'), findsNothing);
+    hold.complete();
     await tester.pumpAndSettle();
     expect(find.textContaining('pairing on c1 '), findsOneWidget);
     // The new home is under it.

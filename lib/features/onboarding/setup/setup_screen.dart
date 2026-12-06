@@ -346,6 +346,10 @@ class SetupScreen extends ConsumerWidget {
               onToggle: coordinator.toggleDevice,
               onCreate: coordinator.createDashboard,
             ),
+            // Pairing comes next: there is nothing to choose from.
+            SetupCreating() when state.review.rows.isEmpty => SetupWaiting(
+              title: l10n.saving,
+            ),
             SetupCreating() => _Review(
               state: state.review,
               busy: true,
@@ -2213,7 +2217,8 @@ typedef Z2mPageAddress = ({String host, int port, bool secure, bool maybe80});
 /// [candidate]'s page address, to correct.
 String _pageText(SetupCandidate? candidate) => candidate == null || !candidate.viaZ2mPage
     ? ''
-    : '${candidate.protocol == MqttProtocol.wss ? 'https://' : ''}${candidate.host}:${candidate.port}';
+    : '${candidate.protocol == MqttProtocol.wss ? 'https://' : ''}'
+          '${candidate.host.contains(':') ? '[${candidate.host}]' : candidate.host}:${candidate.port}';
 
 Future<void> _askZ2mPage(
   BuildContext context,
@@ -2260,11 +2265,11 @@ Future<void> _askZ2mPage(
   // An https page keeps its name: the certificate is made for it.
   if (!parsed.secure && host.toLowerCase().endsWith('.local')) {
     final ip = await mdnsLookup(host);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ip == null ? context.l10n.z2mPageNoName(host) : context.l10n.z2mPageFoundName(host, ip.address)),
-      ));
-    }
+    // Setup was left meanwhile.
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ip == null ? context.l10n.z2mPageNoName(host) : context.l10n.z2mPageFoundName(host, ip.address)),
+    ));
     if (ip != null) host = ip.address;
   }
   await coordinator.adoptZ2mPage(

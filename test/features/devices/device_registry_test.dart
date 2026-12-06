@@ -126,6 +126,35 @@ void main() {
     expect((await PanelDao(db).getById(custom))!.name, 'Kids room');
   });
 
+  test('a tile saved with a long name cut follows a rename too', () async {
+    final long = 'Lamp ' * 14;
+    final id = await panels.create(
+      dashboardId: dash,
+      name: long,
+      type: PanelType.device,
+      topic: 'set',
+      subscribeTopic: '',
+      topicPrefixOverride: 'zigbee2mqtt/$long',
+      deviceIeee: '0x1',
+      config: PanelConfig.defaultFor(PanelType.device),
+    );
+    expect((await PanelDao(db).getById(id))!.name, endsWith('…'));
+    await registry.sync('c1', 'zigbee2mqtt', [_dev('Bedroom', '0x1')]);
+    expect((await PanelDao(db).getById(id))!.name, 'Bedroom');
+  });
+
+  test('a nameless device never takes the save down', () async {
+    final id = await panels.create(
+      dashboardId: dash,
+      name: '',
+      type: PanelType.device,
+      topic: 'set',
+      subscribeTopic: '',
+      config: PanelConfig.defaultFor(PanelType.device),
+    );
+    expect((await PanelDao(db).getById(id))!.name, '?');
+  });
+
   test('a tile setup named "Motion sensor b9d5" follows a rename too',
       () async {
     final id = await panels.create(
