@@ -37,8 +37,8 @@ class MqttHubLink implements HubLink {
     return controller.stream;
   }
 
-  /// [payload] goes in as the value, never as the template: a template's
-  /// `{value}` is replaced, which would mangle a password holding it.
+  /// [payload] goes out exactly as given ([MqttManager.publishRaw]): no
+  /// `{value}` in it (the Engine's code, a password) is ever replaced.
   @override
   void publish(String topic, String payload, {bool retain = false}) =>
       _mgr.publishRaw(topic, payload, qos: mc.MqttQos.atLeastOnce, retain: retain);
