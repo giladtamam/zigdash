@@ -35,23 +35,20 @@ class _RecordingMqttManager extends MqttManager {
 
   bool connected = false;
   String? publishedTopic;
-  String? publishedTemplate;
-  Object? publishedValue;
+  String? publishedPayload;
 
   @override
   bool get isConnected => connected;
 
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
     publishedTopic = topic;
-    publishedTemplate = template;
-    publishedValue = value;
+    publishedPayload = payload;
   }
 }
 
@@ -258,8 +255,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(manager.publishedTopic, 'home/device');
-    expect(manager.publishedTemplate, '{"state":"ON"}');
-    expect(manager.publishedValue, '');
+    expect(manager.publishedPayload, '{"state":"ON"}');
     semantics.dispose();
   });
 

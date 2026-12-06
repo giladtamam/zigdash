@@ -24,7 +24,16 @@ import 'people_homes.dart' show PeopleHome;
 
 /// The device key's seed (32 bytes, base64) in secure storage.
 const peopleSeedKey = 'people_device_seed';
+
+/// The seeds of everyone who signed in on this phone, as JSON: each by its
+/// contact's salted hash, `salt`, and `old`, a seed from before this map
+/// whose person isn't known yet.
+const peopleSeedsKey = 'people_device_seeds';
 const _sessionKey = 'people_session';
+
+/// {phone, homes}: this phone asked to delete the account and its answer
+/// may be lost; [homes] the Homes it owned, to hear People is off.
+const peoplePendingOffKey = 'people.pendingOff';
 
 /// A People off the verifier hasn't heard yet, by connection id: the
 /// Home's relay login, to send it again.
@@ -208,7 +217,8 @@ enum PeopleDelete {
   /// 403 pending: this phone isn't approved in every Home of theirs.
   pending,
 
-  /// 409 owner: they own a Home; it must move first.
+  /// 409 owner: they own a Home and the call didn't say their People may
+  /// turn off (a verifier or app before 3.12).
   owner,
   signedOut,
   unreachable,
@@ -403,19 +413,64 @@ class PeopleClient {
   final Duration _timeout;
   static final _ed = Ed25519();
   static final _random = Random.secure();
-  SimpleKeyPair? _pair;
+  (String, SimpleKeyPair)? _pair;
 
   static String _newNonce() => peopleB64(List<int>.generate(18, (_) => _random.nextInt(256)));
 
-  /// This phone's device key pair: made once, its seed kept in secure storage.
+  /// The signed-in person's device key pair on this phone, its seed in
+  /// secure storage. Cached with its seed: a sign-in may have changed it.
   Future<SimpleKeyPair> _keyPair() async {
-    if (_pair != null) return _pair!;
-    var seed = await _storage.read(key: peopleSeedKey);
-    if (seed == null) {
-      seed = base64.encode(List<int>.generate(32, (_) => _random.nextInt(256)));
-      await _storage.write(key: peopleSeedKey, value: seed);
-    }
-    return _pair = await _ed.newKeyPairFromSeed(base64.decode(seed));
+    final seed = await _storage.read(key: peopleSeedKey);
+    // Only a sign-in makes one: a late call after the account went signs nothing.
+    if (seed == null) throw StateError('no device key');
+    if (_pair case (final of, final pair) when of == seed) return pair;
+    final pair = await _ed.newKeyPairFromSeed(base64.decode(seed));
+    _pair = (seed, pair);
+    return pair;
+  }
+
+  static String _newSeed() => base64.encode(List<int>.generate(32, (_) => _random.nextInt(256)));
+
+  /// The public key of [seed], base64url.
+  static Future<String> _pubOf(String seed) async =>
+      peopleB64((await (await _ed.newKeyPairFromSeed(base64.decode(seed))).extractPublicKey()).bytes);
+
+  static const _salt = 'salt';
+  static const _old = 'old';
+
+  /// [peopleSeedsKey]. A failed read throws: a map built on it would lose
+  /// everyone's keys when written.
+  Future<Map<String, String>> _seeds() async {
+    final raw = await _storage.read(key: peopleSeedsKey);
+    var seeds = <String, String>{};
+    try {
+      if (raw != null) seeds = Map<String, String>.from(jsonDecode(raw) as Map);
+    } catch (_) {}
+    seeds[_salt] ??= _newSeed();
+    final now = await _storage.read(key: peopleSeedKey);
+    if (now != null && !seeds.containsValue(now)) seeds[_old] = now;
+    return seeds;
+  }
+
+  Future<void> _writeSeeds(Map<String, String> seeds) => _storage.write(key: peopleSeedsKey, value: jsonEncode(seeds));
+
+  static String _idOf(Map<String, String> seeds, (String, String) c) =>
+      '${hash.sha256.convert(utf8.encode('${seeds[_salt]}:${c.$1}:${c.$2}'))}';
+
+  /// A new key for a contact a code was asked for, until the code is typed:
+  /// a mistyped address leaves nothing behind.
+  ((String, String), String)? _asked;
+
+  /// The seed [c] signs in with: theirs on this phone, else the old one, else
+  /// a new one. The verifier ties a key to one person for good, and keeps it
+  /// approved, or revoked, when they come back.
+  String _seedOf(Map<String, String> seeds, (String, String) c) {
+    final kept = seeds[_idOf(seeds, c)] ?? seeds[_old];
+    if (kept != null) return kept;
+    if (_asked case (final of, final seed) when of == c) return seed;
+    final seed = _newSeed();
+    _asked = (c, seed);
+    return seed;
   }
 
   /// This phone's device key (raw 32 bytes, base64url).
@@ -446,15 +501,43 @@ class PeopleClient {
     }
   }
 
-  Future<void> forgetSession() => _storage.delete(key: _sessionKey);
+  /// The sign-in gone from this phone, and with it any off waiting for a
+  /// delete's lost answer (only a sign-in can find out the account went).
+  Future<void> forgetSession() async {
+    await _storage.delete(key: _sessionKey);
+    await clearPendingOff();
+  }
+
+  /// Ends this phone's session on the verifier (POST /v1/people/signout),
+  /// best effort: waits at most [wait], and no answer or any answer
+  /// changes nothing here. The caller forgets the sign-in after it.
+  Future<void> endSession({Duration wait = const Duration(seconds: 3)}) async {
+    final s = await session();
+    if (s == null) return;
+    try {
+      await _call('POST', '/v1/people/signout', signed: s).timeout(wait);
+    } catch (_) {}
+  }
 
   /// The sign-in and the device key, gone from this phone (an account
   /// deleted): a later sign-in is a new phone. Waiting People offs stay:
-  /// they are the Home's, not the person's.
+  /// they are the Home's, not the person's. So do the keys of others who
+  /// signed in here.
   Future<void> forgetDevice() async {
     await forgetSession();
+    try {
+      final now = await _storage.read(key: peopleSeedKey);
+      final seeds = await _seeds()
+        ..removeWhere((_, seed) => seed == now);
+      if (seeds.length == 1) {
+        await _storage.delete(key: peopleSeedsKey); // the salt alone
+      } else {
+        await _writeSeeds(seeds);
+      }
+    } catch (_) {} // the verifier knows the key no more: the rest still goes
     await _storage.delete(key: peopleSeedKey);
     _pair = null;
+    _asked = null;
   }
 
   Future<(int, Map<String, Object?>?)> _call(
@@ -490,9 +573,10 @@ class PeopleClient {
     }
   }
 
-  /// `GET /v1/people/notice`, or null when the verifier can't be reached.
-  Future<PeopleNotice?> notice() async {
-    final (status, body) = await _call('GET', '/v1/people/notice');
+  /// `GET /v1/people/notice` in [lang] (he; English otherwise), or null when
+  /// the verifier can't be reached.
+  Future<PeopleNotice?> notice({String? lang}) async {
+    final (status, body) = await _call('GET', lang == null ? '/v1/people/notice' : '/v1/people/notice?lang=${Uri.encodeQueryComponent(lang)}');
     final text = body?['text'], version = body?['version'];
     if (status != 200 || text is! String || version is! String) return null;
     return PeopleNotice(text: text, version: version);
@@ -508,17 +592,27 @@ class PeopleClient {
 
   /// `POST /v1/people/signin/start`: a code sent to [contact], an email
   /// address (or a number with [byNumber]). [lang] (he or en) is the code
-  /// email's language.
-  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
+  /// email's language. [login]: the Home's relay phone login, for an owner
+  /// turning People on (the verifier sends codes only to contacts it
+  /// expects: a person's, an invite's, or with a Home's login).
+  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice,
+      {String lang = 'en', bool byNumber = false, RemoteHome? login}) async {
     final c = _contact(contact, byNumber);
     if (c == null) return byNumber ? PeopleStart.badNumber : PeopleStart.badEmail;
+    final String pub;
+    try {
+      pub = await _pubOf(_seedOf(await _seeds(), c));
+    } catch (_) {
+      return PeopleStart.refused; // secure storage didn't answer
+    }
     final (status, body) = await _call('POST', '/v1/people/signin/start', body: {
       c.$1: c.$2,
-      'devicePub': await devicePub(),
+      'devicePub': pub,
       'model': _model(),
       'notice': notice.version,
       'lang': lang == 'he' ? 'he' : 'en',
-    });
+      if (login != null) 'home': login.homeId,
+    }, login: login);
     return switch (status) {
       200 => PeopleStart.sent,
       0 => PeopleStart.unreachable,
@@ -536,16 +630,41 @@ class PeopleClient {
   Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
     final c = _contact(contact, byNumber);
     if (c == null) return PeopleVerify.refused;
+    final Map<String, String> seeds;
+    final String seed, pub;
+    try {
+      seeds = await _seeds();
+      seed = _seedOf(seeds, c);
+      pub = await _pubOf(seed);
+      // Kept before it is sent: the answer may be lost, and the key is theirs by then.
+      if (seed != seeds[_old]) seeds[_idOf(seeds, c)] = seed;
+      await _writeSeeds(seeds);
+    } catch (_) {
+      return PeopleVerify.refused; // secure storage didn't answer
+    }
     final (status, body) = await _call('POST', '/v1/people/signin/verify', body: {
       c.$1: c.$2,
       'code': code.trim(),
-      'devicePub': await devicePub(),
+      'devicePub': pub,
     });
+    if (status == 409 && body?['error'] == 'device in use') {
+      // An old key, someone else's: the next code is for a key of their own.
+      try {
+        await _writeSeeds({...seeds, _idOf(seeds, c): _newSeed()});
+      } catch (_) {}
+    }
     if (status == 200) {
       final got = PeopleSession.fromJson(body);
       if (got == null) return PeopleVerify.refused;
       final masked = byNumber ? peopleMaskNumber(c.$2) : peopleMaskEmail(c.$2);
       final session = PeopleSession(phone: got.phone, person: got.person, contact: masked);
+      // A new sign-in: nothing a former one left waits any more.
+      await clearPendingOff();
+      if (seeds[_old] == seed) {
+        await _writeSeeds({...seeds, _idOf(seeds, c): seed}..remove(_old));
+      }
+      await _storage.write(key: peopleSeedKey, value: seed);
+      _asked = null;
       await _storage.write(key: _sessionKey, value: jsonEncode(session.toJson()));
       return PeopleVerify.signedIn;
     }
@@ -558,8 +677,46 @@ class PeopleClient {
     };
   }
 
+  /// Run when a signed call hears 401 unknown_phone (the verifier knows
+  /// [phone] no more: the account is gone), before the sign-in is
+  /// forgotten: [homes] the Homes a delete from this phone left waiting for
+  /// People off (its answer lost), else none. PeopleAccount wires it.
+  Future<void> Function(String phone, Set<String> homes)? onAccountGone;
+
+  Future<void> _gone = Future<void>.value();
+
+  /// [phone] is unknown to the verifier: its waiting offs taken (once, so
+  /// two calls hearing it at once send them once); while it is still this
+  /// phone's sign-in, [onAccountGone] run, then the sign-in forgotten. A
+  /// late answer for a phone signed out since touches nothing of the new
+  /// sign-in. One at a time.
+  Future<void> heardGone(String phone) {
+    final run = _gone.then((_) async {
+      final pending = await readPendingOff();
+      final homes = pending != null && pending.$1 == phone ? pending.$2 : const <String>{};
+      await _clearPendingOffOf(phone);
+      if ((await session())?.phone != phone) return;
+      try {
+        await onAccountGone?.call(phone, homes);
+      } catch (_) {}
+      // A sign-in made meanwhile (while the hubs were told) stays.
+      if ((await session())?.phone == phone) await forgetSession();
+    });
+    _gone = run.catchError((Object _) {});
+    return run;
+  }
+
+  /// Bumped by [keepPendingOff]: an answer to a call sent before it says
+  /// nothing about the delete after it.
+  int _pendingGen = 0;
+
   /// A signed call, with the Home's relay phone login when [login] is
-  /// given. A 401 for this phone or its session forgets the sign-in.
+  /// given. A 401 for this phone or its session forgets the sign-in (and
+  /// any off waiting for a delete's lost answer: only unknown_phone says
+  /// the account went); an answer that shows the phone is still known (a
+  /// 200, or 401 signature, pending or replay) says no delete happened, so
+  /// nothing waits. Only for the phone the call was made as, and only if
+  /// no delete was asked since it was sent.
   Future<(PeopleCall, Map<String, Object?>?)> signedCall(
     String method,
     String path, {
@@ -568,12 +725,22 @@ class PeopleClient {
   }) async {
     final s = await session();
     if (s == null) return (PeopleCall.signedOut, null);
+    final gen = _pendingGen;
     final (status, json) = await _call(method, path, body: body, signed: s, login: login);
     final error = json?['error'];
-    if (status == 401 && const {'unknown_phone', 'no_session', 'expired', 'revoked'}.contains(error)) {
-      await forgetSession();
+    if (status == 401 && error == 'unknown_phone') {
+      await heardGone(s.phone);
       return (PeopleCall.signedOut, json);
     }
+    if (status == 401 && const {'no_session', 'expired', 'revoked'}.contains(error)) {
+      // A late answer for a phone signed out since: the new sign-in stays.
+      if ((await session())?.phone == s.phone) await forgetSession();
+      return (PeopleCall.signedOut, json);
+    }
+    // A delete's own 200 is the one answer that keeps them: PeopleAccount sends them.
+    final known = (status == 200 && !(method == 'DELETE' && path.startsWith('/v1/people/me'))) ||
+        (status == 401 && const {'signature', 'pending', 'replay'}.contains(error));
+    if (known && gen == _pendingGen) await _clearPendingOffOf(s.phone);
     return (
       switch (status) {
         200 => PeopleCall.ok,
@@ -590,6 +757,33 @@ class PeopleClient {
       },
       json,
     );
+  }
+
+  /// Before a delete: the owned [homes] kept for this phone's sign-in, so
+  /// a lost answer still turns their People off (none: nothing kept).
+  Future<void> keepPendingOff(Set<String> homes) async {
+    _pendingGen++;
+    final s = await session();
+    if (s == null || homes.isEmpty) return clearPendingOff();
+    await _storage.write(key: peoplePendingOffKey, value: jsonEncode({'phone': s.phone, 'homes': homes.toList()}));
+  }
+
+  /// The phone that asked to delete and its owned Homes, while its answer may be lost.
+  Future<(String, Set<String>)?> readPendingOff() async {
+    try {
+      final j = jsonDecode(await _storage.read(key: peoplePendingOffKey) ?? 'null');
+      final phone = j is Map ? j['phone'] : null, homes = j is Map ? j['homes'] : null;
+      if (phone is! String || homes is! List) return null;
+      return (phone, {for (final h in homes) if (h is String) h});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearPendingOff() => _storage.delete(key: peoplePendingOffKey);
+
+  Future<void> _clearPendingOffOf(String phone) async {
+    if ((await readPendingOff())?.$1 == phone) await clearPendingOff();
   }
 
   /// `POST /v1/people/invites/accept`: this person joins the invite's
@@ -788,11 +982,13 @@ class PeopleClient {
     return r == PeopleCall.ok && const {'open', 'closed', 'unknown', 'unavailable'}.contains(state) ? state as String : null;
   }
 
-  /// `DELETE /v1/people/me`: this person, their phones and memberships,
-  /// deleted on the verifier.
-  Future<PeopleDelete> deleteAccount() async {
-    final (r, json) = await signedCall('DELETE', '/v1/people/me');
-    return switch (r) {
+  /// `DELETE /v1/people/me?homes=off`: this person, their phones and
+  /// memberships, deleted on the verifier; the Homes they owned leave
+  /// People with them, given back (the ids the hubs are told `off` in).
+  Future<(PeopleDelete, Set<String>)> deleteAccount() async {
+    final (r, json) = await signedCall('DELETE', '/v1/people/me?homes=off');
+    final homes = json?['homes'];
+    final result = switch (r) {
       PeopleCall.ok when json?['deleted'] == true => PeopleDelete.deleted,
       PeopleCall.pending => PeopleDelete.pending,
       PeopleCall.refused when json?['error'] == 'owner' => PeopleDelete.owner,
@@ -800,6 +996,10 @@ class PeopleClient {
       PeopleCall.unreachable => PeopleDelete.unreachable,
       _ => PeopleDelete.refused,
     };
+    return (
+      result,
+      result == PeopleDelete.deleted && homes is List ? {for (final h in homes) if (h is String) h} : const <String>{},
+    );
   }
 
   /// `GET /v1/people/push/key`: the verifier's VAPID public key, or null

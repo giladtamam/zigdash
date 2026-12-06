@@ -62,9 +62,10 @@
 // ZigGate people (people.mjs): people, their phones' device keys, signed sessions and Home
 // memberships; a deleted Home's memberships go with it. Requests signed by the phone's device key
 // (X-ZD-Phone, X-ZD-Time, X-ZD-Nonce, X-ZD-Sig); a refused signature is 401 {error: <reason>}.
-//   DELETE /v1/people/me              signed -> {deleted:true}, the number's open invites revoked and,
+//   DELETE /v1/people/me              signed -> {deleted:true, homes}, the number's open invites revoked and,
 //                                     for 30 days, a sign-in on it not a first phone; 409 owner while they
-//                                     own a Home, 403 pending unless the phone is approved in all their Homes
+//                                     own a Home unless ?homes=off (then [homes], the ones they owned, leave
+//                                     People); 403 pending unless the phone is approved in all their Homes
 //   POST   /v1/people/owner           signed (pending too, in no Home) and phone login, {home}
 //                                     -> {home, role:"owner"}; 409 owned,
 //                                     401 not a phone of this home, 400 home missing
@@ -301,7 +302,6 @@ export function createVerifier(env = process.env, hooks = {}) {
     return net.isIP(last) ? last : socket;
   }
 
-  if (env.PEOPLE_KEY_FILE && !cfg.peopleKey) log('verifier: PEOPLE_KEY_FILE is not 32 bytes in hex or base64; the svc routes stay off');
 
   // ---------- storage ----------
   const db = new DatabaseSync(cfg.db);
@@ -326,7 +326,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   const signin = createSignin(db, people, {
     sms: hooks.sms || null, email: hooks.email || (emailKey ? resendEmail({ key: emailKey, from: cfg.emailFrom, log }) : null),
     contacts: cfg.contacts, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay,
-    emailPerHour: cfg.emailPerHour, emailPerDay: cfg.emailPerDay, log, now, notices,
+    emailPerHour: cfg.emailPerHour, emailPerDay: cfg.emailPerDay, log, now, notices, unexpectedMs: hooks.signinUnexpectedMs,
   });
   const svc = createSvc(db, people, {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,
@@ -344,6 +344,26 @@ export function createVerifier(env = process.env, hooks = {}) {
   // Links follow the owner: one who stops owning a Home (an ownership move) has their links for it revoked.
   people.onOwnerLeft((person, home) => links.forgetOwner(person, home));
   const support = createSupport(db, people, signin, svc, { now, log, notices });
+  // A deleted owner's Homes leave People with them, in the deletion's transaction: the service keys
+  // (taken, to tell the Engine a pending move is off), pending moves, links, the invites' contacts,
+  // the people in its press log (the presses kept without them);
+  // people.mjs then drops every membership and the Home's name. The verifier never sends People
+  // `off` (it holds no Home key): without the service keys every press is refused. Afterwards,
+  // best effort: the memory of the Home, then each move_cancelled signed with the taken key.
+  people.onOwnedHomeGone((home) => {
+    const der = svc.takeKey(home);
+    const cancels = support.voidHome(home);
+    links.dropHome(home);
+    invites.closeHome(home);
+    press.forgetHome(home);
+    return async () => {
+      svc.forgetHome(home);
+      if (!der) return;
+      for (const body of cancels) {
+        await svc.noticeWith(home, der, body).catch((e) => log(`verifier: a deleted owner's move cancel notice not sent (${e && e.message})`));
+      }
+    };
+  });
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -356,11 +376,29 @@ export function createVerifier(env = process.env, hooks = {}) {
     const salt = crypto.randomBytes(16);
     return `${salt.toString('hex')}:${crypto.scryptSync(pw, salt, 32).toString('hex')}`;
   };
-  const checkPw = (pw, stored) => {
+  // A phone login's check: scrypt is slow on purpose, so it runs off the event loop, at most
+  // PW_HASHING at once (PW_QUEUE more wait; past that, refused unchecked).
+  const PW_HASHING = 4, PW_QUEUE = 64;
+  let hashing = 0;
+  const hashWaiters = [];
+  async function scryptOff(pw, salt) {
+    if (hashing >= PW_HASHING) {
+      if (hashWaiters.length >= PW_QUEUE) throw new Error('busy');
+      await new Promise((r) => hashWaiters.push(r)); // the slot is handed over
+    } else hashing++;
+    try {
+      return await new Promise((resolve, reject) => crypto.scrypt(pw, salt, 32, (e, k) => (e ? reject(e) : resolve(k))));
+    } finally {
+      const next = hashWaiters.shift();
+      if (next) next(); else hashing--;
+    }
+  }
+  const checkPw = async (pw, stored) => {
     const [salt, h] = String(stored).split(':');
     if (!salt || !h) return false;
-    const got = crypto.scryptSync(pw, Buffer.from(salt, 'hex'), 32);
-    return crypto.timingSafeEqual(got, Buffer.from(h, 'hex'));
+    const want = Buffer.from(h, 'hex');
+    const got = await scryptOff(pw, Buffer.from(salt, 'hex'));
+    return got.length === want.length && crypto.timingSafeEqual(got, want);
   };
 
   // ---------- the broker's dynamic security ----------
@@ -744,23 +782,92 @@ export function createVerifier(env = process.env, hooks = {}) {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
   };
+  /**
+   * The body as JSON; null when it isn't, is over 32 KiB (the connection is dropped) or the
+   * client went away: always settles, so a handler never waits for good.
+   */
   const readJson = (req) => new Promise((resolve) => {
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 32768) req.destroy(); });
+    const onData = (c) => {
+      raw += c;
+      if (raw.length <= 32768) return;
+      req.off('data', onData);
+      raw = '';
+      resolve(null);
+      req.destroy();
+    };
+    req.on('data', onData);
     req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve(null); } });
+    req.on('close', () => resolve(null)); // after 'end' (settled already) or without it
+    req.on('error', () => resolve(null));
   });
-  /** The phone a request's Basic credentials belong to, if any. */
-  function phoneOf(req, homeId) {
+  // Wrong phone logins, per client address and per login (username): past these an hour, a login isn't even
+  // hashed (only a username of the Home costs a hash at all); the route answers 429. Each check
+  // counts before it hashes (so many at once can't all slip under) and is taken back when it
+  // passes. A login that passed is remembered 10 minutes by a hash of its stored hash and the
+  // password (never the password), so a phone's calls don't hash each time, and a Home's own
+  // phones keep working while someone else is limited.
+  // Per login, not per Home: one leaked username can't lock its Home's other phones out.
+  const PW_FAILS_PER_ADDRESS = 20, PW_FAILS_PER_LOGIN = 100, PW_OK_MS = 10 * 60000;
+  const pwFails = new Map();
+  const pwOk = new Map();
+  const failsOf = (key) => (pwFails.get(key) || []).filter((x) => now() - x < 3600000);
+  function pwFailed(key, at) {
+    const list = failsOf(key);
+    list.push(at);
+    pwFails.delete(key);
+    pwFails.set(key, list);
+    if (pwFails.size > 20000) for (const k of pwFails.keys()) { if (pwFails.size <= 10000) break; pwFails.delete(k); }
+  }
+  function pwPassed(key, at) {
+    const list = pwFails.get(key);
+    const i = list ? list.lastIndexOf(at) : -1;
+    if (i >= 0) list.splice(i, 1);
+  }
+  /** An error a route answers with its [status] (server.mjs's catch). */
+  const refusal = (status, message) => Object.assign(new Error(message), { status });
+  /**
+   * The phone a request's Basic credentials belong to, or null. Throws a 429 refusal past the
+   * wrong logins' limits and a 503 one when too many are being checked.
+   */
+  async function phoneOf(req, homeId) {
     const m = /^Basic (.+)$/.exec(req.headers.authorization || '');
     if (!m) return null;
     const [username, ...rest] = Buffer.from(m[1], 'base64').toString().split(':');
-    const row = db.prepare('select * from phones where username = ? and home = ?').get(username, homeId);
-    return row && checkPw(rest.join(':'), row.pw_hash) ? row : null;
+    const password = rest.join(':');
+    const rowOf = () => db.prepare('select * from phones where username = ? and home = ?').get(username, homeId);
+    const row = rowOf();
+    if (!row) return null;
+    const remembered = sha(`${row.pw_hash}\n${password}`);
+    if ((pwOk.get(remembered) ?? 0) > now()) return row;
+    const address = `pw-ip:${rateKey(clientAddress(req))}`, home = `pw-login:${homeId}:${username}`;
+    if (failsOf(address).length >= PW_FAILS_PER_ADDRESS || failsOf(home).length >= PW_FAILS_PER_LOGIN) {
+      throw refusal(429, 'too many attempts');
+    }
+    const at = now();
+    pwFailed(address, at);
+    pwFailed(home, at);
+    let ok;
+    try { ok = await checkPw(password, row.pw_hash); } catch {
+      pwPassed(address, at);
+      pwPassed(home, at);
+      throw refusal(503, 'busy');
+    }
+    if (!ok) return null;
+    pwPassed(address, at);
+    pwPassed(home, at);
+    // Removed (or its password changed) while it was checked: no longer a phone of the Home, and not remembered.
+    const after = rowOf();
+    if (!after || after.pw_hash !== row.pw_hash) return null;
+    pwOk.set(remembered, now() + PW_OK_MS);
+    if (pwOk.size > 5000) for (const [k, until] of pwOk) { if (pwOk.size <= 4000) break; if (until <= now() || pwOk.size > 4500) pwOk.delete(k); }
+    return after;
   }
   async function newPhone(homeId) {
     const count = db.prepare('select count(*) as n from phones where home = ?').get(homeId).n;
     if (count >= cfg.maxPhones) return null;
-    const username = `phone-${homeId}-${crypto.randomBytes(3).toString('hex')}`;
+    // 64 random bits (phones made before kept their 24-bit suffix; any username still logs in).
+    const username = `phone-${homeId}-${crypto.randomBytes(8).toString('hex')}`;
     const password = secret();
     await createClient(username, password, homeId);
     db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)').run(username, homeId, hashPw(password), now());
@@ -816,7 +923,17 @@ export function createVerifier(env = process.env, hooks = {}) {
     return send(res, 200, { homeId, ...logins, kind: home.kind ?? null, expires_at: home.expires_at ?? null });
   }
 
+  /** The public routes; a refusal thrown on the way (phoneOf's 429 and 503) is answered here. */
   async function handle(req, res) {
+    try {
+      return await route(req, res);
+    } catch (e) {
+      if (!(e && Number.isInteger(e.status))) throw e;
+      if (res.headersSent) return res.destroy();
+      return send(res, e.status, { error: e.message });
+    }
+  }
+  async function route(req, res) {
     const ip = clientAddress(req);
     const url = new URL(req.url, 'http://x');
     const parts = url.pathname.split('/').filter(Boolean); // v1 homes :id phones :username
@@ -849,7 +966,7 @@ export function createVerifier(env = process.env, hooks = {}) {
 
     // What the app shows on the Remote and Chat screens.
     if (req.method === 'GET' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts.length === 3) {
-      if (!phoneOf(req, parts[2])) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, parts[2]))) return send(res, 401, { error: 'not a phone of this home' });
       const home = homeRow(parts[2]);
       return send(res, 200, { kind: home.kind ?? null, expires_at: home.expires_at ?? null, ended: !entitled(home) });
     }
@@ -858,7 +975,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     // app: same Home, phones and Chat links; switched back on if it was off.
     if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'upgrade' && parts.length === 4) {
       const homeId = parts[2];
-      if (!phoneOf(req, homeId)) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, homeId))) return send(res, 401, { error: 'not a phone of this home' });
       if (overLimit(`upgrade:${homeId}`, cfg.pairPerHour)) return send(res, 429, { error: 'too many attempts' });
       const body = await readJson(req);
       const token = body && typeof body.purchaseToken === 'string' ? body.purchaseToken : '';
@@ -888,7 +1005,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     // (remote turned off on the hub only, or the Engine reinstalled).
     if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'hub' && parts.length === 4) {
       const homeId = parts[2];
-      if (!phoneOf(req, homeId)) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, homeId))) return send(res, 401, { error: 'not a phone of this home' });
       const hub = await withLock(homeId, async () => (entitled(homeRow(homeId)) ? renewHub(homeId) : null));
       if (!hub) return send(res, 402, { error: 'pass_ended' });
       return send(res, 200, { hub });
@@ -896,7 +1013,7 @@ export function createVerifier(env = process.env, hooks = {}) {
 
     if (parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'phones') {
       const homeId = parts[2];
-      const me = phoneOf(req, homeId);
+      const me = await phoneOf(req, homeId);
       if (!me) return send(res, 401, { error: 'not a phone of this home' });
       if (req.method === 'GET' && parts.length === 4) {
         return send(res, 200, db.prepare('select username, created from phones where home = ?').all(homeId));
@@ -921,7 +1038,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'chat-ticket' && parts.length === 4) {
       const homeId = parts[2];
       if (!cfg.chatTicketSecret) return send(res, 503, { error: 'chat is off' });
-      if (!phoneOf(req, homeId)) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, homeId))) return send(res, 401, { error: 'not a phone of this home' });
       if (overLimit(`ticket:${homeId}`, cfg.ticketsPerHour)) return send(res, 429, { error: 'too many tickets' });
       const body = await readJson(req);
       const home = homeRow(homeId);
@@ -957,7 +1074,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       return send(res, 200, { ticket, ...fields, exp: payload.exp });
     }
 
-    if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip, phoneOf, entitled: (id) => entitled(homeRow(id)) })) !== false) return;
     if ((parts[0] === 'm' || (parts[0] === 'v1' && parts[1] === 'people')) && (await support.handle(req, res, { send, phoneOf, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf })) !== false) return;
@@ -1170,12 +1287,13 @@ export function createVerifier(env = process.env, hooks = {}) {
     send(res, ...(await command(body)));
   });
 
-  const server = http.createServer((req, res) => {
-    handle(req, res).catch((e) => send(res, 500, { error: String(e.message || e).slice(0, 120) }));
-  });
-  const internal = http.createServer((req, res) => {
-    handleInternal(req, res).catch((e) => send(res, 502, { error: String(e.message || e).slice(0, 120) }));
-  });
+  // A handler that threw after answering (or starting to) can't answer again: the connection ends.
+  const answerFailure = (res, status) => (e) => {
+    if (res.headersSent) return res.destroy();
+    send(res, status, { error: String(e.message || e).slice(0, 120) });
+  };
+  const server = http.createServer((req, res) => { handle(req, res).catch(answerFailure(res, 500)); });
+  const internal = http.createServer((req, res) => { handleInternal(req, res).catch(answerFailure(res, 502)); });
   let sweepTimer = null;
 
   return {

@@ -81,7 +81,13 @@ final routerProvider = Provider<GoRouter>((ref) {
   final rootKey = GlobalKey<NavigatorState>();
   return GoRouter(
     navigatorKey: rootKey,
-    initialLocation: startLocation,
+    // A new phone waiting for a gate's owner, with nothing else to open.
+    initialLocation:
+        ref.read(onboardingProvider).needsOnboarding &&
+            ref.read(peopleHomesProvider).isEmpty &&
+            ref.read(peopleHomesProvider.notifier).waiting
+        ? Routes.peopleSignIn
+        : startLocation,
     // First run lives in the router (not in MaterialApp's builder) so its
     // screens can navigate with context.go — an InheritedGoRouter is only
     // available below the Router.
@@ -122,6 +128,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (_, state) => Routes.peopleInviteRedirect(state.uri),
         builder: (_, state) =>
             PeopleInviteScreen(token: state.pathParameters['token']!),
+      ),
+      GoRoute(
+        path: Routes.peopleSignIn,
+        builder: (_, _) => const PeopleInviteScreen(),
       ),
       GoRoute(
         path: Routes.peopleHomePattern,

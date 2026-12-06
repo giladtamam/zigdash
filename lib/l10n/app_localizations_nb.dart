@@ -2209,14 +2209,18 @@ class AppLocalizationsNb extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Velg en annen';
 
   @override
-  String get setupErrNoDevicesTitle => 'Ingen enheter mottatt';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT kjører, men ingen enheter ble publisert under sjekken. Par enheter i Zigbee2MQTT først.';
+      'Zigbee2MQTT kjører og har ingen enheter ennå. Par den første her.';
 
   @override
   String get setupErrNoDevicesAction => 'Sjekk igjen';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT er stoppet';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'MQTT-brokeren svarer, men Zigbee2MQTT kjører ikke. Start Zigbee2MQTT, og prøv igjen.';
 
   @override
   String get setupErrListMissingTitle =>
@@ -3188,6 +3192,9 @@ class AppLocalizationsNb extends AppLocalizations {
       'Prøv igjen om en time, eller del detaljene på en annen måte.';
 
   @override
+  String get getHelpTooLarge => 'For langt til å sende. Del i stedet.';
+
+  @override
   String get getHelpRetry => 'Prøv å sende igjen';
 
   @override
@@ -3202,6 +3209,9 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Dette svaret kommer fra en KI-tjeneste som ser støttedetaljene dine. Den trenger aldri passordene eller adressene dine.';
+
+  @override
+  String get assistantPrivacy => 'Personvern';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3221,6 +3231,9 @@ class AppLocalizationsNb extends AppLocalizations {
       'Fortell hva du prøvde å gjøre, så hjelper jeg deg å koble til.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'Hva vil du ha hjelp med?';
+
+  @override
   String get assistantThinking => 'Tenker…';
 
   @override
@@ -3237,6 +3250,9 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Prøv igjen';
+
+  @override
+  String get assistantTruncated => 'Svaret ble kuttet. Be meg fortsette.';
 
   @override
   String get assistantReplyHint => 'Spør eller svar her…';
@@ -3297,7 +3313,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Skjult. Hent den tilbake i Innstillinger › Få hjelp.';
+      'Skjult. Hent den tilbake i Innstillinger › Hjelp & støtte.';
 
   @override
   String get settingsHelpBubble => 'Hjelpeboble på startskjermen';
@@ -4286,6 +4302,17 @@ class AppLocalizationsNb extends AppLocalizations {
       'Fikk ikke kontakt med Google Play. Prøv igjen om litt.';
 
   @override
+  String get proPending =>
+      'Betalingen venter i Google Play. Pro låses opp når den går gjennom.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play kan ikke selge Pro på denne telefonen akkurat nå.';
+
+  @override
+  String get proPlayUnreachable => 'Fikk ikke kontakt med Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Bare tall som vises på et dashbord tas opp. Legg til denne som en flis for å starte historikken.';
 
@@ -4505,6 +4532,9 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Du er borte, og huben er ikke koblet til ZigDash sin fjerntilgang, eller den mangler internett. Automasjonene dine fortsetter å kjøre på huben.';
+
+  @override
+  String get engineDemoHub => 'Automasjoner kjører på din egen hub.';
 
   @override
   String get engineAwayReinstallAtHome =>
@@ -6684,7 +6714,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Denne telefonen er logget inn med en annen konto.';
+      'Denne telefonen trenger en ny kode. Send den på nytt.';
 
   @override
   String get peopleUnreachable => 'Får ikke kontakt med ZigDash. Prøv igjen.';
@@ -6758,6 +6788,16 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleInviteGone => 'Denne invitasjonen virker ikke lenger';
 
   @override
+  String get setupGateSignIn => 'Invitert til en port? Logg inn';
+
+  @override
+  String get peopleSignInNone =>
+      'Ingen port er delt med deg her. Har du en invitasjon, åpner du lenken i den.';
+
+  @override
+  String get peopleSignInEmailHint => 'Adressen invitasjonen ble sendt til';
+
+  @override
   String get peopleHomePending =>
       'Venter på at eieren godkjenner denne telefonen';
 
@@ -6802,6 +6842,10 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get peopleDeleteOwner => 'Du eier et hjem; overfør det først';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'People slås av i hjemmene dine, og alle du inviterte mister tilgangen.';
 
   @override
   String get peopleDeleteSignedOut => 'Logget ut. Logg inn igjen først';
@@ -6870,6 +6914,9 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get peopleNoticesChannelDescription =>
       'Ventende telefoner, invitasjoner, lenker og eierbytter';
+
+  @override
+  String get peopleInviteIntro => 'Du er invitert til å åpne en port';
 
   @override
   String get peopleInviteAccept => 'Godta invitasjonen';

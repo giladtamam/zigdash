@@ -116,5 +116,6 @@ void main() {
     }
     await tester.pump();
     expect(c.read(proBillingProvider), ProStatus.unlocked);
+    c.dispose();
   });
 }

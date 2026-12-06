@@ -2207,14 +2207,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Välj en annan';
 
   @override
-  String get setupErrNoDevicesTitle => 'Inga enheter mottogs';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT körs, men inga enheter publicerades under kontrollen. Parkoppla enheter i Zigbee2MQTT först.';
+      'Zigbee2MQTT körs och har inga enheter ännu. Parkoppla den första här.';
 
   @override
   String get setupErrNoDevicesAction => 'Kontrollera igen';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT är stoppat';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'Din MQTT-broker svarar, men Zigbee2MQTT körs inte. Starta Zigbee2MQTT och försök igen.';
 
   @override
   String get setupErrListMissingTitle =>
@@ -3188,6 +3192,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Försök igen om en timme, eller dela uppgifterna på annat sätt.';
 
   @override
+  String get getHelpTooLarge => 'För långt att skicka. Dela i stället.';
+
+  @override
   String get getHelpRetry => 'Försök skicka igen';
 
   @override
@@ -3202,6 +3209,9 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Det här svaret kommer från en AI-tjänst som ser dina supportuppgifter. Den behöver aldrig dina lösenord eller adresser.';
+
+  @override
+  String get assistantPrivacy => 'Integritet';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3221,6 +3231,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Berätta vad du försökte göra, så hjälper jag dig att ansluta.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'Vad vill du ha hjälp med?';
+
+  @override
   String get assistantThinking => 'Tänker…';
 
   @override
@@ -3237,6 +3250,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Försök igen';
+
+  @override
+  String get assistantTruncated => 'Svaret kortades. Be mig fortsätta.';
 
   @override
   String get assistantReplyHint => 'Fråga eller svara här…';
@@ -3297,7 +3313,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Dold. Ta tillbaka den i Inställningar › Få hjälp.';
+      'Dold. Ta tillbaka den i Inställningar › Hjälp & support.';
 
   @override
   String get settingsHelpBubble => 'Hjälpbubbla på startskärmen';
@@ -4289,6 +4305,17 @@ class AppLocalizationsSv extends AppLocalizations {
       'Kunde inte nå Google Play. Försök igen om en stund.';
 
   @override
+  String get proPending =>
+      'Betalningen väntar i Google Play. Pro låses upp när den har gått igenom.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play kan inte sälja Pro på den här telefonen just nu.';
+
+  @override
+  String get proPlayUnreachable => 'Kunde inte nå Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Bara siffror som visas på en instrumentpanel spelas in. Lägg till den här som en ruta för att starta historiken.';
 
@@ -4509,6 +4536,9 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Du är borta, och hubben är inte ansluten till ZigDash fjärråtkomst, eller så saknar den internet. Dina automatiseringar fortsätter att köras på hubben.';
+
+  @override
+  String get engineDemoHub => 'Automatiseringar körs på din egen hubb.';
 
   @override
   String get engineAwayReinstallAtHome =>
@@ -6692,7 +6722,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Den här telefonen är inloggad med ett annat konto.';
+      'Den här telefonen behöver en ny kod. Skicka den igen.';
 
   @override
   String get peopleUnreachable => 'ZigDash går inte att nå. Försök igen.';
@@ -6766,6 +6796,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleInviteGone => 'Den här inbjudan fungerar inte längre';
 
   @override
+  String get setupGateSignIn => 'Inbjuden till en grind? Logga in';
+
+  @override
+  String get peopleSignInNone =>
+      'Ingen grind är delad med dig här. Om du har en inbjudan, öppna länken i den.';
+
+  @override
+  String get peopleSignInEmailHint => 'Adressen som inbjudan skickades till';
+
+  @override
   String get peopleHomePending =>
       'Väntar på att ägaren godkänner den här telefonen';
 
@@ -6810,6 +6850,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get peopleDeleteOwner => 'Du äger ett hem; överlåt det först';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'People stängs av i dina hem och alla du bjöd in förlorar åtkomsten.';
 
   @override
   String get peopleDeleteSignedOut => 'Utloggad. Logga in igen först';
@@ -6878,6 +6922,9 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get peopleNoticesChannelDescription =>
       'Väntande telefoner, inbjudningar, länkar och ägarbyten';
+
+  @override
+  String get peopleInviteIntro => 'Du är inbjuden att öppna en grind';
 
   @override
   String get peopleInviteAccept => 'Tacka ja till inbjudan';

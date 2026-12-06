@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/core/router/first_run_redirect.dart';
 import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/features/onboarding/setup/ha_link.dart';
@@ -26,15 +27,37 @@ class _Verifier extends PeopleClient {
   @override
   Future<PeopleSession?> session() async => signedIn;
 
+  PeopleVerify verify = PeopleVerify.signedIn;
+
   @override
-  Future<PeopleNotice?> notice() async {
+  Future<PeopleCall> dropPush() async {
+    calls.add('dropPush');
+    return PeopleCall.ok;
+  }
+
+  @override
+  Future<void> endSession({Duration wait = const Duration(seconds: 3)}) async => calls.add('endSession');
+
+  @override
+  Future<void> forgetSession() async {
+    calls.add('forgetSession');
+    signedIn = null;
+  }
+
+  /// The language each notice was asked in.
+  final noticeLangs = <String?>[];
+
+  @override
+  Future<PeopleNotice?> notice({String? lang}) async {
+    noticeLangs.add(lang);
     calls.add('notice');
     return const PeopleNotice(text: 'We keep your number.', version: '1');
   }
 
   @override
-  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
-    calls.add('start $contact $lang');
+  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice,
+      {String lang = 'en', bool byNumber = false, RemoteHome? login}) async {
+    calls.add('start $contact $lang${login == null ? '' : ' login'}');
     return peopleEmail(contact) == null ? PeopleStart.badEmail : start;
   }
 
@@ -44,6 +67,7 @@ class _Verifier extends PeopleClient {
   @override
   Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
     calls.add('verify $contact $code');
+    if (verify != PeopleVerify.signedIn) return verify;
     signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com');
     return PeopleVerify.signedIn;
   }
@@ -58,12 +82,12 @@ class _Verifier extends PeopleClient {
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
     calls.add('homes');
     if (homesAnswer != PeopleCall.ok) return (homesAnswer, const <PeopleHome>[], 0);
-    return (
-      PeopleCall.ok,
-      const [PeopleHome(home: '0123456789abcdef', gates: [PeopleGate(key: 'g1', name: 'Front')])],
-      0,
-    );
+    return (PeopleCall.ok, has, waiting);
   }
+
+  /// The Homes the verifier lists, and how many this phone waits in.
+  List<PeopleHome> has = const [PeopleHome(home: '0123456789abcdef', gates: [PeopleGate(key: 'g1', name: 'Front')])];
+  int waiting = 0;
 }
 
 void main() {
@@ -90,6 +114,7 @@ void main() {
           redirect: (_, s) => Routes.peopleInviteRedirect(s.uri),
           builder: (_, s) => PeopleInviteScreen(token: s.pathParameters['token']!),
         ),
+        GoRoute(path: Routes.peopleSignIn, builder: (_, _) => const PeopleInviteScreen()),
         GoRoute(path: Routes.start, builder: (_, _) => const Text('start')),
         GoRoute(path: '/people/:home', builder: (_, s) => Text('people ${s.pathParameters['home']}')),
       ],
@@ -121,10 +146,52 @@ void main() {
     expect(container.read(peopleHomesProvider).single.home, '0123456789abcdef');
   });
 
+  testWidgets('signed in: says what it is, and back leaves without accepting', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
+    await pump(tester);
+    expect(find.text("You're invited to open a gate"), findsOneWidget);
+    await tester.tap(find.byKey(const Key('people-invite-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('start'), findsOneWidget);
+    expect(verifier.calls, isEmpty);
+  });
+
+  testWidgets('someone else signed in on this phone: said, and signed out for the invited person', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'd***@g***.com');
+    await pump(tester);
+    expect(tester.widget<Text>(find.byKey(const Key('people-signed-in'))).data, contains('d***@g***.com'));
+    await tester.tap(find.byKey(const Key('people-not-you')));
+    await tester.pumpAndSettle();
+    expect(verifier.calls, ['dropPush', 'endSession', 'forgetSession', 'notice']);
+    expect(find.byKey(const Key('people-notice')), findsOneWidget);
+  });
+
+  testWidgets('a key someone else has: back to the address, for a new code', (tester) async {
+    verifier.verify = PeopleVerify.deviceTaken;
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('people-agree')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    // Back from the code is the address, kept.
+    await tester.tap(find.byKey(const Key('people-invite-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('noa@gmail.com'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-code')), '123456');
+    await tester.tap(find.byKey(const Key('people-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.text('This phone needs a new code. Send it again.'), findsOneWidget);
+    expect(find.byKey(const Key('people-send-code')), findsOneWidget);
+  });
+
   testWidgets('signed out: sign-in first, then the invite', (tester) async {
     final container = await pump(tester);
     expect(find.byKey(const Key('people-notice')), findsOneWidget);
     expect(verifier.calls, ['notice']);
+    expect(verifier.noticeLangs, ['en'], reason: 'the app\'s language');
     await tester.tap(find.byKey(const Key('people-agree')));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byKey(const Key('people-email'))).keyboardType, TextInputType.emailAddress);
@@ -169,14 +236,130 @@ void main() {
   testWidgets('410: one message, nothing joined', (tester) async {
     verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
     verifier.accept = PeopleAccept.gone;
+    verifier.has = const [];
     final container = await pump(tester);
     await accept(tester);
     expect(find.text('This invite no longer works'), findsOneWidget);
-    expect(verifier.calls, ['accept tok1']);
+    expect(verifier.calls, ['accept tok1', 'homes']);
     expect(container.read(peopleHomesProvider), isEmpty);
     await tester.tap(find.byKey(const Key('people-invite-continue')));
     await tester.pumpAndSettle();
     expect(find.text('start'), findsOneWidget);
+  });
+
+  Future<void> signIn(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('people-agree')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-code')), '123456');
+    await tester.tap(find.byKey(const Key('people-sign-in')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('signed in with a used link: the gate they have opens', (tester) async {
+    verifier.accept = PeopleAccept.gone;
+    await pump(tester);
+    await signIn(tester);
+    expect(find.text('people 0123456789abcdef'), findsOneWidget);
+  });
+
+  testWidgets('a used link on a new phone: waits for the owner, then opens', (tester) async {
+    verifier
+      ..accept = PeopleAccept.gone
+      ..has = const []
+      ..waiting = 1;
+    await pump(tester);
+    await signIn(tester);
+    expect(find.text('Waiting for the owner to approve this phone'), findsOneWidget);
+    expect(find.text('This invite no longer works'), findsNothing);
+    expect(find.byKey(const Key('people-not-you')), findsOneWidget);
+
+    // Not reached: said, still waiting, one button to try again.
+    verifier.homesAnswer = PeopleCall.unreachable;
+    await tester.tap(find.byKey(const Key('people-invite-check')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('people-error')), findsOneWidget);
+    expect(find.byKey(const Key('people-retry')), findsNothing);
+
+    // Approved meanwhile: coming back to the app is enough.
+    verifier
+      ..homesAnswer = PeopleCall.ok
+      ..has = const [PeopleHome(home: '0123456789abcdef')]
+      ..waiting = 0;
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('people 0123456789abcdef'), findsOneWidget);
+  });
+
+  testWidgets('signed in before, with gates: a link that no longer works says so', (tester) async {
+    await prefs.setString('people_homes', '[{"home":"0123456789abcdef","role":"member","gates":[]}]');
+    verifier
+      ..signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com')
+      ..accept = PeopleAccept.gone;
+    await pump(tester);
+    await accept(tester);
+    expect(find.text('This invite no longer works'), findsOneWidget);
+    expect(find.byKey(const Key('people-not-you')), findsOneWidget);
+  });
+
+  testWidgets('without an invite: signs in and opens the gate, accepting nothing', (tester) async {
+    verifier.has = const [
+      PeopleHome(home: 'waits', pending: true),
+      PeopleHome(home: 'opens'),
+    ];
+    await pump(tester, at: Routes.peopleSignIn);
+    expect(find.text('Gate access'), findsOneWidget);
+    await signIn(tester);
+    expect(find.text('people opens'), findsOneWidget, reason: 'one it may open comes first');
+    expect(verifier.calls.where((c) => c.startsWith('accept')), isEmpty);
+  });
+
+  testWidgets('an owner with an old link: not their own Home as a person', (tester) async {
+    verifier
+      ..accept = PeopleAccept.gone
+      ..has = const [PeopleHome(home: 'mine', role: 'owner')];
+    await pump(tester);
+    await signIn(tester);
+    expect(find.text('This invite no longer works'), findsOneWidget);
+  });
+
+  testWidgets("another person signs in: the last one's kept Homes are not theirs", (tester) async {
+    await prefs.setString('people_homes', '[{"home":"theirs","role":"member","name":"Beach","gates":[]}]');
+    verifier
+      ..has = const []
+      ..waiting = 1;
+    final container = await pump(tester, at: Routes.peopleSignIn);
+    await signIn(tester);
+    expect(find.text('Waiting for the owner to approve this phone'), findsOneWidget);
+    expect(container.read(peopleHomesProvider), isEmpty);
+  });
+
+  testWidgets('without an invite, signed in already: no second sign-in; waiting or nothing shared is said', (tester) async {
+    verifier
+      ..signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com')
+      ..has = const []
+      ..waiting = 1;
+    await pump(tester, at: Routes.peopleSignIn);
+    expect(verifier.calls, ['homes']);
+    expect(find.text('Waiting for the owner to approve this phone'), findsOneWidget);
+    verifier.waiting = 0;
+    await tester.tap(find.byKey(const Key('people-invite-check')));
+    await tester.pumpAndSettle();
+    expect(find.text('No gate is shared with you here. If you have an invite, open its link.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('people-not-you')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('people-notice')), findsOneWidget);
   });
 
   testWidgets('not reached: says so, and tries again', (tester) async {
@@ -220,6 +403,7 @@ void main() {
 
   test('first run lets an invite through', () {
     expect(firstRunRedirect(needsSetup: true, location: '/i/tok1', startLocation: Routes.start), isNull);
+    expect(firstRunRedirect(needsSetup: true, location: Routes.peopleSignIn, startLocation: Routes.start), isNull);
     expect(firstRunRedirect(needsSetup: true, location: '/i', startLocation: Routes.start), Routes.setup);
   });
 

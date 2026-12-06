@@ -16,11 +16,21 @@
 // (notices.mjs); a known one signing in again (a revoked person's) is not.
 //
 // Routes (server.mjs mounts them under /v1/people/):
-//   GET  /v1/people/notice         -> {text, version}: shown before sign-in
-//   POST /v1/people/signin/start   {email | number, devicePub, model, notice, lang?} -> {ok:true}, for
-//                                  unknown contacts too; 400 contact | email | number | devicePub |
-//                                  notice, 429 {retry_after}, 503 email is off | email failed |
-//                                  email busy (sms … for a number)
+//   GET  /v1/people/notice?lang=   -> {text, version}: shown before sign-in, Hebrew for lang=he, else English
+//   POST /v1/people/signin/start   {email | number, devicePub, model, notice, lang?, home?} (and, with
+//                                  home, the Home's relay phone login as Basic: an owner turning
+//                                  People on) -> {ok:true}, for unknown contacts too; 400 contact |
+//                                  email | number | devicePub | notice, 429 {retry_after}, 503 email
+//                                  is off | email failed | email busy (sms … for a number)
+//
+// A code goes only to an expected contact: a person's, an open invite's, a pending
+// ownership move's, or any with a valid relay login of a Home that has no owner yet.
+// Every start with a valid Home login counts against that Home's 3 an hour and 10 a
+// day (hub-start:<home>), whatever the contact and whether the Home is owned. Any other is answered
+// the same {ok:true}, after about as long as a send takes, counted against the
+// address's and the contact's limits but not the caps in all, and sent nothing,
+// so nobody can spend the email budget (or find out who has an account) by
+// starting sign-ins to random addresses.
 //   POST /v1/people/signin/verify  {email | number, code, devicePub} -> {phone, person, pending},
 //                                  start's lang (he or en) kept as the person's; 401 code (also for
 //                                  another devicePub, or a bad email or number: nothing tells them
@@ -32,14 +42,14 @@
 // and +972 05XXXXXXXX (spaces and dashes allowed) are read as that, and only
 // within the SMS prefixes.
 //
-// The code email is in Hebrew when start's lang is he, else English. Start
-// never looks at the people (no enumeration): the lang waits in the code's row,
+// The code email is in Hebrew when start's lang is he, else English. Start's
+// answer is the same for every contact (no enumeration): the lang waits in the code's row,
 // and verify keeps it as the person's (people.lang, for the emails that come
 // later; a person made by a move has none, and gets both languages).
 //
 // Codes: kept only as a keyed hash (the key lives in memory: a restart ends
 // live codes), 10 minutes, single use, 5 wrong tries; a new start replaces
-// the last. Per contact (email:<address>, number:<number>) 3 codes an hour
+// the last. Per contact (email:<mailbox>, number:<number>) 3 codes an hour
 // and 10 a day; per client address (an IPv6 one by its /64, SMS and email
 // alike) 10 starts an hour and 20 a day; and at most smsPerHour (100) and smsPerDay (500)
 // SMS in all (the 'all' bucket), emailPerHour (30) and emailPerDay (90) emails
@@ -53,8 +63,12 @@
 // in a bucket of their own (invite-email:<address>, invite-number:<number>, the
 // same 3 an hour and 10 a day), so invites never lock a contact out of
 // sign-in; and the caps in all, of which invites may take at most half
-// (rounded down; the 'invites' and 'emailInvites' buckets), so sign-in codes
-// keep theirs.
+// (rounded down; the 'invites' and 'emailInvites' buckets) and sign-in codes
+// at most two thirds ('signins', 'emailSignins'), so each keeps a share the
+// other can't take. A contact's own limits count its mailbox: an email's
+// +tag, and a Gmail address's dots, don't make a new one (canonicalEmail);
+// the address kept and sent to is the one given. A later option against
+// sign-in abuse, not built: Play Integrity or a proof of work on start.
 //
 // Providers: SMS { async send(number, text) }, email { async send(to, subject,
 // text) }; each throws when the message was not accepted. send() picks one by
@@ -63,7 +77,7 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { cleanModel, contact, devicePublicKey, normaliseEmail, readBody } from './people.mjs';
+import { canonicalEmail, cleanModel, contact, contactsOf, devicePublicKey, normaliseEmail, readBody } from './people.mjs';
 import { rateKey } from './passes.mjs';
 
 const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
@@ -73,6 +87,7 @@ const CODE_TRIES = 5;
 const NUMBER_LIMITS = [[HOUR, 3], [DAY, 10]];
 const ADDRESS_LIMITS = [[HOUR, 10], [DAY, 20]];
 const INVITE_ADDRESS_LIMITS = [[HOUR, 10]];
+const HUB_START_LIMITS = [[HOUR, 3], [DAY, 10]]; // codes let in by one Home's relay login
 const MOBILE = /^\+9725[0-9]{8}$/;
 
 /** [number] as +9725XXXXXXXX, or null when it isn't an Israeli mobile number. */
@@ -103,14 +118,35 @@ export function contactOf(body, { kinds = ['email'], prefixes = ['+972'] } = {})
   return number && prefixes.some((p) => number.startsWith(p)) ? contact('sms', number) : 'number';
 }
 
-/** What the app shows before sign-in; a new version must be accepted again. English only for now. */
-export const NOTICE = {
-  version: '2',
-  text: 'To open gates with ZigGate, sign in with your email address. ' +
-    'ZigDash keeps your email address, your phones and a log of the gates you open. ' +
-    'Your email address and phones are kept until you delete your account; the gate log for 12 months. ' +
-    'Delete your account at any time in the app: everything above is deleted with it.',
+/** The line about who is in a home's gate log (the notice, the invite email and zigdash.app/i/ say it). */
+export const LOG_LINE = {
+  en: 'Your gate presses are logged with your name for the home\'s owner. If you work in the home or are a guest, that includes you.',
+  he: 'הפתיחות שלך נרשמות עם שמך אצל בעל הבית. אם את/ה עובד/ת בבית או אורח/ת, זה כולל גם אותך.',
 };
+
+/**
+ * What the app shows before sign-in, in Hebrew or English (the app sends its
+ * language; English otherwise); a new version must be accepted again.
+ */
+export const NOTICE_TEXT = {
+  en: 'To open gates with ZigGate, sign in with your email address. ' +
+    'ZigDash keeps your email address, your name, your phones and a log of the gates you open. ' +
+    `${LOG_LINE.en} ` +
+    'Your email address, name and phones are kept until you delete your account; the gate log for 12 months. ' +
+    'You can delete your account at any time in the app. After that, ZigDash keeps your gate presses without your name ' +
+    'for 12 months, and for 30 days a scrambled copy of your address, so that signing in again within 30 days ' +
+    'needs the home owner\'s approval again.',
+  he: 'כדי לפתוח שערים עם ZigGate, נכנסים עם כתובת המייל. ' +
+    'ZigDash שומרת את כתובת המייל שלך, את שמך, את הטלפונים שלך ויומן של השערים שפתחת. ' +
+    `${LOG_LINE.he} ` +
+    'כתובת המייל, השם והטלפונים נשמרים עד שתמחק/י את החשבון; יומן השער נשמר 12 חודשים. ' +
+    'אפשר למחוק את החשבון בכל עת באפליקציה. אחרי זה ZigDash שומרת את הפתיחות שלך בלי שמך ' +
+    'למשך 12 חודשים, ולמשך 30 יום עותק מעורבל של הכתובת שלך, כך שכניסה מחדש בתוך 30 יום ' +
+    'צריכה שוב את אישור בעל הבית.',
+};
+export const NOTICE = { version: '3', text: NOTICE_TEXT.en };
+/** The notice in [lang] (he; anything else is English). */
+export const noticeIn = (lang) => ({ version: NOTICE.version, text: NOTICE_TEXT[lang === 'he' ? 'he' : 'en'] });
 
 /** The sign-in email's subject and text: Hebrew for [lang] he, else English. */
 export const CODE_EMAIL = (code, lang = 'en') => (lang === 'he'
@@ -145,8 +181,8 @@ export const INVITE_EMAIL = (ownerName, token, base = INVITE_BASE) => {
   const link = INVITE_LINK(token, base);
   return {
     subject: 'הזמנה לפתוח שער ב-ZigGate / You\'re invited to open a gate in ZigGate',
-    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ-${ownerName}`} לפתוח שער ב-ZigGate: ${link}\n\n` +
-      `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigGate: ${link}`,
+    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ-${ownerName}`} לפתוח שער ב-ZigGate: ${link}\n${LOG_LINE.he}\n\n` +
+      `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigGate: ${link}\n${LOG_LINE.en}`,
   };
 };
 
@@ -245,18 +281,19 @@ const hashCode = (salt, code) => crypto.createHmac('sha256', CODE_KEY).update(`$
  */
 export function createSignin(db, people, {
   sms = null, email = null, contacts = ['email'], prefixes = ['+972'], smsPerHour = 100, smsPerDay = 500,
-  emailPerHour = 30, emailPerDay = 90, log = () => {}, now = Date.now, notices = null,
+  emailPerHour = 30, emailPerDay = 90, log = () => {}, now = Date.now, notices = null, unexpectedMs = null,
 } = {}) {
   /** Per kind: its provider, its buckets in all and for invites, their limits, and when the log last said so. */
-  const caps = (provider, all, invites, perHour, perDay, said) => ({
-    provider, all, invites, said, warnedAt: -Infinity,
+  const caps = (provider, all, invites, signins, perHour, perDay, said) => ({
+    provider, all, invites, signins, said, warnedAt: -Infinity,
     limits: [[HOUR, perHour], [DAY, perDay]],
     inviteLimits: [[HOUR, Math.floor(perHour / 2)], [DAY, Math.floor(perDay / 2)]],
-    over: `over ${perHour} an hour or ${perDay} a day in all (invites half of it); they answer 503`,
+    signinLimits: [[HOUR, Math.max(1, Math.floor((perHour * 2) / 3))], [DAY, Math.max(1, Math.floor((perDay * 2) / 3))]],
+    over: `over ${perHour} an hour or ${perDay} a day in all (invites half of it, sign-in codes two thirds, at least 1); they answer 503`,
   });
   const kinds = {
-    sms: caps(sms, 'all', 'invites', smsPerHour, smsPerDay, 'sign-in SMS and invites'),
-    email: caps(email, 'email', 'emailInvites', emailPerHour, emailPerDay, 'sign-in and invite emails'),
+    sms: caps(sms, 'all', 'invites', 'signins', smsPerHour, smsPerDay, 'sign-in SMS and invites'),
+    email: caps(email, 'email', 'emailInvites', 'emailSignins', emailPerHour, emailPerDay, 'sign-in and invite emails'),
   };
   /** Whether [kind] is on (PEOPLE_CONTACTS) and has a provider. */
   const canSend = (kind) => contacts.includes(kind) && !!kinds[kind].provider;
@@ -283,12 +320,14 @@ export function createSignin(db, people, {
 
   /**
    * Takes one message of [kind] from its caps in all (sign-in codes and invites),
-   * an invite's from invites' half of them too: false, and the log line once an
-   * hour, when over them.
+   * and from its own share of them: invites half, sign-in codes two thirds, so
+   * anonymous sign-in starts can't use up the owners' invites (nor invites
+   * sign-in). False, and the log line once an hour, when over them.
    */
   function take(kind, invite = false) {
     const k = kinds[kind], t = now();
-    if (waitFor(k.all, k.limits) > 0 || (invite && waitFor(k.invites, k.inviteLimits) > 0)) {
+    const [own, ownLimits] = invite ? [k.invites, k.inviteLimits] : [k.signins, k.signinLimits];
+    if (waitFor(k.all, k.limits) > 0 || waitFor(own, ownLimits) > 0) {
       if (t - k.warnedAt >= HOUR) {
         k.warnedAt = t;
         log(`verifier: ${k.said} ${k.over}`);
@@ -296,14 +335,49 @@ export function createSignin(db, people, {
       return false;
     }
     db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(k.all, t);
-    if (invite) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(k.invites, t);
+    db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(own, t);
     return true;
   }
 
-  /** A contact's own rate-limit key: email:<address> (its contact key), number:<number>. */
-  const limitKey = (c) => (c.kind === 'email' ? c.key : `number:${c.value}`);
+  /**
+   * A contact's own rate-limit key: email:<mailbox> (canonicalEmail's: a.b+x@gmail.com and
+   * ab@gmail.com share one), number:<number>.
+   */
+  const limitKey = (c) => (c.kind === 'email' ? `email:${canonicalEmail(c.value)}` : `number:${c.value}`);
 
-  async function start(json, address) {
+  // A deleted person's address leaves the sign-in tables in the deletion: a live code and the
+  // rate-limit rows keyed by it (its own and its invite bucket), not left for the timed prune.
+  people.onDelete((person) => {
+    for (const c of contactsOf(person)) {
+      db.prepare('delete from people_codes where contact = ?').run(c.key);
+      // Its mailbox's rows, and any kept by the address as given (before limits went by mailbox).
+      const keys = [...new Set([limitKey(c), c.kind === 'email' ? c.key : limitKey(c)])];
+      for (const k of keys) db.prepare('delete from people_signin_starts where key in (?, ?)').run(k, `invite-${k}`);
+    }
+  });
+
+  /**
+   * Whether a code to [c] is expected without a Home's login: a person has it, or an open
+   * invite or a pending ownership move is to it. The phone asking may also hold a relay login of
+   * a Home with no owner yet (start's [hubHome]: an owner turning People on); only these get a
+   * code; any other contact is answered alike and sent nothing.
+   */
+  function expected(c) {
+    if (people.personByContact(c)) return true;
+    try {
+      if (db.prepare('select 1 from people_invites where contact = ? and used_at is null and revoked_at is null and expires_at > ?').get(c.key, now())) return true;
+      if (db.prepare('select 1 from people_moves where to_contact = ? and finished_at is null').get(c.key)) return true;
+    } catch { /* tables not made (a bare createSignin) */ }
+    return false;
+  }
+  // How long a real send takes lately (none measured yet: 300 ms): an unexpected contact's answer waits about as long.
+  let sendMs = null;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /** A Home's relay login lets in a new contact only while the Home has no owner (its owner is a person already). */
+  const unowned = (home) => !db.prepare("select 1 from people_homes where home = ? and role = 'owner'").get(home);
+
+  async function start(json, address, { hubHome = null } = {}) {
     const { devicePub, model, notice } = json;
     const lang = json.lang === 'he' || json.lang === 'en' ? json.lang : null;
     const c = contactOf(json, { kinds: contacts, prefixes });
@@ -313,23 +387,42 @@ export function createSignin(db, people, {
     if (!kinds[c.kind].provider) return [503, { error: `${c.kind} is off` }];
 
     // Counted before sending, so a failed send uses up quota too (the safe side against pumping).
+    // With a Home's login (hubHome): that Home's own 3 an hour and 10 a day, counted for every
+    // contact alike (known or not, the Home owned or not), so its 429 tells nothing about either.
     const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [limitKey(c), NUMBER_LIMITS]];
-    const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
-    if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
-    if (!take(c.kind)) return [503, { error: `${c.kind} busy` }];
+    if (hubHome) keys.push([`hub-start:${hubHome}`, HUB_START_LIMITS]);
+    const waits = keys.map(([key, limits]) => waitFor(key, limits));
+    const wait = Math.max(...waits);
+    if (wait > 0) {
+      // Refused by the Home's or the contact's limit: the client address still pays for the try.
+      if (hubHome && waits[0] === 0) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(keys[0][0], now());
+      return [429, { error: 'too many', retry_after: wait }];
+    }
+    const expecting = expected(c) || (!!hubHome && unowned(hubHome));
+    // Not expected: the caps in all are only looked at (the same 503 when full), never taken.
+    if (expecting ? !take(c.kind) : waitFor(kinds[c.kind].all, kinds[c.kind].limits) > 0 ||
+        waitFor(kinds[c.kind].signins, kinds[c.kind].signinLimits) > 0) return [503, { error: `${c.kind} busy` }];
     const t = now();
     db.prepare('delete from people_signin_starts where at <= ?').run(t - DAY);
     db.prepare('delete from people_codes where expires_at <= ?').run(t);
     for (const [key] of keys) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(key, t);
+    if (!expecting) {
+      await sleep(unexpectedMs ?? (sendMs ?? 300) * (0.8 + Math.random() * 0.4));
+      return [200, { ok: true }];
+    }
 
-    // Known and unknown contacts alike: nothing here looks at the people (the language waits in the code's row for verify).
+    // The language waits in the code's row for verify.
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
     const salt = crypto.randomBytes(16).toString('hex');
     db.prepare(`insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries, lang)
       values (?, ?, ?, ?, ?, ?, 0, ?)`)
       .run(c.key, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS, lang);
     const message = c.kind === 'email' ? CODE_EMAIL(code, lang ?? 'en') : { subject: null, text: SMS_TEXT(code) };
-    if (await send(c, message.subject, message.text) !== 'sent') {
+    const began = Date.now();
+    const sent = await send(c, message.subject, message.text);
+    const took = Date.now() - began;
+    sendMs = Math.min(5000, Math.round(sendMs == null ? took : sendMs * 0.8 + took * 0.2));
+    if (sent !== 'sent') {
       db.prepare('delete from people_codes where contact = ? and salt = ?').run(c.key, salt);
       return [503, { error: `${c.kind} failed` }];
     }
@@ -410,9 +503,10 @@ export function createSignin(db, people, {
     /** Sends [subject] and [text] to contact [c], taken already: 'sent' or 'failed' (also when its kind is off). */
     send,
     /** The sign-in routes. [send] is server.mjs's, [address] the client's. False when the request isn't for one of them. */
-    async handle(req, res, { send, address }) {
-      const route = `${req.method} ${new URL(req.url, 'http://x').pathname}`;
-      if (route === 'GET /v1/people/notice') return send(res, 200, NOTICE);
+    async handle(req, res, { send, address, phoneOf = null, entitled = null }) {
+      const url = new URL(req.url, 'http://x');
+      const route = `${req.method} ${url.pathname}`;
+      if (route === 'GET /v1/people/notice') return send(res, 200, noticeIn(url.searchParams.get('lang')));
       if (route !== 'POST /v1/people/signin/start' && route !== 'POST /v1/people/signin/verify') return false;
       const body = await readBody(req);
       if (!body) {
@@ -422,7 +516,11 @@ export function createSignin(db, people, {
       let json;
       try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
       if (!json || typeof json !== 'object') return send(res, 400, { error: 'bad body' });
-      const [status, answer] = route.endsWith('/start') ? await start(json, address) : verify(json);
+      // An owner turning People on sends the Home and its relay login (Basic) with start;
+      // only a Home still entitled (not an ended founder pass) counts.
+      const hubHome = route.endsWith('/start') && !!phoneOf && !!entitled && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) &&
+        !!req.headers.authorization && entitled(json.home) && !!(await phoneOf(req, json.home)) ? json.home : null;
+      const [status, answer] = route.endsWith('/start') ? await start(json, address, { hubHome }) : verify(json);
       return send(res, status, answer);
     },
   };

@@ -229,7 +229,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     // A Set up began meanwhile: it stops pairing, never reopens it.
     if (_busy) return;
     final start = permitJoinRequest(widget.base, enable: true);
-    mgr.publish(start.topic, start.payload, '');
+    mgr.publishRaw(start.topic, start.payload);
     _stopSent = false;
     _countdownTimer?.cancel();
     setState(() {
@@ -320,7 +320,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
     // The countdown runs on until the screen goes (Setting up…).
     _stopSent = true;
     final stop = permitJoinRequest(base, enable: false);
-    mgr.publish(stop.topic, stop.payload, '');
+    mgr.publishRaw(stop.topic, stop.payload);
     return true;
   }
 

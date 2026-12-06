@@ -11,6 +11,7 @@ import path from 'node:path';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import mqtt from 'mqtt';
+import { expectContact } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { NOTICE, fakeSms } from '../signin.mjs';
@@ -298,6 +299,22 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     assert.equal(A.presses.length, n, 'the Engine never got it');
   });
 
+  await t.test('signed out while the hub clock is fetched: 401 revoked, no press', async () => {
+    advance(61000);
+    await sleep(1100);
+    const out = signUp('+972500000027');
+    v.people.addToHome(out.person.id, A.home, 'member');
+    A.pongDelay = 300;
+    const n = A.presses.length;
+    const pending = press(out, A.home, 'g1');
+    await sleep(100);
+    v.db.prepare('update people_sessions set revoked_at = ? where phone = ?').run(Date.now(), out.phone.id); // its sign-out
+    const r = await pending;
+    A.pongDelay = 0;
+    assert.deepEqual([r.status, r.body], [401, { error: 'revoked' }]);
+    assert.equal(A.presses.length, n, 'the Engine never got it');
+  });
+
   await t.test('no answer in time is not_pressed (couldn\'t confirm), never offline', async () => {
     advance(4000);
     A.press = 'silent';
@@ -343,6 +360,7 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     const key = keyPair();
     const call = (p, body) => fetch(`http://127.0.0.1:${httpPort}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(async (r) => ({ status: r.status, body: await r.json() }));
+    expectContact(v, { number }); // as the owner's new invite would
     assert.equal((await call('/v1/people/signin/start', { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version })).status, 200);
     const code = /#(\d{6})$/.exec(sms.sent.at(-1).text)[1];
     const signed = await call('/v1/people/signin/verify', { number, code, devicePub: key.publicKey });

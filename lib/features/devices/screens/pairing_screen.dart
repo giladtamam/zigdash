@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/router/routes.dart';
+import '../../../data/repositories/connection_repo.dart'
+    show connectionsStreamProvider;
 import '../../../data/repositories/dashboard_repo.dart';
 import '../../discovery/models/z2m_device.dart';
 import '../../gates/gate_setup_entry.dart' show GateSetupOpener, openGateSetup;
@@ -78,7 +80,10 @@ class PairingScreen extends ConsumerStatefulWidget {
 }
 
 class _PairingScreenState extends ConsumerState<PairingScreen> {
-  late final String _base;
+  /// The home's base topic, kept for the session. Null until it is known: a
+  /// home made a moment ago is still loading, and pairing on the wrong topic
+  /// would never open the network.
+  String? _base;
 
   // Its push may never complete (left with go): the guard ends here too.
   GoRouter? _router;
@@ -101,8 +106,6 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
   @override
   void initState() {
     super.initState();
-    _base =
-        ref.read(homeBaseTopicProvider(widget.connectionId)) ?? 'zigbee2mqtt';
     _analytics = ref.read(analyticsProvider);
   }
 
@@ -171,8 +174,24 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     }
   }
 
+  /// The base topic once the home and its dashboards have loaded; the usual
+  /// one for a home that has none.
+  String? _watchBase() {
+    final base = ref.watch(homeBaseTopicProvider(widget.connectionId));
+    if (base != null) return base;
+    final homes = ref.watch(connectionsStreamProvider);
+    final dashboards = ref.watch(
+      dashboardsForConnectionProvider(widget.connectionId),
+    );
+    final loaded =
+        (homes.hasValue || homes.hasError) &&
+        (dashboards.hasValue || dashboards.hasError);
+    return loaded ? 'zigbee2mqtt' : null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final base = _base ??= _watchBase();
     final linked = {
       for (final ieee
           in ref.watch(linkedIeeesProvider(widget.connectionId)).valueOrNull ??
@@ -191,27 +210,29 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
           leading: BackButton(onPressed: _close),
           title: Text(context.l10n.devicesAddButton),
         ),
-        body: SingleChildScrollView(
-          child: PairingSheet(
-            connectionId: widget.connectionId,
-            base: _base,
-            onProgress: _progress,
-            onClose: _close,
-            openSetup: widget.openSetup,
-            readyAction: (context, device) {
-              final ieee = device?.ieeeAddress;
-              final key = ieee == null ? null : _key(ieee);
-              return pairAddToDashboard(
-                added: _added.contains(key),
-                onDashboard: linked.contains(key),
-                // Without exposes there is no tile to make.
-                onAdd: device != null && device.rawExposes.isNotEmpty
-                    ? () => _add(device)
-                    : null,
-              );
-            },
-          ),
-        ),
+        body: base == null
+            ? const SizedBox.shrink()
+            : SingleChildScrollView(
+                child: PairingSheet(
+                  connectionId: widget.connectionId,
+                  base: base,
+                  onProgress: _progress,
+                  onClose: _close,
+                  openSetup: widget.openSetup,
+                  readyAction: (context, device) {
+                    final ieee = device?.ieeeAddress;
+                    final key = ieee == null ? null : _key(ieee);
+                    return pairAddToDashboard(
+                      added: _added.contains(key),
+                      onDashboard: linked.contains(key),
+                      // Without exposes there is no tile to make.
+                      onAdd: device != null && device.rawExposes.isNotEmpty
+                          ? () => _add(device)
+                          : null,
+                    );
+                  },
+                ),
+              ),
       ),
     );
   }

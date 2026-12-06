@@ -8,9 +8,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { expectContact } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { CODE_EMAIL, NOTICE, SMS_TEXT, contactOf, fakeEmail, fakeSms, normaliseNumber, readEmailKey, resendEmail } from '../signin.mjs';
+import { CODE_EMAIL, LOG_LINE, NOTICE, NOTICE_TEXT, SMS_TEXT, contactOf, fakeEmail, fakeSms, normaliseNumber, readEmailKey, resendEmail } from '../signin.mjs';
 
 const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
 
@@ -25,6 +26,7 @@ async function serve(env, hooks) {
   const srv = http.createServer((req, res) => { v.handle(req, res); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const start = async (number, ip) => {
+    expectContact(v, { number });
     const res = await fetch(`http://127.0.0.1:${srv.address().port}/v1/people/signin/start`, {
       method: 'POST', headers: ip ? { 'X-Forwarded-For': ip } : {},
       body: JSON.stringify({ number, devicePub: deviceKey().publicKey, notice: NOTICE.version }),
@@ -52,8 +54,11 @@ test('SMS sign-in', async (t) => {
     });
     return { status: res.status, body: await res.json() };
   };
-  const start = (number, key, o = {}) =>
-    call('POST', '/v1/people/signin/start', { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version, ...o.body }, o.ip);
+  // A contact the verifier expects (a person's, as an invite or an owner's relay login would let in), unless [o.unexpected].
+  const start = (number, key, o = {}) => {
+    if (!o.unexpected) expectContact(v, { number, ...o.body });
+    return call('POST', '/v1/people/signin/start', { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version, ...o.body }, o.ip);
+  };
   const verify = (number, code, key) => call('POST', '/v1/people/signin/verify', { number, code, devicePub: key.publicKey });
   const wrong = (code) => String((Number(code) + 1) % 1000000).padStart(6, '0');
   /** A signed request checked the way the signed routes do. */
@@ -64,10 +69,13 @@ test('SMS sign-in', async (t) => {
       headers: { 'x-zd-phone': phoneId, 'x-zd-time': time, 'x-zd-nonce': nonce, 'x-zd-sig': sig.toString('base64url') } });
   };
 
-  await t.test('GET /v1/people/notice gives the text and its version', async () => {
+  await t.test('GET /v1/people/notice gives the text and its version, Hebrew for lang=he, else English', async () => {
     const r = await call('GET', '/v1/people/notice');
     assert.equal(r.status, 200);
     assert.deepEqual(r.body, { text: NOTICE.text, version: NOTICE.version });
+    assert.deepEqual((await call('GET', '/v1/people/notice?lang=he')).body, { text: NOTICE_TEXT.he, version: NOTICE.version });
+    assert.deepEqual((await call('GET', '/v1/people/notice?lang=en')).body, { text: NOTICE_TEXT.en, version: NOTICE.version });
+    assert.deepEqual((await call('GET', '/v1/people/notice?lang=fr')).body, { text: NOTICE_TEXT.en, version: NOTICE.version }, 'English for any other');
   });
 
   await t.test('the code arrives by SMS and signs in; the first phone is approved', async () => {
@@ -403,15 +411,16 @@ test('SMS sign-in', async (t) => {
     try {
       let n = 50;
       const next = () => capped.start(`+9725000000${n++}`, `203.0.113.${n}`);
-      for (let i = 0; i < 3; i++) assert.equal((await next()).status, 200);
+      // Sign-in codes take two thirds (rounded down) of the caps: 2 of 3 an hour, 3 of 5 a day.
+      for (let i = 0; i < 2; i++) assert.equal((await next()).status, 200);
       const over = await next();
       assert.deepEqual(over, { status: 503, body: { error: 'sms busy' } });
       assert.equal((await next()).status, 503);
       assert.equal(logged.length, 1, 'once an hour');
       assert.match(logged[0], /sign-in SMS/);
       at += HOUR;
-      for (let i = 0; i < 2; i++) assert.equal((await next()).status, 200);
-      assert.equal((await next()).status, 503, 'five a day');
+      assert.equal((await next()).status, 200);
+      assert.equal((await next()).status, 503, 'three of five a day');
       assert.equal(logged.length, 2, 'an hour after the last line');
     } finally { await capped.stop(); }
     assert.equal(v.cfg.smsPerHour, 100);
@@ -504,8 +513,11 @@ test('email sign-in', async (t) => {
     const res = await fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', headers: { 'X-Forwarded-For': ip }, body: JSON.stringify(body) });
     return { status: res.status, body: await res.json() };
   };
-  const start = (address, key = deviceKey(), o = {}) =>
-    call('/v1/people/signin/start', { email: address, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version, ...o.body }, o.ip);
+  // A contact the verifier expects (a person's), unless [o.unexpected].
+  const start = (address, key = deviceKey(), o = {}) => {
+    if (!o.unexpected) expectContact(v, { email: address, ...o.body });
+    return call('/v1/people/signin/start', { email: address, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version, ...o.body }, o.ip);
+  };
   const verify = (address, code, key) => call('/v1/people/signin/verify', { email: address, code, devicePub: key.publicKey });
 
   await t.test('the code arrives by email and signs in a new person by their address', async () => {
@@ -576,15 +588,33 @@ test('email sign-in', async (t) => {
     clock += DAY;
   });
 
+  await t.test('per mailbox: a +tag, or a Gmail address\'s dots, are the same address\'s 3 an hour; the given one is kept', async () => {
+    assert.equal((await start('A.Bc+one@gmail.com')).status, 200);
+    assert.equal((await start('abc+two@googlemail.com')).status, 200);
+    assert.equal((await start('a.b.c@gmail.com')).status, 200);
+    assert.equal((await start('abc@gmail.com')).status, 429);
+    assert.equal((await start('abc+x@gmail.com')).status, 429);
+    assert.equal(v.db.prepare('select count(*) as n from people_codes where contact = ?').get('email:a.bc+one@gmail.com').n, 1, 'kept as given');
+    assert.ok(email.lastCode('a.bc+one@gmail.com'), 'sent to the address given');
+    // Elsewhere dots are the address's own; a +tag is not.
+    assert.equal((await start('d.an+1@x.com')).status, 200);
+    assert.equal((await start('d.an+2@x.com')).status, 200);
+    assert.equal((await start('d.an@x.com')).status, 200);
+    assert.equal((await start('d.an+3@x.com')).status, 429);
+    assert.equal((await start('dan2@x.com')).status, 200, 'another address');
+    clock += DAY;
+  });
+
   await t.test('emails in all: over PEOPLE_EMAIL_PER_HOUR or _PER_DAY, 503 email busy and one log line an hour', async () => {
     assert.deepEqual([v.cfg.emailPerHour, v.cfg.emailPerDay], [20, 24]);
-    for (let i = 0; i < 20; i++) assert.equal((await start(`cap${i}@x.com`)).status, 200, `email ${i + 1}`);
+    // Sign-in codes take two thirds of the caps (13 of 20 an hour, 16 of 24 a day): the rest is the owners' invites'.
+    for (let i = 0; i < 13; i++) assert.equal((await start(`cap${i}@x.com`)).status, 200, `email ${i + 1}`);
     assert.deepEqual(await start('cap20@x.com'), { status: 503, body: { error: 'email busy' } });
     assert.equal((await start('cap21@x.com')).status, 503);
     assert.equal(logged.filter((m) => /sign-in and invite emails over 20 an hour or 24 a day/.test(m)).length, 1);
     clock += HOUR;
-    for (let i = 0; i < 4; i++) assert.equal((await start(`cap${30 + i}@x.com`)).status, 200);
-    assert.equal((await start('cap40@x.com')).status, 503, '24 a day');
+    for (let i = 0; i < 3; i++) assert.equal((await start(`cap${30 + i}@x.com`)).status, 200);
+    assert.equal((await start('cap40@x.com')).status, 503, '16 of 24 a day');
     clock += DAY;
   });
 
@@ -686,6 +716,7 @@ test('the code email\'s language: start\'s lang, kept by verify', async () => {
   const email = fakeEmail();
   const s = await serve({}, { email });
   const call = async (path, body) => {
+    if (path.endsWith('/start')) expectContact(s.v, body);
     const res = await fetch(`http://127.0.0.1:${s.port}${path}`, { method: 'POST', body: JSON.stringify(body) });
     return { status: res.status, body: await res.json() };
   };
@@ -720,8 +751,156 @@ test('the code email\'s language: start\'s lang, kept by verify', async () => {
   } finally { await s.stop(); }
 });
 
-test('the notice speaks of an email address', () => {
-  assert.equal(NOTICE.version, '2');
+test('codes go only to expected contacts; any other is answered alike, sent nothing, and spends no cap', async (t) => {
+  let clock = Date.UTC(2026, 11, 1);
+  const email = fakeEmail();
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_EMAIL_PER_HOUR: '3', PEOPLE_EMAIL_PER_DAY: '30' },
+    { now: () => clock, email, log: () => {}, signinUnexpectedMs: 0 });
+  const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(async () => { await new Promise((r) => server.close(r)); await v.stop(); });
+  let ip = 0;
+  const start = async (address, { headers = {}, home, from = `198.51.100.${++ip}` } = {}) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/v1/people/signin/start`, {
+      method: 'POST', headers: { 'X-Forwarded-For': from, ...headers },
+      body: JSON.stringify({ email: address, devicePub: deviceKey().publicKey, notice: NOTICE.version, ...(home ? { home } : {}) }),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  const codes = () => v.db.prepare('select count(*) as n from people_codes').get().n;
+
+  // Unknown addresses: {ok:true} as for a sent code, nothing sent or kept, the caps in all (2 of 3 an hour for sign-in) untouched.
+  for (let i = 0; i < 6; i++) assert.deepEqual(await start(`stranger${i}@x.com`), { status: 200, body: { ok: true } });
+  assert.equal(email.sent.length, 0);
+  assert.equal(codes(), 0);
+  // Still counted per client address and per address.
+  for (let i = 0; i < 2; i++) assert.equal((await start('stranger0@x.com')).status, 200);
+  assert.equal((await start('stranger0@x.com')).status, 429, 'the address\'s 3 an hour');
+  for (let i = 0; i < 10; i++) assert.equal((await start(`burst${i}@x.com`, { from: '203.0.113.50' })).status, 200);
+  assert.equal((await start('burst10@x.com', { from: '203.0.113.50' })).status, 429, 'the client address\'s 10 an hour');
+
+  // A person's address gets its code.
+  v.people.createPerson({ email: 'noa@x.com' });
+  assert.deepEqual(await start('noa@x.com'), { status: 200, body: { ok: true } });
+  assert.ok(email.lastCode('noa@x.com'));
+  // An owner turning People on: the Home's relay phone login (Basic) with its home lets a new address in; a wrong one does not.
+  const home = crypto.randomBytes(8).toString('hex');
+  const login = { username: `phone-${home}-abcdef`, password: 'pw-1234567890' };
+  const salt = crypto.randomBytes(16);
+  v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `t-${home}`, clock);
+  v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
+    .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
+  const basic = (pw) => ({ Authorization: `Basic ${Buffer.from(`${login.username}:${pw}`).toString('base64')}` });
+  assert.deepEqual(await start('newowner@x.com', { home, headers: basic('wrong') }), { status: 200, body: { ok: true } });
+  assert.equal(email.lastCode('newowner@x.com'), null, 'a wrong login: not expected');
+  assert.deepEqual(await start('newowner@x.com', { home, headers: basic(login.password) }), { status: 200, body: { ok: true } });
+  assert.ok(email.lastCode('newowner@x.com'), 'with the Home\'s login');
+  // Sign-in's share is used up (2 of 3): a stranger now hears the same 503 as an expected contact.
+  assert.deepEqual(await start('stranger9@x.com'), { status: 503, body: { error: 'email busy' } });
+  v.people.createPerson({ email: 'dan@x.com' });
+  assert.deepEqual(await start('dan@x.com'), { status: 503, body: { error: 'email busy' } });
+  // An open invite, and a pending ownership move to the address, are expected too.
+  clock += 3600000;
+  expectContact(v, { email: 'invited@x.com' });
+  assert.equal((await start('invited@x.com')).status, 200);
+  assert.ok(email.lastCode('invited@x.com'));
+  v.db.prepare("insert into people_moves (id, home, kind, from_person, to_contact, created, effective_at) values (?, ?, 'owner', 'p', ?, ?, ?)")
+    .run('mv1', home, 'email:heir@x.com', clock, clock + 86400000);
+  assert.equal((await start('heir@x.com')).status, 200);
+  assert.ok(email.lastCode('heir@x.com'));
+});
+
+test('a Home\'s relay login lets new contacts in only while the Home has no owner, 3 an hour per Home', async (t) => {
+  let clock = Date.UTC(2026, 11, 1);
+  const email = fakeEmail();
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_EMAIL_PER_HOUR: '30', PEOPLE_EMAIL_PER_DAY: '90' },
+    { now: () => clock, email, log: () => {}, signinUnexpectedMs: 0 });
+  const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(async () => { await new Promise((r) => server.close(r)); await v.stop(); });
+  let ip = 0;
+  const homeWithLogin = () => {
+    const home = crypto.randomBytes(8).toString('hex');
+    const login = { username: `phone-${home}-${crypto.randomBytes(8).toString('hex')}`, password: crypto.randomBytes(12).toString('hex') };
+    const salt = crypto.randomBytes(16);
+    v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `t-${home}`, clock);
+    v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
+      .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
+    return { home, auth: { Authorization: `Basic ${Buffer.from(`${login.username}:${login.password}`).toString('base64')}` } };
+  };
+  const start = async (address, { home, auth }) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/v1/people/signin/start`, {
+      method: 'POST', headers: { 'X-Forwarded-For': `198.51.100.${++ip}`, ...auth },
+      body: JSON.stringify({ email: address, devicePub: deviceKey().publicKey, notice: NOTICE.version, home }),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  const counted = () => v.db.prepare("select count(*) as n from people_signin_starts where key in ('email', 'emailSignins')").get().n;
+
+  // A Home with an owner: its login lets nobody new in (the owner is a person already).
+  const owned = homeWithLogin();
+  v.people.claimOwner(v.people.createPerson({ email: 'owner@x.com' }).id, owned.home);
+  assert.deepEqual(await start('newcomer@x.com', owned), { status: 200, body: { ok: true } });
+  assert.equal(email.lastCode('newcomer@x.com'), null, 'nothing sent');
+  assert.equal(counted(), 0, 'not counted in all');
+  assert.equal(v.db.prepare('select count(*) as n from people_signin_starts where key = ?').get(`hub-start:${owned.home}`).n, 1,
+    'the Home\'s count, as for any start with its login');
+
+  // A Home without one: sent.
+  const fresh = homeWithLogin();
+  for (let i = 0; i < 3; i++) {
+    assert.deepEqual(await start(`try${i}@x.com`, fresh), { status: 200, body: { ok: true } });
+    assert.ok(email.lastCode(`try${i}@x.com`), `sent ${i + 1}`);
+  }
+  assert.equal(counted(), 6, 'each in the caps in all and sign-in\'s share');
+
+  // The Home's 3 an hour: the 4th start is 429 for a known and an unknown address alike, nothing sent.
+  v.people.createPerson({ email: 'known@x.com' });
+  for (const address of ['known@x.com', 'try3@x.com']) {
+    const over = await start(address, fresh);
+    assert.equal(over.status, 429, address);
+    assert.ok(over.body.retry_after > 0);
+    assert.equal(email.lastCode(address), null, address);
+  }
+  // The client address still paid for those tries.
+  assert.equal(v.db.prepare("select count(*) as n from people_signin_starts where key like 'ip:%'").get().n, 6);
+
+  // An ended founder pass: its login sends no code, same answer.
+  const ended = homeWithLogin();
+  v.db.prepare("update homes set kind = 'founder', expires_at = ? where id = ?").run(clock - 1, ended.home);
+  assert.deepEqual(await start('late@x.com', ended), { status: 200, body: { ok: true } });
+  assert.equal(email.lastCode('late@x.com'), null, 'nothing sent');
+  assert.equal(v.db.prepare('select count(*) as n from people_signin_starts where key = ?').get(`hub-start:${ended.home}`).n, 0);
+
+  // Owned and unowned Homes, known and unknown addresses: the same answers in the same order.
+  const statuses = async (h) => {
+    const out = [];
+    for (const address of ['a@y.com', 'known@x.com', 'b@y.com', 'known@x.com', 'c@y.com']) out.push((await start(address, h)).status);
+    return out;
+  };
+  const owned2 = homeWithLogin();
+  v.people.claimOwner(v.people.createPerson({ email: 'owner2@x.com' }).id, owned2.home);
+  clock += 3600000;
+  assert.deepEqual(await statuses(owned2), [200, 200, 200, 429, 429]);
+  assert.deepEqual(await statuses(homeWithLogin()), [200, 200, 200, 429, 429]);
+  assert.equal((await start('try4@x.com', fresh)).status, 200, 'the first Home, the next hour');
+  assert.ok(email.lastCode('try4@x.com'));
+});
+
+test('the notice speaks of an email address, and says truly what is kept', () => {
+  assert.equal(NOTICE.version, '3', 'bumped: everyone agrees to the new text');
+  assert.equal(NOTICE.text, NOTICE_TEXT.en);
   assert.match(NOTICE.text, /sign in with your email address/);
   assert.doesNotMatch(NOTICE.text, /number/);
+  assert.doesNotMatch(NOTICE.text, /everything above is deleted/, 'presses and a hash outlive the account');
+  for (const lang of ['en', 'he']) {
+    assert.ok(NOTICE_TEXT[lang].includes(LOG_LINE[lang]), `${lang}: who is in the gate log`);
+    assert.match(NOTICE_TEXT[lang], /12/);
+    assert.match(NOTICE_TEXT[lang], /30/);
+  }
+  assert.match(NOTICE_TEXT.en, /without your name for 12 months/);
+  assert.match(NOTICE_TEXT.en, /for 30 days a scrambled copy of your address/);
+  assert.match(NOTICE_TEXT.en, /work in the home or are a guest/);
+  assert.match(NOTICE_TEXT.he, /בלי שמך/);
+  assert.match(NOTICE_TEXT.he, /אורח/);
 });

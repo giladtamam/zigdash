@@ -3942,16 +3942,10 @@ abstract class AppLocalizations {
   /// **'Pick another'**
   String get setupErrNotZ2mAction;
 
-  /// No description provided for @setupErrNoDevicesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No devices received'**
-  String get setupErrNoDevicesTitle;
-
   /// No description provided for @setupErrNoDevicesBody.
   ///
   /// In en, this message translates to:
-  /// **'Zigbee2MQTT is running, but no devices were published during the check. Pair devices in Zigbee2MQTT first.'**
+  /// **'Zigbee2MQTT is running and has no devices yet. Pair the first one here.'**
   String get setupErrNoDevicesBody;
 
   /// No description provided for @setupErrNoDevicesAction.
@@ -3959,6 +3953,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check again'**
   String get setupErrNoDevicesAction;
+
+  /// No description provided for @setupErrZ2mStoppedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT is stopped'**
+  String get setupErrZ2mStoppedTitle;
+
+  /// No description provided for @setupErrZ2mStoppedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your MQTT broker answers, but Zigbee2MQTT isn\'t running. Start Zigbee2MQTT, then try again.'**
+  String get setupErrZ2mStoppedBody;
 
   /// No description provided for @setupErrListMissingTitle.
   ///
@@ -5664,6 +5670,12 @@ abstract class AppLocalizations {
   /// **'Try again in an hour, or share the details another way.'**
   String get getHelpSendFailedNote;
 
+  /// No description provided for @getHelpTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long to send. Share instead.'**
+  String get getHelpTooLarge;
+
   /// No description provided for @getHelpRetry.
   ///
   /// In en, this message translates to:
@@ -5694,6 +5706,12 @@ abstract class AppLocalizations {
   /// **'This answer comes from an AI service that sees your Support details. It never needs your passwords or addresses.'**
   String get assistantNotice;
 
+  /// No description provided for @assistantPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get assistantPrivacy;
+
   /// No description provided for @assistantOpeningScan.
   ///
   /// In en, this message translates to:
@@ -5717,6 +5735,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tell me what you were trying to do, and I\'ll help you get connected.'**
   String get assistantOpeningGeneric;
+
+  /// No description provided for @assistantHomeOpeningGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'What would you like help with?'**
+  String get assistantHomeOpeningGeneric;
 
   /// No description provided for @assistantThinking.
   ///
@@ -5747,6 +5771,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get assistantRetry;
+
+  /// No description provided for @assistantTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer cut short. Ask me to go on.'**
+  String get assistantTruncated;
 
   /// No description provided for @assistantReplyHint.
   ///
@@ -5841,7 +5871,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpBubbleHidden.
   ///
   /// In en, this message translates to:
-  /// **'Hidden. Bring it back in Settings › Get help.'**
+  /// **'Hidden. Bring it back in Settings › Help & support.'**
   String get helpBubbleHidden;
 
   /// No description provided for @settingsHelpBubble.
@@ -7566,6 +7596,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t reach Google Play. Try again in a moment.'**
   String get proRestoreFailed;
 
+  /// Pro screen while a Play payment is pending (slow card, cash): the only line shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is waiting in Google Play. Pro unlocks when it goes through.'**
+  String get proPending;
+
+  /// Google Play answered that it can't sell Pro on this phone (no billing, product unavailable).
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play can\'t sell Pro on this phone right now.'**
+  String get proPlayCantSell;
+
+  /// Pro screen: Google Play has not answered; shown with a Try again button.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach Google Play.'**
+  String get proPlayUnreachable;
+
   /// No description provided for @historyNotRecorded.
   ///
   /// In en, this message translates to:
@@ -7925,6 +7973,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You\'re away, and your hub isn\'t connected to ZigDash\'s remote access, or its internet is down. Your automations keep running on the hub.'**
   String get engineAwayNoHubBody;
+
+  /// Automations tab on the Demo home, which has no hub: one line.
+  ///
+  /// In en, this message translates to:
+  /// **'Automations run on your own hub.'**
+  String get engineDemoHub;
 
   /// No description provided for @engineAwayReinstallAtHome.
   ///
@@ -11658,10 +11712,10 @@ abstract class AppLocalizations {
   /// **'Wrong code.'**
   String get peopleWrongCode;
 
-  /// People sign-in: this phone's key belongs to another person.
+  /// People sign-in, back on the address step: the code was right, but this phone's key belongs to another person; the next code goes with a key of their own.
   ///
   /// In en, this message translates to:
-  /// **'This phone is signed in with another account.'**
+  /// **'This phone needs a new code. Send it again.'**
   String get peopleDeviceTaken;
 
   /// People: the ZigDash server didn't answer.
@@ -11796,6 +11850,24 @@ abstract class AppLocalizations {
   /// **'This invite no longer works'**
   String get peopleInviteGone;
 
+  /// Small link on the first screen: for someone who was given access to a gate before, on a new phone or after signing out.
+  ///
+  /// In en, this message translates to:
+  /// **'Invited to a gate? Sign in'**
+  String get setupGateSignIn;
+
+  /// Signed in to open a gate without an invite link, and no gate is shared with this person (an invite not yet accepted needs its link).
+  ///
+  /// In en, this message translates to:
+  /// **'No gate is shared with you here. If you have an invite, open its link.'**
+  String get peopleSignInNone;
+
+  /// Under the email field when signing in to open a gate without an invite link: only an invited address gets a code.
+  ///
+  /// In en, this message translates to:
+  /// **'The address your invite was sent to'**
+  String get peopleSignInEmailHint;
+
   /// A ZigGate people Home whose owner hasn't approved this phone yet: shown instead of its gates.
   ///
   /// In en, this message translates to:
@@ -11886,6 +11958,12 @@ abstract class AppLocalizations {
   /// **'You own a home; move it first'**
   String get peopleDeleteOwner;
 
+  /// Delete-account confirm, shown to a home owner: deleting turns People (gate sharing) off in the homes they own and everyone they invited loses access.
+  ///
+  /// In en, this message translates to:
+  /// **'Your homes\' People turn off and everyone you invited loses access.'**
+  String get peopleDeleteOwnerConfirm;
+
   /// Deleting the account: ZigDash's server no longer knows this phone's sign-in, so the phone is signed out; sign in again to delete.
   ///
   /// In en, this message translates to:
@@ -11975,6 +12053,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Phones waiting, invites, links and moves'**
   String get peopleNoticesChannelDescription;
+
+  /// Above Accept the invite, when an invite link is opened on a phone already signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re invited to open a gate'**
+  String get peopleInviteIntro;
 
   /// Button on an invite link screen when already signed in: the person accepts the gate invite with this tap.
   ///

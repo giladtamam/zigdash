@@ -28,6 +28,11 @@ class _Link implements HubLink {
     published.add((topic, payload));
     onPublish?.call(topic, payload);
   }
+  @override
+  bool get connected => true;
+
+  @override
+  Future<bool> ready(String topic) async => true;
 }
 
 /// A hub that allows extensions and saves the restore one, and records
@@ -184,13 +189,58 @@ void main() {
       expect(link.published.single.$1, 'zigbee2mqtt/bridge/request/backup');
     });
 
-    test('an error is "can\'t back up", not a failure', () async {
+    test('"not supported" is "can\'t back up", not a failure', () async {
       final link = _answering(
-        (tx) => {'status': 'error', 'transaction': tx, 'error': 'nope'},
+        (tx) => {
+          'status': 'error',
+          'transaction': tx,
+          'error': 'This adapter does not support backup',
+        },
       );
       expect(
         await requestHubBackup(link, 'zigbee2mqtt'),
         isA<HubBackupRefused>(),
+      );
+    });
+
+    test('any other error is a failure worth another try', () async {
+      final link = _answering(
+        (tx) => {'status': 'error', 'transaction': tx, 'error': 'busy'},
+      );
+      expect(
+        await requestHubBackup(link, 'zigbee2mqtt'),
+        isA<HubBackupFailed>(),
+      );
+      expect(
+        decodeBackupResponse(
+          jsonEncode({'status': 'ok', 'transaction': 'mine', 'data': {}}),
+          'mine',
+        ),
+        isA<HubBackupFailed>(),
+      );
+    });
+
+    test('an error without a transaction could be anyone\'s', () {
+      expect(
+        decodeBackupResponse(jsonEncode({'status': 'error'}), 'mine'),
+        isNull,
+      );
+    });
+
+    test('stops waiting soon after the connection drops', () async {
+      var dropped = false;
+      final started = DateTime.now();
+      Timer(const Duration(milliseconds: 100), () => dropped = true);
+      final answer = await requestHubBackup(
+        _Link(),
+        'zigbee2mqtt',
+        within: const Duration(seconds: 30),
+        abandoned: () => dropped,
+      );
+      expect(answer, isA<HubBackupNoAnswer>());
+      expect(
+        DateTime.now().difference(started),
+        lessThan(const Duration(seconds: 3)),
       );
     });
 
@@ -500,9 +550,27 @@ void main() {
     });
 
     test('a hub that can\'t back up is counted as unsupported', () async {
-      final link = _answering((tx) => {'status': 'error', 'transaction': tx});
+      final link = _answering(
+        (tx) => {
+          'status': 'error',
+          'transaction': tx,
+          'error': 'Backup not supported',
+        },
+      );
       expect(await take(link, auto: false), HubBackupOutcome.refused);
       expect(sink.sent.single.$2, {'step': 'unsupported', 'auto': 'no'});
+    });
+
+    test('another hub error is a failure, counted as hub_error', () async {
+      final link = _answering(
+        (tx) => {'status': 'error', 'transaction': tx, 'error': 'busy'},
+      );
+      expect(await take(link, auto: false), HubBackupOutcome.noAnswer);
+      expect(sink.sent.single.$2, {
+        'step': 'failed',
+        'auto': 'no',
+        'why': 'hub_error',
+      });
     });
 
     test('an automatic try that gets no answer says which try and why',

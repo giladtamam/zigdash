@@ -36,10 +36,17 @@
 // At most 30 signed requests a minute per phone (429 {error: too_many}).
 //
 // Routes (server.mjs mounts them under /v1/people/):
-//   DELETE /v1/people/me     signed: the person, their phones, sessions and memberships
-//                            deleted, their contacts' open invites revoked; 409 owner while
-//                            they own a Home, 403 pending unless the phone is approved in
-//                            every Home of theirs (with none, approved by sign-in)
+//   DELETE /v1/people/me     signed -> {deleted:true, homes}: the person, their phones, sessions
+//                            and memberships deleted, their contacts' open invites revoked; 409
+//                            owner for an owner unless ?homes=off (3.12 on), then [homes], the
+//                            Homes they owned, leave People with them (onOwnedHomeGone: every member and link
+//                            ends, the service keys, the Home's name and its invites' contacts
+//                            go, a pending move is void and its Engine told, best effort, within
+//                            5 s, before the answer); 403 pending unless the phone is approved
+//                            in every Home of theirs (with none, approved by sign-in)
+//   POST   /v1/people/signout  signed (pending too) -> {signed_out:true}: the signing phone's
+//                            session ends and its push subscription goes (onSignOut); the
+//                            phone signs in again with a new code
 //   POST   /v1/people/owner  signed (pending too, for a person in no Home) and the Home's
 //                            phone login (Basic), {home}: the person becomes the Home's owner,
 //                            the signing phone approved for it; 409 owned when it has one
@@ -86,6 +93,20 @@ export function normaliseEmail(email) {
   if (typeof email !== 'string') return null;
   const e = email.trim().toLowerCase();
   return e.length <= 254 && EMAIL_RE.test(e) ? e : null;
+}
+
+/**
+ * The mailbox an address (normaliseEmail's) reaches, for rate limits only: no +tag,
+ * and for Gmail no dots and gmail.com for googlemail.com. Never kept or sent to.
+ */
+export function canonicalEmail(email) {
+  const at = email.lastIndexOf('@');
+  let local = email.slice(0, at), domain = email.slice(at + 1);
+  const plus = local.indexOf('+');
+  if (plus > 0) local = local.slice(0, plus);
+  if (domain === 'googlemail.com') domain = 'gmail.com';
+  if (domain === 'gmail.com') local = local.replaceAll('.', '') || local;
+  return `${local}@${domain}`;
 }
 
 /** A contact's key: email:<address> for an email, the E.164 number for a phone. */
@@ -145,9 +166,11 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
   const numberKey = key ? crypto.createHmac('sha256', key).update('deleted numbers').digest()
     : db.prepare('select value from people_secrets where name = ?').get('deleted numbers').value;
   const contactHash = (key) => crypto.createHmac('sha256', numberKey).update(key).digest('hex');
-  const onDelete = []; // called with the person's row inside deletePerson's transaction
+  const onDelete = []; // called with the person's row inside deletePerson's transaction; may return the work after it
+  const onOwnedHomeGone = []; // called with (home, person row) per owned Home inside it; may return the work after it
   const onOwnerLeft = []; // called with (person id, home) inside moveOwner's transaction
   const onPhoneGone = []; // called with a phone's id when it is revoked, its person revoked, or deleted
+  const onSignOut = []; // called with a phone's id when it signs out (POST /v1/people/signout)
   // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
   if (!db.prepare('pragma table_info(people)').all().some((c) => c.name === 'revoked_at')) {
     db.exec('alter table people add column revoked_at integer');
@@ -160,7 +183,9 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
   if (!db.prepare('pragma table_info(people_homes)').all().some((c) => c.name === 'name')) {
     db.exec('alter table people_homes add column name text');
   }
+  // Inside another module's transaction (one deletion spans several), the work joins it.
   const tx = (fn) => {
+    if (db.isTransaction) return fn();
     db.exec('begin');
     try { const r = fn(); db.exec('commit'); return r; } catch (e) { db.exec('rollback'); throw e; }
   };
@@ -172,6 +197,50 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     !!db.prepare('select 1 from people_phone_homes where phone = ? and home = ? and approved = 1').get(phone.id, home);
   const endSessions = (where, ...args) =>
     db.prepare(`update people_sessions set revoked_at = ? where revoked_at is null and ${where}`).run(now(), ...args);
+
+  /**
+   * deletePerson's transaction: {outcome, after, homes}, [after] the hooks' work for once it is
+   * committed, [homes] the Homes they owned (left People). [owner] false: 'owner' for someone
+   * who owns a Home, nothing deleted (the app before 3.12 can't turn their People off).
+   */
+  function deleteNow(personId, { owner = true } = {}) {
+    const after = [];
+    const homes = [];
+    const outcome = tx(() => {
+      const person = personRow(personId);
+      if (!person) return 'missing';
+      const owned = homesOf(personId).filter((h) => h.role === 'owner').map((h) => h.home);
+      if (owned.length && !owner) return 'owner';
+      for (const home of owned) {
+        homes.push(home);
+        for (const fn of onOwnedHomeGone) {
+          const then = fn(home, person);
+          if (typeof then === 'function') after.push(then);
+        }
+        people.dropHome(home);
+      }
+      for (const fn of onDelete) {
+        const then = fn(person);
+        if (typeof then === 'function') after.push(then);
+      }
+      for (const p of people.phonesOf(personId)) for (const fn of onPhoneGone) fn(p.id);
+      db.prepare('delete from people_deleted where deleted_at <= ?').run(now() - DELETED_DAYS * DAY);
+      for (const c of contactsOf(person)) {
+        db.prepare('insert or replace into people_deleted (hash, deleted_at) values (?, ?)').run(contactHash(c.key), now());
+      }
+      const phones = "(select id from people_phones where person = ?)";
+      db.prepare(`delete from people_sessions where phone in ${phones}`).run(personId);
+      db.prepare(`delete from people_nonces where phone in ${phones}`).run(personId);
+      db.prepare(`delete from people_phone_homes where phone in ${phones}`).run(personId);
+      db.prepare('delete from people_phones where person = ?').run(personId);
+      db.prepare('delete from people_homes where person = ?').run(personId);
+      db.prepare('delete from people_preapproved where person = ?').run(personId);
+      db.prepare('delete from people where id = ?').run(personId);
+      return 'deleted';
+    });
+    const deleted = outcome === 'deleted';
+    return { outcome, after: deleted ? after : [], homes: deleted ? homes : [] };
+  }
 
   const people = {
     /**
@@ -239,12 +308,16 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       const row = db.prepare('select approved from people_phone_homes where phone = ? and home = ?').get(phone.id, home);
       return row ? (row.approved ? 'approved' : 'rejected') : 'pending';
     },
-    /** The phone can't sign anything again; its sessions end at once. */
+    /**
+     * The phone can't sign anything again; its sessions end at once. Its model
+     * goes; its public key stays (until the person is deleted) so the same
+     * device is refused at sign-in ('device revoked'), not added again.
+     */
     revokePhone: (phoneId) => tx(() => {
       endSessions('phone = ?', phoneId);
       for (const fn of onPhoneGone) fn(phoneId);
       db.prepare('delete from people_phone_homes where phone = ?').run(phoneId);
-      return db.prepare('update people_phones set approved = 0, revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), phoneId).changes === 1;
+      return db.prepare('update people_phones set approved = 0, model = null, revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), phoneId).changes === 1;
     }),
     /**
      * Every session of every phone of the person ends at once, and the person is
@@ -389,35 +462,53 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
 
     /**
      * Deletes the person with their phones, sessions, nonces and memberships, and
-     * keeps each of their contacts' hash 30 days (deletedLately): 'deleted', 'owner' or 'missing'.
+     * keeps each of their contacts' hash 30 days (deletedLately): 'deleted' or 'missing'.
+     * Each Home they own leaves People in the same transaction (the onOwnedHomeGone
+     * hooks, then dropHome); the work those hooks hand back runs after it, not waited
+     * for here (deletePersonAndTell waits).
      */
-    deletePerson: (personId) => tx(() => {
-      const person = personRow(personId);
-      if (!person) return 'missing';
-      if (db.prepare("select 1 from people_homes where person = ? and role = 'owner'").get(personId)) return 'owner';
-      for (const fn of onDelete) fn(person);
-      for (const p of people.phonesOf(personId)) for (const fn of onPhoneGone) fn(p.id);
-      db.prepare('delete from people_deleted where deleted_at <= ?').run(now() - DELETED_DAYS * DAY);
-      for (const c of contactsOf(person)) {
-        db.prepare('insert or replace into people_deleted (hash, deleted_at) values (?, ?)').run(contactHash(c.key), now());
-      }
-      const phones = "(select id from people_phones where person = ?)";
-      db.prepare(`delete from people_sessions where phone in ${phones}`).run(personId);
-      db.prepare(`delete from people_nonces where phone in ${phones}`).run(personId);
-      db.prepare(`delete from people_phone_homes where phone in ${phones}`).run(personId);
-      db.prepare('delete from people_phones where person = ?').run(personId);
-      db.prepare('delete from people_homes where person = ?').run(personId);
-      db.prepare('delete from people_preapproved where person = ?').run(personId);
-      db.prepare('delete from people where id = ?').run(personId);
-      return 'deleted';
-    }),
+    deletePerson: (personId) => {
+      const { outcome, after } = deleteNow(personId);
+      for (const fn of after) Promise.resolve().then(fn).catch(() => {});
+      return outcome;
+    },
+    /**
+     * deletePerson, then the hooks' work after it (an Engine told its move is off),
+     * each given at most [waitMs]; a failing or slow one doesn't undo the deletion.
+     */
+    deletePersonAndTell: async (personId, { waitMs = 5000 } = {}) =>
+      (await people.deleteAccount(personId, { waitMs })).outcome,
+    /**
+     * deletePersonAndTell for DELETE /v1/people/me: {outcome, homes}, [homes] the
+     * Homes they owned; [owner] false refuses ('owner') someone who owns one.
+     */
+    deleteAccount: async (personId, { waitMs = 5000, owner = true } = {}) => {
+      const { outcome, after, homes } = deleteNow(personId, { owner });
+      await Promise.all(after.map((fn) => {
+        let timer;
+        const limit = new Promise((resolve) => { timer = setTimeout(resolve, waitMs); timer.unref?.(); });
+        return Promise.race([Promise.resolve().then(fn).catch(() => {}), limit]).finally(() => clearTimeout(timer));
+      }));
+      return { outcome, homes };
+    },
     /** Whether a person with the contact key [key] (contactKey's; a number is its own) was deleted in the last 30 days. */
     deletedLately: (key) =>
       !!db.prepare('select 1 from people_deleted where hash = ? and deleted_at > ?').get(contactHash(key), now() - DELETED_DAYS * DAY),
-    /** [fn] (the person's row) runs when a person is deleted, inside the deletion. */
+    /** [fn] (the person's row) runs when a person is deleted, inside the deletion; it may return a function to run after it. */
     onDelete: (fn) => { onDelete.push(fn); },
+    /**
+     * [fn] (home, the person's row) runs for each Home a deleted person owned, inside the
+     * deletion and before the Home's memberships go; it may return a function to run after it.
+     */
+    onOwnedHomeGone: (fn) => { onOwnedHomeGone.push(fn); },
     /** [fn] (a phone's id) runs when the phone is revoked, its person revoked or deleted, inside the change. */
     onPhoneGone: (fn) => { onPhoneGone.push(fn); },
+    onSignOut: (fn) => { onSignOut.push(fn); },
+    /** Whether the phone's last session is live: not revoked, not expired. */
+    signedIn: (phoneId) => {
+      const session = db.prepare('select revoked_at, expires_at from people_sessions where phone = ? order by rowid desc limit 1').get(phoneId);
+      return !!session && session.revoked_at == null && session.expires_at > now();
+    },
 
     /**
      * Checks one signed request ({method, path, headers, body}; header names in
@@ -431,6 +522,25 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
      * the whole person, approved in every Home of theirs (with none, by sign-in);
      * routes about the person, not one Home, answer 403 pending without it.
      */
+    /**
+     * After an await: is a verify()'s phone still signed in? Its person, the phone
+     * and its session are all still there and not revoked.
+     */
+    stillSigned(signed) {
+      const phone = phoneRow(signed.phone.id);
+      if (!phone || phone.revoked_at != null || !personRow(phone.person)) return null;
+      const session = db.prepare('select * from people_sessions where phone = ? order by rowid desc limit 1').get(phone.id);
+      if (!session || session.id !== signed.session.id || session.revoked_at != null || session.expires_at <= now()) return null;
+      return phone;
+    },
+    /** After an await: the signed phone's place in [home] now ('owner'/'member', 'pending'), or null. */
+    roleNow(signed, home) {
+      const phone = people.stillSigned(signed);
+      const m = phone && people.membership(phone.person, home);
+      if (!m) return null;
+      if (approvedIn(phone, home)) return m.role;
+      return people.phoneIn(phone, home) === 'pending' ? 'pending' : null;
+    },
     verify({ method, path, headers, body }, { pending = false } = {}) {
       const h = (name) => (typeof headers[name] === 'string' ? headers[name] : '');
       const phoneId = h('x-zd-phone'), time = h('x-zd-time'), nonce = h('x-zd-nonce'), sig = h('x-zd-sig');
@@ -485,7 +595,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     async handle(req, res, { send, phoneOf }) {
       const url = new URL(req.url, 'http://x');
       const route = `${req.method} ${url.pathname}`;
-      if (route !== 'DELETE /v1/people/me' && route !== 'POST /v1/people/owner') return false;
+      if (!['DELETE /v1/people/me', 'POST /v1/people/owner', 'POST /v1/people/signout'].includes(route)) return false;
       const body = await readBody(req);
       if (!body) {
         res.on('finish', () => req.destroy());
@@ -496,22 +606,34 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       const deleting = route === 'DELETE /v1/people/me';
       const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body }, { pending: true });
       if (!signed.ok) return send(res, signed.status, { error: signed.reason });
+      if (route === 'POST /v1/people/signout') {
+        tx(() => {
+          people.revokeSession(signed.session.id);
+          for (const fn of onSignOut) fn(signed.phone.id);
+        });
+        return send(res, 200, { signed_out: true });
+      }
       const waiting = !signed.phone.approved && !signed.homes.length;
       if (!deleting && waiting && homesOf(signed.person.id).length) return send(res, 401, { error: 'pending' });
 
       if (deleting) {
         // A phone one Home's owner approved doesn't speak for the person in the others.
         if (!signed.whole) return send(res, 403, { error: 'pending' });
-        const outcome = people.deletePerson(signed.person.id);
+        // No await between verify() and the deletion: the person checked is the one deleted.
+        // An owner's Homes leave People only when the app says it knows (?homes=off, signed
+        // with the path): an app before 3.12 gets 409 owner, as before.
+        const { outcome, homes } = await people.deleteAccount(signed.person.id, { owner: url.searchParams.get('homes') === 'off' });
         if (outcome === 'owner') return send(res, 409, { error: 'owner' });
-        return send(res, 200, { deleted: true });
+        return send(res, 200, { deleted: true, homes });
       }
 
       let json;
       try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
       const home = json && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) ? json.home : null;
       if (!home) return send(res, 400, { error: 'home missing' });
-      if (!phoneOf(req, home)) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, home))) return send(res, 401, { error: 'not a phone of this home' });
+      // The phone's login was checked off the event loop: it may have been signed out meanwhile.
+      if (!people.stillSigned(signed)) return send(res, 401, { error: 'revoked' });
       if (people.claimOwner(signed.person.id, home, signed.phone.id) === 'owned') return send(res, 409, { error: 'owned' });
       return send(res, 200, { home, role: 'owner' });
     },

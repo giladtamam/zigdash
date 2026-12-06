@@ -50,6 +50,7 @@ FailureKind failureKindFromSetup(SetupErrorKind kind) => switch (kind) {
   SetupErrorKind.notZigbee2Mqtt => FailureKind.noZigbee2mqtt,
   SetupErrorKind.noDevices ||
   SetupErrorKind.devicesListMissing => FailureKind.noDevices,
+  SetupErrorKind.z2mStopped ||
   SetupErrorKind.haNoZigbee2Mqtt ||
   SetupErrorKind.pageNoAnswer => FailureKind.noZigbee2mqtt,
   SetupErrorKind.scanFailed => FailureKind.noLocalNetwork,
@@ -148,9 +149,17 @@ class ConnectionFacts {
     required this.protocol,
     required this.port,
     required this.shape,
+    this.relay = false,
+    this.relayConfigured = false,
   });
 
   final bool remote;
+
+  /// Connected through the ZigDash relay right now.
+  final bool relay;
+
+  /// The home has the relay set up (Remote control), connected or not.
+  final bool relayConfigured;
   final String protocol;
   final int port;
   final AddressShape shape;
@@ -171,7 +180,7 @@ class SupportDetails {
     required this.appVersion,
     required this.build,
     required this.openedFrom,
-    this.android,
+    this.os,
     this.phone,
     this.connection,
     this.z2m,
@@ -183,7 +192,9 @@ class SupportDetails {
   final String appVersion;
   final String build;
   final String openedFrom;
-  final String? android;
+
+  /// `Android 15`, `iOS 18.2`.
+  final String? os;
   final String? phone;
   final ConnectionFacts? connection;
   final Z2mFacts? z2m;
@@ -199,7 +210,7 @@ class SupportDetails {
     appVersion: appVersion,
     build: build,
     openedFrom: openedFrom,
-    android: android,
+    os: os,
     phone: phone,
     connection: connection,
     z2m: z2m,
@@ -214,11 +225,11 @@ class SupportDetails {
     return [
       [
         'ZigDash $appVersion ($build)',
-        if (android != null) 'Android $android',
+        if (os != null) os!,
         if (phone != null) phone!,
       ].join(' · '),
       'Opened from: $openedFrom',
-      'Connection: ${c == null ? 'none' : [c.remote ? 'remote' : 'local', c.protocol, 'port ${c.port}', addressShapeLabel(c.shape)].join(' · ')}',
+      'Connection: ${_connectionLabel(c)}',
       'Zigbee2MQTT: ${z == null || (z.version == null && z.online == null && z.devices == null) ? 'not found' : [if (z.version != null) z.version!, if (z.online != null) z.online! ? 'bridge online' : 'bridge offline', if (z.devices != null) '${z.devices} devices'].join(' · ')}',
       'Last error: ${lastFailure == null ? 'none' : failureKindLabel(lastFailure!)}',
       'Last scan: ${lastScan?.label ?? 'none'}',
@@ -226,6 +237,21 @@ class SupportDetails {
         'Devices needing attention: ${attention!.total} (${attention!.notResponding} not responding)',
     ].join('\n');
   }
+}
+
+/// `none`; `relay` alone while connected through it (no local address
+/// shape); otherwise local or remote with protocol, port and shape, plus
+/// `relay configured` when the home has one.
+String _connectionLabel(ConnectionFacts? c) {
+  if (c == null) return 'none';
+  if (c.relay) return 'relay';
+  return [
+    c.remote ? 'remote' : 'local',
+    c.protocol,
+    'port ${c.port}',
+    addressShapeLabel(c.shape),
+    if (c.relayConfigured) 'relay configured',
+  ].join(' · ');
 }
 
 class DeviceAttention {

@@ -83,7 +83,7 @@ Future<void> openPlayListing() async {
 /// Where feature requests and problem reports go: a GitHub issue (public, votable) or an email to
 /// the developer (private). The app only opens a browser or mail app; it
 /// sends nothing itself.
-const featureRequestEmail = 'giladtamam1@gmail.com';
+const featureRequestEmail = 'support@zigdash.app';
 
 /// A new GitHub issue from the feature-request template, with the app version
 /// filled in.
@@ -272,9 +272,9 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: Text(l10n.settingsRateAppSubtitle),
                 onTap: openPlayListing,
               ),
-              // ZigDash Pro (history-2.7.md): only where it can be bought.
-              if (proFlavor == 'play' &&
-                  ref.watch(proStatusProvider) != ProStatus.unavailable)
+              // ZigDash Pro (history-2.7.md): only where it can be bought;
+              // a slow or failed start still shows it (pro-billing-fixes §7).
+              if (ref.watch(proShownProvider))
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
                   title: Text(l10n.proTitle),

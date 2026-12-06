@@ -172,6 +172,7 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
         [tt, b] = ['pong', { re: msg.n, hub: Date.now(), gates: fake.gates }];
       } else if (msg.t === 'press') {
         fake.presses.push(msg.b);
+        fake.onPress?.();
         if (fake.press === 'silent') return;
         [tt, b] = ['result', fake.press === 'ok' ? { re: msg.n, id: msg.b.id, ok: true, hub: Date.now() } : { re: msg.n, id: msg.b.id, why: fake.press }];
       } else return;
@@ -439,9 +440,20 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     C.onPing = () => v.people.revokePhone(who.phone.id);
     const pings = C.pings;
     const r = await create(who, { home: C.home, gate: 'c1', label: 'Courier', days: 1, presses: 1 });
-    assert.deepEqual([r.status, r.body], [403, { error: 'pending' }]);
+    assert.deepEqual([r.status, r.body], [401, { error: 'revoked' }], 'its sessions ended with it');
     assert.equal(C.pings, pings + 1);
     assert.equal(v.db.prepare('select count(*) as n from people_links where home = ?').get(C.home).n, 0);
+  });
+
+  await t.test("signed out during the hub's wait: 401 revoked, no link", async () => {
+    const Q = await newHome('test-pro-Q');
+    Q.gates = [{ key: 'q1', name: 'Side', input: 'open', autoClose: false, people: true }];
+    const who = signUp('+972500000039');
+    assert.equal(v.people.claimOwner(who.person.id, Q.home), 'ok');
+    Q.onPing = () => v.db.prepare('update people_sessions set revoked_at = ? where phone = ?').run(Date.now(), who.phone.id);
+    const r = await create(who, { home: Q.home, gate: 'q1', label: 'Courier', days: 1, presses: 1 });
+    assert.deepEqual([r.status, r.body], [401, { error: 'revoked' }]);
+    assert.equal(v.db.prepare('select count(*) as n from people_links where home = ?').get(Q.home).n, 0);
   });
 
   await t.test('a deleted creator: their live links revoked, their links and uses keep no trace of them', async () => {
@@ -457,13 +469,9 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     assert.equal((await tap(link, ready.nonce)).status, 200);
     const fresh = await page(link);
     assert.ok(fresh.nonce);
-    // Refused (still B's owner): the deletion's hooks leave the link as it was.
-    assert.equal(v.people.deletePerson(creator.person.id), 'owner');
-    assert.deepEqual({ ...v.db.prepare('select creator, revoked_at from people_links where id = ?').get(link.id) },
-      { creator: creator.person.id, revoked_at: null });
-    assert.equal(v.db.prepare('select count(*) as n from people_link_nonces where link = ?').get(link.id).n, 2, 'its nonces kept (the press result page and the fresh page)');
-    assert.equal((await list(creator, B.home)).body.links.find((l) => l.id === link.id).revoked, false);
-    // No route moves a Home's ownership yet; an owner can't be deleted, so the creator stops owning B here.
+    assert.equal(v.db.prepare('select count(*) as n from people_link_nonces where link = ?').get(link.id).n, 2, 'its nonces (the press result page and the fresh page)');
+    // A deleted owner's Home takes its links with it (owner deletion has its own test); here the
+    // creator stops owning B first, so their link outlives them without them.
     v.db.prepare('delete from people_homes where person = ?').run(creator.person.id);
     assert.equal(v.people.deletePerson(creator.person.id), 'deleted');
     const row = v.db.prepare('select * from people_links where id = ?').get(link.id);
@@ -477,6 +485,41 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     assert.equal((await tap(link, fresh.nonce)).status, 410);
     assert.equal((await page(link)).status, 410);
     assert.equal(B.presses.length, 1);
+  });
+
+  await t.test('an owner deleted mid-press: the link use is not kept; then members and links are refused', async () => {
+    const D = await newHome('test-pro-D');
+    D.gates = [{ key: 'd1', name: 'Gate', input: 'open', autoClose: false, people: true }];
+    const boss = signUp('+972500000035');
+    assert.equal(v.people.claimOwner(boss.person.id, D.home), 'ok');
+    const guest = signUp('+972500000036');
+    v.people.addToHome(guest.person.id, D.home, 'member');
+    next();
+    assert.equal((await signed(guest, 'POST', '/v1/people/press', { home: D.home, gate: 'd1', id: 'before' })).status, 200, 'a member presses before');
+    next();
+    const made = await create(boss, { home: D.home, gate: 'd1', label: 'Courier', days: 1, presses: 3 });
+    assert.equal(made.status, 200);
+    const link = made.body;
+    tokens.push(link.url.split('/l/')[1]);
+    const ready = await page(link);
+    const later = await page(link);
+    // The owner's account goes while the hub is pressing for the link.
+    D.onPress = () => { D.onPress = null; v.people.deletePerson(boss.person.id); };
+    await tap(link, ready.nonce);
+    assert.equal(v.people.person(boss.person.id), null);
+    assert.equal(v.db.prepare('select count(*) as n from people_link_uses where link = ?').get(link.id).n, 0, 'no use without its link');
+    assert.equal(v.db.prepare('select count(*) as n from people_link_uses u where not exists (select 1 from people_links l where l.id = u.link)').get().n, 0);
+    // After it: the member's press and the link refused, nothing reaches the hub.
+    const presses = D.presses.length;
+    next();
+    assert.deepEqual(await signed(guest, 'POST', '/v1/people/press', { home: D.home, gate: 'd1', id: 'after' }), { status: 403, body: { error: 'not a member' } });
+    assert.equal((await page(link)).status, 410);
+    assert.equal((await tap(link, later.nonce)).status, 410);
+    assert.equal(D.presses.length, presses);
+    // The Home's press log keeps the presses, without anyone's id.
+    const log = v.db.prepare('select person, phone from people_presses where home = ?').all(D.home);
+    assert.ok(log.length >= 2);
+    assert.ok(log.every((r) => r.person === null && r.phone === null));
   });
 
   await t.test('every use recorded for the creator; the token in no list, log row or log line; a deleted Home drops its links', async () => {

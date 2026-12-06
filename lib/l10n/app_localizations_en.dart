@@ -2205,14 +2205,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Pick another';
 
   @override
-  String get setupErrNoDevicesTitle => 'No devices received';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT is running, but no devices were published during the check. Pair devices in Zigbee2MQTT first.';
+      'Zigbee2MQTT is running and has no devices yet. Pair the first one here.';
 
   @override
   String get setupErrNoDevicesAction => 'Check again';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT is stopped';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'Your MQTT broker answers, but Zigbee2MQTT isn\'t running. Start Zigbee2MQTT, then try again.';
 
   @override
   String get setupErrListMissingTitle =>
@@ -3184,6 +3188,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Try again in an hour, or share the details another way.';
 
   @override
+  String get getHelpTooLarge => 'Too long to send. Share instead.';
+
+  @override
   String get getHelpRetry => 'Try sending again';
 
   @override
@@ -3198,6 +3205,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantNotice =>
       'This answer comes from an AI service that sees your Support details. It never needs your passwords or addresses.';
+
+  @override
+  String get assistantPrivacy => 'Privacy';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3217,6 +3227,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tell me what you were trying to do, and I\'ll help you get connected.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'What would you like help with?';
+
+  @override
   String get assistantThinking => 'Thinking…';
 
   @override
@@ -3233,6 +3246,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Try again';
+
+  @override
+  String get assistantTruncated => 'Answer cut short. Ask me to go on.';
 
   @override
   String get assistantReplyHint => 'Ask or answer here…';
@@ -3293,7 +3309,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Hidden. Bring it back in Settings › Get help.';
+      'Hidden. Bring it back in Settings › Help & support.';
 
   @override
   String get settingsHelpBubble => 'Help bubble on the home screen';
@@ -4282,6 +4298,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t reach Google Play. Try again in a moment.';
 
   @override
+  String get proPending =>
+      'Your payment is waiting in Google Play. Pro unlocks when it goes through.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play can\'t sell Pro on this phone right now.';
+
+  @override
+  String get proPlayUnreachable => 'Couldn\'t reach Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Only numbers shown on a dashboard are recorded. Add this one as a tile to start its history.';
 
@@ -4504,6 +4531,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'You\'re away, and your hub isn\'t connected to ZigDash\'s remote access, or its internet is down. Your automations keep running on the hub.';
+
+  @override
+  String get engineDemoHub => 'Automations run on your own hub.';
 
   @override
   String get engineAwayReinstallAtHome =>
@@ -6681,8 +6711,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleWrongCode => 'Wrong code.';
 
   @override
-  String get peopleDeviceTaken =>
-      'This phone is signed in with another account.';
+  String get peopleDeviceTaken => 'This phone needs a new code. Send it again.';
 
   @override
   String get peopleUnreachable => 'ZigDash can\'t be reached. Try again.';
@@ -6757,6 +6786,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleInviteGone => 'This invite no longer works';
 
   @override
+  String get setupGateSignIn => 'Invited to a gate? Sign in';
+
+  @override
+  String get peopleSignInNone =>
+      'No gate is shared with you here. If you have an invite, open its link.';
+
+  @override
+  String get peopleSignInEmailHint => 'The address your invite was sent to';
+
+  @override
   String get peopleHomePending => 'Waiting for the owner to approve this phone';
 
   @override
@@ -6800,6 +6839,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get peopleDeleteOwner => 'You own a home; move it first';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'Your homes\' People turn off and everyone you invited loses access.';
 
   @override
   String get peopleDeleteSignedOut => 'Signed out. Sign in again first';
@@ -6867,6 +6910,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get peopleNoticesChannelDescription =>
       'Phones waiting, invites, links and moves';
+
+  @override
+  String get peopleInviteIntro => 'You\'re invited to open a gate';
 
   @override
   String get peopleInviteAccept => 'Accept the invite';

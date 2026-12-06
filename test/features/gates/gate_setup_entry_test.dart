@@ -527,5 +527,15 @@ void main() {
         isTrue,
       );
     });
+    // automation-reliability.md 1.3: listed, no report, grace over: the
+    // Engine isn't running, and setup offers the reinstall.
+    test('paused with no report once the grace has run is', () {
+      expect(
+        engineSettled(
+          const EngineView(phase: HubEnginePhase.paused, graceOver: true),
+        ),
+        isTrue,
+      );
+    });
   });
 }

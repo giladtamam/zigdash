@@ -142,6 +142,13 @@ test('ZigGate people', async (t) => {
     assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true);
     assert.equal(people.revokePhone(a.phone.id), true);
     assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'revoked');
+    const oldKey = deviceKey();
+    const old = people.addPhone(a.person.id, { publicKey: oldKey.publicKey, model: 'Old phone' });
+    people.revokePhone(old.id);
+    const gone = people.phone(old.id);
+    assert.equal(gone.model, null, 'the model goes');
+    assert.equal(gone.public_key, old.public_key, 'the key stays, so the device is refused at sign-in');
+    assert.equal(people.phoneByKey(oldKey.publicKey).id, old.id);
     assert.equal(check(sign(b, 'POST', '/v1/people/check')).ok, true);
     assert.throws(() => people.createSession(a.phone.id), /no such phone/);
     assert.equal(people.approvePhone(a.phone.id), false);
@@ -164,6 +171,25 @@ test('ZigGate people', async (t) => {
     people.createSession(a.phone.id);
     people.createSession(a.phone.id);
     assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true);
+  });
+
+  await t.test('signout ends the signing phone\'s session only, pending phones too', async () => {
+    const a = signUp('+972500009021');
+    const other = people.addPhone(a.person.id, { publicKey: deviceKey().publicKey, model: 'Tab' });
+    people.approvePhone(other.id);
+    const otherSession = people.createSession(other.id);
+    const r = await call('POST', '/v1/people/signout', { headers: sign(a, 'POST', '/v1/people/signout') });
+    assert.deepEqual(r, { status: 200, body: { signed_out: true } });
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'revoked');
+    assert.equal(v.db.prepare('select revoked_at from people_sessions where id = ?').get(otherSession.id).revoked_at, null, 'the other phone stays');
+    assert.deepEqual(await call('POST', '/v1/people/signout', { headers: sign(a, 'POST', '/v1/people/signout') }), { status: 401, body: { error: 'revoked' } });
+    assert.equal((await call('POST', '/v1/people/signout')).status, 401, 'unsigned');
+    const p = people.createPerson({ name: 'Pen', phoneNumber: '+972500009022' });
+    const key = deviceKey();
+    const phone = people.addPhone(p.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+    const session = people.createSession(phone.id);
+    const pending = { person: p, phone, key, session };
+    assert.equal((await call('POST', '/v1/people/signout', { headers: sign(pending, 'POST', '/v1/people/signout') })).status, 200, 'a pending phone');
   });
 
   await t.test('a body over 32 KiB answers 413', async () => {
@@ -224,19 +250,7 @@ test('ZigGate people', async (t) => {
     assert.equal((await call('POST', '/v1/people/owner', { body: badBody, headers: { ...sign(other, 'POST', '/v1/people/owner', badBody), ...basic(login) } })).status, 400);
   });
 
-  await t.test('DELETE /v1/people/me: an owner gets 409; anyone else is deleted with everything', async () => {
-    const owner = people.personByNumber('+972500000014');
-    const ownerPhone = people.phonesOf(owner.id)[0];
-    // The owner's key isn't kept here: a new phone, approved and signed in, for the request.
-    const key = deviceKey();
-    const phone = people.addPhone(owner.id, { publicKey: key.publicKey, model: 'x' });
-    people.approvePhone(phone.id);
-    people.createSession(phone.id);
-    const refused = await call('DELETE', '/v1/people/me', { headers: sign({ phone, key }, 'DELETE', '/v1/people/me') });
-    assert.equal(refused.status, 409);
-    assert.equal(refused.body.error, 'owner');
-    assert.ok(people.person(owner.id) && people.phone(ownerPhone.id));
-
+  await t.test('DELETE /v1/people/me: a member is deleted with everything', async () => {
     const a = signUp('+972500000016');
     people.addToHome(a.person.id, home, 'member');
     const headers = sign(a, 'DELETE', '/v1/people/me');
@@ -290,10 +304,11 @@ test('ZigGate people', async (t) => {
 
   await t.test('a signed route refuses a replayed request', async () => {
     const a = signUp('+972500000017');
-    const headers = sign(a, 'DELETE', '/v1/people/me');
-    people.addToHome(a.person.id, crypto.randomBytes(8).toString('hex'), 'owner');
-    assert.equal((await call('DELETE', '/v1/people/me', { headers })).status, 409);
-    const replay = await call('DELETE', '/v1/people/me', { headers });
+    // Taken (its nonce kept), then refused for its body: the same request again is a replay.
+    const body = JSON.stringify({});
+    const headers = sign(a, 'POST', '/v1/people/owner', body);
+    assert.equal((await call('POST', '/v1/people/owner', { body, headers })).status, 400);
+    const replay = await call('POST', '/v1/people/owner', { body, headers });
     assert.equal(replay.status, 401);
     assert.equal(replay.body.error, 'replay');
   });

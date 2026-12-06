@@ -14,9 +14,12 @@ import '../settings/providers/settings_controller.dart'
 import 'people_client.dart';
 
 const _homesKey = 'people_homes';
+const _waitingKey = 'people_waiting';
 
 /// What a Home id may be: it goes into routes and prefs keys.
 final _homeIdRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+final _addressRe = RegExp(r'^0x[0-9a-fA-F]{16}$');
 
 /// A gate People may press: its key on the hub and its name.
 class PeopleGate {
@@ -30,7 +33,8 @@ class PeopleGate {
     if (j is! Map) return null;
     final key = j['key'], name = j['name'];
     if (key is! String || key.isEmpty) return null;
-    return PeopleGate(key: key, name: name is String && name.isNotEmpty ? name : null);
+    // A device never named in Zigbee2MQTT is called by its address: no name.
+    return PeopleGate(key: key, name: name is String && name.isNotEmpty && !_addressRe.hasMatch(name) ? name : null);
   }
 }
 
@@ -125,9 +129,14 @@ class PeopleHomes extends Notifier<List<PeopleHome>> {
     }
   }
 
-  Future<void> _keep(List<PeopleHome> homes) async {
+  Future<void> _keep(List<PeopleHome> homes, {bool waiting = false}) async {
     state = homes;
     final prefs = ref.read(sharedPreferencesProvider);
+    if (waiting) {
+      await prefs.setBool(_waitingKey, true);
+    } else {
+      await prefs.remove(_waitingKey);
+    }
     if (homes.isEmpty) {
       await prefs.remove(_homesKey);
     } else {
@@ -144,13 +153,19 @@ class PeopleHomes extends Notifier<List<PeopleHome>> {
   /// No Homes on this phone (signed out, or the account deleted).
   Future<void> clear() => _keep(const []);
 
+  /// A new phone waits for the owner's approval, with no Home to list: a
+  /// phone approved for none is told how many it has, not which. Kept, so the
+  /// app opens on the waiting and not on the Zigbee setup.
+  bool get waiting => ref.read(sharedPreferencesProvider).getBool(_waitingKey) ?? false;
+
   /// Asks the verifier again. Signed out: no Homes. Not reached: the kept
   /// list stays. A phone approved for no Home keeps its Homes, all waiting.
   Future<PeopleCall> refresh() async {
     final (r, homes, pending) = await ref.read(peopleClientProvider).homes();
     switch (r) {
       case PeopleCall.ok:
-        await _keep(homes.isEmpty && pending > 0 ? [for (final h in state) h.copyWith(pending: true)] : homes);
+        final none = homes.isEmpty && pending > 0;
+        await _keep(none ? [for (final h in state) h.copyWith(pending: true)] : homes, waiting: none && state.isEmpty);
       case PeopleCall.signedOut:
         await _keep(const []);
       default:

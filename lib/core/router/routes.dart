@@ -95,6 +95,10 @@ class Routes {
   static const peopleInvitePrefix = '/i/';
   static const peopleInvite = '$peopleInvitePrefix:token';
 
+  /// Signing in without an invite: a person who has a gate already, on a new
+  /// phone or after signing out.
+  static const peopleSignIn = '/gate-sign-in';
+
   /// Whether [uri] may open an invite: a link from `https://zigdash.app`,
   /// or the app going there itself (no scheme, no host). Any other host or
   /// scheme, `zigdash://` from outside included, opens nothing.

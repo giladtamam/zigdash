@@ -2217,14 +2217,18 @@ class AppLocalizationsNl extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Kies een andere';
 
   @override
-  String get setupErrNoDevicesTitle => 'Geen apparaten ontvangen';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT draait, maar er zijn tijdens de controle geen apparaten gepubliceerd. Koppel eerst apparaten in Zigbee2MQTT.';
+      'Zigbee2MQTT draait en heeft nog geen apparaten. Koppel het eerste hier.';
 
   @override
   String get setupErrNoDevicesAction => 'Opnieuw controleren';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT is gestopt';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'Je MQTT-broker antwoordt, maar Zigbee2MQTT draait niet. Start Zigbee2MQTT en probeer het opnieuw.';
 
   @override
   String get setupErrListMissingTitle =>
@@ -3198,6 +3202,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Probeer het over een uur opnieuw, of deel de details op een andere manier.';
 
   @override
+  String get getHelpTooLarge =>
+      'Te lang om te versturen. Deel het in plaats daarvan.';
+
+  @override
   String get getHelpRetry => 'Opnieuw proberen te versturen';
 
   @override
@@ -3212,6 +3220,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Dit antwoord komt van een AI-dienst die je supportgegevens ziet. Hij heeft nooit je wachtwoorden of adressen nodig.';
+
+  @override
+  String get assistantPrivacy => 'Privacy';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3231,6 +3242,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'Vertel wat je probeerde te doen, dan help ik je verbinden.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'Waarmee kan ik je helpen?';
+
+  @override
   String get assistantThinking => 'Even denken…';
 
   @override
@@ -3247,6 +3261,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Opnieuw proberen';
+
+  @override
+  String get assistantTruncated =>
+      'Antwoord afgebroken. Vraag me om verder te gaan.';
 
   @override
   String get assistantReplyHint => 'Vraag of antwoord hier…';
@@ -3307,7 +3325,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Verborgen. Zet hem terug aan via Instellingen › Hulp krijgen.';
+      'Verborgen. Zet hem terug aan via Instellingen › Help & support.';
 
   @override
   String get settingsHelpBubble => 'Hulpknop op het startscherm';
@@ -4301,6 +4319,17 @@ class AppLocalizationsNl extends AppLocalizations {
       'Google Play was niet bereikbaar. Probeer het zo opnieuw.';
 
   @override
+  String get proPending =>
+      'Je betaling wacht in Google Play. Pro wordt ontgrendeld zodra die rond is.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play kan Pro nu niet verkopen op deze telefoon.';
+
+  @override
+  String get proPlayUnreachable => 'Google Play was niet bereikbaar.';
+
+  @override
   String get historyNotRecorded =>
       'Alleen getallen die op een dashboard staan worden opgenomen. Voeg deze toe als tegel om de geschiedenis te starten.';
 
@@ -4522,6 +4551,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Je bent weg en je hub is niet verbonden met de toegang op afstand van ZigDash, of het internet is weg. Je automatiseringen blijven op de hub draaien.';
+
+  @override
+  String get engineDemoHub => 'Automatiseringen draaien op je eigen hub.';
 
   @override
   String get engineAwayReinstallAtHome =>
@@ -6712,7 +6744,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Deze telefoon is ingelogd met een ander account.';
+      'Deze telefoon heeft een nieuwe code nodig. Stuur hem opnieuw.';
 
   @override
   String get peopleUnreachable =>
@@ -6788,6 +6820,17 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleInviteGone => 'Deze uitnodiging werkt niet meer';
 
   @override
+  String get setupGateSignIn => 'Uitgenodigd voor een poort? Inloggen';
+
+  @override
+  String get peopleSignInNone =>
+      'Er is hier geen poort met je gedeeld. Heb je een uitnodiging, open dan de link daarin.';
+
+  @override
+  String get peopleSignInEmailHint =>
+      'Het adres waar je uitnodiging naartoe ging';
+
+  @override
   String get peopleHomePending =>
       'Wacht tot de eigenaar deze telefoon goedkeurt';
 
@@ -6833,6 +6876,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get peopleDeleteOwner =>
       'Je bent eigenaar van een huis; draag het eerst over';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'People gaat uit in je huizen en iedereen die je uitnodigde verliest de toegang.';
 
   @override
   String get peopleDeleteSignedOut => 'Uitgelogd. Log eerst opnieuw in';
@@ -6902,6 +6949,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get peopleNoticesChannelDescription =>
       'Wachtende telefoons, uitnodigingen, links en overdrachten';
+
+  @override
+  String get peopleInviteIntro => 'Je bent uitgenodigd om een poort te openen';
 
   @override
   String get peopleInviteAccept => 'Uitnodiging aannemen';

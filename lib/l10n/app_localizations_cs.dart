@@ -2214,14 +2214,18 @@ class AppLocalizationsCs extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Vybrat jiný';
 
   @override
-  String get setupErrNoDevicesTitle => 'Nepřišla žádná zařízení';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT běží, ale během kontroly nepublikoval žádná zařízení. Nejdřív spáruj zařízení v Zigbee2MQTT.';
+      'Zigbee2MQTT běží a zatím nemá žádná zařízení. Spáruj první tady.';
 
   @override
   String get setupErrNoDevicesAction => 'Zkontrolovat znovu';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT je zastavený';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'MQTT broker odpovídá, ale Zigbee2MQTT neběží. Spusť Zigbee2MQTT a zkus to znovu.';
 
   @override
   String get setupErrListMissingTitle => 'Zigbee2MQTT neposlal seznam zařízení';
@@ -3190,6 +3194,9 @@ class AppLocalizationsCs extends AppLocalizations {
       'Zkuste to za hodinu znovu, nebo podrobnosti sdílejte jinak.';
 
   @override
+  String get getHelpTooLarge => 'Příliš dlouhé na odeslání. Použij Sdílet.';
+
+  @override
   String get getHelpRetry => 'Zkusit odeslat znovu';
 
   @override
@@ -3204,6 +3211,9 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Tato odpověď pochází ze služby AI, která vidí vaše podrobnosti pro podporu. Nikdy nepotřebuje vaše hesla ani adresy.';
+
+  @override
+  String get assistantPrivacy => 'Soukromí';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3223,6 +3233,9 @@ class AppLocalizationsCs extends AppLocalizations {
       'Řekněte mi, co jste zkoušeli, a pomůžu vám s připojením.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'S čím ti mám pomoct?';
+
+  @override
   String get assistantThinking => 'Přemýšlím…';
 
   @override
@@ -3239,6 +3252,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Zkusit znovu';
+
+  @override
+  String get assistantTruncated =>
+      'Odpověď byla zkrácena. Napiš, ať pokračuji.';
 
   @override
   String get assistantReplyHint => 'Zeptejte se nebo odpovězte zde…';
@@ -3299,7 +3316,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get helpBubbleHideSheet => 'Skrýt tuto bublinu';
 
   @override
-  String get helpBubbleHidden => 'Skryto. Vrátíte v Nastavení › Získat pomoc.';
+  String get helpBubbleHidden =>
+      'Skryto. Vrátíte v Nastavení › Nápověda a podpora.';
 
   @override
   String get settingsHelpBubble => 'Bublina nápovědy na domovské obrazovce';
@@ -4289,6 +4307,17 @@ class AppLocalizationsCs extends AppLocalizations {
       'Nepodařilo se spojit s Google Play. Zkuste to za chvíli znovu.';
 
   @override
+  String get proPending =>
+      'Vaše platba čeká v Google Play. Pro se odemkne, jakmile projde.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play teď na tomto telefonu nemůže Pro prodat.';
+
+  @override
+  String get proPlayUnreachable => 'Nepodařilo se spojit s Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Zaznamenávají se jen čísla zobrazená na nástěnce. Přidej tohle jako dlaždici a začne se zaznamenávat jeho historie.';
 
@@ -4512,6 +4541,9 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Jste pryč a váš hub není připojen ke vzdálenému přístupu ZigDash, nebo nemá internet. Vaše automatizace na hubu dál běží.';
+
+  @override
+  String get engineDemoHub => 'Automatizace běží na vašem vlastním hubu.';
 
   @override
   String get engineAwayReinstallAtHome =>
@@ -6685,7 +6717,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleWrongCode => 'Špatný kód.';
 
   @override
-  String get peopleDeviceTaken => 'Tento telefon je přihlášen k jinému účtu.';
+  String get peopleDeviceTaken =>
+      'Tento telefon potřebuje nový kód. Pošlete ho znovu.';
 
   @override
   String get peopleUnreachable => 'ZigDash je nedostupný. Zkuste to znovu.';
@@ -6759,6 +6792,16 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleInviteGone => 'Tato pozvánka už neplatí';
 
   @override
+  String get setupGateSignIn => 'Pozvánka k bráně? Přihlásit se';
+
+  @override
+  String get peopleSignInNone =>
+      'Není tu sdílená žádná brána. Pokud máte pozvánku, otevřete odkaz v ní.';
+
+  @override
+  String get peopleSignInEmailHint => 'Adresa, na kterou přišla pozvánka';
+
+  @override
   String get peopleHomePending => 'Čeká se, až vlastník schválí tento telefon';
 
   @override
@@ -6802,6 +6845,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get peopleDeleteOwner => 'Vlastníte domov; nejdřív ho převeďte';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'People ve vašich domácnostech se vypne a všichni, které jste pozvali, ztratí přístup.';
 
   @override
   String get peopleDeleteSignedOut => 'Odhlášeno. Nejdřív se přihlaste znovu';
@@ -6869,6 +6916,9 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get peopleNoticesChannelDescription =>
       'Čekající telefony, pozvánky, odkazy a převody';
+
+  @override
+  String get peopleInviteIntro => 'Máte pozvánku k otevírání brány';
 
   @override
   String get peopleInviteAccept => 'Přijmout pozvánku';

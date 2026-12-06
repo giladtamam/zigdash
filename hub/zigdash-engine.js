@@ -55,7 +55,7 @@
 
 'use strict';
 
-const ENGINE_VERSION = '3.10.2';
+const ENGINE_VERSION = '3.12.0';
 const ROOT = 'zigdash';
 const PREFIX = 'automations';
 const REMOTE_RETRY_MS = 15000;
@@ -4699,7 +4699,8 @@ Object.assign(ZigDashEngine.prototype, {
       at: body.at,
       expect: 'closed',
       from: person ? peoplePhoneId(body.person) : 'people',
-      n: typeof body.name === 'string' ? body.name.replace(PEOPLE_NAME_STRIP, '').trim() || undefined : undefined,
+      // The press log's own bound (gateName: 24 units), before the press, its log and the tell.
+      n: typeof body.name === 'string' ? gateName(body.name.replace(PEOPLE_NAME_STRIP, '')) : undefined,
       h: 'people',
     };
     p.own.add(r);

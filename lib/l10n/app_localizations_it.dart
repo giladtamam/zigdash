@@ -2216,14 +2216,18 @@ class AppLocalizationsIt extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Scegline un altro';
 
   @override
-  String get setupErrNoDevicesTitle => 'Nessun dispositivo ricevuto';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT è in esecuzione, ma durante la verifica non è stato pubblicato nessun dispositivo. Prima abbina i dispositivi in Zigbee2MQTT.';
+      'Zigbee2MQTT è in esecuzione e non ha ancora dispositivi. Abbina il primo qui.';
 
   @override
   String get setupErrNoDevicesAction => 'Controlla di nuovo';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT è fermo';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'Il tuo broker MQTT risponde, ma Zigbee2MQTT non è in esecuzione. Avvia Zigbee2MQTT e riprova.';
 
   @override
   String get setupErrListMissingTitle =>
@@ -3199,6 +3203,9 @@ class AppLocalizationsIt extends AppLocalizations {
       'Riprova tra un\'ora, oppure condividi i dettagli in altro modo.';
 
   @override
+  String get getHelpTooLarge => 'Troppo lungo da inviare. Condividilo.';
+
+  @override
   String get getHelpRetry => 'Riprova a inviare';
 
   @override
@@ -3213,6 +3220,9 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Questa risposta arriva da un servizio IA che vede i tuoi dettagli di supporto. Non ha mai bisogno di password o indirizzi.';
+
+  @override
+  String get assistantPrivacy => 'Privacy';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3232,6 +3242,9 @@ class AppLocalizationsIt extends AppLocalizations {
       'Dimmi cosa stavi cercando di fare e ti aiuto a connetterti.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'Con cosa ti posso aiutare?';
+
+  @override
   String get assistantThinking => 'Sto pensando…';
 
   @override
@@ -3248,6 +3261,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Riprova';
+
+  @override
+  String get assistantTruncated =>
+      'Risposta interrotta. Chiedimi di continuare.';
 
   @override
   String get assistantReplyHint => 'Chiedi o rispondi qui…';
@@ -3308,7 +3325,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Nascosta. La ritrovi in Impostazioni › Ottieni aiuto.';
+      'Nascosta. La ritrovi in Impostazioni › Aiuto e assistenza.';
 
   @override
   String get settingsHelpBubble => 'Bolla di aiuto nella schermata iniziale';
@@ -4304,6 +4321,17 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile raggiungere Google Play. Riprova tra un momento.';
 
   @override
+  String get proPending =>
+      'Il pagamento è in attesa su Google Play. Pro si sblocca quando va a buon fine.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play non può vendere Pro su questo telefono al momento.';
+
+  @override
+  String get proPlayUnreachable => 'Impossibile raggiungere Google Play.';
+
+  @override
   String get historyNotRecorded =>
       'Vengono registrati solo i numeri mostrati su una dashboard. Aggiungi questo come riquadro per iniziare la sua cronologia.';
 
@@ -4528,6 +4556,9 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Sei fuori casa e il tuo hub non è collegato all\'accesso remoto di ZigDash, oppure è senza internet. Le tue automazioni continuano a funzionare sull\'hub.';
+
+  @override
+  String get engineDemoHub => 'Le automazioni funzionano sul tuo hub.';
 
   @override
   String get engineAwayReinstallAtHome =>
@@ -6717,7 +6748,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Questo telefono è collegato a un altro account.';
+      'Questo telefono ha bisogno di un nuovo codice. Invialo di nuovo.';
 
   @override
   String get peopleUnreachable => 'ZigDash non è raggiungibile. Riprova.';
@@ -6792,6 +6823,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get peopleInviteGone => 'Questo invito non funziona più';
 
   @override
+  String get setupGateSignIn => 'Invitato a un cancello? Accedi';
+
+  @override
+  String get peopleSignInNone =>
+      'Qui non c\'è nessun cancello condiviso con te. Se hai un invito, apri il suo link.';
+
+  @override
+  String get peopleSignInEmailHint => 'L\'indirizzo a cui è arrivato l\'invito';
+
+  @override
   String get peopleHomePending =>
       'In attesa che il proprietario approvi questo telefono';
 
@@ -6836,6 +6877,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get peopleDeleteOwner => 'Possiedi una casa; prima trasferiscila';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'People si spegne nelle tue case e tutte le persone che hai invitato perdono l\'accesso.';
 
   @override
   String get peopleDeleteSignedOut => 'Disconnesso. Prima accedi di nuovo';
@@ -6906,6 +6951,9 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get peopleNoticesChannelDescription =>
       'Telefoni in attesa, inviti, link e trasferimenti';
+
+  @override
+  String get peopleInviteIntro => 'Hai un invito per aprire un cancello';
 
   @override
   String get peopleInviteAccept => 'Accetta l\'invito';

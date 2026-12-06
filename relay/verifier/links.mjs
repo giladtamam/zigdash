@@ -261,9 +261,11 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     });
     if (!SENT.has(result.ok ? 'ok' : result.why)) db.prepare('update people_links set used = used - 1 where id = ? and used > 0').run(link.id);
     const why = result.ok ? 'ok' : result.why;
-    // The creator as it is now: forgotten if they were deleted while the hub was asked.
-    db.prepare('insert into people_link_uses (id, link, home, creator, at, why) values (?, ?, ?, (select creator from people_links where id = ?), ?, ?)')
-      .run(crypto.randomBytes(8).toString('hex'), link.id, link.home, link.id, now(), why);
+    // The creator as it is now: forgotten if they were deleted while the hub was asked; no use at all
+    // when the link itself went meanwhile (its Home deleted, or its owner's account).
+    db.prepare(`insert into people_link_uses (id, link, home, creator, at, why)
+      select ?, ?, ?, creator, ?, ? from people_links where id = ?`)
+      .run(crypto.randomBytes(8).toString('hex'), link.id, link.home, now(), why, link.id);
     const after = db.prepare('select * from people_links where id = ?').get(link.id);
     // Gone meanwhile (its Home deleted): nobody to tell, and the link no longer works.
     if (!after) return gonePage(res, lang);
@@ -290,7 +292,8 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     if (!gates) return [503, { error: 'offline' }];
     const g = gates.find((x) => x && typeof x === 'object' && x.key === json.gate && x.people === true);
     if (!g) return [403, { error: 'not a gate for people' }];
-    // Checked after the wait, per Home: the signer may have stopped owning it, or their phone been revoked meanwhile.
+    // Checked after the wait, per Home: the signer may have signed out, stopped owning it, or their phone been revoked meanwhile.
+    if (!people.stillSigned(signed)) return [401, { error: 'revoked' }];
     if (people.membership(signed.person.id, home)?.role !== 'owner') return [403, { error: 'not the owner' }];
     const phone = people.phone(signed.phone.id);
     if (!phone || phone.revoked_at != null || people.phoneIn(phone, home) !== 'approved') return [403, { error: 'pending' }];

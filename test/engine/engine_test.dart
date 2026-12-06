@@ -23,6 +23,25 @@ class FakeLink implements HubLink {
     published.add((topic, payload, retain));
     onPublish?.call(topic, payload);
   }
+
+  @override
+  bool connected = true;
+
+  /// Topics whose subscription the broker refuses.
+  final refused = <String>{};
+
+  /// Topics [ready] was asked about, in order.
+  final readied = <String>[];
+
+  /// Runs while a subscription is acknowledged (a test's moment to drop).
+  void Function(String topic)? onReady;
+
+  @override
+  Future<bool> ready(String topic) async {
+    readied.add(topic);
+    onReady?.call(topic);
+    return !refused.contains(topic);
+  }
 }
 
 String tx(String payload) => '${(jsonDecode(payload) as Map)['transaction']}';
@@ -89,6 +108,14 @@ void main() {
     });
     test('stopped itself', () {
       expect(phase(ext: const [engineExtensionName], r: report(stopped: true), heard: now), HubEnginePhase.stoppedSelf);
+      // It keeps reporting while stopped; an old report is a quiet hub.
+      for (final (at, heard) in [
+        (now.subtract(const Duration(hours: 1)), now),
+        (now, now.subtract(const Duration(seconds: 91))),
+      ]) {
+        expect(phase(ext: const [engineExtensionName], r: report(stopped: true, at: at), heard: heard),
+            HubEnginePhase.paused);
+      }
     });
     // 3.1.7: through the relay the bridge topics never come; the Engine's
     // forwarded report decides alone.
@@ -129,7 +156,7 @@ void main() {
 
   test('the bundled engine source carries its version', () {
     final source = File('hub/zigdash-engine.js').readAsStringSync();
-    expect(bundledEngineVersion(source), '3.10.2');
+    expect(bundledEngineVersion(source), '3.12.0');
   });
 
   group('EngineInstaller', () {
@@ -151,7 +178,7 @@ void main() {
     test('a hub that blocks extensions never answers', () async {
       final link = FakeLink();
       final answer = await EngineInstaller(link, base: 'zigbee2mqtt',
-              answerWithin: const Duration(milliseconds: 50))
+              saveWithin: const Duration(milliseconds: 50))
           .install('code');
       expect(answer.$1, HubAnswer.noAnswer);
     });
@@ -187,6 +214,79 @@ void main() {
       expect(answer, HubAnswer.ok);
       expect(link.published.map((p) => p.$1),
           ['zigbee2mqtt/bridge/request/options', 'zigbee2mqtt/bridge/request/restart']);
+    });
+
+    // automation-reliability.md 1.4.
+    test('not connected: no answer, nothing published', () async {
+      final link = FakeLink()..connected = false;
+      final answer = await EngineInstaller(link, base: 'zigbee2mqtt').install('code');
+      expect(answer.$1, HubAnswer.noAnswer);
+      expect(link.published, isEmpty);
+      expect(await EngineInstaller(link, base: 'zigbee2mqtt').allowExtensionsAndRestart(), HubAnswer.noAnswer);
+      expect(link.published, isEmpty);
+    });
+
+    test('a refused subscription: no answer, nothing published', () async {
+      final link = FakeLink()..refused.add('zigbee2mqtt/bridge/response/extension/save');
+      final answer = await EngineInstaller(link, base: 'zigbee2mqtt').install('code');
+      expect(answer.$1, HubAnswer.noAnswer);
+      expect(link.published, isEmpty);
+    });
+
+    test('a drop while the subscription is acknowledged: no answer, nothing published', () async {
+      final link = FakeLink();
+      link.onReady = (_) => link.connected = false;
+      final answer = await EngineInstaller(link, base: 'zigbee2mqtt').install('code');
+      expect(answer.$1, HubAnswer.noAnswer);
+      expect(link.published, isEmpty);
+    });
+
+    test('an answer without a transaction is not ours', () async {
+      final link = FakeLink();
+      link.onPublish = (topic, payload) => scheduleMicrotask(() {
+            link.emit('zigbee2mqtt/bridge/response/extension/save', jsonEncode({'status': 'ok'}));
+          });
+      final answer = await EngineInstaller(link, base: 'zigbee2mqtt',
+              saveWithin: const Duration(milliseconds: 50))
+          .install('code');
+      expect(answer.$1, HubAnswer.noAnswer);
+    });
+
+    test('the save gets 30 s, other requests 10 s', () {
+      final installer = EngineInstaller(FakeLink(), base: 'zigbee2mqtt');
+      expect(installer.saveWithin, const Duration(seconds: 30));
+      expect(installer.answerWithin, const Duration(seconds: 10));
+    });
+
+    test('the restart waits until bridge/state is subscribed', () async {
+      final link = FakeLink();
+      link.onPublish = (topic, payload) {
+        if (topic.endsWith('/bridge/request/options')) {
+          scheduleMicrotask(() => link.emit('zigbee2mqtt/bridge/response/options',
+              jsonEncode({'status': 'ok', 'transaction': tx(payload)})));
+        }
+        if (topic.endsWith('/bridge/request/restart')) {
+          expect(link.readied.last, 'zigbee2mqtt/bridge/state');
+          scheduleMicrotask(() {
+            link.emit('zigbee2mqtt/bridge/state', '{"state":"offline"}');
+            link.emit('zigbee2mqtt/bridge/state', '{"state":"online"}');
+          });
+        }
+      };
+      expect(await EngineInstaller(link, base: 'zigbee2mqtt').allowExtensionsAndRestart(), HubAnswer.ok);
+      expect(link.readied, ['zigbee2mqtt/bridge/response/options', 'zigbee2mqtt/bridge/state']);
+    });
+
+    test('bridge/state refused: no restart', () async {
+      final link = FakeLink()..refused.add('zigbee2mqtt/bridge/state');
+      link.onPublish = (topic, payload) {
+        if (topic.endsWith('/bridge/request/options')) {
+          scheduleMicrotask(() => link.emit('zigbee2mqtt/bridge/response/options',
+              jsonEncode({'status': 'ok', 'transaction': tx(payload)})));
+        }
+      };
+      expect(await EngineInstaller(link, base: 'zigbee2mqtt').allowExtensionsAndRestart(), HubAnswer.noAnswer);
+      expect(link.published.map((p) => p.$1), ['zigbee2mqtt/bridge/request/options']);
     });
 
     group('setBrokerLogin', () {

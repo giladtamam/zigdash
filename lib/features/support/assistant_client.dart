@@ -10,10 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// the knowledge text, calls the model and keeps nothing.
 const assistantUrl = 'https://assistant.giladha.com/v1/chat';
 
-/// The first answer may take a while on a cold cache; the tips stay visible
-/// underneath meanwhile (plan revision 4: 20 s for the card, 30 s in chat).
-const assistantFirstTimeout = Duration(seconds: 20);
-const assistantReplyTimeout = Duration(seconds: 30);
+/// One overall limit for a whole call, longer than the Worker's own 25 s
+/// with the model (help-chat-fixes.md A2), so a slow answer that was paid
+/// for is never thrown away by the phone first.
+const assistantTimeout = Duration(seconds: 30);
 
 /// What the Worker accepts: at most this many turns, each at most this long;
 /// the phone trims the oldest turns before sending.
@@ -126,47 +126,109 @@ class AssistantReply {
   final bool truncated;
 }
 
-typedef AssistantCaller =
-    Future<AssistantReply> Function(AssistantRequest request, Duration timeout);
+/// One call in flight: its [reply], and [cancel] for when the panel goes
+/// away. [reply] always completes, never with an error.
+class AssistantCall {
+  AssistantCall(this.reply, {void Function()? cancel})
+    : _cancel = cancel ?? _noop;
 
-Future<AssistantReply> postAssistant(
-  AssistantRequest request,
-  Duration timeout,
-) async {
-  final client = HttpClient()..connectionTimeout = timeout;
-  try {
-    final http = await client.postUrl(Uri.parse(assistantUrl)).timeout(timeout);
-    http.headers.contentType = ContentType.json;
-    http.write(jsonEncode(request.toJson()));
-    final response = await http.close().timeout(timeout);
-    final body = await response.transform(utf8.decoder).join().timeout(timeout);
-    if (response.statusCode == 503) {
-      return const AssistantReply(AssistantOutcome.resting);
-    }
-    if (response.statusCode != 200) {
-      return const AssistantReply(AssistantOutcome.failed);
-    }
-    final json = jsonDecode(body);
-    if (json is! Map) return const AssistantReply(AssistantOutcome.failed);
-    if (json['refused'] == true) {
-      return const AssistantReply(AssistantOutcome.refused);
-    }
-    final text = json['text'];
-    if (text is! String || text.trim().isEmpty) {
-      return const AssistantReply(AssistantOutcome.failed);
-    }
-    return AssistantReply(
-      AssistantOutcome.answered,
-      text: text.trim(),
-      truncated: json['truncated'] == true,
-    );
-  } catch (e) {
-    debugPrint('assistant call failed: $e');
-    return const AssistantReply(AssistantOutcome.failed);
-  } finally {
-    client.close(force: true);
+  /// A call that is already answered: for fakes.
+  AssistantCall.answered(AssistantReply reply) : this(Future.value(reply));
+
+  final Future<AssistantReply> reply;
+  final void Function() _cancel;
+
+  /// Ends the call now: [reply] completes with [AssistantOutcome.failed]
+  /// (the panel ignores it once it is gone) and the request is aborted.
+  void cancel() => _cancel();
+
+  static void _noop() {}
+}
+
+typedef AssistantCaller = AssistantCall Function(AssistantRequest request);
+
+/// Calls the Worker. One [Completer] guarded by `isCompleted`: the first of
+/// the answer, the [timeout] or [AssistantCall.cancel] wins, and anything
+/// that arrives later (a socket error after the abort) is swallowed. The
+/// timeout and cancel both force-close the client; cancel also completes
+/// the reply itself, since closing may not unblock a DNS lookup or a
+/// connect.
+AssistantCall postAssistant(
+  AssistantRequest request, {
+  Uri? url,
+  Duration timeout = assistantTimeout,
+  HttpClient Function()? clientFactory,
+}) {
+  final done = Completer<AssistantReply>();
+  final client = (clientFactory ?? HttpClient.new)();
+  void finish(AssistantReply reply) {
+    if (!done.isCompleted) done.complete(reply);
   }
+
+  void abort() {
+    try {
+      client.close(force: true);
+    } catch (_) {}
+  }
+
+  final timer = Timer(timeout, () {
+    finish(const AssistantReply(AssistantOutcome.failed));
+    abort();
+  });
+
+  () async {
+    try {
+      final http = await client.postUrl(url ?? Uri.parse(assistantUrl));
+      http.headers.contentType = ContentType.json;
+      http.write(jsonEncode(request.toJson()));
+      final response = await http.close();
+      final body = await response.transform(utf8.decoder).join();
+      finish(_parse(response.statusCode, body));
+    } catch (e) {
+      if (!done.isCompleted) debugPrint('assistant call failed: $e');
+      finish(const AssistantReply(AssistantOutcome.failed));
+    } finally {
+      timer.cancel();
+      abort();
+    }
+  }();
+
+  return AssistantCall(
+    done.future,
+    cancel: () {
+      timer.cancel();
+      finish(const AssistantReply(AssistantOutcome.failed));
+      abort();
+    },
+  );
+}
+
+AssistantReply _parse(int status, String body) {
+  if (status == 503) return const AssistantReply(AssistantOutcome.resting);
+  if (status != 200) return const AssistantReply(AssistantOutcome.failed);
+  final Object? json;
+  try {
+    json = jsonDecode(body);
+  } catch (_) {
+    return const AssistantReply(AssistantOutcome.failed);
+  }
+  if (json is! Map) return const AssistantReply(AssistantOutcome.failed);
+  if (json['refused'] == true) {
+    return const AssistantReply(AssistantOutcome.refused);
+  }
+  final text = json['text'];
+  if (text is! String || text.trim().isEmpty) {
+    return const AssistantReply(AssistantOutcome.failed);
+  }
+  return AssistantReply(
+    AssistantOutcome.answered,
+    text: text.trim(),
+    truncated: json['truncated'] == true,
+  );
 }
 
 /// Swapped for a fake in tests.
-final assistantCallerProvider = Provider<AssistantCaller>((_) => postAssistant);
+final assistantCallerProvider = Provider<AssistantCaller>(
+  (_) =>
+      (request) => postAssistant(request),
+);

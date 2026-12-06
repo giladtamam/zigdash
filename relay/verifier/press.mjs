@@ -83,8 +83,8 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
 
   /**
    * Asks the hub to press [gate] as [person]; [allowed] is checked again after
-   * the wait for the pong (the app's: still a member on an approved phone; a
-   * link's: still live).
+   * the wait for the pong (the app's: still signed in, a member on an approved
+   * phone; a link's: still live): false, or 'revoked' for a sign-in gone.
    */
   async function press(home, gate, person, name, logId, allowed) {
     const last = await pong(home);
@@ -93,8 +93,10 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     if (!g || g.people !== true) return { status: 403, why: 'not a gate for people' };
     // Only a gate the hub lists reaches the owner's log, as the hub names it.
     db.prepare('update people_presses set gate = ? where id = ?').run(g.key, logId);
-    // Removed or revoked while the pong was awaited: no press.
-    if (!allowed()) return { status: 403, why: 'not a member' };
+    // Removed or revoked while the pong was awaited: no press ('revoked': signed out meanwhile).
+    const still = allowed();
+    if (still === 'revoked') return { status: 401, why: 'revoked' };
+    if (!still) return { status: 403, why: 'not a member' };
     // The hub's clock now, from its last pong: the Engine's late check reads it.
     const at = Math.round(last.hub + (now() - last.at));
     const engineId = crypto.randomBytes(12).toString('base64url');
@@ -164,6 +166,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       if (before) {
         if (before.why === 'ok') return send(res, 200, { ok: true });
         if (before.why === 'not a gate for people' || before.why === 'not a member') return send(res, 403, { error: before.why });
+        if (before.why === 'revoked') return send(res, 401, { error: 'revoked' });
         return send(res, 200, { why: before.why === 'pending' || before.why === 'unknown' ? 'not_pressed' : before.why });
       }
 
@@ -177,7 +180,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       const name = people.membership(person, home)?.name || null;
       const phone = signed.phone.id;
       // One promise per (person, id): a repeat, also while this one is in flight, gets the same answer.
-      const answer = logged({ home, gate, person, phone, name, method: 'app', clientId: id, allowed: () => stillAllowed(person, phone, home) })
+      const answer = logged({ home, gate, person, phone, name, method: 'app', clientId: id, allowed: () => (people.stillSigned(signed) ? stillAllowed(person, phone, home) : 'revoked') })
         .then((result) => {
           if (result.status) return { status: result.status, body: { error: result.why } };
           return { status: 200, body: result.ok ? { ok: true } : { why: result.why } };
@@ -198,5 +201,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     dropHome: (home) => db.prepare('delete from people_presses where home = ?').run(home),
     /** A deleted person's log rows keep the press but lose the person (kept anonymised to the retention date). */
     forgetPerson: (person) => db.prepare("update people_presses set person = null, phone = null where person = ?").run(person),
+    /** A Home that left People (its owner deleted): its presses kept without anyone's id. */
+    forgetHome: (home) => db.prepare('update people_presses set person = null, phone = null where home = ?').run(home),
   };
 }

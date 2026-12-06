@@ -114,7 +114,7 @@ Future<_Page> _open(
       founderRefreshProvider.overrideWithValue((id) async => refreshed.add(id)),
       founderNowProvider.overrideWithValue(() => _now),
       proStatusProvider.overrideWithValue(pro),
-      proPurchaseProvider.overrideWithValue(() {}),
+      proPurchaseProvider.overrideWithValue(() async => null),
       atHomeProvider.overrideWith((ref, _) => atHome),
       engineViewProvider.overrideWith((ref, _) => Stream.value(_engine(engine))),
       homeBaseTopicProvider.overrideWith((ref, _) => 'zigbee2mqtt'),

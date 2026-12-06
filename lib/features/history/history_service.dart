@@ -116,10 +116,9 @@ class HistoryService {
         _sameReadings(payload, current)) {
       return true;
     }
-    mgr.publish(
+    mgr.publishRaw(
       historyConfigTopic,
       payload,
-      '',
       qos: mc.MqttQos.atLeastOnce,
       retain: true,
     );

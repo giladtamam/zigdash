@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,16 +113,15 @@ class _Hub extends MqttManager {
   bool get isConnected => true;
 
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
     published.add((
       topic,
-      Map<String, Object?>.from(jsonDecode(template) as Map),
+      Map<String, Object?>.from(jsonDecode(payload) as Map),
     ));
   }
 }
@@ -202,6 +202,7 @@ Future<_Screen> _open(
   MqttEndpoint? at,
   AppDatabase? db,
   GateSetupOpener openSetup = openGateSetup,
+  Stream<List<Dashboard>>? dashboards,
 }) async {
   final hub = _Hub()..at = at;
   final sink = _Sink();
@@ -258,13 +259,14 @@ Future<_Screen> _open(
           (ref, _) =>
               brokerHangs ? Completer<Never>().future : Future.value(hub),
         ),
-        homeBaseTopicProvider.overrideWith((ref, _) => null),
+        if (dashboards == null)
+          homeBaseTopicProvider.overrideWith((ref, _) => null),
         bridgeDevicesStreamProvider.overrideWith(
           (ref, _) => Stream.value(devices),
         ),
         linkedIeeesProvider.overrideWith((ref, _) => Stream.value(linked)),
         dashboardsForConnectionProvider.overrideWith(
-          (ref, _) => Stream.value([_dash('d1'), _dash('d2')]),
+          (ref, _) => dashboards ?? Stream.value([_dash('d1'), _dash('d2')]),
         ),
       ],
       child: MaterialApp.router(
@@ -309,6 +311,19 @@ void main() {
     expect(find.text('Stop'), findsOneWidget);
     expect(find.byType(PairCard), findsNothing);
     expect(s.hub.permits(true), 1);
+  });
+
+  testWidgets('a home made a moment ago: pairing waits for its own base topic',
+      (tester) async {
+    final dashboards = StreamController<List<Dashboard>>();
+    addTearDown(dashboards.close);
+    final s = await _open(tester, dashboards: dashboards.stream);
+    expect(s.hub.published, isEmpty);
+
+    dashboards.add([_dash('d1').copyWith(topicPrefix: const Value('home/zigbee'))]);
+    await _settle(tester);
+
+    expect(s.hub.published.single.$1, 'home/zigbee/bridge/request/permit_join');
   });
 
   testWidgets('the radar pulses while it searches, and is still with '

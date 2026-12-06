@@ -42,21 +42,38 @@ const openMsg = (pub, payload) => {
   } catch { return null; }
 };
 
-test('ZigGate people: a PEOPLE_KEY_FILE others can read is used, with a warning', () => {
+test('ZigGate people: PEOPLE_KEY_FILE is used only when private and exactly 32 bytes', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-svc-key-'));
   try {
     const file = path.join(dir, 'people.key');
-    fs.writeFileSync(file, crypto.randomBytes(32).toString('hex'));
+    const raw = crypto.randomBytes(32);
     const logged = [];
-    fs.chmodSync(file, 0o600);
-    assert.equal(readPeopleKey(file, (m) => logged.push(m)).length, 32);
-    assert.deepEqual(logged, []);
-    for (const mode of [0o640, 0o604]) {
-      fs.chmodSync(file, mode);
-      assert.equal(readPeopleKey(file, (m) => logged.push(m)).length, 32);
+    const read = () => readPeopleKey(file, (m) => logged.push(m));
+    for (const text of [raw.toString('hex'), raw.toString('hex').toUpperCase(), raw.toString('base64'), raw.toString('base64url'), `${raw.toString('base64')}\n`]) {
+      fs.writeFileSync(file, text, { mode: 0o600 });
+      fs.chmodSync(file, 0o600);
+      assert.deepEqual(read(), raw, text);
     }
-    assert.equal(logged.length, 2);
+    fs.chmodSync(file, 0o400);
+    assert.deepEqual(read(), raw, 'read-only for the owner');
+    assert.deepEqual(logged, []);
+    for (const mode of [0o640, 0o604, 0o644]) {
+      fs.chmodSync(file, mode);
+      assert.equal(read(), null, mode.toString(8));
+    }
+    assert.equal(logged.length, 3);
     assert.match(logged[0], /open to group or others/);
+    assert.doesNotMatch(logged.join('\n'), new RegExp(raw.toString('hex')), 'never the key');
+    fs.chmodSync(file, 0o600);
+    // Not 32 bytes: short, long, loose base64 that Buffer would half-read.
+    for (const text of [crypto.randomBytes(31).toString('hex'), crypto.randomBytes(33).toString('base64'), `${raw.toString('base64').slice(0, 40)}!!!=`,
+      raw.toString('base64').replace(/=$/, '==='), `${raw.toString('hex')} x`, '']) {
+      fs.writeFileSync(file, text);
+      assert.equal(read(), null, JSON.stringify(text));
+    }
+    assert.match(logged.at(-1), /not 32 bytes/);
+    assert.equal(readPeopleKey(path.join(dir, 'none'), (m) => logged.push(m)), null);
+    assert.equal(readPeopleKey(undefined), null);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -530,10 +547,27 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
     mode = 'right';
   });
 
+  await t.test('a key taken for an owner\'s deletion still signs a notice the Engine reads with servicePub', async () => {
+    const from = down.length;
+    v.db.exec('begin');
+    const der = v.svc.takeKey(H);
+    assert.equal(v.svc.isOn(H), false, 'the row is gone inside the deletion');
+    v.db.exec('rollback'); // this test's Home stays on for the next ones
+    assert.ok(Buffer.isBuffer(der) && der.length > 0);
+    await v.svc.noticeWith(H, der, { kind: 'move_cancelled', masked: '+97250****03', effective: 3 });
+    await sleep(200);
+    const got = down.slice(from).find((d) => d.msg?.t === 'notice');
+    assert.ok(got, 'verified with servicePub by the fake Engine');
+    assert.deepEqual(got.msg.b, { kind: 'move_cancelled', masked: '+97250****03', effective: 3 });
+  });
+
   await t.test('People off drops the keys; asks fail at once', async () => {
     assert.equal((await call(member, 'DELETE', '/v1/people/service', { home: H })).status, 403);
+    v.people.setHomeName(H, 'Beach house');
     const r = await call(owner, 'DELETE', '/v1/people/service', { home: H });
     assert.deepEqual([r.status, r.body], [200, { deleted: true }]);
+    // The name stays with the members for People on again; it goes with the Home or its owner.
+    assert.equal(v.people.homeName(H), 'Beach house');
     assert.equal(v.svc.isOn(H), false);
     assert.equal(v.svc.lastPong(H), null);
     await assert.rejects(v.svc.ping(H), { code: 'off' });

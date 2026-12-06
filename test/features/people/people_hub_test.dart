@@ -15,6 +15,7 @@ import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/remote/remote_seal.dart';
 
 import '../gates/fake_hub.dart';
@@ -298,6 +299,40 @@ void main() {
       expect(PeopleHubState.parse('{"v":2,"on":true}', _key), isNull);
       expect(PeopleHubState.parse('nope', _key), isNull);
     });
+  });
+
+  test('off after a delete waits for a connection still starting, then sends; prefs forgotten either way', () async {
+    SharedPreferences.setMockInitialValues({peopleOnKey('c1'): true});
+    final prefs = await SharedPreferences.getInstance();
+    final hub = FakeHub()..endpoint = MqttEndpoint.relay;
+    addTearDown(hub.dispose);
+    hub.drop();
+    final sent = <Map<String, Object?>>[];
+    hub.onPublish = (topic, body) => sent.add(body);
+    final login = RemoteHome(homeId: '0123456789abcdef', url: 'wss://x/mqtt', username: 'u', password: 'p', key: Uint8List(32));
+    final off = peopleOffAfterDelete(mgr: hub, login: login, prefs: prefs, connectionId: 'c1', timeout: const Duration(seconds: 2));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(sent, isEmpty, reason: 'not connected yet');
+    hub.reconnect();
+    expect(await off, isTrue);
+    expect(sent, [
+      {'off': true},
+    ]);
+    expect(prefs.getBool(peopleOnKey('c1')), isNull);
+    // Never connected within the wait: not sent, forgotten all the same.
+    await prefs.setBool(peopleOnKey('c1'), true);
+    hub.drop();
+    sent.clear();
+    expect(await peopleOffAfterDelete(mgr: hub, login: login, prefs: prefs, connectionId: 'c1', timeout: const Duration(milliseconds: 100)), isFalse);
+    expect(sent, isEmpty);
+    expect(prefs.getBool(peopleOnKey('c1')), isNull);
+  });
+
+  test('a set goes out as it is: a `{value}` in it is never replaced', () {
+    final hub = FakeHub()..endpoint = MqttEndpoint.relay;
+    addTearDown(hub.dispose);
+    expect(peoplePublishSet(hub, _key, {'name': 'a {value} b'}), isTrue);
+    expect(hub.published.single.$2, {'name': 'a {value} b'});
   });
 
   test('a set at home: the body sealed with `at` (always later) and dir "c"', () {

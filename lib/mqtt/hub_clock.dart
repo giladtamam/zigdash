@@ -265,10 +265,9 @@ class HubClock {
     _out[id] = at;
     _sent++;
     _lastPing = at;
-    _mgr.publish(
+    _mgr.publishRaw(
       hubClockPingTopic,
       jsonEncode({'id': id, if (_from != null) 'from': _from}),
-      '',
     );
     _timer?.cancel();
     _timer = Timer(lostAfter, () {

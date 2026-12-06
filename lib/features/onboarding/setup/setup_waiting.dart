@@ -10,12 +10,14 @@ class SetupWaiting extends StatefulWidget {
   const SetupWaiting({
     super.key,
     required this.title,
-    required this.onCancel,
+    this.onCancel,
     this.slowAfter = const Duration(seconds: 5),
   });
 
   final String title;
-  final VoidCallback onCancel;
+
+  /// None while saving: no Cancel, and no "still checking" note.
+  final VoidCallback? onCancel;
 
   /// When the "can take a while" note appears.
   final Duration slowAfter;
@@ -58,7 +60,7 @@ class _SetupWaitingState extends State<SetupWaiting> {
               liveRegion: true,
               child: Text(widget.title, textAlign: TextAlign.center),
             ),
-            if (_slow) ...[
+            if (_slow && widget.onCancel != null) ...[
               const SizedBox(height: 8),
               Text(
                 l10n.setupStillChecking,
@@ -66,8 +68,10 @@ class _SetupWaitingState extends State<SetupWaiting> {
                 style: theme.textTheme.bodySmall,
               ),
             ],
-            const SizedBox(height: 16),
-            TextButton(onPressed: widget.onCancel, child: Text(l10n.cancel)),
+            if (widget.onCancel != null) ...[
+              const SizedBox(height: 16),
+              TextButton(onPressed: widget.onCancel, child: Text(l10n.cancel)),
+            ],
           ],
         ),
       ),

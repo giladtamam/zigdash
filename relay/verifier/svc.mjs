@@ -37,8 +37,9 @@
 //   missing | enginePub, 503 people key missing (no PEOPLE_KEY_FILE).
 //
 // PEOPLE_KEY_FILE holds 32 random bytes as hex or base64 (e.g. `openssl rand
-// -base64 32`); without it the routes answer 503 and the relay client stays off.
-// Open to group or others, it is still used, with a warning.
+// -base64 32`), mode 600 or 400, owned by the verifier's user; without it (or
+// open to group or others, or not exactly 32 bytes) the routes answer 503 and
+// the relay client stays off.
 //
 // Start never blocks the verifier: the login and the relay client are retried
 // with backoff until the broker takes them, and the svc/c deny pass on Home
@@ -69,13 +70,24 @@ const ANSWERS = { ping: 'pong', 'state?': 'state', press: 'result' };
 /** The ACL that keeps a Home's own logins (hub, full-home phones) off its svc/c. */
 export const svcDeny = (home) => ({ acltype: 'publishClientSend', topic: `homes/${home}/svc/c`, priority: 10, allow: false });
 
-/** The 32-byte key in [file] (hex or base64), or null when the file is missing or isn't one. */
+/**
+ * The 32-byte key in [file]: 64 hex digits, or 44 base64 characters (one '=' at the end;
+ * base64url without it too). Null, with a log line, when the file is missing, open to
+ * group or others (like PEOPLE_EMAIL_KEY_FILE and the VAPID key), or isn't one.
+ */
 export function readPeopleKey(file, log = console.error) {
-  if (!file || !fs.existsSync(file)) return null;
-  if (fs.statSync(file).mode & 0o077) log(`verifier: ${file} is open to group or others; chmod 600 it`);
-  const text = fs.readFileSync(file, 'utf8').trim();
-  const key = /^[0-9a-fA-F]{64}$/.test(text) ? Buffer.from(text, 'hex') : Buffer.from(text, 'base64');
-  return key.length === 32 ? key : null;
+  if (!file) return null;
+  try {
+    if (fs.statSync(file).mode & 0o077) throw new Error('open to group or others; chmod 600 it');
+    const text = fs.readFileSync(file, 'utf8').trim();
+    if (/^[0-9a-fA-F]{64}$/.test(text)) return Buffer.from(text, 'hex');
+    if (/^[A-Za-z0-9+/]{43}=$/.test(text)) return Buffer.from(text, 'base64');
+    if (/^[A-Za-z0-9_-]{43}$/.test(text)) return Buffer.from(text, 'base64url');
+    throw new Error('not 32 bytes in hex or base64');
+  } catch (e) {
+    log(`verifier: PEOPLE_KEY_FILE unreadable (${e.code ?? e.message}); the svc routes stay off`);
+    return null;
+  }
 }
 
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
@@ -131,12 +143,15 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     }
   }
 
-  /** One down message on homes/<home>/svc/c, signed with the Home's service key. */
-  async function publishDown(home, t, b, n) {
-    const r = row(home);
-    if (!r) throw Object.assign(new Error('people off'), { code: 'off' });
+  /**
+   * One down message on homes/<home>/svc/c, signed with the Home's service key
+   * ([der], its private half as takeKey gave it, when the row is gone already).
+   */
+  async function publishDown(home, t, b, n, der = null) {
+    const r = der ? null : row(home);
+    if (!der && !r) throw Object.assign(new Error('people off'), { code: 'off' });
     if (!client || !client.connected) throw Object.assign(new Error('relay away'), { code: 'away' });
-    const priv = crypto.createPrivateKey({ key: unseal(home, r.service_priv), format: 'der', type: 'pkcs8' });
+    const priv = crypto.createPrivateKey({ key: der ?? unseal(home, r.service_priv), format: 'der', type: 'pkcs8' });
     // Real time, not the [now] hook: the Engine checks `at` against the hub's clock.
     const m = Buffer.from(JSON.stringify({ v: 1, t, at: Date.now(), n, b }));
     const payload = JSON.stringify({ m: b64(m), s: b64(crypto.sign(null, m, priv)) });
@@ -291,6 +306,21 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     /** People off for [home] here: its keys and last pong dropped. */
     dropHome(home) {
       db.prepare('delete from people_svc where home = ?').run(home);
+      svc.forgetHome(home);
+    },
+    /**
+     * People off for [home] inside a caller's transaction (an owner's deletion): its keys'
+     * row deleted, and the private half handed back (DER), or null when it had none or
+     * it can't be read; forgetHome once the transaction is committed.
+     */
+    takeKey(home) {
+      const r = row(home);
+      if (!r) return null;
+      db.prepare('delete from people_svc where home = ?').run(home);
+      try { return key ? unseal(home, r.service_priv) : null; } catch { return null; }
+    },
+    /** What this verifier holds in memory for [home] (waiting answers, the last pong, its bucket), dropped. */
+    forgetHome(home) {
       forget(home);
       pongs.delete(home);
       gatesAt.delete(home);
@@ -317,6 +347,8 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     press: (home, body) => svc.ask(home, 'press', body),
     /** A notice; the Engine doesn't answer. */
     notice: (home, body) => publishDown(home, 'notice', body, nonce()),
+    /** A notice signed with [der], a service key takeKey took (People is off there now). */
+    noticeWith: (home, der, body) => publishDown(home, 'notice', body, nonce(), der),
     /** The last pong's {hub, gates, at} for [home], or null. */
     lastPong: (home) => {
       const p = pongs.get(home);
@@ -430,9 +462,12 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
       try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
       const home = json && typeof json.home === 'string' && HOME_RE.test(json.home) ? json.home : null;
       if (!home) return send(res, 400, { error: 'home missing' });
-      if (!phoneOf(req, home)) return send(res, 401, { error: 'not a phone of this home' });
-      if (signed.pendingHomes.some((h) => h.home === home && h.role === 'owner')) return send(res, 403, { error: 'pending' });
-      if (!signed.homes.some((h) => h.home === home && h.role === 'owner')) return send(res, 403, { error: 'not the owner' });
+      if (!(await phoneOf(req, home))) return send(res, 401, { error: 'not a phone of this home' });
+      // Read after the login's check (off the event loop), not from verify()'s snapshot.
+      const role = people.roleNow(signed, home);
+      if (!people.stillSigned(signed)) return send(res, 401, { error: 'revoked' });
+      if (role === 'pending' && people.membership(signed.person.id, home)?.role === 'owner') return send(res, 403, { error: 'pending' });
+      if (role !== 'owner') return send(res, 403, { error: 'not the owner' });
 
       if (route === 'POST /v1/people/service') return send(res, 200, { servicePub: svc.makeServiceKey(home) });
       if (route === 'DELETE /v1/people/service') {

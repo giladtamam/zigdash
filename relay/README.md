@@ -54,11 +54,62 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    `docker compose up -d --build` in `deploy/`.
 7. Certificate renewals: `zigdash-relay-certs.timer` runs `sync-certs.sh` daily;
    it copies a renewed certificate and sends Mosquitto SIGHUP.
-8. Database backups: the verifier's database holds email addresses and phone numbers, so it is only
-   ever backed up encrypted: run `deploy/backup-db.sh` daily (cron or a timer)
-   with `BACKUP_DIR` and `BACKUP_AGE_RECIPIENT` (an age public key; age
-   authenticates the backup); its header says how to restore.
+8. Backups: the verifier's database holds email addresses and phone numbers, so it is only
+   ever backed up encrypted: `deploy/backup-db.sh` runs daily from root's crontab
+   (03:47) with its settings in `/etc/zigdash-verifier-backup.env` (root, 600):
+   `BACKUP_DIR=/var/backups/zigdash-verifier`, `BACKUP_AGE_RECIPIENT` (an age
+   public key; age authenticates the backup; the identity stays off the host),
+   `BACKUP_KEEP_DAYS`, and for the off-box copy `R2_ENDPOINT`, `R2_BUCKET`,
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (a write key for that bucket only;
+   the bucket's 30-day lock refuses deletes). Each run encrypts the database
+   and Mosquitto's `data/dynsec.json` (required, checked as JSON), uploads both,
+   then touches `uploaded.stamp`. Its plain copies only sit in
+   `/var/backups/zigdash-verifier/tmp` (root, 700) during a run. Cron line:
+   `47 3 * * * set -a; . /etc/zigdash-verifier-backup.env; set +a; { sh /opt/zigdash-relay/deploy/backup-db.sh 2>&1 || echo "backup failed"; } | logger -t zigdash-backup`
+   (output: `journalctl -t zigdash-backup`). Restoring: see "Restore drill" below.
+   Monitoring: `deploy/monitor.sh` runs every 5 minutes from root's crontab,
+   settings in `/etc/zigdash-monitor.env` (root, 600: `TELEGRAM_BOT_TOKEN`,
+   `TELEGRAM_CHAT_ID`):
+   `*/5 * * * * set -a; . /etc/zigdash-monitor.env; set +a; flock -n /run/zigdash-monitor.lock sh /opt/zigdash-relay/deploy/monitor.sh 2>&1 | logger -t zigdash-monitor`
+   It checks `/v1/health` through Caddy, an MQTT connect on 8883, both
+   certificates (443 and 8883, at least 10 days left), email sending errors in
+   the verifier's log, whether the verifier started with its email key, and the
+   upload stamp's age (< 26 h). It messages the owner through @zigdash_bot: one
+   alert per check an hour (after a "recovered", 3 failing runs in a row alert
+   again at once), "recovered" after two passes, and a daily "alive" message at
+   09:00 Israel time. Its output, with an hourly "all checks ok", is in syslog
+   (`journalctl -t zigdash-monitor`). From outside, the Cloudflare Worker
+   `zigdash-uptime` (`tool/uptime-worker/`, cron every 5 minutes, KV
+   `zigdash-uptime`, secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`) checks
+   `/v1/health` the same way and sends its own 09:00 "alive", so the host being
+   down alerts as well. Test: `node --test tool/uptime-worker/test/check.test.mjs`.
 9. Before go-live: the legal groundwork (wayfinder ticket 11).
+
+## Restore drill (repeat monthly)
+
+Proves the off-box copy can be read back. Backups are only ever decrypted on
+the owner's Mac (the age identity, `~/keys/verifier-backup-age.txt`, never goes
+to the host); nothing here touches the running verifier or Mosquitto.
+
+1. On the host, as root, with `/etc/zigdash-verifier-backup.env` loaded: list
+   the bucket (`GET $R2_ENDPOINT/$R2_BUCKET?list-type=2`, `curl --aws-sigv4
+   "aws:amz:auto:s3"`, the key passed in a `-K -` config on stdin) and download
+   the newest `verifier-*.db.age` and `dynsec-*.json.age` into a root-only
+   folder (e.g. `/var/backups/zigdash-verifier/drill`, mode 700). Their sha256
+   should match the local copies of the same name.
+2. Copy both to a private temporary folder on the Mac (`ssh host 'sudo cat …' >
+   file`), then delete the host's drill folder.
+3. On the Mac: `age -d -i ~/keys/verifier-backup-age.txt` each file;
+   `sqlite3 verifier.db 'pragma integrity_check'` must print `ok`; count rows per
+   table; parse `dynsec.json` and count `clients` and `roles` only. Print no
+   names, addresses or numbers.
+4. Delete the decrypted files and the `.age` copies from the Mac.
+
+Last run 2026-12-06: integrity ok, 28 tables (people 2, homes 4, phones 8),
+dynsec 15 clients and 7 roles.
+
+To actually restore: see the header of `deploy/backup-db.sh`; restore the
+database only when a migration broke it (a restore loses Homes made since).
 
 ## Founders' passes (docs/design/founders-pass.md)
 

@@ -179,7 +179,7 @@ Future<_Sink> _page(
         analyticsSinkProvider.overrideWithValue(sink),
         _pro.overrideWith((ref) => pro),
         proStatusProvider.overrideWith((ref) => ref.watch(_pro)),
-        proPurchaseProvider.overrideWithValue(() {}),
+        proPurchaseProvider.overrideWithValue(() async => null),
         proPriceProvider.overrideWith((ref) async => price),
         proOfferProvider.overrideWith((ref) async => offer),
         remoteSoldProvider.overrideWithValue(sold),
@@ -696,6 +696,34 @@ void main() {
         await tester.tap(find.byKey(const Key('founder-code-use')));
         await tester.pumpAndSettle();
         expect(relay.calls, hasLength(2));
+      });
+    }
+
+    for (final (phase, connected, onRelay, text, reconnect) in [
+      (HubEnginePhase.running, true, true, 'Your hub is connected to the relay', false),
+      (HubEnginePhase.running, true, false, "Your hub isn't connected to the relay", true),
+      // An old report: no claim, and no new login no one would take.
+      (HubEnginePhase.paused, true, true, "Your hub isn't connected to the relay", false),
+      (HubEnginePhase.paused, true, false, "Your hub isn't connected to the relay", false),
+      (HubEnginePhase.notInstalled, true, true, "Your hub isn't connected to the relay", false),
+      (HubEnginePhase.checking, true, true, null, false),
+      // This phone isn't connected: it can't tell.
+      (HubEnginePhase.running, false, true, null, false),
+    ]) {
+      testWidgets('the hub line: ${phase.name}, connected $connected, reported $onRelay', (tester) async {
+        await _page(
+          tester,
+          login: _login,
+          pro: ProStatus.unlocked,
+          phase: phase,
+          connected: connected,
+          report: EngineReport(
+              version: '3.12.0', runningOn: 'hub', rulesLoaded: 0, rulesUnknown: const [], stoppedSelf: false, at: null,
+              remoteConnected: onRelay),
+        );
+        final line = find.byKey(const Key('remote-hub-status'));
+        expect(text == null ? line.evaluate().isEmpty : tester.widget<Text>(line).data == text, isTrue);
+        expect(find.byKey(const Key('remote-reconnect-hub')), reconnect ? findsOneWidget : findsNothing);
       });
     }
 

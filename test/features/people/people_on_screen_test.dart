@@ -67,20 +67,35 @@ class _Verifier extends PeopleClient {
   Future<PeopleSession?> session() async => signedIn;
 
   @override
+  Future<PeopleCall> dropPush() async {
+    calls.add('dropPush');
+    return PeopleCall.ok;
+  }
+
+  @override
+  Future<void> endSession({Duration wait = const Duration(seconds: 3)}) async => calls.add('endSession');
+
+  @override
   Future<void> forgetSession() async {
     calls.add('forget');
     signedIn = null;
   }
 
+  /// The language each notice was asked in.
+  final noticeLangs = <String?>[];
+
   @override
-  Future<PeopleNotice?> notice() async {
+  Future<PeopleNotice?> notice({String? lang}) async {
+    noticeLangs.add(lang);
     calls.add('notice');
     return const PeopleNotice(text: 'We keep your number.', version: '1');
   }
 
   @override
-  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice, {String lang = 'en', bool byNumber = false}) async {
-    calls.add('start $contact ${notice.version} $lang${byNumber ? ' number' : ''}');
+  Future<PeopleStart> startSignIn(String contact, PeopleNotice notice,
+      {String lang = 'en', bool byNumber = false, RemoteHome? login}) async {
+    // The owner's start carries the Home's relay login (the verifier expects the contact by it).
+    calls.add('start $contact ${notice.version} $lang${byNumber ? ' number' : ''}${login == null ? '' : ' ${login.homeId}'}');
     return peopleEmail(contact) == null ? PeopleStart.badEmail : start;
   }
 
@@ -604,7 +619,7 @@ void main() {
       await fails("Couldn't reach Zigbee2MQTT.");
       z2mOnline = true;
       z2mInfo = false;
-      hub.retained.remove('zigbee2mqtt/bridge/info');
+      hub.forget('zigbee2mqtt/bridge/info');
       z2mRunning();
       await fails("Couldn't reach Zigbee2MQTT.");
       z2mInfo = true;
@@ -777,6 +792,7 @@ void main() {
 
   testWidgets('sign-in, owner, keys, auto-close and everyone', (tester) async {
     await open(tester);
+    expect(verifier.noticeLangs, ['en'], reason: 'the app\'s language');
     await tester.tap(find.byKey(const Key('people-agree')));
     await tester.pumpAndSettle();
     // The email step: an address keyboard and autofill.
@@ -805,8 +821,8 @@ void main() {
     expect(sets.first, {'servicePub': _servicePub, 'at': isA<int>(), 'dir': 'c'});
     expect(verifier.calls, [
       'notice',
-      'start a..b@x.com 1 en',
-      'start Noa@Gmail.com 1 en',
+      'start a..b@x.com 1 en ${_login.homeId}',
+      'start Noa@Gmail.com 1 en ${_login.homeId}',
       'verify 000000',
       'verify 123456',
       'owner ${_login.homeId}',
@@ -855,7 +871,7 @@ void main() {
     expect(find.text('Signed in as \u2066+97252****999\u2069'), findsOneWidget);
     await tester.tap(find.byKey(const Key('people-not-you')));
     await tester.pumpAndSettle();
-    expect(verifier.calls, ['forget', 'notice']);
+    expect(verifier.calls, ['dropPush', 'endSession', 'forget', 'notice'], reason: 'a full sign-out');
     await signIn(tester);
     expect(verifier.calls.where((c) => c.startsWith('owner')), hasLength(1));
     expect(verifier.calls.indexOf('verify 123456'), lessThan(verifier.calls.indexOf('owner ${_login.homeId}')));
@@ -884,7 +900,7 @@ void main() {
   testWidgets('a session kept without its contact: signed in again', (tester) async {
     verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
     await open(tester);
-    expect(verifier.calls, ['forget', 'notice']);
+    expect(verifier.calls, ['dropPush', 'endSession', 'forget', 'notice']);
     expect(find.byKey(const Key('people-notice')), findsOneWidget);
   });
 

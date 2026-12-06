@@ -17,8 +17,9 @@ import 'support_facts.dart';
 import 'support_sender.dart';
 
 /// Where Support requests went until 3.4.7, and still the address shown
-/// when nothing else works (docs/design/support.md §1).
-const supportEmail = 'giladtamam1@gmail.com';
+/// when nothing else works (docs/design/support.md §1). One address for
+/// support and privacy, as the policy and zigdash.app give it.
+const supportEmail = 'support@zigdash.app';
 
 /// A new email to [supportEmail]: [subject], a [prompt] to answer, and the
 /// Support details [details] at the bottom, where the user can read or
@@ -53,8 +54,23 @@ Future<bool> Function(String text, String title) shareText =
         }) ??
         false;
 
-/// What Send is doing or did.
-enum _SendState { idle, sending, sent, failed }
+/// What Send is doing or did. [tooLarge]: the receiver said 413, so only a
+/// shorter message or Share helps (no Try again).
+enum _SendState { idle, sending, sent, failed, tooLarge }
+
+/// Each assistant answer attached to Send or Share is clipped to this many
+/// characters (help-chat-fixes.md A4), so a handoff always fits the
+/// receiver's 16 KB.
+const kHandoffAnswerChars = 1200;
+
+/// [text] cut to [max] characters (Unicode code points, never half a
+/// surrogate pair), ending in "…" when cut.
+@visibleForTesting
+String clipChars(String text, int max) {
+  final runes = text.runes;
+  if (runes.length <= max) return text;
+  return '${String.fromCharCodes(runes.take(max - 1))}…';
+}
 
 /// The one screen every help link opens (CONTEXT.md: Get help). Since 3.4.8
 /// (help-and-review-2026-11.md) it is built around sending: the promise, a
@@ -133,8 +149,19 @@ class _GetHelpScreenState extends ConsumerState<GetHelpScreen> {
     super.initState();
     _handoff = widget.initialHandoff;
     ref.read(analyticsProvider).track(HelpOpened(widget.from));
-    _message.addListener(() => setState(() {}));
+    _message.addListener(() {
+      setState(() {
+        // Too long: editing the message makes Send possible again.
+        if (_send == _SendState.tooLarge && _message.text != _tooLargeText) {
+          _send = _SendState.idle;
+        }
+      });
+    });
   }
+
+  /// The message text that was too large, so a change can be told apart
+  /// from a cursor move.
+  String? _tooLargeText;
 
   @override
   void dispose() {
@@ -166,22 +193,11 @@ class _GetHelpScreenState extends ConsumerState<GetHelpScreen> {
 
   /// The details plus, when the assistant was involved, its last answers,
   /// after the details so clipping on the developer's side never loses
-  /// the details or the user's words.
-  String _detailsWith(SupportDetails details) {
-    final h = _handoff;
-    final base = details.format();
-    if (h == null) return base;
-    final lines = <String>[base, '', '— Assistant —'];
-    if (h.flagged != null) {
-      lines.add('Flagged answer:');
-      lines.add(h.flagged!);
-    } else {
-      for (final a in h.lastAnswers) {
-        lines.add('Assistant: $a');
-      }
-    }
-    return lines.join('\n');
-  }
+  /// the details or the user's words. Each answer is clipped to
+  /// [kHandoffAnswerChars]. Send, Share details and "What's included" all
+  /// use this, so what is shown is what goes.
+  String _detailsWith(SupportDetails details) =>
+      detailsWithHandoff(details.format(), _handoff);
 
   void _answer(Z2mRunning answer) {
     ref
@@ -215,8 +231,9 @@ class _GetHelpScreenState extends ConsumerState<GetHelpScreen> {
     if (_message.text.trim().isEmpty || _send == _SendState.sending) return;
     setState(() => _send = _SendState.sending);
     final message = _messageFor(details);
-    final ok = await ref.read(supportSenderProvider)(message);
+    final result = await ref.read(supportSenderProvider)(message);
     if (!mounted) return;
+    final ok = result == SupportPostResult.ok;
     ref
         .read(analyticsProvider)
         .track(
@@ -225,12 +242,22 @@ class _GetHelpScreenState extends ConsumerState<GetHelpScreen> {
             ok ? SupportSendResult.sent : SupportSendResult.failed,
           ),
         );
-    setState(() => _send = ok ? _SendState.sent : _SendState.failed);
+    setState(() {
+      _send = switch (result) {
+        SupportPostResult.ok => _SendState.sent,
+        SupportPostResult.tooLarge => _SendState.tooLarge,
+        SupportPostResult.failed => _SendState.failed,
+      };
+      _tooLargeText = result == SupportPostResult.tooLarge
+          ? _message.text
+          : null;
+    });
   }
 
   /// Share instead, after a failed Send: the same message, the user's way.
   Future<void> _shareAfterFailure(SupportDetails details) async {
     final shared = await _share(_messageFor(details).asText());
+    if (!mounted) return;
     if (shared) {
       ref
           .read(analyticsProvider)
@@ -283,7 +310,7 @@ class _GetHelpScreenState extends ConsumerState<GetHelpScreen> {
             openedFrom: _query.openedFrom,
           )
         : loaded.valueOrNull;
-    final text = details?.format();
+    final text = details == null ? null : _detailsWith(details);
     final canSend =
         details != null &&
         _message.text.trim().isNotEmpty &&
@@ -417,9 +444,13 @@ class _GetHelpScreenState extends ConsumerState<GetHelpScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (_send == _SendState.failed) ...[
+                  if (_send == _SendState.failed ||
+                      _send == _SendState.tooLarge) ...[
                     Text(
-                      l10n.getHelpSendFailedNote,
+                      _send == _SendState.tooLarge
+                          ? l10n.getHelpTooLarge
+                          : l10n.getHelpSendFailedNote,
+                      key: const Key('get-help-failed-note'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.error,
                       ),
@@ -433,14 +464,16 @@ class _GetHelpScreenState extends ConsumerState<GetHelpScreen> {
                       icon: const Icon(Icons.ios_share),
                       label: Text(l10n.getHelpSendFailed),
                     ),
-                    const SizedBox(height: 4),
-                    TextButton(
-                      key: const Key('get-help-retry'),
-                      onPressed: details == null
-                          ? null
-                          : () => _sendMessage(details),
-                      child: Text(l10n.getHelpRetry),
-                    ),
+                    if (_send == _SendState.failed) ...[
+                      const SizedBox(height: 4),
+                      TextButton(
+                        key: const Key('get-help-retry'),
+                        onPressed: details == null
+                            ? null
+                            : () => _sendMessage(details),
+                        child: Text(l10n.getHelpRetry),
+                      ),
+                    ],
                   ] else
                     FilledButton.icon(
                       key: const Key('get-help-send'),
@@ -552,4 +585,21 @@ class GetHelpWarmButton extends StatelessWidget {
     icon: const Icon(Icons.favorite_outline),
     label: Text(context.l10n.getHelpWarm),
   );
+}
+
+/// The Support details with the assistant's part: the flagged answer, or
+/// the last answers, each clipped to [kHandoffAnswerChars].
+@visibleForTesting
+String detailsWithHandoff(String base, AssistantHandoff? h) {
+  if (h == null) return base;
+  final lines = <String>[base, '', '— Assistant —'];
+  if (h.flagged != null) {
+    lines.add('Flagged answer:');
+    lines.add(clipChars(h.flagged!, kHandoffAnswerChars));
+  } else {
+    for (final a in h.lastAnswers) {
+      lines.add('Assistant: ${clipChars(a, kHandoffAnswerChars)}');
+    }
+  }
+  return lines.join('\n');
 }
