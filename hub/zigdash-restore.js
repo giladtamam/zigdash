@@ -100,8 +100,7 @@ class ZigDashRestore {
       if (data.topic !== ROOT) return;
       try { this.onRestore(data.message); } catch (e) { this.log('error', `restore failed: ${e && e.message}`); }
     });
-    const sub = this.mqtt.subscribe(ROOT);
-    if (sub && typeof sub.catch === 'function') sub.catch(() => {});
+    try { await this.mqtt.subscribe(ROOT); } catch (e) { this.log('error', `subscribe failed: ${e && e.message}`); }
   }
 
   async stop() {
@@ -139,7 +138,14 @@ class ZigDashRestore {
       return this.answer({ tx, status: 'error', error: 'no configuration.yaml' });
     }
     this.busy = true;
-    this.write(files);
+    try {
+      this.write(files);
+    } catch (e) {
+      // write() put the current files back: nothing changed, say so.
+      this.busy = false;
+      this.log('error', `restore not written: ${e && e.message}`);
+      return this.answer({ tx, status: 'error', error: String(e && e.message) });
+    }
     this.log('warning', `restored ${files.length} files; stopping so they are read on start`);
     this.answer({ tx, status: 'writing', files: files.length });
     try { this.fs.unlinkSync(this.selfPath); } catch (_) {}
@@ -167,14 +173,34 @@ class ZigDashRestore {
         fs.copyFileSync(target, path.join(keep, f.name));
       }
     }
-    for (const f of files) {
-      const target = path.join(this.dataDir, f.name);
-      const data = f.name === 'coordinator_backup.json' ? bumpCounter(f.data) : f.data;
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      const tmp = `${target}.zigdash-restore`;
-      const fd = fs.openSync(tmp, 'w');
-      try { fs.writeSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-      fs.renameSync(tmp, target);
+    // Each file replaced so far, to put back if a later one fails (a full
+    // disk, a read-only file): never leave a half-restored data folder.
+    const done = [];
+    try {
+      for (const f of files) {
+        const target = path.join(this.dataDir, f.name);
+        const data = f.name === 'coordinator_backup.json' ? bumpCounter(f.data) : f.data;
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        const tmp = `${target}.zigdash-restore`;
+        try {
+          const fd = fs.openSync(tmp, 'w');
+          try { fs.writeSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+          const existed = fs.existsSync(target);
+          fs.renameSync(tmp, target);
+          done.push({ name: f.name, target, existed });
+        } catch (e) {
+          try { fs.rmSync(tmp, { force: true }); } catch (_) {}
+          throw e;
+        }
+      }
+    } catch (e) {
+      for (const d of done.reverse()) {
+        try {
+          if (d.existed) fs.copyFileSync(path.join(keep, d.name), d.target);
+          else fs.rmSync(d.target, { force: true });
+        } catch (_) {}
+      }
+      throw e;
     }
   }
 }

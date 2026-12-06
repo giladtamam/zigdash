@@ -81,11 +81,20 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
         ),
       ),
     );
-    final (blocked, outcome) = await ref
-        .read(hubRestoreRunnerProvider)
-        .run(widget.connectionId, entry, onStage: (s) => stage.value = s);
-    navigator.pop();
-    stage.dispose();
+    setState(() => _busy = true);
+    HubRestoreBlocked? blocked;
+    HubRestoreOutcome? outcome;
+    try {
+      (blocked, outcome) = await ref
+          .read(hubRestoreRunnerProvider)
+          .run(widget.connectionId, entry, onStage: (s) => stage.value = s);
+    } catch (_) {
+      // Shown as "didn't go through" below; the dialog must still close.
+    } finally {
+      navigator.pop();
+      stage.dispose();
+      if (mounted) setState(() => _busy = false);
+    }
     if (!mounted) return;
     setState(() {
       // Only the latest result shows.
@@ -110,36 +119,56 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
       _last = null;
       _restoreText = null;
     });
-    final outcome = await ref
-        .read(hubBackupRunnerProvider)
-        .run(widget.connectionId, auto: false);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _last = outcome;
-    });
+    HubBackupOutcome? outcome;
+    try {
+      outcome = await ref
+          .read(hubBackupRunnerProvider)
+          .run(widget.connectionId, auto: false);
+    } catch (_) {
+      outcome = HubBackupOutcome.noAnswer;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _last = outcome;
+        });
+      }
+    }
   }
 
+  /// A copy being saved: a second tap waits for it.
+  var _saving = false;
+
   Future<void> _saveCopy(HubBackupEntry entry) async {
+    if (_saving) return;
+    _saving = true;
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final store = await ref.read(hubBackupStoreProvider.future);
-    final zip = await store.read(entry);
-    if (zip == null) {
+    try {
+      final store = await ref.read(hubBackupStoreProvider.future);
+      final zip = await store.read(entry);
+      if (zip == null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.hubBackupUnreadable)),
+        );
+        return;
+      }
+      final home = await ref
+          .read(connectionRepoProvider)
+          .getById(widget.connectionId);
+      final saved = await ref
+          .read(hubBackupFilesProvider)
+          .saveZip(hubBackupFileName(home?.name ?? '', entry.at), zip);
+      if (!saved || !mounted) return;
+      ref
+          .read(analyticsProvider)
+          .track(const HubBackupEvent(HubBackupStep.savedCopy));
+      messenger.showSnackBar(SnackBar(content: Text(l10n.hubBackupSaved)));
+    } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.hubBackupUnreadable)));
-      return;
+    } finally {
+      _saving = false;
     }
-    final home = await ref
-        .read(connectionRepoProvider)
-        .getById(widget.connectionId);
-    final saved = await ref
-        .read(hubBackupFilesProvider)
-        .saveZip(hubBackupFileName(home?.name ?? '', entry.at), zip);
-    if (!saved) return;
-    ref
-        .read(analyticsProvider)
-        .track(const HubBackupEvent(HubBackupStep.savedCopy));
-    messenger.showSnackBar(SnackBar(content: Text(l10n.hubBackupSaved)));
   }
 
   @override

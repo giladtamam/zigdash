@@ -131,3 +131,25 @@ test('only the last two restores keep copies of the files they replaced', async 
   assert.ok(left[1] > '2026-11-01', 'the copy from this restore stays');
   await new Promise((r) => setTimeout(r, 1700));
 });
+
+test('a write that fails half way puts every file back and answers', async () => {
+  const h = harness();
+  h.ext.fs = { ...fs, renameSync: (from, to) => {
+    if (to.endsWith('database.db')) throw new Error('disk full');
+    return fs.renameSync(from, to);
+  } };
+  h.send({ tx: 't3', zip: zip({
+    'configuration.yaml': 'pan_id: 0x2ef6\n',
+    'state.json': '{}',
+    'database.db': 'old network\n',
+  }).toString('base64') });
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'configuration.yaml'), 'utf8'), 'pan_id: GENERATE\n');
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'database.db'), 'utf8'), 'new network\n');
+  assert.ok(!fs.existsSync(path.join(h.dir, 'state.json')));
+  assert.ok(!fs.existsSync(path.join(h.dir, 'database.db.zigdash-restore')));
+  assert.deepStrictEqual(h.published, [['zigdash/backup/restore/result', { tx: 't3', status: 'error', error: 'disk full' }]]);
+  assert.ok(fs.existsSync(path.join(h.dir, 'extension', 'zigdash-restore.js')));
+  assert.strictEqual(h.ext.busy, false);
+  await new Promise((r) => setTimeout(r, 1700));
+  assert.strictEqual(h.exited(), 0);
+});

@@ -22,10 +22,15 @@ class HubBackupZip extends HubBackupAnswer {
   final Uint8List bytes;
 }
 
-/// Zigbee2MQTT answered with an error: this adapter or version can't back
-/// up. Not retried on its own.
+/// Zigbee2MQTT said this adapter can't back up. Not retried on its own.
 class HubBackupRefused extends HubBackupAnswer {
   const HubBackupRefused();
+}
+
+/// Zigbee2MQTT answered with another error (it was starting, the
+/// coordinator was busy): worth another try later.
+class HubBackupFailed extends HubBackupAnswer {
+  const HubBackupFailed();
 }
 
 /// No answer in time (Zigbee2MQTT down, or not this base topic).
@@ -40,11 +45,14 @@ class HubBackupNoAnswer extends HubBackupAnswer {
 const hubBackupWait = Duration(minutes: 2);
 
 /// Asks Zigbee2MQTT at [base] for its backup and waits for the answer with
-/// the same transaction.
+/// the same transaction. Stops waiting within a second once [abandoned]
+/// says so (the connection the request went out on dropped: its answer
+/// can't arrive, and waiting on would overlap the next connection's try).
 Future<HubBackupAnswer> requestHubBackup(
   HubLink link,
   String base, {
   Duration within = hubBackupWait,
+  bool Function()? abandoned,
 }) async {
   final tx = 'zigdash-backup-${DateTime.now().millisecondsSinceEpoch}';
   final done = Completer<HubBackupAnswer>();
@@ -53,6 +61,13 @@ Future<HubBackupAnswer> requestHubBackup(
     final answer = decodeBackupResponse(raw, tx);
     if (answer != null) done.complete(answer);
   });
+  final watch = abandoned == null
+      ? null
+      : Timer.periodic(const Duration(seconds: 1), (_) {
+          if (!done.isCompleted && abandoned()) {
+            done.complete(const HubBackupNoAnswer());
+          }
+        });
   try {
     link.publish(
       '$base/bridge/request/backup',
@@ -63,20 +78,32 @@ Future<HubBackupAnswer> requestHubBackup(
       onTimeout: () => const HubBackupNoAnswer(),
     );
   } finally {
+    watch?.cancel();
     await sub.cancel();
   }
 }
 
 /// The answer in a `bridge/response/backup` payload, or null when it is
-/// someone else's (another transaction) or unreadable.
+/// someone else's (another transaction) or unreadable. Zigbee2MQTT echoes
+/// the transaction; an error without one could be anyone's, so only an ok
+/// answer is taken without it (versions that didn't echo it).
 HubBackupAnswer? decodeBackupResponse(String raw, String tx) {
   try {
     final j = jsonDecode(raw);
     if (j is! Map) return null;
-    if (j['transaction'] != null && j['transaction'] != tx) return null;
-    if (j['status'] != 'ok') return const HubBackupRefused();
+    final echoed = j['transaction'];
+    if (echoed != null && echoed != tx) return null;
+    if (j['status'] != 'ok') {
+      if (echoed == null) return null;
+      final error = '${j['error'] ?? ''}'.toLowerCase();
+      // Zigbee2MQTT's words for an adapter without backups, e.g. "This
+      // adapter does not support backup" / "not supported".
+      return error.contains('support')
+          ? const HubBackupRefused()
+          : const HubBackupFailed();
+    }
     final zip = (j['data'] as Map?)?['zip'];
-    if (zip is! String || zip.isEmpty) return const HubBackupRefused();
+    if (zip is! String || zip.isEmpty) return const HubBackupFailed();
     return HubBackupZip(base64Decode(zip));
   } catch (_) {
     return null;
