@@ -432,7 +432,7 @@ final engineViewProvider =
         // Cleared (every update stops the Engine): a new grace, held on
         // the last view when the Engine was running.
         engineListedAt = m.receivedAt;
-        if (last?.phase == HubEnginePhase.running) clearedAt = m.receivedAt;
+        if (last?.phase == HubEnginePhase.running) clearedAt ??= m.receivedAt;
       }
       if (r != null && clockOff && !m.retained && counts(m, mgr.now())) knownSlowClock = true;
       lateHoldUntil = null;
