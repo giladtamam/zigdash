@@ -1,0 +1,452 @@
+package com.giladtamam.zigdash
+
+/** A purchase of ZigDash Pro as Play reports it (Play's own state codes). */
+data class OwnedPurchase(val token: String, val state: Int, val acknowledged: Boolean)
+
+/**
+ * The Play Billing calls [PurchaseFlow] makes, with plain Int codes. The
+ * Play build wires them to `BillingClient` (src/play/.../ProBilling.kt);
+ * the JVM tests use a fake. Callbacks may come on any thread: the flow
+ * posts each one to the main thread before it reads its state.
+ */
+interface PlayBilling<P> {
+    fun isReady(): Boolean
+    fun startConnection(onSetup: (Int) -> Unit, onDisconnect: () -> Unit)
+
+    /** Pro's purchases only. */
+    fun queryPurchases(done: (Int, List<OwnedPurchase>) -> Unit)
+
+    /** Pro's product, or null when Play lists none. */
+    fun queryProduct(done: (Int, P?) -> Unit)
+
+    /** Whether the price the screen showed is no longer what Play sells. */
+    fun priceChanged(product: P, offerId: String?, priceMicros: Long?): Boolean
+
+    /** Opens Play's sheet; Play's code, or [PurchaseFlow.ACTIVITY_GONE] / [PurchaseFlow.LAUNCH_FAILED]. */
+    fun launch(product: P): Int
+    fun acknowledge(token: String, done: (Int) -> Unit)
+}
+
+/**
+ * Pro's purchase and acknowledgement state machine
+ * (docs/design/pro-billing-fixes.md, items 2–6 and 8). Pure: no Android and
+ * no billing library, so both flavours build it and its JVM tests.
+ *
+ * Everything runs on one thread ([post] is the main thread's post, timers
+ * from [schedule] fire there too): one purchase at a time, one connection
+ * attempt at a time, and the acknowledgements in flight. Answers are the
+ * words of the contract (`unlocked`, `unlocked_unacked`, `pending`,
+ * `locked`, `unavailable[:code]`, `error[:code]`, `cancelled`, `changed`,
+ * `busy`); [send] carries `statusChanged` and `ackFailed` to Dart.
+ */
+class PurchaseFlow<P>(
+    private val play: PlayBilling<P>,
+    private val post: (() -> Unit) -> Unit,
+    private val schedule: (Long, () -> Unit) -> (() -> Unit),
+    private val send: (String, String) -> Unit,
+) {
+    private var disposed = false
+
+    // Timers still waiting, so closing can cancel them all.
+    private val timers = mutableMapOf<Int, () -> Unit>()
+    private var timerNo = 0
+
+    private fun later(ms: Long, block: () -> Unit): () -> Unit {
+        val id = ++timerNo
+        val cancel = schedule(ms) {
+            if (timers.remove(id) != null && !disposed) block()
+        }
+        timers[id] = cancel
+        return {
+            timers.remove(id)?.invoke()
+        }
+    }
+
+    /** A Play callback, on the main thread, and never after closing. */
+    private fun onMain(block: () -> Unit) = post { if (!disposed) block() }
+
+    // --- One connection -------------------------------------------------
+
+    private var attempt = 0
+    private var connecting = false
+    private val waiting = mutableListOf<(Int) -> Unit>()
+    private var connectLimit: (() -> Unit)? = null
+
+    /**
+     * Runs [block] with Play's setup code ([OK] when connected). Callers
+     * queue behind one `startConnection`; an attempt silent for
+     * [CONNECT_LIMIT_MS] answers [NO_CONNECTION], and the next caller starts
+     * a new numbered attempt. A late answer from an older attempt is ignored.
+     */
+    fun connected(block: (Int) -> Unit) {
+        if (disposed) return
+        if (play.isReady()) {
+            block(OK)
+            return
+        }
+        waiting += block
+        if (connecting) return
+        connecting = true
+        val n = ++attempt
+        connectLimit = later(CONNECT_LIMIT_MS) { endAttempt(n, NO_CONNECTION) }
+        play.startConnection(
+            onSetup = { code -> onMain { endAttempt(n, code) } },
+            onDisconnect = { onMain { endAttempt(n, SERVICE_DISCONNECTED) } },
+        )
+    }
+
+    private fun endAttempt(n: Int, code: Int) {
+        if (n != attempt || !connecting) return
+        connecting = false
+        connectLimit?.invoke()
+        connectLimit = null
+        val callers = waiting.toList()
+        waiting.clear()
+        callers.forEach { it(code) }
+    }
+
+    // --- Status ---------------------------------------------------------
+
+    /** Owned (acknowledged or not), pending, for sale, or why not. */
+    fun status(done: (String) -> Unit) = connected { code ->
+        if (code != OK) {
+            done(failure(code))
+            return@connected
+        }
+        play.queryPurchases { qc, list ->
+            onMain {
+                if (qc != OK) {
+                    done(failure(qc))
+                    return@onMain
+                }
+                val bought = list.filter { it.state == PURCHASED }
+                when {
+                    bought.isNotEmpty() -> {
+                        bought.drop(1).forEach { acknowledge(it) {} }
+                        acknowledge(bought.first(), done)
+                    }
+                    list.any { it.state == PENDING } -> done(A_PENDING)
+                    else -> play.queryProduct { pc, p ->
+                        onMain { done(productFailure(pc, p) ?: A_LOCKED) }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- One purchase ---------------------------------------------------
+
+    private class Buy(val n: Int, val reply: (String) -> Unit) {
+        var limit: (() -> Unit)? = null
+        var launched = false
+
+        /** The purchase is being resolved (acknowledgement or status running). */
+        var resolving = false
+    }
+
+    private var buy: Buy? = null
+    private var buyNo = 0
+
+    /** Whether a purchase is open. */
+    val buying: Boolean get() = buy != null
+
+    /**
+     * Opens Play's sheet for the price the screen showed. Answers once, through
+     * [finishBuy]: `busy` while another purchase is open, `error:timeout` when
+     * connecting and asking for the product take over [BUY_LIMIT_MS].
+     */
+    fun buy(offerId: String?, priceMicros: Long?, reply: (String) -> Unit) {
+        if (disposed) {
+            reply(error(ACTIVITY_GONE))
+            return
+        }
+        if (buy != null) {
+            reply(A_BUSY)
+            return
+        }
+        val b = Buy(++buyNo, reply)
+        buy = b
+        b.limit = later(BUY_LIMIT_MS) { if (!b.launched) finishBuy(b, error(TIMEOUT)) }
+        connected { code ->
+            if (!waits(b.n)) return@connected
+            if (code != OK) {
+                finishBuy(b, failure(code))
+                return@connected
+            }
+            play.queryProduct { pc, p ->
+                onMain {
+                    // A buy already settled never opens a sheet.
+                    if (!waits(b.n)) return@onMain
+                    val failed = productFailure(pc, p)
+                    if (failed != null) {
+                        finishBuy(b, failed)
+                        return@onMain
+                    }
+                    if (play.priceChanged(p!!, offerId, priceMicros)) {
+                        finishBuy(b, A_CHANGED)
+                        return@onMain
+                    }
+                    b.limit?.invoke()
+                    b.limit = null
+                    b.launched = true
+                    val rc = play.launch(p)
+                    if (rc != OK) afterPurchase(rc, emptyList())
+                }
+            }
+        }
+    }
+
+    private fun waits(n: Int) = buy?.n == n
+
+    /** Answers [b] once and frees the purchase; a second call does nothing. */
+    private fun finishBuy(b: Buy, answer: String) {
+        if (buy !== b) return
+        buy = null
+        b.limit?.invoke()
+        b.limit = null
+        b.reply(answer)
+    }
+
+    /** Play's `onPurchasesUpdated`, with Pro's purchases only. */
+    fun onPurchasesUpdated(code: Int, purchases: List<OwnedPurchase>) =
+        onMain { afterPurchase(code, purchases) }
+
+    private fun afterPurchase(code: Int, list: List<OwnedPurchase>) {
+        val b = buy
+        fun deliver(answer: String) {
+            if (b != null && buy === b) {
+                finishBuy(b, answer)
+            } else if (plain(answer) in STATUS_CHANGED) {
+                // No buy waits: only what Play confirmed goes on.
+                send(STATUS_CHANGED_METHOD, answer)
+            }
+        }
+        val bought = list.firstOrNull { it.state == PURCHASED }
+        when {
+            code == OK && bought != null -> {
+                b?.resolving = true
+                acknowledge(bought, ::deliver)
+            }
+            code == OK && list.any { it.state == PENDING } -> deliver(A_PENDING)
+            code == USER_CANCELED -> deliver(A_CANCELLED)
+            code == ITEM_ALREADY_OWNED -> {
+                b?.resolving = true
+                // Owned or pending: status tells them apart. A `locked` here
+                // is Play disagreeing with itself: nothing is removed.
+                status { s -> deliver(if (s == A_LOCKED) error(ITEM_ALREADY_OWNED) else s) }
+            }
+            code == OK -> {
+                b?.resolving = true
+                status(::deliver)
+            }
+            else -> deliver(failure(code))
+        }
+    }
+
+    /**
+     * Dart came back without an answer: a buy that still waits and isn't
+     * being resolved is answered from a fresh status, or `error:timeout`
+     * after [SETTLE_LIMIT_MS].
+     */
+    fun settle() {
+        val b = buy ?: return
+        if (b.resolving) return
+        b.resolving = true
+        val cap = later(SETTLE_LIMIT_MS) { finishBuy(b, error(TIMEOUT)) }
+        status { s ->
+            cap()
+            finishBuy(b, s)
+        }
+    }
+
+    // --- Acknowledgement ------------------------------------------------
+
+    private class Ack(val token: String, var waiters: MutableList<(String) -> Unit>?) {
+        var tries = 0
+        var open: Int? = null
+        var attempts = 0
+        var cap: (() -> Unit)? = null
+        var retry: (() -> Unit)? = null
+    }
+
+    private val acks = mutableMapOf<String, Ack>()
+    private val acked = mutableSetOf<String>()
+    private val ackFailedSent = mutableSetOf<String>()
+
+    /**
+     * Acknowledges [p] (Play refunds a purchase not acknowledged in three
+     * days). [done] gets `unlocked` once Play confirms, or `unlocked_unacked`
+     * on a failure or after [ACK_LIMIT_MS], whichever comes first; passing
+     * failures are retried after [ACK_RETRY_MS] alone.
+     */
+    fun acknowledge(p: OwnedPurchase, done: (String) -> Unit) {
+        if (p.acknowledged || p.token in acked) {
+            done(A_UNLOCKED)
+            return
+        }
+        val a = acks[p.token]
+        if (a != null) {
+            val w = a.waiters
+            if (w != null) w += done else done(A_UNLOCKED_UNACKED)
+            return
+        }
+        val fresh = Ack(p.token, mutableListOf(done))
+        acks[p.token] = fresh
+        sendAck(fresh)
+    }
+
+    private fun sendAck(a: Ack) {
+        val n = ++a.attempts
+        a.open = n
+        a.cap = later(ACK_LIMIT_MS) { ackAnswered(a, n, TIMEOUT) }
+        connected { code ->
+            if (code != OK) {
+                // A failed connection is always tried again.
+                ackAnswered(a, n, if (ackRetried(code)) code else NO_CONNECTION)
+                return@connected
+            }
+            play.acknowledge(a.token) { c -> onMain { ackAnswered(a, n, c) } }
+        }
+    }
+
+    private fun ackAnswered(a: Ack, n: Int, code: Int) {
+        if (code == OK) {
+            // Late or not, Play said yes.
+            if (!acked.add(a.token)) return
+            if (acks[a.token] === a) acks.remove(a.token)
+            a.cap?.invoke()
+            a.retry?.invoke()
+            a.open = null
+            val w = a.waiters
+            a.waiters = null
+            if (w != null) w.forEach { it(A_UNLOCKED) } else send(STATUS_CHANGED_METHOD, A_UNLOCKED)
+            return
+        }
+        if (acks[a.token] !== a || a.open != n) return
+        a.open = null
+        a.cap?.invoke()
+        a.cap = null
+        val w = a.waiters
+        a.waiters = null
+        w?.forEach { it(A_UNLOCKED_UNACKED) }
+        if (ackRetried(code) && a.tries < ACK_RETRY_MS.size) {
+            a.retry = later(ACK_RETRY_MS[a.tries++]) {
+                a.retry = null
+                if (acks[a.token] === a) sendAck(a)
+            }
+        } else {
+            acks.remove(a.token)
+            if (ackFailedSent.add(a.token)) send(ACK_FAILED_METHOD, codeName(code))
+        }
+    }
+
+    // --- Closing --------------------------------------------------------
+
+    /** Cancels every timer, answers a waiting buy `error`, and stops. */
+    fun dispose() {
+        if (disposed) return
+        val b = buy
+        timers.values.toList().forEach { it() }
+        timers.clear()
+        buy = null
+        waiting.clear()
+        connecting = false
+        acks.clear()
+        disposed = true
+        b?.reply(error(ACTIVITY_GONE))
+    }
+
+    companion object {
+        // Play's BillingResponseCode values (checked by BillingCodesTest).
+        const val SERVICE_TIMEOUT = -3
+        const val FEATURE_NOT_SUPPORTED = -2
+        const val SERVICE_DISCONNECTED = -1
+        const val OK = 0
+        const val USER_CANCELED = 1
+        const val SERVICE_UNAVAILABLE = 2
+        const val BILLING_UNAVAILABLE = 3
+        const val ITEM_UNAVAILABLE = 4
+        const val DEVELOPER_ERROR = 5
+        const val ERROR = 6
+        const val ITEM_ALREADY_OWNED = 7
+        const val ITEM_NOT_OWNED = 8
+        const val NETWORK_ERROR = 12
+
+        // Play's Purchase.PurchaseState values.
+        const val PURCHASED = 1
+        const val PENDING = 2
+
+        // Our own codes, never Play's.
+        const val NO_CONNECTION = -1001
+        const val LAUNCH_FAILED = -1002
+        const val ACTIVITY_GONE = -1003
+        const val TIMEOUT = -1004
+
+        const val CONNECT_LIMIT_MS = 15_000L
+        const val BUY_LIMIT_MS = 20_000L
+        const val SETTLE_LIMIT_MS = 10_000L
+        const val ACK_LIMIT_MS = 10_000L
+        val ACK_RETRY_MS = listOf(5_000L, 30_000L, 120_000L)
+
+        const val A_UNLOCKED = "unlocked"
+        const val A_UNLOCKED_UNACKED = "unlocked_unacked"
+        const val A_PENDING = "pending"
+        const val A_LOCKED = "locked"
+        const val A_CANCELLED = "cancelled"
+        const val A_CHANGED = "changed"
+        const val A_BUSY = "busy"
+
+        const val STATUS_CHANGED_METHOD = "statusChanged"
+        const val ACK_FAILED_METHOD = "ackFailed"
+
+        /** What `statusChanged` may carry: only what Play confirmed. */
+        val STATUS_CHANGED = setOf(A_UNLOCKED, A_UNLOCKED_UNACKED, A_PENDING, A_LOCKED)
+
+        private val UNAVAILABLE_CODES = setOf(BILLING_UNAVAILABLE, FEATURE_NOT_SUPPORTED, ITEM_UNAVAILABLE)
+
+        /** Codes an acknowledgement is tried again after. */
+        private val ACK_RETRIED = setOf(
+            SERVICE_TIMEOUT, SERVICE_UNAVAILABLE, NETWORK_ERROR, SERVICE_DISCONNECTED, ERROR,
+            BILLING_UNAVAILABLE, NO_CONNECTION, TIMEOUT,
+        )
+
+        fun ackRetried(code: Int) = code in ACK_RETRIED
+
+        fun codeName(code: Int): String = when (code) {
+            SERVICE_TIMEOUT -> "service_timeout"
+            FEATURE_NOT_SUPPORTED -> "feature_not_supported"
+            SERVICE_DISCONNECTED -> "service_disconnected"
+            OK -> "ok"
+            USER_CANCELED -> "user_canceled"
+            SERVICE_UNAVAILABLE -> "service_unavailable"
+            BILLING_UNAVAILABLE -> "billing_unavailable"
+            ITEM_UNAVAILABLE -> "item_unavailable"
+            DEVELOPER_ERROR -> "developer_error"
+            ERROR -> "error"
+            ITEM_ALREADY_OWNED -> "item_already_owned"
+            ITEM_NOT_OWNED -> "item_not_owned"
+            NETWORK_ERROR -> "network_error"
+            NO_CONNECTION -> "no_connection"
+            LAUNCH_FAILED -> "launch_failed"
+            ACTIVITY_GONE -> "activity_gone"
+            TIMEOUT -> "timeout"
+            else -> "other"
+        }
+
+        fun error(code: Int) = "error:${codeName(code)}"
+
+        /** A failed Play call: `unavailable` only where Play can't sell Pro here. */
+        fun failure(code: Int) =
+            if (code in UNAVAILABLE_CODES) "unavailable:${codeName(code)}" else error(code)
+
+        /** A product query's failure, or null when it found Pro. */
+        fun <P> productFailure(code: Int, product: P?): String? = when {
+            code != OK -> failure(code)
+            product == null -> failure(ITEM_UNAVAILABLE)
+            else -> null
+        }
+
+        /** The answer's word, without its `:code`. */
+        fun plain(answer: String) = answer.substringBefore(':')
+    }
+}
