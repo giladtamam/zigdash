@@ -440,9 +440,20 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     C.onPing = () => v.people.revokePhone(who.phone.id);
     const pings = C.pings;
     const r = await create(who, { home: C.home, gate: 'c1', label: 'Courier', days: 1, presses: 1 });
-    assert.deepEqual([r.status, r.body], [403, { error: 'pending' }]);
+    assert.deepEqual([r.status, r.body], [401, { error: 'revoked' }], 'its sessions ended with it');
     assert.equal(C.pings, pings + 1);
     assert.equal(v.db.prepare('select count(*) as n from people_links where home = ?').get(C.home).n, 0);
+  });
+
+  await t.test("signed out during the hub's wait: 401 revoked, no link", async () => {
+    const Q = await newHome('test-pro-Q');
+    Q.gates = [{ key: 'q1', name: 'Side', input: 'open', autoClose: false, people: true }];
+    const who = signUp('+972500000039');
+    assert.equal(v.people.claimOwner(who.person.id, Q.home), 'ok');
+    Q.onPing = () => v.db.prepare('update people_sessions set revoked_at = ? where phone = ?').run(Date.now(), who.phone.id);
+    const r = await create(who, { home: Q.home, gate: 'q1', label: 'Courier', days: 1, presses: 1 });
+    assert.deepEqual([r.status, r.body], [401, { error: 'revoked' }]);
+    assert.equal(v.db.prepare('select count(*) as n from people_links where home = ?').get(Q.home).n, 0);
   });
 
   await t.test('a deleted creator: their live links revoked, their links and uses keep no trace of them', async () => {

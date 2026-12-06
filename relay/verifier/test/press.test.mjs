@@ -298,6 +298,22 @@ test('ZigGate people: a person\'s press', { skip }, async (t) => {
     assert.equal(A.presses.length, n, 'the Engine never got it');
   });
 
+  await t.test('signed out while the hub clock is fetched: 401 revoked, no press', async () => {
+    advance(61000);
+    await sleep(1100);
+    const out = signUp('+972500000027');
+    v.people.addToHome(out.person.id, A.home, 'member');
+    A.pongDelay = 300;
+    const n = A.presses.length;
+    const pending = press(out, A.home, 'g1');
+    await sleep(100);
+    v.db.prepare('update people_sessions set revoked_at = ? where phone = ?').run(Date.now(), out.phone.id); // its sign-out
+    const r = await pending;
+    A.pongDelay = 0;
+    assert.deepEqual([r.status, r.body], [401, { error: 'revoked' }]);
+    assert.equal(A.presses.length, n, 'the Engine never got it');
+  });
+
   await t.test('no answer in time is not_pressed (couldn\'t confirm), never offline', async () => {
     advance(4000);
     A.press = 'silent';

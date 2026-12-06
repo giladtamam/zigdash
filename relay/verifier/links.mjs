@@ -292,7 +292,8 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     if (!gates) return [503, { error: 'offline' }];
     const g = gates.find((x) => x && typeof x === 'object' && x.key === json.gate && x.people === true);
     if (!g) return [403, { error: 'not a gate for people' }];
-    // Checked after the wait, per Home: the signer may have stopped owning it, or their phone been revoked meanwhile.
+    // Checked after the wait, per Home: the signer may have signed out, stopped owning it, or their phone been revoked meanwhile.
+    if (!people.stillSigned(signed)) return [401, { error: 'revoked' }];
     if (people.membership(signed.person.id, home)?.role !== 'owner') return [403, { error: 'not the owner' }];
     const phone = people.phone(signed.phone.id);
     if (!phone || phone.revoked_at != null || people.phoneIn(phone, home) !== 'approved') return [403, { error: 'pending' }];
