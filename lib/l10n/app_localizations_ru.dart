@@ -6720,7 +6720,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'На этом телефоне выполнен вход в другой аккаунт.';
+      'Для этого телефона нужен новый код. Отправьте его ещё раз.';
 
   @override
   String get peopleUnreachable => 'Нет связи с ZigDash. Попробуйте снова.';

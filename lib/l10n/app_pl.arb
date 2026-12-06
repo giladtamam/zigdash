@@ -2012,7 +2012,7 @@
   "peopleTooMany": "Za dużo kodów. Spróbuj później.",
   "peopleSendDown": "Nie można teraz wysłać kodów. Spróbuj później.",
   "peopleWrongCode": "Błędny kod.",
-  "peopleDeviceTaken": "Ten telefon jest zalogowany na inne konto.",
+  "peopleDeviceTaken": "Ten telefon potrzebuje nowego kodu. Wyślij go ponownie.",
   "peopleUnreachable": "Brak połączenia z ZigDash. Spróbuj ponownie.",
   "peopleRefused": "Nie udało się. Spróbuj ponownie.",
   "peopleOwned": "Ten dom ma już właściciela.",

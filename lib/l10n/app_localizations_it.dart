@@ -6744,7 +6744,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Questo telefono è collegato a un altro account.';
+      'Questo telefono ha bisogno di un nuovo codice. Invialo di nuovo.';
 
   @override
   String get peopleUnreachable => 'ZigDash non è raggiungibile. Riprova.';

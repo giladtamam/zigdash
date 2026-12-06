@@ -6765,7 +6765,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Dieses Telefon ist mit einem anderen Konto angemeldet.';
+      'Dieses Telefon braucht einen neuen Code. Senden Sie ihn noch einmal.';
 
   @override
   String get peopleUnreachable =>

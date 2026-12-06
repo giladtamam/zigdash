@@ -2017,7 +2017,7 @@
   "peopleTooMany": "For mange koder. Prøv igjen senere.",
   "peopleSendDown": "Koder kan ikke sendes akkurat nå. Prøv igjen senere.",
   "peopleWrongCode": "Feil kode.",
-  "peopleDeviceTaken": "Denne telefonen er logget inn med en annen konto.",
+  "peopleDeviceTaken": "Denne telefonen trenger en ny kode. Send den på nytt.",
   "peopleUnreachable": "Får ikke kontakt med ZigDash. Prøv igjen.",
   "peopleRefused": "Det gikk ikke. Prøv igjen.",
   "peopleOwned": "Dette hjemmet har allerede en eier.",

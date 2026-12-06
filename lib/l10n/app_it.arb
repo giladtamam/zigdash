@@ -1934,7 +1934,7 @@
   "peopleTooMany": "Troppi codici. Riprova più tardi.",
   "peopleSendDown": "Impossibile inviare codici ora. Riprova più tardi.",
   "peopleWrongCode": "Codice errato.",
-  "peopleDeviceTaken": "Questo telefono è collegato a un altro account.",
+  "peopleDeviceTaken": "Questo telefono ha bisogno di un nuovo codice. Invialo di nuovo.",
   "peopleUnreachable": "ZigDash non è raggiungibile. Riprova.",
   "peopleRefused": "Non ha funzionato. Riprova.",
   "peopleOwned": "Questa casa ha già un proprietario.",

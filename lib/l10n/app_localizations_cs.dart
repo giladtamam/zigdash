@@ -6713,7 +6713,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleWrongCode => 'Špatný kód.';
 
   @override
-  String get peopleDeviceTaken => 'Tento telefon je přihlášen k jinému účtu.';
+  String get peopleDeviceTaken =>
+      'Tento telefon potřebuje nový kód. Pošlete ho znovu.';
 
   @override
   String get peopleUnreachable => 'ZigDash je nedostupný. Zkuste to znovu.';

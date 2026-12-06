@@ -6624,7 +6624,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleWrongCode => 'קוד שגוי.';
 
   @override
-  String get peopleDeviceTaken => 'הטלפון הזה מחובר לחשבון אחר.';
+  String get peopleDeviceTaken => 'הטלפון הזה צריך קוד חדש. שלחו שוב.';
 
   @override
   String get peopleUnreachable => 'אין חיבור ל־ZigDash. נסו שוב.';

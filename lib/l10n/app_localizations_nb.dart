@@ -6710,7 +6710,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Denne telefonen er logget inn med en annen konto.';
+      'Denne telefonen trenger en ny kode. Send den på nytt.';
 
   @override
   String get peopleUnreachable => 'Får ikke kontakt med ZigDash. Prøv igjen.';

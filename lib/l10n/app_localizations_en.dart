@@ -6707,8 +6707,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleWrongCode => 'Wrong code.';
 
   @override
-  String get peopleDeviceTaken =>
-      'This phone is signed in with another account.';
+  String get peopleDeviceTaken => 'This phone needs a new code. Send it again.';
 
   @override
   String get peopleUnreachable => 'ZigDash can\'t be reached. Try again.';

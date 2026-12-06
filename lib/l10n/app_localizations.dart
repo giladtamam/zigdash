@@ -11706,10 +11706,10 @@ abstract class AppLocalizations {
   /// **'Wrong code.'**
   String get peopleWrongCode;
 
-  /// People sign-in: this phone's key belongs to another person.
+  /// People sign-in, back on the address step: the code was right, but this phone's key belongs to another person; the next code goes with a key of their own.
   ///
   /// In en, this message translates to:
-  /// **'This phone is signed in with another account.'**
+  /// **'This phone needs a new code. Send it again.'**
   String get peopleDeviceTaken;
 
   /// People: the ZigDash server didn't answer.

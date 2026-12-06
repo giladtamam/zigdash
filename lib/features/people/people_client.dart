@@ -420,11 +420,9 @@ class PeopleClient {
   /// The signed-in person's device key pair on this phone, its seed in
   /// secure storage. Cached with its seed: a sign-in may have changed it.
   Future<SimpleKeyPair> _keyPair() async {
-    var seed = await _storage.read(key: peopleSeedKey);
-    if (seed == null) {
-      seed = _newSeed();
-      await _storage.write(key: peopleSeedKey, value: seed);
-    }
+    final seed = await _storage.read(key: peopleSeedKey);
+    // Only a sign-in makes one: a late call after the account went signs nothing.
+    if (seed == null) throw StateError('no device key');
     if (_pair case (final of, final pair) when of == seed) return pair;
     final pair = await _ed.newKeyPairFromSeed(base64.decode(seed));
     _pair = (seed, pair);
@@ -527,14 +525,16 @@ class PeopleClient {
   /// signed in here.
   Future<void> forgetDevice() async {
     await forgetSession();
-    final now = await _storage.read(key: peopleSeedKey);
-    final seeds = await _seeds()
-      ..removeWhere((_, seed) => seed == now);
-    if (seeds.length == 1) {
-      await _storage.delete(key: peopleSeedsKey); // the salt alone
-    } else {
-      await _writeSeeds(seeds);
-    }
+    try {
+      final now = await _storage.read(key: peopleSeedKey);
+      final seeds = await _seeds()
+        ..removeWhere((_, seed) => seed == now);
+      if (seeds.length == 1) {
+        await _storage.delete(key: peopleSeedsKey); // the salt alone
+      } else {
+        await _writeSeeds(seeds);
+      }
+    } catch (_) {} // the verifier knows the key no more: the rest still goes
     await _storage.delete(key: peopleSeedKey);
     _pair = null;
     _asked = null;

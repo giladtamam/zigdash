@@ -6740,7 +6740,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Deze telefoon is ingelogd met een ander account.';
+      'Deze telefoon heeft een nieuwe code nodig. Stuur hem opnieuw.';
 
   @override
   String get peopleUnreachable =>

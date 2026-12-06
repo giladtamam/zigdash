@@ -6744,7 +6744,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Este teléfono tiene la sesión iniciada con otra cuenta.';
+      'Este teléfono necesita un código nuevo. Envíalo otra vez.';
 
   @override
   String get peopleUnreachable =>

@@ -1944,7 +1944,7 @@
   "peopleTooMany": "Trop de codes. Réessayez plus tard.",
   "peopleSendDown": "Impossible d'envoyer des codes pour l'instant. Réessayez plus tard.",
   "peopleWrongCode": "Code incorrect.",
-  "peopleDeviceTaken": "Ce téléphone est connecté à un autre compte.",
+  "peopleDeviceTaken": "Ce téléphone a besoin d'un nouveau code. Renvoyez-le.",
   "peopleUnreachable": "ZigDash est injoignable. Réessayez.",
   "peopleRefused": "Ça n'a pas marché. Réessayez.",
   "peopleOwned": "Cette maison a déjà un propriétaire.",

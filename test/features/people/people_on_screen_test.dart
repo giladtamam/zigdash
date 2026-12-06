@@ -67,6 +67,15 @@ class _Verifier extends PeopleClient {
   Future<PeopleSession?> session() async => signedIn;
 
   @override
+  Future<PeopleCall> dropPush() async {
+    calls.add('dropPush');
+    return PeopleCall.ok;
+  }
+
+  @override
+  Future<void> endSession({Duration wait = const Duration(seconds: 3)}) async => calls.add('endSession');
+
+  @override
   Future<void> forgetSession() async {
     calls.add('forget');
     signedIn = null;
@@ -862,7 +871,7 @@ void main() {
     expect(find.text('Signed in as \u2066+97252****999\u2069'), findsOneWidget);
     await tester.tap(find.byKey(const Key('people-not-you')));
     await tester.pumpAndSettle();
-    expect(verifier.calls, ['forget', 'notice']);
+    expect(verifier.calls, ['dropPush', 'endSession', 'forget', 'notice'], reason: 'a full sign-out');
     await signIn(tester);
     expect(verifier.calls.where((c) => c.startsWith('owner')), hasLength(1));
     expect(verifier.calls.indexOf('verify 123456'), lessThan(verifier.calls.indexOf('owner ${_login.homeId}')));
@@ -891,7 +900,7 @@ void main() {
   testWidgets('a session kept without its contact: signed in again', (tester) async {
     verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
     await open(tester);
-    expect(verifier.calls, ['forget', 'notice']);
+    expect(verifier.calls, ['dropPush', 'endSession', 'forget', 'notice']);
     expect(find.byKey(const Key('people-notice')), findsOneWidget);
   });
 

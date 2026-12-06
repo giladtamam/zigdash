@@ -1934,7 +1934,7 @@
   "peopleTooMany": "Příliš mnoho kódů. Zkuste to později.",
   "peopleSendDown": "Kódy teď nejde poslat. Zkuste to později.",
   "peopleWrongCode": "Špatný kód.",
-  "peopleDeviceTaken": "Tento telefon je přihlášen k jinému účtu.",
+  "peopleDeviceTaken": "Tento telefon potřebuje nový kód. Pošlete ho znovu.",
   "peopleUnreachable": "ZigDash je nedostupný. Zkuste to znovu.",
   "peopleRefused": "Nepovedlo se. Zkuste to znovu.",
   "peopleOwned": "Tento domov už má vlastníka.",

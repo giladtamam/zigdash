@@ -2017,7 +2017,7 @@
   "peopleTooMany": "Zu viele Codes. Versuchen Sie es später erneut.",
   "peopleSendDown": "Codes können gerade nicht gesendet werden. Versuchen Sie es später erneut.",
   "peopleWrongCode": "Falscher Code.",
-  "peopleDeviceTaken": "Dieses Telefon ist mit einem anderen Konto angemeldet.",
+  "peopleDeviceTaken": "Dieses Telefon braucht einen neuen Code. Senden Sie ihn noch einmal.",
   "peopleUnreachable": "ZigDash ist nicht erreichbar. Versuchen Sie es erneut.",
   "peopleRefused": "Das hat nicht geklappt. Versuchen Sie es erneut.",
   "peopleOwned": "Dieses Zuhause hat schon einen Eigentümer.",

@@ -2081,7 +2081,7 @@
   "peopleTooMany": "יותר מדי קודים. נסו שוב מאוחר יותר.",
   "peopleSendDown": "אי אפשר לשלוח קודים כרגע. נסו שוב מאוחר יותר.",
   "peopleWrongCode": "קוד שגוי.",
-  "peopleDeviceTaken": "הטלפון הזה מחובר לחשבון אחר.",
+  "peopleDeviceTaken": "הטלפון הזה צריך קוד חדש. שלחו שוב.",
   "peopleUnreachable": "אין חיבור ל־ZigDash. נסו שוב.",
   "peopleRefused": "זה לא הצליח. נסו שוב.",
   "peopleOwned": "לבית הזה כבר יש בעלים.",

@@ -89,14 +89,18 @@ void main() {
       expect(state['X-ZD-Sig'], _stateSig);
     });
 
-    test('the key is made once and kept', () async {
+    test('each call signs a nonce of its own', () async {
+      final client = PeopleClient(const FlutterSecureStorage());
+      final h = [for (var i = 0; i < 2; i++) await client.signHeaders('00112233aabbccdd', 'GET', '/', const [])];
+      expect(h[0]['X-ZD-Nonce'], matches(RegExp(r'^[A-Za-z0-9_-]{16,64}$')));
+      expect(h[1]['X-ZD-Nonce'], isNot(h[0]['X-ZD-Nonce']));
+    });
+
+    test('signing makes no key: only a sign-in does', () async {
       FlutterSecureStorage.setMockInitialValues({});
       const storage = FlutterSecureStorage();
-      final pub = await PeopleClient(storage).devicePub();
-      expect(pub, matches(peopleKeyPattern));
-      expect(await PeopleClient(storage).devicePub(), pub);
-      final nonce = await PeopleClient(storage).signHeaders('00112233aabbccdd', 'GET', '/', const []);
-      expect(nonce['X-ZD-Nonce'], matches(RegExp(r'^[A-Za-z0-9_-]{16,64}$')));
+      await expectLater(PeopleClient(storage).signHeaders('00112233aabbccdd', 'GET', '/v1/people/home', const []), throwsStateError);
+      expect(await storage.readAll(), isEmpty);
     });
   });
 
@@ -317,6 +321,10 @@ void main() {
         expect(await failing.verifySignIn('dan@gmail.com', '123456'), PeopleVerify.refused);
         expect(seen, hasLength(asked));
         expect(await signIn('noa@gmail.com'), noa);
+        // A deleted account leaves the phone all the same.
+        await failing.forgetDevice();
+        expect(await client.session(), isNull);
+        expect(await storage.read(key: peopleSeedKey), isNull);
       });
     });
 
@@ -862,7 +870,7 @@ void main() {
         await client.forgetDevice();
         expect(await client.session(), isNull);
         expect(await const FlutterSecureStorage().read(key: peopleSeedKey), isNull);
-        expect(await client.devicePub(), isNot(pub));
+        await expectLater(client.devicePub(), throwsStateError);
         answers['DELETE /v1/people/me'] = (200, {'deleted': true});
         expect(await client.deleteAccount(), _deleteIs(PeopleDelete.signedOut, <String>{}));
         expect(gone, hasLength(1), reason: 'not asked: nothing heard');

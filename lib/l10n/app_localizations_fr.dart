@@ -6765,7 +6765,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Ce téléphone est connecté à un autre compte.';
+      'Ce téléphone a besoin d\'un nouveau code. Renvoyez-le.';
 
   @override
   String get peopleUnreachable => 'ZigDash est injoignable. Réessayez.';

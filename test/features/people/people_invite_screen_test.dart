@@ -182,7 +182,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('people-code')), '123456');
     await tester.tap(find.byKey(const Key('people-sign-in')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('people-error')), findsOneWidget);
+    expect(find.text('This phone needs a new code. Send it again.'), findsOneWidget);
     expect(find.byKey(const Key('people-send-code')), findsOneWidget);
   });
 

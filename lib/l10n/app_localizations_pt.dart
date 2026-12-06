@@ -6737,7 +6737,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Este celular está conectado com outra conta.';
+      'Este celular precisa de um novo código. Envie de novo.';
 
   @override
   String get peopleUnreachable => 'Sem conexão com o ZigDash. Tente de novo.';
@@ -6932,7 +6932,8 @@ class AppLocalizationsPt extends AppLocalizations {
       'Celulares aguardando, convites, links e transferências';
 
   @override
-  String get peopleInviteIntro => 'Recebeu um convite para abrir um portão';
+  String get peopleInviteIntro =>
+      'Você recebeu um convite para abrir um portão';
 
   @override
   String get peopleInviteAccept => 'Aceitar o convite';

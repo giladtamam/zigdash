@@ -6730,7 +6730,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleWrongCode => 'Błędny kod.';
 
   @override
-  String get peopleDeviceTaken => 'Ten telefon jest zalogowany na inne konto.';
+  String get peopleDeviceTaken =>
+      'Ten telefon potrzebuje nowego kodu. Wyślij go ponownie.';
 
   @override
   String get peopleUnreachable =>

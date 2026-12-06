@@ -2017,7 +2017,7 @@
   "peopleTooMany": "Te veel codes. Probeer het later opnieuw.",
   "peopleSendDown": "Codes kunnen nu niet worden verstuurd. Probeer het later opnieuw.",
   "peopleWrongCode": "Verkeerde code.",
-  "peopleDeviceTaken": "Deze telefoon is ingelogd met een ander account.",
+  "peopleDeviceTaken": "Deze telefoon heeft een nieuwe code nodig. Stuur hem opnieuw.",
   "peopleUnreachable": "ZigDash is niet bereikbaar. Probeer het opnieuw.",
   "peopleRefused": "Dat lukte niet. Probeer het opnieuw.",
   "peopleOwned": "Dit huis heeft al een eigenaar.",

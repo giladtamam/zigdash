@@ -2017,7 +2017,7 @@
   "peopleTooMany": "För många koder. Försök igen senare.",
   "peopleSendDown": "Koder kan inte skickas just nu. Försök igen senare.",
   "peopleWrongCode": "Fel kod.",
-  "peopleDeviceTaken": "Den här telefonen är inloggad med ett annat konto.",
+  "peopleDeviceTaken": "Den här telefonen behöver en ny kod. Skicka den igen.",
   "peopleUnreachable": "ZigDash går inte att nå. Försök igen.",
   "peopleRefused": "Det gick inte. Försök igen.",
   "peopleOwned": "Det här hemmet har redan en ägare.",

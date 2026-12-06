@@ -6718,7 +6718,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get peopleDeviceTaken =>
-      'Den här telefonen är inloggad med ett annat konto.';
+      'Den här telefonen behöver en ny kod. Skicka den igen.';
 
   @override
   String get peopleUnreachable => 'ZigDash går inte att nå. Försök igen.';
