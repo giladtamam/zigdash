@@ -142,6 +142,13 @@ test('ZigGate people', async (t) => {
     assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true);
     assert.equal(people.revokePhone(a.phone.id), true);
     assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'revoked');
+    const oldKey = deviceKey();
+    const old = people.addPhone(a.person.id, { publicKey: oldKey.publicKey, model: 'Old phone' });
+    people.revokePhone(old.id);
+    const gone = people.phone(old.id);
+    assert.equal(gone.model, null, 'the model goes');
+    assert.equal(gone.public_key, old.public_key, 'the key stays, so the device is refused at sign-in');
+    assert.equal(people.phoneByKey(oldKey.publicKey).id, old.id);
     assert.equal(check(sign(b, 'POST', '/v1/people/check')).ok, true);
     assert.throws(() => people.createSession(a.phone.id), /no such phone/);
     assert.equal(people.approvePhone(a.phone.id), false);

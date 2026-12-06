@@ -308,12 +308,16 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       const row = db.prepare('select approved from people_phone_homes where phone = ? and home = ?').get(phone.id, home);
       return row ? (row.approved ? 'approved' : 'rejected') : 'pending';
     },
-    /** The phone can't sign anything again; its sessions end at once. */
+    /**
+     * The phone can't sign anything again; its sessions end at once. Its model
+     * goes; its public key stays (until the person is deleted) so the same
+     * device is refused at sign-in ('device revoked'), not added again.
+     */
     revokePhone: (phoneId) => tx(() => {
       endSessions('phone = ?', phoneId);
       for (const fn of onPhoneGone) fn(phoneId);
       db.prepare('delete from people_phone_homes where phone = ?').run(phoneId);
-      return db.prepare('update people_phones set approved = 0, revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), phoneId).changes === 1;
+      return db.prepare('update people_phones set approved = 0, model = null, revoked_at = coalesce(revoked_at, ?) where id = ?').run(now(), phoneId).changes === 1;
     }),
     /**
      * Every session of every phone of the person ends at once, and the person is

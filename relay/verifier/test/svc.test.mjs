@@ -563,8 +563,11 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
 
   await t.test('People off drops the keys; asks fail at once', async () => {
     assert.equal((await call(member, 'DELETE', '/v1/people/service', { home: H })).status, 403);
+    v.people.setHomeName(H, 'Beach house');
     const r = await call(owner, 'DELETE', '/v1/people/service', { home: H });
     assert.deepEqual([r.status, r.body], [200, { deleted: true }]);
+    // The name stays with the members for People on again; it goes with the Home or its owner.
+    assert.equal(v.people.homeName(H), 'Beach house');
     assert.equal(v.svc.isOn(H), false);
     assert.equal(v.svc.lastPong(H), null);
     await assert.rejects(v.svc.ping(H), { code: 'off' });
