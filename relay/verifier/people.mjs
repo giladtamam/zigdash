@@ -149,7 +149,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
   const numberKey = key ? crypto.createHmac('sha256', key).update('deleted numbers').digest()
     : db.prepare('select value from people_secrets where name = ?').get('deleted numbers').value;
   const contactHash = (key) => crypto.createHmac('sha256', numberKey).update(key).digest('hex');
-  const onDelete = []; // called with the person's row inside deletePerson's transaction
+  const onDelete = []; // called with the person's row inside deletePerson's transaction; may return the work after it
   const onOwnedHomeGone = []; // called with (home, person row) per owned Home inside it; may return the work after it
   const onOwnerLeft = []; // called with (person id, home) inside moveOwner's transaction
   const onPhoneGone = []; // called with a phone's id when it is revoked, its person revoked, or deleted
@@ -201,7 +201,10 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
         }
         people.dropHome(home);
       }
-      for (const fn of onDelete) fn(person);
+      for (const fn of onDelete) {
+        const then = fn(person);
+        if (typeof then === 'function') after.push(then);
+      }
       for (const p of people.phonesOf(personId)) for (const fn of onPhoneGone) fn(p.id);
       db.prepare('delete from people_deleted where deleted_at <= ?').run(now() - DELETED_DAYS * DAY);
       for (const c of contactsOf(person)) {
@@ -469,7 +472,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     /** Whether a person with the contact key [key] (contactKey's; a number is its own) was deleted in the last 30 days. */
     deletedLately: (key) =>
       !!db.prepare('select 1 from people_deleted where hash = ? and deleted_at > ?').get(contactHash(key), now() - DELETED_DAYS * DAY),
-    /** [fn] (the person's row) runs when a person is deleted, inside the deletion. */
+    /** [fn] (the person's row) runs when a person is deleted, inside the deletion; it may return a function to run after it. */
     onDelete: (fn) => { onDelete.push(fn); },
     /**
      * [fn] (home, the person's row) runs for each Home a deleted person owned, inside the

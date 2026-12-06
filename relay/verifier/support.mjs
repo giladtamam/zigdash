@@ -216,12 +216,13 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
   // A deleted person leaves the moves and the audit: a pending move to one of their contacts is void,
   // and their contacts (masked, as the audit keeps them), id and phones' ids are scrubbed from the rows
   // that named them (only those: another contact may share the mask).
+  // The Engines hear a voided move only once the deletion is committed.
   people.onDelete((person) => {
     const contacts = contactsOf(person);
+    const voided = [];
     for (const c of contacts) {
-      const voided = db.prepare(`select * from people_moves where to_contact = ? and ${pending}`).all(c.key);
+      voided.push(...db.prepare(`select * from people_moves where to_contact = ? and ${pending}`).all(c.key));
       db.prepare(`update people_moves set finished_at = ?, outcome = 'void' where to_contact = ? and ${pending}`).run(now(), c.key);
-      voided.forEach(toldOff);
       db.prepare('update people_moves set to_contact = null where to_contact = ?').run(c.key);
     }
     db.prepare('update people_moves set from_person = null where from_person = ?').run(person.id);
@@ -231,6 +232,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       db.prepare("update people_audit set args = replace(args, ?, '(deleted)') where subject = ?").run(s, person.id);
     }
     db.prepare('update people_audit set subject = null where subject = ?').run(person.id);
+    return () => voided.forEach(toldOff);
   });
   // A finished move forgets the new owner's contact: only a pending one needs it.
   const finish = (id, outcome) =>
@@ -308,6 +310,13 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     // one inserts (the unique index on pending moves backs this up). Kept before the warning is
     // awaited: a second move for the Home meanwhile is refused.
     if (hasPending()) throw new Error(PENDING);
+    // The ping awaited: the owner may have deleted their account, People gone off, the phone gone.
+    if (ownerOf(home) !== owner.id) throw new Error('the Home\'s owner changed while its Engine was asked: nothing is moved');
+    if (!noNotice && !svc.isOn(home)) throw new Error('People went off for that Home while its Engine was asked: nothing is moved');
+    if (kind === 'phone') {
+      const phone = people.phone(fields.phone);
+      if (!phone || phone.person !== owner.id || phone.revoked_at != null) throw new Error('that phone went while the Home\'s Engine was asked: nothing is moved');
+    }
     try {
       db.prepare(`insert into people_moves (id, home, kind, from_person, to_contact, phone, remove_old, actor, created, effective_at, token_hash)
         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)

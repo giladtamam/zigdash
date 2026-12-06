@@ -823,6 +823,49 @@ test('ZigGate people: admin and support', async (t) => {
       [['(deleted)', null], ['(deleted)', null], ['s***@e***.org', null], ['(deleted)', null]], 'their rows scrubbed with them');
   });
 
+  await t.test('a move whose owner goes while the Engine is asked: nothing recorded, nobody warned', async () => {
+    const { home, owner } = await ownedHome('+972501870001');
+    const ping = v.svc.ping;
+    const sent = sms.sent.length;
+    v.svc.ping = async () => { people.deletePerson(owner.person); return { hub: 'hub', gates: [] }; };
+    try {
+      await assert.rejects(run('people move-owner', { home, to: '+972501870002' }), /owner changed/);
+    } finally { v.svc.ping = ping; }
+    assert.equal(v.db.prepare('select count(*) as n from people_moves where home = ?').get(home).n, 0);
+    assert.equal(sms.sent.length, sent, 'no warning');
+    // A phone revoked meanwhile: the same.
+    const { home: h2, owner: o2 } = await ownedHome('+972501870003');
+    const spare = await signIn('+972501870003');
+    const sent2 = sms.sent.length;
+    v.svc.ping = async () => { people.revokePhone(spare.phone); return { hub: 'hub', gates: [] }; };
+    try {
+      await assert.rejects(run('people owner-phone', { home: h2, phone: spare.phone }), /phone went/);
+    } finally { v.svc.ping = ping; }
+    assert.equal(v.db.prepare('select count(*) as n from people_moves where home = ?').get(h2).n, 0);
+    assert.equal(sms.sent.length, sent2);
+    assert.ok(o2.person);
+  });
+
+  await t.test('a deletion rolled back tells no Engine its move is off; committed, it does', async () => {
+    const { home } = await ownedHome('+972501880001');
+    const to = await signIn('+972501880002');
+    const r = await run('people move-owner', { home, to: '+972501880002' });
+    const settle = () => new Promise((res) => setImmediate(res));
+    let boom = true;
+    people.onPhoneGone(() => { if (boom) throw new Error('boom'); });
+    const before = notices.length;
+    try {
+      assert.throws(() => people.deletePerson(to.person), /boom/);
+      await settle();
+      assert.equal(moveRow(r.id).outcome, null, 'still pending');
+      assert.deepEqual(notices.slice(before), [], 'nothing sent for a deletion that didn\'t happen');
+    } finally { boom = false; }
+    assert.equal(people.deletePerson(to.person), 'deleted');
+    await settle();
+    assert.equal(moveRow(r.id).outcome, 'void');
+    assert.deepEqual(notices.slice(before).map((n) => [n.home, n.body.kind]), [[home, 'move_cancelled']]);
+  });
+
   await t.test('people delete scrubs the person from the moves and the audit', async () => {
     const { home } = await ownedHome('+972501850001');
     const gone = await signIn('+972501850002');
