@@ -1,4 +1,4 @@
-# Pro: purchase reliability fixes (rev 3)
+# Pro: purchase reliability fixes (rev 4)
 
 A Neon review (2026-12-06, main d6b05408) scored the Pro purchase flow
 5/10. Data, 30 days, Play robot excluded: 13 Unlock taps from 8 people,
@@ -26,7 +26,15 @@ flavour; Restore hidden; two same buttons). Rev 2 scored 7/10:
 - `status` and an acknowledgement already in flight;
 - the Dart busy guard was dropped.
 
-Rev 3 answers each of these. The answers are written as one contract,
+Rev 3 answered each and scored 8/10 (Fable; Neon out of quota): an
+owner's `unavailable` from `status` (an updating Play Store) would hide
+Pro now that owners are asked on every resume; the acknowledgement join
+during retry waits could hang `status`; the race-prone parts were not in
+the testable object; `OK` without our product read as "can't sell";
+`buy_result` couldn't tell errors apart; Kotlin `buying` could still stick
+behind a first acknowledgement that never answers, or a settled buy could
+still launch; Restore had no `unavailable` line; iPhone has no `settle`.
+Rev 4 answers each. The answers are written as one contract,
 the two tables below, so that they can't contradict each other.
 
 Android Play only. iPhone billing lives on `ios/prep` and gets its own
@@ -77,9 +85,9 @@ Dart handles each answer in one function per source: `applyStatus` and `applyPur
 |---|---|---|---|---|---|
 | `unlocked` | unlocked | owned=1, offered=1 | cleared | stop (acknowledged this run) | — |
 | `unlocked_unacked` | unlocked | owned=1, offered=1 | cleared | keep on | — |
-| `pending` | locked | offered=1 | set | — | — |
-| `locked` | locked | owned removed, offered=1 | cleared | — | none on a purchase (Play found no purchase: closed sheet) |
-| `unavailable` from `status` | unavailable | offered=0 | cleared | — | — |
+| `pending` | locked | owned removed, offered=1 | set | — | — |
+| `locked` | locked | owned removed, offered=1 | cleared | — | none on a purchase (Play found no purchase: closed sheet); after `ITEM_ALREADY_OWNED`, `proRestoreFailed` |
+| `unavailable` from `status` | unavailable (but with `pro_owned = 1` it counts as `error`: an updating Play Store must not take Pro away) | offered=0 | cleared | — | — |
 | `unavailable` from `buy` | unchanged | unchanged | unchanged | — | "Google Play can't sell Pro on this phone right now." (new, 13 languages) |
 | `error` | unchanged; `status` retried as today | unchanged | unchanged | — | "Couldn't reach Google Play. Try again in a moment." (`proRestoreFailed`) |
 | `cancelled`, `busy` | unchanged | unchanged | unchanged | — | — |
@@ -89,7 +97,15 @@ Dart handles each answer in one function per source: `applyStatus` and `applyPur
 - `unlocked` or `unlocked_unacked`: "Pro restored";
 - `pending`: the pending line;
 - `locked`: `proRestoreNone`;
+- `unavailable`: "Google Play can't sell Pro on this phone right now.";
 - `error`: `proRestoreFailed`.
+
+Every unlock (from `applyStatus`, `applyPurchase` or `statusChanged`) goes
+through one `_unlock()` that tracks `unlocked` once per tap.
+
+New strings, all 13 languages: the pending line, "Google Play can't sell
+Pro on this phone right now.", "Couldn't reach Google Play." ("Try again"
+reuses the existing retry string).
 
 ## Changes
 
@@ -106,8 +122,9 @@ Dart handles each answer in one function per source: `applyStatus` and `applyPur
 - `connected()` queues its callers behind a single `startConnection`. Each attempt has a number, so a late disconnect from an older attempt is ignored. Each caller is handed the code.
 - `buy` checks `buying` on entry (on `main`) and answers `busy` if a purchase is open.
 - Every answer to a `buy` goes through `finishBuy(answer)`. It answers once, nulls `pendingBuy` and clears `buying`; a second call does nothing.
+- Each `buy` gets a number; just before `launchBillingFlow` it checks that the same buy is still waiting, so a buy already settled never opens a sheet.
 
-*Test:* JVM test of the pure parts (item 8).
+*Test:* JVM tests on `PurchaseFlow` (item 8): `finishBuy` once, `busy`, settle while resolving, settle then a late product answer launches nothing, the connection queue with attempt numbers.
 
 **3. `product()` hands back its code.**
 - `status` and `buy` map a failed product query through the table above: a passing code gives `error`; `unavailable` only for the listed codes or `OK` with no product.
@@ -122,9 +139,10 @@ Dart handles each answer in one function per source: `applyStatus` and `applyPur
 | `OK` with our product `PENDING` | `pending` |
 | `USER_CANCELED` | `cancelled` |
 | `ITEM_ALREADY_OWNED` | run `status` and pass on its answer (this tells a purchase from a pending payment) |
+| `OK` without our product purchased or pending (empty list, or another state) | run `status` and pass on its answer |
 | anything else | the mapping from item 3 |
 
-- While a `buy` waits, the result goes to `finishBuy`. Once the purchase is being resolved (acknowledgement running), `settle` does nothing.
+- While a `buy` waits, the result goes to `finishBuy`. Once the purchase is being resolved (acknowledgement running), `settle` does nothing; the wait for that first acknowledgement answer is limited to 10 s, after which the buy answers `unlocked_unacked` and the retries carry on.
 - With no `buy` waiting, only the results allowed in `statusChanged` are sent. A late `cancelled` or `error` is dropped.
 - A failed `launchBillingFlow` goes through the same mapping.
 - Just before launching, if the activity is finishing or destroyed, or `ProBilling` is disposed, the answer is `error`.
@@ -136,6 +154,7 @@ Dart handles each answer in one function per source: `applyStatus` and `applyPur
 - Dart keeps a `buying` flag. While it is set, the Unlock buttons give no callback and the Get Pro button shows a spinner, so a double tap tracks one `unlock_tapped`. The resume `refresh()` is skipped while buying.
 - If the app resumes while buying, Dart waits 5 s and then calls `settle`. Kotlin, if a `buy` still waits and is not being resolved, answers it through `finishBuy` from a fresh `status`.
 - After 10 minutes, Dart calls `settle` as well and stops waiting.
+- `settle` is called directly, not through `_ask`: a missing method (iPhone, until its own plan) is no answer, never `unavailable`.
 - `buy()` returns the purchase answer; the Pro screen shows the message from the table.
 - `offer` and `token` get the 20 s limit and catch `TimeoutException`. A timeout gives `null`, as an error does today.
 
@@ -144,7 +163,8 @@ Dart handles each answer in one function per source: `applyStatus` and `applyPur
 **6. An acknowledgement that sticks.**
 - `acknowledge(p, done)`:
   - already acknowledged: `done("unlocked")` at once;
-  - an acknowledgement already in flight for this token: `done` joins the same answer;
+  - an acknowledgement in flight for this token, before its first answer: `done` joins that first answer;
+  - after the first answer, while retries wait: `done("unlocked_unacked")` at once;
   - otherwise it sends one, through `connected {}`.
 - Passing codes (`SERVICE_TIMEOUT`, `SERVICE_UNAVAILABLE`, `NETWORK_ERROR`, `SERVICE_DISCONNECTED`, `ERROR`) are retried after 5 s, 30 s and 2 min. `done` gets the first answer (`unlocked` or `unlocked_unacked`), and the retries carry on alone.
 - When a retry succeeds, Kotlin sends `statusChanged: unlocked`. When retries run out, or the code is not a passing one, it sends `ackFailed` once per token; that once-only record is kept apart from the in-flight set, so a later `status` can try again.
@@ -153,9 +173,10 @@ Dart handles each answer in one function per source: `applyStatus` and `applyPur
 *Test:* JVM tests for the retry decision and the join. Dart tests — cold start from `pro_owned` with `error` keeps checking; `unlocked_unacked` keeps checking; a plain `unlocked` stops the 6 h timer.
 
 **7. Restore is always reachable, with one button.**
-- A reactive `proPlayRefusedProvider`, true when `status` answered `unavailable` on this run.
+- A reactive `proPlayRefusedProvider`: true while the last `status` answer was `unavailable` (a later `locked` or `unlocked` clears it).
+- The remote door (`remoteSoldProvider`, `remote_setup.dart:399`; `founder_ui.dart:106`) uses the same rule.
 - The Settings row shows when the build is Play, Pro is live, and Play hasn't refused. So a slow or failed start still shows the row.
-- On the Pro screen with status `unavailable`, there is one line ("Couldn't reach Google Play.") and one button, "Try again", with a spinner while it works. It calls `refresh()` and invalidates `proOfferProvider`. Restore is hidden in this state.
+- On the Pro screen with status `unavailable`, there is one line ("Couldn't reach Google Play.") and one button, "Try again", with a spinner while it works. Before Play's first answer of this run, the screen shows only a spinner, so the line never flashes on a fresh install. It calls `refresh()` and invalidates `proOfferProvider`. Restore is hidden in this state.
 
 *Test:* widget tests — a fresh install whose first answer is `error` shows the row; the unavailable screen has one button.
 
@@ -163,18 +184,19 @@ Dart handles each answer in one function per source: `applyStatus` and `applyPur
 - `BillingClient` is built on `applicationContext`.
 - `register` returns an `AutoCloseable` in both `play` and `foss` (foss returns a no-op). `MainActivity` keeps it and closes it in `cleanUpFlutterEngine` before `super`.
 - Closing cancels the retry callbacks, answers a waiting `buy` with `error`, drops the channel and ends the connection.
-- The code mapping, the retry decision and the `statusChanged` filter are a pure object in `src/main` using plain `Int` codes. Its test sits in `src/test` next to `ShortcutOutcomesTest`, so `testPlayDebugUnitTest` and `testFossDebugUnitTest` both build.
+- The purchase and acknowledgement state machine is a pure class `PurchaseFlow` in `src/main` (plain `Int` codes, the Play client calls, the timer and the main-thread post injected as functions): `finishBuy`, buy numbers, settle, the connection queue, the join and retries, the code mapping and the `statusChanged` filter. Play's `ProBilling` only wires it to `BillingClient`. Its tests sit in `src/test` next to `ShortcutOutcomesTest`, so both flavours build them.
+- A play-only test (`src/testPlay`) checks that every plain code equals its `BillingResponseCode` constant.
 
-*Test:* both flavour test tasks.
+*Test:* `testPlayDebugUnitTest` and `testFossDebugUnitTest`.
 
 **9. Analytics** (no tokens, prices or ids):
-- `pro` step `buy_result`, with `result` (a purchase answer from the contract), `from`, `sale` and `trial`;
+- `pro` step `buy_result`, with `result` (a purchase answer from the contract), `code` on `error` and `unavailable` (the Play code name from an allowlist, `no_connection`, `launch_failed`, `activity_gone`, else `other`; Kotlin sends it alongside the answer), `from`, `sale` and `trial`;
 - step `ack_failed`, with `code` from an allowlist of Play code names (otherwise `other`);
 - step `restore`, with `result` (`unlocked`, `none`, `pending`, `failed`).
 
 A privacy policy line covers the new steps; it is published only with the owner's OK.
 
-*Test:* event tests.
+*Test:* event tests, including `statusChanged` and `ackFailed` arriving in Dart, and one `unlocked` per tap.
 
 ## Not in this release
 
