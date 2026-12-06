@@ -148,7 +148,7 @@ void main() {
 
   test('the bundled engine source carries its version', () {
     final source = File('hub/zigdash-engine.js').readAsStringSync();
-    expect(bundledEngineVersion(source), '3.10.3');
+    expect(bundledEngineVersion(source), '3.12.0');
   });
 
   group('EngineInstaller', () {
