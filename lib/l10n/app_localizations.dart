@@ -3954,6 +3954,18 @@ abstract class AppLocalizations {
   /// **'Check again'**
   String get setupErrNoDevicesAction;
 
+  /// No description provided for @setupErrZ2mStoppedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT is stopped'**
+  String get setupErrZ2mStoppedTitle;
+
+  /// No description provided for @setupErrZ2mStoppedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your MQTT broker answers, but Zigbee2MQTT isn\'t running. Start Zigbee2MQTT, then try again.'**
+  String get setupErrZ2mStoppedBody;
+
   /// No description provided for @setupErrListMissingTitle.
   ///
   /// In en, this message translates to:

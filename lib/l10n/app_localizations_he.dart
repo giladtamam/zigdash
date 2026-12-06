@@ -2194,6 +2194,13 @@ class AppLocalizationsHe extends AppLocalizations {
   String get setupErrNoDevicesAction => 'בדקו שוב';
 
   @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT עצור';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'ה-MQTT broker עונה, אבל Zigbee2MQTT לא פועל. הפעילו את Zigbee2MQTT ונסו שוב.';
+
+  @override
   String get setupErrListMissingTitle => 'Zigbee2MQTT לא שלח את רשימת המכשירים';
 
   @override

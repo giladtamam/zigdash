@@ -50,6 +50,7 @@ FailureKind failureKindFromSetup(SetupErrorKind kind) => switch (kind) {
   SetupErrorKind.notZigbee2Mqtt => FailureKind.noZigbee2mqtt,
   SetupErrorKind.noDevices ||
   SetupErrorKind.devicesListMissing => FailureKind.noDevices,
+  SetupErrorKind.z2mStopped ||
   SetupErrorKind.haNoZigbee2Mqtt ||
   SetupErrorKind.pageNoAnswer => FailureKind.noZigbee2mqtt,
   SetupErrorKind.scanFailed => FailureKind.noLocalNetwork,

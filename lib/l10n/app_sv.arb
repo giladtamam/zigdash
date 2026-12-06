@@ -712,6 +712,8 @@
   "setupErrNotZ2mAction": "Välj en annan",
   "setupErrNoDevicesBody": "Zigbee2MQTT körs och har inga enheter ännu. Parkoppla den första här.",
   "setupErrNoDevicesAction": "Kontrollera igen",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT är stoppat",
+  "setupErrZ2mStoppedBody": "Din MQTT-broker svarar, men Zigbee2MQTT körs inte. Starta Zigbee2MQTT och försök igen.",
   "setupErrListMissingTitle": "Zigbee2MQTT skickade inte sin enhetslista",
   "setupErrListMissingBody": "Zigbee2MQTT svarar, men enhetslistan kom inte. Det händer oftast efter att MQTT-brokern startats om: Zigbee2MQTT före 2.14.2 skickar listan igen först när det själv startar om. Starta om Zigbee2MQTT (eller uppdatera det) och försök igen.",
   "setupErrListMissingAction": "Försök igen",

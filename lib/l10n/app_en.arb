@@ -744,6 +744,8 @@
   "setupErrNotZ2mAction": "Pick another",
   "setupErrNoDevicesBody": "Zigbee2MQTT is running and has no devices yet. Pair the first one here.",
   "setupErrNoDevicesAction": "Check again",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT is stopped",
+  "setupErrZ2mStoppedBody": "Your MQTT broker answers, but Zigbee2MQTT isn't running. Start Zigbee2MQTT, then try again.",
   "setupErrListMissingTitle": "Zigbee2MQTT didn't send its device list",
   "setupErrListMissingBody": "Zigbee2MQTT answers, but its device list didn't come. This usually happens after the MQTT broker restarts: Zigbee2MQTT before 2.14.2 only sends the list again when it restarts. Restart Zigbee2MQTT (or update it), then try again.",
   "setupErrListMissingAction": "Try again",

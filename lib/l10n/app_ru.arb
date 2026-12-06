@@ -707,6 +707,8 @@
   "setupErrNotZ2mAction": "Выбрать другой",
   "setupErrNoDevicesBody": "Zigbee2MQTT запущен, устройств пока нет. Добавьте первое здесь.",
   "setupErrNoDevicesAction": "Проверить снова",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT остановлен",
+  "setupErrZ2mStoppedBody": "MQTT-брокер отвечает, но Zigbee2MQTT не запущен. Запустите Zigbee2MQTT и попробуйте ещё раз.",
   "setupErrListMissingTitle": "Zigbee2MQTT не прислал список устройств",
   "setupErrListMissingBody": "Zigbee2MQTT отвечает, но список устройств не пришёл. Обычно так бывает после перезапуска MQTT-брокера: Zigbee2MQTT до версии 2.14.2 снова присылает список только после собственного перезапуска. Перезапустите Zigbee2MQTT (или обновите его) и попробуйте ещё раз.",
   "setupErrListMissingAction": "Попробовать ещё раз",

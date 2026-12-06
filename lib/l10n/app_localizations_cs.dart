@@ -2221,6 +2221,13 @@ class AppLocalizationsCs extends AppLocalizations {
   String get setupErrNoDevicesAction => 'Zkontrolovat znovu';
 
   @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT je zastavený';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'MQTT broker odpovídá, ale Zigbee2MQTT neběží. Spusť Zigbee2MQTT a zkus to znovu.';
+
+  @override
   String get setupErrListMissingTitle => 'Zigbee2MQTT neposlal seznam zařízení';
 
   @override

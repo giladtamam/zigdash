@@ -639,6 +639,8 @@
   "setupErrNotZ2mAction": "Vybrat jiný",
   "setupErrNoDevicesBody": "Zigbee2MQTT běží a zatím nemá žádná zařízení. Spáruj první tady.",
   "setupErrNoDevicesAction": "Zkontrolovat znovu",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT je zastavený",
+  "setupErrZ2mStoppedBody": "MQTT broker odpovídá, ale Zigbee2MQTT neběží. Spusť Zigbee2MQTT a zkus to znovu.",
   "setupErrListMissingTitle": "Zigbee2MQTT neposlal seznam zařízení",
   "setupErrListMissingBody": "Zigbee2MQTT odpovídá, ale jeho seznam zařízení nepřišel. Obvykle se to stane po restartu MQTT brokeru: Zigbee2MQTT před verzí 2.14.2 pošle seznam znovu až po svém vlastním restartu. Restartujte Zigbee2MQTT (nebo ho aktualizujte) a zkuste to znovu.",
   "setupErrListMissingAction": "Zkusit znovu",

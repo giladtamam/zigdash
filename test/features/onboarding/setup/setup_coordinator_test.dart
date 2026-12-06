@@ -798,6 +798,48 @@ void main() {
       expect((s.pair, s.result.panelCount, h.creator.calls), (true, 0, 1));
     });
 
+    // A Raspberry Pi with a stopped Zigbee2MQTT read "running, no devices
+    // yet" and offered pairing (3.12.0+150, on a real network).
+    test('offline with no devices: stopped, no pairing', () async {
+      for (final missing in [false, true]) {
+        final h = _Harness(
+          fetch: Z2mFetchResult(detected: true, devices: const [], offline: true, devicesMissing: missing),
+        );
+        await h.coordinator.selectCandidate(candidate);
+        expect((h.coordinator.state as SetupFailed).kind, SetupErrorKind.z2mStopped);
+        await h.coordinator.createAndPair();
+        expect(h.creator.calls, 0);
+      }
+    });
+
+    test('offline with its devices kept: on to the review, as before', () async {
+      final h = _Harness(fetch: const Z2mFetchResult(detected: true, devices: [_lamp], offline: true));
+      await h.coordinator.selectCandidate(candidate);
+      expect(h.coordinator.state, isA<SetupReview>());
+    });
+
+    test('offline on the broker, but its page has the list: it runs', () async {
+      for (final (list, then) in [
+        (const [_lamp], isA<SetupReview>()),
+        (const <Z2mDevice>[], isA<SetupFailed>().having((s) => s.kind, 'kind', SetupErrorKind.noDevices)),
+      ]) {
+        final h = _Harness(
+          fetch: const Z2mFetchResult(detected: true, devices: [], offline: true, devicesMissing: true),
+          pageDevices: (_) async => list,
+        );
+        await h.coordinator.selectCandidate(candidate);
+        expect(h.coordinator.state, then);
+      }
+    });
+
+    test('an old base topic left offline: the other one is tried', () async {
+      final h = _Harness(
+        fetch: const Z2mFetchResult(detected: true, devices: [], offline: true, otherBases: ['home/zigbee']),
+      );
+      await h.coordinator.selectCandidate(candidate);
+      expect(h.coordinator.base, 'home/zigbee');
+    });
+
     test('Zigbee2MQTT detected but no devices → noDevices', () async {
       final h = _Harness(
         fetch: const Z2mFetchResult(detected: true, devices: []),

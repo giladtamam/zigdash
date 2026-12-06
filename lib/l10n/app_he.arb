@@ -776,6 +776,8 @@
   "setupErrNotZ2mAction": "בחרו אחר",
   "setupErrNoDevicesBody": "Zigbee2MQTT פועל ועדיין אין בו מכשירים. צמדו את הראשון כאן.",
   "setupErrNoDevicesAction": "בדקו שוב",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT עצור",
+  "setupErrZ2mStoppedBody": "ה-MQTT broker עונה, אבל Zigbee2MQTT לא פועל. הפעילו את Zigbee2MQTT ונסו שוב.",
   "setupErrListMissingTitle": "Zigbee2MQTT לא שלח את רשימת המכשירים",
   "setupErrListMissingBody": "Zigbee2MQTT עונה, אבל רשימת המכשירים שלו לא הגיעה. זה קורה בדרך כלל אחרי הפעלה מחדש של ברוקר ה-MQTT: גרסאות Zigbee2MQTT לפני 2.14.2 שולחות את הרשימה שוב רק כשהן עצמן מופעלות מחדש. הפעילו מחדש את Zigbee2MQTT (או עדכנו אותו) ונסו שוב.",
   "setupErrListMissingAction": "לנסות שוב",

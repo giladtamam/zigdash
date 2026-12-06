@@ -385,6 +385,11 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     final viaRelay = connected && endpoint == MqttEndpoint.relay;
     final engineAsync = ref.watch(engineViewProvider(id));
     final engine = engineAsync.valueOrNull;
+    // A silent Engine's last report says nothing about now.
+    final hubSilent =
+        engine?.phase == HubEnginePhase.paused ||
+        engine?.phase == HubEnginePhase.unreachable;
+    final hubOnRelay = !hubSilent && engine?.report?.remoteConnected == true;
     final sold = ref.watch(remoteSoldForProvider(id)) || relayIsTest;
     final pro = ref.watch(proStatusProvider) == ProStatus.unlocked || relayIsTest;
     final founder = on ? ref.watch(founderStatusProvider(id)).valueOrNull : null;
@@ -489,10 +494,10 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
             ],
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(engine?.report?.remoteConnected == true ? Icons.cloud_done_outlined : Icons.cloud_off_outlined),
-              title: Text(engine?.report?.remoteConnected == true
+              leading: Icon(hubOnRelay ? Icons.cloud_done_outlined : Icons.cloud_off_outlined),
+              title: Text(hubOnRelay
                   ? l10n.remoteHubOnline
-                  : engine?.report?.remoteRefused == true
+                  : !hubSilent && engine?.report?.remoteRefused == true
                       ? l10n.remoteHubRefused
                       : l10n.remoteHubOffline,
                   key: const Key('remote-hub-status')),

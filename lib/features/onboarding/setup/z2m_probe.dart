@@ -62,6 +62,7 @@ class Z2mProbeFetcher {
 
     var detected = false;
     var sawDevices = false;
+    var offline = false;
     var devices = <Z2mDevice>[];
     final others = <String>{};
     final sub = client.updates?.listen((events) {
@@ -88,8 +89,14 @@ class Z2mProbeFetcher {
             pub.payload.message,
           );
           devices = parseBridgeDevices(payload);
-        } else if (rest == 'bridge/info' || rest == 'bridge/state') {
+        } else if (rest == 'bridge/info') {
           detected = true;
+        } else if (rest == 'bridge/state') {
+          detected = true;
+          // `{"state":"offline"}`, or the bare word from older versions.
+          offline = mc.MqttPublishPayload.bytesToStringAsString(
+            pub.payload.message,
+          ).contains('offline');
         }
       }
     });
@@ -111,6 +118,7 @@ class Z2mProbeFetcher {
       devices: devices,
       otherBases: others.toList()..sort(),
       devicesMissing: detected && !sawDevices,
+      offline: offline,
     );
   }
 

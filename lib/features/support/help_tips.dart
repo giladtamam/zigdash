@@ -50,6 +50,7 @@ List<HelpTip> tipsFor(
         t(l.tipZ2mBrokerTitle, l.tipZ2mBrokerBody),
         t(l.tipBaseTopicTitle, l.tipBaseTopicBody),
       ],
+      SetupErrorKind.z2mStopped ||
       SetupErrorKind.devicesListMissing => [
         t(l.tipRestartZ2mTitle, l.tipRestartZ2mBody),
       ],

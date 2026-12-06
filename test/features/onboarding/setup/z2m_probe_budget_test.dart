@@ -109,6 +109,29 @@ void main() {
     expect(r.otherBases, ['home/zigbee']);
   });
 
+  for (final (said, offline) in [
+    (['{"state":"offline"}'], true),
+    (['offline'], true),
+    (['{"state":"online"}'], false),
+    // It came back during the check.
+    (['{"state":"offline"}', '{"state":"online"}'], false),
+  ]) {
+    test('bridge/state $said: offline $offline', () async {
+      late _SlowClient client;
+      final fetcher = Z2mProbeFetcher(
+        window: const Duration(milliseconds: 1200),
+        clientFactory: (c, id, {host}) => client = _SlowClient(Duration.zero),
+      );
+      final result = fetcher.fetch(config(ConnectionTransport.mqtt), '', 'z');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      for (final s in said) {
+        client.say('z/bridge/state', s);
+      }
+      final r = await result;
+      expect((r.detected, r.offline), (true, offline));
+    });
+  }
+
   test(
     'through Home Assistant the connect gets its own, longer budget',
     () async {

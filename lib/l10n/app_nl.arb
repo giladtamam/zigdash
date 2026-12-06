@@ -712,6 +712,8 @@
   "setupErrNotZ2mAction": "Kies een andere",
   "setupErrNoDevicesBody": "Zigbee2MQTT draait en heeft nog geen apparaten. Koppel het eerste hier.",
   "setupErrNoDevicesAction": "Opnieuw controleren",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT is gestopt",
+  "setupErrZ2mStoppedBody": "Je MQTT-broker antwoordt, maar Zigbee2MQTT draait niet. Start Zigbee2MQTT en probeer het opnieuw.",
   "setupErrListMissingTitle": "Zigbee2MQTT stuurde zijn apparatenlijst niet",
   "setupErrListMissingBody": "Zigbee2MQTT antwoordt, maar zijn apparatenlijst kwam niet. Dat gebeurt meestal nadat de MQTT-broker opnieuw is gestart: Zigbee2MQTT vóór 2.14.2 stuurt de lijst pas opnieuw als het zelf herstart. Herstart Zigbee2MQTT (of werk het bij) en probeer het opnieuw.",
   "setupErrListMissingAction": "Opnieuw proberen",

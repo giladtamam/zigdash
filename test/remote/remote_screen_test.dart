@@ -699,6 +699,24 @@ void main() {
       });
     }
 
+    for (final (phase, text) in [
+      (HubEnginePhase.running, 'Your hub is connected to the relay'),
+      (HubEnginePhase.paused, "Your hub isn't connected to the relay"),
+    ]) {
+      testWidgets('the hub line, ${phase.name}: a silent hub is not connected', (tester) async {
+        await _page(
+          tester,
+          login: _login,
+          pro: ProStatus.unlocked,
+          phase: phase,
+          report: const EngineReport(
+              version: '3.12.0', runningOn: 'hub', rulesLoaded: 0, rulesUnknown: [], stoppedSelf: false, at: null,
+              remoteConnected: true),
+        );
+        expect(tester.widget<Text>(find.byKey(const Key('remote-hub-status'))).data, text);
+      });
+    }
+
     testWidgets('ended: no Reconnect hub, no Phones; the date and Get Pro', (tester) async {
       final sink = await _page(
         tester,

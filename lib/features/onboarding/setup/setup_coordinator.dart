@@ -26,7 +26,12 @@ class Z2mFetchResult {
     this.otherBases = const [],
     this.devicesMissing = false,
     this.noConnection = false,
+    this.offline = false,
   });
+
+  /// The broker's last word on Zigbee2MQTT (`bridge/state`) is offline: it
+  /// is stopped, whatever its kept list says.
+  final bool offline;
 
   /// The check never connected, so it says nothing about Zigbee2MQTT.
   final bool noConnection;
@@ -1236,7 +1241,9 @@ class SetupCoordinator {
       return;
     }
     if (op != _op) return;
-    if (!fetch.detected) {
+    // Nothing to go on with here: no Zigbee2MQTT, or one that is offline and
+    // left no devices (an old base topic stays on the broker that way).
+    if (!fetch.detected || (fetch.offline && fetch.devices.isEmpty)) {
       // Zigbee2MQTT under another base topic: use it and check again, once.
       final other = fetch.otherBases.where((b) => b != _base).firstOrNull;
       if (other != null && !_triedOtherBase) {
@@ -1245,6 +1252,8 @@ class SetupCoordinator {
         await _verify(candidate);
         return;
       }
+    }
+    if (!fetch.detected) {
       // Signed in to Home Assistant, and its MQTT has no Zigbee2MQTT: ZHA,
       // or a stopped add-on; no broker to pick (3.1.13).
       _emit(
@@ -1274,14 +1283,26 @@ class SetupCoordinator {
       if (op != _op) return;
       if (fromPage == null) {
         _emit(
-          SetupFailed(SetupErrorKind.devicesListMissing, candidate: candidate),
+          SetupFailed(
+            fetch.offline
+                ? SetupErrorKind.z2mStopped
+                : SetupErrorKind.devicesListMissing,
+            candidate: candidate,
+          ),
         );
         return;
       }
       devices = fromPage;
     }
     if (devices.isEmpty) {
-      _emit(SetupFailed(SetupErrorKind.noDevices, candidate: candidate));
+      // A list from its page means it runs, whatever the broker kept.
+      final stopped = fetch.offline && !fetch.devicesMissing;
+      _emit(
+        SetupFailed(
+          stopped ? SetupErrorKind.z2mStopped : SetupErrorKind.noDevices,
+          candidate: candidate,
+        ),
+      );
       return;
     }
     final rows = recommendDevices(devices, base: base);
