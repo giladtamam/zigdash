@@ -465,8 +465,8 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
   });
 
   /**
-   * Deletes what is kept no longer, daily: the sign-in rows, expired invites, deleted-contact
-   * hashes after 30 days, old nonces and push marks, ended links after 30 days, and presses,
+   * Deletes what is kept no longer, daily: the sign-in rows, expired invites, sessions ended a
+   * day ago, deleted-contact hashes after 30 days, old nonces and push marks, ended links after 30 days, and presses,
    * link uses, finished moves and audit rows past their time. The rows deleted per table
    * (press.mjs also trims its log hourly, on use).
    */
@@ -488,6 +488,8 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       moves: Number(db.prepare('delete from people_moves where finished_at is not null and finished_at < ?').run(t - SUPPORT_KEEP_MS).changes),
       audit: Number(db.prepare('delete from people_audit where at < ?').run(t - SUPPORT_KEEP_MS).changes),
       preapproved: people.prunePreapproved(),
+      // Ended a day ago or more (a phone's next call answers no_session, as the app treats revoked).
+      sessions: Number(db.prepare('delete from people_sessions where revoked_at <= ? or expires_at <= ?').run(t - DAY, t - DAY).changes),
     };
   }
 

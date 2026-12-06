@@ -44,6 +44,8 @@
 //                            go, a pending move is void and its Engine told, best effort, within
 //                            5 s, before the answer); 403 pending unless the phone is approved
 //                            in every Home of theirs (with none, approved by sign-in)
+//   POST   /v1/people/signout  signed (pending too) -> {signed_out:true}: the signing phone's
+//                            session ends; the phone signs in again with a new code
 //   POST   /v1/people/owner  signed (pending too, for a person in no Home) and the Home's
 //                            phone login (Basic), {home}: the person becomes the Home's owner,
 //                            the signing phone approved for it; 409 owned when it has one
@@ -581,7 +583,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     async handle(req, res, { send, phoneOf }) {
       const url = new URL(req.url, 'http://x');
       const route = `${req.method} ${url.pathname}`;
-      if (route !== 'DELETE /v1/people/me' && route !== 'POST /v1/people/owner') return false;
+      if (!['DELETE /v1/people/me', 'POST /v1/people/owner', 'POST /v1/people/signout'].includes(route)) return false;
       const body = await readBody(req);
       if (!body) {
         res.on('finish', () => req.destroy());
@@ -592,6 +594,10 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       const deleting = route === 'DELETE /v1/people/me';
       const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body }, { pending: true });
       if (!signed.ok) return send(res, signed.status, { error: signed.reason });
+      if (route === 'POST /v1/people/signout') {
+        people.revokeSession(signed.session.id);
+        return send(res, 200, { signed_out: true });
+      }
       const waiting = !signed.phone.approved && !signed.homes.length;
       if (!deleting && waiting && homesOf(signed.person.id).length) return send(res, 401, { error: 'pending' });
 

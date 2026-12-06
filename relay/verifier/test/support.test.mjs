@@ -1008,8 +1008,19 @@ test('ZigGate people: admin and support', async (t) => {
     ins('insert into people_link_nonces (hash, link, expires_at) values (?, ?, ?)', 'q-ln-old', 'q-link-recent', t0 - 1);
     ins('insert into people_link_nonces (hash, link, expires_at) values (?, ?, ?)', 'q-ln-ended', 'q-link-ended', t0 + 60000);
     ins('insert into people_link_nonces (hash, link, expires_at) values (?, ?, ?)', 'q-ln-live', 'q-link-recent', t0 + 60000);
+    const session = (id, expires, revoked = null) =>
+      ins('insert into people_sessions (id, phone, created, expires_at, revoked_at) values (?, ?, ?, ?, ?)', id, 'q-phone', t0 - 100 * DAY, expires, revoked);
+    session('q-s-expired', t0 - DAY - 1);
+    session('q-s-revoked', t0 + 80 * DAY, t0 - DAY - 1);
+    session('q-s-just-revoked', t0 + 80 * DAY, t0 - HOUR);
+    session('q-s-just-expired', t0 - HOUR);
+    session('q-s-live', t0 + 80 * DAY);
 
-    v.support.retain();
+    const r = v.support.retain();
+    assert.equal(r.sessions, 2);
+    for (const [id, kept] of [['q-s-expired', false], ['q-s-revoked', false], ['q-s-just-revoked', true], ['q-s-just-expired', true], ['q-s-live', true]]) {
+      assert.equal(has('select 1 from people_sessions where id = ?', id), kept, id);
+    }
     assert.equal(has('select 1 from people_invites where id = ?', 'q-inv-old'), false);
     assert.equal(has('select 1 from people_invites where id = ?', 'q-inv-open'), true);
     assert.equal(has('select 1 from people_deleted where hash = ?', 'q-del-old'), false);

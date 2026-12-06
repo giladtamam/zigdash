@@ -458,6 +458,17 @@ class PeopleClient {
     await clearPendingOff();
   }
 
+  /// Ends this phone's session on the verifier (POST /v1/people/signout),
+  /// best effort: waits at most [wait], and no answer or any answer
+  /// changes nothing here. The caller forgets the sign-in after it.
+  Future<void> endSession({Duration wait = const Duration(seconds: 3)}) async {
+    final s = await session();
+    if (s == null) return;
+    try {
+      await _call('POST', '/v1/people/signout', signed: s).timeout(wait);
+    } catch (_) {}
+  }
+
   /// The sign-in and the device key, gone from this phone (an account
   /// deleted): a later sign-in is a new phone. Waiting People offs stay:
   /// they are the Home's, not the person's.

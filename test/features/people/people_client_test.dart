@@ -659,6 +659,29 @@ void main() {
         expect(seen.last.$1, 'DELETE /v1/people/push');
       });
 
+      test('sign-out ends the session on the verifier, signed; no answer or any changes nothing here', () async {
+        answers['POST /v1/people/signout'] = (200, {'signed_out': true});
+        await client.endSession();
+        expect(seen.single.$1, 'POST /v1/people/signout');
+        expect(seen.single.$2['x-zd-phone'], '00112233aabbccdd');
+        expect(seen.single.$2['x-zd-sig'], isNotNull);
+        expect(await client.session(), isNotNull, reason: 'the caller forgets the sign-in');
+        // A refusal that would forget the sign-in in a signed call: not here.
+        answers['POST /v1/people/signout'] = (401, {'error': 'revoked'});
+        await client.endSession();
+        expect(await client.session(), isNotNull);
+        // A server that never answers: at most [wait].
+        silent = true;
+        final watch = Stopwatch()..start();
+        await client.endSession(wait: const Duration(milliseconds: 300));
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+        expect(seen.length, 3);
+        // Signed out already: nothing sent.
+        await client.forgetSession();
+        await client.endSession();
+        expect(seen.length, 3);
+      });
+
       test('delete account: deleted (with the Homes that left People), pending, owner; the device key forgotten only by asking', () async {
         answers['DELETE /v1/people/me'] = (200, {'deleted': true, 'homes': ['0123456789abcdef', 7]});
         expect(await client.deleteAccount(), _deleteIs(PeopleDelete.deleted, {'0123456789abcdef'}));

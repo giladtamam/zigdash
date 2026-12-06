@@ -59,6 +59,11 @@ class _Verifier extends PeopleClient {
   var deviceForgotten = false;
   var deletes = 0;
   var pushDropped = false;
+  /// Each sign-out's end of session: (still signed in, notices dropped already).
+  final ended = <(bool, bool)>[];
+
+  @override
+  Future<void> endSession({Duration wait = const Duration(seconds: 3)}) async => ended.add((signedIn != null, pushDropped));
 
   @override
   Future<PeopleSession?> session() async => signedIn;
@@ -206,6 +211,8 @@ void main() {
     await settle(tester);
     expect(verifier.signedIn, isNull);
     expect(verifier.deviceForgotten, isFalse);
+    // The verifier ends the session: once, after the notices are dropped, before the sign-in is forgotten.
+    expect(verifier.ended, [(true, true)]);
     // No more notices: the verifier told, the registration gone.
     expect(verifier.pushDropped, isTrue);
     expect(channel.unregistered, isTrue);

@@ -782,10 +782,24 @@ export function createVerifier(env = process.env, hooks = {}) {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
   };
+  /**
+   * The body as JSON; null when it isn't, is over 32 KiB (the connection is dropped) or the
+   * client went away: always settles, so a handler never waits for good.
+   */
   const readJson = (req) => new Promise((resolve) => {
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 32768) req.destroy(); });
+    const onData = (c) => {
+      raw += c;
+      if (raw.length <= 32768) return;
+      req.off('data', onData);
+      raw = '';
+      resolve(null);
+      req.destroy();
+    };
+    req.on('data', onData);
     req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve(null); } });
+    req.on('close', () => resolve(null)); // after 'end' (settled already) or without it
+    req.on('error', () => resolve(null));
   });
   // Wrong phone logins, per client address and per Home: past these an hour, a login isn't even
   // hashed (only a username of the Home costs a hash at all). A login that passed is remembered
@@ -1240,12 +1254,13 @@ export function createVerifier(env = process.env, hooks = {}) {
     send(res, ...(await command(body)));
   });
 
-  const server = http.createServer((req, res) => {
-    handle(req, res).catch((e) => send(res, 500, { error: String(e.message || e).slice(0, 120) }));
-  });
-  const internal = http.createServer((req, res) => {
-    handleInternal(req, res).catch((e) => send(res, 502, { error: String(e.message || e).slice(0, 120) }));
-  });
+  // A handler that threw after answering (or starting to) can't answer again: the connection ends.
+  const answerFailure = (res, status) => (e) => {
+    if (res.headersSent) return res.destroy();
+    send(res, status, { error: String(e.message || e).slice(0, 120) });
+  };
+  const server = http.createServer((req, res) => { handle(req, res).catch(answerFailure(res, 500)); });
+  const internal = http.createServer((req, res) => { handleInternal(req, res).catch(answerFailure(res, 502)); });
   let sweepTimer = null;
 
   return {

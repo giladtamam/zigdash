@@ -242,4 +242,10 @@ test('ZigGate people: a person\'s gates and gate state', { skip }, async (t) => 
     }
     assert.equal((await api('GET', '/v1/people/home')).status, 401, 'unsigned');
   });
+
+  await t.test('past a phone\'s 30 signed requests a minute: 429 too_many, not 401', async () => {
+    const busy = signUp('+972500000015');
+    for (let i = 0; i < 30; i++) assert.equal((await get(busy, '/v1/people/home')).status, 200, `request ${i + 1}`);
+    assert.deepEqual(await get(busy, '/v1/people/home'), { status: 429, body: { error: 'too_many' } });
+  });
 });

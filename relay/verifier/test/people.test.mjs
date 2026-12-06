@@ -166,6 +166,25 @@ test('ZigGate people', async (t) => {
     assert.equal(check(sign(a, 'POST', '/v1/people/check')).ok, true);
   });
 
+  await t.test('signout ends the signing phone\'s session only, pending phones too', async () => {
+    const a = signUp('+972500009021');
+    const other = people.addPhone(a.person.id, { publicKey: deviceKey().publicKey, model: 'Tab' });
+    people.approvePhone(other.id);
+    const otherSession = people.createSession(other.id);
+    const r = await call('POST', '/v1/people/signout', { headers: sign(a, 'POST', '/v1/people/signout') });
+    assert.deepEqual(r, { status: 200, body: { signed_out: true } });
+    assert.equal(check(sign(a, 'POST', '/v1/people/check')).reason, 'revoked');
+    assert.equal(v.db.prepare('select revoked_at from people_sessions where id = ?').get(otherSession.id).revoked_at, null, 'the other phone stays');
+    assert.deepEqual(await call('POST', '/v1/people/signout', { headers: sign(a, 'POST', '/v1/people/signout') }), { status: 401, body: { error: 'revoked' } });
+    assert.equal((await call('POST', '/v1/people/signout')).status, 401, 'unsigned');
+    const p = people.createPerson({ name: 'Pen', phoneNumber: '+972500009022' });
+    const key = deviceKey();
+    const phone = people.addPhone(p.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+    const session = people.createSession(phone.id);
+    const pending = { person: p, phone, key, session };
+    assert.equal((await call('POST', '/v1/people/signout', { headers: sign(pending, 'POST', '/v1/people/signout') })).status, 200, 'a pending phone');
+  });
+
   await t.test('a body over 32 KiB answers 413', async () => {
     const a = signUp('+972500000020');
     const body = JSON.stringify({ home, pad: 'x'.repeat(40000) });

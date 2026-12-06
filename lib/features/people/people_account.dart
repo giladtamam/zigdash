@@ -26,10 +26,12 @@ final peopleSessionProvider = FutureProvider.autoDispose<PeopleSession?>(
 /// The person's side, gone from this phone: their notices, their Homes,
 /// the one the app would open, the gates' states. [device]: the device key
 /// too, so nothing People made is left (an account deleted, its
-/// subscription with it on the verifier).
-Future<void> peopleForget(Ref ref, {bool device = false, bool tell = true}) async {
+/// subscription with it on the verifier). [endSession]: the verifier ends
+/// the sign-in's session too (a sign-out), after the notices are dropped.
+Future<void> peopleForget(Ref ref, {bool device = false, bool tell = true, bool endSession = false}) async {
   final client = ref.read(peopleClientProvider);
   await ref.read(peoplePushProvider).forget(tell: tell && !device, all: device);
+  if (endSession) await client.endSession();
   if (device) {
     await client.forgetDevice();
   } else {
@@ -50,8 +52,9 @@ class PeopleAccount {
   final Ref _ref;
 
   /// Signing out isn't deleting: nothing waits for `off` after it (the
-  /// client forgets that with the sign-in).
-  Future<void> signOut() => peopleForget(_ref);
+  /// client forgets that with the sign-in). The verifier ends the session,
+  /// best effort: the phone signs out without an answer too.
+  Future<void> signOut() => peopleForget(_ref, endSession: true);
 
   /// The verifier knows [phone] no more (401 unknown_phone, from any
   /// call; PeopleClient runs this before forgetting the sign-in): the

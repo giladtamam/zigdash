@@ -74,7 +74,7 @@ export function createGates(people, svc, { now = Date.now } = {}) {
       }
       // A phone pending everywhere sees its Homes as pending; it opens nothing.
       const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body }, { pending: route === 'GET /v1/people/home' });
-      if (!signed.ok) return send(res, 401, { error: signed.reason });
+      if (!signed.ok) return send(res, signed.status, { error: signed.reason });
 
       if (route === 'GET /v1/people/home') {
         // Pending everywhere (a swapped SIM, perhaps): which Homes the person is in isn't told.
