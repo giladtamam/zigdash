@@ -26,6 +26,10 @@ import 'people_homes.dart' show PeopleHome;
 const peopleSeedKey = 'people_device_seed';
 const _sessionKey = 'people_session';
 
+/// {phone, homes}: this phone asked to delete the account and its answer
+/// may be lost; [homes] the Homes it owned, to hear People is off.
+const peoplePendingOffKey = 'people.pendingOff';
+
 /// A People off the verifier hasn't heard yet, by connection id: the
 /// Home's relay login, to send it again.
 const _dropPrefix = 'people_drop::';
@@ -447,7 +451,12 @@ class PeopleClient {
     }
   }
 
-  Future<void> forgetSession() => _storage.delete(key: _sessionKey);
+  /// The sign-in gone from this phone, and with it any off waiting for a
+  /// delete's lost answer (only a sign-in can find out the account went).
+  Future<void> forgetSession() async {
+    await _storage.delete(key: _sessionKey);
+    await clearPendingOff();
+  }
 
   /// The sign-in and the device key, gone from this phone (an account
   /// deleted): a later sign-in is a new phone. Waiting People offs stay:
@@ -548,6 +557,8 @@ class PeopleClient {
       if (got == null) return PeopleVerify.refused;
       final masked = byNumber ? peopleMaskNumber(c.$2) : peopleMaskEmail(c.$2);
       final session = PeopleSession(phone: got.phone, person: got.person, contact: masked);
+      // A new sign-in: nothing a former one left waits any more.
+      await clearPendingOff();
       await _storage.write(key: _sessionKey, value: jsonEncode(session.toJson()));
       return PeopleVerify.signedIn;
     }
@@ -560,34 +571,56 @@ class PeopleClient {
     };
   }
 
-  /// Whether the last signed call heard that the verifier knows this
-  /// phone no more (401 unknown_phone): the account is gone, perhaps
-  /// deleted by a delete whose answer was lost.
-  bool accountGone = false;
+  /// Run when a signed call hears 401 unknown_phone (the verifier knows
+  /// [phone] no more: the account is gone), before the sign-in is
+  /// forgotten: [homes] the Homes a delete from this phone left waiting for
+  /// People off (its answer lost), else none. PeopleAccount wires it.
+  Future<void> Function(String phone, Set<String> homes)? onAccountGone;
 
-  /// Run when a signed call hears 401 unknown_phone, after the sign-in is
-  /// forgotten (PeopleAccount sends the People offs still waiting).
-  Future<void> Function()? onAccountGone;
+  Future<void> _gone = Future<void>.value();
+
+  /// [phone] is unknown to the verifier: the waiting offs taken (once, so
+  /// two calls hearing it at once send them once), [onAccountGone] run,
+  /// then the sign-in forgotten. One at a time.
+  Future<void> heardGone(String phone) {
+    final run = _gone.then((_) async {
+      final pending = await readPendingOff();
+      final homes = pending != null && pending.$1 == phone ? pending.$2 : const <String>{};
+      await clearPendingOff();
+      try {
+        await onAccountGone?.call(phone, homes);
+      } catch (_) {}
+      await forgetSession();
+    });
+    _gone = run.catchError((Object _) {});
+    return run;
+  }
 
   /// A signed call, with the Home's relay phone login when [login] is
-  /// given. A 401 for this phone or its session forgets the sign-in.
+  /// given. A 401 for this phone or its session forgets the sign-in (and
+  /// any off waiting for a delete's lost answer: only unknown_phone says
+  /// the account went); any 200 says the account is there, so no delete
+  /// happened and nothing waits.
   Future<(PeopleCall, Map<String, Object?>?)> signedCall(
     String method,
     String path, {
     Map<String, Object?>? body,
     RemoteHome? login,
   }) async {
-    accountGone = false;
     final s = await session();
     if (s == null) return (PeopleCall.signedOut, null);
     final (status, json) = await _call(method, path, body: body, signed: s, login: login);
     final error = json?['error'];
-    if (status == 401 && const {'unknown_phone', 'no_session', 'expired', 'revoked'}.contains(error)) {
-      accountGone = error == 'unknown_phone';
-      await forgetSession();
-      if (accountGone) await onAccountGone?.call();
+    if (status == 401 && error == 'unknown_phone') {
+      await heardGone(s.phone);
       return (PeopleCall.signedOut, json);
     }
+    if (status == 401 && const {'no_session', 'expired', 'revoked'}.contains(error)) {
+      await forgetSession();
+      return (PeopleCall.signedOut, json);
+    }
+    // A delete's own 200 is the one answer that keeps them: PeopleAccount sends them.
+    if (status == 200 && !(method == 'DELETE' && path.startsWith('/v1/people/me'))) await _clearPendingOffOf(s.phone);
     return (
       switch (status) {
         200 => PeopleCall.ok,
@@ -604,6 +637,32 @@ class PeopleClient {
       },
       json,
     );
+  }
+
+  /// Before a delete: the owned [homes] kept for this phone's sign-in, so
+  /// a lost answer still turns their People off (none: nothing kept).
+  Future<void> keepPendingOff(Set<String> homes) async {
+    final s = await session();
+    if (s == null || homes.isEmpty) return clearPendingOff();
+    await _storage.write(key: peoplePendingOffKey, value: jsonEncode({'phone': s.phone, 'homes': homes.toList()}));
+  }
+
+  /// The phone that asked to delete and its owned Homes, while its answer may be lost.
+  Future<(String, Set<String>)?> readPendingOff() async {
+    try {
+      final j = jsonDecode(await _storage.read(key: peoplePendingOffKey) ?? 'null');
+      final phone = j is Map ? j['phone'] : null, homes = j is Map ? j['homes'] : null;
+      if (phone is! String || homes is! List) return null;
+      return (phone, {for (final h in homes) if (h is String) h});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearPendingOff() => _storage.delete(key: peoplePendingOffKey);
+
+  Future<void> _clearPendingOffOf(String phone) async {
+    if ((await readPendingOff())?.$1 == phone) await clearPendingOff();
   }
 
   /// `POST /v1/people/invites/accept`: this person joins the invite's

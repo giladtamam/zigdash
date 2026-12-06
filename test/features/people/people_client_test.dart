@@ -671,14 +671,13 @@ void main() {
         expect(await client.deleteAccount(), _deleteIs(PeopleDelete.owner, <String>{}));
         answers['DELETE /v1/people/me'] = (503, {'error': 'down'});
         expect(await client.deleteAccount(), _deleteIs(PeopleDelete.unreachable, <String>{}));
-        expect(client.accountGone, isFalse);
         // The account already gone (a lost answer): unknown phone, and the hook told.
-        var gone = 0;
-        client.onAccountGone = () async => gone++;
+        final gone = <(String, Set<String>)>[];
+        client.onAccountGone = (phone, homes) async => gone.add((phone, homes));
         answers['DELETE /v1/people/me'] = (401, {'error': 'unknown_phone'});
         expect(await client.deleteAccount(), _deleteIs(PeopleDelete.signedOut, <String>{}));
-        expect(client.accountGone, isTrue);
-        expect(gone, 1);
+        expect(gone.single.$1, '00112233aabbccdd');
+        expect(gone.single.$2, isEmpty, reason: 'no delete of this phone waited');
         final pub = await client.devicePub();
         expect(pub, _pub);
         await client.forgetDevice();
@@ -687,7 +686,7 @@ void main() {
         expect(await client.devicePub(), isNot(pub));
         answers['DELETE /v1/people/me'] = (200, {'deleted': true});
         expect(await client.deleteAccount(), _deleteIs(PeopleDelete.signedOut, <String>{}));
-        expect(client.accountGone, isFalse, reason: 'not asked: nothing heard');
+        expect(gone, hasLength(1), reason: 'not asked: nothing heard');
       });
     });
   });

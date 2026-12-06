@@ -64,7 +64,10 @@ class _Verifier extends PeopleClient {
   Future<PeopleSession?> session() async => signedIn;
 
   @override
-  Future<void> forgetSession() async => signedIn = null;
+  Future<void> forgetSession() async {
+    signedIn = null;
+    await clearPendingOff();
+  }
 
   @override
   Future<void> forgetDevice() async {
@@ -87,7 +90,6 @@ class _Verifier extends PeopleClient {
   @override
   Future<(PeopleDelete, Set<String>)> deleteAccount() async {
     deletes++;
-    accountGone = false;
     if (answer == PeopleDelete.signedOut) signedIn = null;
     if (answer == PeopleDelete.unreachable && lostAnswer) goneOnServer = true;
     return (answer, answer == PeopleDelete.deleted ? deletedHomes : const <String>{});
@@ -98,19 +100,18 @@ class _Verifier extends PeopleClient {
 
   @override
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
-    accountGone = false;
-    if (goneOnServer) {
+    if (goneOnServer && signedIn != null) {
       // As signedCall does on 401 unknown_phone.
-      accountGone = true;
-      signedIn = null;
-      await onAccountGone?.call();
+      await heardGone(signedIn!.phone);
       return (PeopleCall.signedOut, const <PeopleHome>[], 0);
     }
-    return signedIn == null
-        ? (PeopleCall.signedOut, const <PeopleHome>[], 0)
-        : homesAnswer == PeopleCall.signedOut
-            ? (PeopleCall.signedOut, const <PeopleHome>[], 0)
-            : (homesAnswer, homesAnswer == PeopleCall.ok ? list : const <PeopleHome>[], 0);
+    if (signedIn == null) return (PeopleCall.signedOut, const <PeopleHome>[], 0);
+    if (homesAnswer == PeopleCall.signedOut) {
+      // Another 401 (the sign-in ended): as signedCall does.
+      await forgetSession();
+      return (PeopleCall.signedOut, const <PeopleHome>[], 0);
+    }
+    return (homesAnswer, homesAnswer == PeopleCall.ok ? list : const <PeopleHome>[], 0);
   }
 
   @override
@@ -323,13 +324,13 @@ void main() {
   });
 
   testWidgets('delete: a member\'s delete drops an older waiting list (it may name a Home no longer theirs)', (tester) async {
-    await prefs.setStringList(peoplePendingOffKey, ['fedcba9876543210']);
+    await verifier.keepPendingOff({'fedcba9876543210'});
     verifier.answer = PeopleDelete.refused;
     final c = await pump(tester);
     await openGateAccess(tester, c);
     await delete(tester);
     expect(verifier.deletes, 1);
-    expect(prefs.getStringList(peoplePendingOffKey), isNull);
+    expect(await verifier.readPendingOff(), isNull);
     await end(tester);
   });
 
@@ -400,12 +401,12 @@ void main() {
       expect(prefs.getString('people.brokerCheck.$otherConn'), isNotNull);
     }
 
-    void offAndForgotten() {
+    Future<void> offAndForgotten() async {
       expect(sent.single.$1, PeopleTopics.set);
       expect(sent.single.$2['off'], isTrue);
       expect(prefs.getBool(peopleOnKey(conn)), isNull);
       expect(prefs.getString('people.brokerCheck.$conn'), isNull);
-      expect(prefs.getStringList(peoplePendingOffKey), isNull);
+      expect(await verifier.readPendingOff(), isNull);
     }
 
     testWidgets('sees the owner line after the refresh; deleted, then the hub is told People is off', (tester) async {
@@ -417,7 +418,7 @@ void main() {
       await tester.tap(find.byKey(const Key('people-delete-yes')));
       await settle(tester);
       expect(verifier.deletes, 1);
-      offAndForgotten();
+      await offAndForgotten();
       otherUntouched();
       expect(verifier.deviceForgotten, isTrue);
       expect(c.read(peopleHomesProvider), isEmpty);
@@ -428,7 +429,7 @@ void main() {
       await owner(tester, endpoint: MqttEndpoint.local);
       await delete(tester);
       expect(sent.single.$2['off'], isTrue, reason: 'unsealed with the Home key');
-      offAndForgotten();
+      await offAndForgotten();
       otherUntouched();
       await end(tester);
     });
@@ -440,7 +441,7 @@ void main() {
       expect(sent, isEmpty);
       expect(prefs.getBool(peopleOnKey(conn)), isNull);
       expect(prefs.getString('people.brokerCheck.$conn'), isNull);
-      expect(prefs.getStringList(peoplePendingOffKey), isNull);
+      expect(await verifier.readPendingOff(), isNull);
       otherUntouched();
       await end(tester);
     });
@@ -452,7 +453,7 @@ void main() {
       expect(verifier.deletes, 1);
       expect(sent, isEmpty);
       expect(prefs.getBool(peopleOnKey(conn)), isTrue);
-      expect(prefs.getStringList(peoplePendingOffKey), isNull);
+      expect(await verifier.readPendingOff(), isNull);
       await end(tester);
     });
 
@@ -465,7 +466,7 @@ void main() {
       expect(sent, isEmpty);
       expect(prefs.getBool(peopleOnKey(conn)), isTrue);
       expect(prefs.getString('people.brokerCheck.$conn'), isNotNull);
-      expect(prefs.getStringList(peoplePendingOffKey), isNull);
+      expect(await verifier.readPendingOff(), isNull);
       expect(verifier.signedIn, isNotNull);
       expect(c.read(peopleHomesProvider).single.role, 'owner');
       otherUntouched();
@@ -480,13 +481,13 @@ void main() {
       expect(find.text("ZigDash can't be reached. Try again."), findsOneWidget);
       expect(sent, isEmpty);
       expect(prefs.getBool(peopleOnKey(conn)), isTrue);
-      expect(prefs.getStringList(peoplePendingOffKey), [_a]);
+      expect((await verifier.readPendingOff())?.$2, {_a});
       // Again: the Homes asked first hear 401 unknown_phone.
       await tester.tap(find.byKey(const Key('people-delete')));
       await settle(tester);
       expect(find.text('Delete your gate account?'), findsNothing);
       expect(verifier.deletes, 1);
-      offAndForgotten();
+      await offAndForgotten();
       expect(verifier.deviceForgotten, isTrue);
       otherUntouched();
       expect(find.byType(PeopleAccountScreen), findsNothing);
@@ -498,11 +499,11 @@ void main() {
       verifier.lostAnswer = true;
       final c = await owner(tester);
       await delete(tester);
-      expect(prefs.getStringList(peoplePendingOffKey), [_a]);
+      expect((await verifier.readPendingOff())?.$2, {_a});
       // Not Gate access: the Homes asked again somewhere else in the app.
       await tester.runAsync(() => c.read(peopleHomesProvider.notifier).refresh());
       await settle(tester);
-      offAndForgotten();
+      await offAndForgotten();
       otherUntouched();
       expect(verifier.deviceForgotten, isTrue);
       await end(tester);
@@ -515,7 +516,7 @@ void main() {
       await delete(tester);
       await tester.runAsync(() => c.read(peopleAccountProvider).finishAtStart());
       await settle(tester);
-      offAndForgotten();
+      await offAndForgotten();
       expect(verifier.deviceForgotten, isTrue);
       await end(tester);
     });
@@ -524,10 +525,10 @@ void main() {
       verifier.answer = PeopleDelete.unreachable;
       await owner(tester);
       await delete(tester);
-      expect(prefs.getStringList(peoplePendingOffKey), [_a]);
+      expect((await verifier.readPendingOff())?.$2, {_a});
       await tester.tap(find.byKey(const Key('people-sign-out')));
       await settle(tester);
-      expect(prefs.getStringList(peoplePendingOffKey), isNull);
+      expect(await verifier.readPendingOff(), isNull);
       expect(sent, isEmpty);
       expect(prefs.getBool(peopleOnKey(conn)), isTrue);
       await end(tester);
@@ -537,13 +538,13 @@ void main() {
       verifier.answer = PeopleDelete.unreachable;
       await owner(tester);
       await delete(tester);
-      expect(prefs.getStringList(peoplePendingOffKey), [_a]);
+      expect((await verifier.readPendingOff())?.$2, {_a});
       verifier.homesAnswer = PeopleCall.signedOut;
       await tester.tap(find.byKey(const Key('people-delete')));
       await settle(tester);
       expect(sent, isEmpty);
       expect(prefs.getBool(peopleOnKey(conn)), isTrue);
-      expect(prefs.getStringList(peoplePendingOffKey), isNull);
+      expect(await verifier.readPendingOff(), isNull);
       await end(tester);
     });
   });

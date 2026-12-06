@@ -64,10 +64,11 @@ Future<void> main([List<String> args = const []]) async {
       testDeviceProvider.overrideWithValue(testDevice),
     ],
   );
-  // A People off the server didn't hear yet is sent again (until it is).
-  if (!kIsWeb) unawaited(container.read(peopleClientProvider).finishDrops());
+  // First: reading the account wires the client's account-gone hook before any signed call.
   // A deleted account's Homes still waiting to hear People is off (people_account.dart).
   if (!kIsWeb) unawaited(container.read(peopleAccountProvider).finishAtStart());
+  // A People off the server didn't hear yet is sent again (until it is).
+  if (!kIsWeb) unawaited(container.read(peopleClientProvider).finishDrops());
   // People's notices (people P15): registered, or sent again, if signed in.
   if (!kIsWeb) unawaited(container.read(peoplePushProvider).sync());
   // 3.9.1: before the first redirect reads first run. The app's own
