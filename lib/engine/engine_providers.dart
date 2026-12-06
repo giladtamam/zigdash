@@ -36,6 +36,22 @@ class MqttHubLink implements HubLink {
   @override
   void publish(String topic, String payload, {bool retain = false}) =>
       _mgr.publishRaw(topic, payload, qos: mc.MqttQos.atLeastOnce, retain: retain);
+
+  @override
+  bool get connected => _mgr.isConnected;
+
+  /// How long [ready] waits for the SUBACK.
+  static const readyWithin = Duration(seconds: 3);
+
+  @override
+  Future<bool> ready(String topic) async {
+    try {
+      await _mgr.subscribedOn(topic).timeout(readyWithin);
+      return true;
+    } catch (_) {
+      return false; // refused, or no SUBACK in time
+    }
+  }
 }
 
 /// The Engine shipped inside this app (`hub/zigdash-engine.js`).

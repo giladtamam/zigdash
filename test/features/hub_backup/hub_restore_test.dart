@@ -53,6 +53,12 @@ class _Hub implements HubLink {
   }
 
   @override
+  bool get connected => true;
+
+  @override
+  Future<bool> ready(String topic) async => true;
+
+  @override
   void publish(String topic, String payload, {bool retain = false}) {
     published.add(topic);
     final j = jsonDecode(payload) as Map;

@@ -80,7 +80,7 @@ class MqttGateSetupPort implements GateSetupPort {
     this.listWait = const Duration(seconds: 3),
     this.quiet = const Duration(milliseconds: 300),
     this.engineStateWait = const Duration(seconds: 35),
-    this.installWait = const Duration(seconds: 10),
+    this.installWait = const Duration(seconds: 30),
     this.engineUpWait = const Duration(seconds: 20),
     this.clockWait = const Duration(seconds: 2),
   }) : _mgr = mgr,
@@ -640,7 +640,7 @@ class MqttGateSetupPort implements GateSetupPort {
       final installer = EngineInstaller(
         MqttHubLink(_mgr),
         base: base,
-        answerWithin: installWait,
+        saveWithin: installWait,
       );
       final (answer, _) = await installer.install(await _engineSource());
       if (answer != HubAnswer.ok) return GateEngineInstall.notSent;

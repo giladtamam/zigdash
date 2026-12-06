@@ -27,6 +27,11 @@ class _Link implements HubLink {
     published.add((topic, payload));
     onPublish?.call(topic, payload);
   }
+  @override
+  bool get connected => true;
+
+  @override
+  Future<bool> ready(String topic) async => true;
 }
 
 class _Sink implements AnalyticsSink {
