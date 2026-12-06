@@ -208,7 +208,8 @@ enum PeopleDelete {
   /// 403 pending: this phone isn't approved in every Home of theirs.
   pending,
 
-  /// 409 owner: they own a Home; it must move first.
+  /// 409 owner: they own a Home and the call didn't say their People may
+  /// turn off (a verifier or app before 3.12).
   owner,
   signedOut,
   unreachable,
@@ -559,6 +560,11 @@ class PeopleClient {
     };
   }
 
+  /// Whether the last signed call heard that the verifier knows this
+  /// phone no more (401 unknown_phone): the account is gone, perhaps
+  /// deleted by a delete whose answer was lost.
+  bool accountGone = false;
+
   /// A signed call, with the Home's relay phone login when [login] is
   /// given. A 401 for this phone or its session forgets the sign-in.
   Future<(PeopleCall, Map<String, Object?>?)> signedCall(
@@ -567,11 +573,13 @@ class PeopleClient {
     Map<String, Object?>? body,
     RemoteHome? login,
   }) async {
+    accountGone = false;
     final s = await session();
     if (s == null) return (PeopleCall.signedOut, null);
     final (status, json) = await _call(method, path, body: body, signed: s, login: login);
     final error = json?['error'];
     if (status == 401 && const {'unknown_phone', 'no_session', 'expired', 'revoked'}.contains(error)) {
+      accountGone = error == 'unknown_phone';
       await forgetSession();
       return (PeopleCall.signedOut, json);
     }
@@ -789,11 +797,13 @@ class PeopleClient {
     return r == PeopleCall.ok && const {'open', 'closed', 'unknown', 'unavailable'}.contains(state) ? state as String : null;
   }
 
-  /// `DELETE /v1/people/me`: this person, their phones and memberships,
-  /// deleted on the verifier.
-  Future<PeopleDelete> deleteAccount() async {
-    final (r, json) = await signedCall('DELETE', '/v1/people/me');
-    return switch (r) {
+  /// `DELETE /v1/people/me?homes=off`: this person, their phones and
+  /// memberships, deleted on the verifier; the Homes they owned leave
+  /// People with them, given back (the ids the hubs are told `off` in).
+  Future<(PeopleDelete, Set<String>)> deleteAccount() async {
+    final (r, json) = await signedCall('DELETE', '/v1/people/me?homes=off');
+    final homes = json?['homes'];
+    final result = switch (r) {
       PeopleCall.ok when json?['deleted'] == true => PeopleDelete.deleted,
       PeopleCall.pending => PeopleDelete.pending,
       PeopleCall.refused when json?['error'] == 'owner' => PeopleDelete.owner,
@@ -801,6 +811,10 @@ class PeopleClient {
       PeopleCall.unreachable => PeopleDelete.unreachable,
       _ => PeopleDelete.refused,
     };
+    return (
+      result,
+      result == PeopleDelete.deleted && homes is List ? {for (final h in homes) if (h is String) h} : const <String>{},
+    );
   }
 
   /// `GET /v1/people/push/key`: the verifier's VAPID public key, or null

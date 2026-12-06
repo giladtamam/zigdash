@@ -44,6 +44,10 @@ Future<void> peopleForget(Ref ref, {bool device = false, bool tell = true}) asyn
   ref.invalidate(peopleSessionProvider);
 }
 
+/// The owned Homes whose hubs still wait to hear People is off: kept
+/// before a delete is sent, so a lost answer doesn't leave them on.
+const peoplePendingOffKey = 'people.pendingOff';
+
 /// Signing out and deleting the account, for Settings › Gate access.
 class PeopleAccount {
   PeopleAccount(this._ref);
@@ -53,12 +57,13 @@ class PeopleAccount {
 
   /// Before the delete confirm: the person's Homes asked again, and the
   /// ones they own (whose People turn off with the account). Signed out on
-  /// the verifier: signed out here too.
+  /// the verifier: signed out here too, and when the account is gone (a
+  /// delete whose answer was lost), the hubs still waiting are told.
   Future<(PeopleCall, Set<String>)> beforeDelete() async {
     final kept = _ref.read(peopleHomesProvider);
     final r = await _ref.read(peopleHomesProvider.notifier).refresh();
     if (r == PeopleCall.signedOut) {
-      await peopleForget(_ref, tell: false);
+      await _signedOut();
       // The refresh emptied the list first: the Homes the app may open, too.
       final store = _ref.read(lastDashboardStoreProvider);
       for (final h in kept) {
@@ -74,43 +79,77 @@ class PeopleAccount {
 
   /// Deletes the account on the verifier; when deleted (or the verifier
   /// says this phone is signed out already), everything People keeps on
-  /// the phone goes with it. Only once deleted, the hubs of the [owned]
-  /// Homes are told People is off (the verifier holds no Home key).
+  /// the phone goes with it. The [owned] Homes are kept first as waiting
+  /// for `off`; once deleted, the hubs of the Homes the verifier names are
+  /// told People is off (it holds no Home key).
   Future<PeopleDelete> delete({Set<String> owned = const {}}) async {
-    final r = await _ref.read(peopleClientProvider).deleteAccount();
-    if (r == PeopleDelete.deleted) {
-      if (owned.isNotEmpty) await _offAt(owned);
-      await peopleForget(_ref, device: true);
+    final prefs = _ref.read(sharedPreferencesProvider);
+    if (owned.isNotEmpty) await prefs.setStringList(peoplePendingOffKey, owned.toList());
+    final (r, homes) = await _ref.read(peopleClientProvider).deleteAccount();
+    switch (r) {
+      case PeopleDelete.deleted:
+        // The verifier's list is the one that counts.
+        await prefs.setStringList(peoplePendingOffKey, homes.toList());
+        await _finishOff();
+        await peopleForget(_ref, device: true);
+      case PeopleDelete.signedOut:
+        // The verifier no longer knows this sign-in: nothing to tell it.
+        await _signedOut();
+      case PeopleDelete.unreachable:
+        // Deleted or not: kept for the next try, which will know.
+        break;
+      default:
+        await prefs.remove(peoplePendingOffKey);
     }
-    // The verifier no longer knows this sign-in: nothing to tell it.
-    if (r == PeopleDelete.signedOut) await peopleForget(_ref, tell: false);
     return r;
   }
 
-  /// People off on this phone's connections to the [owned] Homes (the
-  /// verifier's Home ids, matched through each connection's remote login).
-  /// Best effort: the verifier already refuses every press.
-  Future<void> _offAt(Set<String> owned) async {
-    final prefs = _ref.read(sharedPreferencesProvider);
-    final List<Connection> connections;
-    try {
-      connections = await _ref.read(connectionRepoProvider).watchAll().first.timeout(const Duration(seconds: 5));
-    } catch (_) {
-      return;
+  /// Signed out on the verifier: the account gone (unknown phone) sends
+  /// the waiting `off`s; a sign-in that only ended leaves the Homes on.
+  Future<void> _signedOut() async {
+    if (_ref.read(peopleClientProvider).accountGone) {
+      await _finishOff();
+    } else {
+      await _ref.read(sharedPreferencesProvider).remove(peoplePendingOffKey);
     }
-    for (final c in connections) {
-      try {
-        final login = await _ref.read(remoteHomeStoreProvider).read(c.id);
-        if (login == null || !owned.contains(login.homeId)) continue;
-        try {
-          final mgr = await _ref.read(mqttManagerProvider(c.id).future).timeout(const Duration(seconds: 5));
-          await peopleOffAfterDelete(mgr: mgr, login: login, prefs: prefs, connectionId: c.id);
-        } catch (_) {
-          await peopleForgetOn(prefs, c.id);
-        }
-      } catch (_) {
-        // The next connection still.
-      }
+    await peopleForget(_ref, tell: false);
+  }
+
+  /// People off on this phone's connections to the Homes waiting for it
+  /// (the verifier's Home ids, matched through each connection's remote
+  /// login), all at once, each within 5 s. Best effort: the verifier
+  /// already refuses every press.
+  Future<void> _finishOff() async {
+    final prefs = _ref.read(sharedPreferencesProvider);
+    final owned = (prefs.getStringList(peoplePendingOffKey) ?? const <String>[]).toSet();
+    if (owned.isEmpty) return prefs.remove(peoplePendingOffKey).then((_) {});
+    List<Connection> connections = const [];
+    try {
+      connections = await _ref.read(connectionRepoProvider).watchAll().first.timeout(const Duration(seconds: 2));
+    } catch (_) {}
+    await Future.wait([for (final c in connections) _offAt(c.id, owned)]);
+    await prefs.remove(peoplePendingOffKey);
+  }
+
+  Future<void> _offAt(String connectionId, Set<String> owned) async {
+    final prefs = _ref.read(sharedPreferencesProvider);
+    try {
+      final login = await _ref.read(remoteHomeStoreProvider).read(connectionId);
+      if (login == null || !owned.contains(login.homeId)) return;
+      // Forgotten first: whatever the hub hears, this phone no longer has People on there.
+      await peopleForgetOn(prefs, connectionId);
+      await () async {
+        final mgr = await _ref.read(mqttManagerProvider(connectionId).future);
+        await peopleOffAfterDelete(
+          mgr: mgr,
+          login: login,
+          prefs: prefs,
+          connectionId: connectionId,
+          timeout: const Duration(seconds: 4),
+        );
+      }().timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Not reached: the hub keeps People on, but nothing presses without the verifier's keys.
     }
   }
 }

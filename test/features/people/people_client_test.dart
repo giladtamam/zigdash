@@ -659,17 +659,23 @@ void main() {
         expect(seen.last.$1, 'DELETE /v1/people/push');
       });
 
-      test('delete account: deleted, pending, owner; the device key forgotten only by asking', () async {
-        answers['DELETE /v1/people/me'] = (200, {'deleted': true});
-        expect(await client.deleteAccount(), PeopleDelete.deleted);
-        expect(seen.single.$1, 'DELETE /v1/people/me');
+      test('delete account: deleted (with the Homes that left People), pending, owner; the device key forgotten only by asking', () async {
+        answers['DELETE /v1/people/me'] = (200, {'deleted': true, 'homes': ['0123456789abcdef', 7]});
+        expect(await client.deleteAccount(), _deleteIs(PeopleDelete.deleted, {'0123456789abcdef'}));
+        expect(seen.single.$1, 'DELETE /v1/people/me?homes=off');
         expect(seen.single.$2['x-zd-sig'], isNotNull);
         answers['DELETE /v1/people/me'] = (403, {'error': 'pending'});
-        expect(await client.deleteAccount(), PeopleDelete.pending);
+        expect(await client.deleteAccount(), _deleteIs(PeopleDelete.pending, <String>{}));
+        // A verifier before 3.12 doesn't know ?homes=off.
         answers['DELETE /v1/people/me'] = (409, {'error': 'owner'});
-        expect(await client.deleteAccount(), PeopleDelete.owner);
+        expect(await client.deleteAccount(), _deleteIs(PeopleDelete.owner, <String>{}));
         answers['DELETE /v1/people/me'] = (503, {'error': 'down'});
-        expect(await client.deleteAccount(), PeopleDelete.unreachable);
+        expect(await client.deleteAccount(), _deleteIs(PeopleDelete.unreachable, <String>{}));
+        expect(client.accountGone, isFalse);
+        // The account already gone (a lost answer): unknown phone.
+        answers['DELETE /v1/people/me'] = (401, {'error': 'unknown_phone'});
+        expect(await client.deleteAccount(), _deleteIs(PeopleDelete.signedOut, <String>{}));
+        expect(client.accountGone, isTrue);
         final pub = await client.devicePub();
         expect(pub, _pub);
         await client.forgetDevice();
@@ -677,7 +683,8 @@ void main() {
         expect(await const FlutterSecureStorage().read(key: peopleSeedKey), isNull);
         expect(await client.devicePub(), isNot(pub));
         answers['DELETE /v1/people/me'] = (200, {'deleted': true});
-        expect(await client.deleteAccount(), PeopleDelete.signedOut);
+        expect(await client.deleteAccount(), _deleteIs(PeopleDelete.signedOut, <String>{}));
+        expect(client.accountGone, isFalse, reason: 'not asked: nothing heard');
       });
     });
   });
@@ -744,3 +751,7 @@ void main() {
     expect(manifest, isNot(contains('relay.zigdash.app')));
   });
 }
+
+/// A delete's answer: its result and the Homes that left People.
+Matcher _deleteIs(PeopleDelete result, Set<String> homes) =>
+    isA<(PeopleDelete, Set<String>)>().having((r) => r.$1, 'result', result).having((r) => r.$2, 'homes', homes);

@@ -14,6 +14,7 @@ import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/people/people_account.dart';
 import 'package:zigdash/features/people/people_account_screen.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_gate_state.dart';
@@ -23,8 +24,10 @@ import 'package:zigdash/features/people/people_push.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
+import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/remote_home.dart';
+import 'package:zigdash/remote/remote_seal.dart';
 
 import '../gates/fake_hub.dart';
 
@@ -75,20 +78,38 @@ class _Verifier extends PeopleClient {
     return PeopleCall.ok;
   }
 
-  @override
-  Future<PeopleDelete> deleteAccount() async {
-    deletes++;
-    if (answer == PeopleDelete.signedOut) signedIn = null;
-    return answer;
-  }
+  /// The Homes a delete says left People.
+  Set<String> deletedHomes = const {};
+
+  /// The account deleted on the verifier (an answer lost): the next call hears 401 unknown_phone.
+  var goneOnServer = false;
 
   @override
-  Future<(PeopleCall, List<PeopleHome>, int)> homes() async =>
-      signedIn == null
-          ? (PeopleCall.signedOut, const <PeopleHome>[], 0)
-          : homesAnswer == PeopleCall.signedOut
-              ? (PeopleCall.signedOut, const <PeopleHome>[], 0)
-              : (homesAnswer, homesAnswer == PeopleCall.ok ? list : const <PeopleHome>[], 0);
+  Future<(PeopleDelete, Set<String>)> deleteAccount() async {
+    deletes++;
+    accountGone = false;
+    if (answer == PeopleDelete.signedOut) signedIn = null;
+    if (answer == PeopleDelete.unreachable && lostAnswer) goneOnServer = true;
+    return (answer, answer == PeopleDelete.deleted ? deletedHomes : const <String>{});
+  }
+
+  /// A delete that went through, its answer lost on the way back.
+  var lostAnswer = false;
+
+  @override
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    accountGone = false;
+    if (goneOnServer) {
+      accountGone = true;
+      signedIn = null;
+      return (PeopleCall.signedOut, const <PeopleHome>[], 0);
+    }
+    return signedIn == null
+        ? (PeopleCall.signedOut, const <PeopleHome>[], 0)
+        : homesAnswer == PeopleCall.signedOut
+            ? (PeopleCall.signedOut, const <PeopleHome>[], 0)
+            : (homesAnswer, homesAnswer == PeopleCall.ok ? list : const <PeopleHome>[], 0);
+  }
 
   @override
   Future<String?> gateState(String home, String gate) async => null;
@@ -117,9 +138,9 @@ void main() {
     }
   }
 
-  Future<ProviderContainer> pump(WidgetTester tester, {FakeHub? hub}) async {
+  Future<ProviderContainer> pump(WidgetTester tester, {Future<MqttManager> Function(String id)? hubs}) async {
     final c = ProviderContainer(overrides: [
-      if (hub != null) mqttManagerProvider.overrideWith((ref, _) async => hub),
+      if (hubs != null) mqttManagerProvider.overrideWith((ref, id) => hubs(id)),
       sharedPreferencesProvider.overrideWithValue(prefs),
       appDatabaseProvider.overrideWithValue(db),
       peopleClientProvider.overrideWithValue(verifier),
@@ -301,35 +322,77 @@ void main() {
 
   group('an owner', () {
     final key = Uint8List.fromList(List<int>.generate(32, (i) => i));
-    late FakeHub hub;
-    late List<(String, Map<String, Object?>)> sent;
-    late String conn;
+    const other = 'fedcba9876543210';
+    late FakeHub hub, otherHub;
+    late List<(String, Map<String, Object?>)> sent, otherSent;
+    var conn = '', otherConn = '';
 
-    /// This phone's connection to the owned Home, People on for it.
-    Future<ProviderContainer> owner(WidgetTester tester) async {
-      hub = FakeHub()..endpoint = MqttEndpoint.relay;
+    /// This phone's connection to the owned Home and one to a Home it doesn't own, People on for both.
+    Future<ProviderContainer> owner(
+      WidgetTester tester, {
+      MqttEndpoint endpoint = MqttEndpoint.relay,
+      bool reachable = true,
+    }) async {
+      hub = FakeHub()..endpoint = endpoint;
+      otherHub = FakeHub()..endpoint = MqttEndpoint.relay;
       addTearDown(hub.dispose);
+      addTearDown(otherHub.dispose);
       sent = [];
-      hub.onPublish = (topic, body) => sent.add((topic, body));
+      otherSent = [];
+      hub.onPublish = (topic, body) {
+        if (endpoint == MqttEndpoint.relay) return sent.add((topic, body));
+        // At home: sealed with the Home key; the Engine answers with its state, off.
+        sent.add((topic, RemoteSeal.unseal(key, base64.decode('${body['raw']}'))!));
+        hub.send(PeopleTopics.state, {'v': 1, 'on': false});
+      };
+      otherHub.onPublish = (topic, body) => otherSent.add((topic, body));
       // Kept on the phone as a member's; the verifier now says owner.
       verifier.list = const [PeopleHome(home: _a, role: 'owner', gates: [PeopleGate(key: 'g1', name: 'Front')])];
-      final c = await pump(tester, hub: hub);
-      conn = await tester.runAsync(() => c.read(connectionRepoProvider).create(
-            name: 'Home',
-            host: '192.168.1.5',
-            port: 1883,
-            protocol: MqttProtocol.tcp,
-          )) as String;
-      await tester.runAsync(() async {
-        await RemoteHomeStore(const FlutterSecureStorage()).write(
-          conn,
-          RemoteHome(homeId: _a, url: 'wss://relay.example/mqtt', username: 'u', password: 'p', key: key),
-        );
-        await prefs.setBool(peopleOnKey(conn), true);
-        await peopleKeepBrokerCheck(prefs, conn, false, DateTime.now());
-      });
+      verifier.deletedHomes = {_a};
+      final c = await pump(
+        tester,
+        hubs: (id) async {
+          if (id != conn && id != otherConn) throw StateError('not made yet');
+          if (id == otherConn) return otherHub;
+          if (!reachable) throw StateError('no hub');
+          return hub;
+        },
+      );
+      // Each in a real-async turn of its own, the app settling in between.
+      Future<String> add(String name, String home) async {
+        final id = (await tester.runAsync(
+          () => c.read(connectionRepoProvider).create(name: name, host: '192.168.1.5', port: 1883, protocol: MqttProtocol.tcp),
+        ))!;
+        await tester.runAsync(() async {
+          await RemoteHomeStore(const FlutterSecureStorage()).write(
+            id,
+            RemoteHome(homeId: home, url: 'wss://relay.example/mqtt', username: 'u', password: 'p', key: key),
+          );
+          await prefs.setBool(peopleOnKey(id), true);
+          await peopleKeepBrokerCheck(prefs, id, false, DateTime.now());
+        });
+        await settle(tester);
+        return id;
+      }
+
+      conn = await add('Home', _a);
+      otherConn = await add('Parents', other);
       await openGateAccess(tester, c);
       return c;
+    }
+
+    void otherUntouched() {
+      expect(otherSent, isEmpty);
+      expect(prefs.getBool(peopleOnKey(otherConn)), isTrue);
+      expect(prefs.getString('people.brokerCheck.$otherConn'), isNotNull);
+    }
+
+    void offAndForgotten() {
+      expect(sent.single.$1, PeopleTopics.set);
+      expect(sent.single.$2['off'], isTrue);
+      expect(prefs.getBool(peopleOnKey(conn)), isNull);
+      expect(prefs.getString('people.brokerCheck.$conn'), isNull);
+      expect(prefs.getStringList(peoplePendingOffKey), isNull);
     }
 
     testWidgets('sees the owner line after the refresh; deleted, then the hub is told People is off', (tester) async {
@@ -341,26 +404,92 @@ void main() {
       await tester.tap(find.byKey(const Key('people-delete-yes')));
       await settle(tester);
       expect(verifier.deletes, 1);
-      expect(sent.single.$1, PeopleTopics.set);
-      expect(sent.single.$2, {'off': true});
-      expect(prefs.getBool(peopleOnKey(conn)), isNull);
-      expect(prefs.getString('people.brokerCheck.$conn'), isNull);
+      offAndForgotten();
+      otherUntouched();
       expect(verifier.deviceForgotten, isTrue);
       expect(c.read(peopleHomesProvider), isEmpty);
       await end(tester);
     });
 
+    testWidgets('at home: off sealed with the Home key', (tester) async {
+      await owner(tester, endpoint: MqttEndpoint.local);
+      await delete(tester);
+      expect(sent.single.$2['off'], isTrue, reason: 'unsealed with the Home key');
+      offAndForgotten();
+      otherUntouched();
+      await end(tester);
+    });
+
+    testWidgets('a hub not reached: People forgotten on the phone all the same', (tester) async {
+      await owner(tester, reachable: false);
+      await delete(tester);
+      expect(verifier.deletes, 1);
+      expect(sent, isEmpty);
+      expect(prefs.getBool(peopleOnKey(conn)), isNull);
+      expect(prefs.getString('people.brokerCheck.$conn'), isNull);
+      expect(prefs.getStringList(peoplePendingOffKey), isNull);
+      otherUntouched();
+      await end(tester);
+    });
+
+    testWidgets('the verifier\'s answer decides: a Home it says they no longer owned stays on', (tester) async {
+      await owner(tester);
+      verifier.deletedHomes = const {};
+      await delete(tester);
+      expect(verifier.deletes, 1);
+      expect(sent, isEmpty);
+      expect(prefs.getBool(peopleOnKey(conn)), isTrue);
+      expect(prefs.getStringList(peoplePendingOffKey), isNull);
+      await end(tester);
+    });
+
     testWidgets('a failed delete leaves People on', (tester) async {
-      verifier.answer = PeopleDelete.unreachable;
+      verifier.answer = PeopleDelete.refused;
       final c = await owner(tester);
       await delete(tester);
       expect(find.byKey(const Key('people-delete-owner')), findsNothing);
-      expect(find.text("ZigDash can't be reached. Try again."), findsOneWidget);
+      expect(find.text("That didn't work. Try again."), findsOneWidget);
       expect(sent, isEmpty);
       expect(prefs.getBool(peopleOnKey(conn)), isTrue);
       expect(prefs.getString('people.brokerCheck.$conn'), isNotNull);
+      expect(prefs.getStringList(peoplePendingOffKey), isNull);
       expect(verifier.signedIn, isNotNull);
       expect(c.read(peopleHomesProvider).single.role, 'owner');
+      otherUntouched();
+      await end(tester);
+    });
+
+    testWidgets('the answer lost: kept waiting; the next try finds the account gone and tells the hub', (tester) async {
+      verifier.answer = PeopleDelete.unreachable;
+      verifier.lostAnswer = true;
+      await owner(tester);
+      await delete(tester);
+      expect(find.text("ZigDash can't be reached. Try again."), findsOneWidget);
+      expect(sent, isEmpty);
+      expect(prefs.getBool(peopleOnKey(conn)), isTrue);
+      expect(prefs.getStringList(peoplePendingOffKey), [_a]);
+      // Again: the Homes asked first hear 401 unknown_phone.
+      await tester.tap(find.byKey(const Key('people-delete')));
+      await settle(tester);
+      expect(find.text('Delete your gate account?'), findsNothing);
+      expect(verifier.deletes, 1);
+      offAndForgotten();
+      otherUntouched();
+      expect(find.byType(PeopleAccountScreen), findsNothing);
+      await end(tester);
+    });
+
+    testWidgets('signed out but not deleted (the sign-in ended): the waiting Homes stay on', (tester) async {
+      verifier.answer = PeopleDelete.unreachable;
+      await owner(tester);
+      await delete(tester);
+      expect(prefs.getStringList(peoplePendingOffKey), [_a]);
+      verifier.homesAnswer = PeopleCall.signedOut;
+      await tester.tap(find.byKey(const Key('people-delete')));
+      await settle(tester);
+      expect(sent, isEmpty);
+      expect(prefs.getBool(peopleOnKey(conn)), isTrue);
+      expect(prefs.getStringList(peoplePendingOffKey), isNull);
       await end(tester);
     });
   });
