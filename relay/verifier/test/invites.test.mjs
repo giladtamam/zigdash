@@ -7,7 +7,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
 import { cleanModel, signedText } from '../people.mjs';
-import { INVITE_BASE, INVITE_EMAIL, INVITE_LINK, INVITE_TEXT, NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
+import { INVITE_BASE, INVITE_EMAIL, INVITE_LINK, INVITE_TEXT, LOG_LINE, NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
 import { cleanName, maskNumber, senderName } from '../invites.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
@@ -812,7 +812,7 @@ test('invites by email: the link by email, accepted by a person with that addres
   };
   const home = 'aaaaaaaaaaaaaaaa';
   const gilad = owner(v, home, { name: 'Gilad', email: 'gilad@example.com' });
-  const tokenIn = (m) => /\/i\/([A-Za-z0-9_-]{22})$/.exec(m.text)[1];
+  const tokenIn = (m) => /\/i\/([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])/.exec(m.text)[1];
 
   await t.test('one email with the link, Hebrew first, then English; listed masked', async () => {
     const r = await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Noa', email: ' Noa@Gmail.com ' });
@@ -823,8 +823,9 @@ test('invites by email: the link by email, accepted by a person with that addres
     const token = tokenIn(m);
     assert.deepEqual({ subject: m.subject, text: m.text }, INVITE_EMAIL('Gilad', token));
     assert.equal(m.subject, 'הזמנה לפתוח שער ב-ZigGate / You\'re invited to open a gate in ZigGate');
-    assert.equal(m.text, `קיבלת הזמנה מ-Gilad לפתוח שער ב-ZigGate: https://zigdash.app/i/${token}\n\n` +
-      `Gilad invited you to open a gate in ZigGate: https://zigdash.app/i/${token}`);
+    assert.equal(m.text, `קיבלת הזמנה מ-Gilad לפתוח שער ב-ZigGate: https://zigdash.app/i/${token}\n${LOG_LINE.he}\n\n` +
+      `Gilad invited you to open a gate in ZigGate: https://zigdash.app/i/${token}\n${LOG_LINE.en}`);
+    assert.match(m.text, /work in the home or are a guest/);
     assert.ok(m.text.indexOf('קיבלת') < m.text.indexOf('invited'), 'Hebrew first');
     assert.equal(sms.sent.length, 0, 'no SMS');
     assert.equal(v.db.prepare('select contact from people_invites where id = ?').get(r.body.id).contact, 'email:noa@gmail.com');

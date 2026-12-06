@@ -149,8 +149,9 @@ void main() {
       answers['GET /v1/people/notice'] = (200, {'text': 'We keep your address.', 'version': '2'});
       answers['POST /v1/people/signin/start'] = (200, {'ok': true});
       answers['POST /v1/people/signin/verify'] = (200, {'phone': '00112233aabbccdd', 'person': 'p1', 'pending': false});
-      final notice = await client.notice();
+      final notice = await client.notice(lang: 'he');
       expect(notice!.text, 'We keep your address.');
+      expect(seen[0].$1, 'GET /v1/people/notice?lang=he', reason: 'the notice in the app\'s language');
       expect(await client.startSignIn(' Noa@Gmail.com ', notice, lang: 'he'), PeopleStart.sent);
       expect(jsonDecode(seen[1].$3),
           {'email': 'noa@gmail.com', 'devicePub': _pub, 'model': 'Pixel 9', 'notice': '2', 'lang': 'he'});

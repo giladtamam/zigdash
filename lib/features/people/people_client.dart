@@ -490,9 +490,10 @@ class PeopleClient {
     }
   }
 
-  /// `GET /v1/people/notice`, or null when the verifier can't be reached.
-  Future<PeopleNotice?> notice() async {
-    final (status, body) = await _call('GET', '/v1/people/notice');
+  /// `GET /v1/people/notice` in [lang] (he; English otherwise), or null when
+  /// the verifier can't be reached.
+  Future<PeopleNotice?> notice({String? lang}) async {
+    final (status, body) = await _call('GET', lang == null ? '/v1/people/notice' : '/v1/people/notice?lang=${Uri.encodeQueryComponent(lang)}');
     final text = body?['text'], version = body?['version'];
     if (status != 200 || text is! String || version is! String) return null;
     return PeopleNotice(text: text, version: version);

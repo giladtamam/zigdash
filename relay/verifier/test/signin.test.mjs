@@ -10,7 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { CODE_EMAIL, NOTICE, SMS_TEXT, contactOf, fakeEmail, fakeSms, normaliseNumber, readEmailKey, resendEmail } from '../signin.mjs';
+import { CODE_EMAIL, LOG_LINE, NOTICE, NOTICE_TEXT, SMS_TEXT, contactOf, fakeEmail, fakeSms, normaliseNumber, readEmailKey, resendEmail } from '../signin.mjs';
 
 const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
 
@@ -64,10 +64,13 @@ test('SMS sign-in', async (t) => {
       headers: { 'x-zd-phone': phoneId, 'x-zd-time': time, 'x-zd-nonce': nonce, 'x-zd-sig': sig.toString('base64url') } });
   };
 
-  await t.test('GET /v1/people/notice gives the text and its version', async () => {
+  await t.test('GET /v1/people/notice gives the text and its version, Hebrew for lang=he, else English', async () => {
     const r = await call('GET', '/v1/people/notice');
     assert.equal(r.status, 200);
     assert.deepEqual(r.body, { text: NOTICE.text, version: NOTICE.version });
+    assert.deepEqual((await call('GET', '/v1/people/notice?lang=he')).body, { text: NOTICE_TEXT.he, version: NOTICE.version });
+    assert.deepEqual((await call('GET', '/v1/people/notice?lang=en')).body, { text: NOTICE_TEXT.en, version: NOTICE.version });
+    assert.deepEqual((await call('GET', '/v1/people/notice?lang=fr')).body, { text: NOTICE_TEXT.en, version: NOTICE.version }, 'English for any other');
   });
 
   await t.test('the code arrives by SMS and signs in; the first phone is approved', async () => {
@@ -720,8 +723,20 @@ test('the code email\'s language: start\'s lang, kept by verify', async () => {
   } finally { await s.stop(); }
 });
 
-test('the notice speaks of an email address', () => {
-  assert.equal(NOTICE.version, '2');
+test('the notice speaks of an email address, and says truly what is kept', () => {
+  assert.equal(NOTICE.version, '3', 'bumped: everyone agrees to the new text');
+  assert.equal(NOTICE.text, NOTICE_TEXT.en);
   assert.match(NOTICE.text, /sign in with your email address/);
   assert.doesNotMatch(NOTICE.text, /number/);
+  assert.doesNotMatch(NOTICE.text, /everything above is deleted/, 'presses and a hash outlive the account');
+  for (const lang of ['en', 'he']) {
+    assert.ok(NOTICE_TEXT[lang].includes(LOG_LINE[lang]), `${lang}: who is in the gate log`);
+    assert.match(NOTICE_TEXT[lang], /12/);
+    assert.match(NOTICE_TEXT[lang], /30/);
+  }
+  assert.match(NOTICE_TEXT.en, /without your name for 12 months/);
+  assert.match(NOTICE_TEXT.en, /for 30 days a scrambled copy of your address/);
+  assert.match(NOTICE_TEXT.en, /work in the home or are a guest/);
+  assert.match(NOTICE_TEXT.he, /בלי שמך/);
+  assert.match(NOTICE_TEXT.he, /אורח/);
 });

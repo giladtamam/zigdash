@@ -84,7 +84,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
   Future<void> _loadNotice() async {
     final l10n = context.l10n;
     _go(_Step.notice);
-    final notice = await _client.notice();
+    final notice = await _client.notice(lang: Localizations.localeOf(context).languageCode);
     if (notice == null) return _fail(l10n.peopleUnreachable, _loadNotice);
     if (mounted) setState(() => _notice = notice);
   }

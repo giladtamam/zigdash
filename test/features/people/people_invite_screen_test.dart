@@ -27,7 +27,7 @@ class _Verifier extends PeopleClient {
   Future<PeopleSession?> session() async => signedIn;
 
   @override
-  Future<PeopleNotice?> notice() async {
+  Future<PeopleNotice?> notice({String? lang}) async {
     calls.add('notice');
     return const PeopleNotice(text: 'We keep your number.', version: '1');
   }

@@ -16,7 +16,7 @@
 // (notices.mjs); a known one signing in again (a revoked person's) is not.
 //
 // Routes (server.mjs mounts them under /v1/people/):
-//   GET  /v1/people/notice         -> {text, version}: shown before sign-in
+//   GET  /v1/people/notice?lang=   -> {text, version}: shown before sign-in, Hebrew for lang=he, else English
 //   POST /v1/people/signin/start   {email | number, devicePub, model, notice, lang?} -> {ok:true}, for
 //                                  unknown contacts too; 400 contact | email | number | devicePub |
 //                                  notice, 429 {retry_after}, 503 email is off | email failed |
@@ -103,14 +103,35 @@ export function contactOf(body, { kinds = ['email'], prefixes = ['+972'] } = {})
   return number && prefixes.some((p) => number.startsWith(p)) ? contact('sms', number) : 'number';
 }
 
-/** What the app shows before sign-in; a new version must be accepted again. English only for now. */
-export const NOTICE = {
-  version: '2',
-  text: 'To open gates with ZigGate, sign in with your email address. ' +
-    'ZigDash keeps your email address, your phones and a log of the gates you open. ' +
-    'Your email address and phones are kept until you delete your account; the gate log for 12 months. ' +
-    'Delete your account at any time in the app: everything above is deleted with it.',
+/** The line about who is in a home's gate log (the notice, the invite email and zigdash.app/i/ say it). */
+export const LOG_LINE = {
+  en: 'Your gate presses are logged with your name for the home\'s owner. If you work in the home or are a guest, that includes you.',
+  he: 'הפתיחות שלך נרשמות עם שמך אצל בעל הבית. אם את/ה עובד/ת בבית או אורח/ת, זה כולל גם אותך.',
 };
+
+/**
+ * What the app shows before sign-in, in Hebrew or English (the app sends its
+ * language; English otherwise); a new version must be accepted again.
+ */
+export const NOTICE_TEXT = {
+  en: 'To open gates with ZigGate, sign in with your email address. ' +
+    'ZigDash keeps your email address, your phones and a log of the gates you open. ' +
+    `${LOG_LINE.en} ` +
+    'Your email address and phones are kept until you delete your account; the gate log for 12 months. ' +
+    'You can delete your account at any time in the app. After that, ZigDash keeps your gate presses without your name ' +
+    'for 12 months, and for 30 days a scrambled copy of your address, so that signing in again within 30 days ' +
+    'needs the home owner\'s approval again.',
+  he: 'כדי לפתוח שערים עם ZigGate, נכנסים עם כתובת המייל. ' +
+    'ZigDash שומרת את כתובת המייל שלך, את הטלפונים שלך ויומן של השערים שפתחת. ' +
+    `${LOG_LINE.he} ` +
+    'כתובת המייל והטלפונים נשמרים עד שתמחק/י את החשבון; יומן השער נשמר 12 חודשים. ' +
+    'אפשר למחוק את החשבון בכל עת באפליקציה. אחרי זה ZigDash שומרת את הפתיחות שלך בלי שמך ' +
+    'למשך 12 חודשים, ולמשך 30 יום עותק מוצפן של הכתובת שלך, כך שכניסה מחדש בתוך 30 יום ' +
+    'צריכה שוב את אישור בעל הבית.',
+};
+export const NOTICE = { version: '3', text: NOTICE_TEXT.en };
+/** The notice in [lang] (he; anything else is English). */
+export const noticeIn = (lang) => ({ version: NOTICE.version, text: NOTICE_TEXT[lang === 'he' ? 'he' : 'en'] });
 
 /** The sign-in email's subject and text: Hebrew for [lang] he, else English. */
 export const CODE_EMAIL = (code, lang = 'en') => (lang === 'he'
@@ -145,8 +166,8 @@ export const INVITE_EMAIL = (ownerName, token, base = INVITE_BASE) => {
   const link = INVITE_LINK(token, base);
   return {
     subject: 'הזמנה לפתוח שער ב-ZigGate / You\'re invited to open a gate in ZigGate',
-    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ-${ownerName}`} לפתוח שער ב-ZigGate: ${link}\n\n` +
-      `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigGate: ${link}`,
+    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ-${ownerName}`} לפתוח שער ב-ZigGate: ${link}\n${LOG_LINE.he}\n\n` +
+      `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigGate: ${link}\n${LOG_LINE.en}`,
   };
 };
 
@@ -411,8 +432,9 @@ export function createSignin(db, people, {
     send,
     /** The sign-in routes. [send] is server.mjs's, [address] the client's. False when the request isn't for one of them. */
     async handle(req, res, { send, address }) {
-      const route = `${req.method} ${new URL(req.url, 'http://x').pathname}`;
-      if (route === 'GET /v1/people/notice') return send(res, 200, NOTICE);
+      const url = new URL(req.url, 'http://x');
+      const route = `${req.method} ${url.pathname}`;
+      if (route === 'GET /v1/people/notice') return send(res, 200, noticeIn(url.searchParams.get('lang')));
       if (route !== 'POST /v1/people/signin/start' && route !== 'POST /v1/people/signin/verify') return false;
       const body = await readBody(req);
       if (!body) {
