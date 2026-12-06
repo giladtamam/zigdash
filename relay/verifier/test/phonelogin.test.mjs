@@ -81,9 +81,9 @@ test('phone logins', async (t) => {
     const before = hashes;
     for (let i = 0; i < 20; i++) assert.equal(await get(home, { ...a, password: `wrong${i}` }, '198.51.100.1'), 401);
     assert.equal(hashes, before + 20);
-    // Refused unhashed now, even a right password not yet remembered.
-    assert.equal(await get(home, { ...a, password: 'wrong-again' }, '198.51.100.1'), 401);
-    assert.equal(await get(home, b, '198.51.100.1'), 401);
+    // Refused unhashed now (429, not "not a phone"), even a right password not yet remembered.
+    assert.equal(await get(home, { ...a, password: 'wrong-again' }, '198.51.100.1'), 429);
+    assert.equal(await get(home, b, '198.51.100.1'), 429);
     assert.equal(hashes, before + 20);
     // A remembered login still passes; another address is not limited.
     assert.equal(await get(home, a, '198.51.100.1'), 200);
@@ -99,7 +99,7 @@ test('phone logins', async (t) => {
     const before = hashes;
     for (let i = 0; i < 100; i++) assert.equal(await get(home, { ...a, password: 'x' }, `192.0.2.${i + 1}`), 401);
     assert.equal(hashes, before + 100);
-    assert.equal(await get(home, a, '192.0.2.200'), 401);
+    assert.equal(await get(home, a, '192.0.2.200'), 429);
     assert.equal(hashes, before + 100);
     // Another Home is not touched.
     assert.equal(await get(other.home, other.logins[0], '192.0.2.201'), 200);
@@ -112,6 +112,33 @@ test('phone logins', async (t) => {
     const got = await Promise.all(logins.map((c, i) => get(home, c, `100.64.0.${i + 1}`)));
     assert.deepEqual(got, logins.map(() => 200));
     assert.ok(most <= 4 && most >= 2, `${most} at once`);
+  });
+
+  await t.test('wrong logins at once from one address: still at most 20 hashed', async () => {
+    const { home, logins: [a] } = homeWith();
+    const before = hashes;
+    const got = await Promise.all(Array.from({ length: 60 }, (_, i) => get(home, { ...a, password: `w${i}` }, '100.64.2.1')));
+    assert.equal(got.filter((x) => x === 401).length, 20);
+    assert.equal(got.filter((x) => x === 429).length, 40);
+    assert.equal(hashes, before + 20);
+    clock += 61 * 60000;
+  });
+
+  await t.test('logins that pass are not counted against the limit', async () => {
+    const { home, logins } = homeWith(25);
+    const got = [];
+    for (const c of logins) got.push(await get(home, c, '100.64.3.1'));
+    assert.deepEqual(got, logins.map(() => 200));
+    assert.equal(await get(home, { ...logins[0], password: 'x' }, '100.64.3.1'), 401, 'the first wrong one is still checked');
+  });
+
+  await t.test('more than 4 hashing and 64 waiting: the rest answer 503, nothing hangs', async () => {
+    const homes = Array.from({ length: 80 }, () => homeWith());
+    const got = await Promise.all(homes.map((h, i) => get(h.home, h.logins[0], `100.65.${i >> 8}.${(i & 255) + 1}`)));
+    assert.equal(got.filter((x) => x === 200).length, 68);
+    assert.equal(got.filter((x) => x === 503).length, 12);
+    // The queue drained: a login passes again.
+    assert.equal(await get(homes[79].home, homes[79].logins[0], '100.65.9.9'), 200);
   });
 
   await t.test('a login removed while it was being checked does not pass', async () => {

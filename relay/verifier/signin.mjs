@@ -339,7 +339,9 @@ export function createSignin(db, people, {
   people.onDelete((person) => {
     for (const c of contactsOf(person)) {
       db.prepare('delete from people_codes where contact = ?').run(c.key);
-      db.prepare('delete from people_signin_starts where key in (?, ?)').run(limitKey(c), `invite-${limitKey(c)}`);
+      // Its mailbox's rows, and any kept by the address as given (before limits went by mailbox).
+      const keys = [...new Set([limitKey(c), c.kind === 'email' ? c.key : limitKey(c)])];
+      for (const k of keys) db.prepare('delete from people_signin_starts where key in (?, ?)').run(k, `invite-${k}`);
     }
   });
 

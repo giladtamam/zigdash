@@ -802,21 +802,33 @@ export function createVerifier(env = process.env, hooks = {}) {
     req.on('error', () => resolve(null));
   });
   // Wrong phone logins, per client address and per Home: past these an hour, a login isn't even
-  // hashed (only a username of the Home costs a hash at all). A login that passed is remembered
-  // 10 minutes by a hash of its stored hash and the password (never the password), so a phone's
-  // calls don't hash each time.
+  // hashed (only a username of the Home costs a hash at all); the route answers 429. Each check
+  // counts before it hashes (so many at once can't all slip under) and is taken back when it
+  // passes. A login that passed is remembered 10 minutes by a hash of its stored hash and the
+  // password (never the password), so a phone's calls don't hash each time, and a Home's own
+  // phones keep working while someone else is limited.
   const PW_FAILS_PER_ADDRESS = 20, PW_FAILS_PER_HOME = 100, PW_OK_MS = 10 * 60000;
   const pwFails = new Map();
   const pwOk = new Map();
   const failsOf = (key) => (pwFails.get(key) || []).filter((x) => now() - x < 3600000);
-  function pwFailed(key) {
+  function pwFailed(key, at) {
     const list = failsOf(key);
-    list.push(now());
+    list.push(at);
     pwFails.delete(key);
     pwFails.set(key, list);
     if (pwFails.size > 20000) for (const k of pwFails.keys()) { if (pwFails.size <= 10000) break; pwFails.delete(k); }
   }
-  /** The phone a request's Basic credentials belong to, if any. */
+  function pwPassed(key, at) {
+    const list = pwFails.get(key);
+    const i = list ? list.lastIndexOf(at) : -1;
+    if (i >= 0) list.splice(i, 1);
+  }
+  /** An error a route answers with its [status] (server.mjs's catch). */
+  const refusal = (status, message) => Object.assign(new Error(message), { status });
+  /**
+   * The phone a request's Basic credentials belong to, or null. Throws a 429 refusal past the
+   * wrong logins' limits and a 503 one when too many are being checked.
+   */
   async function phoneOf(req, homeId) {
     const m = /^Basic (.+)$/.exec(req.headers.authorization || '');
     if (!m) return null;
@@ -828,14 +840,21 @@ export function createVerifier(env = process.env, hooks = {}) {
     const remembered = sha(`${row.pw_hash}\n${password}`);
     if ((pwOk.get(remembered) ?? 0) > now()) return row;
     const address = `pw-ip:${rateKey(clientAddress(req))}`, home = `pw-home:${homeId}`;
-    if (failsOf(address).length >= PW_FAILS_PER_ADDRESS || failsOf(home).length >= PW_FAILS_PER_HOME) return null;
-    let ok;
-    try { ok = await checkPw(password, row.pw_hash); } catch { return null; }
-    if (!ok) {
-      pwFailed(address);
-      pwFailed(home);
-      return null;
+    if (failsOf(address).length >= PW_FAILS_PER_ADDRESS || failsOf(home).length >= PW_FAILS_PER_HOME) {
+      throw refusal(429, 'too many attempts');
     }
+    const at = now();
+    pwFailed(address, at);
+    pwFailed(home, at);
+    let ok;
+    try { ok = await checkPw(password, row.pw_hash); } catch {
+      pwPassed(address, at);
+      pwPassed(home, at);
+      throw refusal(503, 'busy');
+    }
+    if (!ok) return null;
+    pwPassed(address, at);
+    pwPassed(home, at);
     pwOk.set(remembered, now() + PW_OK_MS);
     if (pwOk.size > 5000) for (const [k, until] of pwOk) { if (pwOk.size <= 4000) break; if (until <= now() || pwOk.size > 4500) pwOk.delete(k); }
     // Removed while it was checked: no longer a phone of the Home.
@@ -900,7 +919,17 @@ export function createVerifier(env = process.env, hooks = {}) {
     return send(res, 200, { homeId, ...logins, kind: home.kind ?? null, expires_at: home.expires_at ?? null });
   }
 
+  /** The public routes; a refusal thrown on the way (phoneOf's 429 and 503) is answered here. */
   async function handle(req, res) {
+    try {
+      return await route(req, res);
+    } catch (e) {
+      if (!(e && Number.isInteger(e.status))) throw e;
+      if (res.headersSent) return res.destroy();
+      return send(res, e.status, { error: e.message });
+    }
+  }
+  async function route(req, res) {
     const ip = clientAddress(req);
     const url = new URL(req.url, 'http://x');
     const parts = url.pathname.split('/').filter(Boolean); // v1 homes :id phones :username

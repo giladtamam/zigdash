@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
+import http from 'node:http';
 import { createVerifier } from '../server.mjs';
 
 /** A request stream and a response that records what was sent. */
@@ -33,6 +34,26 @@ test('readJson always settles', async (t) => {
     req.write('{"purchaseToken":');
     req.destroy();
     assert.equal(await settles(done), true);
+  });
+
+  await t.test('over a real socket: a 40 KB body ends that connection, and the server goes on', async () => {
+    let settled = 0;
+    const server = http.createServer((req, res) => { v.handle(req, res).finally(() => settled++); });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    t.after(() => new Promise((r) => server.close(r)));
+    const { port } = server.address();
+    const big = await new Promise((resolve) => {
+      const req = http.request({ port, host: '127.0.0.1', method: 'POST', path: '/v1/homes', headers: { 'Content-Type': 'application/json' } }, (res) => {
+        res.resume();
+        res.on('end', () => resolve(res.statusCode));
+      });
+      req.on('error', () => resolve('dropped'));
+      req.end(JSON.stringify({ purchaseToken: 'x'.repeat(40000) }));
+    });
+    assert.ok(big === 'dropped' || big === 400, String(big));
+    const next = await fetch(`http://127.0.0.1:${port}/v1/homes`, { method: 'POST', body: '{"purchaseToken":"free-user"}' });
+    assert.equal(next.status, 402);
+    assert.equal(settled, 2);
   });
 
   await t.test('a whole body is read as before', async () => {
