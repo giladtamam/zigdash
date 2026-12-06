@@ -29,7 +29,10 @@ void main() {
 
   test('a trailing plural, as before', () {
     expect(
-      clean('{count, plural, =1{Found 1 device} other{Found {count} devices}}', dyn),
+      clean(
+        '{count, plural, =1{Found 1 device} other{Found {count} devices}}',
+        dyn,
+      ),
       'Found N devices.',
     );
   });
@@ -42,6 +45,17 @@ void main() {
     expect(
       replacePlurals('{n, plural, =1{see other{x} too}}'),
       '{n, plural, =1{see other{x} too}}',
+    );
+  });
+
+  test('compact ICU: other{ right after the previous branch', () {
+    expect(replacePlurals('{n, plural, =1{one}other{many}}'), 'many');
+    expect(
+      clean('{n,plural,=0{none}=1{one}other{{n} tiles}} at {host}', const {
+        'host': 'the address',
+        'n': 'N',
+      }),
+      'N tiles at the address.',
     );
   });
 

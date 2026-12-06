@@ -66,7 +66,9 @@ String? _branch(String body, String name) {
     } else if (c == '}') {
       depth--;
     } else if (depth == 0 &&
-        (i == 0 || RegExp(r'\s').hasMatch(body[i - 1])) &&
+        // After a space, or right after the previous branch's `}` in
+        // compact ICU (`=1{x}other{y}`).
+        (i == 0 || RegExp(r'[\s}]').hasMatch(body[i - 1])) &&
         selector.matchAsPrefix(body, i) != null) {
       final open = selector.matchAsPrefix(body, i)!.end - 1;
       final close = _matching(body, open);
