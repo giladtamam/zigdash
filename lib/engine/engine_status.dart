@@ -250,13 +250,13 @@ abstract final class EngineHealth {
     ({HubEnginePhase phase, PausedWhy? why}) of(HubEnginePhase p, [PausedWhy? why]) =>
         (phase: p, why: why);
     ({HubEnginePhase phase, PausedWhy? why}) reported(EngineReport report, DateTime lastHeardAt) {
-      if (report.stoppedSelf) return of(HubEnginePhase.stoppedSelf);
       final at = report.at;
       if (retained && at != null && now.difference(at) > staleReport) {
         return of(HubEnginePhase.paused, PausedWhy.stale);
       }
       if (now.difference(lastHeardAt) > pausedAfter) return of(HubEnginePhase.paused, PausedWhy.silent);
-      return of(HubEnginePhase.running);
+      // It still reports every 30 s: one that went quiet is paused, above.
+      return of(report.stoppedSelf ? HubEnginePhase.stoppedSelf : HubEnginePhase.running);
     }
 
     // 3.1.7: through the relay Zigbee2MQTT's bridge topics never arrive;

@@ -57,6 +57,7 @@ test('verifier against a real broker', { skip }, async (t) => {
     assert.equal(first.status, 200);
     assert.match(first.body.homeId, /^[0-9a-f]{16}$/);
     assert.equal(first.body.hub.username, `hub-${first.body.homeId}`);
+    assert.match(first.body.phone.username, new RegExp(`^phone-${first.body.homeId}-[0-9a-f]{16}$`), '64 random bits');
   });
   const H = first.body.homeId;
 

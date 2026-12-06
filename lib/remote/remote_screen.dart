@@ -10,6 +10,11 @@ import '../data/database/tables/connections.dart';
 import '../data/repositories/connection_repo.dart';
 import '../engine/engine_providers.dart';
 import '../engine/engine_status.dart';
+import '../features/people/people_client.dart' show peopleClientProvider;
+import '../features/people/people_hub.dart' show peopleOnKey, peopleOnProvider;
+import '../features/people/people_limits_screen.dart' show PeopleLimitsRow;
+import '../features/people/people_presses_row.dart' show PeoplePressesRow;
+import '../features/people/people_row.dart';
 import '../features/pro/pro.dart';
 import '../features/pro/pro_screen.dart';
 import '../features/settings/providers/settings_controller.dart'
@@ -270,7 +275,21 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     );
     if (yes != true || !mounted) return;
     setState(() => _busy = true);
+    // The verifier drops its keys while this phone's relay login still
+    // works: one try, a few seconds at most. Remote off goes on whatever it
+    // answers: the hub turns People off with remote control.
+    final login = await ref.read(remoteHomeProvider(widget.connectionId).future);
+    final people = ref.read(peopleClientProvider);
+    // This phone's own setting too: a forged `on:false` must not keep the keys.
+    final peopleOn = ref.read(peopleOnProvider(widget.connectionId)) ||
+        ref.read(sharedPreferencesProvider).getBool(peopleOnKey(widget.connectionId)) == true;
+    try {
+      if (login != null && (peopleOn || await people.dropWaiting(widget.connectionId))) {
+        await people.dropServiceOnce(widget.connectionId, login);
+      }
+    } catch (_) {} // nothing here stops remote off
     await ref.read(remoteSetupProvider).turnOff(widget.connectionId);
+    await ref.read(sharedPreferencesProvider).remove(peopleOnKey(widget.connectionId));
     ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOff));
     if (!mounted) return;
     ref.invalidate(remoteHomeProvider(widget.connectionId));
@@ -366,6 +385,14 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     final viaRelay = connected && endpoint == MqttEndpoint.relay;
     final engineAsync = ref.watch(engineViewProvider(id));
     final engine = engineAsync.valueOrNull;
+    // Only a hub heard now: an old report, kept by the broker or from
+    // before the connection dropped, says nothing about the relay.
+    final heard = connected &&
+            (engine?.phase == HubEnginePhase.running ||
+                engine?.phase == HubEnginePhase.stoppedSelf)
+        ? engine?.report
+        : null;
+    final hubOnRelay = heard?.remoteConnected == true;
     final sold = ref.watch(remoteSoldForProvider(id)) || relayIsTest;
     final pro = ref.watch(proStatusProvider) == ProStatus.unlocked || relayIsTest;
     final founder = on ? ref.watch(founderStatusProvider(id)).valueOrNull : null;
@@ -468,17 +495,22 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
               ),
               const SizedBox(height: 8),
             ],
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(engine?.report?.remoteConnected == true ? Icons.cloud_done_outlined : Icons.cloud_off_outlined),
-              title: Text(engine?.report?.remoteConnected == true
-                  ? l10n.remoteHubOnline
-                  : engine?.report?.remoteRefused == true
+            // Not connected, or still checking: this phone can't tell.
+            if (connected && engine != null && engine.phase != HubEnginePhase.checking)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(hubOnRelay ? Icons.cloud_done_outlined : Icons.cloud_off_outlined),
+                title: Text(
+                  hubOnRelay
+                      ? l10n.remoteHubOnline
+                      : heard?.remoteRefused == true
                       ? l10n.remoteHubRefused
                       : l10n.remoteHubOffline,
-                  key: const Key('remote-hub-status')),
-            ),
-            if (engine?.report != null && engine!.report!.remoteConnected != true && !viaRelay)
+                  key: const Key('remote-hub-status'),
+                ),
+              ),
+            // Gives the hub a new login, which only a running Engine takes.
+            if (heard != null && !hubOnRelay && !viaRelay)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
@@ -489,6 +521,9 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
                 ),
               ),
             RemotePhonesSection(connectionId: id),
+            PeopleRow(connectionId: id),
+            PeopleLimitsRow(connectionId: id),
+            PeoplePressesRow(connectionId: id),
             const SizedBox(height: 8),
             // Quoted when asking for the relay's data about this Home (privacy policy).
             SelectableText(l10n.remoteHomeId(login.value!.homeId), style: theme.textTheme.bodySmall),

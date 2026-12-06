@@ -60,6 +60,33 @@ test('writes only into the data folder, never logs or itself', () => {
     'zigdash-restore-previous/x', 'a\\b', '']) assert.ok(!Restore.writable(no), no);
 });
 
+test('never brings back the Engine\'s secret files, wherever they are in the zip', () => {
+  const secret = ['zigdash-remote.json', 'zigdash-people.json', 'zigdash-people-key.json', 'zigdash-gates.json'];
+  for (const name of secret) {
+    assert.ok(!Restore.writable(name), name);
+    assert.ok(!Restore.writable(`sub/${name}`), `sub/${name}`);
+    assert.ok(!Restore.writable(`a/b/${name}`), `a/b/${name}`);
+  }
+  for (const ok of ['zigdash-chat.json', 'zigdash-people-key.json/x', 'zigdash-gates.jsonx', 'my-zigdash-remote.json',
+    'state.json']) {
+    assert.ok(Restore.writable(ok), ok);
+  }
+});
+
+test('nor copies of them', () => {
+  for (const no of ['zigdash-people.json.bak', 'zigdash-gates.json.bad-1796000000000', 'zigdash-people.json.tmp',
+    'zigdash-people-key.json.tmp', 'sub/zigdash-remote.json.old']) {
+    assert.ok(!Restore.writable(no), no);
+  }
+});
+
+test('nor them under another spelling of the name', () => {
+  for (const no of ['ZigDash-Remote.JSON', 'zigdash-remote.json.', 'zigdash-remote.json. .', 'zigdash-people.json ',
+    'zigdash-people-key.json:$DATA', 'zigdash-gates.json::$DATA', 'sub/ZIGDASH-GATES.JSON.TMP:x']) {
+    assert.ok(!Restore.writable(no), no);
+  }
+});
+
 test('moves the frame counter past the margin, leaves other files alone', () => {
   const out = JSON.parse(Restore.bumpCounter(Buffer.from(JSON.stringify({ network_key: { key: 'k', frame_counter: 5 } }))));
   assert.strictEqual(out.network_key.frame_counter, 5 + Restore.COUNTER_MARGIN);
@@ -107,6 +134,28 @@ test('a restore writes the backup, keeps the old files, removes itself and stops
   assert.strictEqual(h.exited(), 0);
   await new Promise((r) => setTimeout(r, 1700));
   assert.strictEqual(h.exited(), 1);
+});
+
+test('a restore leaves the hub\'s own secret files as they are and writes the rest', async () => {
+  const h = harness();
+  fs.writeFileSync(path.join(h.dir, 'zigdash-people-key.json'), 'this hub\'s key');
+  const backup = zip({
+    'configuration.yaml': 'pan_id: 0x2ef6\n',
+    'state.json': '{"a":1}',
+    'zigdash-remote.json': 'old login',
+    'zigdash-people.json': 'old people',
+    'zigdash-people-key.json': 'old key',
+    'zigdash-gates.json': 'old gates',
+    'extension/zigdash-people-key.json': 'old key',
+  });
+  h.send({ tx: 't3', zip: backup.toString('base64') });
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'state.json'), 'utf8'), '{"a":1}');
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'zigdash-people-key.json'), 'utf8'), 'this hub\'s key');
+  for (const gone of ['zigdash-remote.json', 'zigdash-people.json', 'zigdash-gates.json', 'extension/zigdash-people-key.json']) {
+    assert.ok(!fs.existsSync(path.join(h.dir, gone)), gone);
+  }
+  assert.deepStrictEqual(h.published, [['zigdash/backup/restore/result', { tx: 't3', status: 'writing', files: 2 }]]);
+  await new Promise((r) => setTimeout(r, 1700));
 });
 
 test('a zip without a configuration is refused and nothing changes', () => {

@@ -70,6 +70,23 @@ jobs:
           node-version: 24
       - name: Engine tests (hub/)
         run: node --test hub/test/*.test.js
+      - name: Uptime Worker tests (tool/uptime-worker/)
+        run: node --test tool/uptime-worker/test/*.test.mjs
+
+  # The assistant Worker (limiter, request path) and the support Worker,
+  # plain Node with fakes (help-chat-fixes.md K8).
+  workers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Assistant Worker tests
+        run: node --test tool/assistant-worker/test/*.test.mjs
+      - name: Support Worker tests
+        run: node --test tool/support-worker/test/*.test.mjs
 
   verifier:
     runs-on: ubuntu-latest

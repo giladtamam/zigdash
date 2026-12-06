@@ -34,6 +34,10 @@ const _gatePhoneIdKey = 'gate.phone.id';
 const _gatePhoneModelKey = 'gate.phone.model';
 const _alertsPhoneIdKey = 'alerts.phone.id';
 const _alertsEndpointPrefix = 'alerts.endpoint.';
+
+/// People's push registration (`people.push.*`) and Homes (`people_homes`)
+/// belong to the phone they were made on, like Alerts' endpoints.
+const _peoplePrefixes = ['people.push.', 'people_homes'];
 const _alertsFailedPrefix = 'alerts.failed.';
 
 /// Reads and writes the marker; tests replace it. [read] gives null when
@@ -47,7 +51,10 @@ class InstallMarker {
   final Future<void> Function()? keep;
 
   static Future<File> _file() async => File(
-    p.join((await getApplicationDocumentsDirectory()).path, installMarkerFileName),
+    p.join(
+      (await getApplicationDocumentsDirectory()).path,
+      installMarkerFileName,
+    ),
   );
 
   static const _noBackup = MethodChannel('zigdash/no_backup');
@@ -111,7 +118,8 @@ Future<bool> bindPhoneIdsToInstall(
       await prefs.remove(_gatePhoneModelKey);
       for (final k in prefs.getKeys().toList()) {
         if (k.startsWith(_alertsEndpointPrefix) ||
-            k.startsWith(_alertsFailedPrefix)) {
+            k.startsWith(_alertsFailedPrefix) ||
+            _peoplePrefixes.any(k.startsWith)) {
           await prefs.remove(k);
         }
       }

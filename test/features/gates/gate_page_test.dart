@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +40,8 @@ import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/panel_tile.dart';
+import 'package:zigdash/features/people/people_hub.dart';
+import 'package:zigdash/features/people/people_on_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
@@ -154,8 +157,10 @@ List<Override> _overrides({
   HubEnginePhase phase = HubEnginePhase.running,
   Set<String> missing = const {},
   DateTime Function()? now,
+  bool? brokerOpen,
 }) => [
   if (now != null) gateNowProvider.overrideWithValue(now),
+  peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async => brokerOpen),
   mqttManagerProvider.overrideWith(
     (ref, _) async => hub ?? await Completer<FakeHub>().future,
   ),
@@ -324,18 +329,24 @@ void main() {
     bool withTile = false,
     Locale locale = const Locale('en'),
     double textScale = 1,
+    bool? brokerOpen,
+    List<Override> extra = const [],
   }) async {
     addTearDown(hub.dispose);
     await tester.pumpWidget(
       _app(
-        _overrides(
-          gates: gates,
-          prefs: prefs,
-          hub: withHub ? hub : null,
-          phase: phase,
-          missing: missing,
-          now: () => now,
-        ),
+        [
+          ..._overrides(
+            gates: gates,
+            prefs: prefs,
+            hub: withHub ? hub : null,
+            phase: phase,
+            missing: missing,
+            now: () => now,
+            brokerOpen: brokerOpen,
+          ),
+          ...extra,
+        ],
         opened: opened,
         locale: locale,
         textScale: textScale,
@@ -351,6 +362,87 @@ void main() {
     for (final (t, b) in hub.published)
       if (t == GateTopics.press(_ieee)) b,
   ];
+
+  group('People on, and a broker that lets anyone in', () {
+    // The Home key is read from secure storage.
+    setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+    testWidgets('the warning card', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
+      hub.send(PeopleTopics.state, {'v': 1, 'on': true}, retain: true);
+      await show(tester, _gates(sensor: true), brokerOpen: true);
+      await settle(tester);
+      expect(find.byKey(const Key('gate-people-broker-open')), findsOneWidget);
+      expect(find.text('Your broker lets anyone in. Turn on a password.'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('a forged retained `on:false` doesn\'t hide it: this phone turned People on', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
+      hub.send(PeopleTopics.state, {'v': 1, 'on': false}, retain: true);
+      await show(tester, _gates(sensor: true), brokerOpen: true);
+      await settle(tester);
+      expect(find.byKey(const Key('gate-people-broker-open')), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('at home, a tap opens the broker-login guide alone', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
+      hub.send(PeopleTopics.state, {'v': 1, 'on': true}, retain: true);
+      await show(
+        tester,
+        _gates(sensor: true),
+        brokerOpen: true,
+        extra: [connectionRepoProvider.overrideWithValue(_NoHome())],
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('gate-people-broker-open')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final screen = tester.widget<PeopleOnScreen>(find.byType(PeopleOnScreen));
+      expect(screen.brokerOnly, isTrue);
+      expect(find.byType(SnackBar), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('away, a tap only says why', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
+      // The answer kept at home: away the page doesn't check again.
+      await peopleKeepBrokerCheck(prefs, 'c1', true, now);
+      hub.endpoint = MqttEndpoint.relay;
+      hub.send(PeopleTopics.state, {'v': 1, 'on': true}, retain: true);
+      await show(tester, _gates(sensor: true), brokerOpen: true);
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('gate-people-broker-open')));
+      await tester.pump();
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(find.text('Turn this on at home, connected to your broker.'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('away on a remote broker, a tap only says why', (tester) async {
+      await prefs.setBool(peopleOnKey('c1'), true);
+      await peopleKeepBrokerCheck(prefs, 'c1', true, now);
+      hub.endpoint = MqttEndpoint.remote;
+      hub.send(PeopleTopics.state, {'v': 1, 'on': true}, retain: true);
+      await show(tester, _gates(sensor: true), brokerOpen: true);
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('gate-people-broker-open')));
+      await tester.pump();
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(find.text('Turn this on at home, connected to your broker.'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('People off: no check, no card', (tester) async {
+      hub.send(PeopleTopics.state, {'v': 1, 'on': false}, retain: true);
+      await show(tester, _gates(sensor: true), brokerOpen: true);
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(find.byKey(const Key('gate-people-broker-open')), findsNothing);
+      expect(prefs.getKeys().where((k) => k.startsWith('people.')), isEmpty);
+      await _done(tester);
+    });
+  });
 
   group('the hero: the tile states, from the same wiring', () {
     testWidgets('nothing heard of the Engine: Checking…, nothing to press', (
@@ -1514,4 +1606,16 @@ void main() {
     expect(tester.takeException(), isNull);
     await _done(tester);
   });
+}
+
+/// No Home row: the guide opened from the page shows screen 1, empty.
+class _NoHome implements ConnectionRepo {
+  @override
+  Future<Connection?> getById(String id) async => null;
+
+  @override
+  Future<String?> readPassword(String id) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

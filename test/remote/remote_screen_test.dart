@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -13,6 +14,8 @@ import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/engine/engine_providers.dart';
 import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -93,6 +96,22 @@ class _Relay extends RemoteSetup {
   }
 }
 
+/// The verifier's People routes, as remote off uses them.
+class _People extends PeopleClient {
+  _People() : super(const FlutterSecureStorage());
+  final calls = <String>[];
+  PeopleCall drop = PeopleCall.ok;
+
+  /// The verifier never answering, when set.
+  Completer<PeopleCall>? hang;
+
+  @override
+  Future<PeopleCall> dropService(RemoteHome login) async {
+    calls.add('drop ${login.homeId}');
+    return hang?.future ?? drop;
+  }
+}
+
 /// This phone's Pro, changed by a test as a purchase would.
 final _pro = StateProvider<ProStatus>((ref) => ProStatus.locked);
 
@@ -123,6 +142,8 @@ Future<_Sink> _page(
   _Relay? relay,
   EngineReport? report,
   Map<String, String> secure = const {},
+  _People? people,
+  PeopleHubState? peopleState,
 }) async {
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 2.5;
@@ -173,6 +194,8 @@ Future<_Sink> _page(
           founderUpgraderProvider.overrideWith((ref) => FounderUpgrader(relay, p, delay: (_) => Duration.zero)),
         ],
         remotePhonesProvider.overrideWith((ref, _) async => const []),
+        peopleStateProvider.overrideWith((ref, _) => peopleState == null ? const Stream.empty() : Stream.value(peopleState)),
+        peopleClientProvider.overrideWithValue(people ?? _People()),
         connectionByIdProvider.overrideWith(
           (ref, _) async => home ?? _home(),
         ),
@@ -442,6 +465,108 @@ void main() {
     expect(sink.sent, ['remote {step: opened, pro: yes, open: door/on}']);
   });
 
+  testWidgets('People: no row before remote control is on', (tester) async {
+    await _page(tester, pro: ProStatus.unlocked);
+    expect(find.byKey(const Key('people-row')), findsNothing);
+  });
+
+  testWidgets('People: a row once remote control is on, off until turned on', (tester) async {
+    await _page(tester, pro: ProStatus.unlocked, login: _login);
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isFalse);
+  });
+
+  testWidgets('remote off with People on: the verifier drops its keys first, the login still there', (tester) async {
+    final relay = _Relay();
+    final people = _People();
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people, prefs: {peopleOnKey('c1'): true});
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(people.calls, ['drop a1b2']);
+    expect(relay.calls, ['turnOff everywhere=true']);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(peopleOnKey('c1')), isNull);
+  });
+
+  testWidgets('remote off with People on, the server not reached: remote off goes on and keeps nothing', (tester) async {
+    final relay = _Relay();
+    final people = _People()..drop = PeopleCall.unreachable;
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people, prefs: {peopleOnKey('c1'): true});
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(people.calls, ['drop a1b2']);
+    // One try, then the relay login and the Home's login go as always.
+    expect(relay.calls, ['turnOff everywhere=true']);
+    expect(relay.login, isNull);
+    expect(await people.dropWaiting('c1'), isFalse);
+    expect(find.text("Couldn't reach the server; it will finish later"), findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(peopleOnKey('c1')), isNull);
+  });
+
+  testWidgets('remote off with People on, the verifier never answering: given up after a few seconds', (tester) async {
+    final relay = _Relay();
+    final people = _People()..hang = Completer();
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people, prefs: {peopleOnKey('c1'): true});
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(relay.calls, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(relay.calls, ['turnOff everywhere=true']);
+    expect(relay.login, isNull);
+    expect(await people.dropWaiting('c1'), isFalse);
+  });
+
+  testWidgets('remote off, a People off still waiting: tried once more, then forgotten with the login', (tester) async {
+    final relay = _Relay();
+    final people = _People()..drop = PeopleCall.unreachable;
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people,
+        secure: {'people_drop::c1': jsonEncode(_login.toJson())});
+    expect(await people.dropWaiting('c1'), isTrue);
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(people.calls, ['drop a1b2']);
+    expect(relay.calls, ['turnOff everywhere=true']);
+    expect(await people.dropWaiting('c1'), isFalse);
+  });
+
+  testWidgets('remote off, People on here, a forged `on:false` on the broker: the keys are still dropped', (tester) async {
+    final relay = _Relay();
+    final people = _People();
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people,
+        prefs: {peopleOnKey('c1'): true}, peopleState: const PeopleHubState(on: false));
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(people.calls, ['drop a1b2']);
+  });
+
+  testWidgets('remote off with People off: the verifier is not asked', (tester) async {
+    final relay = _Relay();
+    final people = _People();
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people);
+    await tester.tap(find.byKey(const Key('remote-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+    await tester.pumpAndSettle();
+    expect(people.calls, isEmpty);
+    expect(relay.calls, ['turnOff everywhere=true']);
+  });
+
+  testWidgets('People: on as this phone turned it on', (tester) async {
+    await _page(tester, pro: ProStatus.unlocked, login: _login, prefs: {peopleOnKey('c1'): true});
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isTrue);
+  });
+
   testWidgets('where Pro is not sold: said, with no price', (tester) async {
     await _page(tester, sold: false, pro: ProStatus.unlocked);
     expect(find.byKey(const Key('remote-play-only')), findsOneWidget);
@@ -571,6 +696,34 @@ void main() {
         await tester.tap(find.byKey(const Key('founder-code-use')));
         await tester.pumpAndSettle();
         expect(relay.calls, hasLength(2));
+      });
+    }
+
+    for (final (phase, connected, onRelay, text, reconnect) in [
+      (HubEnginePhase.running, true, true, 'Your hub is connected to the relay', false),
+      (HubEnginePhase.running, true, false, "Your hub isn't connected to the relay", true),
+      // An old report: no claim, and no new login no one would take.
+      (HubEnginePhase.paused, true, true, "Your hub isn't connected to the relay", false),
+      (HubEnginePhase.paused, true, false, "Your hub isn't connected to the relay", false),
+      (HubEnginePhase.notInstalled, true, true, "Your hub isn't connected to the relay", false),
+      (HubEnginePhase.checking, true, true, null, false),
+      // This phone isn't connected: it can't tell.
+      (HubEnginePhase.running, false, true, null, false),
+    ]) {
+      testWidgets('the hub line: ${phase.name}, connected $connected, reported $onRelay', (tester) async {
+        await _page(
+          tester,
+          login: _login,
+          pro: ProStatus.unlocked,
+          phase: phase,
+          connected: connected,
+          report: EngineReport(
+              version: '3.12.0', runningOn: 'hub', rulesLoaded: 0, rulesUnknown: const [], stoppedSelf: false, at: null,
+              remoteConnected: onRelay),
+        );
+        final line = find.byKey(const Key('remote-hub-status'));
+        expect(text == null ? line.evaluate().isEmpty : tester.widget<Text>(line).data == text, isTrue);
+        expect(find.byKey(const Key('remote-reconnect-hub')), reconnect ? findsOneWidget : findsNothing);
       });
     }
 

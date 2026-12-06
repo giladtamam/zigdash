@@ -87,6 +87,7 @@ class _ConnectionFormScreenState extends ConsumerState<ConnectionFormScreen> {
   /// 3.8.6: what the page Home used to reach the page, kept for reading
   /// Zigbee2MQTT's settings before the form's broker defaults replace them.
   int? _pagePort;
+  bool _pageSecure = false;
   String? _pageToken;
   String? _pageHost;
 
@@ -165,6 +166,7 @@ class _ConnectionFormScreenState extends ConsumerState<ConnectionFormScreen> {
         // Zigbee2MQTT's settings (3.8.6).
         _pageHost = c.host;
         _pagePort = c.port;
+        _pageSecure = c.protocol == MqttProtocol.wss;
         _pageToken = pw;
         _port.text = '1883';
         _protocol = MqttProtocol.tcp;
@@ -195,8 +197,9 @@ class _ConnectionFormScreenState extends ConsumerState<ConnectionFormScreen> {
           .firstOrNull;
       if (info != null) {
         mqtt = z2mMqttConfigOfInfo(info.payload);
-      } else {
-        // No manager yet, or no bridge/info this session: ask the page.
+      } else if (!_pageSecure) {
+        // No manager yet, or no bridge/info this session: ask the page
+        // (an https one is read from this session only).
         mqtt = await ref
             .read(z2mPageConfigProvider)(
               host,

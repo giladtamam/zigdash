@@ -7,6 +7,13 @@ import 'package:zigdash/features/dashboards/screens/dashboards_screen.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+import 'package:zigdash/features/people/people_homes.dart';
+
+/// No people Homes (their list reads prefs, which this test doesn't set up).
+class _NoPeopleHomes extends PeopleHomes {
+  @override
+  List<PeopleHome> build() => const [];
+}
 
 void main() {
   testWidgets('failed reconnect shows feedback without an uncaught exception', (
@@ -16,6 +23,7 @@ void main() {
       ProviderScope(
         overrides: [
           connectionByIdProvider.overrideWith((ref, id) async => null),
+          peopleHomesProvider.overrideWith(_NoPeopleHomes.new),
           dashboardsForConnectionProvider.overrideWith(
             (ref, id) => Stream.value([]),
           ),

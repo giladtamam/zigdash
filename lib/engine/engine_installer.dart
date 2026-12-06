@@ -31,6 +31,22 @@ enum HubAnswer {
   noAnswer,
 }
 
+/// How giving Zigbee2MQTT a broker login ended
+/// ([EngineInstaller.setBrokerLogin]).
+enum BrokerLoginSave {
+  /// Back online with the login.
+  ok,
+
+  /// Zigbee2MQTT didn't take the options: nothing changed.
+  refused,
+
+  /// Not back online with new info in time.
+  restartTimedOut,
+
+  /// Back, but with another user (a read-only config, an override).
+  userNotSaved,
+}
+
 /// Installs, starts and removes the Engine through Zigbee2MQTT's own
 /// bridge requests (zigdash-3.0.md §2). The extension loads at once; no
 /// restart.
@@ -80,7 +96,9 @@ class EngineInstaller {
       return await done.future.timeout(within ?? answerWithin,
           onTimeout: () => (HubAnswer.noAnswer, null));
     } finally {
-      await sub.cancel();
+      // Not awaited: a cancel may wait on the manager's stream (the answer
+      // is in either way).
+      unawaited(sub.cancel());
     }
   }
 
@@ -120,6 +138,85 @@ class EngineInstaller {
       await sub.cancel();
     }
   }
+
+  /// Gives Zigbee2MQTT the broker login [user] / [password], restarts it,
+  /// and checks it came back with that user (People's broker-login guide).
+  /// Subscribed to the bridge's state and info before anything is sent;
+  /// only info that came after the restart's offline counts, never the
+  /// retained copy a subscribe replays.
+  Future<BrokerLoginSave> setBrokerLogin(String user, String password,
+      {Duration backWithin = const Duration(seconds: 120)}) async {
+    var wentOffline = false;
+    var online = false;
+    Map<Object?, Object?>? info;
+    final back = Completer<void>();
+    void check() {
+      if (wentOffline && online && info != null && !back.isCompleted) back.complete();
+    }
+
+    final subs = [
+      _link.listen('$base/bridge/state').listen((raw) {
+        final on = bridgeOnline(raw);
+        if (on == false) {
+          wentOffline = true;
+          online = false;
+          info = null;
+        } else if (on == true && wentOffline) {
+          online = true;
+        }
+        check();
+      }),
+      _link.listen('$base/bridge/info').listen((raw) {
+        if (!wentOffline) return;
+        try {
+          final j = jsonDecode(raw);
+          if (j is Map) info = j;
+        } catch (_) {}
+        check();
+      }),
+    ];
+    try {
+      final (opt, _) = await request('options', {
+        'options': {
+          'mqtt': {'user': user, 'password': password},
+        },
+      });
+      if (opt != HubAnswer.ok) return BrokerLoginSave.refused;
+      _link.publish('$base/bridge/request/restart', '{}');
+      try {
+        await back.future.timeout(backWithin);
+      } on TimeoutException {
+        return BrokerLoginSave.restartTimedOut;
+      }
+      return bridgeUser(info) == user ? BrokerLoginSave.ok : BrokerLoginSave.userNotSaved;
+    } finally {
+      // Not awaited: a cancel may wait on the manager's stream.
+      for (final s in subs) {
+        unawaited(s.cancel());
+      }
+    }
+  }
+
+  /// `bridge/state`: true online, false offline, null neither (Zigbee2MQTT
+  /// sends `{"state":"online"}`, older ones the bare word).
+  static bool? bridgeOnline(String raw) {
+    Object? state = raw.trim();
+    try {
+      final j = jsonDecode(raw);
+      if (j is Map) state = j['state'];
+    } catch (_) {}
+    return switch (state) {
+      'online' => true,
+      'offline' => false,
+      _ => null,
+    };
+  }
+
+  /// The broker user in a `bridge/info` (`config.mqtt.user`), or null.
+  static Object? bridgeUser(Map<Object?, Object?>? info) => switch (info) {
+        {'config': {'mqtt': final Map<Object?, Object?> mqtt}} => mqtt['user'],
+        _ => null,
+      };
 
   /// "Start again" after the Engine stopped itself.
   void startAgain() =>

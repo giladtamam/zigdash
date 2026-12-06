@@ -34,6 +34,7 @@ class GateLogEntry {
     this.w,
     this.r,
     this.z = false,
+    this.p = false,
   });
 
   /// Hub ms.
@@ -63,6 +64,9 @@ class GateLogEntry {
   final int? r;
   final bool z;
 
+  /// A People press (marked by the Engine only, never by the request).
+  final bool p;
+
   static GateLogEntry? fromJson(Object? j) {
     if (j is! Map) return null;
     final t = j['t'], g = j['g'], k = j['k'];
@@ -81,6 +85,7 @@ class GateLogEntry {
       w: text(j['w']),
       r: number(j['r']),
       z: j['z'] == 1 || j['z'] == true,
+      p: j['p'] == 1 || j['p'] == true,
     );
   }
 }
@@ -167,6 +172,7 @@ class GateRow {
     this.how,
     this.away = false,
     this.remote = false,
+    this.people = false,
   });
 
   final GateRowKind kind;
@@ -186,6 +192,10 @@ class GateRow {
   /// An opening with no ZigDash press: "Remote or gate button".
   final bool remote;
 
+  /// Its press came through People (the entry's `p`); [who] is the
+  /// person's or link's name.
+  final bool people;
+
   /// Whether the row has a press behind it (its second line names it).
   bool get pressed => switch (kind) {
     GateRowKind.opened => !remote,
@@ -203,15 +213,16 @@ class GateRow {
       other.who == who &&
       other.how == how &&
       other.away == away &&
-      other.remote == remote;
+      other.remote == remote &&
+      other.people == people;
 
   @override
-  int get hashCode => Object.hash(kind, at, who, how, away, remote);
+  int get hashCode => Object.hash(kind, at, who, how, away, remote, people);
 
   @override
   String toString() =>
       'GateRow($kind, $at, $who, $how, away: $away, '
-      'remote: $remote)';
+      'remote: $remote, people: $people)';
 }
 
 /// The rows of gate [ieee], newest first. A press that an opening names
@@ -239,7 +250,14 @@ List<GateRow> gateRows(
   DateTime at(GateLogEntry e) => DateTime.fromMillisecondsSinceEpoch(e.t);
   String? who(GateLogEntry e) => phones[e.f]?.n ?? e.n;
   GateRow byPress(GateRowKind kind, GateLogEntry e, {DateTime? when}) =>
-      GateRow(kind, when ?? at(e), who: who(e), how: e.h, away: e.a);
+      GateRow(
+        kind,
+        when ?? at(e),
+        who: who(e),
+        how: e.h,
+        away: e.a,
+        people: e.p,
+      );
   final rows = <GateRow>[];
   for (final e in mine.reversed) {
     switch (e.k) {
@@ -297,8 +315,14 @@ String? gateRowDetail(GateRow row, AppLocalizations l10n) {
 }
 
 /// Who pressed, never how (the hub keeps how): "Dana", "Dana · away", "a
-/// phone".
+/// phone"; through People "Noa · People", or "People" with no name.
 String gateRowWho(GateRow row, AppLocalizations l10n) {
+  if (row.people) {
+    final who = row.who;
+    return who == null
+        ? l10n.gateHistoryPeople
+        : l10n.gateHistoryNamePeople(who);
+  }
   final name = row.who ?? l10n.gateHistoryAPhone;
   return row.away ? l10n.gateHistoryNameAway(name) : name;
 }

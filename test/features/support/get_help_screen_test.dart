@@ -17,9 +17,13 @@ import 'package:zigdash/l10n/app_localizations.dart';
 
 /// The assistant, replaced: answers at once with [answer], or fails.
 AssistantCaller _assistant({String? answer, AssistantOutcome? outcome}) =>
-    (request, timeout) async => answer != null
+    _fake((request) async => answer != null
         ? AssistantReply(AssistantOutcome.answered, text: answer)
-        : AssistantReply(outcome ?? AssistantOutcome.failed);
+        : AssistantReply(outcome ?? AssistantOutcome.failed));
+
+/// A caller from a plain async function: the call can't be cancelled.
+AssistantCaller _fake(Future<AssistantReply> Function(AssistantRequest) f) =>
+    (request) => AssistantCall(f(request));
 
 late SharedPreferences defaultPrefs;
 
@@ -35,7 +39,7 @@ Widget _app(
         platformFactsProvider.overrideWith((ref) async => (
               appVersion: '2.0.1',
               build: '31',
-              android: '15',
+              os: 'Android 15',
               phone: 'Samsung SM-S721B',
             )),
         supportLogProvider.overrideWithValue(
@@ -90,7 +94,7 @@ void main() {
       const GetHelpScreen(from: HelpFrom.setupError),
       sender: (m) async {
         sent = m;
-        return true;
+        return SupportPostResult.ok;
       },
     ));
     await tester.pumpAndSettle();
@@ -128,7 +132,7 @@ void main() {
     };
     await tester.pumpWidget(_app(
       const GetHelpScreen(from: HelpFrom.manualForm),
-      sender: (_) async => false,
+      sender: (_) async => SupportPostResult.failed,
     ));
     await tester.pumpAndSettle();
     await _show(tester, find.byKey(const Key('get-help-message')));
@@ -242,13 +246,13 @@ void main() {
         const GetHelpScreen(
             from: HelpFrom.setupError, error: SetupErrorKind.portClosed),
         prefs: prefs,
-        assistant: (request, timeout) async {
+        assistant: _fake((request) async {
           seen.add(request);
           return AssistantReply(AssistantOutcome.answered,
               text: seen.length == 1
                   ? 'Check 1: same Wi-Fi. Check 2: port 1883.'
                   : 'Then try the IP address.');
-        },
+        }),
       ));
       await tester.pumpAndSettle();
       expect(find.textContaining('Check 1: same Wi-Fi'), findsOneWidget);
@@ -276,7 +280,7 @@ void main() {
         assistant: _assistant(answer: 'Try port 1883.'),
         sender: (m) async {
           sent = m;
-          return true;
+          return SupportPostResult.ok;
         },
       ));
       await tester.pumpAndSettle();
@@ -304,7 +308,7 @@ void main() {
         assistant: _assistant(answer: 'Join your main Wi-Fi.'),
         sender: (m) async {
           sent = m;
-          return true;
+          return SupportPostResult.ok;
         },
       ));
       await tester.pumpAndSettle();
@@ -351,10 +355,10 @@ void main() {
       final seen = <AssistantRequest>[];
       await tester.pumpWidget(_app(
         const GetHelpScreen(from: HelpFrom.scanEmpty, platform: 'pi_or_docker'),
-        assistant: (r, t) async {
+        assistant: _fake((r) async {
           seen.add(r);
           return const AssistantReply(AssistantOutcome.answered, text: 'Hi');
-        },
+        }),
       ));
       await tester.pumpAndSettle();
       expect(find.text('ZigDash assistant'), findsNothing);
@@ -386,6 +390,7 @@ void main() {
     );
     expect(url.scheme, 'mailto');
     expect(url.path, supportEmail);
+    expect(supportEmail, 'support@zigdash.app', reason: 'one support address');
     expect(url.query, isNot(contains('+')));
     final body = Uri.decodeComponent(url.query.split('&body=').last);
     expect(body, startsWith('What happened?'));

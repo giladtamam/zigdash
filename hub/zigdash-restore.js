@@ -20,6 +20,11 @@ const SELF = 'zigdash-restore.js';
 /** Added to the network key's frame counter: a backup is up to a day old,
  *  and devices ignore a coordinator whose counter went backwards. */
 const COUNTER_MARGIN = 100000;
+/** The Engine's secret files (the relay login and Home key, People's
+ *  settings and private key, the gates): never brought back by a backup.
+ *  On the same hub they stay as they are; on a new one they start over.
+ *  Same names as hubBackupSecretFiles in lib/features/hub_backup/hub_backup.dart. */
+const SECRET = ['zigdash-remote.json', 'zigdash-people.json', 'zigdash-people-key.json', 'zigdash-gates.json'];
 
 // ---------- pure helpers (exported for tests) ----------
 
@@ -55,6 +60,15 @@ function unzip(buf) {
   return out;
 }
 
+/** Whether a file name is a secret file or a copy of one (zigdash-gates.json.bad-…,
+ *  zigdash-people.json.tmp), compared lowercased, without trailing dots and
+ *  spaces or a :stream suffix. Same check as isHubSecretFile in hub_backup.dart. */
+function isSecret(file) {
+  const colon = file.indexOf(':');
+  const name = (colon >= 0 ? file.slice(0, colon) : file).replace(/[. ]+$/, '').toLowerCase();
+  return SECRET.some((s) => name === s || name.startsWith(`${s}.`));
+}
+
 /** Whether a zip entry may be written into the data folder. */
 function writable(name) {
   if (typeof name !== 'string' || name === '') return false;
@@ -64,6 +78,7 @@ function writable(name) {
   if (parts[0] === 'log' || name.endsWith('.log')) return false;
   if (parts[0] === 'zigdash-restore-previous') return false;
   if (parts[parts.length - 1] === SELF) return false;
+  if (isSecret(parts[parts.length - 1])) return false;
   return true;
 }
 

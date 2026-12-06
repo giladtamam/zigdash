@@ -548,6 +548,8 @@ void main() {
           rig.link.published.map((p) => p.$1).first,
           'zigbee2mqtt/bridge/request/options',
         );
+        // The restart is never answered here: its wait runs out.
+        await tester.pump(const Duration(seconds: 121));
       },
     );
 

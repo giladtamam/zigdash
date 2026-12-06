@@ -1,8 +1,8 @@
 /// A gate's history (canvas board 6, ziggate-history.md §1): one list,
 /// newest first, under day headers, with a thin timeline and one icon per
 /// row; a bold first line, who under it, the time at the end. No
-/// buttons. Opened from the gate page's History row and from a gate
-/// notice.
+/// buttons. Opened from the gate page's History row, from a gate notice,
+/// and with [GateHistoryScreen.peopleOnly] from People's Presses row.
 library;
 
 import 'package:flutter/material.dart';
@@ -31,10 +31,14 @@ class GateHistoryScreen extends ConsumerWidget {
     super.key,
     required this.connectionId,
     required this.ieee,
+    this.peopleOnly = false,
   });
 
   final String connectionId;
   final String ieee;
+
+  /// Only the rows with a People press (`?people=1`).
+  final bool peopleOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,7 +50,10 @@ class GateHistoryScreen extends ConsumerWidget {
     ref.watch(gatePhoneNameSyncProvider(connectionId));
     final rows = log == null
         ? const <GateRow>[]
-        : gateRows(log, ieee, phones: phones);
+        : [
+            for (final r in gateRows(log, ieee, phones: phones))
+              if (!peopleOnly || r.people) r,
+          ];
     final row = gateHistoryRowFor(
       heard?.report,
       reportLive: heard?.reportLive ?? false,

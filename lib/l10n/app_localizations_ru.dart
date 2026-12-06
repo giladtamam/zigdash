@@ -2208,14 +2208,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Выбрать другой';
 
   @override
-  String get setupErrNoDevicesTitle => 'Устройства не получены';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT запущен, но во время проверки не опубликовал ни одного устройства. Сначала выполните сопряжение устройств в Zigbee2MQTT.';
+      'Zigbee2MQTT запущен, устройств пока нет. Добавьте первое здесь.';
 
   @override
   String get setupErrNoDevicesAction => 'Проверить снова';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT остановлен';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'MQTT-брокер отвечает, но Zigbee2MQTT не запущен. Запустите Zigbee2MQTT и попробуйте ещё раз.';
 
   @override
   String get setupErrListMissingTitle =>
@@ -3187,6 +3191,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Попробуйте через час или поделитесь сведениями другим способом.';
 
   @override
+  String get getHelpTooLarge =>
+      'Слишком длинно для отправки. Поделитесь вместо этого.';
+
+  @override
   String get getHelpRetry => 'Попробовать отправить снова';
 
   @override
@@ -3201,6 +3209,9 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Этот ответ даёт ИИ-сервис, который видит ваши сведения для поддержки. Ему никогда не нужны ваши пароли или адреса.';
+
+  @override
+  String get assistantPrivacy => 'Конфиденциальность';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3220,6 +3231,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Расскажите, что вы пытались сделать, и я помогу подключиться.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'С чем помочь?';
+
+  @override
   String get assistantThinking => 'Думаю…';
 
   @override
@@ -3236,6 +3250,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Попробовать снова';
+
+  @override
+  String get assistantTruncated => 'Ответ обрезан. Попросите продолжить.';
 
   @override
   String get assistantReplyHint => 'Спросите или ответьте здесь…';
@@ -3298,7 +3315,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Скрыто. Вернуть можно в Настройки › Получить помощь.';
+      'Скрыто. Вернуть можно в Настройки › Помощь и поддержка.';
 
   @override
   String get settingsHelpBubble => 'Пузырь помощи на главном экране';
@@ -6658,4 +6675,629 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pairOnDashboard => 'На дашборде';
+
+  @override
+  String get peopleTitle => 'People';
+
+  @override
+  String get peopleCheckingBroker => 'Проверка брокера…';
+
+  @override
+  String get peopleBrokerNoAnswer =>
+      'Ваш брокер не ответил. Попробуйте снова дома.';
+
+  @override
+  String get peopleAgree => 'Принимаю';
+
+  @override
+  String get peopleNumber => 'Ваш номер мобильного';
+
+  @override
+  String get peopleEmail => 'Ваш e-mail';
+
+  @override
+  String get peopleEmailCode => 'Код из письма';
+
+  @override
+  String get peopleBadEmail => 'Введите e-mail';
+
+  @override
+  String get peopleSendCode => 'Отправить код';
+
+  @override
+  String get peopleCode => 'Код из SMS';
+
+  @override
+  String get peopleSignIn => 'Войти';
+
+  @override
+  String get peopleBadNumber => 'Введите израильский номер мобильного (05…).';
+
+  @override
+  String get peopleTooMany => 'Слишком много кодов. Попробуйте позже.';
+
+  @override
+  String get peopleSendDown => 'Сейчас коды не отправить. Попробуйте позже.';
+
+  @override
+  String get peopleWrongCode => 'Неверный код.';
+
+  @override
+  String get peopleDeviceTaken =>
+      'Для этого телефона нужен новый код. Отправьте его ещё раз.';
+
+  @override
+  String get peopleUnreachable => 'Нет связи с ZigDash. Попробуйте снова.';
+
+  @override
+  String get peopleRefused => 'Не получилось. Попробуйте снова.';
+
+  @override
+  String get peopleOwned => 'У этого дома уже есть владелец.';
+
+  @override
+  String get peopleTurningOn => 'Включение People…';
+
+  @override
+  String get peopleHubNoAnswer => 'Хаб не ответил. Попробуйте снова.';
+
+  @override
+  String peopleAutoClose(String gate) {
+    return '$gate: есть автозакрытие?';
+  }
+
+  @override
+  String get peopleYes => 'Да';
+
+  @override
+  String get peopleNo => 'Нет';
+
+  @override
+  String get peopleEveryone => 'Это все?';
+
+  @override
+  String get peopleEveryoneNone =>
+      'Тревоги ворот пока не получает ни один телефон.';
+
+  @override
+  String get peopleEveryoneYes => 'Да, все';
+
+  @override
+  String get peopleTurnOff => 'Выключить People?';
+
+  @override
+  String get peopleTurnOffYes => 'Выключить';
+
+  @override
+  String get peopleBrokerWarning => 'Ваш брокер пускает всех. Включите пароль.';
+
+  @override
+  String get peopleWaiting => 'Этот телефон ждёт одобрения.';
+
+  @override
+  String get peopleRevoked => 'Этот телефон удалён из ZigGate.';
+
+  @override
+  String peopleSignedInAs(String contact) {
+    return 'Вход выполнен: $contact';
+  }
+
+  @override
+  String get peopleContinue => 'Продолжить';
+
+  @override
+  String get peopleNotYou => 'Не вы? Войти заново';
+
+  @override
+  String get peopleDropLater => 'Нет связи с сервером; завершится позже';
+
+  @override
+  String get peopleInviteTitle => 'Приглашение';
+
+  @override
+  String get peopleInviteGone => 'Это приглашение больше не действует';
+
+  @override
+  String get setupGateSignIn => 'Пригласили к воротам? Войти';
+
+  @override
+  String get peopleSignInNone =>
+      'Здесь нет ворот, открытых для вас. Если у вас есть приглашение, откройте ссылку из него.';
+
+  @override
+  String get peopleSignInEmailHint => 'Адрес, на который пришло приглашение';
+
+  @override
+  String get peopleHomePending => 'Ожидает одобрения владельца';
+
+  @override
+  String get peoplePressBusy => 'Занято. Ещё раз';
+
+  @override
+  String get peoplePressMayBeOpen => 'Возможно, уже открыты';
+
+  @override
+  String get peoplePressLate => 'Слишком поздно. Ещё раз';
+
+  @override
+  String get peoplePressLimit => 'Пока слишком много нажатий';
+
+  @override
+  String get peoplePressNotPeople => 'Вам недоступно';
+
+  @override
+  String get peoplePressRefused => 'Не нажато';
+
+  @override
+  String get peoplePressNotConfirmed => 'Не подтверждено, проверьте ворота';
+
+  @override
+  String get peoplePressWait => 'Подождите';
+
+  @override
+  String get peopleGateAccess => 'Доступ к воротам';
+
+  @override
+  String get peopleSignOut => 'Выйти';
+
+  @override
+  String get peopleDeleteAccount => 'Удалить мой аккаунт';
+
+  @override
+  String get peopleDeleteConfirm => 'Удалить аккаунт доступа к воротам?';
+
+  @override
+  String get peopleDeletePending => 'Сначала одобрите этот телефон';
+
+  @override
+  String get peopleDeleteOwner => 'Вы владелец дома; сначала передайте его';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'People в ваших домах выключится, и все приглашённые потеряют доступ.';
+
+  @override
+  String get peopleDeleteSignedOut => 'Вы вышли. Сначала войдите снова';
+
+  @override
+  String peopleNoticePhoneWaiting(String name) {
+    return '$name: новый телефон ждёт одобрения';
+  }
+
+  @override
+  String get peopleNoticePhoneWaitingAnon => 'Новый телефон ждёт одобрения';
+
+  @override
+  String peopleNoticeInviteAccepted(String name) {
+    return '$name: приглашение принято';
+  }
+
+  @override
+  String get peopleNoticeInviteAcceptedAnon => 'Ваше приглашение принято';
+
+  @override
+  String get peopleNoticeLink => 'Ссылка';
+
+  @override
+  String peopleNoticeLinkOpened(String label, String gate) {
+    return '$gate: открыто ($label)';
+  }
+
+  @override
+  String peopleNoticeLinkUnconfirmed(String label, String gate) {
+    return '$gate: нажато ($label), не подтверждено';
+  }
+
+  @override
+  String peopleNoticeLinkRefused(String label, String gate) {
+    return '$gate: не открыто ($label)';
+  }
+
+  @override
+  String peopleNoticeMovePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Владелец дома сменится $dateString';
+  }
+
+  @override
+  String get peopleNoticeMovePendingSoon => 'Владелец дома скоро сменится';
+
+  @override
+  String peopleNoticePhonePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Новый телефон станет телефоном владельца $dateString';
+  }
+
+  @override
+  String get peopleNoticePhonePendingSoon =>
+      'Новый телефон станет телефоном владельца';
+
+  @override
+  String get peopleNoticesChannel => 'Доступ к воротам';
+
+  @override
+  String get peopleNoticesChannelDescription =>
+      'Ожидающие телефоны, приглашения, ссылки и передачи';
+
+  @override
+  String get peopleInviteIntro => 'Вас пригласили открывать ворота';
+
+  @override
+  String get peopleInviteAccept => 'Принять приглашение';
+
+  @override
+  String get peopleHomeNameEmpty => 'Назовите этот дом';
+
+  @override
+  String get peopleHomeName => 'Название дома';
+
+  @override
+  String get peopleWaitingList => 'Ожидающие';
+
+  @override
+  String get peopleMembersList => 'Люди';
+
+  @override
+  String get peopleInvitedList => 'Приглашённые';
+
+  @override
+  String get peopleApprove => 'Одобрить';
+
+  @override
+  String get peopleReject => 'Отклонить';
+
+  @override
+  String peopleSaysModel(String model) {
+    return 'Сообщает: $model';
+  }
+
+  @override
+  String peopleApproveConfirm(String name, String model) {
+    return '$name: разрешить телефону ($model) открывать ваши ворота?';
+  }
+
+  @override
+  String peopleApproveConfirmNoModel(String name) {
+    return '$name: разрешить телефону открывать ваши ворота?';
+  }
+
+  @override
+  String get peopleOwnerRole => 'Владелец';
+
+  @override
+  String get peopleMemberRole => 'Участник';
+
+  @override
+  String get peopleNoName => 'Без имени';
+
+  @override
+  String get peopleMemberName => 'Имя';
+
+  @override
+  String get peopleRemove => 'Удалить';
+
+  @override
+  String peopleRemoveConfirm(String name) {
+    return 'Удалить: $name?';
+  }
+
+  @override
+  String get peopleCancelInvite => 'Отменить приглашение';
+
+  @override
+  String peopleInviteUntil(String when) {
+    return 'До $when';
+  }
+
+  @override
+  String get peopleInviteAdd => 'Пригласить';
+
+  @override
+  String get peopleInviteName => 'Имя человека';
+
+  @override
+  String get peopleInviteNumber => 'Номер мобильного человека';
+
+  @override
+  String get peopleInviteEmail => 'E-mail человека';
+
+  @override
+  String get peopleNext => 'Далее';
+
+  @override
+  String get peopleInviteSend => 'Отправить приглашение';
+
+  @override
+  String get peopleInviteBadName => 'Введите имя';
+
+  @override
+  String get peopleInviteMember => 'Уже в этом доме';
+
+  @override
+  String get peopleInviteTooMany => 'Сегодня слишком много приглашений';
+
+  @override
+  String get peopleInviteSendDown => 'Сейчас приглашение не отправить';
+
+  @override
+  String get peopleSignedOut => 'Вы вышли. Войдите снова';
+
+  @override
+  String get peopleWaitMoment => 'Подождите';
+
+  @override
+  String get peopleLinksList => 'Ссылки';
+
+  @override
+  String get peopleLinkNew => 'Новая ссылка';
+
+  @override
+  String get peopleLinkGate => 'Какие ворота?';
+
+  @override
+  String get peopleLinkGateNoName => 'Ворота';
+
+  @override
+  String get peopleLinkLabel => 'Для кого';
+
+  @override
+  String get peopleLinkBadLabel => 'Буквы, цифры и пробелы';
+
+  @override
+  String get peopleLinkDays => 'Дни';
+
+  @override
+  String get peopleLinkPresses => 'Нажатия';
+
+  @override
+  String get peopleLinkMake => 'Создать ссылку';
+
+  @override
+  String get peopleLinkAnyone => 'Любой с этой ссылкой может открыть ворота';
+
+  @override
+  String get peopleLinkSendBy => 'Отправьте в WhatsApp или SMS, не по почте';
+
+  @override
+  String get peopleLinkShare => 'Поделиться';
+
+  @override
+  String get peopleLinkEnded => 'Не действует';
+
+  @override
+  String get peopleLinkRevoke => 'Отозвать';
+
+  @override
+  String get peopleLinkNotPeopleGate => 'Эти ворота не открыты для People';
+
+  @override
+  String get peopleLinkOffline => 'Хаб недоступен';
+
+  @override
+  String get peopleLinkTooManyLive => 'Слишком много действующих ссылок';
+
+  @override
+  String get peopleLinkTooMany => 'Слишком много ссылок за этот час';
+
+  @override
+  String peopleLinkPressesLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Осталось $count нажатия',
+      many: 'Осталось $count нажатий',
+      few: 'Осталось $count нажатия',
+      one: 'Осталось $count нажатие',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleLinkRevokeConfirm(String label) {
+    return 'Отозвать: $label?';
+  }
+
+  @override
+  String get peopleLinkCopied => 'Ссылка скопирована';
+
+  @override
+  String peopleLinkUntil(String when) {
+    return 'До $when';
+  }
+
+  @override
+  String get peopleTryLater => 'Попробуйте позже';
+
+  @override
+  String alertGateOpenedViaPeople(String name) {
+    return '🚪 $name: открыто через People';
+  }
+
+  @override
+  String alertPeopleCapReached(String name) {
+    return '🚪 $name: лимит People достигнут';
+  }
+
+  @override
+  String alertPeopleDigestPresses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Сегодня: $count нажатия через People',
+      many: 'Сегодня: $count нажатий через People',
+      few: 'Сегодня: $count нажатия через People',
+      one: 'Сегодня: $count нажатие через People',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleDigestCapHits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Сегодня: лимит People достигнут $count раза',
+      many: 'Сегодня: лимит People достигнут $count раз',
+      few: 'Сегодня: лимит People достигнут $count раза',
+      one: 'Сегодня: лимит People достигнут $count раз',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleDigestStateAnswers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Сегодня: состояние ворот запрошено $count раза',
+      many: 'Сегодня: состояние ворот запрошено $count раз',
+      few: 'Сегодня: состояние ворот запрошено $count раза',
+      one: 'Сегодня: состояние ворот запрошено $count раз',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleOwnerMove(String masked, DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Дом переходит к $masked $dateString';
+  }
+
+  @override
+  String alertPeopleOwnerMoveSoon(String masked) {
+    return 'Дом переходит к $masked';
+  }
+
+  @override
+  String alertPeopleOwnerPhone(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Новый телефон владельца $dateString';
+  }
+
+  @override
+  String get alertPeopleMoveCancelled => 'Передача дома отменена';
+
+  @override
+  String get peopleMoveTitle => 'Передача дома';
+
+  @override
+  String get peopleMoveCancel => 'Отменить передачу';
+
+  @override
+  String get peopleMoveCancelConfirm => 'Отменить эту передачу?';
+
+  @override
+  String get peopleMoveKeep => 'Оставить';
+
+  @override
+  String get peopleMoveCancelled => 'Отменено';
+
+  @override
+  String get peopleMoveNothing => 'Нечего отменять';
+
+  @override
+  String get peopleMoveNotPhone => 'Это не телефон этого дома';
+
+  @override
+  String get peopleLimits => 'Лимиты';
+
+  @override
+  String peopleLimitsChip(int hour, int day) {
+    return '$hour/$day';
+  }
+
+  @override
+  String get peopleLimitsSaved => 'Сохранено';
+
+  @override
+  String get peopleLimitsNotSaved => 'Не сохранено';
+
+  @override
+  String get peopleLimitsSent => 'Отправлено';
+
+  @override
+  String get peoplePresses => 'Нажатия';
+
+  @override
+  String get gateHistoryPeople => 'People';
+
+  @override
+  String gateHistoryNamePeople(String name) {
+    return '$name · People';
+  }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'Ваш хаб пускает всех. Добавьте на хабе пользователя и пароль, затем введите их здесь.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, затем Save';
+
+  @override
+  String get peopleBrokerPassword => 'Пароль';
+
+  @override
+  String get peopleBrokerAnonOff => 'Теперь выключите на хабе Allow Anonymous.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'Проверить снова';
+
+  @override
+  String get peopleBrokerOneMoment => 'Минутку…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'Ваш хаб пока не проверяет пароли. Сначала сохраните пользователя на хабе.';
+
+  @override
+  String get peopleBrokerLoginRefused => 'Этот логин не подошёл.';
+
+  @override
+  String get peopleZ2mUnreached => 'Не удалось связаться с Zigbee2MQTT.';
+
+  @override
+  String get peopleZ2mRefused => 'Zigbee2MQTT не принял логин.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT не сохранил логин. Укажите его в Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT не вернулся. Проверьте пользователя в Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleBrokerStillOpen => 'Всё ещё пускает всех.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Обновить вход';
+
+  @override
+  String get peopleHomeOffline => 'Дом не в сети.';
+
+  @override
+  String get peopleHomeNoGates =>
+      'С вами пока не поделились ни одними воротами.';
+
+  @override
+  String get peopleNoGateShareable =>
+      'Пока нельзя поделиться ни одними воротами.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Пока нельзя поделиться ни одними воротами. Настройте $gate.';
+  }
 }

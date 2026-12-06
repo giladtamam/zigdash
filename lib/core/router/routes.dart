@@ -69,24 +69,72 @@ class Routes {
   static const dashboards = '/dashboards';
   static const settings = '/settings';
   static const settingsLanguage = '/settings/language';
+
+  /// Settings › Gate access (people P15): this phone's sign-in as a person.
+  static const settingsGateAccess = '/settings/gate-access';
   static String settingsHome(String connectionId) =>
       '/settings/home/$connectionId';
+
   /// Remote control; [fromDoor] when the dashboard's door opened it (3.4.4).
   static String homeRemote(String connectionId, {bool fromDoor = false}) =>
       '/settings/home/$connectionId/remote${fromDoor ? '?from=door' : ''}';
+
   /// The Automations tab (3.1.1): the fourth destination of a home.
   static String homeAutomations(String connectionId) =>
       '/connections/$connectionId/automations';
+
   /// The Automations tab starting a new automation (3.9, ⊕ Add automation):
   /// the screen takes the flag once it knows the Engine's state.
   static String homeAutomationsNew(String connectionId) =>
       '/connections/$connectionId/automations?new=1';
+
   /// Joining a home another phone shared (3.1.7): zigdash://home/join?c=…
   static const joinHome = '/join';
+
+  /// A ZigGate invite (people P15): `https://zigdash.app/i/<token>`.
+  static const peopleInvitePrefix = '/i/';
+  static const peopleInvite = '$peopleInvitePrefix:token';
+
+  /// Signing in without an invite: a person who has a gate already, on a new
+  /// phone or after signing out.
+  static const peopleSignIn = '/gate-sign-in';
+
+  /// Whether [uri] may open an invite: a link from `https://zigdash.app`,
+  /// or the app going there itself (no scheme, no host). Any other host or
+  /// scheme, `zigdash://` from outside included, opens nothing.
+  static bool isPeopleInviteLink(Uri uri) =>
+      (uri.scheme == 'https' && uri.host == 'zigdash.app' && !uri.hasPort) ||
+      (uri.scheme.isEmpty && uri.host.isEmpty);
+
+  /// The invite route's redirect: none for an invite link, else the start.
+  static String? peopleInviteRedirect(Uri uri) =>
+      isPeopleInviteLink(uri) ? null : start;
+
+  /// An invite token as the verifier mints it (its `TOKEN_RE`).
+  static final peopleInviteToken = RegExp(r'^[A-Za-z0-9_-]{22}$');
+
+  /// The invite for Google Play's install referrer `zigdash_invite=<token>`
+  /// (people P16c), or null for anything else.
+  static String? peopleInviteFromReferrer(String referrer) {
+    for (final pair in referrer.split('&')) {
+      if (!pair.startsWith('zigdash_invite=')) continue;
+      final token = pair.substring('zigdash_invite='.length);
+      return peopleInviteToken.hasMatch(token)
+          ? '$peopleInvitePrefix$token'
+          : null;
+    }
+    return null;
+  }
+
+  /// A Home this person opens gates in (people P15): only its gates.
+  static const peopleHomePattern = '/people/:home';
+  static String peopleHome(String home) =>
+      '/people/${Uri.encodeComponent(home)}';
 
   /// Share this home with another phone at home (3.1.7).
   static String homeShare(String connectionId) =>
       '/settings/home/$connectionId/share';
+
   /// ZigDash Chat (3.7.0, chat-linking.md §3).
   static String homeChat(String connectionId) =>
       '/settings/home/$connectionId/chat';
@@ -159,9 +207,19 @@ class Routes {
       '/connections/$connectionId/gates/$ieee';
 
   /// A gate's history (ziggate-history.md §1): from its page, or a gate
-  /// notice.
-  static String homeGateHistory(String connectionId, String ieee) =>
-      '/connections/$connectionId/gates/$ieee/history';
+  /// notice; with [people], only People's presses (People's Presses row).
+  static String homeGateHistory(
+    String connectionId,
+    String ieee, {
+    bool people = false,
+  }) =>
+      '/connections/$connectionId/gates/$ieee/history${people ? '?people=1' : ''}';
+
+  /// A pending ownership move of a Home (people P19), opened only from its
+  /// notification, with the move as the push's `extra` (a PeopleMove):
+  /// never in the address, which any page's link can open.
+  static String homePeopleMove(String connectionId) =>
+      '/connections/$connectionId/people/move';
 
   /// Add device, full screen (3.9): pairing, then Add to dashboard on
   /// [dashboardId] when given (add-menu-device-pages.md §3).

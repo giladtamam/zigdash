@@ -448,7 +448,8 @@ test('the Engine subscribes to everything the app sends it, the relay login incl
   await z.engine.start();
   // 3.7.0: Chat, dormant, listens only for a client's config (hub/test/chat.test.js).
   // 3.10.0: ZigGate's copies and requests (hub/test/gates.test.js).
-  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
+  // ZigGate people: only People on/off at home (hub/test/people.test.js).
+  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/people/set', 'zigdash/remote/set']);
   await z.engine.stop();
 });
 
@@ -615,28 +616,35 @@ test('remote: nothing goes up a link that is ending', async () => {
   const n0 = relay.published.length;
   z.engine.remoteSend(z.engine.remote, 'zigdash/automations/state', '{}');
   z.engine.remoteSendLive('zigdash/gate/x', '{}');
+  z.engine.peopleUp('pong', {});
   z.engine.chatReply('c1', { relay: { res: 'homes/h1/x/res' } }, 'hi');
   assert.equal(relay.published.length, n0);
   relay.disconnecting = false;
   await z.engine.stop();
 });
 
-test('remote: after stop, late relay messages do not reach Chat', async () => {
+test('remote: after stop, late relay messages reach neither People nor Chat', async () => {
   const { z, relay } = await withRemote();
+  let people = 0;
   let chat = 0;
+  let peopleSubs = 0;
   let chatSubs = 0;
+  z.engine.peopleDown = () => { people++; };
   z.engine.chatRequest = () => { chat++; };
+  z.engine.peopleSubscribe = () => { peopleSubs++; };
   z.engine.chatRelaySubscribeAll = () => { chatSubs++; };
   // A linked Chat client's request topic, as chatRelaySubscribeAll keeps it.
   z.engine.chat.relay.set('homes/h1/x/req1', { id: 'c1', res: 'homes/h1/x/res1', revoked: false });
-  // Live, it answers (so the checks below are not vacuous).
+  // Live, both answer (so the checks below are not vacuous).
+  relay.emit('message', 'homes/h1/svc/c', Buffer.from('{}'), { retain: false });
   relay.emit('message', 'homes/h1/x/req1', Buffer.from('{}'), { retain: false });
   relay.emit('connect');
-  assert.deepEqual([chat, chatSubs], [1, 1]);
+  assert.deepEqual([people, chat, peopleSubs, chatSubs], [1, 1, 1, 1]);
   await z.engine.stop();
+  relay.emit('message', 'homes/h1/svc/c', Buffer.from('{}'), { retain: false });
   relay.emit('message', 'homes/h1/x/req1', Buffer.from('{}'), { retain: false });
   relay.emit('connect');
-  assert.deepEqual([chat, chatSubs], [1, 1]);
+  assert.deepEqual([people, chat, peopleSubs, chatSubs], [1, 1, 1, 1]);
 });
 
 test('remote: a connect on an ending client does not count as connected', async () => {

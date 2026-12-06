@@ -8,6 +8,11 @@ import '../../alerts/alerts_screen.dart';
 import '../../engine/automations_screen.dart';
 import '../../features/chat/chat_screen.dart';
 import '../../features/nfc/nfc_tags_screen.dart';
+import '../../features/people/people_account_screen.dart';
+import '../../features/people/people_home_screen.dart';
+import '../../features/people/people_homes.dart';
+import '../../features/people/people_invite_screen.dart';
+import '../../features/people/people_move_screen.dart';
 import '../../features/share_home/join_home_screen.dart';
 import '../../features/share_home/share_home_screen.dart';
 import '../../remote/pair_phone_screen.dart';
@@ -76,13 +81,22 @@ final routerProvider = Provider<GoRouter>((ref) {
   final rootKey = GlobalKey<NavigatorState>();
   return GoRouter(
     navigatorKey: rootKey,
-    initialLocation: startLocation,
+    // A new phone waiting for a gate's owner, with nothing else to open.
+    initialLocation:
+        ref.read(onboardingProvider).needsOnboarding &&
+            ref.read(peopleHomesProvider).isEmpty &&
+            ref.read(peopleHomesProvider.notifier).waiting
+        ? Routes.peopleSignIn
+        : startLocation,
     // First run lives in the router (not in MaterialApp's builder) so its
     // screens can navigate with context.go — an InheritedGoRouter is only
     // available below the Router.
     redirect: (context, state) =>
         firstRunRedirect(
-          needsSetup: ref.read(onboardingProvider).needsOnboarding,
+          // A phone with only people Homes (people P15) never sets up Zigbee.
+          needsSetup:
+              ref.read(onboardingProvider).needsOnboarding &&
+              ref.read(peopleHomesProvider).isEmpty,
           location: state.matchedLocation,
           startLocation: ref.read(lastDashboardStoreProvider).startLocation,
         ) ??
@@ -106,6 +120,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.haLink,
         redirect: (_, state) => ref.read(haLinksProvider).route(state.uri),
+      ),
+      // A ZigGate invite, opened from its SMS (people P15): from
+      // zigdash.app only; anything else goes to the start.
+      GoRoute(
+        path: Routes.peopleInvite,
+        redirect: (_, state) => Routes.peopleInviteRedirect(state.uri),
+        builder: (_, state) =>
+            PeopleInviteScreen(token: state.pathParameters['token']!),
+      ),
+      GoRoute(
+        path: Routes.peopleSignIn,
+        builder: (_, _) => const PeopleInviteScreen(),
+      ),
+      GoRoute(
+        path: Routes.peopleHomePattern,
+        builder: (_, state) =>
+            PeopleHomeScreen(home: state.pathParameters['home']!),
       ),
       GoRoute(
         path: '/pair-phone',
@@ -372,8 +403,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) => GateHistoryScreen(
               connectionId: state.pathParameters['id']!,
               ieee: state.pathParameters['ieee']!,
+              // People's presses only (people P19): a filter, not a route.
+              peopleOnly: state.uri.queryParameters['people'] == '1',
             ),
           ),
+          peopleMoveRoute,
           // Add device (3.9): above the home's bottom bar.
           GoRoute(
             path: ':id/pair',
@@ -391,6 +425,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, __) => _slideUp(const SettingsScreen()),
         routes: [
           GoRoute(path: 'language', builder: (_, __) => const LanguageScreen()),
+          GoRoute(path: 'gate-access', builder: (_, __) => const PeopleAccountScreen()),
           GoRoute(
             path: 'home/:id',
             builder: (_, state) =>
@@ -462,6 +497,25 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// A pending ownership move (people P19), under /connections: only from its
+/// notification, which pushes the move as `extra`. The address alone (a
+/// `zigdash://` link any page can open) goes to the Home's start.
+final peopleMoveRoute = GoRoute(
+  path: ':id/people/move',
+  redirect: (_, state) => PeopleMove.of(state.extra) == null
+      ? Routes.homeDashboards(state.pathParameters['id']!)
+      : null,
+  builder: (_, state) {
+    final move = PeopleMove.of(state.extra)!;
+    return PeopleMoveScreen(
+      connectionId: state.pathParameters['id']!,
+      kind: move.kind,
+      masked: move.masked,
+      effective: move.effective,
+    );
+  },
+);
 
 Page<dynamic> _slideUp(Widget child) => CustomTransitionPage(
   child: child,

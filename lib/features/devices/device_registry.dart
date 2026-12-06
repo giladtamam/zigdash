@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database/daos/device_registry_dao.dart';
 import '../../data/database/database.dart';
+import '../../data/database/fit_name.dart';
 import '../../data/database/tables/panels.dart';
 import '../discovery/models/z2m_device.dart';
 import '../discovery/providers/discovery_provider.dart';
@@ -46,7 +47,9 @@ class DeviceRegistry {
           final was = tile.topicPrefixOverride;
           if (was != null && was.startsWith('$base/')) {
             final old = was.substring(base.length + 1);
-            if (tile.name == old || tile.name == device!.displayNameOf(old)) {
+            // A long name was saved cut.
+            if (tile.name == fitName(old) ||
+                tile.name == device!.displayNameOf(old)) {
               await _dao.setName(tile.id, device!.displayName);
             }
           }

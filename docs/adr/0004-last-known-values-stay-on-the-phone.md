@@ -10,4 +10,6 @@ The values describe what happens in the user's home: when doors open, when motio
 - **SharedPreferences.** Rejected because it is unsuited to thousands of keys with timestamps and pruning.
 - **Memory only, as in 1.11.** Rejected because it leaves every tile empty when the broker is unreachable at launch, the case the redesign's "show the last known value" principle is about.
 
+From ZigGate people (P14), Android backups and device-to-device transfer also exclude `FlutterSecureStorage.xml` (`backup_rules.xml`, `data_extraction_rules.xml`): it holds People's device key and sign-in and the Homes' logins. A restored key would let a new phone sign as the old one, and on Android the restored file can't be read anyway (its Keystore key stays behind), so a new phone signs in and is approved again.
+
 Decided 2026-09-26. See `docs/design/dashboard-1.12.md`.

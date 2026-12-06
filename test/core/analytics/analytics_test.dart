@@ -53,6 +53,18 @@ Future<(ProviderContainer, _FakeSink)> _container({
 const _setupStarted = SetupStep(SetupStepKind.started);
 
 void main() {
+  test('two events in the same millisecond are both kept', () async {
+    SharedPreferences.setMockInitialValues({});
+    final queue = ConsentQueue()..enabled = true;
+    await queue.addEvent('aptabase_1_setup_step', 'a');
+    await queue.addEvent('aptabase_1_setup_step', 'b');
+    await queue.addEvent('aptabase_1_setup_step', 'c');
+    final kept = await queue.getItems(10);
+    expect([for (final e in kept) e.value], ['a', 'b', 'c']);
+    await queue.deleteEvents({for (final e in kept) e.key});
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('consent (ADR 0006)', () {

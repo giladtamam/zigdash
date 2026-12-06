@@ -70,7 +70,8 @@ final hubBackupsProvider = FutureProvider.autoDispose
 enum HubBackupOutcome {
   made,
 
-  /// Zigbee2MQTT said it can't (this adapter or version).
+  /// Zigbee2MQTT said it can't (this adapter or version), or sent a zip
+  /// that can't be read.
   refused,
   noAnswer,
 
@@ -201,7 +202,13 @@ class HubBackupRunner {
     switch (answer) {
       case HubBackupZip(:final bytes):
         final store = await _ref.read(hubBackupStoreProvider.future);
-        await store.save(connectionId, bytes, now);
+        // Not a zip we can read: nothing kept, shown as refused.
+        if (await store.save(connectionId, bytes, now) == null) {
+          analytics.track(
+            HubBackupEvent(HubBackupStep.unsupported, auto: auto),
+          );
+          return HubBackupOutcome.refused;
+        }
         _ref.invalidate(hubBackupsProvider(connectionId));
         analytics.track(
           HubBackupEvent(
@@ -268,6 +275,8 @@ class HubRestoreRunner {
       return (HubRestoreBlocked.away, null);
     }
     final store = await _ref.read(hubBackupStoreProvider.future);
+    // Stripped: a restore is published on the broker, where any subscriber
+    // sees it before the hub drops the secret files.
     final zip = await store.read(entry);
     if (zip == null) return (HubRestoreBlocked.unreadable, null);
     final base =

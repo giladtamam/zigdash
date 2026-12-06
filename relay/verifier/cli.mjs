@@ -10,12 +10,26 @@
 //   docker compose exec verifier node cli.mjs passes sweep
 //   docker compose exec verifier node cli.mjs homes delete <home id>
 //
+// ZigGate people, for the installer (support.mjs):
+//   ... people show <email|number|person id>
+//   ... people revoke <person|phone|email|number>
+//   ... people delete <person|email|number>
+//   ... people move-owner <home id> <new owner's email|number> [--remove-old] [--no-notice]
+//   ... people owner-phone <home id> <phone id> [--no-notice]
+//   ... people moves
+//   ... people audit [--limit 50]
+// Every command is kept in the support audit log with who ran it: ZIGDASH_ADMIN,
+// else SUDO_USER or USER. Inside the container neither is set, so pass it in:
+// `docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs …`; a
+// people command refuses to run without it (others are kept as the container's user).
+//
 // It asks the running verifier over its Unix socket (ADMIN_SOCKET), so every
 // broker change goes through the verifier's own per-Home locks. New codes are
 // printed here once and kept nowhere (the verifier stores their keyed hash
 // only, and logs nothing about them). Dates: YYYY-MM-DD, the end of that day UTC.
 
 import http from 'node:http';
+import os from 'node:os';
 
 const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by YYYY-MM-DD]
        node cli.mjs passes list
@@ -23,7 +37,17 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs passes extend <hash prefix or code> [--redeem-by YYYY-MM-DD] [--days N]
        node cli.mjs passes reissue <home id> [--redeem-by YYYY-MM-DD]
        node cli.mjs passes sweep
-       node cli.mjs homes delete <home id>`;
+       node cli.mjs homes delete <home id>
+       node cli.mjs people show <email|number|person id>
+       node cli.mjs people revoke <person|phone|email|number>
+       node cli.mjs people delete <person|email|number>
+       node cli.mjs people move-owner <home id> <new owner's email|number> [--remove-old] [--no-notice]
+       node cli.mjs people owner-phone <home id> <phone id> [--no-notice]
+       node cli.mjs people moves
+       node cli.mjs people audit [--limit N]`;
+
+// Flags that take no value.
+const SWITCHES = new Set(['remove-old', 'no-notice']);
 
 /** Positional words and --flags of argv. */
 export function parseArgs(argv) {
@@ -31,7 +55,7 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const m = /^--([a-z-]+)(?:=(.*))?$/.exec(argv[i]);
     if (!m) { words.push(argv[i]); continue; }
-    flags[m[1]] = m[2] !== undefined ? m[2] : argv[++i];
+    flags[m[1]] = m[2] !== undefined ? m[2] : SWITCHES.has(m[1]) ? true : argv[++i];
   }
   return { words, flags };
 }
@@ -58,6 +82,21 @@ export function commandOf(argv) {
     case 'passes extend': return { op, args: { pass: need(), redeem_by: by, days: flags.days } };
     case 'passes reissue': return { op, args: { home: need(), redeem_by: by } };
     case 'homes delete': return { op, args: { home: need() } };
+    case 'people show': case 'people revoke': case 'people delete': return { op, args: { who: need() } };
+    case 'people move-owner': {
+      if (!words[3]) throw new Error(USAGE);
+      return { op, args: { home: need(), to: words[3], remove_old: flags['remove-old'] === true, no_notice: flags['no-notice'] === true } };
+    }
+    case 'people owner-phone': {
+      if (!words[3]) throw new Error(USAGE);
+      return { op, args: { home: need(), phone: words[3], no_notice: flags['no-notice'] === true } };
+    }
+    case 'people moves': return { op, args: {} };
+    case 'people audit': {
+      const limit = 'limit' in flags ? Number(flags.limit) : 50;
+      if (!Number.isInteger(limit) || limit < 1) throw new Error(USAGE);
+      return { op, args: { limit } };
+    }
     default: throw new Error(USAGE);
   }
 }
@@ -81,6 +120,19 @@ export function ask(socketPath, command) {
 
 const day = (t) => (t == null ? '-' : new Date(t).toISOString().slice(0, 16).replace('T', ' '));
 
+/** Rows under [head], in columns. */
+function table(head, rows) {
+  const width = head.map((h, i) => Math.max(h.length, ...rows.map((row) => row[i].length)));
+  return [head, ...rows].map((row) => row.map((c, i) => c.padEnd(width[i])).join('  ').trimEnd()).join('\n');
+}
+
+/** The pending moves as a table. */
+const movesTable = (moves) => table(['move', 'home', 'kind', 'to', 'takes effect', 'remove old', 'by'],
+  moves.map((m) => [m.id, m.home, m.kind, m.to, day(m.effective), m.remove_old ? 'yes' : 'no', m.by || '-']));
+
+/** Who ran a command on the host: ZIGDASH_ADMIN, SUDO_USER or USER, or null. */
+export const whoRuns = (env = process.env) => env.ZIGDASH_ADMIN || env.SUDO_USER || env.USER || null;
+
 /** What the owner reads for a command's result. */
 export function format(op, r) {
   if (op === 'passes new') {
@@ -90,9 +142,30 @@ export function format(op, r) {
   if (op === 'passes list') {
     if (!r.passes.length) return 'no passes';
     const head = ['hash', 'state', 'created', 'enter by', 'days', 'entered', 'ends', 'revoked', 'home'];
-    const rows = r.passes.map((p) => [p.hash, p.state, day(p.created), day(p.redeem_by), String(p.days), day(p.redeemed_at), day(p.expires_at), day(p.revoked_at), p.home || '-']);
-    const width = head.map((h, i) => Math.max(h.length, ...rows.map((row) => row[i].length)));
-    return [head, ...rows].map((row) => row.map((c, i) => c.padEnd(width[i])).join('  ').trimEnd()).join('\n');
+    return table(head, r.passes.map((p) => [p.hash, p.state, day(p.created), day(p.redeem_by), String(p.days), day(p.redeemed_at), day(p.expires_at), day(p.revoked_at), p.home || '-']));
+  }
+  if (op === 'people show') {
+    const lines = [`person ${r.person}  ${r.name ?? '(no name)'}  ${r.contacts.join('  ')}  since ${day(r.created)}${r.revoked_at ? `  revoked ${day(r.revoked_at)}` : ''}`];
+    lines.push('', r.homes.length ? table(['home', 'role', 'name'], r.homes.map((h) => [h.home, h.role, h.name ?? '-'])) : 'in no Home');
+    lines.push('', r.phones.length ? table(['phone', 'model', 'signed in', 'revoked', 'approved'], r.phones.map((p) => [
+      p.phone, p.model || '-', day(p.signed_in_at), day(p.revoked_at),
+      p.all ? 'all Homes' : p.homes.map((h) => `${h.home}: ${h.state}`).join(', ') || '-',
+    ])) : 'no phones');
+    lines.push('', r.sessions.length ? table(['session of phone', 'created', 'expires', 'ended'], r.sessions.map((x) => [x.phone, day(x.created), day(x.expires_at), day(x.revoked_at)])) : 'no sessions');
+    if (r.moves.length) lines.push('', movesTable(r.moves));
+    return lines.join('\n');
+  }
+  if (op === 'people revoke') {
+    return r.phone ? `phone ${r.phone}: ${r.revoked ? 'revoked' : 'no such phone'}` : `person ${r.person}: revoked, ${r.sessions_ended} session(s) ended`;
+  }
+  if (op === 'people delete') return `person ${r.person}: ${r.outcome}`;
+  if (op === 'people move-owner' || op === 'people owner-phone') {
+    return `move ${r.id}: ${r.kind === 'owner' ? `ownership of Home ${r.home} to ${r.masked}` : `the owner's phone for Home ${r.home}`}` +
+      ` on ${day(r.effective)} UTC unless cancelled. ${r.warned === 'email' ? 'Email' : 'SMS'} to the owner sent; Engine notice ${r.notice ? 'sent' : 'not sent (--no-notice)'}.`;
+  }
+  if (op === 'people moves') return r.moves.length ? movesTable(r.moves) : 'no pending moves';
+  if (op === 'people audit') {
+    return r.rows.length ? table(['at', 'by', 'command', 'args', 'outcome'], r.rows.map((a) => [day(a.at), a.actor, a.op, a.args, a.outcome])) : 'no audit rows';
   }
   if (op === 'passes sweep') return Object.entries(r).map(([k, v]) => `${k}: ${v}`).join(', ');
   if (op === 'homes delete') {
@@ -105,7 +178,12 @@ export function format(op, r) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     const command = commandOf(process.argv.slice(2));
-    const result = await ask(process.env.ADMIN_SOCKET || '/tmp/zigdash-verifier.sock', command);
+    let by = whoRuns();
+    if (!by && command.op.startsWith('people ')) {
+      throw new Error('who is running this? docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs … (kept in the audit log)');
+    }
+    if (!by) { try { by = os.userInfo().username; } catch { by = 'unknown'; } }
+    const result = await ask(process.env.ADMIN_SOCKET || '/tmp/zigdash-verifier.sock', { ...command, by });
     console.log(format(command.op, result));
   } catch (e) {
     console.error(e.message);

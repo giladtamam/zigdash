@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
@@ -24,6 +25,24 @@ bool assistantHelpedRecently(SharedPreferences prefs, {DateTime? now}) {
   final t = now ?? DateTime.now();
   return t.isAfter(then) && t.difference(then) < const Duration(hours: 24);
 }
+
+/// The policy's assistant section (help-chat-fixes.md A7, K5): the anchor
+/// is GitHub's slug of that section's heading, which stays as it is.
+final assistantPolicyUrl = Uri.parse(
+  'https://github.com/giladtamam/zigdash/blob/main/store/PRIVACY.md'
+  '#the-assistant-on-get-help-and-the-help-bubble-from-351',
+);
+
+/// Opens a link outside the app; replaced in tests.
+final assistantLaunchProvider = Provider<Future<bool> Function(Uri)>(
+  (ref) => (uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  },
+);
 
 /// A quick first message on the home bubble: [label] is shown and sent,
 /// [tag] is what analytics records (never the text).
@@ -123,6 +142,12 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
   bool _busy = false;
   int _asked = 0;
 
+  /// The call in flight, cancelled if the panel goes away first.
+  AssistantCall? _call;
+
+  /// Turn indexes of answers the model cut short (`truncated`).
+  final _truncated = <int>{};
+
   /// Per answer index: true = helped, false = did not, null = not asked.
   final _helped = <int, bool>{};
 
@@ -142,12 +167,15 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
           ),
         );
     if (!_home) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _ask(first: true));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ask();
+      });
     }
   }
 
   @override
   void dispose() {
+    _call?.cancel();
     _reply.dispose();
     _scroll.dispose();
     super.dispose();
@@ -163,20 +191,23 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
     turns: List.unmodifiable(_turns),
   );
 
-  Future<void> _ask({bool first = false}) async {
-    if (_busy) return;
+  /// Asks with the turns as they are: the first answer, an answer to the
+  /// person's last message, or Retry after any failure (the unanswered
+  /// message stays and is asked again, help-chat-fixes.md A1).
+  Future<void> _ask() async {
+    if (_busy || !mounted) return;
     setState(() {
       _busy = true;
       _last = null;
     });
-    final reply = await ref.read(assistantCallerProvider)(
-      _request(),
-      first ? assistantFirstTimeout : assistantReplyTimeout,
-    );
+    final call = _call = ref.read(assistantCallerProvider)(_request());
+    final reply = await call.reply;
+    if (identical(_call, call)) _call = null;
     if (!mounted) return;
     final analytics = ref.read(analyticsProvider);
     switch (reply.outcome) {
       case AssistantOutcome.answered:
+        if (reply.truncated) _truncated.add(_turns.length);
         _turns.add(AssistantTurn.assistant(reply.text!));
         analytics.track(AssistantEvent(AssistantStep.answered, widget.from));
         // Best effort: the stamp is bookkeeping for help_seen, never a
@@ -252,7 +283,7 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
             chip: _home && _asked == 1 ? chip : null,
           ),
         );
-    await _ask(first: _home && _turns.length == 1);
+    await _ask();
   }
 
   List<String> get _lastAnswers => [
@@ -322,6 +353,7 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
         turn: _turns[i],
         helped: _helped[i],
         onHelped: _turns[i].fromUser ? null : (yes) => _helpedTap(i, yes),
+        truncated: _truncated.contains(i),
       ),
     if (_busy)
       const Padding(
@@ -358,7 +390,12 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final answers = _turns.where((t) => !t.fromUser).length;
-    final canReply = (answers > 0 || _home) && !_busy && _turns.length < _limit;
+    // Resting or refused: asking again gets the same answer, so the field
+    // closes and Talk to a person stays (help-chat-fixes.md A1).
+    final closed =
+        _last == AssistantOutcome.resting || _last == AssistantOutcome.refused;
+    final canReply =
+        (answers > 0 || _home) && !_busy && !closed && _turns.length < _limit;
     final showChips = _home && widget.chips.isNotEmpty && _turns.isEmpty;
 
     final column = Column(
@@ -381,6 +418,21 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
           l10n.assistantNotice,
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const Key('assistant-privacy'),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: () =>
+                ref.read(assistantLaunchProvider)(assistantPolicyUrl),
+            child: Text(l10n.assistantPrivacy),
           ),
         ),
         const SizedBox(height: 12),
@@ -417,12 +469,12 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
               children: _conversation(l10n, theme, scheme),
             ),
           ),
-        if (!_busy && _last == AssistantOutcome.failed && answers == 0)
+        if (!_busy && _last == AssistantOutcome.failed)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               key: const Key('assistant-retry'),
-              onPressed: () => _ask(first: true),
+              onPressed: _ask,
               icon: const Icon(Icons.refresh),
               label: Text(l10n.assistantRetry),
             ),
@@ -486,10 +538,18 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.turn, this.helped, this.onHelped});
+  const _Bubble({
+    required this.turn,
+    this.helped,
+    this.onHelped,
+    this.truncated = false,
+  });
   final AssistantTurn turn;
   final bool? helped;
   final ValueChanged<bool>? onHelped;
+
+  /// The model hit its output limit: a short line says so (A3).
+  final bool truncated;
 
   @override
   Widget build(BuildContext context) {
@@ -522,6 +582,17 @@ class _Bubble extends StatelessWidget {
               ),
             ),
           ),
+          if (!mine && truncated)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                l10n.assistantTruncated,
+                key: const Key('assistant-truncated'),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           if (!mine && onHelped != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),

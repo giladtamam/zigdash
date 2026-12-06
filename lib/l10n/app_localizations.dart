@@ -3942,16 +3942,10 @@ abstract class AppLocalizations {
   /// **'Pick another'**
   String get setupErrNotZ2mAction;
 
-  /// No description provided for @setupErrNoDevicesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No devices received'**
-  String get setupErrNoDevicesTitle;
-
   /// No description provided for @setupErrNoDevicesBody.
   ///
   /// In en, this message translates to:
-  /// **'Zigbee2MQTT is running, but no devices were published during the check. Pair devices in Zigbee2MQTT first.'**
+  /// **'Zigbee2MQTT is running and has no devices yet. Pair the first one here.'**
   String get setupErrNoDevicesBody;
 
   /// No description provided for @setupErrNoDevicesAction.
@@ -3959,6 +3953,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check again'**
   String get setupErrNoDevicesAction;
+
+  /// No description provided for @setupErrZ2mStoppedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT is stopped'**
+  String get setupErrZ2mStoppedTitle;
+
+  /// No description provided for @setupErrZ2mStoppedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your MQTT broker answers, but Zigbee2MQTT isn\'t running. Start Zigbee2MQTT, then try again.'**
+  String get setupErrZ2mStoppedBody;
 
   /// No description provided for @setupErrListMissingTitle.
   ///
@@ -5664,6 +5670,12 @@ abstract class AppLocalizations {
   /// **'Try again in an hour, or share the details another way.'**
   String get getHelpSendFailedNote;
 
+  /// No description provided for @getHelpTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long to send. Share instead.'**
+  String get getHelpTooLarge;
+
   /// No description provided for @getHelpRetry.
   ///
   /// In en, this message translates to:
@@ -5694,6 +5706,12 @@ abstract class AppLocalizations {
   /// **'This answer comes from an AI service that sees your Support details. It never needs your passwords or addresses.'**
   String get assistantNotice;
 
+  /// No description provided for @assistantPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get assistantPrivacy;
+
   /// No description provided for @assistantOpeningScan.
   ///
   /// In en, this message translates to:
@@ -5717,6 +5735,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tell me what you were trying to do, and I\'ll help you get connected.'**
   String get assistantOpeningGeneric;
+
+  /// No description provided for @assistantHomeOpeningGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'What would you like help with?'**
+  String get assistantHomeOpeningGeneric;
 
   /// No description provided for @assistantThinking.
   ///
@@ -5747,6 +5771,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get assistantRetry;
+
+  /// No description provided for @assistantTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer cut short. Ask me to go on.'**
+  String get assistantTruncated;
 
   /// No description provided for @assistantReplyHint.
   ///
@@ -5841,7 +5871,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpBubbleHidden.
   ///
   /// In en, this message translates to:
-  /// **'Hidden. Bring it back in Settings › Get help.'**
+  /// **'Hidden. Bring it back in Settings › Help & support.'**
   String get helpBubbleHidden;
 
   /// No description provided for @settingsHelpBubble.
@@ -11591,6 +11621,1026 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On a dashboard'**
   String get pairOnDashboard;
+
+  /// Row on the Remote control page and title of the screen that turns ZigGate People on: people who open the gate with their own phone number.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get peopleTitle;
+
+  /// Turning People on: while the app checks whether the home broker lets anyone in without a login.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your broker…'**
+  String get peopleCheckingBroker;
+
+  /// Turning People on: the broker check got no answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Your broker didn\'t answer. Try again at home.'**
+  String get peopleBrokerNoAnswer;
+
+  /// Button under the verifier's notice before People sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree'**
+  String get peopleAgree;
+
+  /// Label of the phone number field in People sign-in (SMS sign-in, not shown while email is the only way in).
+  ///
+  /// In en, this message translates to:
+  /// **'Your mobile number'**
+  String get peopleNumber;
+
+  /// Label of the email address field in People sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address'**
+  String get peopleEmail;
+
+  /// Label of the code field in People sign-in, once a code was emailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the email'**
+  String get peopleEmailCode;
+
+  /// People sign-in: what was typed is not an email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an email address'**
+  String get peopleBadEmail;
+
+  /// Button: sends a sign-in code by email to the address typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get peopleSendCode;
+
+  /// Label of the code field in People sign-in (SMS sign-in, not shown while email is the only way in).
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the SMS'**
+  String get peopleCode;
+
+  /// Button: signs in with the code from the email.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get peopleSignIn;
+
+  /// People sign-in: the number typed isn't an Israeli mobile number.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an Israeli mobile number (05…).'**
+  String get peopleBadNumber;
+
+  /// People sign-in: too many codes were asked for this email address (or number) or network.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many codes. Try again later.'**
+  String get peopleTooMany;
+
+  /// People sign-in: the email (or SMS) service is off, busy or failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes can\'t be sent right now. Try again later.'**
+  String get peopleSendDown;
+
+  /// People sign-in: the code typed is wrong or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong code.'**
+  String get peopleWrongCode;
+
+  /// People sign-in, back on the address step: the code was right, but this phone's key belongs to another person; the next code goes with a key of their own.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone needs a new code. Send it again.'**
+  String get peopleDeviceTaken;
+
+  /// People: the ZigDash server didn't answer.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash can\'t be reached. Try again.'**
+  String get peopleUnreachable;
+
+  /// People: the ZigDash server refused the request.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work. Try again.'**
+  String get peopleRefused;
+
+  /// Turning People on stops here: another person owns this home's People.
+  ///
+  /// In en, this message translates to:
+  /// **'This home already has an owner.'**
+  String get peopleOwned;
+
+  /// Turning People on: while the app sets up the keys with the server and the hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning People on…'**
+  String get peopleTurningOn;
+
+  /// People: ZigDash Engine on the hub didn't answer.
+  ///
+  /// In en, this message translates to:
+  /// **'The hub didn\'t answer. Try again.'**
+  String get peopleHubNoAnswer;
+
+  /// Turning People on: asked for each step-by-step gate with a door sensor. People may open it only if it closes by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Does {gate} close by itself?'**
+  String peopleAutoClose(String gate);
+
+  /// Answer to 'Does <gate> close by itself?'.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get peopleYes;
+
+  /// Answer to 'Does <gate> close by itself?'.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get peopleNo;
+
+  /// Turning People on, last step: the phones that are told about every People press are listed below.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this everyone?'**
+  String get peopleEveryone;
+
+  /// Turning People on: no phone of this home has gate notices on.
+  ///
+  /// In en, this message translates to:
+  /// **'No phone gets gate notices yet.'**
+  String get peopleEveryoneNone;
+
+  /// Button confirming the list of phones told about every People press.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s everyone'**
+  String get peopleEveryoneYes;
+
+  /// Title of the dialog confirming People off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn People off?'**
+  String get peopleTurnOff;
+
+  /// Button of the dialog confirming People off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get peopleTurnOffYes;
+
+  /// Card on the gate page: People is on and the home broker accepts connections with no login again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your broker lets anyone in. Turn on a password.'**
+  String get peopleBrokerWarning;
+
+  /// People: the owner's phone isn't approved for this home yet.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone waits for approval.'**
+  String get peopleWaiting;
+
+  /// People sign-in: this phone was revoked and can't sign in again.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone was removed from ZigGate.'**
+  String get peopleRevoked;
+
+  /// Turning People on, before the owner claim: the email address (or number) this phone is signed in with, masked.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {contact}'**
+  String peopleSignedInAs(String contact);
+
+  /// Turning People on: go on as the email address shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get peopleContinue;
+
+  /// Turning People on: the email address shown isn't the owner's; sign in with another one.
+  ///
+  /// In en, this message translates to:
+  /// **'Not you? Sign in again'**
+  String get peopleNotYou;
+
+  /// People off: the hub is off, but ZigDash's server wasn't reached; the app tells it again at the next start.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server; it will finish later'**
+  String get peopleDropLater;
+
+  /// Title of the screen a ZigGate invite link opens: sign in, then join the home whose gate the person was invited to open.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get peopleInviteTitle;
+
+  /// A ZigGate invite link that is wrong, expired, used or revoked: one message for every case.
+  ///
+  /// In en, this message translates to:
+  /// **'This invite no longer works'**
+  String get peopleInviteGone;
+
+  /// Small link on the first screen: for someone who was given access to a gate before, on a new phone or after signing out.
+  ///
+  /// In en, this message translates to:
+  /// **'Invited to a gate? Sign in'**
+  String get setupGateSignIn;
+
+  /// Signed in to open a gate without an invite link, and no gate is shared with this person (an invite not yet accepted needs its link).
+  ///
+  /// In en, this message translates to:
+  /// **'No gate is shared with you here. If you have an invite, open its link.'**
+  String get peopleSignInNone;
+
+  /// Under the email field when signing in to open a gate without an invite link: only an invited address gets a code.
+  ///
+  /// In en, this message translates to:
+  /// **'The address your invite was sent to'**
+  String get peopleSignInEmailHint;
+
+  /// A ZigGate people Home whose owner hasn't approved this phone yet: shown instead of its gates.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the owner to approve this phone'**
+  String get peopleHomePending;
+
+  /// A person's gate press (ZigGate people): the gate was being pressed just now; nothing was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Busy. Try again'**
+  String get peoplePressBusy;
+
+  /// A person's gate press: the hub saw the gate open or couldn't read its sensor, so it didn't press.
+  ///
+  /// In en, this message translates to:
+  /// **'May be open already'**
+  String get peoplePressMayBeOpen;
+
+  /// A person's gate press: the press reached the hub too late to be safe, so it wasn't pressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Too late. Try again'**
+  String get peoplePressLate;
+
+  /// A person's gate press: the gate's press limit is reached for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many presses for now'**
+  String get peoplePressLimit;
+
+  /// A person's gate press: the owner no longer lets People press this gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Not open to you'**
+  String get peoplePressNotPeople;
+
+  /// A person's gate press: refused for another reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed'**
+  String get peoplePressRefused;
+
+  /// A person's gate press: the press may have gone out but the relay never confirmed it.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t confirm, check the gate'**
+  String get peoplePressNotConfirmed;
+
+  /// A person's gate press: too many presses in a short time; try again in a few seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a moment'**
+  String get peoplePressWait;
+
+  /// Settings row and screen title (ZigGate people): this phone's sign-in as a person who opens gates in other people's homes.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate access'**
+  String get peopleGateAccess;
+
+  /// Settings › Gate access: sign this phone out of ZigGate people; the gates it opens disappear until signed in again.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get peopleSignOut;
+
+  /// Settings › Gate access: delete this person's ZigGate account, their phones and their access to every home.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get peopleDeleteAccount;
+
+  /// Confirm dialog title before deleting the person's ZigGate account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your gate account?'**
+  String get peopleDeleteConfirm;
+
+  /// Deleting the account was refused: this phone isn't approved yet in every home of the person's.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve this phone first'**
+  String get peopleDeletePending;
+
+  /// Deleting the account was refused: the person owns a home; its ownership must move to someone else first.
+  ///
+  /// In en, this message translates to:
+  /// **'You own a home; move it first'**
+  String get peopleDeleteOwner;
+
+  /// Delete-account confirm, shown to a home owner: deleting turns People (gate sharing) off in the homes they own and everyone they invited loses access.
+  ///
+  /// In en, this message translates to:
+  /// **'Your homes\' People turn off and everyone you invited loses access.'**
+  String get peopleDeleteOwnerConfirm;
+
+  /// Deleting the account: ZigDash's server no longer knows this phone's sign-in, so the phone is signed out; sign in again to delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Sign in again first'**
+  String get peopleDeleteSignedOut;
+
+  /// Notification to a home's owner (ZigGate people): a person's new phone waits for the owner's approval in the home. name: the owner's name for that person.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s new phone waits for approval'**
+  String peopleNoticePhoneWaiting(String name);
+
+  /// Notification to a home's owner (ZigGate people): a person's new phone waits for approval; the owner gave the person no name.
+  ///
+  /// In en, this message translates to:
+  /// **'A new phone waits for approval'**
+  String get peopleNoticePhoneWaitingAnon;
+
+  /// Notification to a home's owner (ZigGate people): the person they invited joined the home. name: the owner's name for that person.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} accepted your invite'**
+  String peopleNoticeInviteAccepted(String name);
+
+  /// Notification to a home's owner (ZigGate people): an invite was accepted; the owner gave the person no name.
+  ///
+  /// In en, this message translates to:
+  /// **'Your invite was accepted'**
+  String get peopleNoticeInviteAcceptedAnon;
+
+  /// Stands in for a gate link's label in a notification when the link has none.
+  ///
+  /// In en, this message translates to:
+  /// **'A link'**
+  String get peopleNoticeLink;
+
+  /// Notification to a gate link's creator (ZigGate people): someone pressed the gate through the link. label: the link's label; gate: the gate's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} opened {gate}'**
+  String peopleNoticeLinkOpened(String label, String gate);
+
+  /// Notification to a gate link's creator: a press through the link may have gone out, but the relay never confirmed it.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} pressed {gate}, not confirmed'**
+  String peopleNoticeLinkUnconfirmed(String label, String gate);
+
+  /// Notification to a gate link's creator: a press through the link was refused.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} couldn\'t open {gate}'**
+  String peopleNoticeLinkRefused(String label, String gate);
+
+  /// Notification (ZigGate people): a move of the home's ownership to another person is set; it takes effect on date.
+  ///
+  /// In en, this message translates to:
+  /// **'The home\'s owner changes on {date}'**
+  String peopleNoticeMovePending(DateTime date);
+
+  /// Notification (ZigGate people): a move of the home's ownership is set; its date is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The home\'s owner changes soon'**
+  String get peopleNoticeMovePendingSoon;
+
+  /// Notification (ZigGate people): the owner's own new phone is being added as the owner's phone; it takes effect on date.
+  ///
+  /// In en, this message translates to:
+  /// **'A new phone is being added as the owner\'s on {date}'**
+  String peopleNoticePhonePending(DateTime date);
+
+  /// Notification (ZigGate people): the owner's own new phone is being added as the owner's phone; its date is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'A new phone is being added as the owner\'s'**
+  String get peopleNoticePhonePendingSoon;
+
+  /// Android notification channel name for ZigGate people notices (phones waiting, invites accepted, links used, ownership moves).
+  ///
+  /// In en, this message translates to:
+  /// **'Gate access'**
+  String get peopleNoticesChannel;
+
+  /// Android notification channel description for ZigGate people notices.
+  ///
+  /// In en, this message translates to:
+  /// **'Phones waiting, invites, links and moves'**
+  String get peopleNoticesChannelDescription;
+
+  /// Above Accept the invite, when an invite link is opened on a phone already signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re invited to open a gate'**
+  String get peopleInviteIntro;
+
+  /// Button on an invite link screen when already signed in: the person accepts the gate invite with this tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the invite'**
+  String get peopleInviteAccept;
+
+  /// People screen (ZigGate people, the home's owner): the title shown when the owner hasn't named the home yet; tap to name it.
+  ///
+  /// In en, this message translates to:
+  /// **'Name this home'**
+  String get peopleHomeNameEmpty;
+
+  /// Title of the dialog where the owner names the home people see in their app.
+  ///
+  /// In en, this message translates to:
+  /// **'Home name'**
+  String get peopleHomeName;
+
+  /// People screen: heading of the list of phones waiting for the owner's approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get peopleWaitingList;
+
+  /// People screen: heading of the list of people in the home.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get peopleMembersList;
+
+  /// People screen: heading of the list of invites not yet accepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Invited'**
+  String get peopleInvitedList;
+
+  /// People screen: button on a waiting phone; lets it open the home's gates.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get peopleApprove;
+
+  /// People screen: button on a waiting phone; keeps it out of the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get peopleReject;
+
+  /// People screen: a waiting phone's model, as that phone said it when it signed in (anyone can type anything there). model: the phone's model.
+  ///
+  /// In en, this message translates to:
+  /// **'Says: {model}'**
+  String peopleSaysModel(String model);
+
+  /// Confirm dialog before approving a waiting phone. name: the person's name; model: the phone's model, as it said at sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name}\'s phone ({model}) open your gates?'**
+  String peopleApproveConfirm(String name, String model);
+
+  /// Confirm dialog before approving a waiting phone that gave no model. name: the person's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name}\'s phone open your gates?'**
+  String peopleApproveConfirmNoModel(String name);
+
+  /// People screen: the role of the home's owner, under their name.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get peopleOwnerRole;
+
+  /// People screen: the role of a person invited to the home, under their name.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get peopleMemberRole;
+
+  /// People screen: shown for a person the owner hasn't named.
+  ///
+  /// In en, this message translates to:
+  /// **'No name'**
+  String get peopleNoName;
+
+  /// Title of the dialog where the owner renames a person in the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get peopleMemberName;
+
+  /// People screen: button that removes a person from the home (asks first).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get peopleRemove;
+
+  /// Confirm dialog before removing a person from the home. name: the person's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String peopleRemoveConfirm(String name);
+
+  /// People screen: button on an invite not yet accepted; its link stops working.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel invite'**
+  String get peopleCancelInvite;
+
+  /// People screen: when an invite stops working. when: a short date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String peopleInviteUntil(String when);
+
+  /// People screen: the + button's label; starts inviting a person to the home by email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get peopleInviteAdd;
+
+  /// Invite step 1: field for the invited person's name, as the owner will see it.
+  ///
+  /// In en, this message translates to:
+  /// **'Their name'**
+  String get peopleInviteName;
+
+  /// Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there; SMS sign-in, not shown while email is the only way in).
+  ///
+  /// In en, this message translates to:
+  /// **'Their mobile number'**
+  String get peopleInviteNumber;
+
+  /// Invite step 2: field for the invited person's email address (an email with the invite link goes there).
+  ///
+  /// In en, this message translates to:
+  /// **'Their email address'**
+  String get peopleInviteEmail;
+
+  /// Invite step 1: button to go on to the email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get peopleNext;
+
+  /// Invite step 2: button that sends the invite by email.
+  ///
+  /// In en, this message translates to:
+  /// **'Send invite'**
+  String get peopleInviteSend;
+
+  /// Invite: the name was refused (empty or too long).
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name'**
+  String get peopleInviteBadName;
+
+  /// Invite: the email address belongs to someone already in the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in this home'**
+  String get peopleInviteMember;
+
+  /// Invite: the daily invite limit is reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many invites today'**
+  String get peopleInviteTooMany;
+
+  /// Invite: the email (or SMS) service can't send now.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t send the invite right now'**
+  String get peopleInviteSendDown;
+
+  /// People screen: this phone's gate sign-in has ended; the owner signs in again.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Sign in again'**
+  String get peopleSignedOut;
+
+  /// People screen: too many requests in a short time; try again shortly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a moment'**
+  String get peopleWaitMoment;
+
+  /// People screen: heading of the list of one-time links to a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get peopleLinksList;
+
+  /// People screen: opens the screen that makes a one-time link to a gate.
+  ///
+  /// In en, this message translates to:
+  /// **'New link'**
+  String get peopleLinkNew;
+
+  /// New link: title of the step where the owner picks the gate the link opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Which gate?'**
+  String get peopleLinkGate;
+
+  /// A gate the owner hasn't named, in the links list and the New link screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate'**
+  String get peopleLinkGateNoName;
+
+  /// New link: the field for who the link is for (for example Courier); 1 to 30 letters, digits and spaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get peopleLinkLabel;
+
+  /// New link: the label is empty, too long, or has other characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Letters, digits and spaces'**
+  String get peopleLinkBadLabel;
+
+  /// New link: heading of the choice of how many days the link works (1 to 7).
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get peopleLinkDays;
+
+  /// New link: heading of the choice of how many times the link can open the gate (1 to 10).
+  ///
+  /// In en, this message translates to:
+  /// **'Presses'**
+  String get peopleLinkPresses;
+
+  /// New link: button that makes the link.
+  ///
+  /// In en, this message translates to:
+  /// **'Make link'**
+  String get peopleLinkMake;
+
+  /// New link, once made: a warning under the link.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with this link can open the gate'**
+  String get peopleLinkAnyone;
+
+  /// New link, once made: email scanners open links, which would use up a press.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it by WhatsApp or SMS, not email'**
+  String get peopleLinkSendBy;
+
+  /// New link, once made: opens the phone's share sheet with the link.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get peopleLinkShare;
+
+  /// Links list: a link that expired, was used up or was revoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get peopleLinkEnded;
+
+  /// Links list: button that stops a link working (asks first).
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get peopleLinkRevoke;
+
+  /// New link: the gate is no longer one of the home's People gates.
+  ///
+  /// In en, this message translates to:
+  /// **'This gate isn\'t open to People'**
+  String get peopleLinkNotPeopleGate;
+
+  /// New link: the home's hub isn't heard, so the gate can't be checked.
+  ///
+  /// In en, this message translates to:
+  /// **'The hub can\'t be reached'**
+  String get peopleLinkOffline;
+
+  /// New link: the home already has 20 links that still work.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many live links'**
+  String get peopleLinkTooManyLive;
+
+  /// New link or revoke: too many links made and revoked in the last hour.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many links this hour'**
+  String get peopleLinkTooMany;
+
+  /// Links list: how many more times a link can open the gate. count: presses left.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 press left} other{{count} presses left}}'**
+  String peopleLinkPressesLeft(int count);
+
+  /// Confirm dialog before revoking a link. label: the link's label, as the owner typed it.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke {label}?'**
+  String peopleLinkRevokeConfirm(String label);
+
+  /// New link: the phone has no share sheet, so the link was copied to paste in a chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get peopleLinkCopied;
+
+  /// Links list: when a link stops working. when: a short date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String peopleLinkUntil(String when);
+
+  /// People: a limit on texts was reached; asking again works later (up to a day).
+  ///
+  /// In en, this message translates to:
+  /// **'Try again later'**
+  String get peopleTryLater;
+
+  /// Notification: gate {name} was opened by a ZigGate person or link whose name is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name} opened via People'**
+  String alertGateOpenedViaPeople(String name);
+
+  /// Notification: a ZigGate person's press on gate {name} was refused by the hourly or daily limit of People presses.
+  ///
+  /// In en, this message translates to:
+  /// **'🚪 {name}: People limit reached'**
+  String alertPeopleCapReached(String name);
+
+  /// Daily notification (ZigGate people): how many times People pressed the home's gates in the last 24 hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Today: 1 press by People} other{Today: {count} presses by People}}'**
+  String alertPeopleDigestPresses(int count);
+
+  /// Daily notification (ZigGate people): how many times a People limit refused a press in the last 24 hours (no presses went through).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Today: People limit reached once} other{Today: People limit reached {count} times}}'**
+  String alertPeopleDigestCapHits(int count);
+
+  /// Daily notification (ZigGate people): how many times People asked whether the gate is open in the last 24 hours (no presses, no limits reached).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Today: gate state asked once} other{Today: gate state asked {count} times}}'**
+  String alertPeopleDigestStateAnswers(int count);
+
+  /// Notification (ZigGate people): the home's ownership moves to the email address or phone number {masked} (partly hidden, e.g. n***@g***.com or +97250****123) on date.
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership moving to {masked} on {date}'**
+  String alertPeopleOwnerMove(String masked, DateTime date);
+
+  /// Notification (ZigGate people): the home's ownership moves to the email address or phone number {masked} (partly hidden); its date is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership moving to {masked}'**
+  String alertPeopleOwnerMoveSoon(String masked);
+
+  /// Notification (ZigGate people): a new phone becomes the owner's phone on date.
+  ///
+  /// In en, this message translates to:
+  /// **'A new owner phone on {date}'**
+  String alertPeopleOwnerPhone(DateTime date);
+
+  /// Notification (ZigGate people): a pending move of the home's ownership, or of the owner's phone, was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership move cancelled'**
+  String get alertPeopleMoveCancelled;
+
+  /// Title of the screen a pending ownership move's notification opens (ZigGate people).
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership move'**
+  String get peopleMoveTitle;
+
+  /// Button (and its confirm's button) on the ownership move screen: cancels the pending move of the home's ownership.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel it'**
+  String get peopleMoveCancel;
+
+  /// Confirm dialog title before cancelling a pending ownership move.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this move?'**
+  String get peopleMoveCancelConfirm;
+
+  /// Confirm dialog button: don't cancel the pending ownership move.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get peopleMoveKeep;
+
+  /// Ownership move screen: the move was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get peopleMoveCancelled;
+
+  /// Ownership move screen: there was no pending move to cancel (already cancelled or done).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to cancel'**
+  String get peopleMoveNothing;
+
+  /// Ownership move screen: the server didn't accept this phone as one of the home's phones.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a phone of this home'**
+  String get peopleMoveNotPhone;
+
+  /// Remote control row and screen title (ZigGate people): how many times People may open each gate an hour and a day.
+  ///
+  /// In en, this message translates to:
+  /// **'Limits'**
+  String get peopleLimits;
+
+  /// People limits screen: one choice of caps. hour: presses a gate takes an hour; day: presses a day.
+  ///
+  /// In en, this message translates to:
+  /// **'{hour}/{day}'**
+  String peopleLimitsChip(int hour, int day);
+
+  /// People limits screen: the hub took the new limits.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get peopleLimitsSaved;
+
+  /// People limits screen: the hub didn't confirm the new limits.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved'**
+  String get peopleLimitsNotSaved;
+
+  /// People limits screen, away from home: the new limits were sent to the hub through the internet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get peopleLimitsSent;
+
+  /// Remote control row (ZigGate people): opens the gate's history showing only the presses that came through People.
+  ///
+  /// In en, this message translates to:
+  /// **'Presses'**
+  String get peoplePresses;
+
+  /// Gate history row's second line: the press came through ZigGate people, from a person or link with no name.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get gateHistoryPeople;
+
+  /// Gate history row's second line: the press came through ZigGate people. name: the person's or link's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · People'**
+  String gateHistoryNamePeople(String name);
+
+  /// People's broker-login guide, screen 1: the hub's broker takes logins with no password. The owner adds a user and password on the hub, then types them in the two fields below.
+  ///
+  /// In en, this message translates to:
+  /// **'Your hub lets anyone in. Add a user and password on your hub, then type them here.'**
+  String get peopleBrokerAddLogin;
+
+  /// Screen 1, shown only on an SMLIGHT hub: where the hub's page sets the user. Keep 'Settings › MQTT › MQTT User Settings' and 'Save' in English, as on the hub's page.
+  ///
+  /// In en, this message translates to:
+  /// **'SMLIGHT: Settings › MQTT › MQTT User Settings, then Save'**
+  String get peopleBrokerAddLoginSmlight;
+
+  /// Label of the broker password field on the broker-login screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get peopleBrokerPassword;
+
+  /// People's broker-login guide, screen 2: Zigbee2MQTT has the login; now the owner turns anonymous logins off on the hub. Keep 'Allow Anonymous' in English, as on the hub's page.
+  ///
+  /// In en, this message translates to:
+  /// **'Now turn off Allow Anonymous on your hub.'**
+  String get peopleBrokerAnonOff;
+
+  /// Screen 2, shown only on an SMLIGHT hub: where Allow Anonymous is. Keep 'Settings › MQTT › Mosquitto MQTT Broker' in English, as on the hub's page.
+  ///
+  /// In en, this message translates to:
+  /// **'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker'**
+  String get peopleBrokerAnonOffSmlight;
+
+  /// Screen 2's only button: checks the broker again after the owner turned Allow Anonymous off.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get peopleBrokerCheckAgain;
+
+  /// Spinner text while the broker-login guide checks the login and gives it to Zigbee2MQTT.
+  ///
+  /// In en, this message translates to:
+  /// **'One moment…'**
+  String get peopleBrokerOneMoment;
+
+  /// Error line under Save: the broker took a made-up login, so the hub has no user saved yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your hub doesn\'t check passwords yet. Save the user on the hub first.'**
+  String get peopleBrokerNotChecked;
+
+  /// Error line under Save: the broker refused the username and password typed.
+  ///
+  /// In en, this message translates to:
+  /// **'That login didn\'t work.'**
+  String get peopleBrokerLoginRefused;
+
+  /// Error line under Save: Zigbee2MQTT didn't answer on this broker; nothing in it changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach Zigbee2MQTT.'**
+  String get peopleZ2mUnreached;
+
+  /// Error line under Save: Zigbee2MQTT refused to take the broker login; nothing in it changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT didn\'t take the login.'**
+  String get peopleZ2mRefused;
+
+  /// Error line under Save: Zigbee2MQTT restarted without the login. Keep 'Zigbee2MQTT › Settings › MQTT' in English, as in its frontend.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT didn\'t keep the login. Set it in Zigbee2MQTT › Settings › MQTT.'**
+  String get peopleZ2mNotKept;
+
+  /// Error line under Save: Zigbee2MQTT didn't come back after its restart. Keep 'Zigbee2MQTT › Settings › MQTT' in English, as in its frontend.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigbee2MQTT didn\'t come back. In Zigbee2MQTT › Settings › MQTT, check the user.'**
+  String get peopleZ2mNotBack;
+
+  /// Error line under Check again: the broker still takes logins with no password.
+  ///
+  /// In en, this message translates to:
+  /// **'Still lets anyone in.'**
+  String get peopleBrokerStillOpen;
+
+  /// Share this home, on a phone that already has the home: the invite carries a new broker login; tap saves it and opens the home.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the login'**
+  String get joinHomeUpdateLogin;
+
+  /// People member's gate page: no gates to show and the home's hub can't be heard.
+  ///
+  /// In en, this message translates to:
+  /// **'The home is offline.'**
+  String get peopleHomeOffline;
+
+  /// People member's gate page: the home is online but no gate is shared with this person.
+  ///
+  /// In en, this message translates to:
+  /// **'No gate is shared with you yet.'**
+  String get peopleHomeNoGates;
+
+  /// Owner's People screen: no gate can be used by People or shared by link yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No gate can be shared yet.'**
+  String get peopleNoGateShareable;
+
+  /// Owner's People screen: no gate can be shared yet; tapping opens the setup of the one gate, to add an Open input or a door sensor.
+  ///
+  /// In en, this message translates to:
+  /// **'No gate can be shared yet. Set up {gate}.'**
+  String peopleNoGateSetUp(String gate);
 }
 
 class _AppLocalizationsDelegate

@@ -115,6 +115,13 @@ class FakeHub extends MqttManager {
 
   /// The newest message per topic a subscription received this session.
   final _heard = <String, MqttRxMessage>{};
+
+  /// [topic] gone from the broker, and from what this session heard: as a
+  /// new manager (the app makes one after saving a login) would find it.
+  void forget(String topic) {
+    retained.remove(topic);
+    _heard.remove(topic);
+  }
   final _live = <String, MqttRxMessage>{};
   final _all = StreamController<MqttRxMessage>.broadcast();
   MqttEndpoint? _endpointNow = MqttEndpoint.local;
@@ -321,7 +328,14 @@ class FakeHub extends MqttManager {
     bool retain = false,
   }) {
     if (!connected) return;
-    final body = Map<String, Object?>.from(jsonDecode(payload) as Map);
+    // A seal (base64 text, as zigdash/people/set at home) is kept as {raw}.
+    Object? json;
+    try {
+      json = jsonDecode(payload);
+    } catch (_) {}
+    final body = json is Map
+        ? Map<String, Object?>.from(json)
+        : <String, Object?>{'raw': payload};
     if (topic == 'zigdash/gate/ping') {
       pings.add(body);
       final clock = _pingClock;

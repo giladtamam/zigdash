@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
+import '../../core/router/last_dashboard_store.dart'
+    show peopleHomeKey, peopleHomeOf;
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_icons.dart';
 import '../../core/utils/window_class.dart';
@@ -17,6 +19,7 @@ import '../dashboards/edit_mode.dart';
 import '../devices/device_registry.dart';
 import '../dashboards/wall_display.dart';
 import '../kiosk/kiosk.dart';
+import '../people/people_homes.dart';
 import '../devices/devices_providers.dart';
 import '../hub_backup/hub_backup_providers.dart';
 import '../panels/widgets/edit_grid.dart' show askSectionName;
@@ -131,7 +134,12 @@ class HomeShell extends ConsumerWidget {
                         alignment: Alignment.bottomCenter,
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 16),
-                          child: HelpBubble(connectionId: connectionId),
+                          // The rail is 88 px wide: the icon only, never
+                          // the "Need help?" pill (help-chat-fixes.md A5).
+                          child: HelpBubble(
+                            connectionId: connectionId,
+                            iconOnly: true,
+                          ),
                         ),
                       ),
                     )
@@ -277,22 +285,30 @@ Future<void> addSection(
 }
 
 /// The header title of a home's screens: the home's name, opening the home
-/// switcher when there are two or more homes.
+/// switcher when there are two or more homes. People Homes (people P15) are
+/// in it too, by their [peopleHomeKey].
 class HomeTitle extends ConsumerWidget {
   const HomeTitle({super.key, required this.connectionId});
 
+  /// The connection's id, or a people Home's [peopleHomeKey].
   final String connectionId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final homes =
-        ref.watch(connectionsStreamProvider).valueOrNull ??
-        const <Connection>[];
-    final current = homes.where((c) => c.id == connectionId).firstOrNull;
+    final l10n = context.l10n;
+    final homes = [
+      for (final c
+          in ref.watch(connectionsStreamProvider).valueOrNull ??
+              const <Connection>[])
+        (id: c.id, name: c.name),
+      for (final p in ref.watch(peopleHomesProvider))
+        (id: peopleHomeKey(p.home), name: p.name ?? l10n.gateDefaultName),
+    ];
+    final current = homes.where((h) => h.id == connectionId).firstOrNull;
     final name = Text(current?.name ?? '', overflow: TextOverflow.ellipsis);
     if (homes.length < 2) return name;
     return PopupMenuButton<String>(
-      tooltip: context.l10n.homeSwitch,
+      tooltip: l10n.homeSwitch,
       position: PopupMenuPosition.under,
       onSelected: (v) {
         ref.read(editModeProvider.notifier).exit();
@@ -305,7 +321,12 @@ class HomeTitle extends ConsumerWidget {
                 .track(const SettingsOpened(SettingsFrom.switcher));
             context.push(Routes.settings);
           default:
-            context.go(Routes.homeDashboards(v));
+            context.go(
+              switch (peopleHomeOf(v)) {
+                final home? => Routes.peopleHome(home),
+                null => Routes.homeDashboards(v),
+              },
+            );
         }
       },
       itemBuilder: (ctx) => [
@@ -368,19 +389,25 @@ class SettingsAction extends ConsumerWidget {
   );
 }
 
-/// Opens the first home when none is remembered, or setup when there are
-/// no homes (all deleted after first run).
+/// Opens the first home when none is remembered, then the first people
+/// Home (people P15), or setup when there are no homes (all deleted after
+/// first run).
 class HomeStartScreen extends ConsumerWidget {
   const HomeStartScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final homes = ref.watch(connectionsStreamProvider).valueOrNull;
+    final people = ref.watch(peopleHomesProvider);
     if (homes != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
         context.go(
-          homes.isEmpty ? Routes.setup : Routes.homeDashboards(homes.first.id),
+          homes.isNotEmpty
+              ? Routes.homeDashboards(homes.first.id)
+              : people.isNotEmpty
+              ? Routes.peopleHome(people.first.home)
+              : Routes.setup,
         );
       });
     }
