@@ -672,7 +672,7 @@ off for them and everyone you invited loses access. Or email
 30 days. What stays is listed above: presses without your name for up to
 12 months, the scrambled address for 30 days, ownership-move and support
 records about you for 24 months with your address removed, backups for up
-to 30 days, and your name in the gate history on the owner's hub until
+to 30 days, Resend's log of emails sent to you for up to 30 days, and your name in the gate history on the owner's hub until
 newer events push it out. See [zigdash.app/delete-account](https://zigdash.app/delete-account/).
 
 ## Optional automation panels
