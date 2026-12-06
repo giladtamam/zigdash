@@ -565,6 +565,10 @@ class PeopleClient {
   /// deleted by a delete whose answer was lost.
   bool accountGone = false;
 
+  /// Run when a signed call hears 401 unknown_phone, after the sign-in is
+  /// forgotten (PeopleAccount sends the People offs still waiting).
+  Future<void> Function()? onAccountGone;
+
   /// A signed call, with the Home's relay phone login when [login] is
   /// given. A 401 for this phone or its session forgets the sign-in.
   Future<(PeopleCall, Map<String, Object?>?)> signedCall(
@@ -581,6 +585,7 @@ class PeopleClient {
     if (status == 401 && const {'unknown_phone', 'no_session', 'expired', 'revoked'}.contains(error)) {
       accountGone = error == 'unknown_phone';
       await forgetSession();
+      if (accountGone) await onAccountGone?.call();
       return (PeopleCall.signedOut, json);
     }
     return (

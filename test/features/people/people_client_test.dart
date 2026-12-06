@@ -672,10 +672,13 @@ void main() {
         answers['DELETE /v1/people/me'] = (503, {'error': 'down'});
         expect(await client.deleteAccount(), _deleteIs(PeopleDelete.unreachable, <String>{}));
         expect(client.accountGone, isFalse);
-        // The account already gone (a lost answer): unknown phone.
+        // The account already gone (a lost answer): unknown phone, and the hook told.
+        var gone = 0;
+        client.onAccountGone = () async => gone++;
         answers['DELETE /v1/people/me'] = (401, {'error': 'unknown_phone'});
         expect(await client.deleteAccount(), _deleteIs(PeopleDelete.signedOut, <String>{}));
         expect(client.accountGone, isTrue);
+        expect(gone, 1);
         final pub = await client.devicePub();
         expect(pub, _pub);
         await client.forgetDevice();

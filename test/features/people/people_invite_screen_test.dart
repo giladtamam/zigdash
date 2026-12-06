@@ -26,8 +26,12 @@ class _Verifier extends PeopleClient {
   @override
   Future<PeopleSession?> session() async => signedIn;
 
+  /// The language each notice was asked in.
+  final noticeLangs = <String?>[];
+
   @override
   Future<PeopleNotice?> notice({String? lang}) async {
+    noticeLangs.add(lang);
     calls.add('notice');
     return const PeopleNotice(text: 'We keep your number.', version: '1');
   }
@@ -125,6 +129,7 @@ void main() {
     final container = await pump(tester);
     expect(find.byKey(const Key('people-notice')), findsOneWidget);
     expect(verifier.calls, ['notice']);
+    expect(verifier.noticeLangs, ['en'], reason: 'the app\'s language');
     await tester.tap(find.byKey(const Key('people-agree')));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byKey(const Key('people-email'))).keyboardType, TextInputType.emailAddress);

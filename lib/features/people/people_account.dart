@@ -53,7 +53,38 @@ class PeopleAccount {
   PeopleAccount(this._ref);
   final Ref _ref;
 
-  Future<void> signOut() => peopleForget(_ref);
+  /// Signing out isn't deleting: no Home waits for `off` after it.
+  Future<void> signOut() async {
+    await _ref.read(sharedPreferencesProvider).remove(peoplePendingOffKey);
+    await peopleForget(_ref);
+  }
+
+  /// Any signed call heard that the verifier knows this phone no more:
+  /// with Homes waiting for `off` (a delete whose answer was lost), they
+  /// hear it, and the account's keys leave the phone. One at a time.
+  Future<void> accountGone() => _gone ??= _accountGone().whenComplete(() => _gone = null);
+  Future<void>? _gone;
+
+  Future<void> _accountGone() async {
+    final prefs = _ref.read(sharedPreferencesProvider);
+    if (prefs.getStringList(peoplePendingOffKey)?.isNotEmpty != true) return;
+    await _finishOff();
+    await peopleForget(_ref, device: true);
+  }
+
+  /// At app start: Homes still waiting for `off` are settled. Signed in:
+  /// the verifier is asked (gone → [accountGone] sends them; there → no
+  /// delete happened); not signed in: nothing deleted to finish.
+  Future<void> finishAtStart() async {
+    final prefs = _ref.read(sharedPreferencesProvider);
+    if (prefs.getStringList(peoplePendingOffKey)?.isNotEmpty != true) return;
+    final client = _ref.read(peopleClientProvider);
+    if (await client.session() == null) return prefs.remove(peoplePendingOffKey).then((_) {});
+    final (r, _, _) = await client.homes();
+    if (r == PeopleCall.ok || (r == PeopleCall.signedOut && !client.accountGone)) {
+      await prefs.remove(peoplePendingOffKey);
+    }
+  }
 
   /// Before the delete confirm: the person's Homes asked again, and the
   /// ones they own (whose People turn off with the account). Signed out on
@@ -84,7 +115,12 @@ class PeopleAccount {
   /// told People is off (it holds no Home key).
   Future<PeopleDelete> delete({Set<String> owned = const {}}) async {
     final prefs = _ref.read(sharedPreferencesProvider);
-    if (owned.isNotEmpty) await prefs.setStringList(peoplePendingOffKey, owned.toList());
+    // An older list never stays: it may name a Home no longer theirs.
+    if (owned.isNotEmpty) {
+      await prefs.setStringList(peoplePendingOffKey, owned.toList());
+    } else {
+      await prefs.remove(peoplePendingOffKey);
+    }
     final (r, homes) = await _ref.read(peopleClientProvider).deleteAccount();
     switch (r) {
       case PeopleDelete.deleted:
@@ -107,12 +143,14 @@ class PeopleAccount {
   /// Signed out on the verifier: the account gone (unknown phone) sends
   /// the waiting `off`s; a sign-in that only ended leaves the Homes on.
   Future<void> _signedOut() async {
-    if (_ref.read(peopleClientProvider).accountGone) {
+    final gone = _ref.read(peopleClientProvider).accountGone;
+    if (gone) {
       await _finishOff();
     } else {
       await _ref.read(sharedPreferencesProvider).remove(peoplePendingOffKey);
     }
-    await peopleForget(_ref, tell: false);
+    // Gone: the device key with it, as for a delete answered.
+    await peopleForget(_ref, tell: false, device: gone);
   }
 
   /// People off on this phone's connections to the Homes waiting for it
@@ -154,4 +192,9 @@ class PeopleAccount {
   }
 }
 
-final peopleAccountProvider = Provider<PeopleAccount>(PeopleAccount.new);
+final peopleAccountProvider = Provider<PeopleAccount>((ref) {
+  final account = PeopleAccount(ref);
+  // Whichever call hears the account is gone, the waiting offs go out.
+  ref.watch(peopleClientProvider).onAccountGone = account.accountGone;
+  return account;
+});

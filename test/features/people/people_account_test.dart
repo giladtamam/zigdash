@@ -100,8 +100,10 @@ class _Verifier extends PeopleClient {
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
     accountGone = false;
     if (goneOnServer) {
+      // As signedCall does on 401 unknown_phone.
       accountGone = true;
       signedIn = null;
+      await onAccountGone?.call();
       return (PeopleCall.signedOut, const <PeopleHome>[], 0);
     }
     return signedIn == null
@@ -320,6 +322,17 @@ void main() {
     await end(tester);
   });
 
+  testWidgets('delete: a member\'s delete drops an older waiting list (it may name a Home no longer theirs)', (tester) async {
+    await prefs.setStringList(peoplePendingOffKey, ['fedcba9876543210']);
+    verifier.answer = PeopleDelete.refused;
+    final c = await pump(tester);
+    await openGateAccess(tester, c);
+    await delete(tester);
+    expect(verifier.deletes, 1);
+    expect(prefs.getStringList(peoplePendingOffKey), isNull);
+    await end(tester);
+  });
+
   group('an owner', () {
     final key = Uint8List.fromList(List<int>.generate(32, (i) => i));
     const other = 'fedcba9876543210';
@@ -474,8 +487,49 @@ void main() {
       expect(find.text('Delete your gate account?'), findsNothing);
       expect(verifier.deletes, 1);
       offAndForgotten();
+      expect(verifier.deviceForgotten, isTrue);
       otherUntouched();
       expect(find.byType(PeopleAccountScreen), findsNothing);
+      await end(tester);
+    });
+
+    testWidgets('the answer lost, then any other call hears the account is gone: the hub told, the device key forgotten', (tester) async {
+      verifier.answer = PeopleDelete.unreachable;
+      verifier.lostAnswer = true;
+      final c = await owner(tester);
+      await delete(tester);
+      expect(prefs.getStringList(peoplePendingOffKey), [_a]);
+      // Not Gate access: the Homes asked again somewhere else in the app.
+      await tester.runAsync(() => c.read(peopleHomesProvider.notifier).refresh());
+      await settle(tester);
+      offAndForgotten();
+      otherUntouched();
+      expect(verifier.deviceForgotten, isTrue);
+      await end(tester);
+    });
+
+    testWidgets('the answer lost, then the app starts again: the verifier asked, the hub told', (tester) async {
+      verifier.answer = PeopleDelete.unreachable;
+      verifier.lostAnswer = true;
+      final c = await owner(tester);
+      await delete(tester);
+      await tester.runAsync(() => c.read(peopleAccountProvider).finishAtStart());
+      await settle(tester);
+      offAndForgotten();
+      expect(verifier.deviceForgotten, isTrue);
+      await end(tester);
+    });
+
+    testWidgets('signing out is not deleting: no Home waits for off after it', (tester) async {
+      verifier.answer = PeopleDelete.unreachable;
+      await owner(tester);
+      await delete(tester);
+      expect(prefs.getStringList(peoplePendingOffKey), [_a]);
+      await tester.tap(find.byKey(const Key('people-sign-out')));
+      await settle(tester);
+      expect(prefs.getStringList(peoplePendingOffKey), isNull);
+      expect(sent, isEmpty);
+      expect(prefs.getBool(peopleOnKey(conn)), isTrue);
       await end(tester);
     });
 

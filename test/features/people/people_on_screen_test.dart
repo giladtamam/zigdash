@@ -72,8 +72,12 @@ class _Verifier extends PeopleClient {
     signedIn = null;
   }
 
+  /// The language each notice was asked in.
+  final noticeLangs = <String?>[];
+
   @override
   Future<PeopleNotice?> notice({String? lang}) async {
+    noticeLangs.add(lang);
     calls.add('notice');
     return const PeopleNotice(text: 'We keep your number.', version: '1');
   }
@@ -777,6 +781,7 @@ void main() {
 
   testWidgets('sign-in, owner, keys, auto-close and everyone', (tester) async {
     await open(tester);
+    expect(verifier.noticeLangs, ['en'], reason: 'the app\'s language');
     await tester.tap(find.byKey(const Key('people-agree')));
     await tester.pumpAndSettle();
     // The email step: an address keyboard and autofill.
