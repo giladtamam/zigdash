@@ -58,34 +58,33 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
     if (go != true || !mounted || _busy) return;
     final stage = ValueNotifier<HubRestoreStage?>(null);
     final navigator = Navigator.of(context, rootNavigator: true);
-    var dialogOpen = true;
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            content: ValueListenableBuilder<HubRestoreStage?>(
-              valueListenable: stage,
-              builder: (ctx, s, _) => Row(
-                children: [
-                  const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(strokeWidth: 3),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(child: Text(_stageText(l10n, s))),
-                ],
-              ),
+    // Its own route, so only this dialog is ever closed (a shortcut can push
+    // a screen over it during a restore of several minutes).
+    final route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: ValueListenableBuilder<HubRestoreStage?>(
+            valueListenable: stage,
+            builder: (ctx, s, _) => Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: Text(_stageText(l10n, s))),
+              ],
             ),
           ),
         ),
-        // [stage] is left to the garbage collector, never disposed: a fast
-        // answer pops the dialog before it first builds, and it would then
-        // listen to a disposed notifier during its exit.
-      ).whenComplete(() => dialogOpen = false),
+      ),
     );
+    // [stage] is left to the garbage collector, never disposed: the dialog
+    // may still build it during its exit.
+    unawaited(navigator.push(route));
     setState(() => _busy = true);
     HubRestoreBlocked? blocked;
     HubRestoreOutcome? outcome;
@@ -96,7 +95,13 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
     } catch (_) {
       // Shown as "didn't go through" below; the dialog must still close.
     } finally {
-      if (dialogOpen) navigator.pop();
+      if (navigator.mounted && route.isActive) {
+        if (route.isCurrent) {
+          navigator.pop();
+        } else {
+          navigator.removeRoute(route);
+        }
+      }
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;

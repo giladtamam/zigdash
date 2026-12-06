@@ -125,7 +125,9 @@ class HubBackupRunner {
       return HubBackupOutcome.noBroker;
     }
     final mgr = await _ref.read(mqttManagerProvider(connectionId).future);
-    if (mgr.status != MqttStatus.connected) return HubBackupOutcome.offline;
+    if (mgr.status != MqttStatus.connected || !mgr.isConnected) {
+      return HubBackupOutcome.offline;
+    }
     // An automatic run belongs to one connection: a newer one gets its own.
     if (generation != null && mgr.connectionGeneration != generation) {
       return HubBackupOutcome.offline;

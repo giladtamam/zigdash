@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,9 @@ class _Restorer extends HubRestoreRunner {
   final bool fail;
   static var runs = 0;
 
+  /// When set, the restore waits for it (the dialog is on screen meanwhile).
+  static Completer<void>? wait;
+
   @override
   Future<(HubRestoreBlocked?, HubRestoreOutcome?)> run(
     String connectionId,
@@ -22,6 +26,8 @@ class _Restorer extends HubRestoreRunner {
     void Function(HubRestoreStage stage)? onStage,
   }) async {
     runs++;
+    onStage?.call(HubRestoreStage.values.first);
+    await wait?.future;
     if (fail) throw StateError('boom');
     return (HubRestoreBlocked.offline, null);
   }
@@ -47,6 +53,7 @@ void main() {
 
   Future<void> pump(WidgetTester tester, {bool fail = false}) async {
     _Restorer.runs = 0;
+    _Restorer.wait = null;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -104,5 +111,31 @@ void main() {
       find.byKey(const Key('hub-backup-now')),
     );
     expect(button.onPressed, isNotNull);
+  });
+
+  testWidgets('a slow restore closes only its own dialog', (tester) async {
+    await pump(tester);
+    _Restorer.wait = Completer<void>();
+    await tester.tap(find.byIcon(Icons.settings_backup_restore));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hub-restore-go')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    // A screen pushed over the dialog meanwhile (a shortcut).
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    unawaited(navigator.push(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('on top')),
+    )));
+    await tester.pump(const Duration(milliseconds: 400));
+    _Restorer.wait!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(find.text('on top'), findsOneWidget);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('hub-restore-result')), findsOneWidget);
   });
 }
