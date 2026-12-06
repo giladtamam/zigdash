@@ -810,6 +810,61 @@ test('codes go only to expected contacts; any other is answered alike, sent noth
   assert.ok(email.lastCode('heir@x.com'));
 });
 
+test('a Home\'s relay login lets new contacts in only while the Home has no owner, 3 an hour per Home', async (t) => {
+  let clock = Date.UTC(2026, 11, 1);
+  const email = fakeEmail();
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_EMAIL_PER_HOUR: '30', PEOPLE_EMAIL_PER_DAY: '90' },
+    { now: () => clock, email, log: () => {}, signinUnexpectedMs: 0 });
+  const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(async () => { await new Promise((r) => server.close(r)); await v.stop(); });
+  let ip = 0;
+  const homeWithLogin = () => {
+    const home = crypto.randomBytes(8).toString('hex');
+    const login = { username: `phone-${home}-${crypto.randomBytes(8).toString('hex')}`, password: crypto.randomBytes(12).toString('hex') };
+    const salt = crypto.randomBytes(16);
+    v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `t-${home}`, clock);
+    v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
+      .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
+    return { home, auth: { Authorization: `Basic ${Buffer.from(`${login.username}:${login.password}`).toString('base64')}` } };
+  };
+  const start = async (address, { home, auth }) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/v1/people/signin/start`, {
+      method: 'POST', headers: { 'X-Forwarded-For': `198.51.100.${++ip}`, ...auth },
+      body: JSON.stringify({ email: address, devicePub: deviceKey().publicKey, notice: NOTICE.version, home }),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  const counted = () => v.db.prepare("select count(*) as n from people_signin_starts where key in ('email', 'emailSignins')").get().n;
+
+  // A Home with an owner: its login lets nobody new in (the owner is a person already).
+  const owned = homeWithLogin();
+  v.people.claimOwner(v.people.createPerson({ email: 'owner@x.com' }).id, owned.home);
+  assert.deepEqual(await start('newcomer@x.com', owned), { status: 200, body: { ok: true } });
+  assert.equal(email.lastCode('newcomer@x.com'), null, 'nothing sent');
+  assert.equal(counted(), 0, 'not counted in all');
+  assert.equal(v.db.prepare('select count(*) as n from people_signin_starts where key = ?').get(`hub-start:${owned.home}`).n, 0);
+
+  // A Home without one: sent, 3 an hour per Home, then 429.
+  const fresh = homeWithLogin();
+  for (let i = 0; i < 3; i++) {
+    assert.deepEqual(await start(`try${i}@x.com`, fresh), { status: 200, body: { ok: true } });
+    assert.ok(email.lastCode(`try${i}@x.com`), `sent ${i + 1}`);
+  }
+  assert.equal(counted(), 6, 'each in the caps in all and sign-in\'s share');
+  const over = await start('try3@x.com', fresh);
+  assert.equal(over.status, 429);
+  assert.ok(over.body.retry_after > 0);
+  assert.equal(email.lastCode('try3@x.com'), null);
+  // An address expected anyway (a person's) is not limited by the Home's count.
+  v.people.createPerson({ email: 'known@x.com' });
+  assert.equal((await start('known@x.com', fresh)).status, 200);
+  assert.ok(email.lastCode('known@x.com'));
+  clock += 3600000;
+  assert.equal((await start('try4@x.com', fresh)).status, 200, 'the next hour');
+  assert.ok(email.lastCode('try4@x.com'));
+});
+
 test('the notice speaks of an email address, and says truly what is kept', () => {
   assert.equal(NOTICE.version, '3', 'bumped: everyone agrees to the new text');
   assert.equal(NOTICE.text, NOTICE_TEXT.en);

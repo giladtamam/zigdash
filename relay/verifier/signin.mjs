@@ -24,7 +24,8 @@
 //                                  is off | email failed | email busy (sms … for a number)
 //
 // A code goes only to an expected contact: a person's, an open invite's, a pending
-// ownership move's, or any with a valid Home relay login. Any other is answered
+// ownership move's, or any with a valid relay login of a Home that has no owner yet
+// (3 an hour and 10 a day per Home, hub-start:<home>). Any other is answered
 // the same {ok:true}, after about as long as a send takes, counted against the
 // address's and the contact's limits but not the caps in all, and sent nothing,
 // so nobody can spend the email budget (or find out who has an account) by
@@ -85,6 +86,7 @@ const CODE_TRIES = 5;
 const NUMBER_LIMITS = [[HOUR, 3], [DAY, 10]];
 const ADDRESS_LIMITS = [[HOUR, 10], [DAY, 20]];
 const INVITE_ADDRESS_LIMITS = [[HOUR, 10]];
+const HUB_START_LIMITS = [[HOUR, 3], [DAY, 10]]; // codes let in by one Home's relay login
 const MOBILE = /^\+9725[0-9]{8}$/;
 
 /** [number] as +9725XXXXXXXX, or null when it isn't an Israeli mobile number. */
@@ -354,12 +356,13 @@ export function createSignin(db, people, {
   });
 
   /**
-   * Whether a code to [c] is expected: a person has it, an open invite or a pending ownership
-   * move is to it, or the phone asking holds a Home's relay login ([hubLogin]: an owner turning
-   * People on). A code goes only then; any other contact is answered alike and sent nothing.
+   * Whether a code to [c] is expected without a Home's login: a person has it, or an open
+   * invite or a pending ownership move is to it. The phone asking may also hold a relay login of
+   * a Home with no owner yet (start's [hubHome]: an owner turning People on); only these get a
+   * code; any other contact is answered alike and sent nothing.
    */
-  function expected(c, hubLogin) {
-    if (hubLogin || people.personByContact(c)) return true;
+  function expected(c) {
+    if (people.personByContact(c)) return true;
     try {
       if (db.prepare('select 1 from people_invites where contact = ? and used_at is null and revoked_at is null and expires_at > ?').get(c.key, now())) return true;
       if (db.prepare('select 1 from people_moves where to_contact = ? and finished_at is null').get(c.key)) return true;
@@ -370,7 +373,10 @@ export function createSignin(db, people, {
   let sendMs = null;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function start(json, address, { hubLogin = false } = {}) {
+  /** A Home's relay login lets in a new contact only while the Home has no owner (its owner is a person already). */
+  const unowned = (home) => !db.prepare("select 1 from people_homes where home = ? and role = 'owner'").get(home);
+
+  async function start(json, address, { hubHome = null } = {}) {
     const { devicePub, model, notice } = json;
     const lang = json.lang === 'he' || json.lang === 'en' ? json.lang : null;
     const c = contactOf(json, { kinds: contacts, prefixes });
@@ -383,7 +389,14 @@ export function createSignin(db, people, {
     const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [limitKey(c), NUMBER_LIMITS]];
     const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
     if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
-    const expecting = expected(c, hubLogin);
+    const byHub = !expected(c) && !!hubHome && unowned(hubHome);
+    const expecting = byHub || expected(c);
+    // Let in by a Home's login alone: that Home's own 3 an hour and 10 a day.
+    if (byHub) {
+      const hubWait = waitFor(`hub-start:${hubHome}`, HUB_START_LIMITS);
+      if (hubWait > 0) return [429, { error: 'too many', retry_after: hubWait }];
+      keys.push([`hub-start:${hubHome}`, HUB_START_LIMITS]);
+    }
     // Not expected: the caps in all are only looked at (the same 503 when full), never taken.
     if (expecting ? !take(c.kind) : waitFor(kinds[c.kind].all, kinds[c.kind].limits) > 0 ||
         waitFor(kinds[c.kind].signins, kinds[c.kind].signinLimits) > 0) return [503, { error: `${c.kind} busy` }];
@@ -502,9 +515,9 @@ export function createSignin(db, people, {
       try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
       if (!json || typeof json !== 'object') return send(res, 400, { error: 'bad body' });
       // An owner turning People on sends the Home and its relay login (Basic) with start.
-      const hubLogin = route.endsWith('/start') && !!phoneOf && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) &&
-        !!req.headers.authorization && !!(await phoneOf(req, json.home));
-      const [status, answer] = route.endsWith('/start') ? await start(json, address, { hubLogin }) : verify(json);
+      const hubHome = route.endsWith('/start') && !!phoneOf && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) &&
+        !!req.headers.authorization && !!(await phoneOf(req, json.home)) ? json.home : null;
+      const [status, answer] = route.endsWith('/start') ? await start(json, address, { hubHome }) : verify(json);
       return send(res, status, answer);
     },
   };
