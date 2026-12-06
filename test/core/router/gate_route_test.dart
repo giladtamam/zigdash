@@ -12,6 +12,7 @@ import 'package:zigdash/data/repositories/dashboard_repo.dart';
 import 'package:zigdash/engine/engine_providers.dart';
 import 'package:zigdash/engine/engine_status.dart';
 import 'package:zigdash/features/devices/devices_providers.dart';
+import 'package:zigdash/features/devices/screens/device_page.dart' show deviceTilesProvider;
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/gates/gate.dart';
@@ -52,6 +53,9 @@ void main() {
         dashboardsForConnectionProvider.overrideWith(
           (ref, _) => Stream.value(const <Dashboard>[]),
         ),
+        // No dashboard tile for the gate: the page titles it by the hub's name
+        // (it waits for the tiles first, 3.10.1).
+        deviceTilesProvider.overrideWith((ref, _) => Stream.value(const [])),
         homeGatesProvider.overrideWith(
           (ref, _) => Stream.value(HomeGatesView(gates, const {})),
         ),

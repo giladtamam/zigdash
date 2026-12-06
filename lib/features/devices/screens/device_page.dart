@@ -31,6 +31,7 @@ import '../../gates/gate_tile.dart' show gateChipText;
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
 import '../../../alerts/alert_editor_screen.dart' show alertKindFor;
+import '../../../alerts/alerts_service.dart' show alertsServiceProvider;
 import '../device_profile.dart';
 import '../device_registry.dart';
 import '../device_state.dart';
@@ -229,9 +230,12 @@ class _DevicePageState extends ConsumerState<DevicePage> {
         : IconButton(
             icon: const Icon(Icons.notifications_outlined),
             tooltip: l10n.alertsNotifyMe,
-            onPressed: () => context.push(
-              Routes.homeAlertFor(widget.connectionId, alertKind, widget.ieee),
-            ),
+            onPressed: () async {
+              final to = await ref
+                  .read(alertsServiceProvider)
+                  .notifyMeLocation(widget.connectionId, alertKind, widget.ieee);
+              if (context.mounted) await context.push(to);
+            },
           );
     final rename = device == null
         ? null

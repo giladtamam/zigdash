@@ -267,7 +267,7 @@ Telegram / WhatsApp ──▶ zigdash-chat (own container, grocery-vps)
   - 24-hour conversation retention, the in-memory index, counters-only logs;
   - how to unlink, and how to ask for a copy or deletion of what the service holds (email in the policy; the service can export a binding's data by chat id);
   - minimum age 16 for linked members.
-  - Pushed to GitHub and GitLab, as with every policy change.
+  - Published on GitHub, as with every policy change.
 - **Family members** who link are data subjects who bought nothing. The link message and the bot's first reply point them to the policy. Unlinking deletes their binding and conversation at once.
 - **Play Data Safety:** for linked Homes, declare messages, user IDs (Telegram id / phone number) and device data, processed by the developer. The end-to-end exemption doesn't cover them.
 - **GDPR:** controller processing of plaintext home data. An Art. 30 record entry. A DPIA screening, because the data shows when people are at home (likely conclusion: a short DPIA is needed; write it in phase 3). **Relay ticket 11 is still open** (hoster DPA, EU representative), so it blocks Chat as it blocks the relay.

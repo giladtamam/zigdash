@@ -684,7 +684,7 @@ void main() {
     });
 
     test('the source link names a release tag, never main', () {
-      expect(engineSourceUrl.toString(), 'https://github.com/giladtamam/zigdash/blob/v3.10.0/hub/zigdash-engine.js');
+      expect(engineSourceUrl.toString(), 'https://github.com/giladtamam/zigdash/blob/v3.10.2/hub/zigdash-engine.js');
     });
   });
 }

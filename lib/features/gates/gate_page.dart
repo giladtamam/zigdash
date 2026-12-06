@@ -15,9 +15,11 @@ import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_colors.dart';
 import '../../l10n/app_localizations.dart';
+import '../devices/device_tiles.dart' show isIeeeName;
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../devices/screens/device_page.dart';
 import '../discovery/providers/discovery_provider.dart';
+import '../discovery/models/z2m_device.dart';
 import '../kiosk/kiosk.dart';
 import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import '../people/people_hub.dart' show peopleBrokerOpenProvider;
@@ -127,20 +129,26 @@ class _GatePageState extends ConsumerState<GatePage> {
     // Setup runs again on a relay only: a controller (`trigger`) can't be
     // marked again (gates.js), and an unreadable copy has no gate to keep.
     final settable = gate != null && gate.kind == GateKind.relay ? gate : null;
-    final title =
-        gate?.name ??
-        ref
-            .watch(
-              deviceTilesProvider((
-                connectionId: widget.connectionId,
-                ieee: widget.ieee,
-              )),
-            )
-            .valueOrNull
-            ?.firstOrNull
-            ?.$1
-            .name ??
-        widget.ieee;
+    // The name the dashboard shows: its tile's, else the hub's copy unless
+    // that is only the relay's address, else Zigbee2MQTT's (a relay never
+    // named there reads "Smart switch 2f80").
+    final device = _device(entry.ieee);
+    final hubName = gate?.name;
+    final named = hubName != null && !isIeeeName(hubName);
+    final tiles = ref.watch(
+      deviceTilesProvider((
+        connectionId: widget.connectionId,
+        ieee: widget.ieee,
+      )),
+    );
+    // While the tiles load, no title rather than one that changes.
+    final title = tiles.isLoading && !tiles.hasValue
+        ? ''
+        : tiles.valueOrNull?.firstOrNull?.$1.name ??
+              (named ? hubName : null) ??
+              device?.displayName ??
+              hubName ??
+              widget.ieee;
     final notice = ref.watch(gateNoticeRowProvider(widget.connectionId));
     final atHome = ref.watch(gateAtHomeProvider(widget.connectionId));
     // A name renamed in Settings reaches this Home's phones map.
@@ -377,7 +385,10 @@ class _GatePageState extends ConsumerState<GatePage> {
   }
 
   /// The door sensor's Zigbee2MQTT name, from the Home's device list.
-  String? _sensorName(GateSensor sensor) {
+  String? _sensorName(GateSensor sensor) => _device(sensor.ieee)?.friendlyName;
+
+  /// The Home's device [ieee], from its Zigbee2MQTT device list.
+  Z2mDevice? _device(String ieee) {
     final base = ref.watch(homeBaseTopicProvider(widget.connectionId));
     if (base == null) return null;
     final devices = ref
@@ -390,12 +401,9 @@ class _GatePageState extends ConsumerState<GatePage> {
         .valueOrNull;
     return devices
         ?.where(
-          (d) =>
-              d.ieeeAddress != null &&
-              normalizeIeee(d.ieeeAddress!) == sensor.ieee,
+          (d) => d.ieeeAddress != null && normalizeIeee(d.ieeeAddress!) == ieee,
         )
-        .firstOrNull
-        ?.friendlyName;
+        .firstOrNull;
   }
 }
 
