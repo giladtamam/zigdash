@@ -45,7 +45,8 @@
 //                            5 s, before the answer); 403 pending unless the phone is approved
 //                            in every Home of theirs (with none, approved by sign-in)
 //   POST   /v1/people/signout  signed (pending too) -> {signed_out:true}: the signing phone's
-//                            session ends; the phone signs in again with a new code
+//                            session ends and its push subscription goes (onSignOut); the
+//                            phone signs in again with a new code
 //   POST   /v1/people/owner  signed (pending too, for a person in no Home) and the Home's
 //                            phone login (Basic), {home}: the person becomes the Home's owner,
 //                            the signing phone approved for it; 409 owned when it has one
@@ -169,6 +170,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
   const onOwnedHomeGone = []; // called with (home, person row) per owned Home inside it; may return the work after it
   const onOwnerLeft = []; // called with (person id, home) inside moveOwner's transaction
   const onPhoneGone = []; // called with a phone's id when it is revoked, its person revoked, or deleted
+  const onSignOut = []; // called with a phone's id when it signs out (POST /v1/people/signout)
   // revoked_at: when the person was revoked (their phones wait for approval again); added in place.
   if (!db.prepare('pragma table_info(people)').all().some((c) => c.name === 'revoked_at')) {
     db.exec('alter table people add column revoked_at integer');
@@ -497,6 +499,12 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     onOwnedHomeGone: (fn) => { onOwnedHomeGone.push(fn); },
     /** [fn] (a phone's id) runs when the phone is revoked, its person revoked or deleted, inside the change. */
     onPhoneGone: (fn) => { onPhoneGone.push(fn); },
+    onSignOut: (fn) => { onSignOut.push(fn); },
+    /** Whether the phone's last session is live: not revoked, not expired. */
+    signedIn: (phoneId) => {
+      const session = db.prepare('select revoked_at, expires_at from people_sessions where phone = ? order by rowid desc limit 1').get(phoneId);
+      return !!session && session.revoked_at == null && session.expires_at > now();
+    },
 
     /**
      * Checks one signed request ({method, path, headers, body}; header names in
@@ -595,7 +603,10 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       const signed = people.verify({ method: req.method, path: req.url, headers: req.headers, body }, { pending: true });
       if (!signed.ok) return send(res, signed.status, { error: signed.reason });
       if (route === 'POST /v1/people/signout') {
-        people.revokeSession(signed.session.id);
+        tx(() => {
+          people.revokeSession(signed.session.id);
+          for (const fn of onSignOut) fn(signed.phone.id);
+        });
         return send(res, 200, { signed_out: true });
       }
       const waiting = !signed.phone.approved && !signed.homes.length;

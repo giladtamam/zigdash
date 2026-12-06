@@ -167,6 +167,26 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
     assert.equal(v.db.prepare('select count(*) as n from people_push where phone = ?').get(b.phone).n, 0, 'a deleted person\'s');
   });
 
+  await t.test('signing out removes the phone\'s subscription; a phone without a live session is sent nothing', async () => {
+    const out = await register(await signIn('+972501000108'));
+    assert.deepEqual((await as(out, 'POST', '/v1/people/signout')).body, { signed_out: true });
+    assert.equal(v.notices.subscription(out.phone), null, 'gone with the sign-out');
+
+    // An owner whose session ended without a sign-out (expired, or revoked by sign-in elsewhere): kept, not sent to.
+    const owner = await register(await signIn('+972501000109'));
+    const home = ownedHome(owner);
+    const live = await register(await signIn('+972501000109'));
+    people.approvePhone(live.phone, home);
+    v.db.prepare('update people_sessions set revoked_at = ? where phone = ?').run(clock, owner.phone);
+    await v.notices.idle(); // the second phone's phone_waiting, sent while the first was signed in
+    const from = service.got.length;
+    people.addToHome((await signIn('+972501000110')).person, home, 'member', 'Avi');
+    v.notices.inviteAccepted(owner.person, home, 'Avi');
+    const got = await pushed(from);
+    assert.deepEqual(got.map((g) => [g.phone === live.phone ? 'live' : g.phone === owner.phone ? 'owner' : g.phone, g.payload.kind]), [['live', 'invite_accepted']], 'only the phone signed in now');
+    assert.ok(v.notices.subscription(owner.phone), 'the subscription kept for its next sign-in');
+  });
+
   await t.test('phone_waiting: to the Home\'s owner\'s phones only', async () => {
     const owner = await register(await signIn('+972501000201'));
     await register(await signIn('+972501000201')); // the owner's own later phone: not approved anywhere
@@ -397,6 +417,7 @@ test('without PEOPLE_VAPID_FILE nothing is sent, said once', async (t) => {
   const { publicKey } = crypto.generateKeyPairSync('ed25519');
   const phone = v.people.addPhone(person.id, { publicKey: publicKey.export({ format: 'jwk' }).x, model: 'Pixel' });
   v.people.approvePhone(phone.id);
+  v.people.createSession(phone.id);
   assert.equal(v.people.claimOwner(person.id, 'aaaaaaaaaaaaaaaa'), 'ok');
   const push = phoneKeys();
   v.db.prepare('insert into people_push (phone, endpoint, p256dh, auth, created) values (?, ?, ?, ?, ?)')

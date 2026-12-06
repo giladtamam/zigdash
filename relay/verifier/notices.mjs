@@ -69,20 +69,22 @@ export function createNotices(db, people, { vapid = null, fetch = globalThis.fet
   const linkAt = new Map(); // link id -> when its last link_used went
   let offLogged = false;
 
-  // A revoked or deleted phone is told nothing more.
-  people.onPhoneGone((phoneId) => {
+  // A revoked or deleted phone is told nothing more; nor is one signed out (it registers again after its next sign-in).
+  const dropPhone = (phoneId) => {
     db.prepare('delete from people_push where phone = ?').run(phoneId);
     db.prepare('delete from people_push_sent where phone = ?').run(phoneId);
-  });
+  };
+  people.onPhoneGone(dropPhone);
+  people.onSignOut(dropPhone);
 
   const ownerOf = (home) => db.prepare("select person from people_homes where home = ? and role = 'owner'").get(home)?.person ?? null;
   /** The person's phones, not revoked, that act in [home]. */
   const approvedPhones = (person, home) => (person ? people.phonesOf(person) : [])
     .filter((p) => p.revoked_at == null && people.phoneIn(p, home) === 'approved').map((p) => p.id);
 
-  /** Sends [payload] to each of [phones] with a subscription, within its 30 a day. */
+  /** Sends [payload] to each of [phones] signed in now (a live session) with a subscription, within its 30 a day. */
   function deliver(phones, kind, home, fields) {
-    const subs = [...new Set(phones)].map((id) => db.prepare('select * from people_push where phone = ?').get(id)).filter(Boolean);
+    const subs = [...new Set(phones)].filter((id) => people.signedIn(id)).map((id) => db.prepare('select * from people_push where phone = ?').get(id)).filter(Boolean);
     if (!subs.length) return;
     if (!signer) {
       if (!offLogged) log('verifier: push is off (no usable PEOPLE_VAPID_FILE); no push notices are sent');
