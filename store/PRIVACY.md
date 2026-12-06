@@ -24,7 +24,11 @@ relay, used only if you turn on **Remote control** (part of ZigDash Pro or
 a founder's pass), which carries your home's data
 encrypted so the developer cannot read it (see
 [Remote control](#remote-control-from-31)); from 3.4.7 the usage-data
-server described next; and from 3.7.0 the ZigDash Chat service at
+server described next; from 3.5.1 the assistant service behind Get help
+and the help bubble, which passes your questions and the Support details
+to Anthropic's Claude API (see
+[The assistant](#the-assistant-on-get-help-and-the-help-bubble-from-351));
+and from 3.7.0 the ZigDash Chat service at
 chat.zigdash.app, used only for a Home where someone links a Telegram
 account to it, which does read what it answers about that home (see
 [ZigDash Chat (beta)](#zigdash-chat-beta)).
@@ -429,31 +433,46 @@ wasn't found), an assistant answers first. To answer, the app sends the
 Support details, your answers to its questions (whether Zigbee2MQTT runs,
 which kind of hub) and the app's language to a small service the developer
 runs on Cloudflare, which adds its instructions and forwards the request to
-Anthropic's Claude API; when you reply to the assistant, what you type goes
+Anthropic's Claude API (Anthropic, PBC, in the United States); when you
+reply to the assistant, what you type goes
 the same way. Nothing is sent before the panel opens on such a screen, and
 nothing from Settings or the demo.
 
 The same assistant is behind the "Need help?" bubble on a home's dashboard
 (from 3.5.1). Opening the bubble sends nothing; the first request leaves
 when you tap one of its quick questions or write a message. It carries the
-Support details of that home (the connection kind, port and address shape,
+Support details of that home (the app's version and build, the Android or
+iOS version, the phone's model, the connection kind, port and address shape,
+whether it goes through the ZigDash relay or has one set up,
 the Zigbee2MQTT version, whether its bridge is online, how many devices it
 has, how many the Devices tab lists under Needs attention and how many of
 those did not answer, the last error and the last scan), the app's language,
 and your messages. Never the home's name, device names, dashboard names,
 addresses or logins. A quick question is sent as its English wording. The
-bubble can be hidden from its own sheet, by a long-press, or in Settings ›
-Get help; hiding it is remembered on the phone only. The demo home has no
-bubble. Anthropic keeps API inputs for up to 30
-days for abuse monitoring under [its own terms](https://www.anthropic.com/legal/commercial-terms)
-and does not train on them. The developer's service keeps nothing and does
-not log the messages; the conversation lives only in the app's memory until
-you leave the screen. No account, device or install identifier is sent;
-limits are applied by network address, at the service. The assistant never
+bubble can be hidden from its own sheet, by a long-press, or with the
+"Help bubble on the home screen" switch in Settings › Help & support;
+hiding it is remembered on the phone only. The demo home has no
+bubble. Setup's Support details carry the same app version and build,
+Android or iOS version and phone model.
+
+Anthropic receives these requests as the developer's service provider, in
+the United States, under the Standard Contractual Clauses in
+[its commercial terms](https://www.anthropic.com/legal/commercial-terms).
+It does not train on them. It deletes API inputs and outputs within 30
+days by default; a request its safety systems flag as breaking its usage
+policy may be kept for up to 2 years.
+
+The developer's service does not keep or log the messages; the conversation lives only in the app's memory until you
+leave the screen. No account, device or install identifier is sent. Limits
+are applied at the service by a keyed hash of your network address (not the
+address itself), counted for the current hour and dropped with the first
+request after it, next to totals of what the assistant cost each day and month. The assistant never
 needs, and is instructed never to ask for, your passwords, tokens or
-addresses; it is also instructed never to suggest turning off a broker's
-login, opening a port to the internet, or editing Zigbee2MQTT's
-configuration by hand.
+addresses. It is instructed never to suggest opening a port to the
+internet or editing Zigbee2MQTT's configuration by hand, and to suggest
+login-free access only on your home network, in two cases: a Mosquitto
+broker that already runs without a login, and an SMLIGHT hub's Allow
+Anonymous switch.
 
 "Did this help? No" opens the Send form with that answer attached, which is
 also how you report a bad answer; it reaches the developer like any other
