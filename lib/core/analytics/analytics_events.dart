@@ -1345,8 +1345,9 @@ enum HubBackupStep {
   restoreFailed,
 }
 
-/// Why a backup request got no answer.
-enum HubBackupWhy { noAnswer, background, disconnected }
+/// Why a backup failed: no answer (and what happened meanwhile), or
+/// Zigbee2MQTT answered with an error other than "can't back up".
+enum HubBackupWhy { noAnswer, background, disconnected, hubError }
 
 class HubBackupEvent extends AnalyticsEvent {
   const HubBackupEvent(
