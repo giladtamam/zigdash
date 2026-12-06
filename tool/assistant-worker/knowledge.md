@@ -190,7 +190,7 @@ Connecting through Home Assistant, and its addresses.
 - Nothing answered at that remote address. Open it in this phone's browser to check that it works, and copy it exactly as your Home Assistant app shows it.
 - Your Home Assistant user isn't an administrator. ZigDash needs one for Home Assistant's MQTT. Sign in as an administrator, or paste a token an administrator created.
 - This Home Assistant has no MQTT integration. Zigbee2MQTT needs one too: in Home Assistant, add the Mosquitto broker app (Settings › Apps) and the MQTT integration, then try again.
-- Your Zigbee runs in ZHA, Home Assistant's own Zigbee ({count, plural, =1{1 device} other{N devices}}). ZigDash works with Zigbee2MQTT, so it can't show them. Moving to Zigbee2MQTT means pairing your devices again; the guide shows two ways.
+- Your Zigbee runs in ZHA, Home Assistant's own Zigbee (N devices). ZigDash works with Zigbee2MQTT, so it can't show them. Moving to Zigbee2MQTT means pairing your devices again; the guide shows two ways.
 - Moving from ZHA.
 - This Home Assistant has no MQTT integration, and no apps (it runs as a container), so Mosquitto and Zigbee2MQTT run as their own containers next to it. If they already run, connect ZigDash to Mosquitto directly. Or add the MQTT integration in Home Assistant, then try again.
 - How to connect.

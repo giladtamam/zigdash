@@ -18,6 +18,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'src/clean.dart';
+
 final here = File(Platform.script.toFilePath()).parent;
 final root = here.parent.parent;
 
@@ -251,6 +253,12 @@ void main(List<String> args) {
     stderr.writeln('ICU placeholders left in knowledge.md: $leftover');
     exit(1);
   }
+  // An ICU plural left raw is a build error, not a line the model reads
+  // (help-chat-fixes.md K4).
+  if (RegExp(r',\s*plural\s*,').hasMatch(knowledge)) {
+    stderr.writeln('knowledge.md still has an ICU plural: fix clean()');
+    exit(1);
+  }
   File('${here.path}/knowledge.md').writeAsStringSync(knowledge);
 
   // worker.js = template with two literals: the prompt + setup knowledge
@@ -373,16 +381,3 @@ String? labelOf(String k, Map<String, String> strings, [List<String> suffixes = 
   return null;
 }
 
-/// Replaces ICU plurals and placeholders with readable text, and tidies.
-String clean(String s, Map<String, String> dyn, {bool punctuate = true}) {
-  var t = s;
-  // {count, plural, =1{...} other{...}} -> the "other" branch.
-  t = t.replaceAllMapped(RegExp(r'\{(\w+),\s*plural,(.*)\}$', dotAll: true), (m) {
-    final other = RegExp(r'other\{([^}]*(?:\{[^}]*\}[^}]*)*)\}').firstMatch(m.group(2)!);
-    return other?.group(1) ?? m.group(0)!;
-  });
-  t = t.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => dyn[m.group(1)] ?? 'N');
-  t = t.replaceAll('…', '...').replaceAll(RegExp(r'\s+'), ' ').trim();
-  if (punctuate && t.isNotEmpty && !RegExp(r'[.!?:)"]$').hasMatch(t)) t = '$t.';
-  return t;
-}
