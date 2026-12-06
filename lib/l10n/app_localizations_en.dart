@@ -6899,6 +6899,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Phones waiting, invites, links and moves';
 
   @override
+  String get peopleInviteIntro => 'You\'re invited to open a gate';
+
+  @override
   String get peopleInviteAccept => 'Accept the invite';
 
   @override

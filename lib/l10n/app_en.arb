@@ -2519,6 +2519,8 @@
   "@peopleNoticesChannel": {"description": "Android notification channel name for ZigGate people notices (phones waiting, invites accepted, links used, ownership moves)."},
   "peopleNoticesChannelDescription": "Phones waiting, invites, links and moves",
   "@peopleNoticesChannelDescription": {"description": "Android notification channel description for ZigGate people notices."},
+  "peopleInviteIntro": "You're invited to open a gate",
+  "@peopleInviteIntro": {"description": "Above Accept the invite, when an invite link is opened on a phone already signed in."},
   "peopleInviteAccept": "Accept the invite",
   "@peopleInviteAccept": {"description": "Button on an invite link screen when already signed in: the person accepts the gate invite with this tap."},
   "peopleHomeNameEmpty": "Name this home",

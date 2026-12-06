@@ -6927,6 +6927,9 @@ class AppLocalizationsPl extends AppLocalizations {
       'Czekające telefony, zaproszenia, linki i przekazania';
 
   @override
+  String get peopleInviteIntro => 'Masz zaproszenie do otwierania bramy';
+
+  @override
   String get peopleInviteAccept => 'Przyjmij zaproszenie';
 
   @override

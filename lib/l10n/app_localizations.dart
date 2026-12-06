@@ -12030,6 +12030,12 @@ abstract class AppLocalizations {
   /// **'Phones waiting, invites, links and moves'**
   String get peopleNoticesChannelDescription;
 
+  /// Above Accept the invite, when an invite link is opened on a phone already signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re invited to open a gate'**
+  String get peopleInviteIntro;
+
   /// Button on an invite link screen when already signed in: the person accepts the gate invite with this tap.
   ///
   /// In en, this message translates to:

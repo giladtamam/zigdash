@@ -6910,6 +6910,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Väntande telefoner, inbjudningar, länkar och ägarbyten';
 
   @override
+  String get peopleInviteIntro => 'Du är inbjuden att öppna en grind';
+
+  @override
   String get peopleInviteAccept => 'Tacka ja till inbjudan';
 
   @override

@@ -1998,6 +1998,7 @@
   "peopleNoticePhonePendingSoon": "Un nouveau téléphone devient celui du propriétaire",
   "peopleNoticesChannel": "Accès aux portails",
   "peopleNoticesChannelDescription": "Téléphones en attente, invitations, liens et transferts",
+  "peopleInviteIntro": "Vous avez une invitation pour ouvrir un portail",
   "peopleInviteAccept": "Accepter l'invitation",
   "peopleHomeNameEmpty": "Nommez cette maison",
   "peopleHomeName": "Nom de la maison",

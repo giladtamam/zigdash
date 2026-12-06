@@ -6939,6 +6939,9 @@ class AppLocalizationsIt extends AppLocalizations {
       'Telefoni in attesa, inviti, link e trasferimenti';
 
   @override
+  String get peopleInviteIntro => 'Hai un invito per aprire un cancello';
+
+  @override
   String get peopleInviteAccept => 'Accetta l\'invito';
 
   @override

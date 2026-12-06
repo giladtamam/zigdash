@@ -127,6 +127,16 @@ void main() {
     expect(container.read(peopleHomesProvider).single.home, '0123456789abcdef');
   });
 
+  testWidgets('signed in: says what it is, and back leaves without accepting', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1');
+    await pump(tester);
+    expect(find.text("You're invited to open a gate"), findsOneWidget);
+    await tester.tap(find.byKey(const Key('people-invite-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('start'), findsOneWidget);
+    expect(verifier.calls, isEmpty);
+  });
+
   testWidgets('signed out: sign-in first, then the invite', (tester) async {
     final container = await pump(tester);
     expect(find.byKey(const Key('people-notice')), findsOneWidget);

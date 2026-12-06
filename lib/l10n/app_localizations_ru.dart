@@ -6910,6 +6910,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Ожидающие телефоны, приглашения, ссылки и передачи';
 
   @override
+  String get peopleInviteIntro => 'Вас пригласили открывать ворота';
+
+  @override
   String get peopleInviteAccept => 'Принять приглашение';
 
   @override

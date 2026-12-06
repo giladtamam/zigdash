@@ -6902,6 +6902,9 @@ class AppLocalizationsNb extends AppLocalizations {
       'Ventende telefoner, invitasjoner, lenker og eierbytter';
 
   @override
+  String get peopleInviteIntro => 'Du er invitert til å åpne en port';
+
+  @override
   String get peopleInviteAccept => 'Godta invitasjonen';
 
   @override

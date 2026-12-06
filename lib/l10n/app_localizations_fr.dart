@@ -6963,6 +6963,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Téléphones en attente, invitations, liens et transferts';
 
   @override
+  String get peopleInviteIntro =>
+      'Vous avez une invitation pour ouvrir un portail';
+
+  @override
   String get peopleInviteAccept => 'Accepter l\'invitation';
 
   @override

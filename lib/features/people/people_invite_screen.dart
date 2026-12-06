@@ -163,6 +163,8 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
     final body = <Widget>[
       ...switch (_step) {
         _Step.confirm => [
+            Text(l10n.peopleInviteIntro, key: const Key('people-invite-intro'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 16),
             FilledButton(
               key: const Key('people-accept'),
               onPressed: _busy ? null : _accept,
@@ -242,7 +244,13 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
       ],
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.peopleInviteTitle)),
+      appBar: AppBar(
+        leading: BackButton(
+          key: const Key('people-invite-back'),
+          onPressed: () => context.canPop() ? context.pop() : context.go(Routes.start),
+        ),
+        title: Text(l10n.peopleInviteTitle),
+      ),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(16), children: body),
       ),

@@ -640,7 +640,10 @@ in the system's secure storage, on this phone only: they are never in a
 backup or moved to a new phone. It also keeps, in its own settings, your
 Homes and their gates (so they show at once) and this phone's push
 registration. Signing out deletes the session, the Homes and the push
-registration; deleting your account deletes the key too.
+registration; deleting your account deletes the key too. If several people
+sign in on one phone, it keeps a key for each address used there, with the
+address only as a scrambled copy, until that account is deleted on this
+phone or ZigDash is removed from it.
 
 **On the owner's hub.** A person's press is added to the gate history (see
 [Gates](#gates-from-310)) with the person's name and an id made from their

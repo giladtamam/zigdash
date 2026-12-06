@@ -2071,6 +2071,7 @@
   "peopleNoticePhonePendingSoon": "En ny telefon blir eierens telefon",
   "peopleNoticesChannel": "Porttilgang",
   "peopleNoticesChannelDescription": "Ventende telefoner, invitasjoner, lenker og eierbytter",
+  "peopleInviteIntro": "Du er invitert til å åpne en port",
   "peopleInviteAccept": "Godta invitasjonen",
   "peopleHomeNameEmpty": "Gi hjemmet et navn",
   "peopleHomeName": "Navn på hjemmet",

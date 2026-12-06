@@ -176,6 +176,70 @@ void main() {
       expect(seen.last.$2['authorization'], isNull);
     });
 
+    group('a key for each person who signs in on this phone', () {
+      const notice = PeopleNotice(text: '', version: '2');
+      const storage = FlutterSecureStorage();
+
+      /// The verifier's rule: a key is one person's for good.
+      Future<String> signIn(String email) async {
+        answers['POST /v1/people/signin/start'] = (200, {'ok': true});
+        answers['POST /v1/people/signin/verify'] = (200, {'phone': 'aabbccdd00112233', 'person': email, 'pending': false});
+        expect(await client.startSignIn(email, notice), PeopleStart.sent);
+        final started = jsonDecode(seen.last.$3)['devicePub'] as String;
+        expect(await client.verifySignIn(email, '123456'), PeopleVerify.signedIn);
+        expect(jsonDecode(seen.last.$3)['devicePub'], started, reason: 'the code was for this key');
+        return started;
+      }
+
+      test('another person after Sign out gets their own; each comes back to theirs', () async {
+        final noa = await signIn('noa@gmail.com');
+        expect(noa, _pub, reason: 'a key from before stays with who signs in with it');
+        await client.forgetSession();
+        final dan = await signIn('dan@gmail.com');
+        expect(dan, isNot(noa));
+        await client.forgetSession();
+        // After a restart too, and however the address is typed.
+        client = PeopleClient(storage, api: 'http://127.0.0.1:${server.port}');
+        expect(await signIn(' Noa@Gmail.com '), noa);
+        await client.forgetSession();
+        expect(await signIn('dan@gmail.com'), dan);
+        final kept = await storage.read(key: peopleSeedsKey);
+        expect(kept, isNot(contains('gmail')), reason: 'no address kept');
+      });
+
+      test('a mistyped address costs nobody their key', () async {
+        final noa = await signIn('noa@gmail.com');
+        await client.forgetSession();
+        expect(await client.startSignIn('noah@gmail.com', notice), PeopleStart.sent);
+        expect(jsonDecode(seen.last.$3)['devicePub'], isNot(noa));
+        expect(await signIn('noa@gmail.com'), noa);
+      });
+
+      test('a deleted account takes its own key only', () async {
+        final noa = await signIn('noa@gmail.com');
+        await client.forgetSession();
+        final dan = await signIn('dan@gmail.com');
+        await client.forgetDevice();
+        expect(await signIn('noa@gmail.com'), noa);
+        await client.forgetSession();
+        expect(await signIn('dan@gmail.com'), isNot(dan));
+      });
+
+      test('signed in: a start changes no key', () async {
+        final noa = await signIn('noa@gmail.com');
+        await client.startSignIn('dan@gmail.com', notice);
+        expect(await client.devicePub(), noa);
+      });
+
+      test('the last key deleted leaves nothing; unreadable seeds start over', () async {
+        await signIn('noa@gmail.com');
+        await client.forgetDevice();
+        expect(await storage.read(key: peopleSeedsKey), isNull);
+        await storage.write(key: peopleSeedsKey, value: 'x');
+        await signIn('noa@gmail.com');
+      });
+    });
+
     test('sign-in: any language other than Hebrew asks for English', () async {
       answers['POST /v1/people/signin/start'] = (200, {'ok': true});
       const notice = PeopleNotice(text: '', version: '2');

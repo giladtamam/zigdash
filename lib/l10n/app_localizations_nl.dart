@@ -6936,6 +6936,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'Wachtende telefoons, uitnodigingen, links en overdrachten';
 
   @override
+  String get peopleInviteIntro => 'Je bent uitgenodigd om een poort te openen';
+
+  @override
   String get peopleInviteAccept => 'Uitnodiging aannemen';
 
   @override

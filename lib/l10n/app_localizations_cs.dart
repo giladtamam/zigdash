@@ -6903,6 +6903,9 @@ class AppLocalizationsCs extends AppLocalizations {
       'Čekající telefony, pozvánky, odkazy a převody';
 
   @override
+  String get peopleInviteIntro => 'Máte pozvánku k otevírání brány';
+
+  @override
   String get peopleInviteAccept => 'Přijmout pozvánku';
 
   @override

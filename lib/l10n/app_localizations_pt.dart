@@ -6932,6 +6932,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Celulares aguardando, convites, links e transferências';
 
   @override
+  String get peopleInviteIntro => 'Recebeu um convite para abrir um portão';
+
+  @override
   String get peopleInviteAccept => 'Aceitar o convite';
 
   @override

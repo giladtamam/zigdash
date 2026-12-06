@@ -6941,6 +6941,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Teléfonos en espera, invitaciones, enlaces y traspasos';
 
   @override
+  String get peopleInviteIntro => 'Tienes una invitación para abrir una puerta';
+
+  @override
   String get peopleInviteAccept => 'Aceptar la invitación';
 
   @override
