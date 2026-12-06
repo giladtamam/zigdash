@@ -131,7 +131,12 @@ class HomeShell extends ConsumerWidget {
                         alignment: Alignment.bottomCenter,
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 16),
-                          child: HelpBubble(connectionId: connectionId),
+                          // The rail is 88 px wide: the icon only, never
+                          // the "Need help?" pill (help-chat-fixes.md A5).
+                          child: HelpBubble(
+                            connectionId: connectionId,
+                            iconOnly: true,
+                          ),
                         ),
                       ),
                     )

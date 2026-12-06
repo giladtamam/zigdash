@@ -8,6 +8,7 @@ import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/features/devices/device_health.dart';
 import 'package:zigdash/features/devices/devices_providers.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
+import 'package:zigdash/features/onboarding/setup/setup_completed_at.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/support/assistant_client.dart';
 import 'package:zigdash/features/support/help_bubble.dart';
@@ -57,12 +58,12 @@ Widget _app({
   String answer = 'Open **Devices** and look for it.',
   List<DeviceHealth>? health,
   Z2mFacts? z2m = const Z2mFacts(version: '2.6.0', online: true, devices: 12),
+  bool iconOnly = false,
+  bool detailsFail = false,
 }) => ProviderScope(
   overrides: [
     sharedPreferencesProvider.overrideWithValue(_prefs),
-    connectionByIdProvider.overrideWith(
-      (ref, id) async => home ?? _home(),
-    ),
+    connectionByIdProvider.overrideWith((ref, id) async => home ?? _home()),
     connectionStatusProvider.overrideWith((ref, id) => Stream.value(status)),
     homeBaseTopicProvider.overrideWith(
       (ref, _) => health == null ? null : 'zigbee2mqtt',
@@ -70,38 +71,38 @@ Widget _app({
     if (health != null)
       deviceHealthProvider.overrideWith((ref, _) => Stream.value(health)),
     platformFactsProvider.overrideWith(
-      (ref) async => (
-        appVersion: '3.5.0',
-        build: '108',
-        android: '15',
-        phone: 'Pixel',
-      ),
+      (ref) async =>
+          (appVersion: '3.5.0', build: '108', os: 'Android 15', phone: 'Pixel'),
     ),
     supportLogProvider.overrideWithValue(
       SupportLog(read: () async => null, write: (_) async {}),
     ),
     // The real provider reaches for the database and the MQTT manager.
     supportDetailsProvider.overrideWith(
-      (ref, q) async => SupportDetails(
-        appVersion: '3.5.0',
-        build: '108',
-        android: '15',
-        phone: 'Pixel',
-        openedFrom: q.openedFrom,
-        z2m: z2m,
-      ),
+      (ref, q) async => detailsFail
+          ? throw StateError('no details')
+          : SupportDetails(
+              appVersion: '3.5.0',
+              build: '108',
+              os: 'Android 15',
+              phone: 'Pixel',
+              openedFrom: q.openedFrom,
+              z2m: z2m,
+            ),
     ),
-    assistantCallerProvider.overrideWithValue((request, timeout) async {
-      _calls.add(request);
-      return AssistantReply(AssistantOutcome.answered, text: answer);
-    }),
+    assistantCallerProvider.overrideWithValue(
+      (request) => AssistantCall(() async {
+        _calls.add(request);
+        return AssistantReply(AssistantOutcome.answered, text: answer);
+      }()),
+    ),
   ],
   child: MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: const Scaffold(
-      body: SizedBox.expand(),
-      floatingActionButton: HelpBubble(connectionId: 'c1'),
+    home: Scaffold(
+      body: const SizedBox.expand(),
+      floatingActionButton: HelpBubble(connectionId: 'c1', iconOnly: iconOnly),
     ),
   ),
 );
@@ -173,7 +174,9 @@ void main() {
     expect(_calls, isEmpty, reason: 'opening the sheet sends nothing');
     // The reply field is open from the start in home mode.
     expect(
-      tester.widget<TextField>(find.byKey(const Key('assistant-reply'))).enabled,
+      tester
+          .widget<TextField>(find.byKey(const Key('assistant-reply')))
+          .enabled,
       isTrue,
     );
     // A connected home never offers "Home can't be reached".
@@ -213,12 +216,15 @@ void main() {
     await tester.tap(find.byKey(const Key('assistant-chip-device')));
     await tester.pumpAndSettle();
     final details = _calls.single.details;
-    expect(details, contains('Devices needing attention: 2 (1 not responding)'));
+    expect(
+      details,
+      contains('Devices needing attention: 2 (1 not responding)'),
+    );
     expect(details, isNot(contains('Back door')));
     expect(details, isNot(contains('Hall bulb')));
   });
 
-  testWidgets('no Zigbee2MQTT facts: the generic opening, never 0 devices', (
+  testWidgets('no Zigbee2MQTT facts: a home line, never 0 devices or setup', (
     tester,
   ) async {
     await tester.pumpWidget(_app(z2m: null));
@@ -227,7 +233,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('0 devices'), findsNothing);
     expect(find.textContaining('no devices report'), findsNothing);
-    expect(find.textContaining("I'll help you get connected"), findsOneWidget);
+    // A connected home never gets the setup line (help-chat-fixes.md A5).
+    expect(find.textContaining("I'll help you get connected"), findsNothing);
+    expect(find.text('What would you like help with?'), findsOneWidget);
   });
 
   testWidgets('after the first open only the dot remains', (tester) async {
@@ -262,7 +270,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('help-bubble')), findsNothing);
     expect(_prefs.getBool(kHelpBubbleHidden), isTrue);
-    expect(find.textContaining('Settings'), findsOneWidget);
+    // The switch lives under Settings › Help & support (A5).
+    expect(
+      find.text('Hidden. Bring it back in Settings › Help & support.'),
+      findsOneWidget,
+    );
+  });
+
+  group('A5', () {
+    testWidgets('details that fail still offer a person and Hide', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(detailsFail: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('help-bubble')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('assistant-home-error-person')),
+        findsOneWidget,
+      );
+      final hide = find.byKey(const Key('assistant-home-error-hide'));
+      expect(hide, findsOneWidget);
+      await tester.tap(hide);
+      await tester.pumpAndSettle();
+      expect(_prefs.getBool(kHelpBubbleHidden), isTrue);
+    });
+
+    testWidgets('on the rail it is the icon, never the pill', (tester) async {
+      await tester.pumpWidget(_app(iconOnly: true));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('help-bubble')), findsOneWidget);
+      expect(find.text('Need help?'), findsNothing);
+      // The rail never starts the pill's seven days.
+      expect(_prefs.getInt(kHelpBubbleFirstShownMs), isNull);
+    });
+
+    testWidgets('the pill\'s days start only when it really shows', (
+      tester,
+    ) async {
+      await _prefs.setInt(
+        kSetupCompletedAtMs,
+        DateTime.now()
+            .subtract(const Duration(minutes: 10))
+            .millisecondsSinceEpoch,
+      );
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      expect(find.text('Need help?'), findsNothing);
+      expect(_prefs.getInt(kHelpBubbleFirstShownMs), isNull);
+
+      await _prefs.remove(kSetupCompletedAtMs);
+      await tester.pumpWidget(Container());
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      expect(find.text('Need help?'), findsOneWidget);
+      expect(_prefs.getInt(kHelpBubbleFirstShownMs), isNotNull);
+    });
   });
 
   testWidgets('hidden stays hidden; the demo home has no bubble', (

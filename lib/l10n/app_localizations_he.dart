@@ -3157,6 +3157,9 @@ class AppLocalizationsHe extends AppLocalizations {
       'נסה שוב בעוד שעה, או שתף את הפרטים בדרך אחרת.';
 
   @override
+  String get getHelpTooLarge => 'ארוך מדי לשליחה. שתפו במקום.';
+
+  @override
   String get getHelpRetry => 'לנסות לשלוח שוב';
 
   @override
@@ -3171,6 +3174,9 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get assistantNotice =>
       'התשובה מגיעה משירות AI שרואה את פרטי התמיכה שלך. הוא לעולם לא צריך סיסמאות או כתובות.';
+
+  @override
+  String get assistantPrivacy => 'פרטיות';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3190,6 +3196,9 @@ class AppLocalizationsHe extends AppLocalizations {
       'ספר לי מה ניסית לעשות ואעזור לך להתחבר.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'במה אפשר לעזור?';
+
+  @override
   String get assistantThinking => 'חושב…';
 
   @override
@@ -3204,6 +3213,9 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get assistantRetry => 'נסה שוב';
+
+  @override
+  String get assistantTruncated => 'התשובה נקטעה. בקשו ממני להמשיך.';
 
   @override
   String get assistantReplyHint => 'שאל או ענה כאן…';
@@ -3262,7 +3274,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get helpBubbleHideSheet => 'להסתיר את הבועה';
 
   @override
-  String get helpBubbleHidden => 'הוסתר. אפשר להחזיר דרך הגדרות › קבלת עזרה.';
+  String get helpBubbleHidden => 'הוסתר. אפשר להחזיר דרך הגדרות › עזרה ותמיכה.';
 
   @override
   String get settingsHelpBubble => 'בועת עזרה במסך הבית';

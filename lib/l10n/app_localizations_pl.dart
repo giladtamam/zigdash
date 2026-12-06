@@ -3195,6 +3195,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Spróbuj ponownie za godzinę albo udostępnij szczegóły w inny sposób.';
 
   @override
+  String get getHelpTooLarge =>
+      'Za długie do wysłania. Udostępnij zamiast tego.';
+
+  @override
   String get getHelpRetry => 'Spróbuj wysłać ponownie';
 
   @override
@@ -3209,6 +3213,9 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Ta odpowiedź pochodzi z usługi AI, która widzi twoje szczegóły pomocy. Nigdy nie potrzebuje twoich haseł ani adresów.';
+
+  @override
+  String get assistantPrivacy => 'Prywatność';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3228,6 +3235,9 @@ class AppLocalizationsPl extends AppLocalizations {
       'Powiedz, co próbowałeś zrobić, a pomogę ci się połączyć.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'W czym mogę pomóc?';
+
+  @override
   String get assistantThinking => 'Myślę…';
 
   @override
@@ -3244,6 +3254,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Spróbuj ponownie';
+
+  @override
+  String get assistantTruncated =>
+      'Odpowiedź ucięta. Poproś, żebym kontynuował.';
 
   @override
   String get assistantReplyHint => 'Zapytaj lub odpowiedz tutaj…';
@@ -3306,7 +3320,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Ukryto. Przywrócisz w Ustawienia › Uzyskaj pomoc.';
+      'Ukryto. Przywrócisz w Ustawienia › Pomoc i wsparcie.';
 
   @override
   String get settingsHelpBubble => 'Dymek pomocy na ekranie głównym';

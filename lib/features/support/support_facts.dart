@@ -11,22 +11,24 @@ import '../../data/repositories/connection_repo.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/mqtt_manager.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../remote/remote_home.dart' show remoteHomeStoreProvider;
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../discovery/models/z2m_device.dart';
 import 'support_details.dart';
 import 'support_log.dart';
 
-/// App and phone facts for Support details.
+/// App and phone facts for Support details. [os] is `Android <release>` or
+/// `iOS <version>` (help-chat-fixes.md A6).
 typedef PlatformFacts = ({
   String appVersion,
   String build,
-  String? android,
+  String? os,
   String? phone,
 });
 
 final platformFactsProvider = FutureProvider<PlatformFacts>((ref) async {
   var version = '?', build = '?';
-  String? android, phone;
+  String? os, phone;
   try {
     final info = await PackageInfo.fromPlatform();
     version = info.version;
@@ -35,14 +37,31 @@ final platformFactsProvider = FutureProvider<PlatformFacts>((ref) async {
   if (defaultTargetPlatform == TargetPlatform.android) {
     try {
       final a = await DeviceInfoPlugin().androidInfo;
-      android = a.version.release;
+      os = 'Android ${a.version.release}';
       phone =
           '${a.manufacturer[0].toUpperCase()}${a.manufacturer.substring(1)} '
           '${a.model}';
     } catch (_) {}
+  } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+    try {
+      final ios = iosFacts(await DeviceInfoPlugin().iosInfo);
+      os = ios.os;
+      phone = ios.phone;
+    } catch (_) {}
   }
-  return (appVersion: version, build: build, android: android, phone: phone);
+  return (appVersion: version, build: build, os: os, phone: phone);
 });
+
+/// The iOS line: the system version and the hardware model
+/// (`utsname.machine`, e.g. `iPhone16,1`, else `model`). Never
+/// [IosDeviceInfo.name], which is the person's own name for the device.
+({String? os, String? phone}) iosFacts(IosDeviceInfo i) {
+  final machine = i.utsname.machine.trim();
+  return (
+    os: 'iOS ${i.systemVersion}',
+    phone: machine.isNotEmpty ? machine : i.model,
+  );
+}
 
 /// Zigbee2MQTT's version from a `bridge/info` payload, read by name: the
 /// payload also carries the whole config (broker URL, username, device
@@ -51,11 +70,15 @@ String? z2mVersionOf(String payload) {
   try {
     final j = jsonDecode(payload);
     final v = j is Map ? j['version'] : null;
-    return v is String && v.length <= 32 ? v : null;
+    // A version and nothing else: it goes into text the model reads
+    // (help-chat-fixes.md A6).
+    return v is String && _versionRe.hasMatch(v) ? v : null;
   } catch (_) {
     return null;
   }
 }
+
+final _versionRe = RegExp(r'^[0-9A-Za-z._+-]{1,24}$');
 
 /// Whether `bridge/state` says online; it is plain text before Zigbee2MQTT
 /// 1.29 and `{"state":"online"}` after.
@@ -148,10 +171,24 @@ final supportDetailsProvider = FutureProvider.autoDispose
                   .read(mqttManagerProvider(id).future)
                   .timeout(const Duration(seconds: 2));
             } catch (_) {}
-            final remote = mgr?.activeEndpoint == MqttEndpoint.remote;
+            final endpoint = mgr?.activeEndpoint;
+            final remote = endpoint == MqttEndpoint.remote;
             final host = remote ? (conn.remoteHost ?? conn.host) : conn.host;
+            // A home with Remote control keeps its relay for good, so a
+            // configured relay says nothing about where an outage is; only
+            // a live relay connection reads as `relay` (A6). The manager's
+            // config has it; the Connections table doesn't.
+            var relayConfigured = mgr?.config.relay != null;
+            if (mgr == null) {
+              try {
+                relayConfigured =
+                    await ref.read(remoteHomeStoreProvider).read(id) != null;
+              } catch (_) {}
+            }
             connection = ConnectionFacts(
               remote: remote,
+              relay: endpoint == MqttEndpoint.relay,
+              relayConfigured: relayConfigured,
               protocol: _protocolLabel(conn.protocol),
               port: conn.port,
               shape: addressShape(host),
@@ -165,7 +202,7 @@ final supportDetailsProvider = FutureProvider.autoDispose
       return SupportDetails(
         appVersion: platform.appVersion,
         build: platform.build,
-        android: platform.android,
+        os: platform.os,
         phone: platform.phone,
         openedFrom: q.openedFrom,
         connection: connection,

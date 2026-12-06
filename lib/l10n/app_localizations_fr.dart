@@ -3211,6 +3211,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Réessayez dans une heure, ou partagez les détails autrement.';
 
   @override
+  String get getHelpTooLarge => 'Trop long pour l’envoi. Partagez plutôt.';
+
+  @override
   String get getHelpRetry => 'Réessayer l\'envoi';
 
   @override
@@ -3225,6 +3228,9 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Cette réponse vient d\'un service d\'IA qui voit vos détails d\'assistance. Il n\'a jamais besoin de vos mots de passe ni de vos adresses.';
+
+  @override
+  String get assistantPrivacy => 'Confidentialité';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3244,6 +3250,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Dites-moi ce que vous essayiez de faire et je vous aide à vous connecter.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'En quoi puis-je vous aider ?';
+
+  @override
   String get assistantThinking => 'Réflexion…';
 
   @override
@@ -3260,6 +3269,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Réessayer';
+
+  @override
+  String get assistantTruncated => 'Réponse coupée. Demandez-moi de continuer.';
 
   @override
   String get assistantReplyHint => 'Posez ou répondez ici…';
@@ -3320,7 +3332,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Masquée. Réactivez-la dans Réglages › Obtenir de l\'aide.';
+      'Masquée. Réactivez-la dans Réglages › Aide et support.';
 
   @override
   String get settingsHelpBubble => 'Bulle d\'aide sur l\'écran d\'accueil';

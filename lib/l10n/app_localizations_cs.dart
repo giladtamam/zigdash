@@ -3190,6 +3190,9 @@ class AppLocalizationsCs extends AppLocalizations {
       'Zkuste to za hodinu znovu, nebo podrobnosti sdílejte jinak.';
 
   @override
+  String get getHelpTooLarge => 'Příliš dlouhé na odeslání. Použij Sdílet.';
+
+  @override
   String get getHelpRetry => 'Zkusit odeslat znovu';
 
   @override
@@ -3204,6 +3207,9 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Tato odpověď pochází ze služby AI, která vidí vaše podrobnosti pro podporu. Nikdy nepotřebuje vaše hesla ani adresy.';
+
+  @override
+  String get assistantPrivacy => 'Soukromí';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3223,6 +3229,9 @@ class AppLocalizationsCs extends AppLocalizations {
       'Řekněte mi, co jste zkoušeli, a pomůžu vám s připojením.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'S čím ti mám pomoct?';
+
+  @override
   String get assistantThinking => 'Přemýšlím…';
 
   @override
@@ -3239,6 +3248,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Zkusit znovu';
+
+  @override
+  String get assistantTruncated =>
+      'Odpověď byla zkrácena. Napiš, ať pokračuji.';
 
   @override
   String get assistantReplyHint => 'Zeptejte se nebo odpovězte zde…';
@@ -3299,7 +3312,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get helpBubbleHideSheet => 'Skrýt tuto bublinu';
 
   @override
-  String get helpBubbleHidden => 'Skryto. Vrátíte v Nastavení › Získat pomoc.';
+  String get helpBubbleHidden =>
+      'Skryto. Vrátíte v Nastavení › Nápověda a podpora.';
 
   @override
   String get settingsHelpBubble => 'Bublina nápovědy na domovské obrazovce';

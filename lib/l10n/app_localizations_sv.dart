@@ -3188,6 +3188,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Försök igen om en timme, eller dela uppgifterna på annat sätt.';
 
   @override
+  String get getHelpTooLarge => 'För långt att skicka. Dela i stället.';
+
+  @override
   String get getHelpRetry => 'Försök skicka igen';
 
   @override
@@ -3202,6 +3205,9 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Det här svaret kommer från en AI-tjänst som ser dina supportuppgifter. Den behöver aldrig dina lösenord eller adresser.';
+
+  @override
+  String get assistantPrivacy => 'Integritet';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3221,6 +3227,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Berätta vad du försökte göra, så hjälper jag dig att ansluta.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'Vad vill du ha hjälp med?';
+
+  @override
   String get assistantThinking => 'Tänker…';
 
   @override
@@ -3237,6 +3246,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Försök igen';
+
+  @override
+  String get assistantTruncated => 'Svaret kortades. Be mig fortsätta.';
 
   @override
   String get assistantReplyHint => 'Fråga eller svara här…';
@@ -3297,7 +3309,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Dold. Ta tillbaka den i Inställningar › Få hjälp.';
+      'Dold. Ta tillbaka den i Inställningar › Hjälp & support.';
 
   @override
   String get settingsHelpBubble => 'Hjälpbubbla på startskärmen';
