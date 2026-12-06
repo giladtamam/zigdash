@@ -3198,6 +3198,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Probeer het over een uur opnieuw, of deel de details op een andere manier.';
 
   @override
+  String get getHelpTooLarge =>
+      'Te lang om te versturen. Deel het in plaats daarvan.';
+
+  @override
   String get getHelpRetry => 'Opnieuw proberen te versturen';
 
   @override
@@ -3212,6 +3216,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Dit antwoord komt van een AI-dienst die je supportgegevens ziet. Hij heeft nooit je wachtwoorden of adressen nodig.';
+
+  @override
+  String get assistantPrivacy => 'Privacy';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3231,6 +3238,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'Vertel wat je probeerde te doen, dan help ik je verbinden.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'Waarmee kan ik je helpen?';
+
+  @override
   String get assistantThinking => 'Even denken…';
 
   @override
@@ -3247,6 +3257,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Opnieuw proberen';
+
+  @override
+  String get assistantTruncated =>
+      'Antwoord afgebroken. Vraag me om verder te gaan.';
 
   @override
   String get assistantReplyHint => 'Vraag of antwoord hier…';
@@ -3307,7 +3321,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Verborgen. Zet hem terug aan via Instellingen › Hulp krijgen.';
+      'Verborgen. Zet hem terug aan via Instellingen › Help & support.';
 
   @override
   String get settingsHelpBubble => 'Hulpknop op het startscherm';

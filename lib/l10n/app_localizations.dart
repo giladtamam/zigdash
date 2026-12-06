@@ -5664,6 +5664,12 @@ abstract class AppLocalizations {
   /// **'Try again in an hour, or share the details another way.'**
   String get getHelpSendFailedNote;
 
+  /// No description provided for @getHelpTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long to send. Share instead.'**
+  String get getHelpTooLarge;
+
   /// No description provided for @getHelpRetry.
   ///
   /// In en, this message translates to:
@@ -5694,6 +5700,12 @@ abstract class AppLocalizations {
   /// **'This answer comes from an AI service that sees your Support details. It never needs your passwords or addresses.'**
   String get assistantNotice;
 
+  /// No description provided for @assistantPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get assistantPrivacy;
+
   /// No description provided for @assistantOpeningScan.
   ///
   /// In en, this message translates to:
@@ -5717,6 +5729,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tell me what you were trying to do, and I\'ll help you get connected.'**
   String get assistantOpeningGeneric;
+
+  /// No description provided for @assistantHomeOpeningGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'What would you like help with?'**
+  String get assistantHomeOpeningGeneric;
 
   /// No description provided for @assistantThinking.
   ///
@@ -5747,6 +5765,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get assistantRetry;
+
+  /// No description provided for @assistantTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer cut short. Ask me to go on.'**
+  String get assistantTruncated;
 
   /// No description provided for @assistantReplyHint.
   ///
@@ -5841,7 +5865,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpBubbleHidden.
   ///
   /// In en, this message translates to:
-  /// **'Hidden. Bring it back in Settings › Get help.'**
+  /// **'Hidden. Bring it back in Settings › Help & support.'**
   String get helpBubbleHidden;
 
   /// No description provided for @settingsHelpBubble.

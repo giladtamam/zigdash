@@ -3184,6 +3184,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Try again in an hour, or share the details another way.';
 
   @override
+  String get getHelpTooLarge => 'Too long to send. Share instead.';
+
+  @override
   String get getHelpRetry => 'Try sending again';
 
   @override
@@ -3198,6 +3201,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantNotice =>
       'This answer comes from an AI service that sees your Support details. It never needs your passwords or addresses.';
+
+  @override
+  String get assistantPrivacy => 'Privacy';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3217,6 +3223,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tell me what you were trying to do, and I\'ll help you get connected.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'What would you like help with?';
+
+  @override
   String get assistantThinking => 'Thinking…';
 
   @override
@@ -3233,6 +3242,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Try again';
+
+  @override
+  String get assistantTruncated => 'Answer cut short. Ask me to go on.';
 
   @override
   String get assistantReplyHint => 'Ask or answer here…';
@@ -3293,7 +3305,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Hidden. Bring it back in Settings › Get help.';
+      'Hidden. Bring it back in Settings › Help & support.';
 
   @override
   String get settingsHelpBubble => 'Help bubble on the home screen';

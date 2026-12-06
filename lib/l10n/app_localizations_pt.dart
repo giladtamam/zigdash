@@ -3197,6 +3197,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Tente de novo em uma hora, ou compartilhe os detalhes de outra forma.';
 
   @override
+  String get getHelpTooLarge =>
+      'Demasiado longo para enviar. Partilhe em vez disso.';
+
+  @override
   String get getHelpRetry => 'Tentar enviar de novo';
 
   @override
@@ -3211,6 +3215,9 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Esta resposta vem de um serviço de IA que vê seus detalhes de suporte. Ele nunca precisa das suas senhas ou endereços.';
+
+  @override
+  String get assistantPrivacy => 'Privacidade';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3230,6 +3237,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Me conte o que você estava tentando fazer e eu ajudo a conectar.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'Em que posso ajudar?';
+
+  @override
   String get assistantThinking => 'Pensando…';
 
   @override
@@ -3246,6 +3256,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Tentar de novo';
+
+  @override
+  String get assistantTruncated => 'Resposta cortada. Peça-me para continuar.';
 
   @override
   String get assistantReplyHint => 'Pergunte ou responda aqui…';
@@ -3306,7 +3319,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Oculta. Volte a ativá-la em Definições › Obter ajuda.';
+      'Oculta. Volte a ativá-la em Definições › Ajuda e suporte.';
 
   @override
   String get settingsHelpBubble => 'Bolha de ajuda no ecrã inicial';

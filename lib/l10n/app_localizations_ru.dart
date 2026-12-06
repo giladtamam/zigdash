@@ -3187,6 +3187,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Попробуйте через час или поделитесь сведениями другим способом.';
 
   @override
+  String get getHelpTooLarge =>
+      'Слишком длинно для отправки. Поделитесь вместо этого.';
+
+  @override
   String get getHelpRetry => 'Попробовать отправить снова';
 
   @override
@@ -3201,6 +3205,9 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Этот ответ даёт ИИ-сервис, который видит ваши сведения для поддержки. Ему никогда не нужны ваши пароли или адреса.';
+
+  @override
+  String get assistantPrivacy => 'Конфиденциальность';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3220,6 +3227,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Расскажите, что вы пытались сделать, и я помогу подключиться.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'С чем помочь?';
+
+  @override
   String get assistantThinking => 'Думаю…';
 
   @override
@@ -3236,6 +3246,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Попробовать снова';
+
+  @override
+  String get assistantTruncated => 'Ответ обрезан. Попросите продолжить.';
 
   @override
   String get assistantReplyHint => 'Спросите или ответьте здесь…';
@@ -3298,7 +3311,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Скрыто. Вернуть можно в Настройки › Получить помощь.';
+      'Скрыто. Вернуть можно в Настройки › Помощь и поддержка.';
 
   @override
   String get settingsHelpBubble => 'Пузырь помощи на главном экране';
