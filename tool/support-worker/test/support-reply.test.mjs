@@ -285,7 +285,9 @@ test('a 12 KB message with an assistant handoff is accepted; 17 KB is 413 (K7)',
   const w = setup(t);
   const hebrew = 'א'.repeat(2000); // 4,000 bytes in UTF-8
   const details = `ZigDash 3.10.3 (146) · Android 14\n— Assistant —\nAssistant: ${'ש'.repeat(1200)}\nAssistant: ${'ש'.repeat(1200)}`;
-  // The app's HttpClient sends Content-Length in bytes; the Worker checks it.
+  // The stricter case: a Content-Length in bytes, which the Worker checks
+  // first (the app's body may arrive chunked, then only the text length
+  // counts, and Hebrew is fewer characters than bytes).
   const send = (body) => w.post('/v1/message', body, { 'content-length': String(Buffer.byteLength(JSON.stringify(body))) });
   const body = { text: hebrew, app: '3.10.3', build: '146', locale: 'he', details };
   const size = Buffer.byteLength(JSON.stringify(body));
