@@ -254,6 +254,24 @@ test('ZigGate people: a person\'s gates and gate state', { skip }, async (t) => 
     const listed = await get(gone, '/v1/people/home');
     assert.equal(listed.status, 200);
     assert.equal(byHome(listed)[E.home], undefined);
+    // Approved in one Home, pending in another: removed from the approved one meanwhile → pending everywhere, untold which.
+    const I = await newHome('test-pro-I');
+    const J = await newHome('test-pro-J');
+    const both = signUp('+972500000020', { approve: false });
+    v.people.addToHome(both.person.id, I.home, 'member');
+    v.people.addToHome(both.person.id, J.home, 'member');
+    v.people.approvePhone(both.phone.id, I.home);
+    I.onPing = () => v.people.removeFromHome(both.person.id, I.home);
+    assert.deepEqual(await get(both, '/v1/people/home'), { status: 200, body: { homes: [], pending: 1 } });
+    // A pending Home left meanwhile is no longer listed as pending (approved in J, pending in I, I left while J is asked).
+    const two = signUp('+972500000021', { approve: false });
+    v.people.addToHome(two.person.id, I.home, 'member');
+    v.people.addToHome(two.person.id, J.home, 'member');
+    v.people.approvePhone(two.phone.id, J.home);
+    J.onPing = () => v.people.removeFromHome(two.person.id, I.home);
+    const r = await get(two, '/v1/people/home');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.homes.map((h) => [h.home, !!h.pending]), [[J.home, false]]);
     // state: removed meanwhile → 403 not a member, no state asked.
     const F = await newHome('test-pro-F');
     F.gates = [{ key: 'f1', name: 'Yard', input: 'open', autoClose: false, people: true }];

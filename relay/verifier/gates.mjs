@@ -92,7 +92,11 @@ export function createGates(people, svc, { now = Date.now } = {}) {
           if (role !== 'owner' && role !== 'member') continue;
           homes.push(gates ? { ...named(home), role, gates: forPeople(gates) } : { ...named(home), role, gates: [], offline: true });
         }
-        for (const { home, role } of signed.pendingHomes) homes.push({ home, role, gates: [], pending: true });
+        // Pending ones read again too: still waiting for approval in each.
+        const pending = signed.pendingHomes.filter(({ home }) => people.roleNow(signed, home) === 'pending');
+        // None approved left (removed meanwhile): as pending everywhere above, which Homes isn't told.
+        if (!homes.length && pending.length) return send(res, 200, { homes: [], pending: pending.length });
+        for (const { home, role } of pending) homes.push({ home, role, gates: [], pending: true });
         return send(res, 200, { homes });
       }
 

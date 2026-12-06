@@ -24,8 +24,9 @@
 //                                  is off | email failed | email busy (sms … for a number)
 //
 // A code goes only to an expected contact: a person's, an open invite's, a pending
-// ownership move's, or any with a valid relay login of a Home that has no owner yet
-// (3 an hour and 10 a day per Home, hub-start:<home>). Any other is answered
+// ownership move's, or any with a valid relay login of a Home that has no owner yet.
+// Every start with a valid Home login counts against that Home's 3 an hour and 10 a
+// day (hub-start:<home>), whatever the contact and whether the Home is owned. Any other is answered
 // the same {ok:true}, after about as long as a send takes, counted against the
 // address's and the contact's limits but not the caps in all, and sent nothing,
 // so nobody can spend the email budget (or find out who has an account) by
@@ -386,17 +387,18 @@ export function createSignin(db, people, {
     if (!kinds[c.kind].provider) return [503, { error: `${c.kind} is off` }];
 
     // Counted before sending, so a failed send uses up quota too (the safe side against pumping).
+    // With a Home's login (hubHome): that Home's own 3 an hour and 10 a day, counted for every
+    // contact alike (known or not, the Home owned or not), so its 429 tells nothing about either.
     const keys = [[`ip:${rateKey(address)}`, ADDRESS_LIMITS], [limitKey(c), NUMBER_LIMITS]];
-    const wait = Math.max(...keys.map(([key, limits]) => waitFor(key, limits)));
-    if (wait > 0) return [429, { error: 'too many', retry_after: wait }];
-    const byHub = !expected(c) && !!hubHome && unowned(hubHome);
-    const expecting = byHub || expected(c);
-    // Let in by a Home's login alone: that Home's own 3 an hour and 10 a day.
-    if (byHub) {
-      const hubWait = waitFor(`hub-start:${hubHome}`, HUB_START_LIMITS);
-      if (hubWait > 0) return [429, { error: 'too many', retry_after: hubWait }];
-      keys.push([`hub-start:${hubHome}`, HUB_START_LIMITS]);
+    if (hubHome) keys.push([`hub-start:${hubHome}`, HUB_START_LIMITS]);
+    const waits = keys.map(([key, limits]) => waitFor(key, limits));
+    const wait = Math.max(...waits);
+    if (wait > 0) {
+      // Refused by the Home's or the contact's limit: the client address still pays for the try.
+      if (hubHome && waits[0] === 0) db.prepare('insert into people_signin_starts (key, at) values (?, ?)').run(keys[0][0], now());
+      return [429, { error: 'too many', retry_after: wait }];
     }
+    const expecting = expected(c) || (!!hubHome && unowned(hubHome));
     // Not expected: the caps in all are only looked at (the same 503 when full), never taken.
     if (expecting ? !take(c.kind) : waitFor(kinds[c.kind].all, kinds[c.kind].limits) > 0 ||
         waitFor(kinds[c.kind].signins, kinds[c.kind].signinLimits) > 0) return [503, { error: `${c.kind} busy` }];

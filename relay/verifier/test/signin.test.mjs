@@ -843,25 +843,40 @@ test('a Home\'s relay login lets new contacts in only while the Home has no owne
   assert.deepEqual(await start('newcomer@x.com', owned), { status: 200, body: { ok: true } });
   assert.equal(email.lastCode('newcomer@x.com'), null, 'nothing sent');
   assert.equal(counted(), 0, 'not counted in all');
-  assert.equal(v.db.prepare('select count(*) as n from people_signin_starts where key = ?').get(`hub-start:${owned.home}`).n, 0);
+  assert.equal(v.db.prepare('select count(*) as n from people_signin_starts where key = ?').get(`hub-start:${owned.home}`).n, 1,
+    'the Home\'s count, as for any start with its login');
 
-  // A Home without one: sent, 3 an hour per Home, then 429.
+  // A Home without one: sent.
   const fresh = homeWithLogin();
   for (let i = 0; i < 3; i++) {
     assert.deepEqual(await start(`try${i}@x.com`, fresh), { status: 200, body: { ok: true } });
     assert.ok(email.lastCode(`try${i}@x.com`), `sent ${i + 1}`);
   }
   assert.equal(counted(), 6, 'each in the caps in all and sign-in\'s share');
-  const over = await start('try3@x.com', fresh);
-  assert.equal(over.status, 429);
-  assert.ok(over.body.retry_after > 0);
-  assert.equal(email.lastCode('try3@x.com'), null);
-  // An address expected anyway (a person's) is not limited by the Home's count.
+
+  // The Home's 3 an hour: the 4th start is 429 for a known and an unknown address alike, nothing sent.
   v.people.createPerson({ email: 'known@x.com' });
-  assert.equal((await start('known@x.com', fresh)).status, 200);
-  assert.ok(email.lastCode('known@x.com'));
+  for (const address of ['known@x.com', 'try3@x.com']) {
+    const over = await start(address, fresh);
+    assert.equal(over.status, 429, address);
+    assert.ok(over.body.retry_after > 0);
+    assert.equal(email.lastCode(address), null, address);
+  }
+  // The client address still paid for those tries.
+  assert.equal(v.db.prepare("select count(*) as n from people_signin_starts where key like 'ip:%'").get().n, 6);
+
+  // Owned and unowned Homes, known and unknown addresses: the same answers in the same order.
+  const statuses = async (h) => {
+    const out = [];
+    for (const address of ['a@y.com', 'known@x.com', 'b@y.com', 'known@x.com', 'c@y.com']) out.push((await start(address, h)).status);
+    return out;
+  };
+  const owned2 = homeWithLogin();
+  v.people.claimOwner(v.people.createPerson({ email: 'owner2@x.com' }).id, owned2.home);
   clock += 3600000;
-  assert.equal((await start('try4@x.com', fresh)).status, 200, 'the next hour');
+  assert.deepEqual(await statuses(owned2), [200, 200, 200, 429, 429]);
+  assert.deepEqual(await statuses(homeWithLogin()), [200, 200, 200, 429, 429]);
+  assert.equal((await start('try4@x.com', fresh)).status, 200, 'the first Home, the next hour');
   assert.ok(email.lastCode('try4@x.com'));
 });
 
