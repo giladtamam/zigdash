@@ -222,7 +222,7 @@ function buildMessages(input) {
   if (turns.length === 0) {
     return [{
       role: 'user',
-      content: `${head}\n\nGive the first answer: three ranked checks for this situation, in the language of the locale.`,
+      content: `${head}\n\nGive the first answer: at most three short ranked checks for this situation, in the language of the locale.`,
     }];
   }
   // Two user turns in a row are not allowed, so a leading user message is
