@@ -89,10 +89,28 @@ class PurchaseFlow<P>(
         connecting = true
         val n = ++attempt
         connectLimit = later(CONNECT_LIMIT_MS) { endAttempt(n, NO_CONNECTION) }
-        play.startConnection(
-            onSetup = { code -> onMain { endAttempt(n, code) } },
-            onDisconnect = { onMain { endAttempt(n, SERVICE_DISCONNECTED) } },
-        )
+        start(n)
+    }
+
+    private fun start(n: Int) = play.startConnection(
+        onSetup = { code -> onMain { setupFinished(n, code) } },
+        onDisconnect = { onMain { endAttempt(n, SERVICE_DISCONNECTED) } },
+    )
+
+    /**
+     * Billing 8 answers DEVELOPER_ERROR ("already in the process of
+     * connecting") when its own automatic reconnection is under way: look
+     * again shortly, within the same attempt and its time limit.
+     */
+    private fun setupFinished(n: Int, code: Int) {
+        if (code != DEVELOPER_ERROR || n != attempt || !connecting) {
+            endAttempt(n, code)
+            return
+        }
+        later(CONNECTING_AGAIN_MS) {
+            if (n != attempt || !connecting) return@later
+            if (play.isReady()) endAttempt(n, OK) else start(n)
+        }
     }
 
     private fun endAttempt(n: Int, code: Int) {
@@ -388,6 +406,7 @@ class PurchaseFlow<P>(
         const val TIMEOUT = -1004
 
         const val CONNECT_LIMIT_MS = 15_000L
+        const val CONNECTING_AGAIN_MS = 1_000L
         const val BUY_LIMIT_MS = 20_000L
         const val SETTLE_LIMIT_MS = 10_000L
         const val ACK_LIMIT_MS = 10_000L

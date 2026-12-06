@@ -506,7 +506,7 @@ class PurchaseFlowTest {
         assertFalse(PurchaseFlow.ackRetried(PurchaseFlow.ITEM_NOT_OWNED))
         val got = answers()
         flow.acknowledge(bought) { got += it }
-        play.connects[0].first(DEVELOPER_ERROR)
+        play.connects[0].first(PurchaseFlow.ITEM_NOT_OWNED) // any failed setup
         assertEquals(listOf("unlocked_unacked"), got)
         assertTrue(sent.isEmpty())
         play.ready = true
@@ -557,5 +557,24 @@ class PurchaseFlowTest {
             play.answerPurchases(OK)
             assertEquals(1, got.size)
         }
+    }
+
+    @Test
+    fun alreadyConnectingIsWaitedOutNotAnError() {
+        val got = mutableListOf<Int>()
+        flow.connected { got += it }
+        play.connects[0].first(DEVELOPER_ERROR) // Billing's own reconnection runs
+        assertTrue(got.isEmpty())
+        play.ready = true
+        clock.advance(1_000)
+        assertEquals(listOf(OK), got)
+        // Still connecting at the limit: the queue is freed as usual.
+        play.ready = false
+        flow.connected { got += it }
+        repeat(15) {
+            play.connects.last().first(DEVELOPER_ERROR)
+            clock.advance(1_000)
+        }
+        assertEquals(listOf(OK, PurchaseFlow.NO_CONNECTION), got)
     }
 }
