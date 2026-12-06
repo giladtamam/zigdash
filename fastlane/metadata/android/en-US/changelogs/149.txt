@@ -1,3 +1,0 @@
-ZigGate People: invite family and workers to open your gate from their own phone. They sign in with a code sent by email; you choose who and can remove anyone at any time (Remote control › People). You can delete your People account from the app or at zigdash.app/delete-account.
-Get help: the assistant retries after any failure and hands off to support more reliably. Support is now support@zigdash.app.
-ZigDash Engine 3.12.0.
