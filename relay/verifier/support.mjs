@@ -599,7 +599,10 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       if (!home) return send(res, 400, { error: 'home missing' });
       const effective = json.effective;
       if (effective !== undefined && !Number.isSafeInteger(effective)) return send(res, 400, { error: 'bad effective' });
-      const login = phoneOf(req, home);
+      // A phone's cancel: limited before its login is checked, apart from the link's tries.
+      const wait = cancelTries(`phone:${rateKey(address)}`, CANCEL_TRIES_PER_HOUR);
+      if (wait) return send(res, 429, { error: 'too many', retry_after: wait });
+      const login = await phoneOf(req, home);
       if (!login) return send(res, 401, { error: 'not a phone of this home' });
       const m = db.prepare(`select * from people_moves where home = ? and ${pending} and effective_at > ?`).get(home, now());
       // A screen of an older move never cancels the one pending now.

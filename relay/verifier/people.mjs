@@ -494,6 +494,25 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
      * the whole person, approved in every Home of theirs (with none, by sign-in);
      * routes about the person, not one Home, answer 403 pending without it.
      */
+    /**
+     * After an await: is a verify()'s phone still signed in? Its person, the phone
+     * and its session are all still there and not revoked.
+     */
+    stillSigned(signed) {
+      const phone = phoneRow(signed.phone.id);
+      if (!phone || phone.revoked_at != null || !personRow(phone.person)) return null;
+      const session = db.prepare('select * from people_sessions where phone = ? order by rowid desc limit 1').get(phone.id);
+      if (!session || session.id !== signed.session.id || session.revoked_at != null || session.expires_at <= now()) return null;
+      return phone;
+    },
+    /** After an await: the signed phone's place in [home] now ('owner'/'member', 'pending'), or null. */
+    roleNow(signed, home) {
+      const phone = people.stillSigned(signed);
+      const m = phone && people.membership(phone.person, home);
+      if (!m) return null;
+      if (approvedIn(phone, home)) return m.role;
+      return people.phoneIn(phone, home) === 'pending' ? 'pending' : null;
+    },
     verify({ method, path, headers, body }, { pending = false } = {}) {
       const h = (name) => (typeof headers[name] === 'string' ? headers[name] : '');
       const phoneId = h('x-zd-phone'), time = h('x-zd-time'), nonce = h('x-zd-nonce'), sig = h('x-zd-sig');
@@ -577,7 +596,9 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
       const home = json && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) ? json.home : null;
       if (!home) return send(res, 400, { error: 'home missing' });
-      if (!phoneOf(req, home)) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, home))) return send(res, 401, { error: 'not a phone of this home' });
+      // The phone's login was checked off the event loop: it may have been signed out meanwhile.
+      if (!people.stillSigned(signed)) return send(res, 401, { error: 'revoked' });
       if (people.claimOwner(signed.person.id, home, signed.phone.id) === 'owned') return send(res, 409, { error: 'owned' });
       return send(res, 200, { home, role: 'owner' });
     },

@@ -450,9 +450,12 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
       try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
       const home = json && typeof json.home === 'string' && HOME_RE.test(json.home) ? json.home : null;
       if (!home) return send(res, 400, { error: 'home missing' });
-      if (!phoneOf(req, home)) return send(res, 401, { error: 'not a phone of this home' });
-      if (signed.pendingHomes.some((h) => h.home === home && h.role === 'owner')) return send(res, 403, { error: 'pending' });
-      if (!signed.homes.some((h) => h.home === home && h.role === 'owner')) return send(res, 403, { error: 'not the owner' });
+      if (!(await phoneOf(req, home))) return send(res, 401, { error: 'not a phone of this home' });
+      // Read after the login's check (off the event loop), not from verify()'s snapshot.
+      const role = people.roleNow(signed, home);
+      if (!people.stillSigned(signed)) return send(res, 401, { error: 'revoked' });
+      if (role === 'pending' && people.membership(signed.person.id, home)?.role === 'owner') return send(res, 403, { error: 'pending' });
+      if (role !== 'owner') return send(res, 403, { error: 'not the owner' });
 
       if (route === 'POST /v1/people/service') return send(res, 200, { servicePub: svc.makeServiceKey(home) });
       if (route === 'DELETE /v1/people/service') {

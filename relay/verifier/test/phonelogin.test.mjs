@@ -1,0 +1,124 @@
+// A Home's relay phone logins (server.mjs phoneOf): scrypt runs off the event
+// loop, a few at once; wrong logins are limited per address and per Home before
+// they're hashed; a login that passed isn't hashed again for 10 minutes; logins
+// stored before all this still pass. No broker needed. The clock is a hook.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import crypto from 'node:crypto';
+import { createVerifier } from '../server.mjs';
+
+test('phone logins', async (t) => {
+  let clock = Date.UTC(2026, 11, 1);
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock });
+  const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(async () => { await new Promise((r) => server.close(r)); await v.stop(); });
+  const port = server.address().port;
+
+  // Hashes counted: every scrypt the verifier runs goes through crypto.scrypt.
+  let hashes = 0, running = 0, most = 0, onHash = null;
+  const realScrypt = crypto.scrypt;
+  crypto.scrypt = (...a) => {
+    hashes++;
+    onHash?.();
+    running++;
+    most = Math.max(most, running);
+    const done = a.at(-1);
+    return realScrypt(...a.slice(0, -1), (e, k) => { running--; done(e, k); });
+  };
+  t.after(() => { crypto.scrypt = realScrypt; });
+
+  /** A Home with [n] phone logins, stored the way /v1/homes has always stored them (salt:scrypt). */
+  const homeWith = (n = 1) => {
+    const home = crypto.randomBytes(8).toString('hex');
+    v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, crypto.randomBytes(8).toString('hex'), clock);
+    const logins = [];
+    for (let i = 0; i < n; i++) {
+      const login = { username: `phone-${home}-${crypto.randomBytes(3).toString('hex')}`, password: crypto.randomBytes(24).toString('base64url') };
+      const salt = crypto.randomBytes(16);
+      v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
+        .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
+      logins.push(login);
+    }
+    return { home, logins };
+  };
+  const get = async (home, c, from = '203.0.113.7') => {
+    const res = await fetch(`http://127.0.0.1:${port}/v1/homes/${home}`, {
+      headers: { Authorization: `Basic ${Buffer.from(`${c.username}:${c.password}`).toString('base64')}`, 'X-Forwarded-For': from },
+    });
+    return res.status;
+  };
+
+  await t.test('a login stored before this change still passes; a wrong one does not', async () => {
+    const { home, logins: [a] } = homeWith();
+    assert.equal(await get(home, a), 200);
+    assert.equal(await get(home, { ...a, password: 'nope' }), 401);
+  });
+
+  await t.test('an unknown username costs no hash', async () => {
+    const { home } = homeWith();
+    const before = hashes;
+    for (let i = 0; i < 5; i++) assert.equal(await get(home, { username: `phone-${home}-zzzzzz`, password: 'x' }), 401);
+    assert.equal(hashes, before);
+  });
+
+  await t.test('a login that passed is not hashed again for 10 minutes', async () => {
+    const { home, logins: [a] } = homeWith();
+    const before = hashes;
+    assert.equal(await get(home, a), 200);
+    assert.equal(await get(home, a), 200);
+    assert.equal(await get(home, a), 200);
+    assert.equal(hashes, before + 1);
+    clock += 11 * 60000;
+    assert.equal(await get(home, a), 200);
+    assert.equal(hashes, before + 2);
+  });
+
+  await t.test('past 20 wrong logins from one address, no more hashes from it for an hour', async () => {
+    const { home, logins: [a, b] } = homeWith(2);
+    assert.equal(await get(home, a, '198.51.100.1'), 200); // remembered
+    const before = hashes;
+    for (let i = 0; i < 20; i++) assert.equal(await get(home, { ...a, password: `wrong${i}` }, '198.51.100.1'), 401);
+    assert.equal(hashes, before + 20);
+    // Refused unhashed now, even a right password not yet remembered.
+    assert.equal(await get(home, { ...a, password: 'wrong-again' }, '198.51.100.1'), 401);
+    assert.equal(await get(home, b, '198.51.100.1'), 401);
+    assert.equal(hashes, before + 20);
+    // A remembered login still passes; another address is not limited.
+    assert.equal(await get(home, a, '198.51.100.1'), 200);
+    assert.equal(await get(home, b, '198.51.100.2'), 200);
+    clock += 61 * 60000;
+    assert.equal(await get(home, { ...b, password: 'x' }, '198.51.100.1'), 401);
+    assert.equal(hashes, before + 22);
+  });
+
+  await t.test('past 100 wrong logins to one Home from many addresses, its logins are not hashed', async () => {
+    const { home, logins: [a] } = homeWith();
+    const other = homeWith();
+    const before = hashes;
+    for (let i = 0; i < 100; i++) assert.equal(await get(home, { ...a, password: 'x' }, `192.0.2.${i + 1}`), 401);
+    assert.equal(hashes, before + 100);
+    assert.equal(await get(home, a, '192.0.2.200'), 401);
+    assert.equal(hashes, before + 100);
+    // Another Home is not touched.
+    assert.equal(await get(other.home, other.logins[0], '192.0.2.201'), 200);
+    clock += 61 * 60000;
+  });
+
+  await t.test('many logins at once: all checked, at most 4 hashing together', async () => {
+    const { home, logins } = homeWith(12);
+    most = 0;
+    const got = await Promise.all(logins.map((c, i) => get(home, c, `100.64.0.${i + 1}`)));
+    assert.deepEqual(got, logins.map(() => 200));
+    assert.ok(most <= 4 && most >= 2, `${most} at once`);
+  });
+
+  await t.test('a login removed while it was being checked does not pass', async () => {
+    const { home, logins: [a] } = homeWith();
+    onHash = () => v.db.prepare('delete from phones where username = ?').run(a.username);
+    t.after(() => { onHash = null; });
+    assert.equal(await get(home, a, '100.64.1.1'), 401);
+    onHash = null;
+  });
+});

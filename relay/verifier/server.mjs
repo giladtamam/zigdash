@@ -377,11 +377,29 @@ export function createVerifier(env = process.env, hooks = {}) {
     const salt = crypto.randomBytes(16);
     return `${salt.toString('hex')}:${crypto.scryptSync(pw, salt, 32).toString('hex')}`;
   };
-  const checkPw = (pw, stored) => {
+  // A phone login's check: scrypt is slow on purpose, so it runs off the event loop, at most
+  // PW_HASHING at once (PW_QUEUE more wait; past that, refused unchecked).
+  const PW_HASHING = 4, PW_QUEUE = 64;
+  let hashing = 0;
+  const hashWaiters = [];
+  async function scryptOff(pw, salt) {
+    if (hashing >= PW_HASHING) {
+      if (hashWaiters.length >= PW_QUEUE) throw new Error('busy');
+      await new Promise((r) => hashWaiters.push(r)); // the slot is handed over
+    } else hashing++;
+    try {
+      return await new Promise((resolve, reject) => crypto.scrypt(pw, salt, 32, (e, k) => (e ? reject(e) : resolve(k))));
+    } finally {
+      const next = hashWaiters.shift();
+      if (next) next(); else hashing--;
+    }
+  }
+  const checkPw = async (pw, stored) => {
     const [salt, h] = String(stored).split(':');
     if (!salt || !h) return false;
-    const got = crypto.scryptSync(pw, Buffer.from(salt, 'hex'), 32);
-    return crypto.timingSafeEqual(got, Buffer.from(h, 'hex'));
+    const want = Buffer.from(h, 'hex');
+    const got = await scryptOff(pw, Buffer.from(salt, 'hex'));
+    return got.length === want.length && crypto.timingSafeEqual(got, want);
   };
 
   // ---------- the broker's dynamic security ----------
@@ -770,13 +788,45 @@ export function createVerifier(env = process.env, hooks = {}) {
     req.on('data', (c) => { raw += c; if (raw.length > 32768) req.destroy(); });
     req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve(null); } });
   });
+  // Wrong phone logins, per client address and per Home: past these an hour, a login isn't even
+  // hashed (only a username of the Home costs a hash at all). A login that passed is remembered
+  // 10 minutes by a hash of its stored hash and the password (never the password), so a phone's
+  // calls don't hash each time.
+  const PW_FAILS_PER_ADDRESS = 20, PW_FAILS_PER_HOME = 100, PW_OK_MS = 10 * 60000;
+  const pwFails = new Map();
+  const pwOk = new Map();
+  const failsOf = (key) => (pwFails.get(key) || []).filter((x) => now() - x < 3600000);
+  function pwFailed(key) {
+    const list = failsOf(key);
+    list.push(now());
+    pwFails.delete(key);
+    pwFails.set(key, list);
+    if (pwFails.size > 20000) for (const k of pwFails.keys()) { if (pwFails.size <= 10000) break; pwFails.delete(k); }
+  }
   /** The phone a request's Basic credentials belong to, if any. */
-  function phoneOf(req, homeId) {
+  async function phoneOf(req, homeId) {
     const m = /^Basic (.+)$/.exec(req.headers.authorization || '');
     if (!m) return null;
     const [username, ...rest] = Buffer.from(m[1], 'base64').toString().split(':');
-    const row = db.prepare('select * from phones where username = ? and home = ?').get(username, homeId);
-    return row && checkPw(rest.join(':'), row.pw_hash) ? row : null;
+    const password = rest.join(':');
+    const rowOf = () => db.prepare('select * from phones where username = ? and home = ?').get(username, homeId);
+    const row = rowOf();
+    if (!row) return null;
+    const remembered = sha(`${row.pw_hash}\n${password}`);
+    if ((pwOk.get(remembered) ?? 0) > now()) return row;
+    const address = `pw-ip:${rateKey(clientAddress(req))}`, home = `pw-home:${homeId}`;
+    if (failsOf(address).length >= PW_FAILS_PER_ADDRESS || failsOf(home).length >= PW_FAILS_PER_HOME) return null;
+    let ok;
+    try { ok = await checkPw(password, row.pw_hash); } catch { return null; }
+    if (!ok) {
+      pwFailed(address);
+      pwFailed(home);
+      return null;
+    }
+    pwOk.set(remembered, now() + PW_OK_MS);
+    if (pwOk.size > 5000) for (const [k, until] of pwOk) { if (pwOk.size <= 4000) break; if (until <= now() || pwOk.size > 4500) pwOk.delete(k); }
+    // Removed while it was checked: no longer a phone of the Home.
+    return rowOf() ?? null;
   }
   async function newPhone(homeId) {
     const count = db.prepare('select count(*) as n from phones where home = ?').get(homeId).n;
@@ -870,7 +920,7 @@ export function createVerifier(env = process.env, hooks = {}) {
 
     // What the app shows on the Remote and Chat screens.
     if (req.method === 'GET' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts.length === 3) {
-      if (!phoneOf(req, parts[2])) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, parts[2]))) return send(res, 401, { error: 'not a phone of this home' });
       const home = homeRow(parts[2]);
       return send(res, 200, { kind: home.kind ?? null, expires_at: home.expires_at ?? null, ended: !entitled(home) });
     }
@@ -879,7 +929,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     // app: same Home, phones and Chat links; switched back on if it was off.
     if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'upgrade' && parts.length === 4) {
       const homeId = parts[2];
-      if (!phoneOf(req, homeId)) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, homeId))) return send(res, 401, { error: 'not a phone of this home' });
       if (overLimit(`upgrade:${homeId}`, cfg.pairPerHour)) return send(res, 429, { error: 'too many attempts' });
       const body = await readJson(req);
       const token = body && typeof body.purchaseToken === 'string' ? body.purchaseToken : '';
@@ -909,7 +959,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     // (remote turned off on the hub only, or the Engine reinstalled).
     if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'hub' && parts.length === 4) {
       const homeId = parts[2];
-      if (!phoneOf(req, homeId)) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, homeId))) return send(res, 401, { error: 'not a phone of this home' });
       const hub = await withLock(homeId, async () => (entitled(homeRow(homeId)) ? renewHub(homeId) : null));
       if (!hub) return send(res, 402, { error: 'pass_ended' });
       return send(res, 200, { hub });
@@ -917,7 +967,7 @@ export function createVerifier(env = process.env, hooks = {}) {
 
     if (parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'phones') {
       const homeId = parts[2];
-      const me = phoneOf(req, homeId);
+      const me = await phoneOf(req, homeId);
       if (!me) return send(res, 401, { error: 'not a phone of this home' });
       if (req.method === 'GET' && parts.length === 4) {
         return send(res, 200, db.prepare('select username, created from phones where home = ?').all(homeId));
@@ -942,7 +992,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'chat-ticket' && parts.length === 4) {
       const homeId = parts[2];
       if (!cfg.chatTicketSecret) return send(res, 503, { error: 'chat is off' });
-      if (!phoneOf(req, homeId)) return send(res, 401, { error: 'not a phone of this home' });
+      if (!(await phoneOf(req, homeId))) return send(res, 401, { error: 'not a phone of this home' });
       if (overLimit(`ticket:${homeId}`, cfg.ticketsPerHour)) return send(res, 429, { error: 'too many tickets' });
       const body = await readJson(req);
       const home = homeRow(homeId);
