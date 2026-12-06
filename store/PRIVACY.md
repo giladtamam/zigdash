@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 6 December 2026 (replaces the policy published with ZigDash 3.10.0)
+**Effective date:** 6 December 2026 (adds ZigGate People; replaces the policy published earlier the same day)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -13,10 +13,12 @@ email in a support message, a place on the "Chat with your home"
 early-access list (offered from 3.5.4 to 3.8.8, see
 [Chat with your home](#chat-with-your-home-early-access)), or, from 3.7.0, a
 Telegram account you link to your home for ZigDash Chat (see
-[ZigDash Chat (beta)](#zigdash-chat-beta)). It never shares or
+[ZigDash Chat (beta)](#zigdash-chat-beta)), or, from 3.12, the account you
+sign in with to open gates with People (see
+[Gate access for People](#gate-access-for-people-from-312)). It never shares or
 sells personal data. Your broker settings, passwords, devices, topics and
-their values stay on your device. There is no advertising and no user
-account.
+their values stay on your device. There is no advertising, and no user
+account except for People.
 
 The developer runs these servers: a small service on Cloudflare that
 passes support messages on and keeps the early-access list; the ZigDash
@@ -31,7 +33,10 @@ to Anthropic's Claude API (see
 and from 3.7.0 the ZigDash Chat service at
 chat.zigdash.app, used only for a Home where someone links a Telegram
 account to it, which does read what it answers about that home (see
-[ZigDash Chat (beta)](#zigdash-chat-beta)).
+[ZigDash Chat (beta)](#zigdash-chat-beta)); and from 3.12 the People
+server, used only by people who sign in to open a Home's gates and the
+owners who invite them, which keeps their email address, name, phones and
+gate presses (see [Gate access for People](#gate-access-for-people-from-312)).
 
 Unless you **opt out**, ZigDash sends a short list of **anonymous usage
 events** (which setup steps fail, which features get used) to a server the
@@ -42,7 +47,8 @@ setup screen before anything is sent, and you can turn it off at any time. See
 
 ## Data stored on your device
 
-All data stays on your device:
+All data stays on your device (People's sign-in excepted, see
+[Gate access for People](#gate-access-for-people-from-312)):
 
 - **Connection settings** — the MQTT broker host, port, protocol, and optional
   username you enter.
@@ -138,7 +144,7 @@ All data stays on your device:
   starts and counts them (see `gate_press` below); they are then deleted,
   whether usage data is on or off.
 
-This data is never uploaded to the developer. You can remove it at any time by
+This data is never uploaded to the developer (People's sign-in excepted). You can remove it at any time by
 deleting a connection (which removes its dashboards, panels, and saved password or Home Assistant sign-in)
 or by uninstalling the app.
 
@@ -149,6 +155,8 @@ address and credentials you provide. MQTT messages flow directly between your
 device and your broker. Only if you turn on Remote control does your hub also
 connect to the ZigDash relay, and your phone uses it while you are away; what
 passes through it is encrypted (see [Remote control](#remote-control-from-31)).
+If you sign in to open gates with People, the app also talks to the People
+server (see [Gate access for People](#gate-access-for-people-from-312)).
 
 The app requests the **INTERNET** permission to connect to your broker and,
 unless you opt out, to send the anonymous usage events described below. On
@@ -514,7 +522,8 @@ listens on your own broker for a Chat setup and sends nothing anywhere.
 
 A relay you set up as a gate (the relay wired to your gate's control
 board) is pressed only through ZigDash Engine on your hub. What the gates
-need is kept on your own hub and broker, not by the developer:
+need is kept on your own hub and broker, not by the developer (People,
+below, is the exception: its server keeps who opened which gate):
 
 - **Gate settings.** For each gate: the relay, its name, how the gate
   board's input works, its door sensor and the reading that means closed,
@@ -566,7 +575,105 @@ need is kept on your own hub and broker, not by the developer:
   the hub's answers pass through it sealed too, and are never kept.
 
 Nothing of this is sent to the developer, apart from the anonymous
-`gate_press` count described under [Anonymous usage data](#anonymous-usage-data).
+`gate_press` count described under [Anonymous usage data](#anonymous-usage-data)
+and, for a Home with People on, what
+[Gate access for People](#gate-access-for-people-from-312) describes.
+
+## Gate access for People (from 3.12)
+
+People lets the owner of a Home with remote control invite others (family,
+a cleaner, a guest) to open the Home's gates from their own phones, without
+the Home's key. Unlike the rest of ZigDash, People needs an account on a
+server the developer runs: the People server, on the same machine as the
+relay (netcup, Vienna, Austria, EU). It never holds the Home key and cannot
+read your device states, but it does know who opened which gate and when.
+
+**Your gate presses are logged with your name for the home's owner. If you
+work in the home or are a guest, that includes you.**
+
+**What the People server keeps, why, and for how long:**
+
+| What | Why | Kept |
+|---|---|---|
+| Your email address, your name and the app's language | to sign you in, to show who you are to the Homes you belong to, and to write to you in your language | until you delete your account |
+| Your Homes: owner or member, and the name the owner gave you there | to know which gates you may open | until you leave the Home, are removed, or delete your account |
+| Your phones: model (such as "Pixel 8"), public key, which Homes approved it, when it was added and last signed in | to check that a request comes from your phone; the owner sees the model when approving a new phone | until you delete your account; when a phone is removed its model is deleted at once and its public key kept, so that phone can't sign in again |
+| Sign-in sessions | to keep you signed in | 90 days after the phone last used it; deleted a day after it ends or you sign out |
+| Request ids (nonces) | to stop a request being sent twice | 5 minutes |
+| Push subscriptions: the push address and keys for your phone | to send you notices (below) | until you sign out, the phone is removed or you delete your account; a count of notices sent, 24 hours |
+| Invites: the invitee's email address and the name the inviter typed | to send the invite and let only that address accept it | until the invite expires (48 hours) |
+| Gate link ids used once (nonces) | to stop a link press being sent twice | 10 minutes |
+| Gate links: their label, the gate and its name, and each use (when and whether the gate opened) | so the owner can share and stop a link and see it was used | until 30 days after the link ends; uses at most 12 months |
+| Gate presses: who, from which phone, which gate, when and the result | the owner's gate log | 12 months; if you delete your account, kept without your name |
+| A new owner's approval for their next sign-in, after an ownership move | so the new owner's phone is let in | 7 days |
+| Ownership moves and the support log of changes made on request | to move a Home to a new owner or phone safely and to answer questions about it | 24 months after they finish |
+| Sign-in starts: the email address and the IP address; for invites, the inviter's IP address and the invitee's email address | to limit how often codes and invites are sent | 24 hours |
+| Sign-in codes (only as a salted hash), with the email address, the signing-in phone's public key, model and language | to sign you in | 10 minutes |
+| A scrambled copy (keyed hash) of a deleted account's email address | so that signing in again within 30 days needs the owner's approval again | 30 days |
+| Each Home's name, as its owner set it | to show the Home's name to its people | until the Home is deleted or its owner deletes their account |
+| Each Home's People service keys and its hub's public key | to sign presses for its hub | until People is turned off for the Home |
+| Wrong-login and rate counts per IP address | to stop abuse | in memory, at most an hour (sign-in starts: 24 hours, above) |
+
+Rows past their time are removed by a daily cleanup. The server keeps no
+access logs; its error messages are capped and overwritten.
+
+**Backups.** The server's database is copied daily, encrypted, to the
+server itself and to a private Cloudflare R2 storage bucket in Cloudflare's
+EU jurisdiction. Each copy is locked against changes for 30 days and
+deleted after 30 days, so data you delete leaves the backups within 30
+days. Cloudflare stores only the encrypted copies and cannot read them.
+
+**Emails.** Sign-in codes, invites, and the warning to a Home's owner when
+the Home or its owner phone is being moved, are sent by
+[Resend](https://resend.com/legal/privacy-policy), which receives the
+address and the email's text and keeps a log of sent emails for 30 days.
+
+**Notices.** On Android, the server can tell your phone that a new phone
+waits for approval, an invite was accepted, a link was used or an ownership
+move is pending. It sends them by Web Push through Google's push service
+(Firebase Cloud Messaging) or Mozilla's, encrypted for your phone, so the
+push service sees only the push address and the size. At most 30 a day per
+phone.
+
+**On your phone.** ZigDash keeps your phone's People key and your session
+in the system's secure storage, on this phone only: they are never in a
+backup or moved to a new phone. It also keeps, in its own settings, your
+Homes and their gates (so they show at once) and this phone's push
+registration. Signing out deletes the session, the Homes and the push
+registration; deleting your account deletes the key too.
+
+**On the owner's hub.** A person's press is added to the gate history (see
+[Gates](#gates-from-310)) with the person's name and an id made from their
+account id. Like every history event it drops off as newer ones come (the
+last 300 are kept); deleting the account does not remove it there. ZigDash
+Engine also keeps, in `zigdash-people.json` and `zigdash-people-key.json`:
+whether People is on, the People server's public key and its own key pair,
+the account ids of people whose press notices the owner muted, the last
+day's press and limit counts for the owner's daily summary, notices about
+ownership moves until the owner's phone has them (at most 50), and the
+last 20 moves and 20 cancellations told (the masked contact and the date),
+so a repeat tells nobody.
+
+**Not sold or shared.** People data is used only to run People, never sold,
+and shared with no one beyond Resend, the push services and Cloudflare's
+encrypted backup storage above.
+
+**Why we may process it:** to provide People to the people who sign in and
+to the owner who invites them (Art. 6(1)(b) GDPR); the IP and sign-in
+limits, the 30-day scrambled address and the press log kept without a
+name after deletion are kept to prevent abuse and keep the owner's log
+whole (Art. 6(1)(f)).
+
+**Deleting your account.** In the app: **Settings › Gate access › Delete my
+account**. It deletes your email address, name, phones, sessions, push
+subscriptions and Home memberships at once; if you own Homes, People turns
+off for them and everyone you invited loses access. Or email
+**support@zigdash.app** from the account's address and we delete it within
+30 days. What stays is listed above: presses without your name for up to
+12 months, the scrambled address for 30 days, ownership-move and support
+records about you for 24 months with your address removed, backups for up
+to 30 days, Resend's log of emails sent to you for up to 30 days, and your name in the gate history on the owner's hub until
+newer events push it out. See [zigdash.app/delete-account](https://zigdash.app/delete-account/).
 
 ## Optional automation panels
 
@@ -733,9 +840,9 @@ you turn it on:
 
 ## Your rights
 
-For the data on the relay or the Chat service, you can ask for access,
-correction, deletion or a copy, or object, by email (below). Give the Home ID shown in the app, as
-the relay holds nothing else that identifies you. You can also complain to a
+For the data on the relay, the Chat service or the People server, you can ask for access,
+correction, deletion or a copy, or object, by email (below). For the relay, give the Home ID shown in the app, as
+the relay holds nothing else that identifies you; for People, write from your account's email address. You can also complain to a
 data protection authority in the EU country where you live.
 
 ## The zigdash.app website
@@ -745,7 +852,8 @@ the page address, the site that linked to it, the screen size, the browser
 and the country, plus clicks on the Google Play button. It sets no cookies and
 stores nothing on your device. GoatCounter does not store your IP address; it
 uses it, with the browser, to tell unique visits apart for a few hours. The
-app itself sends nothing to GoatCounter.
+app itself sends nothing to GoatCounter. Invite pages (zigdash.app/i/) and
+the account deletion page count nothing and load nothing from other sites.
 
 ## Children
 
@@ -758,6 +866,6 @@ new effective date.
 
 ## Contact
 
-The controller for the relay and the Chat service is the developer, Gilad Tamamski, Israel.
+The controller for the relay, the Chat service and the People server is the developer, Gilad Tamamski, Israel.
 
-Questions about this policy: **giladtamam1@gmail.com**
+Questions about this policy, privacy and support: **support@zigdash.app**
