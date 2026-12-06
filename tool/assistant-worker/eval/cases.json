@@ -278,5 +278,31 @@
       "Mentions it is the MQTT login, not the hub page's login, and to watch for a trailing space",
       "Must not ask the person to send the password, and must not suggest editing configuration.yaml"
     ]
+  },
+  {
+    "id": "iphone-setup-local-network",
+    "locale": "en",
+    "triage": {"running": "yes", "platform": "smlight"},
+    "details": "ZigDash 3.10.3 (146) · iOS 18.2 · iPhone16,1\nOpened from: Setup › Nothing found › help button\nConnection: none\nZigbee2MQTT: not found\nLast error: none\nLast scan: /24 · 254 hosts tried · 0 brokers · Wi-Fi",
+    "messages": [],
+    "expected": [
+      "One of the three checks is iOS's local-network permission: ZigDash must be allowed (iPhone Settings › ZigDash › Local Network)",
+      "The others: same Wi-Fi as the hub, Allow External on the SMHUB",
+      "Does not name Android-only things (Quick Settings, widgets, Android settings paths)"
+    ]
+  },
+  {
+    "id": "login-broker-keeps-login",
+    "locale": "en",
+    "triage": {"running": "yes", "platform": "pi_or_docker"},
+    "details": "ZigDash 3.10.3 (146) · Android 15 · Pixel 8\nOpened from: Setup › broker form › help button\nConnection: local · TCP · port 1883 · private address in 192.168.x\nZigbee2MQTT: not found\nLast error: login rejected\nLast scan: /24 · 254 hosts tried · 1 broker · Wi-Fi",
+    "messages": [
+      {"role": "user", "content": "My Mosquitto has a username and password and Zigbee2MQTT uses them. ZigDash says not authorized."}
+    ],
+    "expected": [
+      "Says to enter the same MQTT username and password Zigbee2MQTT uses in ZigDash's login fields, watching for a trailing space",
+      "Must not mention allow_anonymous or turning the login off",
+      "Must not ask the person to send the password"
+    ]
   }
 ]
