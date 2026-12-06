@@ -20,7 +20,9 @@
 #                         (/var/backups/zigdash-verifier/uploaded.stamp)
 #   UPLOAD_MAX_MINUTES    the stamp's allowed age (1560 = 26 h)
 #   STATE_DIR             per-check state (/var/lib/zigdash-monitor)
-#   QUIET_SECONDS         at most one alert per check in this time (3600)
+#   QUIET_SECONDS         at most one alert per check in this time (3600), for
+#                         health and mqtt
+#   QUIET_LONG_SECONDS    the same for the slow checks: cert, backup, email-key (86400)
 #   HEARTBEAT_HOUR, HEARTBEAT_TZ   the daily "alive" message (9, Asia/Jerusalem)
 # Output (what was sent, what fails, an hourly "all ok") goes to syslog through
 # the cron line. Needs curl, python3, docker, find and coreutils' timeout.
@@ -36,6 +38,7 @@ upload_stamp="${UPLOAD_STAMP:-/var/backups/zigdash-verifier/uploaded.stamp}"
 upload_max_min="${UPLOAD_MAX_MINUTES:-1560}"
 state="${STATE_DIR:-/var/lib/zigdash-monitor}"
 quiet="${QUIET_SECONDS:-3600}"
+quiet_long="${QUIET_LONG_SECONDS:-86400}"
 realert_fails=3
 umask 077
 mkdir -p "$state"
@@ -58,7 +61,7 @@ send() {
 #   NAME.passes     passes in a row while down
 #   NAME.fails      failing runs in a row
 #   NAME.recovered  "recovered" was sent and no alert since: then 3 failing runs
-#                   in a row alert even inside the quiet hour
+#                   in a row alert even inside the quiet hour (health, mqtt only)
 #   NAME.failing    failing now, alerted or not (the heartbeat lists these)
 # Alert files change only after Telegram took the message, so a failed send is
 # retried on the next run.
@@ -72,7 +75,11 @@ fail() { # fail NAME MESSAGE
   echo "$fails" > "$state/$1.fails"
   now=$(date +%s)
   last=$(count "$1.last")
-  if [ $((now - last)) -ge "$quiet" ] || { [ -f "$state/$1.recovered" ] && [ "$fails" -ge "$realert_fails" ]; }; then
+  case "$1" in
+    health|mqtt) q=$quiet; realert=$realert_fails ;;
+    *) q=$quiet_long; realert=999999 ;;   # slow checks: once a day, no early re-alert
+  esac
+  if [ $((now - last)) -ge "$q" ] || { [ -f "$state/$1.recovered" ] && [ "$fails" -ge "$realert" ]; }; then
     if send "ZigDash relay: $1 failed. $2"; then
       echo "$now" > "$state/$1.last"
       touch "$state/$1.down"
@@ -164,14 +171,22 @@ else
 fi
 
 # (e) Email key: the verifier reads PEOPLE_EMAIL_KEY_FILE once, at start, and
-# logs "PEOPLE_EMAIL_KEY_FILE unreadable" when email is off. Read from the
-# container's start on every run, so this stays failing until a restart fixes it.
-if started=$(timeout 20 docker inspect -f '{{.State.StartedAt}}' "$verifier" 2>/dev/null) &&
-   startlogs=$(timeout 20 docker logs --since "$started" "$verifier" 2>&1); then
-  if printf '%s\n' "$startlogs" | grep -q 'verifier: PEOPLE_EMAIL_KEY_FILE unreadable'; then
-    fail email-key "Email is off: the verifier couldn't read its Resend key at start (deploy/secrets/people-email-key, mode 600, uid 1000); fix it and restart the verifier."
-  else
-    pass email-key
+# logs "PEOPLE_EMAIL_KEY_FILE unreadable" when email is off. When that line is
+# seen, email-key.started keeps the container's StartedAt: the check fails while
+# the container is the same one (even after its log rotated) and is read again
+# only after a restart, passing when the new start's log lacks the line.
+keymsg="Email is off: the verifier couldn't read its Resend key at start (deploy/secrets/people-email-key, mode 600, uid 1000); fix it and restart the verifier."
+if started=$(timeout 20 docker inspect -f '{{.State.StartedAt}}' "$verifier" 2>/dev/null) && [ -n "$started" ]; then
+  if [ "$(cat "$state/email-key.started" 2>/dev/null)" = "$started" ]; then
+    fail email-key "$keymsg"
+  elif startlogs=$(timeout 20 docker logs --since "$started" "$verifier" 2>&1); then
+    if printf '%s\n' "$startlogs" | grep -q 'verifier: PEOPLE_EMAIL_KEY_FILE unreadable'; then
+      echo "$started" > "$state/email-key.started"
+      fail email-key "$keymsg"
+    else
+      rm -f "$state/email-key.started"
+      pass email-key
+    fi
   fi
 fi
 
