@@ -25,8 +25,9 @@ import 'people_homes.dart' show PeopleHome;
 /// The device key's seed (32 bytes, base64) in secure storage.
 const peopleSeedKey = 'people_device_seed';
 
-/// The seeds of everyone who signed in on this phone, by [PeopleClient]'s
-/// hash of their contact: the current one ([peopleSeedKey]) is among them.
+/// The seeds of everyone who signed in on this phone, as JSON: each by its
+/// contact's salted hash, `salt`, and `old`, a seed from before this map
+/// whose person isn't known yet.
 const peopleSeedsKey = 'people_device_seeds';
 const _sessionKey = 'people_session';
 
@@ -412,65 +413,66 @@ class PeopleClient {
   final Duration _timeout;
   static final _ed = Ed25519();
   static final _random = Random.secure();
-  SimpleKeyPair? _pair;
+  (String, SimpleKeyPair)? _pair;
 
   static String _newNonce() => peopleB64(List<int>.generate(18, (_) => _random.nextInt(256)));
 
-  /// This phone's device key pair: made once, its seed kept in secure storage.
+  /// The signed-in person's device key pair on this phone, its seed in
+  /// secure storage. Cached with its seed: a sign-in may have changed it.
   Future<SimpleKeyPair> _keyPair() async {
-    if (_pair != null) return _pair!;
     var seed = await _storage.read(key: peopleSeedKey);
     if (seed == null) {
       seed = _newSeed();
       await _storage.write(key: peopleSeedKey, value: seed);
     }
-    return _pair = await _ed.newKeyPairFromSeed(base64.decode(seed));
+    if (_pair case (final of, final pair) when of == seed) return pair;
+    final pair = await _ed.newKeyPairFromSeed(base64.decode(seed));
+    _pair = (seed, pair);
+    return pair;
   }
 
   static String _newSeed() => base64.encode(List<int>.generate(32, (_) => _random.nextInt(256)));
 
-  static String _seedOf((String, String) c) => '${hash.sha256.convert(utf8.encode('${c.$1}:${c.$2}'))}';
+  /// The public key of [seed], base64url.
+  static Future<String> _pubOf(String seed) async =>
+      peopleB64((await (await _ed.newKeyPairFromSeed(base64.decode(seed))).extractPublicKey()).bytes);
 
+  static const _salt = 'salt';
+  static const _old = 'old';
+
+  /// [peopleSeedsKey]. A failed read throws: a map built on it would lose
+  /// everyone's keys when written.
   Future<Map<String, String>> _seeds() async {
+    final raw = await _storage.read(key: peopleSeedsKey);
+    var seeds = <String, String>{};
     try {
-      final json = jsonDecode(await _storage.read(key: peopleSeedsKey) ?? '{}');
-      return {
-        for (final MapEntry(:key, :value) in (json as Map<String, Object?>).entries)
-          if (value is String) key: value
-      };
-    } catch (_) {
-      return {};
-    }
+      if (raw != null) seeds = Map<String, String>.from(jsonDecode(raw) as Map);
+    } catch (_) {}
+    seeds[_salt] ??= _newSeed();
+    final now = await _storage.read(key: peopleSeedKey);
+    if (now != null && !seeds.containsValue(now)) seeds[_old] = now;
+    return seeds;
   }
 
-  /// Before [c] signs in: the device key they had on this phone, or a new
-  /// one. The verifier ties a key to one person for good (409 device in
-  /// use), and keeps it approved, or revoked, when they come back. A key
-  /// from before the seeds were kept by person stays: its person is unknown
-  /// until a sign-in with it works. The map is written first, so a crash in
-  /// between loses no key.
-  Future<void> _useKeyOf((String, String) c) async {
-    if (await session() != null) return;
-    final seeds = await _seeds();
-    final now = await _storage.read(key: peopleSeedKey);
-    final theirs = seeds[_seedOf(c)];
-    if (theirs != null && theirs == now) return;
-    if (theirs == null && now != null && !seeds.containsValue(now)) return;
-    final seed = theirs ?? _newSeed();
-    if (theirs == null) {
-      await _storage.write(key: peopleSeedsKey, value: jsonEncode({...seeds, _seedOf(c): seed}));
-    }
-    await _storage.write(key: peopleSeedKey, value: seed);
-    _pair = null;
-  }
+  Future<void> _writeSeeds(Map<String, String> seeds) => _storage.write(key: peopleSeedsKey, value: jsonEncode(seeds));
 
-  /// [c] signed in with the current key: it is theirs.
-  Future<void> _keepKeyOf((String, String) c) async {
-    final now = await _storage.read(key: peopleSeedKey);
-    final seeds = await _seeds();
-    if (now == null || seeds[_seedOf(c)] == now) return;
-    seeds.removeWhere((_, seed) => seed == now);
-    await _storage.write(key: peopleSeedsKey, value: jsonEncode({...seeds, _seedOf(c): now}));
+  static String _idOf(Map<String, String> seeds, (String, String) c) =>
+      '${hash.sha256.convert(utf8.encode('${seeds[_salt]}:${c.$1}:${c.$2}'))}';
+
+  /// A new key for a contact a code was asked for, until the code is typed:
+  /// a mistyped address leaves nothing behind.
+  ((String, String), String)? _asked;
+
+  /// The seed [c] signs in with: theirs on this phone, else the old one, else
+  /// a new one. The verifier ties a key to one person for good, and keeps it
+  /// approved, or revoked, when they come back.
+  String _seedOf(Map<String, String> seeds, (String, String) c) {
+    final kept = seeds[_idOf(seeds, c)] ?? seeds[_old];
+    if (kept != null) return kept;
+    if (_asked case (final of, final seed) when of == c) return seed;
+    final seed = _newSeed();
+    _asked = (c, seed);
+    return seed;
   }
 
   /// This phone's device key (raw 32 bytes, base64url).
@@ -528,13 +530,14 @@ class PeopleClient {
     final now = await _storage.read(key: peopleSeedKey);
     final seeds = await _seeds()
       ..removeWhere((_, seed) => seed == now);
-    if (seeds.isEmpty) {
-      await _storage.delete(key: peopleSeedsKey);
+    if (seeds.length == 1) {
+      await _storage.delete(key: peopleSeedsKey); // the salt alone
     } else {
-      await _storage.write(key: peopleSeedsKey, value: jsonEncode(seeds));
+      await _writeSeeds(seeds);
     }
     await _storage.delete(key: peopleSeedKey);
     _pair = null;
+    _asked = null;
   }
 
   Future<(int, Map<String, Object?>?)> _call(
@@ -596,10 +599,15 @@ class PeopleClient {
       {String lang = 'en', bool byNumber = false, RemoteHome? login}) async {
     final c = _contact(contact, byNumber);
     if (c == null) return byNumber ? PeopleStart.badNumber : PeopleStart.badEmail;
-    await _useKeyOf(c);
+    final String pub;
+    try {
+      pub = await _pubOf(_seedOf(await _seeds(), c));
+    } catch (_) {
+      return PeopleStart.refused; // secure storage didn't answer
+    }
     final (status, body) = await _call('POST', '/v1/people/signin/start', body: {
       c.$1: c.$2,
-      'devicePub': await devicePub(),
+      'devicePub': pub,
       'model': _model(),
       'notice': notice.version,
       'lang': lang == 'he' ? 'he' : 'en',
@@ -622,11 +630,29 @@ class PeopleClient {
   Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
     final c = _contact(contact, byNumber);
     if (c == null) return PeopleVerify.refused;
+    final Map<String, String> seeds;
+    final String seed, pub;
+    try {
+      seeds = await _seeds();
+      seed = _seedOf(seeds, c);
+      pub = await _pubOf(seed);
+      // Kept before it is sent: the answer may be lost, and the key is theirs by then.
+      if (seed != seeds[_old]) seeds[_idOf(seeds, c)] = seed;
+      await _writeSeeds(seeds);
+    } catch (_) {
+      return PeopleVerify.refused; // secure storage didn't answer
+    }
     final (status, body) = await _call('POST', '/v1/people/signin/verify', body: {
       c.$1: c.$2,
       'code': code.trim(),
-      'devicePub': await devicePub(),
+      'devicePub': pub,
     });
+    if (status == 409 && body?['error'] == 'device in use') {
+      // An old key, someone else's: the next code is for a key of their own.
+      try {
+        await _writeSeeds({...seeds, _idOf(seeds, c): _newSeed()});
+      } catch (_) {}
+    }
     if (status == 200) {
       final got = PeopleSession.fromJson(body);
       if (got == null) return PeopleVerify.refused;
@@ -634,7 +660,11 @@ class PeopleClient {
       final session = PeopleSession(phone: got.phone, person: got.person, contact: masked);
       // A new sign-in: nothing a former one left waits any more.
       await clearPendingOff();
-      await _keepKeyOf(c);
+      if (seeds[_old] == seed) {
+        await _writeSeeds({...seeds, _idOf(seeds, c): seed}..remove(_old));
+      }
+      await _storage.write(key: peopleSeedKey, value: seed);
+      _asked = null;
       await _storage.write(key: _sessionKey, value: jsonEncode(session.toJson()));
       return PeopleVerify.signedIn;
     }

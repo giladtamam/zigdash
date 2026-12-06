@@ -6812,7 +6812,7 @@ class AppLocalizationsHe extends AppLocalizations {
       'טלפונים ממתינים, הזמנות, קישורים והעברות';
 
   @override
-  String get peopleInviteIntro => 'הוזמנת לפתוח שער';
+  String get peopleInviteIntro => 'הוזמנתם לפתוח שער';
 
   @override
   String get peopleInviteAccept => 'קבלת ההזמנה';

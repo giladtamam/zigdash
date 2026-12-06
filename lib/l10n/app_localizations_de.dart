@@ -6962,7 +6962,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wartende Telefone, Einladungen, Links und Wechsel';
 
   @override
-  String get peopleInviteIntro => 'Du bist eingeladen, ein Tor zu öffnen';
+  String get peopleInviteIntro => 'Sie sind eingeladen, ein Tor zu öffnen';
 
   @override
   String get peopleInviteAccept => 'Einladung annehmen';

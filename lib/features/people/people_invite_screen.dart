@@ -12,9 +12,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
+import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_client.dart';
 import 'people_homes.dart';
-import 'people_account.dart' show peopleSessionProvider;
+import 'people_account.dart' show peopleAccountProvider, peopleSessionProvider;
 import 'people_push.dart';
 
 enum _Step { confirm, accepting, notice, email, code, gone }
@@ -34,6 +35,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
   String? _error;
   Future<void> Function()? _retry;
   PeopleNotice? _notice;
+  String? _signedInAs;
   final _email = TextEditingController();
   final _code = TextEditingController();
 
@@ -76,9 +78,32 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
   }
 
   Future<void> _start() async {
-    if (await _client.session() == null) return _loadNotice();
+    final session = await _client.session();
+    if (session == null) return _loadNotice();
     // Signed in already: the person accepts with a tap, never by a link alone.
+    if (mounted) setState(() => _signedInAs = session.contact);
     _go(_Step.confirm);
+  }
+
+  /// The invite is for someone else than who is signed in on this phone.
+  Future<void> _signInAgain() async {
+    await ref.read(peopleAccountProvider).signOut();
+    if (mounted) await _loadNotice();
+  }
+
+  /// The code step goes back to the address; any other leaves.
+  void _back() {
+    if (_step == _Step.code) {
+      _code.clear();
+      setState(() {
+        _step = _Step.email;
+        _error = null;
+      });
+    } else if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(Routes.start);
+    }
   }
 
   Future<void> _loadNotice() async {
@@ -122,6 +147,8 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
       case PeopleVerify.wrongCode:
         _fail(l10n.peopleWrongCode);
       case PeopleVerify.deviceTaken:
+        _code.clear();
+        _go(_Step.email); // a new code works, with a new key
         _fail(l10n.peopleDeviceTaken);
       case PeopleVerify.revoked:
         _fail(l10n.peopleRevoked);
@@ -136,12 +163,13 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
   Future<void> _accept() async {
     final l10n = context.l10n;
     _go(_Step.accepting);
+    final homes = ref.read(peopleHomesProvider.notifier);
     final (r, home) = await _client.acceptInvite(widget.token);
+    // Kept also when the person went back meanwhile.
+    if (r == PeopleAccept.accepted && home != null) await homes.added(home);
     if (!mounted) return;
     switch (r) {
       case PeopleAccept.accepted when home != null:
-        final homes = ref.read(peopleHomesProvider.notifier);
-        await homes.added(home);
         // Signed out meanwhile: the Home went with the sign-in.
         if (await homes.refresh() == PeopleCall.signedOut) return _loadNotice();
         if (mounted) context.go(Routes.peopleHome(home));
@@ -170,6 +198,18 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
               onPressed: _busy ? null : _accept,
               child: Text(l10n.peopleInviteAccept),
             ),
+            if (_signedInAs case final contact?) ...[
+              const SizedBox(height: 24),
+              Text(l10n.peopleSignedInAs(ltr(contact)), key: const Key('people-signed-in')),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const Key('people-not-you'),
+                  onPressed: _busy ? null : () => _run(_signInAgain),
+                  child: Text(l10n.peopleNotYou),
+                ),
+              ),
+            ],
           ],
         _Step.accepting => [
             if (_error == null) const Center(key: Key('people-busy'), child: CircularProgressIndicator()),
@@ -243,16 +283,22 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> {
         ],
       ],
     ];
-    return Scaffold(
+    return PopScope(
+      canPop: _step != _Step.code,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: Scaffold(
       appBar: AppBar(
         leading: BackButton(
           key: const Key('people-invite-back'),
-          onPressed: () => context.canPop() ? context.pop() : context.go(Routes.start),
+          onPressed: _back,
         ),
         title: Text(l10n.peopleInviteTitle),
       ),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(16), children: body),
+      ),
       ),
     );
   }

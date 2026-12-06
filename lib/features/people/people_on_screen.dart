@@ -32,7 +32,7 @@ import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_client.dart';
 import 'people_broker_login.dart';
 import 'people_hub.dart';
-import 'people_account.dart' show peopleSessionProvider;
+import 'people_account.dart' show peopleAccountProvider, peopleSessionProvider;
 import 'people_push.dart';
 
 enum _Step { broker, brokerLogin, brokerAnon, signedIn, notice, email, code, keys, owned, autoClose, everyone }
@@ -293,14 +293,14 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
       if (mounted) setState(() => _signedInAs = contact);
       return _go(_Step.signedIn);
     }
-    if (session != null) await _client.forgetSession();
+    if (session != null) return _signInAgain();
     await _loadNotice();
   }
 
   /// Not the owner's address: signed out here, then sign-in again.
   Future<void> _signInAgain() async {
-    await _client.forgetSession();
-    await _loadNotice();
+    await ref.read(peopleAccountProvider).signOut();
+    if (mounted) await _loadNotice();
   }
 
   Future<void> _loadNotice() async {
@@ -345,6 +345,8 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
       case PeopleVerify.wrongCode:
         _fail(l10n.peopleWrongCode);
       case PeopleVerify.deviceTaken:
+        _code.clear();
+        _go(_Step.email); // a new code works, with a new key
         _fail(l10n.peopleDeviceTaken);
       case PeopleVerify.revoked:
         _fail(l10n.peopleRevoked);

@@ -27,6 +27,23 @@ class _Verifier extends PeopleClient {
   @override
   Future<PeopleSession?> session() async => signedIn;
 
+  PeopleVerify verify = PeopleVerify.signedIn;
+
+  @override
+  Future<PeopleCall> dropPush() async {
+    calls.add('dropPush');
+    return PeopleCall.ok;
+  }
+
+  @override
+  Future<void> endSession({Duration wait = const Duration(seconds: 3)}) async => calls.add('endSession');
+
+  @override
+  Future<void> forgetSession() async {
+    calls.add('forgetSession');
+    signedIn = null;
+  }
+
   /// The language each notice was asked in.
   final noticeLangs = <String?>[];
 
@@ -50,6 +67,7 @@ class _Verifier extends PeopleClient {
   @override
   Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
     calls.add('verify $contact $code');
+    if (verify != PeopleVerify.signedIn) return verify;
     signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com');
     return PeopleVerify.signedIn;
   }
@@ -135,6 +153,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('start'), findsOneWidget);
     expect(verifier.calls, isEmpty);
+  });
+
+  testWidgets('someone else signed in on this phone: said, and signed out for the invited person', (tester) async {
+    verifier.signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'd***@g***.com');
+    await pump(tester);
+    expect(tester.widget<Text>(find.byKey(const Key('people-signed-in'))).data, contains('d***@g***.com'));
+    await tester.tap(find.byKey(const Key('people-not-you')));
+    await tester.pumpAndSettle();
+    expect(verifier.calls, ['dropPush', 'endSession', 'forgetSession', 'notice']);
+    expect(find.byKey(const Key('people-notice')), findsOneWidget);
+  });
+
+  testWidgets('a key someone else has: back to the address, for a new code', (tester) async {
+    verifier.verify = PeopleVerify.deviceTaken;
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('people-agree')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    // Back from the code is the address, kept.
+    await tester.tap(find.byKey(const Key('people-invite-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('noa@gmail.com'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('people-send-code')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('people-code')), '123456');
+    await tester.tap(find.byKey(const Key('people-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('people-error')), findsOneWidget);
+    expect(find.byKey(const Key('people-send-code')), findsOneWidget);
   });
 
   testWidgets('signed out: sign-in first, then the invite', (tester) async {

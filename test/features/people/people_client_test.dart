@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/alerts/alert_event.dart';
@@ -42,6 +42,23 @@ Future<bool> _verify(String pub, String text, String sig) => Ed25519().verify(
         publicKey: SimplePublicKey(base64Url.decode(base64Url.normalize(pub)), type: KeyPairType.ed25519),
       ),
     );
+
+/// Secure storage whose reads of the kept seeds fail.
+class _Unreadable extends FlutterSecureStorage {
+  const _Unreadable();
+
+  @override
+  Future<String?> read({
+    required String key,
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async =>
+      throw PlatformException(code: 'read');
+}
 
 void main() {
   group('signing, as the verifier checks it', () {
@@ -180,20 +197,42 @@ void main() {
       const notice = PeopleNotice(text: '', version: '2');
       const storage = FlutterSecureStorage();
 
-      /// The verifier's rule: a key is one person's for good.
-      Future<String> signIn(String email) async {
+      /// The verifier's rule (signin.mjs): a key is one person's for good.
+      late Map<String, String> keyOf;
+      late Set<String> revoked;
+      setUp(() {
+        keyOf = {};
+        revoked = {};
         answers['POST /v1/people/signin/start'] = (200, {'ok': true});
-        answers['POST /v1/people/signin/verify'] = (200, {'phone': 'aabbccdd00112233', 'person': email, 'pending': false});
+        FlutterSecureStorage.setMockInitialValues({});
+      });
+
+      Future<(PeopleVerify, String)> tryIn(String email) async {
         expect(await client.startSignIn(email, notice), PeopleStart.sent);
-        final started = jsonDecode(seen.last.$3)['devicePub'] as String;
-        expect(await client.verifySignIn(email, '123456'), PeopleVerify.signedIn);
-        expect(jsonDecode(seen.last.$3)['devicePub'], started, reason: 'the code was for this key');
-        return started;
+        final pub = jsonDecode(seen.last.$3)['devicePub'] as String;
+        final who = email.trim().toLowerCase();
+        answers['POST /v1/people/signin/verify'] = (keyOf[pub] ?? who) != who
+            ? (409, {'error': 'device in use'})
+            : revoked.contains(pub)
+                ? (409, {'error': 'device revoked'})
+                : (200, {'phone': 'aabbccdd00112233', 'person': who, 'pending': false});
+        final r = await client.verifySignIn(email, '123456');
+        expect(jsonDecode(seen.last.$3)['devicePub'], pub, reason: 'the code was for this key');
+        if (r == PeopleVerify.signedIn) {
+          keyOf[pub] = who;
+          expect(await client.devicePub(), pub, reason: 'signed calls use it');
+        }
+        return (r, pub);
+      }
+
+      Future<String> signIn(String email) async {
+        final (r, pub) = await tryIn(email);
+        expect(r, PeopleVerify.signedIn);
+        return pub;
       }
 
       test('another person after Sign out gets their own; each comes back to theirs', () async {
         final noa = await signIn('noa@gmail.com');
-        expect(noa, _pub, reason: 'a key from before stays with who signs in with it');
         await client.forgetSession();
         final dan = await signIn('dan@gmail.com');
         expect(dan, isNot(noa));
@@ -203,40 +242,81 @@ void main() {
         expect(await signIn(' Noa@Gmail.com '), noa);
         await client.forgetSession();
         expect(await signIn('dan@gmail.com'), dan);
-        final kept = await storage.read(key: peopleSeedsKey);
-        expect(kept, isNot(contains('gmail')), reason: 'no address kept');
+        expect(await storage.read(key: peopleSeedsKey), isNot(contains('gmail')), reason: 'no address kept');
       });
 
-      test('a mistyped address costs nobody their key', () async {
+      test('a phone with a key from before: the next person gets in with a second code, its own person as before',
+          () async {
+        FlutterSecureStorage.setMockInitialValues({peopleSeedKey: _seed});
+        keyOf[_pub] = 'noa@gmail.com';
+        expect(await tryIn('dan@gmail.com'), (PeopleVerify.deviceTaken, _pub));
+        final dan = await signIn('dan@gmail.com');
+        expect(dan, isNot(_pub));
+        await client.forgetSession();
+        expect(await signIn('noa@gmail.com'), _pub, reason: 'still approved');
+        await client.forgetSession();
+        expect(await signIn('dan@gmail.com'), dan);
+        await client.forgetSession();
+        // The old key is Noa's now: a third person needs one code.
+        await signIn('lea@gmail.com');
+      });
+
+      test('a removed phone stays removed for its person, not for another', () async {
+        final noa = await signIn('noa@gmail.com');
+        revoked.add(noa);
+        await client.forgetSession();
+        expect(await tryIn('noa@gmail.com'), (PeopleVerify.revoked, noa));
+        await signIn('dan@gmail.com');
+        await client.forgetSession();
+        expect(await tryIn('noa@gmail.com'), (PeopleVerify.revoked, noa));
+      });
+
+      test('a mistyped address costs nobody their key, and leaves nothing', () async {
         final noa = await signIn('noa@gmail.com');
         await client.forgetSession();
+        final kept = await storage.read(key: peopleSeedsKey);
         expect(await client.startSignIn('noah@gmail.com', notice), PeopleStart.sent);
         expect(jsonDecode(seen.last.$3)['devicePub'], isNot(noa));
+        expect(await storage.read(key: peopleSeedsKey), kept);
         expect(await signIn('noa@gmail.com'), noa);
       });
 
-      test('a deleted account takes its own key only', () async {
+      test('the answer to the code lost, the app restarted: the same key again', () async {
+        expect(await client.startSignIn('noa@gmail.com', notice), PeopleStart.sent);
+        final pub = jsonDecode(seen.last.$3)['devicePub'];
+        answers['POST /v1/people/signin/verify'] = (500, null);
+        expect(await client.verifySignIn('noa@gmail.com', '123456'), PeopleVerify.refused);
+        client = PeopleClient(storage, api: 'http://127.0.0.1:${server.port}');
+        expect(await signIn('noa@gmail.com'), pub);
+      });
+
+      test('a deleted account takes its own key only; the last one leaves nothing', () async {
         final noa = await signIn('noa@gmail.com');
         await client.forgetSession();
         final dan = await signIn('dan@gmail.com');
         await client.forgetDevice();
         expect(await signIn('noa@gmail.com'), noa);
-        await client.forgetSession();
+        await client.forgetDevice();
+        expect(await storage.read(key: peopleSeedsKey), isNull);
+        expect(await storage.read(key: peopleSeedKey), isNull);
         expect(await signIn('dan@gmail.com'), isNot(dan));
       });
 
-      test('signed in: a start changes no key', () async {
+      test('signed in: a start for someone else changes no key', () async {
         final noa = await signIn('noa@gmail.com');
         await client.startSignIn('dan@gmail.com', notice);
         expect(await client.devicePub(), noa);
       });
 
-      test('the last key deleted leaves nothing; unreadable seeds start over', () async {
-        await signIn('noa@gmail.com');
-        await client.forgetDevice();
-        expect(await storage.read(key: peopleSeedsKey), isNull);
-        await storage.write(key: peopleSeedsKey, value: 'x');
-        await signIn('noa@gmail.com');
+      test('secure storage that fails to read: refused, and nobody\'s key is lost', () async {
+        final noa = await signIn('noa@gmail.com');
+        await client.forgetSession();
+        final failing = PeopleClient(const _Unreadable(), api: 'http://127.0.0.1:${server.port}');
+        final asked = seen.length;
+        expect(await failing.startSignIn('dan@gmail.com', notice), PeopleStart.refused);
+        expect(await failing.verifySignIn('dan@gmail.com', '123456'), PeopleVerify.refused);
+        expect(seen, hasLength(asked));
+        expect(await signIn('noa@gmail.com'), noa);
       });
     });
 
