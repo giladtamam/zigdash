@@ -30,11 +30,11 @@
 
 ## ZigDash Pro
 - Settings › **ZigDash Pro**, one payment. Pro: unlimited automations, 7- and 30-day history, wall tablet extras, remote control through the relay (one home, up to five phones), every later Pro feature. Sold on Google Play and the App Store; **Restore purchase** on the same screen brings it back on a new phone with the same Google or Apple account. GitHub, IzzyOnDroid and F-Droid builds have Pro unlocked and no billing.
-- The 14-day trial (Google Play version only, not on iPhone): **Try ZigDash Pro free for 14 days** › **Start the trial**, offered once History records. No payment, nothing renews; Chat is not in the trial. After it ends everything set up stays.
-- **Chat (beta)** (Settings › Homes › the home): talk to your home from Telegram. Part of Pro (not in the trial); needs remote control and ZigDash Engine.
+- 14-day trial (Google Play only, not iPhone): **Try ZigDash Pro free for 14 days** › **Start the trial**, offered once History records. No payment, nothing renews, Chat not included; what was set up stays.
+- **Chat (beta)** (Settings › Homes › the home): talk to your home from Telegram. Pro, needs remote control and ZigDash Engine.
 
 ## Remote control
-- Settings › Homes › the home › **Remote control**, or the globe on the dashboard. Two ways from away: **Your own address** (free: a Tailscale or VPN address the person already has, as the home's **Remote host (Tailscale)** under Connection), or the ZigDash relay (Pro).
+- Settings › Homes › the home › **Remote control**, or the globe on the dashboard. Two ways from away: **Your own address** (free: a Tailscale or VPN address they already have, as the home's **Remote host (Tailscale)** under Connection), or the ZigDash relay (Pro).
 - The relay: **Turn on remote control** at home. **Your hub is connected to the relay** is the good status (else **Reconnect the hub** at home). **Add a phone** shows a code to scan at home; **Save a key backup** with a passphrase moves it to a new phone. Away, the chip reads **Connected · Away via ZigDash**. A Home Assistant home works away whenever its Home Assistant address does, no relay needed.
 
 ## Wall tablet and kiosk
@@ -55,9 +55,9 @@
 ## Settings › Homes, and Get help
 - Tap a home: **Name**, **Connection** (host, port, login, **Remote host (Tailscale)**, **Zigbee2MQTT base topic**; a Home Assistant home has **Sign in again**), **Share with another phone**, **Remote control**, **Automations**, **Alerts**, **NFC tags**, **Hub backup**, **Import from Home Assistant** (names and rooms), **Switch to this home**, **Delete home**. **Add a home** adds a second home.
 - Settings › **Help & support**: **Get help** (tips, then **Send** reaches the developer, email optional), **Moving from ZHA**, **Help bubble on the home screen** (turns this bubble back on), **Report a problem**. **Talk to a person** under an assistant answer opens Get help with the conversation attached.
-- **Moving from ZHA** (Settings › Help & support, or setup when Home Assistant has ZHA devices): two ways, a second adapter room by room or the same adapter all at once; moving means pairing the devices again. **Read the steps**, or **I'm moving**.
+- **Moving from ZHA** (also on setup when Home Assistant has ZHA devices): two ways, a second adapter room by room or the same adapter all at once; moving means pairing the devices again. **Read the steps**, or **I'm moving**.
 
 ## What the assistant cannot do
-- It cannot change any setting, add, rename or move a tile, create an automation, pair, rename or remove a device, restart Zigbee2MQTT, turn on remote control or buy Pro. It names the screen and button that does it.
+- It cannot change any setting, add, rename or move a tile, create an automation, pair, rename or remove a device, restart Zigbee2MQTT, turn on remote control or buy Pro. It names the screen and button instead.
 - It does not see device names, dashboard names, addresses, logins, topics or any device's state. It knows only the facts line it is given (app version, Android or iOS version, phone model, connection kind, Zigbee2MQTT version, bridge state, device count, last error, last scan); it must not claim a device is on, off, online or offline.
 - It cannot read Zigbee2MQTT's page or logs, Home Assistant, the broker or the relay.

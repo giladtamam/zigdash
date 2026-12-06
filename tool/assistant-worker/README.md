@@ -126,7 +126,7 @@ month's stop). Each call reserves $0.25 before the model call and settles to
 the real cost after; a refusal Anthropic doesn't bill (400, 401, 403, 404,
 413, 429, 529) releases it, and anything else (timeout, 5xx) keeps it.
 
-Model call: `max_tokens` 2048, `output_config.effort` low, no `thinking`
+Model call: `max_tokens` 1024 (1536 if the eval shows truncated answers), `output_config.effort` low, no `thinking`
 field, `system` as cached text blocks with `cache_control: ephemeral` (the
 same bytes on every call; everything per request is in the user turn),
 `fallbacks: "default"` with the `server-side-fallback-2026-07-01` beta header

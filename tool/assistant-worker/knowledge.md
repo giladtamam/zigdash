@@ -59,23 +59,15 @@ What the "Nothing yet" screen says.
 
 SMHUB and SLZB specifics.
 
-- **SMHUB** — Zigbee2MQTT runs on the hub itself.
-- **An SLZB adapter** — SLZB-06, SLZB-MR and others: the Zigbee radio only.
-- SMLIGHT / SMHUB: open the device's web UI, go to Settings > MQTT, turn on Allow External so your phone can reach the broker, and check that Zigbee2MQTT shows as running.
-- Open your hub's web page: smhub.local, or smhub.local:3000 on early hubs. On the Dashboard, the Network box shows the address next to IPv4. Type it here. If the page doesn't open, your router's app lists the hub as SMHUB, with its IP.
 - **SMLIGHT SMHUB** — The broker IP is the hub's IP address. Open the hub's web page (smhub.local): on the Dashboard, the Network box shows it next to IPv4. Your router's app also lists the hub as SMHUB. Port is 1883, with no username/password by default.
 - **Found your SMLIGHT hub, but MQTT is off** — Your hub is at the address, but its MQTT broker can't be reached. In the hub's web UI, open Settings › MQTT, turn on Allow External and check that Zigbee2MQTT is running, then try again.
 - No SMLIGHT hub found on this network. Check that the hub is on and your phone is on the same Wi-Fi, then try again. If you know its address, enter it below.
-- This is your SMLIGHT hub, but its MQTT broker doesn't accept connections from other devices. In the hub's web page, open Settings › MQTT, turn on Allow External, save, then try again.
 - SMLIGHT: the login shown on the hub's web page under Settings › MQTT. Or turn on Allow Anonymous there and save: then no login is needed.
-- Open the hub's web page and go to Settings › MQTT.
-- Copy the username and password shown there, or turn on Allow Anonymous and save.
 
 ## Empty-scan guide
 
 The steps the app walks through when a scan finds nothing, in order.
 
-- Let's find it together, one step at a time.
 - **Turn off the VPN**
 - A VPN is on, and it can hide your home network from the scan. If you're at home, turn the VPN off and tap Try again. Or keep it on and allow local network (LAN) access in the VPN app's settings.
 - **Join your main Wi-Fi**
@@ -112,29 +104,18 @@ The tips Get help shows, by situation.
 - **The broker accepts your phone** — SMLIGHT: turn on Allow External. Mosquitto 2 only accepts connections from the hub itself until it's set to listen on the network (port 1883).
 - **Mesh Wi-Fi or two routers?** — If the hub hangs off a second router, your phone may not see it. Plug the hub into the main router, or connect by its address.
 - **Connect by address** — Find the hub's address in your router's app, then tap Enter details manually.
-- **Same network** — Phone and hub must be on the same Wi-Fi. Turn mobile data off.
 - **The address changed** — Hubs can get a new address after a restart. Check it in your router's app, and reserve it there so it stays the same.
 - **The right port** — MQTT is usually 1883 (8883 with TLS). 8080 or 80 is the hub's web page, not MQTT.
-- **The broker is running** — Start Mosquitto or the Mosquitto broker app, then try again.
-- **Mosquitto 2** — Mosquitto 2 only accepts connections from the hub itself until it's set to listen on the network (port 1883).
 - **The MQTT login, not the web login** — Your hub's web page password is usually not the MQTT one. Home Assistant: use a Home Assistant user, or the login set in the Mosquitto broker app.
 - **Check for spaces** — Copying a password can add a space at the end.
 - **Zigbee2MQTT uses this broker** — In Zigbee2MQTT's settings, check that its MQTT server is this same broker.
 - **Base topic** — If you changed the base topic from "zigbee2mqtt", enter it in manual setup.
 - **Pair devices first** — Open Zigbee2MQTT's web page and pair at least one device, then check again.
-- **Restart Zigbee2MQTT** — If devices are paired but none arrive, restart Zigbee2MQTT so it publishes its device list.
-- **Use the number address** — Names ending in .local don't work on every Android phone. Try the hub's number address, like 192.168.1.20.
-- **Port and protocol** — TCP on 1883 is the usual. Pick TLS or WebSocket only if your broker is set up for it.
 - **Login** — Leave username and password empty if your broker has none. Otherwise use the MQTT login, not the hub's web login.
 - **Is the hub on?** — A power cut or update may have restarted it. Give it a minute after it comes back.
 - **Are you at home?** — Away from home, the app needs a remote address (for example Tailscale). Set it in the home's connection settings.
 - **Use the Tailscale IP, not the name** — Names ending in .ts.net often don't resolve inside apps. Open the Tailscale app on the phone and make sure it's connected, then use the hub's 100.x.y.z address as the Remote host.
-- **Did the address change?** — After a router restart the hub may get a new address. Reserve its address in your router's app, then update the home.
 - **Restart Zigbee2MQTT** — If the broker restarted, Zigbee2MQTT's device list is gone until Zigbee2MQTT restarts. Use the Restart Zigbee2MQTT button on the Devices tab.
-- **Is Zigbee2MQTT running?** — Open its web page. If it doesn't load, restart it on your hub.
-- **Can't connect to my hub** — Same Wi-Fi, broker running, Allow External or Mosquitto listening on the network, then connect by address.
-- **What you need** — A small hub running Zigbee2MQTT and an MQTT broker (Mosquitto): an SMLIGHT hub, a Raspberry Pi or any Linux box. Home Assistant works too, but you don't need it.
-- **On the same Wi-Fi** — Set up at home, with your phone on the same Wi-Fi as the hub.
 
 ## Setup errors
 
@@ -158,19 +139,12 @@ What each setup error means, in the app's words.
 
 What the broker form's step-by-step check reports.
 
-- The host name couldn't be resolved. Check the address you entered.
-- Resolving the host timed out. Check the address and your network.
 - The broker didn't accept the connection. Check that your MQTT broker (usually Mosquitto) is running and accepts connections from other devices, and that the address and port (usually 1883) are right.
-- Connecting to the broker timed out. It may be offline or unreachable.
 - The broker didn't complete the MQTT handshake. Make sure this is an MQTT broker (Mosquitto, Zigbee2MQTT).
-- The broker didn't answer the login in time. Home Assistant can take a few seconds to check it, so try again.
 - This broker's encryption certificate isn't trusted by your phone: it is self-signed, expired, or made for another name. ZigDash can't use it yet. On your home network, use the broker's unencrypted port 1883 instead, or give the broker a certificate from a public authority.
 - The encrypted connection didn't start. The broker may want a client certificate, which ZigDash doesn't support. On your home network, connect without encryption instead: TCP rather than TLS, usually on port 1883.
-- The broker rejected the username or password. Check your credentials.
-- The broker refused the connection. Check the connection settings.
 - Your phone couldn't find this name. Android often can't look up names ending in .local, so enter the IP address instead (Home Assistant shows it under Settings › System › Network).
 - Zigbee2MQTT runs at this address, but it reaches its broker under another name (see Zigbee2MQTT's Settings › MQTT › Server). If that is another machine, type its address, usually with port 1883. If it is a container on this machine, publish its port (ports: "1883:1883") and let it listen to the network, then try again.
-- Zigbee2MQTT runs at this address, but its MQTT broker doesn't accept connections from other devices. Mosquitto listens only on its own machine until you add the lines "listener 1883" and "allow_anonymous true" to mosquitto.conf (or set up a password). Restart Mosquitto, then try again.
 
 ## Home Assistant
 
@@ -178,25 +152,17 @@ Connecting through Home Assistant, and its addresses.
 
 - This is your Home Assistant, but no MQTT broker is running on it. Install and start the Mosquitto broker app (Settings › Apps), then try again.
 - Home Assistant's broker refused this login. Use the name and password of a Home Assistant user (Settings › People › Users); a separate user just for MQTT works best.
-- Home Assistant: make sure the Mosquitto broker app and the Zigbee2MQTT app are installed and running (Settings › Apps).
-- Home Assistant: use a Home Assistant user. Most people create one just for MQTT under Settings › People › Users, and the Mosquitto broker app accepts it.
 - **Connect through Home Assistant** — Sign in once with Home Assistant, and ZigDash talks to Zigbee2MQTT through it: at home or away, with no broker settings.
 - The address you open Home Assistant with: 192.168.1.20:8123, or a remote address like your Nabu Casa or Cloudflare address.
-- Home Assistant's own login opens in your browser. ZigDash never sees your password.
-- ZigDash keeps this sign-in on your phone and acts as you in Home Assistant, for MQTT only. End it any time in Home Assistant under Profile › Security.
 - In Home Assistant, open your profile, then Security › Long-lived access tokens › Create token. Copy it and paste it here. ZigDash keeps it on this phone to connect; delete it in Home Assistant whenever you want to end that.
-- Not sure what it is? In the Home Assistant app, open Settings › Companion app and tap your server: its address is there. On a computer, it's what the browser shows when Home Assistant is open.
 - That address is on a different network from this phone, which is on Wi-Fi. Use the address your Home Assistant app opens, often a remote one, or connect the phone to the network Home Assistant is on.
 - This phone couldn't find that name: Android often can't open .local names. Type Home Assistant's IP address (like 192.168.1.20:8123), or its remote address.
 - Nothing answered at that remote address. Open it in this phone's browser to check that it works, and copy it exactly as your Home Assistant app shows it.
 - Your Home Assistant user isn't an administrator. ZigDash needs one for Home Assistant's MQTT. Sign in as an administrator, or paste a token an administrator created.
 - This Home Assistant has no MQTT integration. Zigbee2MQTT needs one too: in Home Assistant, add the Mosquitto broker app (Settings › Apps) and the MQTT integration, then try again.
 - Your Zigbee runs in ZHA, Home Assistant's own Zigbee (N devices). ZigDash works with Zigbee2MQTT, so it can't show them. Moving to Zigbee2MQTT means pairing your devices again; the guide shows two ways.
-- Moving from ZHA.
 - This Home Assistant has no MQTT integration, and no apps (it runs as a container), so Mosquitto and Zigbee2MQTT run as their own containers next to it. If they already run, connect ZigDash to Mosquitto directly. Or add the MQTT integration in Home Assistant, then try again.
-- How to connect.
 - The sign-in didn't complete. Try again, or use a long-lived token.
-- Can't reach the broker from this phone? Home Assistant can carry the connection for you.
 - **Where do you open Home Assistant?**
 - **At home** — At home its address looks like 192.168.1.20:8123. Find it in Home Assistant under Settings › System › Network, or in the Home Assistant app under Settings › Companion app › your server. This phone must be on the same Wi-Fi.
 - **Nabu Casa** — In Home Assistant, open Settings › Home Assistant Cloud and copy the address under Remote access: https://....ui.nabu.casa. It works from anywhere.
@@ -208,25 +174,16 @@ Connecting through Home Assistant, and its addresses.
 - Get its address from Home Assistant:
 - Open the Home Assistant app.
 - In the app, open Settings › Companion app.
-- Tap your server, then the share icon at the top, and pick ZigDash.
 - Tap your server, then the share icon at the top, and Copy link. Come back and tap Paste.
-- Open Home Assistant in the browser you use for it, then Share › ZigDash.
 - Open Home Assistant in the browser you use for it, copy the address from the address bar, then come back and tap Paste.
-- Or type the address.
-- Look again.
-- Not sure? Ask the assistant.
-- Use a computer.
-- **Home Assistant address** — The address you open Home Assistant with, like 192.168.1.20:8123.
 - Nothing answered at that address. Check it, and that your phone is on your home network. It's the address you open Home Assistant with in your browser, which may not be your broker's.
 - Your phone doesn't trust this Home Assistant's certificate. Try its http:// address on your home network.
 - Home Assistant didn't accept the sign-in. This happens when Home Assistant has no internet access. Use a long-lived token below instead.
 - Sign-in didn't finish. If the page didn't open, check the address: it's the one you open Home Assistant with in your browser, which may not be your broker's. Or use a long-lived token below.
-- These devices run on ZHA, Home Assistant's own Zigbee, not on Zigbee2MQTT, so ZigDash can't show them.
 - In Home Assistant, open your profile (your name at the bottom of the sidebar) and turn on Advanced mode.
 - Go to Settings › People, open the Users tab and tap Add user.
 - Name it, for example zigdash, set a password and create it. It doesn't need to be an administrator.
 - Type its username here (the one under Username, in small letters, not the display name) and its password. The names homeassistant and addons don't work.
-- **Home Assistant ZHA** — ZHA has no MQTT broker — it talks to Home Assistant directly, so ZigDash can't connect to it. To use ZigDash, switch to Zigbee2MQTT (available as a Home Assistant app or a Docker container), which runs with an MQTT broker such as Mosquitto.
 
 ## Broker form checks
 
@@ -234,14 +191,10 @@ Entering broker details by hand: address, port, login.
 
 - Your phone is 192.168.1.37, so the hub usually starts with 192.168.1.
 - Using Home Assistant? The host is the address you open Home Assistant with, port 1883.
-- **Stuck? Ask a person** — Two tries without a connection. Tell us which hub you have and what you typed, and we'll help you find it.
 - An MQTT broker answers here, but Zigbee2MQTT isn't sending anything on it. Check that Zigbee2MQTT is started and uses this broker, and that the base topic matches its settings. If your Zigbee devices are in Home Assistant's ZHA, ZigDash can't see them: it works with Zigbee2MQTT.
-- Raspberry Pi / Linux: check that your broker (e.g. Mosquitto) and the Zigbee2MQTT service are running, and that port 1883 is reachable.
 - Raspberry Pi or Docker: the user and password from Mosquitto's password file, the same ones in Zigbee2MQTT's configuration.yaml under mqtt.
 - **No MQTT login? Make one**
 - Zigbee2MQTT already logs in: its configuration.yaml has the user and password under mqtt. You can use those.
-- **Zigbee2MQTT in Docker** — The broker IP is the LAN address of the machine running Docker (your NAS, Raspberry Pi, etc.). Find it in your router's device list, or run 'hostname -I' / 'ip addr' on that machine. Port is usually 1883 (Mosquitto). Use the host's LAN IP — not 127.0.0.1 — even if Mosquitto runs in its own container.
-- Your phone and the broker must be on the same Wi-Fi network (not a guest or isolated VLAN).
 
 # Home mode knowledge
 
@@ -277,11 +230,11 @@ For a home that is already connected: using the app, and a home that misbehaves.
 
 ## ZigDash Pro
 - Settings › **ZigDash Pro**, one payment. Pro: unlimited automations, 7- and 30-day history, wall tablet extras, remote control through the relay (one home, up to five phones), every later Pro feature. Sold on Google Play and the App Store; **Restore purchase** on the same screen brings it back on a new phone with the same Google or Apple account. GitHub, IzzyOnDroid and F-Droid builds have Pro unlocked and no billing.
-- The 14-day trial (Google Play version only, not on iPhone): **Try ZigDash Pro free for 14 days** › **Start the trial**, offered once History records. No payment, nothing renews; Chat is not in the trial. After it ends everything set up stays.
-- **Chat (beta)** (Settings › Homes › the home): talk to your home from Telegram. Part of Pro (not in the trial); needs remote control and ZigDash Engine.
+- 14-day trial (Google Play only, not iPhone): **Try ZigDash Pro free for 14 days** › **Start the trial**, offered once History records. No payment, nothing renews, Chat not included; what was set up stays.
+- **Chat (beta)** (Settings › Homes › the home): talk to your home from Telegram. Pro, needs remote control and ZigDash Engine.
 
 ## Remote control
-- Settings › Homes › the home › **Remote control**, or the globe on the dashboard. Two ways from away: **Your own address** (free: a Tailscale or VPN address the person already has, as the home's **Remote host (Tailscale)** under Connection), or the ZigDash relay (Pro).
+- Settings › Homes › the home › **Remote control**, or the globe on the dashboard. Two ways from away: **Your own address** (free: a Tailscale or VPN address they already have, as the home's **Remote host (Tailscale)** under Connection), or the ZigDash relay (Pro).
 - The relay: **Turn on remote control** at home. **Your hub is connected to the relay** is the good status (else **Reconnect the hub** at home). **Add a phone** shows a code to scan at home; **Save a key backup** with a passphrase moves it to a new phone. Away, the chip reads **Connected · Away via ZigDash**. A Home Assistant home works away whenever its Home Assistant address does, no relay needed.
 
 ## Wall tablet and kiosk
@@ -302,10 +255,10 @@ For a home that is already connected: using the app, and a home that misbehaves.
 ## Settings › Homes, and Get help
 - Tap a home: **Name**, **Connection** (host, port, login, **Remote host (Tailscale)**, **Zigbee2MQTT base topic**; a Home Assistant home has **Sign in again**), **Share with another phone**, **Remote control**, **Automations**, **Alerts**, **NFC tags**, **Hub backup**, **Import from Home Assistant** (names and rooms), **Switch to this home**, **Delete home**. **Add a home** adds a second home.
 - Settings › **Help & support**: **Get help** (tips, then **Send** reaches the developer, email optional), **Moving from ZHA**, **Help bubble on the home screen** (turns this bubble back on), **Report a problem**. **Talk to a person** under an assistant answer opens Get help with the conversation attached.
-- **Moving from ZHA** (Settings › Help & support, or setup when Home Assistant has ZHA devices): two ways, a second adapter room by room or the same adapter all at once; moving means pairing the devices again. **Read the steps**, or **I'm moving**.
+- **Moving from ZHA** (also on setup when Home Assistant has ZHA devices): two ways, a second adapter room by room or the same adapter all at once; moving means pairing the devices again. **Read the steps**, or **I'm moving**.
 
 ## What the assistant cannot do
-- It cannot change any setting, add, rename or move a tile, create an automation, pair, rename or remove a device, restart Zigbee2MQTT, turn on remote control or buy Pro. It names the screen and button that does it.
+- It cannot change any setting, add, rename or move a tile, create an automation, pair, rename or remove a device, restart Zigbee2MQTT, turn on remote control or buy Pro. It names the screen and button instead.
 - It does not see device names, dashboard names, addresses, logins, topics or any device's state. It knows only the facts line it is given (app version, Android or iOS version, phone model, connection kind, Zigbee2MQTT version, bridge state, device count, last error, last scan); it must not claim a device is on, off, online or offline.
 - It cannot read Zigbee2MQTT's page or logs, Home Assistant, the broker or the relay.
 
@@ -313,8 +266,6 @@ For a home that is already connected: using the app, and a home that misbehaves.
 
 What the dashboard and the tile screens say.
 
-- **How do I...** — Scenes, Wall display, schedules and backups are in Help & Guide.
-- **Rename a home** — A home named after its address? Settings › Homes, tap the home, then tap Name.
 - No tiles yet. Tap Add tile to put your devices here.
 - No devices to show. Connect to your broker, or pair a device in Zigbee2MQTT.
 - **Your broker isn't answering** — ZigDash keeps trying on its own. Until it's back, tiles show their last known values, dimmed, with their age. Check that the broker is on and this phone is on the same network, or test the connection in its settings.
@@ -325,7 +276,6 @@ The Devices tab and the device page.
 
 - **A device shows wrong or doesn't respond** — Check it in Zigbee2MQTT's web page first. If it works there, use Report a problem.
 - Zigbee2MQTT hasn't sent its device list. This can happen after the MQTT broker restarts.
-- Zigbee2MQTT is on this broker with the base topic “the base topic Zigbee2MQTT uses”, but this Home looks for “the base topic this Home uses”.
 - Zigbee2MQTT availability is off, so offline devices show as Not responding.
 - **Not supported by Zigbee2MQTT** — Zigbee2MQTT doesn't support this device yet, so there is nothing to control.
 
@@ -336,7 +286,6 @@ Creating and using scenes.
 - No scenes yet. Set your devices the way you like, then capture them as a scene.
 - Each selected device's current settable state (on/off, brightness, colour, position...) is saved. Read-only values are ignored.
 - Every shutter in this Home is included. Untick any that should stay out, like a garage door.
-- Not connected — can't activate the scene.
 
 ## Automations and ZigDash Engine
 
@@ -371,15 +320,12 @@ The History sheet and the recorder.
 The ZigDash Pro screen.
 
 - **Free forever** — Setup, dashboards, every device control, widgets, Quick Settings tiles, alerts, three automations per home and the wall tablet itself stay free. Nothing that is free today becomes paid.
-- One payment, no subscription. Bought on another phone with the same Google account? It unlocks automatically.
-- Remote control is in the Google Play version of ZigDash for now.
 
 ## Remote control
 
 The Remote control screen.
 
 - **Control your home from anywhere** — Your hub keeps one connection to ZigDash's relay. Away from home, this phone reaches your devices through it. Everything is encrypted on your hub and your phone, so the relay can't read your devices or what they do.
-- Used when the local host can't be reached. Prefer the hub's Tailscale IP, e.g. 100.x.y.z.
 - Remote control runs in ZigDash Engine. Install it under Automations first.
 - This home is reached through Home Assistant. Away from home it works when your Home Assistant address does.
 - This home is reached through Zigbee2MQTT's own page. Remote control needs a home connected to its broker.
@@ -405,7 +351,6 @@ The Hub backup screen.
 
 Adding a home to another phone.
 
-- **Share with another phone** — On the other phone, at home on the same Wi-Fi, scan the code with the camera. ZigDash adds this home with its login and your dashboards.
 - The code includes this home's broker login. It shows for 2 minutes; show it only to people you trust.
 
 ## Quick Settings tiles, widgets and NFC

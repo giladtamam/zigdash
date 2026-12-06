@@ -47,7 +47,9 @@ const DEFAULT_COST_STOP_USD = 30;
 const DEFAULT_HOME_STOP_USD = 10;
 const DEFAULT_DAY_STOP_USD = 3;
 const DEFAULT_HOME_DAY_STOP_USD = 1;
-const MAX_TOKENS = 2048;
+// W4: eval answers used 143–645 output tokens. 1536 is allowed if the K6
+// eval shows truncated answers at 1024 (long Hebrew or Russian setup answers).
+const MAX_TOKENS = 1024;
 const TIMEOUT_MS = 25_000;
 
 // Anthropic answers these before any billing; anything else that fails

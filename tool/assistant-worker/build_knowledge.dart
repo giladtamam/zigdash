@@ -39,6 +39,27 @@ const skipKeys = {
   'loginGuidePick', 'loginGuidePi2', 'loginGuidePi3', 'loginGuidePi4', 'loginGuideSmlight3',
   'setupErrUnknownTitle', 'setupErrUnknownBody', 'setupErrSaveFailedTitle', 'setupErrSaveFailedBody',
   'tipFindSetupTitle', 'tipFindSetupBody',
+  // W4 (help-chat-fixes.md): one copy of each line. Each of these repeats
+  // a string the knowledge already has.
+  'tipSameNetworkTitle', 'tipSameNetworkBody', 'tipStartBrokerTitle', 'tipStartBrokerBody',
+  'tipMosquitto2Title', 'tipMosquitto2Body', 'tipHomeAddressChangedTitle', 'tipHomeAddressChangedBody',
+  'tipCantConnectTitle', 'tipCantConnectBody', 'tipSetupAtHomeTitle', 'tipSetupAtHomeBody',
+  'tipWhatYouNeedTitle', 'tipWhatYouNeedBody', 'tipRestartZ2mTitle', 'tipRestartZ2mBody',
+  'setupGuideSmlight', 'setupAddressWhereSmlight', 'diagTcpSmlightClosed',
+  'loginGuideSmlight1', 'loginGuideSmlight2',
+  'diagAuthRejected', 'diagAuthRefused', 'diagResolveFail', 'diagResolveTimeout', 'diagTcpTimeout',
+  'setupGuideHa', 'setupAuthHintHa', 'setupGuidePi', 'connHelpSameNetwork',
+  'connHelpZhaTitle', 'connHelpZhaBody', 'haImportZhaOnly', 'haImportAddress', 'haImportAddressHelp',
+  'haConnectWhereAddress', 'haConnectZhaMove', 'haConnectNoAppsGuide',
+  'haNoneLookAgain', 'haNoneTypeLabel', 'haNoneAssistant', 'haNoneComputer',
+  'haNoneAppStep2Share', 'haNoneBrowserShare', 'haConnectKeeps', 'haConnectSignInHelp',
+  'haConnectEmptyNote', 'diagLoginNoAnswer', 'diagTcpZ2mNoBroker',
+  'tipPortProtocolTitle', 'tipPortProtocolBody', 'tipNumberAddressTitle', 'tipNumberAddressBody',
+  'tipZ2mRunningTitle', 'tipZ2mRunningBody', 'connHelpDockerTitle', 'connHelpDockerBody', 'guideIntro',
+  // Home mode: facts_home.md says these, for every store.
+  'proOnce', 'remotePlayOnly', 'connRemoteHostHint', 'shareHomeTitle', 'tipRenameHomeTitle',
+  'tipRenameHomeBody', 'tipHowDoITitle', 'tipHowDoIBody', 'scenesActivateOffline', 'devicesOtherBaseBody',
+  'setupAskSmhubSub', 'setupAskSlzbSub', 'guidedStuckTitle', 'guidedStuckBody',
 };
 
 /// The Settings tips about a connected home: kept out of the setup tips and
