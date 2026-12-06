@@ -1074,7 +1074,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       return send(res, 200, { ticket, ...fields, exp: payload.exp });
     }
 
-    if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip, phoneOf })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip, phoneOf, entitled: (id) => entitled(homeRow(id)) })) !== false) return;
     if ((parts[0] === 'm' || (parts[0] === 'v1' && parts[1] === 'people')) && (await support.handle(req, res, { send, phoneOf, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf })) !== false) return;

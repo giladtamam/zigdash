@@ -865,6 +865,13 @@ test('a Home\'s relay login lets new contacts in only while the Home has no owne
   // The client address still paid for those tries.
   assert.equal(v.db.prepare("select count(*) as n from people_signin_starts where key like 'ip:%'").get().n, 6);
 
+  // An ended founder pass: its login sends no code, same answer.
+  const ended = homeWithLogin();
+  v.db.prepare("update homes set kind = 'founder', expires_at = ? where id = ?").run(clock - 1, ended.home);
+  assert.deepEqual(await start('late@x.com', ended), { status: 200, body: { ok: true } });
+  assert.equal(email.lastCode('late@x.com'), null, 'nothing sent');
+  assert.equal(v.db.prepare('select count(*) as n from people_signin_starts where key = ?').get(`hub-start:${ended.home}`).n, 0);
+
   // Owned and unowned Homes, known and unknown addresses: the same answers in the same order.
   const statuses = async (h) => {
     const out = [];

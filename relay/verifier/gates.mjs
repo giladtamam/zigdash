@@ -96,7 +96,8 @@ export function createGates(people, svc, { now = Date.now } = {}) {
         const pending = signed.pendingHomes.filter(({ home }) => people.roleNow(signed, home) === 'pending');
         // None approved left (removed meanwhile): as pending everywhere above, which Homes isn't told.
         if (!homes.length && pending.length) return send(res, 200, { homes: [], pending: pending.length });
-        for (const { home, role } of pending) homes.push({ home, role, gates: [], pending: true });
+        // The role read now, not the one from sign-in.
+        for (const { home } of pending) homes.push({ home, role: people.membership(signed.person.id, home)?.role ?? 'pending', gates: [], pending: true });
         return send(res, 200, { homes });
       }
 

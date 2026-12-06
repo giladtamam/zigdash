@@ -272,6 +272,16 @@ test('ZigGate people: a person\'s gates and gate state', { skip }, async (t) => 
     const r = await get(two, '/v1/people/home');
     assert.equal(r.status, 200);
     assert.deepEqual(r.body.homes.map((h) => [h.home, !!h.pending]), [[J.home, false]]);
+    // A pending Home's role is read again too (made owner of I while J is asked).
+    const promoted = signUp('+972500000023', { approve: false });
+    v.people.addToHome(promoted.person.id, I.home, 'member');
+    v.people.addToHome(promoted.person.id, J.home, 'member');
+    v.people.approvePhone(promoted.phone.id, J.home);
+    offset += 61000; // J's pong is old again, and past the Engine's 1 s ping gap: J is asked
+    await new Promise((r) => setTimeout(r, 1100));
+    J.onPing = () => v.db.prepare("update people_homes set role = 'owner' where person = ? and home = ?").run(promoted.person.id, I.home);
+    const p = await get(promoted, '/v1/people/home');
+    assert.deepEqual(p.body.homes.map((h) => [h.home, h.role, !!h.pending]), [[J.home, 'member', false], [I.home, 'owner', true]]);
     // state: removed meanwhile → 403 not a member, no state asked.
     const F = await newHome('test-pro-F');
     F.gates = [{ key: 'f1', name: 'Yard', input: 'open', autoClose: false, people: true }];

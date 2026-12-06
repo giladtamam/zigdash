@@ -503,7 +503,7 @@ export function createSignin(db, people, {
     /** Sends [subject] and [text] to contact [c], taken already: 'sent' or 'failed' (also when its kind is off). */
     send,
     /** The sign-in routes. [send] is server.mjs's, [address] the client's. False when the request isn't for one of them. */
-    async handle(req, res, { send, address, phoneOf = null }) {
+    async handle(req, res, { send, address, phoneOf = null, entitled = null }) {
       const url = new URL(req.url, 'http://x');
       const route = `${req.method} ${url.pathname}`;
       if (route === 'GET /v1/people/notice') return send(res, 200, noticeIn(url.searchParams.get('lang')));
@@ -516,9 +516,10 @@ export function createSignin(db, people, {
       let json;
       try { json = JSON.parse(body.toString() || '{}'); } catch { json = null; }
       if (!json || typeof json !== 'object') return send(res, 400, { error: 'bad body' });
-      // An owner turning People on sends the Home and its relay login (Basic) with start.
-      const hubHome = route.endsWith('/start') && !!phoneOf && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) &&
-        !!req.headers.authorization && !!(await phoneOf(req, json.home)) ? json.home : null;
+      // An owner turning People on sends the Home and its relay login (Basic) with start;
+      // only a Home still entitled (not an ended founder pass) counts.
+      const hubHome = route.endsWith('/start') && !!phoneOf && !!entitled && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) &&
+        !!req.headers.authorization && entitled(json.home) && !!(await phoneOf(req, json.home)) ? json.home : null;
       const [status, answer] = route.endsWith('/start') ? await start(json, address, { hubHome }) : verify(json);
       return send(res, status, answer);
     },
