@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.16 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.17 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -635,7 +635,7 @@ visit depends on**, nothing more.
 | 6 | **Partial: all but the passphrase and the probe script.** With key-only sshd on: the web Console and `sudo` work (the cut-off above was run that way); a password sign-in is refused ("Permission denied (publickey)") and is accepted again once the key-only lines are out; after a reset the same state comes back (rows 1, 5), and `root`'s field is the saved one. | The installer's key had no passphrase (a property of the installer's own computer, not of the hub; the real key gets one, §5.4). §5.4's probe was not run as a script: what it tests, a password sign-in attempt, was made by hand in both states. |
 | 9 | **Partial: answered but for the update switch and `passwd` typed in the Console.** The web Console is a shell as the hub user and runs the cut-off line with `sudo` and the hub's password. SSH, `sudo` and the Console use the one account. **How a customer changes the password**: the hub's web page has no such setting, and the stock `passwd` fails because its rules tell it to reuse a new password "from the module before" and there is none (`use_authtok` on the only password line). With that one word taken out by hand, `chpasswd` as root set a password on a throwaway account on the owner's hub, written as a `$5$` hash (the form the build and install scripts accept); the rules were then put back. The install script now takes the word out (after a reset and on a hand run). The script's block then ran on the hub (a hand run: "passwd works now" in the log, the rule without the word) and `chpasswd` set a `$5$` password on a throwaway account again. | Nobody has yet typed `passwd` as the hub user in the Console. Whether the hub's settings have an automatic update switch. |
 | 7, 12 | **Partial: the saved settings only** (read with the owner's API token, 2026-12-07). The bench hub's application: session one hour, one identity provider, automatic redirect to it, one policy (allow, one address, no session of its own); read again from the application's own address: type self-hosted, automatic `cloudflared` sign-in on, not in the launcher. | The account's **global session** (this token cannot read it). Whether the identity provider enforces two-step sign-in (not a setting this read holds). Everything that needs a browser: one sign-in serving two applications, the sign-in asked again after 61 minutes, another identity refused, no email PIN offered, no page or terminal for a signed-in browser, the lost-computer order, the token rotation. |
-| 10 | **Passed** (2026-12-07). Found missing at first (the account's one notification was a billing one); created with the owner's API token: tunnel health, every tunnel, to the owner's email. Then the bench hub's power was pulled: Cloudflare showed the tunnel down from 14:50:36 UTC and healthy at 14:58:38, two minutes after power-on; the owner got the emails. After it: Zigbee2MQTT and the tunnel running, the bench relay pressed on and off, 4 devices, anonymous broker refused. | The emails' times were not noted. The notification covers the owner's other tunnels too. |
+| 10 | **Passed** (2026-12-07). Found missing at first (the account's one notification was a billing one); created with the owner's API token: tunnel health, every tunnel, to the owner's email. Then the bench hub's power was pulled: Cloudflare showed the tunnel down from 14:50:36 UTC and healthy at 14:58:38, two minutes after power-on; the owner reported "got emails" (asked for both, the down one and the back one). After it: Zigbee2MQTT and the tunnel running, the bench relay pressed on and off, 4 devices, anonymous broker refused. | The emails' times were not noted. The notification covers the owner's other tunnels too. |
 | 4 | Open (needs the owner's go: it updates the hub's OS). | |
 
 **What is left, by the owner's bar.**
@@ -908,9 +908,11 @@ guided repair on the hub's local page or a visit.
   have been taken unlocked, rotate each
   tunnel's token with "Also disconnect existing replicas", which also drops
   any open session (the hubs then need their new token: guided, or a
-  visit), and with a new API token run §5.6's `check` on every hub: it
-  re-reads each application, policy and route, which is what shows
-  that nothing was added with the old token; (4) rotate each hub's SSH key at the next contact, and its passwords too
+  visit), and with a new API token run §5.6's `audit`: it reads the
+  account only, touches no hub and needs nothing that was on the lost
+  computer, and compares every application, policy, route and DNS
+  record against what the script writes, which is what shows that
+  nothing was added with the old token; (4) rotate each hub's SSH key at the next contact, and its passwords too
   (with a new handover sheet) if the password manager may have been open.
 
 ### 5.5 When a customer leaves
@@ -970,13 +972,15 @@ word falls through to the full hand run, which turns key-only SSH on.
     prepare-hub.sh new <hub address>     a stock hub on the bench
     prepare-hub.sh resume <label>        go on after a stop
     prepare-hub.sh check <label>         the checks only; changes nothing
+    prepare-hub.sh audit                 the Cloudflare read-back of every hub; touches no hub
     prepare-hub.sh done <label>          delete the two plain files with the passwords
     prepare-hub.sh remove <label>        the Cloudflare side of §5.5 step 2
 
 **What it reads, all outside the repo** (rule 5): a Cloudflare API
 token (a standing secret, deleted first if the computer is lost,
 §5.4; kept in the computer's Keychain, not in a plain file, and read
-from it at each run, so it is locked when the computer is; made by
+from it at each run: protected by the login, behind the disk's
+encryption; made by
 the owner 2026-12-07; four permissions:
 tunnels, Access applications and policies, notifications, and DNS of
 the one zone); a settings file with the account, the zone, the
@@ -1104,7 +1108,18 @@ The tunnel's routes: exactly two, the hostname to `ssh://localhost:22`
 and the catch-all 404. The DNS record: one, proxied, to this tunnel.
 Any other value: stop.
 
-**The checks** (`check <label>` runs the same ones on a prepared hub):
+**`audit`** is the read-back alone, for every tunnel named `hub-…`
+that the account holds (found there, not in the records): each must
+have exactly one application for its hostname, one policy, the two
+routes and the one DNS record, with the values above; an application
+or record for such a hostname with no tunnel, or a second one, is
+named. It signs in to no hub, so it needs no message to a customer
+(rule 3) and no record or key; it is §5.4's monthly list and its
+lost-computer step.
+
+**The checks** (`check <label>` runs the same ones on a prepared hub;
+it signs in to the hub, so on a customer's hub it is a session and
+takes §5.4's message first):
 
 - an unsigned request to the hostname is sent to the Access sign-in and
   nowhere else (§5.4 check 1);
@@ -1121,6 +1136,8 @@ Any other value: stop.
   line; Zigbee2MQTT, **restarted through its service by `new`** (not by
   `check`), is running, its log says "network matches config", and the
   device count is step 6's;
+- `/opt/zigdash-tunnel/cutoff.sh` is there (the customer's one line
+  on the handover sheet runs it);
 - `factory-reset-button` stopped and out of the boot; the package is in
   `.factory-seed` with the SHA-256 `build.sh` printed; the baseline
   lists its files; the `passwd` rule is the repaired one.
@@ -1145,7 +1162,8 @@ run `cutoff.sh` (§5.5 step 1); `remove` then changes nothing and says
 so. With none attached, and **only when the state file says step 7
 was reached** (before it the hub holds no package and a reset is the
 way back; step 3's own undo and a run with no hub never ask), it asks
-once, "was `cutoff.sh` run on this hub?" (a hub that is only unplugged
+once, "was `cutoff.sh` run on this hub, or is the hub never coming
+back (stolen, dead)?" (a hub that is only unplugged
 also shows none), and goes on only on yes. Then, in this order, each
 checked, **stopping at the first that fails**: the DNS record deleted
 and seen gone; the tunnel's routes emptied; the tunnel deleted
@@ -1206,7 +1224,9 @@ and the filled sheet from step 9, both until `done`.
   way clears the leftover ids and makes each object once; a missing
   tunnel notification stops step 1; a step 5 whose second connection
   cannot `sudo` puts the old fields back; `remove` asks about
-  `cutoff.sh` only after step 7;
+  `cutoff.sh` only after step 7; `audit` makes no call to a hub and
+  names a second application, a third route and a policy with two
+  includes;
   a `FAILED` line from `repair.sh` stops the run; `resume` skips the
   finished steps; and neither the made-up token nor the made-up
   passwords appear in any argument or in the output.
@@ -1223,7 +1243,8 @@ and the filled sheet from step 9, both until `done`.
   `new` works. A failure there costs a factory reset of a hub that has
   never been at a customer's.
 
-Size: about 450 lines and their tests; a day and a half.
+Size: about 500 lines and their tests; two days. No visit hangs on
+the date.
 
 ## 6. What the pilots get from S0 + S1
 
@@ -1276,7 +1297,7 @@ Each is published only with the owner's OK.
 | Stage | What | Evenings |
 |---|---|---|
 | S0 | Baseline in the installer guide; `presence.mjs`, the broker login and role, CLI with `--json`, the audit exemption, monitor block and its harness, tests; PRIVACY.md text | 3–4 |
-| S1 | T0 (done 2026-12-07); the package's build script and install script; T0b on the bench hub; runbooks; agreement text; `prepare-hub` (§5.6, a day and a half) | 5–7 |
+| S1 | T0 (done 2026-12-07); the package's build script and install script; T0b on the bench hub; runbooks; agreement text; `prepare-hub` (§5.6, two days) | 5–7 |
 
 Total 8–11 evenings. The verifier change ships with a normal verifier
 deploy (owner's OK, as always).
@@ -1574,3 +1595,8 @@ the Keychain; `check` on every hub after a computer taken unlocked;
 the `cutoff.sh` question only after step 7; step 5 undoes itself;
 what stays by hand; unknown arguments to `repair.sh` refused; item 10
 no longer listed as open; §8's total.
+
+Rev 5.17 (5.16 scored 8): `audit`, the account-only read-back, for
+the monthly list and the lost computer; `check` on a customer's hub
+is a session; the `remove` question covers a hub that is gone;
+`cutoff.sh` among the checks; the Keychain claim; size.
