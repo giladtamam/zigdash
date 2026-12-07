@@ -8,7 +8,7 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/apple.test.mjs test/verifier.test.mjs test/chat.test.mjs test/passes.test.mjs test/founders.test.mjs test/people.test.mjs test/signin.test.mjs test/svc.test.mjs test/gates.test.mjs test/invites.test.mjs test/press.test.mjs test/links.test.mjs test/support.test.mjs test/webpush.test.mjs test/notices.test.mjs test/phonelogin.test.mjs test/http.test.mjs test/presence.test.mjs"
+    "test": "node --test test/apple.test.mjs test/verifier.test.mjs test/startover.test.mjs test/chat.test.mjs test/passes.test.mjs test/founders.test.mjs test/people.test.mjs test/signin.test.mjs test/svc.test.mjs test/gates.test.mjs test/invites.test.mjs test/press.test.mjs test/links.test.mjs test/support.test.mjs test/webpush.test.mjs test/notices.test.mjs test/phonelogin.test.mjs test/http.test.mjs test/presence.test.mjs"
   },
   "dependencies": {
     "mqtt": "5.16.1"
