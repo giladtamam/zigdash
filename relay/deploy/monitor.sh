@@ -154,7 +154,7 @@ print("\n".join(out))
     # -s: a file cut to nothing (a full disk) starts the count again.
     [ -s "$state/presence.down_since" ] || echo "$t" > "$state/presence.down_since"
     since=$(count presence.down_since)
-    case $since in ''|*[!0-9]*) since=$t ;; esac
+    case $since in ''|*[!0-9]*) since=$t; echo "$t" > "$state/presence.down_since" ;; esac
     away=$(( t - since ))
     if [ "$away" -ge "$presence_down" ]; then
       fail presence "The verifier's presence client has not been connected to the broker for $((away / 60)) minutes: an installed Home's hub going offline is not told until it is (docker logs $verifier, lines with 'verifier presence')."
