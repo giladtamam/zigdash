@@ -283,6 +283,9 @@ echo "built     2026-12-07T12:00:00Z"
 K
 chmod +x "$W"/bin/* "$W"/hubbin/*
 
+# the tests' "the hub's time is well over"
+ZD_DRILL_OVER=20
+export ZD_DRILL_OVER
 echo SECRET-TOKEN >"$W/token"
 chmod 600 "$W/token"
 echo "invented tunnel program" >"$W/program"
@@ -622,7 +625,7 @@ bad "nor does a plain resume"
 fresh
 paired
 rm "$HOMEDIR/drills"
-FAKE_PW_WAIT=8
+FAKE_PW_WAIT=15
 export FAKE_PW_WAIT
 printf '#!/bin/sh\n[ "$1" = 6 ] && kill "$PPID"\nexec /bin/sleep "$@"\n' >"$W/bin/sleep"
 chmod +x "$W/bin/sleep"
@@ -639,7 +642,8 @@ bad "resumed at once: it stops"
 has "and says nothing is decided" "$OUT" "nothing is decided"
 hasnt "not that the drill failed" "$OUT" "THE DRILL FAILED"
 has "still only begun" "$(rec drill)" "started "
-sleep 9
+has "it says how long" "$OUT" " seconds: prepare-hub.sh resume --step"
+sleep 16
 printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
 OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=10 \
 	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" resume --step "$(label)" 2>&1 <"$IN")
@@ -647,6 +651,23 @@ RC=$?
 good "after the hub's time is up it drills again and finishes"
 has "the drill passed" "$OUT" "the drill passed"
 unset FAKE_PW_WAIT
+# the hub's time is long over and the new passwords are still live: failed
+fresh
+paired
+rm "$HOMEDIR/drills"
+: >"$FAKE/nowatch"
+printf '#!/bin/sh\n[ "$1" = 6 ] && kill "$PPID"\nexec /bin/sleep "$@"\n' >"$W/bin/sleep"
+chmod +x "$W/bin/sleep"
+printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=6 \
+	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" new --step 10.0.0.5 2>&1 <"$IN")
+rm "$W/bin/sleep"
+sed -i.bak 's/^drill=started .*/drill=started 1000/' "$(D)/record"
+printf '\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+run resume --step "$(label)"
+bad "long after the drill began, matching passwords are a failed drill"
+has "says so" "$OUT" "THE DRILL FAILED"
+is "recorded" "$(rec drill)" "failed"
 # a record without the OS version is not drilled or set
 fresh
 paired

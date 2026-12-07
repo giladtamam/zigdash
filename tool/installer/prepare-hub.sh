@@ -855,17 +855,23 @@ step5_drill() {
 	step5_set
 	sleep "${ZD_DRILL_WAIT:-135}"
 	_unread="step 5: the drill's result could not be read (the hub did not answer). Nothing is decided; run: prepare-hub.sh resume --step $LABEL"
-	pw_both
-	push "$TMP/pw" || {
+	# read: 0 the old passwords are back, 1 they are not
+	drill_read() {
+		pw_both
+		if push "$TMP/pw" && root pwcheck 2>/dev/null; then
+			[ "$(val user)$(val root)" = differdiffer ]
+			return
+		fi
 		# sudo refused with the old password is the failure itself
-		if new_pw_live; then drill_failed; fi
-		die "$_unread"
+		new_pw_live || die "$_unread"
+		return 1
 	}
-	root pwcheck 2>/dev/null || {
-		if new_pw_live; then drill_failed; fi
-		die "$_unread"
-	}
-	[ "$(val user)$(val root)" = differdiffer ] || drill_failed
+	if ! drill_read; then
+		# no verdict before the hub's time is well over
+		_left=$((${ZD_DRILL_OVER:-200} - ($(date +%s) - $(rec_get drill | sed -n 's/^started //p'))))
+		[ "$_left" -le 0 ] || sleep "$_left"
+		drill_read || drill_failed
+	fi
 	rec_set drill "passed $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 	say "$(rec_get os) passed $(date -u +%Y-%m-%d) $LABEL" >>"$ZD_HOME/drills"
 	say "the drill passed: the old passwords came back."
@@ -894,8 +900,9 @@ step5() {
 			case $_t0 in
 			'' | *[!0-9]*) drill_failed ;;
 			esac
-			[ $(($(date +%s) - _t0)) -ge "${ZD_DRILL_OVER:-200}" ] ||
-				die "step 5: a drill is still running on the hub; nothing is decided. Wait three minutes, then: prepare-hub.sh resume --step $LABEL"
+			_left=$((${ZD_DRILL_OVER:-200} - ($(date +%s) - _t0)))
+			[ "$_left" -le 0 ] ||
+				die "step 5: a drill is still running on the hub; nothing is decided. In $_left seconds: prepare-hub.sh resume --step $LABEL"
 			drill_failed
 		fi
 		step5_drill
