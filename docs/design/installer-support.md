@@ -2,7 +2,8 @@
 
 Status: scope, rev 4.3 (2026-12-07; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
-7/10, rev 4.1's 8/10; §15 and §16 list where their findings went). Rev 1 scored 5/10, rev 2 7/10, rev 3
+7/10, rev 4.1's and 4.2's 8/10, rev 4.3's **9/10**; §15 and §16 list where
+the findings went). Rev 1 scored 5/10, rev 2 7/10, rev 3
 8/10, rev 3.1 **9/10** (its four small notes are folded in here); §12–§14 list where each finding went. Not built. Owner agreed on 2026-12-07 to
 O1 (build S0 + S1 now), O2a (hub access on all the time for the pilots)
 and O3 (publish the privacy change with the S0 deploy).
@@ -595,7 +596,7 @@ Same day, in this order:
 1. In a last session (or guided by phone if the customer already stopped
    the tunnel): remove the installer's key from `authorized_keys`; set
    sshd to accept the customer's password again and check it with
-   `sshd -t`; remove the tunnel's
+   `sshd -t` (on Dropbear, its start flags instead); remove the tunnel's
    service from boot, its init script and any start hook in the
    surviving place; then, as **one detached command** (the session rides
    on the tunnel and ends with it): stop the tunnel, delete the token
