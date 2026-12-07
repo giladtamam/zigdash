@@ -2,7 +2,7 @@
 
 Status: scope, rev 4.1 (2026-12-07; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
-7/10 and §15 lists where its findings went). Rev 1 scored 5/10, rev 2 7/10, rev 3
+7/10, rev 4.1's 8/10; §15 and §16 list where their findings went). Rev 1 scored 5/10, rev 2 7/10, rev 3
 8/10, rev 3.1 **9/10** (its four small notes are folded in here); §12–§14 list where each finding went. Not built. Owner agreed on 2026-12-07 to
 O1 (build S0 + S1 now), O2a (hub access on all the time for the pilots)
 and O3 (publish the privacy change with the S0 deploy).
@@ -308,12 +308,20 @@ such tunnels.)
   the program updates itself by default, and updates on customers' hubs
   are the installer's alone (§4.1), one hub first.
 - Outbound only (UDP 7844, falling back to TCP 7844); no port is opened
-  at the house, so double NAT does not matter. `--protocol http2` if T0
-  finds QUIC unreliable there.
-- Cloudflare's ready-made ARM builds are linked against glibc; a hub
-  with OpenRC may be musl. T0 checks the CPU and the C library, and on
-  musl uses the static build (Cloudflare's own container image carries
-  one) before the program is judged unusable.
+  at the house, so double NAT does not matter. `--protocol http2` (placed before
+  `run`) if T0 finds QUIC unreliable there.
+- **Which build.** `--token-file` needs `cloudflared` 2025.4.0 or later.
+  T0 reads the CPU (`uname -m`) and the C library first, then, in this
+  order: (1) Cloudflare's own build for that CPU, the static one from its
+  container image if the hub is musl; (2) if Cloudflare publishes none
+  for the CPU (it publishes none for `riscv64`, which this hub's chip may
+  be running): a static build made by the installer from Cloudflare's
+  source at a release tag (`CGO_ENABLED=0 GOOS=linux GOARCH=<cpu>`), the
+  tag and the file's SHA-256 written in the installer's notes, rebuilt
+  only for a security notice and tried on the bench hub first; (3) if
+  that build fails any of T0's questions 1, 2, 4 or 5: the fallback
+  below. A self-made build is extra upkeep, accepted because it is one
+  file, changed rarely, on a handful of hubs.
 
 **What is published**
 
@@ -336,15 +344,24 @@ such tunnels.)
 - A self-hosted application per hostname, **browser rendering off** (with
   it on, Cloudflare would end the SSH session itself and could read it).
 - Policy: the installer's identity only, through a sign-in provider that
-  enforces two-step sign-in; **one-time PIN by email turned off** (it is
-  on by default and is a single factor). Session one hour. No service
-  tokens.
+  enforces two-step sign-in. No service tokens.
+- **One-time PIN by email is not offered** (it is a single factor): each
+  application has "Accept all available identity providers" off and only
+  the two-step provider selected, with instant sign-in, so no chooser
+  appears. (Removing the PIN method from the whole account is the
+  cleaner way, if the owner's two existing tunnels do not use it.)
+- **Sessions: one hour, in both places.** The application's session, and
+  the account's **global session** (Access settings; 24 hours by
+  default). With the global one left at 24 hours, Access hands out a new
+  application sign-in silently for a day, and the one hour means
+  nothing. The global setting is account-wide, so it also shortens the
+  sign-in of the owner's other Access pages; accepted.
 - **Order, so a hostname is never reachable without Access**: when adding
   a hub, create the Access application first, then the tunnel's hostname;
   when removing one, delete the tunnel and its hostname first, the Access
   application last.
 - "Allow automatic cloudflared authentication" is on, so one sign-in in
-  the browser serves the monthly check of all hubs (§5.4).
+  the browser serves the monthly check of all hubs (§5.4) for that hour.
 - With more than a handful of hubs: a zone used for hubs only, with one
   wildcard Access application, so a new hostname is protected from its
   first second; and a small script on the installer's computer that
@@ -372,9 +389,12 @@ such tunnels.)
 
 **The hub's SSH host key**
 
-- Kept in the place that survives a reset, with sshd pointed at it
-  (`HostKey`), so it does **not** change at a reset. This is T0's job to
-  prove (question 3).
+- The aim: it does **not** change at a reset. `/etc` is lost at a reset
+  (§2), and with it `sshd_config` and the key itself, so this needs two
+  things T0 must find (question 3): a copy of the key in the place that
+  survives, and a start hook there that puts the key and the sshd
+  settings back **before sshd starts**. Without such a hook the key
+  changes at every reset and the rule below is the normal case.
 - If T0 shows it cannot be kept, or a key changes anyway, the new key is
   accepted only when all three hold: the customer or the hub's own page
   confirms a reset happened (a reset also wipes the hub's relay login, so
@@ -384,7 +404,8 @@ such tunnels.)
   first. An offline-then-online blip is a power or Wi-Fi fault and never
   explains a new key.
 - Until the key is trusted again, no password is typed in that session
-  (not `sudo`, not a sign-in).
+  (not `sudo`, not a sign-in). This comes before every step of §5.3,
+  the first sign-in after a reset included.
 
 **The token**
 
@@ -396,8 +417,8 @@ such tunnels.)
   this from being a way in: a wrong key is refused, and with key sign-in
   nothing secret is sent before it. The thief gets no access to this
   hub, another hub or the account.
-- Cut off at once with **Rotate token** and "also disconnect existing
-  connectors" (or by deleting the tunnel); the hub then needs the new
+- Cut off at once with **Rotate token** and "Also disconnect existing
+  replicas" (or by deleting the tunnel); the hub then needs the new
   token.
 
 **After a factory reset**
@@ -414,7 +435,8 @@ installer's customer file has a "support until" date (the warranty), and
 the monthly check (§5.4) deletes tunnels past it.
 
 **Fallback**, if `cloudflared` fails any of T0's questions 1, 2, 4 or 5:
-Tailscale, as rev 3.2 designed it: the SMHUB's built-in one or the static
+Tailscale, as the revision before the tunnel designed it (it publishes
+static builds for every CPU this hub could have): the SMHUB's built-in one or the static
 install in `/opt/bin` that already ran on this hub; hubs tagged; a rule
 from the installer's one computer to port 22 only (stricter than Access
 on this one point: it names the computer); a one-time non-ephemeral key
@@ -438,8 +460,10 @@ tunnel: every reset needs the customer to paste a key.
    `authorized_keys` and **the host key kept in the surviving place**;
    the changed passwords; the `factory-reset-button` service staying
    off. **After a factory reset, is the hub back in the tunnel by
-   itself? If not, what is the least the customer must do?** Which Linux
-   user SSH signs in as. Are the web, SSH and sudo passwords one password
+   itself? If not, what is the least the customer must do?** **Is the SSH server on port 22 OpenSSH or
+   Dropbear** (Dropbear reads no `sshd_config`; §5.1's settings then
+   become its start flags), and does its configuration have any `Match`
+   block? Which Linux user SSH signs in as. Are the web, SSH and sudo passwords one password
    or three? Does key-only SSH leave the web console and `sudo` working?
    **The customer's cut-off line (§5.5), then a reboot and a factory
    reset: the tunnel must stay gone.** The detached last command of
@@ -456,13 +480,20 @@ tunnel: every reset needs the customer to paste a key.
    backup (not "network matches config") and the relay answers without
    re-pairing;
    (c) the restore leaves newer `zigdash-*.json` files in place.
-7. Access: without the sign-in the hostname gives only Cloudflare's
-   page; another identity is refused; an email PIN is not offered; an
-   HTTP request to the hostname never reaches the hub's web page; the
-   certificate presented is the zone's wildcard; the monthly probe of
-   §5.4 works with an expired Access sign-in (one browser sign-in, then
-   the answer); ending the installer's sessions from a phone stops a new
-   connection, and rotating the token drops an open one.
+7. Access: (1) without the sign-in the hostname gives only Cloudflare's
+   page; (2) another identity is refused; (3) an email PIN is not
+   offered; (4) **signed in**, a browser request to the hostname still
+   never shows the hub's web page or a terminal (this is what catches
+   browser rendering left on); (5) the saved settings read: application
+   session 1 hour, global session 1 hour, browser rendering off,
+   automatic cloudflared sign-in on, only the two-step provider. Then:
+   the certificate presented is the zone's wildcard; with **two** Access
+   applications (both may point at the bench hub) and all sessions
+   revoked, the monthly probe of §5.4 needs one browser sign-in and no
+   further click for the second; the probe **reports a failure** when
+   password sign-in is turned on for the test; ending the installer's
+   sessions from a phone stops a new connection, and rotating the token
+   drops an open one.
 8. If `cloudflared` fails question 1, 2, 4 or 5: the same questions for
    the Tailscale fallback.
 
@@ -491,30 +522,46 @@ is ever started on the regenerated folder (a start forms a new network):
    key, relay login and Chat clients may have changed since the
    install).
 
-After a reset the tunnel may be back while `authorized_keys` is gone: the
-first sign-in then uses the hub's password (reset to its default, or the
-customer's), and its first steps are to put the key back, turn password
-sign-in off again and change the password.
+After a reset the tunnel may be back while `/etc` and `authorized_keys`
+are gone. In this order:
+
+1. **The host key first** (§5.1): if it changed, nothing is typed until
+   the three conditions hold. A tired installer clearing `known_hosts`
+   and typing the password is exactly what a stolen token waits for.
+2. Sign in with the hub's password (back at its default, or the
+   customer's).
+3. Put back what `/etc` lost, from the baseline list (§4.1): the
+   installer's key; key-only sshd and the `HostKey` line (`sshd -t`
+   before the reload); **the `factory-reset-button` service off** (or
+   the hub resets again); the tunnel's boot service; the node wrapper if
+   it was replaced.
+4. Set the password back to the one on the customer's handover sheet,
+   or give the customer the new one the same day: the customer must
+   never be locked out of their own hub.
 
 ### 5.4 Keeping it honest
 
 - Before a session: a message to the customer. After: what was found and
   done. The same two lines go into the installer's customer file with the
   time.
-- Every hub, before it leaves the bench: T0 question 7's first four
-  checks (the Access settings are made by hand for the pilots, and their
-  defaults are the unsafe ones: 24-hour sessions, email PIN on).
+- Every hub, before it leaves the bench: T0 question 7's checks (1) to
+  (5) (the Access settings are made by hand for the pilots, and their
+  defaults are the unsafe ones: 24-hour sessions, every sign-in method
+  accepted).
 - Monthly, at the installer's computer (not unattended: it needs one
   browser sign-in): list the account's tunnels and Access applications
   against the customer file; delete any past its date or not in the
   file; check each tunnel shows one connector; confirm each remaining
   hub's sshd still refuses passwords with an auth probe that never signs
   in to the hub:
-  `ssh -o BatchMode=yes -o PubkeyAuthentication=no
-  -o PreferredAuthentications=none <hub>`. The server answers with the
-  methods it offers; the check passes only when the answer ends with
-  `Permission denied (publickey).` and fails if `password` or
-  `keyboard-interactive` is in the list. (Looking for the words
+  `ssh -N -o BatchMode=yes -o ControlMaster=no -o ControlPath=none
+  -o PubkeyAuthentication=no -o PreferredAuthentications=none <hub> 2>&1`.
+  (`-N` and the two Control options: it can never open a shell, and never
+  rides on a connection that is already open.) The server answers with
+  the methods it offers; the check passes only when the output has a
+  line `Permission denied (publickey).` (the tunnel program may print
+  its own lines after it) and fails if `password` or
+  `keyboard-interactive` is in the list, or if there is no such line. (Looking for the words
   "Permission denied" alone would pass on a hub that takes passwords
   again.) It is not a session and needs no message.
 - The installer's computer: full-disk encryption, screen lock.
@@ -522,13 +569,16 @@ sign-in off again and change the password.
   with two-step sign-in; no second member; **offline recovery codes kept
   in a safe**, because this one account is the way to every customer's
   hub and losing its second step would lose them all.
-- A lost or stolen computer, from a phone, at once: (1) revoke the
-  installer's sessions in Cloudflare Zero Trust; (2) sign out everywhere
-  and change the sign-in at **both** the sign-in provider and the
-  Cloudflare account; (3) if it may have been taken unlocked, rotate each
+- A lost or stolen computer, from a phone, at once: (1) sign out
+  everywhere and change the sign-in at **both** the sign-in provider and
+  the Cloudflare account; (2) **then** revoke the installer's sessions
+  in Cloudflare Zero Trust (in the other order, a still-open provider
+  session gets a new Access sign-in without a prompt); (3) if it may
+  have been taken unlocked, rotate each
   tunnel's token with "disconnect existing connectors", which also drops
   any open session (the hubs then need their new token: guided, or a
-  visit); (4) rotate each hub's SSH key at the next contact.
+  visit); (4) rotate each hub's SSH key at the next contact, and its passwords too
+  (with a new handover sheet) if the password manager may have been open.
 
 ### 5.5 When a customer leaves
 
@@ -536,15 +586,17 @@ Same day, in this order:
 
 1. In a last session (or guided by phone if the customer already stopped
    the tunnel): remove the installer's key from `authorized_keys`; set
-   sshd to accept the customer's password again; remove the tunnel's
+   sshd to accept the customer's password again and check it with
+   `sshd -t`; remove the tunnel's
    service from boot, its init script and any start hook in the
    surviving place; then, as **one detached command** (the session rides
    on the tunnel and ends with it): stop the tunnel, delete the token
    file and the program, and reload sshd. Password sign-in so becomes
    live only when the tunnel is gone, and nothing is left that a reboot
    or a reset could start again.
-2. In the Cloudflare account, in this order: delete the tunnel and its
-   hostname; then its Access application.
+2. In the Cloudflare account, in this order: remove the tunnel's
+   public hostname and check its DNS record is gone (deleting a tunnel
+   does not remove it); delete the tunnel; then its Access application.
 3. The customer changes the hub's passwords (guided); the installer
    deletes its copies and the hub's SSH key.
 4. `homes uninstall <home>`.
@@ -754,3 +806,14 @@ Decided 2026-12-07 (owner: "agree" to the three recommendations):
 | NB2 "nothing on the hub can widen it" | §5.1 "What is published" (narrowed to what holds) |
 | NB3 leftover VPN wording, baseline refreshed at the house, fallback keeps the static install, first sign-in after a reset | §9 risk 1, §4.1, §5.1 fallback, §5.3 |
 | NB4 recovery codes, opaque names, script later, http2, connection metadata | §5.4, §5.1, §7 |
+
+## 16. Where rev 4.1's findings went (§5, 8/10)
+
+| Finding | Where |
+|---|---|
+| B1 global session of 24 hours undoes the one hour; bench check missed the settings; probe proven on one hub only | §5.1 Access (sessions, PIN); §5.4 bench line; T0 7 |
+| B2 `HostKey` cannot survive the loss of `/etc` by itself; the after-reset sign-in skipped the host key rule and the lost baseline | §5.1 host key; §5.3 after a reset |
+| B3 lost computer: order of the steps; passwords | §5.4 |
+| B4 no Cloudflare build for `riscv64` | §5.1 "Which build" |
+| Probe: stderr, shared connections, `-N`, `Match` blocks, Dropbear, a test that it can fail | §5.4; T0 3, 7 |
+| Notes: DNS record left behind, `sshd -t`, flag order, "replicas", version | §5.5, §5.1 |
