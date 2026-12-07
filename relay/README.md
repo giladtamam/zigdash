@@ -166,3 +166,37 @@ The audit log keeps email addresses and phone numbers masked (n***@g***.com,
 person's contacts, id and phones leave the moves and the audit rows that name
 them. Press log rows and link uses are kept 12 months; finished moves and audit
 rows 24 months (the verifier deletes older ones daily).
+
+## Installed Homes (verifier/presence.mjs, docs/design/installer-support.md)
+
+For a Home the installer set up, with the customer's agreement, the verifier keeps
+whether its hub is connected to the relay and since when, and the monitor tells
+the installer when the hub has been offline for 30 minutes. Other Homes are not
+recorded.
+
+| command | what it does |
+| --- | --- |
+| `docker compose exec verifier node cli.mjs homes install <home id>` | adds the Home (an existing one; again changes nothing); kept in the audit log |
+| `... homes uninstall <home id>` | removes it (the day the installer's service for the Home ends); kept in the audit log |
+| `... homes status [--json]` | the installed Homes: online, offline or unknown, and since when. Not kept in the audit log (the monitor runs it every 5 minutes) |
+
+What is stored: one row per installed Home in `installed_homes` (the Home's id,
+when it was added, its hub's last state and when that changed); no history. The
+row goes with `homes uninstall` or when the Home is deleted. The state comes
+from the hub's own retained `homes/<id>/hub` message, read with a broker login
+of its own (`zigdash-presence`: it may read `homes/+/hub` and nothing else, and
+publish nowhere; made at start, with or without `PEOPLE_KEY_FILE`). `unknown`
+means the hub has no presence on the relay (Remote control off, or nothing seen
+since the verifier last connected).
+
+The alert (`deploy/monitor.sh`, check g): one Telegram message with the first 6
+characters of the Home's id when its hub has been offline for more than 30
+minutes, and one when it is back; never for `unknown`. While the verifier's
+presence client is not connected no Home is judged, and after 15 minutes of
+that the monitor reports `presence failed` as its other checks do. Its test,
+which calls nothing real: `sh deploy/test/monitor-presence.sh`.
+
+Rollback: put back the old `deploy/monitor.sh` first (not required: against a
+verifier without the command the new check stays silent), then the old verifier
+image. `installed_homes` may stay in the database, unused. For good, also
+delete the `zigdash-presence` login and role from dynamic security.
