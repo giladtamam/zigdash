@@ -97,6 +97,14 @@ try:
     j = json.load(sys.stdin)
 except Exception:
     sys.exit(3)
+def alert_on(j):
+    # on, for every tunnel, and sent to someone
+    for p in j.get("result") or []:
+        if p.get("alert_type") != "tunnel_health_event" or not p.get("enabled"): continue
+        if (p.get("filters") or {}).get("tunnel_id"): continue
+        if not any(v for v in (p.get("mechanisms") or {}).values()): continue
+        return True
+    return False
 def whole():
     # a list answer that is only its first page must not read as the whole
     if not j.get("success"): sys.exit(1)
@@ -302,7 +310,7 @@ step1_account() {
 	cf GET "/zones/$ZONE/dns_records?per_page=1" | ok || die "the token cannot read the zone's DNS"
 	cf GET "/accounts/$ACCOUNT/alerting/v3/policies" |
 		py 'if not j.get("success"): sys.exit(2)
-sys.exit(0 if any(p.get("alert_type") == "tunnel_health_event" and p.get("enabled") for p in j.get("result") or []) else 1)'
+sys.exit(0 if alert_on(j) else 1)'
 	case $? in
 	0) ;;
 	1) die "the account has no tunnel health notification that is on" ;;
@@ -519,7 +527,8 @@ cmd_audit() {
 	py 'import re
 for t in j["result"]:
     if re.fullmatch(r"hub-[0-9a-f]{6}", t.get("name") or ""):
-        print(t["name"], t["id"], len(t.get("connections") or []))' <"$TMP/tunnels" >"$TMP/hubs"
+        print(t["name"], t["id"], len(t.get("connections") or []))' <"$TMP/tunnels" >"$TMP/hubs" ||
+		die "the hubs could not be listed"
 
 	bad=0
 	hubs=0
@@ -568,13 +577,13 @@ print(next((r.get("hostname") for r in i if r.get("hostname")), ""))') || host=
 own = set(x for x in os.environ.get("OWN_APPS", "").split(",") if x)
 for a in j["result"]:
     if a["id"] not in seen and a.get("name") not in own:
-        print("    application not matched: %s" % a.get("name"))' <"$TMP/apps")
+        print("    application not matched: %s" % a.get("name"))' <"$TMP/apps") || die "the applications could not be compared"
 	other2=$(py 'import re
 own = set(x for x in os.environ.get("OWN_TUNNELS", "").split(",") if x)
 for t in j["result"]:
     n = t.get("name") or ""
     if not re.fullmatch(r"hub-[0-9a-f]{6}", n) and n not in own:
-        print("    tunnel not matched: %s" % n)' <"$TMP/tunnels")
+        print("    tunnel not matched: %s" % n)' <"$TMP/tunnels") || die "the tunnels could not be compared"
 	other3=$(SEEN=$TMP/seen_dns HUBS=$TMP/hubs OWNT=$TMP/tunnels py 'seen = set(open(os.environ["SEEN"]).read().split())
 own = set(x for x in os.environ.get("OWN_TUNNELS", "").split(",") if x)
 tun = {t["id"]: t.get("name") for t in json.load(open(os.environ["OWNT"]))["result"]}
@@ -584,8 +593,8 @@ for r in j["result"]:
     if not c.endswith(".cfargotunnel.com") or r["id"] in seen: continue
     t = tun.get(c.split(".")[0])
     if t in own or r.get("name") in owndns: continue
-    print("    DNS record not matched: id %s -> %s" % (r["id"], t or "a tunnel this account does not have"))' <"$TMP/dns")
-	alert=$(py 'print("on" if any(p.get("alert_type") == "tunnel_health_event" and p.get("enabled") for p in j["result"]) else "MISSING")' <"$TMP/alerts")
+    print("    DNS record not matched: id %s -> %s" % (r["id"], t or "a tunnel this account does not have"))' <"$TMP/dns") || die "the DNS records could not be compared"
+	alert=$(py 'print("on" if alert_on(j) else "MISSING")' <"$TMP/alerts") || die "the notifications could not be worked out"
 
 	say "hubs: $hubs, not clean: $bad"
 	say "tunnel health notification: $alert"

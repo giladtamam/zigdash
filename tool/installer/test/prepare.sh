@@ -48,7 +48,7 @@ fresh() {
 	mkdir -p "$FAKE" "$HOMEDIR"
 	cat >"$FAKE/state.json" <<'J'
 {"n": 0, "tunnels": [], "apps": [], "dns": [], "cfg": {},
- "alerts": [{"alert_type": "tunnel_health_event", "enabled": true}]}
+ "alerts": [{"alert_type": "tunnel_health_event", "enabled": true, "mechanisms": {"email": [{"id": "x"}]}}]}
 J
 	printf 'ACCOUNT=A\nZONE=Z\nZONE_NAME=example.test\nEMAIL=me@example.test\nIDP=idp-1\n' >"$HOMEDIR/settings"
 }
@@ -252,6 +252,9 @@ aud 's["tunnels"].append({"id":"t9","name":"other","connections":[]})' "tunnel n
 aud 's["apps"].append({"id":"a9","name":"web","domain":"w.example.test","policies":[]})' "application not matched: web"
 aud 's["dns"].append({"id":"d9","name":"w.example.test","type":"CNAME","content":"t0001.cfargotunnel.com","proxied":True})' "DNS record not matched: id d9"
 aud 's["alerts"]=[]' "notification: MISSING"
+aud 's["alerts"][0]["enabled"]=False' "notification: MISSING"
+aud 's["alerts"][0]["filters"]={"tunnel_id":["t1"]}' "notification: MISSING"
+aud 's["alerts"][0]["mechanisms"]={"email":[]}' "notification: MISSING"
 aud 's["tunnels"][0]["name"]="renamed"' "tunnel not matched: renamed"
 cp "$W/clean.json" "$FAKE/state.json"
 tw 's["tunnels"].append({"id":"t9","name":"mine","connections":[]}); s["apps"].append({"id":"a9","name":"web","policies":[]}); s["dns"].append({"id":"d9","name":"old.example.test","type":"CNAME","content":"gone.cfargotunnel.com","proxied":True})'
@@ -466,6 +469,8 @@ fresh
 NOKEY= run new
 L=$(label)
 tw 'a=s["apps"][0]; h=a["domain"]; a["name"]="x"; a["domain"]="other.example.test"; a["self_hosted_domains"]=[h,"other.example.test"]'
+grep -v '^app=' "$HOMEDIR/hubs/$L/record" >"$HOMEDIR/hubs/$L/r2"
+mv -f "$HOMEDIR/hubs/$L/r2" "$HOMEDIR/hubs/$L/record"
 run remove "$L" </dev/null
 is "remove ends well" "$RC" 0
 is "the application is gone too" "$(counts)" "0 0 0"
