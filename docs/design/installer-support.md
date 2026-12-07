@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.19 (2026-12-07). §5.6 scored 9 at rev 5.17 (Fable agent; Neon's quota was out), its four build notes are in; rev 5.19 says how the hub half of `prepare-hub` was built (§5.6, where it differs from rev 5.18's text). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.20 (2026-12-07). §5.6 scored 9 at rev 5.17 (Fable agent; Neon's quota was out), its four build notes are in; rev 5.19 says how the hub half of `prepare-hub` was built (§5.6, where it differs from rev 5.18's text). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -1090,9 +1090,16 @@ password is gone" by that field instead of by a stock sign-in.
    the stock sign-in must be refused. (This replaces rev 5.18's "second
    connection before the first is closed": it also holds when the
    computer or the network dies.) Whether the watcher outlives real
-   `sudo` is not known until a real hub: **a `--step` run drills it
-   once per hub**, setting the passwords, not confirming, and going on
-   only when the hub has put the old ones back.
+   `sudo` is not known until a real hub: **a `--step` run drills it**,
+   setting the passwords, not confirming, and going on only when the
+   hub has put the old ones back. A passed drill is written, with the
+   OS version, to a file next to the settings; **without such a line
+   for the hub's OS version step 5 sets nothing**, and a plain run is
+   sent to `--step`. A failed drill is recorded in the hub's record
+   and stops every later run on that hub (it then has the new
+   passwords, live and unconfirmed; the message says so and how to
+   give the hub up); a hub that cannot be read after the wait decides
+   nothing, and `resume --step` drills again.
 6. *Pause*, one screen: "On the hub's page: give the broker the login
    in the passwords file and save; restart Zigbee2MQTT. Pair the relay
    (and the sensor), set its inching, press the bench button. Enter
@@ -1676,3 +1683,6 @@ runs, and its drill on a `--step` run; the host key in a file of the
 hub's own under one alias, one sign-in method per connection; `new`
 with no address; the passwords compared by `check`; §5.4's five
 checks with the script.
+
+Rev 5.20 (the build's second review scored 8): the drill per OS
+version, which no run can go round; its three outcomes.
