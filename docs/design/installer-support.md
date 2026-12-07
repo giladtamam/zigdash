@@ -108,7 +108,19 @@ whole of remote support for the pilots.
 
 ### 4.1 Baseline (installer guide, no app code)
 
-Set on the hub before leaving, each with its check:
+**Done on the installer's bench, before the hub goes to the customer**
+(owner, 2026-12-07): every hub is prepared and tested at the installer's
+home first. On the bench: flash the known-good OS version, check the
+reset button's line reads released (F3), apply every row below that does
+not depend on the customer's house, join the VPN and sign in over mobile
+data, pair the relay (and sensor) and set its inching, run one restore
+drill from the baseline copy, and leave it running a day. At the house
+only what belongs to the house is left: Wi-Fi or cable, the wiring, the
+gate's input check, the customer's phone, the handover sheet, and the
+last sign-in test from outside. A hub that fails on the bench never
+reaches a customer.
+
+Each row with its check:
 
 | Step | Against | Check |
 |---|---|---|
