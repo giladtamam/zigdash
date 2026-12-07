@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes the seed package from this hub's live files and puts it in the
 # reset's seed folder. Run on the hub, as root, from a folder that holds
-# this file, repair.sh and zigdash-tunnel.openrc:
+# this file, repair.sh, cutoff.sh and zigdash-tunnel.openrc:
 #
 #   sh build.sh [sha256 the tunnel program must have]
 #
@@ -42,10 +42,11 @@ sum_of() {
 [ "$(id -u)" = 0 ] || die "run as root"
 [ "$(date +%Y)" -ge 2026 ] || die "the hub's clock is wrong"
 [ -d "$SEED" ] || die "no seed folder on this hub"
-for f in repair.sh "$PKG.openrc"; do
+for f in repair.sh cutoff.sh "$PKG.openrc"; do
 	[ -f "$HERE/$f" ] || die "$f is not beside this script"
 done
 sh -n "$HERE/repair.sh" || die "repair.sh does not parse"
+sh -n "$HERE/cutoff.sh" || die "cutoff.sh does not parse"
 [ -x "$PROGRAM" ] || die "the tunnel program is not installed"
 [ -s "$OURS/token" ] || die "no tunnel token"
 set -- "$USERPART"/ssh/ssh_host_*_key
@@ -118,6 +119,7 @@ for f in shadow.keep mosquitto.conf mosquitto.passwd; do
 	install -m 600 "$KEEP/$f" "$W/data/opt/zigdash-tunnel/etc/$f"
 done
 install -m 755 "$HERE/repair.sh" "$W/data/opt/zigdash-tunnel/repair.sh"
+install -m 755 "$HERE/cutoff.sh" "$W/data/opt/zigdash-tunnel/cutoff.sh"
 install -m 644 "$HERE/$PKG.openrc" "$W/data/opt/zigdash-tunnel/$PKG.openrc"
 cp -p "$USERPART"/ssh/ssh_host_*_key* "$W/data/ssh/"
 for k in "$W"/data/ssh/ssh_host_*_key; do
@@ -182,6 +184,7 @@ for k in "$T"/root/ssh/ssh_host_*_key; do
 	[ "$(mode_of "$k")" = -rw------- ] || die "try: a private host key is open"
 done
 cmp -s "$T/root/var/lib/opkg/info/$PKG.postinst" "$HERE/repair.sh" || die "try: the install script differs"
+cmp -s "$T/root/opt/zigdash-tunnel/cutoff.sh" "$HERE/cutoff.sh" || die "try: the cut-off script differs"
 cmp -s "$T/root/var/lib/opkg/info/$PKG.openrc" "$HERE/$PKG.openrc" || die "try: the service file differs"
 [ "$(mode_of "$T/root/opt")" = drwxr-xr-x ] || die "try: /opt came out closed"
 [ "$(mode_of "$T/root/opt/bin")" = drwxr-xr-x ] || die "try: /opt/bin came out closed"
@@ -203,10 +206,11 @@ for old in "$SEED"/"$PKG"_*.ipk; do
 done
 # The same script and service file for a hand run on this hub.
 cmp -s "$HERE/repair.sh" "$OURS/repair.sh" || install -m 755 "$HERE/repair.sh" "$OURS/repair.sh"
+cmp -s "$HERE/cutoff.sh" "$OURS/cutoff.sh" || install -m 755 "$HERE/cutoff.sh" "$OURS/cutoff.sh"
 cmp -s "$HERE/$PKG.openrc" "$OURS/$PKG.openrc" || install -m 644 "$HERE/$PKG.openrc" "$OURS/$PKG.openrc"
-chmod 755 "$OURS/repair.sh"
+chmod 755 "$OURS/repair.sh" "$OURS/cutoff.sh"
 chmod 644 "$OURS/$PKG.openrc"
-chown 0:0 "$OURS/repair.sh" "$OURS/$PKG.openrc"
+chown 0:0 "$OURS/repair.sh" "$OURS/cutoff.sh" "$OURS/$PKG.openrc"
 sync
 
 echo "package   $ipk"

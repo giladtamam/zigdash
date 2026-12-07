@@ -9,6 +9,7 @@ broker login and the Zigbee data come back with nobody touching it.
 | `baseline.sh` | on the hub, as root | Takes the baseline copy of the Zigbee data folder into `/mnt/user/.factory-backup/zigdash-baseline.tar.xz` (a reset keeps that folder). |
 | `build.sh` | on the hub, as root | Saves the hub's current password hashes and broker files, packs them with the tunnel program, its token and the SSH host keys into `zigdash-tunnel_<version>_<cpu>.ipk`, tries the package in an empty root, and places it in `/mnt/user/.factory-seed/`. |
 | `repair.sh` | by the hub itself after a reset; or by hand | The package's install script. Five blocks, each on its own: tunnel, passwords and key-only SSH, broker, Zigbee data, library path. |
+| `cutoff.sh` | on the hub, as root; the customer's own line | Ends the installer's access for good: removes the tunnel, its token and program, the installer's key, the reset package and the saved copies, and lets SSH take the password again. Leaves the Zigbee data, its baseline, the passwords and the broker. |
 | `zigdash-tunnel.openrc` | — | The tunnel's service file. |
 
 ## Order on a new hub

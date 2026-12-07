@@ -754,7 +754,7 @@ EOF
 	chmod 644 "$R/opt/zigdash-tunnel/token"
 	B=$TOP/b$N
 	mkdir -p "$B"
-	cp "$SEED_DIR/build.sh" "$SEED_DIR/repair.sh" "$SEED_DIR/zigdash-tunnel.openrc" "$B/"
+	cp "$SEED_DIR/build.sh" "$SEED_DIR/repair.sh" "$SEED_DIR/cutoff.sh" "$SEED_DIR/zigdash-tunnel.openrc" "$B/"
 }
 live_hub
 echo old >"$R/mnt/user/.factory-seed/zigdash-tunnel_20260101.000000_x.ipk"
@@ -878,6 +878,91 @@ unset FAKE_YEAR
 live_hub
 sed -i 's/^smlight:[^:]*:/smlight:!:/' "$R/etc/shadow"
 f "bd refuses a hub user with no password" sh "$B/build.sh"
+
+# ---- cutoff.sh -------------------------------------------------------------------
+# A hub in service with everything in place, after one reset: built,
+# repaired, key-only.
+cut_hub() {
+	live_hub
+	sh "$B/build.sh" >/dev/null 2>&1
+	cp "$R/etc/ssh/sshd_config" "$TOP/sshd.stock"
+	mkbaseline 20261201_100000 block home1 1111
+	mkbackup 20261206_100000 block 1 home1 3333 newest
+	mkdata "$R" block 1 home1 1111 live
+	mkdir -p "$R/var/lib/opkg/info" "$R/var/log"
+	for x in control list openrc postinst; do echo x >"$R/var/lib/opkg/info/zigdash-tunnel.$x"; done
+	echo keep >"$R/var/lib/opkg/info/zigbee2mqtt.postinst"
+	printf 'Package: nodejs\nStatus: install ok installed\n\nPackage: zigdash-tunnel\nVersion: 1\nStatus: install ok installed\n\nPackage: zigbee2mqtt\nDepends: nodejs\nStatus: install ok installed\n\n' >"$R/var/lib/opkg/status"
+	echo skeleton >"$R/mnt/user/.factory-seed/user-skeleton.tar"
+	echo log >"$R/var/log/zigdash-tunnel.log"
+	hand_run
+	: >"$ZD_CALLS"
+}
+cut_hub
+t "cut starts key-only" has "$R/etc/ssh/sshd_config" "PasswordAuthentication no"
+sleep 300 &
+sleeper=$!
+echo "$sleeper" >"$R/run/sshd.pid"
+out=$(ZD_CUTOFF_INLINE=1 sh "$R/opt/zigdash-tunnel/cutoff.sh" 2>&1)
+t "cut exit 0" [ $? -eq 0 ]
+printf '%s\n' "$out" >"$TOP/cut.out"
+f "cut nothing reported undone" grep -q "NOT DONE" "$TOP/cut.out"
+t "cut says the key is removed" grep -q "installer's key: removed" "$TOP/cut.out"
+f "cut reset package gone" sh -c "ls '$R'/mnt/user/.factory-seed/zigdash-tunnel_*.ipk"
+t "cut other seed files kept" has "$R/mnt/user/.factory-seed/user-skeleton.tar" skeleton
+f "cut installer's key gone" [ -e "$R/mnt/misc/factory" ]
+t "cut sshd settings back to stock" cmp "$R/etc/ssh/sshd_config" "$TOP/sshd.stock"
+sleep 1
+f "cut sshd told to read again" kill -0 "$sleeper"
+kill "$sleeper" 2>/dev/null
+t "cut out of the boot" has "$ZD_CALLS" "rc-update del zigdash-tunnel default"
+t "cut tunnel stopped" has "$ZD_CALLS" "rc-service zigdash-tunnel stop"
+f "cut service file gone" [ -e "$R/etc/init.d/zigdash-tunnel" ]
+f "cut program gone" [ -e "$R/opt/bin/cloudflared" ]
+f "cut token, saved copies and scripts gone" [ -e "$R/opt/zigdash-tunnel" ]
+f "cut package's files out of the hub's list" sh -c "ls '$R'/var/lib/opkg/info/zigdash-tunnel.*"
+t "cut other packages' files kept" [ -f "$R/var/lib/opkg/info/zigbee2mqtt.postinst" ]
+f "cut package's entry gone" grep -q "Package: zigdash-tunnel" "$R/var/lib/opkg/status"
+t "cut other entries kept" [ "$(grep -c '^Package: ' "$R/var/lib/opkg/status")" -eq 2 ]
+t "cut entries still whole" has "$R/var/lib/opkg/status" "Depends: nodejs"
+t "cut Zigbee data kept" has "$(D)/state.json" live
+t "cut baseline kept" [ -f "$R/mnt/user/.factory-backup/zigdash-baseline.tar.xz" ]
+t "cut reset backups kept" [ -f "$R/mnt/user/.factory-backup/backup-20261206_100000.tar.xz" ]
+t "cut passwords untouched" has "$R/etc/shadow" liveuser
+t "cut broker untouched" has "$R/etc/mosquitto/mosquitto.conf" "allow_anonymous false"
+t "cut library path kept" [ -f "$R/etc/conf.d/zigbee2mqtt" ]
+
+# sshd refuses the restored settings: everything else is still cut.
+cut_hub
+SSHD_RC=1
+export SSHD_RC
+out=$(ZD_CUTOFF_INLINE=1 sh "$R/opt/zigdash-tunnel/cutoff.sh" 2>&1)
+t "cut2 exit 0" [ $? -eq 0 ]
+printf '%s\n' "$out" >"$TOP/cut.out"
+t "cut2 says what was not done" grep -q "NOT DONE: SSH" "$TOP/cut.out"
+t "cut2 sshd settings left key-only, not half-written" has "$R/etc/ssh/sshd_config" "PasswordAuthentication no"
+f "cut2 key still gone" [ -e "$R/mnt/misc/factory" ]
+f "cut2 token still gone" [ -e "$R/opt/zigdash-tunnel" ]
+f "cut2 no temp file" sh -c "ls '$R'/etc/ssh/sshd_config.zigdash.*"
+unset SSHD_RC
+
+# Run twice, and on a hub that was never key-only.
+cut_hub
+ZD_CUTOFF_INLINE=1 sh "$R/opt/zigdash-tunnel/cutoff.sh" >/dev/null 2>&1
+cp "$SEED_DIR/cutoff.sh" "$TOP/cutoff-again.sh"
+out=$(ZD_CUTOFF_INLINE=1 sh "$TOP/cutoff-again.sh" 2>&1)
+t "cut3 a second run is harmless" [ $? -eq 0 ]
+printf '%s\n' "$out" >"$TOP/cut.out"
+f "cut3 nothing reported undone" grep -q "NOT DONE" "$TOP/cut.out"
+t "cut3 sshd settings still stock" cmp "$R/etc/ssh/sshd_config" "$TOP/sshd.stock"
+
+# The real way: the last part runs cut loose from the caller.
+cut_hub
+sh "$R/opt/zigdash-tunnel/cutoff.sh" >/dev/null 2>&1
+t "cut4 returns before the tunnel stops" [ -e "$R/opt/zigdash-tunnel/token" ]
+sleep 4
+f "cut4 then the token goes" [ -e "$R/opt/zigdash-tunnel" ]
+t "cut4 and the tunnel is stopped" has "$ZD_CALLS" "rc-service zigdash-tunnel stop"
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
