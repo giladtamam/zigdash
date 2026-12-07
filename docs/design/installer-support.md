@@ -1,6 +1,7 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5 (2026-12-07; T0 was run the same day and §2, §4.1
+Status: scope, rev 5.1 (2026-12-07; rev 5 scored 7/10, §18 lists where
+its findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
 7/10, rev 4.1's and 4.2's 8/10, rev 4.3's **9/10**; §15 and §16 list where
@@ -29,7 +30,7 @@ the code).
 | # | Fault | Zigbee2MQTT | Fixed by |
 |---|---|---|---|
 | F1 | OS update or reset loses the Node library path; Zigbee2MQTT won't start | down | baseline; hub access |
-| F2 | Reset regenerates Zigbee2MQTT's data folder (new network, no devices) | up, empty | hub access (restore, §5.3), once the tunnel is back (by itself, or after the customer's one line, §5.1) |
+| F2 | Reset regenerates Zigbee2MQTT's data folder (new network, no devices) | up, empty | hub access (restore, §5.3), once the tunnel is back, by itself (§5.1); the data is put back by the seed package (§5.3) |
 | F3 | Reset button line stuck: the hub factory-resets itself (21 of 32 boots) | down | prevented by the baseline; if it happens anyway, as F1 + F2 |
 | F4 | Broker closed to the LAN or its login changed (a reboot; or the customer turned Allow Anonymous off while Zigbee2MQTT has no login) | up, cut off | hub access |
 | F5 | Broker restarted; retained bridge topics missing ("No devices found") | up | hub access (restart Zigbee2MQTT) |
@@ -80,8 +81,7 @@ whole of remote support for the pilots.
   (broker password, Zigbee network key), `zigdash-people-key.json`,
   `zigdash-gates.json` (PIN hash).
 - The SMHUB (owner's unit, OS 1.0.2): OpenRC; SSH on 22; a web console that
-  needs the sudo password; `/etc` is an overlay lost at a reset; `/opt` is
-  ext4 but a reset replaced `/opt/bin/node`; a reset leaves a **full**
+  needs the sudo password; `/etc` is an overlay lost at a reset; a reset leaves a **full**
   backup of the data folder at `/mnt/user/.factory-backup/` (found
   2026-12-06, and used to repair the hub with nothing re-paired); logs are
   RAM-only; SSH host keys change at every reset; the settings UI has a
@@ -142,21 +142,22 @@ Each row with its check:
 |---|---|---|
 | `factory-reset-button` service off | F3 | `rc-service factory-reset-button status` = stopped, not in runlevel |
 | Node wrapper (`/opt/bin/node` → `LD_LIBRARY_PATH=/opt/lib`) | F1 | Zigbee2MQTT starts through the service, not only from the shell |
-| OS and Zigbee2MQTT updates only by the installer | F1, F2 | automatic update off in the hub's settings, if it has one (T0) |
+| OS and Zigbee2MQTT updates only by the installer | F1, F2 | automatic update off in the hub's settings, if it has one (T0b 9) |
 | Hub passwords changed from the defaults (web, SSH, sudo); **the customer gets them on the handover sheet**, the installer keeps a copy in a password manager | rule 1 | sign-in with the default fails; the customer signs in to the hub's page once before the installer leaves |
 | Broker with a login, Zigbee2MQTT given the same login | F4 | anonymous connect refused; Zigbee2MQTT online |
 | Hub clock from the network | F12 | `date` right after a reboot |
 | The app's hub backup on, on the customer's phone | F2 | a backup listed in the app |
-| A **baseline copy** of the data folder on the hub itself, outside it (`/mnt/user/zigdash-baseline/`, root, 600), taken after the gate works | F2 | a restore drill on the owner's hub (T0) |
+| A **baseline copy** of the data folder on the hub itself, outside it (one file, `/mnt/user/.factory-backup/zigdash-baseline.tar.xz`, root, 600), taken after the gate works | F2 | the file lists `configuration.yaml`, `database.db`, `coordinator_backup.json` and the `zigdash-*.json` files; restore drills T0b 1–3 on the bench hub |
 | Hub access (§5) working from outside the house | all | sign-in over mobile data before leaving |
 
 The baseline copy never leaves the hub (rule 2). It is refreshed by the
-installer after any re-pairing. It is the **second** choice for a restore
-(§5.3): it ages, the reset's own backup does not. T0 showed where it must live: inside `.factory-backup`, one of the two
-folders a reset keeps (anywhere else on `/mnt/user` it is deleted). The
-reset's own backup lands in the same folder, but after two resets in a
-row the newest one there is a copy of an empty hub, which is why the
-baseline copy is the one the restore uses.
+installer after any re-pairing. It lives inside `.factory-backup`, one of
+the two folders a reset keeps (T0; anywhere else on `/mnt/user` it is
+deleted). It is the **second** choice for a restore: it ages, and a
+reset's own backup, taken seconds before the wipe, does not. The first
+choice is the newest reset backup that is **valid**; the baseline is
+used when none is (after two resets in a row the newest backup is a
+copy of an empty hub). §5.3 has the rule.
 
 ### 4.2 Presence on the verifier
 
@@ -320,7 +321,7 @@ such tunnels.)
   are the installer's alone (§4.1), one hub first.
 - Outbound only (UDP 7844, falling back to TCP 7844); no port is opened
   at the house, so double NAT does not matter. `--protocol http2` (placed before
-  `run`) if T0 finds QUIC unreliable there.
+  `run`) if a customer's network blocks QUIC (T0: QUIC worked).
 - **Which build.** `--token-file` needs `cloudflared` 2025.4.0 or later.
   The hub is `riscv64` (T0) and Cloudflare publishes no build for it, so
   the program is built by the installer from Cloudflare's source at a
@@ -335,19 +336,35 @@ such tunnels.)
   handful of hubs.
 - **How it is installed: as a package in the reset's seed folder.**
   `zigdash-tunnel_<version>_riscv64.ipk` in `/mnt/user/.factory-seed/`
-  (root, 600), holding the program, the token (600, in a 700 folder),
-  the service file, **the hub's SSH host keys** (under `ssh/`, which a
-  reset unpacks to `/mnt/user/ssh/`, from where the stock sshd service
-  restores them), and an install script that registers and starts the
-  service, turns the `factory-reset-button` service off, and puts the
-  Zigbee data back (§5.3). A reset reinstalls it and the first boot
-  runs its script, with nobody touching the hub (T0: tunnel healthy,
-  same host key). The package is an `ar` archive with `data.tar.xz`
-  (this hub's opkg fails on `data.tar.gz`), built on the hub so the
-  private keys never leave it, and test-installed into a scratch folder
-  before it is placed. It is **never** installed with opkg on a running
-  hub: its `ssh/` path only makes sense during a reset. On the running
-  hub the same files are put in place by hand at the bench.
+  (root, 600). A reset reinstalls every package it finds there and the
+  first boot runs its install script, with nobody touching the hub (T0:
+  tunnel healthy, same host key). On the running hub the same files are
+  put in place by hand at the bench. Its contents, all root-owned:
+  - the program and the service file;
+  - the token (600, in a 700 folder);
+  - **the hub's SSH host keys** (private keys 600) under `ssh/`, which a
+    reset unpacks to `/mnt/user/ssh/`, from where the stock sshd service
+    restores them;
+  - a 700 folder of what `/etc` loses: the broker's password file
+    (hashed), its listener lines, the sshd key-only lines, and the hub
+    user's password **hash** (the password the customer holds);
+  - the install script (§5.3). It holds **no secret**: opkg keeps
+    install scripts readable by every user of the hub.
+- **One build script makes the package**, on the hub, from the live
+  files, with `umask 077` in a scratch folder on `/mnt/user` that it
+  deletes; the private keys never leave the hub. The package is an `ar`
+  archive with `data.tar.xz` (this hub's opkg fails on `data.tar.gz`).
+  The script test-installs it into a scratch root (`opkg -o <scratch>
+  --nodeps install`: files only, no install script is run, T0) before
+  placing it.
+- **The package is rebuilt, by that script, whenever anything in it
+  changes**: a rotated token, a rebuilt program, a changed password or
+  broker login. A package left behind would bring the old token or
+  program back at the next reset. §5.4's monthly check compares the
+  package's date with the installer's record of the last change.
+- It is **never** installed or removed with opkg on a running hub
+  (`opkg remove` would delete the host keys under `/mnt/user/ssh/`); it
+  is only added to or deleted from the seed folder.
 
 **What is published**
 
@@ -359,8 +376,8 @@ such tunnels.)
 - Hostname: a random 16-character label **directly under the zone**
   (first level only). The zone's wildcard certificate then covers it and
   the name appears in no public certificate log. This holds only while
-  Total TLS and per-hostname certificates are **off** on that zone; T0
-  checks the certificate presented is the wildcard one.
+  Total TLS and per-hostname certificates are **off** on that zone (T0:
+  the certificate presented was the wildcard one).
 - Tunnels and Access applications carry an opaque name, `hub-<6
   characters>`, mapped to the customer only in the installer's own file
   and `~/.ssh/config`. Never a name or address.
@@ -403,8 +420,7 @@ such tunnels.)
 
 - Plain `ssh` with `ProxyCommand cloudflared access ssh --hostname %h`.
 - **SSH**: key-only (`PasswordAuthentication no` and
-  `KbdInteractiveAuthentication no`, or the older
-  `ChallengeResponseAuthentication no` if the hub's OpenSSH needs it)
+  `KbdInteractiveAuthentication no`; the hub has OpenSSH 10.3)
   whenever the hub is in service. A separate key per hub, each with a
   passphrase. SSH is encrypted from the installer's computer to the hub;
   Cloudflare carries it and sees when and from where, not what.
@@ -419,7 +435,8 @@ such tunnels.)
   the stock sshd service restores it before sshd starts (T0: the same
   fingerprint after a real reset). The package never restores key-only
   sign-in; password sign-in stays as the reset left it until §5.3.
-- If a key changes anyway (a package missing or damaged), the new key is
+- If a key changes anyway (the keys missing from the package, or an OS
+  change in how sshd restores them), the new key is
   accepted only when all three hold: the customer or the hub's own page
   confirms a reset happened; Cloudflare shows **exactly one** connector
   on that tunnel; and the fingerprint is read from the hub's web console
@@ -439,10 +456,17 @@ such tunnels.)
 - Someone who steals it can run that tunnel's hub end. Cloudflare allows
   up to 25 connectors on a tunnel and shares connections among them, so a
   thief could receive most of the installer's connection attempts, or
-  fill the slots and block repairs. The host key check is what stops
-  this from being a way in: a wrong key is refused, and with key sign-in
-  nothing secret is sent before it. The thief gets no access to this
-  hub, another hub or the account.
+  fill the slots and block repairs. For a token taken **alone** (from the
+  installer's notes, say) the host key check is what stops this from
+  being a way in: a wrong key is refused, and with key sign-in nothing
+  secret is sent before it.
+- Someone who takes **the hub or its storage** has the token and the
+  host keys together (and every other secret of that Home, §2), and
+  could stand in for the hub. That is the loss of one hub: reported by
+  the customer or seen as a second connector (§5.4), ended by deleting
+  the tunnel. It gives nothing on another hub or the account, and no
+  password is typed into a hub session (sign-in is by key; `sudo` only
+  after the connector count is checked).
 - Cut off at once with **Rotate token** and "Also disconnect existing
   replicas" (or by deleting the tunnel); the hub then needs the new
   token.
@@ -450,8 +474,17 @@ such tunnels.)
 **After a factory reset** (T0, a real reset on the owner's hub): the
 tunnel, the host key and the installer's key are all back by
 themselves, about eight minutes after the reset starts, and an SSH
-sign-in through the tunnel works. What is **not** proven to come back
-by itself yet is Zigbee2MQTT's data (§5.3).
+sign-in through the tunnel works. The package's script then closes what
+the reset opened and puts the Zigbee data back (§5.3); those steps are
+designed and not yet proven (T0b 1).
+
+**Knowing a reset happened.** A hub that is back in ten minutes never
+reaches S0's 30-minute alert. Two things tell the installer anyway:
+Cloudflare's own tunnel health notification (to the installer's email,
+when a tunnel goes down and when it is back; T0b 10 checks the account
+has it), and a line the script appends to
+`/mnt/misc/factory/resets.log` at every reset, read at the next sign-in
+and at the monthly check.
 
 **Expiry**: a tunnel does not expire, so expiry is a record: the
 installer's customer file has a "support until" date (the warranty), and
@@ -497,7 +530,8 @@ Done, on the owner's hub, with a real reboot and a real factory reset:
    survive (an update keeps `/mnt/user`; to be seen).
 5. Cold boot with a 1970 clock and the network late by two minutes.
 6. Key-only sshd with a passphrase key: the web console and `sudo` still
-   work; the §5.4 probe passes, and fails when passwords are turned on.
+   work; the §5.4 probe passes, and fails when passwords are turned on;
+   the script's block 2 after a reset leaves the same state.
 7. Access settings: the two one-hour sessions; with two applications and
    all sessions revoked, one browser sign-in serves both; §5.4's
    lost-computer order; token rotation with "Also disconnect existing
@@ -507,8 +541,38 @@ Done, on the owner's hub, with a real reboot and a real factory reset:
 8. The customer's cut-off line (§5.5), then a reboot and a reset: the
    tunnel stays gone.
 
-Each has a stated outcome; a failed one changes the plan before a
-customer hub, never after. The bench hub keeps its test tunnel for
+9. Read once on the bench hub and written into §2: whether the hub's
+   settings have an automatic update switch; whether the web console's
+   sign-in, SSH and `sudo` use one password (T0: SSH and `sudo` are the
+   one account `smlight`); whether the web console runs the cut-off
+   line as root or asks for `sudo`.
+10. Cloudflare's tunnel health notification exists on this account and
+    an email arrives when the bench hub is unplugged and when it is
+    back.
+11. §5.5 step 1's detached last command: after it, the tunnel is gone,
+    the token and program are deleted and sshd takes the password; it
+    is not killed when its own session drops.
+12. Access, signed in as someone else and in a browser: another
+    identity is refused, an email PIN is not offered, and a signed-in
+    browser never shows the hub's page or a terminal.
+13. Memory while a restore is copied over SSH and unpacked: the hub
+    does not swap heavily or kill a service.
+
+Pass marks for the items above: (1) "network matches config", the
+right device count and the bench relay answering, with nobody signed
+in, and a changed PIN still the changed one; (2) restored from a
+baseline at least a day old, the bench relay answers without
+re-pairing; (3) after the second reset the data is the Home's, not an
+empty hub's; (4) after an OS update: the seed package, the baseline
+copy, `/mnt/misc/factory`, the service, key-only sshd, the password,
+`factory-reset-button` off, the library path and the broker login are
+all as before, or the list of what is not is added to the script;
+(5) the tunnel is up within ten minutes of power-on with no help;
+(6) and (8) as written; (7) a connection made 61 minutes after the
+last sign-in asks for a sign-in again, and after §5.4's lost-computer
+steps a new connection asks for the full two-step sign-in.
+
+A failed item changes the plan before a customer hub, never after. The bench hub keeps its test tunnel for
 these.
 
 ### 5.3 Runbooks (installer guide; the commands already proved on the owner's hub)
@@ -533,32 +597,64 @@ is ever started on the regenerated folder (a start forms a new network):
    install).
 
 **After a reset.** The tunnel, the host key and the installer's key are
-back by themselves (§5.1). The seed package's install script also does
-the first repair, before the hub reinstalls Zigbee2MQTT (the hub does
-that only once the network is up, minutes later):
+back by themselves (§5.1). The package's install script runs at the
+first boot, before the hub has a network and so before it downloads
+and reinstalls Zigbee2MQTT. Its blocks, in this order, **each one
+isolated** (a failing block is logged to `/mnt/misc/factory/resets.log`
+and the next still runs):
 
-- if the data folder has no `configuration.yaml`, it unpacks the
-  baseline copy (`.factory-backup/zigdash-baseline/`) into it, owned by
-  the hub's user. Zigbee2MQTT's own installer keeps an existing
-  configuration, so its first start is on the customer's network, not a
-  new one. A reset does not touch the coordinator, so no frame counter
-  work is needed on this path;
-- it writes the node wrapper and the broker's login and LAN listener
-  from the baseline list.
+1. Register and start the tunnel; turn `factory-reset-button` off.
+   Nothing below can stop this block.
+2. Close what the reset opened: put the hub user's password hash back
+   (the default password is then never live), and, **only if
+   `/mnt/misc/factory/authorized_keys` is not empty**, key-only sshd
+   (`sshd -t`, then reload). With the key file missing it leaves sshd
+   as the reset made it.
+3. The broker: its password file (root, 600) and listener lines.
+4. The Zigbee data, only if the data folder has no `configuration.yaml`:
+   - the source is the **newest valid reset backup** in
+     `.factory-backup`: one whose `configuration.yaml` has the same
+     network key as the baseline copy and whose `database.db` lists at
+     least one device. It holds the Home as it was seconds before the
+     reset, with the current PIN, People and relay login;
+   - if none is valid, the baseline copy, and over it any newer
+     `zigdash-*.json` from the newest reset backup that carries the
+     same Home id;
+   - unpacked into a scratch folder beside the data folder, owned by
+     the hub's user (`smlight`, uid 1000, which the stock image has),
+     then moved into place with `configuration.yaml` last, so a
+     half-done restore is never taken for a finished one.
+   Zigbee2MQTT's own installer keeps an existing configuration, so its
+   first start is on the customer's network. A reset does not touch
+   the coordinator, so no frame counter work is needed on this path.
+5. **Only if block 4 put the data back** (or found it there): the
+   library path Zigbee2MQTT needs (F1), written as the service's
+   environment (`/etc/conf.d/zigbee2mqtt`), which does not depend on
+   the node program being installed yet and is safe to write twice. If
+   block 4 failed, this is left out on purpose: on this hub Zigbee2MQTT
+   then cannot start, which is better than a new network.
 
-Until T0b item 1 has passed, this script is not relied on: the
-installer signs in as soon as the offline alert arrives and does the
-same steps by hand, with Zigbee2MQTT stopped. Either way, then:
+Every block is safe to run again. The script is the same file the
+installer runs by hand.
+
+**T0b items 1 to 3 must pass on the bench hub before a customer hub
+gets this.** If Zigbee2MQTT is ever found already started on a new
+network (block 4 failed and block 5's guard did not hold), it is
+stopped and the restore with the frame counter (above) is used.
+
+At the next sign-in after a reset:
 
 1. **The host key first** (§5.1): if it changed, nothing is typed until
    the three conditions hold.
-2. Check Zigbee2MQTT's log says "network matches config" and the device
-   count is right; if it formed a new network, stop it and use the
-   restore with the frame counter (above).
-3. Key-only sshd again (`sshd -t` before the reload), and anything else
-   from the baseline list (§4.1) the script does not cover.
-4. The hub's password is back at its default after a reset: set it to
-   the one on the customer's handover sheet the same day.
+2. `resets.log`, and Zigbee2MQTT's log: "network matches config" and
+   the right device count.
+3. Anything from the baseline list (§4.1) the script does not cover.
+4. A message to the customer: what happened and that nothing changed
+   for them (the password on their sheet still works).
+
+A package that is missing or too damaged to unpack means no tunnel
+after a reset: the hub stays offline, S0's alert fires, and it is a
+guided repair on the hub's local page or a visit.
 
 ### 5.4 Keeping it honest
 
@@ -576,7 +672,8 @@ same steps by hand, with Zigbee2MQTT stopped. Either way, then:
   defaults are the unsafe ones: 24-hour sessions, every sign-in method
   accepted).
 - Monthly, at the installer's computer (not unattended: it needs one
-  browser sign-in): list the account's tunnels and Access applications
+  browser sign-in): read each hub's `resets.log` and check its seed
+  package is newer than the last token, program or password change; list the account's tunnels and Access applications
   against the customer file; delete any past its date or not in the
   file; check each tunnel shows one connector; confirm each remaining
   hub's sshd still refuses passwords with an auth probe that never signs
@@ -612,16 +709,15 @@ same steps by hand, with Zigbee2MQTT stopped. Either way, then:
 Same day, in this order:
 
 1. In a last session (or guided by phone if the customer already stopped
-   the tunnel): remove the installer's key from `authorized_keys`; set
-   sshd to accept the customer's password again and check it with
-   `sshd -t` (on Dropbear, its start flags instead); remove the tunnel's
-   service from boot and its init script, **the package in
-   `.factory-seed`** and the installer's key and script in
-   `/mnt/misc/factory`; then, as **one detached command** (the session rides
-   on the tunnel and ends with it): stop the tunnel, delete the token
-   file and the program, and reload sshd. Password sign-in so becomes
-   live only when the tunnel is gone, and nothing is left that a reboot
-   or a reset could start again.
+   the tunnel): delete **the package in `.factory-seed`** and the
+   folder `/mnt/misc/factory` (the installer's key and the reset log);
+   set sshd to accept the customer's password again and check it with
+   `sshd -t`; remove the tunnel's service from boot and its init
+   script; then, as **one detached command** (the session rides on the
+   tunnel and ends with it): stop the tunnel, delete the token file
+   and the program, and reload sshd. Password sign-in so becomes live
+   only when the tunnel is gone, and nothing is left that a reboot or
+   a reset could start again. Never `opkg remove` (§5.1).
 2. In the Cloudflare account, in this order: remove the tunnel's
    public hostname and check its DNS record is gone (deleting a tunnel
    does not remove it); delete the tunnel; then its Access application.
@@ -632,17 +728,20 @@ Same day, in this order:
 The baseline copy stays on the hub: it is the customer's.
 
 Cutting access alone, at any time, is on the customer's handover sheet:
-one line in the hub's web console that stops the tunnel, removes it from
-boot, **deletes the package in `.factory-seed`** and the token file, so neither a
-reboot nor a factory reset brings the tunnel back. **Stopping the tunnel
-is what ends the access**; changing the password alone does not, because
-the installer signs in with a key.
+one line in the hub's web console (it asks for the hub's password,
+which the customer holds) that stops the tunnel, removes it from boot,
+deletes **the package in `.factory-seed`**, the token file and
+**`/mnt/misc/factory`** (the installer's key), and lets sshd take the
+password again, so neither a reboot nor a factory reset brings the
+tunnel or the installer's key back. **Stopping the tunnel and removing
+the key are what end the access**; changing the password alone does
+not, because the installer signs in with a key.
 
 ## 6. What the pilots get from S0 + S1
 
 Reached from away: F1, F4–F6, F8 (external JS, stop file, why it failed),
 F13; F2 and F3 once the tunnel is back (by itself, or after the customer
-runs one line); F12 if the clock recovers (T0). Guided by
+runs one line); F12 if the clock recovers (T0b 5). Guided by
 phone: F7 for sensors, F8 (Engine update, "Start again"), F9, F11 for a
 deleted Home. From the verifier: F11 for a pass. Seen: F10.
 A visit remains for: dead hardware, house power or Wi-Fi the customer
@@ -690,7 +789,7 @@ Each is published only with the owner's OK.
 | Stage | What | Evenings |
 |---|---|---|
 | S0 | Baseline in the installer guide; `presence.mjs`, the broker login and role, CLI with `--json`, the audit exemption, monitor block and its harness, tests; PRIVACY.md text | 3–4 |
-| S1 | T0 spike (one evening at the owner's home); runbooks; agreement text; set up on the owner's hub as install zero | 2–4, depending on T0 |
+| S1 | T0 (done 2026-12-07); the package's build script and install script; T0b on the bench hub; runbooks; agreement text | 3–5 |
 
 Total 5–8 evenings. The verifier change ships with a normal verifier
 deploy (owner's OK, as always).
@@ -702,7 +801,7 @@ deploy (owner's OK, as always).
    (§5.5), and, if it is ever needed, changing to access that is off
    until the customer turns it on.
 2. **A reset removes the tunnel** and the customer cannot restart it → a
-   visit. T0 measures how likely; the baseline removes the known cause of
+   visit. T0 found the mechanism (§5.2); the baseline removes the known cause of
    resets (F3).
 3. **An SMHUB OS update removes or breaks the tunnel's program.** OS updates
    are done only by the installer, one hub (the owner's) first.
@@ -855,4 +954,16 @@ Decided 2026-12-07 (owner: "agree" to the three recommendations):
 | Host key kept by a hook to be found | carried by the same package, restored by the stock sshd service (proven) |
 | Installer's key in the home folder (lost at a reset) | `/mnt/misc/factory/authorized_keys` (proven) |
 | Baseline copy in `/mnt/user/zigdash-baseline/` | that folder is deleted by a reset: moved inside `.factory-backup` |
-| Zigbee2MQTT after a reset: restore by hand | the package's script puts the data back before Zigbee2MQTT is reinstalled: **designed, not yet proven** (T0b 1) |
+| Zigbee2MQTT after a reset: restore by hand | the package's script puts the data back before Zigbee2MQTT is reinstalled, from the newest valid reset backup, the baseline second: **designed, not yet proven** (T0b 1–3) |
+| After a reset: password sign-in and the default password until the installer's next session | the script puts the customer's password hash and key-only sshd back at once (designed, T0b 6); Cloudflare's tunnel notification and `resets.log` tell the installer |
+
+## 18. Where rev 5's findings went (7/10)
+
+| Finding | Where |
+|---|---|
+| B1 the baseline rolled back newer secrets; §4.1 contradicted itself | §4.1 (row and prose), §5.3 block 4, T0b 1–3 |
+| B2 a quiet reset left password sign-in and the default password | §5.3 block 2, §5.1 "Knowing a reset happened", T0b 6, 10 |
+| B3 script order, running twice, one failure stopping the rest, the interim path | §5.3 blocks 1–5 and the T0b gate |
+| B4 secrets in the script, permissions, drift after a rotation, the stray script, the cut-off line, the token wording | §5.1 package contents, build script, rebuild rule, "The token"; §5.4 monthly; §5.5 |
+| B5 dropped checks and missing pass marks | §5.2 items 9–13 and the pass marks |
+| Notes: leftovers of the old unknowns, `opkg remove`, a damaged package | §1 F2, §2, §4.1, §5.1, §5.3, §5.5, §8, §9 |
