@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.8 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and seven T0b checks were run on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.9 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and seven T0b checks were run on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 (the same evening's results) not yet scored. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -99,8 +99,11 @@ whole of remote support for the pilots.
   Tunnels for other services, one of them for SSH.
   Measured the same day with the built scripts (T0b): `passwd` and
   `chpasswd` **fail** on OS 1.0.2 ("Authentication token manipulation
-  error"), so a password is changed by writing its hash into
-  `/etc/shadow`; `root` has a stock password of its own and sshd lets
+  error"): the stock rules (`/etc/pam.d/system-auth`) have
+  `use_authtok` on their only password line, so the tool waits for a
+  password no module supplies. The install script writes saved hashes
+  into `/etc/shadow` itself and takes that word out, after which the
+  tool works; `root` has a stock password of its own and sshd lets
   `root` sign in; the stock `mosquitto.conf` is all comments; sshd has
   no reload command (a HUP to the process in `/run/sshd.pid`); there is
   no clock chip, the time is saved at shutdown and read back at boot;
@@ -156,7 +159,7 @@ Each row with its check:
 | `factory-reset-button` service off | F3 | `rc-service factory-reset-button status` = stopped, not in runlevel |
 | The library path as the service's environment (`/etc/conf.d/zigbee2mqtt`: `LD_LIBRARY_PATH=/opt/lib`), not a wrapper around the node program, which a package update replaces | F1 | Zigbee2MQTT starts through the service, not only from the shell |
 | OS and Zigbee2MQTT updates only by the installer | F1, F2 | automatic update off in the hub's settings, if it has one (T0b 9) |
-| Hub passwords changed from the defaults (web, SSH, sudo, and `root`'s, which is locked or changed); **the customer gets them on the handover sheet**, the installer keeps a copy in a password manager. The hub's own password tool fails (§2): at the bench the hash is written into `/etc/shadow`; how a customer changes it later is T0b 9 | rule 1 | sign-in with each default fails; the customer signs in to the hub's page once before the installer leaves |
+| Hub passwords changed from the defaults (web, SSH, sudo, and `root`'s, which is locked or changed); **the customer gets them on the handover sheet**, the installer keeps a copy in a password manager. The hub's own password tool fails as shipped (§2) and works once the install script has run: at the bench and later, `passwd` in the hub's Console | rule 1 | sign-in with each default fails; the customer signs in to the hub's page once before the installer leaves |
 | Broker with a login, Zigbee2MQTT given the same login | F4 | anonymous connect refused; Zigbee2MQTT online |
 | Hub clock from the network | F12 | `date` right after a reboot |
 | The app's hub backup on, on the customer's phone | F2 | a backup listed in the app |
@@ -626,10 +629,12 @@ visit depends on**, nothing more.
 | 2 | **Partial.** A new network was formed on purpose (new key and PAN, 0 devices). The baseline was put back by hand with the frame counter raised by 1,000,000: "Forming from backup", 4 devices; the bench relay pressed on and off and both shutters answered a read; nothing re-paired; the app's files of the folder as it was were copied over. | The baseline was **an hour** old, not a day. It was done **by hand**: `repair.sh recover` (§5.3) was built after it and has not run on a hub. The counter had moved about 16,000 in that hour (213,059 to 229,452, with several restarts). |
 | 3 | **Partial: all but one sub-check.** A second reset with no valid reset backup: `resets.log` says "restored from the baseline copy with 6 app files from" the newest backup; the network is the Home's; the bench relay pressed on and off; the baseline file is there after three resets. | The **changed PIN** was not set, so that the newer app files win over the baseline's is shown by the log line and the tests only (dropped, O6). |
 | 5 | **Partial (closed under O6).** Shown: a power cut at the hub with the network up. A fourth reset (15:19): the first boot ran the script at 15:21 with the **clock right** and no network needed (a reset does not wipe the saved time: `resets.log` is dated correctly). Half a minute later, before Zigbee2MQTT was reinstalled, the hub's **power was cut** for seven minutes. At power-on the clock was ten minutes behind (the saved time); the time service stepped it at its start; the tunnel registered six minutes after power-on; Zigbee2MQTT was reinstalled and started half a minute later on "Adapter network matches config", 4 devices; the bench relay pressed on and off; anonymous broker refused; key-only SSH; `root`'s field the saved one; the Home online. Reset to fully back: 15.5 minutes, seven of them without power. Before it, on a running hub: two minutes without internet, the tunnel registered 10 s after it came back. | Neither of the item's own conditions: a 1970 clock, and the network late (a boot with the cable out, or a power cut of the whole house where the router comes back after the hub). The parts are seen separately (the tunnel retries without end and registers when the internet is back; the time service steps the clock at its start), not together. A true 1970 clock was not seen at any boot: this hub keeps its time across a reset. |
-| 8 | **Partial.** `cutoff.sh` run over SSH through the tunnel: every step printed; the session dropped about 20 s later; the key refused; the password signs in; nothing of the package left; the hub's package list otherwise intact; the tunnel still gone after a reboot. | The **reset after the cut-off** (owner's choice; the reset package was seen deleted). Not run from the **hub's web console**, which is how the customer runs it (T0b 9). |
+| 8 | **Passed but for the reset after it.** Run twice. First over SSH through the tunnel: every step printed; the session dropped about 20 s later; the tunnel still gone after a reboot. Then **by the owner in the hub's web Console** (`http://<hub>/console`, a shell as the hub user; `sudo` asked for the hub's password): all six steps printed and "The installer has no way in any more". Seen after each: the key refused; the password signs in; no tunnel, token, program, package or key left; sshd's settings and the hub's package list clean; the baseline kept; Zigbee2MQTT running. | The **reset after the cut-off** (owner's bar; the reset package was seen deleted both times, and a reset installs from nothing else). |
 | 11 | **Passed** (the same run): the last step was not killed when its session dropped. | — |
 | 13 | **Passed** (measured again the same day): a backup copied over SSH and unpacked on the hub with Zigbee2MQTT and the tunnel running; lowest free memory 289 MB; no out-of-memory line in the kernel log; both still running. | — |
-| 4, 6, 7, 9, 10, 12 | Open. 7, 10 and 12 are made in the Cloudflare dashboard by the owner, or by the installer with an API token. | |
+| 6 | **Passed but for the passphrase.** With key-only sshd on: the web Console and `sudo` work (the cut-off above was run that way); a password sign-in is refused ("Permission denied (publickey)") and is accepted again once the key-only lines are out; after a reset the same state comes back (rows 1, 5), and `root`'s field is the saved one. | The installer's key had no passphrase. That is a property of the installer's own computer, not of the hub; the installer's real key gets one (§5.4). |
+| 9 | **Answered but for the update switch.** The web Console is a shell as the hub user and runs the cut-off line with `sudo` and the hub's password. SSH, `sudo` and the Console use the one account. **How a customer changes the password**: the hub's web page has no such setting, and the stock `passwd` fails because its rules tell it to reuse a new password "from the module before" and there is none (`use_authtok` on the only password line). With that one word out, `chpasswd` worked on a throwaway account on the owner's hub. The install script now takes it out (after a reset and on a hand run), so the customer changes the password with `passwd` in the Console. | Whether the hub's settings have an automatic update switch. |
+| 4, 7, 10, 12 | Open. 7, 10 and 12 are made in the Cloudflare dashboard by the owner, or by the installer with an API token. | |
 
 **What is left, by the owner's bar.**
 
@@ -663,10 +668,15 @@ visit depends on**, nothing more.
   clock set to 1970 by hand stayed wrong for 400 s and came right 10 s
   after the service was restarted), the customer's reboot of the hub
   fixes it (F12).
-- *Needed before a customer gets the handover sheet, not before
-  support works*: `cutoff.sh` from the hub's web console, then a reset
-  (items 8 and 9's console question), and the bench setup put back.
-- Items 4, 6, 7, 10, 12 and the rest of 9: as listed above.
+- *The handover sheet* can now be written: the cut-off is one line in
+  the hub's web Console, and the password is changed there with
+  `passwd`. One thing the sheet must say: the reset package holds the
+  password as it was when the package was built, so after the customer
+  changes it, a factory reset brings the earlier one back until the
+  installer builds the package again; the customer tells the installer
+  that it was changed (not what it is).
+- Items 4, 7, 10 and 12, and the update switch of item 9: as listed
+  above.
 
 Putting the tunnel and the package back onto this already set-up hub
 after the cut-off took ten minutes from the installer's own files
@@ -740,7 +750,9 @@ and the next still runs):
    after a reset the hub's own boot starts it once the network is up (a
    start from inside the first-boot step would pull the network up
    under the blocks below). Nothing below can stop this block.
-2. Close what the reset opened, as two blocks that fail separately.
+2. Close what the reset opened, as three blocks that fail separately
+   (the third: `use_authtok` out of the hub's password rules, only when
+   they have the stock shape, so `passwd` works; also on a hand run).
    Passwords: the saved fields of the hub user and of `root` (a hash,
    or locked) are written into `/etc/shadow` through a checked copy
    (the hub's password tool fails, §2); a saved line that is empty or
@@ -907,7 +919,7 @@ Same day, in this order:
 2. In the Cloudflare account, in this order: remove the tunnel's
    public hostname and check its DNS record is gone (deleting a tunnel
    does not remove it); delete the tunnel; then its Access application.
-3. The customer changes the hub's passwords (guided; how, is T0b 9, since the hub's password tool fails); the installer
+3. The customer changes the hub's passwords (guided: `passwd` in the hub's Console, §5.2 row 9); the installer
    deletes its copies and the hub's SSH key.
 4. `homes uninstall <home>`.
 
@@ -915,8 +927,8 @@ The baseline copy stays on the hub: it is the customer's.
 
 Cutting access alone, at any time, is on the customer's handover sheet:
 the same one line, `sudo sh /opt/zigdash-tunnel/cutoff.sh`, in the
-hub's web console (it asks for the hub's password, which the customer
-holds; T0b 9 checks the console runs it), so neither a reboot nor a
+hub's web Console (`sudo` asks for the hub's password, which the
+customer holds; run that way by the owner, §5.2 row 8), so neither a reboot nor a
 factory reset brings the tunnel or the installer's key back. **Stopping the tunnel and removing
 the key are what end the access**; changing the password alone does
 not, because the installer signs in with a key.
@@ -1173,10 +1185,10 @@ Rev 5.2's three findings (8/10): leftover monthly-check sentences → §5.1;
 T0b 3 did not force the baseline branch → §5.2 item 3. Rev 5.3 scored
 9/10 with no blocking finding.
 
-## 20. What the build and T0b changed (rev 5.4 to 5.8)
+## 20. What the build and T0b changed (rev 5.4 to 5.9)
 
 The scripts are in `tool/installer/seed/` (branch `feat/installer-seed`;
-360 checks; the install, build and baseline scripts scored 6, 8, **9**,
+372 checks; the install, build and baseline scripts scored 6, 8, **9**,
 the cut-off script 6, 8, **9**; `repair.sh recover` is new in rev 5.5
 and scored 8, then **9** with its three findings fixed in 5561f82e). The sections above now say what was built; this is
 the list of what changed from rev 5.3, and why.
@@ -1210,6 +1222,12 @@ changed-PIN sub-checks are dropped by the owner's decision, item 5 is
 a reset with the clock right and the network late, item 2 by the
 script. Notes: rows 1 and 3 say Partial; only `baseline.sh` after a
 recover (§5.3); the §5.3 heading; the T0b 9 cross-reference in §5.5.
+
+**Rev 5.9 (after rev 5.8's 9/10).** O7: the recover run on the bench
+hub is skipped. The cut-off was run from the web Console (rows 8, 9);
+item 6 is shown but for the passphrase; the cause of the failing
+password tool was found and a block added to the install script
+(372 checks).
 
 **Where rev 5.6's and 5.7's findings went (8/10 each; the recover code
 9).** Rev 5.6: the item-5 check as written did not test what it meant
