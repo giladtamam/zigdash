@@ -66,7 +66,7 @@ die() {
 }
 
 TMP=$(mktemp -d) || die "no temporary folder"
-trap '[ -z "$ECHO_OFF" ] || stty echo 2>/dev/null; [ -z "$RD_LIVE" ] || unpush; [ -z "$AGENT" ] || ssh-agent -k >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
+trap 'trap "" INT TERM HUP; [ -z "$ECHO_OFF" ] || stty echo 2>/dev/null; [ -z "$RD_LIVE" ] || { CT=5; unpush; }; [ -z "$AGENT" ] || ssh-agent -k >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
 trap 'exit 1' INT TERM HUP
 
 # ---- settings and the token -------------------------------------------
@@ -654,10 +654,11 @@ unpush() {
 	return 0
 }
 
-# root VERB [ARG]: one bench.sh call as root; sudo's password on
-# standard input.
+# root VERB [ARG]: one bench.sh call as root, its answer in $OUT; sudo's
+# password on standard input. Called bare, never inside $( ): it clears
+# the mark that the folder is still on the hub.
 root() {
-	if hub "$SUDOPW" "sudo -S -k -p '' sh $RD/bench.sh $1 $RD ${2:-}"; then
+	if OUT=$(hub "$SUDOPW" "sudo -S -k -p '' sh $RD/bench.sh $1 $RD ${2:-}"); then
 		RD_LIVE=
 		return 0
 	fi
@@ -756,8 +757,10 @@ ssh_forget() {
 		$0 == b { skip = 1 }
 		!skip { print }
 		$0 == e { skip = 0 }' "$SSH_CONFIG" >"$TMP/sshconfig" || return 1
-	# written through the name, so a link stays a link
-	cat "$TMP/sshconfig" >"$SSH_CONFIG"
+	# Onto the file a link points at, in one rename: the link stays a
+	# link and the settings are never half written.
+	_t=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$SSH_CONFIG") || return 1
+	cp "$TMP/sshconfig" "$_t.zigdash.$$" && chmod 600 "$_t.zigdash.$$" && mv -f "$_t.zigdash.$$" "$_t"
 }
 
 # ---- step 4: onto the hub ---------------------------------------------
@@ -774,7 +777,7 @@ sys.stdout.write(r + "\n")' >"$TMP/token" || die "step 4: the tunnel's token cou
 	push "$TMP/token" "$TMP/cloudflared" "$TMP/authorized_keys" "$SEED/repair.sh" ||
 		die "step 4: the files could not be sent to the hub"
 	rm -f "$TMP/token"
-	OUT=$(root place "$PROGRAM_SHA256") || die "step 4: the hub refused; see the line above"
+	root place "$PROGRAM_SHA256" || die "step 4: the hub refused; see the line above"
 	case $OUT in
 	*placed*) ;;
 	*) die "step 4: the hub did not say the files are in place" ;;
@@ -815,7 +818,7 @@ pw_both() {
 step5_set() {
 	pw_both
 	push "$TMP/pw" || die "step 5: the hub cannot be reached; nothing was changed"
-	OUT=$(root setpw) || die "step 5: the passwords were not set; see the line above"
+	root setpw || die "step 5: the passwords were not set; see the line above"
 	[ "$OUT" = set ] || die "step 5: the passwords were not set"
 }
 
@@ -848,7 +851,7 @@ new_pw_live() {
 step5_drill() {
 	say "step 5, the drill: the passwords are set and not confirmed."
 	say "The hub must put the old ones back by itself; waiting a little over two minutes."
-	rec_set drill started
+	rec_set drill "started $(date +%s)"
 	step5_set
 	sleep "${ZD_DRILL_WAIT:-135}"
 	_unread="step 5: the drill's result could not be read (the hub did not answer). Nothing is decided; run: prepare-hub.sh resume --step $LABEL"
@@ -858,7 +861,7 @@ step5_drill() {
 		if new_pw_live; then drill_failed; fi
 		die "$_unread"
 	}
-	OUT=$(root pwcheck 2>/dev/null) || {
+	root pwcheck 2>/dev/null || {
 		if new_pw_live; then drill_failed; fi
 		die "$_unread"
 	}
@@ -875,14 +878,26 @@ step5() {
 	sudo_find
 	pw_both
 	push "$TMP/pw" || die "step 5: the hub cannot be reached"
-	OUT=$(root pwcheck 2>/dev/null) || die "step 5: the hub's passwords cannot be compared"
+	root pwcheck 2>/dev/null || die "step 5: the hub's passwords cannot be compared"
 	_m=$(val user)$(val root)
+	[ -n "$(rec_get os)" ] || die "step 5: this hub's record has no OS version; it was made by an older script. Start it again: remove, then new"
+	# a failed drill stops this hub whatever passed elsewhere since
+	[ "$(rec_get drill)" != failed ] || drill_failed
 	if ! drilled; then
-		[ "$(rec_get drill)" != failed ] || drill_failed
 		[ -n "$STEP" ] || die "step 5: the way back from a wrong password has not been tried on this OS version. Run this hub with --step: prepare-hub.sh resume --step $LABEL"
 		# in place already, with no drill passed: an earlier drill's
 		# passwords, which the hub did not take back
-		[ "$_m" != matchmatch ] || drill_failed
+		if [ "$_m" = matchmatch ]; then
+			# a drill that was stopped during its wait is still running
+			# on the hub: nothing is decided until its time is up
+			_t0=$(rec_get drill | sed -n 's/^started //p')
+			case $_t0 in
+			'' | *[!0-9]*) drill_failed ;;
+			esac
+			[ $(($(date +%s) - _t0)) -ge "${ZD_DRILL_OVER:-200}" ] ||
+				die "step 5: a drill is still running on the hub; nothing is decided. Wait three minutes, then: prepare-hub.sh resume --step $LABEL"
+			drill_failed
+		fi
 		step5_drill
 		_m=differdiffer
 	fi
@@ -896,7 +911,7 @@ step5() {
 	SUDOPW=$TMP/pw.hub
 	pw_both
 	push "$TMP/pw" || die "step 5: no sign-in with the new password; $_late"
-	OUT=$(root confirm 2>/dev/null) || die "step 5: sudo or the new passwords did not hold; $_late"
+	root confirm 2>/dev/null || die "step 5: sudo or the new passwords did not hold; $_late"
 	[ "$(val user)$(val root)" = matchmatch ] || die "step 5: the new passwords did not hold; $_late"
 	rm -f "$TMP/pw"
 	# The stock password is gone.
@@ -925,7 +940,7 @@ step6() {
 	sudo_find
 	push "$TMP/mq" || die "step 6: the hub cannot be reached"
 	rm -f "$TMP/mq"
-	OUT=$(root broker) || die "step 6: the broker could not be asked"
+	root broker || die "step 6: the broker could not be asked"
 	[ "$(val anon)" = refused ] || die "step 6: the broker still takes a connection without a login"
 	[ "$(val z2m)" = online ] || die "step 6: Zigbee2MQTT is not online with the login in the passwords file"
 	_n=$(val devices)
@@ -943,7 +958,7 @@ step7() {
 		"$SEED/zigdash-tunnel.openrc" || die "step 7: the hub cannot be reached"
 	# From here a reset may put this hub's passwords back: remove asks.
 	mark_step 7a
-	OUT=$(root seed "$PROGRAM_SHA256") || die "step 7: baseline.sh or build.sh refused; see the line above"
+	root seed "$PROGRAM_SHA256" || die "step 7: baseline.sh or build.sh refused; see the line above"
 	line() { printf '%s\n' "$OUT" | sed -n "s/^$1  *//p" | head -1; }
 	_ps=$(line 'p:sha256')
 	[ -n "$_ps" ] && [ -n "$(line 'b:sha256')" ] || die "step 7: the scripts did not print their lines"
@@ -964,7 +979,7 @@ step8() {
 		die "step 8: no sign-in with this hub's key ($(why_not)); repair.sh was NOT run"
 	sudo_find
 	push || die "step 8: the hub cannot be reached"
-	OUT=$(root repair) || die "step 8: repair.sh could not be run"
+	root repair || die "step 8: repair.sh could not be run"
 	case $OUT in
 	*FAILED*)
 		printf '%s\n' "$OUT" | grep FAILED >&2
@@ -1035,7 +1050,7 @@ do_checks() {
 	if [ "$_tun" = y ]; then
 		c "a sign-in through the tunnel with the hub's key" y y
 		sudo_find
-		if push && OUT=$(root checks); then
+		if push && root checks; then
 			c "the broker refuses a connection without a login" "$(val anon)" refused
 			c "the library line is in Zigbee2MQTT's service settings" "$(val libline)" yes
 			c "Zigbee2MQTT is running" "$(val z2m)" running
@@ -1069,7 +1084,7 @@ do_checks() {
 		# While the passwords file is still here: it is the hub's.
 		if [ -f "$DIR/passwords" ]; then
 			pw_both
-			if push "$TMP/pw" && OUT=$(root pwcheck 2>/dev/null); then
+			if push "$TMP/pw" && root pwcheck 2>/dev/null; then
 				c "the hub's passwords are the ones in the passwords file" "$(val user)$(val root)" matchmatch
 			else
 				c "the hub's passwords are the ones in the passwords file" n y

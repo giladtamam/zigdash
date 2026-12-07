@@ -617,6 +617,62 @@ has "says so again" "$OUT" "THE DRILL FAILED"
 is "still not marked" "$(state)" "step2 step3 step4 "
 run resume "$(label)"
 bad "nor does a plain resume"
+# the run is stopped during the drill's wait and resumed at once: the
+# drill still runs on the hub, so nothing is decided
+fresh
+paired
+rm "$HOMEDIR/drills"
+FAKE_PW_WAIT=8
+export FAKE_PW_WAIT
+printf '#!/bin/sh\n[ "$1" = 6 ] && kill "$PPID"\nexec /bin/sleep "$@"\n' >"$W/bin/sleep"
+chmod +x "$W/bin/sleep"
+printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=6 \
+	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" new --step 10.0.0.5 2>&1 <"$IN")
+RC=$?
+rm "$W/bin/sleep"
+bad "the run was stopped in the wait"
+has "the drill was begun" "$(rec drill)" "started "
+printf '\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+run resume --step "$(label)"
+bad "resumed at once: it stops"
+has "and says nothing is decided" "$OUT" "nothing is decided"
+hasnt "not that the drill failed" "$OUT" "THE DRILL FAILED"
+has "still only begun" "$(rec drill)" "started "
+sleep 9
+printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=10 \
+	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" resume --step "$(label)" 2>&1 <"$IN")
+RC=$?
+good "after the hub's time is up it drills again and finishes"
+has "the drill passed" "$OUT" "the drill passed"
+unset FAKE_PW_WAIT
+# a record without the OS version is not drilled or set
+fresh
+paired
+: >"$FAKE/des"
+printf 'stockpw\n\n' >"$IN"
+run new 10.0.0.5
+rm "$FAKE/des"
+grep -v '^os=' "$(D)/record" >"$(D)/record.new"
+mv "$(D)/record.new" "$(D)/record"
+printf 'stockpw\n\n' >"$IN"
+run resume "$(label)"
+bad "a record with no OS version stops step 5"
+has "says why" "$OUT" "no OS version"
+# a failed drill stays failed when another hub has passed since
+fresh
+paired
+: >"$FAKE/des"
+printf 'stockpw\n\n' >"$IN"
+run new 10.0.0.5
+rm "$FAKE/des"
+echo "drill=failed" >>"$(D)/record"
+printf 'stockpw\n\n' >"$IN"
+run resume "$(label)"
+bad "a failed drill stops the hub although the OS version has a pass"
+has "says so" "$OUT" "THE DRILL FAILED"
+
 # the hub cannot be read after the wait: nothing is decided
 fresh
 paired
@@ -631,7 +687,7 @@ rm "$W/bin/sleep" "$FAKE/down"
 bad "a hub that does not answer after the wait stops the run"
 has "says the result is unknown" "$OUT" "could not be read"
 hasnt "and does not say the drill failed" "$OUT" "THE DRILL FAILED"
-is "not recorded as failed" "$(rec drill)" "started"
+has "not recorded as failed" "$(rec drill)" "started "
 printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
 OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=6 \
 	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" resume --step "$(label)" 2>&1 <"$IN")
@@ -808,6 +864,7 @@ run remove "$(label)"
 good "remove"
 if [ -L "$HOMEDIR/ssh/config" ]; then ok; else no "the link was replaced by a file"; fi
 is "and holds the installer's own lines only" "$(cat "$HOMEDIR/dot/config")" "Host other"
+is "nothing else is left beside it" "$(ls "$HOMEDIR/dot" | tr '\n' ' ')" "config "
 has "it says the hub needs a reset" "$OUT" "factory-reset it"
 
 echo "done: only with the password, only when finished"
