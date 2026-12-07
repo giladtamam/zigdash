@@ -15,6 +15,14 @@
 #                         read from stdin (used by baseline.sh)
 #   repair.sh check [dir] are the saved copies ones a reset could put
 #                         back? (used by build.sh)
+#   repair.sh recover [n] by hand, as root, when Zigbee2MQTT has formed a
+#                         NEW network (its log says "Forming from config",
+#                         the devices are gone): stops Zigbee2MQTT, sets
+#                         the data folder aside, puts the Home's data back
+#                         as block 4 would, raises the coordinator backup's
+#                         frame counter (by n, or by 1,000,000 for each
+#                         day since the copy was made) and starts
+#                         Zigbee2MQTT. Ends with 1 when nothing was changed.
 #
 # Rules: this file holds no secret (opkg keeps it readable by every user).
 # Each block runs in its own shell, so one that fails is logged and the
@@ -42,6 +50,12 @@ MEMBER=opt/zigbee2mqtt/data
 STAMP_FILE=zigdash-baseline.stamp
 MARK_BEGIN='# zigdash-installer begin'
 MARK_END='# zigdash-installer end'
+# Set by "recover" only.
+RAISE=
+ASIDE=
+RAISE_PER_DAY=1000000
+# The counter is 32 bits; the adapter adds its own margin on a restore.
+RAISE_CEILING=4000000000
 
 # One line to the reset log (and to stdout, which the hub keeps in its
 # first-boot log). Never fails: a log that cannot be written is ignored.
@@ -353,6 +367,51 @@ unpack() {
 	[ -d "$2/$MEMBER" ]
 }
 
+# fc_of <coordinator backup>: its network frame counter, or nothing when
+# the file has none or more than one.
+fc_of() {
+	[ -f "$1" ] || return 0
+	[ "$(grep -o '"frame_counter"' "$1" | wc -l)" -eq 1 ] || return 0
+	tr -d '\n' <"$1" |
+		sed -n 's/.*"frame_counter"[[:space:]]*:[[:space:]]*\([0-9]\{1,10\}\)[^0-9].*/\1/p'
+}
+
+# raise_counter <data folder> <when the copy was made>: a device drops
+# every frame whose counter is not above the last one it heard, so a copy
+# put back onto a coordinator that lost its network must start well above
+# where the Home had got to since the copy was made.
+raise_counter() {
+	cb=$1/coordinator_backup.json
+	fc=$(fc_of "$cb")
+	[ -n "$fc" ] || fail "recover: the copy has no coordinator backup with one frame counter, nothing changed"
+	if [ "$RAISE" = auto ]; then
+		stamp_ok "$2" || fail "recover: the copy has no date; give the amount to raise by, nothing changed"
+		[ "$(date +%Y)" -ge 2026 ] || fail "recover: the hub's clock is wrong; give the amount to raise by, nothing changed"
+		then=$(date -D '%Y%m%d_%H%M%S' -d "$2" +%s 2>/dev/null) || then=
+		now=$(date +%s)
+		case $then in
+		'' | *[!0-9]*) fail "recover: the copy's date cannot be read; give the amount to raise by, nothing changed" ;;
+		esac
+		[ "$now" -ge "$then" ] || fail "recover: the copy is dated after now; give the amount to raise by, nothing changed"
+		add=$((((now - then) / 86400 + 1) * RAISE_PER_DAY))
+	else
+		add=$RAISE
+	fi
+	new=$((fc + add))
+	[ "$new" -lt "$RAISE_CEILING" ] || fail "recover: the frame counter would pass its limit ($fc + $add), nothing changed"
+	tmp=$cb.zigdash.$$
+	sed "s/\(\"frame_counter\"[[:space:]]*:[[:space:]]*\)[0-9]\{1,\}/\1$new/" "$cb" >"$tmp" || {
+		rm -f "$tmp"
+		fail "recover: the frame counter was not written, nothing changed"
+	}
+	if [ "$(fc_of "$tmp")" != "$new" ]; then
+		rm -f "$tmp"
+		fail "recover: the frame counter did not come out right, nothing changed"
+	fi
+	mv -f "$tmp" "$cb"
+	raised=", frame counter $fc raised to $new"
+}
+
 block_data() {
 	if [ -f "$DATA/configuration.yaml" ]; then
 		log "  data: already there, untouched"
@@ -375,6 +434,8 @@ block_data() {
 	d=$work/a/$MEMBER
 	used=
 	extra=
+	made=
+	raised=
 
 	stamp=$(tar -xJOf "$BASELINE" "$STAMP_FILE" 2>/dev/null || tar -xJOf "$BASELINE" "./$STAMP_FILE" 2>/dev/null || true)
 
@@ -390,6 +451,8 @@ block_data() {
 		[ -f "$d/configuration.yaml" ] && [ -f "$d/database.db" ] || continue
 		[ "$(netkey <"$d/configuration.yaml")" = "$basekey" ] || continue
 		used=$(basename "$b")
+		made=${used#backup-}
+		made=${made%.tar.xz}
 		break
 	done
 
@@ -405,6 +468,7 @@ block_data() {
 			fail "data: the baseline copy is not whole, nothing restored"
 		fi
 		used="the baseline copy"
+		made=$stamp
 		home=
 		[ -f "$d/zigdash-remote.json" ] && home=$(homeid <"$d/zigdash-remote.json")
 		if stamp_ok "$stamp" && [ -n "$home" ]; then
@@ -425,6 +489,24 @@ block_data() {
 		fi
 	fi
 
+	if [ -n "$RAISE" ]; then
+		# The folder set aside may hold the app's newest files (people,
+		# PIN): the same Home's are kept.
+		home=
+		[ -f "$d/zigdash-remote.json" ] && home=$(homeid <"$d/zigdash-remote.json")
+		if [ -n "$ASIDE" ] && [ -n "$home" ] && [ -f "$ASIDE/zigdash-remote.json" ] &&
+			[ "$(homeid <"$ASIDE/zigdash-remote.json")" = "$home" ]; then
+			n=0
+			for j in "$ASIDE"/zigdash-*.json; do
+				[ -s "$j" ] || continue
+				cp -p "$j" "$d/"
+				n=$((n + 1))
+			done
+			extra="$extra, $n app files from the folder set aside"
+		fi
+		raise_counter "$d" "$made"
+	fi
+
 	chown -R 1000:1000 "$d"
 	# The settings file goes in last, so a restore cut short is never
 	# taken for a finished one.
@@ -436,7 +518,7 @@ block_data() {
 	mv "$DATA/configuration.yaml.zigdash-part" "$DATA/configuration.yaml"
 	rm -rf "$work"
 	sync 2>/dev/null || true
-	log "  data: restored from $used$extra"
+	log "  data: restored from $used$extra$raised"
 }
 
 # ---------------------------------------------------------------- block 5
@@ -469,6 +551,62 @@ check)
 		echo "broker: $why"
 		exit 1
 	}
+	exit 0
+	;;
+recover)
+	MODE=recover
+	RAISE=${2:-auto}
+	case $RAISE in
+	auto) ;;
+	'' | *[!0-9]* | 0* | ??????????*)
+		echo "recover: the amount to raise by is a whole number"
+		exit 1
+		;;
+	esac
+	if [ "$(id -u)" != 0 ]; then
+		echo "recover: run as root"
+		exit 1
+	fi
+	log "start"
+	if [ ! -f "$BASELINE" ]; then
+		log "recover: no baseline copy, nothing changed"
+		exit 1
+	fi
+	# Stopped first, and seen stopped: on its way down Zigbee2MQTT writes
+	# its files again.
+	z2m_up() { pgrep -f '[/]opt/bin/zigbee2mqtt' >/dev/null 2>&1; }
+	rc-service zigbee2mqtt stop >/dev/null 2>&1
+	n=0
+	while z2m_up && [ "$n" -lt 30 ]; do
+		sleep 1
+		n=$((n + 1))
+	done
+	if z2m_up; then
+		log "recover: Zigbee2MQTT did not stop, nothing changed"
+		exit 1
+	fi
+	if [ -e "$DATA" ] || [ -L "$DATA" ]; then
+		ASIDE=$Z2M/data.before-recover.$(date +%Y%m%d_%H%M%S).$$
+		if ! mv "$DATA" "$ASIDE"; then
+			log "recover: the data folder could not be set aside, nothing changed; Zigbee2MQTT is stopped"
+			exit 1
+		fi
+	fi
+	run 4 data
+	data_rc=$?
+	if [ "$data_rc" -ne 0 ]; then
+		if [ -n "$ASIDE" ] && [ ! -e "$DATA" ] && mv "$ASIDE" "$DATA"; then
+			log "recover: the data folder is back as it was; Zigbee2MQTT is stopped"
+		else
+			log "recover: NOT put back as it was: look at $Z2M; Zigbee2MQTT is stopped"
+		fi
+		exit 1
+	fi
+	run 5 libpath
+	rc-service zigbee2mqtt start >/dev/null 2>&1 || log "recover: Zigbee2MQTT did not start"
+	[ -z "$ASIDE" ] || log "recover: the old folder is $ASIDE; delete it once the gate answers"
+	log "recover: when the gate answers, run baseline.sh and build.sh again"
+	log "end"
 	exit 0
 	;;
 configure) MODE=reset ;;

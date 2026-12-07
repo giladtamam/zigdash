@@ -130,7 +130,7 @@ newroot() {
 	ZD_ROOT=$R
 	ZD_CALLS=$R/.calls
 	export ZD_ROOT ZD_CALLS
-	unset SSHD_RC CHOWN_MOSQUITTO_RC CHOWN_USER_RC FAKE_YEAR RC_STOP_RC PGREP_RC
+	unset SSHD_RC CHOWN_MOSQUITTO_RC CHOWN_USER_RC FAKE_YEAR RC_STOP_RC PGREP_RC MK_FC
 	mkdir -p "$R/etc/ssh" "$R/etc/mosquitto" "$R/etc/init.d" "$R/mnt/misc/factory" \
 		"$R/mnt/user/.factory-backup" "$R/mnt/user/.factory-seed" "$R/mnt/user/ssh" \
 		"$R/opt/bin" "$R/opt/zigdash-tunnel/etc" "$R/var/lib/opkg/info" "$R/run"
@@ -184,7 +184,11 @@ mkdata() {
 	} >"$_d/configuration.yaml"
 	echo '{"id":1,"type":"Coordinator","ieeeAddr":"0x01"}' >"$_d/database.db"
 	[ "$3" = 1 ] && echo '{"id":2,"type":"Router","ieeeAddr":"0x02"}' >>"$_d/database.db"
-	echo '{}' >"$_d/coordinator_backup.json"
+	if [ -n "${MK_FC:-}" ]; then
+		printf '{"metadata": {"version": 1}, "network_key": {"key": "aa", "sequence_number": 0, "frame_counter": %s}, "devices": []}\n' "$MK_FC" >"$_d/coordinator_backup.json"
+	else
+		echo '{}' >"$_d/coordinator_backup.json"
+	fi
 	echo '{}' >"$_d/zigdash-restore-previous/old/coordinator_backup.json"
 	[ -n "$4" ] && printf '{"url":"mqtts://x","homeId":"%s","username":"u","password":"p","key":"k"}' "$4" >"$_d/zigdash-remote.json"
 	[ -n "$5" ] && printf '{"pin":"%s"}' "$5" >"$_d/zigdash-gates.json"
@@ -446,6 +450,197 @@ t "13 exit 0" [ $? -eq 0 ]
 f "13 no data" [ -e "$(D)/configuration.yaml" ]
 f "13 no scratch folder left" sh -c "ls -d '$R'/opt/zigbee2mqtt/.zigdash-restore.*"
 f "13 no library path" [ -e "$R/etc/conf.d/zigbee2mqtt" ]
+
+# ---- recover: a new network was formed ------------------------------------------
+recover_run() {
+	sh "$SEED_DIR/repair.sh" recover "$@" >"$R/.out" 2>&1
+}
+FC() {
+	tr -d '\n' <"$(D)/coordinator_backup.json" | sed -n 's/.*"frame_counter": *\([0-9]*\).*/\1/p'
+}
+ASIDE() {
+	ls -d "$R"/opt/zigbee2mqtt/data.before-recover.* 2>/dev/null | head -n 1
+}
+# A hub whose Zigbee2MQTT formed a new network: another key, no devices.
+newnet() {
+	mkdata "$R" other 0 "${1:-}" "${2:-}" newnet
+}
+ago() {
+	date -d "@$(($(date +%s) - $1))" +%Y%m%d_%H%M%S
+}
+
+# r1: the baseline, three days old, raised by three million.
+newroot
+MK_FC=5000
+mkbaseline "$(ago $((2 * 86400 + 82800)))" block home1 1111
+unset MK_FC
+newnet
+recover_run
+t "r1 exit 0" [ $? -eq 0 ]
+t "r1 restored" clean_restore
+t "r1 the Home's key" [ "$(sh "$SEED_DIR/repair.sh" netkey <"$(D)/configuration.yaml")" = "$want" ]
+t "r1 counter raised a million a day" [ "$(FC)" = 3005000 ]
+t "r1 the rest of the file kept" has "$(D)/coordinator_backup.json" '"sequence_number": 0'
+t "r1 stopped first" has "$ZD_CALLS" "rc-service zigbee2mqtt stop"
+t "r1 started after" [ "$(grep -n 'zigbee2mqtt st' "$ZD_CALLS" | tail -n 1 | cut -d: -f2)" = "rc-service zigbee2mqtt start" ]
+t "r1 old folder set aside" has "$(ASIDE)/state.json" newnet
+t "r1 log names both numbers" has "$(LOG)" "frame counter 5000 raised to 3005000"
+t "r1 log says recover" has "$(LOG)" " recover start"
+t "r1 library path" has "$R/etc/conf.d/zigbee2mqtt" "LD_LIBRARY_PATH"
+t "r1 no password or broker block" [ "$(grep -c 'block [23]' "$(LOG)")" = 0 ]
+
+# r2: under a day old: one million. An amount given is used as it is.
+newroot
+MK_FC=7
+mkbaseline "$(ago 3600)" block home1 1111
+unset MK_FC
+newnet
+recover_run
+t "r2 one day's worth" [ "$(FC)" = 1000007 ]
+newroot
+MK_FC=7
+mkbaseline "$(ago 3600)" block home1 1111
+unset MK_FC
+newnet
+recover_run 250
+t "r2 the amount given" [ "$(FC)" = 257 ]
+
+# r3: a later reset backup of the Home is the source, dated by its name;
+# the baseline's older counter is not used.
+newroot
+MK_FC=100
+mkbaseline "$(ago $((10 * 86400)))" block home1 1111
+MK_FC=900000
+mkbackup "$(ago $((86400 + 3600)))" block 1 home1 2222 frombackup
+unset MK_FC
+newnet
+recover_run
+t "r3 from the backup" has "$(D)/state.json" frombackup
+t "r3 its counter, two days" [ "$(FC)" = 2900000 ]
+
+# r4: the folder set aside is the same Home with newer app files: kept.
+newroot
+MK_FC=1
+mkbaseline "$(ago 3600)" block home1 1111
+unset MK_FC
+newnet home1 9999
+recover_run
+t "r4 the newer PIN kept" has "$(D)/zigdash-gates.json" 9999
+t "r4 log says so" has "$(LOG)" "app files from the folder set aside"
+newroot
+MK_FC=1
+mkbaseline "$(ago 3600)" block home1 1111
+unset MK_FC
+newnet home2 9999
+recover_run
+t "r4 another Home's files are not" has "$(D)/zigdash-gates.json" 1111
+
+# r5: refusals leave the hub as it was, Zigbee2MQTT stopped.
+same_as_before() {
+	[ -z "$(ASIDE)" ] && has "$(D)/state.json" newnet && ! ls -d "$R"/opt/zigbee2mqtt/.zigdash-restore.* >/dev/null 2>&1
+}
+newroot
+mkbaseline "$(ago 3600)" block home1 1111
+newnet
+recover_run
+t "r5 no counter in the copy: exit 1" [ $? -eq 1 ]
+t "r5 no counter: as before" same_as_before
+t "r5 no counter: said" has "$(LOG)" "no coordinator backup with one frame counter"
+f "r5 no counter: not started" has "$ZD_CALLS" "rc-service zigbee2mqtt start"
+t "r5 no counter: log says put back" has "$(LOG)" "back as it was"
+
+newroot
+MK_FC=3999999999
+mkbaseline "$(ago 3600)" block home1 1111
+unset MK_FC
+newnet
+recover_run
+t "r5 past the limit: exit 1" [ $? -eq 1 ]
+t "r5 past the limit: as before" same_as_before
+
+newroot
+MK_FC=5
+mkbaseline 20261201_100000 block home1 1111
+unset MK_FC
+newnet
+FAKE_YEAR=1970
+export FAKE_YEAR
+recover_run
+t "r5 wrong clock: exit 1" [ $? -eq 1 ]
+t "r5 wrong clock: as before" same_as_before
+recover_run 2000000
+t "r5 wrong clock, amount given: done" [ "$(FC)" = 2000005 ]
+unset FAKE_YEAR
+
+newroot
+MK_FC=5
+_t=$TOP/mk.$$
+rm -rf "$_t"
+mkdir -p "$_t"
+mkdata "$_t" block 1 home1 1111 baseline
+tar -cJf "$R/mnt/user/.factory-backup/zigdash-baseline.tar.xz" -C "$_t" opt/zigbee2mqtt/data
+rm -rf "$_t"
+unset MK_FC
+newnet
+recover_run
+t "r5 a copy with no date: exit 1" [ $? -eq 1 ]
+t "r5 a copy with no date: as before" same_as_before
+
+newroot
+MK_FC=5
+mkbaseline "$(ago 3600)" block home1 1111
+unset MK_FC
+newnet
+PGREP_RC=0
+export PGREP_RC
+recover_run 1000 2>/dev/null &
+rpid=$!
+sleep 2
+kill "$rpid" 2>/dev/null
+wait "$rpid" 2>/dev/null
+unset PGREP_RC
+t "r5 still running: folder untouched" same_as_before
+
+newroot
+newnet
+recover_run
+t "r5 no baseline: exit 1" [ $? -eq 1 ]
+t "r5 no baseline: as before" same_as_before
+f "r5 no baseline: not even stopped" has "$ZD_CALLS" "rc-service zigbee2mqtt stop"
+
+newroot
+MK_FC=5
+mkbaseline "$(ago 3600)" block home1 1111
+unset MK_FC
+newnet
+for bad in 0 012 abc -5 12345678901 1.5; do
+	recover_run "$bad"
+	t "r5 amount $bad refused" [ $? -eq 1 ]
+done
+t "r5 bad amounts: as before" same_as_before
+
+# r6: two counters in the file: refused, not guessed.
+newroot
+_t=$TOP/mk.$$
+rm -rf "$_t"
+mkdir -p "$_t"
+mkdata "$_t" block 1 home1 1111 baseline
+echo '{"network_key": {"frame_counter": 5}, "x": {"frame_counter": 6}}' >"$_t/opt/zigbee2mqtt/data/coordinator_backup.json"
+ago 3600 >"$_t/zigdash-baseline.stamp"
+tar -cJf "$R/mnt/user/.factory-backup/zigdash-baseline.tar.xz" -C "$_t" zigdash-baseline.stamp opt/zigbee2mqtt/data
+rm -rf "$_t"
+newnet
+recover_run
+t "r6 two counters: exit 1" [ $? -eq 1 ]
+t "r6 two counters: as before" same_as_before
+
+# r7: a reset and a hand run never touch the counter.
+newroot
+MK_FC=42
+mkbaseline 20261201_100000 block home1 1111
+unset MK_FC
+reset_run
+t "r7 a reset leaves the counter" [ "$(FC)" = 42 ]
 
 # ---- block 1 -----------------------------------------------------------------
 newroot

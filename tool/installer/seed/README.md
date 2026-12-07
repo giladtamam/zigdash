@@ -39,6 +39,25 @@ does everything.
 
 It writes one line per block to `/mnt/misc/factory/resets.log`.
 
+## When Zigbee2MQTT has formed a new network
+
+Its log says "Forming from config" and the devices are gone. As root:
+
+    sh /opt/zigdash-tunnel/repair.sh recover
+
+It stops Zigbee2MQTT, sets the data folder aside
+(`data.before-recover.*`), puts the Home's data back the way the data
+block does, raises the frame counter in the coordinator backup and starts
+Zigbee2MQTT, whose log must then say "Forming from backup". A device
+drops every frame whose counter is not above the last one it heard, so
+the counter is raised by 1,000,000 for each day (or part of one) since
+the copy was made; `repair.sh recover <n>` raises it by `n` instead (for
+a hub whose clock is wrong). It refuses, and puts the folder back, when
+the copy has no counter or the counter would pass 4,000,000,000.
+
+When the gate answers: delete the folder set aside, then `baseline.sh`
+and `build.sh` again, so the next copy starts from the raised counter.
+
 ## Tests
 
     sh test/docker.sh
