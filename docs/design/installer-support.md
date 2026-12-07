@@ -1,7 +1,7 @@
 # Remote support for installed Homes
 
-Status: scope, rev 3.1 (2026-12-07). Rev 1 scored 5/10, rev 2 7/10, rev 3
-8/10; §12–§14 list where each finding went. Not built. Owner agreed on 2026-12-07 to
+Status: scope, rev 3.2 (2026-12-07). Rev 1 scored 5/10, rev 2 7/10, rev 3
+8/10, rev 3.1 **9/10** (its four small notes are folded in here); §12–§14 list where each finding went. Not built. Owner agreed on 2026-12-07 to
 O1 (build S0 + S1 now), O2a (hub access on all the time for the pilots)
 and O3 (publish the privacy change with the S0 deploy).
 Goal (owner): support a customer's ZigGate install from away; a visit is the
@@ -67,7 +67,7 @@ whole of remote support for the pilots.
   with a 30-day lock (relay/deploy/backup-db.sh).
 - A Zigbee network restored from an old `coordinator_backup.json` must
   have its frame counter moved forward, or devices drop the coordinator's
-  commands; hub/zigdash-restore.js does this (`COUNTER_MARGIN`) and
+  commands; hub/zigdash-restore.js does this (`COUNTER_MARGIN`,
   (docs/design/hub-backup.md:55-57) and leaves the `zigdash-*.json`
   secret files alone (hub/zigdash-restore.js:23-27).
 - The monitor is relay/deploy/monitor.sh (Telegram to the owner).
@@ -141,7 +141,8 @@ Only for Homes the installer installed.
 - `homes install <home>`: the id must match `^[0-9a-f]{16}$` and be an
   existing, not deleted Home. Runs under the Home's lock
   (`withLock(homeId)`, as `deleteHome` does, so the two cannot leave an
-  orphan row). Adds the row with state unknown, then asks the presence
+  orphan row; `homes uninstall` takes the same lock). Run again on an
+  installed Home it changes nothing. Adds the row with state unknown, then asks the presence
   client for that Home's retained message (below).
 - `homes uninstall <home>`: removes the row.
 - `homes status [--json]`: the table, or
@@ -168,7 +169,9 @@ out because dynamic security allows receiving by default:
 **Client** (new module `relay/verifier/presence.mjs`; `support.mjs` is
 People's admin tooling). Its own MQTT connection, clean session, started
 without blocking the HTTP server (as `svc.start()`); it reconnects by
-itself and records `connected` and `connected_since` in memory.
+itself and records `connected` and `connected_since` in memory, set
+together only when the `homes/+/hub` subscription is acknowledged and
+cleared together when the connection closes.
 
 For each message on `homes/<id>/hub`:
 
@@ -187,7 +190,9 @@ For each message on `homes/<id>/hub`:
 
 60 s after each (re)connect's subscription: every installed Home not
 seen on this connection becomes unknown with `changed_at` NULL (its
-stored state can no longer be trusted). The timer is cancelled on a
+stored state can no longer be trusted). `homes status` runs the same
+sweep itself when the 60 s have passed and the timer has not fired yet,
+so a caller never sees an unswept row. The timer is cancelled on a
 disconnect and started again at the next subscription.
 
 `homes install` on a hub that is already online: the existing
@@ -378,7 +383,7 @@ is ever started on the regenerated folder (a start forms a new network):
   still refuses passwords with an auth probe that never signs in:
   `ssh -o BatchMode=yes -o PubkeyAuthentication=no
   -o PreferredAuthentications=none <hub>`. The server answers with the
-  methods it offers; the check passes only on exactly
+  methods it offers; the check passes only when the answer ends with
   `Permission denied (publickey).` and fails if `password` or
   `keyboard-interactive` is in the list. (Looking for the words
   "Permission denied" alone would pass on a hub that takes passwords
@@ -396,7 +401,9 @@ Same day, in this order:
    VPN): remove the installer's key from `authorized_keys`; put sshd back
    to accepting the customer's password (off the tailnet it is reachable
    from their own network only), so they are not locked out of their own
-   hub's SSH; `tailscale logout`; stop and disable the VPN service.
+   hub's SSH; disable the VPN service at boot; then, as one detached
+   command (the session itself rides on the VPN and ends with it),
+   `tailscale logout` and stop the service.
 2. Delete the hub from the tailnet's admin page.
 3. The customer changes the hub's passwords (guided); the installer
    deletes its copies and the hub's SSH key.
