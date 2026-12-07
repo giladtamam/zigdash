@@ -69,6 +69,8 @@ left=0
 for x in "$OURS/token" "$OURS/etc" "$OURS/etc.new" "$OURS/repair.sh" "$OURS/$PKG.openrc"; do
 	there "$x" && left=1
 done
+# A build cut short by a power cut may have left its scratch folder.
+rm -rf "$R"/mnt/user/.zigdash-build.*
 if [ "$left" = 1 ]; then bad "the token and the saved copies"; else say "token and saved copies: removed"; fi
 
 # 4. SSH's settings take the hub's password again. sshd reads them only
@@ -141,7 +143,8 @@ R=$1
 PKG=$2
 sleep "$3"
 running() { pgrep -x cloudflared >/dev/null 2>&1; }
-rc-service "$PKG" stop >/dev/null 2>&1 || pkill -f "supervise-daemon.*$PKG" >/dev/null 2>&1
+rc-service "$PKG" stop >/dev/null 2>&1
+pkill -f "[s]upervise-daemon.*$PKG" >/dev/null 2>&1
 pkill -x cloudflared >/dev/null 2>&1
 n=0
 while running && [ "$n" -lt 5 ]; do
@@ -149,7 +152,7 @@ while running && [ "$n" -lt 5 ]; do
 	n=$((n + 1))
 done
 running && pkill -KILL -x cloudflared >/dev/null 2>&1
-rm -f "$R/etc/init.d/$PKG" "$R/opt/bin/cloudflared" "$R/var/log/$PKG.log"
+rm -f "$R/etc/init.d/$PKG" "$R/opt/bin/cloudflared" "$R/var/log/$PKG.log" "$R/var/run/$PKG.pid"
 rm -rf "$R/opt/zigdash-tunnel"
 pid=$(cat "$R/run/sshd.pid" 2>/dev/null)
 case $pid in
@@ -159,6 +162,9 @@ esac
 sync 2>/dev/null
 exit 0
 '
+
+# On the disk before anything is promised.
+sync 2>/dev/null || true
 
 if [ "$BAD" = 0 ]; then
 	say "tunnel: stopping now. The installer has no way in any more."
@@ -176,5 +182,6 @@ else
 		trap '' HUP TERM INT
 		sh -c "$LAST" _ "$R" "$PKG" 2
 	) </dev/null >/dev/null 2>&1 &
+	sleep 1
 fi
 exit 0

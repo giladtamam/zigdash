@@ -48,6 +48,7 @@ if [ "$2" = status ]; then
 	[ -f "$ZD_ROOT/.running-$1" ]
 	exit $?
 fi
+[ "$2" = stop ] && exit "${RC_STOP_RC:-0}"
 exit 0
 EOF
 cat >"$STUBS/rc-update" <<'EOF'
@@ -74,7 +75,7 @@ exit 0
 EOF
 cat >"$STUBS/pgrep" <<'EOF'
 #!/bin/sh
-exit 1
+exit "${PGREP_RC:-1}"
 EOF
 cat >"$STUBS/date" <<'EOF'
 #!/bin/sh
@@ -129,7 +130,7 @@ newroot() {
 	ZD_ROOT=$R
 	ZD_CALLS=$R/.calls
 	export ZD_ROOT ZD_CALLS
-	unset SSHD_RC CHOWN_MOSQUITTO_RC CHOWN_USER_RC FAKE_YEAR
+	unset SSHD_RC CHOWN_MOSQUITTO_RC CHOWN_USER_RC FAKE_YEAR RC_STOP_RC PGREP_RC
 	mkdir -p "$R/etc/ssh" "$R/etc/mosquitto" "$R/etc/init.d" "$R/mnt/misc/factory" \
 		"$R/mnt/user/.factory-backup" "$R/mnt/user/.factory-seed" "$R/mnt/user/ssh" \
 		"$R/opt/bin" "$R/opt/zigdash-tunnel/etc" "$R/var/lib/opkg/info" "$R/run"
@@ -977,7 +978,7 @@ cut_hub
 sleep 300 &
 sleeper=$!
 echo "$sleeper" >"$R/run/sshd.pid"
-setsid sh -c 'sh "$1" >/dev/null 2>&1; kill -HUP 0; kill -TERM 0; sleep 30' _ "$R/opt/zigdash-tunnel/cutoff.sh" >/dev/null 2>&1 &
+setsid sh -c 'sh "$1" >/dev/null 2>&1; trap "" HUP; kill -HUP 0; kill -TERM 0; sleep 30' _ "$R/opt/zigdash-tunnel/cutoff.sh" >/dev/null 2>&1 &
 sleep 1
 f "cut4 token gone at once" [ -e "$R/opt/zigdash-tunnel/token" ]
 f "cut4 saved copies gone at once" [ -e "$R/opt/zigdash-tunnel/etc" ]
@@ -989,6 +990,22 @@ f "cut4 and the program" [ -e "$R/opt/bin/cloudflared" ]
 t "cut4 and the tunnel is stopped" has "$ZD_CALLS" "rc-service zigdash-tunnel stop"
 f "cut4 and sshd reads its settings again" kill -0 "$sleeper"
 kill "$sleeper" 2>/dev/null
+
+# The service will not stop and the tunnel process hangs on: the
+# supervisor is ended, the process is killed, and the rest still happens.
+cut_hub
+mkdir -p "$R/var/run" "$R/mnt/user/.zigdash-build.abc"
+echo 1 >"$R/var/run/zigdash-tunnel.pid"
+RC_STOP_RC=1
+PGREP_RC=0
+export RC_STOP_RC PGREP_RC
+ZD_CUTOFF_INLINE=1 sh "$R/opt/zigdash-tunnel/cutoff.sh" >/dev/null 2>&1
+unset RC_STOP_RC PGREP_RC
+t "cut9 supervisor ended" has "$ZD_CALLS" "pkill -f [s]upervise-daemon.*zigdash-tunnel"
+t "cut9 hanging process killed" has "$ZD_CALLS" "pkill -KILL -x cloudflared"
+f "cut9 program still deleted" [ -e "$R/opt/bin/cloudflared" ]
+f "cut9 pid file gone" [ -e "$R/var/run/zigdash-tunnel.pid" ]
+f "cut9 leftover build folder gone" [ -e "$R/mnt/user/.zigdash-build.abc" ]
 
 # The package is the only one in the hub's list.
 cut_hub
