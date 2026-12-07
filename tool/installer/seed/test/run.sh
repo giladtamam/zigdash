@@ -452,6 +452,23 @@ f "13 no data" [ -e "$(D)/configuration.yaml" ]
 f "13 no scratch folder left" sh -c "ls -d '$R'/opt/zigbee2mqtt/.zigdash-restore.*"
 f "13 no library path" [ -e "$R/etc/conf.d/zigbee2mqtt" ]
 
+# ---- libpath alone, and unknown arguments ----------------------------------------
+newroot
+sh "$SEED_DIR/repair.sh" libpath >"$R/.out" 2>&1
+t "lp exit 0" [ $? -eq 0 ]
+t "lp the library line is there" grep -q '^export LD_LIBRARY_PATH=/opt/lib' "$R/etc/conf.d/zigbee2mqtt"
+t "lp log: block 5" has "$(LOG)" "block 5 libpath: ok"
+f "lp no other block ran" has "$(LOG)" "block 1"
+f "lp sshd is left alone" has "$(LOG)" "sshd"
+sh "$SEED_DIR/repair.sh" libpath >"$R/.out" 2>&1
+t "lp twice: one line" [ "$(grep -c '^export LD_LIBRARY_PATH' "$R/etc/conf.d/zigbee2mqtt")" = 1 ]
+newroot
+sh "$SEED_DIR/repair.sh" libpaht >"$R/.out" 2>&1
+t "unknown argument: exit 2" [ $? -eq 2 ]
+t "unknown argument: says so" has "$R/.out" "unknown argument"
+f "unknown argument: nothing logged" [ -s "$R/mnt/misc/factory/resets.log" ]
+f "unknown argument: no library path" [ -e "$R/etc/conf.d/zigbee2mqtt" ]
+
 # ---- recover: a new network was formed ------------------------------------------
 recover_run() {
 	sh "$SEED_DIR/repair.sh" recover "$@" >"$R/.out" 2>&1

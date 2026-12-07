@@ -39,6 +39,11 @@ does everything.
 
 It writes one line per block to `/mnt/misc/factory/resets.log`.
 
+`repair.sh libpath` runs the library-path block alone: a stock hub
+cannot start Zigbee2MQTT without it, and pairing comes before the full
+run. Any other word is refused, so a typing slip never turns key-only
+SSH on.
+
 ## When Zigbee2MQTT has formed a new network
 
 Its log says "Forming from config" and the devices are gone. As root:

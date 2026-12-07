@@ -647,8 +647,27 @@ recover)
 	log "end"
 	exit 0
 	;;
+libpath)
+	# Block 5 alone: on a stock hub Zigbee2MQTT cannot start without it,
+	# and pairing comes before the full run.
+	MODE=libpath
+	if [ "$(id -u)" != 0 ]; then
+		echo "libpath: run as root"
+		exit 1
+	fi
+	log "start"
+	run 5 libpath
+	log "end"
+	exit 0
+	;;
 configure) MODE=reset ;;
-*) MODE=manual ;;
+'') MODE=manual ;;
+*)
+	# An unknown word must never fall through to the hand run, which
+	# turns key-only SSH on.
+	echo "repair.sh: unknown argument: $1" >&2
+	exit 2
+	;;
 esac
 
 log "start"
