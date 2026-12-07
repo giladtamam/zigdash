@@ -989,6 +989,8 @@ export function createVerifier(env = process.env, hooks = {}) {
             await settle([{ command: 'deleteClient', username }]);
             db.prepare('delete from phones where username = ?').run(username);
           }
+          // After every phone is gone, not before: a failed request leaves People on,
+          // and a removed phone can no longer make a new service key.
           svc.dropHome(homeId); // People goes off on the hub with the old key
         } else if (startOver === false) {
           if (phones.length) return { error: 'home_in_use' };

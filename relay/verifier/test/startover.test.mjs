@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import crypto from 'node:crypto';
+import http from 'node:http';
 import mqtt from 'mqtt';
 import { createVerifier } from '../server.mjs';
 
@@ -173,17 +174,27 @@ test('a second setup for a purchase', { skip }, async (t) => {
   });
 
   await t.test('a phone removed by a start over cannot act behind it', async () => {
-    for (let i = 0; i < 4; i++) {
-      const h = await homeWith(`test-pro-RACE${i}`, 2);
-      const old = h.logins[0];
-      const over = setUp(`test-pro-RACE${i}`, { start_over: true });
-      await new Promise((r) => setTimeout(r, i)); // the old phone's calls arrive while the start over runs
-      const [r, hub, more] = await Promise.all([over, api('POST', `/v1/homes/${h.home}/hub`, null, old), api('POST', `/v1/homes/${h.home}/phones`, null, old)]);
-      assert.equal(r.status, 200);
-      // Whichever came first, the start over has the last word.
-      assert.deepEqual(phones(h.home), [r.body.phone.username], `run ${i}: one phone (old phone's calls: ${hub.status}, ${more.status})`);
-      assert.ok(await canConnect(r.body.hub), `run ${i}: the new hub login works`);
-    }
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const h = await homeWith('test-pro-BEHIND', 2);
+    const old = h.logins[0];
+    // The Home's lock is held here, so the order is certain: the start over
+    // queues first, then the old phone's two calls, which passed their login
+    // check while it was still a phone.
+    let open;
+    const held = v.withLock(h.home, () => new Promise((r) => { open = r; }));
+    const over = setUp('test-pro-BEHIND', { start_over: true });
+    await sleep(150);
+    const hub = api('POST', `/v1/homes/${h.home}/hub`, null, old);
+    const more = api('POST', `/v1/homes/${h.home}/phones`, null, old);
+    await sleep(400);
+    open();
+    await held;
+    const r = await over;
+    assert.equal(r.status, 200);
+    assert.equal((await hub).status, 401, 'no new hub login for a removed phone');
+    assert.equal((await more).status, 401, 'and no new phone');
+    assert.deepEqual(phones(h.home), [r.body.phone.username]);
+    assert.ok(await canConnect(r.body.hub), 'the start over\'s hub login works');
   });
 
   await t.test('a founder\'s code ignores start_over', async () => {
@@ -233,4 +244,52 @@ test('a second setup for a purchase', { skip }, async (t) => {
     assert.equal(retry.body.error, 'phone limit reached');
     assert.ok(await canConnect(ok.body.hub), 'the hub\'s password still works');
   });
+});
+
+// Without a broker: its answers are made here, so one can fail.
+test('start over: the broker fails half way', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-startover-fail-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const keyFile = path.join(dir, 'people.key');
+  fs.writeFileSync(keyFile, crypto.randomBytes(32).toString('base64'), { mode: 0o600 });
+  const sent = [];
+  const live = new Set(); // the logins the broker knows
+  let failOn = null;
+  const control = async (commands) => commands.map((c) => {
+    sent.push(c);
+    if (c.command === 'deleteClient' && c.username === failOn) return { command: c.command, error: 'Internal error' };
+    if (c.command === 'createClient') live.add(c.username);
+    if (c.command === 'deleteClient') live.delete(c.username);
+    return { command: c.command };
+  });
+  const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', PEOPLE_KEY_FILE: keyFile, MAX_PHONES: String(MAX), PAIR_PER_HOUR: '1000', SWEEP_MS: '0' }, { control, svcPingMs: 0 });
+  const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(async () => { await new Promise((r) => server.close(r)); await v.stop(); });
+  const setUp = async (extra = {}) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/v1/homes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purchaseToken: 'test-pro-FAIL', ...extra }) });
+    return { status: res.status, body: await res.json() };
+  };
+  const phones = (home) => v.db.prepare('select username from phones where home = ?').all(home).map((p) => p.username);
+  const brokerPhones = () => [...live].filter((u) => u.startsWith('phone-'));
+
+  const home = (await setUp()).body.homeId;
+  assert.equal((await setUp()).status, 200);
+  v.svc.makeServiceKey(home);
+  const before = phones(home);
+  assert.equal(before.length, 2);
+  failOn = before[1];
+  sent.length = 0;
+  const r = await setUp({ start_over: true });
+  assert.equal(r.status, 500);
+  assert.equal(sent.some((c) => c.command === 'setClientPassword'), false, 'the hub\'s login is untouched');
+  for (const u of brokerPhones()) assert.ok(phones(home).includes(u), 'no login is left on the broker without its row');
+  assert.ok(v.db.prepare('select 1 from people_svc where home = ?').get(home), 'People stays on after a failed request');
+
+  failOn = null;
+  const again = await setUp({ start_over: true });
+  assert.equal(again.status, 200, 'asking again finishes it');
+  assert.deepEqual(phones(home), [again.body.phone.username]);
+  assert.deepEqual(brokerPhones(), [again.body.phone.username]);
+  assert.equal(v.db.prepare('select 1 from people_svc where home = ?').get(home), undefined);
 });
