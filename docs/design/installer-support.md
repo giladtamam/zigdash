@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10,
+Status: scope, rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -147,7 +147,7 @@ Each row with its check:
 | Broker with a login, Zigbee2MQTT given the same login | F4 | anonymous connect refused; Zigbee2MQTT online |
 | Hub clock from the network | F12 | `date` right after a reboot |
 | The app's hub backup on, on the customer's phone | F2 | a backup listed in the app |
-| A **baseline copy** of the data folder on the hub itself, outside it (one file, `/mnt/user/.factory-backup/zigdash-baseline.tar.xz`, root, 600, with a stamp file inside giving when it was made), taken after the gate works and the clock is right | F2 | the file lists `configuration.yaml`, `database.db`, `coordinator_backup.json` and the `zigdash-*.json` files; restore drills T0b 1–3 on the bench hub |
+| A **baseline copy** of the data folder on the hub itself, outside it (one file, `/mnt/user/.factory-backup/zigdash-baseline.tar.xz`, root, 600, with a stamp file inside giving when it was made), taken after the gate works and the clock is right | F2 | the file lists `configuration.yaml`, `database.db`, `coordinator_backup.json`, the `zigdash-*.json` files and the stamp file; restore drills T0b 1–3 on the bench hub |
 | Hub access (§5) working from outside the house | all | sign-in over mobile data before leaving |
 
 The baseline copy never leaves the hub (rule 2). It is refreshed by the
@@ -532,7 +532,7 @@ Done, on the owner's hub, with a real reboot and a real factory reset:
    the coordinator is restored from the backup and the bench relay
    answers without re-pairing.
 3. The baseline branch, forced. Before the reset: every reset backup in
-   `.factory-backup` is replaced by one of an empty hub, and the live
+   `.factory-backup` is replaced by one of an empty hub, and (with Zigbee2MQTT stopped) the live
    data folder is replaced by an empty hub's too (coordinator only),
    keeping `zigdash-remote.json` (it holds the Home id) and a
    `zigdash-gates.json` with a changed PIN. The reset then backs up
@@ -1023,3 +1023,8 @@ Decided 2026-12-07 (owner: "agree" to the three recommendations):
 | B4 the coordinator counted as a device; the baseline branch never tested; the backup folder's layout | §5.3 block 4; T0b 3 and its pass mark |
 | B5 two fixes for the library path; baseline and broker login; the script by hand | §4.1, §5.1 build script, §5.3 |
 | Notes | §5.3 (script end, connector check), §5.5, T0b 6, 8, 10, 13 |
+
+Rev 5.2's three findings (8/10): leftover monthly-check sentences → §5.1;
+"after the baseline" undefined → the stamp file, §4.1 and §5.3 block 4;
+T0b 3 did not force the baseline branch → §5.2 item 3. Rev 5.3 scored
+9/10 with no blocking finding.
