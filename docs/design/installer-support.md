@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.17 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.18 (2026-12-07). §5.6 scored 9 at rev 5.17 (Fable agent; Neon's quota was out), its four build notes are in. S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -910,9 +910,11 @@ guided repair on the hub's local page or a visit.
   any open session (the hubs then need their new token: guided, or a
   visit), and with a new API token run §5.6's `audit`: it reads the
   account only, touches no hub and needs nothing that was on the lost
-  computer, and compares every application, policy, route and DNS
-  record against what the script writes, which is what shows that
-  nothing was added with the old token; (4) rotate each hub's SSH key at the next contact, and its passwords too
+  computer but four values the dashboard shows, and compares every
+  application, policy, route and DNS record against what the script
+  writes, naming whatever it cannot match: what it can show is that
+  the account holds nothing but clean hubs and the owner's known
+  objects; (4) rotate each hub's SSH key at the next contact, and its passwords too
   (with a new handover sheet) if the password manager may have been open.
 
 ### 5.5 When a customer leaves
@@ -1113,9 +1115,16 @@ that the account holds (found there, not in the records): each must
 have exactly one application for its hostname, one policy, the two
 routes and the one DNS record, with the values above; an application
 or record for such a hostname with no tunnel, or a second one, is
-named. It signs in to no hub, so it needs no message to a customer
-(rule 3) and no record or key; it is §5.4's monthly list and its
-lost-computer step.
+named. **It also names everything it could not match to a clean
+hub**: every other tunnel, Access application and DNS record pointing
+at a tunnel (a renamed object would otherwise drop out unseen; the
+owner's own few are known and listed in the settings file). It prints
+the number of hubs, the connectors of each tunnel, and whether the
+tunnel health notification is still there and on. It signs in to no
+hub, so it needs no message to a customer (rule 3) and no record or
+key, only the settings file's four values, which the dashboard shows.
+§5.4's monthly list starts with it (its labels are then compared with
+the customer file by eye), and its lost-computer step uses it.
 
 **The checks** (`check <label>` runs the same ones on a prepared hub;
 it signs in to the hub, so on a customer's hub it is a session and
@@ -1159,7 +1168,9 @@ by hand.
 anything is deleted: the tunnel must show no connector.** With one
 attached, the hub is still on the tunnel and that tunnel is the way to
 run `cutoff.sh` (§5.5 step 1); `remove` then changes nothing and says
-so. With none attached, and **only when the state file says step 7
+so, and says the other case too: a stolen hub that is plugged in is
+ended by rotating its tunnel's token with disconnect (§5.1), then
+`remove`. With none attached, and **only when the state file says step 7
 was reached** (before it the hub holds no package and a reset is the
 way back; step 3's own undo and a run with no hub never ask), it asks
 once, "was `cutoff.sh` run on this hub, or is the hub never coming
@@ -1600,3 +1611,8 @@ Rev 5.17 (5.16 scored 8): `audit`, the account-only read-back, for
 the monthly list and the lost computer; `check` on a customer's hub
 is a session; the `remove` question covers a hub that is gone;
 `cutoff.sh` among the checks; the Keychain claim; size.
+
+Rev 5.18 (5.17 scored 9): the four build notes: `audit` names what
+it cannot match and prints counts and the notification; `remove`'s
+refusal names the stolen-hub case; the monthly list starts with
+`audit`; what `audit` needs.
