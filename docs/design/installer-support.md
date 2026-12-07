@@ -1,6 +1,8 @@
 # Remote support for installed Homes
 
-Status: scope, rev 3.2 (2026-12-07). Rev 1 scored 5/10, rev 2 7/10, rev 3
+Status: scope, rev 4 (2026-12-07; hub access moved from a mesh VPN to a
+Cloudflare Tunnel per hub, §5, at the owner's choice; §5 is to be scored
+again). Rev 1 scored 5/10, rev 2 7/10, rev 3
 8/10, rev 3.1 **9/10** (its four small notes are folded in here); §12–§14 list where each finding went. Not built. Owner agreed on 2026-12-07 to
 O1 (build S0 + S1 now), O2a (hub access on all the time for the pilots)
 and O3 (publish the privacy change with the S0 deploy).
@@ -25,7 +27,7 @@ the code).
 | # | Fault | Zigbee2MQTT | Fixed by |
 |---|---|---|---|
 | F1 | OS update or reset loses the Node library path; Zigbee2MQTT won't start | down | baseline; hub access |
-| F2 | Reset regenerates Zigbee2MQTT's data folder (new network, no devices) | up, empty | hub access (restore, §5.3), once the customer has rejoined the VPN if the reset removed it |
+| F2 | Reset regenerates Zigbee2MQTT's data folder (new network, no devices) | up, empty | hub access (restore, §5.3), once the tunnel is back (by itself, or after the customer's one line, §5.1) |
 | F3 | Reset button line stuck: the hub factory-resets itself (21 of 32 boots) | down | prevented by the baseline; if it happens anyway, as F1 + F2 |
 | F4 | Broker closed to the LAN or its login changed (a reboot; or the customer turned Allow Anonymous off while Zigbee2MQTT has no login) | up, cut off | hub access |
 | F5 | Broker restarted; retained bridge topics missing ("No devices found") | up | hub access (restart Zigbee2MQTT) |
@@ -35,7 +37,7 @@ the code).
 | F9 | Customer changed People, caps or remote settings | up | the customer's app, guided by phone |
 | F10 | Power or Wi-Fi at the house | – | seen as "offline"; the customer |
 | F11 | Relay login refused | up | pass ended: the verifier's CLI (`passes extend`); revoked: `passes unrevoke`. Home deleted: set Remote control up again from the customer's app at home |
-| F12 | Hub clock wrong after a reset (1970): presses, People and TLS fail | up | hub access **only if the clock recovers enough for the VPN's TLS** (T0 question 4); else the customer reboots the hub, else a visit |
+| F12 | Hub clock wrong after a reset (1970): presses, People and TLS fail | up | hub access **only if the clock recovers enough for the tunnel's TLS** (T0 question 4); else the customer reboots the hub, else a visit |
 | F13 | Disk full, or a damaged `zigdash-*.json` | up or down | hub access |
 
 Nine of thirteen need a way into the hub's OS that does not depend on
@@ -83,6 +85,9 @@ whole of remote support for the pilots.
   RAM-only; SSH host keys change at every reset; the settings UI has a
   Tailscale switch ("Not Enabled" on 2026-10-17); a hand-installed static
   Tailscale in `/opt/bin` worked in October and was lost at the full flash.
+  Its CPU type and whether Cloudflare's `cloudflared` runs on it are not
+  known yet (T0). The owner already runs two Cloudflare Tunnels for other
+  services.
 - docs/design/support.md §1 says support never asks for remote access
   (line 19). It must be amended (§7).
 
@@ -101,7 +106,7 @@ whole of remote support for the pilots.
 4. **It ends cleanly.** A customer who leaves the service is off the
    installer's network and keys the same day (§5.5).
 5. **Nothing customer-specific in the public repo**: no names, addresses,
-   Home ids, keys, tailnet names or prices. Records live in the installer's
+   Home ids, keys, tunnel hostnames or prices. Records live in the installer's
    own files.
 
 ## 4. S0: install baseline, and knowing a hub is down
@@ -112,7 +117,7 @@ whole of remote support for the pilots.
 (owner, 2026-12-07): every hub is prepared and tested at the installer's
 home first. On the bench: flash the known-good OS version, check the
 reset button's line reads released (F3), apply every row below that does
-not depend on the customer's house, join the VPN and sign in over mobile
+not depend on the customer's house, set up the tunnel and sign in over mobile
 data, pair the relay (and sensor) and set its inching, run one restore
 drill from the baseline copy, and leave it running a day. At the house
 only what belongs to the house is left: Wi-Fi or cable, the wiring, the
@@ -288,65 +293,88 @@ login and role from dynamic security.
 
 ### 5.1 Shape
 
-A mesh VPN on the hub and SSH over it, to the installer's computer only.
+**A Cloudflare Tunnel per hub, and SSH through it** (owner's choice,
+2026-12-07, over a mesh VPN: the tunnel's token does not expire, nothing of
+the installer's account is signed in on the hub, and a hub that kept its
+token can come back by itself after a reset. The owner already runs two
+such tunnels.)
 
-- **Tailnet**: one, holding only the installer's computer and customers'
-  hubs. Hubs are tagged `tag:hub`. ACL: installer → `tag:hub:22` and
-  nothing else; hubs → nothing. "Installer" is the one computer, by its
-  own tag (`tag:installer`), not the account: the owner's phone or any
-  other device on the account gets nothing. The default allow-all rule is
-  deleted and `tagOwners` set for both tags. So the hub's broker (1883)
-  and web pages (80, 8080) are **not** reachable over the tailnet, and
-  hubs cannot reach each other.
-- Hub side: `--accept-dns=false --accept-routes=false`, no exit node, no
-  subnet routes, Tailscale SSH **off** (plain sshd, so access does not
-  depend on the tailnet's identity provider alone).
+- **Hub side**: `cloudflared` runs as an OpenRC service with that hub's
+  own tunnel token, read from a file (root, 600). Outbound only; no port
+  is opened at the house, so double NAT does not matter.
+- **What the tunnel publishes**: one hostname → `ssh://localhost:22`, and
+  a catch-all that answers 404. The hub's web pages (80, 8080) and broker
+  (1883) are never published. The tunnel is configured in the
+  installer's Cloudflare account, not on the hub, so nothing on the hub
+  can widen it.
+- **Hostname**: a random 16-character label under a zone on the
+  installer's Cloudflare account. It is covered by the zone's wildcard
+  certificate, so the name appears in no public certificate log. Names
+  live in the installer's records only (rule 5).
+- **In front of it, Cloudflare Access**: one application per hostname,
+  policy = the installer's identity only, with two-step sign-in, sessions
+  of one hour, no service tokens. Without that sign-in the hostname
+  answers with Cloudflare's sign-in page and nothing reaches the hub.
+- **Installer side**: plain `ssh` with
+  `ProxyCommand cloudflared access ssh --hostname %h`.
 - **SSH**: key-only (`PasswordAuthentication no` and
   `KbdInteractiveAuthentication no`, or the older
   `ChallengeResponseAuthentication no` if the hub's OpenSSH needs it)
-  whenever the hub is in service. A reset may put sshd back to its defaults; the reset runbook
-  re-applies it, and T0 tests what a reboot and an OS update do to it and
-  whether it disturbs the hub's web console. A separate key per hub, each
-  with a passphrase, on the installer's encrypted disk.
+  whenever the hub is in service. A reset may put sshd back to its
+  defaults; the reset runbook re-applies it, and T0 tests what a reboot
+  and an OS update do to it and whether it disturbs the hub's web
+  console. A separate key per hub, each with a passphrase, on the
+  installer's encrypted disk. SSH is encrypted end to end inside the
+  tunnel: Cloudflare carries it and cannot read it.
+- **The hub's SSH host key** changes at a reset. A changed key is
+  accepted only when a reset is known to have happened (the presence
+  alert of §4 shows the hub went away and came back, and the customer is
+  told); T0 tests whether the key can be kept in the place that survives.
 - **Passwords**: unique per hub. The customer holds them (handover
-  sheet), so the customer can always sign in to their own hub, turn the
-  VPN off, or lock the installer out. The installer keeps a copy in a
-  password manager for repairs.
-- **Expiry**: tagged nodes do not expire in Tailscale, so expiry is a
-  record, not a mechanism: the installer's customer file has a "support
-  until" date (the warranty), and the monthly check (§5.4) removes hubs
-  past it.
-- **Rejoining after a reset** is not automatic. No auth key is stored on
-  the hub or in any backup. The installer makes a one-time, tagged,
-  pre-approved, **non-ephemeral** key that expires in a day (an ephemeral
-  one would drop the hub from the tailnet after a long outage); the customer pastes it into the
-  hub's Tailscale setting (or one console line), guided by phone. If the
-  customer cannot, it is a visit.
+  sheet), so the customer can always sign in to their own hub or lock the
+  installer out. The installer keeps a copy in a password manager for
+  repairs.
+- **The token** belongs to one hub and is stored on it, in the place T0
+  finds a reset does not wipe. Someone who steals it can run that one
+  tunnel's hub end: they would receive the installer's SSH connection
+  attempts (key sign-in gives nothing away, and the host key would not
+  match), and they get no way into this hub, another hub or the account.
+  It is revoked by deleting the tunnel.
+- **After a factory reset**: if the program, its token and something
+  that starts it survive, the hub is back in the tunnel by itself. If
+  only the program and token survive, the customer runs one line in the
+  hub's web console (it holds no secret, so it can be sent by WhatsApp).
+  If nothing survives, it is a visit. T0 finds out which.
+- **Expiry**: a tunnel does not expire, so expiry is a record: the
+  installer's customer file has a "support until" date (the warranty),
+  and the monthly check (§5.4) deletes tunnels past it.
 
-Which Tailscale: the SMHUB's own settings switch if it meets the list
-above (part of the OS, so it should survive an OS update); else the static
-install in `/opt/bin` with an OpenRC service. T0 decides.
+**Fallback** if `cloudflared` cannot run on the hub (T0 question 1): the
+SMHUB's built-in Tailscale, hubs tagged, an ACL from the installer's one
+computer to port 22 only, a one-time non-ephemeral key pasted at each
+rejoin. It was the design of rev 3.2 and has the weakness that made the
+owner prefer the tunnel: every reset needs the customer to paste a key.
 
 ### 5.2 T0 spike (owner's hub; needs the owner at home with the sudo password)
 
-1. The SMHUB's built-in Tailscale: can it take an auth key and the flags
-   of §5.1; does it start at boot; does it survive a reboot, an OS update
-   and a factory reset (state kept, or a clean rejoin with a new key)?
-   Does it still start after a reboot once the one-day key has expired
-   (some built-in pages pass the saved key again at every boot)?
-   Else the same questions for the static install.
-2. Double NAT, no port forward: does it connect, direct or relayed, and is
-   an SSH session usable when relayed?
+1. `cloudflared` on the hub: the CPU type (`uname -m`) and whether an
+   official build runs; idle memory and CPU; as an OpenRC service started
+   at boot with `--token-file`; reconnects after the network drops.
+2. Double NAT, no port forward: does it connect (and by which protocol),
+   and is an SSH session usable?
 3. What survives a **reboot**, an **OS update** and a **factory reset**,
-   each separately: `/mnt/user/zigdash-baseline/`, `/opt/bin` additions,
-   the OpenRC service, sshd settings and `authorized_keys`, the changed
-   passwords, the `factory-reset-button` service staying off. Which Linux
-   user SSH signs in as (root, or a user that needs sudo). Are the
-   web, SSH and sudo passwords one password or three? Does key-only SSH
-   leave the web console and `sudo` working?
-4. Cold boot with a 1970 clock: does the clock set before the VPN starts,
-   and does the VPN recover if not?
-5. Idle memory and CPU on the Nano; free space on `/opt` and `/mnt/user`.
+   each separately: the program, the token file, the service
+   registration, and any place a start hook can live (`/mnt/user`,
+   `/opt`); `/mnt/user/zigdash-baseline/`; sshd settings,
+   `authorized_keys` and the host key; the changed passwords; the
+   `factory-reset-button` service staying off. **After a factory reset,
+   is the hub back in the tunnel by itself? If not, what is the least the
+   customer must do?** Which Linux user SSH signs in as (root, or a user
+   that needs sudo). Are the web, SSH and sudo passwords one password or
+   three? Does key-only SSH leave the web console and `sudo` working?
+4. Cold boot with a 1970 clock: does the clock set before the tunnel
+   starts, and does the tunnel recover if not?
+5. Free space on `/opt` and `/mnt/user`.
 6. Restore drills, **bench relay only, never the real gate**:
    (a) data folder wiped, restored from a baseline copy at least a day
    old with the frame counter moved forward (§5.3): the bench relay
@@ -356,13 +384,16 @@ install in `/opt/bin` with an OpenRC service. T0 decides.
    backup (not "network matches config") and the relay answers without
    re-pairing;
    (c) the restore leaves newer `zigdash-*.json` files in place.
-7. Reaching it from the installer's computer only: a second device
-   signed in to the same account is refused; ports 80, 1883, 8080 are
-   refused over the tailnet.
+7. Access: without the sign-in the hostname gives only Cloudflare's
+   page; another identity is refused; an HTTP request to the hostname
+   never reaches the hub's web page; a second hostname cannot be made to
+   reach the hub's 80 or 1883 from the hub's side.
+8. Only if question 1 fails: the same questions for the Tailscale
+   fallback.
 
-T0 ends with a one-page result. If question 1 fails for both installs,
-S1 stops and the owner decides between a visit-based pilot and building a
-hub agent (out of scope here).
+T0 ends with a one-page result. If neither program can run, S1 stops and
+the owner decides between a visit-based pilot and building a hub agent
+(out of scope here).
 
 ### 5.3 Runbooks (installer guide; the commands already proved on the owner's hub)
 
@@ -390,9 +421,10 @@ is ever started on the regenerated folder (a start forms a new network):
 - Before a session: a message to the customer. After: what was found and
   done. The same two lines go into the installer's customer file with the
   time.
-- Monthly: list the tailnet's hubs against the customer file; remove any
-  past its date or not in the file; confirm each remaining hub's sshd
-  still refuses passwords with an auth probe that never signs in:
+- Monthly: list the account's tunnels and Access applications against the
+  customer file; delete any past its date or not in the file; confirm
+  each remaining hub's sshd still refuses passwords with an auth probe
+  that never signs in to the hub:
   `ssh -o BatchMode=yes -o PubkeyAuthentication=no
   -o PreferredAuthentications=none <hub>`. The server answers with the
   methods it offers; the check passes only when the answer ends with
@@ -400,41 +432,43 @@ is ever started on the regenerated folder (a start forms a new network):
   `keyboard-interactive` is in the list. (Looking for the words
   "Permission denied" alone would pass on a hub that takes passwords
   again.) It is not a session and needs no message.
-- The installer's computer: full-disk encryption, screen lock, the
-  tailnet account with two-step sign-in.
-- A lost or stolen computer: remove it from the tailnet at once (from a
-  phone), then rotate each hub's SSH key at the next contact.
+- The installer's computer: full-disk encryption, screen lock. The
+  Cloudflare account: two-step sign-in, and no second member.
+- A lost or stolen computer: end its Access sessions and change the
+  account's sign-in at once (from a phone), then rotate each hub's SSH
+  key at the next contact.
 
 ### 5.5 When a customer leaves
 
 Same day, in this order:
 
-1. In a last session (or guided by phone if the customer already cut the
-   VPN): remove the installer's key from `authorized_keys`; put sshd back
-   to accepting the customer's password (off the tailnet it is reachable
-   from their own network only), so they are not locked out of their own
-   hub's SSH; disable the VPN service at boot; then, as one detached
-   command (the session itself rides on the VPN and ends with it),
-   `tailscale logout` and stop the service.
-2. Delete the hub from the tailnet's admin page.
+1. In a last session (or guided by phone if the customer already stopped
+   the tunnel): remove the installer's key from `authorized_keys`; put
+   sshd back to accepting the customer's password (with the tunnel gone
+   it is reachable from their own network only), so they are not locked
+   out of their own hub's SSH; remove the tunnel's service from boot;
+   then, as one detached command (the session itself rides on the tunnel
+   and ends with it), stop the service and delete the token file and the
+   program.
+2. Delete the tunnel, its hostname and its Access application in the
+   Cloudflare account.
 3. The customer changes the hub's passwords (guided); the installer
    deletes its copies and the hub's SSH key.
 4. `homes uninstall <home>`.
 
 The baseline copy stays on the hub: it is the customer's.
 
-Cutting access alone, at any time, is on the customer's handover sheet.
-What ends the access is **stopping the VPN**; changing the password
-alone does not, because the installer signs in with a key. With the
-SMHUB's built-in Tailscale that is the switch on the hub's page; if T0
-ends with the static install, it is one line in the hub's web console,
-printed on the sheet. T0 question 1 decides which.
+Cutting access alone, at any time, is on the customer's handover sheet:
+one line in the hub's web console that stops the tunnel's service and
+removes it from boot. **Stopping the tunnel is what ends the access**;
+changing the password alone does not, because the installer signs in
+with a key.
 
 ## 6. What the pilots get from S0 + S1
 
 Reached from away: F1, F4–F6, F8 (external JS, stop file, why it failed),
-F13; F2 and F3 once the VPN is back (after a reset the customer may have
-to paste a one-time key); F12 if the clock recovers (T0). Guided by
+F13; F2 and F3 once the tunnel is back (by itself, or after the customer
+runs one line); F12 if the clock recovers (T0). Guided by
 phone: F7 for sensors, F8 (Engine update, "Start again"), F9, F11 for a
 deleted Home. From the verifier: F11 for a pass. Seen: F10.
 A visit remains for: dead hardware, house power or Wi-Fi the customer
@@ -470,7 +504,8 @@ Each is published only with the owner's OK.
   and governed by its agreement.
 - **Install agreement** (outside the repo): hub access in plain words,
   including that it could operate the gate and read the hub's settings;
-  that Tailscale (a US company) carries the connection; the two messages
+  that Cloudflare (a US company) carries the encrypted connection and
+  cannot read it; the two messages
   per session; the "support until" date; how to end it.
 - Nothing in the app changes in S0 or S1, so there are no strings and no
   release.
@@ -491,16 +526,17 @@ deploy (owner's OK, as always).
    per-hub keys with passphrases, §5.4, the customer's own off switch
    (§5.5), and, if it is ever needed, changing to access that is off
    until the customer turns it on.
-2. **A reset removes the VPN** and the customer cannot rejoin it → a
+2. **A reset removes the tunnel** and the customer cannot restart it → a
    visit. T0 measures how likely; the baseline removes the known cause of
    resets (F3).
-3. **The built-in Tailscale changes with an SMHUB OS update.** OS updates
+3. **An SMHUB OS update removes or breaks the tunnel's program.** OS updates
    are done only by the installer, one hub (the owner's) first.
 4. **Presence for all Homes passes through the verifier's process.** It
    is dropped unread for Homes not installed; a test proves nothing is
    stored or logged.
 5. **One installer.** Everything here assumes the owner alone. A second
-   technician needs per-person tailnet users and keys, and is the point
+   technician needs their own identity in the Access policies and their
+   own keys, and is the point
    where §10 becomes necessary.
 
 ## 10. Later: support without hub access (Channel A)
@@ -559,6 +595,10 @@ Decided 2026-12-07 (owner: "agree" to the three recommendations):
   agreement and §5.4: a dead hub can be repaired as soon as the customer
   answers the message, without the customer being at home or touching
   the hub. (Not chosen: off until the customer turns it on.)
+- **O4** (2026-12-07) Hub access goes through a Cloudflare Tunnel per
+  hub, not Tailscale, which stays as the fallback (§5.1).
+- **O5** (2026-12-07) Hubs are prepared on the installer's bench before
+  they go to a customer (§4.1).
 - **O3** The privacy text of §7 is published with the S0 deploy. The
   final wording is shown to the owner before it goes out.
 
