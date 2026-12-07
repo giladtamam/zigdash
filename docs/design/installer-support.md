@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 4.2 (2026-12-07; hub access moved from a mesh VPN to a
+Status: scope, rev 4.3 (2026-12-07; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
 7/10, rev 4.1's 8/10; §15 and §16 list where their findings went). Rev 1 scored 5/10, rev 2 7/10, rev 3
 8/10, rev 3.1 **9/10** (its four small notes are folded in here); §12–§14 list where each finding went. Not built. Owner agreed on 2026-12-07 to
@@ -316,7 +316,8 @@ such tunnels.)
   container image if the hub is musl; (2) if Cloudflare publishes none
   for the CPU (it publishes none for `riscv64`, which this hub's chip may
   be running): a static build made by the installer from Cloudflare's
-  source at a release tag (`CGO_ENABLED=0 GOOS=linux GOARCH=<cpu>`), the
+  source at a release tag (`CGO_ENABLED=0 GOOS=linux GOARCH=<cpu>
+  go build ./cmd/cloudflared` directly; its Makefile refuses `riscv64`), the
   tag and the file's SHA-256 written in the installer's notes, rebuilt
   only for a security notice and tried on the bench hub first; (3) if
   that build fails any of T0's questions 1, 2, 4 or 5: the fallback
@@ -358,8 +359,8 @@ such tunnels.)
   sign-in of the owner's other Access pages; accepted.
 - **Order, so a hostname is never reachable without Access**: when adding
   a hub, create the Access application first, then the tunnel's hostname;
-  when removing one, delete the tunnel and its hostname first, the Access
-  application last.
+  when removing one, remove the tunnel's hostname (and its DNS record)
+  and delete the tunnel first, the Access application last.
 - "Allow automatic cloudflared authentication" is on, so one sign-in in
   the browser serves the monthly check of all hubs (§5.4) for that hour.
 - With more than a handful of hubs: a zone used for hubs only, with one
@@ -392,9 +393,12 @@ such tunnels.)
 - The aim: it does **not** change at a reset. `/etc` is lost at a reset
   (§2), and with it `sshd_config` and the key itself, so this needs two
   things T0 must find (question 3): a copy of the key in the place that
-  survives, and a start hook there that puts the key and the sshd
-  settings back **before sshd starts**. Without such a hook the key
-  changes at every reset and the rule below is the normal case.
+  survives, and a start hook there that puts **the host key only** back
+  before sshd starts. The hook never restores key-only sign-in:
+  key-only sshd with `authorized_keys` wiped would lock everyone out of
+  SSH. Password sign-in stays as the reset left it until §5.3 step 3.
+  Without such a hook the key changes at every reset and the rule below
+  is the normal case.
 - If T0 shows it cannot be kept, or a key changes anyway, the new key is
   accepted only when all three hold: the customer or the hub's own page
   confirms a reset happened (a reset also wipes the hub's relay login, so
@@ -460,7 +464,7 @@ tunnel: every reset needs the customer to paste a key.
    `authorized_keys` and **the host key kept in the surviving place**;
    the changed passwords; the `factory-reset-button` service staying
    off. **After a factory reset, is the hub back in the tunnel by
-   itself? If not, what is the least the customer must do?** **Is the SSH server on port 22 OpenSSH or
+   itself, and does an SSH sign-in through it work (never locked out)? If not, what is the least the customer must do?** **Is the SSH server on port 22 OpenSSH or
    Dropbear** (Dropbear reads no `sshd_config`; §5.1's settings then
    become its start flags), and does its configuration have any `Match`
    block? Which Linux user SSH signs in as. Are the web, SSH and sudo passwords one password
@@ -480,20 +484,23 @@ tunnel: every reset needs the customer to paste a key.
    backup (not "network matches config") and the relay answers without
    re-pairing;
    (c) the restore leaves newer `zigdash-*.json` files in place.
-7. Access: (1) without the sign-in the hostname gives only Cloudflare's
-   page; (2) another identity is refused; (3) an email PIN is not
+7. Access: (1) without the sign-in the hostname leads only to the
+   two-step sign-in, never the hub; (2) another identity is refused; (3) an email PIN is not
    offered; (4) **signed in**, a browser request to the hostname still
    never shows the hub's web page or a terminal (this is what catches
    browser rendering left on); (5) the saved settings read: application
-   session 1 hour, global session 1 hour, browser rendering off,
+   session 1 hour (the policy's own left at "same as application"),
+   global session 1 hour, browser rendering off,
    automatic cloudflared sign-in on, only the two-step provider. Then:
    the certificate presented is the zone's wildcard; with **two** Access
    applications (both may point at the bench hub) and all sessions
    revoked, the monthly probe of §5.4 needs one browser sign-in and no
    further click for the second; the probe **reports a failure** when
-   password sign-in is turned on for the test; ending the installer's
-   sessions from a phone stops a new connection, and rotating the token
-   drops an open one.
+   password sign-in is turned on for the test; from a phone, §5.4's
+   order (sign out at the sign-in provider, **then** revoke the
+   installer's sessions) makes a new connection ask for the full
+   two-step sign-in, and rotating the token with "Also disconnect
+   existing replicas" drops an open one.
 8. If `cloudflared` fails question 1, 2, 4 or 5: the same questions for
    the Tailscale fallback.
 
@@ -534,7 +541,8 @@ are gone. In this order:
    installer's key; key-only sshd and the `HostKey` line (`sshd -t`
    before the reload); **the `factory-reset-button` service off** (or
    the hub resets again); the tunnel's boot service; the node wrapper if
-   it was replaced.
+   it was replaced; the broker login if it lived in `/etc` (F4). On
+   Dropbear, its start flags instead of `sshd_config` and `sshd -t`.
 4. Set the password back to the one on the customer's handover sheet,
    or give the customer the new one the same day: the customer must
    never be locked out of their own hub.
@@ -559,7 +567,7 @@ are gone. In this order:
   (`-N` and the two Control options: it can never open a shell, and never
   rides on a connection that is already open.) The server answers with
   the methods it offers; the check passes only when the output has a
-  line `Permission denied (publickey).` (the tunnel program may print
+  line ending in `Permission denied (publickey).` (the tunnel program may print
   its own lines after it) and fails if `password` or
   `keyboard-interactive` is in the list, or if there is no such line. (Looking for the words
   "Permission denied" alone would pass on a hub that takes passwords
@@ -575,7 +583,7 @@ are gone. In this order:
   in Cloudflare Zero Trust (in the other order, a still-open provider
   session gets a new Access sign-in without a prompt); (3) if it may
   have been taken unlocked, rotate each
-  tunnel's token with "disconnect existing connectors", which also drops
+  tunnel's token with "Also disconnect existing replicas", which also drops
   any open session (the hubs then need their new token: guided, or a
   visit); (4) rotate each hub's SSH key at the next contact, and its passwords too
   (with a new handover sheet) if the password manager may have been open.
