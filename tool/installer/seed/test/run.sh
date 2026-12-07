@@ -75,6 +75,7 @@ exit 0
 EOF
 cat >"$STUBS/pgrep" <<'EOF'
 #!/bin/sh
+echo "pgrep $*" >>"$ZD_CALLS"
 exit "${PGREP_RC:-1}"
 EOF
 cat >"$STUBS/date" <<'EOF'
@@ -592,14 +593,60 @@ mkbaseline "$(ago 3600)" block home1 1111
 unset MK_FC
 newnet
 PGREP_RC=0
-export PGREP_RC
-recover_run 1000 2>/dev/null &
-rpid=$!
-sleep 2
-kill "$rpid" 2>/dev/null
-wait "$rpid" 2>/dev/null
-unset PGREP_RC
+ZD_STOP_WAIT=1
+export PGREP_RC ZD_STOP_WAIT
+recover_run 1000
+t "r5 still running: exit 1" [ $? -eq 1 ]
+unset PGREP_RC ZD_STOP_WAIT
 t "r5 still running: folder untouched" same_as_before
+t "r5 still running: said" has "$(LOG)" "Zigbee2MQTT did not stop"
+t "r5 still running: looked for the program" has "$ZD_CALLS" "pgrep -f [/]opt/bin/zigbee2mqtt"
+f "r5 still running: not started" has "$ZD_CALLS" "rc-service zigbee2mqtt start"
+
+newroot
+MK_FC=5
+mkbaseline "$(date -d "@$(($(date +%s) + 172800))" +%Y%m%d_%H%M%S)" block home1 1111
+unset MK_FC
+newnet
+recover_run
+t "r5 a copy dated after now: exit 1" [ $? -eq 1 ]
+t "r5 a copy dated after now: as before" same_as_before
+
+# The newest reset backup has no counter: an older one, or the baseline, is used.
+newroot
+MK_FC=600
+mkbaseline "$(ago $((5 * 86400)))" block home1 1111
+unset MK_FC
+mkbackup "$(ago 7200)" block 1 home1 2222 nocounter
+newnet
+recover_run
+t "r5b falls back past a backup with no counter: exit 0" [ $? -eq 0 ]
+t "r5b from the baseline" has "$(D)/state.json" baseline
+t "r5b its counter, six days" [ "$(FC)" = 6000600 ]
+
+# Ten digits are a valid amount; the limit is the counter's, not the digits'.
+newroot
+MK_FC=5
+mkbaseline "$(ago 3600)" block home1 1111
+unset MK_FC
+newnet
+recover_run 1000000000
+t "r5c a ten-digit amount" [ "$(FC)" = 1000000005 ]
+newroot
+MK_FC=5
+mkbaseline "$(ago 3600)" block home1 1111
+unset MK_FC
+newnet
+recover_run 4000000000
+t "r5c an amount past the limit: exit 1" [ $? -eq 1 ]
+t "r5c an amount past the limit: as before" same_as_before
+
+# No data folder at all, and a refusal: said plainly.
+newroot
+mkbaseline "$(ago 3600)" block home1 1111
+recover_run
+t "r5d nothing there, refused: exit 1" [ $? -eq 1 ]
+t "r5d said" has "$(LOG)" "there was no data folder"
 
 newroot
 newnet
@@ -634,7 +681,7 @@ recover_run
 t "r6 two counters: exit 1" [ $? -eq 1 ]
 t "r6 two counters: as before" same_as_before
 
-# r7: a reset and a hand run never touch the counter.
+# r7: a reset never touches the counter.
 newroot
 MK_FC=42
 mkbaseline 20261201_100000 block home1 1111

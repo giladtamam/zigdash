@@ -373,7 +373,7 @@ fc_of() {
 	[ -f "$1" ] || return 0
 	[ "$(grep -o '"frame_counter"' "$1" | wc -l)" -eq 1 ] || return 0
 	tr -d '\n' <"$1" |
-		sed -n 's/.*"frame_counter"[[:space:]]*:[[:space:]]*\([0-9]\{1,10\}\)[^0-9].*/\1/p'
+		sed -n 's/.*"frame_counter"[[:space:]]*:[[:space:]]*\([0-9]\{1,10\}\)[[:space:]]*[,}].*/\1/p'
 }
 
 # raise_counter <data folder> <when the copy was made>: a device drops
@@ -400,6 +400,7 @@ raise_counter() {
 	new=$((fc + add))
 	[ "$new" -lt "$RAISE_CEILING" ] || fail "recover: the frame counter would pass its limit ($fc + $add), nothing changed"
 	tmp=$cb.zigdash.$$
+	cp -p "$cb" "$tmp" || fail "recover: no room for a copy, nothing changed"
 	sed "s/\(\"frame_counter\"[[:space:]]*:[[:space:]]*\)[0-9]\{1,\}/\1$new/" "$cb" >"$tmp" || {
 		rm -f "$tmp"
 		fail "recover: the frame counter was not written, nothing changed"
@@ -450,6 +451,8 @@ block_data() {
 		unpack "$b" "$work/a" || continue
 		[ -f "$d/configuration.yaml" ] && [ -f "$d/database.db" ] || continue
 		[ "$(netkey <"$d/configuration.yaml")" = "$basekey" ] || continue
+		# For a recover the copy must also carry a frame counter to raise.
+		[ -z "$RAISE" ] || [ -n "$(fc_of "$d/coordinator_backup.json")" ] || continue
 		used=$(basename "$b")
 		made=${used#backup-}
 		made=${made%.tar.xz}
@@ -558,7 +561,7 @@ recover)
 	RAISE=${2:-auto}
 	case $RAISE in
 	auto) ;;
-	'' | *[!0-9]* | 0* | ??????????*)
+	'' | *[!0-9]* | 0* | ???????????*)
 		echo "recover: the amount to raise by is a whole number"
 		exit 1
 		;;
@@ -574,10 +577,13 @@ recover)
 	fi
 	# Stopped first, and seen stopped: on its way down Zigbee2MQTT writes
 	# its files again.
-	z2m_up() { pgrep -f '[/]opt/bin/zigbee2mqtt' >/dev/null 2>&1; }
+	z2m_up() {
+		pgrep -f '[/]opt/bin/zigbee2mqtt' >/dev/null 2>&1 ||
+			pgrep -f '[s]upervise-daemon.*zigbee2mqtt' >/dev/null 2>&1
+	}
 	rc-service zigbee2mqtt stop >/dev/null 2>&1
 	n=0
-	while z2m_up && [ "$n" -lt 30 ]; do
+	while z2m_up && [ "$n" -lt "${ZD_STOP_WAIT:-30}" ]; do
 		sleep 1
 		n=$((n + 1))
 	done
@@ -595,7 +601,9 @@ recover)
 	run 4 data
 	data_rc=$?
 	if [ "$data_rc" -ne 0 ]; then
-		if [ -n "$ASIDE" ] && [ ! -e "$DATA" ] && mv "$ASIDE" "$DATA"; then
+		if [ -z "$ASIDE" ]; then
+			log "recover: there was no data folder and there is none now; Zigbee2MQTT is stopped"
+		elif [ ! -e "$DATA" ] && mv "$ASIDE" "$DATA"; then
 			log "recover: the data folder is back as it was; Zigbee2MQTT is stopped"
 		else
 			log "recover: NOT put back as it was: look at $Z2M; Zigbee2MQTT is stopped"
@@ -605,7 +613,7 @@ recover)
 	run 5 libpath
 	rc-service zigbee2mqtt start >/dev/null 2>&1 || log "recover: Zigbee2MQTT did not start"
 	[ -z "$ASIDE" ] || log "recover: the old folder is $ASIDE; delete it once the gate answers"
-	log "recover: when the gate answers, run baseline.sh and build.sh again"
+	log "recover: when the gate answers, run baseline.sh again"
 	log "end"
 	exit 0
 	;;

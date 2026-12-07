@@ -56,7 +56,7 @@ a hub whose clock is wrong). It refuses, and puts the folder back, when
 the copy has no counter or the counter would pass 4,000,000,000.
 
 When the gate answers: delete the folder set aside, then `baseline.sh`
-and `build.sh` again, so the next copy starts from the raised counter.
+again, so the next baseline starts from the raised counter.
 
 ## Tests
 
