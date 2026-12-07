@@ -1,6 +1,6 @@
 # Remote control: a second setup must not break the first
 
-Rev 4, 2026-12-07. Plan only; nothing is built.
+Rev 4.1, 2026-12-07. Scored 9 by an independent review. Plan only; nothing is built.
 
 ## The problem
 
@@ -103,11 +103,12 @@ password working.
   `remote-engine` Automations button shows instead of `remote-on`. The
   same flag disables the code field's button, without the "at home"
   hint. A healthy hub does not pass through `paused` at page open.
-- The open is counted once the hub's report is in, also without Pro
-  when connected at home, so `already` is not counted as `no_pro`. This
+- The open is counted once the Engine step is past `checking`, with or
+  without Pro when connected at home, so `already` is not counted as `no_pro`. This
   moves the "remote opened" numbers a little.
 - A founder's code refused at the phone limit shows "refused", not
-  "already used".
+  "already used": a 409 with `code_used` stays "used", any other is
+  "refused".
 - `setUp` and `_redeem` save the login on the phone first, then send it
   to the hub. If that message is lost, the `on` page shows the hub
   offline and "Reconnect the hub" sends the saved key again
@@ -146,8 +147,11 @@ real labels "Add a phone" and "Restore from a key backup"),
   Home per purchase.
 - A Home left behind on the relay when another purchase starts over on
   the same hub. Its phones stay until each is turned off, and "off" sent
-  at home carries no Home id, so it also turns the new Home off. A Home
-  id in "off" is a later Engine change.
+  at home carries no Home id, so it also turns the new Home off; their
+  "Reconnect the hub" would put the old Home back. A Home id in these
+  messages is a later Engine change.
+- The People owner stays after Start over. A different People account
+  on the same store account cannot turn People on for that Home.
 - A first setup whose answer was lost, or a Turn off that did not reach
   the relay: the next "Turn on" asks the question. Yes is harmless.
 - After Start over, if the hub misses the message it stays online on
@@ -171,12 +175,12 @@ real labels "Add a phone" and "Restore from a key backup"),
 1. Verifier change with its tests; scored; deployed with the owner's OK.
    Safe on its own.
 2. App change with its tests, on the emulator with screenshots; scored;
-   internal testing; one run with two real phones on the owner's hub (A
-   on, B shows `already`, B joins by the code, A still works from away;
-   then B starts over: A is refused from away, the phone list shows one
-   phone, People is off; then A joins by the code again, B turns Remote off at
-   home and taps Turn on: the verifier's question appears, and after
-   yes A is refused from away);
+   internal testing; one run with two real phones on the owner's hub, People
+   on beforehand: A on, B shows `already`, B joins by the code, A still
+   works from away. Then B's app data is cleared: B shows `already`, B
+   starts over, A is refused from away, the phone list shows one phone,
+   People is off. Then A joins by the code again, B turns Remote off at
+   home and taps Turn on: the verifier's question appears;
    then production as 3.12.1.
 3. 3.12.0 goes to 50% and 100% on its own dates. It does not wait: the
    fault is in every live version, and holding the rollout fixes nothing.
