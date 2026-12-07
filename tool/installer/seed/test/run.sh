@@ -1484,6 +1484,7 @@ t "setpw: without confirm the old fields are back (user)" [ "$(ufield smlight)" 
 t "setpw: without confirm the old fields are back (root)" [ "$(ufield root)" = "$old_r" ]
 bdir "$TOP/pw"
 f "confirm: too late is refused" sh "$BENCH" confirm "$BD"
+t "setpw: the hub says it put them back" [ -e "$R/run/zd-pw.restored" ]
 bdir "$TOP/pw"
 ZD_PW_WAIT=2 sh "$BENCH" setpw "$BD" >/dev/null
 bdir "$TOP/pw"
@@ -1493,6 +1494,9 @@ new_u=$(ufield smlight)
 sleep 4
 t "confirm: the new fields stay" [ "$(ufield smlight)" = "$new_u" ]
 f "confirm: the saved old fields are gone" [ -e "$R/run/zd-pw.old" ]
+bdir "$TOP/pw"
+t "confirm: again, with nothing waiting, still agrees" sh "$BENCH" confirm "$BD"
+f "confirm: the way back's copy of the script is gone" [ -e "$R/run/zd-bench.sh" ]
 printf 'first-password\nanother\n' >"$TOP/pw2"
 bdir
 cp "$TOP/pw2" "$BD/pw"

@@ -52,6 +52,9 @@ PROXY=
 ADDR=
 KH=
 AGENT=
+ECHO_OFF=
+CHECKING=
+CT=20
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -60,7 +63,7 @@ die() {
 }
 
 TMP=$(mktemp -d) || die "no temporary folder"
-trap '[ -z "$AGENT" ] || ssh-agent -k >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
+trap '[ -z "$ECHO_OFF" ] || stty echo 2>/dev/null; [ -z "$AGENT" ] || ssh-agent -k >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
 trap 'exit 1' INT TERM HUP
 
 # ---- settings and the token -------------------------------------------
@@ -125,10 +128,10 @@ try:
 except Exception:
     sys.exit(3)
 def alert_on(j):
-    # on, for every tunnel, and sent to someone
+    # on, with no filter at all (every tunnel, every change), and sent to someone
     for p in j.get("result") or []:
         if p.get("alert_type") != "tunnel_health_event" or not p.get("enabled"): continue
-        if (p.get("filters") or {}).get("tunnel_id"): continue
+        if any(v for v in (p.get("filters") or {}).values()): continue
         if not any(v for v in (p.get("mechanisms") or {}).values()): continue
         return True
     return False
@@ -378,6 +381,8 @@ step2() {
 	rec_set label "$LABEL"
 	rec_set host "$host"
 	rec_set made "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	# before the key: a stop there must not lose the hub's address
+	[ -z "$ADDR" ] || rec_set addr "$ADDR"
 	mark_step 2
 	step2_key
 }
@@ -485,11 +490,12 @@ step3_fail() {
 # ---- reaching the hub --------------------------------------------------
 
 # Every sign-in names its one method, so a check can never pass by
-# another route, and reads the hub's host key from this hub's own file.
+# another route, reads the hub's host key from this hub's own file, and
+# takes nothing from the installer's own SSH settings.
 sshx() {
-	ssh ${PROXY:+-o} ${PROXY:+"ProxyCommand=$PROXY"} -o ControlPath=none \
+	ssh -F /dev/null ${PROXY:+-o} ${PROXY:+"ProxyCommand=$PROXY"} -o ControlPath=none \
 		-o UserKnownHostsFile="$KH" -o HostKeyAlias=zd-hub -o StrictHostKeyChecking=yes \
-		-o ConnectTimeout=20 "$@"
+		-o ConnectTimeout="$CT" "$@"
 }
 
 # hub IN CMD: run CMD on the hub, IN as its standard input. $AUTH is
@@ -519,6 +525,15 @@ probe() {
 		"$HUB_USER@$ADDR" true </dev/null 2>&1
 }
 
+# Why a sign-in failed, in words; the hub's own answer is never shown.
+why_not() {
+	case $(probe) in
+	*"Host key verification failed"*) say "the hub's host key is not the one saved for it" ;;
+	*"Permission denied"*) say "the hub refused the sign-in" ;;
+	*) say "the hub did not answer" ;;
+	esac
+}
+
 ask_helper() {
 	printf '#!/bin/sh\ncat "$ZD_ASK_FILE"\n' >"$TMP/ask"
 	chmod 700 "$TMP/ask"
@@ -527,9 +542,11 @@ ask_helper() {
 # ask_secret PROMPT FILE: typed without echo, into a private file
 ask_secret() {
 	printf '%s' "$1" >&2
+	ECHO_OFF=1
 	stty -echo 2>/dev/null
 	IFS= read -r _s || _s=
 	stty echo 2>/dev/null
+	ECHO_OFF=
 	say >&2
 	printf '%s\n' "$_s" >"$2"
 	_s=
@@ -550,7 +567,7 @@ agent_up() {
 	eval "$(ssh-agent -s)" >/dev/null 2>&1 || die "no ssh-agent"
 	AGENT=1
 	say "The passphrase of this hub's key:"
-	ssh-add -q "$(rec_get key)" || die "the key was not unlocked"
+	ssh-add -q -t 3600 "$(rec_get key)" || die "the key was not unlocked"
 }
 
 # The key, then the saved password, then the stock one.
@@ -568,7 +585,7 @@ sign_in() {
 	need_stock
 	AUTH=$TMP/stock
 	hub /dev/null true 2>/dev/null ||
-		die "the hub takes neither the key, nor the saved password, nor that password"
+		die "no sign-in with the key, the saved password or that password: $(why_not)"
 }
 
 # Signing in is not sudo: the saved password first, then the one typed.
@@ -581,7 +598,7 @@ sudo_find() {
 			return 0
 		fi
 	fi
-	if done_step 5; then
+	if done_step 5 || [ -n "$CHECKING" ]; then
 		[ -s "$TMP/typed" ] || ask_secret "The hub user's password (for sudo): " "$TMP/typed" ||
 			die "no password was typed"
 		SUDOPW=$TMP/typed
@@ -611,14 +628,29 @@ push() {
 		cp "$_f" "$_st/" || return 1
 	done
 	(cd "$_st" && COPYFILE_DISABLE=1 tar --format ustar -cf - .) |
-		hub /dev/stdin "tar -xf - -C $RD" 2>/dev/null || return 1
+		hub /dev/stdin "tar -xf - -C $RD" 2>/dev/null || {
+		unpush
+		return 1
+	}
 	rm -rf "${TMP:?}/stage"
+}
+
+# The folder is deleted by the call that runs in it. When that call
+# never ran (sudo refused, the connection lost) it is taken away here.
+unpush() {
+	rm -rf "${TMP:?}/stage"
+	case $RD in
+	/*/zd.??????) hub /dev/null "rm -rf $RD" 2>/dev/null ;;
+	esac
+	return 0
 }
 
 # root VERB [ARG]: one bench.sh call as root; sudo's password on
 # standard input.
 root() {
-	hub "$SUDOPW" "sudo -S -k -p '' sh $RD/bench.sh $1 $RD ${2:-}"
+	hub "$SUDOPW" "sudo -S -k -p '' sh $RD/bench.sh $1 $RD ${2:-}" && return 0
+	unpush
+	return 1
 }
 
 val() { printf '%s\n' "$OUT" | sed -n "s/^$1=//p" | head -1; }
@@ -734,13 +766,17 @@ sys.stdout.write(r + "\n")' >"$TMP/token" || die "step 4: the tunnel's token cou
 
 # ---- step 5: passwords ------------------------------------------------
 
+# Always the system's random source: the tests' seam for the names
+# never reaches a password.
+rand_pw() { LC_ALL=C tr -dc "$PWCHARS" </dev/urandom | head -c 20; }
+
 new_passwords() {
 	{
 		say "hub_user=$HUB_USER"
-		say "hub_password=$(rand 20 "$PWCHARS")"
-		say "root_password=$(rand 20 "$PWCHARS")"
+		say "hub_password=$(rand_pw)"
+		say "root_password=$(rand_pw)"
 		say "broker_user=zigdash"
-		say "broker_password=$(rand 20 "$PWCHARS")"
+		say "broker_password=$(rand_pw)"
 	} >"$DIR/passwords.new"
 	for k in hub_password root_password broker_password; do
 		[ "$(sed -n "s/^$k=//p" "$DIR/passwords.new" | tr -d '\n' | wc -c | tr -d ' ')" = 20 ] || {
@@ -752,49 +788,72 @@ new_passwords() {
 	mv "$DIR/passwords.new" "$DIR/passwords"
 }
 
+pw_both() {
+	{
+		pw_part hub_password
+		pw_part root_password
+	} >"$TMP/pw"
+}
+
+step5_set() {
+	pw_both
+	push "$TMP/pw" || die "step 5: the hub cannot be reached; nothing was changed"
+	OUT=$(root setpw) || die "step 5: the passwords were not set; see the line above"
+	[ "$OUT" = set ] || die "step 5: the passwords were not set"
+}
+
+# On a --step run, once per hub: the way back is tried before it is
+# relied on. The passwords are set and NOT confirmed; the hub must put
+# the old ones back by itself.
+step5_drill() {
+	say "step 5, the drill: the passwords are set and not confirmed."
+	say "The hub must put the old ones back by itself; waiting a little over two minutes."
+	step5_set
+	sleep "${ZD_DRILL_WAIT:-135}"
+	_no="step 5: THE DRILL FAILED: the hub did not put the old passwords back. Do not rely on this hub's way back; find out why before going on"
+	pw_both
+	push "$TMP/pw" || die "$_no"
+	OUT=$(root pwcheck 2>/dev/null) || die "$_no"
+	[ "$(val user)$(val root)" = differdiffer ] || die "$_no"
+	rec_set drill "passed $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	say "the drill passed: the old passwords came back."
+}
+
 step5() {
 	# Saved before anything is set, and never written over.
 	[ -f "$DIR/passwords" ] || new_passwords
 	pw_part hub_password >"$TMP/pw.hub"
-	both() {
-		{
-			pw_part hub_password
-			pw_part root_password
-		} >"$TMP/pw"
-	}
 	sudo_find
-	both
+	pw_both
 	push "$TMP/pw" || die "step 5: the hub cannot be reached"
 	OUT=$(root pwcheck 2>/dev/null) || die "step 5: the hub's passwords cannot be compared"
 	if [ "$(val user)$(val root)" != matchmatch ]; then
-		both
-		push "$TMP/pw" || die "step 5: the hub cannot be reached; nothing was changed"
-		OUT=$(root setpw) || die "step 5: the passwords were not set; see the line above"
-		[ "$OUT" = set ] || die "step 5: the passwords were not set"
-		# A new sign-in and sudo, both with the new password. If either
-		# fails the hub puts the old fields back by itself.
-		_late="the hub puts the old passwords back within two minutes; then: prepare-hub.sh resume $LABEL"
-		case $AUTH in key) ;; *) AUTH=$TMP/pw.hub ;; esac
-		SUDOPW=$TMP/pw.hub
-		both
-		push "$TMP/pw" || die "step 5: no sign-in with the new password; $_late"
-		OUT=$(root confirm 2>/dev/null) || die "step 5: sudo or the new passwords did not hold; $_late"
-		[ "$(val user)$(val root)" = matchmatch ] || die "step 5: the new passwords did not hold; $_late"
+		[ -z "$STEP" ] || [ -n "$(rec_get drill)" ] || step5_drill
+		step5_set
 	fi
-	rm -f "$TMP/pw"
-	# The new password signs in; the stock one is gone.
-	_auth=$AUTH
+	# A new sign-in and sudo, both with the new password: only that keeps
+	# them. Also when they were already in place: an earlier run may have
+	# stopped before this, and the hub would still put the old ones back.
+	_late="the hub puts the old passwords back within two minutes; then: prepare-hub.sh resume $LABEL"
+	_was=$AUTH
 	AUTH=$TMP/pw.hub
-	hub /dev/null true 2>/dev/null || die "step 5: the hub does not take the new password"
+	SUDOPW=$TMP/pw.hub
+	pw_both
+	push "$TMP/pw" || die "step 5: no sign-in with the new password; $_late"
+	OUT=$(root confirm 2>/dev/null) || die "step 5: sudo or the new passwords did not hold; $_late"
+	[ "$(val user)$(val root)" = matchmatch ] || die "step 5: the new passwords did not hold; $_late"
+	rm -f "$TMP/pw"
+	# The stock password is gone.
 	if [ -s "$TMP/stock" ] && ! cmp -s "$TMP/stock" "$TMP/pw.hub"; then
 		AUTH=$TMP/stock
 		if hub /dev/null true 2>/dev/null; then
 			die "step 5: the hub still takes the stock password"
 		fi
 	fi
-	AUTH=$_auth
-	case $AUTH in key) ;; *) AUTH=$TMP/pw.hub ;; esac
-	SUDOPW=$TMP/pw.hub
+	case $_was in
+	key) AUTH=key ;;
+	*) AUTH=$TMP/pw.hub ;;
+	esac
 }
 
 # ---- step 6: the pause, then the broker and the devices ---------------
@@ -846,7 +905,7 @@ step8() {
 	AUTH=key
 	# Proved first: repair.sh turns password sign-in off.
 	hub /dev/null true 2>/dev/null ||
-		die "step 8: the hub does not take this hub's key; repair.sh was NOT run"
+		die "step 8: no sign-in with this hub's key ($(why_not)); repair.sh was NOT run"
 	sudo_find
 	push || die "step 8: the hub cannot be reached"
 	OUT=$(root repair) || die "step 8: repair.sh could not be run"
@@ -904,14 +963,20 @@ do_checks() {
 	KH=$DIR/known_hosts
 	ADDR=$host
 	PROXY="cloudflared access ssh --hostname $host"
+	# The first connection through the tunnel may wait for the Access
+	# sign-in in the browser; it gets the time for that.
+	agent_up
+	AUTH=key
+	say "      (signing in through the tunnel; a browser page may open for the Access sign-in)"
+	CT=180
+	if hub /dev/null true 2>/dev/null; then _tun=y; else _tun=n; fi
+	CT=20
 	case $(probe) in
 	*"Permission denied (publickey)."*) c "the hub offers the key only" y y ;;
 	*) c "the hub offers the key only" n y ;;
 	esac
 
-	agent_up
-	AUTH=key
-	if hub /dev/null true 2>/dev/null; then
+	if [ "$_tun" = y ]; then
 		c "a sign-in through the tunnel with the hub's key" y y
 		sudo_find
 		if push && OUT=$(root checks); then
@@ -945,8 +1010,19 @@ do_checks() {
 		else
 			c "the hub's own checks could be read" n y
 		fi
+		# While the passwords file is still here: it is the hub's.
+		if [ -f "$DIR/passwords" ]; then
+			pw_both
+			if push "$TMP/pw" && OUT=$(root pwcheck 2>/dev/null); then
+				c "the hub's passwords are the ones in the passwords file" "$(val user)$(val root)" matchmatch
+			else
+				c "the hub's passwords are the ones in the passwords file" n y
+			fi
+			rm -f "$TMP/pw"
+		fi
 	else
 		c "a sign-in through the tunnel with the hub's key" n y
+		say "        by hand, to see why: ssh $LABEL"
 	fi
 	if [ -f "$DIR/passwords" ]; then
 		say "note: the passwords file and the sheet are still in this hub's folder."
@@ -1015,7 +1091,7 @@ run_steps() {
 	[ -n "$AUTH" ] || sign_in
 	for n in 4 5 6 7 8 9; do
 		done_step "$n" && continue
-		"step$n"
+		"step$n" || die "step $n did not finish"
 		mark_step "$n"
 		say "$LABEL: step $n done"
 		pause_step "$n"
@@ -1038,7 +1114,6 @@ cmd_new() {
 		step1_hub
 	fi
 	step2
-	[ -z "$ADDR" ] || rec_set addr "$ADDR"
 	say "label: $LABEL"
 	pause_step 2
 	run_steps
@@ -1066,6 +1141,7 @@ cmd_check() {
 	load_token
 	ask_helper
 	command -v cloudflared >/dev/null 2>&1 || die "this computer has no cloudflared"
+	CHECKING=1
 	say "$LABEL:"
 	do_checks
 }

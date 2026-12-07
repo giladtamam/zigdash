@@ -14,6 +14,9 @@
 #                                back by themselves unless "confirm"
 #                                follows within two minutes.
 #   bench.sh confirm <dir>       pwcheck, and when both match: keep them
+#   bench.sh watch               (started by setpw, from a copy of this
+#                                file in /run) puts the old fields back
+#                                when no confirm came
 #   bench.sh broker <dir>        anonymous refused? Zigbee2MQTT online
 #                                with the login in <dir>/mq? devices
 #   bench.sh seed <dir> <sha>    baseline.sh, then build.sh <sha>
@@ -40,6 +43,9 @@ DATA=$R/opt/zigbee2mqtt/data
 OLD=$R/run/zd-pw.old
 KEPT=$R/run/zd-pw.ok
 BACK=$R/run/zd-pw.restored
+# Made by whichever comes first, "confirm" or the way back: never both.
+LOCK=$R/run/zd-pw.lock
+SELF=$R/run/zd-bench.sh
 D=
 
 die() {
@@ -162,7 +168,9 @@ place)
 		die "the tunnel program is not the build expected; nothing was placed"
 	grep -qE '^(ssh-(ed25519|rsa)|ecdsa-sha2-[a-z0-9-]+|sk-[a-z0-9@.-]+)[[:space:]]+AAAA' "$D/authorized_keys" ||
 		die "that is not a public key; nothing was placed"
-	mkdir -p "$R/opt/bin" "$OURS" "$FACTORY" || die "the folders could not be made"
+	# sshd reads the key as the user: its folder must stay open.
+	(umask 022 && mkdir -p "$R/opt/bin" "$FACTORY") || die "the folders could not be made"
+	mkdir -p "$OURS" || die "the folders could not be made"
 	chmod 700 "$OURS"
 	install -m 755 "$D/cloudflared" "$R/opt/bin/cloudflared" || die "the program was not placed"
 	install -m 600 "$D/token" "$OURS/token" || die "the token was not placed"
@@ -192,41 +200,61 @@ setpw)
 	case $h1 in '$5$'*'$'*) ;; *) die "mkpasswd did not give the SHA-256 form; nothing was changed" ;; esac
 	case $h2 in '$5$'*'$'*) ;; *) die "mkpasswd did not give the SHA-256 form; nothing was changed" ;; esac
 	mkdir -p "$R/run"
+	rmdir "$LOCK" 2>/dev/null
+	rm -f "$KEPT" "$BACK"
 	awk -F: -v u="$HUB_USER" '$1 == u || $1 == "root" { print $1 ":" $2 }' "$SHADOW" >"$OLD"
 	[ "$(wc -l <"$OLD" | tr -d ' ')" = 2 ] || {
 		rm -f "$OLD"
 		die "the hub user or root is not in the password file; nothing was changed"
 	}
-	rm -f "$KEPT" "$BACK"
+	# The way back, on the hub itself and started before anything is
+	# changed: without "confirm" (a new sign-in and sudo with the new
+	# password) the old fields return. It runs from a copy of this file,
+	# in a session of its own, so it outlives this call and its sudo.
+	cp "$0" "$SELF" && chmod 700 "$SELF" || {
+		rm -f "$OLD"
+		die "the way back could not be set up; nothing was changed"
+	}
+	if command -v setsid >/dev/null 2>&1; then
+		setsid sh "$SELF" watch </dev/null >/dev/null 2>&1 &
+	else
+		sh "$SELF" watch </dev/null >/dev/null 2>&1 &
+	fi
 	printf '%s:%s\nroot:%s\n' "$HUB_USER" "$h1" "$h2" >"$D/new"
 	put_fields "$D/new" || {
 		rm -f "$OLD"
 		die "the password file could not be written; nothing was changed"
 	}
-	# The way back, on the hub itself: without "confirm" (a new sign-in
-	# and sudo with the new password) the old fields return.
-	(
-		trap '' HUP INT TERM
-		n=0
-		while [ "$n" -lt "${ZD_PW_WAIT:-120}" ]; do
-			[ -e "$KEPT" ] && exit 0
-			sleep 1
-			n=$((n + 1))
-		done
-		[ -e "$KEPT" ] && exit 0
+	echo set
+	;;
+
+watch)
+	[ "$(id -u)" = 0 ] || exit 1
+	trap '' HUP INT TERM
+	n=0
+	while [ "$n" -lt "${ZD_PW_WAIT:-120}" ]; do
+		[ -e "$OLD" ] || break
+		[ -e "$KEPT" ] && break
+		sleep 1
+		n=$((n + 1))
+	done
+	if [ -e "$OLD" ] && [ ! -e "$KEPT" ] && mkdir "$LOCK" 2>/dev/null; then
 		put_fields "$OLD" && : >"$BACK"
 		rm -f "$OLD"
-	) </dev/null >/dev/null 2>&1 &
-	echo set
+	fi
+	rm -f "$SELF"
 	;;
 
 confirm)
 	work "${2:-}"
 	read_pw
-	[ ! -e "$BACK" ] || die "too late: the old passwords were put back"
 	pwcheck || exit 1
-	: >"$KEPT"
-	rm -f "$OLD"
+	# A change that still waits: kept only if the way back has not begun.
+	if [ -e "$OLD" ]; then
+		mkdir "$LOCK" 2>/dev/null || die "too late: the old passwords are being put back"
+		: >"$KEPT"
+		rm -f "$OLD"
+	fi
 	;;
 
 broker)
@@ -301,7 +329,9 @@ checks)
 	else
 		echo baseline=no
 	fi
-	if grep -qE '^password[[:space:]].*use_authtok' "$R/etc/pam.d/system-auth" 2>/dev/null; then
+	if [ ! -f "$R/etc/pam.d/system-auth" ]; then
+		echo passwdrule=nofile
+	elif grep -qE '^password[[:space:]].*use_authtok' "$R/etc/pam.d/system-auth"; then
 		echo passwdrule=stock
 	else
 		echo passwdrule=repaired

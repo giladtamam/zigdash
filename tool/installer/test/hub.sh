@@ -30,7 +30,7 @@ printf '#!/bin/sh\nexec python3 "%s/fake-curl.py" "$@"\n' "$HERE" >"$W/bin/curl"
 cat >"$W/bin/ssh-keygen" <<'K'
 #!/bin/sh
 case " $* " in
-*" -y "*) exit 1 ;;
+*" -y "*) [ -e "$FAKE/nopass" ]; exit ;;
 esac
 while [ $# -gt 0 ]; do
 	[ "$1" = -f ] && f=$2
@@ -72,8 +72,8 @@ while [ $# -gt 0 ]; do
 		esac
 		shift 2
 		;;
-	-i)
-		key=$2
+	-i | -F)
+		[ "$1" = -i ] && key=$2
 		shift 2
 		;;
 	-*) shift ;;
@@ -121,6 +121,7 @@ K
 # mkpasswd: "$5$salt$" and the SHA-256 of salt and password.
 cat >"$W/hubbin/mkpasswd" <<'K'
 #!/bin/sh
+echo "mkpasswd $*" >>"$FAKE/hubargv"
 salt=
 while [ $# -gt 0 ]; do
 	case $1 in
@@ -148,6 +149,7 @@ salt=$(printf '%s' "$f" | cut -d'$' -f3)
 K
 cat >"$W/hubbin/sudo" <<'K'
 #!/bin/sh
+echo "sudo $*" >>"$FAKE/hubargv"
 while :; do
 	case $1 in
 	-S | -k) shift ;;
@@ -196,10 +198,13 @@ case "$1 $2" in
 esac
 K
 printf '#!/bin/sh\ncat "$ZD_ROOT/.runlevel"\n' >"$W/hubbin/rc-update"
+# "nowatch": a hub on which the way back does not outlive the call.
+printf '#!/bin/sh\n[ -e "$FAKE/nowatch" ] && exit 0\nexec "$@"\n' >"$W/hubbin/setsid"
 # The broker: open until the installer has given it a login ("broker-set"),
 # then only the login in the computer's passwords file.
 cat >"$W/hubbin/mosquitto_sub" <<'K'
 #!/bin/sh
+echo "mosquitto_sub $*" >>"$FAKE/hubargv"
 if [ -e "$FAKE/broker-set" ]; then
 	want="-u zigdash -P $(sed -n 's/^broker_password=//p' "$FAKE_HOME"/hubs/*/passwords 2>/dev/null) "
 	[ "$(tr '\n' ' ' <"$HOME/.config/mosquitto_sub" 2>/dev/null)" = "$want" ] || {
@@ -316,6 +321,7 @@ J
 	echo '{"id":1,"type":"Coordinator"}' >"$H/opt/zigbee2mqtt/data/database.db"
 	: >"$FAKE/file-at-set"
 	: >"$FAKE/ssh"
+	: >"$FAKE/hubargv"
 	IN=$FAKE/in
 	: >"$IN"
 }
@@ -343,6 +349,15 @@ pw() { sed -n "s/^$1=//p" "$(D)/passwords"; }
 state() { tr '\n' ' ' <"$(D)/state"; }
 field() { awk -F: -v u="$1" '$1 == u { print $2 }' "$H/etc/shadow"; }
 verbs() { sed -n 's#.*bench\.sh \([a-z]*\) .*#\1#p' "$FAKE/ssh" | tr '\n' ' '; }
+# No secret in any argument, on the computer or on the hub, in a remote
+# command or in what the terminal showed.
+nosecret() {
+	_all=$(cat "$FAKE/argv" "$FAKE/sshargv" "$FAKE/ssh" "$FAKE/hubargv" 2>/dev/null)$OUT
+	for _s in SECRET-TOKEN TUNNEL-SECRET stockpw stockroot $(sed -n 's/^[a-z]*_password=//p' "$(D)/passwords" 2>/dev/null); do
+		case $_all in *"$_s"*) no "$1: a secret is in an argument or the output" ;; esac
+	done
+	ok
+}
 hubsum() { (cd "$H" && find . -type f ! -path './tmp/*' ! -name 'resets.log' -exec cksum {} + | sort | cksum); }
 # A whole run, for the cases that start from a prepared hub.
 prepared() {
@@ -365,7 +380,7 @@ run new 10.0.0.5
 good "new ends well"
 L=$(label)
 is "state" "$(state)" "step2 step3 step4 step5 step6 step7a step7 step8 step9 "
-is "the hub's calls, in order" "$(verbs)" "place pwcheck setpw confirm broker seed repair checks "
+is "the hub's calls, in order" "$(verbs)" "place pwcheck setpw confirm broker seed repair checks pwcheck "
 is "the passwords file is closed" "$(ls -l "$(D)/passwords" | cut -c1-10)" "-rw-------"
 is "the sheet is closed" "$(ls -l "$(D)/handover-sheet.md" | cut -c1-10)" "-rw-------"
 has "the sheet has the hub's password" "$(cat "$(D)/handover-sheet.md")" "| $(pw hub_password) |"
@@ -388,14 +403,12 @@ is "the hub's host key is saved" "$(cat "$(D)/known_hosts")" "zd-hub ssh-ed25519
 has "the SSH settings have this hub's block" "$(cat "$HOMEDIR/ssh/config")" "Host $L"
 has "and still the installer's own" "$(cat "$HOMEDIR/ssh/config")" "Host other"
 is "nothing is left in the hub's temporary folder" "$(ls "$H/tmp" | wc -l | tr -d ' ')" 0
-ALL=$(cat "$FAKE/argv" "$FAKE/sshargv")$OUT
-for s in SECRET-TOKEN TUNNEL-SECRET stockpw "$(pw hub_password)" "$(pw root_password)" "$(pw broker_password)"; do
-	case $ALL in *"$s"*) no "a secret is in an argument or the output" ;; *) ok ;; esac
-done
+nosecret "new"
+is "three passwords were looked for" "$(sed -n 's/^[a-z]*_password=//p' "$(D)/passwords" | wc -l | tr -d ' ')" 3
 hasnt "the hostname is not shown" "$OUT" "$(rec host | cut -d. -f1)"
 has "it says what is left by hand" "$OUT" "restore drill"
 # the stock password is gone, and passwords are off altogether
-grep -q '^bench password: true' "$FAKE/ssh" && ok || no "the new password was never used to sign in"
+grep -q '^bench password: sudo .*bench.sh confirm ' "$FAKE/ssh" && ok || no "the confirm did not come through a password sign-in"
 has "all checks passed" "$OUT" "ok    SSH is key-only in the hub's settings"
 hasnt "no check failed" "$OUT" "FAIL"
 
@@ -408,10 +421,12 @@ run check "$L"
 good "check passes"
 is "the hub is as it was" "$(hubsum)" "$before"
 is "no call that changes the account" "$(grep -v '^GET \|^UNSIGNED' "$FAKE/calls" | wc -l | tr -d ' ')" 0
-is "one call on the hub" "$(verbs)" "checks "
+is "two calls on the hub" "$(verbs)" "checks pwcheck "
 is "all through the tunnel" "$(grep -c '^bench' "$FAKE/ssh")" 0
 has "it says the passwords are still there" "$OUT" "prepare-hub.sh done $L"
-is "16 lines, all ok" "$(printf '%s\n' "$OUT" | grep -c '^ok ')" 16
+is "17 lines, all ok" "$(printf '%s\n' "$OUT" | grep -c '^ok ')" 17
+has "the passwords are compared with the file" "$OUT" "ok    the hub's passwords are the ones in the passwords file"
+nosecret "check"
 
 echo "check: each thing that is wrong is named"
 chk() { # what to break, the line that must fail
@@ -441,9 +456,12 @@ chk 'rm "$H/etc/conf.d/zigbee2mqtt"' "the library line is in Zigbee2MQTT's servi
 chk 'rm "$FAKE/broker-set"' "the broker refuses a connection without a login"
 # the key refused: the sign-in fails, and nothing on the hub is read
 chk ': >"$FAKE/keyfail"' "a sign-in through the tunnel with the hub's key"
-is "no call on the hub without the key" "$(verbs)" "place pwcheck setpw confirm broker seed repair checks "
+is "no call on the hub without the key" "$(verbs)" "place pwcheck setpw confirm broker seed repair checks pwcheck "
 # passwords taken again: the probe and the hub's own line both say so
 chk ': >"$H/etc/ssh/sshd_config"' "the hub offers the key only" 2
+# the hub's passwords are no longer the file's (someone changed them by hand)
+chk 'sed -i.bak "s/^root_password=.*/root_password=another/" "$(D)/passwords"' "the hub's passwords are the ones in the passwords file"
+chk 'rm "$H/etc/pam.d/system-auth"' "the passwd rule is the repaired one"
 
 echo "refused before anything is changed"
 refuse() { # what to arrange, the message
@@ -500,7 +518,8 @@ run resume "$(label)"
 good "resume finishes"
 has "it asked for the stock password" "$OUT" "stock password"
 is "the same passwords file" "$(cksum <"$(D)/passwords")" "$sum1"
-is "finished steps are not done again" "$(verbs)" "pwcheck setpw confirm broker seed repair checks "
+is "finished steps are not done again" "$(verbs)" "pwcheck setpw confirm broker seed repair checks pwcheck "
+nosecret "resume after a stop in step 5"
 grep -q '^bench publickey: sudo -S -k' "$FAKE/ssh" && ok || no "resume after step 4 should sign in with the key"
 
 echo "step 5: sudo fails with the new password: the hub puts the old fields back"
@@ -512,6 +531,8 @@ printf 'stockpw\n\n' >"$IN"
 run new 10.0.0.5
 bad "new must stop"
 has "says the hub puts them back" "$OUT" "puts the old passwords back"
+is "no folder with the passwords is left on the hub" "$(ls "$H/tmp" | wc -l | tr -d ' ')" 0
+nosecret "a failed step 5"
 if [ "$(cat "$H/etc/shadow")" != "$orig" ]; then ok; else no "the new fields should be in place for now"; fi
 sleep 4
 is "the old fields are back" "$(cat "$H/etc/shadow")" "$orig"
@@ -521,6 +542,66 @@ printf 'stockpw\n\n' >"$IN"
 run resume "$(label)"
 good "resume then finishes"
 printf '%s\n' "$(pw hub_password)" | ZD_ROOT=$H "$W/hubbin/pwok" && ok || no "the password is not the file's after resume"
+
+echo "step 5: resumed while the hub still waits for the confirm: the passwords are kept, not put back"
+fresh
+paired
+FAKE_PW_WAIT=6
+export FAKE_PW_WAIT
+: >"$FAKE/nosudo-new"
+printf 'stockpw\n\n' >"$IN"
+run new 10.0.0.5
+bad "new must stop"
+rm "$FAKE/nosudo-new"
+if [ -e "$H/run/zd-pw.old" ]; then ok; else no "the test is too slow: the hub has already put the old fields back"; fi
+printf 'stockpw\n\n' >"$IN"
+run resume "$(label)"
+good "resume finishes"
+sleep 7
+printf '%s\n' "$(pw hub_password)" | ZD_ROOT=$H "$W/hubbin/pwok" && ok || no "the hub put the old password back after a finished run"
+if [ "$(field root)" != "$(stockfield stockroot)" ]; then ok; else no "root has the stock password after a finished run"; fi
+: >"$IN"
+run check "$(label)"
+good "check agrees"
+unset FAKE_PW_WAIT
+
+echo "step 5: the drill of a --step run"
+fresh
+paired
+printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=4 \
+	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" new --step 10.0.0.5 2>&1 <"$IN")
+RC=$?
+good "new --step finishes"
+has "the drill passed" "$OUT" "the drill passed"
+has "recorded" "$(rec drill)" "passed"
+is "set twice, confirmed once" "$(verbs)" "place pwcheck setpw pwcheck setpw confirm broker seed repair checks pwcheck "
+printf '%s\n' "$(pw hub_password)" | ZD_ROOT=$H "$W/hubbin/pwok" && ok || no "after the drill the password is not the file's"
+fresh
+paired
+: >"$FAKE/nowatch"
+printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=4 \
+	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" new --step 10.0.0.5 2>&1 <"$IN")
+RC=$?
+bad "a hub whose way back does not run stops the drill"
+has "says so" "$OUT" "THE DRILL FAILED"
+is "step 5 is not marked" "$(state)" "step2 step3 step4 "
+is "no drill is recorded" "$(rec drill)" ""
+
+echo "step 2: a stop at the key keeps the hub's address"
+fresh
+paired
+: >"$FAKE/nopass"
+printf 'stockpw\n\n' >"$IN"
+run new 10.0.0.5
+bad "a key without a passphrase stops new"
+is "the address is in the record" "$(rec addr)" "10.0.0.5"
+rm "$FAKE/nopass"
+printf 'stockpw\n\n' >"$IN"
+run resume "$(label)"
+good "resume goes on to the hub and finishes"
+is "all steps" "$(state)" "step2 step3 step4 step5 step6 step7a step7 step8 step9 "
 
 echo "step 5: set and confirmed but not marked: resume does not set again"
 fresh
@@ -595,7 +676,7 @@ rm "$FAKE/keyfail"
 : >"$IN"
 run resume "$(label)"
 good "resume finishes"
-is "only what was left" "$(verbs)" "repair checks "
+is "only what was left" "$(verbs)" "repair checks pwcheck "
 
 echo "step 8: a FAILED line from repair.sh stops the run"
 fresh
@@ -725,6 +806,7 @@ echo "zd-hub ssh-ed25519 ANOTHER" >"$(D)/known_hosts"
 printf 'stockpw\n\n' >"$IN"
 run resume "$(label)"
 bad "resume must stop"
+has "says it is the host key" "$OUT" "host key is not the one saved"
 is "no command ran on the hub" "$(wc -l <"$FAKE/ssh" | tr -d ' ')" 0
 
 echo "usage"
