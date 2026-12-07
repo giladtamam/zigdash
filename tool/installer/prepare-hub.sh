@@ -148,8 +148,11 @@ print(r[0]["id"] if r else "")'
 apps_json() { cf GET "/accounts/$ACCOUNT/access/apps?per_page=1000"; }
 
 app_ids_for() { # label host -> ids of applications named so or on that hostname
-	apps_json | L=$1 H=$2 py 'for a in whole():
-    if a.get("name") == os.environ["L"] or a.get("domain") == os.environ["H"] or os.environ["H"] in (a.get("self_hosted_domains") or []):
+	_i=
+	[ -z "${DIR:-}" ] || _i=$(rec_get app)
+	apps_json | L=$1 H=$2 I=$_i py 'e = os.environ
+for a in whole():
+    if a.get("name") == e["L"] or a.get("domain") == e["H"] or e["H"] in (a.get("self_hosted_domains") or []) or (e["I"] and a.get("id") == e["I"]):
         print(a["id"])'
 }
 
@@ -216,7 +219,9 @@ else:
 check_route() { # tunnel id, host
 	cf GET "/accounts/$ACCOUNT/cfd_tunnel/$1/configurations" | H=$2 py '
 if not j.get("success"): sys.exit(1)
-i = ((j.get("result") or {}).get("config") or {}).get("ingress") or []
+c = (j.get("result") or {}).get("config") or {}
+i = c.get("ingress") or []
+if (c.get("warp-routing") or {}).get("enabled"): print("routes: private network routing is on")
 slim = [{k: v for k, v in r.items() if k in ("hostname", "service", "path") and v} for r in i]
 if slim != [{"hostname": os.environ["H"], "service": "ssh://localhost:22"}, {"service": "http_status:404"}]:
     print("routes: not the two this script writes (%d rules)" % len(i))

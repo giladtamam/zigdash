@@ -231,6 +231,7 @@ run audit
 is "clean account" "$RC" 0
 has "clean" "$OUT" "$L: clean"
 has "count" "$OUT" "hubs: 1, not clean: 0"
+case $OUT in *"$(rec host | cut -d. -f1)"*) no "audit shows the hostname" ;; *) ok ;; esac
 is "audit changes nothing" "$(writes)" ""
 if [ ! -e "$FAKE/ssh" ]; then ok; else no "audit must not contact a hub"; fi
 cp "$FAKE/state.json" "$W/clean.json"
@@ -564,6 +565,45 @@ case $OUT in *"nothing of it is left"*) no "it must not say nothing is left" ;; 
 is "its id stays in the record" "$(rec app)" "a0002"
 
 echo "more refusals"
+fresh
+run new
+L=$(label)
+echo step2 >"$HOMEDIR/hubs/$L/state"
+tw 's["tunnels"][0]["connections"]=[1]'
+echo 'GET cfd_tunnel/t' >"$FAKE/garbage"
+: >"$FAKE/calls"
+run resume "$L"
+bad "a resume that cannot read the tunnel's connections"
+is "nothing changed" "$(writes)" ""
+fresh
+run new
+L=$(label)
+grep -v '^tunnel=\|^app=\|^dns=' "$HOMEDIR/hubs/$L/record" >"$HOMEDIR/hubs/$L/r2"
+mv -f "$HOMEDIR/hubs/$L/r2" "$HOMEDIR/hubs/$L/record"
+echo step2 >"$HOMEDIR/hubs/$L/state"
+tw 's["apps"]=[]; s["dns"]=[]; s["tunnels"].append({"id":"t9","name":"'"$L"'","connections":[]})'
+: >"$FAKE/calls"
+run resume "$L"
+bad "two tunnels with one label and nothing recorded"
+is "nothing changed" "$(writes)" ""
+fresh
+NOKEY= run new
+L=$(label)
+echo 'DELETE dns_records' >"$FAKE/stuck"
+run remove "$L" </dev/null
+bad "a remove that stops"
+if [ -f "$HOMEDIR/keys/$L" ]; then ok; else no "a remove that stops must keep the key"; fi
+fresh
+run new
+L=$(label)
+tw 'a=s["apps"][0]; a["name"]="x"; a["domain"]="other.example.test"'
+run remove "$L" </dev/null
+is "an application renamed and moved goes by its recorded id" "$(counts)" "0 0 0"
+fresh
+echo '{"warp-routing":{"enabled":true}}' >"$FAKE/tamper-route"
+run new
+bad "private network routing"
+has "named" "$OUT" "private network routing"
 fresh
 run new
 L=$(label)
