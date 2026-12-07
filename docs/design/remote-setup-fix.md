@@ -1,6 +1,6 @@
 # Remote control: a second setup must not break the first
 
-Rev 1, 2026-12-07. Plan only; nothing is built.
+Rev 2, 2026-12-07. Plan only; nothing is built.
 
 ## The problem
 
@@ -30,7 +30,10 @@ login the page is `on` (remote_screen.dart:92). So it is
 - another person's Pro, or one person's Play and Apple purchases
   (different purchase: the verifier sees a new Home and cannot know).
 
-Only the hub knows in both cases. It already says so: the Engine's state
+A third case, one purchase used in two houses, is different: the verifier
+returns the first house's Home and renews its hub login (server.mjs:965).
+
+Only the hub knows in the first two cases. It already says so: the Engine's state
 carries `remote` whenever a Home is set (hub/src/engine.js:400, there since
 the first relay Engine, 3.1.0), and the app already reads it
 (lib/engine/engine_status.dart:81).
@@ -43,68 +46,93 @@ and installed gates depend on it.
 
 ### 1. Verifier (deploys alone, old apps unaffected)
 
-- **Limit first.** In both `POST /v1/homes` routes, count the phones
-  before `renewHub`. At the limit: 409, and nothing on the broker is
-  touched.
-- **`start_over: true`** (new, optional field; purchase route only). The
-  request is proof of the purchase, so it may clear the Home: inside the
-  Home's lock, delete every phone of the Home (broker client and row),
-  then `renewHub` and `newPhone` as today. This is what a new key means
-  anyway, and it ends the dead end of a sole owner at five phones.
-- Without the field the answer is exactly today's, apart from the limit
-  order. No new refusal for old apps (iOS is on 3.8.8; an old app shows
-  any non-200 as "refused").
-- The founder route gets the limit order only. A reissued code is already
-  the owner's start-over, run by hand.
+All of it inside the Home's one `withLock`.
 
-Tests (relay/verifier/test/verifier.test.mjs): a sixth setup answers 409
-and no `setClientPassword` reached the broker; `start_over` at five phones
-answers 200, leaves one phone, and the removed logins are refused; a
-request without the field behaves as before; the founder retry at the
-limit leaves the hub login alone.
+- **Limit first.** In `POST /v1/homes`, count the phones before
+  `renewHub`. At the limit: 409, and nothing on the broker is touched.
+  In the founder route the count comes before the code is claimed, so a
+  refusal does not use the code up.
+- **`start_over: true`** (new, optional field; purchase route only). The
+  request is proof of the purchase, so it may clear the Home: delete
+  every phone of the Home (broker client with `settle`, and row), drop
+  the Home's People service key the way turning Remote off does
+  (svc.mjs `dropHome`), then `renewHub` and `newPhone` as today. A new
+  key means exactly this, and it ends the dead end of a sole owner at
+  five phones.
+- **`not_homes: [homeId, …]`** (new, optional). The Home ids this phone
+  already holds a login for under its other homes. If the purchase's
+  Home is one of them, answer 409 `other_home` before anything is
+  touched: one purchase is one Home, and this phone is asking for a
+  second house.
+- Without the new fields the answer is exactly today's, apart from the
+  limit order. No new refusal for old apps (iOS is on 3.8.8; an old app
+  shows any non-200 as "refused").
+
+Tests (relay/verifier/test): a sixth setup answers 409 and no
+`setClientPassword` reached the broker; `start_over` at five phones
+answers 200, leaves one phone, the removed logins are refused and the
+People service key is gone; `start_over` on a new Home is harmless;
+`not_homes` with the bound Home answers 409 and touches nothing; a
+request without the fields behaves as before; a founder's code at the
+limit is not claimed.
 
 ### 2. App (next Android build after 3.12.0; iOS with its 3.12)
 
-- **New page state `already`**: `ready`, and the hub heard now reports
-  `remote` (connected or not). The page shows one line, "This home
-  already has remote control", and one button: **Add this phone**. It
-  opens a short sheet: on a phone that has it, Remote control → Add a
-  phone, then scan here. The existing "Restore from a file" button stays
-  below, as on every off state.
+- **New page state `already`**, decided before the Pro check: no login
+  on this phone, connected at home, and the hub heard now reports
+  `remote` (connected or not). So it also shows to someone without Pro
+  and hides the founder's code field. The page says, in one line: "This
+  home already has remote control. On a phone that has it: Remote
+  control → Add a phone." "Restore from a file" stays below, as on every
+  off state.
 - **Start over** is a text button under it. It asks once: "Other phones
-  lose remote control. People need new invites." Then it runs `setUp`
-  with `start_over: true`.
-- `ready` without a Home on the hub is unchanged: "Turn on remote
-  control".
-- The founder's code field follows the same rule: in `already` it is
-  behind Start over.
-- `setUp` and `_redeem` save the login on the phone first, then send it to
-  the hub. A lost message is already recoverable: the `on` page shows the
-  hub offline and "Reconnect the hub", which sends the saved key again
-  (remote_setup.dart:315).
-- One analytics value: `RemoteStep.startOver`. No new event name. The
-  policy text is checked at build time and published only with the
-  owner's OK.
+  lose remote control. People turns off." After yes the page is the
+  usual off page for this phone (Turn on, See Pro, or the code field).
+- **No button while the hub is unheard.** Where the page would be
+  `ready` but no fresh report has come (`heard == null`: the Engine
+  looks paused, or its report is old), it shows the existing "checking"
+  look instead of "Turn on". The same for the code field.
+- `setUp` always sends `start_over: true` (it always makes a new key)
+  and `not_homes`. A 409 `other_home` shows "Remote control covers one
+  home per purchase."
+- `setUp` and `_redeem` save the login on the phone first, then send it
+  to the hub. If that message is lost, the `on` page shows the hub
+  offline and "Reconnect the hub" sends the saved key again
+  (remote_setup.dart:315). One gap stays: after Start over the hub may
+  still be connected with the old Home, and the page says online until
+  the next away use fails. Rare; turning off and on fixes it.
+- `_setUpAgain` (the relay deleted the Home) also tells the hub "off"
+  when at home, so the page does not land on `already` for a dead Home.
+- Analytics: the page state `already` and the step `start_over`, both
+  values of the existing Remote event. The policy text is checked at
+  build time and published only with the owner's OK.
 
 An old Engine needs nothing: the `remote` field is in every Engine that
-can do remote control. If the hub is not heard (Engine paused or silent)
-the page is not `ready` in the first place.
+can do remote control.
 
 Tests (test/remote/remote_screen_test.dart, a new remote_setup test):
-`already` shows no "Turn on" button; Start over asks, and only "yes"
-calls the relay with `start_over`; the login is in the store before the
-hub message goes out; `ready` with no `remote` in the report is as today.
+`already` shows no "Turn on", no "See Pro" and no code field, with and
+without Pro; a paused Engine whose last report carries `remote` shows
+no "Turn on"; Start over asks, and only "yes" leads to the off page;
+`setUp` sends both fields; the login is in the store before the hub
+message goes out; `other_home` sends nothing to the hub; `ready` with a
+fresh report and no `remote` is as today.
 
-Strings: three short ones, in the 13 languages.
+Strings: about five short ones, in the 13 languages.
 
 ### Not in this plan
 
-- Getting the key back from the hub for a lone phone with no backup file.
-  It needs a new Engine message and a new trust decision. Start over
-  covers the case at the cost of new invites. Revisit at the first support
-  case.
-- Waiting for the hub's "connected" before saying "ready". The `on` page
-  already shows the hub's state and the way to fix it.
+- Getting the key back from the hub for a lone phone with no backup
+  file. It needs a new Engine message and a new trust decision. Start
+  over covers the case; People has to be turned on again. Revisit at the
+  first support case.
+- Waiting for the hub's "connected" before saying "ready".
+- A hub that lost its data and a phone that was reinstalled, both for a
+  purchase used in two houses: nothing on the phone or the hub can tell.
+- A Home left behind on the relay when another purchase starts over on
+  the same hub. Nobody holds a login to remove it with.
+- Apps before this build (and iOS until its 3.12) still set up twice
+  without asking. The verifier's limit order protects their hub login.
 - Refunds, the relay allowlist and the other review findings: separate
   plans.
 
@@ -113,14 +141,16 @@ Strings: three short ones, in the 13 languages.
 1. Verifier change with its tests; scored; deployed with the owner's OK.
    Safe on its own.
 2. App change with its tests, on the emulator with screenshots; scored;
-   internal testing; then production as 3.12.1.
+   internal testing; one run with two real phones on the owner's hub (A
+   on, B shows `already`, B joins by the code, A still works from away);
+   then production as 3.12.1.
 3. 3.12.0 goes to 50% and 100% on its own dates. It does not wait: the
    fault is in every live version, and holding the rollout fixes nothing.
 
 ## Done when
 
-- A second setup cannot happen without the Start over question.
+- From this build on, a second setup of a hub that has a Home cannot
+  happen without the Start over question.
 - A refused setup leaves the hub's login untouched.
-- After Start over the Home has one phone.
-- Verifier and app suites pass; the emulator shows `already` on a home
-  whose hub has remote control and whose phone has no login.
+- After Start over the Home has one phone and no People service key.
+- Verifier and app suites pass; the two-phone run passed.
