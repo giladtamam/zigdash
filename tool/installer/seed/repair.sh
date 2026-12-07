@@ -173,11 +173,13 @@ block_password() {
 block_passwdtool() {
 	f=$R/etc/pam.d/system-auth
 	[ -f "$f" ] || return 0
-	[ "$(grep -cE '^password[[:space:]]' "$f")" -eq 1 ] || return 0
+	# One password rule in all, counting indented ones and the optional
+	# "-password" form: with a second module the word may be wanted.
+	[ "$(grep -cE '^[[:space:]]*-?password[[:space:]]' "$f")" -eq 1 ] || return 0
 	grep -qE '^password[[:space:]].*pam_unix\.so.*[[:space:]]use_authtok([[:space:]]|$)' "$f" || return 0
 	tmp=$f.zigdash.$$
 	cp -p "$f" "$tmp" || fail "password tool: no room for a copy"
-	sed 's/^\(password[[:space:]].*pam_unix\.so.*\)[[:space:]]use_authtok/\1/' "$f" >"$tmp" || {
+	sed -E 's/^(password[[:space:]].*pam_unix\.so.*)[[:space:]]use_authtok([[:space:]]|$)/\1\2/' "$f" >"$tmp" || {
 		rm -f "$tmp"
 		fail "password tool: not written"
 	}

@@ -753,7 +753,7 @@ mkpam " use_authtok"
 mkbaseline 20261201_100000 block home1 1111
 reset_run
 f "pam the word is gone" has "$(pam)" use_authtok
-t "pam the rest of the line kept" has "$(pam)" "password  required    pam_unix.so shadow nullok"
+t "pam the line is exactly the rest" grep -qx "password  required    pam_unix.so shadow nullok" "$(pam)"
 t "pam four lines still" [ "$(wc -l <"$(pam)")" -eq 4 ]
 t "pam other lines kept" has "$(pam)" "auth      required    pam_unix.so nullok"
 t "pam logged" has "$(LOG)" "passwd works now"
@@ -774,6 +774,48 @@ sed -i 's/^password/password  requisite   pam_pwquality.so\npassword/' "$(pam)"
 cp "$(pam)" "$TOP/pam.2"
 reset_run
 t "pam two password lines: untouched" cmp -s "$(pam)" "$TOP/pam.2"
+
+# The optional "-password" form and an indented rule count as rules too.
+newroot
+mkpam " use_authtok"
+sed -i 's/^password/-password requisite   pam_pwquality.so\npassword/' "$(pam)"
+cp "$(pam)" "$TOP/pam.2"
+reset_run
+t "pam a -password line before: untouched" cmp -s "$(pam)" "$TOP/pam.2"
+newroot
+mkpam " use_authtok"
+sed -i 's/^password/  password requisite   pam_pwquality.so\npassword/' "$(pam)"
+cp "$(pam)" "$TOP/pam.2"
+reset_run
+t "pam an indented password line before: untouched" cmp -s "$(pam)" "$TOP/pam.2"
+
+# The word in the middle of the line: only it goes.
+newroot
+mkpam " use_authtok sha512"
+reset_run
+t "pam mid-line: the options around it kept" grep -qx "password  required    pam_unix.so shadow nullok sha512" "$(pam)"
+
+# A longer word that starts the same is not the word.
+newroot
+mkpam " use_authtok_x"
+cp "$(pam)" "$TOP/pam.2"
+reset_run
+t "pam a longer word: untouched" cmp -s "$(pam)" "$TOP/pam.2"
+
+# No password rule at all.
+newroot
+mkpam " use_authtok"
+sed -i '/^password/d' "$(pam)"
+cp "$(pam)" "$TOP/pam.2"
+reset_run
+t "pam no password rule: untouched" cmp -s "$(pam)" "$TOP/pam.2"
+
+# After a fix: nothing left beside the rules, and the next block ran.
+newroot
+mkpam " use_authtok"
+reset_run
+t "pam no scratch file left" sh -c "! ls '$R'/etc/pam.d/*.zigdash.* >/dev/null 2>&1"
+t "pam the sshd block still ran" has "$(LOG)" "block 2 sshd: ok"
 
 newroot
 mkpam ""
