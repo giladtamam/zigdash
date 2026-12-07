@@ -329,7 +329,7 @@ test('installed Homes: presence against a real broker', { skip }, async (t) => {
     await untilConnected();
     await until('D unknown', async () => (await stateOf(D.id)).state === null, SWEEP + 3000);
     const s = await status();
-    assert.ok(s.now - s.connected_since >= SWEEP, 'not before the delay');
+    assert.ok(s.now - s.connected_since >= SWEEP - 20, 'not before the delay (a timer may fire a few ms early)');
     assert.deepEqual(await stateOf(D.id), { home: D.id, state: null, changed_at: null });
     assert.deepEqual(await stateOf(E.id), e, 'a Home seen on this connection is kept');
   });

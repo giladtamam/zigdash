@@ -71,8 +71,8 @@ export function createPresence(db, { mqttUrl, control, settle, log = console.err
   function sweep() {
     clearTimeout(sweepTimer);
     sweepTimer = null;
-    swept = true;
     for (const home of installed) if (!seen.has(home)) unknown(home);
+    swept = true; // last: a write that threw (a busy database) leaves the sweep to be tried again
   }
 
   function onMessage(topic, payload) {
@@ -99,7 +99,11 @@ export function createPresence(db, { mqttUrl, control, settle, log = console.err
       connected = true;
       connectedSince = now();
       swept = false;
-      sweepTimer = setTimeout(() => { if (c === current && !stopped && connected) sweep(); }, sweepMs);
+      sweepTimer = setTimeout(() => {
+        if (c !== current || stopped || !connected) return;
+        // A throw in a timer would end the whole verifier.
+        try { sweep(); } catch (e) { log(`verifier presence: sweep: ${e.message}`); }
+      }, sweepMs);
       sweepTimer.unref();
     });
   }
@@ -112,9 +116,9 @@ export function createPresence(db, { mqttUrl, control, settle, log = console.err
     sweepTimer = null;
   }
 
-  /** [promise], or a rejection after askMs. */
-  const within = (promise) => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('the broker did not answer')), askMs);
+  /** [promise], or a rejection after [ms]. */
+  const within = (promise, ms) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('the broker did not answer')), Math.max(1, ms));
     timer.unref();
     promise.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
   });
@@ -131,14 +135,15 @@ export function createPresence(db, { mqttUrl, control, settle, log = console.err
     const c = client;
     if (!c || c !== current || !connected) return;
     const topic = `homes/${home}/hub`;
+    const until = Date.now() + askMs; // one allowance for both steps
     try {
-      await within(c.subscribeAsync(topic, { qos: 1 }));
+      await within(c.subscribeAsync(topic, { qos: 1 }), until - Date.now());
     } catch (e) {
       log(`verifier presence: an installed Home's state not asked for (${e.message})`);
     }
     // In any case, also after a late or missing acknowledgement. A closed connection took the subscription with it.
     if (c !== current || !c.connected) return;
-    await within(c.unsubscribeAsync(topic)).catch((e) => log(`verifier presence: unsubscribe: ${e.message}`));
+    await within(c.unsubscribeAsync(topic), until - Date.now()).catch((e) => log(`verifier presence: unsubscribe: ${e.message}`));
   }
 
   /** Throws once stop has run, so a start attempt sends nothing more. */
@@ -238,6 +243,7 @@ export function createPresence(db, { mqttUrl, control, settle, log = console.err
      */
     status() {
       const at = now();
+      // Not guarded: if the sweep cannot write, the caller gets the error, not rows the sweep would have cleared.
       if (connected && !swept && at - connectedSince >= sweepMs) sweep();
       return {
         connected, connected_since: connectedSince, now: at,

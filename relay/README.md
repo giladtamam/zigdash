@@ -198,5 +198,7 @@ which calls nothing real: `sh deploy/test/monitor-presence.sh`.
 
 Rollback: put back the old `deploy/monitor.sh` first (not required: against a
 verifier without the command the new check stays silent), then the old verifier
-image. `installed_homes` may stay in the database, unused. For good, also
+image, and `rm -f /var/lib/zigdash-monitor/presence.* /var/lib/zigdash-monitor/presence-home.*`
+(a left `presence.failing` would stay in the daily message). `installed_homes`
+may stay in the database, unused. For good, also
 delete the `zigdash-presence` login and role from dynamic security.

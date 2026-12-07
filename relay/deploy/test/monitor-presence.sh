@@ -105,6 +105,11 @@ first=$(cat "$tmp/state/presence.down_since")
 run
 ok "connected false again: the first time stays" is "$(cat "$tmp/state/presence.down_since")" "$first"
 ok "under 15 minutes: the run passes" is "$code" 0
+: > "$tmp/state/presence.down_since" # cut to nothing (a full disk): the count starts again, the run goes on
+run
+ok "empty first-seen file: the run passes" is "$code" 0
+ok "empty first-seen file: written again" is "$( [ -s "$tmp/state/presence.down_since" ] && echo yes )" yes
+ok "empty first-seen file: no message" is "$(sent)" 0
 
 # 4. Away for 15 minutes: fail presence, once; still no Home judged.
 echo $(( $(date +%s) - 901 )) > "$tmp/state/presence.down_since"
