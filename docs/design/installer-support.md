@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.4 (2026-12-07: the seed scripts are built and T0b items 1, 2, 3, 5, 8, 11 and 13 were run on the owner's hub; §5.2 "T0b results" and §20 carry what they showed and where the build differs from §5.3; rev 5.4 not yet scored). Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -593,6 +593,22 @@ steps a new connection asks for the full two-step sign-in.
 A failed item changes the plan before a customer hub, never after. The bench hub keeps its test tunnel for
 these.
 
+**T0b results (2026-12-07, owner's hub, the built scripts).**
+
+| Item | Result |
+|---|---|
+| 1 | **Passed**, twice. Real reset, nobody signing in: tunnel, password, key-only SSH, broker login, data and library path all back in 8 minutes; "Adapter network matches config"; 4 devices; the bench relay pressed on and off; an anonymous broker connection refused; same host key; the owner's own password works and the stock one is refused; the Home online on the relay. |
+| 2 | **Passed, with two limits.** A new network was formed on purpose (new key and PAN, 0 devices). The baseline was then put back with the backup's frame counter raised by 1,000,000: "Forming from backup", 4 devices; the bench relay pressed on and off and both shutters answered a read, nothing re-paired. Limits: the baseline was an hour old, not a day (the pass mark's "a day old" stands open); and the counter was raised **by hand**, the install script does not do it (§20). One light did not answer; it had stopped answering before this check, so it says nothing either way. |
+| 3 | **Passed.** With every reset backup made invalid, `resets.log` says the baseline copy was used, with the app files of the newest backup; the network is the Home's; the baseline file is there after three resets. |
+| 5 | **Passed, simulated on a running hub** (no cold boot with the cable out): two minutes without internet, registered 10 s after it came back; clock set to 1970, certificate errors, registered 20 s after the clock was right. The hub has no clock chip but saves the time at shutdown, so a true 1970 start needs a hub that lost its saved time. |
+| 8, 11 | **Passed**, run through the tunnel: every step printed, the session dropped about 20 s later, the key refused, the password signs in, nothing of the package left, the hub's package list intact, the tunnel still gone after a reboot. The reset after the cut-off was skipped (owner's choice): the reset package was seen deleted, which is what a reset would install from. |
+| 13 | **Passed.** Lowest free memory during a restore 158 MB; nothing killed. |
+| 4, 6, 7, 9, 10, 12 | Open. 7, 10 and 12 need a Cloudflare API token. |
+
+Putting the bench setup back after the cut-off took ten minutes from
+the installer's own files (program, token, key, `build.sh`, `repair.sh`
+by hand): that is also the time to prepare a hub.
+
 ### 5.3 Runbooks (installer guide; the commands already proved on the owner's hub)
 
 One per fault F1–F8, F12, F13: what to look at, the fix, the check after.
@@ -1028,3 +1044,32 @@ Rev 5.2's three findings (8/10): leftover monthly-check sentences → §5.1;
 "after the baseline" undefined → the stamp file, §4.1 and §5.3 block 4;
 T0b 3 did not force the baseline branch → §5.2 item 3. Rev 5.3 scored
 9/10 with no blocking finding.
+
+## 20. What the build and T0b changed (rev 5.4)
+
+The scripts are in `tool/installer/seed/` (branch `feat/installer-seed`;
+301 checks; scored 6, 8, **9** and the cut-off script 6, 8, **9**).
+Where they differ from §5.3, and why:
+
+| §5.3 said | Built | Why |
+|---|---|---|
+| The hub user's password is put back with the hub's password tool | The saved hash is written into `/etc/shadow` | `passwd` and `chpasswd` fail on OS 1.0.2 ("Authentication token manipulation error"). The same holds for a customer changing the password: T0b 9 must find how they do it. |
+| Only the hub user's password | `root`'s field too (a hash, or locked) | After a reset `root` has a stock password and SSH lets `root` sign in. |
+| The broker's login lines are added | The whole saved `mosquitto.conf` replaces the stock one (kept as `.stock`) | The stock file is all comments; a merge had nothing to keep and more ways to fail. |
+| One way to run the script | `configure` (what the hub runs after a reset) does everything; a run by hand leaves the passwords and the broker alone | On a running hub the live files are newer than the saved copies. |
+| The newest valid reset backup | Also: made **after** the baseline's stamp | A backup from before the gate was set up could otherwise win. |
+| The tunnel is started by the script | Only on a run by hand; after a reset the hub's own boot starts it | Starting a service from inside the first-boot step is out of order; the reset in T0b 1 brought it up without it. |
+| The cut-off line is a few commands on the sheet | One script, `cutoff.sh`, in the package | Steps that can fail are each tried and reported; the tunnel is stopped last, from its own session. |
+| — | `build.sh` checks that a reset could put each saved file back, before it replaces the last good copies | A bad copy is found at build time, not at the reset. |
+
+**Still to build before a customer hub.** The hard case of item 2 is a
+hand procedure today: stop Zigbee2MQTT, unpack the baseline, raise
+`network_key.frame_counter` in `coordinator_backup.json`, start. It
+needs to be a `repair.sh` subcommand with a test, or a written runbook
+step with the exact lines; and the amount to raise needs a rule (the
+check used 1,000,000 over a baseline an hour old).
+
+**Not explained.** After some starts the Zigbee2MQTT log names an
+unknown entity (`0xe8ca…0000`) that is in none of the data files. It
+has not affected a check.
+
