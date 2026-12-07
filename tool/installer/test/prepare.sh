@@ -20,7 +20,22 @@ bad() { if [ "$RC" != 0 ]; then ok; else no "$1"; fi; }
 mkdir "$W/bin"
 printf '#!/bin/sh\nexec python3 "%s/fake-curl.py" "$@"\n' "$HERE" >"$W/bin/curl"
 printf '#!/bin/sh\necho ssh "$@" >>"$FAKE/ssh"\n' >"$W/bin/ssh"
-chmod +x "$W/bin/curl" "$W/bin/ssh"
+# ssh-keygen: makes the two files; "-y -P ''" succeeds only for a key
+# without a passphrase, which is what $FAKE/nopass stands for.
+cat >"$W/bin/ssh-keygen" <<'K'
+#!/bin/sh
+case " $* " in
+*" -y "*) [ -e "$FAKE/nopass" ]; exit ;;
+esac
+while [ $# -gt 0 ]; do
+	[ "$1" = -f ] && f=$2
+	shift
+done
+echo key >"$f"
+echo pub >"$f.pub"
+K
+chmod +x "$W/bin/curl" "$W/bin/ssh" "$W/bin/ssh-keygen"
+echo SECRET-TOKEN >"$W/token"
 N=0
 
 # Each case gets folders of its own; nothing is deleted between cases.
@@ -37,8 +52,8 @@ J
 	printf 'ACCOUNT=A\nZONE=Z\nZONE_NAME=example.test\nEMAIL=me@example.test\nIDP=idp-1\n' >"$HOMEDIR/settings"
 }
 run() { # -> output in $OUT, status in $RC
-	OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$W/keys ZD_NO_KEY=1 \
-		ZD_TOKEN_CMD='echo SECRET-TOKEN' sh "$SCRIPT" "$@" 2>&1)
+	OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_NO_KEY=${NOKEY-1} \
+		ZD_TOKEN_FILE=$W/token sh "$SCRIPT" "$@" 2>&1)
 	RC=$?
 }
 st() { python3 -c 'import json,sys
@@ -67,19 +82,22 @@ is "record: app" "$(rec app)" "a0002"
 is "record: dns" "$(rec dns)" "d0004"
 is "state" "$(tr '\n' ' ' <"$HOMEDIR/hubs/$L/state")" "step2 step3 "
 case $(cat "$FAKE/argv")$OUT in *SECRET-TOKEN*) no "the token is in an argument or the output" ;; *) ok ;; esac
+H1=$(rec host | cut -d. -f1)
+case $(cat "$FAKE/argv")$OUT in *"$H1"*) no "the hostname is in an argument or the output" ;; *) ok ;; esac
+case $(cat "$FAKE/argv") in *t0001* | *a0002*) no "an id is in an argument" ;; *) ok ;; esac
 has "the hostname is under the zone" "$(rec host)" ".example.test"
 is "the hostname's first part is 16 long" "$(rec host | cut -d. -f1 | tr -d '\n' | wc -c | tr -d ' ')" 16
 is "folder mode" "$(ls -ld "$HOMEDIR/hubs/$L" | cut -c1-10)" "drwx------"
 case $OUT in *"$(rec host)"*) no "the hostname is shown" ;; *) ok ;; esac
 
 echo "a failure at each call that changes: undone, then resume makes each once"
-for f in 'POST cfd_tunnel$' 'POST access/apps$' 'POST policies$' 'PUT configurations$' 'POST dns_records$'; do
+for f in 'POST cfd_tunnel[?]' 'POST access/apps[?]' 'POST policies[?]' 'PUT configurations[?]' 'POST dns_records[?]'; do
 	fresh
 	echo "$f" >"$FAKE/fail"
 	run new
 	bad "$f: new should fail"
 	case $f in
-	'PUT configurations$')
+	'PUT configurations[?]')
 		# the undo itself needs that call: it stops, the application stays
 		is "$f: the application is left" "$(st 'len(s["apps"])')" 1
 		is "$f: no DNS record" "$(st 'len(s["dns"])')" 0
@@ -123,7 +141,7 @@ is "dns: nothing left" "$(counts)" "0 0 0"
 
 echo "an undo that stops leaves the application; resume clears and makes each once"
 fresh
-printf 'POST dns_records$\nDELETE cfd_tunnel\n' >"$FAKE/fail"
+printf 'POST dns_records[?]\nDELETE cfd_tunnel\n' >"$FAKE/fail"
 run new
 bad "new should fail"
 is "tunnel and application left" "$(counts)" "1 1 0"
@@ -183,11 +201,11 @@ L=$(label)
 echo step7 >>"$HOMEDIR/hubs/$L/state"
 echo secret >"$HOMEDIR/hubs/$L/passwords"
 : >"$FAKE/calls"
-OUT=$(echo no | PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_NO_KEY=1 ZD_TOKEN_CMD='echo SECRET-TOKEN' sh "$SCRIPT" remove "$L" 2>&1)
+OUT=$(echo no | PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_NO_KEY=1 ZD_TOKEN_FILE=$W/token sh "$SCRIPT" remove "$L" 2>&1)
 RC=$?
 bad "a no should stop it"
 is "no: nothing changed" "$(writes)" ""
-OUT=$(echo yes | PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_NO_KEY=1 ZD_TOKEN_CMD='echo SECRET-TOKEN' sh "$SCRIPT" remove "$L" 2>&1)
+OUT=$(echo yes | PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_NO_KEY=1 ZD_TOKEN_FILE=$W/token sh "$SCRIPT" remove "$L" 2>&1)
 is "yes: ends well" "$?" 0
 is "yes: nothing left" "$(counts)" "0 0 0"
 if [ ! -e "$HOMEDIR/hubs/$L/passwords" ]; then ok; else no "the passwords file should be deleted"; fi
@@ -230,7 +248,7 @@ aud 's["apps"][0]["session_duration"]="24h"' "session_duration"
 aud 's["dns"]=[]' "DNS: 0 records"
 aud 's["tunnels"].append({"id":"t9","name":"other","connections":[]})' "tunnel not matched: other"
 aud 's["apps"].append({"id":"a9","name":"web","domain":"w.example.test","policies":[]})' "application not matched: web"
-aud 's["dns"].append({"id":"d9","name":"w.example.test","type":"CNAME","content":"t0001.cfargotunnel.com","proxied":True})' "DNS record not matched: w.example.test"
+aud 's["dns"].append({"id":"d9","name":"w.example.test","type":"CNAME","content":"t0001.cfargotunnel.com","proxied":True})' "DNS record not matched: id d9"
 aud 's["alerts"]=[]' "notification: MISSING"
 aud 's["tunnels"][0]["name"]="renamed"' "tunnel not matched: renamed"
 cp "$W/clean.json" "$FAKE/state.json"
@@ -238,6 +256,136 @@ tw 's["tunnels"].append({"id":"t9","name":"mine","connections":[]}); s["apps"].a
 printf 'OWN_TUNNELS=mine\nOWN_APPS=web\nOWN_DNS=old.example.test\n' >>"$HOMEDIR/settings"
 run audit
 is "the owner's own objects pass" "$RC" 0
+
+echo "reads that fail or come back unreadable"
+for g in 'GET access/apps/a' 'GET configurations' 'GET dns_records.name='; do
+	for kind in garbage fail; do
+		fresh
+		echo "$g" >"$FAKE/$kind"
+		run new
+		bad "$kind $g: new should fail"
+		: >"$FAKE/$kind"
+		if [ ! -d "$HOMEDIR/hubs" ]; then
+			# the names could not be checked against the account: stopped before anything
+			is "$kind $g: nothing made" "$(writes)" ""
+			continue
+		fi
+		run resume "$(label)"
+		is "$kind $g: resume ends well" "$RC" 0
+		is "$kind $g: one of each" "$(counts)" "1 1 1"
+	done
+done
+fresh
+run new
+L=$(label)
+tw 's["apps"][0]["policies"][0]["include"]=[{"everyone":{}}]'
+echo 'GET access/apps/a' >"$FAKE/garbage"
+run audit
+bad "audit: an unreadable application is not clean"
+has "audit says so" "$OUT" "application: cannot be read"
+: >"$FAKE/garbage"
+for g in 'GET cfd_tunnel[?]' 'GET access/apps[?]' 'GET dns_records[?]'; do
+	for kind in garbage fail short; do
+		echo "$g" >"$FAKE/$kind"
+		run audit
+		bad "audit with $kind $g should fail"
+		: >"$FAKE/calls"
+		run remove "$L" </dev/null
+		bad "remove with $kind $g should fail"
+		case $g in
+		'GET access/apps[?]') ;; # read last: the application is what is left
+		*) is "remove with $kind $g: nothing changed" "$(writes)" "" ;;
+		esac
+		is "remove with $kind $g: the application is left" "$(st 'len(s["apps"])')" 1
+		: >"$FAKE/$kind"
+		fresh
+		run new
+		L=$(label)
+	done
+done
+
+echo "more of the read-back"
+fresh
+echo '{"self_hosted_domains":["a.example.test","b.example.test"]}' >"$FAKE/tamper"
+run new
+bad "other hostnames: new should fail"
+has "other hostnames: named" "$OUT" "other hostnames"
+fresh
+echo '{"require":[{"email":{"email":"x@y"}}]}' >"$FAKE/tamper-policy"
+run new
+bad "require: new should fail"
+has "require: named" "$OUT" "policy: has a require"
+fresh
+echo '{"ingress":[{"hostname":"w.example.test","service":"http://localhost:80"},{"service":"http_status:404"}]}' >"$FAKE/tamper-route"
+run new
+bad "route: new should fail"
+has "route: named" "$OUT" "routes:"
+for t in '{"type":"A"}' '{"content":"other.cfargotunnel.com"}'; do
+	fresh
+	echo "$t" >"$FAKE/tamper-dns"
+	run new
+	bad "dns $t: new should fail"
+	has "dns $t: named" "$OUT" "DNS:"
+done
+
+echo "step 1 and step 2 refusals"
+fresh
+echo 'GET tokens/verify' >"$FAKE/fail"
+run new
+bad "a token that does not verify"
+is "nothing made" "$(writes)" ""
+fresh
+printf 'a%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 >"$W/rand"
+tw 's["tunnels"].append({"id":"t9","name":"hub-aaaaaa","connections":[]})'
+ZD_TEST_RANDOM=$W/rand
+export ZD_TEST_RANDOM
+run new
+bad "a label the account has"
+has "says so" "$OUT" "already has"
+is "nothing made" "$(writes)" ""
+fresh
+tw 's["apps"].append({"id":"a9","name":"x","domain":"aaaaaaaaaaaaaaaa.example.test","policies":[]})'
+run new
+bad "a hostname the account has"
+is "nothing made" "$(writes)" ""
+unset ZD_TEST_RANDOM
+
+echo "remove: a DNS record that stays, a tunnel that is already gone"
+fresh
+run new
+L=$(label)
+echo 'DELETE dns_records' >"$FAKE/stuck"
+: >"$FAKE/calls"
+run remove "$L" </dev/null
+bad "the record is still there"
+is "only the record was tried" "$(writes)" "DELETE /zones/Z/dns_records/ID;"
+is "the application is left" "$(st 'len(s["apps"])')" 1
+: >"$FAKE/stuck"
+tw 's["tunnels"]=[]'
+run remove "$L" </dev/null
+is "a tunnel deleted by hand does not block" "$RC" 0
+is "nothing left" "$(counts)" "0 0 0"
+
+echo "the key"
+fresh
+NOKEY= run new
+is "new with a key ends well" "$RC" 0
+L=$(label)
+is "the key is recorded" "$(rec key)" "$HOMEDIR/keys/$L"
+if [ -f "$HOMEDIR/keys/$L" ]; then ok; else no "the key file is missing"; fi
+fresh
+: >"$FAKE/nopass"
+NOKEY= run new
+bad "a key without a passphrase"
+L=$(label)
+if [ ! -e "$HOMEDIR/keys/$L" ]; then ok; else no "the key without a passphrase should be deleted"; fi
+is "nothing made in the account" "$(writes)" ""
+has "says to resume" "$OUT" "resume $L"
+rm -f "$FAKE/nopass"
+NOKEY= run resume "$L"
+is "resume after it ends well" "$RC" 0
+is "one of each" "$(counts)" "1 1 1"
+is "the key is recorded" "$(rec key)" "$HOMEDIR/keys/$L"
 
 echo "labels"
 fresh

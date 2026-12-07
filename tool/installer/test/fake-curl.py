@@ -23,6 +23,8 @@ while i < len(args):
         i += 2
     elif a == "--data":
         data = json.load(open(args[i + 1][1:])); i += 2
+    elif a == "-K":
+        url = re.search(r'url = "(.*)"', open(args[i + 1]).read()).group(1); i += 2
     elif a == "-m":
         i += 2
     elif a.startswith("-"):
@@ -35,9 +37,23 @@ q = parse_qs(u.query)
 open(F + "/calls", "a").write("%s %s\n" % (method, path))
 
 
+def flagged(name):
+    try:
+        for line in open(F + "/" + name).read().splitlines():
+            m, rx = line.split(" ", 1)
+            if m == method and re.search(rx, path + "?" + u.query):
+                return True
+    except FileNotFoundError:
+        pass
+    return False
+
+
 def out(result=None, success=True):
-    print(json.dumps({"success": success, "result": result,
-                      "errors": [] if success else [{"message": "fake failure"}]}))
+    d = {"success": success, "result": result,
+         "errors": [] if success else [{"message": "fake failure"}]}
+    if isinstance(result, list):
+        d["result_info"] = {"total_count": len(result) + (5 if flagged("short") else 0)}
+    print(json.dumps(d))
     sys.exit(0)
 
 
@@ -51,13 +67,11 @@ def merged(obj, name):
 
 if "Bearer SECRET-TOKEN" not in hdr:
     out(success=False)
-try:
-    for line in open(F + "/fail").read().splitlines():
-        m, rx = line.split(" ", 1)
-        if m == method and re.search(rx, path):
-            out(success=False)
-except FileNotFoundError:
-    pass
+if flagged("garbage"):
+    print("<html>502 Bad Gateway</html>")
+    sys.exit(0)
+if flagged("fail"):
+    out(success=False)
 
 sp = F + "/state.json"
 s = json.load(open(sp))
@@ -74,7 +88,7 @@ def nid(k):
 
 if path == "/accounts/A/cfd_tunnel":
     if method == "GET":
-        out([t for t in s["tunnels"] if "name" not in q or t["name"] == q["name"][0]])
+        out([t for t in s["tunnels"] if "name" not in q or t["name"] == q["name"][0] or flagged("anyname")])
     t = {"id": nid("t"), "name": data["name"], "connections": []}
     s["tunnels"].append(t)
     s["cfg"][t["id"]] = {"ingress": []}
@@ -98,7 +112,7 @@ if m:
     if m.group(1) not in s["cfg"]:
         out(success=False)
     if method == "PUT":
-        s["cfg"][m.group(1)] = data["config"]
+        s["cfg"][m.group(1)] = merged(dict(data["config"]), "tamper-route")
         save()
     out({"config": s["cfg"][m.group(1)]})
 if path == "/accounts/A/access/apps":
@@ -137,8 +151,9 @@ if path == "/zones/Z/dns_records":
     out(r)
 m = re.fullmatch(r"/zones/Z/dns_records/([^/]+)", path)
 if m and method == "DELETE":
-    s["dns"] = [r for r in s["dns"] if r["id"] != m.group(1)]
-    save()
+    if not flagged("stuck"):
+        s["dns"] = [r for r in s["dns"] if r["id"] != m.group(1)]
+        save()
     out({})
 if path == "/accounts/A/alerting/v3/policies":
     out(s["alerts"])

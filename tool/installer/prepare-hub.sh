@@ -15,7 +15,8 @@
 # Nothing about a customer is in this file. It reads:
 #   $ZD_HOME/settings   ACCOUNT= ZONE= ZONE_NAME= EMAIL= IDP= and, optional,
 #                       OWN_TUNNELS= OWN_APPS= OWN_DNS= (names, comma separated)
-#   the API token       from the Keychain (item "zigdash-hubs-cf")
+#   the API token       from the Keychain (item "zigdash-hubs-cf"), or from
+#                       the 600 file named in ZD_TOKEN_FILE
 # and writes one folder per hub, $ZD_HOME/hubs/<label>/ (mode 700).
 
 set -u
@@ -60,8 +61,8 @@ load_settings() {
 # The token never becomes an argument: it goes from the Keychain into a
 # header file that curl reads.
 load_token() {
-	if [ -n "${ZD_TOKEN_CMD:-}" ]; then
-		tok=$(sh -c "$ZD_TOKEN_CMD") || tok=
+	if [ -n "${ZD_TOKEN_FILE:-}" ]; then
+		tok=$(tr -d '\r\n' <"$ZD_TOKEN_FILE") || tok=
 	else
 		tok=$(security find-generic-password -s zigdash-hubs-cf -w 2>/dev/null) || tok=
 	fi
@@ -74,11 +75,12 @@ load_token() {
 cf() {
 	_m=$1
 	_p=$2
+	printf 'url = "%s%s"\n' "$API" "$_p" >"$TMP/url"
 	if [ -n "${3:-}" ]; then
 		curl -sS -m 30 -X "$_m" -H @"$TMP/hdr" -H 'Content-Type: application/json' \
-			--data @"$3" "$API$_p"
+			--data @"$3" -K "$TMP/url"
 	else
-		curl -sS -m 30 -X "$_m" -H @"$TMP/hdr" "$API$_p"
+		curl -sS -m 30 -X "$_m" -H @"$TMP/hdr" -K "$TMP/url"
 	fi
 }
 
@@ -89,6 +91,12 @@ try:
     j = json.load(sys.stdin)
 except Exception:
     sys.exit(3)
+def whole():
+    # a list answer that is only its first page must not read as the whole
+    if not j.get("success"): sys.exit(1)
+    r = j.get("result") or []
+    if ((j.get("result_info") or {}).get("total_count") or 0) > len(r): sys.exit(4)
+    return r
 '"$1"
 }
 
@@ -125,27 +133,43 @@ hub_dir() {
 
 tunnel_by_name() { # -> id, or nothing
 	cf GET "/accounts/$ACCOUNT/cfd_tunnel?name=$1&is_deleted=false" |
-		py 'r = j.get("result") or []
-if not j.get("success"): sys.exit(1)
+		N=$1 py 'r = [t for t in whole() if t.get("name") == os.environ["N"] and not t.get("deleted_at")]
+if len(r) > 1: sys.exit(5)
 print(r[0]["id"] if r else "")'
 }
 
 apps_json() { cf GET "/accounts/$ACCOUNT/access/apps?per_page=1000"; }
 
 app_ids_for() { # label host -> ids of applications named so or on that hostname
-	apps_json | L=$1 H=$2 py 'if not j.get("success"): sys.exit(1)
-for a in j.get("result") or []:
-    if a.get("name") == os.environ["L"] or a.get("domain") == os.environ["H"]:
+	apps_json | L=$1 H=$2 py 'for a in whole():
+    if a.get("name") == os.environ["L"] or a.get("domain") == os.environ["H"] or os.environ["H"] in (a.get("self_hosted_domains") or []):
         print(a["id"])'
 }
 
 dns_ids_for() { # host -> record ids
 	cf GET "/zones/$ZONE/dns_records?name=$1" |
-		py 'if not j.get("success"): sys.exit(1)
-for r in j.get("result") or []: print(r["id"])'
+		py 'for r in whole(): print(r["id"])'
 }
 
-connectors() { # tunnel id -> how many
+# Is the tunnel with this id still there? yes or no; fails if unreadable.
+tunnel_live() {
+	cf GET "/accounts/$ACCOUNT/cfd_tunnel/$1" |
+		py 'r = j.get("result") or {}
+print("yes" if j.get("success") and r.get("id") and not r.get("deleted_at") else "no")'
+}
+
+# The id to work on: by the label first, else the recorded id if that
+# tunnel still exists. Nothing printed means the tunnel is gone.
+tunnel_now() {
+	_t=$(tunnel_by_name "$LABEL") || return 1
+	if [ -z "$_t" ] && [ -n "$(rec_get tunnel)" ]; then
+		_l=$(tunnel_live "$(rec_get tunnel)") || return 1
+		[ "$_l" = yes ] && _t=$(rec_get tunnel)
+	fi
+	printf '%s' "$_t"
+}
+
+connections() { # tunnel id -> how many
 	cf GET "/accounts/$ACCOUNT/cfd_tunnel/$1" |
 		py 'if not j.get("success"): sys.exit(1)
 print(len((j.get("result") or {}).get("connections") or []))'
@@ -158,19 +182,19 @@ print(len((j.get("result") or {}).get("connections") or []))'
 
 check_app() { # app id, host
 	cf GET "/accounts/$ACCOUNT/access/apps/$1" | H=$2 py '
-if not j.get("success"): print("application: cannot be read"); sys.exit(0)
+if not j.get("success"): sys.exit(1)
 a = j["result"]; e = os.environ
 def want(k, v):
     if a.get(k) != v: print("application: %s is %r" % (k, a.get(k)))
 want("type", "self_hosted")
-want("domain", e["H"])
+if a.get("domain") != e["H"]: print("application: domain is not the hub hostname")
 want("session_duration", "1h")
 want("allowed_idps", [e["IDP"]])
 want("auto_redirect_to_identity", True)
 want("skip_interstitial", True)
 want("app_launcher_visible", False)
 doms = a.get("self_hosted_domains")
-if doms not in (None, [], [e["H"]]): print("application: other hostnames %r" % doms)
+if doms not in (None, [], [e["H"]]): print("application: %d other hostnames" % len(doms))
 p = a.get("policies") or []
 if len(p) != 1:
     print("application: %d policies" % len(p))
@@ -181,28 +205,27 @@ else:
     if p.get("exclude"): print("policy: has an exclude")
     if p.get("require"): print("policy: has a require")
     if p.get("session_duration"): print("policy: has a session of its own")
-'
+' || say "application: cannot be read"
 }
 
 check_route() { # tunnel id, host
 	cf GET "/accounts/$ACCOUNT/cfd_tunnel/$1/configurations" | H=$2 py '
-if not j.get("success"): print("routes: cannot be read"); sys.exit(0)
+if not j.get("success"): sys.exit(1)
 i = ((j.get("result") or {}).get("config") or {}).get("ingress") or []
 slim = [{k: v for k, v in r.items() if k in ("hostname", "service", "path") and v} for r in i]
 if slim != [{"hostname": os.environ["H"], "service": "ssh://localhost:22"}, {"service": "http_status:404"}]:
     print("routes: not the two this script writes (%d rules)" % len(i))
-'
+' || say "routes: cannot be read"
 }
 
 check_dns() { # tunnel id, host
 	cf GET "/zones/$ZONE/dns_records?name=$2" | T=$1 py '
-if not j.get("success"): print("DNS: cannot be read"); sys.exit(0)
-r = j.get("result") or []
+r = whole()
 if len(r) != 1: print("DNS: %d records for the hostname" % len(r)); sys.exit(0)
 r = r[0]
 if r.get("type") != "CNAME" or r.get("content") != os.environ["T"] + ".cfargotunnel.com" or not r.get("proxied"):
     print("DNS: the record is not a proxied CNAME to this tunnel")
-'
+' || say "DNS: cannot be read"
 }
 
 # ---- taking a hub's Cloudflare objects away ---------------------------
@@ -216,8 +239,7 @@ cf_clear() {
 	host=$(rec_get host)
 	[ -n "$host" ] || die "the record has no hostname"
 
-	tid=$(rec_get tunnel)
-	[ -n "$tid" ] || tid=$(tunnel_by_name "$LABEL") || die "the tunnels cannot be read"
+	tid=$(tunnel_now) || die "the tunnels cannot be read; nothing was touched"
 
 	for id in $(dns_ids_for "$host" || say FAIL); do
 		[ "$id" != FAIL ] || die "the DNS records cannot be read"
@@ -233,7 +255,7 @@ cf_clear() {
 			die "the tunnel's routes could not be emptied; the application is left in place"
 		cf DELETE "/accounts/$ACCOUNT/cfd_tunnel/$tid" | ok ||
 			die "the tunnel could not be deleted; the application is left in place"
-		gone=$(tunnel_by_name "$LABEL") || die "the tunnels cannot be read"
+		gone=$(tunnel_now) || die "the tunnels cannot be read; the application is left in place"
 		[ -z "$gone" ] || die "the tunnel is still there; the application is left in place"
 	fi
 	rec_del tunnel
@@ -277,7 +299,8 @@ sys.exit(0 if any(p.get("alert_type") == "tunnel_health_event" and p.get("enable
 # ---- step 2: names, folder, key ---------------------------------------
 
 rand() { # how many, alphabet (for tr)
-	LC_ALL=C tr -dc "$2" </dev/urandom | head -c "$1"
+	# ZD_TEST_RANDOM is for the tests only: it lets them fix the names.
+	LC_ALL=C tr -dc "$2" <"${ZD_TEST_RANDOM:-/dev/urandom}" | head -c "$1"
 }
 
 step2() {
@@ -296,8 +319,8 @@ step2() {
 	rec_set label "$LABEL"
 	rec_set host "$host"
 	rec_set made "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-	step2_key
 	mark_step 2
+	step2_key
 }
 
 # A key for this hub alone. ssh-keygen asks the installer for the
@@ -427,10 +450,9 @@ cmd_remove() {
 	[ -f "$DIR/record" ] || die "no folder for $LABEL"
 	load_settings
 	load_token
-	tid=$(rec_get tunnel)
-	[ -n "$tid" ] || tid=$(tunnel_by_name "$LABEL") || die "the tunnels cannot be read"
+	tid=$(tunnel_now) || die "the tunnels cannot be read"
 	if [ -n "$tid" ]; then
-		n=$(connectors "$tid") || die "the tunnel cannot be read"
+		n=$(connections "$tid") || die "the tunnel cannot be read"
 		if [ "$n" != 0 ]; then
 			say "$LABEL is still on its tunnel ($n connections). Nothing was changed."
 			say "Run cutoff.sh on the hub first; the tunnel is the way to it."
@@ -466,7 +488,7 @@ cmd_audit() {
 	cf GET "/zones/$ZONE/dns_records?per_page=5000" >"$TMP/dns"
 	cf GET "/accounts/$ACCOUNT/alerting/v3/policies" >"$TMP/alerts"
 	for f in tunnels apps dns alerts; do
-		ok <"$TMP/$f" || die "the account's $f cannot be read"
+		py 'whole()' <"$TMP/$f" || die "the account's $f cannot be read whole"
 	done
 
 	# hubs: "label id connections"
@@ -482,8 +504,9 @@ for t in j["result"]:
 	while read -r label tid conns; do
 		hubs=$((hubs + 1))
 		host=$(cf GET "/accounts/$ACCOUNT/cfd_tunnel/$tid/configurations" |
-			py 'i = ((j.get("result") or {}).get("config") or {}).get("ingress") or []
-print(next((r.get("hostname") for r in i if r.get("hostname")), ""))')
+			py 'if not j.get("success"): sys.exit(1)
+i = ((j.get("result") or {}).get("config") or {}).get("ingress") or []
+print(next((r.get("hostname") for r in i if r.get("hostname")), ""))') || host=
 		diff=
 		if [ -z "$host" ]; then
 			diff="routes: no hostname"
@@ -537,7 +560,7 @@ for r in j["result"]:
     if not c.endswith(".cfargotunnel.com") or r["id"] in seen: continue
     t = tun.get(c.split(".")[0])
     if t in own or r.get("name") in owndns: continue
-    print("    DNS record not matched: %s -> %s" % (r.get("name"), t or "a tunnel this account does not have"))' <"$TMP/dns")
+    print("    DNS record not matched: id %s -> %s" % (r["id"], t or "a tunnel this account does not have"))' <"$TMP/dns")
 	alert=$(py 'print("on" if any(p.get("alert_type") == "tunnel_health_event" and p.get("enabled") for p in j["result"]) else "MISSING")' <"$TMP/alerts")
 
 	say "hubs: $hubs, not clean: $bad"
