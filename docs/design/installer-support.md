@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 4.1 (2026-12-07; hub access moved from a mesh VPN to a
+Status: scope, rev 4.2 (2026-12-07; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
 7/10, rev 4.1's 8/10; §15 and §16 list where their findings went). Rev 1 scored 5/10, rev 2 7/10, rev 3
 8/10, rev 3.1 **9/10** (its four small notes are folded in here); §12–§14 list where each finding went. Not built. Owner agreed on 2026-12-07 to
