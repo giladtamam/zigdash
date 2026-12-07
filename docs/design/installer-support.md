@@ -639,10 +639,16 @@ visit depends on**, nothing more.
   it. The tests cover the rule, and the reset's log names the files it
   took. `root`'s field was compared with the saved one after the fourth
   reset instead, and is the same.
-- *Needed, a visit hangs on it*: **item 2 by the script**: form a new
-  network and run `repair.sh recover` on a baseline at least a day old,
-  reading the live frame counter first (that is also the day-apart
-  reading for the amount per day).
+- *Item 2 by the script*: **skipped by the owner** (2026-12-07, O7).
+  `repair.sh recover` has not run on a hub. What stands in for it: the
+  same steps done by hand passed on the owner's hub (row 2); the
+  script's 360 checks cover this path and its refusals; on the hub
+  itself the two things the script leans on were seen (its `date`
+  reads the stamp's form, and the coordinator backup is one line with
+  exactly one frame counter); and a refusal puts the folder back, after
+  which the hand procedure is still there through the tunnel. Its
+  first real run will be on a hub that needs it. The amount per day
+  rests on one measured hour, not on a day-apart reading.
 - *Item 5*: closed under O6, partial. Shown: a power cut at the hub,
   even in the middle of the first boot after a reset, with the network
   up. Not tested: the network arriving after the hub has booted. No
@@ -1054,6 +1060,8 @@ Decided 2026-12-07 (owner: "agree" to the three recommendations):
 - **O6** (2026-12-07) Of the bench checks still open, only those a
   visit depends on are done; the changed-PIN sub-checks are dropped
   (§5.2 "What is left").
+- **O7** (2026-12-07) The run of `repair.sh recover` on the bench hub
+  is skipped (§5.2 "What is left").
 - **O3** The privacy text of §7 is published with the S0 deploy. The
   final wording is shown to the owner before it goes out.
 
