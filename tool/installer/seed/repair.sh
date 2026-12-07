@@ -13,6 +13,8 @@
 #                         current ones; the saved copies may be older)
 #   repair.sh netkey      print the network key of a configuration.yaml
 #                         read from stdin (used by baseline.sh)
+#   repair.sh check       are the saved copies ones a reset could put
+#                         back? (used by build.sh)
 #
 # Rules: this file holds no secret (opkg keeps it readable by every user).
 # Each block runs in its own shell, so one that fails is logged and the
@@ -23,8 +25,9 @@
 # shellcheck disable=SC2329,SC2012
 
 R=${ZD_ROOT:-}
-PATH=$PATH:/usr/sbin:/usr/bin:/sbin:/bin
+PATH=${PATH:+$PATH:}/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
+umask 022
 
 PKG=zigdash-tunnel
 OURS=$R/opt/zigdash-tunnel
@@ -42,17 +45,23 @@ MARK_END='# zigdash-installer end'
 
 # One line to the reset log (and to stdout, which the hub keeps in its
 # first-boot log). Never fails: a log that cannot be written is ignored.
+# It runs in a shell of its own with "set -e" off, so a failure in here
+# cannot end the block that called it.
 log() {
-	_line="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) $MODE $*"
-	printf '%s\n' "$_line" 2>/dev/null
-	mkdir -p "$FACTORY" 2>/dev/null
-	{ printf '%s\n' "$_line" >>"$LOG"; } 2>/dev/null || return 0
-	# /mnt/misc is a few megabytes and also holds the installer's key.
-	_n=$(wc -l <"$LOG" 2>/dev/null)
-	if [ "${_n:-0}" -gt 400 ] 2>/dev/null; then
-		tail -n 300 "$LOG" >"$LOG.new" 2>/dev/null && mv -f "$LOG.new" "$LOG" 2>/dev/null
-		rm -f "$LOG.new" 2>/dev/null
-	fi
+	(
+		set +e
+		_line="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) $MODE $*"
+		printf '%s\n' "$_line" 2>/dev/null
+		mkdir -p "$FACTORY" 2>/dev/null
+		{ printf '%s\n' "$_line" >>"$LOG"; } 2>/dev/null || exit 0
+		# /mnt/misc is a few megabytes and also holds the installer's key.
+		_n=$(wc -l <"$LOG" 2>/dev/null)
+		if [ "${_n:-0}" -gt 400 ] 2>/dev/null; then
+			tail -n 300 "$LOG" >"$LOG.new" 2>/dev/null && mv -f "$LOG.new" "$LOG" 2>/dev/null
+			rm -f "$LOG.new" 2>/dev/null
+		fi
+		exit 0
+	) || true
 	return 0
 }
 
@@ -97,15 +106,22 @@ block_tunnel() {
 
 # ---------------------------------------------------------------- block 2
 # The hub's passwords (their hashes) back, so the default ones are not live.
+# The saved password file: "name:field" lines only, the field a hash or a
+# locked mark. An empty or broken field would open the account.
+shadow_keep_ok() {
+	[ -s "$1" ] || return 1
+	awk -F: '
+		NF != 2 || $1 !~ /^[a-z_][a-z0-9_-]*$/ { bad = 1 }
+		$2 !~ /^\$[A-Za-z0-9.\/$=,+-]+$/ && $2 !~ /^[!*][A-Za-z0-9.\/$=,+!*-]*$/ { bad = 1 }
+		END { exit (bad || NR == 0) }' "$1"
+}
+
 block_password() {
 	f=$KEEP/shadow.keep
 	sh=$R/etc/shadow
 	[ -s "$f" ] || fail "password: no saved hashes"
 	[ -f "$sh" ] || fail "password: no shadow file"
-	# name:hash only. An empty or broken field would open the account.
-	awk -F: '
-		NF != 2 || $1 !~ /^[a-z_][a-z0-9_-]*$/ || $2 !~ /^\$[A-Za-z0-9.\/$=,+-]+$/ { bad = 1 }
-		END { exit (bad || NR == 0) }' "$f" || fail "password: saved hashes not valid, nothing changed"
+	shadow_keep_ok "$f" || fail "password: saved hashes not valid, nothing changed"
 	tmp=$sh.zigdash.$$
 	cp -p "$sh" "$tmp" || fail "password: no room for a copy"
 	awk -F: -v OFS=: '
@@ -135,7 +151,8 @@ block_password() {
 block_sshd() {
 	keys=$FACTORY/authorized_keys
 	c=$R/etc/ssh/sshd_config
-	if ! grep -qE '(^|[[:space:]])(ssh-(ed25519|rsa)|ecdsa-sha2-[a-z0-9-]+|sk-[a-z0-9@.-]+)[[:space:]]+AAAA' "$keys" 2>/dev/null; then
+	if ! grep -v '^[[:space:]]*#' "$keys" 2>/dev/null |
+		grep -qE '(^|[[:space:]])(ssh-(ed25519|rsa)|ecdsa-sha2-[a-z0-9-]+|sk-[a-z0-9@.-]+)[[:space:]]+AAAA'; then
 		log "  sshd: no installer key, left as it is"
 		return 0
 	fi
@@ -156,10 +173,10 @@ block_sshd() {
 	for k in "$R"/mnt/user/ssh/ssh_host_*_key; do
 		[ -f "$k" ] && hk=$k && break
 	done
-	if ! sshd -t -f "$tmp" ${hk:+-h "$hk"} >/dev/null 2>&1; then
+	err=$(sshd -t -f "$tmp" ${hk:+-h "$hk"} 2>&1) || {
 		rm -f "$tmp"
-		fail "sshd: the check refused the key-only lines, left as it was"
-	fi
+		fail "sshd: the check refused the key-only lines, left as it was: $(printf '%s\n' "$err" | head -n 1 | cut -c1-120)"
+	}
 	mv -f "$tmp" "$c" || {
 		rm -f "$tmp"
 		fail "sshd: not written"
@@ -174,31 +191,46 @@ block_sshd() {
 
 # ---------------------------------------------------------------- block 3
 # The broker: its settings and its password file, as they were.
+# broker_keep_why <settings> <password file>: prints why the saved broker
+# files cannot be put back, or nothing when they can.
+broker_keep_why() {
+	if [ ! -s "$1" ] || [ ! -s "$2" ]; then
+		echo "no saved files"
+		return 0
+	fi
+	if ! grep -qE '^[[:space:]]*allow_anonymous[[:space:]]+false' "$1"; then
+		echo "saved settings allow anyone"
+		return 0
+	fi
+	case $(awk '$1 == "password_file" { print $2; exit }' "$1") in
+	*..*) echo "odd password file path" ;;
+	/*) ;;
+	*) echo "saved settings name no password file" ;;
+	esac
+	if grep -vE '^[^:#[:space:]]+:\$[^:[:space:]]+$' "$2" | grep -q .; then
+		echo "saved password file not valid"
+	fi
+	return 0
+}
+
 block_broker() {
 	sc=$KEEP/mosquitto.conf
 	sp=$KEEP/mosquitto.passwd
 	c=$R/etc/mosquitto/mosquitto.conf
-	[ -s "$sc" ] && [ -s "$sp" ] || fail "broker: no saved files"
-	grep -qE '^[[:space:]]*allow_anonymous[[:space:]]+false' "$sc" || fail "broker: saved settings allow anyone, nothing changed"
+	why=$(broker_keep_why "$sc" "$sp" | head -n 1)
+	[ -z "$why" ] || fail "broker: $why, nothing changed"
 	pf=$(awk '$1 == "password_file" { print $2; exit }' "$sc")
-	case $pf in
-	/*) ;;
-	*) fail "broker: saved settings name no password file, nothing changed" ;;
-	esac
-	case $pf in
-	*..*) fail "broker: odd password file path, nothing changed" ;;
-	esac
-	if grep -vE '^[^:#[:space:]]+:\$[^:[:space:]]+$' "$sp" | grep -q .; then
-		fail "broker: saved password file not valid, nothing changed"
-	fi
 	p=$R$pf
+	dir=$(dirname "$p")
 	changed=0
 
-	mkdir -p "$(dirname "$p")"
+	if [ ! -d "$dir" ]; then
+		mkdir -p "$dir"
+		chown mosquitto:mosquitto "$dir"
+	fi
 	if ! cmp -s "$sp" "$p"; then
 		tmp=$p.zigdash.$$
-		cp "$sp" "$tmp" || fail "broker: password file not written"
-		chmod 600 "$tmp"
+		install -m 600 "$sp" "$tmp" || fail "broker: password file not written"
 		chown mosquitto:mosquitto "$tmp" || {
 			rm -f "$tmp"
 			fail "broker: no mosquitto user"
@@ -206,7 +238,7 @@ block_broker() {
 		mv -f "$tmp" "$p"
 		changed=1
 	fi
-	chown mosquitto:mosquitto "$(dirname "$p")" "$p"
+	chown mosquitto:mosquitto "$p"
 	chmod 600 "$p"
 
 	if ! cmp -s "$sc" "$c"; then
@@ -311,10 +343,16 @@ block_data() {
 	basekey=$(member_cat "$BASELINE" configuration.yaml | netkey)
 	key_ok "$basekey" || fail "data: the baseline copy cannot be read, nothing restored"
 
-	mkdir -p "$Z2M"
+	if [ ! -d "$Z2M" ]; then
+		mkdir -p "$Z2M"
+		chmod 755 "$Z2M"
+	fi
 	rm -rf "$Z2M"/.zigdash-restore.*
 	work=$Z2M/.zigdash-restore.$$
-	mkdir "$work"
+	# However this block ends, the scratch folder (it holds the Home's
+	# secrets while it exists) goes with it.
+	trap 'rm -rf "$work"' EXIT
+	mkdir -m 700 "$work"
 	d=$work/a/$MEMBER
 	used=
 	extra=
@@ -359,8 +397,10 @@ block_data() {
 				unpack "$b" "$work/o" || continue
 				n=0
 				for j in "$work/o/$MEMBER"/zigdash-*.json; do
-					[ -f "$j" ] || continue
-					cp -p "$j" "$d/" && n=$((n + 1))
+					# An empty file is a write cut short: the baseline's is better.
+					[ -s "$j" ] || continue
+					cp -p "$j" "$d/"
+					n=$((n + 1))
 				done
 				extra=" with $n app files from $(basename "$b")"
 				break
@@ -372,7 +412,7 @@ block_data() {
 	# The settings file goes in last, so a restore cut short is never
 	# taken for a finished one.
 	mv "$d/configuration.yaml" "$d/configuration.yaml.zigdash-part"
-	if [ -e "$DATA" ]; then
+	if [ -e "$DATA" ] || [ -L "$DATA" ]; then
 		rmdir "$DATA" 2>/dev/null || mv "$DATA" "$Z2M/data.before-restore.$(date +%Y%m%d_%H%M%S).$$"
 	fi
 	mv "$d" "$DATA"
@@ -399,6 +439,18 @@ block_libpath() {
 case ${1:-} in
 netkey)
 	netkey
+	exit 0
+	;;
+check)
+	shadow_keep_ok "$KEEP/shadow.keep" || {
+		echo "saved password hashes not valid"
+		exit 1
+	}
+	why=$(broker_keep_why "$KEEP/mosquitto.conf" "$KEEP/mosquitto.passwd" | head -n 1)
+	[ -z "$why" ] || {
+		echo "broker: $why"
+		exit 1
+	}
 	exit 0
 	;;
 configure) MODE=reset ;;

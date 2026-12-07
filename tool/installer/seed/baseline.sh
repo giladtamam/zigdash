@@ -13,7 +13,7 @@ set -eu
 umask 077
 
 R=${ZD_ROOT:-}
-PATH=$PATH:/usr/sbin:/usr/bin:/sbin:/bin
+PATH=${PATH:+$PATH:}/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 

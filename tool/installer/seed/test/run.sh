@@ -57,6 +57,7 @@ EOF
 cat >"$STUBS/sshd" <<'EOF'
 #!/bin/sh
 echo "sshd $*" >>"$ZD_CALLS"
+[ "${SSHD_RC:-0}" = 0 ] || echo "invented sshd complaint" >&2
 exit "${SSHD_RC:-0}"
 EOF
 cat >"$STUBS/chown" <<'EOF'
@@ -286,6 +287,19 @@ t "4 newest pin over it" has "$(D)/zigdash-gates.json" 3333
 t "4 log says baseline" has "$(LOG)" "restored from the baseline copy with 2 app files from backup-20261206_100000.tar.xz"
 t "4 baseline still there" [ -f "$R/mnt/user/.factory-backup/zigdash-baseline.tar.xz" ]
 
+# ---- 4b: an empty app file in the backup does not replace the baseline's ----
+newroot
+mkbaseline 20261201_100000 block home1 1111
+mkbackup 20261206_100000 generate 0 home1 "" empty
+_t=$TOP/e4b
+mkdir -p "$_t"
+mkdata "$_t" generate 0 home1 "" empty
+: >"$_t/opt/zigbee2mqtt/data/zigdash-gates.json"
+tar -cJf "$R/mnt/user/.factory-backup/backup-20261206_100000.tar.xz" -C "$_t" opt/zigbee2mqtt/data
+reset_run
+t "4b baseline pin kept over an empty file" has "$(D)/zigdash-gates.json" 1111
+t "4b one app file taken" has "$(LOG)" "with 1 app files"
+
 # ---- 5: app files of another Home are not taken ----------------------------
 newroot
 mkbaseline 20261201_100000 block home1 1111
@@ -441,6 +455,13 @@ for bad in 'smlight:' 'smlight:$5$a:b' 'smlight:plain' 'smlight' ''; do
 	t "pw bad saved line '$bad': sshd block still ran" has "$(LOG)" "block 2 sshd: ok"
 done
 
+# A locked root is put back locked, not left on its stock password.
+newroot
+printf 'root:!\nsmlight:$5$custuser$DDDD\n' >"$R/opt/zigdash-tunnel/etc/shadow.keep"
+reset_run
+t "pw locked root stays locked" has "$R/etc/shadow" 'root:!:19000:0:99999:7:::'
+f "pw locked root: stock hash gone" has "$R/etc/shadow" stockroot
+
 newroot
 printf 'ghost:$5$x$y\n' >"$R/opt/zigdash-tunnel/etc/shadow.keep"
 cp "$R/etc/shadow" "$TOP/shadow.before"
@@ -479,6 +500,17 @@ reset_run
 t "ssh key file with no key: unchanged" cmp "$R/etc/ssh/sshd_config" "$TOP/sshd.before"
 
 newroot
+echo '# ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIinvented switched-off' >"$R/mnt/misc/factory/authorized_keys"
+cp "$R/etc/ssh/sshd_config" "$TOP/sshd.before"
+reset_run
+t "ssh a commented-out key is no key: unchanged" cmp "$R/etc/ssh/sshd_config" "$TOP/sshd.before"
+
+newroot
+echo 'restrict,pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIinvented with-options' >"$R/mnt/misc/factory/authorized_keys"
+reset_run
+t "ssh a key with options counts" has "$R/etc/ssh/sshd_config" "PasswordAuthentication no"
+
+newroot
 rm "$R/mnt/misc/factory/authorized_keys"
 cp "$R/etc/ssh/sshd_config" "$TOP/sshd.before"
 reset_run
@@ -491,6 +523,7 @@ cp "$R/etc/ssh/sshd_config" "$TOP/sshd.before"
 reset_run
 t "ssh check fails: unchanged" cmp "$R/etc/ssh/sshd_config" "$TOP/sshd.before"
 t "ssh check fails: logged" has "$(LOG)" "block 2 sshd: FAILED"
+t "ssh check fails: the reason is logged" has "$(LOG)" "invented sshd complaint"
 f "ssh check fails: no temp file" sh -c "ls '$R'/etc/ssh/sshd_config.zigdash.*"
 t "ssh check fails: broker block still ran" has "$(LOG)" "block 3 broker: ok"
 unset SSHD_RC
@@ -552,6 +585,7 @@ t "stop exit 0" [ $? -eq 0 ]
 f "stop data not put in place" [ -e "$(D)/configuration.yaml" ]
 t "stop logged" has "$(LOG)" "block 4 data: FAILED"
 f "stop no library path" [ -e "$R/etc/conf.d/zigbee2mqtt" ]
+f "stop no scratch folder left" sh -c "ls -d '$R'/opt/zigbee2mqtt/.zigdash-restore.*"
 unset CHOWN_USER_RC
 reset_run
 t "stop the next run finishes it" clean_restore
@@ -571,11 +605,36 @@ t "hand log says manual" has "$(LOG)" " manual start"
 
 # ---- the log --------------------------------------------------------------------
 newroot
+mkbaseline 20261201_100000 block home1 1111
+mkbackup 20261206_100000 block 1 home1 3333 newest
+: >"$R/.running-mosquitto"
+sleep 300 &
+sleeper=$!
+echo "$sleeper" >"$R/run/sshd.pid"
 rm -rf "$R/mnt/misc/factory"
 : >"$R/mnt/misc/factory"
 reset_run
 t "log cannot be written: exit 0" [ $? -eq 0 ]
-t "log cannot be written: work still done" has "$R/etc/shadow" custuser
+t "log cannot be written: passwords done" has "$R/etc/shadow" custuser
+t "log cannot be written: broker restarted" has "$ZD_CALLS" "rc-service mosquitto restart"
+t "log cannot be written: data back" clean_restore
+t "log cannot be written: library path written" has "$R/etc/conf.d/zigbee2mqtt" LD_LIBRARY_PATH
+t "log cannot be written: lines still go to stdout" has "$R/.out" "block 5 libpath: ok"
+f "log cannot be written: nothing failed" has "$R/.out" FAILED
+kill "$sleeper" 2>/dev/null
+
+# The log's folder is there but the log cannot be opened: sshd is still
+# told to read its settings again.
+newroot
+sleep 300 &
+sleeper=$!
+echo "$sleeper" >"$R/run/sshd.pid"
+mkdir "$(LOG)"
+reset_run
+t "log is a folder: key-only applied" has "$R/etc/ssh/sshd_config" "PasswordAuthentication no"
+sleep 1
+f "log is a folder: sshd told to read again" kill -0 "$sleeper"
+kill "$sleeper" 2>/dev/null
 
 newroot
 i=0
@@ -686,7 +745,9 @@ t "bd hand-run copy placed" cmp "$R/opt/zigdash-tunnel/repair.sh" "$SEED_DIR/rep
 f "bd no scratch folder left" sh -c "ls -d '$R'/mnt/user/.zigdash-build.*"
 mkdir -p "$TOP/x"
 (cd "$TOP/x" && ar x "$ipk")
-t "bd archive parts" [ "$(cd "$TOP/x" && ls | tr '\n' ' ')" = "control.tar.gz data.tar.xz debian-binary " ]
+t "bd archive parts, in order" [ "$(ar t "$ipk" | tr '\n' ' ')" = "debian-binary control.tar.gz data.tar.xz " ]
+f "bd no half package left" sh -c "ls '$R'/mnt/user/.factory-seed/*.part"
+t "bd live files given to root" has "$ZD_CALLS" "chown 0:0 $R/opt/zigdash-tunnel $R/opt/zigdash-tunnel/token"
 tar -tJvf "$TOP/x/data.tar.xz" >"$TOP/x/list"
 f "bd no entry for ./ itself" grep -qE '[[:space:]]\./$' "$TOP/x/list"
 t "bd /opt stays open" sh -c "grep -E '[[:space:]]\./opt/\$' '$TOP/x/list' | grep -q '^drwxr-xr-x'"
@@ -740,6 +801,26 @@ f "bd refuses a hub with no host keys" sh "$B/build.sh"
 live_hub
 rm "$B/repair.sh"
 f "bd refuses to build without repair.sh" sh "$B/build.sh"
+live_hub
+echo 'z2m:plaintext' >"$R/var/lib/mosquitto/passwd"
+f "bd refuses a broker password file a reset could not put back" sh "$B/build.sh"
+f "bd refused: nothing placed" sh -c "ls '$R'/mnt/user/.factory-seed/zigdash-tunnel_*.ipk"
+live_hub
+sed -i 's/^root:[^:]*:/root:!:/' "$R/etc/shadow"
+t "bd a locked root is fine" sh "$B/build.sh"
+t "bd locked root saved as locked" has "$R/opt/zigdash-tunnel/etc/shadow.keep" 'root:!'
+live_hub
+sed -i 's/^root:[^:]*:/root::/' "$R/etc/shadow"
+f "bd refuses a root with an empty password" sh "$B/build.sh"
+# Built again from the folder the first build put the scripts in.
+live_hub
+sh "$B/build.sh" >/dev/null 2>&1
+cp "$B/build.sh" "$R/opt/zigdash-tunnel/"
+sleep 1
+out=$(sh "$R/opt/zigdash-tunnel/build.sh" 2>&1)
+t "bd builds again from its own folder ($out)" [ $? -eq 0 ]
+t "bd again: still one package" [ "$(ls "$R"/mnt/user/.factory-seed/zigdash-tunnel_*.ipk | wc -l)" -eq 1 ]
+t "bd again: prints the sum" sh -c "echo '$out' | grep -q '^sha256 '"
 live_hub
 FAKE_YEAR=1970
 export FAKE_YEAR

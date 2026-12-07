@@ -15,7 +15,7 @@ set -eu
 umask 077
 
 R=${ZD_ROOT:-}
-PATH=$PATH:/usr/sbin:/usr/bin:/sbin:/bin
+PATH=${PATH:+$PATH:}/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 
@@ -65,12 +65,18 @@ chmod 600 "$OURS/token"
 mkdir -p "$KEEP"
 chmod 700 "$KEEP"
 
-awk -F: -v u="$HUB_USER" '($1 == u || $1 == "root") && $2 ~ /^\$/ { print $1 ":" $2 }' \
+# root's field is saved whatever it is (a hash, or locked): after a reset
+# root has a stock password again and may sign in over SSH.
+awk -F: -v u="$HUB_USER" '$1 == u || $1 == "root" { print $1 ":" $2 }' \
 	"$R/etc/shadow" >"$KEEP/shadow.keep.new"
-grep -q "^$HUB_USER:" "$KEEP/shadow.keep.new" || {
+if ! grep -q "^$HUB_USER:\\$" "$KEEP/shadow.keep.new"; then
 	rm -f "$KEEP/shadow.keep.new"
 	die "the hub user has no password"
-}
+fi
+if ! grep -q "^root:." "$KEEP/shadow.keep.new"; then
+	rm -f "$KEEP/shadow.keep.new"
+	die "root has no password and is not locked"
+fi
 mv -f "$KEEP/shadow.keep.new" "$KEEP/shadow.keep"
 
 conf=$R/etc/mosquitto/mosquitto.conf
@@ -84,6 +90,10 @@ esac
 cp "$conf" "$KEEP/mosquitto.conf"
 cp "$R$pf" "$KEEP/mosquitto.passwd"
 chmod 600 "$KEEP"/*
+chown 0:0 "$OURS" "$OURS/token" "$KEEP" "$KEEP"/*
+# The same test the install script will make after a reset: better to
+# hear it now than then.
+why=$(sh "$HERE/repair.sh" check) || die "a reset could not put this back: $why"
 
 # ---- stage ---------------------------------------------------------------
 W=$(mktemp -d "$USERPART/.zigdash-build.XXXXXX")
@@ -153,6 +163,9 @@ done
 for k in "$USERPART"/ssh/ssh_host_*_key*; do
 	cmp -s "$T/root/ssh/$(basename "$k")" "$k" || die "try: a host key differs"
 done
+for k in "$T"/root/ssh/ssh_host_*_key; do
+	[ "$(mode_of "$k")" = -rw------- ] || die "try: a private host key is open"
+done
 cmp -s "$T/root/var/lib/opkg/info/$PKG.postinst" "$HERE/repair.sh" || die "try: the install script differs"
 cmp -s "$T/root/var/lib/opkg/info/$PKG.openrc" "$HERE/$PKG.openrc" || die "try: the service file differs"
 [ "$(mode_of "$T/root/opt")" = drwxr-xr-x ] || die "try: /opt came out closed"
@@ -164,16 +177,20 @@ cmp -s "$T/root/var/lib/opkg/info/$PKG.openrc" "$HERE/$PKG.openrc" || die "try: 
 grep -q "^Status: install .* unpacked\$" "$T/root/var/lib/opkg/status" || die "try: the package is not waiting for its install script"
 
 # ---- place ---------------------------------------------------------------
-install -m 600 "$W/$ipk" "$SEED/$ipk.part"
-chown 0:0 "$SEED/$ipk.part"
+# The scratch folder is on the same partition, so this is one rename:
+# the seed folder never holds half a package.
+chmod 600 "$W/$ipk"
+chown 0:0 "$W/$ipk"
 sync
-mv -f "$SEED/$ipk.part" "$SEED/$ipk"
+mv -f "$W/$ipk" "$SEED/$ipk"
 for old in "$SEED"/"$PKG"_*.ipk; do
 	[ "$old" = "$SEED/$ipk" ] || rm -f "$old"
 done
 # The same script and service file for a hand run on this hub.
-install -m 755 "$HERE/repair.sh" "$OURS/repair.sh"
-install -m 644 "$HERE/$PKG.openrc" "$OURS/$PKG.openrc"
+cmp -s "$HERE/repair.sh" "$OURS/repair.sh" || install -m 755 "$HERE/repair.sh" "$OURS/repair.sh"
+cmp -s "$HERE/$PKG.openrc" "$OURS/$PKG.openrc" || install -m 644 "$HERE/$PKG.openrc" "$OURS/$PKG.openrc"
+chmod 755 "$OURS/repair.sh"
+chmod 644 "$OURS/$PKG.openrc"
 sync
 
 echo "package   $ipk"

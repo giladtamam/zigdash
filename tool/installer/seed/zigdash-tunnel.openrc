@@ -7,6 +7,8 @@ pidfile="/var/run/zigdash-tunnel.pid"
 output_log="/var/log/zigdash-tunnel.log"
 error_log="/var/log/zigdash-tunnel.log"
 respawn_delay=10
+# Never give up: the network may be minutes late after a power cut.
+respawn_max=0
 depend() {
 	need net
 	after ntpd
