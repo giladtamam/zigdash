@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.5 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and seven T0b checks were run on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 not yet scored. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.6 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and seven T0b checks were run on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 not yet scored. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -104,6 +104,8 @@ whole of remote support for the pilots.
   `root` sign in; the stock `mosquitto.conf` is all comments; sshd has
   no reload command (a HUP to the process in `/run/sshd.pid`); there is
   no clock chip, the time is saved at shutdown and read back at boot;
+  the time service (`ntpd -g`, after the network is up) steps a wrong
+  clock once at its start and not again while it runs;
   the hub's clock runs on UTC, and both the reset's backup names and
   the baseline's stamp are written from it.
 - docs/design/support.md §1 says support never asks for remote access
@@ -613,33 +615,51 @@ these.
 
 **T0b results (2026-12-07, owner's hub, the built scripts).** "Passed"
 is used only where the item's pass mark was met in full.
+On 2026-12-07 the owner set the bar for what is left: **only what a
+visit depends on**, nothing more.
 
 | Item | Result | Not shown |
 |---|---|---|
-| 1 | **Passed except one sub-check.** Real reset, nobody signing in: `resets.log` has all five blocks ok and "restored from" the reset's own backup; "Adapter network matches config"; 4 devices; the bench relay pressed on and off; an anonymous broker connection refused and Zigbee2MQTT connected; key-only SSH with the same host key; the hub user's own password works and the stock one is refused; tunnel up in 8 minutes; the Home online on the relay. | A **changed PIN** was not set before the reset, so "the changed PIN is still the changed one" is open. `root`'s stock password was not tried. |
+| 1 | **Partial: all but one sub-check.** Real reset, nobody signing in: `resets.log` has all five blocks ok and "restored from" the reset's own backup; "Adapter network matches config"; 4 devices; the bench relay pressed on and off; an anonymous broker connection refused and Zigbee2MQTT connected; key-only SSH with the same host key; the hub user's own password works and the stock one is refused; tunnel up in 8 minutes; the Home online on the relay. | A **changed PIN** was not set before the reset, so "the changed PIN is still the changed one" is open. `root`'s stock password was not tried. |
 | 2 | **Partial.** A new network was formed on purpose (new key and PAN, 0 devices). The baseline was put back by hand with the frame counter raised by 1,000,000: "Forming from backup", 4 devices; the bench relay pressed on and off and both shutters answered a read; nothing re-paired; the app's files of the folder as it was were copied over. | The baseline was **an hour** old, not a day. It was done **by hand**: `repair.sh recover` (§5.3) was built after it and has not run on a hub. The counter had moved about 16,000 in that hour (213,059 to 229,452, with several restarts). |
-| 3 | **Passed except one sub-check.** A second reset with no valid reset backup: `resets.log` says "restored from the baseline copy with 6 app files from" the newest backup; the network is the Home's; the bench relay pressed on and off; the baseline file is there after three resets. | The **changed PIN** was not set, so that the newer app files win over the baseline's is shown by the log line and the tests only. |
+| 3 | **Partial: all but one sub-check.** A second reset with no valid reset backup: `resets.log` says "restored from the baseline copy with 6 app files from" the newest backup; the network is the Home's; the bench relay pressed on and off; the baseline file is there after three resets. | The **changed PIN** was not set, so that the newer app files win over the baseline's is shown by the log line and the tests only. |
 | 5 | **Partial.** On a running hub: two minutes without internet, the tunnel registered 10 s after it came back; the clock set to 1970, certificate errors, registered 20 s after the clock was set right by hand. | No **cold boot**: neither the service order at power-on with no network, nor whether the hub's own time client steps the clock from 1970 by itself, was seen. A reset wipes the saved time with `/mnt/user`, so a 1970 start after a reset is a real case. |
 | 8 | **Partial.** `cutoff.sh` run over SSH through the tunnel: every step printed; the session dropped about 20 s later; the key refused; the password signs in; nothing of the package left; the hub's package list otherwise intact; the tunnel still gone after a reboot. | The **reset after the cut-off** (owner's choice; the reset package was seen deleted). Not run from the **hub's web console**, which is how the customer runs it (T0b 9). |
 | 11 | **Passed** (the same run): the last step was not killed when its session dropped. | — |
-| 13 | **Partial.** Lowest free memory seen during a restore 158 MB; nothing killed. | Whether Zigbee2MQTT was running and the archive came over SSH at that moment was not recorded; the kernel log was not saved. |
+| 13 | **Passed** (measured again the same day): a backup copied over SSH and unpacked on the hub with Zigbee2MQTT and the tunnel running; lowest free memory 289 MB; no out-of-memory line in the kernel log; both still running. | — |
 | 4, 6, 7, 9, 10, 12 | Open. 7, 10 and 12 are made in the Cloudflare dashboard by the owner, or by the installer with an API token. | |
 
-**One more bench session closes the open sub-checks** (each reset on
-the owner's hub needs his go): change the PIN, clear the saved time,
-then reset with the network cable out for two minutes (items 1 and 5,
-and `root`'s stock password); form a new network and run `repair.sh
-recover` on a baseline at least a day old (item 2); memory during a
-restore copied over SSH with Zigbee2MQTT up, kernel log saved (13);
-`cutoff.sh` from the web console, then a reset (8, 9), and the bench
-setup put back.
+**What is left, by the owner's bar.**
+
+- *Dropped* (owner, 2026-12-07): the changed-PIN sub-checks of items 1
+  and 3, and `root`'s stock password by sign-in. If the newer app files
+  did not win, the customer would set a PIN again; no visit hangs on
+  it. The tests cover the rule, and the reset's log names the files it
+  took. `root`'s field is compared with the saved one after the next
+  reset instead.
+- *Needed, a visit hangs on it*: (a) **item 5 at a real reset**: reset
+  with the clock right, then the network held back for about six
+  minutes (cable out, or the hub paused at the router). A reset wipes
+  the saved time, so the first boot is at 1970 with no network. Seen
+  so far: the hub's time service is started with the option that
+  allows one large step, so a 1970 clock is put right at its start
+  (10 s after a restart of the service), but a clock that goes wrong
+  **while it runs** is not corrected (400 s watched). The reset must
+  show the step still happens when the network comes late. (b) **item
+  2 by the script**: form a new network and run `repair.sh recover` on
+  a baseline at least a day old, reading the live frame counter first
+  (that is also the day-apart reading for the amount per day).
+- *Needed before a customer gets the handover sheet, not before
+  support works*: `cutoff.sh` from the hub's web console, then a reset
+  (items 8 and 9's console question), and the bench setup put back.
+- Items 4, 6, 7, 10, 12 and the rest of 9: as listed above.
 
 Putting the tunnel and the package back onto this already set-up hub
 after the cut-off took ten minutes from the installer's own files
 (program, token, key, `build.sh`, `repair.sh` by hand). Preparing a new
 hub (§4.1) is longer.
 
-### 5.3 Runbooks (installer guide; the commands already proved on the owner's hub)
+### 5.3 Runbooks (installer guide; proved on the owner's hub except where §5.2 says otherwise)
 
 One per fault F1–F8, F12, F13: what to look at, the fix, the check after.
 Each starts with the message to the customer (rule 3), which also asks
@@ -689,8 +709,8 @@ gate's relay would stay deaf until the counter caught up, or a visit.
 - writes the library path and starts Zigbee2MQTT, whose log must say
   "Forming from backup"; logs both numbers to `resets.log`.
 
-Then, once the gate answers: delete the folder set aside, and take the
-baseline and build the package again, so the next copy starts from the
+Then, once the gate answers: delete the folder set aside and take the
+baseline again (`baseline.sh`), so the next baseline starts from the
 raised counter. The amount per day is checked against a counter read a
 day apart in the next bench session (§5.2).
 
@@ -873,7 +893,7 @@ Same day, in this order:
 2. In the Cloudflare account, in this order: remove the tunnel's
    public hostname and check its DNS record is gone (deleting a tunnel
    does not remove it); delete the tunnel; then its Access application.
-3. The customer changes the hub's passwords (guided); the installer
+3. The customer changes the hub's passwords (guided; how, is T0b 9, since the hub's password tool fails); the installer
    deletes its copies and the hub's SSH key.
 4. `homes uninstall <home>`.
 
@@ -1137,9 +1157,9 @@ T0b 3 did not force the baseline branch → §5.2 item 3. Rev 5.3 scored
 ## 20. What the build and T0b changed (rev 5.4, 5.5)
 
 The scripts are in `tool/installer/seed/` (branch `feat/installer-seed`;
-346 checks; the install, build and baseline scripts scored 6, 8, **9**,
+360 checks; the install, build and baseline scripts scored 6, 8, **9**,
 the cut-off script 6, 8, **9**; `repair.sh recover` is new in rev 5.5
-and not yet scored). The sections above now say what was built; this is
+and scored 8, its three findings fixed in 5561f82e). The sections above now say what was built; this is
 the list of what changed from rev 5.3, and why.
 
 | Section | Rev 5.3 | Built | Why |
@@ -1164,6 +1184,13 @@ the code → this table. B4 stale sections → the status line, §2, §4.1,
 §5.1, §5.2 items 6 and 9, §5.3, §5.5. Notes: the ten minutes narrowed
 (§5.2); the dashboard checks need no token if the owner makes them
 (§5.2); the stamp and the backup names share the hub's UTC clock (§2).
+
+**Where rev 5.5's findings went (8/10).** The bench-session paragraph
+missed item 3 and mixed items 1 and 5 → §5.2 "What is left": the
+changed-PIN sub-checks are dropped by the owner's decision, item 5 is
+a reset with the clock right and the network late, item 2 by the
+script. Notes: rows 1 and 3 say Partial; only `baseline.sh` after a
+recover (§5.3); the §5.3 heading; the T0b 9 cross-reference in §5.5.
 
 **Not explained.** After some starts the Zigbee2MQTT log names an
 unknown entity (`0xe8ca…0000`) that is in none of the data files, and
