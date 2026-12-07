@@ -266,6 +266,16 @@ mkbackup 20261206_100000 other 1 home1 9999 strange
 reset_run
 t "3 from the older (inline key matches)" has "$(D)/state.json" older
 
+# ---- 3c: a valid backup from before the baseline is not the first choice ----
+newroot
+mkbaseline 20261205_100000 block home1 5555
+mkbackup 20261202_100000 block 1 home1 2222 before-baseline
+mkbackup 19700101_000300 block 1 home1 3333 no-clock
+mkbackup 20261206_100000 generate 0 home1 6666 empty
+reset_run
+t "3c baseline used, not the older backup" has "$(D)/state.json" baseline
+t "3c newest pin over it" has "$(D)/zigdash-gates.json" 6666
+
 # ---- 3b: same key but no device paired ------------------------------------
 newroot
 mkbaseline 20261201_100000 block home1 1111
@@ -421,7 +431,7 @@ reset_run
 t "b1 service file" cmp "$R/etc/init.d/zigdash-tunnel" "$SEED_DIR/zigdash-tunnel.openrc"
 t "b1 service file mode" [ "$(mode "$R/etc/init.d/zigdash-tunnel")" = -rwxr-xr-x ]
 t "b1 registered" has "$ZD_CALLS" "rc-update add zigdash-tunnel default"
-t "b1 started" has "$ZD_CALLS" "rc-service zigdash-tunnel start"
+f "b1 not started from here after a reset" has "$ZD_CALLS" "rc-service zigdash-tunnel start"
 t "b1 reset button out of the runlevel" has "$ZD_CALLS" "rc-update del factory-reset-button default"
 t "b1 reset button stopped" has "$ZD_CALLS" "rc-service factory-reset-button stop"
 
@@ -602,6 +612,14 @@ t "hand broker left alone" has "$R/etc/mosquitto/mosquitto.conf" "# stock"
 t "hand key-only applied" has "$R/etc/ssh/sshd_config" "PasswordAuthentication no"
 t "hand data restored" has "$(D)/state.json" newest
 t "hand log says manual" has "$(LOG)" " manual start"
+t "hand tunnel started" has "$ZD_CALLS" "rc-service zigdash-tunnel start"
+
+# The service file build.sh refreshed wins over an older one opkg kept.
+newroot
+echo '# older' >"$R/var/lib/opkg/info/zigdash-tunnel.openrc"
+cp "$SEED_DIR/zigdash-tunnel.openrc" "$R/opt/zigdash-tunnel/"
+hand_run
+t "hand newer service file wins" cmp "$R/etc/init.d/zigdash-tunnel" "$SEED_DIR/zigdash-tunnel.openrc"
 
 # ---- the log --------------------------------------------------------------------
 newroot
@@ -748,6 +766,7 @@ mkdir -p "$TOP/x"
 t "bd archive parts, in order" [ "$(ar t "$ipk" | tr '\n' ' ')" = "debian-binary control.tar.gz data.tar.xz " ]
 f "bd no half package left" sh -c "ls '$R'/mnt/user/.factory-seed/*.part"
 t "bd live files given to root" has "$ZD_CALLS" "chown 0:0 $R/opt/zigdash-tunnel $R/opt/zigdash-tunnel/token"
+f "bd no half-made folder left" [ -e "$R/opt/zigdash-tunnel/etc.new" ]
 tar -tJvf "$TOP/x/data.tar.xz" >"$TOP/x/list"
 f "bd no entry for ./ itself" grep -qE '[[:space:]]\./$' "$TOP/x/list"
 t "bd /opt stays open" sh -c "grep -E '[[:space:]]\./opt/\$' '$TOP/x/list' | grep -q '^drwxr-xr-x'"
@@ -805,6 +824,16 @@ live_hub
 echo 'z2m:plaintext' >"$R/var/lib/mosquitto/passwd"
 f "bd refuses a broker password file a reset could not put back" sh "$B/build.sh"
 f "bd refused: nothing placed" sh -c "ls '$R'/mnt/user/.factory-seed/zigdash-tunnel_*.ipk"
+live_hub
+sh "$B/build.sh" >/dev/null 2>&1
+cp "$R/opt/zigdash-tunnel/etc/mosquitto.passwd" "$TOP/keep.good"
+echo 'z2m:plaintext' >"$R/var/lib/mosquitto/passwd"
+f "bd refused build" sh "$B/build.sh"
+t "bd refused: the last good saved copies stay" cmp "$R/opt/zigdash-tunnel/etc/mosquitto.passwd" "$TOP/keep.good"
+f "bd refused: no half-made folder" [ -e "$R/opt/zigdash-tunnel/etc.new" ]
+live_hub
+printf '\n' >"$R/var/lib/mosquitto/passwd"
+f "bd refuses a broker password file with no user" sh "$B/build.sh"
 live_hub
 sed -i 's/^root:[^:]*:/root:!:/' "$R/etc/shadow"
 t "bd a locked root is fine" sh "$B/build.sh"

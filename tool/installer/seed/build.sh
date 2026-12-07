@@ -60,24 +60,22 @@ if [ ! -s "$R/mnt/misc/factory/authorized_keys" ]; then
 fi
 
 # ---- the saved copies of what /etc and /var lose at a reset -------------
+# Made in a folder beside the saved copies and checked there, so a
+# refused build leaves the last good copies as they were.
 chmod 700 "$OURS"
 chmod 600 "$OURS/token"
-mkdir -p "$KEEP"
-chmod 700 "$KEEP"
+chown 0:0 "$OURS" "$OURS/token"
+NEW=$OURS/etc.new
+rm -rf "$NEW"
+mkdir "$NEW"
+trap 'rm -rf "$NEW"' EXIT
 
 # root's field is saved whatever it is (a hash, or locked): after a reset
 # root has a stock password again and may sign in over SSH.
 awk -F: -v u="$HUB_USER" '$1 == u || $1 == "root" { print $1 ":" $2 }' \
-	"$R/etc/shadow" >"$KEEP/shadow.keep.new"
-if ! grep -q "^$HUB_USER:\\$" "$KEEP/shadow.keep.new"; then
-	rm -f "$KEEP/shadow.keep.new"
-	die "the hub user has no password"
-fi
-if ! grep -q "^root:." "$KEEP/shadow.keep.new"; then
-	rm -f "$KEEP/shadow.keep.new"
-	die "root has no password and is not locked"
-fi
-mv -f "$KEEP/shadow.keep.new" "$KEEP/shadow.keep"
+	"$R/etc/shadow" >"$NEW/shadow.keep"
+grep -q "^$HUB_USER:\\$" "$NEW/shadow.keep" || die "the hub user has no password"
+grep -q "^root:." "$NEW/shadow.keep" || die "root has no password and is not locked"
 
 conf=$R/etc/mosquitto/mosquitto.conf
 grep -qE '^[[:space:]]*allow_anonymous[[:space:]]+false' "$conf" || die "the broker has no login yet"
@@ -87,17 +85,22 @@ case $pf in
 *) die "the broker's settings name no password file" ;;
 esac
 [ -s "$R$pf" ] || die "the broker's password file is empty"
-cp "$conf" "$KEEP/mosquitto.conf"
-cp "$R$pf" "$KEEP/mosquitto.passwd"
-chmod 600 "$KEEP"/*
-chown 0:0 "$OURS" "$OURS/token" "$KEEP" "$KEEP"/*
+cp "$conf" "$NEW/mosquitto.conf"
+cp "$R$pf" "$NEW/mosquitto.passwd"
 # The same test the install script will make after a reset: better to
 # hear it now than then.
-why=$(sh "$HERE/repair.sh" check) || die "a reset could not put this back: $why"
+why=$(sh "$HERE/repair.sh" check "$NEW") || die "a reset could not put this back: $why"
+mkdir -p "$KEEP"
+chmod 700 "$KEEP"
+for f in shadow.keep mosquitto.conf mosquitto.passwd; do
+	mv -f "$NEW/$f" "$KEEP/$f"
+done
+chmod 600 "$KEEP"/*
+chown 0:0 "$KEEP" "$KEEP"/*
 
 # ---- stage ---------------------------------------------------------------
 W=$(mktemp -d "$USERPART/.zigdash-build.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+trap 'rm -rf "$W" "$NEW"' EXIT
 trap 'exit 1' INT TERM
 
 mkdir -p "$W/data/opt/bin" "$W/data/opt/zigdash-tunnel/etc" "$W/data/ssh" "$W/control"
@@ -144,14 +147,22 @@ fi
 for dname in ./opt/ ./opt/bin/ ./ssh/; do
 	grep -E "[[:space:]]$dname\$" "$W/list" | grep -q '^drwxr-xr-x' || die "wrong mode on $dname in the package"
 done
-(cd "$W" && ar r "$ipk" debian-binary control.tar.gz data.tar.xz 2>/dev/null)
+(cd "$W" && ar r "$ipk" debian-binary control.tar.gz data.tar.xz >"$W/ar.out" 2>&1) || {
+	cat "$W/ar.out" >&2
+	die "the package could not be packed"
+}
 [ -s "$W/$ipk" ] || die "the package was not made"
 
 # ---- try it the way a reset does: files only, into an empty root ---------
 T=$W/try
 mkdir -p "$T/root"
 printf 'option lock_file %s/opkg.lock\n' "$T" >"$T/opkg.conf"
-TMPDIR=$T opkg -f "$T/opkg.conf" -o "$T/root" --nodeps install "$W/$ipk" >"$T/out" 2>&1 || {
+# With the mask a reset runs under; nothing in here is open, the scratch
+# folder above it is closed.
+(
+	umask 022
+	TMPDIR=$T opkg -f "$T/opkg.conf" -o "$T/root" --nodeps install "$W/$ipk" >"$T/out" 2>&1
+) || {
 	tail -n 5 "$T/out" >&2
 	die "the package does not install"
 }
@@ -191,6 +202,7 @@ cmp -s "$HERE/repair.sh" "$OURS/repair.sh" || install -m 755 "$HERE/repair.sh" "
 cmp -s "$HERE/$PKG.openrc" "$OURS/$PKG.openrc" || install -m 644 "$HERE/$PKG.openrc" "$OURS/$PKG.openrc"
 chmod 755 "$OURS/repair.sh"
 chmod 644 "$OURS/$PKG.openrc"
+chown 0:0 "$OURS/repair.sh" "$OURS/$PKG.openrc"
 sync
 
 echo "package   $ipk"

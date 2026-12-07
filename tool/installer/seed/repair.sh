@@ -13,7 +13,7 @@
 #                         current ones; the saved copies may be older)
 #   repair.sh netkey      print the network key of a configuration.yaml
 #                         read from stdin (used by baseline.sh)
-#   repair.sh check       are the saved copies ones a reset could put
+#   repair.sh check [dir] are the saved copies ones a reset could put
 #                         back? (used by build.sh)
 #
 # Rules: this file holds no secret (opkg keeps it readable by every user).
@@ -92,14 +92,19 @@ block_tunnel() {
 	rc-update del factory-reset-button default >/dev/null 2>&1 || true
 	rc-service factory-reset-button stop >/dev/null 2>&1 || true
 
-	src=$R/var/lib/opkg/info/$PKG.openrc
-	[ -f "$src" ] || src=$OURS/$PKG.openrc
+	# The package's own folder first: it is the copy build.sh refreshes.
+	src=$OURS/$PKG.openrc
+	[ -f "$src" ] || src=$R/var/lib/opkg/info/$PKG.openrc
 	[ -f "$src" ] || fail "tunnel: no service file"
 	mkdir -p "$R/etc/init.d"
 	cp -f "$src" "$R/etc/init.d/$PKG" || fail "tunnel: service file not copied"
 	chmod 755 "$R/etc/init.d/$PKG"
 	rc-update add "$PKG" default >/dev/null 2>&1 || true
-	rc-service "$PKG" start >/dev/null 2>&1 || true
+	# After a reset the hub starts it itself once the network is up; a
+	# start from here would pull the network up under the blocks below.
+	if [ "$MODE" != reset ]; then
+		rc-service "$PKG" start >/dev/null 2>&1 || true
+	fi
 	[ -x "$R/opt/bin/cloudflared" ] || fail "tunnel: the program is missing"
 	[ -s "$OURS/token" ] || fail "tunnel: the token is missing"
 }
@@ -207,7 +212,8 @@ broker_keep_why() {
 	/*) ;;
 	*) echo "saved settings name no password file" ;;
 	esac
-	if grep -vE '^[^:#[:space:]]+:\$[^:[:space:]]+$' "$2" | grep -q .; then
+	if ! grep -qE '^[^:#[:space:]]+:\$[^:[:space:]]+$' "$2" ||
+		grep -vE '^[^:#[:space:]]+:\$[^:[:space:]]+$' "$2" | grep -q .; then
 		echo "saved password file not valid"
 	fi
 	return 0
@@ -320,6 +326,17 @@ stamp_ok() {
 	return 1
 }
 
+# after_stamp <backup> <stamp>: was the backup made after the baseline?
+# Its name and the stamp have the same form, so the text order is the
+# time order. A backup named 1970 (the clock was not set) is never after.
+after_stamp() {
+	_t=$(basename "$1" .tar.xz)
+	_t=${_t#backup-}
+	stamp_ok "$_t" || return 1
+	[ "$_t" != "$2" ] || return 1
+	[ "$(printf '%s\n%s\n' "$2" "$_t" | sort | head -n 1)" = "$2" ]
+}
+
 # Reset backups only, newest name first. The baseline never matches.
 reset_backups() {
 	ls -1 "$BACKUPS"/backup-*.tar.xz 2>/dev/null | sort -r
@@ -357,9 +374,15 @@ block_data() {
 	used=
 	extra=
 
+	stamp=$(tar -xJOf "$BASELINE" "$STAMP_FILE" 2>/dev/null || tar -xJOf "$BASELINE" "./$STAMP_FILE" 2>/dev/null || true)
+
 	# First choice: the newest reset backup that is this Home's network
-	# with devices on it.
+	# with devices on it, and was made after the baseline (an older one
+	# would bring back an older broker login, PIN and device list).
 	for b in $(reset_backups); do
+		if stamp_ok "$stamp"; then
+			after_stamp "$b" "$stamp" || continue
+		fi
 		[ "$(member_cat "$b" configuration.yaml | netkey)" = "$basekey" ] || continue
 		has_devices "$b" || continue
 		unpack "$b" "$work/a" || continue
@@ -381,18 +404,11 @@ block_data() {
 			fail "data: the baseline copy is not whole, nothing restored"
 		fi
 		used="the baseline copy"
-		stamp=$(tar -xJOf "$BASELINE" "$STAMP_FILE" 2>/dev/null || tar -xJOf "$BASELINE" "./$STAMP_FILE" 2>/dev/null || true)
 		home=
 		[ -f "$d/zigdash-remote.json" ] && home=$(homeid <"$d/zigdash-remote.json")
 		if stamp_ok "$stamp" && [ -n "$home" ]; then
 			for b in $(reset_backups); do
-				t=$(basename "$b" .tar.xz)
-				t=${t#backup-}
-				stamp_ok "$t" || continue
-				# Same form, so the text order is the time order. A 1970
-				# name sorts before the stamp and is skipped.
-				[ "$(printf '%s\n%s\n' "$stamp" "$t" | sort | head -n 1)" = "$stamp" ] || continue
-				[ "$t" != "$stamp" ] || continue
+				after_stamp "$b" "$stamp" || continue
 				[ "$(member_cat "$b" zigdash-remote.json | homeid)" = "$home" ] || continue
 				unpack "$b" "$work/o" || continue
 				n=0
@@ -442,6 +458,7 @@ netkey)
 	exit 0
 	;;
 check)
+	KEEP=${2:-$KEEP}
 	shadow_keep_ok "$KEEP/shadow.keep" || {
 		echo "saved password hashes not valid"
 		exit 1
