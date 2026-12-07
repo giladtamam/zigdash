@@ -150,6 +150,7 @@ real labels "Add a phone" and "Restore from a key backup"),
   at home carries no Home id, so it also turns the new Home off; their
   "Reconnect the hub" would put the old Home back. A Home id in these
   messages is a later Engine change.
+- Chat links of the Home stay after Start over. Chat is parked.
 - The People owner stays after Start over. A different People account
   on the same store account cannot turn People on for that Home.
 - A first setup whose answer was lost, or a Turn off that did not reach

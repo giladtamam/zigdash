@@ -151,10 +151,55 @@ test('a second setup for a purchase', { skip }, async (t) => {
     assert.equal(r.body.homeId, h.home);
   });
 
+  await t.test('an App Store purchase follows the same rules', async () => {
+    const first = await setUp('test-pro-IOS', { store: 'apple' });
+    assert.equal(first.status, 200);
+    const asked = await setUp('test-pro-IOS', { store: 'apple', start_over: false });
+    assert.equal(asked.body.error, 'home_in_use');
+    const over = await setUp('test-pro-IOS', { store: 'apple', start_over: true });
+    assert.equal(over.status, 200);
+    assert.deepEqual(phones(first.body.homeId), [over.body.phone.username]);
+  });
+
+  await t.test('two start overs at once leave one phone, and the last answer\'s logins work', async () => {
+    const h = await homeWith('test-pro-TWICE', 2);
+    const [a, b] = await Promise.all([setUp('test-pro-TWICE', { start_over: true }), setUp('test-pro-TWICE', { start_over: true })]);
+    assert.deepEqual([a.status, b.status], [200, 200]);
+    const left = phones(h.home);
+    assert.equal(left.length, 1);
+    const last = [a, b].find((r) => r.body.phone.username === left[0]);
+    assert.ok(await canConnect(last.body.hub));
+    assert.ok(await canConnect(last.body.phone));
+  });
+
+  await t.test('a phone removed by a start over cannot act behind it', async () => {
+    for (let i = 0; i < 4; i++) {
+      const h = await homeWith(`test-pro-RACE${i}`, 2);
+      const old = h.logins[0];
+      const over = setUp(`test-pro-RACE${i}`, { start_over: true });
+      await new Promise((r) => setTimeout(r, i)); // the old phone's calls arrive while the start over runs
+      const [r, hub, more] = await Promise.all([over, api('POST', `/v1/homes/${h.home}/hub`, null, old), api('POST', `/v1/homes/${h.home}/phones`, null, old)]);
+      assert.equal(r.status, 200);
+      // Whichever came first, the start over has the last word.
+      assert.deepEqual(phones(h.home), [r.body.phone.username], `run ${i}: one phone (old phone's calls: ${hub.status}, ${more.status})`);
+      assert.ok(await canConnect(r.body.hub), `run ${i}: the new hub login works`);
+    }
+  });
+
   await t.test('a founder\'s code ignores start_over', async () => {
     const [code] = (await v.ops['passes new']({ count: 1 })).codes;
-    const r = await api('POST', '/v1/homes', { store: 'founder', purchaseToken: code, redeem_nonce: nonce(), start_over: false });
-    assert.equal(r.status, 200);
+    const first = await redeem(code);
+    assert.equal(first.status, 200);
+    const home = first.body.homeId;
+    // A reissued code joins the Home, which has a phone: neither value changes that.
+    for (const flag of [false, true]) {
+      const re = await v.ops['passes reissue']({ home });
+      const before = phones(home).length;
+      const r = await api('POST', '/v1/homes', { store: 'founder', purchaseToken: re.code, redeem_nonce: nonce(), start_over: flag });
+      assert.equal(r.status, 200, `start_over ${flag}`);
+      assert.equal(phones(home).length, before + 1, 'no phone was removed');
+      assert.ok(await canConnect(first.body.phone));
+    }
   });
 
   await t.test('a reissued founder\'s code at the limit is not used up, and the hub keeps its login', async () => {
@@ -169,13 +214,15 @@ test('a second setup for a purchase', { skip }, async (t) => {
       added.push(more.body.phone);
     }
     const re = await v.ops['passes reissue']({ home });
-    const n = nonce();
-    const full = await redeem(re.code, n);
+    const full = await redeem(re.code);
     assert.equal(full.status, 409);
     assert.equal(full.body.error, 'phone limit reached');
     assert.ok(await canConnect(first.body.hub), 'the hub\'s password still works');
-    // With room again the same code works: it was not claimed.
+    const unused = () => v.db.prepare('select count(*) as n from passes where home = ? and redeemed_at is null').get(home).n;
+    assert.equal(unused(), 1, 'the code was not claimed');
+    // With room again the same code works, with another nonce.
     assert.equal((await api('DELETE', `/v1/homes/${home}/phones/${added[0].username}`, null, first.body.phone)).status, 200);
+    const n = nonce();
     const ok = await redeem(re.code, n);
     assert.equal(ok.status, 200);
     assert.equal(ok.body.homeId, home);

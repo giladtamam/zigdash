@@ -877,6 +877,8 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (pwOk.size > 5000) for (const [k, until] of pwOk) { if (pwOk.size <= 4000) break; if (until <= now() || pwOk.size > 4500) pwOk.delete(k); }
     return after;
   }
+  /** Inside the Home's lock: the caller is still a phone of it (a start over queued ahead may have removed it). */
+  const stillPhone = (me, homeId) => !!db.prepare('select 1 from phones where username = ? and home = ?').get(me.username, homeId);
   const phoneCount = (homeId) => db.prepare('select count(*) as n from phones where home = ?').get(homeId).n;
   async function newPhone(homeId) {
     if (phoneCount(homeId) >= cfg.maxPhones) return null;
@@ -1045,8 +1047,10 @@ export function createVerifier(env = process.env, hooks = {}) {
     // (remote turned off on the hub only, or the Engine reinstalled).
     if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'hub' && parts.length === 4) {
       const homeId = parts[2];
-      if (!(await phoneOf(req, homeId))) return send(res, 401, { error: 'not a phone of this home' });
-      const hub = await withLock(homeId, async () => (entitled(homeRow(homeId)) ? renewHub(homeId) : null));
+      const me = await phoneOf(req, homeId);
+      if (!me) return send(res, 401, { error: 'not a phone of this home' });
+      const hub = await withLock(homeId, async () => (!stillPhone(me, homeId) ? 'gone' : entitled(homeRow(homeId)) ? renewHub(homeId) : null));
+      if (hub === 'gone') return send(res, 401, { error: 'not a phone of this home' });
       if (!hub) return send(res, 402, { error: 'pass_ended' });
       return send(res, 200, { hub });
     }
@@ -1059,7 +1063,8 @@ export function createVerifier(env = process.env, hooks = {}) {
         return send(res, 200, db.prepare('select username, created from phones where home = ?').all(homeId));
       }
       if (req.method === 'POST' && parts.length === 4) {
-        const phone = await withLock(homeId, async () => (entitled(homeRow(homeId)) ? (await newPhone(homeId)) || 'full' : null));
+        const phone = await withLock(homeId, async () => (!stillPhone(me, homeId) ? 'gone' : entitled(homeRow(homeId)) ? (await newPhone(homeId)) || 'full' : null));
+        if (phone === 'gone') return send(res, 401, { error: 'not a phone of this home' });
         if (!phone) return send(res, 402, { error: 'pass_ended' });
         return phone !== 'full' ? send(res, 200, { phone }) : send(res, 409, { error: 'phone limit reached' });
       }
