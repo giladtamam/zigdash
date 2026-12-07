@@ -55,6 +55,9 @@ AGENT=
 ECHO_OFF=
 CHECKING=
 CT=20
+RD=
+RD_LIVE=
+HUB_OS=
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -63,7 +66,7 @@ die() {
 }
 
 TMP=$(mktemp -d) || die "no temporary folder"
-trap '[ -z "$ECHO_OFF" ] || stty echo 2>/dev/null; [ -z "$AGENT" ] || ssh-agent -k >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
+trap '[ -z "$ECHO_OFF" ] || stty echo 2>/dev/null; [ -z "$RD_LIVE" ] || unpush; [ -z "$AGENT" ] || ssh-agent -k >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
 trap 'exit 1' INT TERM HUP
 
 # ---- settings and the token -------------------------------------------
@@ -383,6 +386,7 @@ step2() {
 	rec_set made "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 	# before the key: a stop there must not lose the hub's address
 	[ -z "$ADDR" ] || rec_set addr "$ADDR"
+	[ -z "$HUB_OS" ] || rec_set os "$HUB_OS"
 	mark_step 2
 	step2_key
 }
@@ -564,7 +568,10 @@ pw_part() { sed -n "s/^$1=//p" "$DIR/passwords" | head -1; }
 # this run's own, which ends with it.
 agent_up() {
 	[ -z "$AGENT" ] || return 0
-	eval "$(ssh-agent -s)" >/dev/null 2>&1 || die "no ssh-agent"
+	# never an agent this run did not start
+	unset SSH_AGENT_PID SSH_AUTH_SOCK
+	eval "$(ssh-agent -s)" >/dev/null 2>&1
+	[ -n "${SSH_AGENT_PID:-}" ] || die "no ssh-agent"
 	AGENT=1
 	say "The passphrase of this hub's key:"
 	ssh-add -q -t 3600 "$(rec_get key)" || die "the key was not unlocked"
@@ -620,6 +627,7 @@ push() {
 	/*/zd.??????) ;;
 	*) return 1 ;;
 	esac
+	RD_LIVE=1
 	_st=$TMP/stage
 	rm -rf "${TMP:?}/stage"
 	mkdir "$_st" || return 1
@@ -639,6 +647,7 @@ push() {
 # never ran (sudo refused, the connection lost) it is taken away here.
 unpush() {
 	rm -rf "${TMP:?}/stage"
+	RD_LIVE=
 	case $RD in
 	/*/zd.??????) hub /dev/null "rm -rf $RD" 2>/dev/null ;;
 	esac
@@ -648,7 +657,10 @@ unpush() {
 # root VERB [ARG]: one bench.sh call as root; sudo's password on
 # standard input.
 root() {
-	hub "$SUDOPW" "sudo -S -k -p '' sh $RD/bench.sh $1 $RD ${2:-}" && return 0
+	if hub "$SUDOPW" "sudo -S -k -p '' sh $RD/bench.sh $1 $RD ${2:-}"; then
+		RD_LIVE=
+		return 0
+	fi
 	unpush
 	return 1
 }
@@ -692,8 +704,9 @@ step1_hub() {
 	need_stock
 	AUTH=$TMP/stock
 	OUT=$(hub "$SEED/bench.sh" 'sh -s facts' 2>/dev/null) || die "the hub does not take the stock sign-in"
+	HUB_OS=$(val os)
 	case " $OS_OK " in
-	*" $(val os) "*) ;;
+	*" $HUB_OS "*) ;;
 	*) die "the hub's OS version is not one these scripts were proven on ($OS_OK)" ;;
 	esac
 	[ "$(val cpu)" = "$PROGRAM_CPU" ] || die "the tunnel program is not built for this hub's CPU"
@@ -717,6 +730,10 @@ step2_ssh() {
 	grep -qxF "# zigdash $LABEL begin" "$SSH_CONFIG" 2>/dev/null && return 0
 	mkdir -p "$(dirname "$SSH_CONFIG")" || die "no folder for the SSH settings"
 	{
+		# a file whose last line has no end would swallow the first line
+		if [ -s "$SSH_CONFIG" ] && [ -n "$(tail -c 1 "$SSH_CONFIG")" ]; then
+			say ""
+		fi
 		printf '# zigdash %s begin\n' "$LABEL"
 		printf 'Host %s\n' "$LABEL"
 		printf '  HostName %s\n' "$(rec_get host)"
@@ -738,9 +755,9 @@ ssh_forget() {
 	awk -v b="# zigdash $LABEL begin" -v e="# zigdash $LABEL end" '
 		$0 == b { skip = 1 }
 		!skip { print }
-		$0 == e { skip = 0 }' "$SSH_CONFIG" >"$SSH_CONFIG.zigdash.$$" &&
-		chmod 600 "$SSH_CONFIG.zigdash.$$" &&
-		mv -f "$SSH_CONFIG.zigdash.$$" "$SSH_CONFIG"
+		$0 == e { skip = 0 }' "$SSH_CONFIG" >"$TMP/sshconfig" || return 1
+	# written through the name, so a link stays a link
+	cat "$TMP/sshconfig" >"$SSH_CONFIG"
 }
 
 # ---- step 4: onto the hub ---------------------------------------------
@@ -802,20 +819,52 @@ step5_set() {
 	[ "$OUT" = set ] || die "step 5: the passwords were not set"
 }
 
-# On a --step run, once per hub: the way back is tried before it is
-# relied on. The passwords are set and NOT confirmed; the hub must put
-# the old ones back by itself.
+# The way back is tried before it is relied on: once for each OS
+# version, on a --step run. The passwords are set and NOT confirmed; the
+# hub must put the old ones back by itself. $ZD_HOME/drills keeps the
+# versions it passed on; without a line there, step 5 goes no further.
+drilled() { grep -q "^$(rec_get os) passed " "$ZD_HOME/drills" 2>/dev/null; }
+
+drill_failed() {
+	rec_set drill failed
+	die "step 5: THE DRILL FAILED: the hub did not put the old passwords back.
+  This hub now has the passwords of $DIR/passwords, live and not confirmed.
+  The way back does not work on this hub's OS: prepare no hub with this script until it is understood.
+  To give this hub up: factory-reset it (that gives the stock passwords), delete /mnt/misc/factory/authorized_keys, then: prepare-hub.sh remove $LABEL"
+}
+
+# Does the hub take the NEW password (sign-in and sudo)? Then it did
+# not put the old ones back.
+new_pw_live() {
+	pw_part hub_password >"$TMP/pw.hub"
+	_a=$AUTH
+	case $AUTH in key) ;; *) AUTH=$TMP/pw.hub ;; esac
+	hub "$TMP/pw.hub" "sudo -S -k -p '' true" 2>/dev/null
+	_r=$?
+	AUTH=$_a
+	return "$_r"
+}
+
 step5_drill() {
 	say "step 5, the drill: the passwords are set and not confirmed."
 	say "The hub must put the old ones back by itself; waiting a little over two minutes."
+	rec_set drill started
 	step5_set
 	sleep "${ZD_DRILL_WAIT:-135}"
-	_no="step 5: THE DRILL FAILED: the hub did not put the old passwords back. Do not rely on this hub's way back; find out why before going on"
+	_unread="step 5: the drill's result could not be read (the hub did not answer). Nothing is decided; run: prepare-hub.sh resume --step $LABEL"
 	pw_both
-	push "$TMP/pw" || die "$_no"
-	OUT=$(root pwcheck 2>/dev/null) || die "$_no"
-	[ "$(val user)$(val root)" = differdiffer ] || die "$_no"
+	push "$TMP/pw" || {
+		# sudo refused with the old password is the failure itself
+		if new_pw_live; then drill_failed; fi
+		die "$_unread"
+	}
+	OUT=$(root pwcheck 2>/dev/null) || {
+		if new_pw_live; then drill_failed; fi
+		die "$_unread"
+	}
+	[ "$(val user)$(val root)" = differdiffer ] || drill_failed
 	rec_set drill "passed $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	say "$(rec_get os) passed $(date -u +%Y-%m-%d) $LABEL" >>"$ZD_HOME/drills"
 	say "the drill passed: the old passwords came back."
 }
 
@@ -827,10 +876,17 @@ step5() {
 	pw_both
 	push "$TMP/pw" || die "step 5: the hub cannot be reached"
 	OUT=$(root pwcheck 2>/dev/null) || die "step 5: the hub's passwords cannot be compared"
-	if [ "$(val user)$(val root)" != matchmatch ]; then
-		[ -z "$STEP" ] || [ -n "$(rec_get drill)" ] || step5_drill
-		step5_set
+	_m=$(val user)$(val root)
+	if ! drilled; then
+		[ "$(rec_get drill)" != failed ] || drill_failed
+		[ -n "$STEP" ] || die "step 5: the way back from a wrong password has not been tried on this OS version. Run this hub with --step: prepare-hub.sh resume --step $LABEL"
+		# in place already, with no drill passed: an earlier drill's
+		# passwords, which the hub did not take back
+		[ "$_m" != matchmatch ] || drill_failed
+		step5_drill
+		_m=differdiffer
 	fi
+	[ "$_m" = matchmatch ] || step5_set
 	# A new sign-in and sudo, both with the new password: only that keeps
 	# them. Also when they were already in place: an earlier run may have
 	# stopped before this, and the hub would still put the old ones back.
@@ -1191,6 +1247,10 @@ cmd_remove() {
 	rm -f "$DIR/passwords" "$DIR/handover-sheet.md"
 	ssh_forget || say "note: this hub's block in the SSH settings could not be taken out"
 	rec_set removed "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	if done_step 4 && ! done_step 7a; then
+		say "note: steps on this hub were done. Before it is used again: factory-reset it"
+		say "      and delete /mnt/misc/factory/authorized_keys."
+	fi
 	say "$LABEL: nothing of it is left in the Cloudflare account."
 }
 

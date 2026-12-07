@@ -113,7 +113,7 @@ password)
 esac
 echo "${proxy:-bench} $mode: $*" >>"$FAKE/ssh"
 cd "$FAKE/hubhome" || exit 255
-ZD_ROOT=$H TMPDIR=$H/tmp PATH=$FAKE_HUBBIN:$PATH ZD_Z2M_SETTLE=0 ZD_PW_WAIT=${FAKE_PW_WAIT:-2} \
+ZD_ROOT=$H TMPDIR=$H/tmp PATH=$FAKE_HUBBIN:$PATH ZD_Z2M_SETTLE=0 ZD_PW_WAIT=${FAKE_PW_WAIT:-4} \
 	exec sh -c "$*"
 K
 
@@ -311,6 +311,8 @@ J
 	printf 'ACCOUNT=A\nZONE=Z\nZONE_NAME=example.test\nEMAIL=me@example.test\nIDP=idp-1\nPROGRAM=%s\nPROGRAM_SHA256=%s\nPROGRAM_CPU=riscv64\n' \
 		"$W/program" "$PSUM" >"$HOMEDIR/settings"
 	printf '| Password | [written by hand] |\nInstalled on: [date]\n' >"$HOMEDIR/handover-sheet.md"
+	# the way back was drilled on this OS version before
+	echo "1.0.2 passed 2026-12-07 hub-000000" >"$HOMEDIR/drills"
 	printf 'root:%s:1:0:99999:7:::\ndaemon:*:1::::::\nsmlight:%s:1:0:99999:7:::\n' \
 		"$(stockfield stockroot)" "$(stockfield stockpw)" >"$H/etc/shadow"
 	echo 'VERSION_ID=1.0.2' >"$H/etc/os-release"
@@ -372,7 +374,8 @@ prepared() {
 echo "new on a stock hub: every step, the files, no secret shown"
 fresh
 paired
-printf '# mine begin\nHost other\n  User me\n# mine end\n' >"$W/config.before"
+# the installer's own settings, the last line without its end
+printf '# mine begin\nHost other\n  User me' >"$W/config.before"
 mkdir -p "$HOMEDIR/ssh"
 cp "$W/config.before" "$HOMEDIR/ssh/config"
 printf 'stockpw\n\n' >"$IN"
@@ -402,6 +405,8 @@ has "record: the house's lines" "$(rec at_the_house_1)" "homes install"
 is "the hub's host key is saved" "$(cat "$(D)/known_hosts")" "zd-hub ssh-ed25519 HOSTKEY"
 has "the SSH settings have this hub's block" "$(cat "$HOMEDIR/ssh/config")" "Host $L"
 has "and still the installer's own" "$(cat "$HOMEDIR/ssh/config")" "Host other"
+grep -qx '  User me' "$HOMEDIR/ssh/config" && grep -qx "# zigdash $L begin" "$HOMEDIR/ssh/config" && ok || no "the block ran into the installer's last line"
+grep -q -- '-F /dev/null' "$FAKE/sshargv" && ! grep -qv -- '-F /dev/null' "$FAKE/sshargv" && ok || no "an ssh call read the installer's own settings"
 is "nothing is left in the hub's temporary folder" "$(ls "$H/tmp" | wc -l | tr -d ' ')" 0
 nosecret "new"
 is "three passwords were looked for" "$(sed -n 's/^[a-z]*_password=//p' "$(D)/passwords" | wc -l | tr -d ' ')" 3
@@ -534,7 +539,7 @@ has "says the hub puts them back" "$OUT" "puts the old passwords back"
 is "no folder with the passwords is left on the hub" "$(ls "$H/tmp" | wc -l | tr -d ' ')" 0
 nosecret "a failed step 5"
 if [ "$(cat "$H/etc/shadow")" != "$orig" ]; then ok; else no "the new fields should be in place for now"; fi
-sleep 4
+sleep 7
 is "the old fields are back" "$(cat "$H/etc/shadow")" "$orig"
 if [ -e "$H/run/zd-pw.old" ]; then no "the saved fields were left behind"; else ok; fi
 rm "$FAKE/nosudo-new"
@@ -554,9 +559,12 @@ run new 10.0.0.5
 bad "new must stop"
 rm "$FAKE/nosudo-new"
 if [ -e "$H/run/zd-pw.old" ]; then ok; else no "the test is too slow: the hub has already put the old fields back"; fi
+: >"$FAKE/ssh"
 printf 'stockpw\n\n' >"$IN"
 run resume "$(label)"
 good "resume finishes"
+grep -q '^bench password: sudo .*bench.sh confirm ' "$FAKE/ssh" && ok || no "on a key resume the confirm did not come through a password sign-in"
+if grep -q '^bench publickey: sudo .*bench.sh confirm ' "$FAKE/ssh"; then no "the confirm came through the key"; else ok; fi
 sleep 7
 printf '%s\n' "$(pw hub_password)" | ZD_ROOT=$H "$W/hubbin/pwok" && ok || no "the hub put the old password back after a finished run"
 if [ "$(field root)" != "$(stockfield stockroot)" ]; then ok; else no "root has the stock password after a finished run"; fi
@@ -568,26 +576,68 @@ unset FAKE_PW_WAIT
 echo "step 5: the drill of a --step run"
 fresh
 paired
+rm "$HOMEDIR/drills"
+printf 'stockpw\n\n' >"$IN"
+run new 10.0.0.5
+bad "without a drill on this OS version a plain run stops at step 5"
+has "says to use --step" "$OUT" "resume --step"
+is "nothing was set" "$(sed -n 's#.*bench\.sh \(setpw\) .*#\1#p' "$FAKE/ssh")" ""
+fresh
+paired
+rm "$HOMEDIR/drills"
 printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
-OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=4 \
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=6 \
 	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" new --step 10.0.0.5 2>&1 <"$IN")
 RC=$?
 good "new --step finishes"
 has "the drill passed" "$OUT" "the drill passed"
 has "recorded" "$(rec drill)" "passed"
+has "and for the OS version" "$(cat "$HOMEDIR/drills")" "1.0.2 passed"
 is "set twice, confirmed once" "$(verbs)" "place pwcheck setpw pwcheck setpw confirm broker seed repair checks pwcheck "
 printf '%s\n' "$(pw hub_password)" | ZD_ROOT=$H "$W/hubbin/pwok" && ok || no "after the drill the password is not the file's"
 fresh
 paired
+rm "$HOMEDIR/drills"
 : >"$FAKE/nowatch"
 printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
-OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=4 \
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=6 \
 	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" new --step 10.0.0.5 2>&1 <"$IN")
 RC=$?
 bad "a hub whose way back does not run stops the drill"
 has "says so" "$OUT" "THE DRILL FAILED"
 is "step 5 is not marked" "$(state)" "step2 step3 step4 "
-is "no drill is recorded" "$(rec drill)" ""
+is "the failure is recorded" "$(rec drill)" "failed"
+has "it says what state the hub is in" "$OUT" "live and not confirmed"
+if [ ! -e "$HOMEDIR/drills" ]; then ok; else no "a pass was written"; fi
+rm "$FAKE/nowatch"
+printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+run resume --step "$(label)"
+bad "resume does not go round a failed drill"
+has "says so again" "$OUT" "THE DRILL FAILED"
+is "still not marked" "$(state)" "step2 step3 step4 "
+run resume "$(label)"
+bad "nor does a plain resume"
+# the hub cannot be read after the wait: nothing is decided
+fresh
+paired
+rm "$HOMEDIR/drills"
+printf '#!/bin/sh\n[ "$1" = 6 ] && : >"$FAKE/down"\nexec /bin/sleep "$@"\n' >"$W/bin/sleep"
+chmod +x "$W/bin/sleep"
+printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=6 \
+	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" new --step 10.0.0.5 2>&1 <"$IN")
+RC=$?
+rm "$W/bin/sleep" "$FAKE/down"
+bad "a hub that does not answer after the wait stops the run"
+has "says the result is unknown" "$OUT" "could not be read"
+hasnt "and does not say the drill failed" "$OUT" "THE DRILL FAILED"
+is "not recorded as failed" "$(rec drill)" "started"
+printf 'stockpw\n\n\n\n\n\n\n\n\n\n\n' >"$IN"
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_SEED_DIR=$W/seed ZD_DRILL_WAIT=6 \
+	ZD_SSH_CONFIG=$HOMEDIR/ssh/config ZD_TOKEN_FILE=$W/token ZD_CONNECT_WAIT=0 sh "$SCRIPT" resume --step "$(label)" 2>&1 <"$IN")
+RC=$?
+good "resume --step drills again and finishes"
+has "the drill passed this time" "$OUT" "the drill passed"
 
 echo "step 2: a stop at the key keeps the hub's address"
 fresh
@@ -743,6 +793,22 @@ run remove "$L"
 good "yes removes"
 is "the account is empty" "$(counts)" "0 0 0"
 hasnt "this hub's block is out of the SSH settings" "$(cat "$HOMEDIR/ssh/config")" "$L"
+
+echo "remove: a linked SSH settings file stays a link"
+fresh
+paired
+: >"$FAKE/des"
+mkdir -p "$HOMEDIR/ssh" "$HOMEDIR/dot"
+printf 'Host other\n' >"$HOMEDIR/dot/config"
+ln -s "$HOMEDIR/dot/config" "$HOMEDIR/ssh/config"
+printf 'stockpw\n\n' >"$IN"
+run new 10.0.0.5
+: >"$IN"
+run remove "$(label)"
+good "remove"
+if [ -L "$HOMEDIR/ssh/config" ]; then ok; else no "the link was replaced by a file"; fi
+is "and holds the installer's own lines only" "$(cat "$HOMEDIR/dot/config")" "Host other"
+has "it says the hub needs a reset" "$OUT" "factory-reset it"
 
 echo "done: only with the password, only when finished"
 prepared
