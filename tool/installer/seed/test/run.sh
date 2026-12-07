@@ -67,6 +67,15 @@ case "$1" in mosquitto*) exit "${CHOWN_MOSQUITTO_RC:-0}" ;; esac
 case "$2" in 1000:*) exit "${CHOWN_USER_RC:-0}" ;; esac
 exit 0
 EOF
+cat >"$STUBS/pkill" <<'EOF'
+#!/bin/sh
+echo "pkill $*" >>"$ZD_CALLS"
+exit 0
+EOF
+cat >"$STUBS/pgrep" <<'EOF'
+#!/bin/sh
+exit 1
+EOF
 cat >"$STUBS/date" <<'EOF'
 #!/bin/sh
 if [ -n "${FAKE_YEAR:-}" ] && [ "${1:-}" = +%Y ]; then
@@ -819,6 +828,7 @@ t "e2e key-only" has "$R/etc/ssh/sshd_config" "PasswordAuthentication no"
 t "e2e host key carried" has "$R/mnt/user/ssh/ssh_host_ed25519_key" hostkey
 t "e2e data back" has "$(D)/state.json" newest
 t "e2e tunnel registered" has "$ZD_CALLS" "rc-update add zigdash-tunnel default"
+t "e2e the cut-off script came back too" cmp "$R/opt/zigdash-tunnel/cutoff.sh" "$SEED_DIR/cutoff.sh"
 
 live_hub
 f "bd refuses a wrong program sum" sh "$B/build.sh" 0000
@@ -895,6 +905,8 @@ cut_hub() {
 	printf 'Package: nodejs\nStatus: install ok installed\n\nPackage: zigdash-tunnel\nVersion: 1\nStatus: install ok installed\n\nPackage: zigbee2mqtt\nDepends: nodejs\nStatus: install ok installed\n\n' >"$R/var/lib/opkg/status"
 	echo skeleton >"$R/mnt/user/.factory-seed/user-skeleton.tar"
 	echo log >"$R/var/log/zigdash-tunnel.log"
+	mkdir -p "$R/etc/runlevels/default"
+	: >"$R/etc/runlevels/default/zigdash-tunnel"
 	hand_run
 	: >"$ZD_CALLS"
 }
@@ -918,6 +930,9 @@ kill "$sleeper" 2>/dev/null
 t "cut out of the boot" has "$ZD_CALLS" "rc-update del zigdash-tunnel default"
 t "cut tunnel stopped" has "$ZD_CALLS" "rc-service zigdash-tunnel stop"
 f "cut service file gone" [ -e "$R/etc/init.d/zigdash-tunnel" ]
+f "cut runlevel entry gone" [ -e "$R/etc/runlevels/default/zigdash-tunnel" ]
+f "cut tunnel log gone" [ -e "$R/var/log/zigdash-tunnel.log" ]
+t "cut leftover tunnel process asked to end" has "$ZD_CALLS" "pkill -x cloudflared"
 f "cut program gone" [ -e "$R/opt/bin/cloudflared" ]
 f "cut token, saved copies and scripts gone" [ -e "$R/opt/zigdash-tunnel" ]
 f "cut package's files out of the hub's list" sh -c "ls '$R'/var/lib/opkg/info/zigdash-tunnel.*"
@@ -956,13 +971,58 @@ printf '%s\n' "$out" >"$TOP/cut.out"
 f "cut3 nothing reported undone" grep -q "NOT DONE" "$TOP/cut.out"
 t "cut3 sshd settings still stock" cmp "$R/etc/ssh/sshd_config" "$TOP/sshd.stock"
 
-# The real way: the last part runs cut loose from the caller.
+# The real way: the last part runs in a session of its own, and lives
+# through a hang-up and a kill sent to everything in the caller's session.
 cut_hub
-sh "$R/opt/zigdash-tunnel/cutoff.sh" >/dev/null 2>&1
-t "cut4 returns before the tunnel stops" [ -e "$R/opt/zigdash-tunnel/token" ]
-sleep 4
-f "cut4 then the token goes" [ -e "$R/opt/zigdash-tunnel" ]
+sleep 300 &
+sleeper=$!
+echo "$sleeper" >"$R/run/sshd.pid"
+setsid sh -c 'sh "$1" >/dev/null 2>&1; kill -HUP 0; kill -TERM 0; sleep 30' _ "$R/opt/zigdash-tunnel/cutoff.sh" >/dev/null 2>&1 &
+sleep 1
+f "cut4 token gone at once" [ -e "$R/opt/zigdash-tunnel/token" ]
+f "cut4 saved copies gone at once" [ -e "$R/opt/zigdash-tunnel/etc" ]
+t "cut4 the program is still there while the tunnel runs" [ -e "$R/opt/bin/cloudflared" ]
+t "cut4 sshd not told yet" kill -0 "$sleeper"
+sleep 5
+f "cut4 then the folder goes" [ -e "$R/opt/zigdash-tunnel" ]
+f "cut4 and the program" [ -e "$R/opt/bin/cloudflared" ]
 t "cut4 and the tunnel is stopped" has "$ZD_CALLS" "rc-service zigdash-tunnel stop"
+f "cut4 and sshd reads its settings again" kill -0 "$sleeper"
+kill "$sleeper" 2>/dev/null
+
+# The package is the only one in the hub's list.
+cut_hub
+printf 'Package: zigdash-tunnel\nVersion: 1\nStatus: install ok installed\n' >"$R/var/lib/opkg/status"
+out=$(ZD_CUTOFF_INLINE=1 sh "$R/opt/zigdash-tunnel/cutoff.sh" 2>&1)
+printf '%s\n' "$out" >"$TOP/cut.out"
+f "cut5 nothing reported undone" grep -q "NOT DONE" "$TOP/cut.out"
+f "cut5 entry gone" grep -q "zigdash-tunnel" "$R/var/lib/opkg/status"
+
+# The list has no blank line at its end, and the package is last.
+cut_hub
+printf 'Package: nodejs\nStatus: install ok installed\n\nPackage: zigbee2mqtt\nDepends: nodejs\n\nPackage: zigdash-tunnel\nVersion: 1' >"$R/var/lib/opkg/status"
+ZD_CUTOFF_INLINE=1 sh "$R/opt/zigdash-tunnel/cutoff.sh" >/dev/null 2>&1
+f "cut6 entry gone" grep -q "zigdash-tunnel" "$R/var/lib/opkg/status"
+t "cut6 the two others kept whole" [ "$(grep -c '^Package: \|^Depends: nodejs\|^Status: ' "$R/var/lib/opkg/status")" -eq 4 ]
+t "cut6 one blank line between entries" [ "$(grep -c '^$' "$R/var/lib/opkg/status")" -eq 2 ]
+
+# The key-only block has lost its closing line: the settings are not cut short.
+cut_hub
+sed -i '/^# zigdash-installer end$/d' "$R/etc/ssh/sshd_config"
+cp "$R/etc/ssh/sshd_config" "$TOP/sshd.before"
+out=$(ZD_CUTOFF_INLINE=1 sh "$R/opt/zigdash-tunnel/cutoff.sh" 2>&1)
+printf '%s\n' "$out" >"$TOP/cut.out"
+t "cut7 settings left as they were" cmp "$R/etc/ssh/sshd_config" "$TOP/sshd.before"
+t "cut7 reported" grep -q "NOT DONE: SSH" "$TOP/cut.out"
+f "cut7 the rest still cut" [ -e "$R/opt/zigdash-tunnel" ]
+
+# The runlevel entry survives rc-update (the stub does nothing): removed anyway.
+cut_hub
+mkdir "$R/mnt/user/.factory-seed/zigdash-tunnel_x.ipk"
+out=$(ZD_CUTOFF_INLINE=1 sh "$R/opt/zigdash-tunnel/cutoff.sh" 2>&1)
+printf '%s\n' "$out" >"$TOP/cut.out"
+t "cut8 a package that cannot be removed is reported" grep -q "NOT DONE: the package in the reset" "$TOP/cut.out"
+t "cut8 and the summary says so" grep -q "were NOT done" "$TOP/cut.out"
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
