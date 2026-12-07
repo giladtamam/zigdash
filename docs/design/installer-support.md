@@ -1,7 +1,7 @@
 # Remote support for installed Homes
 
-Status: scope, rev 3 (2026-12-07). Rev 1 scored 5/10, rev 2 7/10; §12 and
-§13 list where each finding went. Not built. Owner agreed on 2026-12-07 to
+Status: scope, rev 3.1 (2026-12-07). Rev 1 scored 5/10, rev 2 7/10, rev 3
+8/10; §12–§14 list where each finding went. Not built. Owner agreed on 2026-12-07 to
 O1 (build S0 + S1 now), O2a (hub access on all the time for the pilots)
 and O3 (publish the privacy change with the S0 deploy).
 Goal (owner): support a customer's ZigGate install from away; a visit is the
@@ -34,7 +34,7 @@ the code).
 | F8 | Engine out of date or stopped itself; or removed / external JS off / failed to load | up | out of date: the customer's app at home updates a **running** Engine to the version in that app build (engine_providers.dart:403-406). Stopped itself: "Start again" in the app, also from away. Removed, external JS off or failed to load: hub access (the setting, the stop file, the log). Hub access does not install Engine code by hand: installs stay with the app, so the hub always runs a released Engine |
 | F9 | Customer changed People, caps or remote settings | up | the customer's app, guided by phone |
 | F10 | Power or Wi-Fi at the house | – | seen as "offline"; the customer |
-| F11 | Relay login refused | up | pass ended or revoked: the verifier's CLI (`passes extend`). Home deleted: set Remote control up again from the customer's app at home |
+| F11 | Relay login refused | up | pass ended: the verifier's CLI (`passes extend`); revoked: `passes unrevoke`. Home deleted: set Remote control up again from the customer's app at home |
 | F12 | Hub clock wrong after a reset (1970): presses, People and TLS fail | up | hub access **only if the clock recovers enough for the VPN's TLS** (T0 question 4); else the customer reboots the hub, else a visit |
 | F13 | Disk full, or a damaged `zigdash-*.json` | up or down | hub access |
 
@@ -68,8 +68,8 @@ whole of remote support for the pilots.
 - A Zigbee network restored from an old `coordinator_backup.json` must
   have its frame counter moved forward, or devices drop the coordinator's
   commands; hub/zigdash-restore.js does this (`COUNTER_MARGIN`) and
-  refuses to overwrite the `zigdash-*.json` secret files
-  (docs/design/hub-backup.md:55-57).
+  (docs/design/hub-backup.md:55-57) and leaves the `zigdash-*.json`
+  secret files alone (hub/zigdash-restore.js:23-27).
 - The monitor is relay/deploy/monitor.sh (Telegram to the owner).
 - Zigbee2MQTT's data folder holds every secret of the Home:
   `zigdash-remote.json` (Home key, hub relay login), `configuration.yaml`
@@ -139,11 +139,16 @@ Only for Homes the installer installed.
 **Admin commands** (admin socket, cli.mjs):
 
 - `homes install <home>`: the id must match `^[0-9a-f]{16}$` and be an
-  existing, not deleted Home. Adds the row with state unknown, then asks
-  the presence client for that Home's retained message (below).
+  existing, not deleted Home. Runs under the Home's lock
+  (`withLock(homeId)`, as `deleteHome` does, so the two cannot leave an
+  orphan row). Adds the row with state unknown, then asks the presence
+  client for that Home's retained message (below).
 - `homes uninstall <home>`: removes the row.
 - `homes status [--json]`: the table, or
-  `{connected, connected_since, now, homes: [{home, state, changed_at}]}`.
+  `{connected, connected_since, now, homes: [{home, state, changed_at}]}`;
+  every time is epoch milliseconds; `connected_since` is the time of the
+  current connection's subscription, null while disconnected;
+  `changed_at` is null when the state is unknown.
   **Not written to `people_audit`** (it is read-only and the monitor
   calls it every five minutes; 288 rows a day would bury the real
   entries). `install` and `uninstall` are audited as every command is.
@@ -158,6 +163,7 @@ out because dynamic security allows receiving by default:
 | `publishClientReceive` | `homes/+/hub` | yes | 0 |
 | `publishClientReceive` | `#` | no | -1 |
 | `publishClientSend` | `#` | no | -1 |
+| `unsubscribePattern` | `homes/+/hub` | yes | 0 |
 
 **Client** (new module `relay/verifier/presence.mjs`; `support.mjs` is
 People's admin tooling). Its own MQTT connection, clean session, started
@@ -176,17 +182,24 @@ For each message on `homes/<id>/hub`:
    it with `changed_at = now`; if it is the same (a retained message
    delivered again after a reconnect), leave `changed_at` alone.
 4. Empty (Remote control was turned off) → state unknown,
-   `changed_at = now`.
+   `changed_at` NULL (no time is kept for a Home that left the relay).
 5. The Home is marked "seen on this connection".
 
 60 s after each (re)connect's subscription: every installed Home not
-seen on this connection becomes unknown (its stored state can no longer
-be trusted).
+seen on this connection becomes unknown with `changed_at` NULL (its
+stored state can no longer be trusted). The timer is cancelled on a
+disconnect and started again at the next subscription.
 
 `homes install` on a hub that is already online: the existing
 subscription will not replay the retained message, so the client
 subscribes to the literal `homes/<home>/hub` (covered by the pattern
-ACL), takes the retained message, and unsubscribes.
+ACL) and, as soon as the subscription is acknowledged, unsubscribes from
+it **without waiting for a message**: the broker sends a retained message
+between the two acknowledgements if there is one, and a Home with none
+must not leave a second subscription behind. A message delivered twice
+during the overlap is harmless (rule 3). While the client is
+disconnected the step is skipped: the next connection's subscription
+covers it.
 
 `deleteHome` (server.mjs:616-646) calls `presence.dropHome(home)`.
 
@@ -199,13 +212,21 @@ wrong here):
 - `timeout 20 docker exec "$verifier" node cli.mjs homes status --json`.
   If the call fails, the block does nothing (a dead verifier is already
   check (a)).
-- `connected` false for more than 15 minutes → the existing
-  `fail presence …` path: the presence client itself is down, and no
-  per-Home alert is trusted meanwhile.
+- `connected` false: note the first time it was seen in
+  `$state/presence.down_since` (kept in `$state` so it survives a
+  verifier that keeps restarting); **skip every per-Home check at once**
+  (a stored row may be stale); when `now - down_since` passes 15 minutes,
+  the existing `fail presence …` path.
+- `connected` true: remove `presence.down_since`, call `pass presence`,
+  and run the per-Home checks **only when `now - connected_since` is at
+  least 60 s**, so a row not yet confirmed or cleared by the 60 s rule of
+  §4.2 never alerts.
 - Per Home, a state file in `$state`: `offline` with `now - changed_at`
   over 30 minutes → one Telegram message with the Home id's first 6
   characters, once per outage; when it is `online` again → "back".
-  Unknown never alerts. Files of Homes no longer listed are removed.
+  Unknown never alerts, and a Home that goes from alerted to unknown has
+  its state file cleared without a message. Files of Homes no longer
+  listed are removed.
 - A verifier restart does not alert: `changed_at` is stored and a
   repeated retained message does not move it.
 
@@ -218,7 +239,9 @@ Verifier, against the real local Mosquitto as its tests run today:
 - the ACLs: the presence login cannot publish anywhere and cannot read
   `homes/+/s/#`, `homes/+/c`, `homes/+/svc/#`;
 - install on an already-online hub becomes `online` without a
-  reconnect;
+  reconnect; on an already-offline hub, `offline`; on a hub with no
+  retained message, unknown, and no literal subscription remains;
+- install racing `deleteHome` leaves no row;
 - a reconnect with the same retained state keeps `changed_at`;
 - an empty payload → unknown; junk and oversized payloads ignored;
 - a Home with no retained message 60 s after a reconnect → unknown;
@@ -231,7 +254,10 @@ Verifier, against the real local Mosquitto as its tests run today:
 Monitor: a small harness (new: `relay/deploy/test/monitor-presence.sh`)
 runs the block with stub `docker` and `curl` on a temporary `$state`:
 one alert per outage, "back" once, none for unknown, none when the CLI
-fails, the 15-minute `connected` rule, state files cleaned up.
+fails, no per-Home alert while `connected` is false (from the first
+minute), `fail presence` after 15 minutes and `pass presence` on return,
+no per-Home alert within 60 s of `connected_since`, state files cleaned
+up.
 
 ### 4.5 Rollback (S0)
 
@@ -258,8 +284,10 @@ A mesh VPN on the hub and SSH over it, to the installer's computer only.
 - Hub side: `--accept-dns=false --accept-routes=false`, no exit node, no
   subnet routes, Tailscale SSH **off** (plain sshd, so access does not
   depend on the tailnet's identity provider alone).
-- **SSH**: key-only (`PasswordAuthentication no`) whenever the hub is in
-  service. A reset may put sshd back to its defaults; the reset runbook
+- **SSH**: key-only (`PasswordAuthentication no` and
+  `KbdInteractiveAuthentication no`, or the older
+  `ChallengeResponseAuthentication no` if the hub's OpenSSH needs it)
+  whenever the hub is in service. A reset may put sshd back to its defaults; the reset runbook
   re-applies it, and T0 tests what a reboot and an OS update do to it and
   whether it disturbs the hub's web console. A separate key per hub, each
   with a passphrase, on the installer's encrypted disk.
@@ -295,7 +323,8 @@ install in `/opt/bin` with an OpenRC service. T0 decides.
 3. What survives a **reboot**, an **OS update** and a **factory reset**,
    each separately: `/mnt/user/zigdash-baseline/`, `/opt/bin` additions,
    the OpenRC service, sshd settings and `authorized_keys`, the changed
-   passwords, the `factory-reset-button` service staying off. Are the
+   passwords, the `factory-reset-button` service staying off. Which Linux
+   user SSH signs in as (root, or a user that needs sudo). Are the
    web, SSH and sudo passwords one password or three? Does key-only SSH
    leave the web console and `sudo` working?
 4. Cold boot with a 1970 clock: does the clock set before the VPN starts,
@@ -334,10 +363,10 @@ is ever started on the regenerated folder (a start forms a new network):
    `network_key.frame_counter` in `coordinator_backup.json` forward by
    1,000,000 (what hub/zigdash-restore.js does with its own margin; an
    old counter makes devices drop commands, and the gate's relay would
-   need a visit), and do not overwrite a `zigdash-gates.json`,
-   `zigdash-people*.json` or `zigdash-remote.json` that is newer than
-   the baseline (PIN, People key and relay login may have changed since
-   the install).
+   need a visit), and do not overwrite any `zigdash-*.json` (gates,
+   People, remote, Chat) that is newer than the baseline (PIN, People
+   key, relay login and Chat clients may have changed since the
+   install).
 
 ### 5.4 Keeping it honest
 
@@ -346,10 +375,14 @@ is ever started on the regenerated folder (a start forms a new network):
   time.
 - Monthly: list the tailnet's hubs against the customer file; remove any
   past its date or not in the file; confirm each remaining hub's sshd
-  still refuses passwords with an auth probe that never signs in
-  (`ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password
-  -o BatchMode=yes`, expecting "Permission denied"), so it is not a
-  session and needs no message.
+  still refuses passwords with an auth probe that never signs in:
+  `ssh -o BatchMode=yes -o PubkeyAuthentication=no
+  -o PreferredAuthentications=none <hub>`. The server answers with the
+  methods it offers; the check passes only on exactly
+  `Permission denied (publickey).` and fails if `password` or
+  `keyboard-interactive` is in the list. (Looking for the words
+  "Permission denied" alone would pass on a hub that takes passwords
+  again.) It is not a session and needs no message.
 - The installer's computer: full-disk encryption, screen lock, the
   tailnet account with two-step sign-in.
 - A lost or stolen computer: remove it from the tailnet at once (from a
@@ -360,16 +393,23 @@ is ever started on the regenerated folder (a start forms a new network):
 Same day, in this order:
 
 1. In a last session (or guided by phone if the customer already cut the
-   VPN): remove the installer's key from `authorized_keys`; `tailscale
-   logout`; stop and disable the VPN service.
+   VPN): remove the installer's key from `authorized_keys`; put sshd back
+   to accepting the customer's password (off the tailnet it is reachable
+   from their own network only), so they are not locked out of their own
+   hub's SSH; `tailscale logout`; stop and disable the VPN service.
 2. Delete the hub from the tailnet's admin page.
 3. The customer changes the hub's passwords (guided); the installer
    deletes its copies and the hub's SSH key.
 4. `homes uninstall <home>`.
 
-The baseline copy stays on the hub: it is the customer's. A customer can
-also do step 1's effect alone at any time: turn the VPN off on the hub's
-page and change the password.
+The baseline copy stays on the hub: it is the customer's.
+
+Cutting access alone, at any time, is on the customer's handover sheet.
+What ends the access is **stopping the VPN**; changing the password
+alone does not, because the installer signs in with a key. With the
+SMHUB's built-in Tailscale that is the switch on the hub's page; if T0
+ends with the static install, it is one line in the hub's web console,
+printed on the sheet. T0 question 1 decides which.
 
 ## 6. What the pilots get from S0 + S1
 
@@ -429,8 +469,9 @@ deploy (owner's OK, as always).
 ## 9. Risks
 
 1. **A standing way into customers' hubs.** Mitigations: §5.1's ACL,
-   per-hub keys with passphrases, §5.4, and option O2b (access off until
-   the customer turns it on).
+   per-hub keys with passphrases, §5.4, the customer's own off switch
+   (§5.5), and, if it is ever needed, changing to access that is off
+   until the customer turns it on.
 2. **A reset removes the VPN** and the customer cannot rejoin it → a
    visit. T0 measures how likely; the baseline removes the known cause of
    resets (F3).
@@ -532,3 +573,16 @@ Decided 2026-12-07 (owner: "agree" to the three recommendations):
 | NB3 F2/F3, F8, F11, F12 | §1, §6 |
 | NB4 rollback, monitor harness, S0 size | §4.5, §4.4, §8 |
 | NB5 privacy in the Channel A requirements | §10 |
+
+## 14. Where rev 3's findings went
+
+| Finding | Where |
+|---|---|
+| B1 disconnected time, `connected_since`, two false-alert windows, `pass presence`, units | §4.2 (`--json` fields), §4.3, §4.4 |
+| B2 the monthly SSH probe always passed | §5.4, §5.1 (keyboard-interactive off) |
+| NB1 install with no retained message | §4.2 (unsubscribe at once, ACL row, timer), §4.4 |
+| NB2 offboarding leaves password SSH off; customer's own cut-off | §5.5, T0 3 |
+| NB3 `zigdash-chat.json`; citation | §5.3, §2 |
+| NB4 `passes unrevoke` | §1 F11 |
+| NB5 stale O2b | §9 risk 1 |
+| NB6 lock on install; no time kept for unknown | §4.2 |
