@@ -740,8 +740,7 @@ not, because the installer signs in with a key.
 ## 6. What the pilots get from S0 + S1
 
 Reached from away: F1, F4–F6, F8 (external JS, stop file, why it failed),
-F13; F2 and F3 once the tunnel is back (by itself, or after the customer
-runs one line); F12 if the clock recovers (T0b 5). Guided by
+F13; F2 and F3 once the tunnel is back, by itself (§5.1); F12 if the clock recovers (T0b 5). Guided by
 phone: F7 for sensors, F8 (Engine update, "Start again"), F9, F11 for a
 deleted Home. From the verifier: F11 for a pass. Seen: F10.
 A visit remains for: dead hardware, house power or Wi-Fi the customer
@@ -800,7 +799,8 @@ deploy (owner's OK, as always).
    per-hub keys with passphrases, §5.4, the customer's own off switch
    (§5.5), and, if it is ever needed, changing to access that is off
    until the customer turns it on.
-2. **A reset removes the tunnel** and the customer cannot restart it → a
+2. **A reset removes the tunnel**: the seed package brings it back
+   (proven, T0); a missing or damaged package means a guided repair or a
    visit. T0 found the mechanism (§5.2); the baseline removes the known cause of
    resets (F3).
 3. **An SMHUB OS update removes or breaks the tunnel's program.** OS updates
