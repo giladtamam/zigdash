@@ -304,6 +304,22 @@ for g in 'GET cfd_tunnel[?]' 'GET access/apps[?]' 'GET dns_records[?]'; do
 	done
 done
 
+echo "an undo that cannot read the tunnels deletes nothing more"
+fresh
+echo 'POST dns_records[?]' >"$FAKE/fail"
+echo 'POST dns_records[?]' >"$FAKE/arm"
+echo 'GET cfd_tunnel[?]' >"$FAKE/garbage-armed"
+run new
+bad "new should fail"
+is "the tunnel and the application are left" "$(counts)" "1 1 0"
+has "says to resume" "$OUT" "resume"
+rm -f "$FAKE/armed"
+: >"$FAKE/fail"
+: >"$FAKE/arm"
+run resume "$(label)"
+is "resume ends well" "$RC" 0
+is "one of each" "$(counts)" "1 1 1"
+
 echo "more of the read-back"
 fresh
 echo '{"self_hosted_domains":["a.example.test","b.example.test"]}' >"$FAKE/tamper"

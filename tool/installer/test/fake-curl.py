@@ -67,6 +67,12 @@ def merged(obj, name):
 
 if "Bearer SECRET-TOKEN" not in hdr:
     out(success=False)
+# "arm" names a call; from that call on, the lines of garbage-armed apply.
+if flagged("arm"):
+    open(F + "/armed", "w").close()
+if os.path.exists(F + "/armed") and flagged("garbage-armed"):
+    print("<html>502 Bad Gateway</html>")
+    sys.exit(0)
 if flagged("garbage"):
     print("<html>502 Bad Gateway</html>")
     sys.exit(0)
