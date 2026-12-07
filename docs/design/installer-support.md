@@ -1,12 +1,12 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.4 (2026-12-07: the seed scripts are built and T0b items 1, 2, 3, 5, 8, 11 and 13 were run on the owner's hub; §5.2 "T0b results" and §20 carry what they showed and where the build differs from §5.3; rev 5.4 not yet scored). Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.5 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and seven T0b checks were run on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 not yet scored. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
 7/10, rev 4.1's and 4.2's 8/10, rev 4.3's **9/10**; §15 and §16 list where
 the findings went). Rev 1 scored 5/10, rev 2 7/10, rev 3
-8/10, rev 3.1 **9/10** (its four small notes are folded in here); §12–§14 list where each finding went. Not built. Owner agreed on 2026-12-07 to
+8/10, rev 3.1 **9/10** (its four small notes are folded in here); §12–§14 list where each finding went. Owner agreed on 2026-12-07 to
 O1 (build S0 + S1 now), O2a (hub access on all the time for the pilots)
 and O3 (publish the privacy change with the S0 deploy).
 Goal (owner): support a customer's ZigGate install from away; a visit is the
@@ -97,6 +97,15 @@ whole of remote support for the pilots.
   across a reset, and the stock sshd already reads keys from
   `/mnt/misc/factory/authorized_keys`. The owner already runs Cloudflare
   Tunnels for other services, one of them for SSH.
+  Measured the same day with the built scripts (T0b): `passwd` and
+  `chpasswd` **fail** on OS 1.0.2 ("Authentication token manipulation
+  error"), so a password is changed by writing its hash into
+  `/etc/shadow`; `root` has a stock password of its own and sshd lets
+  `root` sign in; the stock `mosquitto.conf` is all comments; sshd has
+  no reload command (a HUP to the process in `/run/sshd.pid`); there is
+  no clock chip, the time is saved at shutdown and read back at boot;
+  the hub's clock runs on UTC, and both the reset's backup names and
+  the baseline's stamp are written from it.
 - docs/design/support.md §1 says support never asks for remote access
   (line 19). It must be amended (§7).
 
@@ -143,7 +152,7 @@ Each row with its check:
 | `factory-reset-button` service off | F3 | `rc-service factory-reset-button status` = stopped, not in runlevel |
 | The library path as the service's environment (`/etc/conf.d/zigbee2mqtt`: `LD_LIBRARY_PATH=/opt/lib`), not a wrapper around the node program, which a package update replaces | F1 | Zigbee2MQTT starts through the service, not only from the shell |
 | OS and Zigbee2MQTT updates only by the installer | F1, F2 | automatic update off in the hub's settings, if it has one (T0b 9) |
-| Hub passwords changed from the defaults (web, SSH, sudo); **the customer gets them on the handover sheet**, the installer keeps a copy in a password manager | rule 1 | sign-in with the default fails; the customer signs in to the hub's page once before the installer leaves |
+| Hub passwords changed from the defaults (web, SSH, sudo, and `root`'s, which is locked or changed); **the customer gets them on the handover sheet**, the installer keeps a copy in a password manager. The hub's own password tool fails (§2): at the bench the hash is written into `/etc/shadow`; how a customer changes it later is T0b 9 | rule 1 | sign-in with each default fails; the customer signs in to the hub's page once before the installer leaves |
 | Broker with a login, Zigbee2MQTT given the same login | F4 | anonymous connect refused; Zigbee2MQTT online |
 | Hub clock from the network | F12 | `date` right after a reboot |
 | The app's hub backup on, on the customer's phone | F2 | a backup listed in the app |
@@ -341,16 +350,22 @@ such tunnels.)
   first boot runs its install script, with nobody touching the hub (T0:
   tunnel healthy, same host key). On the running hub the same files are
   put in place by hand at the bench. Its contents, all root-owned:
-  - the program and the service file;
+  - the program; the service file (in the package's own folder and
+    beside the install script: the install script copies it into
+    `/etc/init.d`, because a reset unpacks a package onto `/mnt/user`
+    only);
   - the token (600, in a 700 folder);
   - **the hub's SSH host keys** (private keys 600) under `ssh/`, which a
     reset unpacks to `/mnt/user/ssh/`, from where the stock sshd service
     restores them;
   - a 700 folder of what `/etc` loses: the broker's password file
-    (hashed), its listener lines, the sshd key-only lines, and the hub
-    user's password **hash** (the password the customer holds);
-  - the install script (§5.3). It holds **no secret**: opkg keeps
-    install scripts readable by every user of the hub.
+    (hashed), the broker's **whole** settings file (the stock one is
+    all comments, so there is nothing to merge into), and the password
+    fields of the hub user and of `root` (a **hash**, or locked);
+  - the install script, `repair.sh` (§5.3), and the cut-off script,
+    `cutoff.sh` (§5.5). Neither holds a secret: opkg keeps install
+    scripts readable by every user of the hub. The two key-only sshd
+    lines are written by the install script itself, not saved.
 - **One build script makes the package**, on the hub, from the live
   files (it first refreshes the 700 folder of `/etc` copies on the
   running hub, then packs it), with `umask 077` in a scratch folder on `/mnt/user` that it
@@ -480,8 +495,9 @@ such tunnels.)
 tunnel, the host key and the installer's key are all back by
 themselves, about eight minutes after the reset starts, and an SSH
 sign-in through the tunnel works. The package's script then closes what
-the reset opened and puts the Zigbee data back (§5.3); those steps are
-designed and not yet proven (T0b 1–3, 6).
+the reset opened and puts the Zigbee data back (§5.3); proven in three
+real resets (T0b 1 and 3, §5.2), with the sub-checks listed there still
+open.
 
 **Knowing a reset happened.** A hub that is back in ten minutes never
 reaches S0's 30-minute alert. Two things tell the installer anyway:
@@ -545,8 +561,8 @@ Done, on the owner's hub, with a real reboot and a real factory reset:
 6. Key-only sshd with a passphrase key: the web console and `sudo` still
    work; the §5.4 probe passes, and fails when passwords are turned on;
    the script's block 2 after a reset leaves the same state: the
-   default password fails, the customer's works (also whether `root`
-   has a default password of its own).
+   default password fails, the customer's works, and `root`'s stock
+   password is refused (`root` has one, §2).
 7. Access settings: the two one-hour sessions; with two applications and
    all sessions revoked, one browser sign-in serves both; §5.4's
    lost-computer order; token rotation with "Also disconnect existing
@@ -560,7 +576,9 @@ Done, on the owner's hub, with a real reboot and a real factory reset:
    settings have an automatic update switch; whether the web console's
    sign-in, SSH and `sudo` use one password (T0: SSH and `sudo` are the
    one account `smlight`); whether the web console runs the cut-off
-   line as root or asks for `sudo`.
+   line as root or asks for `sudo`; **how a customer changes the hub's
+   password**, since `passwd` fails (§2): from the hub's web page, or
+   not at all without the installer.
 10. Cloudflare's tunnel health notification exists on this account and
     an email arrives when the bench hub is unplugged for six minutes
     (a reset's length) and when it is back.
@@ -593,21 +611,33 @@ steps a new connection asks for the full two-step sign-in.
 A failed item changes the plan before a customer hub, never after. The bench hub keeps its test tunnel for
 these.
 
-**T0b results (2026-12-07, owner's hub, the built scripts).**
+**T0b results (2026-12-07, owner's hub, the built scripts).** "Passed"
+is used only where the item's pass mark was met in full.
 
-| Item | Result |
-|---|---|
-| 1 | **Passed**, twice. Real reset, nobody signing in: tunnel, password, key-only SSH, broker login, data and library path all back in 8 minutes; "Adapter network matches config"; 4 devices; the bench relay pressed on and off; an anonymous broker connection refused; same host key; the owner's own password works and the stock one is refused; the Home online on the relay. |
-| 2 | **Passed, with two limits.** A new network was formed on purpose (new key and PAN, 0 devices). The baseline was then put back with the backup's frame counter raised by 1,000,000: "Forming from backup", 4 devices; the bench relay pressed on and off and both shutters answered a read, nothing re-paired. Limits: the baseline was an hour old, not a day (the pass mark's "a day old" stands open); and the counter was raised **by hand**, the install script does not do it (§20). One light did not answer; it had stopped answering before this check, so it says nothing either way. |
-| 3 | **Passed.** With every reset backup made invalid, `resets.log` says the baseline copy was used, with the app files of the newest backup; the network is the Home's; the baseline file is there after three resets. |
-| 5 | **Passed, simulated on a running hub** (no cold boot with the cable out): two minutes without internet, registered 10 s after it came back; clock set to 1970, certificate errors, registered 20 s after the clock was right. The hub has no clock chip but saves the time at shutdown, so a true 1970 start needs a hub that lost its saved time. |
-| 8, 11 | **Passed**, run through the tunnel: every step printed, the session dropped about 20 s later, the key refused, the password signs in, nothing of the package left, the hub's package list intact, the tunnel still gone after a reboot. The reset after the cut-off was skipped (owner's choice): the reset package was seen deleted, which is what a reset would install from. |
-| 13 | **Passed.** Lowest free memory during a restore 158 MB; nothing killed. |
-| 4, 6, 7, 9, 10, 12 | Open. 7, 10 and 12 need a Cloudflare API token. |
+| Item | Result | Not shown |
+|---|---|---|
+| 1 | **Passed except one sub-check.** Real reset, nobody signing in: `resets.log` has all five blocks ok and "restored from" the reset's own backup; "Adapter network matches config"; 4 devices; the bench relay pressed on and off; an anonymous broker connection refused and Zigbee2MQTT connected; key-only SSH with the same host key; the hub user's own password works and the stock one is refused; tunnel up in 8 minutes; the Home online on the relay. | A **changed PIN** was not set before the reset, so "the changed PIN is still the changed one" is open. `root`'s stock password was not tried. |
+| 2 | **Partial.** A new network was formed on purpose (new key and PAN, 0 devices). The baseline was put back by hand with the frame counter raised by 1,000,000: "Forming from backup", 4 devices; the bench relay pressed on and off and both shutters answered a read; nothing re-paired; the app's files of the folder as it was were copied over. | The baseline was **an hour** old, not a day. It was done **by hand**: `repair.sh recover` (§5.3) was built after it and has not run on a hub. The counter had moved about 16,000 in that hour (213,059 to 229,452, with several restarts). |
+| 3 | **Passed except one sub-check.** A second reset with no valid reset backup: `resets.log` says "restored from the baseline copy with 6 app files from" the newest backup; the network is the Home's; the bench relay pressed on and off; the baseline file is there after three resets. | The **changed PIN** was not set, so that the newer app files win over the baseline's is shown by the log line and the tests only. |
+| 5 | **Partial.** On a running hub: two minutes without internet, the tunnel registered 10 s after it came back; the clock set to 1970, certificate errors, registered 20 s after the clock was set right by hand. | No **cold boot**: neither the service order at power-on with no network, nor whether the hub's own time client steps the clock from 1970 by itself, was seen. A reset wipes the saved time with `/mnt/user`, so a 1970 start after a reset is a real case. |
+| 8 | **Partial.** `cutoff.sh` run over SSH through the tunnel: every step printed; the session dropped about 20 s later; the key refused; the password signs in; nothing of the package left; the hub's package list otherwise intact; the tunnel still gone after a reboot. | The **reset after the cut-off** (owner's choice; the reset package was seen deleted). Not run from the **hub's web console**, which is how the customer runs it (T0b 9). |
+| 11 | **Passed** (the same run): the last step was not killed when its session dropped. | — |
+| 13 | **Partial.** Lowest free memory seen during a restore 158 MB; nothing killed. | Whether Zigbee2MQTT was running and the archive came over SSH at that moment was not recorded; the kernel log was not saved. |
+| 4, 6, 7, 9, 10, 12 | Open. 7, 10 and 12 are made in the Cloudflare dashboard by the owner, or by the installer with an API token. | |
 
-Putting the bench setup back after the cut-off took ten minutes from
-the installer's own files (program, token, key, `build.sh`, `repair.sh`
-by hand): that is also the time to prepare a hub.
+**One more bench session closes the open sub-checks** (each reset on
+the owner's hub needs his go): change the PIN, clear the saved time,
+then reset with the network cable out for two minutes (items 1 and 5,
+and `root`'s stock password); form a new network and run `repair.sh
+recover` on a baseline at least a day old (item 2); memory during a
+restore copied over SSH with Zigbee2MQTT up, kernel log saved (13);
+`cutoff.sh` from the web console, then a reset (8, 9), and the bench
+setup put back.
+
+Putting the tunnel and the package back onto this already set-up hub
+after the cut-off took ten minutes from the installer's own files
+(program, token, key, `build.sh`, `repair.sh` by hand). Preparing a new
+hub (§4.1) is longer.
 
 ### 5.3 Runbooks (installer guide; the commands already proved on the owner's hub)
 
@@ -622,14 +652,47 @@ is ever started on the regenerated folder (a start forms a new network):
 
 1. The reset's own backup, `/mnt/user/.factory-backup/` (taken at the
    reset: the frame counter and the `zigdash-*.json` files are current).
-2. Else the baseline copy, with two extra steps: move
-   `network_key.frame_counter` in `coordinator_backup.json` forward by
-   1,000,000 (what hub/zigdash-restore.js does with its own margin; an
-   old counter makes devices drop commands, and the gate's relay would
-   need a visit), and do not overwrite any `zigdash-*.json` (gates,
-   People, remote, Chat) that is newer than the baseline (PIN, People
-   key, relay login and Chat clients may have changed since the
+2. Else the baseline copy, without overwriting any `zigdash-*.json`
+   (gates, People, remote, Chat) that is newer than the baseline (PIN,
+   People key, relay login and Chat clients may have changed since the
    install).
+
+After a reset the package's script does this by itself (block 4
+below). By hand it is one command, **`repair.sh recover`**, for the one
+case the script cannot see: Zigbee2MQTT has already started on an empty
+folder and formed a new network ("Forming from config" in its log, the
+devices gone). The coordinator then has a new key and a counter near
+zero, and a copy put back as it is makes Zigbee2MQTT form the Home's
+network again with the copy's **old** frame counter; a device drops
+every frame whose counter is not above the last one it heard, so the
+gate's relay would stay deaf until the counter caught up, or a visit.
+`recover`:
+
+- stops Zigbee2MQTT and waits until it is seen stopped (on its way down
+  it writes its files again); refuses if it does not stop;
+- moves the data folder aside whole (`data.before-recover.<time>`);
+- puts the data back exactly as block 4 does (the same choice of
+  source), and over it the non-empty `zigdash-*.json` files of the
+  folder set aside when that folder is the same Home;
+- raises `network_key.frame_counter` in the copy's
+  `coordinator_backup.json` by **1,000,000 for each day, or part of a
+  day, since the copy was made** (the reset backup's name, or the
+  baseline's stamp). Measured on the owner's hub: about 16,000 in an
+  hour that held several restarts, so a million a day is some 2.5 times
+  the worst hour kept up all day, and a year of it uses under a tenth of
+  the counter's 32 bits. With the hub's clock wrong or the copy undated
+  it refuses and asks for the amount (`repair.sh recover <n>`);
+- refuses, and moves the folder back, if the copy has no coordinator
+  backup with exactly one frame counter, or the result would pass
+  4,000,000,000 (the counter is 32 bits and the adapter adds its own
+  margin);
+- writes the library path and starts Zigbee2MQTT, whose log must say
+  "Forming from backup"; logs both numbers to `resets.log`.
+
+Then, once the gate answers: delete the folder set aside, and take the
+baseline and build the package again, so the next copy starts from the
+raised counter. The amount per day is checked against a counter read a
+day apart in the next bench session (§5.2).
 
 **After a reset.** The tunnel, the host key and the installer's key are
 back by themselves (§5.1). The package's install script runs at the
@@ -638,22 +701,39 @@ and reinstalls Zigbee2MQTT. Its blocks, in this order, **each one
 isolated** (a failing block is logged to `/mnt/misc/factory/resets.log`
 and the next still runs):
 
-1. Register and start the tunnel; turn `factory-reset-button` off.
-   Nothing below can stop this block.
-2. Close what the reset opened: put the hub user's password hash back
-   (the default password is then never live), and, **only if
-   `/mnt/misc/factory/authorized_keys` is not empty**, key-only sshd
-   (`sshd -t`, then reload). With the key file missing it leaves sshd
-   as the reset made it.
+1. Turn `factory-reset-button` off; copy the tunnel's service file into
+   `/etc/init.d` and add it to the boot. It is **not started here**:
+   after a reset the hub's own boot starts it once the network is up (a
+   start from inside the first-boot step would pull the network up
+   under the blocks below). Nothing below can stop this block.
+2. Close what the reset opened, as two blocks that fail separately.
+   Passwords: the saved fields of the hub user and of `root` (a hash,
+   or locked) are written into `/etc/shadow` through a checked copy
+   (the hub's password tool fails, §2); a saved line that is empty or
+   malformed changes nothing. sshd: **only if
+   `/mnt/misc/factory/authorized_keys` holds a real key line** (a
+   commented-out one does not count), two key-only lines are put at the
+   top of sshd's settings between marker lines, checked with `sshd -t`
+   against a saved host key (at the first boot sshd has not yet copied
+   its keys back), then sshd is told to read them. Without a key it
+   leaves sshd as the reset made it.
 3. The broker: its password file (owned by the broker's own user,
-   `mosquitto`, 600, as it runs on this hub; T0) and listener lines,
-   then a restart of the broker if it is running.
+   `mosquitto`, 600, as it runs on this hub; T0) and its whole saved
+   settings file (the stock one kept beside it as `.stock`); saved
+   settings that allow anyone, or name no password file, change
+   nothing. Then a restart of the broker if it is running and
+   something changed.
 4. The Zigbee data, only if the data folder has no `configuration.yaml`:
    - the source is the **newest valid reset backup** in
-     `.factory-backup`: one whose `configuration.yaml` has the same
+     `.factory-backup`: one **made after the baseline** (by the same
+     comparison as below; a backup from before the gate was set up
+     would bring back an older broker login, PIN and device list),
+     whose `configuration.yaml` has the same
      network key as the baseline copy and whose `database.db` lists at
      least one device that is not the coordinator (an empty network
-     still lists the coordinator). The baseline file itself is never
+     still lists the coordinator). A reset made while the clock stood
+     at 1970, or a baseline with no stamp, therefore falls through to
+     the baseline: older data, the same network, the safe side. The baseline file itself is never
      scanned as a reset backup. (T0: the hub's reset writes one
      `backup-<date>_<time>.tar.xz` per reset into `.factory-backup`
      and deletes none.) It holds the Home as it was seconds before the
@@ -685,16 +765,22 @@ and the next still runs):
 Every block is safe to run again. The script always ends with
 success (a failed block is logged, never returned, so opkg does not
 leave the package half-configured); a log line that cannot be written
-is ignored; sshd is reloaded and the broker restarted only if they are already
+is ignored (the log is cut back to its last 300 lines past 400: it shares
+`/mnt/misc` with the installer's key); sshd is told to re-read and the broker restarted only if they are already
 running. The files it restores from sit in the package's 700 folder,
 which the build script (§5.1) refreshes on the running hub from the
-live files each time it builds, so the same script run by hand on a
-hub that was never reset restores current files, not old ones.
+live files each time it builds, after checking that a reset could put
+each one back. **Run by hand on a running hub** (`repair.sh`, no
+argument) the script leaves the passwords and the broker alone, since
+the live files are the current ones and the saved copies may be older;
+it does the tunnel (and starts it), key-only sshd, the data (only if
+missing) and the library path.
 
 **T0b items 1 to 3 must pass on the bench hub before a customer hub
-gets this.** If Zigbee2MQTT is ever found already started on a new
-network (block 4 failed and block 5's guard did not hold), it is
-stopped and the restore with the frame counter (above) is used.
+gets this**, in full (§5.2 lists what is still open in each). If
+Zigbee2MQTT is ever found already started on a new network (block 4
+failed and block 5's guard did not hold), `repair.sh recover` (above)
+is run.
 
 At the next sign-in after a reset:
 
@@ -769,16 +855,21 @@ guided repair on the hub's local page or a visit.
 Same day, in this order:
 
 1. In a last session (or guided by phone if the customer already stopped
-   the tunnel): delete **the package in `.factory-seed`**, the
-   folder `/mnt/misc/factory` (the installer's key and the reset log)
-   and the 700 folder of `/etc` copies with the two scripts;
-   set sshd to accept the customer's password again and check it with
-   `sshd -t`; remove the tunnel's service from boot and its init
-   script; then, as **one detached command** (the session rides on the
-   tunnel and ends with it): stop the tunnel, delete the token file
-   and the program, and reload sshd. Password sign-in so becomes live
-   only when the tunnel is gone, and nothing is left that a reboot or
-   a reset could start again. Never `opkg remove` (§5.1).
+   the tunnel): `sudo sh /opt/zigdash-tunnel/cutoff.sh`. It tries every
+   step even if one before it fails and prints `NOT DONE:` for each
+   that did. First, while the tunnel still runs: it deletes **the
+   package in `.factory-seed`**, the folder `/mnt/misc/factory` (the
+   installer's key and the reset log), the token, the 700 folder of
+   `/etc` copies and the install script; takes the key-only lines out
+   of sshd's settings (checked with `sshd -t`); takes the tunnel out of
+   the boot; and removes the package's entry and files from the hub's
+   package list, so an OS update cannot run its install script again.
+   Then, **from a session of its own** (the sign-in rides on the tunnel
+   and ends with it): it stops the tunnel, kills what is left of it,
+   deletes the program, the service file and its own folder, and only
+   then tells sshd to re-read its settings. Password sign-in so becomes
+   live only when the tunnel is gone, and nothing is left that a reboot
+   or a reset could start again. Never `opkg remove` (§5.1).
 2. In the Cloudflare account, in this order: remove the tunnel's
    public hostname and check its DNS record is gone (deleting a tunnel
    does not remove it); delete the tunnel; then its Access application.
@@ -789,12 +880,10 @@ Same day, in this order:
 The baseline copy stays on the hub: it is the customer's.
 
 Cutting access alone, at any time, is on the customer's handover sheet:
-one line in the hub's web console (it asks for the hub's password,
-which the customer holds) that stops the tunnel, removes it from boot,
-deletes **the package in `.factory-seed`**, the token file and
-**`/mnt/misc/factory`** (the installer's key), and lets sshd take the
-password again, so neither a reboot nor a factory reset brings the
-tunnel or the installer's key back. **Stopping the tunnel and removing
+the same one line, `sudo sh /opt/zigdash-tunnel/cutoff.sh`, in the
+hub's web console (it asks for the hub's password, which the customer
+holds; T0b 9 checks the console runs it), so neither a reboot nor a
+factory reset brings the tunnel or the installer's key back. **Stopping the tunnel and removing
 the key are what end the access**; changing the password alone does
 not, because the installer signs in with a key.
 
@@ -1045,31 +1134,39 @@ Rev 5.2's three findings (8/10): leftover monthly-check sentences → §5.1;
 T0b 3 did not force the baseline branch → §5.2 item 3. Rev 5.3 scored
 9/10 with no blocking finding.
 
-## 20. What the build and T0b changed (rev 5.4)
+## 20. What the build and T0b changed (rev 5.4, 5.5)
 
 The scripts are in `tool/installer/seed/` (branch `feat/installer-seed`;
-301 checks; scored 6, 8, **9** and the cut-off script 6, 8, **9**).
-Where they differ from §5.3, and why:
+346 checks; the install, build and baseline scripts scored 6, 8, **9**,
+the cut-off script 6, 8, **9**; `repair.sh recover` is new in rev 5.5
+and not yet scored). The sections above now say what was built; this is
+the list of what changed from rev 5.3, and why.
 
-| §5.3 said | Built | Why |
-|---|---|---|
-| The hub user's password is put back with the hub's password tool | The saved hash is written into `/etc/shadow` | `passwd` and `chpasswd` fail on OS 1.0.2 ("Authentication token manipulation error"). The same holds for a customer changing the password: T0b 9 must find how they do it. |
-| Only the hub user's password | `root`'s field too (a hash, or locked) | After a reset `root` has a stock password and SSH lets `root` sign in. |
-| The broker's login lines are added | The whole saved `mosquitto.conf` replaces the stock one (kept as `.stock`) | The stock file is all comments; a merge had nothing to keep and more ways to fail. |
-| One way to run the script | `configure` (what the hub runs after a reset) does everything; a run by hand leaves the passwords and the broker alone | On a running hub the live files are newer than the saved copies. |
-| The newest valid reset backup | Also: made **after** the baseline's stamp | A backup from before the gate was set up could otherwise win. |
-| The tunnel is started by the script | Only on a run by hand; after a reset the hub's own boot starts it | Starting a service from inside the first-boot step is out of order; the reset in T0b 1 brought it up without it. |
-| The cut-off line is a few commands on the sheet | One script, `cutoff.sh`, in the package | Steps that can fail are each tried and reported; the tunnel is stopped last, from its own session. |
-| — | `build.sh` checks that a reset could put each saved file back, before it replaces the last good copies | A bad copy is found at build time, not at the reset. |
+| Section | Rev 5.3 | Built | Why |
+|---|---|---|---|
+| §5.3 block 2 | the hub user's password hash is put back | written into `/etc/shadow` through a checked copy; `root`'s field too | the hub's password tool fails on OS 1.0.2; after a reset `root` has a stock password and may sign in over SSH |
+| §5.3 block 2 | one block | passwords and sshd are two blocks; a key file counts only with a real key line; `sshd -t` is given a saved host key | one must not stop the other; at the first boot sshd's keys are not back yet |
+| §5.1, §5.3 block 3 | the broker's listener lines are added | the whole saved settings file replaces the stock one (kept as `.stock`) | the stock file is all comments |
+| §5.1 | the key-only sshd lines are saved in the 700 folder | written by the script | they are the same on every hub and hold no secret |
+| §5.1 | the service file is in the package | the script copies it into `/etc/init.d` | a reset unpacks a package onto `/mnt/user` only |
+| §5.3 | one way to run the script | `configure` (after a reset): every block, the tunnel not started. By hand: the tunnel started, passwords and broker left alone | the boot starts the tunnel after a reset; on a running hub the live files are newer than the saved copies |
+| §5.3 block 4 | the newest valid reset backup | also made after the baseline's stamp; so a reset at a 1970 clock uses the baseline | a backup from before the gate was set up could otherwise win |
+| §5.3 | the new-network case: a hand procedure, +1,000,000 | `repair.sh recover`: 1,000,000 a day since the copy, a ceiling, refusals that put the folder back | rev 5.4's finding B2: a flat million is too little for an old baseline, and hand-editing during an outage is error-prone |
+| §5.5 | a list of commands, the init script deleted before the stop | one script, `cutoff.sh`, in the package; also clears the hub's package list; the service file goes after the stop | each step is tried and reported; an OS update must not run the install script again |
+| §5.1 | — | `build.sh` checks that a reset could put each saved file back before it replaces the last good copies; `baseline.sh` runs with Zigbee2MQTT up, leaves the log folder out, refuses a wrong clock, a GENERATE key or a network with no device, and verifies the new file before it replaces the old | a bad copy is found at the bench, not at the reset |
 
-**Still to build before a customer hub.** The hard case of item 2 is a
-hand procedure today: stop Zigbee2MQTT, unpack the baseline, raise
-`network_key.frame_counter` in `coordinator_backup.json`, start. It
-needs to be a `repair.sh` subcommand with a test, or a written runbook
-step with the exact lines; and the amount to raise needs a rule (the
-check used 1,000,000 over a baseline an hour old).
+**Where rev 5.4's findings went (7/10).** B1 results claimed more than
+shown → §5.2's table now has a "Not shown" column, items 2, 5, 8 and 13
+are partial, and one bench session is listed that closes them. B2 the
+counter raise by hand, a flat amount → `repair.sh recover` and its rule,
+§5.3; its first run on a hub is in that session. B3 the table against
+the code → this table. B4 stale sections → the status line, §2, §4.1,
+§5.1, §5.2 items 6 and 9, §5.3, §5.5. Notes: the ten minutes narrowed
+(§5.2); the dashboard checks need no token if the owner makes them
+(§5.2); the stamp and the backup names share the hub's UTC clock (§2).
 
 **Not explained.** After some starts the Zigbee2MQTT log names an
-unknown entity (`0xe8ca…0000`) that is in none of the data files. It
-has not affected a check.
-
+unknown entity (`0xe8ca…0000`) that is in none of the data files, and
+it was there again after "Forming from backup". It has not affected a
+check; the coordinator backup's device list is empty, so it is not a
+stored key. To look at in the next bench session.
