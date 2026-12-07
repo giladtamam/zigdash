@@ -742,6 +742,50 @@ cp "$R/etc/shadow" "$TOP/shadow.before"
 reset_run
 t "pw unknown user: unchanged" cmp "$R/etc/shadow" "$TOP/shadow.before"
 
+# ---- block 2: the hub's password tool ---------------------------------------------
+pam() { echo "$R/etc/pam.d/system-auth"; }
+mkpam() {
+	mkdir -p "$R/etc/pam.d"
+	printf 'auth      required    pam_unix.so nullok\naccount   required    pam_unix.so\npassword  required    pam_unix.so shadow nullok%s\nsession   required    pam_unix.so\n' "$1" >"$(pam)"
+}
+newroot
+mkpam " use_authtok"
+mkbaseline 20261201_100000 block home1 1111
+reset_run
+f "pam the word is gone" has "$(pam)" use_authtok
+t "pam the rest of the line kept" has "$(pam)" "password  required    pam_unix.so shadow nullok"
+t "pam four lines still" [ "$(wc -l <"$(pam)")" -eq 4 ]
+t "pam other lines kept" has "$(pam)" "auth      required    pam_unix.so nullok"
+t "pam logged" has "$(LOG)" "passwd works now"
+t "pam block ok" has "$(LOG)" "block 2 passwdtool: ok"
+cp "$(pam)" "$TOP/pam.1"
+reset_run
+t "pam a second run changes nothing" cmp -s "$(pam)" "$TOP/pam.1"
+
+newroot
+mkpam " use_authtok"
+hand_run
+f "pam a hand run fixes it too" has "$(pam)" use_authtok
+
+# Rules of another shape (a module before pam_unix sets the password): untouched.
+newroot
+mkpam " use_authtok"
+sed -i 's/^password/password  requisite   pam_pwquality.so\npassword/' "$(pam)"
+cp "$(pam)" "$TOP/pam.2"
+reset_run
+t "pam two password lines: untouched" cmp -s "$(pam)" "$TOP/pam.2"
+
+newroot
+mkpam ""
+cp "$(pam)" "$TOP/pam.3"
+reset_run
+t "pam already right: untouched" cmp -s "$(pam)" "$TOP/pam.3"
+f "pam already right: no log line" has "$(LOG)" "passwd works now"
+
+newroot
+reset_run
+t "pam no rules file: block ok" has "$(LOG)" "block 2 passwdtool: ok"
+
 # ---- block 2: sshd -------------------------------------------------------------
 newroot
 sleep 300 &

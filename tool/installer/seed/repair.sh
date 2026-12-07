@@ -166,6 +166,34 @@ block_password() {
 	log "  password: saved hashes put back"
 }
 
+# The hub's own password tool. The stock rules tell it to reuse a new
+# password "from the module before", and there is none, so passwd and
+# chpasswd always fail and the customer could never change the password.
+# Only that one word is taken out, and only from rules of that shape.
+block_passwdtool() {
+	f=$R/etc/pam.d/system-auth
+	[ -f "$f" ] || return 0
+	[ "$(grep -cE '^password[[:space:]]' "$f")" -eq 1 ] || return 0
+	grep -qE '^password[[:space:]].*pam_unix\.so.*[[:space:]]use_authtok([[:space:]]|$)' "$f" || return 0
+	tmp=$f.zigdash.$$
+	cp -p "$f" "$tmp" || fail "password tool: no room for a copy"
+	sed 's/^\(password[[:space:]].*pam_unix\.so.*\)[[:space:]]use_authtok/\1/' "$f" >"$tmp" || {
+		rm -f "$tmp"
+		fail "password tool: not written"
+	}
+	if grep -qE '^password[[:space:]].*use_authtok' "$tmp" ||
+		[ "$(wc -l <"$tmp")" != "$(wc -l <"$f")" ] ||
+		! grep -qE '^password[[:space:]].*pam_unix\.so' "$tmp"; then
+		rm -f "$tmp"
+		fail "password tool: the rules came out wrong, left as they were"
+	fi
+	mv -f "$tmp" "$f" || {
+		rm -f "$tmp"
+		fail "password tool: not written"
+	}
+	log "  password tool: passwd works now"
+}
+
 # Key-only SSH, only when the installer's key is there to sign in with.
 block_sshd() {
 	keys=$FACTORY/authorized_keys
@@ -628,6 +656,7 @@ if [ "$MODE" = reset ]; then
 else
 	log "block 2 password: left alone on a hand run"
 fi
+run 2 passwdtool
 run 2 sshd
 if [ "$MODE" = reset ]; then
 	run 3 broker
