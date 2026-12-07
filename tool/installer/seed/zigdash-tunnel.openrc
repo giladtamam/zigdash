@@ -1,0 +1,13 @@
+#!/sbin/openrc-run
+description="Installer support tunnel (cloudflared)"
+supervisor="supervise-daemon"
+command="/opt/bin/cloudflared"
+command_args="tunnel --no-autoupdate run --token-file /opt/zigdash-tunnel/token"
+pidfile="/var/run/zigdash-tunnel.pid"
+output_log="/var/log/zigdash-tunnel.log"
+error_log="/var/log/zigdash-tunnel.log"
+respawn_delay=10
+depend() {
+	need net
+	after ntpd
+}

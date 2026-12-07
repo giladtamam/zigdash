@@ -1,0 +1,49 @@
+# Seed package for an installed hub
+
+Scripts an installer runs on an SMHUB so that the hub repairs itself after
+a factory reset: the support tunnel, the passwords, key-only SSH, the
+broker login and the Zigbee data come back with nobody touching it.
+
+| File | Where it runs | What it does |
+|---|---|---|
+| `baseline.sh` | on the hub, as root | Takes the baseline copy of the Zigbee data folder into `/mnt/user/.factory-backup/zigdash-baseline.tar.xz` (a reset keeps that folder). |
+| `build.sh` | on the hub, as root | Saves the hub's current password hashes and broker files, packs them with the tunnel program, its token and the SSH host keys into `zigdash-tunnel_<version>_<cpu>.ipk`, tries the package in an empty root, and places it in `/mnt/user/.factory-seed/`. |
+| `repair.sh` | by the hub itself after a reset; or by hand | The package's install script. Five blocks, each on its own: tunnel, passwords and key-only SSH, broker, Zigbee data, library path. |
+| `zigdash-tunnel.openrc` | — | The tunnel's service file. |
+
+## Order on a new hub
+
+1. Tunnel program in `/opt/bin/cloudflared`, token in
+   `/opt/zigdash-tunnel/token`, the installer's public key in
+   `/mnt/misc/factory/authorized_keys`.
+2. Passwords changed, broker given a login, relay paired, clock right.
+3. `sh baseline.sh`
+4. `sh build.sh <sha256 of the tunnel program>`
+5. Sign in with the key in a second session, then `sh repair.sh` (turns
+   key-only SSH on and registers the tunnel's service).
+
+Run `build.sh` again after anything in the package changes (token,
+program, a password, the broker login), and `baseline.sh` again after
+re-pairing or a change of the broker login. Write the lines both print
+into the customer file.
+
+The package is never installed or removed with `opkg` on a running hub.
+
+## What `repair.sh` does by hand
+
+Run without arguments it leaves the passwords and the broker alone: on a
+running hub the live files are the current ones, and the saved copies may
+be older. `repair.sh configure` is what the hub runs after a reset, and
+does everything.
+
+It writes one line per block to `/mnt/misc/factory/resets.log`.
+
+## Tests
+
+    sh test/docker.sh
+
+Runs `test/run.sh` in a BusyBox container against a made-up hub. The
+tests cover `repair.sh` and `baseline.sh` fully and `build.sh` with a
+stand-in for `opkg`. What only a real hub can show (the hub's own `opkg`
+and `ar`, a real reset, sshd and the broker taking the restored files) is
+checked on the installer's bench hub before any customer's.
