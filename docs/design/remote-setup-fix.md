@@ -1,6 +1,6 @@
 # Remote control: a second setup must not break the first
 
-Rev 3, 2026-12-07. Plan only; nothing is built.
+Rev 4, 2026-12-07. Plan only; nothing is built.
 
 ## The problem
 
@@ -49,32 +49,34 @@ and installed gates depend on it.
 The verifier is the only one that knows a purchase already has a Home,
 so it decides when the question is asked.
 
-- **Limit first.** In `POST /v1/homes`, count the phones before
-  `renewHub`, inside the Home's lock. At the limit: 409, and nothing on
-  the broker is touched. In the founder route the count sits next to the
-  claim (before the lock), so a refusal does not use the code up.
-- **`start_over`** (new, optional field; purchase route only), all inside
-  the Home's lock:
-  - `false`: if the purchase's Home has a phone, answer 409
-    `home_in_use` and touch nothing. Otherwise as today.
-  - `true`: the request is proof of the purchase, so it may clear the
-    Home. Delete every phone (broker client with `settle`, then the
-    row), drop the Home's People service key as turning Remote off does
-    (svc.mjs `dropHome`), then `renewHub` and `newPhone`. A new key
-    means exactly this, and it ends the dead end of a sole owner at five
-    phones.
-  - absent (old apps): exactly today's answer, apart from the limit
-    order. No new refusal for them (iOS is on 3.8.8; an old app shows
-    any non-200 as "refused").
+- **`start_over`** (new, optional field; purchase route only; the
+  founder route ignores it). Inside the Home's lock, in this order:
+  1. `true`: the request is proof of the purchase, so it may clear the
+     Home. Delete every phone (broker client with `settle`, then the
+     row), drop the Home's People service key as turning Remote off
+     does (svc.mjs `dropHome`), then `renewHub` and `newPhone`. A new
+     key means exactly this, and it ends the dead end of a sole owner
+     at five phones.
+  2. `false` and the Home has a phone (one or five): 409 `home_in_use`,
+     nothing touched. With no phone: a plain setup.
+  3. absent, or not a boolean (old apps): **limit first**. Count the
+     phones before `renewHub`; at the limit 409 `phone limit reached`
+     and nothing on the broker is touched. Otherwise exactly today's
+     answer. No new refusal for old apps (iOS is on 3.8.8; an old app
+     shows any non-200 as "refused").
+- **Founder route: limit first, twice.** Before the code is claimed, so
+  a refusal does not use the code up; and again inside the lock before
+  `renewHub`, which also covers the same-code retry that claims nothing.
 
 Tests (relay/verifier/test, against the real broker as the suite runs):
 a sixth setup answers 409 and the hub's old password still connects;
-`start_over: false` on a Home with a phone answers 409 and the hub's old
-password still connects; `start_over: true` at five phones answers 200,
+`start_over: false` on a Home with one phone, and with five, answers
+`home_in_use` and the hub's old password still connects; `start_over: true` at five phones answers 200,
 leaves one phone, the removed logins are refused and the People service
 key is gone; `start_over` of either value on a new Home is a plain
 setup; a request without the field behaves as before; a founder's code
-at the limit is not claimed.
+at the limit is not claimed, and its retry at the limit leaves the hub's
+password working.
 
 ### 2. App (next Android build after 3.12.0; iOS with its 3.12)
 
@@ -95,18 +97,21 @@ at the limit is not claimed.
   `start_over: false`. On 409 `home_in_use` (the purchase has a Home the
   hub did not report: a hub that lost its data, or a second house) the
   app asks the same question and, after yes, sends `true`.
-- **No "Turn on" while the hub is unheard.** Where the page would be
-  `ready` but the Engine looks paused (no fresh report), it shows the
-  existing Automations button, which explains a paused Engine, instead
-  of "Turn on". The code field waits the same way.
+- **No "Turn on" while the hub is unheard.** `remoteEngineStep` and the
+  state stay as they are. Only in `_action`'s `ready` case: when the
+  Engine's phase is `paused` (no fresh report), the existing
+  `remote-engine` Automations button shows instead of `remote-on`. The
+  same flag disables the code field's button, without the "at home"
+  hint. A healthy hub does not pass through `paused` at page open.
+- The open is counted once the hub's report is in, also without Pro
+  when connected at home, so `already` is not counted as `no_pro`. This
+  moves the "remote opened" numbers a little.
 - A founder's code refused at the phone limit shows "refused", not
   "already used".
 - `setUp` and `_redeem` save the login on the phone first, then send it
   to the hub. If that message is lost, the `on` page shows the hub
   offline and "Reconnect the hub" sends the saved key again
   (remote_setup.dart:315).
-- `_setUpAgain` (the relay deleted the Home) also tells the hub "off"
-  when at home, so the page does not land on `already` for a dead Home.
 - Analytics: the page state `already` and the step `start_over`, both
   values of the existing Remote event. The policy text is checked at
   build time and published only with the owner's OK.
@@ -116,15 +121,18 @@ can do remote control.
 
 Tests (test/remote/remote_screen_test.dart, a new remote_setup test):
 `already` shows no "Turn on", no "See Pro" and no code field, with and
-without Pro; a paused Engine shows the Automations button and no "Turn
-on" (the test at remote_screen_test.dart:296 changes with it); Start
+without Pro; a paused Engine in `ready` shows the Automations button
+and no "Turn on"; Start
 over asks, and only "yes" leads to the off page and to `start_over:
 true`; a plain "Turn on" sends `false`, and `home_in_use` asks the
 question and sends nothing to the hub; the login is in the store before
 the hub message goes out; `ready` with a fresh report and no `remote`
 is as today.
 
-Strings: four short ones, in the 13 languages.
+Strings, in the 13 languages: `remoteAlready` (the line; it names the
+real labels "Add a phone" and "Restore from a key backup"),
+`remoteStartOver`, `remoteStartOverAsk`, and the founder limit reuses
+`remoteRefused`.
 
 ### Not in this plan
 
@@ -137,7 +145,16 @@ Strings: four short ones, in the 13 languages.
   instead of silently taking the first one's Home, but it is still one
   Home per purchase.
 - A Home left behind on the relay when another purchase starts over on
-  the same hub. Its presses fail; its owner's Turn off clears it.
+  the same hub. Its phones stay until each is turned off, and "off" sent
+  at home carries no Home id, so it also turns the new Home off. A Home
+  id in "off" is a later Engine change.
+- A first setup whose answer was lost, or a Turn off that did not reach
+  the relay: the next "Turn on" asks the question. Yes is harmless.
+- After Start over, if the hub misses the message it stays online on
+  the old key, the page says online, and this phone fails from away.
+  Turn off and on fixes it.
+- The founder route beyond the limit order: a reissued code joining a
+  Home still makes a new key without the question.
 - A phone that was started over keeps showing "on" until it is used
   from away. The same is true today for a removed phone.
 - A reissued founder's code at five phones: the owner removes a phone
@@ -157,16 +174,18 @@ Strings: four short ones, in the 13 languages.
    internal testing; one run with two real phones on the owner's hub (A
    on, B shows `already`, B joins by the code, A still works from away;
    then B starts over: A is refused from away, the phone list shows one
-   phone, People is off);
+   phone, People is off; then B turns off at the relay only and taps
+   Turn on with A paired again: the verifier's question appears);
    then production as 3.12.1.
 3. 3.12.0 goes to 50% and 100% on its own dates. It does not wait: the
    fault is in every live version, and holding the rollout fixes nothing.
 
 ## Done when
 
-- From this build on, a setup that would replace a Home's key cannot
-  happen without the Start over question, whether the hub or the
-  verifier is the one that knows.
+- From this build on, a setup with a purchase that would replace a
+  Home's key cannot happen without the Start over question, whether the
+  hub or the verifier is the one that knows.
 - A refused setup leaves the hub's login untouched.
-- After Start over the Home has one phone and no People service key.
+- After Start over with a purchase the Home has one phone and no People
+  service key.
 - Verifier and app suites pass; the two-phone run passed.
