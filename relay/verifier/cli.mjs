@@ -10,6 +10,13 @@
 //   docker compose exec verifier node cli.mjs passes sweep
 //   docker compose exec verifier node cli.mjs homes delete <home id>
 //
+// Installed Homes, for the installer (presence.mjs): the Homes whose hub going
+// offline is alerted. `homes status` is the one command not kept in the audit
+// log (the monitor runs it every five minutes); --json is what the monitor reads.
+//   ... homes install <home id>
+//   ... homes uninstall <home id>
+//   ... homes status [--json]
+//
 // ZigGate people, for the installer (support.mjs):
 //   ... people show <email|number|person id>
 //   ... people revoke <person|phone|email|number>
@@ -38,6 +45,8 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs passes reissue <home id> [--redeem-by YYYY-MM-DD]
        node cli.mjs passes sweep
        node cli.mjs homes delete <home id>
+       node cli.mjs homes install|uninstall <home id>
+       node cli.mjs homes status [--json]
        node cli.mjs people show <email|number|person id>
        node cli.mjs people revoke <person|phone|email|number>
        node cli.mjs people delete <person|email|number>
@@ -47,7 +56,7 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs people audit [--limit N]`;
 
 // Flags that take no value.
-const SWITCHES = new Set(['remove-old', 'no-notice']);
+const SWITCHES = new Set(['remove-old', 'no-notice', 'json']);
 
 /** Positional words and --flags of argv. */
 export function parseArgs(argv) {
@@ -68,7 +77,7 @@ export function endOfDay(text) {
   return t;
 }
 
-/** The command to send for argv: {op, args}. */
+/** The command to send for argv: {op, args}; `homes status --json` also carries json: true (for the printing, not sent). */
 export function commandOf(argv) {
   const { words, flags } = parseArgs(argv);
   const [group, verb, target] = words;
@@ -81,7 +90,8 @@ export function commandOf(argv) {
     case 'passes revoke': case 'passes unrevoke': return { op, args: { pass: need() } };
     case 'passes extend': return { op, args: { pass: need(), redeem_by: by, days: flags.days } };
     case 'passes reissue': return { op, args: { home: need(), redeem_by: by } };
-    case 'homes delete': return { op, args: { home: need() } };
+    case 'homes delete': case 'homes install': case 'homes uninstall': return { op, args: { home: need() } };
+    case 'homes status': return flags.json === true ? { op, args: {}, json: true } : { op, args: {} };
     case 'people show': case 'people revoke': case 'people delete': return { op, args: { who: need() } };
     case 'people move-owner': {
       if (!words[3]) throw new Error(USAGE);
@@ -168,6 +178,12 @@ export function format(op, r) {
     return r.rows.length ? table(['at', 'by', 'command', 'args', 'outcome'], r.rows.map((a) => [day(a.at), a.actor, a.op, a.args, a.outcome])) : 'no audit rows';
   }
   if (op === 'passes sweep') return Object.entries(r).map(([k, v]) => `${k}: ${v}`).join(', ');
+  if (op === 'homes install' || op === 'homes uninstall') return `Home ${r.home}: ${r.outcome}`;
+  if (op === 'homes status') {
+    const client = r.connected ? `presence client connected since ${day(r.connected_since)} UTC` : 'presence client NOT connected: the states below may be old';
+    if (!r.homes.length) return `${client}\nno installed Homes`;
+    return `${client}\n${table(['home', 'state', 'since'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at)]))}`;
+  }
   if (op === 'homes delete') {
     return r.outcome === 'kept' ? `Home ${r.home}: its retained messages did not settle; nothing deleted yet, run it again`
       : `Home ${r.home}: ${r.outcome}`;
@@ -177,14 +193,15 @@ export function format(op, r) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   try {
-    const command = commandOf(process.argv.slice(2));
+    const { json, ...command } = commandOf(process.argv.slice(2));
     let by = whoRuns();
     if (!by && command.op.startsWith('people ')) {
       throw new Error('who is running this? docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs … (kept in the audit log)');
     }
     if (!by) { try { by = os.userInfo().username; } catch { by = 'unknown'; } }
     const result = await ask(process.env.ADMIN_SOCKET || '/tmp/zigdash-verifier.sock', { ...command, by });
-    console.log(format(command.op, result));
+    // --json: the raw result on one line (deploy/monitor.sh reads it).
+    console.log(json ? JSON.stringify(result) : format(command.op, result));
   } catch (e) {
     console.error(e.message);
     process.exit(1);

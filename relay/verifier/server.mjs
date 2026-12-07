@@ -98,6 +98,9 @@
 //   POST   /v1/people/engine          signed by the owner and phone login, {home, enginePub} -> {home}
 //   DELETE /v1/people/service         signed by the owner and phone login, {home} -> {deleted:true}
 //   Every Home role is denied publishing homes/<id>/svc/c; only the zigdash-svc login may.
+// Installed Homes (presence.mjs), always on: for the Homes the installer added with
+// `homes install`, whether the hub is connected and since when, read from the hubs'
+// retained homes/<id>/hub with the zigdash-presence login (which can do nothing else).
 // Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
 // phone in all of theirs; any later one by each Home's owner).
 // A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
@@ -167,6 +170,7 @@ import { codeHash, newCode, rateKey } from './passes.mjs';
 import { createPeople } from './people.mjs';
 import { CONTACT_KINDS, createSignin, INVITE_BASE, readEmailKey, resendEmail } from './signin.mjs';
 import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
+import { createPresence, SWEEP_MS } from './presence.mjs';
 import { createGates } from './gates.mjs';
 import { createInvites } from './invites.mjs';
 import { createPress } from './press.mjs';
@@ -330,6 +334,11 @@ export function createVerifier(env = process.env, hooks = {}) {
   });
   const svc = createSvc(db, people, {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,
+    control: (commands) => control(commands), settle: (commands) => settle(commands),
+  });
+  // Installed Homes: whether their hub is connected (presence.mjs). Its own broker login, with or without the People key.
+  const presence = createPresence(db, {
+    mqttUrl: cfg.mqttUrl, log, now, sweepMs: hooks.presenceSweepMs ?? SWEEP_MS, askMs: hooks.presenceAskMs,
     control: (commands) => control(commands), settle: (commands) => settle(commands),
   });
   const gates = createGates(people, svc, { now });
@@ -636,9 +645,14 @@ export function createVerifier(env = process.env, hooks = {}) {
         links.dropHome(homeId);
         support.dropHome(homeId);
         svc.dropHome(homeId);
+        presence.dropHome(homeId);
         db.prepare('insert or replace into tombstones (home, deleted_at) values (?, ?)').run(homeId, now());
         db.exec('commit');
-      } catch (e) { db.exec('rollback'); throw e; }
+      } catch (e) {
+        db.exec('rollback');
+        presence.reload(); // its row is back
+        throw e;
+      }
       return 'deleted';
     });
     if (outcome === 'deleted') await notifyDeleted(homeId);
@@ -1253,6 +1267,22 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (outcome === 'missing') throw new Error('no such Home');
       return { home: id, outcome };
     },
+    // Installed Homes (presence.mjs): the Homes the installer set up, whose hub going offline is alerted.
+    // Under the Home's lock, as deleteHome is, so the two can't leave a row for a deleted Home.
+    'homes install': ({ home: homeId } = {}) => {
+      const id = String(homeId || '');
+      if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
+      return withLock(id, async () => {
+        if (!homeRow(id)) throw new Error(deleted(id) ? 'that Home was deleted' : 'no such Home');
+        return { home: id, outcome: (await presence.install(id)) ? 'installed' : 'already installed' };
+      });
+    },
+    'homes uninstall': ({ home: homeId } = {}) => {
+      const id = String(homeId || '');
+      if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
+      return withLock(id, async () => ({ home: id, outcome: presence.dropHome(id) ? 'uninstalled' : 'not installed' }));
+    },
+    'homes status': () => presence.status(),
     // ZigGate people: the installer's commands (support.mjs).
     ...support.ops,
   };
@@ -1260,24 +1290,26 @@ export function createVerifier(env = process.env, hooks = {}) {
   /**
    * One command as cli.mjs sends it, {op, args, by}: [status, {ok, result} |
    * {error}]. Every command is a support audit row (support.mjs): [by] who ran
-   * it on the host, as cli.mjs read it.
+   * it on the host, as cli.mjs read it. Except `homes status`: it only reads,
+   * and the monitor runs it every five minutes (288 rows a day would bury the rest).
    */
   async function command(body) {
     const op = body && ops[body.op];
     if (!op) return [404, { error: 'no such command' }];
     const by = typeof body.by === 'string' && body.by ? body.by.slice(0, 64) : 'unknown';
     const args = body.args && typeof body.args === 'object' ? body.args : {};
+    const audited = body.op !== 'homes status';
     let result;
     try {
       result = await op({ ...args, by });
     } catch (e) {
       const error = String(e.message || e).slice(0, 200);
-      try { support.audit(by, body.op, args, `error: ${error}`); } catch (a) { log(`verifier: audit row not written (${a.message})`); }
+      if (audited) try { support.audit(by, body.op, args, `error: ${error}`); } catch (a) { log(`verifier: audit row not written (${a.message})`); }
       return [400, { error }];
     }
     // Ran: its answer stands even if the audit row can't be written (logged). A move's row names it.
     const ok = /^people (move-owner|owner-phone)$/.test(body.op) && typeof result?.id === 'string' ? `ok: move ${result.id}` : 'ok';
-    try { support.audit(by, body.op, args, ok); } catch (e) { log(`verifier: audit row not written (${e.message})`); }
+    if (audited) try { support.audit(by, body.op, args, ok); } catch (e) { log(`verifier: audit row not written (${e.message})`); }
     return [200, { ok: true, result }];
   }
   /** cli.mjs asks over a Unix socket inside the container. */
@@ -1309,6 +1341,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     db,
     people,
     svc,
+    presence,
     press,
     links,
     support,
@@ -1334,6 +1367,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       }
       // In the background: retried until the broker takes it, never holding up the routes.
       svc.start(db.prepare('select id from homes').all().map((h) => h.id));
+      presence.start();
       // The first sweep once serving (a deletion's clearing can take minutes).
       await sweep().catch((e) => log(`verifier: sweep: ${e.message}`));
       if (cfg.sweepMs > 0) {
@@ -1347,6 +1381,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     async stop() {
       clearInterval(sweepTimer);
       svc.stop();
+      presence.stop();
       await sweeping?.catch(() => {});
       for (const s of [adminServer, internal, server]) if (s.listening) await new Promise((r) => s.close(r));
       admin && admin.end(true);

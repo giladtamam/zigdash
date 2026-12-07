@@ -15,15 +15,20 @@
 #   MQTT_HOST, MQTT_PORT  the broker as hubs reach it, TLS (relay.zigdash.app, 8883)
 #   HTTPS_PORT            Caddy's port on the same host, for the certificate check (443)
 #   CERT_MIN_DAYS         certificates must be valid this many more days (10)
-#   VERIFIER_CONTAINER    for the email checks (zigdash-relay-verifier-1)
+#   VERIFIER_CONTAINER    for the email checks and the installed Homes (zigdash-relay-verifier-1)
 #   UPLOAD_STAMP          touched by backup-db.sh after each off-box upload
 #                         (/var/backups/zigdash-verifier/uploaded.stamp)
 #   UPLOAD_MAX_MINUTES    the stamp's allowed age (1560 = 26 h)
 #   STATE_DIR             per-check state (/var/lib/zigdash-monitor)
 #   QUIET_SECONDS         at most one alert per check in this time (3600), for
 #                         health and mqtt
-#   QUIET_LONG_SECONDS    the same for the slow checks: cert, backup, email-key (86400)
+#   QUIET_LONG_SECONDS    the same for the slow checks: cert, backup, email-key,
+#                         presence (86400)
 #   HEARTBEAT_HOUR, HEARTBEAT_TZ   the daily "alive" message (9, Asia/Jerusalem)
+#   PRESENCE_DOWN_SECONDS     the verifier's presence client may be away this long (900)
+#   PRESENCE_OFFLINE_SECONDS  an installed Home's hub offline longer than this is told (1800)
+#   PRESENCE_SETTLE_SECONDS   no Home is judged this soon after the presence client connected (60)
+#   MONITOR_ONLY          `presence` runs the installed Homes check alone (deploy/test/monitor-presence.sh)
 # Output (what was sent, what fails, an hourly "all ok") goes to syslog through
 # the cron line. Needs curl, python3, docker, find and coreutils' timeout.
 set -u
@@ -40,6 +45,9 @@ state="${STATE_DIR:-/var/lib/zigdash-monitor}"
 quiet="${QUIET_SECONDS:-3600}"
 quiet_long="${QUIET_LONG_SECONDS:-86400}"
 realert_fails=3
+presence_down="${PRESENCE_DOWN_SECONDS:-900}"
+presence_offline="${PRESENCE_OFFLINE_SECONDS:-1800}"
+presence_settle="${PRESENCE_SETTLE_SECONDS:-60}"
 umask 077
 mkdir -p "$state"
 
@@ -102,6 +110,87 @@ failed=0
 
 # Retried once after 5 s, so a single blip doesn't message the owner.
 twice() { "$@" || { sleep 5; "$@"; }; }
+
+# (g) Installed Homes (docs/design/installer-support.md, 4.3; verifier/presence.mjs):
+# one message when the hub of a Home the installer set up has been offline for
+# 30 minutes, one when it is back. Apart from fail/pass, which alert again
+# every hour and need two passes to recover: here it is once per outage. State:
+#   presence.down_since    when the verifier's presence client was first seen
+#                          away (kept here, so it survives a verifier that keeps
+#                          restarting); `fail presence` once that is 15 minutes
+#   presence-home.HOME     an offline message was sent for this Home
+# A Home's state is unknown when its hub has no presence on the relay (Remote
+# control off, or not seen since the presence client connected): never told.
+# A verifier restart tells nothing: the time a state changed is stored, and
+# the same state arriving again does not move it. Defined here, run after (f).
+presence_check() {
+  # A failing call, or an answer that isn't the expected JSON (an older verifier
+  # prints its usage): nothing to do; a dead verifier is check (a).
+  json=$(timeout 20 docker exec "$verifier" node cli.mjs homes status --json 2>/dev/null) || return 0
+  # "up SECONDS-CONNECTED" or "down 0", then "HOME STATE SECONDS-IN-STATE" per
+  # Home, the times taken against the verifier's own clock (its `now`, in ms).
+  homes=$(printf '%s' "$json" | timeout 20 python3 -c '
+import json, re, sys
+d = json.load(sys.stdin)
+now, rows = d["now"], d["homes"]
+if type(d["connected"]) is not bool or type(now) is not int or type(rows) is not list:
+    sys.exit(1)
+if d["connected"] and type(d["connected_since"]) is not int:
+    sys.exit(1)
+out = ["up %d" % ((now - d["connected_since"]) // 1000) if d["connected"] else "down 0"]
+for h in rows:
+    home, state, at = h["home"], h["state"], h["changed_at"]
+    if not re.fullmatch("[0-9a-f]{16}", home):
+        sys.exit(1)
+    if state not in ("online", "offline") or type(at) is not int:
+        state, at = "unknown", now
+    out.append("%s %s %d" % (home, state, (now - at) // 1000))
+print("\n".join(out))
+' 2>/dev/null) || return 0
+  head=$(printf '%s\n' "$homes" | head -n 1)
+  if [ "${head%% *}" != up ]; then
+    # Not connected: a stored state may be old, so no Home is judged, from the first run.
+    t=$(date +%s)
+    # -s: a file cut to nothing (a full disk) starts the count again.
+    [ -s "$state/presence.down_since" ] || echo "$t" > "$state/presence.down_since"
+    since=$(count presence.down_since)
+    case $since in ''|*[!0-9]*) since=$t; echo "$t" > "$state/presence.down_since" ;; esac
+    away=$(( t - since ))
+    if [ "$away" -ge "$presence_down" ]; then
+      fail presence "The verifier's presence client has not been connected to the broker for $((away / 60)) minutes: an installed Home's hub going offline is not told until it is (docker logs $verifier, lines with 'verifier presence')."
+    fi
+    return 0
+  fi
+  rm -f "$state/presence.down_since"
+  pass presence
+  # Rows not yet confirmed or cleared since the presence client connected never alert.
+  [ "${head#* }" -ge "$presence_settle" ] || return 0
+  listed=" "
+  while read -r home st age; do
+    [ "$home" != up ] && [ -n "$home" ] || continue
+    listed="$listed$home "
+    f="$state/presence-home.$home"
+    short=${home%"${home#??????}"}   # the first 6 characters: enough for the installer, not the id
+    case "$st" in
+      offline)
+        if [ ! -f "$f" ] && [ "$age" -gt "$presence_offline" ]; then
+          send "ZigDash relay: the hub of installed Home $short has been offline for $((age / 60)) minutes." && date +%s > "$f"
+        fi ;;
+      online)
+        if [ -f "$f" ]; then send "ZigDash relay: the hub of installed Home $short is back." && rm -f "$f"; fi ;;
+      *) rm -f "$f" ;;   # unknown: nothing told, and an outage told earlier is closed quietly
+    esac
+  done <<EOF
+$homes
+EOF
+  # Homes no longer installed.
+  for f in "$state"/presence-home.*; do
+    [ -e "$f" ] || continue
+    case "$listed" in *" ${f##*.} "*) ;; *) rm -f "$f" ;; esac
+  done
+  return 0
+}
+if [ "${MONITOR_ONLY:-}" = presence ]; then presence_check; exit "$failed"; fi
 
 # (a) The verifier answers 200 through Caddy.
 health() { [ "$(timeout 20 curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$health_url")" = 200 ]; }
@@ -197,6 +286,9 @@ if [ -n "$(find "$upload_stamp" -mmin -"$upload_max_min" 2>/dev/null)" ]; then
 else
   fail backup "No off-box backup upload in $((upload_max_min / 60)) hours ($upload_stamp missing or old)."
 fi
+
+# (g) Installed Homes: defined above.
+presence_check
 
 # Once a day, in the hour HEARTBEAT_HOUR (owner's time): alive, with the upload's age.
 tz="${HEARTBEAT_TZ:-Asia/Jerusalem}"

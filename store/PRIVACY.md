@@ -803,6 +803,12 @@ you turn it on:
   each device, of your automations, of ZigDash Engine and (from 3.10) of
   your gate settings, gate history and gate phones list, and whether the
   hub is online, so a phone sees them at once.
+- **Homes set up by an installer.** If an installer set up your Home and
+  you agreed to their support, the relay also keeps whether your hub is
+  connected and since when, and warns the installer through Telegram, with
+  part of the Home ID, when it goes offline. This is deleted when that
+  service ends; backups hold it for up to 30 days, and the record that the
+  Home was added and removed for 24 months.
 - **A founder's pass** (from 3.7.0, Google Play version) gives one Home
   remote control and Chat for 90 days from the day its code is entered.
   The app sends the code in place of the purchase, at home, and the relay
@@ -819,8 +825,8 @@ you turn it on:
   deleted if that is later. Your hub keeps its relay login and key until
   remote control is turned off on it.
 - **Your IP address** reaches the relay while your hub or phone is connected,
-  as with any internet connection. It is not stored. The relay keeps no
-  connection or access logs, only its own error messages, which are capped
+  as with any internet connection. It is not stored. Apart from installer
+  Homes (above), the relay keeps no connection or access logs, only its own error messages, which are capped
   at a few megabytes and overwritten. To stop abuse, attempts to turn remote
   control on are counted per IP address in memory for one hour.
 - **Adding a phone** with the QR code passes the login straight from one of
@@ -835,7 +841,7 @@ you turn it on:
   too; we do so within 30 days.
 - **Why we may process it:** to provide the feature you bought or were
   given with a founder's pass (Art. 6(1)(b) GDPR). It is shared with no
-  one; only the Google Play purchase check goes to Google, under Google's
+  one (an installer's warning, above, goes through Telegram); only the Google Play purchase check goes to Google, under Google's
   privacy policy.
 - **Fair use.** Remote control is included with Pro while the relay runs, for
   one Home, up to five phones and normal household use. It may change or end
