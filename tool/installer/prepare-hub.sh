@@ -220,7 +220,8 @@ else:
     if p.get("include") != [{"email": {"email": e["EMAIL"]}}]: print("policy: include is not the one address")
     if p.get("exclude"): print("policy: has an exclude")
     if p.get("require"): print("policy: has a require")
-    if p.get("session_duration"): print("policy: has a session of its own")
+    # its own hour: a sign-in made at another application cannot renew it
+    if p.get("session_duration") != "1h": print("policy: its session is not one hour")
 ' || say "application: cannot be read"
 }
 
@@ -400,6 +401,7 @@ print(j["result"]["id"])') || step3_fail "the Access application could not be ma
 	rec_set app "$aid"
 	python3 -c 'import json, os
 print(json.dumps({"name": "Installer only", "decision": "allow",
+    "session_duration": "1h",
     "include": [{"email": {"email": os.environ["EMAIL"]}}]}))' >"$TMP/req"
 	cf POST "/accounts/$ACCOUNT/access/apps/$aid/policies" "$TMP/req" | ok ||
 		step3_fail "the application's policy could not be made"

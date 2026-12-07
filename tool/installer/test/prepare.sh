@@ -125,7 +125,7 @@ for t in '{"session_duration":"24h"}' '{"allowed_idps":["idp-1","pin"]}' '{"auto
 	is "$t: nothing left" "$(counts)" "0 0 0"
 	is "$t: no record was written" "$(grep -c 'POST /zones' "$FAKE/calls")" 0
 done
-for t in '{"decision":"bypass"}' '{"include":[{"everyone":{}}]}' '{"exclude":[{"email":{"email":"x@y"}}]}' '{"session_duration":"730h"}'; do
+for t in '{"decision":"bypass"}' '{"include":[{"everyone":{}}]}' '{"exclude":[{"email":{"email":"x@y"}}]}' '{"session_duration":"730h"}' '{"session_duration":null}'; do
 	fresh
 	echo "$t" >"$FAKE/tamper-policy"
 	run new
