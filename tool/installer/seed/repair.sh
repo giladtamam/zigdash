@@ -99,7 +99,7 @@ block_tunnel() {
 	mkdir -p "$R/etc/init.d"
 	cp -f "$src" "$R/etc/init.d/$PKG" || fail "tunnel: service file not copied"
 	chmod 755 "$R/etc/init.d/$PKG"
-	rc-update add "$PKG" default >/dev/null 2>&1 || true
+	rc-update add "$PKG" default >/dev/null 2>&1 || log "  tunnel: adding the service to the runlevel reported an error"
 	# After a reset the hub starts it itself once the network is up; a
 	# start from here would pull the network up under the blocks below.
 	if [ "$MODE" != reset ]; then
@@ -203,7 +203,8 @@ broker_keep_why() {
 		echo "no saved files"
 		return 0
 	fi
-	if ! grep -qE '^[[:space:]]*allow_anonymous[[:space:]]+false' "$1"; then
+	if ! grep -qE '^[[:space:]]*allow_anonymous[[:space:]]+false' "$1" ||
+		grep -qE '^[[:space:]]*allow_anonymous[[:space:]]+true' "$1"; then
 		echo "saved settings allow anyone"
 		return 0
 	fi
@@ -332,6 +333,7 @@ stamp_ok() {
 after_stamp() {
 	_t=$(basename "$1" .tar.xz)
 	_t=${_t#backup-}
+	stamp_ok "$2" || return 1
 	stamp_ok "$_t" || return 1
 	[ "$_t" != "$2" ] || return 1
 	[ "$(printf '%s\n%s\n' "$2" "$_t" | sort | head -n 1)" = "$2" ]
@@ -380,9 +382,8 @@ block_data() {
 	# with devices on it, and was made after the baseline (an older one
 	# would bring back an older broker login, PIN and device list).
 	for b in $(reset_backups); do
-		if stamp_ok "$stamp"; then
-			after_stamp "$b" "$stamp" || continue
-		fi
+		# A baseline with no stamp cannot say what is newer: it is used itself.
+		after_stamp "$b" "$stamp" || continue
 		[ "$(member_cat "$b" configuration.yaml | netkey)" = "$basekey" ] || continue
 		has_devices "$b" || continue
 		unpack "$b" "$work/a" || continue

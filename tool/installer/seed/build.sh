@@ -69,6 +69,7 @@ NEW=$OURS/etc.new
 rm -rf "$NEW"
 mkdir "$NEW"
 trap 'rm -rf "$NEW"' EXIT
+trap 'exit 1' INT TERM
 
 # root's field is saved whatever it is (a hash, or locked): after a reset
 # root has a stock password again and may sign in over SSH.
@@ -79,6 +80,9 @@ grep -q "^root:." "$NEW/shadow.keep" || die "root has no password and is not loc
 
 conf=$R/etc/mosquitto/mosquitto.conf
 grep -qE '^[[:space:]]*allow_anonymous[[:space:]]+false' "$conf" || die "the broker has no login yet"
+if grep -qE '^[[:space:]]*allow_anonymous[[:space:]]+true' "$conf"; then
+	die "the broker's settings also allow anyone"
+fi
 pf=$(awk '$1 == "password_file" { print $2; exit }' "$conf")
 case $pf in
 /*) ;;

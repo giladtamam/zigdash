@@ -276,6 +276,18 @@ reset_run
 t "3c baseline used, not the older backup" has "$(D)/state.json" baseline
 t "3c newest pin over it" has "$(D)/zigdash-gates.json" 6666
 
+# ---- 3d: a baseline with no stamp is used itself -----------------------------
+newroot
+_t=$TOP/ns
+mkdir -p "$_t"
+mkdata "$_t" block 1 home1 5555 baseline
+tar -cJf "$R/mnt/user/.factory-backup/zigdash-baseline.tar.xz" -C "$_t" opt/zigbee2mqtt/data
+mkbackup 20261202_100000 block 1 home1 2222 unknown-age
+mkbackup old block 1 home1 3333 odd-name
+reset_run
+t "3d baseline used" has "$(D)/state.json" baseline
+t "3d baseline pin kept" has "$(D)/zigdash-gates.json" 5555
+
 # ---- 3b: same key but no device paired ------------------------------------
 newroot
 mkbaseline 20261201_100000 block home1 1111
@@ -563,6 +575,11 @@ t "br open saved settings refused" has "$R/etc/mosquitto/mosquitto.conf" "# stoc
 t "br refused: logged" has "$(LOG)" "block 3 broker: FAILED"
 
 newroot
+printf 'allow_anonymous false\npassword_file /var/lib/mosquitto/passwd\nallow_anonymous true\n' >"$R/opt/zigdash-tunnel/etc/mosquitto.conf"
+reset_run
+t "br settings that open it again lower down refused" has "$R/etc/mosquitto/mosquitto.conf" "# stock"
+
+newroot
 echo 'z2m:plaintext' >"$R/opt/zigdash-tunnel/etc/mosquitto.passwd"
 reset_run
 t "br unhashed saved password refused" has "$R/etc/mosquitto/mosquitto.conf" "# stock"
@@ -831,6 +848,9 @@ echo 'z2m:plaintext' >"$R/var/lib/mosquitto/passwd"
 f "bd refused build" sh "$B/build.sh"
 t "bd refused: the last good saved copies stay" cmp "$R/opt/zigdash-tunnel/etc/mosquitto.passwd" "$TOP/keep.good"
 f "bd refused: no half-made folder" [ -e "$R/opt/zigdash-tunnel/etc.new" ]
+live_hub
+echo 'allow_anonymous true' >>"$R/etc/mosquitto/mosquitto.conf"
+f "bd refuses a broker opened again lower down" sh "$B/build.sh"
 live_hub
 printf '\n' >"$R/var/lib/mosquitto/passwd"
 f "bd refuses a broker password file with no user" sh "$B/build.sh"
