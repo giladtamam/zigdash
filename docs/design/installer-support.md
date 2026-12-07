@@ -68,7 +68,7 @@ whole of remote support for the pilots.
 - A Zigbee network restored from an old `coordinator_backup.json` must
   have its frame counter moved forward, or devices drop the coordinator's
   commands; hub/zigdash-restore.js does this (`COUNTER_MARGIN`,
-  (docs/design/hub-backup.md:55-57) and leaves the `zigdash-*.json`
+  docs/design/hub-backup.md:55-57) and leaves the `zigdash-*.json`
   secret files alone (hub/zigdash-restore.js:23-27).
 - The monitor is relay/deploy/monitor.sh (Telegram to the owner).
 - Zigbee2MQTT's data folder holds every secret of the Home:
