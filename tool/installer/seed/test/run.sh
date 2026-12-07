@@ -794,6 +794,12 @@ t "bd archive parts, in order" [ "$(ar t "$ipk" | tr '\n' ' ')" = "debian-binary
 f "bd no half package left" sh -c "ls '$R'/mnt/user/.factory-seed/*.part"
 t "bd live files given to root" has "$ZD_CALLS" "chown 0:0 $R/opt/zigdash-tunnel $R/opt/zigdash-tunnel/token"
 f "bd no half-made folder left" [ -e "$R/opt/zigdash-tunnel/etc.new" ]
+live_hub
+sh "$B/build.sh" 2>&1 | head -n 1 >/dev/null
+sleep 1
+f "bd output cut short: no half-made folder" [ -e "$R/opt/zigdash-tunnel/etc.new" ]
+f "bd output cut short: no scratch folder" sh -c "ls -d '$R'/mnt/user/.zigdash-build.*"
+t "bd output cut short: the package is still placed" sh -c "ls '$R'/mnt/user/.factory-seed/zigdash-tunnel_*.ipk"
 tar -tJvf "$TOP/x/data.tar.xz" >"$TOP/x/list"
 f "bd no entry for ./ itself" grep -qE '[[:space:]]\./$' "$TOP/x/list"
 t "bd /opt stays open" sh -c "grep -E '[[:space:]]\./opt/\$' '$TOP/x/list' | grep -q '^drwxr-xr-x'"

@@ -70,7 +70,9 @@ NEW=$OURS/etc.new
 rm -rf "$NEW"
 mkdir "$NEW"
 trap 'rm -rf "$NEW"' EXIT
-trap 'exit 1' INT TERM
+# PIPE too: with the output piped to a reader that stops early, the last
+# lines would otherwise end this shell without its clean-up.
+trap 'exit 1' INT TERM HUP PIPE
 
 # root's field is saved whatever it is (a hash, or locked): after a reset
 # root has a stock password again and may sign in over SSH.
@@ -105,6 +107,7 @@ chown 0:0 "$KEEP" "$KEEP"/*
 
 # ---- stage ---------------------------------------------------------------
 W=$(mktemp -d "$USERPART/.zigdash-build.XXXXXX")
+rmdir "$NEW" 2>/dev/null || true
 trap 'rm -rf "$W" "$NEW"' EXIT
 trap 'exit 1' INT TERM
 
