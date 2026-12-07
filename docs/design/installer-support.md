@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.10 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 not yet scored. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.10 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -163,7 +163,7 @@ Each row with its check:
 | Broker with a login, Zigbee2MQTT given the same login | F4 | anonymous connect refused; Zigbee2MQTT online |
 | Hub clock from the network | F12 | `date` right after a reboot |
 | The app's hub backup on, on the customer's phone | F2 | a backup listed in the app |
-| A **baseline copy** of the data folder on the hub itself, outside it (one file, `/mnt/user/.factory-backup/zigdash-baseline.tar.xz`, root, 600, with a stamp file inside giving when it was made), taken after the gate works and the clock is right | F2 | the file lists `configuration.yaml`, `database.db`, `coordinator_backup.json`, the `zigdash-*.json` files and the stamp file; restore drills T0b 1–3 on the bench hub |
+| A **baseline copy** of the data folder on the hub itself, outside it (one file, `/mnt/user/.factory-backup/zigdash-baseline.tar.xz`, root, 600, with a stamp file inside giving when it was made), taken after the gate works and the clock is right | F2 | the file lists `configuration.yaml`, `database.db`, `coordinator_backup.json`, the `zigdash-*.json` files and the stamp file; restore drills T0b 1–3 on the bench hub (§5.2 "What is left") |
 | Hub access (§5) working from outside the house | all | sign-in over mobile data before leaving |
 
 The baseline copy never leaves the hub (rule 2). It is refreshed by the
@@ -633,7 +633,7 @@ visit depends on**, nothing more.
 | 11 | **Passed** (the same run): the last step was not killed when its session dropped. | — |
 | 13 | **Passed** (measured again the same day): a backup copied over SSH and unpacked on the hub with Zigbee2MQTT and the tunnel running; lowest free memory 289 MB; no out-of-memory line in the kernel log; both still running. | — |
 | 6 | **Partial: all but the passphrase and the probe script.** With key-only sshd on: the web Console and `sudo` work (the cut-off above was run that way); a password sign-in is refused ("Permission denied (publickey)") and is accepted again once the key-only lines are out; after a reset the same state comes back (rows 1, 5), and `root`'s field is the saved one. | The installer's key had no passphrase (a property of the installer's own computer, not of the hub; the real key gets one, §5.4). §5.4's probe was not run as a script: what it tests, a password sign-in attempt, was made by hand in both states. |
-| 9 | **Answered but for the update switch.** The web Console is a shell as the hub user and runs the cut-off line with `sudo` and the hub's password. SSH, `sudo` and the Console use the one account. **How a customer changes the password**: the hub's web page has no such setting, and the stock `passwd` fails because its rules tell it to reuse a new password "from the module before" and there is none (`use_authtok` on the only password line). With that one word taken out by hand, `chpasswd` as root set a password on a throwaway account on the owner's hub, written as a `$5$` hash (the form the build and install scripts accept); the rules were then put back. The install script now takes the word out (after a reset and on a hand run). | The install script's own block has not run on a hub, and nobody has yet typed `passwd` as the hub user in the Console. Whether the hub's settings have an automatic update switch. |
+| 9 | **Partial: answered but for the update switch and `passwd` typed in the Console.** The web Console is a shell as the hub user and runs the cut-off line with `sudo` and the hub's password. SSH, `sudo` and the Console use the one account. **How a customer changes the password**: the hub's web page has no such setting, and the stock `passwd` fails because its rules tell it to reuse a new password "from the module before" and there is none (`use_authtok` on the only password line). With that one word taken out by hand, `chpasswd` as root set a password on a throwaway account on the owner's hub, written as a `$5$` hash (the form the build and install scripts accept); the rules were then put back. The install script now takes the word out (after a reset and on a hand run). The script's block then ran on the hub (a hand run: "passwd works now" in the log, the rule without the word) and `chpasswd` set a `$5$` password on a throwaway account again. | Nobody has yet typed `passwd` as the hub user in the Console. Whether the hub's settings have an automatic update switch. |
 | 4, 7, 10, 12 | Open. 7, 10 and 12 are made in the Cloudflare dashboard by the owner, or by the installer with an API token. | |
 
 **What is left, by the owner's bar.**
@@ -683,8 +683,8 @@ visit depends on**, nothing more.
   who has cut the access changes it and tells no one: no package is
   left to bring an old one back. Drafts of the sheet and of the
   agreement are with the owner, outside the repo.
-- Items 4, 7, 10 and 12, and the update switch of item 9: as listed
-  above.
+- Items 4, 7, 10 and 12, and of item 9 the update switch and `passwd`
+  typed once in the Console: as listed above.
 
 Putting the tunnel and the package back onto this already set-up hub
 after the cut-off took ten minutes from the installer's own files
