@@ -62,11 +62,17 @@ load_settings() {
 # header file that curl reads.
 load_token() {
 	if [ -n "${ZD_TOKEN_FILE:-}" ]; then
+		[ -f "$ZD_TOKEN_FILE" ] || die "no token file at the path in ZD_TOKEN_FILE"
+		case $(ls -l "$ZD_TOKEN_FILE") in
+		-r[w-]-------*) ;;
+		*) die "the token file can be read by others; make it 600" ;;
+		esac
 		tok=$(tr -d '\r\n' <"$ZD_TOKEN_FILE") || tok=
+		[ -n "$tok" ] || die "the token file is empty"
 	else
 		tok=$(security find-generic-password -s zigdash-hubs-cf -w 2>/dev/null) || tok=
+		[ -n "$tok" ] || die "no API token in the Keychain (item zigdash-hubs-cf)"
 	fi
-	[ -n "$tok" ] || die "no API token in the Keychain (item zigdash-hubs-cf)"
 	printf 'Authorization: Bearer %s\n' "$tok" >"$TMP/hdr"
 	tok=
 }
@@ -95,7 +101,8 @@ def whole():
     # a list answer that is only its first page must not read as the whole
     if not j.get("success"): sys.exit(1)
     r = j.get("result") or []
-    if ((j.get("result_info") or {}).get("total_count") or 0) > len(r): sys.exit(4)
+    n = (j.get("result_info") or {}).get("total_count")
+    if not isinstance(r, list) or n is None or n > len(r): sys.exit(4)
     return r
 '"$1"
 }
@@ -151,22 +158,17 @@ dns_ids_for() { # host -> record ids
 		py 'for r in whole(): print(r["id"])'
 }
 
-# Is the tunnel with this id still there? yes or no; fails if unreadable.
-tunnel_live() {
-	cf GET "/accounts/$ACCOUNT/cfd_tunnel/$1" |
-		py 'r = j.get("result") or {}
-print("yes" if j.get("success") and r.get("id") and not r.get("deleted_at") else "no")'
-}
-
-# The id to work on: by the label first, else the recorded id if that
-# tunnel still exists. Nothing printed means the tunnel is gone.
+# The id to work on. One read of the account's whole list of live
+# tunnels: the one with this hub's label, or the one with the recorded
+# id (a tunnel renamed in the dashboard is still this hub's). Nothing
+# printed means the tunnel is gone; a list that cannot be read, or two
+# different tunnels, is a failure, never "gone".
 tunnel_now() {
-	_t=$(tunnel_by_name "$LABEL") || return 1
-	if [ -z "$_t" ] && [ -n "$(rec_get tunnel)" ]; then
-		_l=$(tunnel_live "$(rec_get tunnel)") || return 1
-		[ "$_l" = yes ] && _t=$(rec_get tunnel)
-	fi
-	printf '%s' "$_t"
+	cf GET "/accounts/$ACCOUNT/cfd_tunnel?is_deleted=false&per_page=1000" |
+		L=$LABEL I=$(rec_get tunnel) py 'e = os.environ
+ids = {t["id"] for t in whole() if not t.get("deleted_at") and (t.get("name") == e["L"] or (e["I"] and t.get("id") == e["I"]))}
+if len(ids) > 1: sys.exit(5)
+print("".join(ids))'
 }
 
 connections() { # tunnel id -> how many
@@ -323,20 +325,27 @@ step2() {
 	step2_key
 }
 
+# A key with no passphrase is deleted and refused.
+key_checked() {
+	if ssh-keygen -y -P '' -f "$1" >/dev/null 2>&1; then
+		rm -f "$1" "$1.pub"
+		die "the key has no passphrase; it was deleted. Run: prepare-hub.sh resume $LABEL"
+	fi
+}
+
 # A key for this hub alone. ssh-keygen asks the installer for the
 # passphrase itself; an empty one is refused.
 step2_key() {
 	key=$KEYS/$LABEL
+	# ZD_TEST_NO_KEY is for the tests only: no key is made.
+	[ -n "${ZD_TEST_NO_KEY:-}" ] && return 0
 	if [ ! -f "$key" ]; then
-		[ -n "${ZD_NO_KEY:-}" ] && return 0
 		mkdir -p "$KEYS" && chmod 700 "$KEYS"
 		say "A key for this hub. Give it a passphrase:"
 		ssh-keygen -q -t ed25519 -C "$LABEL" -f "$key" || die "no key was made"
-		if ssh-keygen -y -P '' -f "$key" >/dev/null 2>&1; then
-			rm -f "$key" "$key.pub"
-			die "the key has no passphrase; it was deleted. Run: prepare-hub.sh resume $LABEL"
-		fi
 	fi
+	# also a key left by a run that was killed before this check
+	key_checked "$key"
 	rec_set key "$key"
 }
 
@@ -437,6 +446,7 @@ cmd_new() {
 cmd_resume() {
 	hub_dir "${1:-}"
 	[ -f "$DIR/record" ] || die "no folder for $LABEL"
+	[ -z "$(rec_get removed)" ] || die "$LABEL was removed; a new hub starts with: prepare-hub.sh new"
 	load_settings
 	load_token
 	step1_account
@@ -487,9 +497,10 @@ cmd_audit() {
 	apps_json >"$TMP/apps"
 	cf GET "/zones/$ZONE/dns_records?per_page=5000" >"$TMP/dns"
 	cf GET "/accounts/$ACCOUNT/alerting/v3/policies" >"$TMP/alerts"
-	for f in tunnels apps dns alerts; do
+	for f in tunnels apps dns; do
 		py 'whole()' <"$TMP/$f" || die "the account's $f cannot be read whole"
 	done
+	ok <"$TMP/alerts" || die "the account's notifications cannot be read"
 
 	# hubs: "label id connections"
 	py 'import re

@@ -36,6 +36,7 @@ echo pub >"$f.pub"
 K
 chmod +x "$W/bin/curl" "$W/bin/ssh" "$W/bin/ssh-keygen"
 echo SECRET-TOKEN >"$W/token"
+chmod 600 "$W/token"
 N=0
 
 # Each case gets folders of its own; nothing is deleted between cases.
@@ -52,7 +53,7 @@ J
 	printf 'ACCOUNT=A\nZONE=Z\nZONE_NAME=example.test\nEMAIL=me@example.test\nIDP=idp-1\n' >"$HOMEDIR/settings"
 }
 run() { # -> output in $OUT, status in $RC
-	OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_NO_KEY=${NOKEY-1} \
+	OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_KEYS=$HOMEDIR/keys ZD_TEST_NO_KEY=${NOKEY-1} \
 		ZD_TOKEN_FILE=$W/token sh "$SCRIPT" "$@" 2>&1)
 	RC=$?
 }
@@ -201,11 +202,11 @@ L=$(label)
 echo step7 >>"$HOMEDIR/hubs/$L/state"
 echo secret >"$HOMEDIR/hubs/$L/passwords"
 : >"$FAKE/calls"
-OUT=$(echo no | PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_NO_KEY=1 ZD_TOKEN_FILE=$W/token sh "$SCRIPT" remove "$L" 2>&1)
+OUT=$(echo no | PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_TEST_NO_KEY=1 ZD_TOKEN_FILE=$W/token sh "$SCRIPT" remove "$L" 2>&1)
 RC=$?
 bad "a no should stop it"
 is "no: nothing changed" "$(writes)" ""
-OUT=$(echo yes | PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_NO_KEY=1 ZD_TOKEN_FILE=$W/token sh "$SCRIPT" remove "$L" 2>&1)
+OUT=$(echo yes | PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_TEST_NO_KEY=1 ZD_TOKEN_FILE=$W/token sh "$SCRIPT" remove "$L" 2>&1)
 is "yes: ends well" "$?" 0
 is "yes: nothing left" "$(counts)" "0 0 0"
 if [ ! -e "$HOMEDIR/hubs/$L/passwords" ]; then ok; else no "the passwords file should be deleted"; fi
@@ -402,6 +403,132 @@ NOKEY= run resume "$L"
 is "resume after it ends well" "$RC" 0
 is "one of each" "$(counts)" "1 1 1"
 is "the key is recorded" "$(rec key)" "$HOMEDIR/keys/$L"
+
+echo "the safety gates of remove"
+gate() { # name, what is wanted in the output; the account must be untouched
+	bad "$1: remove should refuse"
+	is "$1: no call that changes" "$(writes)" ""
+	is "$1: all three still there" "$(counts)" "1 1 1"
+	[ -z "${2:-}" ] || has "$1: says" "$OUT" "$2"
+}
+fresh
+run new
+L=$(label)
+tw 's["tunnels"][0]["connections"]=[1]'
+echo 'GET cfd_tunnel/t' >"$FAKE/garbage"
+: >"$FAKE/calls"
+run remove "$L" </dev/null
+gate "connections unreadable" "cannot be read"
+: >"$FAKE/garbage"
+echo 'GET cfd_tunnel/t' >"$FAKE/fail"
+: >"$FAKE/calls"
+run remove "$L" </dev/null
+gate "connections read fails" "cannot be read"
+: >"$FAKE/fail"
+tw 's["tunnels"][0]["name"]="renamed"'
+: >"$FAKE/calls"
+run remove "$L" </dev/null
+gate "a renamed tunnel with a connector" "still on its tunnel"
+tw 's["tunnels"][0]["connections"]=[]; s["tunnels"].append({"id":"t9","name":"'"$L"'","connections":[]})'
+: >"$FAKE/calls"
+run remove "$L" </dev/null
+bad "two tunnels for one hub: remove should refuse"
+is "two tunnels: no call that changes" "$(writes)" ""
+fresh
+run new
+L=$(label)
+echo 'GET cfd_tunnel[?]' >"$FAKE/nocount"
+: >"$FAKE/calls"
+run remove "$L" </dev/null
+gate "a list without its total" "cannot be read"
+: >"$FAKE/nocount"
+echo 'DELETE cfd_tunnel' >"$FAKE/stuck"
+run remove "$L" </dev/null
+bad "a tunnel that stays: remove should fail"
+is "a tunnel that stays: the application is left" "$(st 'len(s["apps"])')" 1
+has "a tunnel that stays: says" "$OUT" "still there"
+: >"$FAKE/stuck"
+echo 'DELETE access/apps' >"$FAKE/stuck"
+run remove "$L" </dev/null
+bad "an application that stays: remove should fail"
+has "an application that stays: says" "$OUT" "application is still there"
+is "an application that stays: its id stays in the record" "$(rec app)" "a0002"
+case $OUT in *"nothing of it is left"*) no "it must not say nothing is left" ;; *) ok ;; esac
+: >"$FAKE/stuck"
+run remove "$L" </dev/null
+is "then it goes" "$RC" 0
+is "nothing left" "$(counts)" "0 0 0"
+
+echo "remove: an application found only by its other hostnames; the key"
+fresh
+NOKEY= run new
+L=$(label)
+tw 'a=s["apps"][0]; h=a["domain"]; a["name"]="x"; a["domain"]="other.example.test"; a["self_hosted_domains"]=[h,"other.example.test"]'
+run remove "$L" </dev/null
+is "remove ends well" "$RC" 0
+is "the application is gone too" "$(counts)" "0 0 0"
+if [ ! -e "$HOMEDIR/keys/$L" ] && [ ! -e "$HOMEDIR/keys/$L.pub" ]; then ok; else no "the hub key should be deleted"; fi
+run resume "$L"
+bad "resume after remove"
+has "says it was removed" "$OUT" "was removed"
+is "nothing made" "$(counts)" "0 0 0"
+
+echo "names are compared, not taken from the first answer"
+fresh
+tw 's["tunnels"].append({"id":"t9","name":"other","connections":[]})'
+echo 'GET cfd_tunnel[?]' >"$FAKE/anyname"
+run new
+is "another tunnel is not this label" "$RC" 0
+is "two tunnels now" "$(st 'len(s["tunnels"])')" 2
+
+echo "step 1, step 2 and resume: more refusals"
+for g in 'GET cfd_tunnel.per_page=1$' 'GET access/apps.per_page=1$' 'GET dns_records.per_page=1$' 'GET alerting'; do
+	for kind in garbage fail; do
+		fresh
+		echo "$g" >"$FAKE/$kind"
+		run new
+		bad "$kind $g: new should fail"
+		is "$kind $g: nothing made" "$(writes)" ""
+	done
+done
+fresh
+ZD_TEST_RANDOM=$W/rand
+export ZD_TEST_RANDOM
+tw 's["dns"].append({"id":"d9","name":"aaaaaaaaaaaaaaaa.example.test","type":"A","content":"1.2.3.4"})'
+run new
+bad "a hostname with a DNS record already"
+has "says so" "$OUT" "already has"
+is "nothing made" "$(writes)" ""
+unset ZD_TEST_RANDOM
+fresh
+run new
+L=$(label)
+echo step2 >"$HOMEDIR/hubs/$L/state"
+tw 's["alerts"]=[]'
+: >"$FAKE/calls"
+run resume "$L"
+bad "resume also needs the notification"
+is "nothing changed" "$(writes)" ""
+
+echo "the token file and a key left behind"
+fresh
+chmod 644 "$W/token"
+run new
+bad "a token file others can read"
+has "says so" "$OUT" "600"
+is "no call at all" "$(cat "$FAKE/calls" 2>/dev/null)" ""
+chmod 600 "$W/token"
+fresh
+ZD_TEST_RANDOM=$W/rand
+export ZD_TEST_RANDOM
+mkdir -p "$HOMEDIR/keys"
+echo key >"$HOMEDIR/keys/hub-aaaaaa"
+: >"$FAKE/nopass"
+NOKEY= run new
+bad "a key left without a passphrase"
+if [ ! -e "$HOMEDIR/keys/hub-aaaaaa" ]; then ok; else no "it should be deleted"; fi
+is "nothing made in the account" "$(writes)" ""
+unset ZD_TEST_RANDOM
 
 echo "labels"
 fresh

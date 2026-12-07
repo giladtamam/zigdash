@@ -51,7 +51,7 @@ def flagged(name):
 def out(result=None, success=True):
     d = {"success": success, "result": result,
          "errors": [] if success else [{"message": "fake failure"}]}
-    if isinstance(result, list):
+    if isinstance(result, list) and not flagged("nocount") and "alerting" not in path:
         d["result_info"] = {"total_count": len(result) + (5 if flagged("short") else 0)}
     print(json.dumps(d))
     sys.exit(0)
@@ -110,8 +110,9 @@ if m:
     if method == "DELETE":
         if t["connections"]:
             out(success=False)
-        s["tunnels"].remove(t)
-        save()
+        if not flagged("stuck"):
+            s["tunnels"].remove(t)
+            save()
         out({})
 m = re.fullmatch(r"/accounts/A/cfd_tunnel/([^/]+)/configurations", path)
 if m:
@@ -144,8 +145,9 @@ if m:
     if method == "GET":
         out(a)
     if method == "DELETE":
-        s["apps"].remove(a)
-        save()
+        if not flagged("stuck"):
+            s["apps"].remove(a)
+            save()
         out({})
 if path == "/zones/Z/dns_records":
     if method == "GET":
