@@ -64,13 +64,13 @@ if there "$FACTORY"; then bad "the installer's key"; else say "installer's key: 
 
 # 3. The tunnel's token, the saved copies of the passwords and the
 # broker login, and the repair script: none is needed to stop the tunnel.
-rm -rf "${OURS:?}/token" "${OURS:?}/etc" "${OURS:?}/etc.new" "${OURS:?}/repair.sh" "${OURS:?}/$PKG.openrc"
-left=0
-for x in "$OURS/token" "$OURS/etc" "$OURS/etc.new" "$OURS/repair.sh" "$OURS/$PKG.openrc"; do
-	there "$x" && left=1
-done
 # A build cut short by a power cut may have left its scratch folder.
 rm -rf "$R"/mnt/user/.zigdash-build.*
+rm -rf "${OURS:?}/token" "${OURS:?}/etc" "${OURS:?}/etc.new" "${OURS:?}/repair.sh" "${OURS:?}/$PKG.openrc"
+left=0
+for x in "$OURS/token" "$OURS/etc" "$OURS/etc.new" "$OURS/repair.sh" "$OURS/$PKG.openrc" "$R"/mnt/user/.zigdash-build.*; do
+	there "$x" && left=1
+done
 if [ "$left" = 1 ]; then bad "the token and the saved copies"; else say "token and saved copies: removed"; fi
 
 # 4. SSH's settings take the hub's password again. sshd reads them only
