@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.18 (2026-12-07). §5.6 scored 9 at rev 5.17 (Fable agent; Neon's quota was out), its four build notes are in. S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.19 (2026-12-07). §5.6 scored 9 at rev 5.17 (Fable agent; Neon's quota was out), its four build notes are in; rev 5.19 says how the hub half of `prepare-hub` was built (§5.6, where it differs from rev 5.18's text). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -867,10 +867,14 @@ guided repair on the hub's local page or a visit.
   or a terminal; (5) the saved settings read: application session 1
   hour (and the policy's own, one hour too, §5.6), global session
   1 hour, automatic cloudflared sign-in on, only the two-step provider
-  (the Access settings are made by hand until §5.6's script is built
-  and proven, and their
-  defaults are the unsafe ones: 24-hour sessions, every sign-in method
-  accepted).
+  (the defaults are the unsafe ones: 24-hour sessions, every sign-in
+  method accepted). **With §5.6's script** the Access settings are no
+  longer made by hand: the script writes them, makes checks 1 and 5 on
+  every hub and reads back the settings checks 2 to 4 follow from;
+  checks 2 to 4 themselves were made once in a browser on an
+  application the script wrote (T0b 12, passed 2026-12-07) and are
+  made again only when step 3's requests change. A hub prepared by
+  hand keeps the five checks by hand.
 - Monthly, at the installer's computer (not unattended: it needs one
   browser sign-in): list the account's tunnels and Access applications
   against the customer file; delete any past its date or not in the
@@ -965,14 +969,19 @@ the first that fails, naming it.
 **What it is not** (O6): no web page, no server, no new service on a
 hub. One shell script, `tool/installer/prepare-hub.sh`, on the
 installer's computer (`sh`, `curl`, `ssh`, `ssh-keygen`, `python3` for
-JSON). The scripts of `tool/installer/seed/` do the work on the hub;
-one line is added to them: `repair.sh libpath` runs block 5 alone (as
+JSON). The scripts of `tool/installer/seed/` do the work on the hub.
+One file is added to them, `bench.sh`: the hub's side of each step
+(the script copies it into a private folder on the hub for each call,
+runs it with `sudo`, and the call deletes the folder; a remote command
+is then one short line with no secret and nothing to quote; it is not
+part of the reset package). And one line: `repair.sh libpath` runs block 5 alone (as
 root, logged), because a stock hub with fault F1 cannot start
 Zigbee2MQTT, and pairing comes before the full `repair.sh`. With it,
 an argument `repair.sh` does not know is refused; today any unknown
 word falls through to the full hand run, which turns key-only SSH on.
 
     prepare-hub.sh new <hub address>     a stock hub on the bench
+    prepare-hub.sh new                   the Cloudflare side alone (steps 2, 3)
     prepare-hub.sh resume <label>        go on after a stop
     prepare-hub.sh check <label>         the checks only; changes nothing
     prepare-hub.sh audit                 the Cloudflare read-back of every hub; touches no hub
@@ -997,8 +1006,9 @@ Cloudflare ids, dates, the lines `baseline.sh` and `build.sh` print;
 **each line written the moment its value exists**, so `resume` and
 `remove` work on a run that stopped anywhere),
 a 600 file with the generated passwords, and at the end the filled
-handover sheet (600); the hub's own SSH key in the installer's key
-folder; one block in `~/.ssh/config`; one line in `known_hosts`. The
+handover sheet (600), and the hub's SSH host key in a `known_hosts`
+file of its own; the hub's own SSH key in the installer's key
+folder; one block in `~/.ssh/config`, which names that file. The
 repo holds no hostname, label, id, name or password, in code, tests or
 this plan.
 
@@ -1029,10 +1039,17 @@ password is gone" by that field instead of by a stock sign-in.
    with the label and hostname in the record.
    **A key for this hub alone** (`ssh-keygen`, which asks the installer
    for its passphrase; §5.1: a separate key per hub, each with a
-   passphrase). The hub's SSH host key, read over the bench cable, is
-   written to `known_hosts` under the tunnel's hostname, and the
-   `~/.ssh/config` block (hostname, user, this key, the `cloudflared`
-   proxy line) is added; no later step turns host-key checking off.
+   passphrase; it is asked for once a run, the key going into an
+   `ssh-agent` of the run's own that ends with it). The hub's SSH host
+   key, read over the bench cable, is written to the hub folder's own
+   `known_hosts` file under one fixed alias, so the same line serves
+   the bench address and the tunnel, and the `~/.ssh/config` block
+   (hostname, user, this key, that file and alias, the `cloudflared`
+   proxy line) is added; every connection the script makes checks the
+   host key against that file, takes nothing from the installer's own
+   SSH settings, and names its one sign-in method (the key, or the
+   password), so no check can pass by another route. The hub's address
+   is written to the record before the key is made.
 3. *Cloudflare*, in §5.1's order: the tunnel; the Access application
    with its one policy; **read back and compared** (list below); only
    then the tunnel's route; only then the DNS record; then the route
@@ -1058,11 +1075,24 @@ password is gone" by that field instead of by a stock sign-in.
    hub was set this way on 2026-12-07 by a hand-written script; that
    run is not otherwise recorded in §5.2, so the first `--step` run is
    what proves it. The hash is written into
-   `/etc/shadow`, the line count compared. Check, in a second
-   connection before the first is closed: the hub user's new sign-in
-   works and the stock one is refused; `root`'s field in `/etc/shadow`
-   is the hash just written (sshd lets `root` sign in, §2, so its
-   stock password must be gone; compared as in §5.2's fourth reset).
+   `/etc/shadow`, the line count compared. **The way back is on the
+   hub itself**: before the fields are changed the hub starts a
+   watcher (a copy of `bench.sh` in `/run`, in a session of its own)
+   that puts the two old fields back after two minutes unless a
+   *confirm* arrives. The confirm is a **new** sign-in with the new
+   password and `sudo` with it, and it checks both fields against the
+   two passwords (sshd lets `root` sign in, §2, so its stock password
+   must be gone); a lock lets only one of the two, confirm or watcher,
+   win. The confirm is made **every time step 5 runs**, also when the
+   fields already match: a run stopped between the change and the
+   confirm, and resumed inside the two minutes, must not mark the step
+   while the hub is still going to put the stock passwords back. Then
+   the stock sign-in must be refused. (This replaces rev 5.18's "second
+   connection before the first is closed": it also holds when the
+   computer or the network dies.) Whether the watcher outlives real
+   `sudo` is not known until a real hub: **a `--step` run drills it
+   once per hub**, setting the passwords, not confirming, and going on
+   only when the hub has put the old ones back.
 6. *Pause*, one screen: "On the hub's page: give the broker the login
    in the passwords file and save; restart Zigbee2MQTT. Pair the relay
    (and the sensor), set its inching, press the bench button. Enter
@@ -1079,8 +1109,9 @@ password is gone" by that field instead of by a stock sign-in.
 8. A sign-in **with the hub's key** in a second connection must work;
    only then `repair.sh`. It always ends with 0, so the script reads
    this run's lines in `resets.log` and stops on any `FAILED`.
-9. *The checks* (below); then the record and the handover sheet are
-   written. The terminal shows the label and one line per check, never
+9. *The checks* (below), through the tunnel; then the record and the
+   handover sheet (the template next to the settings file, with the
+   date and the hub's password filled in) are written. The terminal shows the label and one line per check, never
    a password, token or hostname.
 10. The installer prints the sheet and puts the passwords into the
     password manager (§5.1), then runs `done <label>`, which asks for
@@ -1142,7 +1173,10 @@ takes §5.4's message first):
 - the tunnel shows exactly one connector;
 - §5.4's probe: the hub offers the key only;
 - a sign-in through the tunnel with the hub's key (the installer signs
-  in to Access in the browser once);
+  in to Access in the browser once; the first connection waits up to
+  three minutes for that);
+- while the passwords file is still in the hub's folder: the hub
+  user's and `root`'s fields are those passwords;
 - (`check` on a hub after `done` asks for the hub's password for
   `sudo`, and takes "at least one device" where it has no count)
 - anonymous broker refused; `/etc/conf.d/zigbee2mqtt` has the library
@@ -1205,11 +1239,13 @@ Cloudflare and deletes what is left in the hub's folder, the passwords
 file and the sheet included. Until step 8 the hub still takes a
 password and after it the key. The one way to be held out is step 5
 itself going wrong (a field written that no password matches: the key
-still signs in, `sudo` does not): step 5 therefore keeps its first
-connection open until the second has signed in **and** run `sudo`,
-and on a failure puts the two old fields back through the open one;
-if that fails too, the hub is reset (before step 7 a reset gives the
-stock passwords).
+still signs in, `sudo` does not): step 5's watcher on the hub
+therefore puts the two old fields back unless a new sign-in **and**
+`sudo` with the new password confirm them within two minutes; if
+that fails too, the hub is reset (before step 7 a reset gives the
+stock passwords). The state file gets a line when step 7 *begins*,
+so `remove` asks about `cutoff.sh` also for a run that stopped inside
+it.
 
 **Secrets.** Read from files or asked for without echo. To `curl`
 through a header file; to password SSH through `SSH_ASKPASS` (with
@@ -1244,7 +1280,19 @@ and the filled sheet from step 9, both until `done`.
   includes;
   a `FAILED` line from `repair.sh` stops the run; `resume` skips the
   finished steps; and neither the made-up token nor the made-up
-  passwords appear in any argument or in the output.
+  passwords appear in any argument, on the computer or on the hub, or
+  in the output, on a good run and on failed ones. Added with the
+  build: a run resumed while the hub still waits for the confirm keeps
+  the new passwords; a stop at the key keeps the hub's address; the
+  drill passes, and stops the run on a hub whose watcher does not run;
+  the key refused while the password still works stops step 8 before
+  `repair.sh`; a hub whose host key is not the saved one is not signed
+  in to; `check` names each wrong thing and changes nothing; `done`
+  deletes only with the password and only when finished; a folder
+  whose call never ran is taken off the hub.
+- `bench.sh` in `test/run.sh`, with BusyBox's own `mkpasswd`: the
+  SHA-256 form, the watcher putting the fields back, the confirm
+  keeping them, a second change refused while one waits.
 - `repair.sh libpath` in `test/run.sh`: block 5 only, twice gives one
   line; an unknown argument changes nothing and ends with an error.
 - Against the real account, with no hub: step 3 with a throwaway label,
@@ -1254,7 +1302,7 @@ and the filled sheet from step 9, both until `done`.
   hand for this.
 - **The first full `new`** is on the next new hub, on the bench, with a
   `--step` switch that waits after every step so each result is read
-  before the next. Until that run has passed, the plan does not say
+  before the next, and that drills step 5's way back first. Until that run has passed, the plan does not say
   `new` works. A failure there costs a factory reset of a hub that has
   never been at a customer's.
 
@@ -1620,3 +1668,11 @@ Rev 5.18 (5.17 scored 9): the four build notes: `audit` names what
 it cannot match and prints counts and the notification; `remove`'s
 refusal names the stolen-hub case; the monthly list starts with
 `audit`; what `audit` needs.
+
+Rev 5.19 (the hub half of `prepare-hub` built; its first review
+scored 6, the fixes are in the text): `bench.sh` as the hub's side;
+step 5's way back as a watcher on the hub with a confirm that always
+runs, and its drill on a `--step` run; the host key in a file of the
+hub's own under one alias, one sign-in method per connection; `new`
+with no address; the passwords compared by `check`; §5.4's five
+checks with the script.
