@@ -314,6 +314,7 @@ run new
 bad "new should fail"
 is "the tunnel and the application are left" "$(counts)" "1 1 0"
 has "says to resume" "$OUT" "resume"
+case $OUT in *"$(rec host | cut -d. -f1)"*) no "a failing new shows the hostname" ;; *) ok ;; esac
 rm -f "$FAKE/armed"
 : >"$FAKE/fail"
 : >"$FAKE/arm"
@@ -529,6 +530,93 @@ bad "a key left without a passphrase"
 if [ ! -e "$HOMEDIR/keys/hub-aaaaaa" ]; then ok; else no "it should be deleted"; fi
 is "nothing made in the account" "$(writes)" ""
 unset ZD_TEST_RANDOM
+
+echo "remove: a read that fails right after a delete"
+fresh
+run new
+L=$(label)
+H1=$(rec host | cut -d. -f1)
+echo 'DELETE dns_records/' >"$FAKE/arm"
+echo 'GET dns_records.name=' >"$FAKE/garbage-armed"
+: >"$FAKE/calls"
+run remove "$L" </dev/null
+bad "the record's absence cannot be seen"
+is "only the record was tried" "$(writes)" "DELETE /zones/Z/dns_records/ID;"
+is "tunnel and application left" "$(st '"%d %d" % (len(s["tunnels"]), len(s["apps"]))')" "1 1"
+case $OUT in *"$H1"*) no "a failing remove shows the hostname" ;; *) ok ;; esac
+fresh
+run new
+L=$(label)
+echo 'DELETE cfd_tunnel/' >"$FAKE/arm"
+echo 'GET cfd_tunnel[?]' >"$FAKE/garbage-armed"
+run remove "$L" </dev/null
+bad "the tunnel's absence cannot be seen"
+is "the application is left" "$(st 'len(s["apps"])')" 1
+is "its id stays in the record" "$(rec app)" "a0002"
+fresh
+run new
+L=$(label)
+echo 'DELETE access/apps/' >"$FAKE/arm"
+echo 'GET access/apps[?]' >"$FAKE/garbage-armed"
+run remove "$L" </dev/null
+bad "the application's absence cannot be seen"
+case $OUT in *"nothing of it is left"*) no "it must not say nothing is left" ;; *) ok ;; esac
+is "its id stays in the record" "$(rec app)" "a0002"
+
+echo "more refusals"
+fresh
+run new
+L=$(label)
+grep -v '^tunnel=' "$HOMEDIR/hubs/$L/record" >"$HOMEDIR/hubs/$L/r2"
+mv -f "$HOMEDIR/hubs/$L/r2" "$HOMEDIR/hubs/$L/record"
+echo step2 >"$HOMEDIR/hubs/$L/state"
+tw 's["tunnels"].append({"id":"t9","name":"'"$L"'","connections":[]})'
+: >"$FAKE/calls"
+run resume "$L"
+bad "two tunnels with one label"
+is "nothing changed" "$(writes)" ""
+fresh
+run new
+L=$(label)
+echo step2 >"$HOMEDIR/hubs/$L/state"
+tw 's["tunnels"][0]["connections"]=[1]'
+: >"$FAKE/calls"
+run resume "$L"
+bad "a resume that would clear a tunnel with a hub on it"
+is "nothing changed" "$(writes)" ""
+fresh
+run new
+L=$(label)
+tw 'del s["tunnels"][0]["connections"]'
+: >"$FAKE/calls"
+run remove "$L" </dev/null
+bad "an answer without its connections"
+is "nothing changed" "$(writes)" ""
+fresh
+ZD_TEST_RANDOM=$W/rand
+export ZD_TEST_RANDOM
+mkdir -p "$HOMEDIR/hubs/hub-aaaaaa"
+run new
+bad "a folder that exists"
+is "nothing made" "$(writes)" ""
+fresh
+printf 'aaaaaaaaaa' >"$W/short"
+ZD_TEST_RANDOM=$W/short
+run new
+bad "a random source that gives too little"
+is "nothing made" "$(writes)" ""
+unset ZD_TEST_RANDOM
+fresh
+echo '{"destinations":[{"type":"public","uri":"w.example.test"}]}' >"$FAKE/tamper"
+run new
+bad "another destination"
+has "named" "$OUT" "other destinations"
+fresh
+rm -f "$W/token2"
+OUT=$(PATH="$W/bin:$PATH" ZD_HOME=$HOMEDIR ZD_TEST_NO_KEY=1 ZD_TOKEN_FILE=$W/token2 sh "$SCRIPT" audit 2>&1)
+RC=$?
+bad "a token file that is not there"
+has "names the file, not the Keychain" "$OUT" "ZD_TOKEN_FILE"
 
 echo "labels"
 fresh

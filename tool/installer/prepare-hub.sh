@@ -173,8 +173,9 @@ print("".join(ids))'
 
 connections() { # tunnel id -> how many
 	cf GET "/accounts/$ACCOUNT/cfd_tunnel/$1" |
-		py 'if not j.get("success"): sys.exit(1)
-print(len((j.get("result") or {}).get("connections") or []))'
+		py 'c = (j.get("result") or {}).get("connections")
+if not j.get("success") or not isinstance(c, list): sys.exit(1)
+print(len(c))'
 }
 
 # ---- the read-back -----------------------------------------------------
@@ -197,6 +198,8 @@ want("skip_interstitial", True)
 want("app_launcher_visible", False)
 doms = a.get("self_hosted_domains")
 if doms not in (None, [], [e["H"]]): print("application: %d other hostnames" % len(doms))
+dest = a.get("destinations")
+if dest not in (None, [], [{"type": "public", "uri": e["H"]}]): print("application: %d other destinations" % len(dest))
 p = a.get("policies") or []
 if len(p) != 1:
     print("application: %d policies" % len(p))
@@ -242,6 +245,10 @@ cf_clear() {
 	[ -n "$host" ] || die "the record has no hostname"
 
 	tid=$(tunnel_now) || die "the tunnels cannot be read; nothing was touched"
+	if [ -n "$tid" ]; then
+		n=$(connections "$tid") || die "the tunnel cannot be read; nothing was touched"
+		[ "$n" = 0 ] || die "a hub is still on this tunnel ($n connections); nothing was touched"
+	fi
 
 	for id in $(dns_ids_for "$host" || say FAIL); do
 		[ "$id" != FAIL ] || die "the DNS records cannot be read"
@@ -308,7 +315,8 @@ rand() { # how many, alphabet (for tr)
 step2() {
 	LABEL=hub-$(rand 6 '0-9a-f')
 	host=$(rand 16 'a-z0-9').$ZONE_NAME
-	[ ${#LABEL} = 10 ] && [ ${#host} -gt 17 ] || die "the random source gave too little"
+	[ ${#LABEL} = 10 ] && [ "${host%%.*}" != "$host" ] && [ "$(printf '%s' "${host%%.*}" | wc -c | tr -d ' ')" = 16 ] ||
+		die "the random source gave too little"
 	t=$(tunnel_by_name "$LABEL") || die "the tunnels cannot be read"
 	a=$(app_ids_for "$LABEL" "$host") || die "the applications cannot be read"
 	d=$(dns_ids_for "$host") || die "the DNS records cannot be read"
