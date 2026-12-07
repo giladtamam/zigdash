@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.2 (2026-12-07; rev 5 scored 7/10 and rev 5.1 8/10,
+Status: scope, rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -147,7 +147,7 @@ Each row with its check:
 | Broker with a login, Zigbee2MQTT given the same login | F4 | anonymous connect refused; Zigbee2MQTT online |
 | Hub clock from the network | F12 | `date` right after a reboot |
 | The app's hub backup on, on the customer's phone | F2 | a backup listed in the app |
-| A **baseline copy** of the data folder on the hub itself, outside it (one file, `/mnt/user/.factory-backup/zigdash-baseline.tar.xz`, root, 600), taken after the gate works | F2 | the file lists `configuration.yaml`, `database.db`, `coordinator_backup.json` and the `zigdash-*.json` files; restore drills T0b 1–3 on the bench hub |
+| A **baseline copy** of the data folder on the hub itself, outside it (one file, `/mnt/user/.factory-backup/zigdash-baseline.tar.xz`, root, 600, with a stamp file inside giving when it was made), taken after the gate works and the clock is right | F2 | the file lists `configuration.yaml`, `database.db`, `coordinator_backup.json` and the `zigdash-*.json` files; restore drills T0b 1–3 on the bench hub |
 | Hub access (§5) working from outside the house | all | sign-in over mobile data before leaving |
 
 The baseline copy never leaves the hub (rule 2). It is refreshed by the
@@ -362,8 +362,9 @@ such tunnels.)
 - **The package is rebuilt, by that script, whenever anything in it
   changes**: a rotated token, a rebuilt program, a changed password or
   broker login. A package left behind would bring the old token or
-  program back at the next reset. §5.4's monthly check compares the
-  package's date with the installer's record of the last change.
+  program back at the next reset. Rebuilding it is a step of
+  every runbook that changes its contents, and its date and SHA-256
+  are recorded in the customer file (§5.4).
 - It is **never** installed or removed with opkg on a running hub
   (`opkg remove` would delete the host keys under `/mnt/user/ssh/`); it
   is only added to or deleted from the seed folder.
@@ -487,8 +488,8 @@ reaches S0's 30-minute alert. Two things tell the installer anyway:
 Cloudflare's own tunnel health notification (to the installer's email,
 when a tunnel goes down and when it is back; T0b 10 checks the account
 has it), and a line the script appends to
-`/mnt/misc/factory/resets.log` at every reset, read at the next sign-in
-and at the monthly check.
+`/mnt/misc/factory/resets.log` at every reset, read at the next announced
+sign-in (§5.4).
 
 **Expiry**: a tunnel does not expire, so expiry is a record: the
 installer's customer file has a "support until" date (the warranty), and
@@ -530,10 +531,14 @@ Done, on the owner's hub, with a real reboot and a real factory reset:
    network, then the restore with the frame counter moved forward:
    the coordinator is restored from the backup and the bench relay
    answers without re-pairing.
-3. The baseline branch, forced: every reset backup in `.factory-backup`
-   replaced by one of an empty hub, except that the newest carries a
-   changed `zigdash-gates.json` with the same Home id; then a reset.
-   Also: the baseline file is still there after two resets.
+3. The baseline branch, forced. Before the reset: every reset backup in
+   `.factory-backup` is replaced by one of an empty hub, and the live
+   data folder is replaced by an empty hub's too (coordinator only),
+   keeping `zigdash-remote.json` (it holds the Home id) and a
+   `zigdash-gates.json` with a changed PIN. The reset then backs up
+   that folder, so no reset backup is valid and the newest one carries
+   the Home id and the changed PIN. Also: the baseline file is still
+   there after two resets.
 4. An OS update: the seed folder, `/mnt/misc/factory` and the service
    survive (an update keeps `/mnt/user`; to be seen).
 5. Cold boot with a 1970 clock and the network late by two minutes.
@@ -571,7 +576,8 @@ Done, on the owner's hub, with a real reboot and a real factory reset:
 
 Pass marks for the items above: (1) "network matches config", the
 right device count and the bench relay answering, with nobody signed
-in, and a changed PIN still the changed one; (2) restored from a
+in, a changed PIN still the changed one, an anonymous connection to
+the broker refused and Zigbee2MQTT connected with the restored login; (2) restored from a
 baseline at least a day old, the bench relay answers without
 re-pairing; (3) `resets.log` says the baseline copy was used, the network is the
 Home's and the PIN is the changed one; (4) after an OS update: the seed package, the baseline
@@ -591,8 +597,9 @@ these.
 
 One per fault F1–F8, F12, F13: what to look at, the fix, the check after.
 Each starts with the message to the customer (rule 3), which also asks
-whether the gate is open or being used, and none sends a command to the
-gate's relay.
+whether the gate is open or being used, checks the tunnel shows one
+connector before any `sudo`, and none sends a command to the gate's
+relay.
 
 Restore (F2), in this order, with Zigbee2MQTT stopped and **before** it
 is ever started on the regenerated folder (a start forms a new network):
@@ -637,8 +644,13 @@ and the next still runs):
      reset, with the current PIN, People and relay login;
    - if none is valid, the baseline copy, and over it the
      `zigdash-*.json` files of the newest reset backup that carries the
-     same Home id and was made after the baseline (by the backup's
-     name, not file times: a hub may have run with a 1970 clock);
+     same Home id and was made after the baseline. "After" compares
+     the date in the backup's name with a stamp file inside the
+     baseline, written in the same `<date>_<time>` form when the
+     baseline is taken (§4.1 checks the clock first). A backup made
+     while the hub's clock stood at 1970 carries 1970 in its name,
+     sorts before the stamp and is skipped: the baseline's own files
+     are then kept, which is the safe side;
    - unpacked into a scratch folder beside the data folder (created if
      missing, on the same partition), owned by
      the hub's user (`smlight`, uid 1000, which the stock image has),
@@ -657,7 +669,7 @@ and the next still runs):
 Every block is safe to run again. The script always ends with
 success (a failed block is logged, never returned, so opkg does not
 leave the package half-configured); a log line that cannot be written
-is ignored; sshd and the broker are reloaded only if they are already
+is ignored; sshd is reloaded and the broker restarted only if they are already
 running. The files it restores from sit in the package's 700 folder,
 which the build script (§5.1) refreshes on the running hub from the
 live files each time it builds, so the same script run by hand on a
