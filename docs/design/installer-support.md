@@ -1,6 +1,6 @@
 # Remote support for installed Homes
 
-Status: scope, rev 5.13 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
+Status: scope, rev 5.14 (2026-12-07). S0 is live; S1's scripts are built (`tool/installer/seed/`, branch `feat/installer-seed`) and nine T0b checks were run in whole or in part on the owner's hub. §2, §5.1, §5.2, §5.3 and §5.5 say what was built and measured; §5.2 "T0b results" says what each check did and did not show; §20 lists what changed from rev 5.3 and where rev 5.4's findings (7/10) went. Rev 5.5 scored 8/10; rev 5.6 8/10 (the recover code **9**); rev 5.7 8/10; rev 5.8 **9/10**, its two notes folded in; rev 5.9 7/10; rev 5.10 **9/10** (the password block **9**), its notes folded in. Before it: rev 5.3 (2026-12-07; rev 5 scored 7/10, rev 5.1 and 5.2 8/10, rev 5.3 **9/10**,
 §18 and §19 list where the findings went; T0 was run the same day and §2, §4.1
 and §5 now carry its results, to be scored again; hub access moved from a mesh VPN to a
 Cloudflare Tunnel per hub, §5, at the owner's choice; rev 4's §5 scored
@@ -989,10 +989,17 @@ starts at the first unfinished step; step 1's "stock hub" conditions
 are asked only of `new`. `resume` never makes a name, a key or a
 password a second time: what the hub's folder already holds is used.
 To sign in it tries the hub's key, then the saved password, then asks
-for the stock one.
+for the stock one. Signing in is not `sudo`: for `sudo` it tries the
+saved password and, if the hub does not take it, asks for the stock
+one (a hub stopped between step 4's key and step 5's change still has
+it). A resumed step 5 that finds the hub user's field in `/etc/shadow`
+already the new hash does not set it again, and shows "the stock
+password is gone" by that field instead of by a stock sign-in.
 
 1. *Before anything is changed.* The token is valid and each of its
-   four permissions answers. The hub takes the stock sign-in (asked for
+   four permissions answers; **the account has a tunnel health
+   notification that is switched on** (§5.1 "Knowing a reset
+   happened"; without it a hub's reset would pass unseen). The hub takes the stock sign-in (asked for
    once, not echoed). The hub's OS version is one the scripts were
    proven on (today `1.0.2`; any other: refuse). The CPU is the
    program's. `/opt/zigdash-tunnel` does not exist (a prepared hub is
@@ -1106,12 +1113,19 @@ the read-back. §5.4's text is changed to say this when the script is
 built; until T0b 12 has passed that way, the five checks stay per hub,
 by hand.
 
-**`remove <label>`, and the undo of step 3.** In this order, each
+**`remove <label>`, and the undo of step 3.** **First, before
+anything is deleted: the tunnel must show no connector.** With one
+attached, the hub is still on the tunnel and that tunnel is the way to
+run `cutoff.sh` (§5.5 step 1); `remove` then changes nothing and says
+so. Then, in this order, each
 checked, **stopping at the first that fails**: the DNS record deleted
 and seen gone; the tunnel's routes emptied; the tunnel deleted
-(Cloudflare refuses while a connector is attached: the hub's side is
-`cutoff.sh` first, §5.5 step 1; the script says so and stops); and
-only when all of that is done, the Access application. A stop
+and only when all of that is done, the Access application. **Each
+id is taken out of the record when its object is seen gone.** Step 3,
+on `new` or `resume`, starts only with no Cloudflare id in the record:
+ids left by a run that was killed, or by an undo that stopped, are
+cleared this way first, and if that fails the run stops. So a second
+pass never makes a second tunnel or application for one hub. A stop
 therefore always leaves the application in front of whatever is left.
 Then the hub's key, its `~/.ssh/config` block and `known_hosts` line.
 
@@ -1132,8 +1146,9 @@ through a header file; to password SSH through `SSH_ASKPASS` (with
 at a 700 helper that prints a 600 file; to `sudo -S` and `mkpasswd`
 on standard input; never as arguments (another program on the computer
 can read those). Temporary files in a private folder that is removed
-when the script ends, however it ends. The one plain copy of the
-passwords lives in the hub's folder from step 5 until `done`.
+when the script ends, however it ends. The passwords are in plain
+form in two files of the hub's folder, the passwords file from step 5
+and the filled sheet from step 9, both until `done`.
 
 **Tests.**
 
@@ -1145,8 +1160,13 @@ passwords lives in the hub's folder from step 5 until `done`.
   existing label and a prepared hub are refused before any change; the
   passwords file exists before the first call that changes a password;
   a run stopped inside step 5 and resumed keeps the same passwords
-  file and signs in; `remove` after a stop at each of steps 3 to 8
-  finds the ids and clears them;
+  file and signs in; a run stopped after step 4's key and before
+  step 5's change is resumed and gets `sudo` with the stock password;
+  `remove` after a stop at each of steps 3 to 8
+  finds the ids and clears them; `remove` with a connector attached
+  makes no call that deletes; `resume` after an undo that stopped half
+  way clears the leftover ids and makes each object once; a missing
+  tunnel notification stops step 1;
   a `FAILED` line from `repair.sh` stops the run; `resume` skips the
   finished steps; and neither the made-up token nor the made-up
   passwords appear in any argument or in the output.
@@ -1493,3 +1513,8 @@ Rev 5.13 (5.12 scored 7): §5.6 record written as values appear,
 `resume` reuses names, key and passwords, undo of step 3 leaves step
 2, SHA-256 named for the hash, `root` checked by its field, what a
 given-up hub needs at each step; row 7, 12 after the single-app read.
+
+Rev 5.14 (5.13 scored 8): §5.6 `remove` refuses while a connector is
+attached, before deleting anything; `sudo` on a resume; ids leave the
+record as objects go and step 3 starts clean; step 1 checks the
+tunnel notification; both plain files named.
