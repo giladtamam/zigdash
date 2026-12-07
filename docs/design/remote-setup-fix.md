@@ -174,8 +174,9 @@ real labels "Add a phone" and "Restore from a key backup"),
    internal testing; one run with two real phones on the owner's hub (A
    on, B shows `already`, B joins by the code, A still works from away;
    then B starts over: A is refused from away, the phone list shows one
-   phone, People is off; then B turns off at the relay only and taps
-   Turn on with A paired again: the verifier's question appears);
+   phone, People is off; then A joins by the code again, B turns Remote off at
+   home and taps Turn on: the verifier's question appears, and after
+   yes A is refused from away);
    then production as 3.12.1.
 3. 3.12.0 goes to 50% and 100% on its own dates. It does not wait: the
    fault is in every live version, and holding the rollout fixes nothing.
