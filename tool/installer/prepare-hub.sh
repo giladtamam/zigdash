@@ -2,22 +2,32 @@
 # prepare-hub.sh: the installer's bench steps for one hub, from the
 # installer's computer.
 #
-# This file holds the Cloudflare side: the names, the tunnel, the Access
-# application, the route and the DNS record of one hub, the read-back,
-# `audit` and `remove`. The steps on the hub itself (4 to 10) are not in
-# it yet: `new` stops after step 3 and says so.
-#
-#   prepare-hub.sh new            names, key, Cloudflare (steps 2 and 3)
-#   prepare-hub.sh resume <label> go on after a stop
+#   prepare-hub.sh new [--step] <hub address>
+#                                 a stock hub on the bench: steps 1 to 9.
+#                                 --step waits after every step.
+#   prepare-hub.sh new            the Cloudflare side only (steps 2 and 3)
+#   prepare-hub.sh resume [--step] <label>
+#                                 go on after a stop
+#   prepare-hub.sh check <label>  the checks only; changes nothing. It
+#                                 signs in to the hub through its tunnel.
+#   prepare-hub.sh done <label>   delete the two plain files with the passwords
 #   prepare-hub.sh audit          read every hub's Cloudflare objects; touches no hub
 #   prepare-hub.sh remove <label> take a hub's Cloudflare objects away
 #
+# On the hub the work is done by seed/bench.sh and the seed scripts.
+#
 # Nothing about a customer is in this file. It reads:
 #   $ZD_HOME/settings   ACCOUNT= ZONE= ZONE_NAME= EMAIL= IDP= and, optional,
-#                       OWN_TUNNELS= OWN_APPS= OWN_DNS= (names, comma separated)
+#                       OWN_TUNNELS= OWN_APPS= OWN_DNS= (names, comma separated);
+#                       for a hub also PROGRAM= (the tunnel program built
+#                       for the hub), PROGRAM_SHA256= and PROGRAM_CPU=
+#   $ZD_HOME/handover-sheet.md   the sheet to fill, when it is there
 #   the API token       from the Keychain (item "zigdash-hubs-cf"), or from
 #                       the 600 file named in ZD_TOKEN_FILE
-# and writes one folder per hub, $ZD_HOME/hubs/<label>/ (mode 700).
+# and writes one folder per hub, $ZD_HOME/hubs/<label>/ (mode 700): the
+# state, the record, the hub's host key, and until `done` the passwords
+# and the filled sheet; the hub's own key in $ZD_KEYS; one block in
+# ~/.ssh/config.
 
 set -u
 umask 077
@@ -25,6 +35,23 @@ umask 077
 ZD_HOME=${ZD_HOME:-$HOME/Documents/ziggate-install}
 API=https://api.cloudflare.com/client/v4
 KEYS=${ZD_KEYS:-$HOME/keys}
+HERE=$(cd "$(dirname "$0")" && pwd)
+# ZD_SEED_DIR and ZD_SSH_CONFIG let the tests stand in for the seed
+# scripts and keep away from the real ~/.ssh.
+SEED=${ZD_SEED_DIR:-$HERE/seed}
+SSH_CONFIG=${ZD_SSH_CONFIG:-$HOME/.ssh/config}
+HUB_USER=${ZD_HUB_USER:-smlight}
+# OS versions the seed scripts were proven on.
+OS_OK="1.0.2"
+# No letter or digit that is easy to misread.
+PWCHARS='a-km-np-zA-HJ-NP-Z2-9'
+STEP=
+AUTH=
+SUDOPW=
+PROXY=
+ADDR=
+KH=
+AGENT=
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -33,7 +60,7 @@ die() {
 }
 
 TMP=$(mktemp -d) || die "no temporary folder"
-trap 'rm -rf "${TMP:?}"' EXIT
+trap '[ -z "$AGENT" ] || ssh-agent -k >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
 trap 'exit 1' INT TERM HUP
 
 # ---- settings and the token -------------------------------------------
@@ -180,6 +207,14 @@ tunnel_now() {
 ids = {t["id"] for t in whole() if not t.get("deleted_at") and (t.get("name") == e["L"] or (e["I"] and t.get("id") == e["I"]))}
 if len(ids) > 1: sys.exit(5)
 print("".join(ids))'
+}
+
+# One hub is one connector; a connector holds several connections.
+connectors() { # tunnel id -> how many programs are attached
+	cf GET "/accounts/$ACCOUNT/cfd_tunnel/$1" |
+		py 'c = (j.get("result") or {}).get("connections")
+if not j.get("success") or not isinstance(c, list): sys.exit(1)
+print(len({x.get("client_id") for x in c}))'
 }
 
 connections() { # tunnel id -> how many
@@ -447,22 +482,565 @@ step3_fail() {
 	die "step 3 failed and was undone; run: prepare-hub.sh resume $LABEL"
 }
 
+# ---- reaching the hub --------------------------------------------------
+
+# Every sign-in names its one method, so a check can never pass by
+# another route, and reads the hub's host key from this hub's own file.
+sshx() {
+	ssh ${PROXY:+-o} ${PROXY:+"ProxyCommand=$PROXY"} -o ControlPath=none \
+		-o UserKnownHostsFile="$KH" -o HostKeyAlias=zd-hub -o StrictHostKeyChecking=yes \
+		-o ConnectTimeout=20 "$@"
+}
+
+# hub IN CMD: run CMD on the hub, IN as its standard input. $AUTH is
+# "key", or the file that holds the password to sign in with (it reaches
+# ssh through the askpass helper, never as an argument).
+hub() {
+	_in=$1
+	shift
+	case $AUTH in
+	key)
+		sshx -o LogLevel=ERROR -o IdentitiesOnly=yes -o PreferredAuthentications=publickey \
+			-o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
+			-i "$(rec_get key)" "$HUB_USER@$ADDR" "$@" <"$_in"
+		;;
+	*)
+		ZD_ASK_FILE=$AUTH SSH_ASKPASS=$TMP/ask SSH_ASKPASS_REQUIRE=force DISPLAY=${DISPLAY:-none} \
+			sshx -o LogLevel=ERROR -o PubkeyAuthentication=no -o PreferredAuthentications=password \
+			-o KbdInteractiveAuthentication=no -o NumberOfPasswordPrompts=1 \
+			"$HUB_USER@$ADDR" "$@" <"$_in"
+		;;
+	esac
+}
+
+# What the hub offers before any sign-in.
+probe() {
+	sshx -o BatchMode=yes -o PreferredAuthentications=none -o PubkeyAuthentication=no \
+		"$HUB_USER@$ADDR" true </dev/null 2>&1
+}
+
+ask_helper() {
+	printf '#!/bin/sh\ncat "$ZD_ASK_FILE"\n' >"$TMP/ask"
+	chmod 700 "$TMP/ask"
+}
+
+# ask_secret PROMPT FILE: typed without echo, into a private file
+ask_secret() {
+	printf '%s' "$1" >&2
+	stty -echo 2>/dev/null
+	IFS= read -r _s || _s=
+	stty echo 2>/dev/null
+	say >&2
+	printf '%s\n' "$_s" >"$2"
+	_s=
+	[ -s "$2" ] && [ "$(wc -c <"$2" | tr -d ' ')" -gt 1 ]
+}
+
+need_stock() {
+	[ -s "$TMP/stock" ] && return 0
+	ask_secret "The hub's stock password: " "$TMP/stock" || die "no password was typed"
+}
+
+pw_part() { sed -n "s/^$1=//p" "$DIR/passwords" | head -1; }
+
+# The passphrase is asked for once a run: the key goes into an agent of
+# this run's own, which ends with it.
+agent_up() {
+	[ -z "$AGENT" ] || return 0
+	eval "$(ssh-agent -s)" >/dev/null 2>&1 || die "no ssh-agent"
+	AGENT=1
+	say "The passphrase of this hub's key:"
+	ssh-add -q "$(rec_get key)" || die "the key was not unlocked"
+}
+
+# The key, then the saved password, then the stock one.
+sign_in() {
+	if done_step 4 && [ -f "$(rec_get key)" ]; then
+		agent_up
+		AUTH=key
+		hub /dev/null true 2>/dev/null && return 0
+	fi
+	if [ -f "$DIR/passwords" ]; then
+		pw_part hub_password >"$TMP/pw.hub"
+		AUTH=$TMP/pw.hub
+		hub /dev/null true 2>/dev/null && return 0
+	fi
+	need_stock
+	AUTH=$TMP/stock
+	hub /dev/null true 2>/dev/null ||
+		die "the hub takes neither the key, nor the saved password, nor that password"
+}
+
+# Signing in is not sudo: the saved password first, then the one typed.
+sudo_find() {
+	[ -z "$SUDOPW" ] || return 0
+	if [ -f "$DIR/passwords" ]; then
+		pw_part hub_password >"$TMP/pw.hub"
+		if hub "$TMP/pw.hub" "sudo -S -k -p '' true" 2>/dev/null; then
+			SUDOPW=$TMP/pw.hub
+			return 0
+		fi
+	fi
+	if done_step 5; then
+		[ -s "$TMP/typed" ] || ask_secret "The hub user's password (for sudo): " "$TMP/typed" ||
+			die "no password was typed"
+		SUDOPW=$TMP/typed
+	else
+		need_stock
+		SUDOPW=$TMP/stock
+	fi
+	hub "$SUDOPW" "sudo -S -k -p '' true" 2>/dev/null || {
+		SUDOPW=
+		die "the hub does not take that password for sudo"
+	}
+}
+
+# push [FILE...]: a private folder on the hub ($RD) holding bench.sh and
+# the named files. The call that follows, as root, deletes it.
+push() {
+	RD=$(hub /dev/null 'umask 077; mktemp -d "${TMPDIR:-/tmp}/zd.XXXXXX"' 2>/dev/null) || return 1
+	case $RD in
+	/*/zd.??????) ;;
+	*) return 1 ;;
+	esac
+	_st=$TMP/stage
+	rm -rf "${TMP:?}/stage"
+	mkdir "$_st" || return 1
+	cp "$SEED/bench.sh" "$_st/" || return 1
+	for _f in "$@"; do
+		cp "$_f" "$_st/" || return 1
+	done
+	(cd "$_st" && COPYFILE_DISABLE=1 tar --format ustar -cf - .) |
+		hub /dev/stdin "tar -xf - -C $RD" 2>/dev/null || return 1
+	rm -rf "${TMP:?}/stage"
+}
+
+# root VERB [ARG]: one bench.sh call as root; sudo's password on
+# standard input.
+root() {
+	hub "$SUDOPW" "sudo -S -k -p '' sh $RD/bench.sh $1 $RD ${2:-}"
+}
+
+val() { printf '%s\n' "$OUT" | sed -n "s/^$1=//p" | head -1; }
+
+scan_host() {
+	ssh-keyscan -T 10 -t ed25519 "$ADDR" 2>/dev/null |
+		awk '$2 == "ssh-ed25519" { print "zd-hub", $2, $3; exit }' >"$TMP/kh"
+	[ -s "$TMP/kh" ] || die "no hub answers at that address"
+}
+
+load_program() {
+	PROGRAM=$(setting PROGRAM)
+	PROGRAM_SHA256=$(setting PROGRAM_SHA256)
+	PROGRAM_CPU=$(setting PROGRAM_CPU)
+	for v in "$PROGRAM" "$PROGRAM_SHA256" "$PROGRAM_CPU"; do
+		[ -n "$v" ] || die "for a hub the settings file needs PROGRAM, PROGRAM_SHA256 and PROGRAM_CPU"
+	done
+	[ -f "$PROGRAM" ] || die "no tunnel program at the path in PROGRAM"
+	if command -v sha256sum >/dev/null 2>&1; then
+		_sum=$(sha256sum <"$PROGRAM" | cut -d' ' -f1)
+	else
+		_sum=$(shasum -a 256 <"$PROGRAM" | cut -d' ' -f1)
+	fi
+	[ "$_sum" = "$PROGRAM_SHA256" ] || die "the tunnel program is not the one PROGRAM_SHA256 names"
+	for f in bench.sh baseline.sh build.sh repair.sh cutoff.sh zigdash-tunnel.openrc; do
+		[ -f "$SEED/$f" ] || die "$f is missing from the seed scripts"
+	done
+	command -v cloudflared >/dev/null 2>&1 || die "this computer has no cloudflared (the checks sign in through the tunnel)"
+}
+
+# ---- step 1 (the hub's part): before anything is changed -------------
+
+step1_hub() {
+	case $ADDR in
+	*[!A-Za-z0-9.:-]* | -* | '') die "that does not look like a hub's address" ;;
+	esac
+	scan_host
+	KH=$TMP/kh
+	need_stock
+	AUTH=$TMP/stock
+	OUT=$(hub "$SEED/bench.sh" 'sh -s facts' 2>/dev/null) || die "the hub does not take the stock sign-in"
+	case " $OS_OK " in
+	*" $(val os) "*) ;;
+	*) die "the hub's OS version is not one these scripts were proven on ($OS_OK)" ;;
+	esac
+	[ "$(val cpu)" = "$PROGRAM_CPU" ] || die "the tunnel program is not built for this hub's CPU"
+	[ "$(val prepared)" = no ] || die "this hub is already prepared (/opt/zigdash-tunnel is there)"
+	_c=$(val clock)
+	case $_c in
+	'' | *[!0-9]*) die "the hub's clock cannot be read" ;;
+	esac
+	_d=$(($(date +%s) - _c))
+	[ "${_d#-}" -le 120 ] || die "the hub's clock is more than two minutes off; set it first"
+}
+
+# ---- step 2's SSH part: the host key and the settings block ----------
+
+step2_ssh() {
+	KH=$DIR/known_hosts
+	if [ ! -s "$KH" ]; then
+		[ -s "$TMP/kh" ] || scan_host
+		cp "$TMP/kh" "$KH" || die "the hub's host key could not be saved"
+	fi
+	grep -qxF "# zigdash $LABEL begin" "$SSH_CONFIG" 2>/dev/null && return 0
+	mkdir -p "$(dirname "$SSH_CONFIG")" || die "no folder for the SSH settings"
+	{
+		printf '# zigdash %s begin\n' "$LABEL"
+		printf 'Host %s\n' "$LABEL"
+		printf '  HostName %s\n' "$(rec_get host)"
+		printf '  User %s\n' "$HUB_USER"
+		printf '  IdentityFile %s\n' "$KEYS/$LABEL"
+		printf '  IdentitiesOnly yes\n'
+		printf '  UserKnownHostsFile %s\n' "$KH"
+		printf '  HostKeyAlias zd-hub\n'
+		printf '  ProxyCommand cloudflared access ssh --hostname %%h\n'
+		printf '# zigdash %s end\n' "$LABEL"
+	} >>"$SSH_CONFIG" || die "the SSH settings could not be written"
+	chmod 600 "$SSH_CONFIG"
+}
+
+ssh_forget() {
+	rm -f "$DIR/known_hosts"
+	grep -qxF "# zigdash $LABEL begin" "$SSH_CONFIG" 2>/dev/null || return 0
+	grep -qxF "# zigdash $LABEL end" "$SSH_CONFIG" || return 0
+	awk -v b="# zigdash $LABEL begin" -v e="# zigdash $LABEL end" '
+		$0 == b { skip = 1 }
+		!skip { print }
+		$0 == e { skip = 0 }' "$SSH_CONFIG" >"$SSH_CONFIG.zigdash.$$" &&
+		chmod 600 "$SSH_CONFIG.zigdash.$$" &&
+		mv -f "$SSH_CONFIG.zigdash.$$" "$SSH_CONFIG"
+}
+
+# ---- step 4: onto the hub ---------------------------------------------
+
+step4() {
+	tid=$(rec_get tunnel)
+	cf GET "/accounts/$ACCOUNT/cfd_tunnel/$tid/token" |
+		py 'r = j.get("result")
+if not j.get("success") or not isinstance(r, str) or not r: sys.exit(1)
+sys.stdout.write(r + "\n")' >"$TMP/token" || die "step 4: the tunnel's token could not be fetched"
+	cp "$PROGRAM" "$TMP/cloudflared" && cp "$(rec_get key).pub" "$TMP/authorized_keys" ||
+		die "step 4: the program or the public key cannot be read"
+	sudo_find
+	push "$TMP/token" "$TMP/cloudflared" "$TMP/authorized_keys" "$SEED/repair.sh" ||
+		die "step 4: the files could not be sent to the hub"
+	rm -f "$TMP/token"
+	OUT=$(root place "$PROGRAM_SHA256") || die "step 4: the hub refused; see the line above"
+	case $OUT in
+	*placed*) ;;
+	*) die "step 4: the hub did not say the files are in place" ;;
+	esac
+}
+
+# ---- step 5: passwords ------------------------------------------------
+
+new_passwords() {
+	{
+		say "hub_user=$HUB_USER"
+		say "hub_password=$(rand 20 "$PWCHARS")"
+		say "root_password=$(rand 20 "$PWCHARS")"
+		say "broker_user=zigdash"
+		say "broker_password=$(rand 20 "$PWCHARS")"
+	} >"$DIR/passwords.new"
+	for k in hub_password root_password broker_password; do
+		[ "$(sed -n "s/^$k=//p" "$DIR/passwords.new" | tr -d '\n' | wc -c | tr -d ' ')" = 20 ] || {
+			rm -f "$DIR/passwords.new"
+			die "the random source gave too little"
+		}
+	done
+	chmod 600 "$DIR/passwords.new"
+	mv "$DIR/passwords.new" "$DIR/passwords"
+}
+
+step5() {
+	# Saved before anything is set, and never written over.
+	[ -f "$DIR/passwords" ] || new_passwords
+	pw_part hub_password >"$TMP/pw.hub"
+	both() {
+		{
+			pw_part hub_password
+			pw_part root_password
+		} >"$TMP/pw"
+	}
+	sudo_find
+	both
+	push "$TMP/pw" || die "step 5: the hub cannot be reached"
+	OUT=$(root pwcheck 2>/dev/null) || die "step 5: the hub's passwords cannot be compared"
+	if [ "$(val user)$(val root)" != matchmatch ]; then
+		both
+		push "$TMP/pw" || die "step 5: the hub cannot be reached; nothing was changed"
+		OUT=$(root setpw) || die "step 5: the passwords were not set; see the line above"
+		[ "$OUT" = set ] || die "step 5: the passwords were not set"
+		# A new sign-in and sudo, both with the new password. If either
+		# fails the hub puts the old fields back by itself.
+		_late="the hub puts the old passwords back within two minutes; then: prepare-hub.sh resume $LABEL"
+		case $AUTH in key) ;; *) AUTH=$TMP/pw.hub ;; esac
+		SUDOPW=$TMP/pw.hub
+		both
+		push "$TMP/pw" || die "step 5: no sign-in with the new password; $_late"
+		OUT=$(root confirm 2>/dev/null) || die "step 5: sudo or the new passwords did not hold; $_late"
+		[ "$(val user)$(val root)" = matchmatch ] || die "step 5: the new passwords did not hold; $_late"
+	fi
+	rm -f "$TMP/pw"
+	# The new password signs in; the stock one is gone.
+	_auth=$AUTH
+	AUTH=$TMP/pw.hub
+	hub /dev/null true 2>/dev/null || die "step 5: the hub does not take the new password"
+	if [ -s "$TMP/stock" ] && ! cmp -s "$TMP/stock" "$TMP/pw.hub"; then
+		AUTH=$TMP/stock
+		if hub /dev/null true 2>/dev/null; then
+			die "step 5: the hub still takes the stock password"
+		fi
+	fi
+	AUTH=$_auth
+	case $AUTH in key) ;; *) AUTH=$TMP/pw.hub ;; esac
+	SUDOPW=$TMP/pw.hub
+}
+
+# ---- step 6: the pause, then the broker and the devices ---------------
+
+step6() {
+	say ""
+	say "On the hub's page: give the broker the login in the passwords file"
+	say "($DIR/passwords) and save; restart Zigbee2MQTT."
+	say "Pair the relay (and the sensor), set its inching, press the bench button."
+	printf '%s' "Enter when it answers. "
+	read -r _ || die "stopped at the pause; go on with: prepare-hub.sh resume $LABEL"
+	printf '%s %s\n%s %s\n' -u "$(pw_part broker_user)" -P "$(pw_part broker_password)" >"$TMP/mq"
+	sudo_find
+	push "$TMP/mq" || die "step 6: the hub cannot be reached"
+	rm -f "$TMP/mq"
+	OUT=$(root broker) || die "step 6: the broker could not be asked"
+	[ "$(val anon)" = refused ] || die "step 6: the broker still takes a connection without a login"
+	[ "$(val z2m)" = online ] || die "step 6: Zigbee2MQTT is not online with the login in the passwords file"
+	_n=$(val devices)
+	case $_n in
+	'' | *[!0-9]* | 0) die "step 6: no device is paired" ;;
+	esac
+	rec_set devices "$_n"
+}
+
+# ---- step 7: the baseline and the reset package -----------------------
+
+step7() {
+	sudo_find
+	push "$SEED/baseline.sh" "$SEED/build.sh" "$SEED/repair.sh" "$SEED/cutoff.sh" \
+		"$SEED/zigdash-tunnel.openrc" || die "step 7: the hub cannot be reached"
+	# From here a reset may put this hub's passwords back: remove asks.
+	mark_step 7a
+	OUT=$(root seed "$PROGRAM_SHA256") || die "step 7: baseline.sh or build.sh refused; see the line above"
+	line() { printf '%s\n' "$OUT" | sed -n "s/^$1  *//p" | head -1; }
+	_ps=$(line 'p:sha256')
+	[ -n "$_ps" ] && [ -n "$(line 'b:sha256')" ] || die "step 7: the scripts did not print their lines"
+	rec_set baseline_stamp "$(line 'b:stamp')"
+	rec_set baseline_sha256 "$(line 'b:sha256')"
+	rec_set package "$(line 'p:package')"
+	rec_set package_sha256 "$_ps"
+	rec_set built "$(line 'p:built')"
+}
+
+# ---- step 8: the key proved, then repair.sh ---------------------------
+
+step8() {
+	agent_up
+	AUTH=key
+	# Proved first: repair.sh turns password sign-in off.
+	hub /dev/null true 2>/dev/null ||
+		die "step 8: the hub does not take this hub's key; repair.sh was NOT run"
+	sudo_find
+	push || die "step 8: the hub cannot be reached"
+	OUT=$(root repair) || die "step 8: repair.sh could not be run"
+	case $OUT in
+	*FAILED*)
+		printf '%s\n' "$OUT" | grep FAILED >&2
+		die "step 8: repair.sh reported a failed block"
+		;;
+	esac
+	case $OUT in
+	*"sshd: ok"*) ;;
+	*) die "step 8: repair.sh did not report its blocks" ;;
+	esac
+}
+
+# ---- the checks --------------------------------------------------------
+
+unsigned() { # hostname -> "status redirect"
+	printf 'url = "https://%s/"\n' "$1" >"$TMP/url2"
+	curl -sS -m 20 -o /dev/null -w '%{http_code} %{redirect_url}' -K "$TMP/url2" 2>/dev/null
+}
+
+# One line per check; never a password, token or hostname. Signs in
+# through the tunnel. Ends with 1 when any check failed.
+do_checks() {
+	host=$(rec_get host)
+	tid=$(rec_get tunnel)
+	aid=$(rec_get app)
+	[ -n "$host" ] && [ -n "$tid" ] && [ -n "$aid" ] || die "the record has no hostname, tunnel or application"
+	bad=0
+	c() { # name, got, wanted
+		if [ "$2" = "$3" ]; then
+			say "ok    $1"
+		else
+			say "FAIL  $1"
+			bad=1
+		fi
+	}
+
+	case $(unsigned "$host") in
+	"302 https://"*".cloudflareaccess.com/"*) c "an unsigned request is sent to the Access sign-in" y y ;;
+	*) c "an unsigned request is sent to the Access sign-in" n y ;;
+	esac
+
+	diff=$(
+		check_app "$aid" "$host"
+		check_route "$tid" "$host"
+		check_dns "$tid" "$host"
+	)
+	c "the application, the routes and the DNS record are as written" "$diff" ""
+	[ -z "$diff" ] || printf '%s\n' "$diff" | sed 's/^/        /'
+
+	c "the tunnel shows exactly one connector" "$(connectors "$tid" || say unreadable)" 1
+
+	KH=$DIR/known_hosts
+	ADDR=$host
+	PROXY="cloudflared access ssh --hostname $host"
+	case $(probe) in
+	*"Permission denied (publickey)."*) c "the hub offers the key only" y y ;;
+	*) c "the hub offers the key only" n y ;;
+	esac
+
+	agent_up
+	AUTH=key
+	if hub /dev/null true 2>/dev/null; then
+		c "a sign-in through the tunnel with the hub's key" y y
+		sudo_find
+		if push && OUT=$(root checks); then
+			c "the broker refuses a connection without a login" "$(val anon)" refused
+			c "the library line is in Zigbee2MQTT's service settings" "$(val libline)" yes
+			c "Zigbee2MQTT is running" "$(val z2m)" running
+			c "its log says the network matches the config" "$(val log)" matches
+			_n=$(rec_get devices)
+			if [ -n "$_n" ]; then
+				c "the device count is the bench's ($_n)" "$(val devices)" "$_n"
+			else
+				case $(val devices) in
+				'' | 0) c "at least one device is paired" n y ;;
+				*) c "at least one device is paired" y y ;;
+				esac
+			fi
+			c "cutoff.sh is on the hub" "$(val cutoff)" yes
+			c "the reset button's service is stopped and out of the boot" "$(val button)" off
+			_p=$(rec_get package_sha256)
+			if [ -n "$_p" ]; then
+				c "the reset package is the one build.sh printed" "$(val package)" "$_p"
+			else
+				case $(val package) in
+				none | many | '') c "one reset package is in place" n y ;;
+				*) c "one reset package is in place" y y ;;
+				esac
+			fi
+			c "the baseline lists its files" "$(val baseline)" yes
+			c "the passwd rule is the repaired one" "$(val passwdrule)" repaired
+			c "SSH is key-only in the hub's settings" "$(val keyonly)" yes
+		else
+			c "the hub's own checks could be read" n y
+		fi
+	else
+		c "a sign-in through the tunnel with the hub's key" n y
+	fi
+	if [ -f "$DIR/passwords" ]; then
+		say "note: the passwords file and the sheet are still in this hub's folder."
+		say "      When they are in the password manager: prepare-hub.sh done $LABEL"
+	fi
+	[ "$bad" = 0 ]
+}
+
+# ---- step 9: the checks, the record, the sheet ------------------------
+
+write_sheet() {
+	if [ ! -f "$ZD_HOME/handover-sheet.md" ]; then
+		say "note: no handover-sheet.md in $ZD_HOME; no sheet was written."
+		return 0
+	fi
+	T=$ZD_HOME/handover-sheet.md P=$DIR/passwords O=$DIR/handover-sheet.md python3 -c 'import os, datetime
+e = os.environ
+pw = dict(l.rstrip("\n").split("=", 1) for l in open(e["P"]) if "=" in l)
+t = open(e["T"]).read()
+t = t.replace("[written by hand]", pw["hub_password"], 1)
+t = t.replace("Installed on: [date]", "Installed on: " + datetime.date.today().isoformat(), 1)
+fd = os.open(e["O"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+os.write(fd, t.encode())
+os.close(fd)' || die "step 9: the sheet could not be written"
+}
+
+step9() {
+	tid=$(rec_get tunnel)
+	# repair.sh has just started the tunnel's service.
+	_i=0
+	while [ "$_i" -lt "${ZD_CONNECT_WAIT:-12}" ]; do
+		[ "$(connectors "$tid" 2>/dev/null)" = 1 ] && break
+		sleep 5
+		_i=$((_i + 1))
+	done
+	do_checks || die "step 9: a check failed. When it is put right: prepare-hub.sh resume $LABEL"
+	rec_set checked "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	rec_set at_the_house_1 "when Remote control is on: homes install <the Home's id> on the verifier"
+	rec_set at_the_house_2 "when the gate works there: baseline.sh again on the hub"
+	write_sheet
+}
+
 # ---- new / resume ------------------------------------------------------
+
+pause_step() {
+	[ -n "$STEP" ] || return 0
+	printf '%s' "step $1 is done. Enter to go on. "
+	read -r _ || die "stopped after step $1; go on with: prepare-hub.sh resume $LABEL"
+}
 
 run_steps() {
 	done_step 2 || die "this hub's folder has no finished step 2"
 	[ -n "$(rec_get key)" ] || step2_key
-	done_step 3 || step3
-	say "$LABEL: steps 2 and 3 done (names, key, Cloudflare)."
-	say "The steps on the hub (4 to 10) are not built into this script yet."
+	ADDR=$(rec_get addr)
+	[ -z "$ADDR" ] || step2_ssh
+	if ! done_step 3; then
+		step3
+		pause_step 3
+	fi
+	if [ -z "$ADDR" ]; then
+		say "$LABEL: steps 2 and 3 done (names, key, Cloudflare)."
+		say "No hub address was given, so no hub was touched."
+		return 0
+	fi
+	KH=$DIR/known_hosts
+	[ -n "$AUTH" ] || sign_in
+	for n in 4 5 6 7 8 9; do
+		done_step "$n" && continue
+		"step$n"
+		mark_step "$n"
+		say "$LABEL: step $n done"
+		pause_step "$n"
+	done
+	say "$LABEL: prepared."
+	say "Print the sheet and put the passwords into the password manager, then:"
+	say "    prepare-hub.sh done $LABEL"
+	say "Still by hand on the bench: the reset button's line, one restore drill,"
+	say "the day left running."
 }
 
 cmd_new() {
+	ADDR=${1:-}
 	load_settings
 	load_token
+	ask_helper
 	step1_account
+	if [ -n "$ADDR" ]; then
+		load_program
+		step1_hub
+	fi
 	step2
+	[ -z "$ADDR" ] || rec_set addr "$ADDR"
 	say "label: $LABEL"
+	pause_step 2
 	run_steps
 }
 
@@ -472,8 +1050,39 @@ cmd_resume() {
 	[ -z "$(rec_get removed)" ] || die "$LABEL was removed; a new hub starts with: prepare-hub.sh new"
 	load_settings
 	load_token
+	ask_helper
 	step1_account
+	[ -z "$(rec_get addr)" ] || load_program
 	run_steps
+}
+
+# ---- check / done ------------------------------------------------------
+
+cmd_check() {
+	hub_dir "${1:-}"
+	[ -f "$DIR/record" ] || die "no folder for $LABEL"
+	[ -s "$DIR/known_hosts" ] || die "$LABEL has no saved host key; it was not prepared with a hub"
+	load_settings
+	load_token
+	ask_helper
+	command -v cloudflared >/dev/null 2>&1 || die "this computer has no cloudflared"
+	say "$LABEL:"
+	do_checks
+}
+
+cmd_done() {
+	hub_dir "${1:-}"
+	[ -f "$DIR/record" ] || die "no folder for $LABEL"
+	[ -f "$DIR/passwords" ] || die "$LABEL has no passwords file; nothing to delete"
+	done_step 9 || die "$LABEL is not finished; its passwords are still needed"
+	ask_secret "The hub user's password, typed from the password manager: " "$TMP/typed" ||
+		die "no password was typed; nothing was deleted"
+	pw_part hub_password >"$TMP/have"
+	cmp -s "$TMP/typed" "$TMP/have" || die "that is not the password in the file; nothing was deleted"
+	rm -f "$DIR/passwords" "$DIR/handover-sheet.md"
+	mark_step 10
+	rec_set finished "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	say "$LABEL: the passwords file and the sheet are deleted."
 }
 
 # ---- remove ------------------------------------------------------------
@@ -493,7 +1102,7 @@ cmd_remove() {
 			exit 1
 		fi
 	fi
-	if done_step 7; then
+	if done_step 7 || done_step 7a; then
 		printf '%s' "Was cutoff.sh run on this hub, or is the hub never coming back (stolen, dead)? [yes/no] "
 		read -r ans || ans=
 		[ "$ans" = yes ] || die "nothing was changed"
@@ -504,6 +1113,7 @@ cmd_remove() {
 		rm -f "$key" "$key.pub"
 	fi
 	rm -f "$DIR/passwords" "$DIR/handover-sheet.md"
+	ssh_forget || say "note: this hub's block in the SSH settings could not be taken out"
 	rec_set removed "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 	say "$LABEL: nothing of it is left in the Cloudflare account."
 }
@@ -611,16 +1221,31 @@ for r in j["result"]:
 
 # ---- main --------------------------------------------------------------
 
-case ${1:-} in
-new)
-	[ $# = 1 ] || die "usage: prepare-hub.sh new"
-	cmd_new
-	;;
-resume) cmd_resume "${2:-}" ;;
-remove) cmd_remove "${2:-}" ;;
-audit) cmd_audit ;;
-*)
-	say "usage: prepare-hub.sh new | resume <label> | audit | remove <label>" >&2
+usage() {
+	say "usage: prepare-hub.sh new [--step] [<hub address>] | resume [--step] <label> |" >&2
+	say "       check <label> | done <label> | audit | remove <label>" >&2
 	exit 2
+}
+
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+if [ "${1:-}" = --step ]; then
+	case $cmd in
+	new | resume) STEP=1 ;;
+	*) usage ;;
+	esac
+	shift
+fi
+[ $# -le 1 ] || usage
+case $cmd in
+new) cmd_new "${1:-}" ;;
+resume) cmd_resume "${1:-}" ;;
+check) cmd_check "${1:-}" ;;
+done) cmd_done "${1:-}" ;;
+remove) cmd_remove "${1:-}" ;;
+audit)
+	[ $# = 0 ] || usage
+	cmd_audit
 	;;
+*) usage ;;
 esac

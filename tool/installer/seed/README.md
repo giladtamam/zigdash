@@ -11,8 +11,13 @@ broker login and the Zigbee data come back with nobody touching it.
 | `repair.sh` | by the hub itself after a reset; or by hand | The package's install script. Five blocks, each on its own: tunnel, passwords (with a fix that makes the hub's `passwd` work) and key-only SSH, broker, Zigbee data, library path. |
 | `cutoff.sh` | on the hub, as root; the customer's own line | Ends the installer's access for good: removes the tunnel, its token and program, the installer's key, the reset package and the saved copies, and lets SSH take the password again. Leaves the Zigbee data, its baseline, the passwords and the broker. |
 | `zigdash-tunnel.openrc` | — | The tunnel's service file. |
+| `bench.sh` | on the hub, sent there by `../prepare-hub.sh` for each call | The hub's side of the one-command bench preparation: the program, token and key into place, the passwords set (and put back by the hub itself unless confirmed), the broker and device checks, and what `prepare-hub.sh check` reads. Not part of the reset package. |
 
 ## Order on a new hub
+
+`../prepare-hub.sh new <hub address>` does these steps from the installer's
+computer, checks each one and stops at the first that fails. By hand they
+are:
 
 1. Tunnel program in `/opt/bin/cloudflared`, token in
    `/opt/zigdash-tunnel/token`, the installer's public key in
@@ -69,6 +74,8 @@ again, so the next baseline starts from the raised counter.
 
 Runs `test/run.sh` in a BusyBox container against a made-up hub. The
 tests cover `repair.sh` and `baseline.sh` fully and `build.sh` with a
-stand-in for `opkg`. What only a real hub can show (the hub's own `opkg`
+stand-in for `opkg`. `bench.sh` is tested there too, with BusyBox's own
+`mkpasswd`. `../test/prepare.sh` and `../test/hub.sh` test
+`prepare-hub.sh` against a stand-in Cloudflare account and a made-up hub. What only a real hub can show (the hub's own `opkg`
 and `ar`, a real reset, sshd and the broker taking the restored files) is
 checked on the installer's bench hub before any customer's.

@@ -1392,5 +1392,187 @@ printf '%s\n' "$out" >"$TOP/cut.out"
 t "cut8 a package that cannot be removed is reported" grep -q "NOT DONE: the package in the reset" "$TOP/cut.out"
 t "cut8 and the summary says so" grep -q "were NOT done" "$TOP/cut.out"
 
+# ---- bench.sh: the hub's side of prepare-hub.sh ----------------------------
+# With BusyBox's own mkpasswd. The broker client is a stand-in: it refuses
+# a connection without the login "u"/"p" once the made-up broker has one.
+cat >"$STUBS/mosquitto_sub" <<'K'
+#!/bin/sh
+if grep -q '^allow_anonymous false' "$ZD_ROOT/etc/mosquitto/mosquitto.conf"; then
+	[ "$(tr '\n' ' ' <"$HOME/.config/mosquitto_sub" 2>/dev/null)" = "-u u -P p " ] || {
+		echo "Connection error: Connection Refused: not authorised." >&2
+		exit 5
+	}
+fi
+if [ -f "$ZD_ROOT/.running-zigbee2mqtt" ]; then echo '{"state":"online"}'; else echo '{"state":"offline"}'; fi
+K
+chmod 755 "$STUBS/mosquitto_sub"
+BENCH=$SEED_DIR/bench.sh
+# bdir: a private folder as prepare-hub.sh makes one, with the named files
+bdir() {
+	BD=$(mktemp -d "$TOP/zd.XXXXXX")
+	for _f in "$@"; do cp "$_f" "$BD/"; done
+}
+benchhub() {
+	newroot
+	rm -rf "$R/opt/zigdash-tunnel" "$R/opt/bin/cloudflared" "$R/mnt/misc/factory/authorized_keys"
+	mkdir -p "$R/var/log" "$R/etc/pam.d" "$R/tmp"
+	echo 'VERSION_ID=1.0.2' >"$R/etc/os-release"
+	mkdata "$R" block 1 "" "" live
+}
+ufield() { awk -F: -v u="$1" '$1 == u { print $2 }' "$R/etc/shadow"; }
+
+benchhub
+out=$(sh "$BENCH" facts)
+t "bench facts: os" [ "$(printf '%s\n' "$out" | sed -n 's/^os=//p')" = 1.0.2 ]
+t "bench facts: not prepared" [ "$(printf '%s\n' "$out" | sed -n 's/^prepared=//p')" = no ]
+t "bench facts: cpu" [ "$(printf '%s\n' "$out" | sed -n 's/^cpu=//p')" = "$(uname -m)" ]
+mkdir "$R/opt/zigdash-tunnel"
+t "bench facts: prepared" sh -c "sh '$BENCH' facts | grep -qx prepared=yes"
+rmdir "$R/opt/zigdash-tunnel"
+f "bench: an unknown word is refused" sh "$BENCH" nonsense
+f "bench: a folder of another name is refused" sh "$BENCH" pwcheck "$TOP"
+t "bench: and it is still there" [ -d "$TOP" ]
+
+# place
+echo program >"$TOP/cloudflared"
+echo tunnel-token >"$TOP/token"
+echo 'ssh-ed25519 AAAAinvented hub' >"$TOP/authorized_keys"
+psum=$(sha256sum <"$TOP/cloudflared" | cut -d' ' -f1)
+bdir "$TOP/cloudflared" "$TOP/token" "$TOP/authorized_keys" "$SEED_DIR/repair.sh"
+f "place: another sum is refused" env ZD_Z2M_SETTLE=0 sh "$BENCH" place "$BD" 0000
+f "place: nothing was placed" [ -e "$R/opt/bin/cloudflared" ]
+f "place: the folder is gone" [ -e "$BD" ]
+echo 'not a key' >"$TOP/notkey"
+bdir "$TOP/cloudflared" "$TOP/token" "$SEED_DIR/repair.sh"
+cp "$TOP/notkey" "$BD/authorized_keys"
+f "place: something that is not a key is refused" env ZD_Z2M_SETTLE=0 sh "$BENCH" place "$BD" "$psum"
+f "place: nothing was placed (key)" [ -e "$R/mnt/misc/factory/authorized_keys" ]
+bdir "$TOP/cloudflared" "$TOP/token" "$TOP/authorized_keys" "$SEED_DIR/repair.sh"
+f "place: Zigbee2MQTT not running afterwards is an error" env ZD_Z2M_SETTLE=0 sh "$BENCH" place "$BD" "$psum"
+: >"$R/.running-zigbee2mqtt"
+bdir "$TOP/cloudflared" "$TOP/token" "$TOP/authorized_keys" "$SEED_DIR/repair.sh"
+out=$(ZD_Z2M_SETTLE=0 sh "$BENCH" place "$BD" "$psum")
+t "place: says placed" [ "$out" = placed ]
+t "place: the program" cmp "$R/opt/bin/cloudflared" "$TOP/cloudflared"
+t "place: the token, closed" [ "$(mode "$R/opt/zigdash-tunnel/token")" = -rw------- ]
+t "place: the token's folder, closed" [ "$(mode "$R/opt/zigdash-tunnel")" = drwx------ ]
+t "place: the key" cmp "$R/mnt/misc/factory/authorized_keys" "$TOP/authorized_keys"
+t "place: the library line" grep -q '^export LD_LIBRARY_PATH=/opt/lib' "$R/etc/conf.d/zigbee2mqtt"
+t "place: Zigbee2MQTT restarted through its service" has "$ZD_CALLS" "rc-service zigbee2mqtt restart"
+f "place: the folder is gone afterwards" [ -e "$BD" ]
+
+# passwords
+printf 'first-password\nsecond-password\n' >"$TOP/pw"
+old_u=$(ufield smlight)
+old_r=$(ufield root)
+before=$(wc -l <"$R/etc/shadow")
+bdir "$TOP/pw"
+out=$(sh "$BENCH" pwcheck "$BD")
+t "pwcheck: differ before" [ "$(echo $out)" = "user=differ root=differ" ]
+bdir "$TOP/pw"
+out=$(ZD_PW_WAIT=2 sh "$BENCH" setpw "$BD")
+t "setpw: says set" [ "$out" = set ]
+case $(ufield smlight) in '$5$'*) ok ;; *) no "setpw: the hub user's field is not SHA-256" ;; esac
+case $(ufield root) in '$5$'*) ok ;; *) no "setpw: root's field is not SHA-256" ;; esac
+t "setpw: the fields changed" [ "$(ufield smlight)" != "$old_u" ]
+t "setpw: the line count is the same" [ "$(wc -l <"$R/etc/shadow")" = "$before" ]
+t "setpw: the other users are untouched" grep -q '^mosquitto:\*:19000' "$R/etc/shadow"
+bdir "$TOP/pw"
+f "setpw: a second one while the first waits is refused" sh "$BENCH" setpw "$BD"
+sleep 4
+t "setpw: without confirm the old fields are back (user)" [ "$(ufield smlight)" = "$old_u" ]
+t "setpw: without confirm the old fields are back (root)" [ "$(ufield root)" = "$old_r" ]
+bdir "$TOP/pw"
+f "confirm: too late is refused" sh "$BENCH" confirm "$BD"
+bdir "$TOP/pw"
+ZD_PW_WAIT=2 sh "$BENCH" setpw "$BD" >/dev/null
+bdir "$TOP/pw"
+out=$(sh "$BENCH" confirm "$BD")
+t "confirm: both match" [ "$(echo $out)" = "user=match root=match" ]
+new_u=$(ufield smlight)
+sleep 4
+t "confirm: the new fields stay" [ "$(ufield smlight)" = "$new_u" ]
+f "confirm: the saved old fields are gone" [ -e "$R/run/zd-pw.old" ]
+printf 'first-password\nanother\n' >"$TOP/pw2"
+bdir
+cp "$TOP/pw2" "$BD/pw"
+out=$(sh "$BENCH" pwcheck "$BD")
+t "pwcheck: one differs" [ "$(echo $out)" = "user=match root=differ" ]
+# a wrong pair is not confirmed, and the old fields come back
+bdir "$TOP/pw"
+ZD_PW_WAIT=2 sh "$BENCH" setpw "$BD" >/dev/null
+bdir
+cp "$TOP/pw2" "$BD/pw"
+f "confirm: a pair that does not match is refused" sh "$BENCH" confirm "$BD"
+sleep 4
+t "confirm refused: the fields before it are back" [ "$(ufield smlight)" = "$new_u" ]
+# a mkpasswd that gives the old DES form
+mkdir "$TOP/des"
+printf '#!/bin/sh\ncat >/dev/null\necho abJnvWZ7kQp1c\n' >"$TOP/des/mkpasswd"
+chmod 755 "$TOP/des/mkpasswd"
+bdir "$TOP/pw"
+f "setpw: a hash that is not SHA-256 is refused" env PATH="$TOP/des:$PATH" sh "$BENCH" setpw "$BD"
+t "setpw refused: nothing changed" [ "$(ufield smlight)" = "$new_u" ]
+f "setpw refused: no saved fields left" [ -e "$R/run/zd-pw.old" ]
+bdir
+f "setpw: no passwords sent is refused" sh "$BENCH" setpw "$BD"
+if grep -rq 'first-password\|second-password' "$R" 2>/dev/null; then no "a password in plain form is on the hub"; else ok; fi
+
+# broker
+printf '%s\n' '-u u' '-P p' >"$TOP/mq"
+bdir "$TOP/mq"
+out=$(sh "$BENCH" broker "$BD")
+t "broker: open is seen" sh -c "printf '%s\n' '$out' | grep -qx anon=open"
+printf 'allow_anonymous false\n' >"$R/etc/mosquitto/mosquitto.conf"
+bdir "$TOP/mq"
+out=$(sh "$BENCH" broker "$BD")
+t "broker: refused, online, one device" [ "$(echo $out)" = "anon=refused z2m=online devices=1" ]
+printf '%s\n' '-u u' '-P wrong' >"$TOP/mqbad"
+bdir
+cp "$TOP/mqbad" "$BD/mq"
+out=$(sh "$BENCH" broker "$BD")
+t "broker: a wrong login is offline" [ "$(echo $out)" = "anon=refused z2m=offline devices=1" ]
+
+# repair: this run's lines only
+mkdir -p "$R/opt/zigdash-tunnel"
+cp "$SEED_DIR/repair.sh" "$R/opt/zigdash-tunnel/repair.sh"
+echo "an older line: FAILED" >"$R/mnt/misc/factory/resets.log"
+bdir
+out=$(sh "$BENCH" repair "$BD")
+if printf '%s\n' "$out" | grep -q 'an older line'; then no "repair: an older line is shown"; else ok; fi
+t "repair: this run's lines" sh -c "printf '%s\n' '$out' | grep -q 'manual start'"
+
+# checks
+echo 'info: Adapter network matches config' >"$R/var/log/zigbee2mqtt.log"
+echo 'password  required  pam_unix.so shadow nullok' >"$R/etc/pam.d/system-auth"
+bdir
+out=$(sh "$BENCH" checks "$BD")
+line() { printf '%s\n' "$out" | sed -n "s/^$1=//p"; }
+t "checks: anon" [ "$(line anon)" = refused ]
+t "checks: library line" [ "$(line libline)" = yes ]
+t "checks: running" [ "$(line z2m)" = running ]
+t "checks: log" [ "$(line log)" = matches ]
+t "checks: devices" [ "$(line devices)" = 1 ]
+t "checks: no cutoff.sh yet" [ "$(line cutoff)" = no ]
+t "checks: button off" [ "$(line button)" = off ]
+t "checks: no package" [ "$(line package)" = none ]
+t "checks: no baseline" [ "$(line baseline)" = no ]
+t "checks: passwd rule" [ "$(line passwdrule)" = repaired ]
+: >"$R/.running-factory-reset-button"
+echo 'info: Forming from config' >>"$R/var/log/zigbee2mqtt.log"
+echo 'password required pam_unix.so use_authtok' >"$R/etc/pam.d/system-auth"
+echo a >"$R/mnt/user/.factory-seed/zigdash-tunnel_1_x.ipk"
+bdir
+out=$(sh "$BENCH" checks "$BD")
+t "checks: button on" [ "$(line button)" = on ]
+t "checks: a formed network" [ "$(line log)" = formed ]
+t "checks: stock passwd rule" [ "$(line passwdrule)" = stock ]
+t "checks: the package's sum" [ "$(line package)" = "$(sha256sum <"$R/mnt/user/.factory-seed/zigdash-tunnel_1_x.ipk" | cut -d' ' -f1)" ]
+echo b >"$R/mnt/user/.factory-seed/zigdash-tunnel_2_x.ipk"
+bdir
+out=$(sh "$BENCH" checks "$BD")
+t "checks: two packages" [ "$(line package)" = many ]
+t "bench: nothing left behind" [ -z "$(ls -d "$TOP"/zd.* 2>/dev/null)" ]
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

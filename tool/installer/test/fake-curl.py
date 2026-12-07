@@ -4,6 +4,7 @@
 # argument to $FAKE/argv. $FAKE/fail holds "METHOD regex" lines that
 # answer with success false; $FAKE/tamper, tamper-policy and tamper-dns
 # hold JSON merged into every application, policy or record that is made.
+# A URL that is not the API's is an unsigned request to a hub's hostname.
 import json, os, re, sys
 from urllib.parse import urlparse, parse_qs
 
@@ -25,7 +26,7 @@ while i < len(args):
         data = json.load(open(args[i + 1][1:])); i += 2
     elif a == "-K":
         url = re.search(r'url = "(.*)"', open(args[i + 1]).read()).group(1); i += 2
-    elif a == "-m":
+    elif a in ("-m", "-o", "-w"):
         i += 2
     elif a.startswith("-"):
         i += 1
@@ -65,6 +66,14 @@ def merged(obj, name):
     return obj
 
 
+# A request to a hub's hostname, with no sign-in: Access answers.
+if u.netloc != "api.cloudflare.com":
+    open(F + "/calls", "a").write("UNSIGNED\n")
+    if os.path.exists(F + "/open"):
+        sys.stdout.write("200 ")
+    else:
+        sys.stdout.write("302 https://team.cloudflareaccess.com/cdn-cgi/access/login/x")
+    sys.exit(0)
 if "Bearer SECRET-TOKEN" not in hdr:
     out(success=False)
 # "arm" names a call; from that call on, the lines of garbage-armed apply.
@@ -114,6 +123,11 @@ if m:
             s["tunnels"].remove(t)
             save()
         out({})
+m = re.fullmatch(r"/accounts/A/cfd_tunnel/([^/]+)/token", path)
+if m:
+    if not any(t["id"] == m.group(1) for t in s["tunnels"]):
+        out(success=False)
+    out("TUNNEL-SECRET-" + m.group(1))
 m = re.fullmatch(r"/accounts/A/cfd_tunnel/([^/]+)/configurations", path)
 if m:
     if m.group(1) not in s["cfg"]:
