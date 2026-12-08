@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4825,8 +4826,7 @@ class AppLocalizationsNb extends AppLocalizations {
       locale: localeName,
       other:
           '$count av handlingene i denne scenen kjører bare fra denne telefonen hjemme, ikke fra Automasjoner.',
-      one:
-          '1 av handlingene i denne scenen kjører bare fra denne telefonen hjemme, ikke fra Automasjoner.',
+      one: '1 av handlingene i denne scenen kjører bare fra denne telefonen hjemme, ikke fra Automasjoner.',
     );
     return '$_temp0';
   }
@@ -7282,4 +7282,16 @@ class AppLocalizationsNb extends AppLocalizations {
   String peopleNoGateSetUp(String gate) {
     return 'Ingen port kan deles ennå. Sett opp $gate.';
   }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'Dette hjemmet har allerede fjernstyring. På en telefon som har den: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Start på nytt';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Andre telefoner mister fjernstyringen. People slås av.';
 }

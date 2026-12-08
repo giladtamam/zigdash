@@ -2172,5 +2172,9 @@
   "peopleHomeOffline": "La casa está sin conexión.",
   "peopleHomeNoGates": "Aún no se ha compartido ninguna puerta contigo.",
   "peopleNoGateShareable": "Aún no se puede compartir ninguna puerta.",
-  "peopleNoGateSetUp": "Aún no se puede compartir ninguna puerta. Configura {gate}."
+  "peopleNoGateSetUp": "Aún no se puede compartir ninguna puerta. Configura {gate}.",
+  "remoteAlready": "Esta casa ya tiene control remoto. En un teléfono que lo tenga: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Empezar de nuevo",
+  "remoteStartOverAsk": "Los otros teléfonos pierden el control remoto. People se desactiva."
 }

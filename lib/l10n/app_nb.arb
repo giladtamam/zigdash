@@ -2172,5 +2172,9 @@
   "peopleHomeOffline": "Hjemmet er frakoblet.",
   "peopleHomeNoGates": "Ingen port er delt med deg ennå.",
   "peopleNoGateShareable": "Ingen port kan deles ennå.",
-  "peopleNoGateSetUp": "Ingen port kan deles ennå. Sett opp {gate}."
+  "peopleNoGateSetUp": "Ingen port kan deles ennå. Sett opp {gate}.",
+  "remoteAlready": "Dette hjemmet har allerede fjernstyring. På en telefon som har den: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Start på nytt",
+  "remoteStartOverAsk": "Andre telefoner mister fjernstyringen. People slås av."
 }

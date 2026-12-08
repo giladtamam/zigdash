@@ -1451,6 +1451,9 @@ enum RemoteStep {
   turnedOff,
   opened,
   seePro,
+
+  /// From 3.12.1: "yes" to starting a home's remote control over.
+  startOver,
 }
 
 /// How the Remote control page was reached.
@@ -1472,6 +1475,10 @@ enum RemoteState {
   /// (founders-pass.md). Counted as [on]: the pass adds no analytics.
   passEnded,
   deleted,
+
+  /// From 3.12.1: the hub already has remote control and this phone has
+  /// no login for it (remote-setup-fix.md).
+  already,
 }
 
 class RemoteEvent extends AnalyticsEvent {

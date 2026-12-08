@@ -165,6 +165,9 @@ void main() {
     expect(await with_(402, 'deadline'), FounderRedeemResult.deadline);
     expect(await with_(402, 'revoked'), FounderRedeemResult.revoked);
     expect(await with_(409, 'code_used'), FounderRedeemResult.used);
+    // The Home's phone limit: the code is fine, so not "already used".
+    expect(await with_(409, 'phone limit reached'), FounderRedeemResult.refused);
+    expect(await with_(409), FounderRedeemResult.refused);
     expect(await with_(429), FounderRedeemResult.tooMany);
     expect(await with_(400, 'bad_request'), FounderRedeemResult.refused);
     expect(await store.read('c1'), isNull);

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4843,8 +4844,7 @@ class AppLocalizationsPl extends AppLocalizations {
           '$count akcji tej sceny działa tylko z tego telefonu w domu, nie z Automatyzacji.',
       few:
           '$count akcje tej sceny działają tylko z tego telefonu w domu, nie z Automatyzacji.',
-      one:
-          '1 akcja tej sceny działa tylko z tego telefonu w domu, nie z Automatyzacji.',
+      one: '1 akcja tej sceny działa tylko z tego telefonu w domu, nie z Automatyzacji.',
     );
     return '$_temp0';
   }
@@ -7317,4 +7317,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String peopleNoGateSetUp(String gate) {
     return 'Żadnej bramy nie można jeszcze udostępnić. Skonfiguruj $gate.';
   }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'Ten dom ma już sterowanie zdalne. Na telefonie, który je ma: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Zacznij od nowa';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Inne telefony stracą sterowanie zdalne. People się wyłączy.';
 }

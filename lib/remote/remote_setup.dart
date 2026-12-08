@@ -28,7 +28,17 @@ bool get relayIsTest => relayApi != 'https://relay.zigdash.app';
 /// Topic ZigDash Engine takes its relay login from (never retained).
 const engineRemoteTopic = 'zigdash/remote/set';
 
-enum RemoteSetupResult { ready, noPro, notAtHome, refused, unreachable }
+enum RemoteSetupResult {
+  ready,
+  noPro,
+  notAtHome,
+  refused,
+  unreachable,
+
+  /// 409 `home_in_use`: this purchase's Home already has a phone. Nothing
+  /// was changed; the person is asked before it is started over.
+  homeInUse,
+}
 
 /// What the relay said to a founder's code (founders-pass.md, the wire
 /// contract): `POST /v1/homes` with `store: "founder"`.
@@ -39,6 +49,7 @@ enum FounderRedeemResult {
   wrongCode,
 
   /// 409 `code_used`: entered before (and not this phone's lost answer).
+  /// Any other 409 (the Home's phone limit) is [refused].
   used,
 
   /// 402 `deadline`: not entered by its date.
@@ -135,28 +146,35 @@ class RemoteSetup {
 
   /// At home, with Pro: the relay admits the Home, ZigDash Engine on the hub
   /// gets its login and a new key over the home network, this phone keeps
-  /// its own login and the key.
-  Future<RemoteSetupResult> setUp(String connectionId) async {
+  /// its own login and the key. A new key cuts off every phone paired
+  /// before, so the relay refuses ([RemoteSetupResult.homeInUse]) when the
+  /// purchase's Home has one, until [startOver] says the person agreed
+  /// (remote-setup-fix.md).
+  Future<RemoteSetupResult> setUp(String connectionId, {bool startOver = false}) async {
     final mgr = await _managerOf(connectionId);
     if (!mgr.isConnected || mgr.activeEndpoint == MqttEndpoint.relay) return RemoteSetupResult.notAtHome;
     final token = await _purchaseToken() ?? (relayIsTest && kDebugMode ? 'test-pro-$connectionId' : null);
     if (token == null) return RemoteSetupResult.noPro;
-    final (status, body) = await _call('POST', '/v1/homes', body: {'purchaseToken': token});
+    final (status, body) = await _call('POST', '/v1/homes', body: {'purchaseToken': token, 'start_over': startOver});
     if (status == 0) return RemoteSetupResult.unreachable;
     if (status == 402) return RemoteSetupResult.noPro;
+    if (status == 409 && body?['error'] == 'home_in_use') return RemoteSetupResult.homeInUse;
     if (status != 200 || body == null) return RemoteSetupResult.refused;
     final hub = body['hub'] as Map?;
     final phone = body['phone'] as Map?;
     final homeId = body['homeId'] as String?;
     if (hub == null || phone == null || homeId == null) return RemoteSetupResult.refused;
     final key = RemoteSeal.newKey();
+    // Kept here first: if the message to the hub is lost, "Reconnect the
+    // hub" sends this key again. The other way round, the hub could hold a
+    // key no phone has.
+    await _store.write(connectionId, RemoteHome(
+      homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
+    ));
     mgr.publishRaw(engineRemoteTopic, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
     }), qos: mc.MqttQos.atLeastOnce);
-    await _store.write(connectionId, RemoteHome(
-      homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
-    ));
     return RemoteSetupResult.ready;
   }
 
@@ -195,7 +213,8 @@ class RemoteSetup {
           _ => FounderRedeemResult.wrongCode,
         };
       case 409:
-        return FounderRedeemResult.used;
+        // `code_used`, or the Home is at its phone limit: the code is fine.
+        return error == 'code_used' ? FounderRedeemResult.used : FounderRedeemResult.refused;
       case 429:
         return FounderRedeemResult.tooMany;
     }
@@ -204,14 +223,15 @@ class RemoteSetup {
     final homeId = body?['homeId'] as String?;
     if (status != 200 || hub == null || phone == null || homeId == null) return FounderRedeemResult.refused;
     final key = RemoteSeal.newKey();
-    mgr.publishRaw(engineRemoteTopic, jsonEncode({
-      'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
-      'key': base64.encode(key),
-    }), qos: mc.MqttQos.atLeastOnce);
+    // Kept here first, as in [setUp].
     await _store.write(connectionId, RemoteHome(
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
     await _store.writeFounder(connectionId, FounderStatus.fromRelay({...body!, 'kind': 'founder'}, _now()));
+    mgr.publishRaw(engineRemoteTopic, jsonEncode({
+      'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
+      'key': base64.encode(key),
+    }), qos: mc.MqttQos.atLeastOnce);
     await _store.deleteRedeemNonce(connectionId);
     return FounderRedeemResult.ready;
   }

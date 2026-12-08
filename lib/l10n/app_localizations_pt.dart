@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4846,8 +4847,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other:
           '$count ações desta cena só funcionam a partir deste celular em casa, não pelas Automações.',
-      one:
-          '1 ação desta cena só funciona a partir deste celular em casa, não pelas Automações.',
+      one: '1 ação desta cena só funciona a partir deste celular em casa, não pelas Automações.',
     );
     return '$_temp0';
   }
@@ -7319,4 +7319,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String peopleNoGateSetUp(String gate) {
     return 'Ainda não dá para compartilhar nenhum portão. Configure $gate.';
   }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'Esta casa já tem controle remoto. Em um celular que o tenha: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Começar de novo';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Os outros celulares perdem o controle remoto. People é desativado.';
 }

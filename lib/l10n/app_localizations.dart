@@ -12641,6 +12641,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No gate can be shared yet. Set up {gate}.'**
   String peopleNoGateSetUp(String gate);
+
+  /// Remote control page: the hub already has remote control and this phone has no login. The placeholders are the page title and the Add a phone button.
+  ///
+  /// In en, this message translates to:
+  /// **'This home already has remote control. On a phone that has it: {remote} → {add}.'**
+  String remoteAlready(String remote, String add);
+
+  /// No description provided for @remoteStartOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over'**
+  String get remoteStartOver;
+
+  /// No description provided for @remoteStartOverAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Other phones lose remote control. People turns off.'**
+  String get remoteStartOverAsk;
 }
 
 class _AppLocalizationsDelegate
