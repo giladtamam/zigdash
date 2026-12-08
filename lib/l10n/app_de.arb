@@ -2190,5 +2190,15 @@
   "networkMapWeak": "Schwaches Signal",
   "networkMapNoReply": "Hat nicht geantwortet",
   "networkMapNotSeen": "In diesem Scan nicht gefunden",
-  "networkMapNoPath": "Kein Weg zum Hub"
+  "networkMapNoPath": "Kein Weg zum Hub",
+  "networkMapShare": "Bild teilen",
+  "networkMapShareTitle": "Mein Zigbee-Netzwerk",
+  "networkMapShareDevices": "{count, plural, =1{Gerät} other{Geräte}}",
+  "networkMapShareRouters": "{count, plural, =1{Router} other{Router}}",
+  "networkMapShareWeak": "{count, plural, =1{schwache Verbindung} other{schwache Verbindungen}}",
+  "networkMapDemo": "Demo",
+  "networkMapShareText": "Mein Zigbee-Netzwerk, erstellt mit ZigDash {link}",
+  "networkMapShareFailed": "Das Bild konnte nicht geteilt werden.",
+  "networkMapRouter": "Router",
+  "networkMapDevice": "Gerät"
 }

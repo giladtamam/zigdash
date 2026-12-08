@@ -2190,5 +2190,15 @@
   "networkMapWeak": "Svakt signal",
   "networkMapNoReply": "Svarte ikke",
   "networkMapNotSeen": "Ikke sett i dette søket",
-  "networkMapNoPath": "Ingen vei til huben"
+  "networkMapNoPath": "Ingen vei til huben",
+  "networkMapShare": "Del bilde",
+  "networkMapShareTitle": "Mitt Zigbee-nettverk",
+  "networkMapShareDevices": "{count, plural, =1{enhet} other{enheter}}",
+  "networkMapShareRouters": "{count, plural, =1{ruter} other{rutere}}",
+  "networkMapShareWeak": "{count, plural, =1{svak kobling} other{svake koblinger}}",
+  "networkMapDemo": "Demo",
+  "networkMapShareText": "Mitt Zigbee-nettverk, laget med ZigDash {link}",
+  "networkMapShareFailed": "Kunne ikke dele bildet.",
+  "networkMapRouter": "Ruter",
+  "networkMapDevice": "Enhet"
 }

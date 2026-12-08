@@ -2107,5 +2107,15 @@
   "networkMapWeak": "Slabý signál",
   "networkMapNoReply": "Neodpověděl",
   "networkMapNotSeen": "V tomto čtení nenalezeno",
-  "networkMapNoPath": "Bez cesty k hubu"
+  "networkMapNoPath": "Bez cesty k hubu",
+  "networkMapShare": "Sdílet obrázek",
+  "networkMapShareTitle": "Moje síť Zigbee",
+  "networkMapShareDevices": "{count, plural, =1{zařízení} few{zařízení} many{zařízení} other{zařízení}}",
+  "networkMapShareRouters": "{count, plural, =1{router} few{routery} many{routeru} other{routerů}}",
+  "networkMapShareWeak": "{count, plural, =1{slabé spojení} few{slabá spojení} many{slabého spojení} other{slabých spojení}}",
+  "networkMapDemo": "Demo",
+  "networkMapShareText": "Moje síť Zigbee, vytvořeno v ZigDash {link}",
+  "networkMapShareFailed": "Obrázek se nepodařilo sdílet.",
+  "networkMapRouter": "Router",
+  "networkMapDevice": "Zařízení"
 }

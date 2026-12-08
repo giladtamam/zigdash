@@ -7352,4 +7352,66 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get networkMapNoPath => 'Bez cesty k hubu';
+
+  @override
+  String get networkMapShare => 'Sdílet obrázek';
+
+  @override
+  String get networkMapShareTitle => 'Moje síť Zigbee';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'zařízení',
+      many: 'zařízení',
+      few: 'zařízení',
+      one: 'zařízení',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'routerů',
+      many: 'routeru',
+      few: 'routery',
+      one: 'router',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'slabých spojení',
+      many: 'slabého spojení',
+      few: 'slabá spojení',
+      one: 'slabé spojení',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Demo';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Moje síť Zigbee, vytvořeno v ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Obrázek se nepodařilo sdílet.';
+
+  @override
+  String get networkMapRouter => 'Router';
+
+  @override
+  String get networkMapDevice => 'Zařízení';
 }

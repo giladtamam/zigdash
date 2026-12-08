@@ -113,6 +113,7 @@ class NetMapPainter extends CustomPainter {
     required this.hubLabel,
     this.selected,
     this.labelOf,
+    this.labelScale = 1,
   });
 
   final NetMap map;
@@ -126,6 +127,9 @@ class NetMapPainter extends CustomPainter {
   /// The name under a device; null draws none. Left out: the app's name
   /// for every device.
   final String? Function(NetNode node)? labelOf;
+
+  /// Makes the names larger (a picture drawn small).
+  final double labelScale;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -268,7 +272,7 @@ class NetMapPainter extends CustomPainter {
         style: TextStyle(
           fontFamily: hub ? SignalFonts.display : SignalFonts.body,
           fontFamilyFallback: SignalFonts.fallback,
-          fontSize: hub ? 12 : 11,
+          fontSize: (hub ? 12 : 11) * labelScale,
           fontWeight: hub
               ? FontWeight.w600
               : (n.kind == NetNodeKind.router
@@ -281,7 +285,7 @@ class NetMapPainter extends CustomPainter {
       textDirection: netTextDirection(text),
       maxLines: 1,
       ellipsis: '…',
-    )..layout(maxWidth: netSlot - 8);
+    )..layout(maxWidth: (netSlot - 8) * math.max(1, labelScale * 0.8));
     final top = c.dy + netRadiusOf(n.kind) + (hub ? 13 : 4);
     final left = c.dx - tp.width / 2;
     canvas.drawRRect(

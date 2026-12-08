@@ -12,7 +12,7 @@ import '../../../core/router/last_dashboard_store.dart';
 import '../../../core/router/routes.dart';
 import '../../../data/database/tables/connections.dart';
 import '../../../data/repositories/connection_repo.dart'
-    show connectionByIdProvider, connectionRepoProvider;
+    show connectionRepoProvider, connectionsStreamProvider;
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
 import '../../gates/gate.dart' show normalizeIeee;
@@ -146,8 +146,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final args = (connectionId: widget.connectionId, base: base);
     final hasBroker = transportOf(
           ref
-              .watch(connectionByIdProvider(widget.connectionId))
+              .watch(connectionsStreamProvider)
               .valueOrNull
+              ?.where((c) => c.id == widget.connectionId)
+              .firstOrNull
               ?.transport,
         ) !=
         ConnectionTransport.z2mPage;

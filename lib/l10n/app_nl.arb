@@ -2190,5 +2190,15 @@
   "networkMapWeak": "Zwak signaal",
   "networkMapNoReply": "Gaf geen antwoord",
   "networkMapNotSeen": "Niet gezien in deze scan",
-  "networkMapNoPath": "Geen pad naar de hub"
+  "networkMapNoPath": "Geen pad naar de hub",
+  "networkMapShare": "Afbeelding delen",
+  "networkMapShareTitle": "Mijn Zigbee-netwerk",
+  "networkMapShareDevices": "{count, plural, =1{apparaat} other{apparaten}}",
+  "networkMapShareRouters": "{count, plural, =1{router} other{routers}}",
+  "networkMapShareWeak": "{count, plural, =1{zwakke verbinding} other{zwakke verbindingen}}",
+  "networkMapDemo": "Demo",
+  "networkMapShareText": "Mijn Zigbee-netwerk, gemaakt met ZigDash {link}",
+  "networkMapShareFailed": "De afbeelding kon niet worden gedeeld.",
+  "networkMapRouter": "Router",
+  "networkMapDevice": "Apparaat"
 }

@@ -7365,4 +7365,66 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get networkMapNoPath => 'Нет пути к хабу';
+
+  @override
+  String get networkMapShare => 'Поделиться картинкой';
+
+  @override
+  String get networkMapShareTitle => 'Моя сеть Zigbee';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'устройства',
+      many: 'устройств',
+      few: 'устройства',
+      one: 'устройство',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'роутера',
+      many: 'роутеров',
+      few: 'роутера',
+      one: 'роутер',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'слабой связи',
+      many: 'слабых связей',
+      few: 'слабые связи',
+      one: 'слабая связь',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Демо';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Моя сеть Zigbee, сделано в ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Не удалось поделиться картинкой.';
+
+  @override
+  String get networkMapRouter => 'Роутер';
+
+  @override
+  String get networkMapDevice => 'Устройство';
 }

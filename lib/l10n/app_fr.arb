@@ -2117,5 +2117,15 @@
   "networkMapWeak": "Signal faible",
   "networkMapNoReply": "N'a pas répondu",
   "networkMapNotSeen": "Non vu lors de cette lecture",
-  "networkMapNoPath": "Aucun chemin vers le hub"
+  "networkMapNoPath": "Aucun chemin vers le hub",
+  "networkMapShare": "Partager l'image",
+  "networkMapShareTitle": "Mon réseau Zigbee",
+  "networkMapShareDevices": "{count, plural, =1{appareil} other{appareils}}",
+  "networkMapShareRouters": "{count, plural, =1{routeur} other{routeurs}}",
+  "networkMapShareWeak": "{count, plural, =1{lien faible} other{liens faibles}}",
+  "networkMapDemo": "Démo",
+  "networkMapShareText": "Mon réseau Zigbee, réalisé avec ZigDash {link}",
+  "networkMapShareFailed": "Impossible de partager l'image.",
+  "networkMapRouter": "Routeur",
+  "networkMapDevice": "Appareil"
 }

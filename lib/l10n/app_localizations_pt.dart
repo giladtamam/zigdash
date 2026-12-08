@@ -7381,4 +7381,60 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get networkMapNoPath => 'Sem caminho até o hub';
+
+  @override
+  String get networkMapShare => 'Compartilhar imagem';
+
+  @override
+  String get networkMapShareTitle => 'Minha rede Zigbee';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'dispositivos',
+      one: 'dispositivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'roteadores',
+      one: 'roteador',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'links fracos',
+      one: 'link fraco',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Demo';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Minha rede Zigbee, feita com ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Não foi possível compartilhar a imagem.';
+
+  @override
+  String get networkMapRouter => 'Roteador';
+
+  @override
+  String get networkMapDevice => 'Dispositivo';
 }

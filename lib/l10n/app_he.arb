@@ -2254,5 +2254,15 @@
   "networkMapWeak": "קליטה חלשה",
   "networkMapNoReply": "לא ענה",
   "networkMapNotSeen": "לא נמצא בסריקה הזו",
-  "networkMapNoPath": "אין מסלול לרכזת"
+  "networkMapNoPath": "אין מסלול לרכזת",
+  "networkMapShare": "שיתוף תמונה",
+  "networkMapShareTitle": "רשת ה-Zigbee שלי",
+  "networkMapShareDevices": "{count, plural, =1{מכשיר} two{מכשירים} many{מכשירים} other{מכשירים}}",
+  "networkMapShareRouters": "{count, plural, =1{נתב} two{נתבים} many{נתבים} other{נתבים}}",
+  "networkMapShareWeak": "{count, plural, =1{קישור חלש} two{קישורים חלשים} many{קישורים חלשים} other{קישורים חלשים}}",
+  "networkMapDemo": "הדגמה",
+  "networkMapShareText": "רשת ה-Zigbee שלי, נוצרה עם ZigDash {link}",
+  "networkMapShareFailed": "לא הצלחנו לשתף את התמונה.",
+  "networkMapRouter": "נתב",
+  "networkMapDevice": "מכשיר"
 }

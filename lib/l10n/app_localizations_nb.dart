@@ -7344,4 +7344,60 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get networkMapNoPath => 'Ingen vei til huben';
+
+  @override
+  String get networkMapShare => 'Del bilde';
+
+  @override
+  String get networkMapShareTitle => 'Mitt Zigbee-nettverk';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'enheter',
+      one: 'enhet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'rutere',
+      one: 'ruter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'svake koblinger',
+      one: 'svak kobling',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Demo';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Mitt Zigbee-nettverk, laget med ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Kunne ikke dele bildet.';
+
+  @override
+  String get networkMapRouter => 'Ruter';
+
+  @override
+  String get networkMapDevice => 'Enhet';
 }

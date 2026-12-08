@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_colors.dart';
@@ -17,6 +18,7 @@ import 'network_map_layout.dart';
 import 'network_map_model.dart';
 import 'network_map_painter.dart';
 import 'network_map_providers.dart';
+import 'network_map_share.dart';
 
 /// The Zigbee network map (docs/design/network-map.md): who talks through
 /// whom, from Zigbee2MQTT's own scan. Devices › ⋯ › Network map.
@@ -43,6 +45,33 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
   void _scan() =>
       ref.read(networkMapProvider(widget.connectionId).notifier).scan();
 
+  var _sharing = false;
+
+  /// Makes the picture of [map] and opens the share sheet with it.
+  Future<void> _share(NetMap map, {required bool demo}) async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final analytics = ref.read(analyticsProvider);
+    var ok = false;
+    try {
+      final model = buildSharePicture(map, l10n, demo: demo);
+      final png = await renderSharePicture(model, icon: await loadShareIcon());
+      ok = await shareNetworkPicture(
+        png,
+        l10n.networkMapShareText(sharePictureLink),
+      );
+    } catch (_) {}
+    analytics.track(
+      NetworkMapEvent(NetworkMapStep.shared, result: ok ? 'opened' : 'failed'),
+    );
+    if (!ok) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.networkMapShareFailed)));
+    }
+    if (mounted) setState(() => _sharing = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -55,7 +84,17 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
     final s = ref.watch(networkMapProvider(id));
     final map = s.map;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.networkMapTitle)),
+      appBar: AppBar(
+        title: Text(l10n.networkMapTitle),
+        actions: [
+          if (map != null && canShareNetworkPicture())
+            IconButton(
+              tooltip: l10n.networkMapShare,
+              icon: const Icon(Symbols.share),
+              onPressed: _sharing ? null : () => _share(map, demo: s.demo),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: !s.loaded
             ? const SizedBox.shrink()

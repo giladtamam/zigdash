@@ -115,6 +115,8 @@ flutter:
     - hub/zigdash-restore.js
     - assets/geo/
     - assets/fonts/licenses/
+    # The ZigDash icon on a shared network map picture (3.13.0).
+    - assets/share/icon.png
   # Signal type (docs/design/signal-2.0.md §2): bundled subsets, cut by
   # tool/fonts/build_fonts.py. Never fetched at runtime.
   fonts:

@@ -2107,5 +2107,15 @@
   "networkMapWeak": "Segnale debole",
   "networkMapNoReply": "Non ha risposto",
   "networkMapNotSeen": "Non visto in questa lettura",
-  "networkMapNoPath": "Nessun percorso verso l'hub"
+  "networkMapNoPath": "Nessun percorso verso l'hub",
+  "networkMapShare": "Condividi immagine",
+  "networkMapShareTitle": "La mia rete Zigbee",
+  "networkMapShareDevices": "{count, plural, =1{dispositivo} other{dispositivi}}",
+  "networkMapShareRouters": "{count, plural, =1{router} other{router}}",
+  "networkMapShareWeak": "{count, plural, =1{collegamento debole} other{collegamenti deboli}}",
+  "networkMapDemo": "Demo",
+  "networkMapShareText": "La mia rete Zigbee, fatta con ZigDash {link}",
+  "networkMapShareFailed": "Impossibile condividere l'immagine.",
+  "networkMapRouter": "Router",
+  "networkMapDevice": "Dispositivo"
 }

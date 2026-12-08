@@ -2185,5 +2185,15 @@
   "networkMapWeak": "Слабый сигнал",
   "networkMapNoReply": "Не ответил",
   "networkMapNotSeen": "Не найдено при этом чтении",
-  "networkMapNoPath": "Нет пути к хабу"
+  "networkMapNoPath": "Нет пути к хабу",
+  "networkMapShare": "Поделиться картинкой",
+  "networkMapShareTitle": "Моя сеть Zigbee",
+  "networkMapShareDevices": "{count, plural, one{устройство} few{устройства} many{устройств} other{устройства}}",
+  "networkMapShareRouters": "{count, plural, one{роутер} few{роутера} many{роутеров} other{роутера}}",
+  "networkMapShareWeak": "{count, plural, one{слабая связь} few{слабые связи} many{слабых связей} other{слабой связи}}",
+  "networkMapDemo": "Демо",
+  "networkMapShareText": "Моя сеть Zigbee, сделано в ZigDash {link}",
+  "networkMapShareFailed": "Не удалось поделиться картинкой.",
+  "networkMapRouter": "Роутер",
+  "networkMapDevice": "Устройство"
 }

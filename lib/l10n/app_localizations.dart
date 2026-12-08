@@ -12743,6 +12743,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No path to the hub'**
   String get networkMapNoPath;
+
+  /// Network map: tooltip of the top-bar icon that makes a picture of the map and opens the share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share picture'**
+  String get networkMapShare;
+
+  /// The title on the shared picture of the network map. Short: it is drawn very large, on at most two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'My Zigbee network'**
+  String get networkMapShareTitle;
+
+  /// Shared picture: the word under the number of devices. Only the word, lower case; the number is drawn above it.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{device} other{devices}}'**
+  String networkMapShareDevices(int count);
+
+  /// Shared picture: the word under the number of routers (mains-powered Zigbee devices that pass messages on). Only the word.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{router} other{routers}}'**
+  String networkMapShareRouters(int count);
+
+  /// Shared picture: the words under the number of weak links. Only the words, as short as possible.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{weak link} other{weak links}}'**
+  String networkMapShareWeak(int count);
+
+  /// Shared picture of the demo home: marks it as a demo. One word.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get networkMapDemo;
+
+  /// The text sent along with the shared picture. {link} is the address of zigdash.app; keep it at the end.
+  ///
+  /// In en, this message translates to:
+  /// **'My Zigbee network, made with ZigDash {link}'**
+  String networkMapShareText(String link);
+
+  /// Network map: the picture could not be made or the share sheet could not be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share the picture.'**
+  String get networkMapShareFailed;
+
+  /// Shared picture: the name drawn under a router that was never given a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Router'**
+  String get networkMapRouter;
+
+  /// Shared picture: the name drawn under a battery device that was never given a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get networkMapDevice;
 }
 
 class _AppLocalizationsDelegate

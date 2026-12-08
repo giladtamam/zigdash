@@ -7256,4 +7256,66 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get networkMapNoPath => 'אין מסלול לרכזת';
+
+  @override
+  String get networkMapShare => 'שיתוף תמונה';
+
+  @override
+  String get networkMapShareTitle => 'רשת ה-Zigbee שלי';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'מכשירים',
+      many: 'מכשירים',
+      two: 'מכשירים',
+      one: 'מכשיר',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'נתבים',
+      many: 'נתבים',
+      two: 'נתבים',
+      one: 'נתב',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'קישורים חלשים',
+      many: 'קישורים חלשים',
+      two: 'קישורים חלשים',
+      one: 'קישור חלש',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'הדגמה';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'רשת ה-Zigbee שלי, נוצרה עם ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'לא הצלחנו לשתף את התמונה.';
+
+  @override
+  String get networkMapRouter => 'נתב';
+
+  @override
+  String get networkMapDevice => 'מכשיר';
 }
