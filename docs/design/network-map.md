@@ -1,8 +1,8 @@
-# Zigbee network map (plan, rev 2.1)
+# Zigbee network map (plan, rev 3)
 
 Owner request, 2026-12-08: a map that shows all Zigbee devices and how they connect.
 
-Rev 2.1 follows two independent reviews (5, then 8): rev 2.1 shows the map for Home Assistant sign-in homes too, counts the read in sessions, and keeps away out of scan success. Rev 2 before it: Zigbee2MQTT facts corrected from the source, parent rule replaced, Remote control and home types settled from the code, the read made measurable, version 1 cut down.
+Rev 3 (2026-12-08) adds **Share picture** (section 4.7), at the owner's request: the map is also a way for people to post their network, which brings installs. The design is on the Claude Design canvas https://claude.ai/artifact/4cRvX5ej3aR1JBqgWrYWp9 (boards: map, device tapped, first scan, shared picture) and uses the ZigDash design system. Rev 2.1 before it follows two independent reviews (5, then 8): rev 2.1 shows the map for Home Assistant sign-in homes too, counts the read in sessions, and keeps away out of scan success. Rev 2 before it: Zigbee2MQTT facts corrected from the source, parent rule replaced, Remote control and home types settled from the code, the read made measurable, version 1 cut down.
 
 ## 1. What the user gets
 
@@ -14,9 +14,9 @@ One new screen, **Network map**, for a Zigbee2MQTT home:
 - Pinch to zoom, drag to pan.
 - The last map is kept on the phone and shown at once next time, with its age and a **Refresh** button.
 
-One action per screen: the screen only shows the map; the only button is Refresh.
+One action per screen: the screen shows the map and one button, Refresh. Share is an icon in the top bar, as on other screens.
 
-Out of scope in version 1: route tables, router-to-router mesh links, editing anything, floor plans, a list view, sharing the map, hiding labels by zoom level, any change to the relay or the Engine.
+Out of scope in version 1: route tables, router-to-router mesh links, editing anything, floor plans, a list view, hiding labels by zoom level, any change to the relay or the Engine.
 
 ## 2. Where it lives
 
@@ -88,7 +88,7 @@ Pure function from the JSON to `NetMap`:
 
 ### 4.5 Texts
 
-About 12 new strings, in all 13 languages (AI translations, per the standing rule). No footnotes; the only explanations are the lines in the table above.
+About 16 new strings, in all 13 languages (AI translations, per the standing rule). No footnotes; the only explanations are the lines in the table above.
 
 ### 4.6 Analytics and policy
 
@@ -97,9 +97,25 @@ One event `network_map`, with `step`:
 - `opened` with `cached` yes/no and `demo` yes/no;
 - `scan_started` with `from` first/refresh, sent only when a request is really published (never when away);
 - `scan_done` with node count bucket (1–10, 11–30, 31–80, 80+), seconds bucket (under 10, 10–60, 1–5 min, over 5 min), routers failed (0, 1–2, 3+), unconnected (0, 1–3, 4+);
+- `shared` with `result`: sent, cancelled, failed (once per tap on Share).
 - `scan_failed` with `why`: error, no_answer, dropped. Away sends neither `scan_started` nor `scan_failed`; it shows as `opened` with no scan.
 
 No names, no addresses. The privacy policy gets one line for this event; publishing it needs the owner's OK before the release.
+
+### 4.7 Share picture
+
+- **What:** the Share icon in the top bar makes one picture, 1080 × 1350, and opens the system share sheet with it. No preview screen, no options.
+- **The picture** (canvas board "Shared picture"): the title "My Zigbee network", three counts (devices, routers, weak links; the weak-link tile only when there is one), the map, and at the bottom the ZigDash icon, the name and zigdash.app. Always the dark look, whatever the phone's theme, so shared pictures look alike. The title and count words are in the app's language.
+- **Names:** the picture shows device names exactly as the screen does. They are the user's own names and the user chooses to share; the sheet is the confirmation. No hub address, no home name, no Zigbee addresses, no network key are ever drawn.
+- **How it is drawn:** the same layout and painter as the screen, painted into a `PictureRecorder` at a fixed size (no screenshot of the widget tree, so zoom, pan and the open sheet do not matter). The map is scaled to fit its box; the unconnected row is left out of the picture and counted in "devices".
+- **When Share is shown:** only when a map is on screen (cached or fresh). Not in the scanning state with nothing cached. Shown in the demo home too (the picture then says "Demo" under the title).
+- **Sending it:** the app has `shareText` on the `zigdash/app` channel but nothing for images. Add `shareImage(path, text)`:
+  - Dart writes the PNG to the app's cache folder (`getTemporaryDirectory()/share/network-map.png`, overwritten each time).
+  - Android: a `FileProvider` limited to that one cache sub-folder (`cache-path name="share" path="share/"`, authority `${applicationId}.share`, not exported, read permission granted per share), `ACTION_SEND` with `image/png` and `EXTRA_TEXT`. Step 0 checks the manifest for an existing provider and reuses it if one exists.
+  - iPhone: `UIActivityViewController` with the file URL and the text, anchored to the button on iPad. Follows with the next iOS merge.
+  - The text that goes with it: "My Zigbee network, made with ZigDash https://zigdash.app/?utm_source=share&utm_campaign=network_map" (one string, translated; apps that take only an image drop it).
+- **Failures:** a write or share error shows one line, "Couldn't share the picture."; nothing else changes.
+- **Not in this plan:** asking for a GitHub star. The repository's README carries a GitHub Sponsors button, and the standing rule keeps Sponsors out of the store builds, so a link from the app to the repository needs its own decision.
 
 ## 5. Tests
 
@@ -110,6 +126,7 @@ No names, no addresses. The privacy policy gets one line for this event; publish
 - **Request:** `ready()` awaited before publish; wrong transaction ignored; error status; no answer at the computed wait; connection drop mid-scan ends at once; relay endpoint answers away without publishing; reopening the screen joins the running scan (one publish only); the same request over the Home Assistant client, where `ready()` has no test yet.
 - **Screen (widget tests):** each row of the table in 4.4; entry present for `mqtt` and `homeAssistant`, absent for `z2mPage`; the ⋯ menu's Refresh still refreshes; demo map publishes nothing; tap opens the sheet and Open device navigates.
 - **Home delete:** removes the cache file.
+- **Share picture:** the picture renders at 1080 × 1350 for 1, 16 and 150 nodes without throwing; it has the title, the counts and the footer and no unconnected row; the weak-link tile is absent with no weak link; the demo picture says Demo; Share is absent while scanning with nothing cached; the channel is called with a path inside the cache `share/` folder; a failing channel shows the one line and sends `shared failed`. Android: an instrumented check on the emulator that the share sheet opens with an `image/png` stream and that the provider refuses a path outside `share/`.
 - No golden images (they only render on Linux CI).
 - **Real run before release:** the scratch fake hub, then the owner's hub (one scan, a read; asked first) and the Home Assistant home on the Pi, on the Android emulator and a real phone, with screenshots for the owner.
 
@@ -121,9 +138,10 @@ No names, no addresses. The privacy policy gets one line for this event; publish
 | 1 | Request, scan provider, parser, parent choice, merge, with tests | 1.5 days |
 | 2 | Layout, painter, screen states, sheet | 2.5 days |
 | 3 | Menu entry, demo map, cache and delete, texts in 13 languages, analytics event, policy line | 1 day |
+| 3b | Share picture: renderer, `shareImage` on Android, tests | 1 day |
 | 4 | Independent code score to 9, emulator and real-hub run, screenshots | 0.5 day |
 
-About 6 days. Ships as Android 3.13.0; iOS follows with the next iOS merge. Each release step (internal testing, production, policy, merge) asks the owner as usual.
+About 7 days. Ships as Android 3.13.0; iOS follows with the next iOS merge. Each release step (internal testing, production, policy, merge) asks the owner as usual.
 
 ## 7. Risks
 
@@ -134,6 +152,8 @@ About 6 days. Ships as Android 3.13.0; iOS follows with the next iOS merge. Each
 | Big networks are crowded on a phone | Parent links only, rings that grow, zoom; crowding of fans accepted in version 1 |
 | Sleepy devices missing from the scan | Added from the device list as "not seen in this scan" |
 | Zigbee2MQTT 3.0 removes `linkquality` | `lqi` is read first; unknown fields ignored; one fixture per version |
+| A shared picture shows something private | Only names the user typed and already sees; no addresses, keys or home name are drawn; a test pins the list of things drawn |
+| The file provider exposes app files | It covers one cache sub-folder only, is not exported, and a test proves a path outside it is refused |
 | Nobody uses it | The read below decides |
 
 ## 8. Read after release
@@ -142,6 +162,7 @@ Three weeks after it is live on Android, from the `network_map` event and `app_s
 
 - The unit is the **session** (`session_id`, which every event carries; the analytics keep no install or user id).
 - **Reach** = sessions with at least one `network_map opened` where `demo = no`, divided by sessions with `app_started` where `demo = no`, on 3.13.0 or later. (`app_started` carries no transport, so `z2mPage` homes, which cannot open the map, are in the denominator; accepted.)
+- **Shares** = sessions with `shared sent`. Installs that follow a share are read from Play acquisition and the site's visits with `utm_campaign=network_map`.
 - **Scan success** = `scan_done` divided by `scan_started`. It is counted over events, not sessions: a scan can end after the user left, and a scan cut short by an app kill counts as not done.
 
 Decision:
@@ -150,3 +171,4 @@ Decision:
 - **Leave as is** at reach between 1% and 3%.
 - **Under 1%:** no more work on it; it stays in the menu.
 - If scan success is under 80%, fix that before anything else, whatever the reach.
+- **Share:** keep it whatever the count (it costs nothing to keep); if there are at least 10 shares and any install with the campaign tag in three weeks, make the picture better (themes, a caption). No shares at all: leave it.
