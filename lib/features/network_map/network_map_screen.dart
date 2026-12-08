@@ -50,7 +50,6 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _starBar?.close();
     super.dispose();
   }
 
@@ -69,6 +68,8 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen>
     }
     if (!_leftFront || !mounted) return;
     _starWaits = false;
+    // Another screen is on top of the map: not there.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final prefs = ref.read(sharedPreferencesProvider);
     if (prefs.getBool(starAskedKey) ?? false) return;
     prefs.setBool(starAskedKey, true);
@@ -96,6 +97,22 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen>
     });
   }
 
+  // The star line goes with the screen. Done here, not in dispose: the
+  // messenger rebuilds, which a tree being torn down does not allow.
+  @override
+  void deactivate() {
+    final bar = _starBar;
+    _starBar = null;
+    if (bar != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        try {
+          bar.close();
+        } catch (_) {} // already gone, or another message is in front
+      });
+    }
+    super.deactivate();
+  }
+
   var _sharing = false;
 
   /// Makes the picture of [map] and opens the share sheet with it.
@@ -105,6 +122,9 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen>
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final analytics = ref.read(analyticsProvider);
+    final starMay =
+        !demo &&
+        !(ref.read(sharedPreferencesProvider).getBool(starAskedKey) ?? false);
     var ok = false;
     try {
       final model = buildSharePicture(map, l10n, demo: demo);
@@ -115,6 +135,11 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen>
       } finally {
         icon?.dispose();
       }
+      // Armed before the sheet opens, so leaving the front is never missed.
+      if (starMay) {
+        _starWaits = true;
+        _leftFront = false;
+      }
       ok = await shareNetworkPicture(
         png,
         l10n.networkMapShareText(sharePictureLink),
@@ -123,13 +148,9 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen>
     analytics.track(
       NetworkMapEvent(NetworkMapStep.shared, result: ok ? 'opened' : 'failed'),
     );
-    if (!ok) {
+    if (!ok) _starWaits = false;
+    if (!ok && mounted) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.networkMapShareFailed)));
-    } else if (!demo &&
-        mounted &&
-        !(ref.read(sharedPreferencesProvider).getBool(starAskedKey) ?? false)) {
-      _starWaits = true;
-      _leftFront = false;
     }
     if (mounted) setState(() => _sharing = false);
   }

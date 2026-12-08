@@ -310,6 +310,8 @@ void paintSharePicture(Canvas canvas, SharePictureModel model, {ui.Image? icon})
   if (b.isEmpty) return;
   final scale = shareMapScale(model.layout);
   canvas.save();
+  // A ring wider than the map's room stays inside it.
+  canvas.clipRect(box);
   canvas.translate(
     box.left + (box.width - b.width * scale) / 2,
     box.top + (box.height - b.height * scale) / 2,
