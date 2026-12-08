@@ -2116,6 +2116,8 @@
   "networkMapDemo": "Demo",
   "networkMapShareText": "Moje síť Zigbee, vytvořeno v ZigDash {link}",
   "networkMapShareFailed": "Obrázek se nepodařilo sdílet.",
+  "networkMapStarAsk": "Líbí se vám ZigDash? Dejte mu hvězdičku na GitHubu.",
+  "networkMapStar": "Hvězdička",
   "networkMapRouter": "Router",
   "networkMapDevice": "Zařízení"
 }

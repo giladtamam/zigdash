@@ -2199,6 +2199,8 @@
   "networkMapDemo": "Demo",
   "networkMapShareText": "Mitt Zigbee-nettverk, laget med ZigDash {link}",
   "networkMapShareFailed": "Kunne ikke dele bildet.",
+  "networkMapStarAsk": "Liker du ZigDash? Gi den en stjerne på GitHub.",
+  "networkMapStar": "Stjerne",
   "networkMapRouter": "Ruter",
   "networkMapDevice": "Enhet"
 }

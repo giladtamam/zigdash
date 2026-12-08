@@ -7407,6 +7407,13 @@ class AppLocalizationsSv extends AppLocalizations {
   String get networkMapShareFailed => 'Det gick inte att dela bilden.';
 
   @override
+  String get networkMapStarAsk =>
+      'Gillar du ZigDash? Ge den en stjärna på GitHub.';
+
+  @override
+  String get networkMapStar => 'Stjärna';
+
+  @override
   String get networkMapRouter => 'Router';
 
   @override

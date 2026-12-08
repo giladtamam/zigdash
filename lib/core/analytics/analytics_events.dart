@@ -1918,7 +1918,17 @@ class PairEvent extends AnalyticsEvent {
 /// The Zigbee network map (3.13.0, docs/design/network-map.md): the screen
 /// was opened, a scan was asked for, how it ended, and the picture was
 /// shared. Counts in buckets only: no names, no addresses.
-enum NetworkMapStep { opened, scanStarted, scanDone, scanFailed, shared }
+enum NetworkMapStep {
+  opened,
+  scanStarted,
+  scanDone,
+  scanFailed,
+  shared,
+
+  /// The star ask was shown (once per install) / its button was tapped.
+  starShown,
+  starOpened,
+}
 
 class NetworkMapEvent extends AnalyticsEvent {
   const NetworkMapEvent(

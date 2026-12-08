@@ -7423,6 +7423,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get networkMapShareFailed => 'Не удалось поделиться картинкой.';
 
   @override
+  String get networkMapStarAsk =>
+      'Нравится ZigDash? Поставьте звезду на GitHub.';
+
+  @override
+  String get networkMapStar => 'Звезда';
+
+  @override
   String get networkMapRouter => 'Роутер';
 
   @override

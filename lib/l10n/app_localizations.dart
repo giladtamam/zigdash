@@ -12792,6 +12792,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t share the picture.'**
   String get networkMapShareFailed;
 
+  /// Network map: shown once after the user shared the picture and came back. Asks for a star on the GitHub repository.
+  ///
+  /// In en, this message translates to:
+  /// **'Like ZigDash? Give it a star on GitHub.'**
+  String get networkMapStarAsk;
+
+  /// Network map: the button beside the star ask; opens the GitHub repository.
+  ///
+  /// In en, this message translates to:
+  /// **'Star'**
+  String get networkMapStar;
+
   /// Shared picture: the name drawn under a router that was never given a name.
   ///
   /// In en, this message translates to:

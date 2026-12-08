@@ -7410,6 +7410,13 @@ class AppLocalizationsCs extends AppLocalizations {
   String get networkMapShareFailed => 'Obrázek se nepodařilo sdílet.';
 
   @override
+  String get networkMapStarAsk =>
+      'Líbí se vám ZigDash? Dejte mu hvězdičku na GitHubu.';
+
+  @override
+  String get networkMapStar => 'Hvězdička';
+
+  @override
   String get networkMapRouter => 'Router';
 
   @override

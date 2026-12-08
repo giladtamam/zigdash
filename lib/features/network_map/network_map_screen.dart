@@ -12,6 +12,8 @@ import '../../core/theme/signal_colors.dart';
 import '../../core/theme/signal_icons.dart';
 import '../../l10n/app_localizations.dart';
 import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
+import '../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
 import 'network_map_layout.dart';
 import 'network_map_model.dart';
 import 'network_map_painter.dart';
@@ -29,10 +31,12 @@ class NetworkMapScreen extends ConsumerStatefulWidget {
   ConsumerState<NetworkMapScreen> createState() => _NetworkMapScreenState();
 }
 
-class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
+class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.microtask(() {
       if (mounted) {
         ref.read(networkMapProvider(widget.connectionId).notifier).open();
@@ -42,6 +46,55 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
 
   void _scan() =>
       ref.read(networkMapProvider(widget.connectionId).notifier).scan();
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _starBar?.close();
+    super.dispose();
+  }
+
+  // The star ask (4.8): the share sheet opened from here, the app left the
+  // front and came back. Once per install, never in the demo home.
+  var _starWaits = false;
+  var _leftFront = false;
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _starBar;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_starWaits) return;
+    if (state != AppLifecycleState.resumed) {
+      _leftFront = true;
+      return;
+    }
+    if (!_leftFront || !mounted) return;
+    _starWaits = false;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs.getBool(starAskedKey) ?? false) return;
+    prefs.setBool(starAskedKey, true);
+    final analytics = ref.read(analyticsProvider);
+    analytics.track(const NetworkMapEvent(NetworkMapStep.starShown));
+    final l10n = context.l10n;
+    final bar = _starBar = ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        // With a button it would stay until dismissed.
+        persist: false,
+        content: Text(l10n.networkMapStarAsk),
+        action: SnackBarAction(
+          label: l10n.networkMapStar,
+          onPressed: () {
+            analytics.track(const NetworkMapEvent(NetworkMapStep.starOpened));
+            openStarPage().catchError((_) {});
+          },
+        ),
+      ),
+    );
+    // Gone by itself or by a tap: nothing left to close when leaving.
+    bar.closed.whenComplete(() {
+      if (identical(_starBar, bar)) _starBar = null;
+    });
+  }
 
   var _sharing = false;
 
@@ -72,6 +125,11 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
     );
     if (!ok) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.networkMapShareFailed)));
+    } else if (!demo &&
+        mounted &&
+        !(ref.read(sharedPreferencesProvider).getBool(starAskedKey) ?? false)) {
+      _starWaits = true;
+      _leftFront = false;
     }
     if (mounted) setState(() => _sharing = false);
   }

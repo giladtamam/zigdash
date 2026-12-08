@@ -2126,6 +2126,8 @@
   "networkMapDemo": "Démo",
   "networkMapShareText": "Mon réseau Zigbee, réalisé avec ZigDash {link}",
   "networkMapShareFailed": "Impossible de partager l'image.",
+  "networkMapStarAsk": "Vous aimez ZigDash ? Donnez-lui une étoile sur GitHub.",
+  "networkMapStar": "Étoile",
   "networkMapRouter": "Routeur",
   "networkMapDevice": "Appareil"
 }

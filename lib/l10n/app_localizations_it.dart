@@ -7436,6 +7436,13 @@ class AppLocalizationsIt extends AppLocalizations {
   String get networkMapShareFailed => 'Impossibile condividere l\'immagine.';
 
   @override
+  String get networkMapStarAsk =>
+      'Ti piace ZigDash? Dagli una stella su GitHub.';
+
+  @override
+  String get networkMapStar => 'Stella';
+
+  @override
   String get networkMapRouter => 'Router';
 
   @override

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../l10n/app_localizations.dart';
@@ -382,3 +383,14 @@ Future<void> clearSharedPictures() async {
 /// Whether this platform can share a picture: Android only until the
 /// iPhone side has `shareImage`.
 bool Function() canShareNetworkPicture = () => Platform.isAndroid;
+
+/// Where the star ask leads (docs/design/network-map.md 4.8).
+final starPage = Uri.parse('https://github.com/giladtamam/zigdash');
+
+/// The local-settings flag: the star ask was shown on this install.
+const starAskedKey = 'network_map_star_asked';
+
+/// Opens [starPage] in the browser; a test swaps it.
+Future<void> Function() openStarPage = () async {
+  await launchUrl(starPage, mode: LaunchMode.externalApplication);
+};

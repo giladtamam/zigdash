@@ -2263,6 +2263,8 @@
   "networkMapDemo": "הדגמה",
   "networkMapShareText": "רשת ה-Zigbee שלי, נוצרה עם ZigDash {link}",
   "networkMapShareFailed": "לא הצלחנו לשתף את התמונה.",
+  "networkMapStarAsk": "אוהבים את ZigDash? תנו לו כוכב ב-GitHub.",
+  "networkMapStar": "כוכב",
   "networkMapRouter": "נתב",
   "networkMapDevice": "מכשיר"
 }

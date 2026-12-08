@@ -4,6 +4,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/features/devices/devices_providers.dart';
 import 'package:zigdash/features/network_map/network_map_model.dart';
@@ -232,7 +235,15 @@ void main() {
     var shareOk = true;
     final realShare = shareNetworkPicture, realCan = canShareNetworkPicture;
 
-    setUp(() {
+    late SharedPreferences prefs;
+    var opened = 0;
+    final realOpen = openStarPage;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      opened = 0;
+      openStarPage = () async => opened++;
       sink = _Sink();
       shared = [];
       shareOk = true;
@@ -243,19 +254,21 @@ void main() {
       };
     });
     tearDown(() {
+      openStarPage = realOpen;
       shareNetworkPicture = realShare;
       canShareNetworkPicture = realCan;
     });
 
-    Future<void> pump(WidgetTester tester, {NetMap? kept}) async {
+    Future<void> pump(WidgetTester tester, {NetMap? kept, bool demo = false}) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
+            sharedPreferencesProvider.overrideWithValue(prefs),
             homeBaseTopicProvider.overrideWith((ref, id) => null),
             networkMapStoreProvider.overrideWith((ref) async => _Store(kept)),
             networkMapHomeProvider.overrideWithValue(
-              (_) async => (demo: false, away: false),
+              (_) async => (demo: demo, away: false),
             ),
             networkMapDevicesProvider.overrideWith((ref, id) => const []),
             networkMapAskProvider.overrideWithValue(
@@ -339,6 +352,86 @@ void main() {
       expect(button.onPressed, isNull);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
       await tester.pump();
+    });
+
+    const ask = 'Like ZigDash? Give it a star on GitHub.';
+    Future<void> leaveAndReturn(WidgetTester tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+    }
+
+    List<String?> steps() => [for (final e in sink.sent) e.$2['step']];
+
+    testWidgets('star ask: after a share, once the app left and came back', (tester) async {
+      await pump(tester, kept: big(3, 4));
+      await tapShare(tester);
+      // The share call returned with the app still in front: nothing yet.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text(ask), findsNothing);
+      await leaveAndReturn(tester);
+      expect(find.text(ask), findsOneWidget);
+      expect(prefs.getBool(starAskedKey), isTrue);
+      expect(steps().last, 'star_shown');
+      await tester.tap(find.text('Star'));
+      await tester.pump();
+      expect(opened, 1);
+      expect(steps().last, 'star_opened');
+    });
+
+    testWidgets('star ask: leaving the screen while it shows is fine', (tester) async {
+      await pump(tester, kept: big(3, 4));
+      await tapShare(tester);
+      await leaveAndReturn(tester);
+      expect(find.text(ask), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(days: 2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('star ask: never a second time', (tester) async {
+      await prefs.setBool(starAskedKey, true);
+      await pump(tester, kept: big(3, 4));
+      await tapShare(tester);
+      await leaveAndReturn(tester);
+      expect(find.text(ask), findsNothing);
+      expect(steps(), isNot(contains('star_shown')));
+    });
+
+    testWidgets('star ask: once, also for two shares in a row', (tester) async {
+      await pump(tester, kept: big(3, 4));
+      await tapShare(tester);
+      await leaveAndReturn(tester);
+      // The line goes away by itself after 8 seconds.
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.text(ask), findsNothing);
+      await tapShare(tester);
+      await leaveAndReturn(tester);
+      expect(find.text(ask), findsNothing);
+      expect(steps().where((s) => s == 'star_shown'), hasLength(1));
+    });
+
+    testWidgets('star ask: not in the demo home', (tester) async {
+      await pump(tester, kept: big(3, 4), demo: true);
+      await tapShare(tester);
+      await leaveAndReturn(tester);
+      expect(find.text(ask), findsNothing);
+      expect(prefs.getBool(starAskedKey), isNull);
+    });
+
+    testWidgets('star ask: not after a failed share, not without a share', (tester) async {
+      await pump(tester, kept: big(3, 4));
+      await leaveAndReturn(tester);
+      expect(find.text(ask), findsNothing);
+      shareOk = false;
+      await tapShare(tester);
+      await leaveAndReturn(tester);
+      expect(find.text(ask), findsNothing);
+      expect(prefs.getBool(starAskedKey), isNull);
     });
   });
 }
