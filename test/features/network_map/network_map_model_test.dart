@@ -317,4 +317,112 @@ void main() {
     ]));
     expect(list.map((d) => d.disabled), [true, false]);
   });
+
+  group('weak links between routers (rev 3.3)', () {
+    final r4 = id(0x14), ghost = id(0x99);
+
+    // The link table of a real scan (2026-12-08), with invented addresses.
+    NetMap real() => parse(
+      [
+        node(hub, 'Coordinator', name: 'Coordinator'),
+        for (final r in [r1, r2, r3, r4]) node(r, 'Router'),
+      ],
+      [
+        link(r2, hub, 116), link(r3, hub, 58), link(ghost, hub, 12),
+        link(r4, hub, 7), link(r1, hub, 192),
+        link(hub, r1, 255, rel: 0), link(r2, r1, 150), link(r3, r1, 77),
+        link(hub, r2, 255), link(r3, r2, 0), link(ghost, r2, 0),
+        link(r1, r2, 255),
+        link(hub, r3, 158, rel: 0), link(r2, r3, 49), link(ghost, r3, 105),
+        link(r4, r3, 150), link(r1, r3, 104),
+        link(hub, r4, 71), link(r3, r4, 128), link(ghost, r4, 112),
+        link(r1, r4, 27),
+      ],
+    );
+
+    test('the real scan: only the weak router moves behind its neighbour', () {
+      final m = real();
+      for (final r in [r1, r2, r3]) {
+        expect(m.node(r)!.parent, hub);
+        expect(m.hops(r), 1);
+      }
+      expect(m.node(r1)!.lqi, 192);
+      expect(m.node(r2)!.lqi, 116);
+      expect(m.node(r3)!.lqi, 58);
+      expect(m.node(r4)!.parent, r3);
+      expect(m.node(r4)!.lqi, 128);
+      expect(m.hops(r4), 2);
+      expect(m.nodes.where((n) => n.weak), isEmpty);
+      expect(m.unconnected, isEmpty);
+      expect(m.node(ghost), isNull);
+    });
+
+    test('a 0 beside a real value is not measured, not weak', () {
+      final m = parse(
+        [node(hub, 'Coordinator'), node(r1, 'Router')],
+        [link(r1, hub, 0), link(hub, r1, 90)],
+      );
+      expect(m.node(r1)!.lqi, 90);
+      expect(m.node(r1)!.weak, isFalse);
+    });
+
+    test('0 both ways, or 0 heard one way only, stays weak', () {
+      final both = parse(
+        [node(hub, 'Coordinator'), node(r1, 'Router')],
+        [link(r1, hub, 0), link(hub, r1, 0)],
+      );
+      expect(both.node(r1)!.lqi, 0);
+      final one = parse(
+        [node(hub, 'Coordinator'), node(r1, 'Router')],
+        [link(r1, hub, 0)],
+      );
+      expect(one.node(r1)!.weak, isTrue);
+    });
+
+    test('a router only a weak link reaches stays on it, weak', () {
+      final m = parse(
+        [node(hub, 'Coordinator'), node(r1, 'Router')],
+        [link(r1, hub, 12), link(hub, r1, 80)],
+      );
+      expect(m.node(r1)!.parent, hub);
+      expect(m.node(r1)!.weak, isTrue);
+    });
+
+    test('a group behind weak links costs one weak link, the best one', () {
+      // r1 and r2 hear the hub weakly (10 and 25) and each other well.
+      final m = parse(
+        [node(hub, 'Coordinator'), node(r1, 'Router'), node(r2, 'Router'), node(r3, 'Router')],
+        [link(r1, hub, 10), link(r2, hub, 25), link(r1, r2, 200), link(r3, r1, 90)],
+      );
+      expect(m.node(r2)!.parent, hub);
+      expect(m.node(r2)!.weak, isTrue);
+      expect(m.node(r1)!.parent, r2);
+      expect(m.node(r1)!.weak, isFalse);
+      expect(m.node(r3)!.parent, r1);
+      expect(m.hops(r3), 3, reason: 'steps along its parents');
+      expect(m.nodes.where((n) => n.weak).map((n) => n.ieee), [r2]);
+    });
+
+    test('equal weak links: the lower address wins, whatever the order', () {
+      NetMap of(List<Object?> links) => parse(
+        [node(hub, 'Coordinator'), node(r1, 'Router'), node(r2, 'Router')],
+        links,
+      );
+      final a = of([link(r1, hub, 20), link(r2, hub, 20), link(r1, r2, 100)]);
+      final b = of([link(r1, r2, 100), link(r2, hub, 20), link(r1, hub, 20)]);
+      for (final m in [a, b]) {
+        expect(m.node(r1)!.parent, hub);
+        expect(m.node(r2)!.parent, r1);
+      }
+    });
+
+    test('an end device behind a router reached over a weak link is placed', () {
+      final m = parse(
+        [node(hub, 'Coordinator'), node(r1, 'Router'), node(e1, 'EndDevice')],
+        [link(r1, hub, 5), link(e1, r1, 140, rel: 1)],
+      );
+      expect(m.node(e1)!.parent, r1);
+      expect(m.hops(e1), 2);
+    });
+  });
 }

@@ -217,8 +217,10 @@ NetMap? parseNetworkMap(
   final parent = <String, String>{};
   final quality = <String, int>{};
 
-  // Routers: breadth-first from the hub over links taken as undirected.
-  // A link heard both ways counts as the weaker of the two.
+  // Routers: fewest steps from the hub over links taken as undirected,
+  // where a weak link is used only when nothing else reaches a router
+  // (docs/design/network-map.md 4.2). A link heard both ways counts as the
+  // weaker of the two; a 0 beside a real value is not a measurement.
   final heard = <String, Map<String, int>>{}; // target -> source -> lqi
   for (final l in links) {
     if (kinds[l.source] == NetNodeKind.endDevice ||
@@ -231,6 +233,9 @@ NetMap? parseNetworkMap(
     final ab = heard[a]?[b], ba = heard[b]?[a];
     if (ab == null) return ba;
     if (ba == null) return ab;
+    // 0 beside a real value: that router did not measure it.
+    if (ab == 0) return ba;
+    if (ba == 0) return ab;
     return ab < ba ? ab : ba;
   }
 
@@ -247,30 +252,69 @@ NetMap? parseNetworkMap(
       .toList()
     ..sort();
   final hop = <String, int>{for (final h in hubs.take(1)) h: 0};
-  final queue = Queue<String>.of(hop.keys);
-  while (queue.isNotEmpty) {
-    final at = queue.removeFirst();
-    for (final n in neighbours[at] ?? const <String>{}) {
+
+  // One wave over the links that are not weak: every router not placed
+  // yet takes the placed neighbour with the best such link (equal: the
+  // one nearer the hub, then the lower address) and sits one step after
+  // it. False when it placed none.
+  bool wave() {
+    final added = <String, String>{};
+    for (final n in neighbours.keys) {
       if (hop.containsKey(n) || kinds[n] == NetNodeKind.hub) continue;
-      hop[n] = hop[at]! + 1;
-      queue.add(n);
+      String? best;
+      var bestLqi = -1;
+      for (final p in neighbours[n]!) {
+        final at = hop[p];
+        if (at == null) continue;
+        final q = between(n, p)!;
+        if (q < weakLinkQuality) continue;
+        if (q > bestLqi || (q == bestLqi && at < hop[best]!)) {
+          best = p;
+          bestLqi = q;
+        }
+      }
+      if (best == null) continue;
+      added[n] = best;
+      quality[n] = bestLqi;
     }
+    for (final e in added.entries) {
+      parent[e.key] = e.value;
+      hop[e.key] = hop[e.value]! + 1;
+    }
+    return added.isNotEmpty;
   }
-  for (final e in hop.entries) {
-    if (e.value == 0) continue;
-    String? best;
+
+  // The one best weak link from a placed router to one not placed yet
+  // (equal: the placed one nearer the hub, then the lower addresses).
+  // False when there is none.
+  bool weakest() {
+    String? node, best;
     var bestLqi = -1;
-    for (final n in neighbours[e.key]!) {
-      if (hop[n] != e.value - 1) continue;
-      final q = between(e.key, n)!;
-      if (q > bestLqi) {
-        best = n;
-        bestLqi = q;
+    for (final n in SplayTreeSet<String>.of(neighbours.keys)) {
+      if (hop.containsKey(n) || kinds[n] == NetNodeKind.hub) continue;
+      for (final p in neighbours[n]!) {
+        final at = hop[p];
+        if (at == null) continue;
+        final q = between(n, p)!;
+        if (q > bestLqi || (q == bestLqi && at < hop[best]!)) {
+          node = n;
+          best = p;
+          bestLqi = q;
+        }
       }
     }
-    parent[e.key] = best!;
-    quality[e.key] = bestLqi;
+    if (node == null) return false;
+    parent[node] = best!;
+    quality[node] = bestLqi;
+    hop[node] = hop[best]! + 1;
+    return true;
   }
+
+  // Waves from the hub while they place routers; then one weak link, and
+  // waves again from the router it reached.
+  do {
+    while (wave()) {}
+  } while (weakest());
 
   // End devices: the router that calls it its child (several: the one of
   // them that hears it best); with none saying so, the one that hears it

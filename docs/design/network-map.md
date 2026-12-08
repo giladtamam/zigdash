@@ -64,10 +64,11 @@ Pure function from the JSON to `NetMap`:
 - `lqi` first, `linkquality` as fallback; `relationship` read as a number only.
 - Name: the app's own name for that `ieeeAddr` when it has one, else `friendlyName`, else the short address.
 - **Parent of an end device:** among links where it is the `source`, the `target` of the one with `relationship == 1` (several such: the one of them with the highest `lqi`); if none, the highest `lqi` of all.
-- **Parent of a router:** fewest steps from the coordinator, and a weak link is used only when nothing else reaches the router. The links are taken as undirected; a link heard in both directions counts as the lower of its two `lqi` values, a link heard in one direction as that value.
-  - First pass: breadth-first from the coordinator over the links that are not weak (30 and up). The parent is a neighbour one step nearer the hub with the best link.
-  - Second pass, for routers the first pass did not reach: in rounds, every such router with a link to an already placed one takes the placed neighbour with the best link (equal: the one nearer the hub, then the lower address), and sits one step after it. Rounds repeat until none is added.
+- **Parent of a router:** fewest steps from the coordinator, and a weak link is used only when nothing else reaches the router. The links are taken as undirected; a link heard in both directions counts as the lower of its two `lqi` values, a link heard in one direction as that value. A value of 0 next to a real value in the other direction counts as not measured (the real scan has a router that reports only 0 or 255), so the other value is used.
+  - First pass: breadth-first from the coordinator over the links that are not weak (30 and up). The parent is a neighbour one step nearer the hub with the best link (equal: the lower address).
+  - Then, while routers are left that the first pass did not reach: the one best weak link from a placed router to one not placed is taken (equal: the placed one nearer the hub, then the lower addresses), and the first pass goes on from the router it reached. So a group behind a weak link costs one weak link, not one per router.
   - Why (real scan, 2026-12-08, 4 routers): one router's direct link to the hub read 7, while it reaches the hub in two steps over 128 and 58. Fewest steps alone drew it on the 7 and the picture said "1 weak link". Zigbee itself avoids such a link (a bad link costs up to 7 good ones). A plain "strongest path" rule was tried on the same scan and rejected: it moved two more routers behind a neighbour for 150 against 116 and 77 against 58, and small changes in the numbers would reshuffle the picture.
+  - Accepted: the rule turns at 30, the same number the picture draws as weak, so a link reading 29 in one scan and 31 in the next moves a router.
   - A network with no weak link between routers draws exactly as before. It is still a guess: the scan does not ask for routes.
   - The ring a router sits on is its number of steps along its parents, which can now be more than the fewest possible.
 - **No path to the hub:** the device goes to an "unconnected" row under the picture, never hidden.
@@ -98,7 +99,7 @@ Pure function from the JSON to `NetMap`:
 
 ### 4.5 Texts
 
-About 20 new strings, in all 13 languages (AI translations, per the standing rule). No footnotes; the only explanations are the lines in the table above.
+26 new strings (24 built, 2 for the star ask), in all 13 languages (AI translations, per the standing rule). No footnotes; the only explanations are the lines in the table above.
 
 ### 4.6 Analytics and policy
 
@@ -135,7 +136,8 @@ The events carry no names and no addresses. The privacy policy gets the event ro
 ### 4.8 Star ask
 
 - **What:** one line at the bottom of the map screen, "Like ZigDash? Give it a star on GitHub." with one button, "Star". The button opens `https://github.com/giladtamam/zigdash` in the browser.
-- **When:** Android cannot tell an app whether a share was sent. So: the share sheet was opened from the map, and the app is back in front on the map screen. Shown once per install, ever (a flag in the app's local settings, set when the line is shown). Not in the demo home. Android only, because Share is.
+- **When:** Android cannot tell an app whether a share was sent. So: the share sheet was opened from the map, the app left the front, and it came back to the map screen (the call that opens the sheet returns while the app is still in front, so that moment does not count). Shown once per install, ever (a flag in the app's local settings, set when the line is shown). Not in the demo home. Android only, because Share is.
+- **How it looks and goes away:** the app's usual bottom message (a snackbar) with the one button, for 8 seconds; it also goes when the screen is left. It covers nothing that is needed at that moment.
 - **No Sponsors link in the app.** The repository page has a Sponsors button; the owner accepted that on 2026-12-08. The app already opens the same repository for the privacy text.
 - **Events:** two more steps of `network_map`: `star_shown` and `star_opened`. The policy's event row lists them.
 - **Texts:** 2 strings, 13 languages.
@@ -160,10 +162,10 @@ The events carry no names and no addresses. The privacy policy gets the event ro
 
 Added in rev 3.3:
 
-- **Parent rule:** a fixture with the real scan's link table and invented addresses and names: only the weak router moves behind its neighbour, the other three stay on the hub, no weak link is left. A router that only a weak link reaches stays on it and is weak. A network without weak links gives the same parents as the old rule (the existing tests stay as they are). A chain reached through a weak link gets steps along its parents.
-- **Star ask:** shown after the share sheet opened and the app resumed; not shown a second time; not in the demo home; not when the share failed; the button opens the link and sends `star_opened`.
-- **Home Assistant path:** homes reached through Home Assistant use the same request over `MqttManager`. One test over the Home Assistant client with a fake socket: the subscription is acknowledged, the retained `bridge/state` arrives inside the half-second settle, the request goes out unchanged through `publishRaw`, the answer comes back as a map; and one with the state offline, where nothing is published. No scan was run on a real Home Assistant: the test rig's Zigbee2MQTT is stopped.
-- **Home deleted:** a widget test that deleting a home removes its stored map and the shared picture.
+- **Parent rule:** a fixture with the real scan's link table and invented addresses and names: only the weak router moves behind its neighbour, the other three stay on the hub, no weak link is left; a 0 beside a real value is not weak. A router that only a weak link reaches stays on it and is weak. A network without weak links gives the same parents as the old rule (the existing tests stay as they are). A chain reached through a weak link gets steps along its parents.
+- **Star ask:** shown after the share sheet opened, the app left the front and came back; not shown when the app never left the front; not shown a second time; not in the demo home; not when the share failed; the button opens the link and sends `star_opened`.
+- **Home Assistant path:** homes reached through Home Assistant use the same request over `MqttManager`. One test over the Home Assistant client with a fake socket: the subscription is acknowledged, the retained `bridge/state` arrives inside the half-second settle, the request goes out unchanged through `publishRaw`, the answer comes back as a map; and one with the state offline, where nothing is published. No scan was run on a real Home Assistant: the test rig's Zigbee2MQTT is stopped. A real scan through Home Assistant is owed before production, or the owner accepts going without.
+- **Home deleted:** the store's delete and a delete during a scan are already tested; the three lines in Settings that call them are checked by hand on the emulator (delete a home, the file is gone).
 
 ## 6. Steps
 
