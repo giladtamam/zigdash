@@ -29,6 +29,11 @@ void main() {
     }
     // ignore: avoid_print
     print('IOS[$label] ${texts(t)}');
+    // The App Store build names no other store (docs/design/ios-3.12.md).
+    for (final w in t.widgetList<Text>(find.byType(Text))) {
+      final s = w.data ?? w.textSpan?.toPlainText() ?? '';
+      expect(RegExp(r'Google|\bPlay\b').hasMatch(s), isFalse, reason: s);
+    }
   }
 
   testWidgets('demo home, Settings, Pro and Wall display on iOS', (t) async {
@@ -40,14 +45,27 @@ void main() {
     ));
     await settle(t, 'welcome');
 
+    // 3.4.0: the demo home is behind "Nothing yet".
+    await t.tap(find.text('Nothing yet'));
+    await settle(t, 'nothing yet');
+    await t.ensureVisible(find.text('Try the demo home'));
     await t.tap(find.text('Try the demo home'));
     await settle(t, 'demo');
     expect(find.text('Try the demo home'), findsNothing);
 
-    await t.tap(find.byTooltip('Settings').first);
+    // 3.9.0: Settings is in the ⋯ menu.
+    await t.tap(find.byKey(const Key('more-menu')));
+    await settle(t, 'more menu');
+    await t.tap(find.byKey(const Key('more-menu-settings')));
     await settle(t, 'settings');
 
     final pro = find.text('ZigDash Pro');
+    // The row may be below the fold; a store that can't be reached (a
+    // simulator has no product) must still show it (ios-3.12.md §2).
+    try {
+      await t.scrollUntilVisible(pro, 300,
+          scrollable: find.byType(Scrollable).first, maxScrolls: 30);
+    } catch (_) {}
     if (t.any(pro)) {
       await t.ensureVisible(pro.first);
       await t.tap(pro.first);
