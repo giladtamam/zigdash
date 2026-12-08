@@ -78,10 +78,14 @@ class _Relay extends RemoteSetup {
   /// The phone's store failing, when set.
   bool setUpThrows = false;
 
+  /// The relay taking its time, when set: it answers once this completes.
+  Completer<void>? setUpGate;
+
   @override
   Future<RemoteSetupResult> setUp(String connectionId, {bool startOver = false}) async {
     calls.add('setUp startOver=$startOver');
     if (setUpThrows) throw StateError('keystore');
+    await setUpGate?.future;
     final r = setUpAnswers.length > 1 ? setUpAnswers.removeAt(0) : setUpAnswers.first;
     if (r == RemoteSetupResult.ready) login = _login;
     return r;
@@ -724,12 +728,15 @@ void main() {
     });
 
     testWidgets('two taps before the page redraws: one setup', (tester) async {
-      final relay = _Relay();
+      final relay = _Relay()..setUpGate = Completer();
       await _page(tester, pro: ProStatus.unlocked, relay: relay);
+      // The second tap lands on the same frame, while the relay is asked.
       await tester.tap(find.byKey(const Key('remote-on')));
-      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.tap(find.byKey(const Key('remote-on')), warnIfMissed: false);
+      relay.setUpGate!.complete();
       await tester.pumpAndSettle();
       expect(relay.calls, ['setUp startOver=false']);
+      expect(find.text('Remote control is on'), findsOneWidget);
     });
 
     testWidgets('the phone cannot keep the login: said, and the button is back', (tester) async {
