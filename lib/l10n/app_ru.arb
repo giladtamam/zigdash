@@ -2177,7 +2177,7 @@
   "networkMapReadingHint": "Это может занять несколько минут.",
   "networkMapFailed": "Не удалось прочитать сеть. Попробуйте ещё раз.",
   "networkMapAway": "Откройте это дома, чтобы прочитать сеть.",
-  "networkMapDevices": "{count, plural, =1{1 устройство} one{{count} устройство} few{{count} устройства} many{{count} устройств} other{{count} устройства}}",
+  "networkMapDevices": "{count, plural, one{{count} устройство} few{{count} устройства} many{{count} устройств} other{{count} устройства}}",
   "networkMapHub": "Хаб",
   "networkMapThrough": "Подключено через",
   "networkMapSignal": "Сигнал",
