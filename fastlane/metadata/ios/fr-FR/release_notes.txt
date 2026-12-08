@@ -1,2 +1,6 @@
-• Les automatisations ne restent plus bloquées sur « Vérification du hub… » : sur un Zigbee2MQTT récent avec les extensions désactivées, ZigDash vous demande de les autoriser, et si le hub ne répond pas, il vous dit pourquoi au bout de 20 secondes.
-• Modifier l'adresse ou le mot de passe du broker d'une maison reconnecte immédiatement.
+• Ouvrez votre portail depuis ZigDash : ajoutez son relais avec ⊕ › Ajouter un appareil › Portail. Un appui l'ouvre quand c'est sûr ; sinon, maintenez appuyé. L'historique du portail montre qui l'a ouvert, de la maison ou d'ailleurs.
+• ZigGate People : invitez la famille et les intervenants à ouvrir votre portail depuis leur propre téléphone. Ils se connectent avec un code reçu par e-mail ; vous choisissez qui, et pouvez retirer n'importe qui (Contrôle à distance › People).
+• Nouveau bouton ⊕ sur vos tableaux de bord : ajoutez un appareil, une scène, une automatisation ou un tableau de bord, partagez votre maison ou ajoutez une autre maison. Modifier le tableau de bord et Paramètres sont maintenant dans le menu ⋯.
+• L'ajout d'un appareil occupe maintenant tout l'écran : chaque nouvel appareil indique quand il est vraiment prêt, et vous pouvez réessayer si rien ne rejoint le réseau.
+• Contrôle à distance : la configuration sur un deuxième téléphone demande maintenant avant de remplacer le premier.
+• La configuration, les automatisations et l'aide sont plus fiables.

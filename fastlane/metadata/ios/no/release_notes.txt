@@ -1,2 +1,6 @@
-• Automatiseringer blir ikke lenger stående på «Sjekker huben…»: på en ny Zigbee2MQTT med tillegg slått av ber ZigDash deg tillate dem, og svarer ikke huben, sier den hvorfor etter 20 sekunder.
-• Endrer du megleradressen eller passordet for et hjem, kobler den til igjen med en gang.
+• Åpne porten fra ZigDash: legg til releet med ⊕ › Legg til enhet › Port. Ett trykk åpner den når det er trygt; ellers holder du inne. Porthistorikken viser hvem som åpnet den, hjemmefra eller borte.
+• ZigGate People: inviter familie og håndverkere til å åpne porten fra sin egen telefon. De logger inn med en kode de får på e-post; du velger hvem, og kan fjerne hvem som helst (Fjernstyring › People).
+• Ny ⊕-knapp på dashbordene: legg til en enhet, scene, automasjon eller et dashbord, del hjemmet ditt eller legg til et hjem til. Rediger dashbord og Innstillinger ligger nå i ⋯-menyen.
+• Å legge til en enhet er nå en hel skjerm: hver ny enhet viser når den virkelig er klar, og du kan prøve igjen hvis ingenting kobler seg til.
+• Fjernstyring: oppsett på en telefon nummer to spør nå før den erstatter den første.
+• Oppsett, automasjoner og hjelp er mer pålitelige.

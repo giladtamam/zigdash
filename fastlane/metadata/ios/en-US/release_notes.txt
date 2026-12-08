@@ -1,2 +1,6 @@
-• Automations no longer get stuck on "Checking your hub…": on a new Zigbee2MQTT with add-ons off, ZigDash asks to allow them, and if the hub doesn't answer it says why after 20 seconds.
-• Changing a Home's broker address or password reconnects right away.
+• Open your gate from ZigDash: add its relay with ⊕ › Add device › Gate. One tap opens it when it's safe; otherwise hold to press. Gate history shows who opened it, from home or away.
+• ZigGate People: invite family and workers to open your gate from their own phone. They sign in with a code sent by email; you choose who, and can remove anyone (Remote control › People).
+• New ⊕ button on your dashboards: add a device, scene, automation or dashboard, share your home, or add a home. Edit dashboard and Settings are now in the ⋯ menu.
+• Adding a device is now a full screen: each new device shows when it's really ready, and you can try again if nothing joins.
+• Remote control: setting it up on a second phone now asks before it replaces the first.
+• Setup, automations and Get help are more reliable.

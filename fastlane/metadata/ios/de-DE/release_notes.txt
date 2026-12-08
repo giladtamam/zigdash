@@ -1,2 +1,6 @@
-• Automationen bleiben nicht mehr bei „Hub wird geprüft…“ hängen: Auf einem neuen Zigbee2MQTT mit ausgeschalteten Erweiterungen fragt ZigDash, ob es sie erlauben darf, und wenn der Hub nicht antwortet, sagt es nach 20 Sekunden, warum.
-• Wenn du Broker-Adresse oder Passwort eines Zuhauses änderst, verbindet sich ZigDash sofort neu.
+• Öffne dein Tor mit ZigDash: Füge sein Relais mit ⊕ › Gerät hinzufügen › Tor hinzu. Ein Tipp öffnet es, wenn es sicher ist; sonst gedrückt halten. Der Torverlauf zeigt, wer es geöffnet hat, von zu Hause oder unterwegs.
+• ZigGate People: Lade Familie und Handwerker ein, dein Tor mit dem eigenen Handy zu öffnen. Sie melden sich mit einem Code an, der per E-Mail kommt; du bestimmst, wer, und kannst jeden wieder entfernen (Fernsteuerung › People).
+• Neue ⊕-Taste auf deinen Dashboards: Gerät, Szene, Automation oder Dashboard hinzufügen, dein Zuhause teilen oder ein weiteres Zuhause hinzufügen. „Dashboard bearbeiten“ und die Einstellungen sind jetzt im ⋯-Menü.
+• Ein Gerät hinzufügen ist jetzt ein ganzer Bildschirm: Jedes neue Gerät zeigt, wann es wirklich bereit ist, und du kannst es erneut versuchen, wenn nichts beitritt.
+• Fernsteuerung: Die Einrichtung auf einem zweiten Handy fragt jetzt nach, bevor sie das erste ersetzt.
+• Einrichtung, Automationen und die Hilfe sind zuverlässiger.

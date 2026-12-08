@@ -1,2 +1,6 @@
-• Le automazioni non restano più ferme su «Controllo dell'hub…»: su un Zigbee2MQTT nuovo con le estensioni disattivate, ZigDash ti chiede di consentirle, e se l'hub non risponde ti dice perché dopo 20 secondi.
-• Cambiare l'indirizzo o la password del broker di una casa riconnette subito.
+• Apri il cancello da ZigDash: aggiungi il suo relè con ⊕ › Aggiungi dispositivo › Cancello. Un tocco lo apre quando è sicuro; altrimenti tieni premuto. La cronologia del cancello mostra chi l'ha aperto, da casa o da fuori.
+• ZigGate People: invita familiari e lavoratori ad aprire il cancello dal proprio telefono. Accedono con un codice ricevuto via email; scegli tu chi, e puoi rimuovere chiunque (Controllo remoto › People).
+• Nuovo pulsante ⊕ nelle dashboard: aggiungi un dispositivo, una scena, un'automazione o una dashboard, condividi la casa o aggiungi un'altra casa. Modifica dashboard e Impostazioni sono ora nel menu ⋯.
+• L'aggiunta di un dispositivo è ora a schermo intero: ogni nuovo dispositivo mostra quando è davvero pronto, e puoi riprovare se non si collega nulla.
+• Controllo remoto: la configurazione su un secondo telefono ora chiede prima di sostituire il primo.
+• Configurazione, automazioni e aiuto sono più affidabili.

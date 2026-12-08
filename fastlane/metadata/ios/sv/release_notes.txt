@@ -1,2 +1,6 @@
-• Automationer fastnar inte längre på ”Kontrollerar hubben…”: på en ny Zigbee2MQTT med tillägg avstängda ber ZigDash dig tillåta dem, och om hubben inte svarar säger den varför efter 20 sekunder.
-• När du ändrar mäklaradressen eller lösenordet för ett hem ansluter den igen direkt.
+• Öppna grinden från ZigDash: lägg till dess relä med ⊕ › Lägg till enhet › Grind. Ett tryck öppnar den när det är säkert; annars håller du in. Grindhistoriken visar vem som öppnade den, hemifrån eller borta.
+• ZigGate People: bjud in familj och hantverkare att öppna grinden från sin egen telefon. De loggar in med en kod som kommer via e-post; du väljer vem, och kan ta bort vem som helst (Fjärrstyrning › People).
+• Ny ⊕-knapp på dina dashboards: lägg till en enhet, scen, automation eller dashboard, dela ditt hem eller lägg till ett hem till. Redigera dashboard och Inställningar finns nu i ⋯-menyn.
+• Att lägga till en enhet är nu en hel skärm: varje ny enhet visar när den verkligen är redo, och du kan försöka igen om inget ansluter.
+• Fjärrstyrning: när du ställer in den på en andra telefon frågar den nu innan den ersätter den första.
+• Installation, automationer och hjälp är mer pålitliga.

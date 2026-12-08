@@ -1,2 +1,6 @@
-• Automatyzacje nie zatrzymują się już na „Sprawdzanie huba…”: na nowym Zigbee2MQTT z wyłączonymi dodatkami ZigDash prosi o ich włączenie, a gdy hub nie odpowiada, po 20 sekundach mówi dlaczego.
-• Zmiana adresu lub hasła brokera dla domu od razu łączy ponownie.
+• Otwieraj bramę z ZigDash: dodaj jej przekaźnik przez ⊕ › Dodaj urządzenie › Brama. Jedno dotknięcie otwiera ją, gdy jest bezpiecznie; w innym razie przytrzymaj. Historia bramy pokazuje, kto ją otworzył, z domu lub spoza domu.
+• ZigGate People: zaproś rodzinę i pracowników, aby otwierali bramę z własnego telefonu. Logują się kodem wysłanym e-mailem; to ty wybierasz, kto, i możesz usunąć każdego (Sterowanie zdalne › People).
+• Nowy przycisk ⊕ na dashboardach: dodaj urządzenie, scenę, automatyzację lub dashboard, udostępnij dom albo dodaj kolejny dom. Edytuj dashboard i Ustawienia są teraz w menu ⋯.
+• Dodawanie urządzenia zajmuje teraz cały ekran: każde nowe urządzenie pokazuje, kiedy jest naprawdę gotowe, a jeśli nic nie dołączy, możesz spróbować ponownie.
+• Sterowanie zdalne: konfiguracja na drugim telefonie pyta teraz, zanim zastąpi pierwszy.
+• Konfiguracja, automatyzacje i pomoc działają pewniej.

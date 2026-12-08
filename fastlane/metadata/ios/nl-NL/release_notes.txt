@@ -1,2 +1,6 @@
-• Automatiseringen blijven niet meer hangen op "Hub controleren…": op een nieuwe Zigbee2MQTT met uitbreidingen uit vraagt ZigDash of je ze toestaat, en als de hub niet antwoordt, zegt het na 20 seconden waarom.
-• Als je het brokeradres of wachtwoord van een huis wijzigt, maakt ZigDash meteen opnieuw verbinding.
+• Open je poort vanuit ZigDash: voeg het relais toe met ⊕ › Apparaat toevoegen › Poort. Eén tik opent de poort als het veilig is; anders houd je ingedrukt. De poortgeschiedenis toont wie hem opende, thuis of onderweg.
+• ZigGate People: nodig familie en werklui uit om je poort met hun eigen telefoon te openen. Ze melden zich aan met een code die per e-mail komt; jij kiest wie, en je kunt iedereen weer verwijderen (Bediening op afstand › People).
+• Nieuwe ⊕-knop op je dashboards: voeg een apparaat, scène, automatisering of dashboard toe, deel je huis of voeg nog een huis toe. Dashboard bewerken en Instellingen staan nu in het ⋯-menu.
+• Een apparaat toevoegen is nu een volledig scherm: elk nieuw apparaat laat zien wanneer het echt klaar is, en je kunt het opnieuw proberen als er niets bijkomt.
+• Bediening op afstand: instellen op een tweede telefoon vraagt nu eerst voordat de eerste wordt vervangen.
+• Installatie, automatiseringen en hulp zijn betrouwbaarder.

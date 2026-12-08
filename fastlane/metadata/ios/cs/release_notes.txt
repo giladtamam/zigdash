@@ -1,2 +1,6 @@
-• Automatizace už neuvíznou na „Kontrola hubu…“: na novém Zigbee2MQTT s vypnutými doplňky vás ZigDash požádá o jejich povolení, a když hub neodpoví, po 20 sekundách řekne proč.
-• Změna adresy nebo hesla brokeru u domova se hned znovu připojí.
+• Otevřete bránu ze ZigDash: přidejte její relé přes ⊕ › Přidat zařízení › Brána. Jedno klepnutí ji otevře, když je to bezpečné; jinak podržte. Historie brány ukazuje, kdo ji otevřel, z domova nebo odjinud.
+• ZigGate People: pozvěte rodinu a pracovníky, aby bránu otevírali z vlastního telefonu. Přihlásí se kódem zaslaným e-mailem; vy vybíráte koho a kohokoli můžete odebrat (Dálkové ovládání › People).
+• Nové tlačítko ⊕ na nástěnkách: přidejte zařízení, scénu, automatizaci nebo nástěnku, sdílejte domov nebo přidejte další domov. Upravit nástěnku a Nastavení jsou teď v nabídce ⋯.
+• Přidání zařízení je teď přes celou obrazovku: každé nové zařízení ukáže, kdy je opravdu připravené, a když se nic nepřipojí, můžete to zkusit znovu.
+• Dálkové ovládání: nastavení na druhém telefonu se teď zeptá, než nahradí ten první.
+• Nastavení, automatizace a nápověda jsou spolehlivější.
