@@ -26,6 +26,7 @@ import '../mqtt/providers/mqtt_manager_provider.dart';
 import 'ios_widgets.dart';
 import 'shortcut_commander.dart';
 import 'shortcut_service.dart';
+import '../features/gates/gate_store.dart' show gateListChanged;
 import 'shortcut_store.dart';
 import 'shortcut_usage.dart';
 
@@ -67,7 +68,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
 
   @override
   void dispose() {
-    shortcutGatesChanged.removeListener(_shareIosSoon);
+    gateListChanged.removeListener(_shareIosSoon);
     _dashboardChanges?.cancel();
     _resync?.cancel();
     _alertTaps?.cancel();
@@ -83,7 +84,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
   void initState() {
     super.initState();
     // A device marked as a gate leaves the iOS widgets at once.
-    shortcutGatesChanged.addListener(_shareIosSoon);
+    gateListChanged.addListener(_shareIosSoon);
     appChannel.setMethodCallHandler((call) async {
       if (call.method == 'action') _handle(call.arguments);
       return null;

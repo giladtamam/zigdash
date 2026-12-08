@@ -673,7 +673,8 @@ void main() {
     expect(find.byKey(const Key('remote-on')), findsNothing);
     // The free way is still shown.
     expect(find.text('Your own address'), findsOneWidget);
-  });
+    // The App Store build has no "Play version" to name (_appStoreTests).
+  }, skip: proFlavor == 'appstore');
 
   // 3.4.4: a home carried by Home Assistant could be sold remote control
   // and told it was on, though the relay is never used for it.

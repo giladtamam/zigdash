@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../mqtt/mqtt_manager.dart' show MqttRxMessage;
@@ -73,6 +74,11 @@ Future<void> forgetHomeGates(
     if (prefs.containsKey(k)) await prefs.remove(k);
   }
 }
+
+/// Bumped whenever this phone's record of which devices are gates changed
+/// (the cached list saved, a shortcut gate key added or removed): the iOS
+/// widgets' data is shared again, without the gates (ios_widgets.dart).
+final gateListChanged = ValueNotifier<int>(0);
 
 /// The cached gates, re-read: the app and the headless engine both write.
 Future<HomeGates> readHomeGates(
@@ -420,6 +426,7 @@ class HomeGatesFollower {
       dropped = true;
     }
     await _prefs.setString(_key, _gates.encode());
+    gateListChanged.value++;
     if (dropped) _emit();
   }
 

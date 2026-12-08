@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database/daos/device_registry_dao.dart';
@@ -10,7 +9,7 @@ import '../features/devices/device_profile.dart';
 import '../features/gates/gate.dart';
 import '../features/gates/gate_shortcuts.dart' show gateAppOnly;
 import '../features/gates/gate_store.dart'
-    show gateOpenUnconfirmed, reloadShared, shortcutGatePrefix;
+    show gateListChanged, gateOpenUnconfirmed, reloadShared, shortcutGatePrefix;
 import '../features/panels/models/panel_config.dart';
 import '../features/panels/providers/panel_value_provider.dart'
     show composeTopic;
@@ -65,10 +64,6 @@ String shortcutGateValue(GateEntry entry, Map<String, int> openUnconfirmed) {
 /// Writes [shortcutGateKey] for each of the Home's gates and drops it for
 /// devices that are no longer one. A suspect list (every device may be a
 /// gate) changes nothing.
-/// Bumped whenever [syncShortcutGates] changed which devices are gates:
-/// the iOS widgets' data is shared again (ios_widgets.dart leaves gates out).
-final shortcutGatesChanged = ValueNotifier<int>(0);
-
 Future<void> syncShortcutGates(
   SharedPreferences prefs,
   String connectionId,
@@ -99,7 +94,7 @@ Future<void> syncShortcutGates(
       await prefs.setString(e.key, e.value);
     }
   }
-  if (changed) shortcutGatesChanged.value++;
+  if (changed) gateListChanged.value++;
 }
 
 /// The [shortcutGateKey] value of [ieee], re-read: null when it is not

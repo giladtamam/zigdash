@@ -974,36 +974,6 @@ void main() {
       await _done(tester);
     });
 
-    // docs/design/ios-3.12.md §8: an iPhone has no push yet, so the gate
-    // page opens without the alerts row, and offers nothing Android-only.
-    testWidgets('on an iPhone: the gate, no alerts row, no NFC or widget', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      try {
-        await show(tester, _gates());
-        await engineLive(tester);
-        expect(find.byType(GatePage), findsOneWidget);
-        expect(find.text('Gate alerts'), findsNothing);
-        expect(find.text('Set up alerts'), findsNothing);
-        expect(find.byType(SwitchListTile), findsNothing);
-        final android = RegExp(
-          r'NFC|widget|Quick Settings|notification|Android|Google',
-          caseSensitive: false,
-        );
-        var seen = 0;
-        for (final t in tester.widgetList<Text>(find.byType(Text))) {
-          final text = t.data ?? t.textSpan?.toPlainText() ?? '';
-          seen++;
-          expect(android.hasMatch(text), isFalse, reason: text);
-        }
-        expect(seen, greaterThan(2));
-        await _done(tester);
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
-
     for (final (state, shows) in [
       (GateNoticeRow.setUp, 'Set up alerts'),
       (GateNoticeRow.off, 'Gate alerts'),
@@ -1143,6 +1113,35 @@ void main() {
       expect(find.text('Set up alerts'), findsOneWidget);
       expect(find.byType(SwitchListTile), findsNothing);
       await _done(tester);
+    });
+
+    // docs/design/ios-3.12.md §8: the same Home on an iPhone, which has no
+    // push yet: the gate page opens with History, without the alerts row,
+    // and offers nothing Android-only.
+    testWidgets('on an iPhone: no alerts row, nothing Android-only', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await showWith(tester, alerts: alertsWith(['someone-else']));
+        await engineKeepsLog(tester);
+        expect(find.byType(GatePage), findsOneWidget);
+        expect(find.text('History'), findsOneWidget);
+        expect(find.text('Set up alerts'), findsNothing);
+        expect(find.text('Gate alerts'), findsNothing);
+        expect(find.byType(SwitchListTile), findsNothing);
+        final android = RegExp(
+          r'NFC|widget|Quick Settings|notification|Android|Google',
+          caseSensitive: false,
+        );
+        for (final t in tester.widgetList<Text>(find.byType(Text))) {
+          final text = t.data ?? t.textSpan?.toPlainText() ?? '';
+          expect(android.hasMatch(text), isFalse, reason: text);
+        }
+        await _done(tester);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     for (final (answer, staysOn) in [

@@ -92,32 +92,30 @@ Map<String, String> iosWidgetStrings(AppLocalizations l10n) => {
 /// Whether a widget may offer device [ieee]: never a gate. A widget
 /// publishes the tile's plain on/off itself, and a gate is only opened by
 /// a hub-checked press (gate-press.md §3.5), which a widget can't send.
-bool iosWidgetOffers(HomeGates gates, String ieee) =>
-    !(gates[ieee]?.isGate ?? false);
+/// Either record of a gate counts: the cached list ([gates]; while it is
+/// suspect every device may be one) and the shortcut key, which is
+/// written first when a gate arrives from the hub.
+bool iosWidgetOffers(
+  SharedPreferences prefs,
+  String connectionId,
+  HomeGates gates,
+  String ieee,
+) =>
+    !gates.isGate(ieee) && shortcutGateOf(prefs, connectionId, ieee) == null;
 
-/// Hands the widgets' data to iOS (AppChannel.swift `shareWidgets`), with
-/// the direct Homes' passwords for the shared Keychain. Nothing elsewhere.
-Future<void> shareIosWidgets(
-    AppDatabase db, SharedPreferences prefs, AppLocalizations l10n) async {
-  if (defaultTargetPlatform != TargetPlatform.iOS) return;
-  final homes = <String, Object?>{};
+/// Every dashboard device the widgets may offer, once per Home, with the
+/// last state the app saw.
+Future<({List<Map<String, Object?>> devices, Map<String, Object?> states})>
+    iosWidgetDevices(AppDatabase db, SharedPreferences prefs) async {
   final devices = <Map<String, Object?>>[];
   final states = <String, Object?>{};
-  final passwords = <String, String>{};
-  final store = createSecureStore();
   for (final conn in await db.select(db.connections).get()) {
-    final home = iosWidgetHome(conn);
-    homes[conn.id] = home;
-    if (home['direct'] == true && conn.username != null) {
-      final pw = await store.readPassword(conn.id);
-      if (pw != null && pw.isNotEmpty) passwords[conn.id] = pw;
-    }
     final seen = <String>{};
     final gates = await readHomeGates(prefs, conn.id);
     for (final (panel, prefix) in await DeviceRegistryDao(db).tilesOfHome(conn.id)) {
       final ieee = panel.deviceIeee;
       if (panel.type != PanelType.device || ieee == null || !seen.add(ieee)) continue;
-      if (!iosWidgetOffers(gates, ieee)) continue;
+      if (!iosWidgetOffers(prefs, conn.id, gates, ieee)) continue;
       final config = PanelConfig.decode(panel.type, panel.config);
       if (config is! DeviceTileConfig) continue;
       final effective = panel.topicPrefixOverride ?? prefix;
@@ -132,6 +130,26 @@ Future<void> shareIosWidgets(
       ));
       final kept = prefs.getString(shortcutStateKey(conn.id, ieee));
       if (kept != null) states['${conn.id}/$ieee'] = jsonDecode(kept);
+    }
+  }
+  return (devices: devices, states: states);
+}
+
+/// Hands the widgets' data to iOS (AppChannel.swift `shareWidgets`), with
+/// the direct Homes' passwords for the shared Keychain. Nothing elsewhere.
+Future<void> shareIosWidgets(
+    AppDatabase db, SharedPreferences prefs, AppLocalizations l10n) async {
+  if (defaultTargetPlatform != TargetPlatform.iOS) return;
+  final homes = <String, Object?>{};
+  final (:devices, :states) = await iosWidgetDevices(db, prefs);
+  final passwords = <String, String>{};
+  final store = createSecureStore();
+  for (final conn in await db.select(db.connections).get()) {
+    final home = iosWidgetHome(conn);
+    homes[conn.id] = home;
+    if (home['direct'] == true && conn.username != null) {
+      final pw = await store.readPassword(conn.id);
+      if (pw != null && pw.isNotEmpty) passwords[conn.id] = pw;
     }
   }
   try {
