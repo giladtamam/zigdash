@@ -1,8 +1,8 @@
-# Zigbee network map (plan, rev 3.1)
+# Zigbee network map (plan, rev 3.2)
 
 Owner request, 2026-12-08: a map that shows all Zigbee devices and how they connect.
 
-Rev 3.1 fixes the first review of the share part (6): what can be counted, names without addresses, tests that fit the repo, iPhone guard; and it records step 0 (source re-read, wait formula). Rev 3 (2026-12-08) adds **Share picture** (section 4.7), at the owner's request: the map is also a way for people to post their network, which brings installs. The design is on the Claude Design canvas https://claude.ai/artifact/4cRvX5ej3aR1JBqgWrYWp9 (boards: map, device tapped, first scan, shared picture) and uses the ZigDash design system. Rev 2.1 before it follows two independent reviews (5, then 8): rev 2.1 shows the map for Home Assistant sign-in homes too, counts the read in sessions, and keeps away out of scan success. Rev 2 before it: Zigbee2MQTT facts corrected from the source, parent rule replaced, Remote control and home types settled from the code, the read made measurable, version 1 cut down.
+Rev 3.2 follows the second review (8): an offline hub ends a scan only after 30 s, the request tests are listed, `offline` is its own reason. Rev 3.1 fixes the first review of the share part (6): what can be counted, names without addresses, tests that fit the repo, iPhone guard; and it records step 0 (source re-read, wait formula). Rev 3 (2026-12-08) adds **Share picture** (section 4.7), at the owner's request: the map is also a way for people to post their network, which brings installs. The design is on the Claude Design canvas https://claude.ai/artifact/4cRvX5ej3aR1JBqgWrYWp9 (boards: map, device tapped, first scan, shared picture) and uses the ZigDash design system. Rev 2.1 before it follows two independent reviews (5, then 8): rev 2.1 shows the map for Home Assistant sign-in homes too, counts the read in sessions, and keeps away out of scan success. Rev 2 before it: Zigbee2MQTT facts corrected from the source, parent rule replaced, Remote control and home types settled from the code, the read made measurable, version 1 cut down.
 
 ## 1. What the user gets
 
@@ -41,7 +41,8 @@ Verified by the reviewer against Zigbee2MQTT 2.14.4 and 1.42.0 (`lib/extension/n
 - **Who is asked:** every device that is not an end device and not Green Power and not disabled. That is the coordinator, the routers, and devices of unknown type (not interviewed yet). The app counts these from `bridge/devices` as *asked*.
 - **Timing:** serial. Per asked device: 1 s sleep, then the neighbour table, read a few entries per request until complete. If any request fails, the whole table is tried once more after a 5 s sleep. A failed request ends at the adapter's own timeout: 10 s on Z-Stack (`znp.ts` `timeouts.default`), 15 s on Ember and ZigBee on Host (`DEFAULT_REQUEST_TIMEOUT`); deCONZ, ZBOSS, ZiGate and the old EZSP adapter were not pinned down and are taken as 15 s. So a dead device costs up to 1 + 15 + 5 + 15 = 36 s.
 - **The app's wait** = asked × 40 s + 60 s, never under 2 minutes, capped at 15 minutes. With no device list yet: 5 minutes.
-- **A stopped Zigbee2MQTT is not waited for:** the request also listens to `<base>/bridge/state` (retained). If it says offline before or during the wait, the answer is no-answer at once (`bridgeOnlineOf` in `z2m_device.dart` reads both the old plain text and the JSON form).
+- **A stopped Zigbee2MQTT is not waited for:** the request also listens to `<base>/bridge/state` (retained; `bridgeOnlineOf` in `z2m_device.dart` reads both the old plain text and the JSON form). Offline before asking: nothing is published, answer offline at once. Offline during the wait ends the scan only if online has not come back within 30 s, because offline is also Zigbee2MQTT's last will: when only its broker connection drops for a moment, it reconnects and the scan inside it carries on. Accepted cost: a real restart in the middle of a scan that comes back within 30 s waits the full limit. No retained state at all: the scan just waits.
+- **Counting asked devices:** `Z2mDevice` gets a `disabled` field (from `bridge/devices`); the count is every listed device that is not an end device, Green Power or disabled, plus one for the coordinator, which the list parser leaves out.
 - Disabled devices and Green Power devices are skipped by the scan.
 
 ## 4. Design
@@ -50,7 +51,7 @@ Verified by the reviewer against Zigbee2MQTT 2.14.4 and 1.42.0 (`lib/extension/n
 
 Same shape as `requestHubBackup` (`lib/features/hub_backup/hub_backup.dart`): a sealed answer and one function over `HubLink`.
 
-- Answers: `NetworkMapData(map, takenAt)`, `NetworkMapFailed` (error status or an answer that does not parse), `NetworkMapNoAnswer`, `NetworkMapAway` (the home is on the relay endpoint; nothing is published), `NetworkMapDropped` (the connection changed mid-scan).
+- Answers: `NetworkMapData(map, takenAt)`, `NetworkMapFailed` (error status or an answer that does not parse), `NetworkMapNoAnswer`, `NetworkMapOffline` (`bridge/state` says Zigbee2MQTT is not running), `NetworkMapAway` (the home is on the relay endpoint; nothing is published), `NetworkMapDropped` (the connection changed mid-scan).
 - Listens on the response topic, then waits for `HubLink.ready(topic)` before publishing, handling `false` the way `engine_installer.dart` does (no publish, answer no-answer); the backup request does not do this, so it gets its own test. Takes only an answer whose `transaction` is exactly ours and whose `data.type` is `raw` (other clients, such as the Zigbee2MQTT page, can ask on the same topic, and an answer without a transaction is never taken); takes the same `abandoned` callback (connection generation) as the backup so a dropped connection ends the wait at once.
 - **One scan per home, owned by a provider, not by the screen:** `networkMapScanProvider(homeId)` keeps the running request. Leaving and reopening the screen joins the running scan instead of starting a second one. Refresh is disabled while one runs.
 - Never sent automatically. Only the user's first open (when nothing is cached) and Refresh send it.
@@ -83,7 +84,7 @@ Pure function from the JSON to `NetMap`:
 | Nothing cached, scan running | Progress and "Reading your Zigbee network. This can take a few minutes." |
 | Cached | The map at once, "12 min ago", Refresh |
 | Refresh running | The old map stays, thin progress bar on top, Refresh disabled |
-| Failed, no answer, or dropped | The old map if any, and one line: "Couldn't read the network. Try again." |
+| Failed, no answer, offline, or dropped | The old map if any, and one line: "Couldn't read the network. Try again." |
 | Away (home reached through Remote control) | The cached map if any, Refresh disabled; with nothing cached: "Open this at home to read the network." |
 | Some routers failed | Map shown; those routers greyed, "didn't answer" in their sheet |
 
@@ -102,7 +103,7 @@ One event `network_map`, with `step`:
 - `scan_started` with `from` first/refresh, sent only when a request is really published (never when away);
 - `scan_done` with node count bucket (1–10, 11–30, 31–80, 80+), seconds bucket (under 10, 10–60, 1–5 min, over 5 min), routers failed (0, 1–2, 3+), unconnected (0, 1–3, 4+);
 - `shared` with `result`: opened (the share sheet was shown) or failed, once per tap on Share. Android does not tell an app whether the user then sent or cancelled, so that is not claimed;
-- `scan_failed` with `why`: error, no_answer, dropped. Away sends neither `scan_started` nor `scan_failed`; it shows as `opened` with no scan.
+- `scan_failed` with `why`: error, no_answer, offline, dropped. Offline before asking sends `scan_failed offline` without a `scan_started`, so it stays out of scan success. Away sends neither `scan_started` nor `scan_failed`; it shows as `opened` with no scan.
 
 The events carry no names and no addresses. The privacy policy gets the event row and one sentence beside its existing sharing lines (`store/PRIVACY.md`): the picture is made on the phone, holds device names and counts, and leaves the phone only through the share sheet. Publishing the policy needs the owner's OK before the release.
 
@@ -112,7 +113,7 @@ The events carry no names and no addresses. The privacy policy gets the event ro
 - **When Share is shown:** only when a map is on screen (cached or fresh), in the demo home too. Not while scanning with nothing cached. **Android only in this release:** the icon is not built on iPhone until `shareImage` exists there (see iPhone below).
 - **The picture** (canvas board "Shared picture"): the title "My Zigbee network", three counts (devices, routers, weak links; the weak-link tile only when there is one), the map, and at the bottom the ZigDash icon, the name and zigdash.app. Always the dark look. The demo picture says "Demo" under the title.
 - **A pure model first:** `SharePictureModel` (title, demo flag, the count tiles, the node labels, the links, the footer) is built from `NetMap` by a pure function. The painter only draws the model. Tests assert on the model, so "what is drawn" is pinned without comparing pixels.
-- **Names in the picture:** a device the user named is drawn with that name. A device never renamed (its name is its Zigbee address, `0x` and 16 hex digits, or the app's "Motion sensor f66f" form from `displayNameOf`) is drawn with its description or model only, without the digits; with neither, "Router" or "Device". The short-address fallback of section 4.2 is never used in the picture. So no address, whole or part, is drawn. Also never drawn: hub address, home name, network key.
+- **Names in the picture:** a device the user named is drawn with that name. A device never renamed (decided from its Zigbee2MQTT `friendlyName` being an address, `0x` and 16 hex digits, not from the shown name, so a user's "Lamp cafe" is kept; such a device shows in the app as "Motion sensor f66f") is drawn with its description or model only, without the digits; with neither, "Router" or "Device". The short-address fallback of section 4.2 is never used in the picture. So no address, whole or part, is drawn. Also never drawn: hub address, home name, network key.
 - **Crowding** (a picture cannot be zoomed): the map is scaled to fit its box. Up to 40 nodes every node has a label; above 40 only the hub and the routers; labels are never under 20 px and are cut with an ellipsis at their slot's width. The unconnected row is left out of the picture and counted in "devices".
 - **Drawing:** the same layout function as the screen, painted into a `PictureRecorder` at the fixed size (not a screenshot, so zoom, pan and the open sheet do not matter). There is no `Theme` or `Directionality` there, so every `TextPainter` gets its font family with `SignalFonts.fallback` (which carries IBM Plex Sans Hebrew) and an explicit direction taken from the string itself. The picture's layout is not mirrored in right-to-left languages, same as the map. `toImage` and the PNG encoding run off the build (async).
 - **The icon:** a 192 px copy of the launcher icon is added as `assets/share/icon.png`, listed in `pubspec.yaml`, and decoded before painting.
@@ -133,9 +134,9 @@ The events carry no names and no addresses. The privacy policy gets the event ro
 - **Parent choice (table tests):** end device heard by two routers with and without `relationship == 1`; router chain three deep; router heard in one direction only; a link heard in both directions with different values; an island with no path to the hub.
 - **Merge:** a sleeping device added as "not seen"; a disabled device and a Green Power device left out.
 - **Layout:** same input gives the same positions; no two nodes on one ring overlap for 5, 40 and 150 nodes.
-- **Request:** `ready()` awaited before publish; wrong transaction ignored; error status; no answer at the computed wait; connection drop mid-scan ends at once; relay endpoint answers away without publishing; reopening the screen joins the running scan (one publish only); the same request over the Home Assistant client, where `ready()` has no test yet.
+- **Request:** `ready()` awaited before publish, and `ready()` false or a broker not connected publishes nothing and answers no-answer; another transaction, an answer with no transaction, junk and an empty payload are ignored; our transaction with an error status, a `data.type` other than `raw`, or no node list is failed; retained offline before asking publishes nothing and answers offline; offline during the wait ends it after 30 s, and does not when online returns first; an unreadable state changes nothing; the wait formula (0 asked 2 minutes, 5 asked 260 s, 30 asked 15 minutes, no device list 5 minutes); no answer at the computed wait; connection drop mid-scan ends at once; relay endpoint answers away without publishing; reopening the screen joins the running scan (one publish only); the same request over the Home Assistant client, where `ready()` has no test yet.
 - **Screen (widget tests):** each row of the table in 4.4; entry present for `mqtt` and `homeAssistant`, absent for `z2mPage`; the ⋯ menu's Refresh still refreshes; demo map publishes nothing; tap opens the sheet and Open device navigates.
-- **Home delete:** removes the cache file.
+- **Home delete:** removes the cache file and empties the `share/` folder.
 - **Share picture, model:** title, counts and footer are present; no weak-link tile without a weak link; Demo flag in the demo home; no unconnected row; 41 nodes gives labels for hub and routers only; an unrenamed device (address name, and the "Motion sensor f66f" form) is drawn without any hex digits, and across a whole sample network no label matches an address pattern.
 - **Share picture, drawing:** the painter draws models of 1, 16 and 150 nodes at 1080 × 1350 without throwing, with a Hebrew title (`tester.runAsync` around `toImage`).
 - **Share picture, screen:** the icon is absent while scanning with nothing cached and absent on iPhone; it is disabled while a picture is being made; the channel gets the file name `network-map.png` and the text with the link; a failing channel shows the one line and sends `shared failed`; success sends `shared opened`.
@@ -148,7 +149,7 @@ The events carry no names and no addresses. The privacy policy gets the event ro
 
 | # | Step | Size |
 |---|---|---|
-| 0 | Re-read the Zigbee2MQTT files at the current tag; read the herdsman request timeout and fix the wait formula; update section 3; check the manifest for a file provider (done 2026-12-08: none) | 0.5 day |
+| 0 | Re-read the Zigbee2MQTT files at the current tag; read the herdsman request timeout and fix the wait formula; update section 3; check the manifest for a file provider (done 2026-12-08: none) | done |
 | 1 | Request, scan provider, parser, parent choice, merge, with tests | 1.5 days |
 | 2 | Layout, painter, screen states, sheet | 2.5 days |
 | 3 | Menu entry, demo map, cache and delete, texts in 13 languages, analytics event, policy line | 1 day |
