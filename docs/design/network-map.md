@@ -41,7 +41,7 @@ Verified by the reviewer against Zigbee2MQTT 2.14.4 and 1.42.0 (`lib/extension/n
 - **Who is asked:** every device that is not an end device and not Green Power and not disabled. That is the coordinator, the routers, and devices of unknown type (not interviewed yet). The app counts these from `bridge/devices` as *asked*.
 - **Timing:** serial. Per asked device: 1 s sleep, then the neighbour table, read a few entries per request until complete. If any request fails, the whole table is tried once more after a 5 s sleep. A failed request ends at the adapter's own timeout: 10 s on Z-Stack (`znp.ts` `timeouts.default`), 15 s on Ember and ZigBee on Host (`DEFAULT_REQUEST_TIMEOUT`); deCONZ, ZBOSS, ZiGate and the old EZSP adapter were not pinned down and are taken as 15 s. So a dead device costs up to 1 + 15 + 5 + 15 = 36 s.
 - **The app's wait** = asked × 40 s + 60 s, never under 2 minutes, capped at 15 minutes. With no device list yet: 5 minutes.
-- **A stopped Zigbee2MQTT is not waited for:** the request also listens to `<base>/bridge/state` (retained). If it says offline before or during the wait, the answer is no-answer at once (`bridgeStateOnline` in `z2m_device.dart` reads both the old plain text and the JSON form).
+- **A stopped Zigbee2MQTT is not waited for:** the request also listens to `<base>/bridge/state` (retained). If it says offline before or during the wait, the answer is no-answer at once (`bridgeOnlineOf` in `z2m_device.dart` reads both the old plain text and the JSON form).
 - Disabled devices and Green Power devices are skipped by the scan.
 
 ## 4. Design
