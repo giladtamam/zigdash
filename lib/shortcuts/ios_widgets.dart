@@ -11,6 +11,8 @@ import '../data/database/tables/connections.dart';
 import '../data/database/tables/panels.dart';
 import '../features/devices/device_profile.dart';
 import '../features/devices/device_state.dart';
+import '../features/gates/gate.dart' show HomeGates;
+import '../features/gates/gate_store.dart' show readHomeGates;
 import '../features/panels/models/panel_config.dart';
 import '../l10n/app_localizations.dart';
 import '../features/panels/providers/panel_value_provider.dart' show composeTopic;
@@ -87,6 +89,12 @@ Map<String, String> iosWidgetStrings(AppLocalizations l10n) => {
       'chooseDevice': l10n.shortcutChooseDevice,
     };
 
+/// Whether a widget may offer device [ieee]: never a gate. A widget
+/// publishes the tile's plain on/off itself, and a gate is only opened by
+/// a hub-checked press (gate-press.md §3.5), which a widget can't send.
+bool iosWidgetOffers(HomeGates gates, String ieee) =>
+    !(gates[ieee]?.isGate ?? false);
+
 /// Hands the widgets' data to iOS (AppChannel.swift `shareWidgets`), with
 /// the direct Homes' passwords for the shared Keychain. Nothing elsewhere.
 Future<void> shareIosWidgets(
@@ -105,9 +113,11 @@ Future<void> shareIosWidgets(
       if (pw != null && pw.isNotEmpty) passwords[conn.id] = pw;
     }
     final seen = <String>{};
+    final gates = await readHomeGates(prefs, conn.id);
     for (final (panel, prefix) in await DeviceRegistryDao(db).tilesOfHome(conn.id)) {
       final ieee = panel.deviceIeee;
       if (panel.type != PanelType.device || ieee == null || !seen.add(ieee)) continue;
+      if (!iosWidgetOffers(gates, ieee)) continue;
       final config = PanelConfig.decode(panel.type, panel.config);
       if (config is! DeviceTileConfig) continue;
       final effective = panel.topicPrefixOverride ?? prefix;

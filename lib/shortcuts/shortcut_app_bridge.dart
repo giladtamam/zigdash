@@ -67,6 +67,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
 
   @override
   void dispose() {
+    shortcutGatesChanged.removeListener(_shareIosSoon);
     _dashboardChanges?.cancel();
     _resync?.cancel();
     _alertTaps?.cancel();
@@ -81,6 +82,8 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
   @override
   void initState() {
     super.initState();
+    // A device marked as a gate leaves the iOS widgets at once.
+    shortcutGatesChanged.addListener(_shareIosSoon);
     appChannel.setMethodCallHandler((call) async {
       if (call.method == 'action') _handle(call.arguments);
       return null;
@@ -212,6 +215,8 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
   }
 
   AppLocalizations? _l10n;
+
+  void _shareIosSoon() => unawaited(_shareIos());
 
   /// The iOS widgets' copy of the dashboards (ios_widgets.dart).
   Future<void> _shareIos() async {

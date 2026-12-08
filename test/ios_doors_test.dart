@@ -8,6 +8,7 @@ import 'package:zigdash/alerts/alert_push.dart';
 import 'package:zigdash/features/chat/chat_linker.dart' show chatOfferedProvider;
 import 'package:zigdash/features/gates/gate_page_rows.dart';
 import 'package:zigdash/features/nfc/nfc_tags.dart';
+import 'package:zigdash/features/people/people_push.dart';
 import 'package:zigdash/features/pro/pro.dart' show proFlavor;
 import 'package:zigdash/features/pro/pro_trial.dart' show proTrialOfferedProvider;
 import 'package:zigdash/remote/founder_ui.dart' show founderCodeOfferedProvider;
@@ -23,6 +24,13 @@ void main() {
     addTearDown(c.dispose);
     // gateNoticeRowProvider hides the row on this before it reads anything.
     expect(c.read(gateNoticesAvailableProvider), isFalse);
+  });
+
+  test('an iPhone: People registers no push and asks for no permission',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(await const PeoplePushChannel().usable, isFalse);
   });
 
   test('an iPhone: no NFC tags row (no channel answers)', () async {

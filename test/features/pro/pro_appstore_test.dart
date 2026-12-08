@@ -181,6 +181,43 @@ void main() {
       expect(await c.read(proPurchaseProvider)!(), 'pending');
       expect(c.read(proStatusProvider), ProStatus.locked);
       expect(c.read(proPendingProvider), isTrue);
+      // StoreKit answers `locked` while it waits: the line stays.
+      expect(await c.read(proBillingProvider.notifier).refresh(), 'pending');
+      expect(c.read(proPendingProvider), isTrue);
+    });
+
+    test('a waiting purchase is still shown after a restart, for a day',
+        () async {
+      final soon = DateTime.now().add(const Duration(hours: 1));
+      final c = await _container({
+        proApplePendingKey: soon.millisecondsSinceEpoch,
+      });
+      expect(c.read(proStatusProvider), ProStatus.locked);
+      expect(c.read(proPendingProvider), isTrue);
+      final past = DateTime.now().subtract(const Duration(minutes: 1));
+      final d = await _container({
+        proApplePendingKey: past.millisecondsSinceEpoch,
+      });
+      expect(d.read(proPendingProvider), isFalse);
+      expect(d.read(proPurchaseProvider), isNotNull);
+    });
+
+    test('declined or taken back: Apple says locked, and Get Pro returns',
+        () async {
+      _store.sheet = 'pending';
+      final c = await _container();
+      await c.read(proPurchaseProvider)!();
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            'zigdash/billing',
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('statusChanged', 'locked'),
+            ),
+            (_) {},
+          );
+      await _settle();
+      expect(c.read(proPendingProvider), isFalse);
+      expect(await c.read(proBillingProvider.notifier).refresh(), 'locked');
     });
 
     test('approved later: Swift says so unasked, and Pro unlocks', () async {

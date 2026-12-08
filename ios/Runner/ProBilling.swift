@@ -26,7 +26,7 @@ final class ProBilling {
   init(messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "zigdash/billing", binaryMessenger: messenger)
     channel.setMethodCallHandler { [weak self] call, result in
-      guard let self else { return }
+      guard let self else { result(nil); return }
       Task { @MainActor in result(await self.handle(call.method)) }
     }
     // Purchases finished outside the sheet (Ask to Buy, another device).

@@ -95,6 +95,15 @@ const proOfferedKey = 'pro_offered';
 /// a fresh install before Play has synced) then can't hide what was bought.
 const proOwnedKey = 'pro_owned';
 
+/// App Store build: until when (ms) a purchase waits for approval (Ask to
+/// Buy). StoreKit doesn't list a waiting purchase, so `status` answers
+/// `locked` meanwhile; until this passes that reads as `pending`, and Get
+/// Pro stays away. Removed when Apple says unlocked or locked unasked.
+const proApplePendingKey = 'pro_apple_pending_until';
+
+/// How long an unanswered Ask to Buy request is believed to wait.
+const proApplePendingFor = Duration(hours: 24);
+
 /// "1" once this install sent `unlocked` (3.8.6): the event goes once per
 /// install, on the first change to owned after an Unlock tap, whichever
 /// answer from Play brings it.
@@ -428,6 +437,7 @@ class ProBilling extends Notifier<ProStatus> {
     }
     _tries = 0;
     _retry?.cancel();
+    if (word == 'locked' && _appleWaits) word = 'pending';
     if (word == 'unavailable') {
       state = ProStatus.unavailable;
       _set(proPendingProvider, false);
@@ -445,10 +455,24 @@ class ProBilling extends Notifier<ProStatus> {
   Future<String> applyPurchase(Object? raw) async {
     final word = splitAnswer(raw).word;
     if (_confirmed.contains(word)) {
+      if (word == 'pending' && proFlavor == 'appstore') {
+        final until = DateTime.now().add(proApplePendingFor);
+        await _write(
+          (p) => p.setInt(proApplePendingKey, until.millisecondsSinceEpoch),
+        );
+      }
       await _applyConfirmed(word);
       _syncChecks();
     }
     return word;
+  }
+
+  /// App Store build: a purchase still waits for approval
+  /// ([proApplePendingKey]).
+  bool get _appleWaits {
+    if (proFlavor != 'appstore') return false;
+    final until = _prefs?.getInt(proApplePendingKey);
+    return until != null && DateTime.now().millisecondsSinceEpoch < until;
   }
 
   /// `unlocked`, `unlocked_unacked`, `pending` or `locked`, from any source.
@@ -461,6 +485,7 @@ class ProBilling extends Notifier<ProStatus> {
       await _write((p) async {
         await p.setString(proOfferedKey, '1');
         await p.setString(proOwnedKey, '1');
+        await p.remove(proApplePendingKey);
       });
     } else {
       state = ProStatus.locked;
@@ -496,6 +521,8 @@ class ProBilling extends Notifier<ProStatus> {
       case 'statusChanged':
         final word = splitAnswer(call.arguments).word;
         if (_confirmed.contains(word)) {
+          // Apple's own word ends the wait for approval.
+          await _write((p) => p.remove(proApplePendingKey));
           await _applyConfirmed(word);
           _syncChecks();
         }

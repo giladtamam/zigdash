@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
+import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/shortcuts/ios_widgets.dart';
 
 final _lamp = classifyExposes([
@@ -57,6 +58,7 @@ Connection _conn({MqttProtocol protocol = MqttProtocol.tcp, ConnectionTransport?
     );
 
 void main() {
+  gateTests();
   test('a light carries the payloads a tap sends', () {
     final d = _device(_lamp);
     expect(d['kind'], 'switch');
@@ -89,5 +91,25 @@ void main() {
     final ha = iosWidgetHome(_conn(transport: ConnectionTransport.homeAssistant));
     expect(ha['direct'], isFalse);
     expect(ha.containsKey('host'), isFalse);
+  });
+}
+
+// A widget publishes the tile's plain on/off itself; a gate is opened only
+// by a hub-checked press, so a gate never reaches the widgets' data.
+void gateTests() {
+  test('a gate is left out of the widgets; an unmarked one comes back', () {
+    final gates = HomeGates({
+      '0xgate': const GateEntry(ieee: '0xgate', status: GateStatus.active),
+      '0xnewer': const GateEntry(
+        ieee: '0xnewer',
+        status: GateStatus.unknownVersion,
+      ),
+      '0xwas': const GateEntry(ieee: '0xwas', status: GateStatus.removed),
+    });
+    expect(iosWidgetOffers(gates, '0xgate'), isFalse);
+    expect(iosWidgetOffers(gates, '0xGATE'), isFalse);
+    expect(iosWidgetOffers(gates, '0xnewer'), isFalse);
+    expect(iosWidgetOffers(gates, '0xwas'), isTrue);
+    expect(iosWidgetOffers(gates, '0xlamp'), isTrue);
   });
 }
