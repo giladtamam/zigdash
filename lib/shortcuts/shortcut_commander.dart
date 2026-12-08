@@ -341,7 +341,7 @@ class ShortcutCommander {
         }
       }
       sentAt = DateTime.now();
-      mgr.publish(d.publishTopic, jsonEncode(command), '');
+      mgr.publishRaw(d.publishTopic, jsonEncode(command));
       sent = true;
       final payload = await reply.future.timeout(confirmWithin);
       return _result(ShortcutOutcome.confirmed, d, payload, _now());
@@ -401,7 +401,7 @@ class ShortcutCommander {
     try {
       sentAt = DateTime.now();
       for (final a in actions) {
-        mgr.publish(a.setTopic, a.payload, '');
+        mgr.publishRaw(a.setTopic, a.payload);
       }
       onSent?.call();
       if (waiting.isEmpty) return ShortcutOutcome.sent;

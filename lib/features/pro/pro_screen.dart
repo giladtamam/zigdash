@@ -22,9 +22,9 @@ Future<void> openPro(BuildContext context, {required ProFrom from}) {
   // "The sale has ended" belongs to the visit in which the tap found it
   // gone, not to every later one.
   scope.read(proSaleEndedProvider.notifier).state = false;
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => ProScreen(from: from)),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => ProScreen(from: from)));
 }
 
 /// Whether the Pro screen may promise remote control on this phone (3.4.4):
@@ -84,34 +84,103 @@ class _ProScreenState extends ConsumerState<ProScreen>
   }
 
   bool _restoring = false;
+  bool _retrying = false;
+
+  /// The App Store build names its own store in every text.
+  static const _ios = proFlavor == 'appstore';
+
+  void _say(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _restore() async {
     setState(() => _restoring = true);
-    // The App Store build syncs with Apple first (App Review requires it).
-    final billing = ref.read(proBillingProvider.notifier);
-    final answer = proFlavor == 'appstore'
-        ? await billing.restore()
-        : await billing.refresh();
+    final answer = await ref.read(proBillingProvider.notifier).restore();
     if (!mounted) return;
     setState(() => _restoring = false);
     final l10n = context.l10n;
-    final ios = proFlavor == 'appstore';
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(switch (answer) {
-        'unlocked' => l10n.proRestored,
-        'locked' || 'pending' || 'changed' =>
-          ios ? l10n.proRestoreNoneIos : l10n.proRestoreNone,
-        _ => ios ? l10n.proRestoreFailedIos : l10n.proRestoreFailed,
-      }),
-    ));
+    _say(switch (splitAnswer(answer).word) {
+      'unlocked' || 'unlocked_unacked' => l10n.proRestored,
+      'pending' => _ios ? l10n.proPendingIos : l10n.proPending,
+      'locked' => _ios ? l10n.proRestoreNoneIos : l10n.proRestoreNone,
+      'unavailable' => _ios ? l10n.proPlayCantSellIos : l10n.proPlayCantSell,
+      _ => _ios ? l10n.proRestoreFailedIos : l10n.proRestoreFailed,
+    });
+  }
+
+  /// Get Pro: Play's sheet, then the message the contract gives its answer.
+  Future<void> _buy(Future<String?> Function() buy) async {
+    final answer = await buy();
+    if (!mounted) return;
+    final l10n = context.l10n;
+    final text = switch (answer) {
+      'unavailable' => _ios ? l10n.proPlayCantSellIos : l10n.proPlayCantSell,
+      'error' => _ios ? l10n.proRestoreFailedIos : l10n.proRestoreFailed,
+      _ => null,
+    };
+    if (text != null) _say(text);
+  }
+
+  /// Try again, where Play didn't answer or refused.
+  Future<void> _retry() async {
+    setState(() => _retrying = true);
+    ref.invalidate(proOfferProvider);
+    await ref.read(proBillingProvider.notifier).refresh();
+    if (mounted) setState(() => _retrying = false);
+  }
+
+  /// Play can't sell Pro or didn't answer: one line and Try again. Before
+  /// Play's first answer of this run, only a spinner.
+  Widget _unavailable(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final answered =
+        !ref.watch(proSoldBuildProvider) || ref.watch(proAnsweredProvider);
+    if (!answered) {
+      return const Center(
+        key: Key('pro-waiting'),
+        child: CircularProgressIndicator(),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          ref.watch(proPlayRefusedProvider)
+              ? (_ios ? l10n.proPlayCantSellIos : l10n.proPlayCantSell)
+              : (_ios ? l10n.proPlayUnreachableIos : l10n.proPlayUnreachable),
+          key: const Key('pro-unavailable'),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          key: const Key('pro-try-again'),
+          onPressed: _retrying ? null : _retry,
+          child: _retrying
+              ? SizedBox.square(
+                  dimension: 20,
+                  // The button's own text colour: the default (primary) is
+                  // the button's background, so it couldn't be seen.
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: theme.colorScheme.onPrimary,
+                  ),
+                )
+              : Text(l10n.setupTryAgain),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final unlocked = ref.watch(proStatusProvider) == ProStatus.unlocked;
+    final status = ref.watch(proStatusProvider);
+    final unlocked = status == ProStatus.unlocked;
+    final pending = !unlocked && ref.watch(proPendingProvider);
     final buy = ref.watch(proPurchaseProvider);
+    final buying = ref.watch(proBuyingProvider);
     final price = ref.watch(proPriceProvider).valueOrNull;
     final offer = ref.watch(proOfferProvider).valueOrNull;
     final onSale = !unlocked && offer != null && offer.onSale(DateTime.now());
@@ -177,7 +246,7 @@ class _ProScreenState extends ConsumerState<ProScreen>
             Text(l10n.proFreeTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(
-              proFlavor == 'appstore' ? l10n.proFreeBodyIos : l10n.proFreeBody,
+              _ios ? l10n.proFreeBodyIos : l10n.proFreeBody,
               style: theme.textTheme.bodyLarge,
             ),
             const SizedBox(height: 32),
@@ -197,6 +266,19 @@ class _ProScreenState extends ConsumerState<ProScreen>
                   ],
                 ),
               )
+            else if (pending)
+              // A payment waits in Play: only that, nothing to tap.
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _ios ? l10n.proPendingIos : l10n.proPending,
+                  key: const Key('pro-pending'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+              )
+            else if (status == ProStatus.unavailable)
+              _unavailable(context)
             else ...[
               // The sale, in Play's own numbers: what it is, until when,
               // and the price it replaces. No countdown.
@@ -234,19 +316,28 @@ class _ProScreenState extends ConsumerState<ProScreen>
                 const SizedBox(height: 8),
               ],
               FilledButton(
-                onPressed: buy,
-                child: Text(
-                  price == null ? l10n.proBuy : l10n.proBuyPrice(price),
-                ),
+                key: const Key('pro-buy'),
+                onPressed: buy == null ? null : () => _buy(buy),
+                child: buying
+                    ? SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.colorScheme.onPrimary,
+                        ),
+                      )
+                    : Text(
+                        price == null ? l10n.proBuy : l10n.proBuyPrice(price),
+                      ),
               ),
               const SizedBox(height: 8),
               Text(
-                proFlavor == 'appstore' ? l10n.proOnceIos : l10n.proOnce,
+                _ios ? l10n.proOnceIos : l10n.proOnce,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
-              // Bought before (a reinstall, a new phone): the store is asked again.
+              // Bought before (a reinstall, a new phone): Play is asked again.
               TextButton(
                 key: const Key('pro-restore'),
                 onPressed: _restoring ? null : _restore,
@@ -261,7 +352,11 @@ class _ProScreenState extends ConsumerState<ProScreen>
 }
 
 /// "Sale: 40% off until 30 November", from what Play says about the offer.
-String proSaleLine(BuildContext context, AppLocalizations l10n, ProOffer offer) {
+String proSaleLine(
+  BuildContext context,
+  AppLocalizations l10n,
+  ProOffer offer,
+) {
   final ends = offer.ends;
   final percent = offer.percent ?? 0;
   if (ends == null) return l10n.proSaleNoEnd(percent);

@@ -78,10 +78,9 @@ class _StubManager extends MqttManager {
   final publishedTopics = <String>[];
 
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {

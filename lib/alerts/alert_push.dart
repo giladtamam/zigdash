@@ -7,11 +7,14 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unifiedpush_platform_interface/unifiedpush_platform_interface.dart';
 
 import '../core/l10n/app_l10n.dart';
+import '../features/people/people_homes.dart' show peopleHomeName;
+import '../features/people/people_notice.dart';
 import 'alert_event.dart';
 
 /// Where this phone's notifications come from (docs/design/alerts-2.3.md,
@@ -22,6 +25,63 @@ enum PushAvailability {
 
   /// No Google services: only the ntfy fallback can reach this phone.
   none,
+}
+
+/// A tap on an alert's notification: the writing phone's Home id, the
+/// device, the Home's name (it finds the Home when the id isn't this
+/// phone's) and the alert's kind (a gate notice opens the gate's history;
+/// an ownership move, its cancel screen).
+class AlertTap {
+  const AlertTap(this.connectionId, this.ieee, this.home,
+      [this.kind, this.masked, this.effective]);
+
+  final String connectionId;
+  final String? ieee;
+  final String home;
+
+  /// Null on a notification shown by a version before the kind was kept.
+  final String? kind;
+
+  /// An ownership move's masked number and date (ms), from its kind
+  /// segment (people P19).
+  final String? masked;
+  final int? effective;
+
+  /// The notification's payload `id|ieee|home|kind` (three parts before
+  /// gate notices); null when it has no Home. A move's kind segment also
+  /// carries its fields, `kind;masked;effective`: never in a `|` part of
+  /// its own, since the Home's name may hold one.
+  static AlertTap? parse(String? payload) {
+    if (payload == null || payload.isEmpty) return null;
+    final parts = payload.split('|');
+    if (parts.length < 2 || parts[0].isEmpty) return null;
+    final ieee = parts[1].isEmpty ? null : parts[1];
+    if (parts.length < 4) {
+      return AlertTap(parts[0], ieee, parts.length > 2 ? parts[2] : '');
+    }
+    final segment = parts.last.split(';');
+    final kind = segment.first;
+    final masked =
+        segment.length > 1 && segment[1].isNotEmpty ? segment[1] : null;
+    return AlertTap(
+      parts[0],
+      ieee,
+      parts.sublist(2, parts.length - 1).join('|'),
+      kind.isEmpty ? null : kind,
+      masked,
+      segment.length > 2 ? AlertEvent.effectiveMs(int.tryParse(segment[2])) : null,
+    );
+  }
+
+  /// The payload [parse] reads.
+  static String payload(String? connectionId, AlertEvent event) {
+    var kind = event.kind;
+    if (AlertEvent.moveKinds.contains(kind)) {
+      final ms = event.effective?.millisecondsSinceEpoch;
+      kind = '$kind;${event.masked ?? ''};${ms ?? ''}';
+    }
+    return '${connectionId ?? ''}|${event.device ?? ''}|${event.home}|$kind';
+  }
 }
 
 /// A registration's endpoint and keys, as the hub needs them.
@@ -61,6 +121,12 @@ abstract final class AlertPush {
   static const urgentChannel = 'alerts';
   static const noticeChannel = 'notices';
 
+  /// ZigGate people's one registration (people P15), made with the
+  /// verifier's key rather than a Home's: its notices aren't a Home's alerts.
+  static const peopleInstance = 'people';
+  static const peopleChannel = 'people';
+  static const _peopleEndpointKey = 'people.push.endpoint';
+
   static final _notes = FlutterLocalNotificationsPlugin();
   static SharedPreferences? _prefs;
   static bool _ready = false;
@@ -69,10 +135,11 @@ abstract final class AlertPush {
   static final endpoints =
       StreamController<(String, PushRegistration)>.broadcast();
 
-  /// A notification was tapped while the app runs: (connectionId, ieee,
-  /// Home name). The id is the writing phone's; the name finds the Home
-  /// when the id isn't this phone's.
-  static final taps = StreamController<(String, String?, String)>.broadcast();
+  /// People's registration arrived or changed.
+  static final peopleEndpoints = StreamController<PushRegistration>.broadcast();
+
+  /// A notification was tapped while the app runs.
+  static final taps = StreamController<AlertTap>.broadcast();
 
   static bool get available => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -87,7 +154,7 @@ abstract final class AlertPush {
       settings: const InitializationSettings(
           android: AndroidInitializationSettings('@drawable/ic_shortcut_tile')),
       onDidReceiveNotificationResponse: (r) {
-        final t = _parsePayload(r.payload);
+        final t = AlertTap.parse(r.payload);
         if (t != null) taps.add(t);
       },
     );
@@ -96,6 +163,12 @@ abstract final class AlertPush {
       onNewEndpoint: (endpoint, instance) {
         final conn = _connectionOf(instance);
         final keys = endpoint.pubKeySet;
+        if (instance == peopleInstance && keys != null) {
+          final reg = PushRegistration(endpoint: endpoint.url, p256dh: keys.pubKey, auth: keys.auth);
+          prefs.setString(_peopleEndpointKey, jsonEncode(reg.toJson()));
+          peopleEndpoints.add(reg);
+          return;
+        }
         if (conn == null || keys == null) return;
         final reg = PushRegistration(
             endpoint: endpoint.url, p256dh: keys.pubKey, auth: keys.auth);
@@ -109,10 +182,19 @@ abstract final class AlertPush {
         debugPrint('alerts: registration failed: $reason');
       },
       onUnregistered: (instance) {
+        if (instance == peopleInstance) prefs.remove(_peopleEndpointKey);
         final conn = _connectionOf(instance);
         if (conn != null) prefs.remove(_endpointKey(conn));
       },
       onMessage: (message, instance) async {
+        if (instance == peopleInstance) {
+          final notice = PeoplePushNotice.decode(utf8.decode(message.content, allowMalformed: true));
+          if (notice == null || !message.decrypted) {
+            debugPrint('people: unreadable push');
+            return;
+          }
+          return showPeople(notice);
+        }
         final event = AlertEvent.decode(
             utf8.decode(message.content, allowMalformed: true));
         if (event == null || !message.decrypted) {
@@ -143,6 +225,11 @@ abstract final class AlertPush {
     final id = prefs.getString('alerts.alias.$pushedId') ?? pushedId;
     return (id, prefs.getString('alerts.home.$id'));
   }
+
+  /// This phone's id in a Home's config if it has one yet (never makes
+  /// one: a phone without it is in no Home's config).
+  static String? knownPhoneId(SharedPreferences prefs) =>
+      prefs.getString(_phoneIdKey);
 
   /// This phone's id in a Home's config, made once.
   static String phoneId(SharedPreferences prefs) {
@@ -210,6 +297,36 @@ abstract final class AlertPush {
     await _prefs?.remove(_endpointKey(connectionId));
   }
 
+  /// Registers this phone for People's notices with the verifier's VAPID
+  /// public key. The endpoint comes back on [peopleEndpoints].
+  static Future<void> registerPeople(String vapidPublicKey) async {
+    try {
+      final own = (await PackageInfo.fromPlatform()).packageName;
+      final push = UnifiedPushPlatform.instance;
+      await push.saveDistributor(own);
+      await push.register(peopleInstance, const [], null, vapidPublicKey);
+    } on UnimplementedError {
+      // No push plugin (tests, other platforms).
+    } on MissingPluginException {
+      // Same.
+    }
+  }
+
+  static Future<void> unregisterPeople() async {
+    try {
+      await UnifiedPushPlatform.instance.unregister(peopleInstance);
+    } on UnimplementedError {
+      // No push plugin (tests, other platforms).
+    } on MissingPluginException {
+      // Same.
+    }
+    await _prefs?.remove(_peopleEndpointKey);
+  }
+
+  /// People's registration on this phone, if any.
+  static PushRegistration? peopleRegistration(SharedPreferences prefs) =>
+      PushRegistration.fromJson(prefs.getString(_peopleEndpointKey));
+
   /// The registration this phone holds for [connectionId], if any.
   static PushRegistration? registration(SharedPreferences prefs, String connectionId) =>
       PushRegistration.fromJson(prefs.getString(_endpointKey(connectionId)));
@@ -218,11 +335,11 @@ abstract final class AlertPush {
       prefs.getString(_failedKey(connectionId));
 
   /// If the app was started by a tap on a notification.
-  static Future<(String, String?, String)?> takeLaunchTap() async {
+  static Future<AlertTap?> takeLaunchTap() async {
     if (!available) return null;
     final d = await _notes.getNotificationAppLaunchDetails();
     if (d == null || !d.didNotificationLaunchApp) return null;
-    return _parsePayload(d.notificationResponse?.payload);
+    return AlertTap.parse(d.notificationResponse?.payload);
   }
 
   /// Shows [event] as a ZigDash notification in the app's language.
@@ -230,14 +347,16 @@ abstract final class AlertPush {
     final prefs = _prefs;
     final code = prefs?.getString('locale');
     final l10n = appL10n(code == null || code.isEmpty ? null : Locale(code));
+    // People's dates (a move's), also in a headless start.
+    await initializeDateFormatting(l10n.localeName);
     final urgent = event.urgent;
     final (homeId, homeName) = homeOf(prefs, event.connectionId);
     await _channels();
     await _notes.show(
-      id: event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000,
+      id: notificationId(homeId, event),
       title: homeName ?? (event.home.isEmpty ? 'ZigDash' : event.home),
       body: event.text(l10n, oneHome: true),
-      payload: '${homeId ?? ''}|${event.device ?? ''}|${event.home}',
+      payload: AlertTap.payload(homeId, event),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           urgent ? urgentChannel : noticeChannel,
@@ -248,6 +367,55 @@ abstract final class AlertPush {
           priority: urgent ? Priority.max : Priority.high,
           category: urgent ? AndroidNotificationCategory.alarm : AndroidNotificationCategory.status,
           when: event.at.millisecondsSinceEpoch,
+        ),
+      ),
+    );
+  }
+
+  /// [event]'s notification id: an ownership move's (and its cancel's) from
+  /// the Home and the move's date, so a cancel replaces only its own move;
+  /// any other by its device, or its time.
+  static int notificationId(String? homeId, AlertEvent event) {
+    final effective = event.effective;
+    if (AlertEvent.moveKinds.contains(event.kind) && effective != null) {
+      final ms = effective.millisecondsSinceEpoch;
+      return _stableId('move|${homeId ?? ''}|$ms');
+    }
+    return event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000;
+  }
+
+  /// FNV-1a of [text], 31 bits: the same in every isolate and run, unlike
+  /// Object.hash, so a cancel shown days later still finds its move.
+  static int _stableId(String text) {
+    var h = 0x811c9dc5;
+    for (final b in utf8.encode(text)) {
+      h = ((h ^ b) * 0x01000193) & 0xffffffff;
+    }
+    return h & 0x7fffffff;
+  }
+
+  /// Shows a People notice; titled by the people Home's name when this
+  /// phone keeps one.
+  static Future<void> showPeople(PeoplePushNotice notice) async {
+    final prefs = _prefs;
+    final code = prefs?.getString('locale');
+    final l10n = appL10n(code == null || code.isEmpty ? null : Locale(code));
+    // A move's date, also in a headless start.
+    await initializeDateFormatting(l10n.localeName);
+    await _channels();
+    await _notes.show(
+      id: Object.hash(notice.kind, notice.home, notice.at) & 0x7fffffff,
+      title: peopleHomeName(prefs, notice.home) ?? 'ZigDash',
+      body: notice.text(l10n),
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          peopleChannel,
+          l10n.peopleNoticesChannel,
+          channelDescription: l10n.peopleNoticesChannelDescription,
+          importance: Importance.high,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.status,
+          when: notice.at.millisecondsSinceEpoch,
         ),
       ),
     );
@@ -266,16 +434,12 @@ abstract final class AlertPush {
     await android.createNotificationChannel(AndroidNotificationChannel(
         noticeChannel, l10n.noticesChannel,
         description: l10n.noticesChannelDescription, importance: Importance.high));
+    await android.createNotificationChannel(AndroidNotificationChannel(
+        peopleChannel, l10n.peopleNoticesChannel,
+        description: l10n.peopleNoticesChannelDescription, importance: Importance.high));
   }
 
   static String _instance(String connectionId) => 'alerts:$connectionId';
   static String? _connectionOf(String instance) =>
       instance.startsWith('alerts:') ? instance.substring(7) : null;
-
-  static (String, String?, String)? _parsePayload(String? payload) {
-    if (payload == null || payload.isEmpty) return null;
-    final parts = payload.split('|');
-    if (parts.length < 2 || parts[0].isEmpty) return null;
-    return (parts[0], parts[1].isEmpty ? null : parts[1], parts.length > 2 ? parts[2] : '');
-  }
 }

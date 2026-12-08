@@ -135,6 +135,37 @@ void main() {
     });
   });
 
+  group('parseBridgeEvent - ieee and definition', () {
+    test('a successful interview carries the ieee and the definition', () {
+      const raw =
+          '{"type":"device_interview","data":{"friendly_name":"0x00124b0012345678",'
+          '"ieee_address":"0x00124b0012345678","status":"successful",'
+          '"supported":true,"definition":{"model":"ZBMINI-L2","vendor":"SONOFF",'
+          '"exposes":[{"type":"switch"}]}}}';
+      final event = parseBridgeEvent(raw);
+      expect(event.ieee, '0x00124b0012345678');
+      expect(event.definition?['model'], 'ZBMINI-L2');
+      expect(event.definition?['exposes'], [
+        {'type': 'switch'},
+      ]);
+    });
+
+    test('a join has the ieee and no definition', () {
+      const raw =
+          '{"type":"device_joined","data":{"friendly_name":"Gate","ieee_address":"0x01"}}';
+      final event = parseBridgeEvent(raw);
+      expect(event.ieee, '0x01');
+      expect(event.definition, isNull);
+    });
+
+    test('an unsupported device (definition null) has none', () {
+      const raw =
+          '{"type":"device_interview","data":{"friendly_name":"x","ieee_address":"0x02",'
+          '"status":"successful","supported":false,"definition":null}}';
+      expect(parseBridgeEvent(raw).definition, isNull);
+    });
+  });
+
   group('parseBridgeEvent - device_leave', () {
     test('type is deviceLeave', () {
       const raw =

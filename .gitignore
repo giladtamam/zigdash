@@ -66,3 +66,7 @@ tool/.assistant_webhook_secret
 
 # ZigDash Chat milestone 1: the hand-installed 9.0.0-chat Engine (node hub/build.mjs --chat)
 /hub/build/
+
+# Wrangler local state and local secrets (help-chat-fixes.md W0)
+.wrangler/
+.dev.vars

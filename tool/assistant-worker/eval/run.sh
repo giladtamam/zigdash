@@ -4,16 +4,17 @@
 #
 # Usage:
 #   tool/assistant-worker/eval/run.sh [URL] [FROM]
-#     URL   defaults to https://assistant.giladha.com/v1/chat
+#     URL   defaults to the local wrangler dev Worker, http://127.0.0.1:8787/v1/chat
+#           (never production: README.md "Eval")
 #     FROM  1-based case number to start from (to resume after a 503)
 #   DRY=1 tool/assistant-worker/eval/run.sh   writes the request bodies only, no network
 #   CASES=cases_home.json tool/assistant-worker/eval/run.sh   the home-mode cases (3.5.0)
 #
-# The Worker allows 10 calls an hour per address: set the Worker var
-# PER_HOUR_IP to 100 for the run and remove it afterwards (README.md).
+# The local Worker's .dev.vars raises the per-address cap and the stops for
+# the run (README.md "Eval"); production keeps its limits.
 set -euo pipefail
 
-url="${1:-https://assistant.giladha.com/v1/chat}"
+url="${1:-http://127.0.0.1:8787/v1/chat}"
 from="${2:-1}"
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$here/out"
@@ -26,7 +27,7 @@ for ((i = from - 1; i < count; i++)); do
   case=$(jq -c ".[$i]" "$cases")
   id=$(jq -r .id <<<"$case")
   num=$(printf '%02d' $((i + 1)))
-  body=$(jq -c '{mode: (.mode // "setup"), details, triage, locale, app: "3.5.0", build: "108", messages: (.messages // [])}' <<<"$case")
+  body=$(jq -c '{mode: (.mode // "setup"), details, triage, locale, app: "3.10.3", build: "146", messages: (.messages // [])}' <<<"$case")
 
   if [[ "${DRY:-}" == 1 ]]; then
     printf '%s\n' "$body" > "$out/$num-$id.request.json"

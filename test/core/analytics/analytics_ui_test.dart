@@ -576,6 +576,7 @@ void main() {
     expect(featureForPath('/connections/c1/devices'), Feature.devicesTab);
     expect(featureForPath('/connections/c1/devices/0x1'), Feature.devicePage);
     expect(featureForPath('/connections/c1/scenes'), Feature.scenes);
+    expect(featureForPath('/connections/c1/automations'), Feature.automations);
     expect(featureForPath('/connections/c1/dashboards'), isNull);
     expect(featureForPath('/settings'), isNull);
   });

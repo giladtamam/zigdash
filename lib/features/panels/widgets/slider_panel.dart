@@ -56,6 +56,7 @@ class _SliderPanelState extends ConsumerState<SliderPanel> {
       context,
       ref,
       widget.connectionId,
+      widget.publishTopic,
       (mgr) => mgr.publish(
         widget.publishTopic,
         widget.config.valueTemplate,

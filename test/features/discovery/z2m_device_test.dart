@@ -102,6 +102,13 @@ const _noDefinitionJson = r'''
 ''';
 
 void main() {
+  test('one odd entry does not empty the list', () {
+    final devices = parseBridgeDevices(
+      '[{"type":"Router","friendly_name":"lamp"},{"type":"Router","friendly_name":7},"x"]',
+    );
+    expect([for (final d in devices) d.friendlyName], ['lamp']);
+  });
+
   group('parseBridgeDevices', () {
     test('excludes Coordinator; returns 5 devices', () {
       final devices = parseBridgeDevices(_bridgeDevicesJson);

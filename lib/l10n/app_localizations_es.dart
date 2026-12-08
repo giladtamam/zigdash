@@ -1108,15 +1108,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get devicesAddButton => 'Añadir dispositivo';
 
   @override
-  String get devicesPairingTitle =>
-      'Emparejando: pulsa el botón del dispositivo';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Buscando nuevos dispositivos… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Detener';
 
   @override
@@ -1149,10 +1140,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Listo: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Añadido a tu red. Para ponerlo en un tablero, usa «Añadir desde un dispositivo» en ese tablero.';
 
   @override
   String get scenesTitle => 'Escenas';
@@ -2230,14 +2217,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Elegir otro';
 
   @override
-  String get setupErrNoDevicesTitle => 'No se recibieron dispositivos';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT está en ejecución, pero no se publicaron dispositivos durante la comprobación. Empareja dispositivos en Zigbee2MQTT primero.';
+      'Zigbee2MQTT está en marcha y aún no tiene dispositivos. Empareja el primero aquí.';
 
   @override
   String get setupErrNoDevicesAction => 'Comprobar de nuevo';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT está detenido';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'Tu broker MQTT responde, pero Zigbee2MQTT no está en marcha. Inicia Zigbee2MQTT y vuelve a intentarlo.';
 
   @override
   String get setupErrListMissingTitle =>
@@ -3213,6 +3204,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Inténtalo de nuevo en una hora o comparte los detalles de otra forma.';
 
   @override
+  String get getHelpTooLarge => 'Demasiado largo para enviar. Compártelo.';
+
+  @override
   String get getHelpRetry => 'Intentar enviar de nuevo';
 
   @override
@@ -3227,6 +3221,9 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Esta respuesta viene de un servicio de IA que ve tus detalles de soporte. Nunca necesita tus contraseñas ni direcciones.';
+
+  @override
+  String get assistantPrivacy => 'Privacidad';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3246,6 +3243,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Cuéntame qué intentabas hacer y te ayudo a conectarte.';
 
   @override
+  String get assistantHomeOpeningGeneric => '¿En qué te ayudo?';
+
+  @override
   String get assistantThinking => 'Pensando…';
 
   @override
@@ -3262,6 +3262,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Intentar de nuevo';
+
+  @override
+  String get assistantTruncated => 'Respuesta cortada. Pídeme que siga.';
 
   @override
   String get assistantReplyHint => 'Pregunta o responde aquí…';
@@ -3322,7 +3325,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Oculto. Vuelve a activarlo en Ajustes › Obtener ayuda.';
+      'Oculto. Vuelve a activarlo en Ajustes › Ayuda y soporte.';
 
   @override
   String get settingsHelpBubble => 'Burbuja de ayuda en la pantalla de inicio';
@@ -4318,12 +4321,15 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo conectar con Google Play. Inténtalo de nuevo en un momento.';
 
   @override
-  String get proRestoreNoneIos =>
-      'No se encontró ninguna compra de ZigDash Pro para este ID de Apple.';
+  String get proPending =>
+      'Tu pago está pendiente en Google Play. Pro se desbloquea cuando se complete.';
 
   @override
-  String get proRestoreFailedIos =>
-      'No se pudo contactar con el App Store. Inténtalo de nuevo en un momento.';
+  String get proPlayCantSell =>
+      'Google Play no puede vender Pro en este teléfono ahora mismo.';
+
+  @override
+  String get proPlayUnreachable => 'No se pudo conectar con Google Play.';
 
   @override
   String get historyNotRecorded =>
@@ -4548,6 +4554,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Estás fuera y tu hub no está conectado al acceso remoto de ZigDash, o no tiene internet. Tus automatizaciones siguen funcionando en el hub.';
+
+  @override
+  String get engineDemoHub =>
+      'Las automatizaciones funcionan en tu propio hub.';
 
   @override
   String get engineAwayReinstallAtHome =>
@@ -5827,78 +5837,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'ZigDash Pro: historial más largo, más automatizaciones y más.';
 
   @override
-  String get chatEarlyTitle => 'Chatea con tu casa';
-
-  @override
-  String chatEarlyBody(int count) {
-    return 'Envía un mensaje como «cierra la persiana de la oficina» o «¿está abierta la puerta de atrás?» y tu casa responde. Ya está disponible para quienes tienen ZigDash Pro. Los primeros $count en apuntarse reciben un código de fundador: gratis 3 meses, acceso remoto incluido.';
-  }
-
-  @override
-  String get chatEarlyTelegram => 'Apuntarme en Telegram';
-
-  @override
-  String get chatEarlyEmail => 'Apuntarme por correo';
-
-  @override
-  String get chatEarlyNotForMe => 'No es para mí';
-
-  @override
-  String get chatEarlyClose => 'Cerrar';
-
-  @override
-  String get chatEarlyEmailHint => 'Tu correo';
-
-  @override
-  String get chatEarlyBadEmail => 'Eso no parece una dirección de correo.';
-
-  @override
-  String get chatEarlyEmailUse =>
-      'Solo lo usaremos para invitarte a la beta y decirte su precio.';
-
-  @override
-  String get chatEarlyPrivacy => 'Privacidad';
-
-  @override
-  String get chatEarlySend => 'Enviar';
-
-  @override
-  String get chatEarlyFailed =>
-      'No se pudo enviar. Prueba con Telegram o más tarde.';
-
-  @override
-  String chatEarlyInFirst(int position, int count) {
-    return 'Eres el n.º $position de la lista: entre los primeros $count. Recibirás un código de fundador: chat y acceso remoto, gratis 3 meses.';
-  }
-
-  @override
-  String chatEarlyAfterFirst(int position, int count) {
-    return 'Eres el n.º $position de la lista. Las primeras $count plazas están ocupadas. El chat ya está disponible para quienes tienen ZigDash Pro.';
-  }
-
-  @override
-  String get chatEarlyListed => 'Este correo ya está en la lista.';
-
-  @override
-  String get chatEarlyPrice =>
-      'Después de los meses gratis, ¿te parecería bien 2,49 € al mes?';
-
-  @override
-  String get chatEarlyYes => 'Sí';
-
-  @override
-  String get chatEarlyMaybe => 'Quizás';
-
-  @override
-  String get chatEarlyNo => 'No';
-
-  @override
-  String get chatEarlyThanks => 'Gracias, anotado.';
-
-  @override
-  String get settingsChatEarlySubtitle => 'Acceso anticipado: apúntate';
-
-  @override
   String get historyOnTitle => 'Mira tu casa a lo largo de los días';
 
   @override
@@ -6145,19 +6083,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chatAuditNotSent => 'no se pudo enviar';
 
   @override
-  String get chatHereTitle => 'El chat con tu casa ya está aquí';
-
-  @override
-  String get chatHereBody =>
-      'Vincula tu cuenta de Telegram y pregúntale a tu casa \"¿está abierta la puerta trasera?\" o pídele que cierre una persiana. Incluido en Pro, gratis durante la beta.';
-
-  @override
-  String get chatHereSetUp => 'Configurar';
-
-  @override
-  String get chatHereNotNow => 'Ahora no';
-
-  @override
   String get chatLinkNew => 'Vincular una cuenta de Telegram';
 
   @override
@@ -6364,6 +6289,1065 @@ class AppLocalizationsEs extends AppLocalizations {
       'El pase de fundador de esta casa terminó, así que no se pueden vincular cuentas de Telegram nuevas.';
 
   @override
+  String get gateChipClosed => 'Cerrada';
+
+  @override
+  String get gateChipOpen => 'Abierta';
+
+  @override
+  String get gateChipOpening => 'Abriendo';
+
+  @override
+  String get gateChipNoSensor => 'Sin sensor';
+
+  @override
+  String get gateChipUnknown => 'Desconocido';
+
+  @override
+  String get gateChipNotPressed => 'No pulsado';
+
+  @override
+  String get gateChipCantReach => 'Sin conexión con la puerta';
+
+  @override
+  String get gateChipNotResponding => 'No responde';
+
+  @override
+  String get gateChipUpdateApp => 'Actualiza ZigDash';
+
+  @override
+  String get gateChipChecking => 'Comprobando…';
+
+  @override
+  String get gateActionOpen => 'Abrir puerta';
+
+  @override
+  String get gateActionHold => 'Mantén para pulsar';
+
+  @override
+  String get gateActionPressed => 'Pulsado';
+
+  @override
+  String get gateActionTryAgain => 'Reintentar';
+
+  @override
+  String get gateActionPressing => 'Pulsando…';
+
+  @override
+  String get gateWarnMayClose => 'Puede parar o cerrar la puerta';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Mantén pulsado para accionar la puerta. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'PIN incorrecto';
+
+  @override
+  String get gateSetupBack => 'Atrás';
+
+  @override
+  String get gateSetupNext => 'Siguiente';
+
+  @override
+  String get gateSetupDone => 'Hecho';
+
+  @override
+  String get gateSetupEnterPin => 'Introduce el PIN de la puerta';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Prueba el relé';
+
+  @override
+  String get gateSetupTestBody =>
+      'Primero desconecta el cable del relé de la placa de la puerta.';
+
+  @override
+  String get gateSetupTestButton => 'Cable desconectado: probar';
+
+  @override
+  String get gateSetupTestAgain => 'Probar de nuevo';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Funciona: se apagó solo tras $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd =>
+      'El relé no terminó la pulsación por sí mismo';
+
+  @override
+  String get gateSetupTestNoAnswer => 'El relé no responde';
+
+  @override
+  String get gateSetupTestSettings =>
+      'El relé no guardó sus ajustes de encendido';
+
+  @override
+  String get gateSetupInputTitle => 'Pulsa dos veces';
+
+  @override
+  String get gateSetupInputBody =>
+      'Conecta el cable. Puerta cerrada, nadie cerca.';
+
+  @override
+  String get gateSetupPress => 'Pulsar';
+
+  @override
+  String get gateSetupPressAgain => 'Pulsar otra vez';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Pulsar otra vez en $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Pulsación 1: hecha. Pulsa otra vez mientras se mueve.';
+
+  @override
+  String get gateSetupAfterSecond => 'Tras la segunda pulsación, la puerta…';
+
+  @override
+  String get gateSetupStopped => 'Se paró o retrocedió';
+
+  @override
+  String get gateSetupKeptOpening => 'Siguió abriéndose';
+
+  @override
+  String get gateSetupDidNotMove => 'No se movió: revisa el cableado';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Espera a que esté abierta del todo y pulsa una vez más.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Tras esa pulsación, la puerta…';
+
+  @override
+  String get gateSetupStayedOpen => 'Se quedó abierta';
+
+  @override
+  String get gateSetupInputOpen => 'Entrada ABRIR: un toque abre';
+
+  @override
+  String get gateSetupInputStep => 'Entrada paso a paso';
+
+  @override
+  String get gateSetupSensorTitle => 'Sensor de puerta';
+
+  @override
+  String get gateSetupSensorBody =>
+      'Espera a que la puerta esté cerrada del todo.';
+
+  @override
+  String get gateSetupNoSensor => 'Sin sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Cada pulsación necesita mantener 1 s';
+
+  @override
+  String get gateSetupSensorWaiting => 'Esperando';
+
+  @override
+  String get gateSetupSensorReady => 'Listo';
+
+  @override
+  String get gateSetupSaveFailed => 'No se pudo guardar en el hub';
+
+  @override
+  String get gateSetupBlockersTitle => 'Antes de empezar';
+
+  @override
+  String get gateSetupCheckAgain => 'Comprobar de nuevo';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Activa ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Conéctate al Wi-Fi de casa';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Quita las reglas, programaciones y cierre automático que usan este relé';
+
+  @override
+  String get gateSetupBlockGroup => 'Saca este relé de sus grupos Zigbee';
+
+  @override
+  String get gateSetupErrExpired =>
+      'Pasó demasiado tiempo: pulsa dos veces de nuevo';
+
+  @override
+  String get gateSetupErrNoAnswer => 'El hub no respondió';
+
+  @override
+  String get gateSetupRewire =>
+      'Revisa el cableado y pulsa dos veces de nuevo.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Abierta del todo: pulsar';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Cerrada del todo';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Ahora ábrela y ciérrala de nuevo con su propio mando.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Cerrada otra vez';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'El sensor no coincidió. Cierra la puerta del todo y empieza de nuevo.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Aún no hay lectura del sensor';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Esta casa ya tiene un PIN de la puerta: introdúcelo';
+
+  @override
+  String get gateSetupStartAgain => 'Empezar de nuevo';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Aún guardado como entrada ABRIR: inténtalo de nuevo';
+
+  @override
+  String get shortcutGateOpenApp => 'Abre ZigDash para pulsar';
+
+  @override
+  String get shortcutGateJustPressed => 'Pulsado hace un momento';
+
+  @override
+  String get shortcutAppOnly => 'Solo en la app';
+
+  @override
+  String get scenesGatesSkipped => 'Las puertas quedan fuera de las escenas';
+
+  @override
+  String get controlGateRefused => 'Las puertas se abren desde su mosaico';
+
+  @override
+  String get controlNotSent => 'Cambio no enviado, inténtalo de nuevo';
+
+  @override
+  String get panelFormGateTopic => 'Este topic puede accionar una puerta';
+
+  @override
+  String get gateSetupEntry => 'Este relé abre una puerta';
+
+  @override
+  String get pairChipDevice => 'Dispositivo';
+
+  @override
+  String get pairChipGate => 'Puerta';
+
+  @override
+  String get gatePairSetUp => 'Configurar';
+
+  @override
+  String get gatePairSettingUp => 'Configurando…';
+
+  @override
+  String get gatePairAlreadyGate => 'Ya es una puerta';
+
+  @override
+  String get gatePairNotRelay => 'No es un interruptor de puerta';
+
+  @override
+  String get pairFailed => 'Falló el emparejamiento';
+
+  @override
+  String get pairNothingJoined => 'No se unió nada';
+
+  @override
+  String get gateDefaultName => 'Puerta';
+
+  @override
+  String get gatePageSetup => 'Configuración de la puerta';
+
+  @override
+  String get gatePageSettings => 'Ajustes de la puerta';
+
+  @override
+  String get gateNotifications => 'Alertas de la puerta';
+
+  @override
+  String get gateNotificationsSetUp => 'Configurar alertas';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Visto por última vez $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'El hub está apagado';
+
+  @override
+  String get gateCauseHubOutdated => 'El hub necesita una actualización';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hay que configurar el hub';
+
+  @override
+  String get gateCauseSettingsMissing =>
+      'Faltan los ajustes de la puerta en el hub';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Puerta cerrada, nadie cerca.';
+
+  @override
+  String get gateEngineTurnOn => 'Activar';
+
+  @override
+  String get gateEngineUpdate => 'Actualizar';
+
+  @override
+  String get gateChipAtHomeOnly => 'Solo en casa';
+
+  @override
+  String get gateOpenAutomations => 'Abrir Automatizaciones';
+
+  @override
+  String get gateHistoryOpened => 'Abierta';
+
+  @override
+  String get gateHistoryLeftOpen => 'Se quedó abierta';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Mando o botón de la puerta';
+
+  @override
+  String get gateHistoryMayBeOpen => 'La puerta puede estar abierta';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · fuera';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'un teléfono';
+
+  @override
+  String get settingsPhoneName => 'Nombre de este teléfono';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $by abrió $name';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $by pulsó $name';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name se quedó abierta';
+  }
+
+  @override
+  String get topBarAdd => 'Añadir';
+
+  @override
+  String get topBarManage => 'Gestionar';
+
+  @override
+  String get addMenuScene => 'Añadir escena';
+
+  @override
+  String get addMenuAutomation => 'Añadir automatización';
+
+  @override
+  String get addMenuShareHome => 'Compartir esta casa';
+
+  @override
+  String get moreMenuExportImport => 'Exportar e importar';
+
+  @override
+  String get topBarCloseMenu => 'Cerrar menú';
+
+  @override
+  String get pairPressButton => 'Pulsa el botón del dispositivo';
+
+  @override
+  String get pairJoining => 'Uniéndose…';
+
+  @override
+  String get pairSearching => 'Buscando…';
+
+  @override
+  String get pairAddToDashboard => 'Añadir al tablero';
+
+  @override
+  String get pairAdded => 'Añadido';
+
+  @override
+  String get pairOnDashboard => 'En un tablero';
+
+  @override
+  String get peopleTitle => 'People';
+
+  @override
+  String get peopleCheckingBroker => 'Comprobando tu broker…';
+
+  @override
+  String get peopleBrokerNoAnswer =>
+      'Tu broker no respondió. Inténtalo de nuevo en casa.';
+
+  @override
+  String get peopleAgree => 'Aceptar';
+
+  @override
+  String get peopleNumber => 'Tu número de móvil';
+
+  @override
+  String get peopleEmail => 'Tu correo electrónico';
+
+  @override
+  String get peopleEmailCode => 'Código del correo';
+
+  @override
+  String get peopleBadEmail => 'Escribe un correo electrónico';
+
+  @override
+  String get peopleSendCode => 'Enviar código';
+
+  @override
+  String get peopleCode => 'Código del SMS';
+
+  @override
+  String get peopleSignIn => 'Iniciar sesión';
+
+  @override
+  String get peopleBadNumber => 'Escribe un móvil israelí (05…).';
+
+  @override
+  String get peopleTooMany => 'Demasiados códigos. Inténtalo más tarde.';
+
+  @override
+  String get peopleSendDown =>
+      'Ahora no se pueden enviar códigos. Inténtalo más tarde.';
+
+  @override
+  String get peopleWrongCode => 'Código incorrecto.';
+
+  @override
+  String get peopleDeviceTaken =>
+      'Este teléfono necesita un código nuevo. Envíalo otra vez.';
+
+  @override
+  String get peopleUnreachable =>
+      'No se puede contactar con ZigDash. Inténtalo de nuevo.';
+
+  @override
+  String get peopleRefused => 'No ha funcionado. Inténtalo de nuevo.';
+
+  @override
+  String get peopleOwned => 'Esta casa ya tiene propietario.';
+
+  @override
+  String get peopleTurningOn => 'Activando People…';
+
+  @override
+  String get peopleHubNoAnswer => 'El hub no respondió. Inténtalo de nuevo.';
+
+  @override
+  String peopleAutoClose(String gate) {
+    return '¿$gate: cierre automático?';
+  }
+
+  @override
+  String get peopleYes => 'Sí';
+
+  @override
+  String get peopleNo => 'No';
+
+  @override
+  String get peopleEveryone => '¿Están todos?';
+
+  @override
+  String get peopleEveryoneNone =>
+      'Ningún teléfono recibe aún alertas de la puerta.';
+
+  @override
+  String get peopleEveryoneYes => 'Están todos';
+
+  @override
+  String get peopleTurnOff => '¿Desactivar People?';
+
+  @override
+  String get peopleTurnOffYes => 'Desactivar';
+
+  @override
+  String get peopleBrokerWarning =>
+      'Tu broker deja entrar a cualquiera. Activa una contraseña.';
+
+  @override
+  String get peopleWaiting => 'Este teléfono espera aprobación.';
+
+  @override
+  String get peopleRevoked => 'Este teléfono se quitó de ZigGate.';
+
+  @override
+  String peopleSignedInAs(String contact) {
+    return 'Sesión iniciada como $contact';
+  }
+
+  @override
+  String get peopleContinue => 'Continuar';
+
+  @override
+  String get peopleNotYou => '¿No eres tú? Inicia sesión de nuevo';
+
+  @override
+  String get peopleDropLater =>
+      'No se pudo contactar con el servidor; terminará más tarde';
+
+  @override
+  String get peopleInviteTitle => 'Invitación';
+
+  @override
+  String get peopleInviteGone => 'Esta invitación ya no funciona';
+
+  @override
+  String get setupGateSignIn => '¿Te invitaron a una puerta? Inicia sesión';
+
+  @override
+  String get peopleSignInNone =>
+      'Aquí no tienes ninguna puerta compartida. Si tienes una invitación, abre su enlace.';
+
+  @override
+  String get peopleSignInEmailHint =>
+      'La dirección a la que llegó tu invitación';
+
+  @override
+  String get peopleHomePending =>
+      'Esperando a que el propietario apruebe este teléfono';
+
+  @override
+  String get peoplePressBusy => 'Ocupada. Reintentar';
+
+  @override
+  String get peoplePressMayBeOpen => 'Puede que ya esté abierta';
+
+  @override
+  String get peoplePressLate => 'Demasiado tarde. Reintentar';
+
+  @override
+  String get peoplePressLimit => 'Demasiadas pulsaciones por ahora';
+
+  @override
+  String get peoplePressNotPeople => 'No está abierta para ti';
+
+  @override
+  String get peoplePressRefused => 'No pulsado';
+
+  @override
+  String get peoplePressNotConfirmed => 'Sin confirmar, revisa la puerta';
+
+  @override
+  String get peoplePressWait => 'Espera un momento';
+
+  @override
+  String get peopleGateAccess => 'Acceso a puertas';
+
+  @override
+  String get peopleSignOut => 'Cerrar sesión';
+
+  @override
+  String get peopleDeleteAccount => 'Eliminar mi cuenta';
+
+  @override
+  String get peopleDeleteConfirm => '¿Eliminar tu cuenta de puertas?';
+
+  @override
+  String get peopleDeletePending => 'Primero aprueba este teléfono';
+
+  @override
+  String get peopleDeleteOwner =>
+      'Eres propietario de una casa; transfiérela antes';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'People se apaga en tus casas y todas las personas que invitaste pierden el acceso.';
+
+  @override
+  String get peopleDeleteSignedOut => 'Sesión cerrada. Inicia sesión antes';
+
+  @override
+  String peopleNoticePhoneWaiting(String name) {
+    return 'El nuevo teléfono de $name espera aprobación';
+  }
+
+  @override
+  String get peopleNoticePhoneWaitingAnon =>
+      'Un teléfono nuevo espera aprobación';
+
+  @override
+  String peopleNoticeInviteAccepted(String name) {
+    return '$name aceptó tu invitación';
+  }
+
+  @override
+  String get peopleNoticeInviteAcceptedAnon => 'Aceptaron tu invitación';
+
+  @override
+  String get peopleNoticeLink => 'Un enlace';
+
+  @override
+  String peopleNoticeLinkOpened(String label, String gate) {
+    return '$label abrió $gate';
+  }
+
+  @override
+  String peopleNoticeLinkUnconfirmed(String label, String gate) {
+    return '$label pulsó $gate, sin confirmar';
+  }
+
+  @override
+  String peopleNoticeLinkRefused(String label, String gate) {
+    return '$label no pudo abrir $gate';
+  }
+
+  @override
+  String peopleNoticeMovePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'El propietario de la casa cambia el $dateString';
+  }
+
+  @override
+  String get peopleNoticeMovePendingSoon =>
+      'El propietario de la casa cambia pronto';
+
+  @override
+  String peopleNoticePhonePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Un teléfono nuevo pasa a ser el del propietario el $dateString';
+  }
+
+  @override
+  String get peopleNoticePhonePendingSoon =>
+      'Un teléfono nuevo pasa a ser el del propietario';
+
+  @override
+  String get peopleNoticesChannel => 'Acceso a puertas';
+
+  @override
+  String get peopleNoticesChannelDescription =>
+      'Teléfonos en espera, invitaciones, enlaces y traspasos';
+
+  @override
+  String get peopleInviteIntro => 'Tienes una invitación para abrir una puerta';
+
+  @override
+  String get peopleInviteAccept => 'Aceptar la invitación';
+
+  @override
+  String get peopleHomeNameEmpty => 'Ponle nombre a esta casa';
+
+  @override
+  String get peopleHomeName => 'Nombre de la casa';
+
+  @override
+  String get peopleWaitingList => 'En espera';
+
+  @override
+  String get peopleMembersList => 'Personas';
+
+  @override
+  String get peopleInvitedList => 'Invitados';
+
+  @override
+  String get peopleApprove => 'Aprobar';
+
+  @override
+  String get peopleReject => 'Rechazar';
+
+  @override
+  String peopleSaysModel(String model) {
+    return 'Dice: $model';
+  }
+
+  @override
+  String peopleApproveConfirm(String name, String model) {
+    return '¿Dejar que el teléfono de $name ($model) abra tus puertas?';
+  }
+
+  @override
+  String peopleApproveConfirmNoModel(String name) {
+    return '¿Dejar que el teléfono de $name abra tus puertas?';
+  }
+
+  @override
+  String get peopleOwnerRole => 'Propietario';
+
+  @override
+  String get peopleMemberRole => 'Miembro';
+
+  @override
+  String get peopleNoName => 'Sin nombre';
+
+  @override
+  String get peopleMemberName => 'Nombre';
+
+  @override
+  String get peopleRemove => 'Quitar';
+
+  @override
+  String peopleRemoveConfirm(String name) {
+    return '¿Quitar a $name?';
+  }
+
+  @override
+  String get peopleCancelInvite => 'Cancelar invitación';
+
+  @override
+  String peopleInviteUntil(String when) {
+    return 'Hasta $when';
+  }
+
+  @override
+  String get peopleInviteAdd => 'Invitar';
+
+  @override
+  String get peopleInviteName => 'Su nombre';
+
+  @override
+  String get peopleInviteNumber => 'Su número de móvil';
+
+  @override
+  String get peopleInviteEmail => 'Su correo electrónico';
+
+  @override
+  String get peopleNext => 'Siguiente';
+
+  @override
+  String get peopleInviteSend => 'Enviar invitación';
+
+  @override
+  String get peopleInviteBadName => 'Escribe un nombre';
+
+  @override
+  String get peopleInviteMember => 'Ya está en esta casa';
+
+  @override
+  String get peopleInviteTooMany => 'Demasiadas invitaciones hoy';
+
+  @override
+  String get peopleInviteSendDown => 'Ahora no se puede enviar la invitación';
+
+  @override
+  String get peopleSignedOut => 'Sesión cerrada. Inicia sesión de nuevo';
+
+  @override
+  String get peopleWaitMoment => 'Espera un momento';
+
+  @override
+  String get peopleLinksList => 'Enlaces';
+
+  @override
+  String get peopleLinkNew => 'Nuevo enlace';
+
+  @override
+  String get peopleLinkGate => '¿Qué puerta?';
+
+  @override
+  String get peopleLinkGateNoName => 'Puerta';
+
+  @override
+  String get peopleLinkLabel => 'Etiqueta';
+
+  @override
+  String get peopleLinkBadLabel => 'Letras, números y espacios';
+
+  @override
+  String get peopleLinkDays => 'Días';
+
+  @override
+  String get peopleLinkPresses => 'Pulsaciones';
+
+  @override
+  String get peopleLinkMake => 'Crear enlace';
+
+  @override
+  String get peopleLinkAnyone =>
+      'Cualquiera con este enlace puede abrir la puerta';
+
+  @override
+  String get peopleLinkSendBy => 'Envíalo por WhatsApp o SMS, no por correo';
+
+  @override
+  String get peopleLinkShare => 'Compartir';
+
+  @override
+  String get peopleLinkEnded => 'Terminado';
+
+  @override
+  String get peopleLinkRevoke => 'Revocar';
+
+  @override
+  String get peopleLinkNotPeopleGate => 'Esta puerta no está abierta a People';
+
+  @override
+  String get peopleLinkOffline => 'No se puede contactar con el hub';
+
+  @override
+  String get peopleLinkTooManyLive => 'Demasiados enlaces activos';
+
+  @override
+  String get peopleLinkTooMany => 'Demasiados enlaces en esta hora';
+
+  @override
+  String peopleLinkPressesLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Quedan $count pulsaciones',
+      one: 'Queda 1 pulsación',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleLinkRevokeConfirm(String label) {
+    return '¿Revocar $label?';
+  }
+
+  @override
+  String get peopleLinkCopied => 'Enlace copiado';
+
+  @override
+  String peopleLinkUntil(String when) {
+    return 'Hasta $when';
+  }
+
+  @override
+  String get peopleTryLater => 'Inténtalo más tarde';
+
+  @override
+  String alertGateOpenedViaPeople(String name) {
+    return '🚪 $name se abrió por People';
+  }
+
+  @override
+  String alertPeopleCapReached(String name) {
+    return '🚪 $name: límite de People alcanzado';
+  }
+
+  @override
+  String alertPeopleDigestPresses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hoy: $count pulsaciones por People',
+      one: 'Hoy: 1 pulsación por People',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleDigestCapHits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hoy: límite de People alcanzado $count veces',
+      one: 'Hoy: límite de People alcanzado una vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleDigestStateAnswers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hoy: estado de la puerta consultado $count veces',
+      one: 'Hoy: estado de la puerta consultado una vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleOwnerMove(String masked, DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'La propiedad pasa a $masked el $dateString';
+  }
+
+  @override
+  String alertPeopleOwnerMoveSoon(String masked) {
+    return 'La propiedad pasa a $masked';
+  }
+
+  @override
+  String alertPeopleOwnerPhone(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Nuevo teléfono del propietario el $dateString';
+  }
+
+  @override
+  String get alertPeopleMoveCancelled => 'Traspaso de propiedad cancelado';
+
+  @override
+  String get peopleMoveTitle => 'Traspaso de propiedad';
+
+  @override
+  String get peopleMoveCancel => 'Cancelarlo';
+
+  @override
+  String get peopleMoveCancelConfirm => '¿Cancelar este traspaso?';
+
+  @override
+  String get peopleMoveKeep => 'Mantenerlo';
+
+  @override
+  String get peopleMoveCancelled => 'Cancelado';
+
+  @override
+  String get peopleMoveNothing => 'Nada que cancelar';
+
+  @override
+  String get peopleMoveNotPhone => 'No es un teléfono de esta casa';
+
+  @override
+  String get peopleLimits => 'Límites';
+
+  @override
+  String peopleLimitsChip(int hour, int day) {
+    return '$hour/$day';
+  }
+
+  @override
+  String get peopleLimitsSaved => 'Guardado';
+
+  @override
+  String get peopleLimitsNotSaved => 'No guardado';
+
+  @override
+  String get peopleLimitsSent => 'Enviado';
+
+  @override
+  String get peoplePresses => 'Pulsaciones';
+
+  @override
+  String get gateHistoryPeople => 'People';
+
+  @override
+  String gateHistoryNamePeople(String name) {
+    return '$name · People';
+  }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'Tu hub deja entrar a cualquiera. Añade un usuario y una contraseña en el hub y escríbelos aquí.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, y luego Save';
+
+  @override
+  String get peopleBrokerPassword => 'Contraseña';
+
+  @override
+  String get peopleBrokerAnonOff =>
+      'Ahora desactiva Allow Anonymous en tu hub.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'Comprobar de nuevo';
+
+  @override
+  String get peopleBrokerOneMoment => 'Un momento…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'Tu hub aún no comprueba contraseñas. Guarda primero el usuario en el hub.';
+
+  @override
+  String get peopleBrokerLoginRefused => 'Ese inicio de sesión no funcionó.';
+
+  @override
+  String get peopleZ2mUnreached => 'No se pudo contactar con Zigbee2MQTT.';
+
+  @override
+  String get peopleZ2mRefused => 'Zigbee2MQTT no aceptó el inicio de sesión.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT no conservó el inicio de sesión. Configúralo en Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT no volvió. En Zigbee2MQTT › Settings › MQTT, revisa el usuario.';
+
+  @override
+  String get peopleBrokerStillOpen => 'Sigue dejando entrar a cualquiera.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Actualizar el inicio de sesión';
+
+  @override
+  String get peopleHomeOffline => 'La casa está sin conexión.';
+
+  @override
+  String get peopleHomeNoGates =>
+      'Aún no se ha compartido ninguna puerta contigo.';
+
+  @override
+  String get peopleNoGateShareable =>
+      'Aún no se puede compartir ninguna puerta.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Aún no se puede compartir ninguna puerta. Configura $gate.';
+  }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'Esta casa ya tiene control remoto. En un teléfono que lo tenga: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Empezar de nuevo';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Los otros teléfonos pierden el control remoto. People se desactiva.';
+
+  @override
+  String get proRestoreNoneIos =>
+      'No se encontró ninguna compra de ZigDash Pro para este ID de Apple.';
+
+  @override
+  String get proRestoreFailedIos =>
+      'No se pudo contactar con el App Store. Inténtalo de nuevo en un momento.';
+
+  @override
   String get panelToggleNoState => '(sin estado)';
 
   @override
@@ -6438,4 +7422,15 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get engineIntroRemove =>
       'Puedes quitarlo cuando quieras desde esta pantalla.';
+
+  @override
+  String get proPendingIos =>
+      'Tu compra está pendiente de aprobación. Pro se desbloquea cuando se complete.';
+
+  @override
+  String get proPlayCantSellIos =>
+      'El App Store no puede vender Pro en este dispositivo ahora mismo.';
+
+  @override
+  String get proPlayUnreachableIos => 'No se pudo conectar con el App Store.';
 }

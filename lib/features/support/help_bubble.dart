@@ -23,7 +23,8 @@ import 'support_facts.dart';
 /// assistant-in-app-2026-11.md revision 5): a second doorway to the same
 /// assistant Get help has, in home mode. Three states of one element: a
 /// "Need help?" pill until it is opened once, the icon alone after that,
-/// and gone after a long-press › Hide (Settings › Get help brings it back).
+/// and gone after a long-press › Hide (Settings › Help & support brings it
+/// back).
 /// Shown on the Dashboards tab only, never over Edit mode, the wall display
 /// or a kiosk; the HomeShell decides that.
 const kHelpBubbleOpened = 'help_bubble_opened';
@@ -92,9 +93,16 @@ class _PrefFlag extends Notifier<bool> {
 }
 
 class HelpBubble extends ConsumerWidget {
-  const HelpBubble({super.key, required this.connectionId});
+  const HelpBubble({
+    super.key,
+    required this.connectionId,
+    this.iconOnly = false,
+  });
 
   final String connectionId;
+
+  /// Always the icon, never the pill: the navigation rail is too narrow.
+  final bool iconOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -113,18 +121,26 @@ class HelpBubble extends ConsumerWidget {
       final prefs = ref.read(sharedPreferencesProvider);
       firstShown = prefs.getInt(kHelpBubbleFirstShownMs);
       setupAt = prefs.getInt(kSetupCompletedAtMs);
-      if (firstShown == null && !opened) {
-        prefs.setInt(
-          kHelpBubbleFirstShownMs,
-          DateTime.now().millisecondsSinceEpoch,
-        );
-      }
     } catch (_) {}
-    final pill = helpBubbleShowsPill(
-      opened: opened,
-      firstShownMs: firstShown,
-      setupCompletedMs: setupAt,
-    );
+    final pill =
+        !iconOnly &&
+        helpBubbleShowsPill(
+          opened: opened,
+          firstShownMs: firstShown,
+          setupCompletedMs: setupAt,
+        );
+    // The pill's days count from when it really shows: not during the quiet
+    // hour after setup, and not on the rail (help-chat-fixes.md A5).
+    if (pill && firstShown == null) {
+      try {
+        ref
+            .read(sharedPreferencesProvider)
+            .setInt(
+              kHelpBubbleFirstShownMs,
+              DateTime.now().millisecondsSinceEpoch,
+            );
+      } catch (_) {}
+    }
     final dot = Container(
       width: 10,
       height: 10,
@@ -339,9 +355,35 @@ class _AssistantSheet extends ConsumerWidget {
           padding: EdgeInsets.all(32),
           child: Center(child: CircularProgressIndicator()),
         ),
-        error: (_, __) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(l10n.assistantFailed),
+        // Details failed: the assistant can't start, but a person and
+        // Hide stay reachable (help-chat-fixes.md A5).
+        error: (_, __) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(l10n.assistantFailed),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('assistant-home-error-person'),
+                onPressed: () =>
+                    onPerson(const AssistantHandoff(lastAnswers: [])),
+                icon: const Icon(Icons.support_agent),
+                label: Text(l10n.assistantTalkToPerson),
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                key: const Key('assistant-home-error-hide'),
+                onPressed: () => onHide(ref),
+                icon: const Icon(Icons.visibility_off_outlined, size: 18),
+                label: Text(l10n.helpBubbleHideSheet),
+              ),
+            ),
+          ],
         ),
         data: (d) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -356,11 +398,12 @@ class _AssistantSheet extends ConsumerWidget {
               details: d.withAttention(attention),
               triage: const AssistantTriage(),
               // "connected and N devices report" only when Zigbee2MQTT
-              // answered; otherwise the generic line, never "0 devices".
+              // answered; otherwise a home line, never "0 devices" and
+              // never the setup line (help-chat-fixes.md A5).
               opening: connected && d.z2m?.devices != null
                   ? l10n.assistantHomeOpening(name, d.z2m!.devices!)
                   : connected
-                  ? l10n.assistantOpeningGeneric
+                  ? l10n.assistantHomeOpeningGeneric
                   : l10n.assistantHomeOpeningOffline(name),
               chips: chips,
               onTalkToPerson: onPerson,

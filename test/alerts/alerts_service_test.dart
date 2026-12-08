@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,10 +10,15 @@ import 'package:typed_data/typed_data.dart' as typed;
 import 'package:zigdash/alerts/alert_push.dart';
 import 'package:zigdash/alerts/alerts_config.dart';
 import 'package:zigdash/alerts/alerts_service.dart';
+import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
+import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
+
+import '../features/gates/fake_hub.dart';
 
 /// A broker that records publishes and lets a test feed messages.
 class _Broker extends mc.MqttClient {
@@ -91,6 +97,15 @@ void main() {
       timeZone: 'Asia/Jerusalem',
       vapid: VapidKeys(publicKey: 'PUB', privateJwk: {'d': 'D'}));
 
+  test("Notify me…: the Alerts screen until alerts are set up, then the "
+      "device's alert", () async {
+    expect(await service.notifyMeLocation('home', 'contact', '0x01'),
+        Routes.homeAlertsFor('home', 'contact', '0x01'));
+    await service.save(config());
+    expect(await service.notifyMeLocation('home', 'contact', '0x01'),
+        Routes.homeAlertFor('home', 'contact', '0x01'));
+  });
+
   test('saving and publishing: the hub gets the config retained at QoS 1',
       () async {
     await service.save(config());
@@ -99,6 +114,14 @@ void main() {
     expect(topic, 'zigdash/alerts/config');
     expect(retain, isTrue);
     expect(jsonDecode(payload)['home'], 'My Home');
+  });
+
+  // automation-reliability.md 1.1: the battery text keeps its {value}.
+  test('the published config keeps {value} in the alert texts', () async {
+    await service.save(config().copyWith(text: {'battery': '{name} battery at {value}%'}));
+    expect(await service.publish('home'), isTrue);
+    final (_, payload, _) = broker.sent.single;
+    expect((jsonDecode(payload)['text'] as Map)['battery'], '{name} battery at {value}%');
   });
 
   test('a push registration puts this phone into the config and republishes',
@@ -185,5 +208,71 @@ void main() {
     await service.save(config());
     final r = await service.sendTest('home', within: const Duration(milliseconds: 100));
     expect(r.timedOut, isTrue);
+  });
+
+  // automation-reliability.md 1.2: battery texts saved while publish()
+  // erased {value} are repaired from a live, direct message.
+  group('the battery text repair', () {
+    final he = lookupAppLocalizations(const Locale('he'));
+    final en = lookupAppLocalizations(const Locale('en'));
+    String retained(String battery) => config()
+        .copyWith(text: {'battery': battery, 'leak': 'x'})
+        .encode();
+    List<String> batteries() => [
+          for (final (topic, payload, _) in broker.sent)
+            if (topic == 'zigdash/alerts/config') '${(jsonDecode(payload)['text'] as Map)['battery']}',
+        ];
+
+    test('a stripped Hebrew text on an English phone is repaired in Hebrew', () async {
+      final sub = await service.followRetained('home');
+      broker.emit('zigdash/alerts/config', retained(he.alertBattery('{name}', '')));
+      await pumpEventQueue();
+      expect(batteries(), [he.alertBattery('{name}', '{value}')]);
+      expect((await service.load('home'))!.text['battery'], he.alertBattery('{name}', '{value}'));
+      expect(en.alertBattery('{name}', '{value}'), isNot(he.alertBattery('{name}', '{value}')));
+      // The broker's echo of the repair is whole: nothing more is sent.
+      broker.emit('zigdash/alerts/config', broker.sent.single.$2);
+      await pumpEventQueue();
+      expect(broker.sent, hasLength(1));
+      await sub?.cancel();
+    });
+
+    test('a custom text is left alone', () async {
+      final sub = await service.followRetained('home');
+      broker.emit('zigdash/alerts/config', retained('Low battery on {name} %'));
+      await pumpEventQueue();
+      expect(broker.sent, isEmpty);
+      await sub?.cancel();
+    });
+
+    test('a cached (-1) message publishes nothing', () async {
+      mgr.seedLastKnown([
+        MqttRxMessage(
+          topic: 'zigdash/alerts/config',
+          payload: retained(en.alertBattery('{name}', '')),
+          receivedAt: t,
+          connectionGeneration: -1,
+        ),
+      ]);
+      final sub = await service.followRetained('home');
+      await pumpEventQueue();
+      expect(broker.sent, isEmpty);
+      await sub?.cancel();
+    });
+
+    test('through the relay: nothing is published', () async {
+      final relay = FakeHub()..endpoint = MqttEndpoint.relay;
+      final away = AlertsService(db, prefs, (_) async => relay);
+      final sub = await away.followRetained('home');
+      relay.send('zigdash/alerts/config', retained(en.alertBattery('{name}', '')));
+      await pumpEventQueue();
+      expect(relay.published, isEmpty);
+      await sub?.cancel();
+    });
+
+    test('repairBatteryText: nothing to repair in a whole or empty config', () {
+      expect(AlertsService.repairBatteryText(retained(en.alertBattery('{name}', '{value}'))), isNull);
+      expect(AlertsService.repairBatteryText(''), isNull);
+    });
   });
 }

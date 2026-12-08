@@ -42,8 +42,20 @@ class FakeHubManager extends MqttManager {
 
   void set(MqttStatus s) {
     _now = s;
+    // A new connection re-sends every SUBSCRIBE, as the manager's does.
+    if (s == MqttStatus.connected) {
+      for (final p in _subscribed) {
+        _sentAt[p] = DateTime.now();
+      }
+    }
     _status.add(s);
   }
+
+  final _subscribed = <String>{};
+  final _sentAt = <String, DateTime>{};
+
+  @override
+  DateTime? subscribeSentAt(String pattern) => isConnected ? _sentAt[pattern] : null;
 
   @override
   MqttStatus get status => _now;
@@ -53,6 +65,7 @@ class FakeHubManager extends MqttManager {
   bool get isConnected => _now == MqttStatus.connected;
   @override
   Stream<MqttRxMessage> subscribe(String pattern) {
+    if (_subscribed.add(pattern) && isConnected) _sentAt[pattern] = DateTime.now();
     final payload = retained[pattern];
     if (payload == null) return const Stream.empty();
     return Stream.value(MqttRxMessage(

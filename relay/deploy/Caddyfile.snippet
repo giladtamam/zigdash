@@ -1,4 +1,7 @@
-# Add to the host's Caddyfile (Caddy must be on the EDGE_NETWORK).
+# The relay's site on the host Caddy, kept in this repo only: deploy it as
+# /opt/caddy-sites/zigdash-relay.caddy, which the host Caddy imports
+# (import /etc/caddy/sites/*.caddy, that folder mounted read-only), then reload
+# Caddy (README.md, step 2). Caddy must be on the EDGE_NETWORK.
 relay.zigdash.app {
 	handle /mqtt* {
 		reverse_proxy zigdash-relay-mosquitto-1:9001
@@ -8,6 +11,18 @@ relay.zigdash.app {
 		respond 404
 	}
 	handle /v1/* {
+		reverse_proxy zigdash-relay-verifier-1:8787
+	}
+	# One-time gate links (verifier links.mjs): the path holds a token that opens a
+	# gate, so these requests never go to the access log (log_skip: Caddy 2.8+).
+	handle /l/* {
+		log_skip
+		reverse_proxy zigdash-relay-verifier-1:8787
+	}
+	# The owner's cancel link for an ownership move (verifier support.mjs): a token
+	# in the path too, kept out of the access log the same way.
+	handle /m/* {
+		log_skip
 		reverse_proxy zigdash-relay-verifier-1:8787
 	}
 	respond 404

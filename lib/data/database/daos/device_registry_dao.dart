@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../fit_name.dart';
 import '../database.dart';
 import '../tables/connections.dart';
 import '../tables/dashboards.dart';
@@ -112,7 +113,7 @@ class DeviceRegistryDao extends DatabaseAccessor<AppDatabase>
 
   Future<void> setName(String panelId, String name) =>
       (update(panels)..where((p) => p.id.equals(panelId))).write(
-          PanelsCompanion(name: Value(name), updatedAt: Value(DateTime.now())));
+          PanelsCompanion(name: Value(fitName(name)), updatedAt: Value(DateTime.now())));
 
   Future<void> setPrefix(String panelId, String prefix) =>
       (update(panels)..where((p) => p.id.equals(panelId))).write(

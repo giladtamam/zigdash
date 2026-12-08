@@ -1,0 +1,62 @@
+# The Claude factory
+
+Issue → Claude builds on a `claude/…` branch → pull request → CI + an
+independent Claude score → the owner merges. Nothing merges or ships by itself.
+
+## One-time setup (owner)
+
+1. In Claude Code, run `/install-github-app` and pick this repository
+   (installs the Claude GitHub app), or install it from
+   https://github.com/apps/claude.
+2. Add one repository secret (Settings › Secrets and variables › Actions):
+   - **Claude subscription (Pro/Max):** run `claude setup-token` in a
+     terminal, sign in, and save the token it prints as
+     `CLAUDE_CODE_OAUTH_TOKEN`. Runs count against the subscription's usage
+     limits, shared with your own Claude use.
+   - **API billing:** a key from console.anthropic.com as `ANTHROPIC_API_KEY`,
+     with a monthly spending limit set in the console.
+3. Create the label `claude` (optional; the task template adds it).
+4. Recommended: a ruleset on `main` (Settings › Rules) that blocks force
+   pushes and deletion, and allows updates only through pull requests or by
+   you (add yourself as a bypass), so no bot can ever push to `main`.
+
+No other secret is ever given to these workflows: not the upload key, Play or
+App Store access, analytics keys, founder codes or relay logins.
+
+## Using it
+
+1. New issue › **Build task (owner only)**. Small and concrete: one screen,
+   one bug, one Engine rule.
+2. Comment `@claude build this`. A run starts (Actions tab), Claude replies on
+   the issue with progress, pushes `claude/issue-N-…` and links a pull request.
+3. Open the pull request from that link. `check` (analyze, tests, goldens, Engine tests),
+   `claude-review` (score 1–10, a comment) and `neon-review` (Gemini 4 Neon,
+   score 1–10, a pull request review) run on it.
+4. Below 9 from either reviewer: comment `@claude fix the review` on the pull
+   request (Claude reads both). 9 or more from both and `check` green: read the
+   diff and merge it yourself.
+
+## Safety
+
+- Only accounts with write access start runs (the action checks); on this
+  public repository that is the owner alone. Bots can't start runs.
+- Comment `@claude` only on your own issues. On someone else's issue Claude
+  still reads their text, which could carry instructions.
+- Each run is capped: 90 min and 120 turns to build, 20 min and 50 turns to
+  review. The reviewer's tools can comment but not edit, commit or push, and it
+  reads the rules from `main`, so a pull request can't change them.
+- Other people's comments on your issues and pull requests are left out of
+  Claude's context. Commands Claude runs can still see the API key, so keep
+  billing limits on it.
+- `neon-review` gets no GitHub token, read-only tools (a pinned CLI with a
+  system settings file) and the pull request in a folder of its own; a separate
+  job posts its answer. It needs the secret `GEMINI_API_KEY` (Google AI Studio)
+  and does nothing without it. As with the Anthropic key, a pull request branch
+  could change the workflow itself, so keep a spending cap on the Gemini key.
+- Rules both runs follow: [rules.md](rules.md).
+
+## Not for the factory
+
+Releases, version bumps, store uploads, the privacy policy, the relay server,
+site deploys, and anything that needs a real phone, hub or gate. Engine code in
+`hub/` is fine; installing it on a hub is not.

@@ -51,6 +51,7 @@ Future<SharedPreferences> _pump(
   bool noOffer = false,
   RemoteHome? paired,
   Map<String, Object> prefs = const {},
+  bool pending = false,
 }) async {
   SharedPreferences.setMockInitialValues({
     ReviewPromptController.kSessions: days,
@@ -62,6 +63,7 @@ Future<SharedPreferences> _pump(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sp),
         proStatusProvider.overrideWithValue(status),
+        proPendingProvider.overrideWith((ref) => pending),
         connectionByIdProvider.overrideWith((ref, _) async => home ?? _home()),
         remoteHomeProvider.overrideWith((ref, _) async => paired),
         proOfferProvider.overrideWith(
@@ -119,6 +121,7 @@ void main() {
       t,
       offer: const ProOffer(price: '€7.99', offerId: 'x'),
     ),
+    'a payment pending in Play': (t) => _pump(t, pending: true),
     'already put away': (t) =>
         _pump(t, prefs: {saleCardDoneKey('november-2026'): '1'}),
   };

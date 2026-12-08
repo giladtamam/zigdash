@@ -21,9 +21,9 @@ class _Mgr extends MqttManager {
   @override
   int get connectionGeneration => generation;
   @override
-  void publish(String topic, String template, Object value,
+  void publishRaw(String topic, String payload,
           {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
-      sent.add((topic, template));
+      sent.add((topic, payload));
 }
 
 final _bulb = classifyExposes([

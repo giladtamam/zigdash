@@ -63,20 +63,22 @@ class GroupWidget : AppWidgetProvider() {
          * [problem] replaces its line afterwards.
          */
         fun render(ctx: Context, mgr: AppWidgetManager, id: Int, about: String? = null,
-                   working: Boolean = false, problem: String? = null) {
+                   working: Boolean = false, problem: String? = null, fine: Boolean = false) {
             val busy = about.takeIf { working }
-            val trouble = problem?.let { about to it }
+            // A gate's "Pressed" is drawn as a line, not as a problem.
+            val trouble = problem?.takeIf { !fine }?.let { about to it }
+            val note = problem?.takeIf { fine }?.let { about to it }
             val views = if (Build.VERSION.SDK_INT >= 31) {
                 // How many rows fit each height: title, rows of 42dp, the
                 // scene buttons; the launcher picks the largest that fits.
                 // Steps of half a row, so a row shows as soon as it fits.
                 RemoteViews((0..10).map { 110f + it * 21f }.associate { h ->
-                    SizeF(180f, h) to views(ctx, id, h, busy, trouble)
+                    SizeF(180f, h) to views(ctx, id, h, busy, trouble, note = note)
                 })
             } else {
                 val h = mgr.getAppWidgetOptions(id)
                     .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).takeIf { it > 0 } ?: 190
-                views(ctx, id, h.toFloat(), busy, trouble)
+                views(ctx, id, h.toFloat(), busy, trouble, note = note)
             }
             mgr.updateAppWidget(id, views)
         }
@@ -87,7 +89,8 @@ class GroupWidget : AppWidgetProvider() {
 
         private fun views(ctx: Context, id: Int, height: Float,
                           busy: String?, trouble: Pair<String?, String>?,
-                          entry: ShortcutPrefs.GroupEntry? = null): RemoteViews {
+                          entry: ShortcutPrefs.GroupEntry? = null,
+                          note: Pair<String?, String>? = null): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.widget_group)
             val g = entry ?: ShortcutPrefs.groupWidget(ctx, id)
             if (g == null) {
@@ -117,7 +120,7 @@ class GroupWidget : AppWidgetProvider() {
                     continue
                 }
                 v.setViewVisibility(r.root, View.VISIBLE)
-                drawRow(ctx, v, r, id, g, e, busy, trouble)
+                drawRow(ctx, v, r, id, g, e, busy, trouble, note)
             }
             v.setViewVisibility(R.id.w_scenes, if (scenes.isEmpty()) View.GONE else View.VISIBLE)
             for ((i, sv) in SCENES.withIndex()) {
@@ -142,12 +145,15 @@ class GroupWidget : AppWidgetProvider() {
 
         private fun drawRow(ctx: Context, v: RemoteViews, r: Row, id: Int,
                             g: ShortcutPrefs.GroupEntry, e: ShortcutPrefs.ControlEntry,
-                            busy: String?, trouble: Pair<String?, String>?) {
+                            busy: String?, trouble: Pair<String?, String>?,
+                            note: Pair<String?, String>?) {
             val t = ShortcutPrefs.Tile(e.connectionId, e.ieee, e.name,
                 cover = e.kind == "cover", position = e.position, deviceClass = e.cls)
             val s = ShortcutPrefs.state(ctx, g.connectionId, e.ieee)
             val mine = trouble?.first == e.ieee
-            val amber = s?.on == true && !t.cover && e.kind != "sensor"
+            // A gate has no on or off: it is pressed, and drawn idle (C8).
+            val gate = ShortcutPrefs.gate(ctx, g.connectionId, e.ieee) != null
+            val amber = s?.on == true && !t.cover && e.kind != "sensor" && !gate
             v.setInt(r.root, "setBackgroundResource",
                 if (amber) R.drawable.w_row_on else R.drawable.w_row_off)
             val ink = ctx.getColor(if (amber) R.color.w_on_amber else R.color.w_ink)
@@ -158,6 +164,8 @@ class GroupWidget : AppWidgetProvider() {
             v.setTextViewText(r.line, when {
                 busy == e.ieee -> ShortcutPrefs.word(ctx, "working", "working…")
                 mine -> trouble!!.second
+                note?.first == e.ieee -> note.second
+                gate -> ""
                 else -> DeviceWidget.withAge(s?.line, s?.at, short = true) ?: ""
             })
             v.setTextColor(r.line, ctx.getColor(when {

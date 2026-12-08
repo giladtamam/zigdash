@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../alerts/alert_event.dart';
 import '../alerts/alert_push.dart';
 import '../alerts/alerts_service.dart';
 import 'dart:convert';
@@ -17,6 +18,7 @@ import '../data/database/daos/shortcut_dao.dart';
 import '../data/database/database.dart';
 import '../features/onboarding/setup/ha_handover.dart';
 import '../features/onboarding/setup/ha_link.dart' show haLinksProvider;
+import '../features/people/people_move_screen.dart' show PeopleMove;
 import '../features/settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../l10n/app_localizations.dart';
@@ -26,6 +28,20 @@ import 'shortcut_commander.dart';
 import 'shortcut_service.dart';
 import 'shortcut_store.dart';
 import 'shortcut_usage.dart';
+
+/// Where a tap on an alert of [kind] about device [ieee] of Home
+/// [connectionId] goes, pushed in order: a gate notice opens the gate's
+/// history over its page (Back is the gate), any other the device.
+List<String> alertTapLocations(
+  String connectionId,
+  String ieee,
+  String? kind,
+) => AlertEvent.gateKinds.contains(kind)
+    ? [
+        Routes.homeGate(connectionId, ieee),
+        Routes.homeGateHistory(connectionId, ieee),
+      ]
+    : [Routes.homeDevice(connectionId, ieee)];
 
 /// Connects the running app to its shortcuts: opens the tile picker when an
 /// unassigned tile is tapped, writes the native side's words in the app's
@@ -82,10 +98,14 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
           .then((_) => service.resyncTiles())
           .then((_) => refreshShortcutTiles()));
       unawaited(service.resyncControls());
+      unawaited(service.resyncGates());
       unawaited(service.resyncScenes());
       unawaited(service.resyncGroups());
       // Uses noted by tiles and Device Controls while the app was closed.
       unawaited(reportShortcutUsage(
+          ref.read(sharedPreferencesProvider), ref.read(analyticsProvider)));
+      // Gate presses from tiles, widgets and tags (gate-press.md §6).
+      unawaited(reportGatePresses(
           ref.read(sharedPreferencesProvider), ref.read(analyticsProvider)));
       // Device Controls and tiles show what's on the dashboards: follow
       // changes.
@@ -111,8 +131,9 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
       } on MissingPluginException {
         // Not Android.
       }
-      // ha-link.md: a connect link opened before ZigDash was installed,
-      // through Google Play, on the first start only.
+      // ha-link.md: a connect link, or a ZigGate invite (people P16c),
+      // opened before ZigDash was installed, through Google Play, on the
+      // first start only.
       final linked = await ref.read(haLinksProvider).takeReferrer();
       if (linked != null && mounted) ref.read(routerProvider).go(linked);
       // Alerts (alerts-2.3.md): a tap on a notification opens the device;
@@ -139,16 +160,32 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     });
   }
 
-  Future<void> _openFromAlert((String, String?, String) tap) async {
-    final (id, ieee, name) = tap;
-    if (ieee == null) return;
+  Future<void> _openFromAlert(AlertTap tap) async {
+    final AlertTap(connectionId: id, :ieee, home: name, :kind) = tap;
+    // An ownership move has no device: its cancel screen, on its Home.
+    final move = AlertEvent.moveScreenKinds.contains(kind);
+    if (ieee == null && !move) return;
     // The id is the writing phone's Home id; find ours by it, else by name.
+    // A move only by its id: its cancel must never land on another Home.
     final homes = await ref.read(appDatabaseProvider).select(ref.read(appDatabaseProvider).connections).get();
     final home = homes.where((c) => c.id == id).firstOrNull ??
-        homes.where((c) => c.name == name).firstOrNull ??
-        (homes.length == 1 ? homes.single : null);
+        (move
+            ? null
+            : homes.where((c) => c.name == name).firstOrNull ??
+                (homes.length == 1 ? homes.single : null));
     if (home == null || !mounted) return;
-    ref.read(routerProvider).push(Routes.homeDevice(home.id, ieee));
+    final router = ref.read(routerProvider);
+    if (move) {
+      router.push(
+        Routes.homePeopleMove(home.id),
+        extra: PeopleMove(kind!, masked: tap.masked, effective: tap.effective),
+      );
+      return;
+    }
+    if (ieee == null) return;
+    for (final to in alertTapLocations(home.id, ieee, kind)) {
+      router.push(to);
+    }
   }
 
   void _handle(Object? args) {

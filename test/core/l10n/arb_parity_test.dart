@@ -28,12 +28,16 @@ void main() {
       expect(keys(arb).difference(keys(en)), isEmpty, reason: 'extra');
     });
 
-    test('$name: scene counts are plurals', () {
+    test('$name: counts are plurals', () {
       final arb = read(f);
       for (final k in [
         'sceneActionsCount',
         'sceneFormKeptActions',
         'autoSceneTilesSkipped',
+        'peopleLinkPressesLeft',
+        'alertPeopleDigestPresses',
+        'alertPeopleDigestCapHits',
+        'alertPeopleDigestStateAnswers',
       ]) {
         expect(arb[k], matches(RegExp(r'^\{count, ?plural,')), reason: k);
       }

@@ -97,3 +97,5 @@
 **Day record** — one retained MQTT message per reading per day on the user's broker, holding that day's 15-minute averages, minimums and maximums. Kept 30 days.
 
 **Pro** — the one-time in-app purchase on Google Play that unlocks depth features, starting with the 7- and 30-day history views. Builds outside Play have everything unlocked. Nothing that was free moves into Pro.
+
+**People Home** — a Home this phone opens gates in as a ZigGate person, invited by its owner: it shows only the gates the owner opened to People, pressed through ZigDash's server, never Zigbee. In the home switcher with the others; a phone with only People Homes opens on them and never sees setup. Waits for the owner's approval on a new phone. Code: `PeopleHome`, `people_home_screen.dart`. From P15.

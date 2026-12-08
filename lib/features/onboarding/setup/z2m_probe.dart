@@ -35,6 +35,10 @@ class Z2mProbeFetcher {
     // sign-in and a probe, often over the internet: more than [window].
     final connectBudget = config.viaHomeAssistant
         ? const Duration(milliseconds: homeAssistantConnectTimeoutMs)
+        // A broker that checks a login may take its time, here as in the
+        // check before.
+        : config.username?.isNotEmpty ?? false
+        ? const Duration(milliseconds: loginConnectTimeoutMs)
         : window;
     client
       ..logging(on: false)
@@ -49,32 +53,40 @@ class Z2mProbeFetcher {
       await client.connect(config.username, password).timeout(connectBudget);
     } catch (_) {
       _dispose(client);
-      return const Z2mFetchResult(detected: false, devices: []);
+      return const Z2mFetchResult(detected: false, devices: [], noConnection: true);
     }
     if (client.connectionStatus?.state != mc.MqttConnectionState.connected) {
       _dispose(client);
-      return const Z2mFetchResult(detected: false, devices: []);
+      return const Z2mFetchResult(detected: false, devices: [], noConnection: true);
     }
 
     var detected = false;
     var sawDevices = false;
+    var offline = false;
     var devices = <Z2mDevice>[];
-    final others = <String>{};
+    // Base topic → whether its Zigbee2MQTT is online. Anything else said on
+    // such a topic is no Zigbee2MQTT.
+    final others = <String, bool>{};
     final sub = client.updates?.listen((events) {
       for (final event in events) {
         final pub = event.payload;
         if (pub is! mc.MqttPublishMessage) continue;
         // Another Zigbee2MQTT on this broker, under its own base topic.
         if (event.topic.endsWith('/bridge/state') &&
-            !event.topic.startsWith('$base/')) {
-          others.add(
-            event.topic.substring(
-              0,
-              event.topic.length - '/bridge/state'.length,
-            ),
+            !event.topic.startsWith('$base/') &&
+            !isOwnHeartbeat(event.topic)) {
+          final other = event.topic.substring(
+            0,
+            event.topic.length - '/bridge/state'.length,
           );
+          final online = _online(pub);
+          if (online == null) {
+            others.remove(other);
+          } else {
+            others[other] = online;
+          }
         }
-        final rest = event.topic.length > base.length + 1
+        final rest = event.topic.startsWith('$base/')
             ? event.topic.substring(base.length + 1)
             : '';
         if (rest == 'bridge/devices') {
@@ -84,8 +96,11 @@ class Z2mProbeFetcher {
             pub.payload.message,
           );
           devices = parseBridgeDevices(payload);
-        } else if (rest == 'bridge/info' || rest == 'bridge/state') {
+        } else if (rest == 'bridge/info') {
           detected = true;
+        } else if (rest == 'bridge/state') {
+          detected = true;
+          offline = _online(pub) == false;
         }
       }
     });
@@ -102,13 +117,25 @@ class Z2mProbeFetcher {
       unawaited(sub?.cancel());
       _dispose(client);
     }
+    final running = [
+      for (final MapEntry(:key, :value) in others.entries)
+        if (value) key,
+    ];
     return Z2mFetchResult(
       detected: detected,
       devices: devices,
-      otherBases: others.toList()..sort(),
+      // One that runs; an offline one only when there is nothing else.
+      otherBases:
+          (detected || running.isNotEmpty ? running : others.keys.toList())
+            ..sort(),
       devicesMissing: detected && !sawDevices,
+      offline: offline,
     );
   }
+
+  static bool? _online(mc.MqttPublishMessage pub) => bridgeOnlineOf(
+    mc.MqttPublishPayload.bytesToStringAsString(pub.payload.message),
+  );
 
   void _dispose(mc.MqttClient client) {
     try {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/storage/secure_storage.dart';
 import '../../mqtt/ha_address.dart';
 import '../../core/utils/uuid.dart';
+import '../database/fit_name.dart';
 import '../database/daos/connection_dao.dart';
 import '../database/database.dart';
 import '../database/tables/connections.dart';
@@ -36,7 +37,7 @@ class ConnectionRepo {
     await _dao.insertRow(
       ConnectionsCompanion.insert(
         id: id,
-        name: name,
+        name: fitName(name),
         host: host,
         port: port,
         protocol: protocol,
@@ -120,6 +121,23 @@ class ConnectionRepo {
       ),
     );
     await _secure.writePassword(id, signIn);
+  }
+
+  /// The broker login only (People's broker-login guide): the username and
+  /// the stored password, nothing else of the home.
+  Future<void> setCredentials(
+    String id, {
+    required String username,
+    required String password,
+  }) async {
+    await _dao.updateById(
+      id,
+      ConnectionsCompanion(
+        username: Value(username),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    await _secure.writePassword(id, password);
   }
 
   Future<void> rename(String id, String name) => _dao.updateById(

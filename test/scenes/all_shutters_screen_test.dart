@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
@@ -40,14 +43,13 @@ class _Recording extends MqttManager {
   @override
   bool get isConnected => true;
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
-    published.add((topic, template));
+    published.add((topic, payload));
   }
 }
 
@@ -138,6 +140,10 @@ Future<_Recording> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        // No gates in these Homes.
+        homeGateGuardProvider.overrideWith(
+          (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+        ),
         sharedPreferencesProvider.overrideWithValue(p),
         sceneRepoProvider.overrideWithValue(_NoScenes()),
         connectionsStreamProvider.overrideWith((ref) => Stream.value([_home])),

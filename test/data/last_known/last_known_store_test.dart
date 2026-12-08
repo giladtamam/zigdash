@@ -55,6 +55,14 @@ void main() {
         isFalse,
         reason: 'day records are read fresh, never cached');
     expect(LastKnownStore.keeps(_m('t', 'x' * 20000, now)), isFalse);
+    // Gate answers and hub time belong to the moment they came.
+    expect(LastKnownStore.keeps(_m('zigdash/gate/pong', '{}', now)), isFalse);
+    expect(LastKnownStore.keeps(_m('zigdash/gate/0xa1/result', '{}', now)),
+        isFalse);
+    expect(LastKnownStore.keeps(_m('zigdash/gate/pinhash', '{}', now)), isTrue);
+    // The gate history is only true live (ziggate-history.md §2.1).
+    expect(LastKnownStore.keeps(_m('zigdash/gate/log', '{}', now)), isFalse);
+    expect(LastKnownStore.keeps(_m('zigdash/gate/phones', '{}', now)), isFalse);
     expect(LastKnownStore.keeps(_m('zigbee2mqtt/lamp', '{}', now)), isTrue);
   });
 

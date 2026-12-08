@@ -12,21 +12,54 @@ import '../endpoint.dart';
 import '../client_factory.dart' show probeHome;
 import '../mqtt_manager.dart';
 import '../mqtt_status.dart';
+import '../net_switch.dart';
 import '../../remote/remote_home.dart';
 
 /// Tracks every live [MqttManager] so app-lifecycle code can act on all of them
-/// at once — currently to force an immediate reconnect when the app returns to
-/// the foreground (a backgrounded socket is usually dead). Managers register on
-/// creation and unregister on dispose, so this only ever holds active ones.
+/// at once — to force an immediate reconnect when the app returns to the
+/// foreground (a backgrounded socket is usually dead), and to pass on network
+/// changes (NetworkWatcher). Managers register on creation and unregister on
+/// dispose, so this only ever holds active ones.
 class MqttManagerRegistry {
   final Set<MqttManager> _managers = {};
 
-  void register(MqttManager manager) => _managers.add(manager);
+  /// The network as last heard, for managers created later.
+  NetworkKind? network;
+
+  void register(MqttManager manager) {
+    _managers.add(manager);
+    final kind = network;
+    if (kind != null) manager.noteNetwork(kind);
+  }
+
   void unregister(MqttManager manager) => _managers.remove(manager);
 
-  void reconnectAll() {
+  /// [network] is the network read on the return to the app.
+  void reconnectAll([NetworkKind? network]) {
+    if (network != null) this.network = network;
     for (final manager in _managers) {
-      manager.reconnectNow();
+      manager.reconnectNow(network: network);
+    }
+  }
+
+  /// The network as it is when the watcher starts: not a change.
+  void noteNetwork(NetworkKind kind) {
+    network = kind;
+    for (final manager in _managers) {
+      manager.noteNetwork(kind);
+    }
+  }
+
+  void networkChanged(NetworkKind kind, {DateTime? since}) {
+    network = kind;
+    for (final manager in _managers) {
+      manager.networkChanged(kind, since: since);
+    }
+  }
+
+  void checkConnections() {
+    for (final manager in _managers) {
+      manager.checkConnection();
     }
   }
 }

@@ -20,6 +20,24 @@ import CommonCrypto
     let messenger = engineBridge.pluginRegistry.registrar(forPlugin: "ZigDash")!.messenger()
     appChannel = AppChannel(messenger: messenger)
     proBilling = ProBilling(messenger: messenger)
+    // The install marker (lib/core/storage/install_binding.dart) stays out
+    // of iCloud and device backups: a restored phone gets its own ids.
+    FlutterMethodChannel(name: "zigdash/no_backup", binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "exclude", let path = call.arguments as? String else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        var url = URL(fileURLWithPath: path)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        do {
+          try url.setResourceValues(values)
+          result(true)
+        } catch {
+          result(FlutterError(code: "failed", message: error.localizedDescription, details: nil))
+        }
+      }
   }
 }
 

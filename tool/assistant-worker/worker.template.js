@@ -4,40 +4,57 @@
 // A Cloudflare Worker: the app POSTs the Support details, the triage answers,
 // the locale and the conversation so far; the Worker prepends the system
 // prompt and the knowledge text, calls the Claude API once and returns the
-// reply. Nothing is stored and no body is ever logged.
+// reply. No body is ever stored or logged; the limiter keeps only money,
+// calls in flight and hourly counts under a salted address key.
 //
-// Raw fetch against the Messages API, not the SDK: this file is pasted whole
-// into the Cloudflare dashboard without a bundler, so it can have no imports.
+// Raw fetch against the Messages API, not the SDK. This file imports
+// nothing: entry.mjs (wrangler's `main`) re-exports its handler and adds the
+// Limiter Durable Object, so the tests can import this file under plain Node.
 // Header names, the anthropic-version value, the request shape and the
 // fallback form follow the Claude API reference (curl examples, prompt
 // caching, refusal fallbacks).
 //
-// Secrets and vars (Worker settings, never in this file):
+// Secrets and vars (wrangler.toml [vars] and `wrangler secret put`):
 //   ANTHROPIC_API_KEY  secret
+//   IP_SALT            secret: keys the address hash; unset → every call 503
 //   MODEL              claude-opus-5-5 (default) or claude-haiku-5-5
-//   COST_STOP_USD      monthly stop in dollars for setup, default 60
-//   HOME_STOP_USD      monthly stop in dollars for the home bubble, default 15
-//   PER_HOUR_IP        calls per hour per address, default 10 (raise for the eval, then remove)
-//   PER_HOUR_ALL       calls per hour for everyone, default 100
+//   COST_STOP_USD      monthly stop in dollars for setup, default 30
+//   HOME_STOP_USD      monthly stop in dollars for the home bubble, default 10
+//   DAY_STOP_USD       daily stop in dollars for setup, default 3
+//   HOME_DAY_STOP_USD  daily stop in dollars for the home bubble, default 1
+//   PER_HOUR_IP        calls per hour per address, default 10
 // Bindings:
-//   RATE               KV namespace for the hourly counters and the month's cost
+//   LIMITER            Durable Object namespace (class Limiter, entry.mjs),
+//                      one object per mode: limiter.mjs keeps the money,
+//                      the calls in flight and the hourly counts
 //
 // Answers: 200 JSON reply, 400 bad body, 404 wrong path, 405 wrong method,
-// 413 too large, 502 the API failed, 503 "resting" (over a limit) or
-// "budget" (month's cost reached). No CORS: the caller is the app.
+// 413 too large, 502 the API failed, 503 "resting" (over a limit, or the
+// limiter can't be reached) or "budget" (the day's or month's stop). No
+// CORS: the caller is the app.
 
 const MAX_BODY = 24 * 1024;
 const MAX_MESSAGES = 12;
-// The home bubble (revision 5): shorter conversations, its own monthly stop.
+// The home bubble (revision 5): shorter conversations, its own stops.
 const MAX_MESSAGES_HOME = 8;
 const MAX_MESSAGE_CHARS = 1000;
+// All message text together (W5): over this, the oldest turns after the
+// first are dropped, never a 400, so old apps keep working.
+const MAX_TOTAL_CHARS = 8000;
 const DEFAULT_PER_HOUR_IP = 10;
-const DEFAULT_PER_HOUR_ALL = 100;
 const DEFAULT_MODEL = 'claude-opus-5-5';
-const DEFAULT_COST_STOP_USD = 60;
-const DEFAULT_HOME_STOP_USD = 15;
-const MAX_TOKENS = 2048;
+const DEFAULT_COST_STOP_USD = 30;
+const DEFAULT_HOME_STOP_USD = 10;
+const DEFAULT_DAY_STOP_USD = 3;
+const DEFAULT_HOME_DAY_STOP_USD = 1;
+// W4: eval answers used 143–645 output tokens. 1536 is allowed if the K6
+// eval shows truncated answers at 1024 (long Hebrew or Russian setup answers).
+const MAX_TOKENS = 1024;
 const TIMEOUT_MS = 25_000;
+
+// Anthropic answers these before any billing; anything else that fails
+// (timeout, abort, 5xx) keeps the full reservation (plan W2).
+const UNBILLED = new Set([400, 401, 403, 404, 413, 429, 529]);
 
 const API_URL = 'https://api.anthropic.com/v1/messages';
 const API_VERSION = '2026-10-21';
@@ -89,22 +106,39 @@ export default {
     if (typeof input === 'string') return text(400, input);
 
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    // Hourly caps are per door too, so bubble chatter never rests a setup
-    // card in the same hour.
-    const counters = await readCounters(env, ip, input.mode);
-    if (!counters.allowed) return text(503, 'resting');
-    // Each door has its own month: idle chat in the bubble can never rest
-    // the setup card, and the other way round.
-    const cost = await readCost(env, input.mode);
-    if (cost.total >= stopUsd(env, input.mode)) return text(503, 'budget');
+    // Fail closed (W3): no salt or no limiter means no model call.
+    if (!env.IP_SALT || !env.LIMITER) return text(503, 'resting');
+    const slot = crypto.randomUUID();
+    let held;
+    try {
+      // The address key is computed here, outside the limiter's
+      // transaction, since crypto.subtle is async.
+      const ipKey = await addressKey(env.IP_SALT, ip);
+      held = await limiter(env, input.mode, '/reserve', {
+        ip: ipKey,
+        slot,
+        perHourIp: positive(env.PER_HOUR_IP, DEFAULT_PER_HOUR_IP),
+        ...stopsMicros(env, input.mode),
+      });
+    } catch {
+      return text(503, 'resting');
+    }
+    if (!held.ok) return text(503, held.reason === 'budget' ? 'budget' : 'resting');
 
     const model = (env.MODEL || DEFAULT_MODEL).trim();
     const reply = await ask(env, model, buildMessages(input), input.mode);
-    if (!reply) return text(502, 'upstream');
-
-    // Counted only after the model answered, so an API outage does not burn
-    // anyone's hourly budget; the cost is added for the same reason.
-    await Promise.all([bump(env, counters), addCost(env, cost, reply.cost)]);
+    // A 200 without usable token counts keeps the whole reservation: only
+    // a real cost replaces it, never a guessed $0.
+    const outcome = reply.ok
+      ? Number.isInteger(reply.micros) ? { usageMicros: reply.micros } : {}
+      : reply.unbilled ? { unbilled: true } : {};
+    try {
+      await limiter(env, input.mode, '/settle', { slot, outcome });
+    } catch {
+      // The lease runs out and the full reservation stays counted; the
+      // person still gets what the model gave (W3).
+    }
+    if (!reply.ok) return text(502, 'upstream');
     return json(200, {
       text: reply.text,
       refused: reply.refused || undefined,
@@ -154,7 +188,17 @@ function validate(b) {
   }
   if (clean.length && clean[clean.length - 1].role !== 'user') return 'last message must be yours';
   if (mode === 'home' && clean.length === 0) return 'home mode needs a message';
-  return { mode, details, running, platform, locale, app, build, messages: clean };
+  return { mode, details, running, platform, locale, app, build, messages: fitTotal(clean) };
+}
+
+/// Drops the oldest turns after the first until all message text fits
+/// MAX_TOTAL_CHARS. The first turn (what the person came with) and the last
+/// (what they just wrote) always stay.
+export function fitTotal(messages) {
+  const out = [...messages];
+  const total = () => out.reduce((n, m) => n + m.content.length, 0);
+  while (out.length > 2 && total() > MAX_TOTAL_CHARS) out.splice(1, 1);
+  return out;
 }
 
 function short(v) {
@@ -178,7 +222,7 @@ function buildMessages(input) {
   if (turns.length === 0) {
     return [{
       role: 'user',
-      content: `${head}\n\nGive the first answer: three ranked checks for this situation, in the language of the locale.`,
+      content: `${head}\n\nGive the first answer: at most three short ranked checks for this situation, in the language of the locale.`,
     }];
   }
   // Two user turns in a row are not allowed, so a leading user message is
@@ -202,8 +246,10 @@ function mergeAdjacent(turns) {
 
 // ---- the model -------------------------------------------------------------
 
-/// One Messages API call. Returns null on any failure (the caller answers
-/// 502 and says nothing about why; nothing from the API is logged).
+/// One Messages API call. On failure returns {ok: false, unbilled}: unbilled
+/// when Anthropic refused before any billing (the caller releases the
+/// reservation), otherwise the reservation is kept. The caller answers 502
+/// and says nothing about why; nothing from the API is logged.
 async function ask(env, model, messages, mode) {
   const opus = model.startsWith('claude-opus');
   const headers = {
@@ -242,16 +288,16 @@ async function ask(env, model, messages, mode) {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
-    return null;
+    return { ok: false, unbilled: false };
   }
-  if (!r.ok) return null;
+  if (!r.ok) return { ok: false, unbilled: UNBILLED.has(r.status) };
   let data;
   try {
     data = await r.json();
   } catch {
-    return null;
+    return { ok: false, unbilled: false };
   }
-  if (!data || !Array.isArray(data.content)) return null;
+  if (!data || !Array.isArray(data.content)) return { ok: false, unbilled: false };
 
   // With fallbacks on, `content` can also carry `fallback` blocks (and
   // thinking blocks), so the text is every text block joined, not content[0].
@@ -260,108 +306,89 @@ async function ask(env, model, messages, mode) {
     .map((b) => b.text)
     .join('')
     .trim();
-  const u = data.usage || {};
-  const usage = {
+  const u = data.usage;
+  const usable = usageUsable(u);
+  const usage = usable ? {
     input: num(u.input_tokens),
     cache_read: num(u.cache_read_input_tokens),
     cache_write: num(u.cache_creation_input_tokens),
     output: num(u.output_tokens),
-  };
+  } : null;
   const served = typeof data.model === 'string' ? data.model : model;
   const refused = data.stop_reason === 'refusal';
   return {
+    ok: true,
     text: refused ? null : textOut,
     refused,
     truncated: data.stop_reason === 'max_tokens',
     usage,
     model: served,
-    cost: costUsd(served, usage),
+    micros: usable ? costMicros(served, usage) : null,
   };
+}
+
+/// Whether Anthropic's usage object can price the call: input and output
+/// token counts that are finite and not negative, and cache counts that are
+/// absent or the same, with some input counted.
+export function usageUsable(u) {
+  if (!u || typeof u !== 'object') return false;
+  const count = (v) => Number.isFinite(v) && v >= 0;
+  const optional = (v) => v === undefined || v === null || count(v);
+  if (!(count(u.input_tokens) && count(u.output_tokens) &&
+    optional(u.cache_read_input_tokens) && optional(u.cache_creation_input_tokens))) return false;
+  // Every real call reads the system prompt, so no input at all means the
+  // counts are wrong, not that the call was free.
+  return u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) > 0;
 }
 
 function num(v) {
   return Number.isFinite(v) ? v : 0;
 }
 
-function costUsd(model, usage) {
+/// The call's cost in integer microdollars: tokens × dollars per million
+/// tokens is already microdollars.
+export function costMicros(model, usage) {
   const row = PRICES.find(([prefix]) => model.startsWith(prefix));
   const [inPrice, writePrice, readPrice, outPrice] = row ? row[1] : PRICES[0][1];
-  return (
-    (usage.input * inPrice +
+  return Math.round(
+    usage.input * inPrice +
       usage.cache_write * writePrice +
       usage.cache_read * readPrice +
-      usage.output * outPrice) /
-    1_000_000
+      usage.output * outPrice,
   );
 }
 
-// ---- counters in KV --------------------------------------------------------
+// ---- the limiter -----------------------------------------------------------
 //
-// KV is eventually consistent, so under a burst the counts are approximate:
-// a few extra calls past a limit, and a month that can run a little past the
-// stop. That is accepted (the console's spend alert is the backstop); do not
-// replace this with Durable Objects for a few dollars of slack. A KV failure
-// counts as allowed: a lost answer is worse than a burst.
+// One SQLite-backed Durable Object per mode (entry.mjs, limiter.mjs): each
+// reserve and settle runs whole, so a burst can't pass the stops the way the
+// old KV counters let it.
 
-async function readCounters(env, ip, mode) {
-  const hour = Math.floor(Date.now() / 3_600_000);
-  const door = mode === 'home' ? 'home:' : '';
-  const ipKey = `ip:${door}${hash(ip)}:${hour}`;
-  const allKey = `all:${door}${hour}`;
-  try {
-    const [ipCount, allCount] = await Promise.all([env.RATE.get(ipKey), env.RATE.get(allKey)]);
-    const perIp = Number(ipCount || 0);
-    const perAll = Number(allCount || 0);
-    const allowed = perIp < positive(env.PER_HOUR_IP, DEFAULT_PER_HOUR_IP)
-      && perAll < positive(env.PER_HOUR_ALL, DEFAULT_PER_HOUR_ALL);
-    return { allowed, ipKey, allKey, perIp, perAll };
-  } catch {
-    return { allowed: true, ipKey, allKey, perIp: 0, perAll: 0 };
-  }
+async function limiter(env, mode, path, body) {
+  const stub = env.LIMITER.get(env.LIMITER.idFromName(mode));
+  const res = await stub.fetch(`https://limiter${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`limiter ${res.status}`);
+  return res.json();
 }
 
-async function bump(env, c) {
-  try {
-    await Promise.all([
-      env.RATE.put(c.ipKey, String(c.perIp + 1), { expirationTtl: 3600 }),
-      env.RATE.put(c.allKey, String(c.perAll + 1), { expirationTtl: 3600 }),
-    ]);
-  } catch {
-    // Counting failed; the answer was delivered, which matters more.
-  }
+function stopsMicros(env, mode) {
+  const home = mode === 'home';
+  return {
+    dayStopMicros: dollarsToMicros(home
+      ? positive(env.HOME_DAY_STOP_USD, DEFAULT_HOME_DAY_STOP_USD)
+      : positive(env.DAY_STOP_USD, DEFAULT_DAY_STOP_USD)),
+    monthStopMicros: dollarsToMicros(home
+      ? positive(env.HOME_STOP_USD, DEFAULT_HOME_STOP_USD)
+      : positive(env.COST_STOP_USD, DEFAULT_COST_STOP_USD)),
+  };
 }
 
-/// The month's spend in dollars, summed from each reply's usage, in one key
-/// per UTC month that outlives the month by a little for reading.
-async function readCost(env, mode) {
-  const d = new Date();
-  const month = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-  const key = mode === 'home' ? `cost:home:${month}` : `cost:${month}`;
-  try {
-    const total = Number((await env.RATE.get(key)) || 0);
-    return { key, total: Number.isFinite(total) ? total : 0 };
-  } catch {
-    return { key, total: 0 };
-  }
-}
-
-async function addCost(env, c, usd) {
-  if (!(usd > 0)) return;
-  try {
-    // Read-add-put, not atomic: two calls in the same second may each add
-    // onto the same base and lose one addition. Accepted, see above.
-    const current = Number((await env.RATE.get(c.key)) || c.total);
-    const base = Number.isFinite(current) ? current : c.total;
-    await env.RATE.put(c.key, (base + usd).toFixed(6), { expirationTtl: 40 * 86_400 });
-  } catch {
-    // The reply went out; the next call reads what it can.
-  }
-}
-
-function stopUsd(env, mode) {
-  return mode === 'home'
-    ? positive(env.HOME_STOP_USD, DEFAULT_HOME_STOP_USD)
-    : positive(env.COST_STOP_USD, DEFAULT_COST_STOP_USD);
+function dollarsToMicros(usd) {
+  return Math.round(usd * 1_000_000);
 }
 
 function positive(v, fallback) {
@@ -369,14 +396,18 @@ function positive(v, fallback) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-/// The address is only ever kept as a short hash in a counter key.
-function hash(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h.toString(16);
+/// The address is only ever kept as this key: HMAC-SHA-256 with the
+/// IP_SALT secret, 16 hex characters, alive for its hour and its call.
+export async function addressKey(salt, ip) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(salt),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(ip)));
+  return [...mac.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 // ---- responses -------------------------------------------------------------

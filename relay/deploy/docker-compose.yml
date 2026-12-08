@@ -52,6 +52,16 @@ services:
       CHAT_INTERNAL_URL: ${CHAT_INTERNAL_URL-http://zigdash-chat-chat-1:8791}
       # The owner's commands (cli.mjs) reach the verifier here, inside the container only.
       ADMIN_SOCKET: /tmp/zigdash-verifier.sock
+      # ZigGate people (verifier/server.mjs header): each part off while its file is missing.
+      # people-key: 32 random bytes in hex, encrypts the service keys at rest; keep it for good.
+      # Mode 600 (or 400), owned by the container's user (node, uid 1000) like people-email-key:
+      # open to group or others, the verifier refuses it and the svc routes stay off.
+      PEOPLE_KEY_FILE: /secrets/people-key
+      # people-vapid.jwk: the Web Push key pair (a P-256 private JWK) for people's phones.
+      PEOPLE_VAPID_FILE: /secrets/people-vapid.jwk
+      # people-email-key: the Resend API key for sign-in codes, invites and move warnings.
+      PEOPLE_EMAIL_KEY_FILE: /secrets/people-email-key
+      PEOPLE_CONTACTS: ${PEOPLE_CONTACTS:-email}
     volumes:
       - ./verifier-data:/data
       - ./secrets:/secrets:ro

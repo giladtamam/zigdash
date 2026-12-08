@@ -17,6 +17,7 @@ Out: live chat, WhatsApp (personal or Business), in-app call booking, and anythi
 - **Languages:** English and Hebrew. Users may write in any language; replies may go through a translator. Calls are English or Hebrew.
 - **Calls:** never offered in the app. For setup problems only, after two email rounds haven't solved it, the developer may send a private Cal.com link: one hidden 20-minute event with Cal Video, 15-minute buffer, 24 hours' notice, at most 2 a week, availability in Israel time. Fallback: propose two or three times by email in both time zones with a Meet or Jitsi link.
 - **Never asked for:** passwords (MQTT, Wi-Fi, hub) or remote access to the user's network or phone. On a call, the user shares their own screen and types any password themselves.
+- **An installer's own service** is separate: where an installer set up the hub and holds access to it, that is governed by the installer's agreement with the customer, not by this promise.
 - **Shown:** one line on Get help, and the README's Support section. Not on the Play listing.
 
 Get help line: *"Still stuck? I usually reply within 3 days, in English or Hebrew. I'll never ask for your passwords."*

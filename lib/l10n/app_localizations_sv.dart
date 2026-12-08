@@ -1102,14 +1102,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get devicesAddButton => 'Lägg till enhet';
 
   @override
-  String get devicesPairingTitle => 'Parar – tryck på enhetens knapp';
-
-  @override
-  String devicesPairingHint(int seconds) {
-    return 'Söker efter nya enheter… ${seconds}s';
-  }
-
-  @override
   String get devicesPairingStop => 'Stopp';
 
   @override
@@ -1142,10 +1134,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String devicesPaired(Object name) {
     return 'Redo: $name';
   }
-
-  @override
-  String get devicesPairedHint =>
-      'Tillagd i ditt nätverk. För att sätta den på en dashboard, använd „Lägg till från en enhet” på den dashboarden.';
 
   @override
   String get scenesTitle => 'Scener';
@@ -2219,14 +2207,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Välj en annan';
 
   @override
-  String get setupErrNoDevicesTitle => 'Inga enheter mottogs';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT körs, men inga enheter publicerades under kontrollen. Parkoppla enheter i Zigbee2MQTT först.';
+      'Zigbee2MQTT körs och har inga enheter ännu. Parkoppla den första här.';
 
   @override
   String get setupErrNoDevicesAction => 'Kontrollera igen';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT är stoppat';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'Din MQTT-broker svarar, men Zigbee2MQTT körs inte. Starta Zigbee2MQTT och försök igen.';
 
   @override
   String get setupErrListMissingTitle =>
@@ -3200,6 +3192,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Försök igen om en timme, eller dela uppgifterna på annat sätt.';
 
   @override
+  String get getHelpTooLarge => 'För långt att skicka. Dela i stället.';
+
+  @override
   String get getHelpRetry => 'Försök skicka igen';
 
   @override
@@ -3214,6 +3209,9 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Det här svaret kommer från en AI-tjänst som ser dina supportuppgifter. Den behöver aldrig dina lösenord eller adresser.';
+
+  @override
+  String get assistantPrivacy => 'Integritet';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3233,6 +3231,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Berätta vad du försökte göra, så hjälper jag dig att ansluta.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'Vad vill du ha hjälp med?';
+
+  @override
   String get assistantThinking => 'Tänker…';
 
   @override
@@ -3249,6 +3250,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Försök igen';
+
+  @override
+  String get assistantTruncated => 'Svaret kortades. Be mig fortsätta.';
 
   @override
   String get assistantReplyHint => 'Fråga eller svara här…';
@@ -3309,7 +3313,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Dold. Ta tillbaka den i Inställningar › Få hjälp.';
+      'Dold. Ta tillbaka den i Inställningar › Hjälp & support.';
 
   @override
   String get settingsHelpBubble => 'Hjälpbubbla på startskärmen';
@@ -4301,12 +4305,15 @@ class AppLocalizationsSv extends AppLocalizations {
       'Kunde inte nå Google Play. Försök igen om en stund.';
 
   @override
-  String get proRestoreNoneIos =>
-      'Inget köp av ZigDash Pro hittades för detta Apple-ID.';
+  String get proPending =>
+      'Betalningen väntar i Google Play. Pro låses upp när den har gått igenom.';
 
   @override
-  String get proRestoreFailedIos =>
-      'Kunde inte nå App Store. Försök igen om en stund.';
+  String get proPlayCantSell =>
+      'Google Play kan inte sälja Pro på den här telefonen just nu.';
+
+  @override
+  String get proPlayUnreachable => 'Kunde inte nå Google Play.';
 
   @override
   String get historyNotRecorded =>
@@ -4529,6 +4536,9 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Du är borta, och hubben är inte ansluten till ZigDash fjärråtkomst, eller så saknar den internet. Dina automatiseringar fortsätter att köras på hubben.';
+
+  @override
+  String get engineDemoHub => 'Automatiseringar körs på din egen hubb.';
 
   @override
   String get engineAwayReinstallAtHome =>
@@ -5807,78 +5817,6 @@ class AppLocalizationsSv extends AppLocalizations {
       'ZigDash Pro: längre historik, fler automatiseringar och mer.';
 
   @override
-  String get chatEarlyTitle => 'Chatta med ditt hem';
-
-  @override
-  String chatEarlyBody(int count) {
-    return 'Skicka ett meddelande som \"stäng persiennen på kontoret\" eller \"är bakdörren öppen?\" så svarar ditt hem. Nu tillgängligt för dig som har ZigDash Pro. De första $count som anmäler sig får en grundarkod: gratis i 3 månader, fjärråtkomst ingår.';
-  }
-
-  @override
-  String get chatEarlyTelegram => 'Anmäl dig på Telegram';
-
-  @override
-  String get chatEarlyEmail => 'Anmäl dig via e-post';
-
-  @override
-  String get chatEarlyNotForMe => 'Inte för mig';
-
-  @override
-  String get chatEarlyClose => 'Stäng';
-
-  @override
-  String get chatEarlyEmailHint => 'Din e-post';
-
-  @override
-  String get chatEarlyBadEmail => 'Det ser inte ut som en e-postadress.';
-
-  @override
-  String get chatEarlyEmailUse =>
-      'Vi använder den bara för att bjuda in dig till betan och berätta priset.';
-
-  @override
-  String get chatEarlyPrivacy => 'Integritet';
-
-  @override
-  String get chatEarlySend => 'Skicka';
-
-  @override
-  String get chatEarlyFailed =>
-      'Det gick inte att skicka. Prova Telegram, eller senare.';
-
-  @override
-  String chatEarlyInFirst(int position, int count) {
-    return 'Du är nr $position på listan: bland de första $count. Du får en grundarkod: chatt och fjärråtkomst, gratis i 3 månader.';
-  }
-
-  @override
-  String chatEarlyAfterFirst(int position, int count) {
-    return 'Du är nr $position på listan. De första $count platserna är tagna. Chatt finns nu för dig som har ZigDash Pro.';
-  }
-
-  @override
-  String get chatEarlyListed => 'Den här e-postadressen finns redan på listan.';
-
-  @override
-  String get chatEarlyPrice =>
-      'Skulle 2,49 € i månaden vara okej efter de gratis månaderna?';
-
-  @override
-  String get chatEarlyYes => 'Ja';
-
-  @override
-  String get chatEarlyMaybe => 'Kanske';
-
-  @override
-  String get chatEarlyNo => 'Nej';
-
-  @override
-  String get chatEarlyThanks => 'Tack, noterat.';
-
-  @override
-  String get settingsChatEarlySubtitle => 'Tidig åtkomst: anmäl dig';
-
-  @override
   String get historyOnTitle => 'Se ditt hem över flera dagar';
 
   @override
@@ -6123,19 +6061,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get chatAuditNotSent => 'skickades inte';
 
   @override
-  String get chatHereTitle => 'Chatt med ditt hem är här';
-
-  @override
-  String get chatHereBody =>
-      'Länka ditt Telegram-konto och fråga ditt hem \"är bakdörren öppen?\" eller be det stänga en rullgardin. Ingår i Pro, gratis under betan.';
-
-  @override
-  String get chatHereSetUp => 'Konfigurera';
-
-  @override
-  String get chatHereNotNow => 'Inte nu';
-
-  @override
   String get chatLinkNew => 'Länka ett Telegram-konto';
 
   @override
@@ -6341,6 +6266,1054 @@ class AppLocalizationsSv extends AppLocalizations {
       'Grundarpasset för det här hemmet har slutat, så inga nya Telegram-konton kan länkas.';
 
   @override
+  String get gateChipClosed => 'Stängd';
+
+  @override
+  String get gateChipOpen => 'Öppen';
+
+  @override
+  String get gateChipOpening => 'Öppnas';
+
+  @override
+  String get gateChipNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateChipUnknown => 'Okänd';
+
+  @override
+  String get gateChipNotPressed => 'Inte tryckt';
+
+  @override
+  String get gateChipCantReach => 'Grinden nås inte';
+
+  @override
+  String get gateChipNotResponding => 'Svarar inte';
+
+  @override
+  String get gateChipUpdateApp => 'Uppdatera ZigDash';
+
+  @override
+  String get gateChipChecking => 'Kontrollerar…';
+
+  @override
+  String get gateActionOpen => 'Öppna grinden';
+
+  @override
+  String get gateActionHold => 'Håll för att trycka';
+
+  @override
+  String get gateActionPressed => 'Tryckt';
+
+  @override
+  String get gateActionTryAgain => 'Försök igen';
+
+  @override
+  String get gateActionPressing => 'Trycker…';
+
+  @override
+  String get gateWarnMayClose => 'Kan stoppa eller stänga grinden';
+
+  @override
+  String gateHoldSemantics(String warning) {
+    return 'Långt tryck för att styra grinden. $warning';
+  }
+
+  @override
+  String get gatePinWrong => 'Fel PIN';
+
+  @override
+  String get gateSetupBack => 'Tillbaka';
+
+  @override
+  String get gateSetupNext => 'Nästa';
+
+  @override
+  String get gateSetupDone => 'Klar';
+
+  @override
+  String get gateSetupEnterPin => 'Ange grindens PIN';
+
+  @override
+  String get gateSetupPinLabel => 'PIN';
+
+  @override
+  String get gateSetupTestTitle => 'Testa reläet';
+
+  @override
+  String get gateSetupTestBody =>
+      'Koppla först loss reläets tråd från grindens styrkort.';
+
+  @override
+  String get gateSetupTestButton => 'Tråden är lös: testa';
+
+  @override
+  String get gateSetupTestAgain => 'Testa igen';
+
+  @override
+  String gateSetupTestWorks(String seconds) {
+    return 'Fungerar: stängs av själv efter $seconds s';
+  }
+
+  @override
+  String get gateSetupTestDidNotEnd => 'Reläet avslutade inte trycket själv';
+
+  @override
+  String get gateSetupTestNoAnswer => 'Inget svar från reläet';
+
+  @override
+  String get gateSetupTestSettings =>
+      'Reläet behöll inte sina ströminställningar';
+
+  @override
+  String get gateSetupInputTitle => 'Tryck två gånger';
+
+  @override
+  String get gateSetupInputBody =>
+      'Anslut tråden. Grinden stängd, ingen i närheten.';
+
+  @override
+  String get gateSetupPress => 'Tryck';
+
+  @override
+  String get gateSetupPressAgain => 'Tryck igen';
+
+  @override
+  String gateSetupPressAgainIn(int seconds) {
+    return 'Tryck igen om $seconds s';
+  }
+
+  @override
+  String get gateSetupPress1Done =>
+      'Tryck 1: klart. Tryck igen medan den rör sig.';
+
+  @override
+  String get gateSetupAfterSecond => 'Efter andra trycket…';
+
+  @override
+  String get gateSetupStopped => 'Stannade eller vände';
+
+  @override
+  String get gateSetupKeptOpening => 'Fortsatte öppna';
+
+  @override
+  String get gateSetupDidNotMove => 'Rörde sig inte: kontrollera kablaget';
+
+  @override
+  String get gateSetupFullyOpenBody =>
+      'Vänta tills den är helt öppen och tryck en gång till.';
+
+  @override
+  String get gateSetupAfterFullyOpen => 'Efter det trycket…';
+
+  @override
+  String get gateSetupStayedOpen => 'Förblev öppen';
+
+  @override
+  String get gateSetupInputOpen => 'ÖPPNA-ingång: ett tryck öppnar';
+
+  @override
+  String get gateSetupInputStep => 'Steg-för-steg-ingång';
+
+  @override
+  String get gateSetupSensorTitle => 'Dörrsensor';
+
+  @override
+  String get gateSetupSensorBody => 'Vänta tills grinden är helt stängd.';
+
+  @override
+  String get gateSetupNoSensor => 'Ingen sensor';
+
+  @override
+  String get gateSetupNoSensorStep => 'Håll in varje tryck i 1 s';
+
+  @override
+  String get gateSetupSensorWaiting => 'Väntar';
+
+  @override
+  String get gateSetupSensorReady => 'Klar';
+
+  @override
+  String get gateSetupSaveFailed => 'Kunde inte spara på hubben';
+
+  @override
+  String get gateSetupBlockersTitle => 'Innan du börjar';
+
+  @override
+  String get gateSetupCheckAgain => 'Kontrollera igen';
+
+  @override
+  String get gateSetupBlockEngineOff => 'Slå på ZigDash Engine';
+
+  @override
+  String get gateSetupBlockNotHome => 'Anslut till hemmets wifi';
+
+  @override
+  String get gateSetupBlockRule =>
+      'Ta bort regler, scheman och autostängning som använder reläet';
+
+  @override
+  String get gateSetupBlockGroup => 'Ta ut reläet ur dess Zigbee-grupper';
+
+  @override
+  String get gateSetupErrExpired =>
+      'För länge sedan du tryckte: tryck två gånger igen';
+
+  @override
+  String get gateSetupErrNoAnswer => 'Hubben svarade inte';
+
+  @override
+  String get gateSetupRewire =>
+      'Kontrollera kablaget och tryck två gånger igen.';
+
+  @override
+  String get gateSetupFullyOpenPress => 'Helt öppen: tryck';
+
+  @override
+  String get gateSetupSensorClosedButton => 'Helt stängd';
+
+  @override
+  String get gateSetupSensorCycle =>
+      'Öppna och stäng den nu med sin egen fjärrkontroll.';
+
+  @override
+  String get gateSetupSensorClosedAgain => 'Stängd igen';
+
+  @override
+  String get gateSetupSensorMismatch =>
+      'Sensorn stämde inte. Stäng grinden helt och börja om.';
+
+  @override
+  String get gateSetupSensorNoReading => 'Ännu inget värde från sensorn';
+
+  @override
+  String get gateSetupErrPinExists =>
+      'Hemmet har redan en PIN för grinden: ange den';
+
+  @override
+  String get gateSetupStartAgain => 'Börja om';
+
+  @override
+  String get gateSetupStillOpen =>
+      'Fortfarande sparad som ÖPPNA-ingång: försök igen';
+
+  @override
+  String get shortcutGateOpenApp => 'Öppna ZigDash för att trycka';
+
+  @override
+  String get shortcutGateJustPressed => 'Nyss tryckt';
+
+  @override
+  String get shortcutAppOnly => 'Bara i appen';
+
+  @override
+  String get scenesGatesSkipped => 'Grindar ingår inte i scener';
+
+  @override
+  String get controlGateRefused => 'Grindar öppnas från sin grindruta';
+
+  @override
+  String get controlNotSent => 'Ändringen skickades inte, försök igen';
+
+  @override
+  String get panelFormGateTopic => 'Det här topicet kan styra en grind';
+
+  @override
+  String get gateSetupEntry => 'Det här reläet öppnar en grind';
+
+  @override
+  String get pairChipDevice => 'Enhet';
+
+  @override
+  String get pairChipGate => 'Grind';
+
+  @override
+  String get gatePairSetUp => 'Konfigurera';
+
+  @override
+  String get gatePairSettingUp => 'Konfigurerar…';
+
+  @override
+  String get gatePairAlreadyGate => 'Redan en grind';
+
+  @override
+  String get gatePairNotRelay => 'Inte en grindbrytare';
+
+  @override
+  String get pairFailed => 'Parkopplingen misslyckades';
+
+  @override
+  String get pairNothingJoined => 'Inget anslöt';
+
+  @override
+  String get gateDefaultName => 'Grind';
+
+  @override
+  String get gatePageSetup => 'Konfigurera grinden';
+
+  @override
+  String get gatePageSettings => 'Grindinställningar';
+
+  @override
+  String get gateNotifications => 'Grindlarm';
+
+  @override
+  String get gateNotificationsSetUp => 'Ställ in larm';
+
+  @override
+  String gateLastSeen(String age) {
+    return 'Senast sedd $age';
+  }
+
+  @override
+  String get gateCauseHubOff => 'Hubben är av';
+
+  @override
+  String get gateCauseHubOutdated => 'Hubben behöver uppdateras';
+
+  @override
+  String get gateCauseHubNotSetUp => 'Hubben behöver konfigureras';
+
+  @override
+  String get gateCauseSettingsMissing => 'Grindinställningar saknas på hubben';
+
+  @override
+  String get gateSetupInputBodyAgain => 'Grinden stängd, ingen i närheten.';
+
+  @override
+  String get gateEngineTurnOn => 'Slå på';
+
+  @override
+  String get gateEngineUpdate => 'Uppdatera';
+
+  @override
+  String get gateChipAtHomeOnly => 'Bara hemma';
+
+  @override
+  String get gateOpenAutomations => 'Öppna Automationer';
+
+  @override
+  String get gateHistoryOpened => 'Öppnad';
+
+  @override
+  String get gateHistoryLeftOpen => 'Stod öppen';
+
+  @override
+  String gateHistoryMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get gateHistoryRemote => 'Fjärrkontroll eller grindknapp';
+
+  @override
+  String get gateHistoryMayBeOpen => 'Grinden kan vara öppen';
+
+  @override
+  String gateHistoryNameAway(String name) {
+    return '$name · borta';
+  }
+
+  @override
+  String get gateHistoryAPhone => 'en telefon';
+
+  @override
+  String get settingsPhoneName => 'Den här telefonens namn';
+
+  @override
+  String alertGateOpened(String name, String by) {
+    return '🚪 $name öppnad av $by';
+  }
+
+  @override
+  String alertGatePressed(String name, String by) {
+    return '🚪 $name tryckt av $by';
+  }
+
+  @override
+  String alertGateLeftOpen(String name) {
+    return '🚪 $name står öppen';
+  }
+
+  @override
+  String get topBarAdd => 'Lägg till';
+
+  @override
+  String get topBarManage => 'Hantera';
+
+  @override
+  String get addMenuScene => 'Lägg till scen';
+
+  @override
+  String get addMenuAutomation => 'Lägg till automation';
+
+  @override
+  String get addMenuShareHome => 'Dela det här hemmet';
+
+  @override
+  String get moreMenuExportImport => 'Export och import';
+
+  @override
+  String get topBarCloseMenu => 'Stäng menyn';
+
+  @override
+  String get pairPressButton => 'Tryck på enhetens knapp';
+
+  @override
+  String get pairJoining => 'Ansluter…';
+
+  @override
+  String get pairSearching => 'Söker…';
+
+  @override
+  String get pairAddToDashboard => 'Lägg till på dashboard';
+
+  @override
+  String get pairAdded => 'Tillagd';
+
+  @override
+  String get pairOnDashboard => 'På en dashboard';
+
+  @override
+  String get peopleTitle => 'People';
+
+  @override
+  String get peopleCheckingBroker => 'Kontrollerar din broker…';
+
+  @override
+  String get peopleBrokerNoAnswer =>
+      'Din broker svarade inte. Försök igen hemma.';
+
+  @override
+  String get peopleAgree => 'Jag godkänner';
+
+  @override
+  String get peopleNumber => 'Ditt mobilnummer';
+
+  @override
+  String get peopleEmail => 'Din e-postadress';
+
+  @override
+  String get peopleEmailCode => 'Kod från e-posten';
+
+  @override
+  String get peopleBadEmail => 'Ange en e-postadress';
+
+  @override
+  String get peopleSendCode => 'Skicka kod';
+
+  @override
+  String get peopleCode => 'Kod från sms:et';
+
+  @override
+  String get peopleSignIn => 'Logga in';
+
+  @override
+  String get peopleBadNumber => 'Ange ett israeliskt mobilnummer (05…).';
+
+  @override
+  String get peopleTooMany => 'För många koder. Försök igen senare.';
+
+  @override
+  String get peopleSendDown =>
+      'Koder kan inte skickas just nu. Försök igen senare.';
+
+  @override
+  String get peopleWrongCode => 'Fel kod.';
+
+  @override
+  String get peopleDeviceTaken =>
+      'Den här telefonen behöver en ny kod. Skicka den igen.';
+
+  @override
+  String get peopleUnreachable => 'ZigDash går inte att nå. Försök igen.';
+
+  @override
+  String get peopleRefused => 'Det gick inte. Försök igen.';
+
+  @override
+  String get peopleOwned => 'Det här hemmet har redan en ägare.';
+
+  @override
+  String get peopleTurningOn => 'Slår på People…';
+
+  @override
+  String get peopleHubNoAnswer => 'Hubben svarade inte. Försök igen.';
+
+  @override
+  String peopleAutoClose(String gate) {
+    return 'Stängs $gate automatiskt?';
+  }
+
+  @override
+  String get peopleYes => 'Ja';
+
+  @override
+  String get peopleNo => 'Nej';
+
+  @override
+  String get peopleEveryone => 'Är det alla?';
+
+  @override
+  String get peopleEveryoneNone => 'Ingen telefon får grindlarm än.';
+
+  @override
+  String get peopleEveryoneYes => 'Det är alla';
+
+  @override
+  String get peopleTurnOff => 'Stänga av People?';
+
+  @override
+  String get peopleTurnOffYes => 'Stäng av';
+
+  @override
+  String get peopleBrokerWarning =>
+      'Din broker släpper in vem som helst. Slå på ett lösenord.';
+
+  @override
+  String get peopleWaiting => 'Den här telefonen väntar på godkännande.';
+
+  @override
+  String get peopleRevoked => 'Den här telefonen togs bort från ZigGate.';
+
+  @override
+  String peopleSignedInAs(String contact) {
+    return 'Inloggad som $contact';
+  }
+
+  @override
+  String get peopleContinue => 'Fortsätt';
+
+  @override
+  String get peopleNotYou => 'Inte du? Logga in igen';
+
+  @override
+  String get peopleDropLater => 'Nådde inte servern; slutförs senare';
+
+  @override
+  String get peopleInviteTitle => 'Inbjudan';
+
+  @override
+  String get peopleInviteGone => 'Den här inbjudan fungerar inte längre';
+
+  @override
+  String get setupGateSignIn => 'Inbjuden till en grind? Logga in';
+
+  @override
+  String get peopleSignInNone =>
+      'Ingen grind är delad med dig här. Om du har en inbjudan, öppna länken i den.';
+
+  @override
+  String get peopleSignInEmailHint => 'Adressen som inbjudan skickades till';
+
+  @override
+  String get peopleHomePending =>
+      'Väntar på att ägaren godkänner den här telefonen';
+
+  @override
+  String get peoplePressBusy => 'Upptagen. Försök igen';
+
+  @override
+  String get peoplePressMayBeOpen => 'Kan redan vara öppen';
+
+  @override
+  String get peoplePressLate => 'För sent. Försök igen';
+
+  @override
+  String get peoplePressLimit => 'För många tryck just nu';
+
+  @override
+  String get peoplePressNotPeople => 'Inte öppen för dig';
+
+  @override
+  String get peoplePressRefused => 'Inte tryckt';
+
+  @override
+  String get peoplePressNotConfirmed => 'Inte bekräftat, kolla grinden';
+
+  @override
+  String get peoplePressWait => 'Vänta lite';
+
+  @override
+  String get peopleGateAccess => 'Grindåtkomst';
+
+  @override
+  String get peopleSignOut => 'Logga ut';
+
+  @override
+  String get peopleDeleteAccount => 'Radera mitt konto';
+
+  @override
+  String get peopleDeleteConfirm => 'Radera ditt grindkonto?';
+
+  @override
+  String get peopleDeletePending => 'Godkänn den här telefonen först';
+
+  @override
+  String get peopleDeleteOwner => 'Du äger ett hem; överlåt det först';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'People stängs av i dina hem och alla du bjöd in förlorar åtkomsten.';
+
+  @override
+  String get peopleDeleteSignedOut => 'Utloggad. Logga in igen först';
+
+  @override
+  String peopleNoticePhoneWaiting(String name) {
+    return '$name: ny telefon väntar på godkännande';
+  }
+
+  @override
+  String get peopleNoticePhoneWaitingAnon =>
+      'En ny telefon väntar på godkännande';
+
+  @override
+  String peopleNoticeInviteAccepted(String name) {
+    return '$name tackade ja till din inbjudan';
+  }
+
+  @override
+  String get peopleNoticeInviteAcceptedAnon => 'Din inbjudan har accepterats';
+
+  @override
+  String get peopleNoticeLink => 'En länk';
+
+  @override
+  String peopleNoticeLinkOpened(String label, String gate) {
+    return '$label öppnade $gate';
+  }
+
+  @override
+  String peopleNoticeLinkUnconfirmed(String label, String gate) {
+    return '$label tryckte på $gate, inte bekräftat';
+  }
+
+  @override
+  String peopleNoticeLinkRefused(String label, String gate) {
+    return '$label kunde inte öppna $gate';
+  }
+
+  @override
+  String peopleNoticeMovePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Hemmet får ny ägare den $dateString';
+  }
+
+  @override
+  String get peopleNoticeMovePendingSoon => 'Hemmet får snart ny ägare';
+
+  @override
+  String peopleNoticePhonePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'En ny telefon blir ägarens telefon den $dateString';
+  }
+
+  @override
+  String get peopleNoticePhonePendingSoon =>
+      'En ny telefon blir ägarens telefon';
+
+  @override
+  String get peopleNoticesChannel => 'Grindåtkomst';
+
+  @override
+  String get peopleNoticesChannelDescription =>
+      'Väntande telefoner, inbjudningar, länkar och ägarbyten';
+
+  @override
+  String get peopleInviteIntro => 'Du är inbjuden att öppna en grind';
+
+  @override
+  String get peopleInviteAccept => 'Tacka ja till inbjudan';
+
+  @override
+  String get peopleHomeNameEmpty => 'Namnge hemmet';
+
+  @override
+  String get peopleHomeName => 'Hemmets namn';
+
+  @override
+  String get peopleWaitingList => 'Väntar';
+
+  @override
+  String get peopleMembersList => 'Personer';
+
+  @override
+  String get peopleInvitedList => 'Inbjudna';
+
+  @override
+  String get peopleApprove => 'Godkänn';
+
+  @override
+  String get peopleReject => 'Neka';
+
+  @override
+  String peopleSaysModel(String model) {
+    return 'Uppger: $model';
+  }
+
+  @override
+  String peopleApproveConfirm(String name, String model) {
+    return '$name: låta telefonen ($model) öppna dina grindar?';
+  }
+
+  @override
+  String peopleApproveConfirmNoModel(String name) {
+    return '$name: låta telefonen öppna dina grindar?';
+  }
+
+  @override
+  String get peopleOwnerRole => 'Ägare';
+
+  @override
+  String get peopleMemberRole => 'Medlem';
+
+  @override
+  String get peopleNoName => 'Inget namn';
+
+  @override
+  String get peopleMemberName => 'Namn';
+
+  @override
+  String get peopleRemove => 'Ta bort';
+
+  @override
+  String peopleRemoveConfirm(String name) {
+    return 'Ta bort $name?';
+  }
+
+  @override
+  String get peopleCancelInvite => 'Återkalla inbjudan';
+
+  @override
+  String peopleInviteUntil(String when) {
+    return 'Till $when';
+  }
+
+  @override
+  String get peopleInviteAdd => 'Bjud in';
+
+  @override
+  String get peopleInviteName => 'Personens namn';
+
+  @override
+  String get peopleInviteNumber => 'Personens mobilnummer';
+
+  @override
+  String get peopleInviteEmail => 'Personens e-postadress';
+
+  @override
+  String get peopleNext => 'Nästa';
+
+  @override
+  String get peopleInviteSend => 'Skicka inbjudan';
+
+  @override
+  String get peopleInviteBadName => 'Ange ett namn';
+
+  @override
+  String get peopleInviteMember => 'Redan i det här hemmet';
+
+  @override
+  String get peopleInviteTooMany => 'För många inbjudningar i dag';
+
+  @override
+  String get peopleInviteSendDown => 'Kan inte skicka inbjudan just nu';
+
+  @override
+  String get peopleSignedOut => 'Utloggad. Logga in igen';
+
+  @override
+  String get peopleWaitMoment => 'Vänta lite';
+
+  @override
+  String get peopleLinksList => 'Länkar';
+
+  @override
+  String get peopleLinkNew => 'Ny länk';
+
+  @override
+  String get peopleLinkGate => 'Vilken grind?';
+
+  @override
+  String get peopleLinkGateNoName => 'Grind';
+
+  @override
+  String get peopleLinkLabel => 'Etikett';
+
+  @override
+  String get peopleLinkBadLabel => 'Bokstäver, siffror och mellanslag';
+
+  @override
+  String get peopleLinkDays => 'Dagar';
+
+  @override
+  String get peopleLinkPresses => 'Antal tryck';
+
+  @override
+  String get peopleLinkMake => 'Skapa länk';
+
+  @override
+  String get peopleLinkAnyone => 'Alla med den här länken kan öppna grinden';
+
+  @override
+  String get peopleLinkSendBy =>
+      'Skicka den via WhatsApp eller sms, inte e-post';
+
+  @override
+  String get peopleLinkShare => 'Dela';
+
+  @override
+  String get peopleLinkEnded => 'Avslutad';
+
+  @override
+  String get peopleLinkRevoke => 'Återkalla';
+
+  @override
+  String get peopleLinkNotPeopleGate =>
+      'Den här grinden är inte öppen för People';
+
+  @override
+  String get peopleLinkOffline => 'Hubben går inte att nå';
+
+  @override
+  String get peopleLinkTooManyLive => 'För många aktiva länkar';
+
+  @override
+  String get peopleLinkTooMany => 'För många länkar den här timmen';
+
+  @override
+  String peopleLinkPressesLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tryck kvar',
+      one: '1 tryck kvar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleLinkRevokeConfirm(String label) {
+    return 'Återkalla $label?';
+  }
+
+  @override
+  String get peopleLinkCopied => 'Länk kopierad';
+
+  @override
+  String peopleLinkUntil(String when) {
+    return 'Till $when';
+  }
+
+  @override
+  String get peopleTryLater => 'Försök igen senare';
+
+  @override
+  String alertGateOpenedViaPeople(String name) {
+    return '🚪 $name öppnad via People';
+  }
+
+  @override
+  String alertPeopleCapReached(String name) {
+    return '🚪 $name: People-gränsen nådd';
+  }
+
+  @override
+  String alertPeopleDigestPresses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'I dag: $count tryck via People',
+      one: 'I dag: 1 tryck via People',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleDigestCapHits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'I dag: People-gränsen nådd $count gånger',
+      one: 'I dag: People-gränsen nådd en gång',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleDigestStateAnswers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'I dag: grindens läge efterfrågat $count gånger',
+      one: 'I dag: grindens läge efterfrågat en gång',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleOwnerMove(String masked, DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Ägarskapet flyttas till $masked den $dateString';
+  }
+
+  @override
+  String alertPeopleOwnerMoveSoon(String masked) {
+    return 'Ägarskapet flyttas till $masked';
+  }
+
+  @override
+  String alertPeopleOwnerPhone(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Ny ägartelefon den $dateString';
+  }
+
+  @override
+  String get alertPeopleMoveCancelled => 'Ägarbytet avbrutet';
+
+  @override
+  String get peopleMoveTitle => 'Ägarbyte';
+
+  @override
+  String get peopleMoveCancel => 'Avbryt bytet';
+
+  @override
+  String get peopleMoveCancelConfirm => 'Avbryta ägarbytet?';
+
+  @override
+  String get peopleMoveKeep => 'Behåll';
+
+  @override
+  String get peopleMoveCancelled => 'Avbrutet';
+
+  @override
+  String get peopleMoveNothing => 'Inget att avbryta';
+
+  @override
+  String get peopleMoveNotPhone => 'Inte en telefon i det här hemmet';
+
+  @override
+  String get peopleLimits => 'Gränser';
+
+  @override
+  String peopleLimitsChip(int hour, int day) {
+    return '$hour/$day';
+  }
+
+  @override
+  String get peopleLimitsSaved => 'Sparat';
+
+  @override
+  String get peopleLimitsNotSaved => 'Inte sparat';
+
+  @override
+  String get peopleLimitsSent => 'Skickat';
+
+  @override
+  String get peoplePresses => 'Tryck';
+
+  @override
+  String get gateHistoryPeople => 'People';
+
+  @override
+  String gateHistoryNamePeople(String name) {
+    return '$name · People';
+  }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'Din hubb släpper in vem som helst. Lägg till en användare och ett lösenord på hubben och skriv in dem här.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, sedan Save';
+
+  @override
+  String get peopleBrokerPassword => 'Lösenord';
+
+  @override
+  String get peopleBrokerAnonOff => 'Stäng nu av Allow Anonymous på hubben.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'Kontrollera igen';
+
+  @override
+  String get peopleBrokerOneMoment => 'Ett ögonblick…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'Din hubb kontrollerar inga lösenord än. Spara användaren på hubben först.';
+
+  @override
+  String get peopleBrokerLoginRefused => 'Den inloggningen fungerade inte.';
+
+  @override
+  String get peopleZ2mUnreached => 'Kunde inte nå Zigbee2MQTT.';
+
+  @override
+  String get peopleZ2mRefused => 'Zigbee2MQTT tog inte emot inloggningen.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT behöll inte inloggningen. Ställ in den i Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT kom inte tillbaka. Kontrollera användaren i Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleBrokerStillOpen => 'Släpper fortfarande in vem som helst.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Uppdatera inloggningen';
+
+  @override
+  String get peopleHomeOffline => 'Hemmet är offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Ingen grind har delats med dig än.';
+
+  @override
+  String get peopleNoGateShareable => 'Ingen grind kan delas än.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Ingen grind kan delas än. Ställ in $gate.';
+  }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'Det här hemmet har redan fjärrstyrning. På en telefon som har den: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Börja om';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Andra telefoner förlorar fjärrstyrningen. People stängs av.';
+
+  @override
+  String get proRestoreNoneIos =>
+      'Inget köp av ZigDash Pro hittades för detta Apple-ID.';
+
+  @override
+  String get proRestoreFailedIos =>
+      'Kunde inte nå App Store. Försök igen om en stund.';
+
+  @override
   String get panelToggleNoState => '(ingen status)';
 
   @override
@@ -6415,4 +7388,15 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get engineIntroRemove =>
       'Du kan ta bort den när som helst från den här skärmen.';
+
+  @override
+  String get proPendingIos =>
+      'Köpet väntar på godkännande. Pro låses upp när det har gått igenom.';
+
+  @override
+  String get proPlayCantSellIos =>
+      'App Store kan inte sälja Pro på den här enheten just nu.';
+
+  @override
+  String get proPlayUnreachableIos => 'Kunde inte nå App Store.';
 }

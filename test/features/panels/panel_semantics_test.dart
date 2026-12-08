@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/data/repositories/panel_repo.dart';
@@ -39,6 +44,11 @@ Future<void> _pump(WidgetTester tester, List<Panel> panels, Object? value) {
   return tester.pumpWidget(
     ProviderScope(
       overrides: [
+        // No gates in these Homes; the cached list is read from prefs.
+        homeGateGuardProvider.overrideWith(
+          (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+        ),
+        sharedPreferencesProvider.overrideWithValue(_gatePrefs),
         sectionsForDashboardProvider.overrideWith(
           (ref, _) => Stream<List<Section>>.value(const []),
         ),
@@ -85,7 +95,13 @@ Future<void> _pump(WidgetTester tester, List<Panel> panels, Object? value) {
   );
 }
 
+late SharedPreferences _gatePrefs;
+
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _gatePrefs = await SharedPreferences.getInstance();
+  });
   testWidgets('read-only tile announces its name, not only "Panel options"', (
     tester,
   ) async {

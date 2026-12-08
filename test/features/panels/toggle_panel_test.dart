@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:rxdart/rxdart.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/core/theme/signal_colors.dart';
 import 'package:zigdash/core/theme/signal_icons.dart';
 import 'package:zigdash/core/utils/material_icon.dart';
@@ -48,14 +51,13 @@ class _Manager extends MqttManager {
   @override
   void unsubscribe(String pattern) {}
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
-    sent.add(template);
+    sent.add(payload);
   }
 
   void emit(String payload) => incoming.add(
@@ -97,6 +99,10 @@ Future<_Manager> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        // No gates in these Homes.
+        homeGateGuardProvider.overrideWith(
+          (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+        ),
         mqttManagerProvider.overrideWith((ref, _) async => mgr),
         connectionStatusProvider.overrideWith(
           (ref, _) => Stream.value(MqttStatus.connected),

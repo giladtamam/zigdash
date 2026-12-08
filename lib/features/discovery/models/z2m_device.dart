@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../data/database/fit_name.dart';
+
 /// A single expose entry — either a top-level (non-composite) expose or a
 /// flattened feature from inside a composite expose (light/switch/cover).
 ///
@@ -119,7 +121,8 @@ class Z2mDevice {
     if (what == null || what.isEmpty || !_ieeeName.hasMatch(name)) {
       return name;
     }
-    return '$what ${name.substring(name.length - 4)}';
+    // Cut before the digits that tell two of the same apart.
+    return '${fitName(what, max: maxNameLength - 5)} ${name.substring(name.length - 4)}';
   }
 
   const Z2mDevice({
@@ -152,11 +155,29 @@ List<Z2mDevice> parseBridgeDevices(String jsonString) {
     final result = <Z2mDevice>[];
 
     for (final item in decoded) {
+      // One odd entry is left out; the rest of the home still shows.
+      final Z2mDevice? device;
+      try {
+        device = _deviceOf(item);
+      } catch (_) {
+        continue;
+      }
+      if (device != null) result.add(device);
+    }
+
+    return result;
+  } catch (_) {
+    return [];
+  }
+}
+
+/// One entry of the list; null for the coordinator.
+Z2mDevice? _deviceOf(Object? item) {
       final map = item as Map<String, dynamic>?;
-      if (map == null) continue;
+      if (map == null) return null;
 
       final deviceType = (map['type'] as String?) ?? '';
-      if (deviceType == 'Coordinator') continue;
+      if (deviceType == 'Coordinator') return null;
 
       final friendlyName = (map['friendly_name'] as String?) ?? '';
       final supported = map['supported'] != false;
@@ -168,8 +189,7 @@ List<Z2mDevice> parseBridgeDevices(String jsonString) {
       final rawExposes = definition?['exposes'] as List<dynamic>? ?? [];
       final exposes = _flattenExposes(rawExposes);
 
-      result.add(
-        Z2mDevice(
+      return Z2mDevice(
           friendlyName: friendlyName,
           type: deviceType,
           vendor: vendor,
@@ -182,14 +202,7 @@ List<Z2mDevice> parseBridgeDevices(String jsonString) {
           powerSource: map['power_source'] as String?,
           interviewState: map['interview_state'] as String?,
           description: definition?['description'] as String?,
-        ),
-      );
-    }
-
-    return result;
-  } catch (_) {
-    return [];
-  }
+        );
 }
 
 /// Flattens the `exposes` array from a device definition.
@@ -223,4 +236,23 @@ List<Z2mExpose> _flattenExposes(List<dynamic> rawExposes) {
   }
 
   return result;
+}
+
+/// ZigDash's own heartbeats (`zigdash/alerts/bridge/state` and the like)
+/// look like a Zigbee2MQTT under another base topic; they are none.
+bool isOwnHeartbeat(String topic) => topic.startsWith('zigdash/');
+
+/// Whether `bridge/state` says online; it is plain text before Zigbee2MQTT
+/// 1.29 and `{"state":"online"}` after.
+bool? bridgeOnlineOf(String payload) {
+  final t = payload.trim();
+  if (t == 'online') return true;
+  if (t == 'offline') return false;
+  try {
+    final j = jsonDecode(t);
+    final s = j is Map ? j['state'] : null;
+    return s == 'online' ? true : (s == 'offline' ? false : null);
+  } catch (_) {
+    return null;
+  }
 }

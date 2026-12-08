@@ -243,6 +243,35 @@ void main() {
       expect(c.read(pendingHaLinkProvider), isNull);
     });
 
+    // people P16c: an invite through Google Play.
+    const token = 'Ab3_-xYz0123456789AbCd';
+
+    test('an invite opens the invite screen, on the first start only',
+        () async {
+      answer('zigdash_invite=$token');
+      final (c, sink, p) = await _container({});
+      expect(await c.read(haLinksProvider).takeReferrer(), '/i/$token');
+      expect(c.read(pendingHaLinkProvider), isNull);
+      expect(p.getString('ha_link_src'), isNull);
+      expect(await c.read(haLinksProvider).takeReferrer(), isNull);
+      expect(sink.sent.toString(), isNot(contains(token)));
+    });
+
+    test('an invite with a bad token opens nothing', () async {
+      for (final bad in [
+        'zigdash_invite=short',
+        'zigdash_invite=${token}x',
+        'zigdash_invite=Ab3_-xYz0123456789AbC%2F',
+        'zigdash_invite=../../c#ha=x0123456789',
+        'zigdash_invite=',
+      ]) {
+        answer(bad);
+        final (c, _, _) = await _container({});
+        expect(await c.read(haLinksProvider).takeReferrer(), isNull,
+            reason: bad);
+      }
+    });
+
     test('the foss build has no referrer', () async {
       final (c, _, _) = await _container({});
       expect(await c.read(haLinksProvider).takeReferrer(), isNull);

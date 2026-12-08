@@ -134,10 +134,9 @@ class _AppHistoryRecorderState extends ConsumerState<AppHistoryRecorder> {
     _publish(historyBridgeTopic, 'online');
   }
 
-  void _publish(String topic, String payload) => _mgr?.publish(
+  void _publish(String topic, String payload) => _mgr?.publishRaw(
     topic,
     payload,
-    '',
     qos: mc.MqttQos.atLeastOnce,
     retain: true,
   );

@@ -238,7 +238,10 @@ class HaLinks {
   }
 
   /// Google Play's install referrer, read once on the first start of a
-  /// Play build: a link opened before ZigDash was installed.
+  /// Play build: a link opened before ZigDash was installed. `ha=…` is a
+  /// connect link; `zigdash_invite=<token>` a ZigGate invite (people P16c),
+  /// which only opens the invite screen. The token is never counted or
+  /// logged.
   Future<String?> takeReferrer() async {
     final prefs = ref.read(sharedPreferencesProvider);
     if (prefs.getBool(_referrerReadKey) ?? false) return null;
@@ -251,7 +254,10 @@ class HaLinks {
     } on PlatformException {
       return null;
     }
-    if (referrer == null || !referrer.startsWith('ha=')) return null;
+    if (referrer == null) return null;
+    if (!referrer.startsWith('ha=')) {
+      return Routes.peopleInviteFromReferrer(referrer);
+    }
     final link = haLinkFromParams(referrer);
     if (link.address == null) return null;
     return accept(link, HaLinkOpened.referrer);

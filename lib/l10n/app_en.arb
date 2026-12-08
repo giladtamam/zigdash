@@ -19,11 +19,7 @@
   "languageHebrew": "עברית",
   "connectionsTitle": "Homes",
   "connLoadFailed": "Failed to load: {error}",
-  "@connLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connLoadFailed": { "placeholders": { "error": {} } },
   "connAddBroker": "Add broker",
   "connEmpty": "No connections yet.\nTap \"Add broker\" to point ZigDash at your MQTT server.",
   "connNew": "New connection",
@@ -41,19 +37,9 @@
   "connRescan": "Rescan",
   "connBrokerNeedsLogin": "Needs login",
   "connFindBrokersScanning": "Scanning {subnet}…",
-  "@connFindBrokersScanning": {
-    "placeholders": {
-      "subnet": {}
-    }
-  },
+  "@connFindBrokersScanning": { "placeholders": { "subnet": {} } },
   "connFindBrokersFound": "{count} broker(s) found — tap to use",
-  "@connFindBrokersFound": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@connFindBrokersFound": { "placeholders": { "count": { "type": "int" } } },
   "connFindBrokersNone": "No brokers found on your Wi-Fi.",
   "connFindBrokersNoIp": "Couldn't read your Wi-Fi address. Make sure Wi-Fi is on and try again.",
   "connHelpTitle": "Finding your broker IP",
@@ -82,28 +68,23 @@
   "cancel": "Cancel",
   "connDeleteTitle": "Delete connection?",
   "connDeleteContent": "Removes \"{name}\", its dashboards/panels, and its saved password.",
-  "@connDeleteContent": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@connDeleteContent": { "placeholders": { "name": {} } },
   "statusDisconnected": "Disconnected",
   "statusConnecting": "Connecting",
   "statusConnected": "Connected",
   "statusReconnecting": "Reconnecting",
   "statusError": "Error",
   "statusConnectedRemote": "Connected · Remote",
+
   "dashPlaceholder": "Open a broker from the Brokers tab to see and manage its dashboards.",
+
   "dashAddDashboard": "Add dashboard",
   "dashEditDashboard": "Edit dashboard",
   "dashAddPanel": "Add panel",
   "dashEmpty": "No dashboards yet.\nTap \"Add dashboard\" to create one for this broker.",
   "dashLoadFailed": "Failed: {error}",
-  "@dashLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashLoadFailed": { "placeholders": { "error": {} } },
+
   "panelPickerTitle": "Add a panel",
   "panelPickerSectionControl": "Control",
   "panelPickerSectionState": "State",
@@ -137,6 +118,7 @@
   "panelPickerProgressSubtitle": "Numeric bar for battery, link quality, etc.",
   "panelPickerTextLogTitle": "Text Log",
   "panelPickerTextLogSubtitle": "Scrolling history of messages on a topic",
+
   "dashExportMenu": "Export dashboards",
   "dashImportMenu": "Import dashboards",
   "dashExportTitle": "Export dashboards",
@@ -147,19 +129,10 @@
   "dashImportHint": "Paste exported JSON here",
   "dashImportButton": "Import",
   "dashImportSuccess": "{count,plural, =1{Imported 1 dashboard} other{Imported {count} dashboards}}",
-  "@dashImportSuccess": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@dashImportSuccess": { "placeholders": { "count": { "type": "int" } } },
   "dashImportFailed": "Import failed: {error}",
-  "@dashImportFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashImportFailed": { "placeholders": { "error": {} } },
+
   "dashFormNew": "New dashboard",
   "dashFormEdit": "Edit dashboard",
   "dashFormName": "Name",
@@ -175,18 +148,12 @@
   "dashDeleteTitle": "Delete this dashboard?",
   "dashDeleteContent": "All panels under it will also be removed.",
   "dashDeleteConfirm": "Delete",
+
   "panelFormNew": "New {type}",
-  "@panelFormNew": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormNew": { "placeholders": { "type": {} } },
   "panelFormEdit": "Edit {type}",
-  "@panelFormEdit": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormEdit": { "placeholders": { "type": {} } },
+
   "panelTypeButton": "Button",
   "panelTypeToggle": "Toggle",
   "panelTypeSlider": "Slider",
@@ -203,13 +170,10 @@
   "panelTypeAutoClose": "Auto-close",
   "panelTypeDevice": "Device",
   "panelTypeReading": "Reading",
+
   "panelFormName": "Name",
   "panelFormDashboardPrefix": "Dashboard prefix: {prefix}/ (used unless overridden below)",
-  "@panelFormDashboardPrefix": {
-    "placeholders": {
-      "prefix": {}
-    }
-  },
+  "@panelFormDashboardPrefix": { "placeholders": { "prefix": {} } },
   "panelFormTopicPrefixOverride": "Topic prefix override (optional)",
   "panelFormTopicPrefixOverrideHint": "zigbee2mqtt/shutter",
   "panelFormTopicPrefixOverrideHelper": "Use a different device on this dashboard. Blank = use dashboard prefix.",
@@ -229,12 +193,14 @@
   "panelFormQos1": "1 — at least once",
   "panelFormQos2": "2 — exactly once",
   "panelFormRetain": "Retain",
+
   "panelToggleOnPayload": "On payload",
   "panelToggleOffPayload": "Off payload",
   "panelToggleJsonPath": "JSON path (optional)",
   "panelToggleJsonPathHint": "state",
   "panelToggleOnMatch": "On match",
   "panelToggleOnMatchHelper": "Value at JSON path that means \"on\" (e.g. \"ON\")",
+
   "panelSliderMin": "Min",
   "panelSliderMax": "Max",
   "panelSliderStep": "Step",
@@ -242,7 +208,9 @@
   "panelSliderTemplateHelper": "Use the word value as a placeholder — it is replaced with the slider value",
   "panelSliderJsonPath": "JSON path (optional)",
   "panelSliderJsonPathHint": "brightness",
+
   "panelButtonPayload": "Payload",
+
   "panelLedJsonPath": "JSON path (optional)",
   "panelLedJsonPathHint": "contact",
   "panelLedJsonPathHelper": "e.g. \"contact\", \"occupancy\", \"water_leak\"",
@@ -252,10 +220,12 @@
   "panelLedOnLabelHint": "ON",
   "panelLedOffLabel": "Off label (optional)",
   "panelLedOffLabelHint": "OFF",
+
   "panelNodeOnlinePayload": "Online payload",
   "panelNodeOnlinePayloadHelper": "Value that means \"online\" (Z2M default: \"online\")",
   "panelNodeJsonPath": "JSON path (optional)",
   "panelNodeJsonPathHelper": "Leave blank for Z2M default (raw \"online\"/\"offline\" string)",
+
   "panelProgressMin": "Min",
   "panelProgressMax": "Max",
   "panelProgressUnit": "Unit",
@@ -263,6 +233,7 @@
   "panelProgressJsonPath": "JSON path (optional)",
   "panelProgressJsonPathHint": "battery",
   "panelProgressJsonPathHelper": "e.g. \"battery\", \"linkquality\"",
+
   "panelOptionsJsonPath": "JSON path (optional)",
   "panelOptionsJsonPathHint": "state",
   "panelOptionsJsonPathHelper": "Field in the received payload that holds the current value",
@@ -271,20 +242,24 @@
   "panelOptionsPayload": "Payload",
   "panelOptionsMatch": "Match (current value)",
   "panelOptionsAdd": "Add option",
+
   "panelCoverDescription": "OPEN / STOP / CLOSE buttons plus a row of position presets. Uses the standard Z2M cover payloads (state and position).",
   "panelCoverPresets": "Position presets",
   "panelCoverPresetsHint": "0, 25, 50, 100",
   "panelCoverPresetsHelper": "Comma-separated percentages (0–100). Blank = no preset row.",
   "panelCoverShowSlider": "Show position slider",
+
   "panelTextInputHint": "Hint (optional)",
   "panelTextInputHintHint": "Type a value…",
   "panelTextInputTemplate": "Template",
   "panelTextInputTemplateHelper": "Use the word value as a placeholder — it is replaced with the typed text. Default publishes the raw text.",
   "panelTextInputClearAfterSend": "Clear after send",
+
   "panelTextLogMaxLines": "Max lines",
   "panelTextLogMaxLinesHelper": "How many recent messages to keep",
   "panelTextLogJsonPath": "JSON path (optional)",
   "panelTextLogJsonPathHelper": "Log just this field instead of the whole payload",
+
   "panelScheduleDescription": "Runs on the SMHUB via Node-RED — fires even when this phone is off. The Publish topic above is the shutter command target.",
   "panelScheduleOpenTime": "Open time",
   "panelScheduleCloseTime": "Close time",
@@ -292,6 +267,7 @@
   "panelScheduleClosePayload": "Close payload",
   "panelScheduleEnabled": "Enabled",
   "panelScheduleSavedOffline": "Saved — not connected; schedule will sync when online.",
+
   "panelAutoCloseDescription": "Runs on the SMHUB via Node-RED — fires even when this phone is off. The Publish topic above is the device's command target (e.g. door).",
   "panelAutoCloseTriggerPath": "Trigger JSON path",
   "panelAutoCloseTriggerPathHelper": "Field in the device's state JSON to watch (default: state)",
@@ -302,57 +278,46 @@
   "panelAutoCloseDelaySecondsHelper": "1-3600. Time to wait after the device turns on before publishing the close payload.",
   "panelAutoCloseEnabled": "Enabled",
   "panelAutoCloseSavedOffline": "Saved — not connected; rule will sync when online.",
+
   "panelTileEdit": "Edit panel",
   "panelTileDuplicate": "Duplicate panel",
   "panelTileMoveUp": "Move up",
   "panelTileMoveDown": "Move down",
   "panelTileDelete": "Delete panel",
+
   "panelCoverOpen": "Open",
   "panelCoverStop": "Stop",
   "panelCoverClose": "Close",
+
   "panelStateOn": "ON",
   "panelStateOff": "OFF",
+
   "panelNodeStatusOnline": "online",
   "panelNodeStatusOffline": "offline",
   "panelNodeStatusUnknown": "unknown",
   "panelNodeStatusError": "error",
+
   "panelMultiStateNoOptions": "No options configured",
+
   "panelTextInputDefaultHint": "Type a value…",
+
   "panelTextLogWaiting": "Waiting for messages…",
+
   "panelScheduleOpensAt": "Opens {time}",
-  "@panelScheduleOpensAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleOpensAt": { "placeholders": { "time": {} } },
   "panelScheduleClosesAt": "Closes {time}",
-  "@panelScheduleClosesAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleClosesAt": { "placeholders": { "time": {} } },
   "panelScheduleOfflineWarning": "Scheduler offline — won't run",
   "panelScheduleDisabled": "Disabled",
   "panelScheduleNext": "Next: {action} at {at}",
-  "@panelScheduleNext": {
-    "placeholders": {
-      "action": {},
-      "at": {}
-    }
-  },
+  "@panelScheduleNext": { "placeholders": { "action": {}, "at": {} } },
   "panelScheduleActionOpen": "open",
   "panelScheduleActionClose": "close",
   "panelAutoCloseIdle": "Idle",
   "panelAutoCloseDisabled": "Disabled",
   "panelAutoCloseOffline": "Automation offline — rule won't run",
   "panelAutoCloseClosingIn": "Closing in {seconds}s",
-  "@panelAutoCloseClosingIn": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
+  "@panelAutoCloseClosingIn": { "placeholders": { "seconds": { "type": "int" } } },
   "panelAutoCloseClosingNow": "Closing now…",
   "panelGridEmpty": "No tiles yet.\nTap Add tile to put your devices here.",
   "panelsOffline": "Offline — showing last values",
@@ -362,6 +327,7 @@
   "connectionFailed": "Connection failed",
   "connectionAutomaticRetry": "Automatic retry will continue",
   "connectionReconnectNow": "Reconnect now",
+
   "settingsAbout": "About",
   "settingsHelp": "Help & Guide",
   "settingsVersion": "Version",
@@ -381,6 +347,7 @@
   "reportProblemEmailPrompt": "What happened, and what did you expect?",
   "settingsBuyCoffee": "Buy me a coffee",
   "settingsBuyCoffeeSubtitle": "Free & open source — tips keep it brewing.",
+
   "a11yBackupMenu": "Backup & restore",
   "a11ySelectColor": "Select color",
   "a11ySelectIcon": "Select icon",
@@ -388,11 +355,11 @@
   "a11yPanelOptions": "Panel options",
   "a11yMoreOptions": "More options",
   "a11yRefresh": "Refresh",
-  "@a11yRefresh": {
-    "description": "Screen-reader label for icon-only refresh buttons."
-  },
+  "@a11yRefresh": {"description": "Screen-reader label for icon-only refresh buttons."},
   "a11yDeleteConnection": "Delete connection",
+
   "controlNotConnected": "Not connected — change not sent",
+
   "discoverFromDevice": "Add from a device…",
   "discoverFromDeviceSubtitle": "Auto-detect a Zigbee2MQTT device",
   "discoverTitle": "Add from device",
@@ -416,27 +383,16 @@
     }
   },
   "previewNoValue": "(no value at this path)",
+
   "connErrorTitle": "Connection error",
   "connErrorUnknown": "No error details available.",
   "connTestButton": "Test connection",
   "connTestOk": "Connection successful",
   "connTestFailed": "Connection failed: {error}",
-  "@connTestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connTestFailed": { "placeholders": { "error": {} } },
+
   "devicesTitle": "Devices",
   "devicesAddButton": "Add device",
-  "devicesPairingTitle": "Pairing — press the device's button",
-  "devicesPairingHint": "Searching for new devices… {seconds}s",
-  "@devicesPairingHint": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "devicesPairingStop": "Stop",
   "devicesNone": "No devices found.",
   "devicesListMissing": "Zigbee2MQTT hasn't sent its device list. This can happen after the MQTT broker restarts.",
@@ -447,21 +403,12 @@
   "devicesOnline": "Online",
   "devicesOffline": "Offline",
   "devicesPaired": "Ready: {name}",
-  "@devicesPaired": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "devicesPairedHint": "Added to your network. To put it on a dashboard, use 'Add from a device' on that dashboard.",
+  "@devicesPaired": { "placeholders": { "name": {} } },
   "scenesTitle": "Scenes",
   "scenesNone": "No scenes yet. Set your devices the way you like, then capture them as a scene.",
   "scenesNewButton": "New scene",
   "scenesActivated": "Activated {name}",
-  "@scenesActivated": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@scenesActivated": { "placeholders": { "name": {} } },
   "scenesActivateOffline": "Not connected — can't activate the scene",
   "sceneFormNewTitle": "New scene",
   "sceneFormEditTitle": "Edit scene",
@@ -474,63 +421,31 @@
   "sceneCtrlBrightness": "Brightness",
   "sceneCtrlPosition": "Position",
   "sceneFormSelectedCount": "{count} selected",
-  "@sceneFormSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneFormSelectedCount": { "placeholders": { "count": { "type": "int" } } },
   "sceneFormNoDevicesSelected": "Select at least one device or tile.",
   "sceneFormNothingCaptured": "Nothing settable was captured from the selected devices.",
   "sceneFormTilesHeader": "Your tiles",
   "sceneFormTilesHint": "Tiles you made yourself. The scene sends what the tile sends.",
   "sceneTileHomeOnly": "Runs only from this phone at home: not from Automations or when you're away.",
   "sceneFormKeptActions": "{count, plural, =1{1 other action is kept} other{{count} other actions are kept}}",
-  "@sceneFormKeptActions": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneFormKeptActions": { "placeholders": { "count": { "type": "int" } } },
   "sceneFormRemoveKept": "Remove",
   "sceneDeleteTitle": "Delete scene?",
   "sceneDeleteMessage": "\"{name}\" will be removed. Devices keep their current state.",
-  "@sceneDeleteMessage": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneDeleteMessage": { "placeholders": { "name": {} } },
   "sceneEditAction": "Edit",
   "sceneDeleteAction": "Delete",
   "sceneAddToDashboard": "Add to dashboard",
   "sceneAddedToDashboard": "Added to {name}",
-  "@sceneAddedToDashboard": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneAddedToDashboard": { "placeholders": { "name": {} } },
   "sceneActionsCount": "{count, plural, =1{1 action} other{{count} actions}}",
-  "@sceneActionsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneActionsCount": { "placeholders": { "count": { "type": "int" } } },
   "scenesAllShutters": "All shutters",
   "sceneCloseAllShutters": "Close all shutters",
   "sceneOpenAllShutters": "Open all shutters",
   "sceneStopAllShutters": "Stop all shutters",
   "sceneShuttersCount": "{count, plural, =1{1 shutter} other{{count} shutters}}",
-  "@sceneShuttersCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneShuttersCount": { "placeholders": { "count": { "type": "int" } } },
   "sceneWhichShutters": "Which shutters…",
   "sceneWhichShuttersHint": "Every shutter in this Home is included. Untick any that should stay out, like a garage door.",
   "scenesYours": "Your scenes",
@@ -563,38 +478,22 @@
   "diagConnackFail": "The broker didn't complete the MQTT handshake. Make sure this is an MQTT broker (Mosquitto, Zigbee2MQTT).",
   "diagLoginNoAnswer": "The broker didn't answer the login in time. Home Assistant can take a few seconds to check it, so try again.",
   "diagTlsUntrusted": "This broker's encryption certificate isn't trusted by your phone: it is self-signed, expired, or made for another name. ZigDash can't use it yet. On your home network, use the broker's unencrypted port 1883 instead, or give the broker a certificate from a public authority.",
-  "@diagTlsUntrusted": {
-    "description": "Broker test and setup (3.8.5): the TLS handshake failed because the phone does not trust the broker's certificate (self-signed, expired, wrong name). 1883 is the usual unencrypted MQTT port."
-  },
+  "@diagTlsUntrusted": {"description": "Broker test and setup (3.8.5): the TLS handshake failed because the phone does not trust the broker's certificate (self-signed, expired, wrong name). 1883 is the usual unencrypted MQTT port."},
   "diagTlsFailed": "The encrypted connection didn't start. The broker may want a client certificate, which ZigDash doesn't support. On your home network, connect without encryption instead: TCP rather than TLS, usually on port 1883.",
-  "@diagTlsFailed": {
-    "description": "Broker test and setup (3.8.5): the TLS handshake failed for another reason, for example the broker wants a client certificate, or TLS was chosen for a broker that has none. TCP and TLS are the protocol names on the broker form; 1883 is the usual unencrypted MQTT port."
-  },
+  "@diagTlsFailed": {"description": "Broker test and setup (3.8.5): the TLS handshake failed for another reason, for example the broker wants a client certificate, or TLS was chosen for a broker that has none. TCP and TLS are the protocol names on the broker form; 1883 is the usual unencrypted MQTT port."},
   "diagAuthRejected": "The broker rejected the username or password. Check your credentials.",
   "diagAuthRefused": "The broker refused the connection. Check the connection settings.",
   "diagResolveLocalName": "Your phone couldn't find this name. Android often can't look up names ending in .local, so enter the IP address instead (Home Assistant shows it under Settings › System › Network).",
-  "@diagResolveLocalName": {
-    "description": "Broker test: the name ends in .local and could not be looked up (2.9.3). Settings › System › Network is Home Assistant's own menu path."
-  },
+  "@diagResolveLocalName": {"description": "Broker test: the name ends in .local and could not be looked up (2.9.3). Settings › System › Network is Home Assistant's own menu path."},
   "diagTcpHaNoBroker": "This is your Home Assistant, but no MQTT broker is running on it. Install and start the Mosquitto broker app (Settings › Apps), then try again.",
   "diagTcpSmlightClosed": "This is your SMLIGHT hub, but its MQTT broker doesn't accept connections from other devices. In the hub's web page, open Settings › MQTT, turn on Allow External, save, then try again.",
-  "@diagTcpSmlightClosed": {
-    "description": "Broker test: port 1883 refused on an SMLIGHT hub (2.9.5). Settings › MQTT and Allow External are the hub's own English labels; keep them in English."
-  },
+  "@diagTcpSmlightClosed": {"description": "Broker test: port 1883 refused on an SMLIGHT hub (2.9.5). Settings › MQTT and Allow External are the hub's own English labels; keep them in English."},
   "diagTcpZ2mBrokerElsewhere": "Zigbee2MQTT runs at this address, but it reaches its broker under another name (see Zigbee2MQTT's Settings › MQTT › Server). If that is another machine, type its address, usually with port 1883. If it is a container on this machine, publish its port (ports: \"1883:1883\") and let it listen to the network, then try again.",
   "diagTcpZ2mNoBroker": "Zigbee2MQTT runs at this address, but its MQTT broker doesn't accept connections from other devices. Mosquitto listens only on its own machine until you add the lines \"listener 1883\" and \"allow_anonymous true\" to mosquitto.conf (or set up a password). Restart Mosquitto, then try again.",
-  "@diagTcpZ2mNoBroker": {
-    "description": "Broker test: port 1883 refused on a machine serving the Zigbee2MQTT web page (2.9.5). The quoted lines are mosquitto.conf syntax; keep them as is."
-  },
+  "@diagTcpZ2mNoBroker": {"description": "Broker test: port 1883 refused on a machine serving the Zigbee2MQTT web page (2.9.5). The quoted lines are mosquitto.conf syntax; keep them as is."},
   "diagAuthRejectedHa": "Home Assistant's broker refused this login. Use the name and password of a Home Assistant user (Settings › People › Users); a separate user just for MQTT works best.",
   "foundDevices": "{count, plural, =1{Found 1 device} other{Found {count} devices}}",
-  "@foundDevices": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@foundDevices": { "placeholders": {"count": {"type": "int"}} },
   "foundDevicesHint": "Your Zigbee devices are visible. Continue to build your dashboard.",
   "noDevicesTitle": "Connected — no devices found yet",
   "noDevicesHint": "ZigDash can see your broker, but hasn't found any Zigbee devices yet. You can start pairing to add them.",
@@ -605,11 +504,7 @@
   "guidedStuckTitle": "Stuck? Ask a person",
   "guidedStuckBody": "Two tries without a connection. Tell us which hub you have and what you typed, and we'll help you find it.",
   "ladderTriedHint": "Tried {count} addresses",
-  "@ladderTriedHint": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@ladderTriedHint": { "placeholders": {"count": {}} },
   "guidedSaveFailed": "Couldn't save the connection. Please try again.",
   "setupWelcomeTitle": "Welcome to ZigDash",
   "setupWelcomeHeadline": "Your Zigbee home, on your phone",
@@ -627,86 +522,51 @@
   "setupAskSmlight": "SMLIGHT",
   "setupAskSmlightSub": "An SMHUB, or an SLZB adapter",
   "setupAskSmlightWhich": "Which SMLIGHT device do you have?",
-  "@setupAskSmlightWhich": {
-    "description": "Sheet title after tapping SMLIGHT on the welcome question (3.2.7)."
-  },
+  "@setupAskSmlightWhich": {"description": "Sheet title after tapping SMLIGHT on the welcome question (3.2.7)."},
   "setupAskSmhub": "SMHUB",
-  "@setupAskSmhub": {
-    "description": "SMLIGHT's SMHUB product name; keep as is."
-  },
+  "@setupAskSmhub": {"description": "SMLIGHT's SMHUB product name; keep as is."},
   "setupAskSmhubSub": "Zigbee2MQTT runs on the hub itself",
-  "@setupAskSmhubSub": {
-    "description": "Under SMHUB: it runs Zigbee2MQTT itself."
-  },
+  "@setupAskSmhubSub": {"description": "Under SMHUB: it runs Zigbee2MQTT itself."},
   "setupAskSlzb": "An SLZB adapter",
-  "@setupAskSlzb": {
-    "description": "SMLIGHT's SLZB coordinators (SLZB-06, SLZB-MR); keep SLZB."
-  },
+  "@setupAskSlzb": {"description": "SMLIGHT's SLZB coordinators (SLZB-06, SLZB-MR); keep SLZB."},
   "setupAskSlzbSub": "SLZB-06, SLZB-MR and others: the Zigbee radio only",
-  "@setupAskSlzbSub": {
-    "description": "Under the SLZB choice: a network Zigbee adapter, not a Zigbee2MQTT host."
-  },
+  "@setupAskSlzbSub": {"description": "Under the SLZB choice: a network Zigbee adapter, not a Zigbee2MQTT host."},
   "setupSlzbWhere": "Your SLZB is the Zigbee radio. Zigbee2MQTT runs on another machine: which one?",
-  "@setupSlzbWhere": {
-    "description": "Sheet title after picking SLZB: choose Home Assistant or Zigbee2MQTT on a Pi/server."
-  },
+  "@setupSlzbWhere": {"description": "Sheet title after picking SLZB: choose Home Assistant or Zigbee2MQTT on a Pi/server."},
   "setupRunningAsk": "Is Zigbee2MQTT already running?",
-  "@setupRunningAsk": {
-    "description": "Empty scan with no hub (3.2.8): asks whether Zigbee2MQTT is set up yet; three chips follow."
-  },
+  "@setupRunningAsk": {"description": "Empty scan with no hub (3.2.8): asks whether Zigbee2MQTT is set up yet; three chips follow."},
   "setupRunningYes": "Yes, it runs",
   "setupRunningNotYet": "Not yet",
   "setupRunningNotSure": "Not sure",
   "setupRunningYesNote": "Then this phone can't reach it from here. Most often the phone is on a guest network or another Wi-Fi, or the broker only accepts connections from its own machine (Mosquitto 2 does until its config has \"listener 1883\"). Enter its address below to check it.",
   "setupRunningNotYetNote": "ZigDash connects to a Zigbee2MQTT that is already running. See what you need to start, and try the demo meanwhile.",
   "setupRunningNotSureNote": "Zigbee2MQTT has its own web page, where you pair your Zigbee devices. If you have opened it, it runs: tap \"{button}\" below. If you have never seen it, it isn't set up yet.",
-  "@setupRunningNotSureNote": {
-    "description": "{button} is the setupZ2mPageEntry button label, shown just below.",
-    "placeholders": {
-      "button": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupRunningNotSureNote": {"description": "{button} is the setupZ2mPageEntry button label, shown just below.", "placeholders": {"button": {"type": "String"}}},
   "setupRunningWhatToGet": "What you need",
   "setupAskNothing": "Nothing yet",
-  "@setupAskNothing": {
-    "description": "The fourth answer on the first screen (3.4): no hub, no Zigbee2MQTT yet."
-  },
+  "@setupAskNothing": {"description": "The fourth answer on the first screen (3.4): no hub, no Zigbee2MQTT yet."},
   "setupAskNothingSub": "No hub or Zigbee2MQTT yet, or still choosing",
   "noHubTitle": "Nothing yet",
-  "@noHubTitle": {
-    "description": "App bar of the screen for people without a hub (3.4)."
-  },
+  "@noHubTitle": {"description": "App bar of the screen for people without a hub (3.4)."},
   "noHubHeadline": "Get a hub that runs Zigbee2MQTT",
   "noHubIntro": "ZigDash needs one small box at home running Zigbee2MQTT, the free software that talks to Zigbee devices. Pick one of the three ways below, pair your devices on its page, and ZigDash builds the dashboard. No cloud, no account.",
   "noHubSmhub": "SMLIGHT SMHUB: the easy start",
-  "@noHubSmhub": {
-    "description": "First way to a hub: SMLIGHT's SMHUB, ready-made. Keep the product names."
-  },
+  "@noHubSmhub": {"description": "First way to a hub: SMLIGHT's SMHUB, ready-made. Keep the product names."},
   "noHubSmhubBody": "A small box with Zigbee2MQTT and the broker built in. Plug it into your router and pair on its web page. Nothing to install.",
   "noHubPi": "A Raspberry Pi or any Linux box",
   "noHubPiBody": "Install Zigbee2MQTT and the Mosquitto broker yourself. About an hour, with Zigbee2MQTT's own guide.",
   "noHubHa": "Home Assistant",
   "noHubHaBody": "Add the Mosquitto broker and Zigbee2MQTT apps (Settings › Apps), then sign in from ZigDash with your Home Assistant login.",
   "noHubRadio": "A Pi or Home Assistant also needs a Zigbee adapter, such as an SLZB-06 or a Sonoff dongle. The SMHUB has one built in.",
-  "@noHubRadio": {
-    "description": "Note under the three ways: a USB or network Zigbee adapter is needed unless the hub has one. Keep the product names."
-  },
+  "@noHubRadio": {"description": "Note under the three ways: a USB or network Zigbee adapter is needed unless the hub has one. Keep the product names."},
   "noHubDemoNote": "See how ZigDash works meanwhile, with a pretend home.",
   "noHubRemind": "Remind me in a week",
-  "@noHubRemind": {
-    "description": "Button on the no-hub screen: one notification a week later."
-  },
+  "@noHubRemind": {"description": "Button on the no-hub screen: one notification a week later."},
   "noHubRemindSet": "We'll remind you in a week, on this phone.",
   "noHubHaveOne": "I have one now",
-  "@noHubHaveOne": {
-    "description": "Back to the first screen to set the hub up."
-  },
+  "@noHubHaveOne": {"description": "Back to the first screen to set the hub up."},
   "reminderHubTitle": "Got your hub?",
-  "@reminderHubTitle": {
-    "description": "Notification title a week after Remind me in a week (3.4)."
-  },
+  "@reminderHubTitle": {"description": "Notification title a week after Remind me in a week (3.4)."},
   "reminderHubBody": "ZigDash sets it up in about a minute. Open it at home, on your Wi-Fi.",
   "setupAskHaWhich": "How does your Home Assistant run Zigbee?",
   "setupAskHaZ2m": "The Zigbee2MQTT app",
@@ -720,37 +580,16 @@
   "z2mPageLabel": "Page address",
   "z2mPageConnect": "Connect",
   "z2mPageFoundName": "Found {host} at {ip}",
-  "@z2mPageFoundName": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      },
-      "ip": {
-        "type": "String"
-      }
-    }
-  },
+  "@z2mPageFoundName": {"placeholders": {"host": {"type": "String"}, "ip": {"type": "String"}}},
   "z2mPageNoName": "Nothing answered for {host} on this network",
-  "@z2mPageNoName": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@z2mPageNoName": {"placeholders": {"host": {"type": "String"}}},
   "engineNeedsBrokerTitle": "Automations need your MQTT broker",
   "engineNeedsBrokerBody": "This home connects through the Zigbee2MQTT page, which is all your dashboards need. Automations, Alerts and history run in the ZigDash Engine on your hub, which talks through your MQTT broker. Add its details once, and ZigDash connects through the broker from then on.",
   "engineNeedsBrokerButton": "Add broker details",
   "connFromPageNote": "This home connects through the Zigbee2MQTT page. Enter your MQTT broker (usually the same machine, port 1883) to turn on Automations, Alerts and history. When the broker has your devices, ZigDash switches to it.",
   "connBrokerNoDevices": "Connected, but this broker has none of your devices. If you just turned the broker on, restart Zigbee2MQTT so it connects to it.",
   "connZ2mUses": "Zigbee2MQTT uses {server}",
-  "@connZ2mUses": {
-    "placeholders": {
-      "server": {
-        "type": "String"
-      }
-    }
-  },
+  "@connZ2mUses": {"placeholders": {"server": {"type": "String"}}},
   "connReadingZ2m": "Reading Zigbee2MQTT's settings…",
   "connKeepPageTitle": "Keep using the Zigbee2MQTT page?",
   "connKeepPageBodyEmpty": "This broker answered, but it has none of your devices, so your dashboards would be empty. Zigbee2MQTT may use another broker, or need a restart after the broker was turned on.",
@@ -811,9 +650,7 @@
   "haFindSeveral": "Found more than one Home Assistant. Tap the one to use:",
   "haFindNone": "This phone can't see Home Assistant on this Wi-Fi. Use the address your Home Assistant app opens: often a remote one, like https://abcd1234.ui.nabu.casa or https://myhome.duckdns.org.",
   "haPaste": "Paste",
-  "@haPaste": {
-    "description": "Button beside the Home Assistant address field: pastes the address that was copied."
-  },
+  "@haPaste": {"description": "Button beside the Home Assistant address field: pastes the address that was copied."},
   "haPasteNothing": "No address in what you copied.",
   "haSharedNote": "This is the address you shared. Sign in to connect.",
   "haShareNothing": "That didn't hold an address. In the Home Assistant app, open Settings › Companion app, tap your server, then the share icon at the top.",
@@ -827,35 +664,18 @@
   "setupLinkPending": "Your link brought a Home Assistant address. Tap Home Assistant to use it.",
   "setupLinkPendingNothing": "Your link didn't hold a Home Assistant address. Make a new one at zigdash.app/connect.",
   "haHandoverShare": "Fastest: in the Home Assistant app, open Settings › Companion app, tap your server, then the share icon at the top, and pick ZigDash. From a browser, share the page to ZigDash.",
-  "@haHandoverShare": {
-    "description": "The share icon is the button at the top right of the server's page in the Home Assistant app. Keep 'Companion app' as the existing strings do."
-  },
+  "@haHandoverShare": {"description": "The share icon is the button at the top right of the server's page in the Home Assistant app. Keep 'Companion app' as the existing strings do."},
   "haHandoverCopy": "Fastest: in the Home Assistant app, open Settings › Companion app, tap your server, then the share icon at the top, and Copy link. Come back and tap Paste.",
-  "@haHandoverCopy": {
-    "description": "As haHandoverShare; 'Copy link' is Android's own button on the share sheet, in the phone's language."
-  },
+  "@haHandoverCopy": {"description": "As haHandoverShare; 'Copy link' is Android's own button on the share sheet, in the phone's language."},
   "haConnectOtherNetwork": "That address is on a different network from this phone, which is on {network}. Use the address your Home Assistant app opens, often a remote one, or connect the phone to the network Home Assistant is on.",
-  "@haConnectOtherNetwork": {
-    "placeholders": {
-      "network": {
-        "type": "String"
-      }
-    }
-  },
+  "@haConnectOtherNetwork": {"placeholders": {"network": {"type": "String"}}},
   "haConnectLocalNameUnreachable": "This phone couldn't find that name: Android often can't open .local names. Type Home Assistant's IP address (like 192.168.1.20:8123), or its remote address.",
   "haConnectRemoteUnreachable": "Nothing answered at that remote address. Open it in this phone's browser to check that it works, and copy it exactly as your Home Assistant app shows it.",
   "setupNoWifiHa": "Use Home Assistant? Sign in",
   "haConnectNotAdmin": "Your Home Assistant user isn't an administrator. ZigDash needs one for Home Assistant's MQTT. Sign in as an administrator, or paste a token an administrator created.",
   "haConnectNoMqtt": "This Home Assistant has no MQTT integration. Zigbee2MQTT needs one too: in Home Assistant, add the Mosquitto broker app (Settings › Apps) and the MQTT integration, then try again.",
   "haConnectZhaFound": "Your Zigbee runs in ZHA, Home Assistant's own Zigbee ({count, plural, =1{1 device} other{{count} devices}}). ZigDash works with Zigbee2MQTT, so it can't show them. Moving to Zigbee2MQTT means pairing your devices again; the guide shows two ways.",
-  "@haConnectZhaFound": {
-    "description": "Setup's Home Assistant check found devices in ZHA (3.7.1, zha-migration.md).",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@haConnectZhaFound": {"description": "Setup's Home Assistant check found devices in ZHA (3.7.1, zha-migration.md).", "placeholders": {"count": {"type": "int"}}},
   "haConnectZhaMove": "Moving from ZHA",
   "haConnectNoMqttNoApps": "This Home Assistant has no MQTT integration, and no apps (it runs as a container), so Mosquitto and Zigbee2MQTT run as their own containers next to it. If they already run, connect ZigDash to Mosquitto directly. Or add the MQTT integration in Home Assistant, then try again.",
   "haConnectNoAppsGuide": "How to connect",
@@ -870,9 +690,7 @@
   "setupMovingBody": "Moving from ZHA? Once Zigbee2MQTT runs, ZigDash looks for it on your network.",
   "haConnectSignInFailed": "The sign-in didn't complete. Try again, or use a long-lived token.",
   "setupHaShortcut": "Zigbee2MQTT runs in Home Assistant? Skip the broker and its login: sign in with your Home Assistant admin account. It works from any network.",
-  "@setupHaShortcut": {
-    "description": "Setup, when Zigbee2MQTT runs in Home Assistant: the Home Assistant sign-in instead of the broker (3.1.2)."
-  },
+  "@setupHaShortcut": {"description": "Setup, when Zigbee2MQTT runs in Home Assistant: the Home Assistant sign-in instead of the broker (3.1.2)."},
   "haConnectButton": "Connect through Home Assistant",
   "haConnectManualLink": "Using Home Assistant? Connect through it instead",
   "haConnectEmptyNote": "Can't reach the broker from this phone? Home Assistant can carry the connection for you.",
@@ -882,17 +700,11 @@
   "haHomeRemote": "Remote Home Assistant address (optional)",
   "setupAuthTitle": "This broker needs a login",
   "setupAuthBody": "Enter the MQTT username and password for {host}.",
-  "@setupAuthBody": {
-    "placeholders": {
-      "host": {}
-    }
-  },
+  "@setupAuthBody": { "placeholders": {"host": {}} },
   "setupAuthRejectedBody": "The username or password was rejected. Check them and try again.",
   "setupAuthRejectedZ2m": "Zigbee2MQTT already logs in to this broker: its web page shows the username under Settings › MQTT. Use that user and its password.",
   "setupAuthWhich": "This is the MQTT login, not the password of your hub's web page.",
-  "@setupAuthWhich": {
-    "description": "Setup, login step: where the MQTT login comes from (setup-help-2.5.md)."
-  },
+  "@setupAuthWhich": {"description": "Setup, login step: where the MQTT login comes from (setup-help-2.5.md)."},
   "setupAuthHintHa": "Home Assistant: use a Home Assistant user. Most people create one just for MQTT under Settings › People › Users, and the Mosquitto broker app accepts it.",
   "setupAuthHintPi": "Raspberry Pi or Docker: the user and password from Mosquitto's password file, the same ones in Zigbee2MQTT's configuration.yaml under mqtt.",
   "setupAuthHintSmlight": "SMLIGHT: the login shown on the hub's web page under Settings › MQTT. Or turn on Allow Anonymous there and save: then no login is needed.",
@@ -903,19 +715,9 @@
   "setupLeaveTitle": "Create your dashboard?",
   "setupLeaveBody": "Your devices are found. Create the dashboard now, or start setup over and lose this list.",
   "setupStartOver": "Start over",
-  "@setupReviewSubtitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@setupReviewSubtitle": { "placeholders": {"count": {"type": "int"}} },
   "setupCreateWithCount": "Create dashboard with {count}",
-  "@setupCreateWithCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@setupCreateWithCount": { "placeholders": {"count": {}} },
   "setupReviewNoneSelected": "Nothing is ticked yet. Tick the devices you want on the dashboard, or create it empty and add tiles later.",
   "setupCreateEmpty": "Create an empty dashboard",
   "setupGroupOther": "Other devices",
@@ -923,11 +725,7 @@
   "setupCreatingTitle": "Creating your dashboard…",
   "setupReadyTitle": "Your dashboard is ready",
   "setupReadyBody": "{count} controls created.",
-  "@setupReadyBody": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@setupReadyBody": { "placeholders": {"count": {}} },
   "setupOpenDashboard": "Open dashboard",
   "setupErrUnreachableTitle": "Can't reach this address",
   "setupErrUnreachableBody": "This device and the Zigbee2MQTT host can't reach each other. Check that both are on the same local network.",
@@ -944,9 +742,10 @@
   "setupErrNotZ2mTitle": "No Zigbee2MQTT here",
   "setupErrNotZ2mBody": "An MQTT broker answers here, but Zigbee2MQTT topics weren't found. It may be a different broker.",
   "setupErrNotZ2mAction": "Pick another",
-  "setupErrNoDevicesTitle": "No devices received",
-  "setupErrNoDevicesBody": "Zigbee2MQTT is running, but no devices were published during the check. Pair devices in Zigbee2MQTT first.",
+  "setupErrNoDevicesBody": "Zigbee2MQTT is running and has no devices yet. Pair the first one here.",
   "setupErrNoDevicesAction": "Check again",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT is stopped",
+  "setupErrZ2mStoppedBody": "Your MQTT broker answers, but Zigbee2MQTT isn't running. Start Zigbee2MQTT, then try again.",
   "setupErrListMissingTitle": "Zigbee2MQTT didn't send its device list",
   "setupErrListMissingBody": "Zigbee2MQTT answers, but its device list didn't come. This usually happens after the MQTT broker restarts: Zigbee2MQTT before 2.14.2 only sends the list again when it restarts. Restart Zigbee2MQTT (or update it), then try again.",
   "setupErrListMissingAction": "Try again",
@@ -974,18 +773,10 @@
   "setupErrTlsUntrustedTitle": "Your phone doesn't trust this broker's certificate",
   "setupErrTlsFailedTitle": "Encrypted connection failed",
   "setupErrTlsAction": "Edit settings",
-  "@setupErrTlsAction": {
-    "description": "Setup failure button (3.8.5): opens the broker form with the address filled in and port 1883."
-  },
+  "@setupErrTlsAction": {"description": "Setup failure button (3.8.5): opens the broker form with the address filled in and port 1883."},
   "setupNoZ2mTitle": "Your broker works, but Zigbee2MQTT isn't publishing here",
   "setupNoZ2mBody": "We listened on {base}/bridge and heard nothing.",
-  "@setupNoZ2mBody": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoZ2mBody": {"placeholders": {"base": {"type": "String"}}},
   "setupBaseTopicQuestion": "Using a different base topic?",
   "setupGuidesTitle": "Set up Zigbee2MQTT",
   "setupTryDemoMeanwhile": "Try the demo meanwhile",
@@ -998,181 +789,68 @@
   "setupPlatformPi": "Raspberry Pi or Docker",
   "setupPlatformZha": "ZHA, no Zigbee2MQTT",
   "setupZhaNote": "ZigDash shows devices from Zigbee2MQTT, so it can't see devices in ZHA, Home Assistant's own Zigbee. You can try the demo home to see how ZigDash works.",
-  "@setupZhaNote": {
-    "description": "Under the setup answer for Home Assistant's own Zigbee (ZHA), 3.1.3: ZigDash cannot see ZHA devices; a Try demo button follows."
-  },
+  "@setupZhaNote": {"description": "Under the setup answer for Home Assistant's own Zigbee (ZHA), 3.1.3: ZigDash cannot see ZHA devices; a Try demo button follows."},
   "setupPlatformNotSure": "Not sure",
   "setupScanProgress": "Checked {checked} of {total} addresses",
-  "@setupScanProgress": {
-    "placeholders": {
-      "checked": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@setupScanProgress": {"placeholders": {"checked": {"type": "int"}, "total": {"type": "int"}}},
   "setupScanHintHa": "Looking for Home Assistant and its MQTT broker…",
   "setupScanHintSmlight": "Looking for your SMHUB…",
   "setupScanHintPi": "Looking for an MQTT broker on your network…",
   "setupHubSeenHa": "Found Home Assistant at {host}",
-  "@setupHubSeenHa": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenHa": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenZ2m": "Found Zigbee2MQTT at {host}",
-  "@setupHubSeenZ2m": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenZ2m": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenSmlight": "Found your SMLIGHT hub at {host}",
-  "@setupHubSeenSmlight": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenSmlight": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenHint": "Still looking for its MQTT broker…",
   "setupNoBrokerHaTitle": "Found Home Assistant, but no MQTT broker",
   "setupNoBrokerHaBody": "Home Assistant is at {host}, but nothing answers on MQTT port 1883. In Home Assistant, open Settings › Apps, install and start the Mosquitto broker app, then try again.",
-  "@setupNoBrokerHaBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerHaBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerHaZha": "Using Home Assistant's own Zigbee (ZHA) instead of Zigbee2MQTT? ZigDash works only with Zigbee2MQTT, so it can't see ZHA devices. The demo shows what you'd get.",
   "setupNoBrokerHaDocker": "No Apps in your Home Assistant's Settings? Then it runs in Docker (Home Assistant Container), which has no apps: Mosquitto runs in its own container. Enter the address of the machine that runs it below.",
-  "@setupNoBrokerHaDocker": {
-    "description": "Setup, Home Assistant found without a broker (3.2.6): Home Assistant Container has no Apps, so Mosquitto runs in its own container. Use Home Assistant's own name for Settings › Apps in this language."
-  },
+  "@setupNoBrokerHaDocker": {"description": "Setup, Home Assistant found without a broker (3.2.6): Home Assistant Container has no Apps, so Mosquitto runs in its own container. Use Home Assistant's own name for Settings › Apps in this language."},
   "setupVpnHint": "A VPN is on, and it can hide your home network from the scan. If you're at home, turn the VPN off and tap Try again. Or keep it on and allow local network (LAN) access in the VPN app's settings.",
   "setupNoBrokerZ2mTitle": "Found Zigbee2MQTT, but its broker can't be reached",
   "setupNoBrokerZ2mBody": "Zigbee2MQTT is at {host}, but its MQTT broker doesn't accept connections from your phone. Mosquitto 2 only listens on the hub itself until its config has 'listener 1883' and 'allow_anonymous true' (or a login). Restart it, then try again.",
-  "@setupNoBrokerZ2mBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerZ2mBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerSmlightTitle": "Found your SMLIGHT hub, but MQTT is off",
   "setupNoBrokerSmlightBody": "Your hub is at {host}, but its MQTT broker can't be reached. In the hub's web UI, open Settings › MQTT, turn on Allow External and check that Zigbee2MQTT is running, then try again.",
-  "@setupNoBrokerSmlightBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerSmlightBody": {"placeholders": {"host": {"type": "String"}}},
   "setupZ2mAsking": "Asking Zigbee2MQTT where its broker is…",
   "setupZ2mLocalOnlyTitle": "Your broker only accepts connections from its own machine",
   "setupZ2mLocalOnlyBody": "Zigbee2MQTT uses {server}, and nothing answers there from your phone. Mosquitto 2 does this by default. Add these two lines to mosquitto.conf, restart Mosquitto, then try again:",
-  "@setupZ2mLocalOnlyBody": {
-    "placeholders": {
-      "server": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupZ2mLocalOnlyBody": {"placeholders": {"server": {"type": "String"}}},
   "setupZ2mLocalOnlyNote": "Prefer a login over open access? Use a password_file instead of allow_anonymous.",
   "setupZ2mNameOnlyTitle": "Zigbee2MQTT reaches its broker by a name your phone can't use",
   "setupZ2mNameOnlyBody": "Zigbee2MQTT uses {server}. \"{name}\" is a name only Zigbee2MQTT's machine knows, a Docker service or a hostname. Type the broker machine's IP address with port {port} instead. If the broker runs in a container, its port must also be published on the machine (ports: \"{port}:{port}\").",
-  "@setupZ2mNameOnlyBody": {
-    "placeholders": {
-      "server": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      },
-      "port": {
-        "type": "int"
-      }
-    }
-  },
+  "@setupZ2mNameOnlyBody": {"placeholders": {"server": {"type": "String"}, "name": {"type": "String"}, "port": {"type": "int"}}},
   "setupZ2mTokenRequired": "Zigbee2MQTT's web page is protected by a token, so the app couldn't read where its broker is. Type the broker address from Zigbee2MQTT's Settings › MQTT.",
   "setupZ2mUnreachable": "Zigbee2MQTT uses the broker at {server}, but it didn't answer from your phone. Check that the broker is running and that your phone is on the same network.",
-  "@setupZ2mUnreachable": {
-    "placeholders": {
-      "server": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupZ2mUnreachable": {"placeholders": {"server": {"type": "String"}}},
   "setupConnectTo": "Connect to {host}",
-  "@setupConnectTo": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupConnectTo": {"placeholders": {"host": {"type": "String"}}},
   "setupNotFoundHa": "No Home Assistant found on this network. Check that your phone is on the same Wi-Fi as Home Assistant (not a guest network), then try again. If you know its address, enter it below.",
   "setupNotFoundSmlight": "No SMLIGHT hub found on this network. Check that the hub is on and your phone is on the same Wi-Fi, then try again. If you know its address, enter it below.",
   "setupNotFoundPi": "No MQTT broker found on this network. Check that Mosquitto is running and listening on the network (port 1883), and that your phone is on the same Wi-Fi, then try again.",
   "setupAddressQuestionHa": "Where do you open Home Assistant?",
-  "@setupAddressQuestionHa": {
-    "description": "Setup, empty result: the address check field (setup-help-2.5.md, 2.6.2)."
-  },
+  "@setupAddressQuestionHa": {"description": "Setup, empty result: the address check field (setup-help-2.5.md, 2.6.2)."},
   "setupAddressQuestionSmlight": "What is your SMLIGHT hub's address?",
   "setupAddressWhereSmlight": "Open your hub's web page: smhub.local, or smhub.local:3000 on early hubs. On the Dashboard, the Network box shows the address next to IPv4. Type it here. If the page doesn't open, your router's app lists the hub as SMHUB, with its IP.",
-  "@setupAddressWhereSmlight": {
-    "description": "Setup, SMLIGHT address step (3.2.6): where an SMHUB shows its IP. Dashboard, Network and IPv4 are the hub's own English labels; keep them in English."
-  },
+  "@setupAddressWhereSmlight": {"description": "Setup, SMLIGHT address step (3.2.6): where an SMHUB shows its IP. Dashboard, Network and IPv4 are the hub's own English labels; keep them in English."},
   "setupAddressSlzbSmlight": "An SLZB-06, MR or UltimaX is only the Zigbee radio and has no broker. Type the address of the computer that runs Zigbee2MQTT and Mosquitto instead.",
-  "@setupAddressSlzbSmlight": {
-    "description": "Setup, SMLIGHT address step (3.2.6): SLZB models run no broker (SLZB-OS manual)."
-  },
+  "@setupAddressSlzbSmlight": {"description": "Setup, SMLIGHT address step (3.2.6): SLZB models run no broker (SLZB-OS manual)."},
   "setupAddressQuestionPi": "What is the address of the machine running Mosquitto?",
   "setupAddressQuestionAny": "What is the address of your hub, or of the machine running Zigbee2MQTT?",
   "setupAddressHint": "An address like 192.168.1.20, a name, or the link from your browser",
   "setupAddressCheck": "Check this address",
   "setupAddressNothing": "Nothing answered at {host}. Check the address, and that your phone is on the same Wi-Fi as it.",
-  "@setupAddressNothing": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupAddressNothing": {"placeholders": {"host": {"type": "String"}}},
   "setupAddressNotResolved": "{host} could not be looked up. Names ending in .local often fail on Android; try the IP address instead. Home Assistant shows it under Settings › System › Network.",
   "setupAddressNotResolvedHa": "{host} can't be found from this phone; Android often can't look up .local names. Tap {button} above and use the address you open Home Assistant with in your browser, or type its IP address here. Home Assistant shows it under Settings › System › Network.",
-  "@setupAddressNotResolvedHa": {
-    "description": "A .local name that did not resolve, for someone who said they use Home Assistant (3.1.3). {button} is the Connect through Home Assistant button above.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      },
-      "button": {
-        "type": "String"
-      }
-    }
-  },
-  "@setupAddressNotResolved": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupAddressNotResolvedHa": {"description": "A .local name that did not resolve, for someone who said they use Home Assistant (3.1.3). {button} is the Connect through Home Assistant button above.", "placeholders": {"host": {"type": "String"}, "button": {"type": "String"}}},
+  "@setupAddressNotResolved": {"placeholders": {"host": {"type": "String"}}},
   "setupAddressNotLocal": "{host} is not on your home network. Use the address that works on your Wi-Fi, not a remote link such as Nabu Casa or DuckDNS.",
-  "@setupAddressNotLocal": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupAddressNotLocal": {"placeholders": {"host": {"type": "String"}}},
   "setupAddressInvalid": "Enter an address first.",
   "setupChoicesTitle": "Which of these fits you?",
   "setupChoiceNoHub": "I don't have a hub yet",
@@ -1184,16 +862,7 @@
   "setupChoiceOtherSub": "A guest Wi-Fi or a second router",
   "setupChoiceOtherNote": "Your phone has to reach your hub. A guest Wi-Fi, or a second router with its own Wi-Fi, keeps them apart. Join the Wi-Fi your hub is on and tap Try again. Or enter the hub's IP address below, or try one of these usual names:",
   "guidedHostYourPhone": "Your phone is {ip}, so the hub usually starts with {prefix}.",
-  "@guidedHostYourPhone": {
-    "placeholders": {
-      "ip": {
-        "type": "String"
-      },
-      "prefix": {
-        "type": "String"
-      }
-    }
-  },
+  "@guidedHostYourPhone": {"placeholders": {"ip": {"type": "String"}, "prefix": {"type": "String"}}},
   "guidedHostHa": "Using Home Assistant? The host is the address you open Home Assistant with, port 1883.",
   "demoBannerText": "You're in demo mode",
   "demoBannerAction": "Connect your home",
@@ -1208,16 +877,7 @@
   "deviceGasDetected": "Gas detected",
   "deviceWaiting": "Waiting for first report",
   "deviceEndpointsOnOff": "{on} on · {off} off",
-  "@deviceEndpointsOnOff": {
-    "placeholders": {
-      "on": {
-        "type": "int"
-      },
-      "off": {
-        "type": "int"
-      }
-    }
-  },
+  "@deviceEndpointsOnOff": {"placeholders": {"on": {"type": "int"}, "off": {"type": "int"}}},
   "deviceBrightness": "Brightness",
   "deviceWhite": "White",
   "deviceColor": "Color",
@@ -1225,13 +885,7 @@
   "devicePosition": "Position",
   "deviceControls": "Controls",
   "deviceBattery": "Battery {percent}%",
-  "@deviceBattery": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
+  "@deviceBattery": {"placeholders": {"percent": {"type": "int"}}},
   "deviceToggle": "Turn on or off",
   "deviceMore": "More",
   "sectionLights": "Lights",
@@ -1240,13 +894,7 @@
   "sectionOther": "Other",
   "homeFirstName": "My Home",
   "homeNumberedName": "Home {number}",
-  "@homeNumberedName": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
+  "@homeNumberedName": {"placeholders": {"number": {"type": "int"}}},
   "dashAddTile": "Add tile",
   "addTileSearch": "Search devices",
   "addTileNotOnDashboard": "Not on a dashboard",
@@ -1271,13 +919,7 @@
   "addTileAdd": "Add",
   "addTileName": "Name",
   "addTileNameHint": "e.g. {model}",
-  "@addTileNameHint": {
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
-  },
+  "@addTileNameHint": {"placeholders": {"model": {"type": "String"}}},
   "addTileSection": "Section",
   "addTileNoSection": "No section",
   "addTileSize": "Size",
@@ -1316,33 +958,15 @@
   "editMoveEarlier": "Move earlier",
   "editMoveLater": "Move later",
   "editUnassigned": "{count, plural, =1{1 device isn't on any dashboard} other{{count} devices aren't on any dashboard}}",
-  "@editUnassigned": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@editUnassigned": {"placeholders": {"count": {"type": "int"}}},
   "editTileActions": "Tile options",
   "editSave": "Save",
   "editCancel": "Cancel",
   "ageJustNow": "Just now",
   "ageMinutes": "{n} min ago",
-  "@ageMinutes": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "@ageMinutes": {"placeholders": {"n": {"type": "int"}}},
   "ageHours": "{n} h ago",
-  "@ageHours": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "@ageHours": {"placeholders": {"n": {"type": "int"}}},
   "statusCantReach": "Can't reach your broker",
   "statusWhy": "Why?",
   "statusWhyTitle": "Your broker isn't answering",
@@ -1352,21 +976,9 @@
   "deviceDismiss": "Dismiss",
   "devicesFilterAll": "All",
   "devicesFilterAttention": "Needs attention · {count}",
-  "@devicesFilterAttention": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@devicesFilterAttention": {"placeholders": {"count": {"type": "int"}}},
   "devicesFilterUnassigned": "Not on a dashboard · {count}",
-  "@devicesFilterUnassigned": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@devicesFilterUnassigned": {"placeholders": {"count": {"type": "int"}}},
   "devicesNoMatch": "No devices match",
   "deviceBatteryLow": "Battery low",
   "deviceLinkWeak": "Weak",
@@ -1386,11 +998,7 @@
   "deviceAddReadingTile": "Add as reading tile",
   "deviceAddReadingTo": "Add to which dashboard?",
   "deviceAddedTo": "Added to {dashboard}",
-  "@deviceAddedTo": {
-    "placeholders": {
-      "dashboard": {}
-    }
-  },
+  "@deviceAddedTo": {"placeholders": {"dashboard": {}}},
   "deviceLinkQuality": "Link quality",
   "deviceLinkGood": "Good",
   "devicePowerSource": "Power source",
@@ -1413,11 +1021,7 @@
   "panelFormCommandTopic": "Command topic",
   "panelFormCommandTopicDerived": "Filled from the state topic until you change it.",
   "panelFormLinkedTo": "Linked to {device}",
-  "@panelFormLinkedTo": {
-    "placeholders": {
-      "device": {}
-    }
-  },
+  "@panelFormLinkedTo": {"placeholders": {"device": {}}},
   "panelFormOpenDevice": "Open device",
   "panelFormUnlink": "Unlink",
   "panelFormValueChoices": "Values from this device",
@@ -1460,27 +1064,25 @@
   "getHelpSent": "Sent. I usually answer within 3 days if you left an email.",
   "getHelpSendFailed": "Couldn't send. Share instead",
   "getHelpSendFailedNote": "Try again in an hour, or share the details another way.",
+  "getHelpTooLarge": "Too long to send. Share instead.",
   "getHelpRetry": "Try sending again",
   "getHelpShare": "Share details",
   "haConnectLooking": "Looking for Home Assistant…",
   "assistantTitle": "ZigDash assistant",
   "assistantNotice": "This answer comes from an AI service that sees your Support details. It never needs your passwords or addresses.",
+  "assistantPrivacy": "Privacy",
   "assistantOpeningScan": "Your scan on {network} tried {hosts} addresses and found {brokers} brokers.",
-  "@assistantOpeningScan": {
-    "placeholders": {
-      "network": {},
-      "hosts": {},
-      "brokers": {}
-    }
-  },
+  "@assistantOpeningScan": { "placeholders": { "network": {}, "hosts": {}, "brokers": {} } },
   "assistantOpeningRunningYes": "You said Zigbee2MQTT is running. Let's find it.",
   "assistantOpeningRunningNotSure": "You weren't sure whether Zigbee2MQTT runs. Let's find out.",
   "assistantOpeningGeneric": "Tell me what you were trying to do, and I'll help you get connected.",
+  "assistantHomeOpeningGeneric": "What would you like help with?",
   "assistantThinking": "Thinking…",
   "assistantResting": "The assistant is resting right now. A person is still reachable below.",
   "assistantRefused": "The assistant can't answer that one. A person can, below.",
   "assistantFailed": "The assistant couldn't be reached. Check your connection, or ask a person below.",
   "assistantRetry": "Try again",
+  "assistantTruncated": "Answer cut short. Ask me to go on.",
   "assistantReplyHint": "Ask or answer here…",
   "assistantTurnsUsed": "That's the end of this conversation. A person can take it from here.",
   "assistantHelped": "Did this help?",
@@ -1488,24 +1090,9 @@
   "assistantHelpedNo": "No",
   "assistantTalkToPerson": "Talk to a person",
   "assistantHomeOpening": "{home} is connected and {count, plural, =0{no devices report} =1{1 device reports} other{{count} devices report}}. What do you need?",
-  "@assistantHomeOpening": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@assistantHomeOpening": {"placeholders": {"home": {"type": "String"}, "count": {"type": "int"}}},
   "assistantHomeOpeningOffline": "ZigDash can't reach {home} right now. What do you need?",
-  "@assistantHomeOpeningOffline": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      }
-    }
-  },
+  "@assistantHomeOpeningOffline": {"placeholders": {"home": {"type": "String"}}},
   "assistantChipDevice": "A device stopped responding",
   "assistantChipTile": "Add a tile",
   "assistantChipAutomations": "Automations",
@@ -1513,7 +1100,7 @@
   "helpBubbleLabel": "Need help?",
   "helpBubbleHide": "Hide",
   "helpBubbleHideSheet": "Hide this bubble",
-  "helpBubbleHidden": "Hidden. Bring it back in Settings › Get help.",
+  "helpBubbleHidden": "Hidden. Bring it back in Settings › Help & support.",
   "settingsHelpBubble": "Help bubble on the home screen",
   "settingsHelpBubbleSubtitle": "Ask the assistant from a dashboard",
   "getHelpReportPrompt": "What was wrong with the assistant's answer?",
@@ -1583,527 +1170,249 @@
   "tipFindSetupTitle": "Then",
   "tipFindSetupBody": "Leave the demo and tap Find my setup. ZigDash looks for your hub on its own.",
   "getHelpNoEmailApp": "No email app found. Copy the details and write to {email}.",
-  "@getHelpNoEmailApp": {
-    "placeholders": {
-      "email": {}
-    }
-  },
+  "@getHelpNoEmailApp": { "placeholders": {"email": {}} },
   "shortcutWorking": "working…",
   "shortcutCantReach": "Can't reach home",
   "shortcutNotConfirmed": "Not confirmed",
   "shortcutRemoved": "Removed",
   "shortcutSceneSent": "Sent",
-  "@shortcutSceneSent": {
-    "description": "A scene shortcut's line once its commands went out (not every device answered yet)."
-  },
+  "@shortcutSceneSent": {"description": "A scene shortcut's line once its commands went out (not every device answered yet)."},
   "shortcutSceneConfirmed": "Confirmed",
-  "@shortcutSceneConfirmed": {
-    "description": "A scene shortcut's line once every device reported its new state."
-  },
+  "@shortcutSceneConfirmed": {"description": "A scene shortcut's line once every device reported its new state."},
   "shortcutChooseDevice": "Choose a device",
   "shortcutChooseScene": "Choose a scene",
-  "@shortcutChooseScene": {
-    "description": "Title of the scene widget's picker."
-  },
+  "@shortcutChooseScene": {"description": "Title of the scene widget's picker."},
   "shortcutOpenAppFirstScene": "Open ZigDash and create a scene first.",
-  "@shortcutOpenAppFirstScene": {
-    "description": "Scene widget picker, when there are no scenes yet."
-  },
+  "@shortcutOpenAppFirstScene": {"description": "Scene widget picker, when there are no scenes yet."},
   "shortcutChooseGroup": "Choose a group",
-  "@shortcutChooseGroup": {
-    "description": "Title of the group widget's picker."
-  },
+  "@shortcutChooseGroup": {"description": "Title of the group widget's picker."},
   "shortcutPickDevices": "Pick devices…",
-  "@shortcutPickDevices": {
-    "description": "Group widget picker: build a group by hand instead of from a dashboard section."
-  },
+  "@shortcutPickDevices": {"description": "Group widget picker: build a group by hand instead of from a dashboard section."},
   "shortcutGroupName": "Group name",
-  "@shortcutGroupName": {
-    "description": "Group widget picker: label of the name field for a hand-picked group."
-  },
+  "@shortcutGroupName": {"description": "Group widget picker: label of the name field for a hand-picked group."},
   "shortcutGroupLimit": "Up to 5 devices and 3 scenes",
-  "@shortcutGroupLimit": {
-    "description": "Group widget picker: how many devices and scenes a group can hold."
-  },
+  "@shortcutGroupLimit": {"description": "Group widget picker: how many devices and scenes a group can hold."},
   "shortcutAddTile": "Add to Quick Settings",
   "shortcutAddShortcut": "Add shortcut",
-  "@shortcutAddShortcut": {
-    "description": "Device page: button offering a home-screen widget or a Quick Settings tile for the device."
-  },
+  "@shortcutAddShortcut": {"description": "Device page: button offering a home-screen widget or a Quick Settings tile for the device."},
   "shortcutAddToHome": "Add to home screen",
-  "@shortcutAddToHome": {
-    "description": "Adds a widget for this device or scene to the phone's home screen."
-  },
+  "@shortcutAddToHome": {"description": "Adds a widget for this device or scene to the phone's home screen."},
   "shortcutWidgetHowToTitle": "Add the widget",
-  "@shortcutWidgetHowToTitle": {
-    "description": "Dialog title when the launcher can't add a widget for the app."
-  },
+  "@shortcutWidgetHowToTitle": {"description": "Dialog title when the launcher can't add a widget for the app."},
   "shortcutWidgetHowTo": "Long-press an empty spot on your home screen, tap Widgets, find ZigDash and drag the widget you want.",
-  "@shortcutWidgetHowTo": {
-    "description": "How to add a ZigDash widget by hand."
-  },
+  "@shortcutWidgetHowTo": {"description": "How to add a ZigDash widget by hand."},
   "shortcutTileReady": "{name} is on Quick Settings tile ZigDash {slot}",
-  "@shortcutTileReady": {
-    "placeholders": {
-      "name": {},
-      "slot": {}
-    }
-  },
+  "@shortcutTileReady": {"placeholders": {"name": {}, "slot": {}}},
   "shortcutTileAlready": "{name} is already on tile ZigDash {slot}",
-  "@shortcutTileAlready": {
-    "placeholders": {
-      "name": {},
-      "slot": {}
-    }
-  },
+  "@shortcutTileAlready": {"placeholders": {"name": {}, "slot": {}}},
   "shortcutTileHowToTitle": "Add the tile",
   "shortcutTileHowTo": "Open Quick Settings (swipe down twice), tap the pencil to edit, and drag “ZigDash {slot}” into your tiles.",
-  "@shortcutTileHowTo": {
-    "placeholders": {
-      "slot": {}
-    }
-  },
+  "@shortcutTileHowTo": {"placeholders": {"slot": {}}},
   "shortcutPickTitle": "Choose a device for ZigDash {slot}",
-  "@shortcutPickTitle": {
-    "placeholders": {
-      "slot": {}
-    }
-  },
+  "@shortcutPickTitle": {"placeholders": {"slot": {}}},
   "shortcutPickEmpty": "No devices to switch yet. Put a light, plug or shutter on a dashboard first.",
   "shortcutSlotsFull": "All 4 ZigDash tiles are in use. Which one should show this device instead?",
   "shortcutSlotLabel": "ZigDash {slot}",
-  "@shortcutSlotLabel": {
-    "placeholders": {
-      "slot": {}
-    }
-  },
+  "@shortcutSlotLabel": {"placeholders": {"slot": {}}},
   "shortcutSlotEmpty": "Not used",
   "deviceRename": "Rename",
   "deviceRenameTitle": "Rename device",
   "deviceRenameHint": "A name for the room or the device, like Bedroom",
   "deviceRenamed": "Renamed to {name}",
-  "@deviceRenamed": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@deviceRenamed": {"placeholders": {"name": {}}},
   "deviceRenameFailed": "Couldn't rename: {reason}",
-  "@deviceRenameFailed": {
-    "placeholders": {
-      "reason": {}
-    }
-  },
+  "@deviceRenameFailed": {"placeholders": {"reason": {}}},
   "deviceRenameNoAnswer": "Zigbee2MQTT didn't answer",
   "shortcutOpenAppFirst": "Open ZigDash and put a device on a dashboard first.",
-  "@shortcutOpenAppFirst": {
-    "description": "Home-screen widget picker, when no device is on a dashboard yet."
-  },
+  "@shortcutOpenAppFirst": {"description": "Home-screen widget picker, when no device is on a dashboard yet."},
   "pollTitle": "What should ZigDash do next?",
-  "@pollTitle": {
-    "description": "One-time dashboard card asking what to build next."
-  },
+  "@pollTitle": {"description": "One-time dashboard card asking what to build next."},
   "pollBody": "Pick any you'd use. Your answers are sent with your anonymous usage data.",
-  "@pollBody": {
-    "description": "Under the poll title, for people who share usage data. Several choices can be picked."
-  },
+  "@pollBody": {"description": "Under the poll title, for people who share usage data. Several choices can be picked."},
   "pollNotNow": "Not now",
-  "@pollNotNow": {
-    "description": "Hides the poll for good."
-  },
+  "@pollNotNow": {"description": "Hides the poll for good."},
   "pollThanks": "Thanks! That helps decide what comes next.",
-  "@pollThanks": {
-    "description": "Snackbar after answering the poll."
-  },
+  "@pollThanks": {"description": "Snackbar after answering the poll."},
   "pollPair": "Pair new devices from ZigDash",
-  "@pollPair": {
-    "description": "Poll choice: put new Zigbee devices in pairing mode and add them from the app."
-  },
+  "@pollPair": {"description": "Poll choice: put new Zigbee devices in pairing mode and add them from the app."},
   "pollDeviceSettings": "Device settings and firmware updates",
-  "@pollDeviceSettings": {
-    "description": "Poll choice: change a device's settings (calibration, reporting) and update its firmware."
-  },
+  "@pollDeviceSettings": {"description": "Poll choice: change a device's settings (calibration, reporting) and update its firmware."},
   "pollZha": "Work with ZHA, without Zigbee2MQTT",
-  "@pollZha": {
-    "description": "Poll choice: work with Home Assistant's own Zigbee (ZHA) instead of Zigbee2MQTT."
-  },
+  "@pollZha": {"description": "Poll choice: work with Home Assistant's own Zigbee (ZHA) instead of Zigbee2MQTT."},
   "pollAiAssistant": "Control my home from my AI assistant",
-  "@pollAiAssistant": {
-    "description": "Poll choice: control the home by asking an AI assistant such as Claude or ChatGPT."
-  },
+  "@pollAiAssistant": {"description": "Poll choice: control the home by asking an AI assistant such as Claude or ChatGPT."},
   "pollOther": "Something else",
-  "@pollOther": {
-    "description": "Poll choice; also opens Request a feature to say what."
-  },
+  "@pollOther": {"description": "Poll choice; also opens Request a feature to say what."},
   "pollSend": "Send",
-  "@pollSend": {
-    "description": "Button that sends the picked poll choices."
-  },
+  "@pollSend": {"description": "Button that sends the picked poll choices."},
   "settingsPollSubtitle": "Vote for what comes next",
-  "@settingsPollSubtitle": {
-    "description": "Settings row under 'What should ZigDash do next?', which opens the poll."
-  },
+  "@settingsPollSubtitle": {"description": "Settings row under 'What should ZigDash do next?', which opens the poll."},
   "whyTitle": "What made you try ZigDash?",
-  "@whyTitle": {
-    "description": "One-time dashboard card after the first setup, asking why the user tried the app."
-  },
+  "@whyTitle": {"description": "One-time dashboard card after the first setup, asking why the user tried the app."},
   "whyBody": "One tap helps decide what to build. Your answer is sent with your anonymous usage data.",
-  "@whyBody": {
-    "description": "Body of the why card."
-  },
+  "@whyBody": {"description": "Body of the why card."},
   "whyFaster": "Quicker than my other app",
-  "@whyFaster": {
-    "description": "Why-card choice."
-  },
+  "@whyFaster": {"description": "Why-card choice."},
   "whyFamily": "Easy for the family",
-  "@whyFamily": {
-    "description": "Why-card choice."
-  },
+  "@whyFamily": {"description": "Why-card choice."},
   "whyWallTablet": "A wall tablet",
-  "@whyWallTablet": {
-    "description": "Why-card choice."
-  },
+  "@whyWallTablet": {"description": "Why-card choice."},
   "whyWithoutHa": "Works without Home Assistant",
-  "@whyWithoutHa": {
-    "description": "Why-card choice: direct MQTT keeps working with no Home Assistant or while it is down."
-  },
+  "@whyWithoutHa": {"description": "Why-card choice: direct MQTT keeps working with no Home Assistant or while it is down."},
   "whyOther": "Something else",
-  "@whyOther": {
-    "description": "Why-card choice."
-  },
+  "@whyOther": {"description": "Why-card choice."},
   "whyThanks": "Thanks for telling us!",
-  "@whyThanks": {
-    "description": "Snackbar after answering the why card."
-  },
+  "@whyThanks": {"description": "Snackbar after answering the why card."},
   "pollNoAnalytics": "Usage data is off, so nothing is sent from here. Tell us with Request a feature instead.",
-  "@pollNoAnalytics": {
-    "description": "Poll card text for people who don't share usage data."
-  },
+  "@pollNoAnalytics": {"description": "Poll card text for people who don't share usage data."},
   "alertLeak": "💧 Leak — {name}",
-  "@alertLeak": {
-    "description": "Notification: a leak sensor got wet. {name} is the device's name.",
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@alertLeak": {"description": "Notification: a leak sensor got wet. {name} is the device's name.", "placeholders": {"name": {}}},
   "alertLeakCleared": "✅ {name} is dry again",
-  "@alertLeakCleared": {
-    "description": "Notification: the leak sensor is dry again.",
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@alertLeakCleared": {"description": "Notification: the leak sensor is dry again.", "placeholders": {"name": {}}},
   "alertSmoke": "🔥 Smoke — {name}",
-  "@alertSmoke": {
-    "description": "Notification: smoke detected.",
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@alertSmoke": {"description": "Notification: smoke detected.", "placeholders": {"name": {}}},
   "alertSmokeCleared": "✅ No more smoke at {name}",
-  "@alertSmokeCleared": {
-    "description": "Notification: no more smoke.",
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@alertSmokeCleared": {"description": "Notification: no more smoke.", "placeholders": {"name": {}}},
   "alertOpened": "🚪 {name} opened",
-  "@alertOpened": {
-    "description": "Notification: a door or window opened.",
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@alertOpened": {"description": "Notification: a door or window opened.", "placeholders": {"name": {}}},
   "alertBattery": "🔋 Battery low — {name}, {value}%",
-  "@alertBattery": {
-    "description": "Notification: a battery is low; {value} is the percentage.",
-    "placeholders": {
-      "name": {},
-      "value": {}
-    }
-  },
+  "@alertBattery": {"description": "Notification: a battery is low; {value} is the percentage.", "placeholders": {"name": {}, "value": {}}},
   "alertTest": "ZigDash test alert",
-  "@alertTest": {
-    "description": "The test notification's text."
-  },
+  "@alertTest": {"description": "The test notification's text."},
   "alertsChannel": "Alerts",
-  "@alertsChannel": {
-    "description": "Android notification channel for leak and smoke (urgent)."
-  },
+  "@alertsChannel": {"description": "Android notification channel for leak and smoke (urgent)."},
   "alertsChannelDescription": "Leaks and smoke",
-  "@alertsChannelDescription": {
-    "description": "What the urgent channel carries."
-  },
+  "@alertsChannelDescription": {"description": "What the urgent channel carries."},
   "noticesChannel": "Notices",
-  "@noticesChannel": {
-    "description": "Android notification channel for doors and batteries."
-  },
+  "@noticesChannel": {"description": "Android notification channel for doors and batteries."},
   "noticesChannelDescription": "Doors, windows and batteries",
-  "@noticesChannelDescription": {
-    "description": "What the notices channel carries."
-  },
+  "@noticesChannelDescription": {"description": "What the notices channel carries."},
   "alertsTitle": "Alerts",
-  "@alertsTitle": {
-    "description": "Alerts screen."
-  },
+  "@alertsTitle": {"description": "Alerts screen."},
   "alertsStatusOn": "Alerts are on",
-  "@alertsStatusOn": {
-    "description": "Alerts screen."
-  },
+  "@alertsStatusOn": {"description": "Alerts screen."},
   "alertsStatusPaused": "Alerts are paused: ZigDash Engine on your hub isn't reporting",
-  "@alertsStatusPaused": {
-    "description": "Alerts screen."
-  },
+  "@alertsStatusPaused": {"description": "Alerts screen."},
   "alertsStatusNotSetUp": "Not set up",
-  "@alertsStatusNotSetUp": {
-    "description": "Alerts screen."
-  },
+  "@alertsStatusNotSetUp": {"description": "Alerts screen."},
   "alertsStatusPhoneOff": "This phone isn't getting notifications",
-  "@alertsStatusPhoneOff": {
-    "description": "Alerts screen."
-  },
+  "@alertsStatusPhoneOff": {"description": "Alerts screen."},
   "alertsIntro": "Get a notification on this phone when a leak, smoke, an opened door or a low battery is reported, even with ZigDash closed. ZigDash Engine on your hub watches the devices; ZigDash sets it up.",
-  "@alertsIntro": {
-    "description": "Alerts screen."
-  },
+  "@alertsIntro": {"description": "Alerts screen."},
   "alertsSetUpHub": "Set up alerts on the hub",
-  "@alertsSetUpHub": {
-    "description": "Alerts screen."
-  },
+  "@alertsSetUpHub": {"description": "Alerts screen."},
   "alertsHubInstalled": "Alerts are set up on your hub",
-  "@alertsHubInstalled": {
-    "description": "Alerts screen."
-  },
+  "@alertsHubInstalled": {"description": "Alerts screen."},
   "alertsHubUpdated": "The alerts flow on the hub is up to date",
-  "@alertsHubUpdated": {
-    "description": "Alerts screen."
-  },
+  "@alertsHubUpdated": {"description": "Alerts screen."},
   "alertsHubNeedsLogin": "Node-RED asks for a login, so import the flow by hand:",
-  "@alertsHubNeedsLogin": {
-    "description": "Alerts screen."
-  },
+  "@alertsHubNeedsLogin": {"description": "Alerts screen."},
   "alertsHubManualSteps": "Open Node-RED on the hub, choose Import, paste the copied flow, pick your broker in the broker node, and Deploy.",
-  "@alertsHubManualSteps": {
-    "description": "Alerts screen."
-  },
+  "@alertsHubManualSteps": {"description": "Alerts screen."},
   "alertsCopyFlow": "Copy the flow",
-  "@alertsCopyFlow": {
-    "description": "Alerts screen."
-  },
+  "@alertsCopyFlow": {"description": "Alerts screen."},
   "alertsFlowCopied": "Flow copied",
-  "@alertsFlowCopied": {
-    "description": "Alerts screen."
-  },
+  "@alertsFlowCopied": {"description": "Alerts screen."},
   "alertsNoNodeRed": "Alerts need Node-RED on the hub, and nothing answers on port 1880 at {host}. On an SMLIGHT SMHUB, install it under Apps.",
-  "@alertsNoNodeRed": {
-    "description": "Alerts screen.",
-    "placeholders": {
-      "host": {}
-    }
-  },
+  "@alertsNoNodeRed": {"description": "Alerts screen.", "placeholders": {"host": {}}},
   "alertsHubFailed": "Zigbee2MQTT didn't accept ZigDash Engine",
-  "@alertsHubFailed": {
-    "description": "Alerts screen."
-  },
+  "@alertsHubFailed": {"description": "Alerts screen."},
   "alertsRecent": "Recent alerts",
-  "@alertsRecent": {
-    "description": "Alerts screen."
-  },
+  "@alertsRecent": {"description": "Alerts screen."},
   "alertsRecentNone": "Nothing yet",
-  "@alertsRecentNone": {
-    "description": "Alerts screen."
-  },
+  "@alertsRecentNone": {"description": "Alerts screen."},
   "alertsYourAlerts": "Your alerts",
-  "@alertsYourAlerts": {
-    "description": "Alerts screen."
-  },
+  "@alertsYourAlerts": {"description": "Alerts screen."},
   "alertsAdd": "Add alert",
-  "@alertsAdd": {
-    "description": "Alerts screen."
-  },
+  "@alertsAdd": {"description": "Alerts screen."},
   "alertsNotificationsOnThisPhone": "Notifications on this phone",
-  "@alertsNotificationsOnThisPhone": {
-    "description": "Alerts screen."
-  },
+  "@alertsNotificationsOnThisPhone": {"description": "Alerts screen."},
   "alertsNoGoogle": "This phone has no Google services, so ZigDash can't receive pushes here.",
-  "@alertsNoGoogle": {
-    "description": "Alerts screen."
-  },
+  "@alertsNoGoogle": {"description": "Alerts screen."},
   "alertsSendTest": "Send test notification",
-  "@alertsSendTest": {
-    "description": "Alerts screen."
-  },
+  "@alertsSendTest": {"description": "Alerts screen."},
   "alertsTestSent": "Test sent. It should arrive now.",
-  "@alertsTestSent": {
-    "description": "Alerts screen."
-  },
+  "@alertsTestSent": {"description": "Alerts screen."},
   "alertsTestFailed": "The hub couldn't send it ({status})",
-  "@alertsTestFailed": {
-    "description": "Alerts screen.",
-    "placeholders": {
-      "status": {}
-    }
-  },
+  "@alertsTestFailed": {"description": "Alerts screen.", "placeholders": {"status": {}}},
   "alertsTestTimedOut": "No answer from the hub. Is the alerts flow running?",
-  "@alertsTestTimedOut": {
-    "description": "Alerts screen."
-  },
+  "@alertsTestTimedOut": {"description": "Alerts screen."},
   "alertsNotConnected": "Not connected to the hub",
-  "@alertsNotConnected": {
-    "description": "Alerts screen."
-  },
+  "@alertsNotConnected": {"description": "Alerts screen."},
   "alertsTurnOff": "Turn alerts off",
-  "@alertsTurnOff": {
-    "description": "Alerts screen."
-  },
+  "@alertsTurnOff": {"description": "Alerts screen."},
   "alertsTurnOffBody": "Alerts stop for every phone of this Home.",
-  "@alertsTurnOffBody": {
-    "description": "Alerts screen."
-  },
+  "@alertsTurnOffBody": {"description": "Alerts screen."},
   "alertKindLeak": "Leak",
-  "@alertKindLeak": {
-    "description": "Alerts screen."
-  },
+  "@alertKindLeak": {"description": "Alerts screen."},
   "alertKindSmoke": "Smoke",
-  "@alertKindSmoke": {
-    "description": "Alerts screen."
-  },
+  "@alertKindSmoke": {"description": "Alerts screen."},
   "alertKindOpened": "Door or window opened",
-  "@alertKindOpened": {
-    "description": "Alerts screen."
-  },
+  "@alertKindOpened": {"description": "Alerts screen."},
   "alertKindBattery": "Battery low",
-  "@alertKindBattery": {
-    "description": "Alerts screen."
-  },
+  "@alertKindBattery": {"description": "Alerts screen."},
   "alertsEditTitle": "Alert",
-  "@alertsEditTitle": {
-    "description": "Alerts screen."
-  },
+  "@alertsEditTitle": {"description": "Alerts screen."},
   "alertsKind": "What",
-  "@alertsKind": {
-    "description": "Alerts screen."
-  },
+  "@alertsKind": {"description": "Alerts screen."},
   "alertsDevices": "Devices",
-  "@alertsDevices": {
-    "description": "Alerts screen."
-  },
+  "@alertsDevices": {"description": "Alerts screen."},
   "alertsNoDevicesForKind": "No device of this Home reports that.",
-  "@alertsNoDevicesForKind": {
-    "description": "Alerts screen."
-  },
+  "@alertsNoDevicesForKind": {"description": "Alerts screen."},
   "alertsHours": "Only between",
-  "@alertsHours": {
-    "description": "Alerts screen."
-  },
+  "@alertsHours": {"description": "Alerts screen."},
   "alertsHoursAny": "Any time",
-  "@alertsHoursAny": {
-    "description": "Alerts screen."
-  },
+  "@alertsHoursAny": {"description": "Alerts screen."},
   "alertsHoursFrom": "From",
-  "@alertsHoursFrom": {
-    "description": "Alerts screen."
-  },
+  "@alertsHoursFrom": {"description": "Alerts screen."},
   "alertsHoursTo": "To",
-  "@alertsHoursTo": {
-    "description": "Alerts screen."
-  },
+  "@alertsHoursTo": {"description": "Alerts screen."},
   "alertsThreshold": "Battery below",
-  "@alertsThreshold": {
-    "description": "Alerts screen."
-  },
+  "@alertsThreshold": {"description": "Alerts screen."},
   "alertsDelete": "Delete alert",
-  "@alertsDelete": {
-    "description": "Alerts screen."
-  },
+  "@alertsDelete": {"description": "Alerts screen."},
   "alertsNotifyMe": "Notify me…",
-  "@alertsNotifyMe": {
-    "description": "Alerts screen."
-  },
+  "@alertsNotifyMe": {"description": "Alerts screen."},
   "alertsWhatLeaves": "Alerts to ZigDash are encrypted end to end: Google's push service carries them but can't read them. Nothing else leaves your hub.",
-  "@alertsWhatLeaves": {
-    "description": "Alerts screen."
-  },
+  "@alertsWhatLeaves": {"description": "Alerts screen."},
   "alertsRestricted": "Android may stop ZigDash in the background, so notifications could be late or missed. Allow it to run in the background in Android's settings (on Samsung: Battery › Never sleeping apps).",
-  "@alertsRestricted": {
-    "description": "Alerts screen."
-  },
+  "@alertsRestricted": {"description": "Alerts screen."},
   "alertsOpenSettings": "Open Android settings",
-  "@alertsOpenSettings": {
-    "description": "Alerts screen."
-  },
+  "@alertsOpenSettings": {"description": "Alerts screen."},
   "alertsOff": "Off",
-  "@alertsOff": {
-    "description": "Alerts screen."
-  },
+  "@alertsOff": {"description": "Alerts screen."},
   "alertsSuggested": "Suggested alerts",
-  "@alertsSuggested": {
-    "description": "Alerts screen, suggested alerts on first visit."
-  },
+  "@alertsSuggested": {"description": "Alerts screen, suggested alerts on first visit."},
   "alertsSuggestedCount": "{count, plural, =1{1 device} other{{count} devices}}",
-  "@alertsSuggestedCount": {
-    "description": "Alerts screen, suggested alerts on first visit.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@alertsSuggestedCount": {"description": "Alerts screen, suggested alerts on first visit.", "placeholders": {"count": {"type": "int"}}},
   "alertsTurnOn": "Turn on",
-  "@alertsTurnOn": {
-    "description": "Alerts screen, suggested alerts on first visit."
-  },
+  "@alertsTurnOn": {"description": "Alerts screen, suggested alerts on first visit."},
   "alertsShare": "Share alerts",
-  "@alertsShare": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsShare": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsShareBody": "Anyone with this link gets this Home's alerts in the ntfy app, with no ZigDash needed. The alert text goes through ntfy.sh unencrypted.",
-  "@alertsShareBody": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsShareBody": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsShareLink": "Link",
-  "@alertsShareLink": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsShareLink": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsShareNewLink": "New link",
-  "@alertsShareNewLink": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsShareNewLink": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsShareCopied": "Link copied",
-  "@alertsShareCopied": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsShareCopied": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsShareOff": "Stop sharing",
-  "@alertsShareOff": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsShareOff": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsGetWithNtfy": "Get notifications with ntfy",
-  "@alertsGetWithNtfy": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsGetWithNtfy": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsPushover": "Pushover",
-  "@alertsPushover": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsPushover": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsPushoverBody": "Smoke and leak alerts repeat until acknowledged. Needs a Pushover account ($4.99 once after a trial); its keys are kept on your broker.",
-  "@alertsPushoverBody": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsPushoverBody": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsPushoverUser": "User key",
-  "@alertsPushoverUser": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsPushoverUser": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsPushoverToken": "App token",
-  "@alertsPushoverToken": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsPushoverToken": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsHideNames": "Hide device names",
-  "@alertsHideNames": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsHideNames": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "alertsNtfyServer": "ntfy server",
-  "@alertsNtfyServer": {
-    "description": "Alerts screen: sharing with the household (ntfy) and Pushover."
-  },
+  "@alertsNtfyServer": {"description": "Alerts screen: sharing with the household (ntfy) and Pushover."},
   "wallSheetTitle": "Wall display",
   "wallSheetSubtitle": "For a tablet on the wall.",
   "wallKeepOn": "Keep the screen on and hide the bars",
@@ -2123,13 +1432,7 @@
   "proBadge": "Pro",
   "wallIdleReadingsNone": "This dashboard has no readings yet. Add a reading or a sensor tile first.",
   "wallIdleReadingsPick": "Readings on the clock (up to {count})",
-  "@wallIdleReadingsPick": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@wallIdleReadingsPick": {"placeholders": {"count": {"type": "int"}}},
   "wallProNote": "Readings on the clock, wake on motion, the night schedule and alarms are part of ZigDash Pro, a one-time purchase.",
   "wallAlarmLeak": "Water leak",
   "wallAlarmSmoke": "Smoke",
@@ -2147,11 +1450,7 @@
   "wallNightFrom": "From",
   "wallNightTo": "to",
   "wallDimMinutes": "{minutes} min",
-  "@wallDimMinutes": {
-    "placeholders": {
-      "minutes": {}
-    }
-  },
+  "@wallDimMinutes": { "placeholders": { "minutes": {} } },
   "kioskLock": "Kiosk lock",
   "kioskLockSubtitle": "Only this Home's dashboards and their controls stay reachable. Long-press the title to leave.",
   "kioskPin": "PIN",
@@ -2184,21 +1483,9 @@
   "historySetupAction": "Set up on the hub",
   "historyInstalled": "Recording. The first values appear within 15 minutes.",
   "historyNoNodeRed": "History needs Node-RED on the hub, and nothing answers on port 1880 at {host}. On an SMLIGHT SMHUB, install it under Apps.",
-  "@historyNoNodeRed": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@historyNoNodeRed": {"placeholders": {"host": {"type": "String"}}},
   "historyRecordingSince": "Recording since {date}",
-  "@historyRecordingSince": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@historyRecordingSince": {"placeholders": {"date": {"type": "String"}}},
   "historyEmpty": "No values yet. The recorder saves every 15 minutes.",
   "historyRecorderOffline": "The recorder on the hub isn't answering, so recent values may be missing.",
   "historyLocked": "Longer history is part of ZigDash Pro, a one-time purchase.",
@@ -2215,26 +1502,18 @@
   "proFreeBody": "Setup, dashboards, every device control, widgets, Quick Settings tiles, alerts, three automations per home and the wall tablet itself stay free. Nothing that is free today becomes paid.",
   "proBuy": "Get Pro",
   "proBuyPrice": "Get Pro · {price}",
-  "@proBuyPrice": {
-    "placeholders": {
-      "price": {
-        "type": "String"
-      }
-    }
-  },
+  "@proBuyPrice": {"placeholders": {"price": {"type": "String"}}},
   "proOnce": "One payment, no subscription. Bought on another phone with the same Google account? It unlocks automatically.",
   "proRestore": "Restore purchase",
   "proRestored": "Pro is unlocked on this phone.",
   "proRestoreNone": "Google Play has no Pro purchase for this Google account. Bought it with another account? Switch accounts in the Play Store, then try again.",
   "proRestoreFailed": "Couldn't reach Google Play. Try again in a moment.",
-  "proRestoreNoneIos": "No ZigDash Pro purchase found for this Apple ID.",
-  "proRestoreFailedIos": "Couldn't reach the App Store. Try again in a moment.",
-  "@proRestoreNoneIos": {
-    "description": "Restore purchase on the App Store build: the Apple ID owns no Pro."
-  },
-  "@proRestoreFailedIos": {
-    "description": "Restore purchase on the App Store build: the App Store did not answer."
-  },
+  "proPending": "Your payment is waiting in Google Play. Pro unlocks when it goes through.",
+  "@proPending": {"description": "Pro screen while a Play payment is pending (slow card, cash): the only line shown."},
+  "proPlayCantSell": "Google Play can't sell Pro on this phone right now.",
+  "@proPlayCantSell": {"description": "Google Play answered that it can't sell Pro on this phone (no billing, product unavailable)."},
+  "proPlayUnreachable": "Couldn't reach Google Play.",
+  "@proPlayUnreachable": {"description": "Pro screen: Google Play has not answered; shown with a Try again button."},
   "historyNotRecorded": "Only numbers shown on a dashboard are recorded. Add this one as a tile to start its history.",
   "historyRecordHere": "Record on this device",
   "historyRecordHereHint": "Can't use ZigDash Engine on your hub? ZigDash can record on a phone or tablet that stays open, like a wall tablet. Every phone of this Home sees the history.",
@@ -2242,13 +1521,7 @@
   "wallRecordHistory": "Record history on this device",
   "wallRecordHistorySubtitle": "Every 15 minutes while ZigDash is open, for every phone of this Home. Not needed when ZigDash Engine on your hub records.",
   "historyNeedsPassword": "One more step: your broker asks for a login. Open Node-RED at {host}:1880, double-click \"ZigDash history broker\", type the MQTT password on its Security tab, then Deploy. ZigDash never sends your password to the hub.",
-  "@historyNeedsPassword": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@historyNeedsPassword": {"placeholders": {"host": {"type": "String"}}},
   "historyNotConnected": "The recorder isn't reporting. Open Automations to check ZigDash Engine on your hub.",
   "historyPersistence": "History lives on your broker. If you run Mosquitto yourself, make sure its config has \"persistence true\", or history is lost when the broker restarts.",
   "haImportTitle": "Import from Home Assistant",
@@ -2271,13 +1544,7 @@
   "haImportNoDevices": "ZigDash can't see this home's devices right now. Connect to the home, then try again.",
   "haImportAutomations": "Your automations stay in Home Assistant and keep running.",
   "haImportFound": "{count, plural, =1{1 device found in Home Assistant} other{{count} devices found in Home Assistant}}",
-  "@haImportFound": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@haImportFound": {"placeholders": {"count": {"type": "int"}}},
   "haImportRenameNote": "Tiles still named after their device take the name from Home Assistant. Dashboards you built stay as they are.",
   "haImportMakeDashboards": "Also add dashboards from your floors and rooms",
   "haImportOtherRooms": "Other rooms",
@@ -2287,16 +1554,7 @@
   "haImportZhaOnly": "These devices run on ZHA, Home Assistant's own Zigbee, not on Zigbee2MQTT, so ZigDash can't show them.",
   "haImportNothing": "None of this home's Zigbee2MQTT devices are in Home Assistant.",
   "haImportDone": "Done. Tiles renamed: {renamed}. Dashboards added: {dashboards}.",
-  "@haImportDone": {
-    "placeholders": {
-      "renamed": {
-        "type": "int"
-      },
-      "dashboards": {
-        "type": "int"
-      }
-    }
-  },
+  "@haImportDone": {"placeholders": {"renamed": {"type": "int"}, "dashboards": {"type": "int"}}},
   "haImportOpen": "Open dashboards",
   "haImportOfferTitle": "Bring your names and rooms from Home Assistant?",
   "haImportOfferBody": "Home Assistant is on your network. ZigDash can name your tiles and add a dashboard per floor and room, the way you set them up there.",
@@ -2310,9 +1568,7 @@
   "haImportReadToken": "Read with token",
   "haImportSignInRefused": "Home Assistant didn't accept the sign-in. This happens when Home Assistant has no internet access. Use a long-lived token below instead.",
   "haImportSignInUnfinished": "Sign-in didn't finish. If the page didn't open, check the address: it's the one you open Home Assistant with in your browser, which may not be your broker's. Or use a long-lived token below.",
-  "@haImportSignInUnfinished": {
-    "description": "Import from Home Assistant (3.2.9): the browser came back without signing in."
-  },
+  "@haImportSignInUnfinished": {"description": "Import from Home Assistant (3.2.9): the browser came back without signing in."},
   "setupIsolatedHint": "Your phone can see almost nothing else on this Wi-Fi. It may be on a guest network, or the router may keep devices apart (often called client or AP isolation). Join your main Wi-Fi, or turn that off, then try again.",
   "setupAuthTrust": "Your login stays on this phone and goes only to your own broker. ZigDash has no server and no account, and every MQTT app logs in this way. Safest: a separate MQTT user just for ZigDash, which you can remove any time.",
   "setupAuthWhatKept": "What ZigDash keeps",
@@ -2322,6 +1578,8 @@
   "engineChecking": "Checking your hub…",
   "engineAwayNoHubTitle": "Can't reach your hub right now",
   "engineAwayNoHubBody": "You're away, and your hub isn't connected to ZigDash's remote access, or its internet is down. Your automations keep running on the hub.",
+  "engineDemoHub": "Automations run on your own hub.",
+  "@engineDemoHub": {"description": "Automations tab on the Demo home, which has no hub: one line."},
   "engineAwayReinstallAtHome": "You can reinstall the Engine when you're at home.",
   "engineNoConnection": "ZigDash can't reach this Home's broker right now. Automations are set up while connected at home.",
   "engineCheckNoBrokerTitle": "Can't reach your hub's broker",
@@ -2338,11 +1596,7 @@
   "engineInstalling": "Installing on your hub…",
   "engineTooOldTitle": "Zigbee2MQTT needs an update",
   "engineTooOldBody": "Your Zigbee2MQTT is version {version}. Automations need 2.4 or newer. Update Zigbee2MQTT on your hub, then come back here.",
-  "@engineTooOldBody": {
-    "placeholders": {
-      "version": {}
-    }
-  },
+  "@engineTooOldBody": {"placeholders": {"version": {}}},
   "engineInstall": "Install on hub",
   "engineDeclinedTitle": "No automations on this hub",
   "engineDeclinedBody": "Zigbee2MQTT on your hub doesn't allow add-ons, so nothing can run your rules while your phone is away. Scenes, alerts and the dashboard work as before.",
@@ -2363,24 +1617,12 @@
   "engineReportProblem": "Report a problem",
   "engineRunningTitle": "Your hub is ready for automations",
   "engineRunningBody": "Rules loaded on the hub: {count}. Creating automations comes in the next step of this release.",
-  "@engineRunningBody": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@engineRunningBody": {"placeholders": {"count": {}}},
   "engineClockOff": "Your hub's clock is more than five minutes off. Time-based automations will run at the wrong time until it is fixed.",
   "engineRulesUnknown": "Rules ZigDash Engine on your hub can't run yet: {count}. Update it by reinstalling.",
-  "@engineRulesUnknown": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@engineRulesUnknown": {"placeholders": {"count": {}}},
   "engineInstallRefused": "Zigbee2MQTT refused ZigDash Engine: {error}",
-  "@engineInstallRefused": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@engineInstallRefused": {"placeholders": {"error": {}}},
   "engineInstallNoAnswer": "Zigbee2MQTT didn't answer. Check that the Home is connected and try again.",
   "engineConsentFailed": "Zigbee2MQTT didn't accept the change or didn't come back. Check your hub and try again.",
   "autoValMotion": "motion",
@@ -2398,93 +1640,34 @@
   "autoValClose": "close",
   "autoValStop": "stop",
   "autoWhenAbove": "When {device}: {property} above {value}",
-  "@autoWhenAbove": {
-    "placeholders": {
-      "device": {},
-      "property": {},
-      "value": {}
-    }
-  },
+  "@autoWhenAbove": {"placeholders": {"device": {}, "property": {}, "value": {}}},
   "autoWhenBelow": "When {device}: {property} below {value}",
-  "@autoWhenBelow": {
-    "placeholders": {
-      "device": {},
-      "property": {},
-      "value": {}
-    }
-  },
+  "@autoWhenBelow": {"placeholders": {"device": {}, "property": {}, "value": {}}},
   "autoWhenDevice": "When {device}: {what}",
-  "@autoWhenDevice": {
-    "placeholders": {
-      "device": {},
-      "what": {}
-    }
-  },
+  "@autoWhenDevice": {"placeholders": {"device": {}, "what": {}}},
   "autoAtTime": "At {time}",
-  "@autoAtTime": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@autoAtTime": {"placeholders": {"time": {}}},
   "autoSunrise": "sunrise",
   "autoSunset": "sunset",
   "autoAfterSun": "{minutes} min after {sun}",
-  "@autoAfterSun": {
-    "placeholders": {
-      "minutes": {},
-      "sun": {}
-    }
-  },
+  "@autoAfterSun": {"placeholders": {"minutes": {}, "sun": {}}},
   "autoBeforeSun": "{minutes} min before {sun}",
-  "@autoBeforeSun": {
-    "placeholders": {
-      "minutes": {},
-      "sun": {}
-    }
-  },
+  "@autoBeforeSun": {"placeholders": {"minutes": {}, "sun": {}}},
   "autoAtSun": "At {sun}",
-  "@autoAtSun": {
-    "placeholders": {
-      "sun": {}
-    }
-  },
+  "@autoAtSun": {"placeholders": {"sun": {}}},
   "autoEveryDay": "every day",
   "autoWeekdays": "weekdays",
   "autoWeekends": "weekends",
   "autoBetween": "between {from} and {to}",
-  "@autoBetween": {
-    "placeholders": {
-      "from": {},
-      "to": {}
-    }
-  },
+  "@autoBetween": {"placeholders": {"from": {}, "to": {}}},
   "autoDeviceIs": "{device} is {value}",
-  "@autoDeviceIs": {
-    "placeholders": {
-      "device": {},
-      "value": {}
-    }
-  },
+  "@autoDeviceIs": {"placeholders": {"device": {}, "value": {}}},
   "autoRunScene": "Run “{scene}”",
-  "@autoRunScene": {
-    "placeholders": {
-      "scene": {}
-    }
-  },
+  "@autoRunScene": {"placeholders": {"scene": {}}},
   "autoSetDevice": "{device}: {state}",
-  "@autoSetDevice": {
-    "placeholders": {
-      "device": {},
-      "state": {}
-    }
-  },
+  "@autoSetDevice": {"placeholders": {"device": {}, "state": {}}},
   "autoOffAfter": "{action}, off again after {minutes} min",
-  "@autoOffAfter": {
-    "placeholders": {
-      "action": {},
-      "minutes": {}
-    }
-  },
+  "@autoOffAfter": {"placeholders": {"action": {}, "minutes": {}}},
   "autoErrPickTrigger": "Pick a device and what it does.",
   "autoErrValue": "Type a number for the reading.",
   "autoErrDays": "Pick at least one day.",
@@ -2492,13 +1675,7 @@
   "autoErrPickAction": "Pick what should happen.",
   "autoErrEmptyScene": "That scene has nothing to send.",
   "autoSceneTilesSkipped": "{count, plural, =1{1 of this scene's actions runs only from this phone at home, not from Automations.} other{{count} of this scene's actions run only from this phone at home, not from Automations.}}",
-  "@autoSceneTilesSkipped": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@autoSceneTilesSkipped": { "placeholders": { "count": { "type": "int" } } },
   "autoErrNotConnected": "ZigDash isn't connected to this Home. Try again at home.",
   "autoNewTitle": "New automation",
   "autoEditTitle": "Edit automation",
@@ -2520,11 +1697,7 @@
   "autoShift": "Shift in minutes (minus is before)",
   "autoTownNone": "No town set",
   "autoTownIs": "Sun times for {town}",
-  "@autoTownIs": {
-    "placeholders": {
-      "town": {}
-    }
-  },
+  "@autoTownIs": {"placeholders": {"town": {}}},
   "autoTownSet": "Set town",
   "autoTownChange": "Change town",
   "autoDays": "Days",
@@ -2539,44 +1712,23 @@
   "autoTurnOffAgain": "Turn off again",
   "autoStaysAsSet": "Stays as set",
   "autoOffAfterMinutes": "{minutes} minutes after it ran",
-  "@autoOffAfterMinutes": {
-    "placeholders": {
-      "minutes": {}
-    }
-  },
+  "@autoOffAfterMinutes": {"placeholders": {"minutes": {}}},
   "autoTownSearch": "Town",
   "autoTownWhy": "Used only for sunrise and sunset. Stored on your hub, never your location.",
   "autoNewButton": "New automation",
   "autoEmptyBody": "Nothing runs yet. Tap New automation to make the first one.",
   "autoOnlyIfList": "only if {list}",
-  "@autoOnlyIfList": {
-    "placeholders": {
-      "list": {}
-    }
-  },
+  "@autoOnlyIfList": {"placeholders": {"list": {}}},
   "autoEdit": "Edit",
   "autoNeverRan": "never ran",
   "autoRanAt": "ran {time}",
-  "@autoRanAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@autoRanAt": {"placeholders": {"time": {}}},
   "autoFreeCount": "{count} of {max} free automations",
-  "@autoFreeCount": {
-    "placeholders": {
-      "count": {},
-      "max": {}
-    }
-  },
+  "@autoFreeCount": {"placeholders": {"count": {}, "max": {}}},
   "autoRecentRuns": "Recent runs",
   "autoDeleted": "(deleted)",
   "autoCeilingTitle": "{count} automations are free. Want more?",
-  "@autoCeilingTitle": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@autoCeilingTitle": {"placeholders": {"count": {}}},
   "autoCeilingBody": "ZigDash is free and open source, built by one person. Pro is a one-time purchase: unlimited automations, history for 7 and 30 days and the wall tablet extras. Your automations keep running whatever you choose.",
   "autoCeilingSeePro": "See Pro",
   "engineRemove": "Remove from hub",
@@ -2600,22 +1752,10 @@
   "joinHomeTitle": "Add a shared home",
   "joinHomeInvalid": "This code isn't a ZigDash home invitation, or it's damaged.",
   "joinHomeAlready": "{name} is already on this phone.",
-  "@joinHomeAlready": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@joinHomeAlready": {"placeholders": {"name": {"type": "String"}}},
   "joinHomeOpen": "Open it",
   "joinHomeAsk": "Add {name} to this phone?",
-  "@joinHomeAsk": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@joinHomeAsk": {"placeholders": {"name": {"type": "String"}}},
   "joinHomeBody": "ZigDash adds the home with the same connection and login, and takes the dashboards from the other phone. Keep this phone on your home Wi-Fi.",
   "joinHomeAdd": "Add home",
   "joinHomeNoDashboards": "Home added. The dashboards didn't arrive; your devices are on the Devices tab.",
@@ -2639,11 +1779,7 @@
   "remoteThisPhone": "This phone",
   "remoteOtherPhone": "Another phone",
   "remotePhoneAdded": "Added {date}",
-  "@remotePhoneAdded": {
-    "placeholders": {
-      "date": {}
-    }
-  },
+  "@remotePhoneAdded": {"placeholders": {"date": {}}},
   "remoteRemovePhone": "Remove",
   "remoteRemovePhoneConfirm": "Remove this phone? It can no longer reach this home from away.",
   "remoteAddPhone": "Add a phone",
@@ -2664,267 +1800,118 @@
   "remotePairNoHomes": "Set this home up on this phone first, at home. Then scan the code again.",
   "remotePairInvalid": "This code isn't a ZigDash remote control code, or it was cut off.",
   "remotePairDone": "Remote control is on for {home}",
-  "@remotePairDone": {
-    "placeholders": {
-      "home": {}
-    }
-  },
+  "@remotePairDone": {"placeholders": {"home": {}}},
   "remoteReconnectHub": "Reconnect the hub",
   "remoteTurnOffConfirm": "This phone leaves remote control and your hub disconnects from the relay. A key backup saved from this phone stops working; other phones keep their access until you remove them.",
   "remoteHomeId": "Home ID {id}",
-  "@remoteHomeId": {
-    "placeholders": {
-      "id": {}
-    }
-  },
+  "@remoteHomeId": {"placeholders": {"id": {}}},
   "alertsHintTitle": "Get notified on this phone",
-  "@alertsHintTitle": {
-    "description": "Automations tab: card pointing to Alerts (3.2.1)."
-  },
+  "@alertsHintTitle": {"description": "Automations tab: card pointing to Alerts (3.2.1)."},
   "alertsHintBody": "A leak, smoke, an opened door or a low battery can send a notification to this phone, even with ZigDash closed.",
-  "@alertsHintBody": {
-    "description": "Automations tab: card pointing to Alerts (3.2.1)."
-  },
+  "@alertsHintBody": {"description": "Automations tab: card pointing to Alerts (3.2.1)."},
   "alertsHintButton": "Set up Alerts",
-  "@alertsHintButton": {
-    "description": "Automations tab: card pointing to Alerts (3.2.1)."
-  },
+  "@alertsHintButton": {"description": "Automations tab: card pointing to Alerts (3.2.1)."},
   "alertsHintNotNow": "Not now",
-  "@alertsHintNotNow": {
-    "description": "Automations tab: card pointing to Alerts (3.2.1)."
-  },
+  "@alertsHintNotNow": {"description": "Automations tab: card pointing to Alerts (3.2.1)."},
   "guidedNoZ2mBody": "An MQTT broker answers here, but Zigbee2MQTT isn't sending anything on it. Check that Zigbee2MQTT is started and uses this broker, and that the base topic matches its settings. If your Zigbee devices are in Home Assistant's ZHA, ZigDash can't see them: it works with Zigbee2MQTT.",
-  "@guidedNoZ2mBody": {
-    "description": "Test & connect: a broker with no Zigbee2MQTT on it (3.2.1)."
-  },
+  "@guidedNoZ2mBody": {"description": "Test & connect: a broker with no Zigbee2MQTT on it (3.2.1)."},
   "devicesOtherBaseBody": "Zigbee2MQTT is on this broker with the base topic “{found}”, but this Home looks for “{current}”.",
-  "@devicesOtherBaseBody": {
-    "description": "Devices tab: Zigbee2MQTT found under another base topic (3.2.2).",
-    "placeholders": {
-      "found": {
-        "type": "String"
-      },
-      "current": {
-        "type": "String"
-      }
-    }
-  },
+  "@devicesOtherBaseBody": {"description": "Devices tab: Zigbee2MQTT found under another base topic (3.2.2).", "placeholders": {"found": {"type": "String"}, "current": {"type": "String"}}},
   "devicesUseBase": "Use “{found}”",
-  "@devicesUseBase": {
-    "description": "Devices tab: button that switches the Home to the base topic found (3.2.2).",
-    "placeholders": {
-      "found": {
-        "type": "String"
-      }
-    }
-  },
+  "@devicesUseBase": {"description": "Devices tab: button that switches the Home to the base topic found (3.2.2).", "placeholders": {"found": {"type": "String"}}},
   "devicesChangeConnection": "Change connection",
-  "@devicesChangeConnection": {
-    "description": "Devices tab: no Zigbee2MQTT on the broker, opens the connection settings (3.2.2)."
-  },
+  "@devicesChangeConnection": {"description": "Devices tab: no Zigbee2MQTT on the broker, opens the connection settings (3.2.2)."},
   "updateAvailableTitle": "A new version of ZigDash is ready",
-  "@updateAvailableTitle": {
-    "description": "Dashboard: Play in-app update banner (3.2.3)."
-  },
+  "@updateAvailableTitle": {"description": "Dashboard: Play in-app update banner (3.2.3)."},
   "updateAvailableBody": "It downloads while you keep using ZigDash.",
-  "@updateAvailableBody": {
-    "description": "Dashboard: Play in-app update banner (3.2.3)."
-  },
+  "@updateAvailableBody": {"description": "Dashboard: Play in-app update banner (3.2.3)."},
   "updateAvailableButton": "Update",
-  "@updateAvailableButton": {
-    "description": "Dashboard: Play in-app update banner (3.2.3)."
-  },
+  "@updateAvailableButton": {"description": "Dashboard: Play in-app update banner (3.2.3)."},
   "updateDownloading": "Downloading the update…",
-  "@updateDownloading": {
-    "description": "Dashboard: Play in-app update banner (3.2.3)."
-  },
+  "@updateDownloading": {"description": "Dashboard: Play in-app update banner (3.2.3)."},
   "updateReadyTitle": "Update downloaded",
-  "@updateReadyTitle": {
-    "description": "Dashboard: Play in-app update banner (3.2.3)."
-  },
+  "@updateReadyTitle": {"description": "Dashboard: Play in-app update banner (3.2.3)."},
   "updateReadyButton": "Restart to finish",
-  "@updateReadyButton": {
-    "description": "Dashboard: Play in-app update banner (3.2.3)."
-  },
+  "@updateReadyButton": {"description": "Dashboard: Play in-app update banner (3.2.3)."},
   "nfcWriteTag": "Write to NFC tag",
-  "@nfcWriteTag": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcWriteTag": {"description": "NFC tags (3.3)."},
   "nfcHoldTitle": "Hold a tag to your phone",
-  "@nfcHoldTitle": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcHoldTitle": {"description": "NFC tags (3.3)."},
   "nfcHoldBody": "Hold a blank NFC sticker to the back of your phone. Tapping it later runs {name}.",
-  "@nfcHoldBody": {
-    "description": "NFC tags (3.3).",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@nfcHoldBody": {"description": "NFC tags (3.3).", "placeholders": {"name": {"type": "String"}}},
   "nfcWrittenTitle": "Tag ready",
-  "@nfcWrittenTitle": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcWrittenTitle": {"description": "NFC tags (3.3)."},
   "nfcWrittenBody": "Tap your phone on this tag to run {name}. It works with ZigDash closed.",
-  "@nfcWrittenBody": {
-    "description": "NFC tags (3.3).",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@nfcWrittenBody": {"description": "NFC tags (3.3).", "placeholders": {"name": {"type": "String"}}},
   "nfcFailedTitle": "Couldn't write the tag",
-  "@nfcFailedTitle": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcFailedTitle": {"description": "NFC tags (3.3)."},
   "nfcReadonlyBody": "This tag is locked and can't be changed. Try another one.",
-  "@nfcReadonlyBody": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcReadonlyBody": {"description": "NFC tags (3.3)."},
   "nfcTooSmallBody": "This tag is too small. Use an NTAG213 sticker or larger.",
-  "@nfcTooSmallBody": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcTooSmallBody": {"description": "NFC tags (3.3)."},
   "nfcFailedBody": "Hold the tag still against the back of the phone and try again.",
-  "@nfcFailedBody": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcFailedBody": {"description": "NFC tags (3.3)."},
   "nfcOffTitle": "NFC is off",
-  "@nfcOffTitle": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcOffTitle": {"description": "NFC tags (3.3)."},
   "nfcOffBody": "Turn on NFC in Android's settings, then try again.",
-  "@nfcOffBody": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcOffBody": {"description": "NFC tags (3.3)."},
   "nfcNoneTitle": "No NFC on this phone",
-  "@nfcNoneTitle": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcNoneTitle": {"description": "NFC tags (3.3)."},
   "nfcNoneBody": "This phone can't read or write NFC tags.",
-  "@nfcNoneBody": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcNoneBody": {"description": "NFC tags (3.3)."},
   "nfcWriteAnother": "Write another tag",
-  "@nfcWriteAnother": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcWriteAnother": {"description": "NFC tags (3.3)."},
   "nfcUnsupportedBody": "This kind of tag can't be written by this phone (often MIFARE Classic). Use an NTAG213, 215 or 216 sticker.",
-  "@nfcUnsupportedBody": {
-    "description": "NFC tags (3.3)."
-  },
+  "@nfcUnsupportedBody": {"description": "NFC tags (3.3)."},
   "nfcTagsTitle": "NFC tags",
-  "@nfcTagsTitle": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagsTitle": {"description": "NFC tags list (3.3)."},
   "nfcTagsSubtitle": "Tags that run a scene or switch a device",
-  "@nfcTagsSubtitle": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagsSubtitle": {"description": "NFC tags list (3.3)."},
   "nfcTagsEmpty": "No tags yet. Long-press a scene, light, plug or shutter tile and choose Write to NFC tag.",
-  "@nfcTagsEmpty": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagsEmpty": {"description": "NFC tags list (3.3)."},
   "nfcTagRunsScene": "Runs the scene",
-  "@nfcTagRunsScene": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagRunsScene": {"description": "NFC tags list (3.3)."},
   "nfcTagSwitches": "Switches on and off",
-  "@nfcTagSwitches": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagSwitches": {"description": "NFC tags list (3.3)."},
   "nfcTagWritten": "written {when}",
-  "@nfcTagWritten": {
-    "description": "NFC tags list (3.3).",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
+  "@nfcTagWritten": {"description": "NFC tags list (3.3).", "placeholders": {"when": {"type": "String"}}},
   "nfcTagLastTap": "last tapped {when}",
-  "@nfcTagLastTap": {
-    "description": "NFC tags list (3.3).",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
+  "@nfcTagLastTap": {"description": "NFC tags list (3.3).", "placeholders": {"when": {"type": "String"}}},
   "nfcTagNeverTapped": "not tapped yet",
-  "@nfcTagNeverTapped": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagNeverTapped": {"description": "NFC tags list (3.3)."},
   "nfcTagOffLabel": "Off",
-  "@nfcTagOffLabel": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagOffLabel": {"description": "NFC tags list (3.3)."},
   "nfcTagRewrite": "Rewrite",
-  "@nfcTagRewrite": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagRewrite": {"description": "NFC tags list (3.3)."},
   "nfcTagForget": "Remove from list",
-  "@nfcTagForget": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagForget": {"description": "NFC tags list (3.3)."},
   "nfcTagOffToast": "This tag is turned off in ZigDash",
-  "@nfcTagOffToast": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagOffToast": {"description": "NFC tags list (3.3)."},
   "nfcTagsNote": "A tag you turn off does nothing on this phone. Tags written before this list aren't shown: rewrite them once.",
-  "@nfcTagsNote": {
-    "description": "NFC tags list (3.3)."
-  },
+  "@nfcTagsNote": {"description": "NFC tags list (3.3)."},
   "nfcPopupHeader": "ZigDash tag",
-  "@nfcPopupHeader": {
-    "description": "NFC tag popup (3.3), shown by Android outside the app."
-  },
+  "@nfcPopupHeader": {"description": "NFC tag popup (3.3), shown by Android outside the app."},
   "nfcPopupRunning": "Running…",
-  "@nfcPopupRunning": {
-    "description": "NFC tag popup (3.3), shown by Android outside the app."
-  },
+  "@nfcPopupRunning": {"description": "NFC tag popup (3.3), shown by Android outside the app."},
   "nfcPopupSwitching": "Switching…",
-  "@nfcPopupSwitching": {
-    "description": "NFC tag popup (3.3), shown by Android outside the app."
-  },
+  "@nfcPopupSwitching": {"description": "NFC tag popup (3.3), shown by Android outside the app."},
   "nfcPopupDone": "Done",
-  "@nfcPopupDone": {
-    "description": "NFC tag popup (3.3), shown by Android outside the app."
-  },
+  "@nfcPopupDone": {"description": "NFC tag popup (3.3), shown by Android outside the app."},
   "nfcPopupClosing": "Closes in 2 seconds",
-  "@nfcPopupClosing": {
-    "description": "NFC tag popup (3.3), shown by Android outside the app."
-  },
+  "@nfcPopupClosing": {"description": "NFC tag popup (3.3), shown by Android outside the app."},
   "nfcPopupUnreachable": "This phone can't reach the home right now. Check the Wi-Fi, or turn on remote control.",
-  "@nfcPopupUnreachable": {
-    "description": "NFC tag popup (3.3), shown by Android outside the app."
-  },
+  "@nfcPopupUnreachable": {"description": "NFC tag popup (3.3), shown by Android outside the app."},
   "nfcPopupOffBody": "Nothing was switched. Turn it back on in the Home's settings, under NFC tags.",
-  "@nfcPopupOffBody": {
-    "description": "NFC tag popup (3.3), shown by Android outside the app."
-  },
+  "@nfcPopupOffBody": {"description": "NFC tag popup (3.3), shown by Android outside the app."},
   "nfcPopupOpenApp": "Open ZigDash",
-  "@nfcPopupOpenApp": {
-    "description": "NFC tag popup (3.3), shown by Android outside the app."
-  },
+  "@nfcPopupOpenApp": {"description": "NFC tag popup (3.3), shown by Android outside the app."},
   "hubBackupTitle": "Hub backup",
-  "@hubBackupTitle": {
-    "description": "Settings › Home (3.3): copies of Zigbee2MQTT's data folder kept on the phone (hub-backup.md)."
-  },
+  "@hubBackupTitle": {"description": "Settings › Home (3.3): copies of Zigbee2MQTT's data folder kept on the phone (hub-backup.md)."},
   "hubBackupSettingsSubtitle": "A daily copy of Zigbee2MQTT's network and device names",
   "hubBackupIntro": "ZigDash keeps a copy of Zigbee2MQTT's settings, Zigbee network and device names from your hub, so a hub that was reset or wiped can get its network back. A new copy is taken each day you open ZigDash at home, and the last 7 are kept on this phone.",
   "hubBackupNone": "No backup yet",
   "hubBackupLast": "Last backup: {when}",
-  "@hubBackupLast": {
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
+  "@hubBackupLast": {"placeholders": {"when": {"type": "String"}}},
   "hubBackupNow": "Back up now",
   "hubBackupMade": "Backed up.",
   "hubBackupRefused": "Zigbee2MQTT on this hub can't make backups.",
@@ -2941,13 +1928,7 @@
   "hubBackupRestore": "Restore",
   "hubBackupRestoreTitle": "Restore this backup?",
   "hubBackupRestoreBody": "Zigbee2MQTT's settings, Zigbee network and device list go back to {when}. Zigbee2MQTT restarts, which takes about a minute. Devices paired after this backup will need pairing again.",
-  "@hubBackupRestoreBody": {
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
+  "@hubBackupRestoreBody": {"placeholders": {"when": {"type": "String"}}},
   "hubBackupRestoreExtensions": "To write the backup, ZigDash adds a small one-time extension to Zigbee2MQTT. If extensions are off, it turns them on first, which restarts Zigbee2MQTT once more.",
   "hubBackupRestoreStageAllow": "Allowing extensions and restarting Zigbee2MQTT…",
   "hubBackupRestoreStageSend": "Sending the backup to the hub…",
@@ -2958,16 +1939,7 @@
   "hubBackupRestoreNotBack": "The backup was written, but Zigbee2MQTT hasn't started again. Restart it on the hub, then check it here.",
   "guideIntro": "Let's find it together, one step at a time.",
   "guideStep": "Step {step} of {total}",
-  "@guideStep": {
-    "placeholders": {
-      "step": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@guideStep": {"placeholders": {"step": {"type": "int"}, "total": {"type": "int"}}},
   "guideNotHelped": "That didn't help",
   "guideBack": "Back",
   "guideSkipToHelp": "Skip to help",
@@ -3007,12 +1979,7 @@
   "loginTryAnonymous": "Try without a login",
   "loginCopied": "Copied",
   "shortcutNudge": "Switch {name} without opening ZigDash",
-  "@shortcutNudge": {
-    "description": "Banner after a device was switched from the app in a few sessions; offers a home-screen widget or a Quick Settings tile.",
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@shortcutNudge": {"description": "Banner after a device was switched from the app in a few sessions; offers a home-screen widget or a Quick Settings tile.", "placeholders": {"name": {}}},
   "shortcutNudgeLater": "Not now",
   "shortcutNudgeTile": "Quick Settings",
   "shortcutNudgeWidget": "Home screen",
@@ -3026,192 +1993,60 @@
   "haWhereDuckDnsHelp": "The name you chose on duckdns.org, with Home Assistant's port: myhome.duckdns.org:8123. It works from anywhere.",
   "haWhereOwnDomainHelp": "The address you open Home Assistant with away from home, like ha.example.com. With a Cloudflare tunnel, it's the hostname you set for Home Assistant in Cloudflare. It works from anywhere.",
   "remoteNowTitle": "How this phone reaches home",
-  "@remoteNowTitle": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteNowTitle": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteNowHome": "At home, straight to your broker at {address}",
-  "@remoteNowHome": {
-    "placeholders": {
-      "address": {
-        "type": "String"
-      }
-    }
-  },
+  "@remoteNowHome": {"placeholders": {"address": {"type": "String"}}},
   "remoteNowOwn": "Away, through your own address {address}",
-  "@remoteNowOwn": {
-    "placeholders": {
-      "address": {
-        "type": "String"
-      }
-    }
-  },
+  "@remoteNowOwn": {"placeholders": {"address": {"type": "String"}}},
   "remoteNowRelay": "Away, through ZigDash's relay",
-  "@remoteNowRelay": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteNowRelay": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteNowOffline": "Not connected to your home right now",
-  "@remoteNowOffline": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteNowOffline": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteWaysTitle": "Two ways to reach home from away",
-  "@remoteWaysTitle": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteWaysTitle": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteWayOwnTitle": "Your own address",
-  "@remoteWayOwnTitle": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteWayOwnTitle": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteWayOwnSet": "Free. Set to {address}.",
-  "@remoteWayOwnSet": {
-    "placeholders": {
-      "address": {
-        "type": "String"
-      }
-    }
-  },
+  "@remoteWayOwnSet": {"placeholders": {"address": {"type": "String"}}},
   "remoteWayOwnUnset": "Free. Tailscale, a VPN or a forwarded port: add its address to this home's connection.",
-  "@remoteWayOwnUnset": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteWayOwnUnset": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteWayRelayBody": "Through ZigDash's encrypted relay. No VPN, nothing to open on your router. Part of Pro.",
-  "@remoteWayRelayBody": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteWayRelayBody": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteStepsTitle": "What it takes",
-  "@remoteStepsTitle": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteStepsTitle": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteStepEngine": "ZigDash Engine on your hub (free)",
-  "@remoteStepEngine": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteStepEngine": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteStepEngineInstall": "Not installed yet. Install it under Automations.",
-  "@remoteStepEngineInstall": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteStepEngineInstall": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteStepEngineTooOld": "This hub's Zigbee2MQTT is too old for it. Update Zigbee2MQTT first.",
-  "@remoteStepEngineTooOld": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteStepEngineTooOld": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteStepEngineLater": "Checked when you're home",
-  "@remoteStepEngineLater": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteStepEngineLater": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteStepEngineSeen": "Installed when this phone last saw your hub",
-  "@remoteStepEngineSeen": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteStepEngineSeen": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteStepDone": "Done",
-  "@remoteStepDone": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteStepDone": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteStepProNeeded": "One payment, no monthly fee",
-  "@remoteStepProNeeded": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteStepProNeeded": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteStepOnLater": "Turn it on when you're home",
-  "@remoteStepOnLater": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteStepOnLater": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteSeePro": "See Pro · {price}",
-  "@remoteSeePro": {
-    "placeholders": {
-      "price": {
-        "type": "String"
-      }
-    }
-  },
+  "@remoteSeePro": {"placeholders": {"price": {"type": "String"}}},
   "remoteUnfitHa": "This home is reached through Home Assistant. Away from home it works when your Home Assistant address does.",
-  "@remoteUnfitHa": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteUnfitHa": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "remoteUnfitZ2m": "This home is reached through Zigbee2MQTT's own page. Remote control needs a home connected to its broker.",
-  "@remoteUnfitZ2m": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@remoteUnfitZ2m": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "proSale": "Sale: {percent}% off until {date}",
-  "@proSale": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      },
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@proSale": {"placeholders": {"percent": {"type": "int"}, "date": {"type": "String"}}},
   "proSaleNoEnd": "Sale: {percent}% off",
-  "@proSaleNoEnd": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
+  "@proSaleNoEnd": {"placeholders": {"percent": {"type": "int"}}},
   "proSaleEnded": "The sale has ended. This is the price now.",
-  "@proSaleEnded": {
-    "description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."
-  },
+  "@proSaleEnded": {"description": "Remote control page and the Pro sale (3.4.4, docs/design/remote-tab.md)."},
   "saleCardRemote": "ZigDash Pro: control your home from anywhere, and more.",
   "saleCardHomeAssistant": "ZigDash Pro: longer history, more automations, and more.",
-  "@saleCardRemote": {
-    "description": "Sale card on the Devices tab (3.4.6, docs/design/devices-sale-card.md)."
-  },
-  "chatEarlyTitle": "Chat with your home",
-  "@chatEarlyTitle": {
-    "description": "Chat with your home early-access card and Settings row (3.5.4, docs/design/assistant-early-access.md)."
-  },
-  "chatEarlyBody": "Send a message like \"close the office shutter\" or \"is the back door open?\" and your home answers. It's out now for ZigDash Pro owners. The first {count} to join get a founder's code: free for 3 months, remote access included.",
-  "@chatEarlyBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatEarlyTelegram": "Join on Telegram",
-  "chatEarlyEmail": "Join by email",
-  "chatEarlyNotForMe": "Not for me",
-  "chatEarlyClose": "Close",
-  "chatEarlyEmailHint": "Your email",
-  "chatEarlyBadEmail": "That doesn't look like an email address.",
-  "chatEarlyEmailUse": "We'll only use this to invite you to the beta and tell you its price.",
-  "chatEarlyPrivacy": "Privacy policy",
-  "chatEarlySend": "Send",
-  "chatEarlyFailed": "Couldn't send. Try Telegram, or later.",
-  "chatEarlyInFirst": "You're #{position} on the list: one of the first {count}. You'll get a founder's code: Chat and remote access, free for 3 months.",
-  "@chatEarlyInFirst": {
-    "placeholders": {
-      "position": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatEarlyAfterFirst": "You're #{position} on the list. The first {count} places are taken. Chat is out now for ZigDash Pro owners.",
-  "@chatEarlyAfterFirst": {
-    "placeholders": {
-      "position": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatEarlyListed": "This email is already on the list.",
-  "chatEarlyPrice": "After the free months, would €2.49 a month be OK?",
-  "chatEarlyYes": "Yes",
-  "chatEarlyMaybe": "Maybe",
-  "chatEarlyNo": "No",
-  "chatEarlyThanks": "Thanks, noted.",
-  "settingsChatEarlySubtitle": "Early access: join the list",
+  "@saleCardRemote": {"description": "Sale card on the Devices tab (3.4.6, docs/design/devices-sale-card.md)."},
   "historyOnTitle": "See your home over days",
-  "@historyOnTitle": {
-    "description": "Turn on History card (3.6, docs/design/pro-trial-360.md §2)."
-  },
+  "@historyOnTitle": {"description": "Turn on History card (3.6, docs/design/pro-trial-360.md §2)."},
   "historyOnBody": "Turn on History to see temperatures, power and doors over days and weeks, not just now. ZigDash Engine records on your hub, even when your phone is off.",
   "historyOnTurnOn": "Turn on History",
   "historyOnLater": "Not now",
@@ -3223,42 +2058,22 @@
   "historyOnPhoneBody": "Your hub can't run ZigDash Engine. This phone can record instead, while ZigDash is open: best on a wall tablet that stays on.",
   "historyOnPhone": "Record on this phone",
   "proTrialStartedTitle": "Pro is on for 14 days",
-  "@proTrialStartedTitle": {
-    "description": "The 14-day Pro trial (3.6, docs/design/pro-trial-360.md §3)."
-  },
+  "@proTrialStartedTitle": {"description": "The 14-day Pro trial (3.6, docs/design/pro-trial-360.md \u00a73)."},
   "proTrialOfferTitle": "Try ZigDash Pro free for 14 days",
   "proTrialWhat": "History for 7 and 30 days, the wall tablet extras, and more than three automations.",
   "proTrialNoPayment": "No payment, nothing renews.",
   "proTrialStart": "Start the trial",
   "proTrialEndingTitle": "Your Pro trial ends in 2 days",
   "proTrialKeep": "Keep Pro · {price}",
-  "@proTrialKeep": {
-    "placeholders": {
-      "price": {
-        "type": "String"
-      }
-    }
-  },
+  "@proTrialKeep": {"placeholders": {"price": {"type": "String"}}},
   "proTrialUsedHistory": "the week and month History",
   "proTrialUsedWall": "the wall tablet extras",
   "proTrialUsedAutomation": "more than three automations",
   "proTrialYouUsed": "You used {features}.",
-  "@proTrialYouUsed": {
-    "placeholders": {
-      "features": {
-        "type": "String"
-      }
-    }
-  },
+  "@proTrialYouUsed": {"placeholders": {"features": {"type": "String"}}},
   "proTrialAfterEnd": "After it ends, everything you set up stays; the week and month views and new automations past three need Pro.",
   "proTrialDaysLeft": "{days, plural, =1{Trial: 1 day left} other{Trial: {days} days left}}",
-  "@proTrialDaysLeft": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
+  "@proTrialDaysLeft": {"placeholders": {"days": {"type": "int"}}},
   "proTrialEnded": "Your trial ended. Everything you set up is still there.",
   "engineSlimCard": "Automations run on your hub with ZigDash Engine. ZigDash puts it there when you save your first one.",
   "engineAwayMakeAtHome": "Make automations at home: ZigDash puts its Engine on your hub then, over your home network.",
@@ -3278,9 +2093,7 @@
   "autoNotRunning": "Not running",
   "historyUsePhoneInstead": "Use this phone instead",
   "chatTitle": "Chat (beta)",
-  "@chatTitle": {
-    "description": "ZigDash Chat (3.7.0, docs/design/chat-linking.md §3): Home settings row and screen title."
-  },
+  "@chatTitle": {"description": "ZigDash Chat (3.7.0, docs/design/chat-linking.md §3): Home settings row and screen title."},
   "chatRowReady": "Talk to your home from Telegram",
   "chatRowNoPro": "Part of ZigDash Pro (not included in the trial)",
   "chatRowNoRemote": "Turn on remote control first",
@@ -3295,33 +2108,12 @@
   "chatLinkedNone": "No Telegram account linked yet.",
   "chatLinkedLoadFailed": "Couldn't load the linked accounts. Check the internet connection.",
   "chatLinkedLine": "{scope} · last used {when}",
-  "@chatLinkedLine": {
-    "placeholders": {
-      "scope": {
-        "type": "String"
-      },
-      "when": {
-        "type": "String"
-      }
-    }
-  },
+  "@chatLinkedLine": {"placeholders": {"scope": {"type": "String"}, "when": {"type": "String"}}},
   "chatLinkedNeverUsed": "{scope} · not used yet",
-  "@chatLinkedNeverUsed": {
-    "placeholders": {
-      "scope": {
-        "type": "String"
-      }
-    }
-  },
+  "@chatLinkedNeverUsed": {"placeholders": {"scope": {"type": "String"}}},
   "chatRemove": "Remove",
   "chatRemoveTitle": "Remove {name}?",
-  "@chatRemoveTitle": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@chatRemoveTitle": {"placeholders": {"name": {"type": "String"}}},
   "chatRemoveBody": "This Telegram account can no longer reach your home, and its conversation is deleted.",
   "chatRemovedLater": "Removed. Your hub forgets it the next time ZigDash is open at home.",
   "chatAuditTitle": "What Chat did",
@@ -3329,18 +2121,8 @@
   "chatAuditEmpty": "Nothing yet.",
   "chatAuditFailed": "Your hub didn't answer. Try again later.",
   "chatAuditSent": "set {what}",
-  "@chatAuditSent": {
-    "placeholders": {
-      "what": {
-        "type": "String"
-      }
-    }
-  },
+  "@chatAuditSent": {"placeholders": {"what": {"type": "String"}}},
   "chatAuditNotSent": "couldn't send",
-  "chatHereTitle": "Chat with your home is here",
-  "chatHereBody": "Link your Telegram account, then ask your home \"is the back door open?\" or tell it to close a shutter. Part of Pro, free during the beta.",
-  "chatHereSetUp": "Set up",
-  "chatHereNotNow": "Not now",
   "chatLinkNew": "Link a Telegram account",
   "chatLinkAnother": "Link another Telegram account",
   "chatScopeRead": "Read",
@@ -3374,17 +2156,9 @@
   "chatFailRefused": "That didn't work. Try again later.",
   "chatFailNotClaimed": "The bot hasn't got the code yet. Open Telegram, tap Start in the ZigDash Home bot, then type the code it sends.",
   "chatFailWrongCodeLeft": "That isn't the code the bot sent. Tries left: {count}.",
-  "@chatFailWrongCodeLeft": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@chatFailWrongCodeLeft": {"placeholders": {"count": {"type": "int"}}},
   "founderCodeAsk": "Have a founder's code?",
-  "@founderCodeAsk": {
-    "description": "Founder's pass (docs/design/founders-pass.md): Remote control page, Chat screen and Home settings."
-  },
+  "@founderCodeAsk": {"description": "Founder's pass (docs/design/founders-pass.md): Remote control page, Chat screen and Home settings."},
   "founderCodeLabel": "Founder's code",
   "founderCodeUse": "Use the code",
   "founderCodeAtHome": "Enter it at home, with ZigDash Engine on your hub: ZigDash sets remote control up over your home network.",
@@ -3393,30 +2167,12 @@
   "founderCodeDeadline": "The date to enter that code has passed. Ask for more time from Get help.",
   "founderCodeRevoked": "That code was withdrawn.",
   "founderCodeDone": "Your founder's pass is on: remote control and Chat for this Home until {date}.",
-  "@founderCodeDone": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@founderCodeDone": {"placeholders": {"date": {"type": "String"}}},
   "founderEndsOn": "Your founder's pass ends on {date}. ZigDash Pro keeps remote control and Chat, with nothing to set up again.",
-  "@founderEndsOn": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@founderEndsOn": {"placeholders": {"date": {"type": "String"}}},
   "founderGetPro": "Get Pro",
   "founderEnded": "Your founder's pass ended on {date}. ZigDash Pro brings remote control and Chat back, with nothing to set up again.",
-  "@founderEnded": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@founderEnded": {"placeholders": {"date": {"type": "String"}}},
   "founderEndedNoDate": "Your founder's pass ended. ZigDash Pro brings remote control and Chat back, with nothing to set up again.",
   "founderDeleted": "This Home's founder's pass ended and its remote control was removed.",
   "remoteRemoved": "This Home's remote control was removed from the relay.",
@@ -3430,33 +2186,560 @@
   "remoteHubRefused": "The relay refused this hub's login",
   "chatRowPassEnded": "Founder's pass ended: links can still be removed",
   "chatFailPassEnded": "This Home's founder's pass ended, so no new Telegram account can be linked.",
+  "gateChipClosed": "Closed",
+  "gateChipOpen": "Open",
+  "gateChipOpening": "Opening",
+  "gateChipNoSensor": "No sensor",
+  "gateChipUnknown": "Unknown",
+  "@gateChipUnknown": {"description": "A gate's state when its door sensor is silent or has no reading yet."},
+  "gateChipNotPressed": "Not pressed",
+  "gateChipCantReach": "Can't reach the gate",
+  "@gateChipCantReach": {"description": "A gate's state when the hub, its Engine or the connection keeps it from pressing; nothing to press."},
+  "gateChipNotResponding": "Not responding",
+  "gateChipUpdateApp": "Update ZigDash",
+  "gateChipChecking": "Checking…",
+  "gateActionOpen": "Open gate",
+  "gateActionHold": "Hold to press",
+  "gateActionPressed": "Pressed",
+  "gateActionTryAgain": "Try again",
+  "gateActionPressing": "Pressing…",
+  "gateWarnMayClose": "May stop or close the gate",
+  "gateHoldSemantics": "Long-press to press the gate. {warning}",
+  "@gateHoldSemantics": {"description": "Screen-reader label of a gate tile's hold button; warning is the line shown under it.", "placeholders": {"warning": {"type": "String"}}},
+  "gatePinWrong": "Wrong PIN",
+  "gateSetupBack": "Back",
+  "gateSetupNext": "Next",
+  "gateSetupDone": "Done",
+  "gateSetupEnterPin": "Enter the gate PIN",
+  "gateSetupPinLabel": "PIN",
+  "gateSetupTestTitle": "Test the relay",
+  "gateSetupTestBody": "Disconnect the relay's wire from the gate board first.",
+  "gateSetupTestButton": "Wire is off: Test",
+  "gateSetupTestAgain": "Test again",
+  "gateSetupTestWorks": "Works: off by itself after {seconds} s",
+  "gateSetupTestDidNotEnd": "The relay didn't end the press by itself",
+  "gateSetupTestNoAnswer": "No answer from the relay",
+  "gateSetupTestSettings": "The relay didn't keep its power settings",
+  "gateSetupInputTitle": "Press twice",
+  "gateSetupInputBody": "Connect the wire. Gate closed, nobody near it.",
+  "gateSetupPress": "Press",
+  "gateSetupPressAgain": "Press again",
+  "gateSetupPressAgainIn": "Press again in {seconds} s",
+  "gateSetupPress1Done": "Press 1: Pressed. Press again while it moves.",
+  "gateSetupAfterSecond": "After the second press, the gate…",
+  "gateSetupStopped": "Stopped or turned back",
+  "gateSetupKeptOpening": "Kept opening",
+  "gateSetupDidNotMove": "Didn't move: check the wiring",
+  "gateSetupFullyOpenBody": "Wait until it's fully open, then press once more.",
+  "gateSetupAfterFullyOpen": "After that press, the gate…",
+  "gateSetupStayedOpen": "Stayed open",
+  "gateSetupInputOpen": "OPEN input: one tap opens",
+  "gateSetupInputStep": "Step-by-step input",
+  "gateSetupSensorTitle": "Door sensor",
+  "gateSetupSensorBody": "Wait until the gate is fully closed.",
+  "gateSetupNoSensor": "No sensor",
+  "gateSetupNoSensorStep": "Every press needs a 1 s hold",
+  "gateSetupSensorWaiting": "Waiting",
+  "gateSetupSensorReady": "Ready",
+  "gateSetupSaveFailed": "Couldn't save on the hub",
+  "@gateSetupTestWorks": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "@gateSetupPressAgainIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "gateSetupBlockersTitle": "Before you start",
+  "gateSetupCheckAgain": "Check again",
+  "gateSetupBlockEngineOff": "Turn on the ZigDash Engine",
+  "gateSetupBlockNotHome": "Connect to the home's Wi-Fi",
+  "gateSetupBlockRule": "Remove the rules, schedules and auto-close that use this relay",
+  "gateSetupBlockGroup": "Take this relay out of its Zigbee groups",
+  "gateSetupErrExpired": "Too long since the presses: press twice again",
+  "gateSetupErrNoAnswer": "The hub didn't answer",
+  "gateSetupRewire": "Check the wiring, then press twice again.",
+  "gateSetupFullyOpenPress": "It's fully open: Press",
+  "gateSetupSensorClosedButton": "It's fully closed",
+  "gateSetupSensorCycle": "Now open it and close it again with its own remote.",
+  "gateSetupSensorClosedAgain": "It's closed again",
+  "gateSetupSensorMismatch": "The sensor didn't match. Close the gate fully and start again.",
+  "gateSetupSensorNoReading": "No reading from the sensor yet",
+  "gateSetupErrPinExists": "This home already has a gate PIN: enter it",
+  "gateSetupStartAgain": "Start again",
+  "gateSetupStillOpen": "Still saved as OPEN input: try again",
+  "shortcutGateOpenApp": "Open ZigDash to press",
+  "shortcutGateJustPressed": "Just pressed",
+  "@shortcutGateJustPressed": {"description": "Widget, Quick Settings tile, Device Controls or NFC line: the hub refused a press because the gate was pressed moments ago (by another phone or an automation)."},
+  "shortcutAppOnly": "App only",
+  "@shortcutAppOnly": {"description": "Chip in the shortcut pickers (Quick Settings tile, widget, NFC tag) on a gate that only the app can press: step-by-step with no door sensor."},
+  "scenesGatesSkipped": "Gates are left out of scenes",
+  "controlGateRefused": "Gates open from their gate tile",
+  "@controlGateRefused": {"description": "Snackbar when a tap in the app would switch a relay marked as a gate: gates are pressed only from their gate tile."},
+  "controlNotSent": "Change not sent, try again",
+  "@controlNotSent": {"description": "Snackbar when the app could not check whether a tap reaches a gate, so it sent nothing."},
+  "panelFormGateTopic": "This topic can switch a gate",
+  "@panelFormGateTopic": {"description": "Snackbar when saving an own tile whose MQTT topic could switch a gate (a gate opens only from its gate tile)."},
+  "gateSetupEntry": "This relay opens a gate",
+  "@gateSetupEntry": {"description": "Button in a relay's device sheet that starts the gate setup (the relay is wired to a gate board)."},
+  "pairChipDevice": "Device",
+  "@pairChipDevice": {"description": "Chip in the pairing sheet: pair any device."},
+  "pairChipGate": "Gate",
+  "@pairChipGate": {"description": "Chip in the pairing sheet: the device pairing now is a gate relay. Also the device kind shown for a gate relay in Add tile (\"Gate · SONOFF MINI-ZBD\") and as the title of its add sheet."},
+  "gatePairSetUp": "Set up",
+  "@gatePairSetUp": {"description": "Button on the card of a joined relay in the pairing sheet (starts the gate setup), and beside \"Hub needs setting up\" in a gate page's gear sheet."},
+  "gatePairSettingUp": "Setting up…",
+  "@gatePairSettingUp": {"description": "The pressed Set up button on a joined relay's card while pairing stops, the relay is named and gets a tile, before the gate setup opens. Shown with a spinner."},
+  "gatePairAlreadyGate": "Already a gate",
+  "@gatePairAlreadyGate": {"description": "Line on a joined device in the pairing sheet that is already a gate."},
+  "gatePairNotRelay": "Not a gate switch",
+  "@gatePairNotRelay": {"description": "Line on a joined device in the pairing sheet that cannot become a gate."},
+  "pairFailed": "Pairing failed",
+  "@pairFailed": {"description": "Line on a device whose Zigbee2MQTT interview failed while pairing."},
+  "pairNothingJoined": "Nothing joined",
+  "@pairNothingJoined": {"description": "The pairing sheet when its time ran out and no device joined; a Try again button follows."},
+  "gateDefaultName": "Gate",
+  "@gateDefaultName": {"description": "Name a new gate relay gets in Zigbee2MQTT; a second one becomes \"Gate 2\"."},
+  "gatePageSetup": "Gate setup",
+  "@gatePageSetup": {"description": "Tooltip of the gear on a gate's page; it opens the gate setup."},
+  "gatePageSettings": "Gate settings",
+  "@gatePageSettings": {"description": "Tooltip of the gear on a gate's page: opens a sheet with why the gate can't be reached, Gate setup and Door sensor."},
+  "gateNotifications": "Gate alerts",
+  "@gateNotifications": {"description": "Switch on a gate's page: this phone gets a notice when the gate is opened or left open."},
+  "gateNotificationsSetUp": "Set up alerts",
+  "@gateNotificationsSetUp": {"description": "Row on a gate's page when this phone has no Alerts yet; it opens Alerts."},
+  "gateLastSeen": "Last seen {age}",
+  "@gateLastSeen": {"description": "Under a gate's Unknown state on its page: when its silent door sensor last reported, e.g. \"Last seen 3 h ago\".", "placeholders": {"age": {"type": "String"}}},
+  "gateCauseHubOff": "Hub is off",
+  "@gateCauseHubOff": {"description": "Gate page, under the state and in the gear sheet: why the gate can't be reached, the hub's ZigDash Engine stopped itself; a Turn on button beside it in the sheet."},
+  "gateCauseHubOutdated": "Hub needs an update",
+  "@gateCauseHubOutdated": {"description": "Gate page, under the state, in the gear sheet and on the gate setup blockers screen: the hub's ZigDash Engine (or Zigbee2MQTT) needs an update for gates; an Update button beside it."},
+  "gateCauseHubNotSetUp": "Hub needs setting up",
+  "@gateCauseHubNotSetUp": {"description": "Gate page, under the state and in the gear sheet: why the gate can't be reached, the hub's ZigDash Engine isn't installed or set up yet; a Set up button beside it in the sheet."},
+  "gateCauseSettingsMissing": "Gate settings missing on the hub",
+  "@gateCauseSettingsMissing": {"description": "Gate page gear sheet: why the gate can't be reached, the hub doesn't have this gate as the phone has it; Gate setup is the row under it."},
+  "gateSetupInputBodyAgain": "Gate closed, nobody near it.",
+  "@gateSetupInputBodyAgain": {"description": "Body of the \"Press twice\" step when setup is run again on a gate that is already set up (its wire is connected)."},
+  "gateEngineTurnOn": "Turn on",
+  "@gateEngineTurnOn": {"description": "Button beside \"Hub is off\" in a gate page's gear sheet, and under \"Turn on the ZigDash Engine\" on the gate setup blockers screen."},
+  "gateEngineUpdate": "Update",
+  "@gateEngineUpdate": {"description": "Button beside \"Hub needs an update\": in a gate page's gear sheet (opens Automations) and on the gate setup blockers screen."},
+  "gateChipAtHomeOnly": "At home only",
+  "@gateChipAtHomeOnly": {"description": "Line in the pairing sheet in Gate mode when the phone is away from home."},
+  "gateOpenAutomations": "Open Automations",
+  "@gateOpenAutomations": {"description": "Button on the gate setup blockers screen when the Engine is turned on from Automations (consent, waiting rules, an old Zigbee2MQTT)."},
+  "gateHistoryOpened": "Opened",
+  "@gateHistoryOpened": {"description": "Gate history row: the door sensor saw the gate open."},
+  "gateHistoryLeftOpen": "Left open",
+  "@gateHistoryLeftOpen": {"description": "Gate history row: the gate stayed open for 5 minutes."},
+  "gateHistoryMinutes": "{minutes} min",
+  "@gateHistoryMinutes": {"description": "Second line of a gate history \"Left open\" row: how long, e.g. \"5 min\".", "placeholders": {"minutes": {"type": "int"}}},
+  "gateHistoryRemote": "Remote or gate button",
+  "@gateHistoryRemote": {"description": "Second line of a gate history \"Opened\" row when no ZigDash press opened it."},
+  "gateHistoryMayBeOpen": "Gate may be open",
+  "@gateHistoryMayBeOpen": {"description": "Gate history: why a press was not pressed, after who pressed."},
+  "gateHistoryNameAway": "{name} · away",
+  "@gateHistoryNameAway": {"description": "Gate history: who pressed, from away through the relay, e.g. \"Dana · away\".", "placeholders": {"name": {"type": "String"}}},
+  "gateHistoryAPhone": "a phone",
+  "@gateHistoryAPhone": {"description": "Who pressed a gate when the phone sent no name (gate history and gate notifications)."},
+  "settingsPhoneName": "This phone's name",
+  "@settingsPhoneName": {"description": "Settings row and its dialog's title: the name this phone's gate presses carry (gate history and gate notifications)."},
+  "alertGateOpened": "🚪 {name} opened by {by}",
+  "@alertGateOpened": {"description": "Notification: gate {name} was opened by a press from {by} (a phone's name, or \"a phone\").", "placeholders": {"name": {"type": "String"}, "by": {"type": "String"}}},
+  "alertGatePressed": "🚪 {name} pressed by {by}",
+  "@alertGatePressed": {"description": "Notification: gate {name} (no door sensor) was pressed by {by}.", "placeholders": {"name": {"type": "String"}, "by": {"type": "String"}}},
+  "alertGateLeftOpen": "🚪 {name} left open",
+  "@alertGateLeftOpen": {"description": "Notification: gate {name} has been open for 5 minutes.", "placeholders": {"name": {"type": "String"}}},
+  "topBarAdd": "Add",
+  "@topBarAdd": {"description": "Tooltip of the amber + button in the dashboards top bar; it opens the Add menu (device, scene, automation, dashboard, share, home)."},
+  "topBarManage": "Manage",
+  "@topBarManage": {"description": "Tooltip of the ⋯ button in the dashboards top bar; it opens the menu with Edit dashboard, Wall display, Export and import, Settings."},
+  "addMenuScene": "Add scene",
+  "@addMenuScene": {"description": "Row of the Add (+) menu: opens the new-scene editor."},
+  "addMenuAutomation": "Add automation",
+  "@addMenuAutomation": {"description": "Row of the Add (+) menu: opens the Automations tab and starts a new automation."},
+  "addMenuShareHome": "Share this home",
+  "@addMenuShareHome": {"description": "Row of the Add (+) menu: opens the screen that shares this home with another phone (QR code)."},
+  "moreMenuExportImport": "Export and import",
+  "@moreMenuExportImport": {"description": "Row of the ⋯ menu: opens a choice between exporting and importing this home's dashboards."},
+  "topBarCloseMenu": "Close menu",
+  "@topBarCloseMenu": {"description": "Screen-reader label and tooltip of the × that closes the open Add (+) or ⋯ menu in the dashboards top bar."},
+  "pairPressButton": "Press the device's button",
+  "@pairPressButton": {"description": "Instruction above the countdown on the Add device (pairing) screen, while Zigbee2MQTT searches and nothing has joined yet."},
+  "pairJoining": "Joining…",
+  "@pairJoining": {"description": "Card title on the pairing screen for a device that joined and whose Zigbee2MQTT interview is still running; its name is on the line below."},
+  "pairSearching": "Searching…",
+  "@pairSearching": {"description": "Add device: under the radar while Zigbee2MQTT lets devices join (no countdown)."},
+  "pairAddToDashboard": "Add to dashboard",
+  "@pairAddToDashboard": {"description": "Button on a ready device's card on the pairing screen: opens the sheet that puts the device on a dashboard as a tile."},
+  "pairAdded": "Added",
+  "@pairAdded": {"description": "Label on a ready device's card on the pairing screen once Add to dashboard made its tile."},
+  "pairOnDashboard": "On a dashboard",
+  "@pairOnDashboard": {"description": "Label on a ready device's card on the pairing screen when the device already has a tile on one of this home's dashboards."},
+  "peopleTitle": "People",
+  "@peopleTitle": {"description": "Row on the Remote control page and title of the screen that turns ZigGate People on: people who open the gate with their own phone number."},
+  "peopleCheckingBroker": "Checking your broker…",
+  "@peopleCheckingBroker": {"description": "Turning People on: while the app checks whether the home broker lets anyone in without a login."},
+  "peopleBrokerNoAnswer": "Your broker didn't answer. Try again at home.",
+  "@peopleBrokerNoAnswer": {"description": "Turning People on: the broker check got no answer."},
+  "peopleAgree": "Agree",
+  "@peopleAgree": {"description": "Button under the verifier's notice before People sign-in."},
+  "peopleNumber": "Your mobile number",
+  "@peopleNumber": {"description": "Label of the phone number field in People sign-in (SMS sign-in, not shown while email is the only way in)."},
+  "peopleEmail": "Your email address",
+  "@peopleEmail": {"description": "Label of the email address field in People sign-in."},
+  "peopleEmailCode": "Code from the email",
+  "@peopleEmailCode": {"description": "Label of the code field in People sign-in, once a code was emailed."},
+  "peopleBadEmail": "Enter an email address",
+  "@peopleBadEmail": {"description": "People sign-in: what was typed is not an email address."},
+  "peopleSendCode": "Send code",
+  "@peopleSendCode": {"description": "Button: sends a sign-in code by email to the address typed."},
+  "peopleCode": "Code from the SMS",
+  "@peopleCode": {"description": "Label of the code field in People sign-in (SMS sign-in, not shown while email is the only way in)."},
+  "peopleSignIn": "Sign in",
+  "@peopleSignIn": {"description": "Button: signs in with the code from the email."},
+  "peopleBadNumber": "Enter an Israeli mobile number (05…).",
+  "@peopleBadNumber": {"description": "People sign-in: the number typed isn't an Israeli mobile number."},
+  "peopleTooMany": "Too many codes. Try again later.",
+  "@peopleTooMany": {"description": "People sign-in: too many codes were asked for this email address (or number) or network."},
+  "peopleSendDown": "Codes can't be sent right now. Try again later.",
+  "@peopleSendDown": {"description": "People sign-in: the email (or SMS) service is off, busy or failed."},
+  "peopleWrongCode": "Wrong code.",
+  "@peopleWrongCode": {"description": "People sign-in: the code typed is wrong or expired."},
+  "peopleDeviceTaken": "This phone needs a new code. Send it again.",
+  "@peopleDeviceTaken": {"description": "People sign-in, back on the address step: the code was right, but this phone's key belongs to another person; the next code goes with a key of their own."},
+  "peopleUnreachable": "ZigDash can't be reached. Try again.",
+  "@peopleUnreachable": {"description": "People: the ZigDash server didn't answer."},
+  "peopleRefused": "That didn't work. Try again.",
+  "@peopleRefused": {"description": "People: the ZigDash server refused the request."},
+  "peopleOwned": "This home already has an owner.",
+  "@peopleOwned": {"description": "Turning People on stops here: another person owns this home's People."},
+  "peopleTurningOn": "Turning People on…",
+  "@peopleTurningOn": {"description": "Turning People on: while the app sets up the keys with the server and the hub."},
+  "peopleHubNoAnswer": "The hub didn't answer. Try again.",
+  "@peopleHubNoAnswer": {"description": "People: ZigDash Engine on the hub didn't answer."},
+  "peopleAutoClose": "Does {gate} close by itself?",
+  "@peopleAutoClose": {"description": "Turning People on: asked for each step-by-step gate with a door sensor. People may open it only if it closes by itself.", "placeholders": {"gate": {"type": "String", "example": "Front gate"}}},
+  "peopleYes": "Yes",
+  "@peopleYes": {"description": "Answer to 'Does <gate> close by itself?'."},
+  "peopleNo": "No",
+  "@peopleNo": {"description": "Answer to 'Does <gate> close by itself?'."},
+  "peopleEveryone": "Is this everyone?",
+  "@peopleEveryone": {"description": "Turning People on, last step: the phones that are told about every People press are listed below."},
+  "peopleEveryoneNone": "No phone gets gate notices yet.",
+  "@peopleEveryoneNone": {"description": "Turning People on: no phone of this home has gate notices on."},
+  "peopleEveryoneYes": "That's everyone",
+  "@peopleEveryoneYes": {"description": "Button confirming the list of phones told about every People press."},
+  "peopleTurnOff": "Turn People off?",
+  "@peopleTurnOff": {"description": "Title of the dialog confirming People off."},
+  "peopleTurnOffYes": "Turn off",
+  "@peopleTurnOffYes": {"description": "Button of the dialog confirming People off."},
+  "peopleBrokerWarning": "Your broker lets anyone in. Turn on a password.",
+  "@peopleBrokerWarning": {"description": "Card on the gate page: People is on and the home broker accepts connections with no login again."},
+  "peopleWaiting": "This phone waits for approval.",
+  "@peopleWaiting": {"description": "People: the owner's phone isn't approved for this home yet."},
+  "peopleRevoked": "This phone was removed from ZigGate.",
+  "@peopleRevoked": {"description": "People sign-in: this phone was revoked and can't sign in again."},
+  "peopleSignedInAs": "Signed in as {contact}",
+  "@peopleSignedInAs": {"description": "Turning People on, before the owner claim: the email address (or number) this phone is signed in with, masked.", "placeholders": {"contact": {"type": "String", "example": "n***@g***.com"}}},
+  "peopleContinue": "Continue",
+  "@peopleContinue": {"description": "Turning People on: go on as the email address shown."},
+  "peopleNotYou": "Not you? Sign in again",
+  "@peopleNotYou": {"description": "Turning People on: the email address shown isn't the owner's; sign in with another one."},
+  "peopleDropLater": "Couldn't reach the server; it will finish later",
+  "@peopleDropLater": {"description": "People off: the hub is off, but ZigDash's server wasn't reached; the app tells it again at the next start."},
+  "peopleInviteTitle": "Invite",
+  "@peopleInviteTitle": {"description": "Title of the screen a ZigGate invite link opens: sign in, then join the home whose gate the person was invited to open."},
+  "peopleInviteGone": "This invite no longer works",
+  "@peopleInviteGone": {"description": "A ZigGate invite link that is wrong, expired, used or revoked: one message for every case."},
+  "setupGateSignIn": "Invited to a gate? Sign in",
+  "@setupGateSignIn": {"description": "Small link on the first screen: for someone who was given access to a gate before, on a new phone or after signing out."},
+  "peopleSignInNone": "No gate is shared with you here. If you have an invite, open its link.",
+  "@peopleSignInNone": {"description": "Signed in to open a gate without an invite link, and no gate is shared with this person (an invite not yet accepted needs its link)."},
+  "peopleSignInEmailHint": "The address your invite was sent to",
+  "@peopleSignInEmailHint": {"description": "Under the email field when signing in to open a gate without an invite link: only an invited address gets a code."},
+  "peopleHomePending": "Waiting for the owner to approve this phone",
+  "@peopleHomePending": {"description": "A ZigGate people Home whose owner hasn't approved this phone yet: shown instead of its gates."},
+  "peoplePressBusy": "Busy. Try again",
+  "@peoplePressBusy": {"description": "A person's gate press (ZigGate people): the gate was being pressed just now; nothing was sent."},
+  "peoplePressMayBeOpen": "May be open already",
+  "@peoplePressMayBeOpen": {"description": "A person's gate press: the hub saw the gate open or couldn't read its sensor, so it didn't press."},
+  "peoplePressLate": "Too late. Try again",
+  "@peoplePressLate": {"description": "A person's gate press: the press reached the hub too late to be safe, so it wasn't pressed."},
+  "peoplePressLimit": "Too many presses for now",
+  "@peoplePressLimit": {"description": "A person's gate press: the gate's press limit is reached for now."},
+  "peoplePressNotPeople": "Not open to you",
+  "@peoplePressNotPeople": {"description": "A person's gate press: the owner no longer lets People press this gate."},
+  "peoplePressRefused": "Not pressed",
+  "@peoplePressRefused": {"description": "A person's gate press: refused for another reason."},
+  "peoplePressNotConfirmed": "Couldn't confirm, check the gate",
+  "@peoplePressNotConfirmed": {"description": "A person's gate press: the press may have gone out but the relay never confirmed it."},
+  "peoplePressWait": "Wait a moment",
+  "@peoplePressWait": {"description": "A person's gate press: too many presses in a short time; try again in a few seconds."},
+  "peopleGateAccess": "Gate access",
+  "@peopleGateAccess": {"description": "Settings row and screen title (ZigGate people): this phone's sign-in as a person who opens gates in other people's homes."},
+  "peopleSignOut": "Sign out",
+  "@peopleSignOut": {"description": "Settings › Gate access: sign this phone out of ZigGate people; the gates it opens disappear until signed in again."},
+  "peopleDeleteAccount": "Delete my account",
+  "@peopleDeleteAccount": {"description": "Settings › Gate access: delete this person's ZigGate account, their phones and their access to every home."},
+  "peopleDeleteConfirm": "Delete your gate account?",
+  "@peopleDeleteConfirm": {"description": "Confirm dialog title before deleting the person's ZigGate account."},
+  "peopleDeletePending": "Approve this phone first",
+  "@peopleDeletePending": {"description": "Deleting the account was refused: this phone isn't approved yet in every home of the person's."},
+  "peopleDeleteOwner": "You own a home; move it first",
+  "@peopleDeleteOwner": {"description": "Deleting the account was refused: the person owns a home; its ownership must move to someone else first."},
+  "peopleDeleteOwnerConfirm": "Your homes' People turn off and everyone you invited loses access.",
+  "@peopleDeleteOwnerConfirm": {"description": "Delete-account confirm, shown to a home owner: deleting turns People (gate sharing) off in the homes they own and everyone they invited loses access."},
+  "peopleDeleteSignedOut": "Signed out. Sign in again first",
+  "@peopleDeleteSignedOut": {"description": "Deleting the account: ZigDash's server no longer knows this phone's sign-in, so the phone is signed out; sign in again to delete."},
+  "peopleNoticePhoneWaiting": "{name}'s new phone waits for approval",
+  "@peopleNoticePhoneWaiting": {"description": "Notification to a home's owner (ZigGate people): a person's new phone waits for the owner's approval in the home. name: the owner's name for that person.", "placeholders": {"name": {"type": "String"}}},
+  "peopleNoticePhoneWaitingAnon": "A new phone waits for approval",
+  "@peopleNoticePhoneWaitingAnon": {"description": "Notification to a home's owner (ZigGate people): a person's new phone waits for approval; the owner gave the person no name."},
+  "peopleNoticeInviteAccepted": "{name} accepted your invite",
+  "@peopleNoticeInviteAccepted": {"description": "Notification to a home's owner (ZigGate people): the person they invited joined the home. name: the owner's name for that person.", "placeholders": {"name": {"type": "String"}}},
+  "peopleNoticeInviteAcceptedAnon": "Your invite was accepted",
+  "@peopleNoticeInviteAcceptedAnon": {"description": "Notification to a home's owner (ZigGate people): an invite was accepted; the owner gave the person no name."},
+  "peopleNoticeLink": "A link",
+  "@peopleNoticeLink": {"description": "Stands in for a gate link's label in a notification when the link has none."},
+  "peopleNoticeLinkOpened": "{label} opened {gate}",
+  "@peopleNoticeLinkOpened": {"description": "Notification to a gate link's creator (ZigGate people): someone pressed the gate through the link. label: the link's label; gate: the gate's name.", "placeholders": {"label": {"type": "String"}, "gate": {"type": "String"}}},
+  "peopleNoticeLinkUnconfirmed": "{label} pressed {gate}, not confirmed",
+  "@peopleNoticeLinkUnconfirmed": {"description": "Notification to a gate link's creator: a press through the link may have gone out, but the relay never confirmed it.", "placeholders": {"label": {"type": "String"}, "gate": {"type": "String"}}},
+  "peopleNoticeLinkRefused": "{label} couldn't open {gate}",
+  "@peopleNoticeLinkRefused": {"description": "Notification to a gate link's creator: a press through the link was refused.", "placeholders": {"label": {"type": "String"}, "gate": {"type": "String"}}},
+  "peopleNoticeMovePending": "The home's owner changes on {date}",
+  "@peopleNoticeMovePending": {"description": "Notification (ZigGate people): a move of the home's ownership to another person is set; it takes effect on date.", "placeholders": {"date": {"type": "DateTime", "format": "MMMd"}}},
+  "peopleNoticeMovePendingSoon": "The home's owner changes soon",
+  "@peopleNoticeMovePendingSoon": {"description": "Notification (ZigGate people): a move of the home's ownership is set; its date is unknown."},
+  "peopleNoticePhonePending": "A new phone is being added as the owner's on {date}",
+  "@peopleNoticePhonePending": {"description": "Notification (ZigGate people): the owner's own new phone is being added as the owner's phone; it takes effect on date.", "placeholders": {"date": {"type": "DateTime", "format": "MMMd"}}},
+  "peopleNoticePhonePendingSoon": "A new phone is being added as the owner's",
+  "@peopleNoticePhonePendingSoon": {"description": "Notification (ZigGate people): the owner's own new phone is being added as the owner's phone; its date is unknown."},
+  "peopleNoticesChannel": "Gate access",
+  "@peopleNoticesChannel": {"description": "Android notification channel name for ZigGate people notices (phones waiting, invites accepted, links used, ownership moves)."},
+  "peopleNoticesChannelDescription": "Phones waiting, invites, links and moves",
+  "@peopleNoticesChannelDescription": {"description": "Android notification channel description for ZigGate people notices."},
+  "peopleInviteIntro": "You're invited to open a gate",
+  "@peopleInviteIntro": {"description": "Above Accept the invite, when an invite link is opened on a phone already signed in."},
+  "peopleInviteAccept": "Accept the invite",
+  "@peopleInviteAccept": {"description": "Button on an invite link screen when already signed in: the person accepts the gate invite with this tap."},
+  "peopleHomeNameEmpty": "Name this home",
+  "@peopleHomeNameEmpty": {"description": "People screen (ZigGate people, the home's owner): the title shown when the owner hasn't named the home yet; tap to name it."},
+  "peopleHomeName": "Home name",
+  "@peopleHomeName": {"description": "Title of the dialog where the owner names the home people see in their app."},
+  "peopleWaitingList": "Waiting",
+  "@peopleWaitingList": {"description": "People screen: heading of the list of phones waiting for the owner's approval."},
+  "peopleMembersList": "People",
+  "@peopleMembersList": {"description": "People screen: heading of the list of people in the home."},
+  "peopleInvitedList": "Invited",
+  "@peopleInvitedList": {"description": "People screen: heading of the list of invites not yet accepted."},
+  "peopleApprove": "Approve",
+  "@peopleApprove": {"description": "People screen: button on a waiting phone; lets it open the home's gates."},
+  "peopleReject": "Reject",
+  "@peopleReject": {"description": "People screen: button on a waiting phone; keeps it out of the home."},
+  "peopleSaysModel": "Says: {model}",
+  "@peopleSaysModel": {"description": "People screen: a waiting phone's model, as that phone said it when it signed in (anyone can type anything there). model: the phone's model.", "placeholders": {"model": {"type": "String"}}},
+  "peopleApproveConfirm": "Let {name}'s phone ({model}) open your gates?",
+  "@peopleApproveConfirm": {"description": "Confirm dialog before approving a waiting phone. name: the person's name; model: the phone's model, as it said at sign-in.", "placeholders": {"name": {"type": "String"}, "model": {"type": "String"}}},
+  "peopleApproveConfirmNoModel": "Let {name}'s phone open your gates?",
+  "@peopleApproveConfirmNoModel": {"description": "Confirm dialog before approving a waiting phone that gave no model. name: the person's name.", "placeholders": {"name": {"type": "String"}}},
+  "peopleOwnerRole": "Owner",
+  "@peopleOwnerRole": {"description": "People screen: the role of the home's owner, under their name."},
+  "peopleMemberRole": "Member",
+  "@peopleMemberRole": {"description": "People screen: the role of a person invited to the home, under their name."},
+  "peopleNoName": "No name",
+  "@peopleNoName": {"description": "People screen: shown for a person the owner hasn't named."},
+  "peopleMemberName": "Name",
+  "@peopleMemberName": {"description": "Title of the dialog where the owner renames a person in the home."},
+  "peopleRemove": "Remove",
+  "@peopleRemove": {"description": "People screen: button that removes a person from the home (asks first)."},
+  "peopleRemoveConfirm": "Remove {name}?",
+  "@peopleRemoveConfirm": {"description": "Confirm dialog before removing a person from the home. name: the person's name.", "placeholders": {"name": {"type": "String"}}},
+  "peopleCancelInvite": "Cancel invite",
+  "@peopleCancelInvite": {"description": "People screen: button on an invite not yet accepted; its link stops working."},
+  "peopleInviteUntil": "Until {when}",
+  "@peopleInviteUntil": {"description": "People screen: when an invite stops working. when: a short date and time.", "placeholders": {"when": {"type": "String"}}},
+  "peopleInviteAdd": "Invite",
+  "@peopleInviteAdd": {"description": "People screen: the + button's label; starts inviting a person to the home by email address."},
+  "peopleInviteName": "Their name",
+  "@peopleInviteName": {"description": "Invite step 1: field for the invited person's name, as the owner will see it."},
+  "peopleInviteNumber": "Their mobile number",
+  "@peopleInviteNumber": {"description": "Invite step 2: field for the invited person's mobile number (an SMS with the invite link goes there; SMS sign-in, not shown while email is the only way in)."},
+  "peopleInviteEmail": "Their email address",
+  "@peopleInviteEmail": {"description": "Invite step 2: field for the invited person's email address (an email with the invite link goes there)."},
+  "peopleNext": "Next",
+  "@peopleNext": {"description": "Invite step 1: button to go on to the email address."},
+  "peopleInviteSend": "Send invite",
+  "@peopleInviteSend": {"description": "Invite step 2: button that sends the invite by email."},
+  "peopleInviteBadName": "Enter a name",
+  "@peopleInviteBadName": {"description": "Invite: the name was refused (empty or too long)."},
+  "peopleInviteMember": "Already in this home",
+  "@peopleInviteMember": {"description": "Invite: the email address belongs to someone already in the home."},
+  "peopleInviteTooMany": "Too many invites today",
+  "@peopleInviteTooMany": {"description": "Invite: the daily invite limit is reached."},
+  "peopleInviteSendDown": "Can't send the invite right now",
+  "@peopleInviteSendDown": {"description": "Invite: the email (or SMS) service can't send now."},
+  "peopleSignedOut": "Signed out. Sign in again",
+  "@peopleSignedOut": {"description": "People screen: this phone's gate sign-in has ended; the owner signs in again."},
+  "peopleWaitMoment": "Wait a moment",
+  "@peopleWaitMoment": {"description": "People screen: too many requests in a short time; try again shortly."},
+  "peopleLinksList": "Links",
+  "@peopleLinksList": {"description": "People screen: heading of the list of one-time links to a gate."},
+  "peopleLinkNew": "New link",
+  "@peopleLinkNew": {"description": "People screen: opens the screen that makes a one-time link to a gate."},
+  "peopleLinkGate": "Which gate?",
+  "@peopleLinkGate": {"description": "New link: title of the step where the owner picks the gate the link opens."},
+  "peopleLinkGateNoName": "Gate",
+  "@peopleLinkGateNoName": {"description": "A gate the owner hasn't named, in the links list and the New link screen."},
+  "peopleLinkLabel": "Label",
+  "@peopleLinkLabel": {"description": "New link: the field for who the link is for (for example Courier); 1 to 30 letters, digits and spaces."},
+  "peopleLinkBadLabel": "Letters, digits and spaces",
+  "@peopleLinkBadLabel": {"description": "New link: the label is empty, too long, or has other characters."},
+  "peopleLinkDays": "Days",
+  "@peopleLinkDays": {"description": "New link: heading of the choice of how many days the link works (1 to 7)."},
+  "peopleLinkPresses": "Presses",
+  "@peopleLinkPresses": {"description": "New link: heading of the choice of how many times the link can open the gate (1 to 10)."},
+  "peopleLinkMake": "Make link",
+  "@peopleLinkMake": {"description": "New link: button that makes the link."},
+  "peopleLinkAnyone": "Anyone with this link can open the gate",
+  "@peopleLinkAnyone": {"description": "New link, once made: a warning under the link."},
+  "peopleLinkSendBy": "Send it by WhatsApp or SMS, not email",
+  "@peopleLinkSendBy": {"description": "New link, once made: email scanners open links, which would use up a press."},
+  "peopleLinkShare": "Share",
+  "@peopleLinkShare": {"description": "New link, once made: opens the phone's share sheet with the link."},
+  "peopleLinkEnded": "Ended",
+  "@peopleLinkEnded": {"description": "Links list: a link that expired, was used up or was revoked."},
+  "peopleLinkRevoke": "Revoke",
+  "@peopleLinkRevoke": {"description": "Links list: button that stops a link working (asks first)."},
+  "peopleLinkNotPeopleGate": "This gate isn't open to People",
+  "@peopleLinkNotPeopleGate": {"description": "New link: the gate is no longer one of the home's People gates."},
+  "peopleLinkOffline": "The hub can't be reached",
+  "@peopleLinkOffline": {"description": "New link: the home's hub isn't heard, so the gate can't be checked."},
+  "peopleLinkTooManyLive": "Too many live links",
+  "@peopleLinkTooManyLive": {"description": "New link: the home already has 20 links that still work."},
+  "peopleLinkTooMany": "Too many links this hour",
+  "@peopleLinkTooMany": {"description": "New link or revoke: too many links made and revoked in the last hour."},
+  "peopleLinkPressesLeft": "{count, plural, =1{1 press left} other{{count} presses left}}",
+  "@peopleLinkPressesLeft": {"description": "Links list: how many more times a link can open the gate. count: presses left.", "placeholders": {"count": {"type": "int"}}},
+  "peopleLinkRevokeConfirm": "Revoke {label}?",
+  "@peopleLinkRevokeConfirm": {"description": "Confirm dialog before revoking a link. label: the link's label, as the owner typed it.", "placeholders": {"label": {"type": "String"}}},
+  "peopleLinkCopied": "Link copied",
+  "@peopleLinkCopied": {"description": "New link: the phone has no share sheet, so the link was copied to paste in a chat."},
+  "peopleLinkUntil": "Until {when}",
+  "@peopleLinkUntil": {"description": "Links list: when a link stops working. when: a short date and time.", "placeholders": {"when": {"type": "String"}}},
+  "peopleTryLater": "Try again later",
+  "@peopleTryLater": {"description": "People: a limit on texts was reached; asking again works later (up to a day)."},
+  "alertGateOpenedViaPeople": "🚪 {name} opened via People",
+  "@alertGateOpenedViaPeople": {"description": "Notification: gate {name} was opened by a ZigGate person or link whose name is unknown.", "placeholders": {"name": {"type": "String"}}},
+  "alertPeopleCapReached": "🚪 {name}: People limit reached",
+  "@alertPeopleCapReached": {"description": "Notification: a ZigGate person's press on gate {name} was refused by the hourly or daily limit of People presses.", "placeholders": {"name": {"type": "String"}}},
+  "alertPeopleDigestPresses": "{count, plural, =1{Today: 1 press by People} other{Today: {count} presses by People}}",
+  "@alertPeopleDigestPresses": {"description": "Daily notification (ZigGate people): how many times People pressed the home's gates in the last 24 hours.", "placeholders": {"count": {"type": "int"}}},
+  "alertPeopleDigestCapHits": "{count, plural, =1{Today: People limit reached once} other{Today: People limit reached {count} times}}",
+  "@alertPeopleDigestCapHits": {"description": "Daily notification (ZigGate people): how many times a People limit refused a press in the last 24 hours (no presses went through).", "placeholders": {"count": {"type": "int"}}},
+  "alertPeopleDigestStateAnswers": "{count, plural, =1{Today: gate state asked once} other{Today: gate state asked {count} times}}",
+  "@alertPeopleDigestStateAnswers": {"description": "Daily notification (ZigGate people): how many times People asked whether the gate is open in the last 24 hours (no presses, no limits reached).", "placeholders": {"count": {"type": "int"}}},
+  "alertPeopleOwnerMove": "Ownership moving to {masked} on {date}",
+  "@alertPeopleOwnerMove": {"description": "Notification (ZigGate people): the home's ownership moves to the email address or phone number {masked} (partly hidden, e.g. n***@g***.com or +97250****123) on date.", "placeholders": {"masked": {"type": "String"}, "date": {"type": "DateTime", "format": "MMMd"}}},
+  "alertPeopleOwnerMoveSoon": "Ownership moving to {masked}",
+  "@alertPeopleOwnerMoveSoon": {"description": "Notification (ZigGate people): the home's ownership moves to the email address or phone number {masked} (partly hidden); its date is unknown.", "placeholders": {"masked": {"type": "String"}}},
+  "alertPeopleOwnerPhone": "A new owner phone on {date}",
+  "@alertPeopleOwnerPhone": {"description": "Notification (ZigGate people): a new phone becomes the owner's phone on date.", "placeholders": {"date": {"type": "DateTime", "format": "MMMd"}}},
+  "alertPeopleMoveCancelled": "Ownership move cancelled",
+  "@alertPeopleMoveCancelled": {"description": "Notification (ZigGate people): a pending move of the home's ownership, or of the owner's phone, was cancelled."},
+  "peopleMoveTitle": "Ownership move",
+  "@peopleMoveTitle": {"description": "Title of the screen a pending ownership move's notification opens (ZigGate people)."},
+  "peopleMoveCancel": "Cancel it",
+  "@peopleMoveCancel": {"description": "Button (and its confirm's button) on the ownership move screen: cancels the pending move of the home's ownership."},
+  "peopleMoveCancelConfirm": "Cancel this move?",
+  "@peopleMoveCancelConfirm": {"description": "Confirm dialog title before cancelling a pending ownership move."},
+  "peopleMoveKeep": "Keep it",
+  "@peopleMoveKeep": {"description": "Confirm dialog button: don't cancel the pending ownership move."},
+  "peopleMoveCancelled": "Cancelled",
+  "@peopleMoveCancelled": {"description": "Ownership move screen: the move was cancelled."},
+  "peopleMoveNothing": "Nothing to cancel",
+  "@peopleMoveNothing": {"description": "Ownership move screen: there was no pending move to cancel (already cancelled or done)."},
+  "peopleMoveNotPhone": "Not a phone of this home",
+  "@peopleMoveNotPhone": {"description": "Ownership move screen: the server didn't accept this phone as one of the home's phones."},
+  "peopleLimits": "Limits",
+  "@peopleLimits": {"description": "Remote control row and screen title (ZigGate people): how many times People may open each gate an hour and a day."},
+  "peopleLimitsChip": "{hour}/{day}",
+  "@peopleLimitsChip": {"description": "People limits screen: one choice of caps. hour: presses a gate takes an hour; day: presses a day.", "placeholders": {"hour": {"type": "int"}, "day": {"type": "int"}}},
+  "peopleLimitsSaved": "Saved",
+  "@peopleLimitsSaved": {"description": "People limits screen: the hub took the new limits."},
+  "peopleLimitsNotSaved": "Not saved",
+  "@peopleLimitsNotSaved": {"description": "People limits screen: the hub didn't confirm the new limits."},
+  "peopleLimitsSent": "Sent",
+  "@peopleLimitsSent": {"description": "People limits screen, away from home: the new limits were sent to the hub through the internet."},
+  "peoplePresses": "Presses",
+  "@peoplePresses": {"description": "Remote control row (ZigGate people): opens the gate's history showing only the presses that came through People."},
+  "gateHistoryPeople": "People",
+  "@gateHistoryPeople": {"description": "Gate history row's second line: the press came through ZigGate people, from a person or link with no name."},
+  "gateHistoryNamePeople": "{name} · People",
+  "@gateHistoryNamePeople": {"description": "Gate history row's second line: the press came through ZigGate people. name: the person's or link's name.", "placeholders": {"name": {"type": "String"}}},
+  "peopleBrokerAddLogin": "Your hub lets anyone in. Add a user and password on your hub, then type them here.",
+  "@peopleBrokerAddLogin": {"description": "People's broker-login guide, screen 1: the hub's broker takes logins with no password. The owner adds a user and password on the hub, then types them in the two fields below."},
+  "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, then Save",
+  "@peopleBrokerAddLoginSmlight": {"description": "Screen 1, shown only on an SMLIGHT hub: where the hub's page sets the user. Keep 'Settings › MQTT › MQTT User Settings' and 'Save' in English, as on the hub's page."},
+  "peopleBrokerPassword": "Password",
+  "@peopleBrokerPassword": {"description": "Label of the broker password field on the broker-login screen."},
+  "peopleBrokerAnonOff": "Now turn off Allow Anonymous on your hub.",
+  "@peopleBrokerAnonOff": {"description": "People's broker-login guide, screen 2: Zigbee2MQTT has the login; now the owner turns anonymous logins off on the hub. Keep 'Allow Anonymous' in English, as on the hub's page."},
+  "peopleBrokerAnonOffSmlight": "SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker",
+  "@peopleBrokerAnonOffSmlight": {"description": "Screen 2, shown only on an SMLIGHT hub: where Allow Anonymous is. Keep 'Settings › MQTT › Mosquitto MQTT Broker' in English, as on the hub's page."},
+  "peopleBrokerCheckAgain": "Check again",
+  "@peopleBrokerCheckAgain": {"description": "Screen 2's only button: checks the broker again after the owner turned Allow Anonymous off."},
+  "peopleBrokerOneMoment": "One moment…",
+  "@peopleBrokerOneMoment": {"description": "Spinner text while the broker-login guide checks the login and gives it to Zigbee2MQTT."},
+  "peopleBrokerNotChecked": "Your hub doesn't check passwords yet. Save the user on the hub first.",
+  "@peopleBrokerNotChecked": {"description": "Error line under Save: the broker took a made-up login, so the hub has no user saved yet."},
+  "peopleBrokerLoginRefused": "That login didn't work.",
+  "@peopleBrokerLoginRefused": {"description": "Error line under Save: the broker refused the username and password typed."},
+  "peopleZ2mUnreached": "Couldn't reach Zigbee2MQTT.",
+  "@peopleZ2mUnreached": {"description": "Error line under Save: Zigbee2MQTT didn't answer on this broker; nothing in it changed."},
+  "peopleZ2mRefused": "Zigbee2MQTT didn't take the login.",
+  "@peopleZ2mRefused": {"description": "Error line under Save: Zigbee2MQTT refused to take the broker login; nothing in it changed."},
+  "peopleZ2mNotKept": "Zigbee2MQTT didn't keep the login. Set it in Zigbee2MQTT › Settings › MQTT.",
+  "@peopleZ2mNotKept": {"description": "Error line under Save: Zigbee2MQTT restarted without the login. Keep 'Zigbee2MQTT › Settings › MQTT' in English, as in its frontend."},
+  "peopleZ2mNotBack": "Zigbee2MQTT didn't come back. In Zigbee2MQTT › Settings › MQTT, check the user.",
+  "@peopleZ2mNotBack": {"description": "Error line under Save: Zigbee2MQTT didn't come back after its restart. Keep 'Zigbee2MQTT › Settings › MQTT' in English, as in its frontend."},
+  "peopleBrokerStillOpen": "Still lets anyone in.",
+  "@peopleBrokerStillOpen": {"description": "Error line under Check again: the broker still takes logins with no password."},
+  "joinHomeUpdateLogin": "Update the login",
+  "@joinHomeUpdateLogin": {"description": "Share this home, on a phone that already has the home: the invite carries a new broker login; tap saves it and opens the home."},
+  "peopleHomeOffline": "The home is offline.",
+  "@peopleHomeOffline": {"description": "People member's gate page: no gates to show and the home's hub can't be heard."},
+  "peopleHomeNoGates": "No gate is shared with you yet.",
+  "@peopleHomeNoGates": {"description": "People member's gate page: the home is online but no gate is shared with this person."},
+  "peopleNoGateShareable": "No gate can be shared yet.",
+  "@peopleNoGateShareable": {"description": "Owner's People screen: no gate can be used by People or shared by link yet."},
+  "peopleNoGateSetUp": "No gate can be shared yet. Set up {gate}.",
+  "@peopleNoGateSetUp": {"description": "Owner's People screen: no gate can be shared yet; tapping opens the setup of the one gate, to add an Open input or a door sensor.", "placeholders": {"gate": {"type": "String", "example": "Front gate"}}},
+  "remoteAlready": "This home already has remote control. On a phone that has it: {remote} → {add}.",
+  "@remoteAlready": {"description": "Remote control page: the hub already has remote control and this phone has no login. The placeholders are the page title and the Add a phone button.", "placeholders": {"remote": {"type": "String", "example": "Remote control"}, "add": {"type": "String", "example": "Add a phone"}}},
+  "remoteStartOver": "Start over",
+  "remoteStartOverAsk": "Other phones lose remote control. People turns off.",
+  "proRestoreNoneIos": "No ZigDash Pro purchase found for this Apple ID.",
+  "proRestoreFailedIos": "Couldn't reach the App Store. Try again in a moment.",
+  "@proRestoreNoneIos": {"description": "Restore purchase on the App Store build: the Apple ID owns no Pro."},
+  "@proRestoreFailedIos": {"description": "Restore purchase on the App Store build: the App Store did not answer."},
   "panelToggleNoState": "(no state)",
   "panelToggleError": "err",
   "diagResolveLocalNameIos": "Your phone couldn't find this name. Check that it's spelled right, or enter the IP address instead (Home Assistant shows it under Settings › System › Network).",
-  "@diagResolveLocalNameIos": {
-    "description": "iOS variant of diagResolveLocalName: iOS resolves .local, so no Android claim. Settings › System › Network is Home Assistant's own menu path."
-  },
+  "@diagResolveLocalNameIos": {"description": "iOS variant of diagResolveLocalName: iOS resolves .local, so no Android claim. Settings › System › Network is Home Assistant's own menu path."},
   "reminderNoPermissionIos": "Notifications are off for ZigDash, so there's no reminder. You can turn them on in Settings › ZigDash › Notifications.",
   "setupLocalNetworkIos": "ZigDash needs Local Network access to find your hub. If you said no, allow it in Settings › Privacy & Security › Local Network.",
   "setupAddressNotResolvedHaIos": "{host} can't be found from this phone. Tap {button} above and use the address you open Home Assistant with in your browser, or type its IP address here. Home Assistant shows it under Settings › System › Network.",
-  "@setupAddressNotResolvedHaIos": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      },
-      "button": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupAddressNotResolvedHaIos": {"placeholders": {"host": {"type": "String"}, "button": {"type": "String"}}},
   "setupAddressNotResolvedIos": "{host} could not be looked up. Check the name, or try the IP address instead. Home Assistant shows it under Settings › System › Network.",
-  "@setupAddressNotResolvedIos": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupAddressNotResolvedIos": {"placeholders": {"host": {"type": "String"}}},
   "tipNumberAddressBodyIos": "If the name doesn't work, try the hub's number address, like 192.168.1.20.",
   "wallFullscreenSubtitleIos": "Hides the status bar too; the Home indicator dims.",
   "kioskPinForgotBodyIos": "A forgotten PIN can only be reset by deleting and reinstalling ZigDash, which removes this Home unless you have a backup. Export one before setting a PIN.",
@@ -3468,10 +2751,9 @@
   "engineIntroBody": "ZigDash puts ZigDash Engine inside Zigbee2MQTT on your hub. It watches your devices and runs your rules, so a light turns on when the door opens even with your phone off and the internet down.",
   "engineIntroNothingByHand": "Nothing to install by hand. ZigDash does it over your home network.",
   "engineIntroVersion": "Your Zigbee2MQTT is version {version}.",
-  "@engineIntroVersion": {
-    "placeholders": {
-      "version": {}
-    }
-  },
-  "engineIntroRemove": "You can remove it any time from this screen."
+  "@engineIntroVersion": {"placeholders": {"version": {}}},
+  "engineIntroRemove": "You can remove it any time from this screen.",
+  "proPendingIos": "Your purchase is waiting for approval. Pro unlocks when it goes through.",
+  "proPlayCantSellIos": "The App Store can't sell Pro on this device right now.",
+  "proPlayUnreachableIos": "Couldn't reach the App Store."
 }

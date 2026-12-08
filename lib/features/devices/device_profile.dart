@@ -186,6 +186,43 @@ class DeviceProfile {
     return found;
   }
 
+  /// A garage/gate controller's own pulse (`trigger`, settable), which
+  /// makes it a ZigGate `kind: trigger` candidate
+  /// (docs/design/gate-press.md §2b).
+  DeviceFeature? get gateTrigger {
+    for (final f in features) {
+      if (f.property == 'trigger' &&
+          f.type == 'binary' &&
+          f.parent == null &&
+          f.normal &&
+          f.settable) {
+        return f;
+      }
+    }
+    return null;
+  }
+
+  /// Whether "This relay opens a gate" can be offered: a dry-contact relay
+  /// with an on/off switch (not a light), or a controller with a trigger.
+  bool get canBeGate =>
+      switches.any((f) => f.parent != 'light') || gateTrigger != null;
+
+  /// Readable door contacts a gate can use as its sensor: a contact
+  /// sensor's `contact`, or a controller's own reed (`garage_door_contact`).
+  /// Usually true = closed, but not on every model (some controllers are
+  /// inverted), so a gate stores the closed value it was set up with
+  /// (GateSensor.closedValue). This doesn't change the device's class.
+  List<DeviceFeature> get doorContacts => [
+        for (final f in features)
+          if (f.type == 'binary' &&
+              f.parent == null &&
+              f.readable &&
+              f.normal &&
+              (f.property == 'contact' ||
+                  f.property == 'garage_door_contact'))
+            f,
+      ];
+
   DeviceFeature? get battery {
     final f = feature('battery');
     return f != null && f.readable ? f : null;

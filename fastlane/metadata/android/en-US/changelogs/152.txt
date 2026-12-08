@@ -1,0 +1,1 @@
+Remote control: setting it up on a second phone now asks before it replaces the first. To keep both phones working, use "Add a phone" on the phone that already has it.

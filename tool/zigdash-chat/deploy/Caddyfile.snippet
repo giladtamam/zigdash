@@ -1,0 +1,9 @@
+# The chat service's site on the host Caddy, kept in this repo only: deploy it
+# as /opt/caddy-sites/zigdash-chat.caddy, which the host Caddy imports
+# (relay/README.md, step 2), then reload Caddy.
+chat.zigdash.app {
+	handle /v1/* {
+		reverse_proxy zigdash-chat-chat-1:8790
+	}
+	respond 404
+}

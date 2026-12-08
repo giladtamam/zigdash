@@ -3,6 +3,7 @@ package com.giladtamam.zigdash
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
@@ -26,8 +27,16 @@ object ShortcutEngine {
     /** Starts the engine early (a tile does this when the panel opens). */
     fun warm(ctx: Context) = ensure(ctx.applicationContext)
 
-    fun toggle(ctx: Context, connectionId: String, ieee: String, done: (String) -> Unit) =
-        call(ctx, "toggle", mapOf("connectionId" to connectionId, "ieee" to ieee), done)
+    /**
+     * A tap on device [ieee]. [tapAt] is SystemClock.elapsedRealtime() at the
+     * tap: a gate press goes out within 8 s of it or not at all (gate-press.md
+     * §3.3). [pickedAsGate]: the shortcut was picked as the device's gate;
+     * [from]: the surface, for the gate_press event.
+     */
+    fun toggle(ctx: Context, connectionId: String, ieee: String, done: (String) -> Unit,
+               tapAt: Long? = null, pickedAsGate: Boolean = false, from: String = "") =
+        call(ctx, "toggle", mapOf("connectionId" to connectionId, "ieee" to ieee,
+            "pickedAsGate" to pickedAsGate, "from" to from), done, tapAt)
 
     /** A shutter's OPEN, STOP or CLOSE. */
     fun cover(ctx: Context, connectionId: String, ieee: String, action: String, done: (String) -> Unit) =
@@ -37,9 +46,11 @@ object ShortcutEngine {
     fun position(ctx: Context, connectionId: String, ieee: String, position: Int, done: (String) -> Unit) =
         call(ctx, "position", mapOf("connectionId" to connectionId, "ieee" to ieee, "position" to position), done)
 
-    /** Device Controls: on or off. */
-    fun set(ctx: Context, connectionId: String, ieee: String, on: Boolean, done: (String) -> Unit) =
-        call(ctx, "set", mapOf("connectionId" to connectionId, "ieee" to ieee, "on" to on), done)
+    /** Device Controls: on or off; a gate's control ([pickedAsGate]) only on. */
+    fun set(ctx: Context, connectionId: String, ieee: String, on: Boolean, done: (String) -> Unit,
+            tapAt: Long? = null, pickedAsGate: Boolean = false) =
+        call(ctx, "set", mapOf("connectionId" to connectionId, "ieee" to ieee, "on" to on,
+            "pickedAsGate" to pickedAsGate), done, tapAt)
 
     /** Device Controls' slider: a shutter's position or a light's brightness. */
     fun level(ctx: Context, connectionId: String, ieee: String, level: Int, done: (String) -> Unit) =
@@ -52,10 +63,15 @@ object ShortcutEngine {
     fun scene(ctx: Context, connectionId: String, sceneId: String, done: (String) -> Unit) =
         call(ctx, "scene", mapOf("connectionId" to connectionId, "sceneId" to sceneId), done)
 
-    private fun call(ctx: Context, method: String, args: Map<String, Any>, done: (String) -> Unit) {
+    private fun call(ctx: Context, method: String, args: Map<String, Any>, done: (String) -> Unit,
+                     tapAt: Long? = null) {
         ensure(ctx.applicationContext)
         val run = {
-            channel!!.invokeMethod(method, args, object : MethodChannel.Result {
+            // The time since the tap when the call leaves: a call queued
+            // while the engine starts carries the wait.
+            val sent = if (tapAt == null) args
+                else args + ("sinceTapMs" to (SystemClock.elapsedRealtime() - tapAt))
+            channel!!.invokeMethod(method, sent, object : MethodChannel.Result {
                 override fun success(result: Any?) = done(result as? String ?: "{}")
                 override fun error(code: String, msg: String?, details: Any?) {
                     Log.e(TAG, "$method failed: $code $msg")

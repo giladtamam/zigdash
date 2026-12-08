@@ -25,11 +25,7 @@
   "languageFrench": "Français",
   "connectionsTitle": "Hjem",
   "connLoadFailed": "Kunne ikke laste inn: {error}",
-  "@connLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connLoadFailed": { "placeholders": { "error": {} } },
   "connAddBroker": "Legg til broker",
   "connEmpty": "Ingen tilkoblinger ennå.\nTrykk på „Legg til broker” for å peke ZigDash mot MQTT-serveren din.",
   "connNew": "Ny tilkobling",
@@ -47,19 +43,9 @@
   "connRescan": "Skann på nytt",
   "connBrokerNeedsLogin": "Innlogging kreves",
   "connFindBrokersScanning": "Skanner {subnet}…",
-  "@connFindBrokersScanning": {
-    "placeholders": {
-      "subnet": {}
-    }
-  },
+  "@connFindBrokersScanning": { "placeholders": { "subnet": {} } },
   "connFindBrokersFound": "{count} broker(e) funnet – trykk for å bruke",
-  "@connFindBrokersFound": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@connFindBrokersFound": { "placeholders": { "count": { "type": "int" } } },
   "connFindBrokersNone": "Fant ingen brokere på Wi-Fi-nettverket ditt.",
   "connFindBrokersNoIp": "Kunne ikke lese Wi-Fi-adressen din. Kontroller at Wi-Fi er på, og prøv igjen.",
   "connHelpTitle": "Finne brokerens IP",
@@ -88,28 +74,23 @@
   "cancel": "Avbryt",
   "connDeleteTitle": "Slette tilkoblingen?",
   "connDeleteContent": "Fjerner „{name}”, dashbordene/panelene og det lagrede passordet.",
-  "@connDeleteContent": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@connDeleteContent": { "placeholders": { "name": {} } },
   "statusDisconnected": "Frakoblet",
   "statusConnecting": "Kobler til…",
   "statusConnected": "Tilkoblet",
   "statusReconnecting": "Kobler til på nytt…",
   "statusError": "Feil",
   "statusConnectedRemote": "Tilkoblet · Ekstern",
+
   "dashPlaceholder": "Åpne en broker fra Brokere-fanen for å se og administrere dashbordene.",
+
   "dashAddDashboard": "Legg til dashbord",
   "dashEditDashboard": "Rediger dashbord",
   "dashAddPanel": "Legg til panel",
   "dashEmpty": "Ingen dashbord ennå.\nTrykk på „Legg til dashbord” for å opprette ett for denne brokeren.",
   "dashLoadFailed": "Feil: {error}",
-  "@dashLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashLoadFailed": { "placeholders": { "error": {} } },
+
   "panelPickerTitle": "Legg til panel",
   "panelPickerSectionControl": "Kontroll",
   "panelPickerSectionState": "Status",
@@ -143,6 +124,7 @@
   "panelPickerProgressSubtitle": "Numerisk stolpe for batteri, koblingskvalitet osv.",
   "panelPickerTextLogTitle": "Tekstlogg",
   "panelPickerTextLogSubtitle": "Rullerende meldingshistorikk for et emne",
+
   "dashExportMenu": "Eksporter dashbord",
   "dashImportMenu": "Importer dashbord",
   "dashExportTitle": "Eksporter dashbord",
@@ -153,19 +135,10 @@
   "dashImportHint": "Lim inn eksportert JSON her",
   "dashImportButton": "Importer",
   "dashImportSuccess": "{count,plural, =1{1 dashbord importert} other{{count} dashbord importert}}",
-  "@dashImportSuccess": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@dashImportSuccess": { "placeholders": { "count": { "type": "int" } } },
   "dashImportFailed": "Importen mislyktes: {error}",
-  "@dashImportFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashImportFailed": { "placeholders": { "error": {} } },
+
   "dashFormNew": "Nytt dashbord",
   "dashFormEdit": "Rediger dashbord",
   "dashFormName": "Navn",
@@ -181,18 +154,12 @@
   "dashDeleteTitle": "Slette dette dashbordet?",
   "dashDeleteContent": "Alle panelene under det fjernes også.",
   "dashDeleteConfirm": "Slett",
+
   "panelFormNew": "Nytt {type}",
-  "@panelFormNew": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormNew": { "placeholders": { "type": {} } },
   "panelFormEdit": "Rediger {type}",
-  "@panelFormEdit": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormEdit": { "placeholders": { "type": {} } },
+
   "panelTypeButton": "Knapp",
   "panelTypeToggle": "Bryter",
   "panelTypeSlider": "Glidebryter",
@@ -209,13 +176,10 @@
   "panelTypeAutoClose": "Auto-lukk",
   "panelTypeDevice": "Enhet",
   "panelTypeReading": "Måling",
+
   "panelFormName": "Navn",
   "panelFormDashboardPrefix": "Dashbordprefiks: {prefix}/ (brukes med mindre det overstyres nedenfor)",
-  "@panelFormDashboardPrefix": {
-    "placeholders": {
-      "prefix": {}
-    }
-  },
+  "@panelFormDashboardPrefix": { "placeholders": { "prefix": {} } },
   "panelFormTopicPrefixOverride": "Overstyr emneprefiks (valgfritt)",
   "panelFormTopicPrefixOverrideHint": "zigbee2mqtt/persienne",
   "panelFormTopicPrefixOverrideHelper": "Bruk en annen enhet på dette dashbordet. Tomt = bruk dashbordprefiks.",
@@ -235,12 +199,14 @@
   "panelFormQos1": "1 – minst én gang",
   "panelFormQos2": "2 – nøyaktig én gang",
   "panelFormRetain": "Retain",
+
   "panelToggleOnPayload": "På-payload",
   "panelToggleOffPayload": "Av-payload",
   "panelToggleJsonPath": "JSON-sti (valgfritt)",
   "panelToggleJsonPathHint": "state",
   "panelToggleOnMatch": "På-matching",
   "panelToggleOnMatchHelper": "Verdi på JSON-stien som betyr „på” (f.eks. „ON”)",
+
   "panelSliderMin": "Min",
   "panelSliderMax": "Maks",
   "panelSliderStep": "Trinn",
@@ -248,7 +214,9 @@
   "panelSliderTemplateHelper": "Bruk ordet value som plassholder – det erstattes med glidebryterverdien",
   "panelSliderJsonPath": "JSON-sti (valgfritt)",
   "panelSliderJsonPathHint": "brightness",
+
   "panelButtonPayload": "Payload",
+
   "panelLedJsonPath": "JSON-sti (valgfritt)",
   "panelLedJsonPathHint": "contact",
   "panelLedJsonPathHelper": "f.eks. „contact”, „occupancy”, „water_leak”",
@@ -258,10 +226,12 @@
   "panelLedOnLabelHint": "ON",
   "panelLedOffLabel": "Av-etikett (valgfritt)",
   "panelLedOffLabelHint": "OFF",
+
   "panelNodeOnlinePayload": "Online-payload",
   "panelNodeOnlinePayloadHelper": "Verdi som betyr „online” (Z2M-standard: „online”)",
   "panelNodeJsonPath": "JSON-sti (valgfritt)",
   "panelNodeJsonPathHelper": "La stå tomt for Z2M-standard (rå „online”/„offline”-streng)",
+
   "panelProgressMin": "Min",
   "panelProgressMax": "Maks",
   "panelProgressUnit": "Enhet",
@@ -269,6 +239,7 @@
   "panelProgressJsonPath": "JSON-sti (valgfritt)",
   "panelProgressJsonPathHint": "battery",
   "panelProgressJsonPathHelper": "f.eks. „battery”, „linkquality”",
+
   "panelOptionsJsonPath": "JSON-sti (valgfritt)",
   "panelOptionsJsonPathHint": "state",
   "panelOptionsJsonPathHelper": "Felt i den mottatte payloaden som inneholder gjeldende verdi",
@@ -277,20 +248,24 @@
   "panelOptionsPayload": "Payload",
   "panelOptionsMatch": "Matching (gjeldende verdi)",
   "panelOptionsAdd": "Legg til alternativ",
+
   "panelCoverDescription": "ÅPEN-/STOPP-/LUKKET-knapper pluss en rad med posisjonsforhåndsinnstillinger. Bruker standard Z2M-persienne-payloads (state og position).",
   "panelCoverPresets": "Posisjonsforhåndsinnstillinger",
   "panelCoverPresetsHint": "0, 25, 50, 100",
   "panelCoverPresetsHelper": "Kommaatskilte prosenttall (0–100). Tomt = ingen forhåndsinnstillingsrad.",
   "panelCoverShowSlider": "Vis posisjonsregulator",
+
   "panelTextInputHint": "Ledetekst (valgfritt)",
   "panelTextInputHintHint": "Skriv inn en verdi…",
   "panelTextInputTemplate": "Mal",
   "panelTextInputTemplateHelper": "Bruk ordet value som plassholder – det erstattes med den innskrevne teksten. Standard publiserer råteksten.",
   "panelTextInputClearAfterSend": "Tøm etter sending",
+
   "panelTextLogMaxLines": "Maks. linjer",
   "panelTextLogMaxLinesHelper": "Hvor mange siste meldinger som beholdes",
   "panelTextLogJsonPath": "JSON-sti (valgfritt)",
   "panelTextLogJsonPathHelper": "Logg bare dette feltet i stedet for hele payloaden",
+
   "panelScheduleDescription": "Kjører på SMHUB via Node-RED – selv når denne telefonen er av. Publiseringsemnet ovenfor er målet for persiennekommandoer.",
   "panelScheduleOpenTime": "Åpningstid",
   "panelScheduleCloseTime": "Lukketid",
@@ -298,6 +273,7 @@
   "panelScheduleClosePayload": "Lukk-payload",
   "panelScheduleEnabled": "Aktivert",
   "panelScheduleSavedOffline": "Lagret – ikke tilkoblet; planen synkroniseres når du er online.",
+
   "panelAutoCloseDescription": "Kjører på SMHUB via Node-RED – selv når denne telefonen er av. Publiseringsemnet ovenfor er enhetens kommandomål (f.eks. dør).",
   "panelAutoCloseTriggerPath": "Triggerens JSON-sti",
   "panelAutoCloseTriggerPathHelper": "Felt i enhetens status-JSON å overvåke (standard: state)",
@@ -308,57 +284,46 @@
   "panelAutoCloseDelaySecondsHelper": "1–3600. Tid å vente etter at enheten slås på før lukk-payloaden publiseres.",
   "panelAutoCloseEnabled": "Aktivert",
   "panelAutoCloseSavedOffline": "Lagret – ikke tilkoblet; regelen synkroniseres når du er online.",
+
   "panelTileEdit": "Rediger panel",
   "panelTileDuplicate": "Dupliser panel",
   "panelTileMoveUp": "Flytt opp",
   "panelTileMoveDown": "Flytt ned",
   "panelTileDelete": "Slett panel",
+
   "panelCoverOpen": "Åpne",
   "panelCoverStop": "Stopp",
   "panelCoverClose": "Lukk",
+
   "panelStateOn": "ON",
   "panelStateOff": "OFF",
+
   "panelNodeStatusOnline": "online",
   "panelNodeStatusOffline": "offline",
   "panelNodeStatusUnknown": "ukjent",
   "panelNodeStatusError": "feil",
+
   "panelMultiStateNoOptions": "Ingen alternativer konfigurert",
+
   "panelTextInputDefaultHint": "Skriv inn en verdi…",
+
   "panelTextLogWaiting": "Venter på meldinger…",
+
   "panelScheduleOpensAt": "Åpner {time}",
-  "@panelScheduleOpensAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleOpensAt": { "placeholders": { "time": {} } },
   "panelScheduleClosesAt": "Lukker {time}",
-  "@panelScheduleClosesAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleClosesAt": { "placeholders": { "time": {} } },
   "panelScheduleOfflineWarning": "Planleggeren er offline – kjører ikke",
   "panelScheduleDisabled": "Deaktivert",
   "panelScheduleNext": "Neste: {action} kl. {at}",
-  "@panelScheduleNext": {
-    "placeholders": {
-      "action": {},
-      "at": {}
-    }
-  },
+  "@panelScheduleNext": { "placeholders": { "action": {}, "at": {} } },
   "panelScheduleActionOpen": "åpne",
   "panelScheduleActionClose": "lukke",
   "panelAutoCloseIdle": "Inaktiv",
   "panelAutoCloseDisabled": "Deaktivert",
   "panelAutoCloseOffline": "Automatisering offline – regelen kjører ikke",
   "panelAutoCloseClosingIn": "Lukker om {seconds}s",
-  "@panelAutoCloseClosingIn": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
+  "@panelAutoCloseClosingIn": { "placeholders": { "seconds": { "type": "int" } } },
   "panelAutoCloseClosingNow": "Lukker nå…",
   "panelGridEmpty": "Ingen fliser ennå.\nTrykk på Legg til flis for å legge enhetene dine her.",
   "panelsOffline": "Offline – viser siste verdier",
@@ -368,6 +333,7 @@
   "connectionFailed": "Tilkoblingen mislyktes",
   "connectionAutomaticRetry": "Automatiske forsøk fortsetter",
   "connectionReconnectNow": "Koble til på nytt nå",
+
   "settingsAbout": "Om",
   "settingsHelp": "Hjelp & veiledning",
   "settingsVersion": "Versjon",
@@ -387,6 +353,7 @@
   "reportProblemEmailPrompt": "Hva skjedde, og hva forventet du?",
   "settingsBuyCoffee": "Kjøp meg en kaffe",
   "settingsBuyCoffeeSubtitle": "Gratis og åpen kildekode — tips holder kaffen varm.",
+
   "a11yBackupMenu": "Sikkerhetskopier & gjenopprett",
   "a11ySelectColor": "Velg farge",
   "a11ySelectIcon": "Velg ikon",
@@ -395,7 +362,9 @@
   "a11yMoreOptions": "Flere alternativer",
   "a11yRefresh": "Oppdater",
   "a11yDeleteConnection": "Slett tilkobling",
+
   "controlNotConnected": "Ikke tilkoblet – endringen ble ikke sendt",
+
   "discoverFromDevice": "Legg til fra en enhet…",
   "discoverFromDeviceSubtitle": "Oppdag en Zigbee2MQTT-enhet automatisk",
   "discoverTitle": "Legg til fra enhet",
@@ -419,27 +388,16 @@
     }
   },
   "previewNoValue": "(ingen verdi på denne stien)",
+
   "connErrorTitle": "Tilkoblingsfeil",
   "connErrorUnknown": "Ingen feildetaljer tilgjengelige.",
   "connTestButton": "Test tilkobling",
   "connTestOk": "Tilkoblingen lyktes",
   "connTestFailed": "Tilkoblingen mislyktes: {error}",
-  "@connTestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connTestFailed": { "placeholders": { "error": {} } },
+
   "devicesTitle": "Enheter",
   "devicesAddButton": "Legg til enhet",
-  "devicesPairingTitle": "Parer – trykk på enhetens knapp",
-  "devicesPairingHint": "Søker etter nye enheter… {seconds}s",
-  "@devicesPairingHint": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "devicesPairingStop": "Stopp",
   "devicesNone": "Fant ingen enheter.",
   "devicesListMissing": "Zigbee2MQTT har ikke sendt enhetslisten sin. Det kan skje etter at MQTT-brokeren er startet på nytt.",
@@ -450,21 +408,12 @@
   "devicesOnline": "Online",
   "devicesOffline": "Offline",
   "devicesPaired": "Klar: {name}",
-  "@devicesPaired": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "devicesPairedHint": "Lagt til i nettverket ditt. For å sette den på et dashbord, bruk „Legg til fra en enhet” på det dashbordet.",
+  "@devicesPaired": { "placeholders": { "name": {} } },
   "scenesTitle": "Scener",
   "scenesNone": "Ingen scener ennå. Still inn enhetene dine slik du vil, og lagre dem deretter som en scene.",
   "scenesNewButton": "Ny scene",
   "scenesActivated": "{name} aktivert",
-  "@scenesActivated": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@scenesActivated": { "placeholders": { "name": {} } },
   "scenesActivateOffline": "Ikke tilkoblet – scenen kan ikke aktiveres",
   "sceneFormNewTitle": "Ny scene",
   "sceneFormEditTitle": "Rediger scene",
@@ -477,13 +426,7 @@
   "sceneCtrlBrightness": "Lysstyrke",
   "sceneCtrlPosition": "Posisjon",
   "sceneFormSelectedCount": "{count} valgt",
-  "@sceneFormSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneFormSelectedCount": { "placeholders": { "count": { "type": "int" } } },
   "sceneFormNoDevicesSelected": "Velg minst én enhet eller flis.",
   "sceneFormNothingCaptured": "Ingenting innstillbart ble fanget fra de valgte enhetene.",
   "sceneFormTilesHeader": "Dine fliser",
@@ -493,28 +436,14 @@
   "sceneFormRemoveKept": "Fjern",
   "sceneDeleteTitle": "Slette scenen?",
   "sceneDeleteMessage": "„{name}” fjernes. Enhetene beholder sin gjeldende status.",
-  "@sceneDeleteMessage": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneDeleteMessage": { "placeholders": { "name": {} } },
   "sceneEditAction": "Rediger",
   "sceneDeleteAction": "Slett",
   "sceneAddToDashboard": "Legg til på dashbord",
   "sceneAddedToDashboard": "Lagt til på {name}",
-  "@sceneAddedToDashboard": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneAddedToDashboard": { "placeholders": { "name": {} } },
   "sceneActionsCount": "{count, plural, =1{1 handling} other{{count} handlinger}}",
-  "@sceneActionsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneActionsCount": { "placeholders": { "count": { "type": "int" } } },
   "scenesAllShutters": "Alle persienner",
   "sceneCloseAllShutters": "Lukk alle persienner",
   "sceneOpenAllShutters": "Åpne alle persienner",
@@ -528,6 +457,11 @@
   "panelPickerSceneSubtitle": "Ett trykk aktiverer en lagret scene",
   "panelSceneChoose": "Scene",
   "panelSceneMissing": "Scenen ble ikke funnet – velg på nytt",
+  "languageGerman": "Deutsch",
+  "languageDutch": "Nederlands",
+  "languageSwedish": "Svenska",
+  "languageNorwegian": "Norsk",
+  "languageSpanish": "Español",
   "guidedConnectTitle": "Sett opp broker",
   "guidedConnectIntro": "Vi tester hvert trinn i tilkoblingen og viser Zigbee-enhetene dine.",
   "guidedBaseTopic": "Basistemae",
@@ -556,13 +490,7 @@
   "diagTcpZ2mNoBroker": "Zigbee2MQTT kjører på denne adressen, men MQTT-megleren godtar ikke tilkoblinger fra andre enheter. Mosquitto lytter bare på sin egen maskin til du legger linjene «listener 1883» og «allow_anonymous true» til i mosquitto.conf (eller setter opp et passord). Start Mosquitto på nytt og prøv igjen.",
   "diagAuthRejectedHa": "Megleren i Home Assistant avviste denne påloggingen. Bruk navnet og passordet til en Home Assistant-bruker (Innstillinger › Personer › Brukere); helst en egen bruker bare for MQTT.",
   "foundDevices": "{count, plural, =1{Fant 1 enhet} other{Fant {count} enheter}}",
-  "@foundDevices": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@foundDevices": { "placeholders": {"count": {"type": "int"}} },
   "foundDevicesHint": "Zigbee-enhetene dine er synlige. Fortsett til dashbordet.",
   "noDevicesTitle": "Tilkoblet – ingen enheter funnet ennå",
   "noDevicesHint": "ZigDash ser brokeren, men har ennå ikke funnet noen Zigbee-enheter. Du kan starte paring.",
@@ -573,11 +501,7 @@
   "guidedStuckTitle": "Står du fast? Spør et menneske",
   "guidedStuckBody": "To forsøk uten tilkobling. Fortell oss hvilken hub du har og hva du skrev, så hjelper vi deg å finne den.",
   "ladderTriedHint": "Prøvde {count} adresser",
-  "@ladderTriedHint": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@ladderTriedHint": { "placeholders": {"count": {}} },
   "guidedSaveFailed": "Kunne ikke lagre tilkoblingen. Prøv igjen.",
   "setupWelcomeTitle": "Velkommen til ZigDash",
   "setupWelcomeHeadline": "Zigbee-hjemmet ditt, på mobilen",
@@ -786,9 +710,10 @@
   "setupErrNotZ2mTitle": "Her er det ingen Zigbee2MQTT",
   "setupErrNotZ2mBody": "En MQTT-broker svarer her, men ingen Zigbee2MQTT-topics ble funnet. Det kan være en annen broker.",
   "setupErrNotZ2mAction": "Velg en annen",
-  "setupErrNoDevicesTitle": "Ingen enheter mottatt",
-  "setupErrNoDevicesBody": "Zigbee2MQTT kjører, men ingen enheter ble publisert under sjekken. Par enheter i Zigbee2MQTT først.",
+  "setupErrNoDevicesBody": "Zigbee2MQTT kjører og har ingen enheter ennå. Par den første her.",
   "setupErrNoDevicesAction": "Sjekk igjen",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT er stoppet",
+  "setupErrZ2mStoppedBody": "MQTT-brokeren svarer, men Zigbee2MQTT kjører ikke. Start Zigbee2MQTT, og prøv igjen.",
   "setupErrListMissingTitle": "Zigbee2MQTT sendte ikke enhetslisten sin",
   "setupErrListMissingBody": "Zigbee2MQTT svarer, men enhetslisten kom ikke. Dette skjer som regel etter at MQTT-megleren er startet på nytt: Zigbee2MQTT før 2.14.2 sender listen igjen først når det selv starter på nytt. Start Zigbee2MQTT på nytt (eller oppdater det), og prøv igjen.",
   "setupErrListMissingAction": "Prøv igjen",
@@ -832,74 +757,29 @@
   "setupZhaNote": "ZigDash viser enheter fra Zigbee2MQTT, så den ser ikke enheter i ZHA, Home Assistants egen Zigbee. Du kan prøve demohjemmet for å se hvordan ZigDash fungerer.",
   "setupPlatformNotSure": "Ikke sikker",
   "setupScanProgress": "Sjekket {checked} av {total} adresser",
-  "@setupScanProgress": {
-    "placeholders": {
-      "checked": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@setupScanProgress": {"placeholders": {"checked": {"type": "int"}, "total": {"type": "int"}}},
   "setupScanHintHa": "Leter etter Home Assistant og MQTT-brokeren…",
   "setupScanHintSmlight": "Ser etter SMHUB-en din…",
   "setupScanHintPi": "Leter etter en MQTT-broker på nettverket ditt…",
   "setupHubSeenHa": "Fant Home Assistant på {host}",
-  "@setupHubSeenHa": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenHa": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenZ2m": "Fant Zigbee2MQTT på {host}",
-  "@setupHubSeenZ2m": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenZ2m": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenSmlight": "Fant SMLIGHT-huben din på {host}",
-  "@setupHubSeenSmlight": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenSmlight": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenHint": "Leter fortsatt etter MQTT-brokeren…",
   "setupNoBrokerHaTitle": "Fant Home Assistant, men ingen MQTT-broker",
   "setupNoBrokerHaBody": "Home Assistant er på {host}, men ingenting svarer på MQTT-port 1883. Åpne Innstillinger › Apper i Home Assistant, installer og start appen Mosquitto broker, og prøv igjen.",
-  "@setupNoBrokerHaBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerHaBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerHaZha": "Bruker du Home Assistants innebygde Zigbee (ZHA) i stedet for Zigbee2MQTT? ZigDash fungerer bare med Zigbee2MQTT og ser derfor ikke ZHA-enheter. Demoen viser hva du ville fått.",
   "setupNoBrokerHaDocker": "Ingen Apper i innstillingene til Home Assistant-en din? Da kjører den i Docker (Home Assistant Container), som ikke har apper: Mosquitto kjører i sin egen container. Skriv inn adressen til maskinen som kjører den nedenfor.",
   "setupVpnHint": "Et VPN er på, og det kan skjule hjemmenettet ditt for søket. Er du hjemme, slå av VPN-et og trykk Prøv igjen. Eller la det være på og tillat tilgang til lokalt nettverk (LAN) i innstillingene til VPN-appen.",
   "setupNoBrokerZ2mTitle": "Fant Zigbee2MQTT, men brokeren kan ikke nås",
   "setupNoBrokerZ2mBody": "Zigbee2MQTT er på {host}, men MQTT-brokeren godtar ikke tilkoblinger fra telefonen din. Mosquitto 2 lytter bare på huben selv til oppsettet har 'listener 1883' og 'allow_anonymous true' (eller en innlogging). Start den på nytt og prøv igjen.",
-  "@setupNoBrokerZ2mBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerZ2mBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerSmlightTitle": "Fant SMLIGHT-huben din, men MQTT er av",
   "setupNoBrokerSmlightBody": "Huben din er på {host}, men MQTT-brokeren kan ikke nås. Åpne Settings › MQTT i hubens nettgrensesnitt, slå på Allow External og sjekk at Zigbee2MQTT kjører. Prøv så igjen.",
-  "@setupNoBrokerSmlightBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerSmlightBody": {"placeholders": {"host": {"type": "String"}}},
   "setupZ2mAsking": "Spør Zigbee2MQTT hvor brokeren er…",
   "setupZ2mLocalOnlyTitle": "Brokeren godtar bare tilkoblinger fra sin egen maskin",
   "setupZ2mLocalOnlyBody": "Zigbee2MQTT bruker {server}, og ingenting svarer der fra telefonen din. Mosquitto 2 gjør dette som standard. Legg til disse to linjene i mosquitto.conf, start Mosquitto på nytt og prøv igjen:",
@@ -909,13 +789,7 @@
   "setupZ2mTokenRequired": "Nettsiden til Zigbee2MQTT er beskyttet med et token, så appen kunne ikke lese hvor brokeren er. Skriv inn broker-adressen fra Zigbee2MQTT › Settings › MQTT.",
   "setupZ2mUnreachable": "Zigbee2MQTT bruker brokeren på {server}, men den svarte ikke telefonen din. Sjekk at brokeren kjører og at telefonen er på samme nettverk.",
   "setupConnectTo": "Koble til {host}",
-  "@setupConnectTo": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupConnectTo": {"placeholders": {"host": {"type": "String"}}},
   "setupNotFoundHa": "Fant ingen Home Assistant på dette nettverket. Sjekk at telefonen er på samme Wi-Fi som Home Assistant (ikke et gjestenett), og prøv igjen. Vet du adressen, skriv den inn nedenfor.",
   "setupNotFoundSmlight": "Fant ingen SMLIGHT-hub på dette nettverket. Sjekk at huben er på og at telefonen er på samme Wi-Fi, og prøv igjen. Vet du adressen, skriv den inn nedenfor.",
   "setupNotFoundPi": "Fant ingen MQTT-broker på dette nettverket. Sjekk at Mosquitto kjører og lytter på nettverket (port 1883), og at telefonen er på samme Wi-Fi. Prøv så igjen.",
@@ -942,16 +816,7 @@
   "setupChoiceOtherSub": "Et gjestenett eller en ekstra ruter",
   "setupChoiceOtherNote": "Telefonen må nå huben din. Et gjestenett, eller en ekstra ruter med eget Wi-Fi, holder dem adskilt. Koble til Wi-Fi-nettet huben er på, og trykk på Prøv igjen. Eller skriv inn hubens IP-adresse nedenfor, eller prøv et av disse vanlige navnene:",
   "guidedHostYourPhone": "Telefonen din er {ip}, så huben begynner vanligvis med {prefix}.",
-  "@guidedHostYourPhone": {
-    "placeholders": {
-      "ip": {
-        "type": "String"
-      },
-      "prefix": {
-        "type": "String"
-      }
-    }
-  },
+  "@guidedHostYourPhone": {"placeholders": {"ip": {"type": "String"}, "prefix": {"type": "String"}}},
   "guidedHostHa": "Bruker du Home Assistant? Verten er adressen du åpner Home Assistant med, port 1883.",
   "demoBannerText": "Du er i demomodus",
   "demoBannerAction": "Koble til hjemmet ditt",
@@ -1142,27 +1007,25 @@
   "getHelpSent": "Sendt. Jeg svarer vanligvis innen 3 dager hvis du la igjen en e-post.",
   "getHelpSendFailed": "Kunne ikke sende. Del i stedet",
   "getHelpSendFailedNote": "Prøv igjen om en time, eller del detaljene på en annen måte.",
+  "getHelpTooLarge": "For langt til å sende. Del i stedet.",
   "getHelpRetry": "Prøv å sende igjen",
   "getHelpShare": "Del detaljer",
   "haConnectLooking": "Leter etter Home Assistant…",
   "assistantTitle": "ZigDash-assistent",
   "assistantNotice": "Dette svaret kommer fra en KI-tjeneste som ser støttedetaljene dine. Den trenger aldri passordene eller adressene dine.",
+  "assistantPrivacy": "Personvern",
   "assistantOpeningScan": "Skanningen over {network} prøvde {hosts} adresser og fant {brokers} brokere.",
-  "@assistantOpeningScan": {
-    "placeholders": {
-      "network": {},
-      "hosts": {},
-      "brokers": {}
-    }
-  },
+  "@assistantOpeningScan": { "placeholders": { "network": {}, "hosts": {}, "brokers": {} } },
   "assistantOpeningRunningYes": "Du sa at Zigbee2MQTT kjører. La oss finne det.",
   "assistantOpeningRunningNotSure": "Du var ikke sikker på om Zigbee2MQTT kjører. La oss finne ut av det.",
   "assistantOpeningGeneric": "Fortell hva du prøvde å gjøre, så hjelper jeg deg å koble til.",
+  "assistantHomeOpeningGeneric": "Hva vil du ha hjelp med?",
   "assistantThinking": "Tenker…",
   "assistantResting": "Assistenten hviler akkurat nå. En person kan fortsatt nås nedenfor.",
   "assistantRefused": "Det kan ikke assistenten svare på. Det kan en person, nedenfor.",
   "assistantFailed": "Fikk ikke kontakt med assistenten. Sjekk tilkoblingen, eller spør en person nedenfor.",
   "assistantRetry": "Prøv igjen",
+  "assistantTruncated": "Svaret ble kuttet. Be meg fortsette.",
   "assistantReplyHint": "Spør eller svar her…",
   "assistantTurnsUsed": "Her slutter samtalen. En person kan ta over.",
   "assistantHelped": "Hjalp dette?",
@@ -1170,24 +1033,9 @@
   "assistantHelpedNo": "Nei",
   "assistantTalkToPerson": "Snakk med en person",
   "assistantHomeOpening": "{home} er tilkoblet og {count, plural, =0{ingen enheter rapporterer} =1{1 enhet rapporterer} other{{count} enheter rapporterer}}. Hva trenger du?",
-  "@assistantHomeOpening": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@assistantHomeOpening": { "placeholders": { "home": {"type": "String"}, "count": {"type": "int"} } },
   "assistantHomeOpeningOffline": "ZigDash når ikke {home} akkurat nå. Hva trenger du?",
-  "@assistantHomeOpeningOffline": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      }
-    }
-  },
+  "@assistantHomeOpeningOffline": { "placeholders": { "home": {"type": "String"} } },
   "assistantChipDevice": "En enhet sluttet å svare",
   "assistantChipTile": "Legg til en flis",
   "assistantChipAutomations": "Automatiseringer",
@@ -1195,7 +1043,7 @@
   "helpBubbleLabel": "Trenger du hjelp?",
   "helpBubbleHide": "Skjul",
   "helpBubbleHideSheet": "Skjul denne boblen",
-  "helpBubbleHidden": "Skjult. Hent den tilbake i Innstillinger › Få hjelp.",
+  "helpBubbleHidden": "Skjult. Hent den tilbake i Innstillinger › Hjelp & støtte.",
   "settingsHelpBubble": "Hjelpeboble på startskjermen",
   "settingsHelpBubbleSubtitle": "Spør assistenten fra et dashbord",
   "getHelpReportPrompt": "Hva var galt med assistentens svar?",
@@ -1429,11 +1277,7 @@
   "wallNightFrom": "Fra",
   "wallNightTo": "til",
   "wallDimMinutes": "{minutes} min",
-  "@wallDimMinutes": {
-    "placeholders": {
-      "minutes": {}
-    }
-  },
+  "@wallDimMinutes": { "placeholders": { "minutes": {} } },
   "kioskLock": "Kiosklås",
   "kioskLockSubtitle": "Bare dette hjemmets dashbord og kontrollene deres er tilgjengelige. Hold inne tittelen for å avslutte.",
   "kioskPin": "PIN",
@@ -1488,8 +1332,9 @@
   "proRestored": "Pro er låst opp på denne telefonen.",
   "proRestoreNone": "Google Play har ikke noe Pro-kjøp for denne Google-kontoen. Kjøpt med en annen konto? Bytt konto i Play Butikk og prøv igjen.",
   "proRestoreFailed": "Fikk ikke kontakt med Google Play. Prøv igjen om litt.",
-  "proRestoreNoneIos": "Fant ikke noe kjøp av ZigDash Pro for denne Apple-ID-en.",
-  "proRestoreFailedIos": "Fikk ikke kontakt med App Store. Prøv igjen om litt.",
+  "proPending": "Betalingen venter i Google Play. Pro låses opp når den går gjennom.",
+  "proPlayCantSell": "Google Play kan ikke selge Pro på denne telefonen akkurat nå.",
+  "proPlayUnreachable": "Fikk ikke kontakt med Google Play.",
   "historyNotRecorded": "Bare tall som vises på et dashbord tas opp. Legg til denne som en flis for å starte historikken.",
   "historyRecordHere": "Ta opp på denne enheten",
   "historyRecordHereHint": "Går det ikke å bruke ZigDash Engine på huben? ZigDash kan lagre på en telefon eller et nettbrett som står åpent, som et veggnettbrett. Alle telefonene i hjemmet ser historikken.",
@@ -1550,6 +1395,7 @@
   "engineChecking": "Sjekker huben…",
   "engineAwayNoHubTitle": "Huben din kan ikke nås akkurat nå",
   "engineAwayNoHubBody": "Du er borte, og huben er ikke koblet til ZigDash sin fjerntilgang, eller den mangler internett. Automasjonene dine fortsetter å kjøre på huben.",
+  "engineDemoHub": "Automasjoner kjører på din egen hub.",
   "engineAwayReinstallAtHome": "Du kan installere Engine på nytt når du er hjemme.",
   "engineNoConnection": "ZigDash når ikke brokeren i dette hjemmet akkurat nå. Automasjoner settes opp hjemme, med tilkobling.",
   "engineCheckNoBrokerTitle": "Megleren til huben kan ikke nås",
@@ -1905,27 +1751,6 @@
   "proSaleEnded": "Tilbudet er over. Dette er prisen nå.",
   "saleCardRemote": "ZigDash Pro: styr hjemmet ditt hvor som helst fra, og mer.",
   "saleCardHomeAssistant": "ZigDash Pro: lengre historikk, flere automatiseringer og mer.",
-  "chatEarlyTitle": "Chat med hjemmet ditt",
-  "chatEarlyBody": "Send en melding som «lukk persiennen på kontoret» eller «er bakdøren åpen?», så svarer hjemmet ditt. Nå tilgjengelig for dem som har ZigDash Pro. De første {count} som melder seg på, får en grunnleggerkode: gratis i 3 måneder, fjerntilgang inkludert.",
-  "chatEarlyTelegram": "Meld deg på via Telegram",
-  "chatEarlyEmail": "Meld deg på via e-post",
-  "chatEarlyNotForMe": "Ikke for meg",
-  "chatEarlyClose": "Lukk",
-  "chatEarlyEmailHint": "E-posten din",
-  "chatEarlyBadEmail": "Det ser ikke ut som en e-postadresse.",
-  "chatEarlyEmailUse": "Vi bruker den bare til å invitere deg til betaen og fortelle deg prisen.",
-  "chatEarlyPrivacy": "Personvern",
-  "chatEarlySend": "Send",
-  "chatEarlyFailed": "Kunne ikke sende. Prøv Telegram, eller senere.",
-  "chatEarlyInFirst": "Du er nr. {position} på listen: blant de første {count}. Du får en grunnleggerkode: chat og fjerntilgang, gratis i 3 måneder.",
-  "chatEarlyAfterFirst": "Du er nr. {position} på listen. De første {count} plassene er tatt. Chat er nå tilgjengelig for dem som har ZigDash Pro.",
-  "chatEarlyListed": "Denne e-postadressen står allerede på listen.",
-  "chatEarlyPrice": "Ville 2,49 € i måneden vært greit etter de gratis månedene?",
-  "chatEarlyYes": "Ja",
-  "chatEarlyMaybe": "Kanskje",
-  "chatEarlyNo": "Nei",
-  "chatEarlyThanks": "Takk, notert.",
-  "settingsChatEarlySubtitle": "Tidlig tilgang: meld deg på",
   "historyOnTitle": "Se hjemmet ditt over flere dager",
   "historyOnBody": "Slå på historikk for å se temperaturer, strøm og dører over dager og uker, ikke bare nå. ZigDash Engine tar opp på huben din, også når telefonen er av.",
   "historyOnTurnOn": "Slå på historikk",
@@ -1994,10 +1819,6 @@
   "chatAuditFailed": "Huben svarte ikke. Prøv igjen senere.",
   "chatAuditSent": "satt: {what}",
   "chatAuditNotSent": "ikke sendt",
-  "chatHereTitle": "Chat med hjemmet ditt er her",
-  "chatHereBody": "Koble til Telegram-kontoen din og spør hjemmet ditt «er bakdøren åpen?» eller be det lukke en rullegardin. Del av Pro, gratis i betaen.",
-  "chatHereSetUp": "Sett opp",
-  "chatHereNotNow": "Ikke nå",
   "chatLinkNew": "Koble til en Telegram-konto",
   "chatLinkAnother": "Koble til en Telegram-konto til",
   "chatScopeRead": "Lese",
@@ -2056,6 +1877,308 @@
   "remoteHubRefused": "Reléet avviste innloggingen til huben",
   "chatRowPassEnded": "Grunnleggerpasset er slutt: koblinger kan fortsatt fjernes",
   "chatFailPassEnded": "Grunnleggerpasset for dette hjemmet er slutt, så ingen nye Telegram-kontoer kan kobles til.",
+  "gateChipClosed": "Lukket",
+  "gateChipOpen": "Åpen",
+  "gateChipOpening": "Åpner",
+  "gateChipNoSensor": "Ingen sensor",
+  "gateChipUnknown": "Ukjent",
+  "gateChipNotPressed": "Ikke trykket",
+  "gateChipCantReach": "Når ikke porten",
+  "gateChipNotResponding": "Svarer ikke",
+  "gateChipUpdateApp": "Oppdater ZigDash",
+  "gateChipChecking": "Sjekker…",
+  "gateActionOpen": "Åpne porten",
+  "gateActionHold": "Hold for å trykke",
+  "gateActionPressed": "Trykket",
+  "gateActionTryAgain": "Prøv igjen",
+  "gateActionPressing": "Trykker…",
+  "gateWarnMayClose": "Kan stoppe eller lukke porten",
+  "gateHoldSemantics": "Langt trykk for å styre porten. {warning}",
+  "gatePinWrong": "Feil PIN",
+  "gateSetupBack": "Tilbake",
+  "gateSetupNext": "Neste",
+  "gateSetupDone": "Ferdig",
+  "gateSetupEnterPin": "Skriv inn portens PIN",
+  "gateSetupPinLabel": "PIN",
+  "gateSetupTestTitle": "Test releet",
+  "gateSetupTestBody": "Koble først releets ledning fra portens styrekort.",
+  "gateSetupTestButton": "Ledningen er av: test",
+  "gateSetupTestAgain": "Test igjen",
+  "gateSetupTestWorks": "Virker: slår seg av selv etter {seconds} s",
+  "gateSetupTestDidNotEnd": "Releet avsluttet ikke trykket selv",
+  "gateSetupTestNoAnswer": "Ingen svar fra releet",
+  "gateSetupTestSettings": "Releet beholdt ikke strøminnstillingene",
+  "gateSetupInputTitle": "Trykk to ganger",
+  "gateSetupInputBody": "Koble til ledningen. Porten lukket, ingen i nærheten.",
+  "gateSetupPress": "Trykk",
+  "gateSetupPressAgain": "Trykk igjen",
+  "gateSetupPressAgainIn": "Trykk igjen om {seconds} s",
+  "gateSetupPress1Done": "Trykk 1: utført. Trykk igjen mens den beveger seg.",
+  "gateSetupAfterSecond": "Etter andre trykk…",
+  "gateSetupStopped": "Stoppet eller snudde",
+  "gateSetupKeptOpening": "Fortsatte å åpne",
+  "gateSetupDidNotMove": "Beveget seg ikke: sjekk kablingen",
+  "gateSetupFullyOpenBody": "Vent til den er helt åpen, og trykk en gang til.",
+  "gateSetupAfterFullyOpen": "Etter det trykket…",
+  "gateSetupStayedOpen": "Ble stående åpen",
+  "gateSetupInputOpen": "ÅPNE-inngang: ett trykk åpner",
+  "gateSetupInputStep": "Trinnvis inngang",
+  "gateSetupSensorTitle": "Dørsensor",
+  "gateSetupSensorBody": "Vent til porten er helt lukket.",
+  "gateSetupNoSensor": "Ingen sensor",
+  "gateSetupNoSensorStep": "Hvert trykk må holdes i 1 s",
+  "gateSetupSensorWaiting": "Venter",
+  "gateSetupSensorReady": "Klar",
+  "gateSetupSaveFailed": "Kunne ikke lagre på huben",
+  "gateSetupBlockersTitle": "Før du starter",
+  "gateSetupCheckAgain": "Sjekk igjen",
+  "gateSetupBlockEngineOff": "Slå på ZigDash Engine",
+  "gateSetupBlockNotHome": "Koble til hjemmets wifi",
+  "gateSetupBlockRule": "Fjern regler, tidsplaner og autolukking som bruker releet",
+  "gateSetupBlockGroup": "Ta releet ut av Zigbee-gruppene",
+  "gateSetupErrExpired": "For lenge siden du trykket: trykk to ganger igjen",
+  "gateSetupErrNoAnswer": "Huben svarte ikke",
+  "gateSetupRewire": "Sjekk kablingen, og trykk to ganger igjen.",
+  "gateSetupFullyOpenPress": "Helt åpen: trykk",
+  "gateSetupSensorClosedButton": "Helt lukket",
+  "gateSetupSensorCycle": "Åpne og lukk den nå med sin egen fjernkontroll.",
+  "gateSetupSensorClosedAgain": "Lukket igjen",
+  "gateSetupSensorMismatch": "Sensoren stemte ikke. Lukk porten helt og begynn på nytt.",
+  "gateSetupSensorNoReading": "Ingen verdi fra sensoren ennå",
+  "gateSetupErrPinExists": "Hjemmet har allerede en PIN for porten: skriv den inn",
+  "gateSetupStartAgain": "Begynn på nytt",
+  "gateSetupStillOpen": "Fortsatt lagret som ÅPNE-inngang: prøv igjen",
+  "shortcutGateOpenApp": "Åpne ZigDash for å trykke",
+  "shortcutGateJustPressed": "Nettopp trykket",
+  "shortcutAppOnly": "Bare i appen",
+  "scenesGatesSkipped": "Porter er utelatt fra scener",
+  "controlGateRefused": "Porter åpnes fra portflisen sin",
+  "controlNotSent": "Endringen ble ikke sendt, prøv igjen",
+  "panelFormGateTopic": "Dette topicet kan styre en port",
+  "gateSetupEntry": "Dette releet åpner en port",
+  "pairChipDevice": "Enhet",
+  "pairChipGate": "Port",
+  "gatePairSetUp": "Sett opp",
+  "gatePairSettingUp": "Setter opp…",
+  "gatePairAlreadyGate": "Allerede en port",
+  "gatePairNotRelay": "Ikke en portbryter",
+  "pairFailed": "Paring mislyktes",
+  "pairNothingJoined": "Ingenting ble koblet til",
+  "gateDefaultName": "Port",
+  "gatePageSetup": "Portoppsett",
+  "gatePageSettings": "Portinnstillinger",
+  "gateNotifications": "Portvarsler",
+  "gateNotificationsSetUp": "Sett opp varsler",
+  "gateLastSeen": "Sist sett {age}",
+  "gateCauseHubOff": "Huben er av",
+  "gateCauseHubOutdated": "Huben må oppdateres",
+  "gateCauseHubNotSetUp": "Huben må settes opp",
+  "gateCauseSettingsMissing": "Portinnstillingene mangler på huben",
+  "gateSetupInputBodyAgain": "Porten lukket, ingen i nærheten.",
+  "gateEngineTurnOn": "Slå på",
+  "gateEngineUpdate": "Oppdater",
+  "gateChipAtHomeOnly": "Bare hjemme",
+  "gateOpenAutomations": "Åpne Automasjoner",
+  "gateHistoryOpened": "Åpnet",
+  "gateHistoryLeftOpen": "Sto åpen",
+  "gateHistoryMinutes": "{minutes} min",
+  "gateHistoryRemote": "Fjernkontroll eller portknapp",
+  "gateHistoryMayBeOpen": "Porten kan være åpen",
+  "gateHistoryNameAway": "{name} · borte",
+  "gateHistoryAPhone": "en telefon",
+  "settingsPhoneName": "Navnet på denne telefonen",
+  "alertGateOpened": "🚪 {name} åpnet av {by}",
+  "alertGatePressed": "🚪 {name} trykket av {by}",
+  "alertGateLeftOpen": "🚪 {name} står åpen",
+  "topBarAdd": "Legg til",
+  "topBarManage": "Administrer",
+  "addMenuScene": "Legg til scene",
+  "addMenuAutomation": "Legg til automasjon",
+  "addMenuShareHome": "Del dette hjemmet",
+  "moreMenuExportImport": "Eksport og import",
+  "topBarCloseMenu": "Lukk menyen",
+  "pairPressButton": "Trykk på enhetens knapp",
+  "pairJoining": "Kobler til…",
+  "pairSearching": "Søker…",
+  "pairAddToDashboard": "Legg til på dashbord",
+  "pairAdded": "Lagt til",
+  "pairOnDashboard": "På et dashbord",
+  "peopleTitle": "People",
+  "peopleCheckingBroker": "Sjekker brokeren din…",
+  "peopleBrokerNoAnswer": "Brokeren din svarte ikke. Prøv igjen hjemme.",
+  "peopleAgree": "Godta",
+  "peopleNumber": "Mobilnummeret ditt",
+  "peopleEmail": "E-postadressen din",
+  "peopleEmailCode": "Kode fra e-posten",
+  "peopleBadEmail": "Skriv inn en e-postadresse",
+  "peopleSendCode": "Send kode",
+  "peopleCode": "Kode fra SMS-en",
+  "peopleSignIn": "Logg inn",
+  "peopleBadNumber": "Skriv inn et israelsk mobilnummer (05…).",
+  "peopleTooMany": "For mange koder. Prøv igjen senere.",
+  "peopleSendDown": "Koder kan ikke sendes akkurat nå. Prøv igjen senere.",
+  "peopleWrongCode": "Feil kode.",
+  "peopleDeviceTaken": "Denne telefonen trenger en ny kode. Send den på nytt.",
+  "peopleUnreachable": "Får ikke kontakt med ZigDash. Prøv igjen.",
+  "peopleRefused": "Det gikk ikke. Prøv igjen.",
+  "peopleOwned": "Dette hjemmet har allerede en eier.",
+  "peopleTurningOn": "Slår på People…",
+  "peopleHubNoAnswer": "Huben svarte ikke. Prøv igjen.",
+  "peopleAutoClose": "Lukkes {gate} automatisk?",
+  "peopleYes": "Ja",
+  "peopleNo": "Nei",
+  "peopleEveryone": "Er dette alle?",
+  "peopleEveryoneNone": "Ingen telefon får portvarsler ennå.",
+  "peopleEveryoneYes": "Det er alle",
+  "peopleTurnOff": "Slå av People?",
+  "peopleTurnOffYes": "Slå av",
+  "peopleBrokerWarning": "Brokeren din slipper inn hvem som helst. Slå på et passord.",
+  "peopleWaiting": "Denne telefonen venter på godkjenning.",
+  "peopleRevoked": "Denne telefonen ble fjernet fra ZigGate.",
+  "peopleSignedInAs": "Logget inn som {contact}",
+  "peopleContinue": "Fortsett",
+  "peopleNotYou": "Ikke deg? Logg inn på nytt",
+  "peopleDropLater": "Nådde ikke serveren; fullføres senere",
+  "peopleInviteTitle": "Invitasjon",
+  "peopleInviteGone": "Denne invitasjonen virker ikke lenger",
+  "setupGateSignIn": "Invitert til en port? Logg inn",
+  "peopleSignInNone": "Ingen port er delt med deg her. Har du en invitasjon, åpner du lenken i den.",
+  "peopleSignInEmailHint": "Adressen invitasjonen ble sendt til",
+  "peopleHomePending": "Venter på at eieren godkjenner denne telefonen",
+  "peoplePressBusy": "Opptatt. Prøv igjen",
+  "peoplePressMayBeOpen": "Kan allerede være åpen",
+  "peoplePressLate": "For sent. Prøv igjen",
+  "peoplePressLimit": "For mange trykk for nå",
+  "peoplePressNotPeople": "Ikke åpen for deg",
+  "peoplePressRefused": "Ikke trykket",
+  "peoplePressNotConfirmed": "Ikke bekreftet, sjekk porten",
+  "peoplePressWait": "Vent litt",
+  "peopleGateAccess": "Porttilgang",
+  "peopleSignOut": "Logg ut",
+  "peopleDeleteAccount": "Slett kontoen min",
+  "peopleDeleteConfirm": "Slette portkontoen din?",
+  "peopleDeletePending": "Godkjenn denne telefonen først",
+  "peopleDeleteOwner": "Du eier et hjem; overfør det først",
+  "peopleDeleteOwnerConfirm": "People slås av i hjemmene dine, og alle du inviterte mister tilgangen.",
+  "peopleDeleteSignedOut": "Logget ut. Logg inn igjen først",
+  "peopleNoticePhoneWaiting": "Den nye telefonen til {name} venter på godkjenning",
+  "peopleNoticePhoneWaitingAnon": "En ny telefon venter på godkjenning",
+  "peopleNoticeInviteAccepted": "{name} godtok invitasjonen din",
+  "peopleNoticeInviteAcceptedAnon": "Invitasjonen din ble godtatt",
+  "peopleNoticeLink": "En lenke",
+  "peopleNoticeLinkOpened": "{label} åpnet {gate}",
+  "peopleNoticeLinkUnconfirmed": "{label} trykket på {gate}, ikke bekreftet",
+  "peopleNoticeLinkRefused": "{label} fikk ikke åpnet {gate}",
+  "peopleNoticeMovePending": "Hjemmet får ny eier den {date}",
+  "peopleNoticeMovePendingSoon": "Hjemmet får snart ny eier",
+  "peopleNoticePhonePending": "En ny telefon blir eierens telefon den {date}",
+  "peopleNoticePhonePendingSoon": "En ny telefon blir eierens telefon",
+  "peopleNoticesChannel": "Porttilgang",
+  "peopleNoticesChannelDescription": "Ventende telefoner, invitasjoner, lenker og eierbytter",
+  "peopleInviteIntro": "Du er invitert til å åpne en port",
+  "peopleInviteAccept": "Godta invitasjonen",
+  "peopleHomeNameEmpty": "Gi hjemmet et navn",
+  "peopleHomeName": "Navn på hjemmet",
+  "peopleWaitingList": "Venter",
+  "peopleMembersList": "Personer",
+  "peopleInvitedList": "Inviterte",
+  "peopleApprove": "Godkjenn",
+  "peopleReject": "Avvis",
+  "peopleSaysModel": "Oppgir: {model}",
+  "peopleApproveConfirm": "La telefonen til {name} ({model}) åpne portene dine?",
+  "peopleApproveConfirmNoModel": "La telefonen til {name} åpne portene dine?",
+  "peopleOwnerRole": "Eier",
+  "peopleMemberRole": "Medlem",
+  "peopleNoName": "Uten navn",
+  "peopleMemberName": "Navn",
+  "peopleRemove": "Fjern",
+  "peopleRemoveConfirm": "Fjerne {name}?",
+  "peopleCancelInvite": "Avbryt invitasjon",
+  "peopleInviteUntil": "Til {when}",
+  "peopleInviteAdd": "Inviter",
+  "peopleInviteName": "Personens navn",
+  "peopleInviteNumber": "Personens mobilnummer",
+  "peopleInviteEmail": "Personens e-postadresse",
+  "peopleNext": "Neste",
+  "peopleInviteSend": "Send invitasjon",
+  "peopleInviteBadName": "Skriv inn et navn",
+  "peopleInviteMember": "Allerede i dette hjemmet",
+  "peopleInviteTooMany": "For mange invitasjoner i dag",
+  "peopleInviteSendDown": "Kan ikke sende invitasjonen nå",
+  "peopleSignedOut": "Logget ut. Logg inn igjen",
+  "peopleWaitMoment": "Vent litt",
+  "peopleLinksList": "Lenker",
+  "peopleLinkNew": "Ny lenke",
+  "peopleLinkGate": "Hvilken port?",
+  "peopleLinkGateNoName": "Port",
+  "peopleLinkLabel": "Etikett",
+  "peopleLinkBadLabel": "Bokstaver, sifre og mellomrom",
+  "peopleLinkDays": "Dager",
+  "peopleLinkPresses": "Antall trykk",
+  "peopleLinkMake": "Lag lenke",
+  "peopleLinkAnyone": "Alle med denne lenken kan åpne porten",
+  "peopleLinkSendBy": "Send den på WhatsApp eller SMS, ikke e-post",
+  "peopleLinkShare": "Del",
+  "peopleLinkEnded": "Avsluttet",
+  "peopleLinkRevoke": "Opphev",
+  "peopleLinkNotPeopleGate": "Denne porten er ikke åpen for People",
+  "peopleLinkOffline": "Når ikke huben",
+  "peopleLinkTooManyLive": "For mange aktive lenker",
+  "peopleLinkTooMany": "For mange lenker denne timen",
+  "peopleLinkPressesLeft": "{count, plural, =1{1 trykk igjen} other{{count} trykk igjen}}",
+  "peopleLinkRevokeConfirm": "Oppheve {label}?",
+  "peopleLinkCopied": "Lenke kopiert",
+  "peopleLinkUntil": "Til {when}",
+  "peopleTryLater": "Prøv igjen senere",
+  "alertGateOpenedViaPeople": "🚪 {name} åpnet via People",
+  "alertPeopleCapReached": "🚪 {name}: People-grensen er nådd",
+  "alertPeopleDigestPresses": "{count, plural, =1{I dag: 1 trykk via People} other{I dag: {count} trykk via People}}",
+  "alertPeopleDigestCapHits": "{count, plural, =1{I dag: People-grensen nådd én gang} other{I dag: People-grensen nådd {count} ganger}}",
+  "alertPeopleDigestStateAnswers": "{count, plural, =1{I dag: portstatus spurt om én gang} other{I dag: portstatus spurt om {count} ganger}}",
+  "alertPeopleOwnerMove": "Eierskapet flyttes til {masked} den {date}",
+  "alertPeopleOwnerMoveSoon": "Eierskapet flyttes til {masked}",
+  "alertPeopleOwnerPhone": "Ny eiertelefon den {date}",
+  "alertPeopleMoveCancelled": "Eierbytte avbrutt",
+  "peopleMoveTitle": "Eierbytte",
+  "peopleMoveCancel": "Avbryt byttet",
+  "peopleMoveCancelConfirm": "Avbryte dette eierbyttet?",
+  "peopleMoveKeep": "Behold",
+  "peopleMoveCancelled": "Avbrutt",
+  "peopleMoveNothing": "Ingenting å avbryte",
+  "peopleMoveNotPhone": "Ikke en telefon i dette hjemmet",
+  "peopleLimits": "Grenser",
+  "peopleLimitsChip": "{hour}/{day}",
+  "peopleLimitsSaved": "Lagret",
+  "peopleLimitsNotSaved": "Ikke lagret",
+  "peopleLimitsSent": "Sendt",
+  "peoplePresses": "Trykk",
+  "gateHistoryPeople": "People",
+  "gateHistoryNamePeople": "{name} · People",
+  "peopleBrokerAddLogin": "Huben din slipper inn hvem som helst. Legg til en bruker og et passord på huben, og skriv dem inn her.",
+  "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, så Save",
+  "peopleBrokerPassword": "Passord",
+  "peopleBrokerAnonOff": "Slå nå av Allow Anonymous på huben.",
+  "peopleBrokerAnonOffSmlight": "SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker",
+  "peopleBrokerCheckAgain": "Sjekk igjen",
+  "peopleBrokerOneMoment": "Et øyeblikk…",
+  "peopleBrokerNotChecked": "Huben din sjekker ikke passord ennå. Lagre brukeren på huben først.",
+  "peopleBrokerLoginRefused": "Den påloggingen virket ikke.",
+  "peopleZ2mUnreached": "Fikk ikke kontakt med Zigbee2MQTT.",
+  "peopleZ2mRefused": "Zigbee2MQTT tok ikke imot påloggingen.",
+  "peopleZ2mNotKept": "Zigbee2MQTT beholdt ikke påloggingen. Sett den i Zigbee2MQTT › Settings › MQTT.",
+  "peopleZ2mNotBack": "Zigbee2MQTT kom ikke tilbake. Sjekk brukeren i Zigbee2MQTT › Settings › MQTT.",
+  "peopleBrokerStillOpen": "Slipper fortsatt inn hvem som helst.",
+  "joinHomeUpdateLogin": "Oppdater påloggingen",
+  "peopleHomeOffline": "Hjemmet er frakoblet.",
+  "peopleHomeNoGates": "Ingen port er delt med deg ennå.",
+  "peopleNoGateShareable": "Ingen port kan deles ennå.",
+  "peopleNoGateSetUp": "Ingen port kan deles ennå. Sett opp {gate}.",
+  "remoteAlready": "Dette hjemmet har allerede fjernstyring. På en telefon som har den: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Start på nytt",
+  "remoteStartOverAsk": "Andre telefoner mister fjernstyringen. People slås av.",
+  "proRestoreNoneIos": "Fant ikke noe kjøp av ZigDash Pro for denne Apple-ID-en.",
+  "proRestoreFailedIos": "Fikk ikke kontakt med App Store. Prøv igjen om litt.",
   "panelToggleNoState": "(ingen status)",
   "panelToggleError": "feil",
   "diagResolveLocalNameIos": "Telefonen fant ikke dette navnet. Sjekk at det er skrevet riktig, eller skriv inn IP-adressen i stedet (Home Assistant viser den under Innstillinger › System › Nettverk).",
@@ -2074,5 +2197,8 @@
   "engineIntroBody": "ZigDash legger ZigDash Engine inn i Zigbee2MQTT på huben din. Det følger med på enhetene og kjører reglene dine, så en lampe tennes når døren åpnes selv med telefonen av og uten internett.",
   "engineIntroNothingByHand": "Ingenting å installere for hånd. ZigDash gjør det over hjemmenettet.",
   "engineIntroVersion": "Zigbee2MQTT er versjon {version}.",
-  "engineIntroRemove": "Du kan fjerne den når som helst fra denne skjermen."
+  "engineIntroRemove": "Du kan fjerne den når som helst fra denne skjermen.",
+  "proPendingIos": "Kjøpet venter på godkjenning. Pro låses opp når det går gjennom.",
+  "proPlayCantSellIos": "App Store kan ikke selge Pro på denne enheten akkurat nå.",
+  "proPlayUnreachableIos": "Fikk ikke kontakt med App Store."
 }

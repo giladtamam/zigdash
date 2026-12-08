@@ -70,10 +70,19 @@ class BridgeEvent {
   final String? friendlyName;
   final String? interviewStatus;
 
+  /// `data.ieee_address`: the device whatever its name.
+  final String? ieee;
+
+  /// `data.definition` of a successful interview (model, vendor,
+  /// exposes); null when Zigbee2MQTT doesn't know the device.
+  final Map<String, Object?>? definition;
+
   const BridgeEvent({
     required this.type,
     this.friendlyName,
     this.interviewStatus,
+    this.ieee,
+    this.definition,
   });
 }
 
@@ -92,6 +101,7 @@ BridgeEvent parseBridgeEvent(String raw) {
     final data = decoded['data'] as Map<String, dynamic>?;
     final friendlyName = data?['friendly_name'] as String?;
     final interviewStatus = data?['status'] as String?;
+    final definition = data?['definition'];
 
     final eventType = switch (typeStr) {
       'device_joined' => BridgeEventType.deviceJoined,
@@ -106,6 +116,8 @@ BridgeEvent parseBridgeEvent(String raw) {
       friendlyName: friendlyName,
       interviewStatus:
           eventType == BridgeEventType.deviceInterview ? interviewStatus : null,
+      ieee: data?['ieee_address'] as String?,
+      definition: definition is Map<String, Object?> ? definition : null,
     );
   } catch (_) {
     return const BridgeEvent(type: BridgeEventType.unknown);

@@ -1,0 +1,3 @@
+Switching between Wi-Fi and mobile data is now fast: ZigDash notices the change at once and reconnects in about a second, and taps during the switch wait and go through instead of failing.
+Widgets, quick tiles and NFC tags now work away from home through Remote control.
+Removed the "Chat with your home" early-access card; Chat stays in Settings › Home › Chat.

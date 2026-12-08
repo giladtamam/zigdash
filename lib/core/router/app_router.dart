@@ -8,6 +8,11 @@ import '../../alerts/alerts_screen.dart';
 import '../../engine/automations_screen.dart';
 import '../../features/chat/chat_screen.dart';
 import '../../features/nfc/nfc_tags_screen.dart';
+import '../../features/people/people_account_screen.dart';
+import '../../features/people/people_home_screen.dart';
+import '../../features/people/people_homes.dart';
+import '../../features/people/people_invite_screen.dart';
+import '../../features/people/people_move_screen.dart';
 import '../../features/share_home/join_home_screen.dart';
 import '../../features/share_home/share_home_screen.dart';
 import '../../remote/pair_phone_screen.dart';
@@ -28,6 +33,9 @@ import '../../features/discovery/models/device_panel_suggestion.dart';
 import '../../features/discovery/screens/device_picker_screen.dart';
 import '../../features/panels/screens/add_tile_screen.dart';
 import '../../features/devices/screens/device_page.dart';
+import '../../features/gates/gate_history_screen.dart';
+import '../../features/gates/gate_page.dart';
+import '../../features/devices/screens/pairing_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/home/list_detail.dart';
 import '../../features/scenes/screens/scene_form_screen.dart';
@@ -73,13 +81,22 @@ final routerProvider = Provider<GoRouter>((ref) {
   final rootKey = GlobalKey<NavigatorState>();
   return GoRouter(
     navigatorKey: rootKey,
-    initialLocation: startLocation,
+    // A new phone waiting for a gate's owner, with nothing else to open.
+    initialLocation:
+        ref.read(onboardingProvider).needsOnboarding &&
+            ref.read(peopleHomesProvider).isEmpty &&
+            ref.read(peopleHomesProvider.notifier).waiting
+        ? Routes.peopleSignIn
+        : startLocation,
     // First run lives in the router (not in MaterialApp's builder) so its
     // screens can navigate with context.go — an InheritedGoRouter is only
     // available below the Router.
     redirect: (context, state) =>
         firstRunRedirect(
-          needsSetup: ref.read(onboardingProvider).needsOnboarding,
+          // A phone with only people Homes (people P15) never sets up Zigbee.
+          needsSetup:
+              ref.read(onboardingProvider).needsOnboarding &&
+              ref.read(peopleHomesProvider).isEmpty,
           location: state.matchedLocation,
           startLocation: ref.read(lastDashboardStoreProvider).startLocation,
         ) ??
@@ -103,6 +120,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.haLink,
         redirect: (_, state) => ref.read(haLinksProvider).route(state.uri),
+      ),
+      // A ZigGate invite, opened from its SMS (people P15): from
+      // zigdash.app only; anything else goes to the start.
+      GoRoute(
+        path: Routes.peopleInvite,
+        redirect: (_, state) => Routes.peopleInviteRedirect(state.uri),
+        builder: (_, state) =>
+            PeopleInviteScreen(token: state.pathParameters['token']!),
+      ),
+      GoRoute(
+        path: Routes.peopleSignIn,
+        builder: (_, _) => const PeopleInviteScreen(),
+      ),
+      GoRoute(
+        path: Routes.peopleHomePattern,
+        builder: (_, state) =>
+            PeopleHomeScreen(home: state.pathParameters['home']!),
       ),
       GoRoute(
         path: '/pair-phone',
@@ -328,6 +362,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) => NoTransitionPage(
               child: AutomationsScreen(
                 connectionId: state.pathParameters['id']!,
+                startNew: state.uri.queryParameters['new'] == '1',
               ),
             ),
           ),
@@ -352,6 +387,37 @@ final routerProvider = Provider<GoRouter>((ref) {
               ConnectionFormScreen(connectionId: state.pathParameters['id']),
             ),
           ),
+          // A gate's page, above the home's bottom bar (opened with push
+          // from its tile; kioskRedirect keeps a kiosk out).
+          GoRoute(
+            path: ':id/gates/:ieee',
+            builder: (_, state) => GatePage(
+              connectionId: state.pathParameters['id']!,
+              ieee: state.pathParameters['ieee']!,
+            ),
+          ),
+          // Its history: a route of its own, not a child, so a push from
+          // the page stacks one page on it (and a notice tap pushes both).
+          GoRoute(
+            path: ':id/gates/:ieee/history',
+            builder: (_, state) => GateHistoryScreen(
+              connectionId: state.pathParameters['id']!,
+              ieee: state.pathParameters['ieee']!,
+              // People's presses only (people P19): a filter, not a route.
+              peopleOnly: state.uri.queryParameters['people'] == '1',
+            ),
+          ),
+          peopleMoveRoute,
+          // Add device (3.9): above the home's bottom bar.
+          GoRoute(
+            path: ':id/pair',
+            pageBuilder: (_, state) => _slideUp(
+              PairingScreen(
+                connectionId: state.pathParameters['id']!,
+                dashboardId: state.uri.queryParameters['dashboard'],
+              ),
+            ),
+          ),
         ],
       ),
       GoRoute(
@@ -359,6 +425,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, __) => _slideUp(const SettingsScreen()),
         routes: [
           GoRoute(path: 'language', builder: (_, __) => const LanguageScreen()),
+          GoRoute(path: 'gate-access', builder: (_, __) => const PeopleAccountScreen()),
           GoRoute(
             path: 'home/:id',
             builder: (_, state) =>
@@ -387,6 +454,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'remote',
                 builder: (_, state) => RemoteScreen(
+                  // A new page for each home: a "yes" to Start over
+                  // never carries from one home to another.
+                  key: ValueKey('remote-${state.pathParameters['id']}'),
                   connectionId: state.pathParameters['id']!,
                   from: state.uri.queryParameters['from'] == 'door'
                       ? RemoteFrom.door
@@ -406,8 +476,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
               GoRoute(
                 path: 'alerts',
-                builder: (_, state) =>
-                    AlertsScreen(connectionId: state.pathParameters['id']!),
+                builder: (_, state) => AlertsScreen(
+                  connectionId: state.pathParameters['id']!,
+                  kind: state.uri.queryParameters['kind'],
+                  ieee: state.uri.queryParameters['ieee'],
+                ),
                 routes: [
                   GoRoute(
                     path: ':alertId',
@@ -427,6 +500,25 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// A pending ownership move (people P19), under /connections: only from its
+/// notification, which pushes the move as `extra`. The address alone (a
+/// `zigdash://` link any page can open) goes to the Home's start.
+final peopleMoveRoute = GoRoute(
+  path: ':id/people/move',
+  redirect: (_, state) => PeopleMove.of(state.extra) == null
+      ? Routes.homeDashboards(state.pathParameters['id']!)
+      : null,
+  builder: (_, state) {
+    final move = PeopleMove.of(state.extra)!;
+    return PeopleMoveScreen(
+      connectionId: state.pathParameters['id']!,
+      kind: move.kind,
+      masked: move.masked,
+      effective: move.effective,
+    );
+  },
+);
 
 Page<dynamic> _slideUp(Widget child) => CustomTransitionPage(
   child: child,

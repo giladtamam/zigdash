@@ -190,6 +190,9 @@ String _stuck(AiHelpFacts f) => switch (f.from) {
     SetupErrorKind.noDevices =>
       'ZigDash reached Zigbee2MQTT, but it published no devices during the '
           'check.',
+    SetupErrorKind.z2mStopped =>
+      'ZigDash reached my MQTT broker, but Zigbee2MQTT is marked offline '
+          'there, so it seems to be stopped.',
     SetupErrorKind.devicesListMissing =>
       'ZigDash reached Zigbee2MQTT, but Zigbee2MQTT never sent its device '
           'list (bridge/devices), maybe after the MQTT broker restarted.',

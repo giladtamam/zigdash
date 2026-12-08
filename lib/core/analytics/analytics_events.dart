@@ -679,6 +679,10 @@ enum Feature {
   /// A scene was run from the Scenes tab or a dashboard tile (3.1.2).
   /// Widget runs are `shortcut_used` with kind `scene_widget`.
   sceneRun,
+
+  /// The Automations tab was opened (automation-reliability.md 1.7), the
+  /// Demo home's too.
+  automations,
 }
 
 /// The first use of a feature in a session.
@@ -989,6 +993,37 @@ class ShortcutUsed extends AnalyticsEvent {
   Map<String, String> get props => {'kind': kind.wire};
 }
 
+/// A gate pressed from a Quick Settings tile, a widget, Device Controls or
+/// an NFC tag (docs/design/gate-press.md §6, C8), noted by the headless
+/// engine and sent when the app next starts: the surface, whether it had
+/// to connect first, the time from the tap to the hub's answer (in ranges:
+/// <1s, 1-2s, 2-3s, 3-6s, 6-8s, >8s), and what the hub said. Never the gate
+/// or the Home.
+class GatePress extends AnalyticsEvent {
+  const GatePress({
+    required this.from,
+    required this.cold,
+    required this.ms,
+    required this.result,
+  });
+
+  final String from;
+  final bool cold;
+  final String ms;
+  final String result;
+
+  @override
+  String get name => 'gate_press';
+
+  @override
+  Map<String, String> get props => {
+    'from': from,
+    'cold': '$cold',
+    'ms': ms,
+    'result': result,
+  };
+}
+
 /// A step of setting alerts up (docs/design/alerts-2.3.md §4).
 enum AlertsSetupStep {
   flowInstalled('flow_installed'),
@@ -1236,8 +1271,45 @@ class HaImportEvent extends AnalyticsEvent {
 
 /// A step of ZigDash Pro in the Play build (2.7): a locked view was shown,
 /// the Pro screen opened (2.9.6), Unlock was tapped, or Play reported Pro
-/// unlocked afterwards. Nothing about the payment.
-enum ProStep { lockedShown, screenShown, unlockTapped, unlocked }
+/// unlocked afterwards. From pro-billing-fixes.md: what a purchase ended
+/// with ([ProStep.buyResult]), an acknowledgement Play kept refusing
+/// ([ProStep.ackFailed]) and what Restore found ([ProStep.restore]).
+/// Nothing about the payment: no token, price or id.
+enum ProStep {
+  lockedShown,
+  screenShown,
+  unlockTapped,
+  unlocked,
+  buyResult,
+  ackFailed,
+  restore,
+}
+
+/// The Play code names a `pro` event may carry; anything else is `other`.
+const proCodeNames = {
+  'service_timeout',
+  'feature_not_supported',
+  'service_disconnected',
+  'user_canceled',
+  'service_unavailable',
+  'billing_unavailable',
+  'item_unavailable',
+  'developer_error',
+  'error',
+  'item_already_owned',
+  'item_not_owned',
+  'network_error',
+  // ZigDash's own: no connection to Play, the sheet failed to open, the
+  // screen was gone, or Play's answer took too long.
+  'no_connection',
+  'launch_failed',
+  'activity_gone',
+  'timeout',
+};
+
+/// [code] when it is on [proCodeNames], else `other`.
+String proCodeName(String? code) =>
+    code != null && proCodeNames.contains(code) ? code : 'other';
 
 /// Where the Pro screen was opened from (3.4.4).
 enum ProFrom {
@@ -1254,7 +1326,14 @@ enum ProFrom {
 }
 
 class ProEvent extends AnalyticsEvent {
-  const ProEvent(this.step, {this.from, this.sale, this.trial});
+  const ProEvent(
+    this.step, {
+    this.from,
+    this.sale,
+    this.trial,
+    this.result,
+    this.code,
+  });
 
   final ProStep step;
 
@@ -1268,6 +1347,13 @@ class ProEvent extends AnalyticsEvent {
   /// Whether a sale price was on the button when it was tapped.
   final bool? sale;
 
+  /// `buy_result`: a purchase answer of the contract; `restore`: unlocked,
+  /// none, pending, unavailable or failed.
+  final String? result;
+
+  /// A Play code name, already passed through [proCodeName].
+  final String? code;
+
   @override
   String get name => 'pro';
 
@@ -1280,6 +1366,8 @@ class ProEvent extends AnalyticsEvent {
     if (from != null) 'path': '${_snake(from!.name)}/${_snake(step.name)}',
     if (sale != null) 'sale': sale! ? 'yes' : 'no',
     if (trial != null) 'trial': trial!,
+    if (result != null) 'result': result!,
+    if (code != null) 'code': code!,
   };
 }
 
@@ -1314,8 +1402,9 @@ enum HubBackupStep {
   restoreFailed,
 }
 
-/// Why a backup request got no answer.
-enum HubBackupWhy { noAnswer, background, disconnected }
+/// Why a backup failed: no answer (and what happened meanwhile), or
+/// Zigbee2MQTT answered with an error other than "can't back up".
+enum HubBackupWhy { noAnswer, background, disconnected, hubError }
 
 class HubBackupEvent extends AnalyticsEvent {
   const HubBackupEvent(
@@ -1362,6 +1451,9 @@ enum RemoteStep {
   turnedOff,
   opened,
   seePro,
+
+  /// From 3.12.1: "yes" to starting a home's remote control over.
+  startOver,
 }
 
 /// How the Remote control page was reached.
@@ -1383,6 +1475,10 @@ enum RemoteState {
   /// (founders-pass.md). Counted as [on]: the pass adds no analytics.
   passEnded,
   deleted,
+
+  /// From 3.12.1: the hub already has remote control and this phone has
+  /// no login for it (remote-setup-fix.md).
+  already,
 }
 
 class RemoteEvent extends AnalyticsEvent {
@@ -1452,11 +1548,16 @@ enum EngineStep {
   /// 3.8.8: the hub check on the Automations screen gave up after 20 s,
   /// with why.
   checkTimeout,
+
+  /// The app silently re-saved an older Engine (automation-reliability.md
+  /// 1.7), `from: update`.
+  updated,
 }
 
 /// Which screen led to the Engine: Automations, Alerts or History; from
-/// 3.6.2 also saving an Automation.
-enum EngineFrom { automations, alerts, history, historyOn, save }
+/// 3.6.2 also saving an Automation; `update`: the app's silent update of an
+/// older Engine (automation-reliability.md 1.7).
+enum EngineFrom { automations, alerts, history, historyOn, save, update }
 
 /// Why the Engine couldn't go on the hub (3.6.2): away through the relay,
 /// no broker connection, no `bridge/info`, info but no `bridge/extensions`,
@@ -1472,6 +1573,12 @@ enum EngineWhy {
   refused,
   noAnswer,
   other,
+
+  /// Why `seen_paused` (automation-reliability.md 1.7): listed with no
+  /// report, a kept report stale by the hub's clock, or silent for 90 s.
+  noReport,
+  stale,
+  silent,
 }
 
 class EngineEvent extends AnalyticsEvent {
@@ -1488,7 +1595,8 @@ class EngineEvent extends AnalyticsEvent {
   final String? z2m;
   final EngineFrom from;
 
-  /// 3.6.2: why a `failed` failed; 3.8.8: why a `check_timeout` gave up.
+  /// 3.6.2: why a `failed` failed; 3.8.8: why a `check_timeout` gave up;
+  /// why `seen_paused` (automation-reliability.md 1.7).
   final EngineWhy? why;
 
   @override
@@ -1572,41 +1680,6 @@ class HomeShareEvent extends AnalyticsEvent {
 
   @override
   Map<String, String> get props => {'step': _snake(step.name)};
-}
-
-/// "Chat with your home" early access (3.5.4, assistant-early-access.md §6):
-/// the card was shown (once per install), Telegram or email chosen, an
-/// email sign-up sent or failed, "Not for me", or the price question
-/// answered. Never the email or the Telegram chat.
-enum ChatEarlyStep {
-  shown('shown'),
-  telegram('telegram'),
-  emailSent('email_sent'),
-  emailFailed('email_failed'),
-  notForMe('not_for_me'),
-  priceYes('price_yes'),
-  priceMaybe('price_maybe'),
-  priceNo('price_no');
-
-  const ChatEarlyStep(this.wire);
-  final String wire;
-}
-
-/// Where the early-access choices were opened: the dashboard card or
-/// Settings.
-enum ChatEarlyFrom { card, settings }
-
-class ChatEarly extends AnalyticsEvent {
-  const ChatEarly(this.step, this.from);
-
-  final ChatEarlyStep step;
-  final ChatEarlyFrom from;
-
-  @override
-  String get name => 'chat_early';
-
-  @override
-  Map<String, String> get props => {'step': step.wire, 'from': from.name};
 }
 
 /// ZigDash Chat (3.7.0, chat-linking.md §4): the Chat screen was opened on
@@ -1738,5 +1811,106 @@ class ProTrialEvent extends AnalyticsEvent {
     if (hub != null) 'hub': hub!,
     if (week != null) 'week': week!,
     if (what != null) 'what': what!,
+  };
+}
+
+/// A row of the dashboards' ⊕ Add menu (3.9, add-menu-device-pages.md §1).
+enum AddMenuItem {
+  device('device'),
+  scene('scene'),
+  automation('automation'),
+  dashboard('dashboard'),
+  shareHome('share_home'),
+  addHome('add_home');
+
+  const AddMenuItem(this.wire);
+  final String wire;
+}
+
+class AddMenuEvent extends AnalyticsEvent {
+  const AddMenuEvent(this.item);
+
+  final AddMenuItem item;
+
+  @override
+  String get name => 'add_menu';
+
+  @override
+  Map<String, String> get props => {'item': item.wire};
+}
+
+/// A row of the dashboards' ⋯ menu (3.9, §2), Settings included: the read
+/// in §4 asks whether Settings is still found there.
+enum MoreMenuItem {
+  edit('edit'),
+  wall('wall'),
+  exportImport('export_import'),
+  settings('settings');
+
+  const MoreMenuItem(this.wire);
+  final String wire;
+}
+
+class MoreMenuEvent extends AnalyticsEvent {
+  const MoreMenuEvent(this.item);
+
+  final MoreMenuItem item;
+
+  @override
+  String get name => 'more_menu';
+
+  @override
+  Map<String, String> get props => {'item': item.wire};
+}
+
+/// Settings was opened (3.9, §4): from a tab's gear, the dashboards' ⋯
+/// menu, or the home switcher's Manage homes.
+enum SettingsFrom { gear, more, switcher }
+
+class SettingsOpened extends AnalyticsEvent {
+  const SettingsOpened(this.from);
+
+  final SettingsFrom from;
+
+  @override
+  String get name => 'settings_opened';
+
+  @override
+  Map<String, String> get props => {'from': from.name};
+}
+
+/// How a pairing screen ended (3.9, add-menu-device-pages.md §4).
+enum PairOutcome {
+  /// At least one device was Ready.
+  joined,
+
+  /// The time ran out with none Ready or failed (one may still have been
+  /// joining; a Try again after it doesn't undo this).
+  nothing,
+
+  /// None was Ready, and at least one device failed its interview.
+  failed,
+
+  /// Left before the time ran out, with none Ready or failed (one may
+  /// still have been joining).
+  stopped,
+}
+
+/// The full-screen pairing (3.9, §3–4) was left: once per screen, with
+/// [added] whether its Add to dashboard made a tile. A gate's Set up makes
+/// a tile without it: no.
+class PairEvent extends AnalyticsEvent {
+  const PairEvent({required this.outcome, required this.added});
+
+  final PairOutcome outcome;
+  final bool added;
+
+  @override
+  String get name => 'pair';
+
+  @override
+  Map<String, String> get props => {
+    'outcome': outcome.name,
+    'added': added ? 'yes' : 'no',
   };
 }

@@ -18,6 +18,8 @@ import '../services/auto_close_config_publisher.dart';
 import '../services/automation_config_publisher.dart';
 import '../models/panel_config.dart';
 import '../../../shortcuts/add_tile_button.dart';
+import '../../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
 import '../../../shortcuts/shortcut_service.dart';
 import '../../../core/analytics/analytics.dart' show ShortcutFrom;
 
@@ -40,6 +42,15 @@ Future<void> showTileActions(
   final router = GoRouter.maybeOf(context);
   final repo = container.read(panelRepoProvider);
   final messenger = ScaffoldMessenger.of(context);
+  // A gate only the app can press offers no shortcut (C8).
+  final appOnly =
+      panel.type == PanelType.device &&
+      panel.deviceIeee != null &&
+      shortcutAppOnly(
+        container.read(sharedPreferencesProvider),
+        connectionId,
+        panel.deviceIeee!,
+      );
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -83,6 +94,8 @@ Future<void> showTileActions(
               key: const Key('tile-add-widget'),
               leading: const Icon(Icons.add_to_home_screen),
               title: Text(l10n.shortcutAddToHome),
+              enabled: !appOnly,
+              trailing: appOnly ? const AppOnlyChip() : null,
               onTap: () {
                 Navigator.pop(sheetCtx);
                 final scene = _sceneId(panel);
@@ -99,6 +112,8 @@ Future<void> showTileActions(
               key: const Key('tile-add-quick-settings'),
               leading: const Icon(Icons.dashboard_customize_outlined),
               title: Text(l10n.shortcutAddTile),
+              enabled: !appOnly,
+              trailing: appOnly ? const AppOnlyChip() : null,
               onTap: () {
                 Navigator.pop(sheetCtx);
                 AddTileButton.add(host, container.read,
@@ -151,6 +166,10 @@ Future<void> showTileActions(
               key: const Key('tile-write-nfc'),
               leading: const Icon(Icons.nfc),
               title: Text(l10n.nfcWriteTag),
+              enabled: _sceneId(panel) != null || !appOnly,
+              trailing: _sceneId(panel) == null && appOnly
+                  ? const AppOnlyChip()
+                  : null,
               onTap: () {
                 Navigator.pop(sheetCtx);
                 final scene = _sceneId(panel);

@@ -19,11 +19,7 @@
   "languageHebrew": "עברית",
   "connectionsTitle": "Domy",
   "connLoadFailed": "Nie udało się wczytać: {error}",
-  "@connLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connLoadFailed": { "placeholders": { "error": {} } },
   "connAddBroker": "Dodaj broker",
   "connEmpty": "Brak połączeń.\nDotknij „Dodaj broker”, aby połączyć ZigDash z serwerem MQTT.",
   "connNew": "Nowe połączenie",
@@ -41,19 +37,9 @@
   "connRescan": "Skanuj ponownie",
   "connBrokerNeedsLogin": "Wymaga logowania",
   "connFindBrokersScanning": "Skanowanie {subnet}…",
-  "@connFindBrokersScanning": {
-    "placeholders": {
-      "subnet": {}
-    }
-  },
+  "@connFindBrokersScanning": { "placeholders": { "subnet": {} } },
   "connFindBrokersFound": "Znalezione brokery: {count} — dotknij, aby użyć",
-  "@connFindBrokersFound": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@connFindBrokersFound": { "placeholders": { "count": { "type": "int" } } },
   "connFindBrokersNone": "Nie znaleziono brokerów w Twojej sieci Wi-Fi.",
   "connFindBrokersNoIp": "Nie udało się odczytać adresu Wi-Fi. Upewnij się, że Wi-Fi jest włączone, i spróbuj ponownie.",
   "connHelpTitle": "Jak znaleźć IP brokera",
@@ -82,28 +68,23 @@
   "cancel": "Anuluj",
   "connDeleteTitle": "Usunąć połączenie?",
   "connDeleteContent": "Usuwa „{name}”, jego dashboardy i kafelki oraz zapisane hasło.",
-  "@connDeleteContent": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@connDeleteContent": { "placeholders": { "name": {} } },
   "statusDisconnected": "Rozłączono",
   "statusConnecting": "Łączenie",
   "statusConnected": "Połączono",
   "statusReconnecting": "Ponowne łączenie",
   "statusError": "Błąd",
   "statusConnectedRemote": "Połączono · Zdalnie",
+
   "dashPlaceholder": "Otwórz broker na karcie Brokery, aby zobaczyć jego dashboardy i nimi zarządzać.",
+
   "dashAddDashboard": "Dodaj dashboard",
   "dashEditDashboard": "Edytuj dashboard",
   "dashAddPanel": "Dodaj kafelek",
   "dashEmpty": "Brak dashboardów.\nDotknij „Dodaj dashboard”, aby utworzyć pierwszy dla tego brokera.",
   "dashLoadFailed": "Błąd: {error}",
-  "@dashLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashLoadFailed": { "placeholders": { "error": {} } },
+
   "panelPickerTitle": "Dodaj kafelek",
   "panelPickerSectionControl": "Sterowanie",
   "panelPickerSectionState": "Stan",
@@ -137,6 +118,7 @@
   "panelPickerProgressSubtitle": "Pasek liczbowy dla baterii, jakości łącza itp.",
   "panelPickerTextLogTitle": "Dziennik tekstowy",
   "panelPickerTextLogSubtitle": "Przewijana historia wiadomości z tematu",
+
   "dashExportMenu": "Eksportuj dashboardy",
   "dashImportMenu": "Importuj dashboardy",
   "dashExportTitle": "Eksport dashboardów",
@@ -147,19 +129,10 @@
   "dashImportHint": "Wklej tutaj wyeksportowany JSON",
   "dashImportButton": "Importuj",
   "dashImportSuccess": "{count,plural, one{Zaimportowano {count} dashboard} few{Zaimportowano {count} dashboardy} many{Zaimportowano {count} dashboardów} other{Zaimportowano {count} dashboardu}}",
-  "@dashImportSuccess": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@dashImportSuccess": { "placeholders": { "count": { "type": "int" } } },
   "dashImportFailed": "Import nie powiódł się: {error}",
-  "@dashImportFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashImportFailed": { "placeholders": { "error": {} } },
+
   "dashFormNew": "Nowy dashboard",
   "dashFormEdit": "Edytuj dashboard",
   "dashFormName": "Nazwa",
@@ -175,18 +148,12 @@
   "dashDeleteTitle": "Usunąć ten dashboard?",
   "dashDeleteContent": "Wszystkie jego kafelki również zostaną usunięte.",
   "dashDeleteConfirm": "Usuń",
+
   "panelFormNew": "Nowy kafelek: {type}",
-  "@panelFormNew": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormNew": { "placeholders": { "type": {} } },
   "panelFormEdit": "Edytuj kafelek: {type}",
-  "@panelFormEdit": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormEdit": { "placeholders": { "type": {} } },
+
   "panelTypeButton": "Przycisk",
   "panelTypeToggle": "Przełącznik",
   "panelTypeSlider": "Suwak",
@@ -203,13 +170,10 @@
   "panelTypeAutoClose": "Autozamykanie",
   "panelTypeDevice": "Urządzenie",
   "panelTypeReading": "Odczyt",
+
   "panelFormName": "Nazwa",
   "panelFormDashboardPrefix": "Prefiks dashboardu: {prefix}/ (używany, jeśli nie nadpisano poniżej)",
-  "@panelFormDashboardPrefix": {
-    "placeholders": {
-      "prefix": {}
-    }
-  },
+  "@panelFormDashboardPrefix": { "placeholders": { "prefix": {} } },
   "panelFormTopicPrefixOverride": "Nadpisanie prefiksu tematu (opcjonalnie)",
   "panelFormTopicPrefixOverrideHint": "zigbee2mqtt/shutter",
   "panelFormTopicPrefixOverrideHelper": "Użyj innego urządzenia na tym dashboardzie. Puste = prefiks dashboardu.",
@@ -229,12 +193,14 @@
   "panelFormQos1": "1 — co najmniej raz",
   "panelFormQos2": "2 — dokładnie raz",
   "panelFormRetain": "Retain",
+
   "panelToggleOnPayload": "Payload włączenia",
   "panelToggleOffPayload": "Payload wyłączenia",
   "panelToggleJsonPath": "Ścieżka JSON (opcjonalnie)",
   "panelToggleJsonPathHint": "state",
   "panelToggleOnMatch": "Wartość „wł.”",
   "panelToggleOnMatchHelper": "Wartość pod ścieżką JSON oznaczająca „wł.” (np. „ON”)",
+
   "panelSliderMin": "Min",
   "panelSliderMax": "Maks",
   "panelSliderStep": "Krok",
@@ -242,7 +208,9 @@
   "panelSliderTemplateHelper": "Użyj słowa value jako symbolu zastępczego — zostanie zastąpione wartością suwaka",
   "panelSliderJsonPath": "Ścieżka JSON (opcjonalnie)",
   "panelSliderJsonPathHint": "brightness",
+
   "panelButtonPayload": "Payload",
+
   "panelLedJsonPath": "Ścieżka JSON (opcjonalnie)",
   "panelLedJsonPathHint": "contact",
   "panelLedJsonPathHelper": "np. „contact”, „occupancy”, „water_leak”",
@@ -252,10 +220,12 @@
   "panelLedOnLabelHint": "ON",
   "panelLedOffLabel": "Etykieta „wył.” (opcjonalnie)",
   "panelLedOffLabelHint": "OFF",
+
   "panelNodeOnlinePayload": "Payload online",
   "panelNodeOnlinePayloadHelper": "Wartość oznaczająca „online” (domyślnie w Z2M: „online”)",
   "panelNodeJsonPath": "Ścieżka JSON (opcjonalnie)",
   "panelNodeJsonPathHelper": "Pozostaw puste dla domyślnego Z2M (surowy tekst „online”/„offline”)",
+
   "panelProgressMin": "Min",
   "panelProgressMax": "Maks",
   "panelProgressUnit": "Jednostka",
@@ -263,6 +233,7 @@
   "panelProgressJsonPath": "Ścieżka JSON (opcjonalnie)",
   "panelProgressJsonPathHint": "battery",
   "panelProgressJsonPathHelper": "np. „battery”, „linkquality”",
+
   "panelOptionsJsonPath": "Ścieżka JSON (opcjonalnie)",
   "panelOptionsJsonPathHint": "state",
   "panelOptionsJsonPathHelper": "Pole w odebranym payloadzie z bieżącą wartością",
@@ -271,20 +242,24 @@
   "panelOptionsPayload": "Payload",
   "panelOptionsMatch": "Dopasowanie (bieżąca wartość)",
   "panelOptionsAdd": "Dodaj opcję",
+
   "panelCoverDescription": "Przyciski OPEN / STOP / CLOSE oraz rząd ustawień pozycji. Używa standardowych payloadów rolet Z2M (state i position).",
   "panelCoverPresets": "Ustawienia pozycji",
   "panelCoverPresetsHint": "0, 25, 50, 100",
   "panelCoverPresetsHelper": "Wartości procentowe oddzielone przecinkami (0–100). Puste = bez rzędu ustawień.",
   "panelCoverShowSlider": "Pokaż suwak pozycji",
+
   "panelTextInputHint": "Podpowiedź (opcjonalnie)",
   "panelTextInputHintHint": "Wpisz wartość…",
   "panelTextInputTemplate": "Szablon",
   "panelTextInputTemplateHelper": "Użyj słowa value jako symbolu zastępczego — zostanie zastąpione wpisanym tekstem. Domyślnie publikowany jest surowy tekst.",
   "panelTextInputClearAfterSend": "Wyczyść po wysłaniu",
+
   "panelTextLogMaxLines": "Maks. liczba linii",
   "panelTextLogMaxLinesHelper": "Ile ostatnich wiadomości zachować",
   "panelTextLogJsonPath": "Ścieżka JSON (opcjonalnie)",
   "panelTextLogJsonPathHelper": "Zapisuj tylko to pole zamiast całego payloadu",
+
   "panelScheduleDescription": "Działa na SMHUB przez Node-RED — wykonuje się nawet przy wyłączonym telefonie. Powyższy „Temat publikacji” to cel poleceń rolety.",
   "panelScheduleOpenTime": "Godzina otwarcia",
   "panelScheduleCloseTime": "Godzina zamknięcia",
@@ -292,6 +267,7 @@
   "panelScheduleClosePayload": "Payload zamknięcia",
   "panelScheduleEnabled": "Włączony",
   "panelScheduleSavedOffline": "Zapisano — brak połączenia; harmonogram zsynchronizuje się po połączeniu.",
+
   "panelAutoCloseDescription": "Działa na SMHUB przez Node-RED — wykonuje się nawet przy wyłączonym telefonie. Powyższy „Temat publikacji” to cel poleceń urządzenia (np. drzwi).",
   "panelAutoCloseTriggerPath": "Ścieżka JSON wyzwalacza",
   "panelAutoCloseTriggerPathHelper": "Pole w JSON-ie stanu urządzenia do obserwowania (domyślnie: state)",
@@ -302,57 +278,46 @@
   "panelAutoCloseDelaySecondsHelper": "1-3600. Czas od włączenia urządzenia do opublikowania payloadu zamknięcia.",
   "panelAutoCloseEnabled": "Włączona",
   "panelAutoCloseSavedOffline": "Zapisano — brak połączenia; reguła zsynchronizuje się po połączeniu.",
+
   "panelTileEdit": "Edytuj kafelek",
   "panelTileDuplicate": "Duplikuj kafelek",
   "panelTileMoveUp": "Przenieś w górę",
   "panelTileMoveDown": "Przenieś w dół",
   "panelTileDelete": "Usuń kafelek",
+
   "panelCoverOpen": "Otwórz",
   "panelCoverStop": "Stop",
   "panelCoverClose": "Zamknij",
+
   "panelStateOn": "ON",
   "panelStateOff": "OFF",
+
   "panelNodeStatusOnline": "online",
   "panelNodeStatusOffline": "offline",
   "panelNodeStatusUnknown": "nieznany",
   "panelNodeStatusError": "błąd",
+
   "panelMultiStateNoOptions": "Brak skonfigurowanych opcji",
+
   "panelTextInputDefaultHint": "Wpisz wartość…",
+
   "panelTextLogWaiting": "Oczekiwanie na wiadomości…",
+
   "panelScheduleOpensAt": "Otwarcie {time}",
-  "@panelScheduleOpensAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleOpensAt": { "placeholders": { "time": {} } },
   "panelScheduleClosesAt": "Zamknięcie {time}",
-  "@panelScheduleClosesAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleClosesAt": { "placeholders": { "time": {} } },
   "panelScheduleOfflineWarning": "Harmonogram offline — nie zadziała",
   "panelScheduleDisabled": "Wyłączony",
   "panelScheduleNext": "Następne: {action} o {at}",
-  "@panelScheduleNext": {
-    "placeholders": {
-      "action": {},
-      "at": {}
-    }
-  },
+  "@panelScheduleNext": { "placeholders": { "action": {}, "at": {} } },
   "panelScheduleActionOpen": "otwarcie",
   "panelScheduleActionClose": "zamknięcie",
   "panelAutoCloseIdle": "Bezczynna",
   "panelAutoCloseDisabled": "Wyłączona",
   "panelAutoCloseOffline": "Automatyzacja offline — reguła nie zadziała",
   "panelAutoCloseClosingIn": "Zamknięcie za {seconds} s",
-  "@panelAutoCloseClosingIn": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
+  "@panelAutoCloseClosingIn": { "placeholders": { "seconds": { "type": "int" } } },
   "panelAutoCloseClosingNow": "Zamykanie…",
   "panelGridEmpty": "Brak kafelków.\nDotknij „Dodaj kafelek”, aby umieścić tu swoje urządzenia.",
   "panelsOffline": "Offline — ostatnie wartości",
@@ -362,6 +327,7 @@
   "connectionFailed": "Połączenie nieudane",
   "connectionAutomaticRetry": "Ponowne próby będą kontynuowane automatycznie",
   "connectionReconnectNow": "Połącz ponownie",
+
   "settingsAbout": "Informacje",
   "settingsHelp": "Pomoc i przewodnik",
   "settingsVersion": "Wersja",
@@ -381,6 +347,7 @@
   "reportProblemEmailPrompt": "Co się stało i co powinno się stać?",
   "settingsBuyCoffee": "Postaw mi kawę",
   "settingsBuyCoffeeSubtitle": "Darmowa i open source — napiwki pozwalają ją rozwijać.",
+
   "a11yBackupMenu": "Kopia zapasowa i przywracanie",
   "a11ySelectColor": "Wybierz kolor",
   "a11ySelectIcon": "Wybierz ikonę",
@@ -389,7 +356,9 @@
   "a11yMoreOptions": "Więcej opcji",
   "a11yRefresh": "Odśwież",
   "a11yDeleteConnection": "Usuń połączenie",
+
   "controlNotConnected": "Brak połączenia — zmiana nie została wysłana",
+
   "discoverFromDevice": "Dodaj z urządzenia…",
   "discoverFromDeviceSubtitle": "Automatycznie wykryj urządzenie Zigbee2MQTT",
   "discoverTitle": "Dodaj z urządzenia",
@@ -413,27 +382,16 @@
     }
   },
   "previewNoValue": "(brak wartości pod tą ścieżką)",
+
   "connErrorTitle": "Błąd połączenia",
   "connErrorUnknown": "Brak szczegółów błędu.",
   "connTestButton": "Testuj połączenie",
   "connTestOk": "Połączenie udane",
   "connTestFailed": "Połączenie nieudane: {error}",
-  "@connTestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connTestFailed": { "placeholders": { "error": {} } },
+
   "devicesTitle": "Urządzenia",
   "devicesAddButton": "Dodaj urządzenie",
-  "devicesPairingTitle": "Parowanie — naciśnij przycisk urządzenia",
-  "devicesPairingHint": "Wyszukiwanie nowych urządzeń… {seconds} s",
-  "@devicesPairingHint": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "devicesPairingStop": "Zatrzymaj",
   "devicesNone": "Nie znaleziono urządzeń.",
   "devicesListMissing": "Zigbee2MQTT nie przesłał listy urządzeń. Może się to zdarzyć po ponownym uruchomieniu brokera MQTT.",
@@ -444,21 +402,12 @@
   "devicesOnline": "Online",
   "devicesOffline": "Offline",
   "devicesPaired": "Gotowe: {name}",
-  "@devicesPaired": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "devicesPairedHint": "Dodano do sieci. Aby umieścić je na dashboardzie, użyj „Dodaj z urządzenia…” na tym dashboardzie.",
+  "@devicesPaired": { "placeholders": { "name": {} } },
   "scenesTitle": "Sceny",
   "scenesNone": "Brak scen. Ustaw urządzenia tak, jak lubisz, a potem zapisz je jako scenę.",
   "scenesNewButton": "Nowa scena",
   "scenesActivated": "Aktywowano {name}",
-  "@scenesActivated": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@scenesActivated": { "placeholders": { "name": {} } },
   "scenesActivateOffline": "Brak połączenia — nie można aktywować sceny",
   "sceneFormNewTitle": "Nowa scena",
   "sceneFormEditTitle": "Edytuj scenę",
@@ -471,13 +420,7 @@
   "sceneCtrlBrightness": "Jasność",
   "sceneCtrlPosition": "Pozycja",
   "sceneFormSelectedCount": "Wybrano: {count}",
-  "@sceneFormSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneFormSelectedCount": { "placeholders": { "count": { "type": "int" } } },
   "sceneFormNoDevicesSelected": "Wybierz co najmniej jedno urządzenie lub kafelek.",
   "sceneFormNothingCaptured": "Z wybranych urządzeń nie zapisano żadnego ustawialnego stanu.",
   "sceneFormTilesHeader": "Twoje kafelki",
@@ -487,28 +430,14 @@
   "sceneFormRemoveKept": "Usuń",
   "sceneDeleteTitle": "Usunąć scenę?",
   "sceneDeleteMessage": "„{name}” zostanie usunięta. Urządzenia zachowają bieżący stan.",
-  "@sceneDeleteMessage": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneDeleteMessage": { "placeholders": { "name": {} } },
   "sceneEditAction": "Edytuj",
   "sceneDeleteAction": "Usuń",
   "sceneAddToDashboard": "Dodaj do dashboardu",
   "sceneAddedToDashboard": "Dodano do: {name}",
-  "@sceneAddedToDashboard": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneAddedToDashboard": { "placeholders": { "name": {} } },
   "sceneActionsCount": "{count, plural, one{{count} akcja} few{{count} akcje} many{{count} akcji} other{{count} akcji}}",
-  "@sceneActionsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneActionsCount": { "placeholders": { "count": { "type": "int" } } },
   "scenesAllShutters": "Wszystkie rolety",
   "sceneCloseAllShutters": "Zamknij wszystkie rolety",
   "sceneOpenAllShutters": "Otwórz wszystkie rolety",
@@ -556,13 +485,7 @@
   "diagTcpZ2mNoBroker": "Pod tym adresem działa Zigbee2MQTT, ale jego broker MQTT nie przyjmuje połączeń z innych urządzeń. Mosquitto nasłuchuje tylko na własnym komputerze, dopóki nie dodasz do mosquitto.conf linii „listener 1883” i „allow_anonymous true” (albo nie ustawisz hasła). Uruchom ponownie Mosquitto i spróbuj jeszcze raz.",
   "diagAuthRejectedHa": "Broker Home Assistant odrzucił to logowanie. Użyj nazwy i hasła użytkownika Home Assistant (Ustawienia › Osoby › Użytkownicy); najlepiej osobnego użytkownika tylko do MQTT.",
   "foundDevices": "Znalezione urządzenia: {count}",
-  "@foundDevices": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@foundDevices": { "placeholders": {"count": {"type": "int"}} },
   "foundDevicesHint": "Twoje urządzenia Zigbee są widoczne. Przejdź dalej, aby zbudować dashboard.",
   "noDevicesTitle": "Połączono — nie znaleziono jeszcze urządzeń",
   "noDevicesHint": "ZigDash widzi Twój broker, ale nie znalazł jeszcze urządzeń Zigbee. Możesz rozpocząć parowanie, aby je dodać.",
@@ -573,11 +496,7 @@
   "guidedStuckTitle": "Utknąłeś? Zapytaj człowieka",
   "guidedStuckBody": "Dwie próby bez połączenia. Napisz, jaki masz hub i co wpisałeś, a pomożemy go znaleźć.",
   "ladderTriedHint": "Sprawdzone adresy: {count}",
-  "@ladderTriedHint": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@ladderTriedHint": { "placeholders": {"count": {}} },
   "guidedSaveFailed": "Nie udało się zapisać połączenia. Spróbuj ponownie.",
   "setupWelcomeTitle": "Witaj w ZigDash",
   "setupWelcomeHeadline": "Twój dom Zigbee w telefonie",
@@ -786,9 +705,10 @@
   "setupErrNotZ2mTitle": "Brak Zigbee2MQTT",
   "setupErrNotZ2mBody": "Odpowiada tu broker MQTT, ale nie znaleziono tematów Zigbee2MQTT. Może to być inny broker.",
   "setupErrNotZ2mAction": "Wybierz inny",
-  "setupErrNoDevicesTitle": "Nie odebrano urządzeń",
-  "setupErrNoDevicesBody": "Zigbee2MQTT działa, ale podczas sprawdzania nie opublikowano żadnych urządzeń. Najpierw sparuj urządzenia w Zigbee2MQTT.",
+  "setupErrNoDevicesBody": "Zigbee2MQTT działa i nie ma jeszcze urządzeń. Sparuj pierwsze tutaj.",
   "setupErrNoDevicesAction": "Sprawdź ponownie",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT jest zatrzymany",
+  "setupErrZ2mStoppedBody": "Twój broker MQTT odpowiada, ale Zigbee2MQTT nie działa. Uruchom Zigbee2MQTT i spróbuj ponownie.",
   "setupErrListMissingTitle": "Zigbee2MQTT nie wysłał listy urządzeń",
   "setupErrListMissingBody": "Zigbee2MQTT odpowiada, ale jego lista urządzeń nie dotarła. Zwykle dzieje się tak po restarcie brokera MQTT: Zigbee2MQTT przed wersją 2.14.2 wysyła listę ponownie dopiero po własnym restarcie. Zrestartuj Zigbee2MQTT (albo go zaktualizuj) i spróbuj ponownie.",
   "setupErrListMissingAction": "Spróbuj ponownie",
@@ -832,74 +752,29 @@
   "setupZhaNote": "ZigDash pokazuje urządzenia z Zigbee2MQTT, więc nie widzi urządzeń w ZHA, wbudowanym Zigbee Home Assistanta. Możesz wypróbować dom demo, aby zobaczyć, jak działa ZigDash.",
   "setupPlatformNotSure": "Nie wiem",
   "setupScanProgress": "Sprawdzono {checked} z {total} adresów",
-  "@setupScanProgress": {
-    "placeholders": {
-      "checked": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@setupScanProgress": {"placeholders": {"checked": {"type": "int"}, "total": {"type": "int"}}},
   "setupScanHintHa": "Szukam Home Assistant i jego brokera MQTT…",
   "setupScanHintSmlight": "Szukam twojego SMHUB…",
   "setupScanHintPi": "Szukam brokera MQTT w Twojej sieci…",
   "setupHubSeenHa": "Znaleziono Home Assistant pod adresem {host}",
-  "@setupHubSeenHa": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenHa": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenZ2m": "Znaleziono Zigbee2MQTT pod adresem {host}",
-  "@setupHubSeenZ2m": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenZ2m": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenSmlight": "Znaleziono Twój hub SMLIGHT pod adresem {host}",
-  "@setupHubSeenSmlight": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenSmlight": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenHint": "Wciąż szukam jego brokera MQTT…",
   "setupNoBrokerHaTitle": "Znaleziono Home Assistant, ale brak brokera MQTT",
   "setupNoBrokerHaBody": "Home Assistant jest pod adresem {host}, ale nic nie odpowiada na porcie MQTT 1883. W Home Assistancie otwórz Ustawienia › Aplikacje, zainstaluj i uruchom aplikację Mosquitto broker, a potem spróbuj ponownie.",
-  "@setupNoBrokerHaBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerHaBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerHaZha": "Używasz wbudowanego Zigbee w Home Assistant (ZHA) zamiast Zigbee2MQTT? ZigDash działa tylko z Zigbee2MQTT, więc nie widzi urządzeń ZHA. Demo pokazuje, co byś dostał.",
   "setupNoBrokerHaDocker": "Brak Aplikacji w Ustawieniach Twojego Home Assistanta? To znaczy, że działa w Dockerze (Home Assistant Container), który nie ma aplikacji: Mosquitto działa we własnym kontenerze. Wpisz poniżej adres komputera, na którym działa.",
   "setupVpnHint": "Włączony jest VPN, który może ukryć sieć domową przed skanowaniem. Jeśli jesteś w domu, wyłącz VPN i dotknij Spróbuj ponownie. Albo zostaw go włączonego i zezwól w ustawieniach aplikacji VPN na dostęp do sieci lokalnej (LAN).",
   "setupNoBrokerZ2mTitle": "Znaleziono Zigbee2MQTT, ale jego broker jest nieosiągalny",
   "setupNoBrokerZ2mBody": "Zigbee2MQTT jest pod adresem {host}, ale jego broker MQTT nie przyjmuje połączeń z Twojego telefonu. Mosquitto 2 nasłuchuje tylko na samym hubie, dopóki w konfiguracji nie ma 'listener 1883' i 'allow_anonymous true' (lub loginu). Uruchom go ponownie i spróbuj jeszcze raz.",
-  "@setupNoBrokerZ2mBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerZ2mBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerSmlightTitle": "Znaleziono hub SMLIGHT, ale MQTT jest wyłączone",
   "setupNoBrokerSmlightBody": "Twój hub jest pod adresem {host}, ale jego broker MQTT jest nieosiągalny. W interfejsie webowym huba otwórz Settings › MQTT, włącz Allow External i sprawdź, czy Zigbee2MQTT działa. Potem spróbuj ponownie.",
-  "@setupNoBrokerSmlightBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerSmlightBody": {"placeholders": {"host": {"type": "String"}}},
   "setupZ2mAsking": "Pytamy Zigbee2MQTT, gdzie jest jego broker…",
   "setupZ2mLocalOnlyTitle": "Twój broker przyjmuje połączenia tylko z własnego komputera",
   "setupZ2mLocalOnlyBody": "Zigbee2MQTT używa {server}, a z twojego telefonu nic tam nie odpowiada. Mosquitto 2 tak działa domyślnie. Dodaj te dwie linie do mosquitto.conf, uruchom ponownie Mosquitto i spróbuj jeszcze raz:",
@@ -909,13 +784,7 @@
   "setupZ2mTokenRequired": "Strona Zigbee2MQTT jest chroniona tokenem, więc aplikacja nie mogła odczytać, gdzie jest jej broker. Wpisz adres brokera z ustawień Zigbee2MQTT › MQTT.",
   "setupZ2mUnreachable": "Zigbee2MQTT używa brokera pod adresem {server}, ale nie odpowiedział twojemu telefonowi. Sprawdź, czy broker działa i czy telefon jest w tej samej sieci.",
   "setupConnectTo": "Połącz z {host}",
-  "@setupConnectTo": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupConnectTo": {"placeholders": {"host": {"type": "String"}}},
   "setupNotFoundHa": "Nie znaleziono Home Assistant w tej sieci. Sprawdź, czy telefon jest w tej samej sieci Wi-Fi co Home Assistant (nie w sieci dla gości), i spróbuj ponownie. Jeśli znasz adres, wpisz go poniżej.",
   "setupNotFoundSmlight": "Nie znaleziono huba SMLIGHT w tej sieci. Sprawdź, czy hub jest włączony i czy telefon jest w tej samej sieci Wi-Fi, i spróbuj ponownie. Jeśli znasz adres, wpisz go poniżej.",
   "setupNotFoundPi": "Nie znaleziono brokera MQTT w tej sieci. Sprawdź, czy Mosquitto działa i nasłuchuje w sieci (port 1883) oraz czy telefon jest w tej samej sieci Wi-Fi. Potem spróbuj ponownie.",
@@ -942,16 +811,7 @@
   "setupChoiceOtherSub": "Sieć Wi-Fi dla gości lub drugi router",
   "setupChoiceOtherNote": "Telefon musi mieć dostęp do huba. Sieć Wi-Fi dla gości albo drugi router z własnym Wi-Fi je rozdziela. Połącz się z Wi-Fi, w którym jest hub, i dotknij Spróbuj ponownie. Możesz też wpisać poniżej adres IP huba albo spróbować jednej z tych typowych nazw:",
   "guidedHostYourPhone": "Twój telefon ma {ip}, więc hub zwykle zaczyna się od {prefix}.",
-  "@guidedHostYourPhone": {
-    "placeholders": {
-      "ip": {
-        "type": "String"
-      },
-      "prefix": {
-        "type": "String"
-      }
-    }
-  },
+  "@guidedHostYourPhone": {"placeholders": {"ip": {"type": "String"}, "prefix": {"type": "String"}}},
   "guidedHostHa": "Używasz Home Assistant? Host to adres, pod którym otwierasz Home Assistant, port 1883.",
   "demoBannerText": "Jesteś w trybie demo",
   "demoBannerAction": "Połącz swój dom",
@@ -1142,27 +1002,25 @@
   "getHelpSent": "Wysłano. Zwykle odpowiadam w ciągu 3 dni, jeśli zostawisz e-mail.",
   "getHelpSendFailed": "Nie udało się wysłać. Udostępnij zamiast tego",
   "getHelpSendFailedNote": "Spróbuj ponownie za godzinę albo udostępnij szczegóły w inny sposób.",
+  "getHelpTooLarge": "Za długie do wysłania. Udostępnij zamiast tego.",
   "getHelpRetry": "Spróbuj wysłać ponownie",
   "getHelpShare": "Udostępnij szczegóły",
   "haConnectLooking": "Szukam Home Assistant…",
   "assistantTitle": "Asystent ZigDash",
   "assistantNotice": "Ta odpowiedź pochodzi z usługi AI, która widzi twoje szczegóły pomocy. Nigdy nie potrzebuje twoich haseł ani adresów.",
+  "assistantPrivacy": "Prywatność",
   "assistantOpeningScan": "Skanowanie przez {network} sprawdziło {hosts} adresów i znalazło {brokers} brokerów.",
-  "@assistantOpeningScan": {
-    "placeholders": {
-      "network": {},
-      "hosts": {},
-      "brokers": {}
-    }
-  },
+  "@assistantOpeningScan": { "placeholders": { "network": {}, "hosts": {}, "brokers": {} } },
   "assistantOpeningRunningYes": "Powiedziałeś, że Zigbee2MQTT działa. Znajdźmy go.",
   "assistantOpeningRunningNotSure": "Nie byłeś pewien, czy Zigbee2MQTT działa. Sprawdźmy to.",
   "assistantOpeningGeneric": "Powiedz, co próbowałeś zrobić, a pomogę ci się połączyć.",
+  "assistantHomeOpeningGeneric": "W czym mogę pomóc?",
   "assistantThinking": "Myślę…",
   "assistantResting": "Asystent teraz odpoczywa. Człowiek nadal jest dostępny poniżej.",
   "assistantRefused": "Na to asystent nie odpowie. Człowiek poniżej może.",
   "assistantFailed": "Nie udało się połączyć z asystentem. Sprawdź połączenie albo zapytaj człowieka poniżej.",
   "assistantRetry": "Spróbuj ponownie",
+  "assistantTruncated": "Odpowiedź ucięta. Poproś, żebym kontynuował.",
   "assistantReplyHint": "Zapytaj lub odpowiedz tutaj…",
   "assistantTurnsUsed": "Tu kończy się ta rozmowa. Człowiek może ją przejąć.",
   "assistantHelped": "Czy to pomogło?",
@@ -1170,24 +1028,9 @@
   "assistantHelpedNo": "Nie",
   "assistantTalkToPerson": "Porozmawiaj z człowiekiem",
   "assistantHomeOpening": "{home} jest połączony i {count, plural, =0{żadne urządzenie nie odpowiada} one{1 urządzenie odpowiada} few{{count} urządzenia odpowiadają} many{{count} urządzeń odpowiada} other{{count} urządzenia odpowiada}}. W czym pomóc?",
-  "@assistantHomeOpening": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@assistantHomeOpening": { "placeholders": { "home": {"type": "String"}, "count": {"type": "int"} } },
   "assistantHomeOpeningOffline": "ZigDash nie może teraz połączyć się z {home}. W czym pomóc?",
-  "@assistantHomeOpeningOffline": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      }
-    }
-  },
+  "@assistantHomeOpeningOffline": { "placeholders": { "home": {"type": "String"} } },
   "assistantChipDevice": "Urządzenie przestało odpowiadać",
   "assistantChipTile": "Dodać kafelek",
   "assistantChipAutomations": "Automatyzacje",
@@ -1195,7 +1038,7 @@
   "helpBubbleLabel": "Potrzebujesz pomocy?",
   "helpBubbleHide": "Ukryj",
   "helpBubbleHideSheet": "Ukryj ten dymek",
-  "helpBubbleHidden": "Ukryto. Przywrócisz w Ustawienia › Uzyskaj pomoc.",
+  "helpBubbleHidden": "Ukryto. Przywrócisz w Ustawienia › Pomoc i wsparcie.",
   "settingsHelpBubble": "Dymek pomocy na ekranie głównym",
   "settingsHelpBubbleSubtitle": "Zapytaj asystenta z poziomu pulpitu",
   "getHelpReportPrompt": "Co było nie tak w odpowiedzi asystenta?",
@@ -1429,11 +1272,7 @@
   "wallNightFrom": "Od",
   "wallNightTo": "do",
   "wallDimMinutes": "{minutes} min",
-  "@wallDimMinutes": {
-    "placeholders": {
-      "minutes": {}
-    }
-  },
+  "@wallDimMinutes": { "placeholders": { "minutes": {} } },
   "kioskLock": "Blokada kiosku",
   "kioskLockSubtitle": "Dostępne są tylko pulpity tego domu i ich sterowanie. Przytrzymaj tytuł, aby wyjść.",
   "kioskPin": "PIN",
@@ -1488,8 +1327,9 @@
   "proRestored": "Pro jest odblokowane na tym telefonie.",
   "proRestoreNone": "Google Play nie ma zakupu Pro na tym koncie Google. Kupione na innym koncie? Zmień konto w Sklepie Play i spróbuj ponownie.",
   "proRestoreFailed": "Nie udało się połączyć z Google Play. Spróbuj ponownie za chwilę.",
-  "proRestoreNoneIos": "Nie znaleziono zakupu ZigDash Pro dla tego Apple ID.",
-  "proRestoreFailedIos": "Nie udało się połączyć z App Store. Spróbuj ponownie za chwilę.",
+  "proPending": "Płatność czeka w Google Play. Pro odblokuje się, gdy przejdzie.",
+  "proPlayCantSell": "Google Play nie może teraz sprzedać Pro na tym telefonie.",
+  "proPlayUnreachable": "Nie udało się połączyć z Google Play.",
   "historyNotRecorded": "Zapisywane są tylko liczby widoczne na pulpicie. Dodaj tę wartość jako kafelek, aby zacząć jej historię.",
   "historyRecordHere": "Nagrywaj na tym urządzeniu",
   "historyRecordHereHint": "Nie da się użyć ZigDash Engine na hubie? ZigDash może zapisywać na telefonie lub tablecie, który zostaje otwarty, np. na tablecie na ścianie. Każdy telefon tego domu widzi historię.",
@@ -1550,6 +1390,7 @@
   "engineChecking": "Sprawdzanie huba…",
   "engineAwayNoHubTitle": "Teraz nie można połączyć się z hubem",
   "engineAwayNoHubBody": "Jesteś poza domem, a hub nie jest połączony ze zdalnym dostępem ZigDash albo nie ma internetu. Twoje automatyzacje nadal działają na hubie.",
+  "engineDemoHub": "Automatyzacje działają na Twoim własnym hubie.",
   "engineAwayReinstallAtHome": "Engine możesz zainstalować ponownie, gdy będziesz w domu.",
   "engineNoConnection": "ZigDash nie łączy się teraz z brokerem tego domu. Automatyzacje konfiguruje się w domu, z połączeniem.",
   "engineCheckNoBrokerTitle": "Nie można połączyć się z brokerem huba",
@@ -1905,27 +1746,6 @@
   "proSaleEnded": "Promocja się skończyła. To jest aktualna cena.",
   "saleCardRemote": "ZigDash Pro: steruj domem z dowolnego miejsca i nie tylko.",
   "saleCardHomeAssistant": "ZigDash Pro: dłuższa historia, więcej automatyzacji i nie tylko.",
-  "chatEarlyTitle": "Czatuj ze swoim domem",
-  "chatEarlyBody": "Wyślij wiadomość, np. „zamknij roletę w biurze” albo „czy tylne drzwi są otwarte?”, a dom odpowie. Już dostępne dla posiadaczy ZigDash Pro. Pierwsze {count} osób, które się zapiszą, dostanie kod założyciela: 3 miesiące za darmo, z dostępem zdalnym.",
-  "chatEarlyTelegram": "Zapisz się przez Telegram",
-  "chatEarlyEmail": "Zapisz się e-mailem",
-  "chatEarlyNotForMe": "Nie dla mnie",
-  "chatEarlyClose": "Zamknij",
-  "chatEarlyEmailHint": "Twój e-mail",
-  "chatEarlyBadEmail": "To nie wygląda na adres e-mail.",
-  "chatEarlyEmailUse": "Użyjemy go tylko, by zaprosić cię do bety i podać jej cenę.",
-  "chatEarlyPrivacy": "Prywatność",
-  "chatEarlySend": "Wyślij",
-  "chatEarlyFailed": "Nie udało się wysłać. Spróbuj przez Telegram albo później.",
-  "chatEarlyInFirst": "Jesteś nr {position} na liście: wśród pierwszych {count}. Dostaniesz kod założyciela: czat i dostęp zdalny, 3 miesiące za darmo.",
-  "chatEarlyAfterFirst": "Jesteś nr {position} na liście. Pierwsze {count} miejsc jest zajętych. Czat jest już dostępny dla posiadaczy ZigDash Pro.",
-  "chatEarlyListed": "Ten e-mail jest już na liście.",
-  "chatEarlyPrice": "Czy po darmowych miesiącach 2,49 € miesięcznie byłoby w porządku?",
-  "chatEarlyYes": "Tak",
-  "chatEarlyMaybe": "Może",
-  "chatEarlyNo": "Nie",
-  "chatEarlyThanks": "Dzięki, zanotowane.",
-  "settingsChatEarlySubtitle": "Wczesny dostęp: zapisz się",
   "historyOnTitle": "Zobacz dom na przestrzeni dni",
   "historyOnBody": "Włącz historię, aby widzieć temperatury, zużycie prądu i drzwi na przestrzeni dni i tygodni, nie tylko teraz. ZigDash Engine nagrywa na twoim hubie, nawet gdy telefon jest wyłączony.",
   "historyOnTurnOn": "Włącz historię",
@@ -1994,10 +1814,6 @@
   "chatAuditFailed": "Twój hub nie odpowiedział. Spróbuj później.",
   "chatAuditSent": "ustawiono: {what}",
   "chatAuditNotSent": "nie wysłano",
-  "chatHereTitle": "Czat z domem już jest",
-  "chatHereBody": "Połącz konto Telegram i zapytaj dom „czy tylne drzwi są otwarte?” albo każ mu zamknąć roletę. Część Pro, za darmo w czasie bety.",
-  "chatHereSetUp": "Skonfiguruj",
-  "chatHereNotNow": "Nie teraz",
   "chatLinkNew": "Połącz konto Telegram",
   "chatLinkAnother": "Połącz kolejne konto Telegram",
   "chatScopeRead": "Odczyt",
@@ -2056,6 +1872,308 @@
   "remoteHubRefused": "Przekaźnik odrzucił logowanie huba",
   "chatRowPassEnded": "Przepustka założyciela się skończyła: powiązania można nadal usunąć",
   "chatFailPassEnded": "Przepustka założyciela tego domu się skończyła, więc nie można powiązać nowego konta Telegram.",
+  "gateChipClosed": "Zamknięta",
+  "gateChipOpen": "Otwarta",
+  "gateChipOpening": "Otwiera się",
+  "gateChipNoSensor": "Brak czujnika",
+  "gateChipUnknown": "Stan nieznany",
+  "gateChipNotPressed": "Nie naciśnięto",
+  "gateChipCantReach": "Brak połączenia z bramą",
+  "gateChipNotResponding": "Brak odpowiedzi",
+  "gateChipUpdateApp": "Zaktualizuj ZigDash",
+  "gateChipChecking": "Sprawdzam…",
+  "gateActionOpen": "Otwórz bramę",
+  "gateActionHold": "Przytrzymaj",
+  "gateActionPressed": "Naciśnięto",
+  "gateActionTryAgain": "Spróbuj ponownie",
+  "gateActionPressing": "Naciskam…",
+  "gateWarnMayClose": "Może zatrzymać lub zamknąć bramę",
+  "gateHoldSemantics": "Przytrzymaj, aby uruchomić bramę. {warning}",
+  "gatePinWrong": "Błędny PIN",
+  "gateSetupBack": "Wstecz",
+  "gateSetupNext": "Dalej",
+  "gateSetupDone": "Gotowe",
+  "gateSetupEnterPin": "Wpisz PIN bramy",
+  "gateSetupPinLabel": "PIN",
+  "gateSetupTestTitle": "Test przekaźnika",
+  "gateSetupTestBody": "Najpierw odłącz przewód przekaźnika od sterownika bramy.",
+  "gateSetupTestButton": "Przewód odłączony: test",
+  "gateSetupTestAgain": "Testuj ponownie",
+  "gateSetupTestWorks": "Działa: wyłączył się sam po {seconds} s",
+  "gateSetupTestDidNotEnd": "Przekaźnik nie zakończył naciśnięcia sam",
+  "gateSetupTestNoAnswer": "Brak odpowiedzi przekaźnika",
+  "gateSetupTestSettings": "Przekaźnik nie zachował ustawień zasilania",
+  "gateSetupInputTitle": "Naciśnij dwa razy",
+  "gateSetupInputBody": "Podłącz przewód. Brama zamknięta, nikogo w pobliżu.",
+  "gateSetupPress": "Naciśnij",
+  "gateSetupPressAgain": "Naciśnij ponownie",
+  "gateSetupPressAgainIn": "Naciśnij ponownie za {seconds} s",
+  "gateSetupPress1Done": "Naciśnięcie 1: wykonane. Naciśnij ponownie, gdy się porusza.",
+  "gateSetupAfterSecond": "Po drugim naciśnięciu brama…",
+  "gateSetupStopped": "Zatrzymała się lub zawróciła",
+  "gateSetupKeptOpening": "Dalej się otwierała",
+  "gateSetupDidNotMove": "Nie ruszyła się: sprawdź okablowanie",
+  "gateSetupFullyOpenBody": "Poczekaj, aż otworzy się całkiem, i naciśnij jeszcze raz.",
+  "gateSetupAfterFullyOpen": "Po tym naciśnięciu brama…",
+  "gateSetupStayedOpen": "Pozostała otwarta",
+  "gateSetupInputOpen": "Wejście OTWÓRZ: jedno dotknięcie otwiera",
+  "gateSetupInputStep": "Wejście krok po kroku",
+  "gateSetupSensorTitle": "Czujnik drzwi",
+  "gateSetupSensorBody": "Poczekaj, aż brama całkiem się zamknie.",
+  "gateSetupNoSensor": "Bez czujnika",
+  "gateSetupNoSensorStep": "Każde naciśnięcie wymaga przytrzymania 1 s",
+  "gateSetupSensorWaiting": "Czeka",
+  "gateSetupSensorReady": "Gotowy",
+  "gateSetupSaveFailed": "Nie udało się zapisać na hubie",
+  "gateSetupBlockersTitle": "Zanim zaczniesz",
+  "gateSetupCheckAgain": "Sprawdź ponownie",
+  "gateSetupBlockEngineOff": "Włącz ZigDash Engine",
+  "gateSetupBlockNotHome": "Połącz się z domowym Wi-Fi",
+  "gateSetupBlockRule": "Usuń reguły, harmonogramy i auto-zamykanie, które używają tego przekaźnika",
+  "gateSetupBlockGroup": "Usuń ten przekaźnik z jego grup Zigbee",
+  "gateSetupErrExpired": "Minęło zbyt dużo czasu od naciśnięć: naciśnij ponownie dwa razy",
+  "gateSetupErrNoAnswer": "Hub nie odpowiedział",
+  "gateSetupRewire": "Sprawdź okablowanie i naciśnij ponownie dwa razy.",
+  "gateSetupFullyOpenPress": "Całkiem otwarta: naciśnij",
+  "gateSetupSensorClosedButton": "Całkiem zamknięta",
+  "gateSetupSensorCycle": "Teraz otwórz ją i zamknij jej własnym pilotem.",
+  "gateSetupSensorClosedAgain": "Znów zamknięta",
+  "gateSetupSensorMismatch": "Czujnik się nie zgadzał. Zamknij bramę całkiem i zacznij od nowa.",
+  "gateSetupSensorNoReading": "Brak jeszcze odczytu z czujnika",
+  "gateSetupErrPinExists": "Ten dom ma już PIN bramy: wpisz go",
+  "gateSetupStartAgain": "Zacznij od nowa",
+  "gateSetupStillOpen": "Nadal zapisane jako wejście OTWÓRZ: spróbuj ponownie",
+  "shortcutGateOpenApp": "Otwórz ZigDash, aby nacisnąć",
+  "shortcutGateJustPressed": "Właśnie naciśnięto",
+  "shortcutAppOnly": "Tylko w aplikacji",
+  "scenesGatesSkipped": "Bramy są pomijane w scenach",
+  "controlGateRefused": "Bramy otwiera się z ich kafelka bramy",
+  "controlNotSent": "Zmiana nie została wysłana, spróbuj ponownie",
+  "panelFormGateTopic": "Ten temat może przełączyć bramę",
+  "gateSetupEntry": "Ten przekaźnik otwiera bramę",
+  "pairChipDevice": "Urządzenie",
+  "pairChipGate": "Brama",
+  "gatePairSetUp": "Skonfiguruj",
+  "gatePairSettingUp": "Konfigurowanie…",
+  "gatePairAlreadyGate": "To już brama",
+  "gatePairNotRelay": "To nie przełącznik bramy",
+  "pairFailed": "Parowanie nie powiodło się",
+  "pairNothingJoined": "Nic nie dołączyło",
+  "gateDefaultName": "Brama",
+  "gatePageSetup": "Konfiguracja bramy",
+  "gatePageSettings": "Ustawienia bramy",
+  "gateNotifications": "Alarmy bramy",
+  "gateNotificationsSetUp": "Skonfiguruj alarmy",
+  "gateLastSeen": "Ostatni odczyt {age}",
+  "gateCauseHubOff": "Hub jest wyłączony",
+  "gateCauseHubOutdated": "Hub wymaga aktualizacji",
+  "gateCauseHubNotSetUp": "Hub wymaga konfiguracji",
+  "gateCauseSettingsMissing": "Brak ustawień bramy na hubie",
+  "gateSetupInputBodyAgain": "Brama zamknięta, nikogo w pobliżu.",
+  "gateEngineTurnOn": "Włącz",
+  "gateEngineUpdate": "Zaktualizuj",
+  "gateChipAtHomeOnly": "Tylko w domu",
+  "gateOpenAutomations": "Otwórz Automatyzacje",
+  "gateHistoryOpened": "Otwarto",
+  "gateHistoryLeftOpen": "Pozostała otwarta",
+  "gateHistoryMinutes": "{minutes} min",
+  "gateHistoryRemote": "Pilot lub przycisk bramy",
+  "gateHistoryMayBeOpen": "Brama może być otwarta",
+  "gateHistoryNameAway": "{name} · poza domem",
+  "gateHistoryAPhone": "telefon",
+  "settingsPhoneName": "Nazwa tego telefonu",
+  "alertGateOpened": "🚪 {name}: otwarto ({by})",
+  "alertGatePressed": "🚪 {name}: naciśnięto ({by})",
+  "alertGateLeftOpen": "🚪 {name}: pozostała otwarta",
+  "topBarAdd": "Dodaj",
+  "topBarManage": "Zarządzaj",
+  "addMenuScene": "Dodaj scenę",
+  "addMenuAutomation": "Dodaj automatyzację",
+  "addMenuShareHome": "Udostępnij ten dom",
+  "moreMenuExportImport": "Eksport i import",
+  "topBarCloseMenu": "Zamknij menu",
+  "pairPressButton": "Naciśnij przycisk urządzenia",
+  "pairJoining": "Dołączanie…",
+  "pairSearching": "Wyszukiwanie…",
+  "pairAddToDashboard": "Dodaj do dashboardu",
+  "pairAdded": "Dodano",
+  "pairOnDashboard": "Na dashboardzie",
+  "peopleTitle": "People",
+  "peopleCheckingBroker": "Sprawdzam Twój broker…",
+  "peopleBrokerNoAnswer": "Twój broker nie odpowiedział. Spróbuj ponownie w domu.",
+  "peopleAgree": "Zgadzam się",
+  "peopleNumber": "Twój numer komórki",
+  "peopleEmail": "Twój adres e-mail",
+  "peopleEmailCode": "Kod z e-maila",
+  "peopleBadEmail": "Wpisz adres e-mail",
+  "peopleSendCode": "Wyślij kod",
+  "peopleCode": "Kod z SMS-a",
+  "peopleSignIn": "Zaloguj się",
+  "peopleBadNumber": "Wpisz izraelski numer komórki (05…).",
+  "peopleTooMany": "Za dużo kodów. Spróbuj później.",
+  "peopleSendDown": "Nie można teraz wysłać kodów. Spróbuj później.",
+  "peopleWrongCode": "Błędny kod.",
+  "peopleDeviceTaken": "Ten telefon potrzebuje nowego kodu. Wyślij go ponownie.",
+  "peopleUnreachable": "Brak połączenia z ZigDash. Spróbuj ponownie.",
+  "peopleRefused": "Nie udało się. Spróbuj ponownie.",
+  "peopleOwned": "Ten dom ma już właściciela.",
+  "peopleTurningOn": "Włączam People…",
+  "peopleHubNoAnswer": "Hub nie odpowiedział. Spróbuj ponownie.",
+  "peopleAutoClose": "Czy {gate} zamyka się automatycznie?",
+  "peopleYes": "Tak",
+  "peopleNo": "Nie",
+  "peopleEveryone": "Czy to wszyscy?",
+  "peopleEveryoneNone": "Żaden telefon nie dostaje jeszcze alarmów bramy.",
+  "peopleEveryoneYes": "To wszyscy",
+  "peopleTurnOff": "Wyłączyć People?",
+  "peopleTurnOffYes": "Wyłącz",
+  "peopleBrokerWarning": "Twój broker wpuszcza każdego. Włącz hasło.",
+  "peopleWaiting": "Ten telefon czeka na zatwierdzenie.",
+  "peopleRevoked": "Ten telefon został usunięty z ZigGate.",
+  "peopleSignedInAs": "Zalogowano jako {contact}",
+  "peopleContinue": "Dalej",
+  "peopleNotYou": "To nie Ty? Zaloguj się ponownie",
+  "peopleDropLater": "Brak połączenia z serwerem; zostanie dokończone później",
+  "peopleInviteTitle": "Zaproszenie",
+  "peopleInviteGone": "To zaproszenie już nie działa",
+  "setupGateSignIn": "Masz zaproszenie do bramy? Zaloguj się",
+  "peopleSignInNone": "Nie masz tu dostępu do żadnej bramy. Jeśli masz zaproszenie, otwórz jego link.",
+  "peopleSignInEmailHint": "Adres, na który przyszło zaproszenie",
+  "peopleHomePending": "Czeka na zatwierdzenie przez właściciela",
+  "peoplePressBusy": "Zajęte. Spróbuj ponownie",
+  "peoplePressMayBeOpen": "Może być już otwarta",
+  "peoplePressLate": "Za późno. Spróbuj ponownie",
+  "peoplePressLimit": "Na razie za dużo naciśnięć",
+  "peoplePressNotPeople": "Niedostępna dla Ciebie",
+  "peoplePressRefused": "Nie naciśnięto",
+  "peoplePressNotConfirmed": "Brak potwierdzenia, sprawdź bramę",
+  "peoplePressWait": "Poczekaj chwilę",
+  "peopleGateAccess": "Dostęp do bram",
+  "peopleSignOut": "Wyloguj się",
+  "peopleDeleteAccount": "Usuń moje konto",
+  "peopleDeleteConfirm": "Usunąć konto dostępu do bram?",
+  "peopleDeletePending": "Najpierw zatwierdź ten telefon",
+  "peopleDeleteOwner": "Posiadasz dom; najpierw go przekaż",
+  "peopleDeleteOwnerConfirm": "People wyłączy się w Twoich domach, a wszyscy zaproszeni stracą dostęp.",
+  "peopleDeleteSignedOut": "Wylogowano. Najpierw zaloguj się ponownie",
+  "peopleNoticePhoneWaiting": "{name}: nowy telefon czeka na zatwierdzenie",
+  "peopleNoticePhoneWaitingAnon": "Nowy telefon czeka na zatwierdzenie",
+  "peopleNoticeInviteAccepted": "{name}: zaproszenie przyjęte",
+  "peopleNoticeInviteAcceptedAnon": "Twoje zaproszenie zostało przyjęte",
+  "peopleNoticeLink": "Link",
+  "peopleNoticeLinkOpened": "{gate}: otwarto ({label})",
+  "peopleNoticeLinkUnconfirmed": "{gate}: naciśnięto ({label}), bez potwierdzenia",
+  "peopleNoticeLinkRefused": "{gate}: nie otwarto ({label})",
+  "peopleNoticeMovePending": "Właściciel domu zmieni się {date}",
+  "peopleNoticeMovePendingSoon": "Właściciel domu wkrótce się zmieni",
+  "peopleNoticePhonePending": "Nowy telefon zostanie telefonem właściciela {date}",
+  "peopleNoticePhonePendingSoon": "Nowy telefon zostanie telefonem właściciela",
+  "peopleNoticesChannel": "Dostęp do bram",
+  "peopleNoticesChannelDescription": "Czekające telefony, zaproszenia, linki i przekazania",
+  "peopleInviteIntro": "Masz zaproszenie do otwierania bramy",
+  "peopleInviteAccept": "Przyjmij zaproszenie",
+  "peopleHomeNameEmpty": "Nazwij ten dom",
+  "peopleHomeName": "Nazwa domu",
+  "peopleWaitingList": "Oczekujące",
+  "peopleMembersList": "Osoby",
+  "peopleInvitedList": "Zaproszeni",
+  "peopleApprove": "Zatwierdź",
+  "peopleReject": "Odrzuć",
+  "peopleSaysModel": "Podaje: {model}",
+  "peopleApproveConfirm": "{name}: pozwolić telefonowi ({model}) otwierać Twoje bramy?",
+  "peopleApproveConfirmNoModel": "{name}: pozwolić telefonowi otwierać Twoje bramy?",
+  "peopleOwnerRole": "Właściciel",
+  "peopleMemberRole": "Członek",
+  "peopleNoName": "Bez imienia",
+  "peopleMemberName": "Imię",
+  "peopleRemove": "Usuń",
+  "peopleRemoveConfirm": "Usunąć: {name}?",
+  "peopleCancelInvite": "Anuluj zaproszenie",
+  "peopleInviteUntil": "Do {when}",
+  "peopleInviteAdd": "Zaproś",
+  "peopleInviteName": "Imię osoby",
+  "peopleInviteNumber": "Numer komórki osoby",
+  "peopleInviteEmail": "Adres e-mail osoby",
+  "peopleNext": "Dalej",
+  "peopleInviteSend": "Wyślij zaproszenie",
+  "peopleInviteBadName": "Wpisz imię",
+  "peopleInviteMember": "Już jest w tym domu",
+  "peopleInviteTooMany": "Za dużo zaproszeń dzisiaj",
+  "peopleInviteSendDown": "Nie można teraz wysłać zaproszenia",
+  "peopleSignedOut": "Wylogowano. Zaloguj się ponownie",
+  "peopleWaitMoment": "Poczekaj chwilę",
+  "peopleLinksList": "Linki",
+  "peopleLinkNew": "Nowy link",
+  "peopleLinkGate": "Która brama?",
+  "peopleLinkGateNoName": "Brama",
+  "peopleLinkLabel": "Dla kogo",
+  "peopleLinkBadLabel": "Litery, cyfry i spacje",
+  "peopleLinkDays": "Dni",
+  "peopleLinkPresses": "Naciśnięcia",
+  "peopleLinkMake": "Utwórz link",
+  "peopleLinkAnyone": "Każdy z tym linkiem może otworzyć bramę",
+  "peopleLinkSendBy": "Wyślij przez WhatsApp lub SMS, nie e-mailem",
+  "peopleLinkShare": "Udostępnij",
+  "peopleLinkEnded": "Zakończony",
+  "peopleLinkRevoke": "Unieważnij",
+  "peopleLinkNotPeopleGate": "Ta brama nie jest otwarta dla People",
+  "peopleLinkOffline": "Brak połączenia z hubem",
+  "peopleLinkTooManyLive": "Za dużo aktywnych linków",
+  "peopleLinkTooMany": "Za dużo linków w tej godzinie",
+  "peopleLinkPressesLeft": "{count, plural, one{Zostało {count} naciśnięcie} few{Zostały {count} naciśnięcia} many{Zostało {count} naciśnięć} other{Zostało {count} naciśnięcia}}",
+  "peopleLinkRevokeConfirm": "Unieważnić: {label}?",
+  "peopleLinkCopied": "Skopiowano link",
+  "peopleLinkUntil": "Do {when}",
+  "peopleTryLater": "Spróbuj później",
+  "alertGateOpenedViaPeople": "🚪 {name}: otwarto przez People",
+  "alertPeopleCapReached": "🚪 {name}: osiągnięto limit People",
+  "alertPeopleDigestPresses": "{count, plural, one{Dziś: {count} naciśnięcie przez People} few{Dziś: {count} naciśnięcia przez People} many{Dziś: {count} naciśnięć przez People} other{Dziś: {count} naciśnięcia przez People}}",
+  "alertPeopleDigestCapHits": "{count, plural, one{Dziś: limit People osiągnięty raz} few{Dziś: limit People osiągnięty {count} razy} many{Dziś: limit People osiągnięty {count} razy} other{Dziś: limit People osiągnięty {count} razy}}",
+  "alertPeopleDigestStateAnswers": "{count, plural, one{Dziś: pytano o stan bramy raz} few{Dziś: pytano o stan bramy {count} razy} many{Dziś: pytano o stan bramy {count} razy} other{Dziś: pytano o stan bramy {count} razy}}",
+  "alertPeopleOwnerMove": "Własność przejdzie na {masked} {date}",
+  "alertPeopleOwnerMoveSoon": "Własność przejdzie na {masked}",
+  "alertPeopleOwnerPhone": "Nowy telefon właściciela {date}",
+  "alertPeopleMoveCancelled": "Przekazanie własności anulowane",
+  "peopleMoveTitle": "Przekazanie własności",
+  "peopleMoveCancel": "Anuluj je",
+  "peopleMoveCancelConfirm": "Anulować to przekazanie?",
+  "peopleMoveKeep": "Zostaw",
+  "peopleMoveCancelled": "Anulowano",
+  "peopleMoveNothing": "Nie ma czego anulować",
+  "peopleMoveNotPhone": "To nie telefon tego domu",
+  "peopleLimits": "Limity",
+  "peopleLimitsChip": "{hour}/{day}",
+  "peopleLimitsSaved": "Zapisano",
+  "peopleLimitsNotSaved": "Nie zapisano",
+  "peopleLimitsSent": "Wysłano",
+  "peoplePresses": "Naciśnięcia",
+  "gateHistoryPeople": "People",
+  "gateHistoryNamePeople": "{name} · People",
+  "peopleBrokerAddLogin": "Twój hub wpuszcza każdego. Dodaj na hubie użytkownika i hasło, a potem wpisz je tutaj.",
+  "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, potem Save",
+  "peopleBrokerPassword": "Hasło",
+  "peopleBrokerAnonOff": "Teraz wyłącz Allow Anonymous na hubie.",
+  "peopleBrokerAnonOffSmlight": "SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker",
+  "peopleBrokerCheckAgain": "Sprawdź ponownie",
+  "peopleBrokerOneMoment": "Chwileczkę…",
+  "peopleBrokerNotChecked": "Twój hub jeszcze nie sprawdza haseł. Najpierw zapisz użytkownika na hubie.",
+  "peopleBrokerLoginRefused": "To logowanie nie zadziałało.",
+  "peopleZ2mUnreached": "Nie udało się połączyć z Zigbee2MQTT.",
+  "peopleZ2mRefused": "Zigbee2MQTT nie przyjął logowania.",
+  "peopleZ2mNotKept": "Zigbee2MQTT nie zachował logowania. Ustaw je w Zigbee2MQTT › Settings › MQTT.",
+  "peopleZ2mNotBack": "Zigbee2MQTT nie wrócił. Sprawdź użytkownika w Zigbee2MQTT › Settings › MQTT.",
+  "peopleBrokerStillOpen": "Nadal wpuszcza każdego.",
+  "joinHomeUpdateLogin": "Zaktualizuj logowanie",
+  "peopleHomeOffline": "Dom jest offline.",
+  "peopleHomeNoGates": "Nie udostępniono Ci jeszcze żadnej bramy.",
+  "peopleNoGateShareable": "Żadnej bramy nie można jeszcze udostępnić.",
+  "peopleNoGateSetUp": "Żadnej bramy nie można jeszcze udostępnić. Skonfiguruj {gate}.",
+  "remoteAlready": "Ten dom ma już sterowanie zdalne. Na telefonie, który je ma: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Zacznij od nowa",
+  "remoteStartOverAsk": "Inne telefony stracą sterowanie zdalne. People się wyłączy.",
+  "proRestoreNoneIos": "Nie znaleziono zakupu ZigDash Pro dla tego Apple ID.",
+  "proRestoreFailedIos": "Nie udało się połączyć z App Store. Spróbuj ponownie za chwilę.",
   "panelToggleNoState": "(brak stanu)",
   "panelToggleError": "błąd",
   "diagResolveLocalNameIos": "Telefon nie znalazł tej nazwy. Sprawdź, czy jest poprawnie wpisana, albo wpisz zamiast niej adres IP (Home Assistant pokazuje go w Ustawienia › System › Sieć).",
@@ -2074,5 +2192,8 @@
   "engineIntroBody": "ZigDash umieszcza ZigDash Engine w Zigbee2MQTT na Twoim hubie. Obserwuje urządzenia i wykonuje reguły, więc światło zapali się po otwarciu drzwi, nawet gdy telefon jest wyłączony, a internet nie działa.",
   "engineIntroNothingByHand": "Nic do instalowania ręcznie. ZigDash zrobi to przez sieć domową.",
   "engineIntroVersion": "Twój Zigbee2MQTT ma wersję {version}.",
-  "engineIntroRemove": "Możesz go w każdej chwili usunąć z tego ekranu."
+  "engineIntroRemove": "Możesz go w każdej chwili usunąć z tego ekranu.",
+  "proPendingIos": "Zakup czeka na zatwierdzenie. Pro odblokuje się, gdy przejdzie.",
+  "proPlayCantSellIos": "App Store nie może teraz sprzedać Pro na tym urządzeniu.",
+  "proPlayUnreachableIos": "Nie udało się połączyć z App Store."
 }

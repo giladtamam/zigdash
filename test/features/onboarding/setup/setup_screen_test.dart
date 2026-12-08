@@ -148,6 +148,8 @@ Future<SetupCoordinator> _pump(
   NoNetwork? noNetwork,
   _FakeReminder? reminder,
   Z2mBrokerLookup? askZ2m,
+  HubIdentifier? identifyHub,
+  Future<void> Function(SetupResult)? onCreated,
   Future<void>? holdDiagnostics,
 }) async {
   // The setup screens are lists that grew in 2.5 (progress, the platform
@@ -176,6 +178,8 @@ Future<SetupCoordinator> _pump(
     checkAddress: checkAddress,
     networkFacts: () async => (kind: 'wifi', vpn: vpn),
     askZ2m: askZ2m,
+    identifyHub: identifyHub,
+    onCreated: onCreated,
     probeBroker: askZ2m == null ? null : (host, port) async => null,
   );
   addTearDown(coordinator.dispose);
@@ -225,6 +229,12 @@ Future<SetupCoordinator> _pump(
               path: '/connections/:id/dashboards',
               builder: (_, state) =>
                   Text('dashboards of ${state.pathParameters['id']}'),
+            ),
+            GoRoute(
+              path: '/connections/:id/pair',
+              builder: (_, state) => Text(
+                'pairing on ${state.pathParameters['id']} ${state.uri.query}',
+              ),
             ),
           ],
         ),
@@ -1167,6 +1177,98 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('setup-ha-shortcut')), findsOneWidget);
     expect(find.text('Connect through Home Assistant'), findsOneWidget);
+  });
+
+  // 3.12: 12 of 27 logins in two weeks were "Zigbee2MQTT" answers on a
+  // machine that also serves Home Assistant, with no way to its sign-in.
+  testWidgets('Home Assistant on the broker machine: its sign-in, whatever was picked', (tester) async {
+    final coordinator = await _pump(
+      tester,
+      reports: [_authFail()],
+      identifyHub: (_) async => HubKind.homeAssistant,
+    );
+    coordinator.setPlatform(SetupPlatform.piOrDocker);
+    await coordinator.selectCandidate(
+      const SetupCandidate(
+        host: '192.168.1.10',
+        port: 1883,
+        protocol: MqttProtocol.tcp,
+        needsAuth: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('This broker needs a login'), findsOneWidget);
+    expect(find.byKey(const Key('setup-ha-shortcut')), findsOneWidget);
+  });
+
+  testWidgets('connected with no devices: saves the home and opens pairing on it', (tester) async {
+    final hold = Completer<void>();
+    final coordinator = await _pump(
+      tester,
+      fetch: const Z2mFetchResult(detected: true, devices: []),
+      onCreated: (_) => hold.future,
+    );
+    await coordinator.selectCandidate(
+      const SetupCandidate(host: '192.168.1.10', port: 1883, protocol: MqttProtocol.tcp),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Connected — no devices found yet'), findsOneWidget);
+    expect(find.text('Check again'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('setup-failed-pair')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    // Not the list to choose from: there is nothing in it.
+    expect(find.text('Saving…'), findsOneWidget);
+    expect(find.text('Create an empty dashboard'), findsNothing);
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('pairing on c1 '), findsOneWidget);
+    // The new home is under it.
+    Navigator.of(tester.element(find.textContaining('pairing on c1 '))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('dashboards of c1'), findsOneWidget);
+  });
+
+  testWidgets("a page that didn't answer: its address opens again, to correct", (tester) async {
+    final coordinator = await _pump(
+      tester,
+      fetch: const Z2mFetchResult(detected: false, devices: [], noConnection: true),
+    );
+    await coordinator.adoptZ2mPage(host: '192.168.1.20', port: 8088);
+    await tester.pumpAndSettle();
+    expect(find.text("Zigbee2MQTT's page didn't answer"), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '192.168.1.20:8088'), findsOneWidget);
+    FilledButton connect() => tester.widget(find.widgetWithText(FilledButton, 'Connect'));
+    await tester.enterText(find.byType(TextField), ' ');
+    await tester.pump();
+    expect(connect().onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'https://z2m.example.com');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await tester.pumpAndSettle();
+    final c = (coordinator.state as SetupFailed).candidate!;
+    expect((c.host, c.port, c.protocol), ('z2m.example.com', 443, MqttProtocol.wss));
+  });
+
+  test('a page address, as a browser means it', () {
+    Object? of(String text) {
+      final a = z2mPageAddress(text);
+      return a == null ? null : (a.host, a.port, a.secure, a.maybe80);
+    }
+
+    expect(of('192.168.1.20'), ('192.168.1.20', 8080, false, false));
+    expect(of('192.168.1.20:8088/#/devices'), ('192.168.1.20', 8088, false, false));
+    expect(of('192.168.1.20:80'), ('192.168.1.20', 80, false, false));
+    expect(of('http://192.168.1.20:80/'), ('192.168.1.20', 80, false, false));
+    expect(of('http://z2m.lan/'), ('z2m.lan', 8080, false, true));
+    expect(of('https://z2m.lan/#/'), ('z2m.lan', 443, true, false));
+    expect(of('https://z2m.lan:443'), ('z2m.lan', 443, true, false));
+    expect(of('https://z2m.lan:8443'), ('z2m.lan', 8443, true, false));
+    expect(of('z2m.lan:443'), ('z2m.lan', 443, true, false));
+    expect(of('mqtt://z2m.lan'), isNull);
+    expect(of(''), isNull);
   });
 
   // 3.4.1: no answer given, so the help follows what the broker's machine

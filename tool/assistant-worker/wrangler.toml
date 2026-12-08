@@ -1,0 +1,28 @@
+# The ZigDash assistant Worker (docs/design/help-chat-fixes.md, W6).
+# Deploy only with the owner's OK, from this folder:
+#   env -u NODE_OPTIONS pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4 deploy
+# Secrets (never here): ANTHROPIC_API_KEY, IP_SALT (README.md).
+# No keep_vars: the [vars] below replace what the dashboard had, so the old
+# $60 / $15 stops can't win over these.
+
+name = "zigdash-assistant"
+main = "entry.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "assistant.giladha.com", custom_domain = true }]
+
+[vars]
+MODEL = "claude-opus-5-5"
+COST_STOP_USD = "30"
+HOME_STOP_USD = "10"
+DAY_STOP_USD = "3"
+HOME_DAY_STOP_USD = "1"
+PER_HOUR_IP = "10"
+
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limiter"]

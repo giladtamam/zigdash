@@ -33,6 +33,7 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
   var _restoreOk = false;
 
   Future<void> _restore(HubBackupEntry entry, String when) async {
+    if (_busy) return;
     final l10n = context.l10n;
     final go = await showDialog<bool>(
       context: context,
@@ -54,38 +55,55 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
         ],
       ),
     );
-    if (go != true || !mounted) return;
+    if (go != true || !mounted || _busy) return;
     final stage = ValueNotifier<HubRestoreStage?>(null);
-    final navigator = Navigator.of(context);
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            content: ValueListenableBuilder<HubRestoreStage?>(
-              valueListenable: stage,
-              builder: (ctx, s, _) => Row(
-                children: [
-                  const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(strokeWidth: 3),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(child: Text(_stageText(l10n, s))),
-                ],
-              ),
+    final navigator = Navigator.of(context, rootNavigator: true);
+    // Its own route, so only this dialog is ever closed (a shortcut can push
+    // a screen over it during a restore of several minutes).
+    final route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: ValueListenableBuilder<HubRestoreStage?>(
+            valueListenable: stage,
+            builder: (ctx, s, _) => Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: Text(_stageText(l10n, s))),
+              ],
             ),
           ),
         ),
       ),
     );
-    final (blocked, outcome) = await ref
-        .read(hubRestoreRunnerProvider)
-        .run(widget.connectionId, entry, onStage: (s) => stage.value = s);
-    navigator.pop();
-    stage.dispose();
+    // [stage] is left to the garbage collector, never disposed: the dialog
+    // may still build it during its exit.
+    unawaited(navigator.push(route));
+    setState(() => _busy = true);
+    HubRestoreBlocked? blocked;
+    HubRestoreOutcome? outcome;
+    try {
+      (blocked, outcome) = await ref
+          .read(hubRestoreRunnerProvider)
+          .run(widget.connectionId, entry, onStage: (s) => stage.value = s);
+    } catch (_) {
+      // Shown as "didn't go through" below; the dialog must still close.
+    } finally {
+      if (navigator.mounted && route.isActive) {
+        if (route.isCurrent) {
+          navigator.pop();
+        } else {
+          navigator.removeRoute(route);
+        }
+      }
+      if (mounted) setState(() => _busy = false);
+    }
     if (!mounted) return;
     setState(() {
       // Only the latest result shows.
@@ -105,41 +123,68 @@ class _HubBackupScreenState extends ConsumerState<HubBackupScreen> {
   }
 
   Future<void> _backUp() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _last = null;
       _restoreText = null;
     });
-    final outcome = await ref
-        .read(hubBackupRunnerProvider)
-        .run(widget.connectionId, auto: false);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _last = outcome;
-    });
+    HubBackupOutcome? outcome;
+    try {
+      outcome = await ref
+          .read(hubBackupRunnerProvider)
+          .run(widget.connectionId, auto: false);
+    } catch (_) {
+      outcome = HubBackupOutcome.noAnswer;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _last = outcome;
+        });
+      }
+    }
   }
 
+  /// A copy being saved: a second tap waits for it.
+  var _saving = false;
+
   Future<void> _saveCopy(HubBackupEntry entry) async {
+    if (_saving) return;
+    _saving = true;
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final store = await ref.read(hubBackupStoreProvider.future);
-    final zip = await store.read(entry);
-    if (zip == null) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.hubBackupUnreadable)));
-      return;
+    try {
+      final store = await ref.read(hubBackupStoreProvider.future);
+      final zip = await store.read(entry);
+      if (!mounted) return;
+      if (zip == null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.hubBackupUnreadable)),
+        );
+        return;
+      }
+      final home = await ref
+          .read(connectionRepoProvider)
+          .getById(widget.connectionId);
+      if (!mounted) return;
+      final saved = await ref
+          .read(hubBackupFilesProvider)
+          .saveZip(hubBackupFileName(home?.name ?? '', entry.at), zip);
+      if (!saved || !mounted) return;
+      ref
+          .read(analyticsProvider)
+          .track(const HubBackupEvent(HubBackupStep.savedCopy));
+      messenger.showSnackBar(SnackBar(content: Text(l10n.hubBackupSaved)));
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.hubBackupUnreadable)),
+        );
+      }
+    } finally {
+      _saving = false;
     }
-    final home = await ref
-        .read(connectionRepoProvider)
-        .getById(widget.connectionId);
-    final saved = await ref
-        .read(hubBackupFilesProvider)
-        .saveZip(hubBackupFileName(home?.name ?? '', entry.at), zip);
-    if (!saved) return;
-    ref
-        .read(analyticsProvider)
-        .track(const HubBackupEvent(HubBackupStep.savedCopy));
-    messenger.showSnackBar(SnackBar(content: Text(l10n.hubBackupSaved)));
   }
 
   @override

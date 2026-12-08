@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
@@ -32,23 +35,20 @@ class _RecordingMqttManager extends MqttManager {
 
   bool connected = false;
   String? publishedTopic;
-  String? publishedTemplate;
-  Object? publishedValue;
+  String? publishedPayload;
 
   @override
   bool get isConnected => connected;
 
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
     publishedTopic = topic;
-    publishedTemplate = template;
-    publishedValue = value;
+    publishedPayload = payload;
   }
 }
 
@@ -82,6 +82,10 @@ Widget _wrap(
 }) => ProviderScope(
   key: ValueKey((type, status, freshness)),
   overrides: [
+    // No gates in these Homes.
+    homeGateGuardProvider.overrideWith(
+      (ref, _) async => HomeGateGuard.fixed(HomeGates()),
+    ),
     connectionStatusProvider.overrideWith(
       (ref, _) => statusStream ?? Stream.value(status),
     ),
@@ -251,8 +255,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(manager.publishedTopic, 'home/device');
-    expect(manager.publishedTemplate, '{"state":"ON"}');
-    expect(manager.publishedValue, '');
+    expect(manager.publishedPayload, '{"state":"ON"}');
     semantics.dispose();
   });
 

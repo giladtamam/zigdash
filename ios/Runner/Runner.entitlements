@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- A ZigGate invite (https://zigdash.app/i/<token>) opens the app:
+	     docs/design/ios-3.12.md §6. Only /i/* is in the site's file. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:zigdash.app</string>
+	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.com.giladtamam.zigdash</string>

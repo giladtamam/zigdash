@@ -20,9 +20,13 @@ class MainActivity : FlutterActivity() {
     /** Alarm takeover's tone (wall-tablet-2.9.md §6), while one shows. */
     private var alarmTone: android.media.Ringtone? = null
 
+    /** Pro's billing for this engine (pro-billing-fixes.md §8), closed with it. */
+    private var billing: AutoCloseable? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        ProBilling.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        billing?.close()
+        billing = ProBilling.register(this, flutterEngine.dartExecutor.binaryMessenger)
         PlayUpdates.register(this, flutterEngine.dartExecutor.binaryMessenger)
         InstallReferrer.register(this, flutterEngine.dartExecutor.binaryMessenger)
         NfcTags.register(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -272,5 +276,11 @@ class MainActivity : FlutterActivity() {
         const val EXTRA_HOME = "zigdash.home"
         const val EXTRA_IEEE = "zigdash.ieee"
         const val EXTRA_TEXT = "zigdash.text"
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        billing?.close()
+        billing = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 }

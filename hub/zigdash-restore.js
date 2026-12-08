@@ -20,6 +20,11 @@ const SELF = 'zigdash-restore.js';
 /** Added to the network key's frame counter: a backup is up to a day old,
  *  and devices ignore a coordinator whose counter went backwards. */
 const COUNTER_MARGIN = 100000;
+/** The Engine's secret files (the relay login and Home key, People's
+ *  settings and private key, the gates): never brought back by a backup.
+ *  On the same hub they stay as they are; on a new one they start over.
+ *  Same names as hubBackupSecretFiles in lib/features/hub_backup/hub_backup.dart. */
+const SECRET = ['zigdash-remote.json', 'zigdash-people.json', 'zigdash-people-key.json', 'zigdash-gates.json'];
 
 // ---------- pure helpers (exported for tests) ----------
 
@@ -55,6 +60,15 @@ function unzip(buf) {
   return out;
 }
 
+/** Whether a file name is a secret file or a copy of one (zigdash-gates.json.bad-…,
+ *  zigdash-people.json.tmp), compared lowercased, without trailing dots and
+ *  spaces or a :stream suffix. Same check as isHubSecretFile in hub_backup.dart. */
+function isSecret(file) {
+  const colon = file.indexOf(':');
+  const name = (colon >= 0 ? file.slice(0, colon) : file).replace(/[. ]+$/, '').toLowerCase();
+  return SECRET.some((s) => name === s || name.startsWith(`${s}.`));
+}
+
 /** Whether a zip entry may be written into the data folder. */
 function writable(name) {
   if (typeof name !== 'string' || name === '') return false;
@@ -64,6 +78,7 @@ function writable(name) {
   if (parts[0] === 'log' || name.endsWith('.log')) return false;
   if (parts[0] === 'zigdash-restore-previous') return false;
   if (parts[parts.length - 1] === SELF) return false;
+  if (isSecret(parts[parts.length - 1])) return false;
   return true;
 }
 
@@ -100,8 +115,7 @@ class ZigDashRestore {
       if (data.topic !== ROOT) return;
       try { this.onRestore(data.message); } catch (e) { this.log('error', `restore failed: ${e && e.message}`); }
     });
-    const sub = this.mqtt.subscribe(ROOT);
-    if (sub && typeof sub.catch === 'function') sub.catch(() => {});
+    try { await this.mqtt.subscribe(ROOT); } catch (e) { this.log('error', `subscribe failed: ${e && e.message}`); }
   }
 
   async stop() {
@@ -139,7 +153,14 @@ class ZigDashRestore {
       return this.answer({ tx, status: 'error', error: 'no configuration.yaml' });
     }
     this.busy = true;
-    this.write(files);
+    try {
+      this.write(files);
+    } catch (e) {
+      // write() put the current files back: nothing changed, say so.
+      this.busy = false;
+      this.log('error', `restore not written: ${e && e.message}`);
+      return this.answer({ tx, status: 'error', error: String(e && e.message) });
+    }
     this.log('warning', `restored ${files.length} files; stopping so they are read on start`);
     this.answer({ tx, status: 'writing', files: files.length });
     try { this.fs.unlinkSync(this.selfPath); } catch (_) {}
@@ -153,29 +174,77 @@ class ZigDashRestore {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const previous = path.join(this.dataDir, 'zigdash-restore-previous');
     const keep = path.join(previous, stamp);
-    fs.mkdirSync(keep, { recursive: true });
-    // Only the last KEEP_PREVIOUS restores' copies stay: the folder is inside
-    // Zigbee2MQTT's data folder, so every later backup would carry them all.
-    const stamps = fs.readdirSync(previous).sort();
-    for (const old of stamps.slice(0, Math.max(0, stamps.length - KEEP_PREVIOUS))) {
-      try { fs.rmSync(path.join(previous, old), { recursive: true, force: true }); } catch (_) {}
-    }
-    for (const f of files) {
-      const target = path.join(this.dataDir, f.name);
-      if (fs.existsSync(target)) {
+    // The current files first, so a failure below can put them back.
+    const kept = new Set();
+    try {
+      fs.mkdirSync(keep, { recursive: true });
+      for (const f of files) {
+        const target = path.join(this.dataDir, f.name);
+        if (kept.has(f.name) || !fs.existsSync(target)) continue;
         fs.mkdirSync(path.dirname(path.join(keep, f.name)), { recursive: true });
         fs.copyFileSync(target, path.join(keep, f.name));
+        kept.add(f.name);
+      }
+    } catch (e) {
+      // Nothing replaced yet: drop the half copy, keep the older ones.
+      try { fs.rmSync(keep, { recursive: true, force: true }); } catch (_) {}
+      throw e;
+    }
+    // Each file replaced so far, to put back if a later one fails (a full
+    // disk, a read-only file): never leave a half-restored data folder.
+    const done = new Map();
+    try {
+      for (const f of files) {
+        const target = path.join(this.dataDir, f.name);
+        const data = f.name === 'coordinator_backup.json' ? bumpCounter(f.data) : f.data;
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        const tmp = `${target}.zigdash-restore`;
+        try {
+          const fd = fs.openSync(tmp, 'w');
+          try { fs.writeSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+          fs.renameSync(tmp, target);
+          if (!done.has(f.name)) done.set(f.name, target);
+        } catch (e) {
+          try { fs.rmSync(tmp, { force: true }); } catch (_) {}
+          throw e;
+        }
+      }
+    } catch (e) {
+      this.rollBack([...done].reverse(), keep, kept);
+      throw e;
+    }
+    // Only the last KEEP_PREVIOUS restores' copies stay: the folder is inside
+    // Zigbee2MQTT's data folder, so every later backup would carry them all.
+    // Pruned only now, after this restore went through.
+    try {
+      const stamps = fs.readdirSync(previous).sort();
+      for (const old of stamps.slice(0, Math.max(0, stamps.length - KEEP_PREVIOUS))) {
+        try { fs.rmSync(path.join(previous, old), { recursive: true, force: true }); } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  /** Puts the files in [done] ([name, target]) back as they were. */
+  rollBack(done, keep, kept) {
+    const fs = this.fs;
+    const path = require('path');
+    let clean = true;
+    for (const [name, target] of done) {
+      try {
+        if (!kept.has(name)) { fs.rmSync(target, { force: true }); continue; }
+        const copy = path.join(keep, name);
+        // A rename needs no free space (a full disk is the likely failure).
+        try { fs.renameSync(copy, target); } catch (e) {
+          if (!e || e.code !== 'EXDEV') throw e;
+          fs.copyFileSync(copy, target);
+        }
+      } catch (e) {
+        clean = false;
+        this.log('error', `could not put back ${name}: ${e && e.message}; the old copy is in ${keep}`);
       }
     }
-    for (const f of files) {
-      const target = path.join(this.dataDir, f.name);
-      const data = f.name === 'coordinator_backup.json' ? bumpCounter(f.data) : f.data;
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      const tmp = `${target}.zigdash-restore`;
-      const fd = fs.openSync(tmp, 'w');
-      try { fs.writeSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-      fs.renameSync(tmp, target);
-    }
+    // A copy that couldn't go back stays in keep/ for a hand restore.
+    if (clean) { try { fs.rmSync(keep, { recursive: true, force: true }); } catch (_) {} }
   }
 }
 

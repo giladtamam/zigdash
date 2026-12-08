@@ -1,10 +1,11 @@
 # Facts about ZigDash
 
 ## What ZigDash is
-- ZigDash is an Android app that shows and controls the Zigbee devices of a Zigbee2MQTT installation: a dashboard, device controls, widgets, Quick Settings tiles, alerts, automations and a wall-tablet mode.
+- ZigDash is an app for Android and iPhone that shows and controls the Zigbee devices of a Zigbee2MQTT installation: a dashboard, device controls, alerts, automations and a wall-tablet mode, plus home-screen widgets and Quick Settings tiles on Android.
+- On iPhone: no home-screen widgets, Quick Settings tiles or NFC tags, and alerts do not arrive as notifications (Android only). If the person refused iOS's one-time local-network question, every scan finds nothing: allow it in Settings › Privacy & Security › Local Network.
 - It talks to Zigbee2MQTT over MQTT. It needs an MQTT broker (usually Mosquitto) that Zigbee2MQTT publishes to, or a Home Assistant sign-in when Zigbee2MQTT runs there.
 - No cloud, no account. Setup happens at home, with the phone on the same Wi-Fi as the hub.
-- Free: setup, dashboards, every device control, widgets, Quick Settings tiles, alerts, three automations per home, the wall tablet. Pro is a one-time purchase (no subscription): unlimited automations, 7- and 30-day history, wall-tablet extras, and remote control through the ZigDash relay. Nothing about connecting a hub is behind Pro.
+- Free: setup, dashboards, every device control, widgets, Quick Settings tiles, alerts, three automations per home, the wall tablet. Pro is a one-time purchase (no subscription) on Google Play and the App Store: unlimited automations, 7- and 30-day history, wall-tablet extras, and remote control through the ZigDash relay. Nothing about connecting a hub is behind Pro.
 
 ## Help inside the app
 - Get help has a Send button that reaches the developer directly ("Talk to a person" under the assistant's answer). Every message gets an answer, usually within 3 days, in English or Hebrew.
@@ -14,9 +15,9 @@
 
 ## The three kinds of hub
 1. SMLIGHT SMHUB: a small box with Zigbee2MQTT and the MQTT broker built in. Its web page is smhub.local (smhub.local:3000 on early hubs); the Dashboard shows its address under Network › IPv4. MQTT is port 1883. In the page, Settings › MQTT has Allow External (lets other devices such as the phone connect) and Allow Anonymous (no login needed). Zigbee2MQTT is started under Apps. An SLZB adapter (SLZB-06, SLZB-MR) is only the Zigbee radio: Zigbee2MQTT and the broker run on another machine.
-2. A Raspberry Pi, server, NAS or Docker running Zigbee2MQTT and Mosquitto. Mosquitto 2 listens only on its own machine until mosquitto.conf has "listener 1883" and either "allow_anonymous true" or a password file. In Docker, the broker's port must be published (ports: "1883:1883") and the phone uses the machine's LAN address, never 127.0.0.1 or localhost.
+2. A Raspberry Pi, server, NAS or Docker running Zigbee2MQTT and Mosquitto. Mosquitto 2 listens only on its own machine until mosquitto.conf has "listener 1883". A broker with a login keeps its password file, and the login goes into ZigDash. Only a broker that already runs without a login (Zigbee2MQTT connects without one) gets "allow_anonymous true" next to it, which lets devices on the home network reach it; never on a broker reachable from the internet. In Docker, the broker's port must be published (ports: "1883:1883") and the phone uses the machine's LAN address, never 127.0.0.1 or localhost.
 3. Home Assistant with the Mosquitto broker app and the Zigbee2MQTT app (Settings › Apps). ZigDash can sign in with the Home Assistant login and talk to Zigbee2MQTT through it, at home or away, with no broker settings. Home Assistant Container (Docker) has no Apps: there Mosquitto runs in its own container and the broker address is the machine's.
-- ZHA (Zigbee Home Automation, Home Assistant's own Zigbee) has no MQTT and ZigDash cannot use it. The only way is to move the devices to Zigbee2MQTT; ZigDash cannot do that.
+- ZHA (Zigbee Home Automation, Home Assistant's own Zigbee) has no MQTT and ZigDash cannot use it. The only way is to move the devices to Zigbee2MQTT (pairing them again); ZigDash cannot do that for them, but its **Moving from ZHA** guide (Settings › Help & support, or the setup screen when Home Assistant has ZHA devices) shows two ways.
 
 ## The hub guides in the app (what they tell people to do)
 - SMHUB: get it · plug it into the router · open its page · let ZigDash in (Settings › MQTT: Allow External, and Allow Anonymous or copy the login) · start Zigbee2MQTT under Apps · pair a device · Find my hub.

@@ -25,7 +25,16 @@ class Z2mFetchResult {
     required this.devices,
     this.otherBases = const [],
     this.devicesMissing = false,
+    this.noConnection = false,
+    this.offline = false,
   });
+
+  /// The broker's last word on Zigbee2MQTT (`bridge/state`) is offline: it
+  /// is stopped, whatever its kept list says.
+  final bool offline;
+
+  /// The check never connected, so it says nothing about Zigbee2MQTT.
+  final bool noConnection;
 
   /// Zigbee2MQTT answered (state or info) but its retained `bridge/devices`
   /// never came (3.1.13): a broker that lost its retained messages, which
@@ -37,7 +46,7 @@ class Z2mFetchResult {
   final bool detected;
   final List<Z2mDevice> devices;
 
-  /// Other base topics with a Zigbee2MQTT bridge on the same broker (their
+  /// Other base topics to try, with a Zigbee2MQTT bridge on the same broker (their
   /// `<base>/bridge/state`), for a Zigbee2MQTT set up with its own base
   /// topic (2.9.2, a German user on 2026-10-17).
   final List<String> otherBases;
@@ -339,8 +348,11 @@ class SetupCreating extends SetupState {
 
 /// Done — the dashboard is ready.
 class SetupComplete extends SetupState {
-  const SetupComplete(this.result, {this.via = SetupVia.scan});
+  const SetupComplete(this.result, {this.via = SetupVia.scan, this.pair = false});
   final SetupResult result;
+
+  /// A home without devices: pairing opens on it.
+  final bool pair;
 
   /// The scan's review, or Home Assistant's sign-in (3.1.3, analytics).
   final SetupVia via;
@@ -375,6 +387,7 @@ class SetupCoordinator {
     String base = 'zigbee2mqtt',
     this.onCreated,
   }) : _base = base,
+       _firstBase = base,
        _scan = scan,
        _deviceIp = deviceIp,
        _diagnostics = diagnostics,
@@ -504,9 +517,8 @@ class SetupCoordinator {
   String get base => _base;
   String _base;
 
-  /// The base topic was switched to one found on the broker (2.9.2); only
-  /// once per verification, so two bridges can't bounce between each other.
-  bool _triedOtherBase = false;
+  /// What [_base] starts from, again after [cancel].
+  final String _firstBase;
 
   final _states = StreamController<SetupState>.broadcast();
   SetupState _state = const SetupIdle();
@@ -550,7 +562,6 @@ class SetupCoordinator {
 
   Future<void> startScan({bool widen = false}) async {
     _widen = widen;
-    _triedOtherBase = false;
     final op = ++_op;
     _cancelScan();
     _z2mUser = null;
@@ -879,7 +890,6 @@ class SetupCoordinator {
   }
 
   Future<void> selectCandidate(SetupCandidate candidate) async {
-    _triedOtherBase = false;
     // A card the scan named answers "where does Zigbee2MQTT run?" when the
     // user has not, so the login step's hint fits (2.7.1).
     final s = _state;
@@ -916,11 +926,42 @@ class SetupCoordinator {
   }
 
   /// Setup through Zigbee2MQTT's own web page (3.2 spike): no broker, no
-  /// MQTT login; [token] only when the page has one.
-  Future<void> adoptZ2mPage({required String host, int port = 8080, String? token}) async {
+  /// MQTT login; [token] only when the page has one. [secure]: an https
+  /// page. [maybe80]: an http address without a port, which a browser opens
+  /// on port 80; used when Zigbee2MQTT answers there, else [port].
+  Future<void> adoptZ2mPage({
+    required String host,
+    int port = 8080,
+    String? token,
+    bool secure = false,
+    bool maybe80 = false,
+  }) async {
     _username = null;
     _password = token;
-    await _verify(SetupCandidate(host: host, port: port, protocol: MqttProtocol.ws, transport: ConnectionTransport.z2mPage));
+    SetupCandidate at(int port) => SetupCandidate(
+      host: host,
+      port: port,
+      protocol: secure ? MqttProtocol.wss : MqttProtocol.ws,
+      transport: ConnectionTransport.z2mPage,
+    );
+    final present = _pagePresent;
+    if (maybe80 && present != null) {
+      final op = ++_op;
+      _emit(SetupVerifying(at(port)));
+      final look = await present(host, 80).catchError((_) => PageLook.none);
+      if (op != _op) return;
+      if (look == PageLook.found) port = 80;
+    }
+    await _verify(at(port));
+  }
+
+  /// From "no devices yet": saves the home with an empty dashboard, and
+  /// opens pairing on it.
+  Future<void> createAndPair() async {
+    final s = _state;
+    if (s is! SetupFailed || s.kind != SetupErrorKind.noDevices) return;
+    _rows = const [];
+    await createDashboard();
   }
 
   Future<void> submitCredentials(String username, String password) async {
@@ -979,6 +1020,7 @@ class SetupCoordinator {
             ConnectionTransport.z2mPage => SetupVia.z2mPage,
             ConnectionTransport.mqtt => SetupVia.scan,
           },
+          pair: rows.isEmpty,
         ),
       );
     } catch (_) {
@@ -1040,6 +1082,7 @@ class SetupCoordinator {
     _password = null;
     _rows = null;
     _platform = null;
+    _base = _firstBase;
     answeredFirst = false;
     _emit(const SetupIdle());
   }
@@ -1098,7 +1141,15 @@ class SetupCoordinator {
     _ => null,
   };
 
-  Future<void> _verify(SetupCandidate candidate, {int? lateHosts}) async {
+  /// [otherBase]: a base topic found on the broker (2.9.2), checked in place
+  /// of [_base] and kept only when Zigbee2MQTT is there. Checked once, so two
+  /// bridges can't bounce between each other.
+  Future<void> _verify(
+    SetupCandidate candidate, {
+    int? lateHosts,
+    String? otherBase,
+  }) async {
+    final base = otherBase ?? _base;
     // 3.2: a broker that wants a login, and Zigbee2MQTT's page next to it:
     // the page needs none. 23 of 30 people at the login never tried one.
     var page = PageLook.notTried;
@@ -1197,23 +1248,30 @@ class SetupCoordinator {
       return;
     }
     if (op != _op) return;
-    if (!fetch.detected) {
+    // Nothing to go on with here: no Zigbee2MQTT, or one that is offline and
+    // left no devices (an old base topic stays on the broker that way).
+    if (!fetch.detected || (fetch.offline && fetch.devices.isEmpty)) {
       // Zigbee2MQTT under another base topic: use it and check again, once.
-      final other = fetch.otherBases.where((b) => b != _base).firstOrNull;
-      if (other != null && !_triedOtherBase) {
-        _triedOtherBase = true;
-        _base = other;
-        await _verify(candidate);
+      final other = fetch.otherBases.where((b) => b != base).firstOrNull;
+      if (other != null && otherBase == null) {
+        await _verify(candidate, otherBase: other);
         return;
       }
+    }
+    if (!fetch.detected) {
       // Signed in to Home Assistant, and its MQTT has no Zigbee2MQTT: ZHA,
       // or a stopped add-on; no broker to pick (3.1.13).
       _emit(
         SetupFailed(
-          candidate.viaHomeAssistant
-              ? SetupErrorKind.haNoZigbee2Mqtt
-              : candidate.viaZ2mPage
+          candidate.viaZ2mPage
               ? SetupErrorKind.pageNoAnswer
+              // No connection this time: not Zigbee2MQTT's fault.
+              : fetch.noConnection
+              ? (_username == null
+                    ? SetupErrorKind.hostUnreachable
+                    : SetupErrorKind.loginNoAnswer)
+              : candidate.viaHomeAssistant
+              ? SetupErrorKind.haNoZigbee2Mqtt
               : SetupErrorKind.notZigbee2Mqtt,
           candidate: candidate,
         ),
@@ -1229,19 +1287,35 @@ class SetupCoordinator {
           : await page(candidate.host).catchError((_) => null);
       if (op != _op) return;
       if (fromPage == null) {
+        if (!fetch.offline) _base = base;
         _emit(
-          SetupFailed(SetupErrorKind.devicesListMissing, candidate: candidate),
+          SetupFailed(
+            fetch.offline && !candidate.viaZ2mPage
+                ? SetupErrorKind.z2mStopped
+                : SetupErrorKind.devicesListMissing,
+            candidate: candidate,
+          ),
         );
         return;
       }
       devices = fromPage;
     }
     if (devices.isEmpty) {
-      _emit(SetupFailed(SetupErrorKind.noDevices, candidate: candidate));
+      // A list from its page means it runs, whatever the broker kept.
+      final stopped =
+          fetch.offline && !fetch.devicesMissing && !candidate.viaZ2mPage;
+      if (!stopped) _base = base;
+      _emit(
+        SetupFailed(
+          stopped ? SetupErrorKind.z2mStopped : SetupErrorKind.noDevices,
+          candidate: candidate,
+        ),
+      );
       return;
     }
     final rows = recommendDevices(devices, base: base);
     _rows = rows;
+    _base = base;
     _emit(SetupReview(candidate, rows));
   }
 }

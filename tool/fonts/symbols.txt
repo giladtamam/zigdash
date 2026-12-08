@@ -112,3 +112,6 @@ light_group
 sensors_off
 humidity_percentage
 bolt
+share
+add_home
+swap_vert

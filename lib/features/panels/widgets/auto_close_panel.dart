@@ -10,6 +10,9 @@ import '../../../data/repositories/panel_repo.dart';
 import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
 import '../services/auto_close_config_publisher.dart';
+import '../services/automation_config_publisher.dart' show HubConfigPublish;
+import '../../gates/gate_hub_tiles.dart';
+import 'control_action.dart' show hubConfigRefusal;
 
 /// Dashboard tile for a server-side auto-close rule. Shows an enable switch
 /// and a single status line driven by the Node-RED flow's published state
@@ -60,7 +63,23 @@ class _AutoClosePanelState extends ConsumerState<AutoClosePanel> {
     setState(() => _busy = true);
     final panel = widget.panel;
     final next = widget.config.copyWith(enabled: v);
+    void say(String Function(BuildContext) text) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(text(context))));
+    }
+
     try {
+      // Turning on a tile whose target could switch a gate: refused before
+      // anything changes (the hub runs it with no tap to check).
+      if (v) {
+        final container = ProviderScope.containerOf(context, listen: false);
+        final refusal = hubConfigRefusal(await hubTileReachesGate(
+            container.read, container.invalidate, widget.connectionId,
+            widget.target));
+        if (refusal != null) return say(refusal);
+        if (!mounted) return;
+      }
       await ref.read(panelRepoProvider).update(
             id: panel.id,
             name: panel.name,
@@ -72,8 +91,9 @@ class _AutoClosePanelState extends ConsumerState<AutoClosePanel> {
             width: panel.width,
             config: next,
           );
-      final ok = widget.brokerPublishEnabled &&
-          await ref.read(autoCloseConfigPublisherProvider).publishConfig(
+      final result = !widget.brokerPublishEnabled
+          ? HubConfigPublish.offline
+          : await ref.read(autoCloseConfigPublisherProvider).publishConfig(
                 connectionId: widget.connectionId,
                 panelId: panel.id,
                 name: panel.name,
@@ -81,10 +101,15 @@ class _AutoClosePanelState extends ConsumerState<AutoClosePanel> {
                 target: widget.target,
                 config: next,
               );
-      if (!ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.l10n.panelAutoCloseSavedOffline),
-        ));
+      switch (result) {
+        case HubConfigPublish.sent:
+          break;
+        case HubConfigPublish.offline:
+          say((c) => c.l10n.panelAutoCloseSavedOffline);
+        case HubConfigPublish.reachesGate:
+          say(hubConfigRefusal(true)!);
+        case HubConfigPublish.notChecked:
+          say(hubConfigRefusal(null)!);
       }
     } finally {
       if (mounted) setState(() => _busy = false);

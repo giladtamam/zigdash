@@ -78,7 +78,8 @@ final z2mPresenceProvider =
       mgr.subscribe(p).listen((msg) {
         if (msg.topic.startsWith('${args.base}/bridge/')) {
           if (!here.isCompleted) here.complete();
-        } else if (msg.topic.endsWith('/bridge/state')) {
+        } else if (msg.topic.endsWith('/bridge/state') &&
+            !isOwnHeartbeat(msg.topic)) {
           others.add(msg.topic.substring(0, msg.topic.length - '/bridge/state'.length));
         }
       }),

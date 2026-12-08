@@ -19,11 +19,7 @@
   "languageHebrew": "עברית",
   "connectionsTitle": "Дома",
   "connLoadFailed": "Не удалось загрузить: {error}",
-  "@connLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connLoadFailed": { "placeholders": { "error": {} } },
   "connAddBroker": "Добавить брокер",
   "connEmpty": "Подключений пока нет.\nНажмите «Добавить брокер», чтобы подключить ZigDash к вашему MQTT-серверу.",
   "connNew": "Новое подключение",
@@ -41,19 +37,9 @@
   "connRescan": "Искать снова",
   "connBrokerNeedsLogin": "Нужен вход",
   "connFindBrokersScanning": "Сканирование {subnet}…",
-  "@connFindBrokersScanning": {
-    "placeholders": {
-      "subnet": {}
-    }
-  },
+  "@connFindBrokersScanning": { "placeholders": { "subnet": {} } },
   "connFindBrokersFound": "Найдено брокеров: {count} — нажмите, чтобы выбрать",
-  "@connFindBrokersFound": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@connFindBrokersFound": { "placeholders": { "count": { "type": "int" } } },
   "connFindBrokersNone": "В вашей сети Wi-Fi брокеры не найдены.",
   "connFindBrokersNoIp": "Не удалось определить ваш адрес в Wi-Fi. Убедитесь, что Wi-Fi включён, и повторите попытку.",
   "connHelpTitle": "Как найти IP брокера",
@@ -82,28 +68,23 @@
   "cancel": "Отмена",
   "connDeleteTitle": "Удалить подключение?",
   "connDeleteContent": "Будут удалены «{name}», его дашборды и панели, а также сохранённый пароль.",
-  "@connDeleteContent": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@connDeleteContent": { "placeholders": { "name": {} } },
   "statusDisconnected": "Отключено",
   "statusConnecting": "Подключение",
   "statusConnected": "Подключено",
   "statusReconnecting": "Переподключение",
   "statusError": "Ошибка",
   "statusConnectedRemote": "Подключено · Удалённо",
+
   "dashPlaceholder": "Откройте брокер на вкладке «Брокеры», чтобы просматривать его дашборды и управлять ими.",
+
   "dashAddDashboard": "Добавить дашборд",
   "dashEditDashboard": "Изменить дашборд",
   "dashAddPanel": "Добавить панель",
   "dashEmpty": "Дашбордов пока нет.\nНажмите «Добавить дашборд», чтобы создать его для этого брокера.",
   "dashLoadFailed": "Ошибка: {error}",
-  "@dashLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashLoadFailed": { "placeholders": { "error": {} } },
+
   "panelPickerTitle": "Добавить панель",
   "panelPickerSectionControl": "Управление",
   "panelPickerSectionState": "Состояние",
@@ -137,6 +118,7 @@
   "panelPickerProgressSubtitle": "Числовая шкала для батареи, качества связи и т. п.",
   "panelPickerTextLogTitle": "Текстовый журнал",
   "panelPickerTextLogSubtitle": "Прокручиваемая история сообщений топика",
+
   "dashExportMenu": "Экспорт дашбордов",
   "dashImportMenu": "Импорт дашбордов",
   "dashExportTitle": "Экспорт дашбордов",
@@ -147,19 +129,10 @@
   "dashImportHint": "Вставьте сюда экспортированный JSON",
   "dashImportButton": "Импортировать",
   "dashImportSuccess": "{count,plural, one{Импортирован {count} дашборд} few{Импортировано {count} дашборда} many{Импортировано {count} дашбордов} other{Импортировано {count} дашборда}}",
-  "@dashImportSuccess": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@dashImportSuccess": { "placeholders": { "count": { "type": "int" } } },
   "dashImportFailed": "Ошибка импорта: {error}",
-  "@dashImportFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashImportFailed": { "placeholders": { "error": {} } },
+
   "dashFormNew": "Новый дашборд",
   "dashFormEdit": "Изменить дашборд",
   "dashFormName": "Название",
@@ -175,18 +148,12 @@
   "dashDeleteTitle": "Удалить этот дашборд?",
   "dashDeleteContent": "Все его панели тоже будут удалены.",
   "dashDeleteConfirm": "Удалить",
+
   "panelFormNew": "Новая панель: {type}",
-  "@panelFormNew": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormNew": { "placeholders": { "type": {} } },
   "panelFormEdit": "Изменить: {type}",
-  "@panelFormEdit": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormEdit": { "placeholders": { "type": {} } },
+
   "panelTypeButton": "Кнопка",
   "panelTypeToggle": "Переключатель",
   "panelTypeSlider": "Ползунок",
@@ -203,13 +170,10 @@
   "panelTypeAutoClose": "Автозакрытие",
   "panelTypeDevice": "Устройство",
   "panelTypeReading": "Показание",
+
   "panelFormName": "Название",
   "panelFormDashboardPrefix": "Префикс дашборда: {prefix}/ (если не переопределён ниже)",
-  "@panelFormDashboardPrefix": {
-    "placeholders": {
-      "prefix": {}
-    }
-  },
+  "@panelFormDashboardPrefix": { "placeholders": { "prefix": {} } },
   "panelFormTopicPrefixOverride": "Свой префикс топика (необязательно)",
   "panelFormTopicPrefixOverrideHint": "zigbee2mqtt/shutter",
   "panelFormTopicPrefixOverrideHelper": "Другое устройство на этом дашборде. Пусто = префикс дашборда.",
@@ -229,12 +193,14 @@
   "panelFormQos1": "1 — хотя бы один раз",
   "panelFormQos2": "2 — ровно один раз",
   "panelFormRetain": "Retain",
+
   "panelToggleOnPayload": "Payload «вкл»",
   "panelToggleOffPayload": "Payload «выкл»",
   "panelToggleJsonPath": "Путь JSON (необязательно)",
   "panelToggleJsonPathHint": "state",
   "panelToggleOnMatch": "Значение «вкл»",
   "panelToggleOnMatchHelper": "Значение по пути JSON, означающее «вкл» (например, \"ON\")",
+
   "panelSliderMin": "Мин.",
   "panelSliderMax": "Макс.",
   "panelSliderStep": "Шаг",
@@ -242,7 +208,9 @@
   "panelSliderTemplateHelper": "Слово value — подстановка: оно заменяется значением ползунка",
   "panelSliderJsonPath": "Путь JSON (необязательно)",
   "panelSliderJsonPathHint": "brightness",
+
   "panelButtonPayload": "Payload",
+
   "panelLedJsonPath": "Путь JSON (необязательно)",
   "panelLedJsonPathHint": "contact",
   "panelLedJsonPathHelper": "например, \"contact\", \"occupancy\", \"water_leak\"",
@@ -252,10 +220,12 @@
   "panelLedOnLabelHint": "ВКЛ",
   "panelLedOffLabel": "Подпись «выкл» (необязательно)",
   "panelLedOffLabelHint": "ВЫКЛ",
+
   "panelNodeOnlinePayload": "Payload «онлайн»",
   "panelNodeOnlinePayloadHelper": "Значение, означающее «онлайн» (по умолчанию в Z2M: \"online\")",
   "panelNodeJsonPath": "Путь JSON (необязательно)",
   "panelNodeJsonPathHelper": "Оставьте пустым для значения Z2M по умолчанию (строка \"online\"/\"offline\")",
+
   "panelProgressMin": "Мин.",
   "panelProgressMax": "Макс.",
   "panelProgressUnit": "Единица",
@@ -263,6 +233,7 @@
   "panelProgressJsonPath": "Путь JSON (необязательно)",
   "panelProgressJsonPathHint": "battery",
   "panelProgressJsonPathHelper": "например, \"battery\", \"linkquality\"",
+
   "panelOptionsJsonPath": "Путь JSON (необязательно)",
   "panelOptionsJsonPathHint": "state",
   "panelOptionsJsonPathHelper": "Поле полученного payload с текущим значением",
@@ -271,20 +242,24 @@
   "panelOptionsPayload": "Payload",
   "panelOptionsMatch": "Совпадение (текущее значение)",
   "panelOptionsAdd": "Добавить вариант",
+
   "panelCoverDescription": "Кнопки «Открыть / Стоп / Закрыть» и ряд предустановок положения. Использует стандартные payload штор Z2M (state и position).",
   "panelCoverPresets": "Предустановки положения",
   "panelCoverPresetsHint": "0, 25, 50, 100",
   "panelCoverPresetsHelper": "Проценты через запятую (0–100). Пусто = без ряда предустановок.",
   "panelCoverShowSlider": "Показывать ползунок положения",
+
   "panelTextInputHint": "Подсказка (необязательно)",
   "panelTextInputHintHint": "Введите значение…",
   "panelTextInputTemplate": "Шаблон",
   "panelTextInputTemplateHelper": "Слово value — подстановка: оно заменяется введённым текстом. По умолчанию публикуется сам текст.",
   "panelTextInputClearAfterSend": "Очищать после отправки",
+
   "panelTextLogMaxLines": "Макс. строк",
   "panelTextLogMaxLinesHelper": "Сколько последних сообщений хранить",
   "panelTextLogJsonPath": "Путь JSON (необязательно)",
   "panelTextLogJsonPathHelper": "Записывать только это поле, а не весь payload",
+
   "panelScheduleDescription": "Выполняется на SMHUB через Node-RED — срабатывает, даже когда телефон выключен. Топик публикации выше — адрес команд для штор.",
   "panelScheduleOpenTime": "Время открытия",
   "panelScheduleCloseTime": "Время закрытия",
@@ -292,6 +267,7 @@
   "panelScheduleClosePayload": "Payload закрытия",
   "panelScheduleEnabled": "Включено",
   "panelScheduleSavedOffline": "Сохранено — нет подключения; расписание синхронизируется, когда появится связь.",
+
   "panelAutoCloseDescription": "Выполняется на SMHUB через Node-RED — срабатывает, даже когда телефон выключен. Топик публикации выше — адрес команд устройства (например, двери).",
   "panelAutoCloseTriggerPath": "Путь JSON триггера",
   "panelAutoCloseTriggerPathHelper": "Поле JSON состояния устройства для отслеживания (по умолчанию: state)",
@@ -302,57 +278,46 @@
   "panelAutoCloseDelaySecondsHelper": "1-3600. Сколько ждать после включения устройства перед публикацией payload закрытия.",
   "panelAutoCloseEnabled": "Включено",
   "panelAutoCloseSavedOffline": "Сохранено — нет подключения; правило синхронизируется, когда появится связь.",
+
   "panelTileEdit": "Изменить панель",
   "panelTileDuplicate": "Дублировать панель",
   "panelTileMoveUp": "Переместить вверх",
   "panelTileMoveDown": "Переместить вниз",
   "panelTileDelete": "Удалить панель",
+
   "panelCoverOpen": "Открыть",
   "panelCoverStop": "Стоп",
   "panelCoverClose": "Закрыть",
+
   "panelStateOn": "ВКЛ",
   "panelStateOff": "ВЫКЛ",
+
   "panelNodeStatusOnline": "онлайн",
   "panelNodeStatusOffline": "офлайн",
   "panelNodeStatusUnknown": "неизвестно",
   "panelNodeStatusError": "ошибка",
+
   "panelMultiStateNoOptions": "Варианты не настроены",
+
   "panelTextInputDefaultHint": "Введите значение…",
+
   "panelTextLogWaiting": "Ожидание сообщений…",
+
   "panelScheduleOpensAt": "Открытие в {time}",
-  "@panelScheduleOpensAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleOpensAt": { "placeholders": { "time": {} } },
   "panelScheduleClosesAt": "Закрытие в {time}",
-  "@panelScheduleClosesAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleClosesAt": { "placeholders": { "time": {} } },
   "panelScheduleOfflineWarning": "Планировщик офлайн — не сработает",
   "panelScheduleDisabled": "Отключено",
   "panelScheduleNext": "Далее: {action} в {at}",
-  "@panelScheduleNext": {
-    "placeholders": {
-      "action": {},
-      "at": {}
-    }
-  },
+  "@panelScheduleNext": { "placeholders": { "action": {}, "at": {} } },
   "panelScheduleActionOpen": "открытие",
   "panelScheduleActionClose": "закрытие",
   "panelAutoCloseIdle": "Ожидание",
   "panelAutoCloseDisabled": "Отключено",
   "panelAutoCloseOffline": "Автоматизация офлайн — правило не сработает",
   "panelAutoCloseClosingIn": "Закрытие через {seconds} с",
-  "@panelAutoCloseClosingIn": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
+  "@panelAutoCloseClosingIn": { "placeholders": { "seconds": { "type": "int" } } },
   "panelAutoCloseClosingNow": "Закрывается…",
   "panelGridEmpty": "Плиток пока нет.\nНажмите «Добавить плитку», чтобы разместить здесь устройства.",
   "panelsOffline": "Офлайн — показаны последние значения",
@@ -362,6 +327,7 @@
   "connectionFailed": "Не удалось подключиться",
   "connectionAutomaticRetry": "Попытки подключения продолжатся автоматически",
   "connectionReconnectNow": "Подключиться сейчас",
+
   "settingsAbout": "О приложении",
   "settingsHelp": "Помощь и руководство",
   "settingsVersion": "Версия",
@@ -381,6 +347,7 @@
   "reportProblemEmailPrompt": "Что произошло и чего вы ожидали?",
   "settingsBuyCoffee": "Угостить кофе",
   "settingsBuyCoffeeSubtitle": "Бесплатно и с открытым кодом — чаевые помогают развитию.",
+
   "a11yBackupMenu": "Резервная копия",
   "a11ySelectColor": "Выбрать цвет",
   "a11ySelectIcon": "Выбрать значок",
@@ -389,7 +356,9 @@
   "a11yMoreOptions": "Другие параметры",
   "a11yRefresh": "Обновить",
   "a11yDeleteConnection": "Удалить подключение",
+
   "controlNotConnected": "Нет подключения — изменение не отправлено",
+
   "discoverFromDevice": "Добавить из устройства…",
   "discoverFromDeviceSubtitle": "Автоопределение устройства Zigbee2MQTT",
   "discoverTitle": "Добавить из устройства",
@@ -413,27 +382,16 @@
     }
   },
   "previewNoValue": "(нет значения по этому пути)",
+
   "connErrorTitle": "Ошибка подключения",
   "connErrorUnknown": "Подробности ошибки недоступны.",
   "connTestButton": "Проверить подключение",
   "connTestOk": "Подключение успешно",
   "connTestFailed": "Не удалось подключиться: {error}",
-  "@connTestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connTestFailed": { "placeholders": { "error": {} } },
+
   "devicesTitle": "Устройства",
   "devicesAddButton": "Добавить устройство",
-  "devicesPairingTitle": "Сопряжение — нажмите кнопку на устройстве",
-  "devicesPairingHint": "Поиск новых устройств… {seconds} с",
-  "@devicesPairingHint": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "devicesPairingStop": "Стоп",
   "devicesNone": "Устройства не найдены.",
   "devicesListMissing": "Zigbee2MQTT не прислал список устройств. Так бывает после перезапуска MQTT-брокера.",
@@ -444,21 +402,12 @@
   "devicesOnline": "Онлайн",
   "devicesOffline": "Офлайн",
   "devicesPaired": "Готово: {name}",
-  "@devicesPaired": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "devicesPairedHint": "Устройство добавлено в сеть. Чтобы разместить его на дашборде, используйте «Добавить из устройства» на этом дашборде.",
+  "@devicesPaired": { "placeholders": { "name": {} } },
   "scenesTitle": "Сцены",
   "scenesNone": "Сцен пока нет. Настройте устройства как нужно и сохраните их состояние как сцену.",
   "scenesNewButton": "Новая сцена",
   "scenesActivated": "Сцена «{name}» включена",
-  "@scenesActivated": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@scenesActivated": { "placeholders": { "name": {} } },
   "scenesActivateOffline": "Нет подключения — сцену не включить",
   "sceneFormNewTitle": "Новая сцена",
   "sceneFormEditTitle": "Изменить сцену",
@@ -471,13 +420,7 @@
   "sceneCtrlBrightness": "Яркость",
   "sceneCtrlPosition": "Положение",
   "sceneFormSelectedCount": "Выбрано: {count}",
-  "@sceneFormSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneFormSelectedCount": { "placeholders": { "count": { "type": "int" } } },
   "sceneFormNoDevicesSelected": "Выберите хотя бы одно устройство или плитку.",
   "sceneFormNothingCaptured": "У выбранных устройств не нашлось изменяемых состояний.",
   "sceneFormTilesHeader": "Ваши плитки",
@@ -487,28 +430,14 @@
   "sceneFormRemoveKept": "Удалить",
   "sceneDeleteTitle": "Удалить сцену?",
   "sceneDeleteMessage": "Сцена «{name}» будет удалена. Устройства сохранят текущее состояние.",
-  "@sceneDeleteMessage": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneDeleteMessage": { "placeholders": { "name": {} } },
   "sceneEditAction": "Изменить",
   "sceneDeleteAction": "Удалить",
   "sceneAddToDashboard": "Добавить на дашборд",
   "sceneAddedToDashboard": "Добавлено на «{name}»",
-  "@sceneAddedToDashboard": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneAddedToDashboard": { "placeholders": { "name": {} } },
   "sceneActionsCount": "{count, plural, one{{count} действие} few{{count} действия} many{{count} действий} other{{count} действия}}",
-  "@sceneActionsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneActionsCount": { "placeholders": { "count": { "type": "int" } } },
   "scenesAllShutters": "Все рольставни",
   "sceneCloseAllShutters": "Закрыть все рольставни",
   "sceneOpenAllShutters": "Открыть все рольставни",
@@ -556,13 +485,7 @@
   "diagTcpZ2mNoBroker": "По этому адресу работает Zigbee2MQTT, но его MQTT-брокер не принимает подключения с других устройств. Mosquitto слушает только на своей машине, пока вы не добавите в mosquitto.conf строки «listener 1883» и «allow_anonymous true» (или не настроите пароль). Перезапустите Mosquitto и попробуйте снова.",
   "diagAuthRejectedHa": "Брокер Home Assistant отклонил вход. Используйте имя и пароль пользователя Home Assistant (Настройки › Люди › Пользователи); лучше всего отдельного пользователя только для MQTT.",
   "foundDevices": "Найдено устройств: {count}",
-  "@foundDevices": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@foundDevices": { "placeholders": {"count": {"type": "int"}} },
   "foundDevicesHint": "Ваши Zigbee-устройства видны. Продолжите, чтобы собрать дашборд.",
   "noDevicesTitle": "Подключено — устройств пока нет",
   "noDevicesHint": "ZigDash видит ваш брокер, но пока не нашёл Zigbee-устройств. Начните сопряжение, чтобы добавить их.",
@@ -573,11 +496,7 @@
   "guidedStuckTitle": "Застряли? Спросите человека",
   "guidedStuckBody": "Две попытки без подключения. Напишите, какой у вас хаб и что вы ввели, и мы поможем его найти.",
   "ladderTriedHint": "Проверено адресов: {count}",
-  "@ladderTriedHint": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@ladderTriedHint": { "placeholders": {"count": {}} },
   "guidedSaveFailed": "Не удалось сохранить подключение. Повторите попытку.",
   "setupWelcomeTitle": "Добро пожаловать в ZigDash",
   "setupWelcomeHeadline": "Ваш дом на Zigbee — в телефоне",
@@ -786,9 +705,10 @@
   "setupErrNotZ2mTitle": "Здесь нет Zigbee2MQTT",
   "setupErrNotZ2mBody": "Здесь отвечает MQTT-брокер, но топики Zigbee2MQTT не найдены. Возможно, это другой брокер.",
   "setupErrNotZ2mAction": "Выбрать другой",
-  "setupErrNoDevicesTitle": "Устройства не получены",
-  "setupErrNoDevicesBody": "Zigbee2MQTT запущен, но во время проверки не опубликовал ни одного устройства. Сначала выполните сопряжение устройств в Zigbee2MQTT.",
+  "setupErrNoDevicesBody": "Zigbee2MQTT запущен, устройств пока нет. Добавьте первое здесь.",
   "setupErrNoDevicesAction": "Проверить снова",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT остановлен",
+  "setupErrZ2mStoppedBody": "MQTT-брокер отвечает, но Zigbee2MQTT не запущен. Запустите Zigbee2MQTT и попробуйте ещё раз.",
   "setupErrListMissingTitle": "Zigbee2MQTT не прислал список устройств",
   "setupErrListMissingBody": "Zigbee2MQTT отвечает, но список устройств не пришёл. Обычно так бывает после перезапуска MQTT-брокера: Zigbee2MQTT до версии 2.14.2 снова присылает список только после собственного перезапуска. Перезапустите Zigbee2MQTT (или обновите его) и попробуйте ещё раз.",
   "setupErrListMissingAction": "Попробовать ещё раз",
@@ -832,74 +752,29 @@
   "setupZhaNote": "ZigDash показывает устройства из Zigbee2MQTT, поэтому не видит устройства в ZHA, встроенном Zigbee Home Assistant. Попробуйте демо-дом, чтобы увидеть, как работает ZigDash.",
   "setupPlatformNotSure": "Не знаю",
   "setupScanProgress": "Проверено {checked} из {total} адресов",
-  "@setupScanProgress": {
-    "placeholders": {
-      "checked": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@setupScanProgress": {"placeholders": {"checked": {"type": "int"}, "total": {"type": "int"}}},
   "setupScanHintHa": "Ищем Home Assistant и его MQTT-брокер…",
   "setupScanHintSmlight": "Ищем ваш SMHUB…",
   "setupScanHintPi": "Ищем MQTT-брокер в вашей сети…",
   "setupHubSeenHa": "Найден Home Assistant по адресу {host}",
-  "@setupHubSeenHa": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenHa": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenZ2m": "Найден Zigbee2MQTT по адресу {host}",
-  "@setupHubSeenZ2m": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenZ2m": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenSmlight": "Найден ваш хаб SMLIGHT по адресу {host}",
-  "@setupHubSeenSmlight": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenSmlight": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenHint": "Всё ещё ищем его MQTT-брокер…",
   "setupNoBrokerHaTitle": "Home Assistant найден, но MQTT-брокера нет",
   "setupNoBrokerHaBody": "Home Assistant находится по адресу {host}, но на MQTT-порту 1883 никто не отвечает. В Home Assistant откройте Настройки › Приложения, установите и запустите приложение Mosquitto broker, затем попробуйте снова.",
-  "@setupNoBrokerHaBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerHaBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerHaZha": "Используете встроенный Zigbee в Home Assistant (ZHA) вместо Zigbee2MQTT? ZigDash работает только с Zigbee2MQTT, поэтому не видит устройства ZHA. Демо покажет, что вы получите.",
   "setupNoBrokerHaDocker": "В Настройках вашего Home Assistant нет раздела Приложения? Значит, он работает в Docker (Home Assistant Container), где приложений нет: Mosquitto работает в отдельном контейнере. Введите ниже адрес компьютера, на котором он запущен.",
   "setupVpnHint": "Включён VPN, и он может скрыть домашнюю сеть от поиска. Если вы дома, выключите VPN и нажмите «Повторить». Или оставьте его включённым и разрешите доступ к локальной сети (LAN) в настройках VPN-приложения.",
   "setupNoBrokerZ2mTitle": "Zigbee2MQTT найден, но его брокер недоступен",
   "setupNoBrokerZ2mBody": "Zigbee2MQTT находится по адресу {host}, но его MQTT-брокер не принимает подключения с вашего телефона. Mosquitto 2 слушает только на самом хабе, пока в его конфигурации нет 'listener 1883' и 'allow_anonymous true' (или логина). Перезапустите его и попробуйте снова.",
-  "@setupNoBrokerZ2mBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerZ2mBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerSmlightTitle": "Хаб SMLIGHT найден, но MQTT выключен",
   "setupNoBrokerSmlightBody": "Ваш хаб находится по адресу {host}, но его MQTT-брокер недоступен. В веб-интерфейсе хаба откройте Settings › MQTT, включите Allow External и проверьте, что Zigbee2MQTT запущен. Затем попробуйте снова.",
-  "@setupNoBrokerSmlightBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerSmlightBody": {"placeholders": {"host": {"type": "String"}}},
   "setupZ2mAsking": "Спрашиваем Zigbee2MQTT, где его брокер…",
   "setupZ2mLocalOnlyTitle": "Ваш брокер принимает подключения только со своей машины",
   "setupZ2mLocalOnlyBody": "Zigbee2MQTT использует {server}, и с вашего телефона там никто не отвечает. Mosquitto 2 так работает по умолчанию. Добавьте эти две строки в mosquitto.conf, перезапустите Mosquitto и попробуйте снова:",
@@ -909,13 +784,7 @@
   "setupZ2mTokenRequired": "Веб-страница Zigbee2MQTT защищена токеном, поэтому приложение не смогло узнать, где её брокер. Введите адрес брокера из настроек Zigbee2MQTT › MQTT.",
   "setupZ2mUnreachable": "Zigbee2MQTT использует брокер по адресу {server}, но он не ответил вашему телефону. Проверьте, что брокер запущен и телефон в той же сети.",
   "setupConnectTo": "Подключиться к {host}",
-  "@setupConnectTo": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupConnectTo": {"placeholders": {"host": {"type": "String"}}},
   "setupNotFoundHa": "Home Assistant в этой сети не найден. Проверьте, что телефон в той же сети Wi-Fi, что и Home Assistant (не гостевой), и попробуйте снова. Если знаете адрес, введите его ниже.",
   "setupNotFoundSmlight": "Хаб SMLIGHT в этой сети не найден. Проверьте, что хаб включён и телефон в той же сети Wi-Fi, и попробуйте снова. Если знаете адрес, введите его ниже.",
   "setupNotFoundPi": "MQTT-брокер в этой сети не найден. Проверьте, что Mosquitto запущен и слушает сеть (порт 1883), а телефон подключён к той же сети Wi-Fi. Затем попробуйте снова.",
@@ -942,16 +811,7 @@
   "setupChoiceOtherSub": "Гостевой Wi-Fi или второй роутер",
   "setupChoiceOtherNote": "Телефон должен видеть ваш хаб. Гостевой Wi-Fi или второй роутер со своим Wi-Fi разделяют их. Подключитесь к Wi-Fi, в котором находится хаб, и нажмите Повторить. Или введите ниже IP-адрес хаба, или попробуйте одно из этих обычных имён:",
   "guidedHostYourPhone": "Ваш телефон — {ip}, значит адрес хаба обычно начинается с {prefix}.",
-  "@guidedHostYourPhone": {
-    "placeholders": {
-      "ip": {
-        "type": "String"
-      },
-      "prefix": {
-        "type": "String"
-      }
-    }
-  },
+  "@guidedHostYourPhone": {"placeholders": {"ip": {"type": "String"}, "prefix": {"type": "String"}}},
   "guidedHostHa": "Используете Home Assistant? Хост — это адрес, по которому вы открываете Home Assistant, порт 1883.",
   "demoBannerText": "Вы в демо-режиме",
   "demoBannerAction": "Подключить свой дом",
@@ -1142,27 +1002,25 @@
   "getHelpSent": "Отправлено. Обычно отвечаю в течение 3 дней, если вы оставили e-mail.",
   "getHelpSendFailed": "Не удалось отправить. Поделиться вместо этого",
   "getHelpSendFailedNote": "Попробуйте через час или поделитесь сведениями другим способом.",
+  "getHelpTooLarge": "Слишком длинно для отправки. Поделитесь вместо этого.",
   "getHelpRetry": "Попробовать отправить снова",
   "getHelpShare": "Поделиться сведениями",
   "haConnectLooking": "Ищу Home Assistant…",
   "assistantTitle": "Помощник ZigDash",
   "assistantNotice": "Этот ответ даёт ИИ-сервис, который видит ваши сведения для поддержки. Ему никогда не нужны ваши пароли или адреса.",
+  "assistantPrivacy": "Конфиденциальность",
   "assistantOpeningScan": "Сканирование по {network} проверило {hosts} адресов и нашло брокеров: {brokers}.",
-  "@assistantOpeningScan": {
-    "placeholders": {
-      "network": {},
-      "hosts": {},
-      "brokers": {}
-    }
-  },
+  "@assistantOpeningScan": { "placeholders": { "network": {}, "hosts": {}, "brokers": {} } },
   "assistantOpeningRunningYes": "Вы сказали, что Zigbee2MQTT работает. Давайте его найдём.",
   "assistantOpeningRunningNotSure": "Вы не были уверены, работает ли Zigbee2MQTT. Давайте выясним.",
   "assistantOpeningGeneric": "Расскажите, что вы пытались сделать, и я помогу подключиться.",
+  "assistantHomeOpeningGeneric": "С чем помочь?",
   "assistantThinking": "Думаю…",
   "assistantResting": "Помощник сейчас отдыхает. Человек по-прежнему доступен ниже.",
   "assistantRefused": "На это помощник ответить не может. Человек ниже может.",
   "assistantFailed": "Не удалось связаться с помощником. Проверьте соединение или спросите человека ниже.",
   "assistantRetry": "Попробовать снова",
+  "assistantTruncated": "Ответ обрезан. Попросите продолжить.",
   "assistantReplyHint": "Спросите или ответьте здесь…",
   "assistantTurnsUsed": "На этом разговор заканчивается. Человек может продолжить.",
   "assistantHelped": "Это помогло?",
@@ -1170,24 +1028,9 @@
   "assistantHelpedNo": "Нет",
   "assistantTalkToPerson": "Поговорить с человеком",
   "assistantHomeOpening": "{home} подключён, {count, plural, =0{устройства не отвечают} one{отвечает {count} устройство} few{отвечают {count} устройства} many{отвечают {count} устройств} other{отвечают {count} устройства}}. Чем помочь?",
-  "@assistantHomeOpening": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@assistantHomeOpening": { "placeholders": { "home": {"type": "String"}, "count": {"type": "int"} } },
   "assistantHomeOpeningOffline": "ZigDash сейчас не может связаться с {home}. Чем помочь?",
-  "@assistantHomeOpeningOffline": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      }
-    }
-  },
+  "@assistantHomeOpeningOffline": { "placeholders": { "home": {"type": "String"} } },
   "assistantChipDevice": "Устройство перестало отвечать",
   "assistantChipTile": "Добавить плитку",
   "assistantChipAutomations": "Автоматизации",
@@ -1195,7 +1038,7 @@
   "helpBubbleLabel": "Нужна помощь?",
   "helpBubbleHide": "Скрыть",
   "helpBubbleHideSheet": "Скрыть этот пузырь",
-  "helpBubbleHidden": "Скрыто. Вернуть можно в Настройки › Получить помощь.",
+  "helpBubbleHidden": "Скрыто. Вернуть можно в Настройки › Помощь и поддержка.",
   "settingsHelpBubble": "Пузырь помощи на главном экране",
   "settingsHelpBubbleSubtitle": "Спросить ассистента с дашборда",
   "getHelpReportPrompt": "Что было не так в ответе помощника?",
@@ -1429,11 +1272,7 @@
   "wallNightFrom": "С",
   "wallNightTo": "до",
   "wallDimMinutes": "{minutes} мин",
-  "@wallDimMinutes": {
-    "placeholders": {
-      "minutes": {}
-    }
-  },
+  "@wallDimMinutes": { "placeholders": { "minutes": {} } },
   "kioskLock": "Режим киоска",
   "kioskLockSubtitle": "Доступны только панели этого дома и их элементы управления. Удерживайте заголовок, чтобы выйти.",
   "kioskPin": "PIN-код",
@@ -1488,8 +1327,9 @@
   "proRestored": "Pro разблокирован на этом телефоне.",
   "proRestoreNone": "В Google Play нет покупки Pro для этого аккаунта Google. Покупали с другого аккаунта? Смените аккаунт в Play Маркете и попробуйте снова.",
   "proRestoreFailed": "Не удалось связаться с Google Play. Попробуйте ещё раз через минуту.",
-  "proRestoreNoneIos": "Для этого Apple ID покупка ZigDash Pro не найдена.",
-  "proRestoreFailedIos": "Не удалось связаться с App Store. Попробуйте ещё раз чуть позже.",
+  "proPending": "Платёж ожидает подтверждения в Google Play. Pro откроется, когда он пройдёт.",
+  "proPlayCantSell": "Google Play сейчас не может продать Pro на этом телефоне.",
+  "proPlayUnreachable": "Не удалось связаться с Google Play.",
   "historyNotRecorded": "Записываются только числа, показанные на панели. Добавьте это значение плиткой, чтобы начать его историю.",
   "historyRecordHere": "Записывать на этом устройстве",
   "historyRecordHereHint": "Не получается использовать ZigDash Engine на хабе? ZigDash может записывать на телефоне или планшете, который остаётся открытым, например на настенном. Все телефоны этого дома видят историю.",
@@ -1550,6 +1390,7 @@
   "engineChecking": "Проверка хаба…",
   "engineAwayNoHubTitle": "Сейчас не удаётся связаться с хабом",
   "engineAwayNoHubBody": "Вы не дома, и хаб не подключён к удалённому доступу ZigDash или у него нет интернета. Автоматизации продолжают работать на хабе.",
+  "engineDemoHub": "Автоматизации работают на вашем собственном хабе.",
   "engineAwayReinstallAtHome": "Переустановить Engine можно, когда будете дома.",
   "engineNoConnection": "ZigDash сейчас не может связаться с брокером этого дома. Автоматизации настраиваются дома, при подключении.",
   "engineCheckNoBrokerTitle": "Не удаётся связаться с брокером хаба",
@@ -1905,27 +1746,6 @@
   "proSaleEnded": "Скидка закончилась. Сейчас цена такая.",
   "saleCardRemote": "ZigDash Pro: управляйте домом откуда угодно и не только.",
   "saleCardHomeAssistant": "ZigDash Pro: более длинная история, больше автоматизаций и не только.",
-  "chatEarlyTitle": "Чат с вашим домом",
-  "chatEarlyBody": "Напишите, например, «закрой штору в кабинете» или «задняя дверь открыта?», и дом ответит. Уже доступно владельцам ZigDash Pro. Первые {count} записавшихся получат код основателя: бесплатно на 3 месяца, вместе с удалённым доступом.",
-  "chatEarlyTelegram": "Записаться в Telegram",
-  "chatEarlyEmail": "Записаться по почте",
-  "chatEarlyNotForMe": "Не для меня",
-  "chatEarlyClose": "Закрыть",
-  "chatEarlyEmailHint": "Ваша почта",
-  "chatEarlyBadEmail": "Это не похоже на адрес почты.",
-  "chatEarlyEmailUse": "Мы используем её только чтобы пригласить вас в бету и сообщить цену.",
-  "chatEarlyPrivacy": "Конфиденциальность",
-  "chatEarlySend": "Отправить",
-  "chatEarlyFailed": "Не удалось отправить. Попробуйте Telegram или позже.",
-  "chatEarlyInFirst": "Вы № {position} в списке: среди первых {count}. Вы получите код основателя: чат и удалённый доступ, бесплатно на 3 месяца.",
-  "chatEarlyAfterFirst": "Вы № {position} в списке. Первые {count} мест заняты. Чат уже доступен владельцам ZigDash Pro.",
-  "chatEarlyListed": "Эта почта уже в списке.",
-  "chatEarlyPrice": "После бесплатных месяцев 2,49 € в месяц — нормально?",
-  "chatEarlyYes": "Да",
-  "chatEarlyMaybe": "Возможно",
-  "chatEarlyNo": "Нет",
-  "chatEarlyThanks": "Спасибо, учтём.",
-  "settingsChatEarlySubtitle": "Ранний доступ: записаться",
   "historyOnTitle": "Смотрите дом за несколько дней",
   "historyOnBody": "Включите историю, чтобы видеть температуру, потребление и двери за дни и недели, а не только сейчас. ZigDash Engine записывает на хабе, даже когда телефон выключен.",
   "historyOnTurnOn": "Включить историю",
@@ -1994,10 +1814,6 @@
   "chatAuditFailed": "Ваш хаб не ответил. Попробуйте позже.",
   "chatAuditSent": "установлено: {what}",
   "chatAuditNotSent": "не отправлено",
-  "chatHereTitle": "Чат с домом уже здесь",
-  "chatHereBody": "Привяжите аккаунт Telegram и спросите дом «открыта ли задняя дверь?» или попросите закрыть штору. Входит в Pro, бесплатно во время беты.",
-  "chatHereSetUp": "Настроить",
-  "chatHereNotNow": "Не сейчас",
   "chatLinkNew": "Привязать аккаунт Telegram",
   "chatLinkAnother": "Привязать ещё один аккаунт Telegram",
   "chatScopeRead": "Чтение",
@@ -2056,6 +1872,308 @@
   "remoteHubRefused": "Ретранслятор отклонил вход хаба",
   "chatRowPassEnded": "Пропуск основателя закончился: привязки ещё можно удалить",
   "chatFailPassEnded": "Пропуск основателя для этого дома закончился, поэтому новый аккаунт Telegram привязать нельзя.",
+  "gateChipClosed": "Закрыты",
+  "gateChipOpen": "Открыты",
+  "gateChipOpening": "Открываются",
+  "gateChipNoSensor": "Нет датчика",
+  "gateChipUnknown": "Неизвестно",
+  "gateChipNotPressed": "Не нажато",
+  "gateChipCantReach": "Ворота недоступны",
+  "gateChipNotResponding": "Нет ответа",
+  "gateChipUpdateApp": "Обновите ZigDash",
+  "gateChipChecking": "Проверка…",
+  "gateActionOpen": "Открыть ворота",
+  "gateActionHold": "Удерживайте",
+  "gateActionPressed": "Нажато",
+  "gateActionTryAgain": "Ещё раз",
+  "gateActionPressing": "Нажатие…",
+  "gateWarnMayClose": "Может остановить или закрыть ворота",
+  "gateHoldSemantics": "Долгое нажатие запускает ворота. {warning}",
+  "gatePinWrong": "Неверный PIN",
+  "gateSetupBack": "Назад",
+  "gateSetupNext": "Далее",
+  "gateSetupDone": "Готово",
+  "gateSetupEnterPin": "Введите PIN ворот",
+  "gateSetupPinLabel": "PIN",
+  "gateSetupTestTitle": "Проверка реле",
+  "gateSetupTestBody": "Сначала отсоедините провод реле от платы ворот.",
+  "gateSetupTestButton": "Провод отключён: проверить",
+  "gateSetupTestAgain": "Проверить снова",
+  "gateSetupTestWorks": "Работает: выключилось само через {seconds} с",
+  "gateSetupTestDidNotEnd": "Реле не завершило нажатие само",
+  "gateSetupTestNoAnswer": "Реле не отвечает",
+  "gateSetupTestSettings": "Реле не сохранило настройки питания",
+  "gateSetupInputTitle": "Нажмите дважды",
+  "gateSetupInputBody": "Подключите провод. Ворота закрыты, рядом никого.",
+  "gateSetupPress": "Нажать",
+  "gateSetupPressAgain": "Нажать ещё раз",
+  "gateSetupPressAgainIn": "Нажать ещё раз через {seconds} с",
+  "gateSetupPress1Done": "Нажатие 1: выполнено. Нажмите ещё раз, пока они движутся.",
+  "gateSetupAfterSecond": "После второго нажатия ворота…",
+  "gateSetupStopped": "Остановились или пошли обратно",
+  "gateSetupKeptOpening": "Продолжили открываться",
+  "gateSetupDidNotMove": "Не сдвинулись: проверьте проводку",
+  "gateSetupFullyOpenBody": "Дождитесь полного открытия и нажмите ещё раз.",
+  "gateSetupAfterFullyOpen": "После этого нажатия ворота…",
+  "gateSetupStayedOpen": "Остались открытыми",
+  "gateSetupInputOpen": "Вход ОТКРЫТЬ: одно касание открывает",
+  "gateSetupInputStep": "Пошаговый вход",
+  "gateSetupSensorTitle": "Датчик двери",
+  "gateSetupSensorBody": "Дождитесь, пока ворота полностью закроются.",
+  "gateSetupNoSensor": "Без датчика",
+  "gateSetupNoSensorStep": "Каждое нажатие требует удержания 1 с",
+  "gateSetupSensorWaiting": "Ожидание",
+  "gateSetupSensorReady": "Готово",
+  "gateSetupSaveFailed": "Не удалось сохранить на хабе",
+  "gateSetupBlockersTitle": "Перед началом",
+  "gateSetupCheckAgain": "Проверить снова",
+  "gateSetupBlockEngineOff": "Включите ZigDash Engine",
+  "gateSetupBlockNotHome": "Подключитесь к домашнему Wi-Fi",
+  "gateSetupBlockRule": "Удалите правила, расписания и автозакрытие, которые используют это реле",
+  "gateSetupBlockGroup": "Уберите это реле из его групп Zigbee",
+  "gateSetupErrExpired": "Прошло слишком много времени: нажмите дважды снова",
+  "gateSetupErrNoAnswer": "Хаб не ответил",
+  "gateSetupRewire": "Проверьте проводку и нажмите дважды ещё раз.",
+  "gateSetupFullyOpenPress": "Открыты полностью: нажать",
+  "gateSetupSensorClosedButton": "Закрыты полностью",
+  "gateSetupSensorCycle": "Теперь откройте и закройте их своим пультом.",
+  "gateSetupSensorClosedAgain": "Снова закрыты",
+  "gateSetupSensorMismatch": "Показания датчика не совпали. Полностью закройте ворота и начните заново.",
+  "gateSetupSensorNoReading": "Пока нет показаний датчика",
+  "gateSetupErrPinExists": "У этого дома уже есть PIN ворот: введите его",
+  "gateSetupStartAgain": "Начать заново",
+  "gateSetupStillOpen": "Всё ещё сохранено как вход ОТКРЫТЬ: попробуйте снова",
+  "shortcutGateOpenApp": "Откройте ZigDash, чтобы нажать",
+  "shortcutGateJustPressed": "Только что нажато",
+  "shortcutAppOnly": "Только в приложении",
+  "scenesGatesSkipped": "Ворота не входят в сцены",
+  "controlGateRefused": "Ворота открываются только с их плитки ворот",
+  "controlNotSent": "Изменение не отправлено, попробуйте ещё раз",
+  "panelFormGateTopic": "Этот топик может переключить ворота",
+  "gateSetupEntry": "Это реле открывает ворота",
+  "pairChipDevice": "Устройство",
+  "pairChipGate": "Ворота",
+  "gatePairSetUp": "Настроить",
+  "gatePairSettingUp": "Настройка…",
+  "gatePairAlreadyGate": "Уже ворота",
+  "gatePairNotRelay": "Не выключатель ворот",
+  "pairFailed": "Сопряжение не удалось",
+  "pairNothingJoined": "Ничего не подключилось",
+  "gateDefaultName": "Ворота",
+  "gatePageSetup": "Настройка ворот",
+  "gatePageSettings": "Настройки ворот",
+  "gateNotifications": "Тревоги ворот",
+  "gateNotificationsSetUp": "Настроить тревоги",
+  "gateLastSeen": "Последние данные {age}",
+  "gateCauseHubOff": "Хаб выключен",
+  "gateCauseHubOutdated": "Хабу нужно обновление",
+  "gateCauseHubNotSetUp": "Хаб нужно настроить",
+  "gateCauseSettingsMissing": "На хабе нет настроек ворот",
+  "gateSetupInputBodyAgain": "Ворота закрыты, рядом никого.",
+  "gateEngineTurnOn": "Включить",
+  "gateEngineUpdate": "Обновить",
+  "gateChipAtHomeOnly": "Только дома",
+  "gateOpenAutomations": "Открыть «Автоматизации»",
+  "gateHistoryOpened": "Открыты",
+  "gateHistoryLeftOpen": "Остались открытыми",
+  "gateHistoryMinutes": "{minutes} мин",
+  "gateHistoryRemote": "Пульт или кнопка ворот",
+  "gateHistoryMayBeOpen": "Ворота, возможно, открыты",
+  "gateHistoryNameAway": "{name} · не дома",
+  "gateHistoryAPhone": "телефон",
+  "settingsPhoneName": "Имя этого телефона",
+  "alertGateOpened": "🚪 {name}: открыто ({by})",
+  "alertGatePressed": "🚪 {name}: нажато ({by})",
+  "alertGateLeftOpen": "🚪 {name}: всё ещё открыто",
+  "topBarAdd": "Добавить",
+  "topBarManage": "Управление",
+  "addMenuScene": "Добавить сцену",
+  "addMenuAutomation": "Добавить автоматизацию",
+  "addMenuShareHome": "Поделиться этим домом",
+  "moreMenuExportImport": "Экспорт и импорт",
+  "topBarCloseMenu": "Закрыть меню",
+  "pairPressButton": "Нажмите кнопку на устройстве",
+  "pairJoining": "Подключается…",
+  "pairSearching": "Поиск…",
+  "pairAddToDashboard": "Добавить на дашборд",
+  "pairAdded": "Добавлено",
+  "pairOnDashboard": "На дашборде",
+  "peopleTitle": "People",
+  "peopleCheckingBroker": "Проверка брокера…",
+  "peopleBrokerNoAnswer": "Ваш брокер не ответил. Попробуйте снова дома.",
+  "peopleAgree": "Принимаю",
+  "peopleNumber": "Ваш номер мобильного",
+  "peopleEmail": "Ваш e-mail",
+  "peopleEmailCode": "Код из письма",
+  "peopleBadEmail": "Введите e-mail",
+  "peopleSendCode": "Отправить код",
+  "peopleCode": "Код из SMS",
+  "peopleSignIn": "Войти",
+  "peopleBadNumber": "Введите израильский номер мобильного (05…).",
+  "peopleTooMany": "Слишком много кодов. Попробуйте позже.",
+  "peopleSendDown": "Сейчас коды не отправить. Попробуйте позже.",
+  "peopleWrongCode": "Неверный код.",
+  "peopleDeviceTaken": "Для этого телефона нужен новый код. Отправьте его ещё раз.",
+  "peopleUnreachable": "Нет связи с ZigDash. Попробуйте снова.",
+  "peopleRefused": "Не получилось. Попробуйте снова.",
+  "peopleOwned": "У этого дома уже есть владелец.",
+  "peopleTurningOn": "Включение People…",
+  "peopleHubNoAnswer": "Хаб не ответил. Попробуйте снова.",
+  "peopleAutoClose": "{gate}: есть автозакрытие?",
+  "peopleYes": "Да",
+  "peopleNo": "Нет",
+  "peopleEveryone": "Это все?",
+  "peopleEveryoneNone": "Тревоги ворот пока не получает ни один телефон.",
+  "peopleEveryoneYes": "Да, все",
+  "peopleTurnOff": "Выключить People?",
+  "peopleTurnOffYes": "Выключить",
+  "peopleBrokerWarning": "Ваш брокер пускает всех. Включите пароль.",
+  "peopleWaiting": "Этот телефон ждёт одобрения.",
+  "peopleRevoked": "Этот телефон удалён из ZigGate.",
+  "peopleSignedInAs": "Вход выполнен: {contact}",
+  "peopleContinue": "Продолжить",
+  "peopleNotYou": "Не вы? Войти заново",
+  "peopleDropLater": "Нет связи с сервером; завершится позже",
+  "peopleInviteTitle": "Приглашение",
+  "peopleInviteGone": "Это приглашение больше не действует",
+  "setupGateSignIn": "Пригласили к воротам? Войти",
+  "peopleSignInNone": "Здесь нет ворот, открытых для вас. Если у вас есть приглашение, откройте ссылку из него.",
+  "peopleSignInEmailHint": "Адрес, на который пришло приглашение",
+  "peopleHomePending": "Ожидает одобрения владельца",
+  "peoplePressBusy": "Занято. Ещё раз",
+  "peoplePressMayBeOpen": "Возможно, уже открыты",
+  "peoplePressLate": "Слишком поздно. Ещё раз",
+  "peoplePressLimit": "Пока слишком много нажатий",
+  "peoplePressNotPeople": "Вам недоступно",
+  "peoplePressRefused": "Не нажато",
+  "peoplePressNotConfirmed": "Не подтверждено, проверьте ворота",
+  "peoplePressWait": "Подождите",
+  "peopleGateAccess": "Доступ к воротам",
+  "peopleSignOut": "Выйти",
+  "peopleDeleteAccount": "Удалить мой аккаунт",
+  "peopleDeleteConfirm": "Удалить аккаунт доступа к воротам?",
+  "peopleDeletePending": "Сначала одобрите этот телефон",
+  "peopleDeleteOwner": "Вы владелец дома; сначала передайте его",
+  "peopleDeleteOwnerConfirm": "People в ваших домах выключится, и все приглашённые потеряют доступ.",
+  "peopleDeleteSignedOut": "Вы вышли. Сначала войдите снова",
+  "peopleNoticePhoneWaiting": "{name}: новый телефон ждёт одобрения",
+  "peopleNoticePhoneWaitingAnon": "Новый телефон ждёт одобрения",
+  "peopleNoticeInviteAccepted": "{name}: приглашение принято",
+  "peopleNoticeInviteAcceptedAnon": "Ваше приглашение принято",
+  "peopleNoticeLink": "Ссылка",
+  "peopleNoticeLinkOpened": "{gate}: открыто ({label})",
+  "peopleNoticeLinkUnconfirmed": "{gate}: нажато ({label}), не подтверждено",
+  "peopleNoticeLinkRefused": "{gate}: не открыто ({label})",
+  "peopleNoticeMovePending": "Владелец дома сменится {date}",
+  "peopleNoticeMovePendingSoon": "Владелец дома скоро сменится",
+  "peopleNoticePhonePending": "Новый телефон станет телефоном владельца {date}",
+  "peopleNoticePhonePendingSoon": "Новый телефон станет телефоном владельца",
+  "peopleNoticesChannel": "Доступ к воротам",
+  "peopleNoticesChannelDescription": "Ожидающие телефоны, приглашения, ссылки и передачи",
+  "peopleInviteIntro": "Вас пригласили открывать ворота",
+  "peopleInviteAccept": "Принять приглашение",
+  "peopleHomeNameEmpty": "Назовите этот дом",
+  "peopleHomeName": "Название дома",
+  "peopleWaitingList": "Ожидающие",
+  "peopleMembersList": "Люди",
+  "peopleInvitedList": "Приглашённые",
+  "peopleApprove": "Одобрить",
+  "peopleReject": "Отклонить",
+  "peopleSaysModel": "Сообщает: {model}",
+  "peopleApproveConfirm": "{name}: разрешить телефону ({model}) открывать ваши ворота?",
+  "peopleApproveConfirmNoModel": "{name}: разрешить телефону открывать ваши ворота?",
+  "peopleOwnerRole": "Владелец",
+  "peopleMemberRole": "Участник",
+  "peopleNoName": "Без имени",
+  "peopleMemberName": "Имя",
+  "peopleRemove": "Удалить",
+  "peopleRemoveConfirm": "Удалить: {name}?",
+  "peopleCancelInvite": "Отменить приглашение",
+  "peopleInviteUntil": "До {when}",
+  "peopleInviteAdd": "Пригласить",
+  "peopleInviteName": "Имя человека",
+  "peopleInviteNumber": "Номер мобильного человека",
+  "peopleInviteEmail": "E-mail человека",
+  "peopleNext": "Далее",
+  "peopleInviteSend": "Отправить приглашение",
+  "peopleInviteBadName": "Введите имя",
+  "peopleInviteMember": "Уже в этом доме",
+  "peopleInviteTooMany": "Сегодня слишком много приглашений",
+  "peopleInviteSendDown": "Сейчас приглашение не отправить",
+  "peopleSignedOut": "Вы вышли. Войдите снова",
+  "peopleWaitMoment": "Подождите",
+  "peopleLinksList": "Ссылки",
+  "peopleLinkNew": "Новая ссылка",
+  "peopleLinkGate": "Какие ворота?",
+  "peopleLinkGateNoName": "Ворота",
+  "peopleLinkLabel": "Для кого",
+  "peopleLinkBadLabel": "Буквы, цифры и пробелы",
+  "peopleLinkDays": "Дни",
+  "peopleLinkPresses": "Нажатия",
+  "peopleLinkMake": "Создать ссылку",
+  "peopleLinkAnyone": "Любой с этой ссылкой может открыть ворота",
+  "peopleLinkSendBy": "Отправьте в WhatsApp или SMS, не по почте",
+  "peopleLinkShare": "Поделиться",
+  "peopleLinkEnded": "Не действует",
+  "peopleLinkRevoke": "Отозвать",
+  "peopleLinkNotPeopleGate": "Эти ворота не открыты для People",
+  "peopleLinkOffline": "Хаб недоступен",
+  "peopleLinkTooManyLive": "Слишком много действующих ссылок",
+  "peopleLinkTooMany": "Слишком много ссылок за этот час",
+  "peopleLinkPressesLeft": "{count, plural, one{Осталось {count} нажатие} few{Осталось {count} нажатия} many{Осталось {count} нажатий} other{Осталось {count} нажатия}}",
+  "peopleLinkRevokeConfirm": "Отозвать: {label}?",
+  "peopleLinkCopied": "Ссылка скопирована",
+  "peopleLinkUntil": "До {when}",
+  "peopleTryLater": "Попробуйте позже",
+  "alertGateOpenedViaPeople": "🚪 {name}: открыто через People",
+  "alertPeopleCapReached": "🚪 {name}: лимит People достигнут",
+  "alertPeopleDigestPresses": "{count, plural, one{Сегодня: {count} нажатие через People} few{Сегодня: {count} нажатия через People} many{Сегодня: {count} нажатий через People} other{Сегодня: {count} нажатия через People}}",
+  "alertPeopleDigestCapHits": "{count, plural, one{Сегодня: лимит People достигнут {count} раз} few{Сегодня: лимит People достигнут {count} раза} many{Сегодня: лимит People достигнут {count} раз} other{Сегодня: лимит People достигнут {count} раза}}",
+  "alertPeopleDigestStateAnswers": "{count, plural, one{Сегодня: состояние ворот запрошено {count} раз} few{Сегодня: состояние ворот запрошено {count} раза} many{Сегодня: состояние ворот запрошено {count} раз} other{Сегодня: состояние ворот запрошено {count} раза}}",
+  "alertPeopleOwnerMove": "Дом переходит к {masked} {date}",
+  "alertPeopleOwnerMoveSoon": "Дом переходит к {masked}",
+  "alertPeopleOwnerPhone": "Новый телефон владельца {date}",
+  "alertPeopleMoveCancelled": "Передача дома отменена",
+  "peopleMoveTitle": "Передача дома",
+  "peopleMoveCancel": "Отменить передачу",
+  "peopleMoveCancelConfirm": "Отменить эту передачу?",
+  "peopleMoveKeep": "Оставить",
+  "peopleMoveCancelled": "Отменено",
+  "peopleMoveNothing": "Нечего отменять",
+  "peopleMoveNotPhone": "Это не телефон этого дома",
+  "peopleLimits": "Лимиты",
+  "peopleLimitsChip": "{hour}/{day}",
+  "peopleLimitsSaved": "Сохранено",
+  "peopleLimitsNotSaved": "Не сохранено",
+  "peopleLimitsSent": "Отправлено",
+  "peoplePresses": "Нажатия",
+  "gateHistoryPeople": "People",
+  "gateHistoryNamePeople": "{name} · People",
+  "peopleBrokerAddLogin": "Ваш хаб пускает всех. Добавьте на хабе пользователя и пароль, затем введите их здесь.",
+  "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, затем Save",
+  "peopleBrokerPassword": "Пароль",
+  "peopleBrokerAnonOff": "Теперь выключите на хабе Allow Anonymous.",
+  "peopleBrokerAnonOffSmlight": "SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker",
+  "peopleBrokerCheckAgain": "Проверить снова",
+  "peopleBrokerOneMoment": "Минутку…",
+  "peopleBrokerNotChecked": "Ваш хаб пока не проверяет пароли. Сначала сохраните пользователя на хабе.",
+  "peopleBrokerLoginRefused": "Этот логин не подошёл.",
+  "peopleZ2mUnreached": "Не удалось связаться с Zigbee2MQTT.",
+  "peopleZ2mRefused": "Zigbee2MQTT не принял логин.",
+  "peopleZ2mNotKept": "Zigbee2MQTT не сохранил логин. Укажите его в Zigbee2MQTT › Settings › MQTT.",
+  "peopleZ2mNotBack": "Zigbee2MQTT не вернулся. Проверьте пользователя в Zigbee2MQTT › Settings › MQTT.",
+  "peopleBrokerStillOpen": "Всё ещё пускает всех.",
+  "joinHomeUpdateLogin": "Обновить вход",
+  "peopleHomeOffline": "Дом не в сети.",
+  "peopleHomeNoGates": "С вами пока не поделились ни одними воротами.",
+  "peopleNoGateShareable": "Пока нельзя поделиться ни одними воротами.",
+  "peopleNoGateSetUp": "Пока нельзя поделиться ни одними воротами. Настройте {gate}.",
+  "remoteAlready": "У этого дома уже есть удалённое управление. На телефоне, где оно есть: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Начать заново",
+  "remoteStartOverAsk": "Другие телефоны потеряют удалённое управление. People выключится.",
+  "proRestoreNoneIos": "Для этого Apple ID покупка ZigDash Pro не найдена.",
+  "proRestoreFailedIos": "Не удалось связаться с App Store. Попробуйте ещё раз чуть позже.",
   "panelToggleNoState": "(нет состояния)",
   "panelToggleError": "ошибка",
   "diagResolveLocalNameIos": "Телефон не нашёл это имя. Проверьте, правильно ли оно написано, или введите IP-адрес (Home Assistant показывает его в Настройки › Система › Сеть).",
@@ -2074,5 +2192,8 @@
   "engineIntroBody": "ZigDash добавляет ZigDash Engine в Zigbee2MQTT на вашем хабе. Он следит за устройствами и выполняет ваши правила, так что свет включится при открытии двери, даже если телефон выключен и нет интернета.",
   "engineIntroNothingByHand": "Ничего не нужно ставить вручную. ZigDash сделает это через домашнюю сеть.",
   "engineIntroVersion": "Ваш Zigbee2MQTT версии {version}.",
-  "engineIntroRemove": "Удалить его можно в любой момент на этом экране."
+  "engineIntroRemove": "Удалить его можно в любой момент на этом экране.",
+  "proPendingIos": "Покупка ожидает одобрения. Pro откроется, когда она пройдёт.",
+  "proPlayCantSellIos": "App Store сейчас не может продать Pro на этом устройстве.",
+  "proPlayUnreachableIos": "Не удалось связаться с App Store."
 }

@@ -25,11 +25,7 @@
   "languageFrench": "Français",
   "connectionsTitle": "Huizen",
   "connLoadFailed": "Laden mislukt: {error}",
-  "@connLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connLoadFailed": { "placeholders": { "error": {} } },
   "connAddBroker": "Broker toevoegen",
   "connEmpty": "Nog geen verbindingen.\nTik op „Broker toevoegen” om ZigDash op je MQTT-server te richten.",
   "connNew": "Nieuwe verbinding",
@@ -47,19 +43,9 @@
   "connRescan": "Opnieuw scannen",
   "connBrokerNeedsLogin": "Inloggen vereist",
   "connFindBrokersScanning": "Scannen van {subnet}…",
-  "@connFindBrokersScanning": {
-    "placeholders": {
-      "subnet": {}
-    }
-  },
+  "@connFindBrokersScanning": { "placeholders": { "subnet": {} } },
   "connFindBrokersFound": "{count} broker(s) gevonden — tik om te gebruiken",
-  "@connFindBrokersFound": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@connFindBrokersFound": { "placeholders": { "count": { "type": "int" } } },
   "connFindBrokersNone": "Geen brokers gevonden op je wifi.",
   "connFindBrokersNoIp": "Je wifi-adres kon niet worden gelezen. Zorg dat wifi aanstaat en probeer het opnieuw.",
   "connHelpTitle": "Het IP-adres van je broker vinden",
@@ -88,28 +74,23 @@
   "cancel": "Annuleren",
   "connDeleteTitle": "Verbinding verwijderen?",
   "connDeleteContent": "Verwijdert „{name}”, de dashboards/panelen en het opgeslagen wachtwoord.",
-  "@connDeleteContent": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@connDeleteContent": { "placeholders": { "name": {} } },
   "statusDisconnected": "Verbroken",
   "statusConnecting": "Verbinden…",
   "statusConnected": "Verbonden",
   "statusReconnecting": "Opnieuw verbinden…",
   "statusError": "Fout",
   "statusConnectedRemote": "Verbonden · Extern",
+
   "dashPlaceholder": "Open een broker via het tabblad Brokers om de dashboards te bekijken en beheren.",
+
   "dashAddDashboard": "Dashboard toevoegen",
   "dashEditDashboard": "Dashboard bewerken",
   "dashAddPanel": "Paneel toevoegen",
   "dashEmpty": "Nog geen dashboards.\nTik op „Dashboard toevoegen” om er een voor deze broker te maken.",
   "dashLoadFailed": "Fout: {error}",
-  "@dashLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashLoadFailed": { "placeholders": { "error": {} } },
+
   "panelPickerTitle": "Paneel toevoegen",
   "panelPickerSectionControl": "Bediening",
   "panelPickerSectionState": "Status",
@@ -143,6 +124,7 @@
   "panelPickerProgressSubtitle": "Numerieke balk voor batterij, verbindingskwaliteit, enz.",
   "panelPickerTextLogTitle": "Tekstlogboek",
   "panelPickerTextLogSubtitle": "Doorlopende berichtgeschiedenis op een topic",
+
   "dashExportMenu": "Dashboards exporteren",
   "dashImportMenu": "Dashboards importeren",
   "dashExportTitle": "Dashboards exporteren",
@@ -153,19 +135,10 @@
   "dashImportHint": "Plak hier geëxporteerde JSON",
   "dashImportButton": "Importeren",
   "dashImportSuccess": "{count,plural, =1{1 dashboard geïmporteerd} other{{count} dashboards geïmporteerd}}",
-  "@dashImportSuccess": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@dashImportSuccess": { "placeholders": { "count": { "type": "int" } } },
   "dashImportFailed": "Importeren mislukt: {error}",
-  "@dashImportFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashImportFailed": { "placeholders": { "error": {} } },
+
   "dashFormNew": "Nieuw dashboard",
   "dashFormEdit": "Dashboard bewerken",
   "dashFormName": "Naam",
@@ -181,18 +154,12 @@
   "dashDeleteTitle": "Dit dashboard verwijderen?",
   "dashDeleteContent": "Alle panelen eronder worden ook verwijderd.",
   "dashDeleteConfirm": "Verwijderen",
+
   "panelFormNew": "Nieuw {type}",
-  "@panelFormNew": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormNew": { "placeholders": { "type": {} } },
   "panelFormEdit": "{type} bewerken",
-  "@panelFormEdit": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormEdit": { "placeholders": { "type": {} } },
+
   "panelTypeButton": "Knop",
   "panelTypeToggle": "Schakelaar",
   "panelTypeSlider": "Schuifregelaar",
@@ -209,13 +176,10 @@
   "panelTypeAutoClose": "Auto-sluiten",
   "panelTypeDevice": "Apparaat",
   "panelTypeReading": "Meetwaarde",
+
   "panelFormName": "Naam",
   "panelFormDashboardPrefix": "Dashboard-voorvoegsel: {prefix}/ (gebruikt tenzij hieronder overschreven)",
-  "@panelFormDashboardPrefix": {
-    "placeholders": {
-      "prefix": {}
-    }
-  },
+  "@panelFormDashboardPrefix": { "placeholders": { "prefix": {} } },
   "panelFormTopicPrefixOverride": "Topic-voorvoegsel overschrijven (optioneel)",
   "panelFormTopicPrefixOverrideHint": "zigbee2mqtt/rolluik",
   "panelFormTopicPrefixOverrideHelper": "Een ander apparaat op dit dashboard gebruiken. Leeg = dashboard-voorvoegsel gebruiken.",
@@ -235,12 +199,14 @@
   "panelFormQos1": "1 — minstens één keer",
   "panelFormQos2": "2 — precies één keer",
   "panelFormRetain": "Retain",
+
   "panelToggleOnPayload": "Aan-payload",
   "panelToggleOffPayload": "Uit-payload",
   "panelToggleJsonPath": "JSON-pad (optioneel)",
   "panelToggleJsonPathHint": "state",
   "panelToggleOnMatch": "Aan-matching",
   "panelToggleOnMatchHelper": "Waarde op het JSON-pad die „aan” betekent (bijv. „ON”)",
+
   "panelSliderMin": "Min",
   "panelSliderMax": "Max",
   "panelSliderStep": "Stap",
@@ -248,7 +214,9 @@
   "panelSliderTemplateHelper": "Gebruik het woord value als placeholder — het wordt vervangen door de schuifwaarde",
   "panelSliderJsonPath": "JSON-pad (optioneel)",
   "panelSliderJsonPathHint": "brightness",
+
   "panelButtonPayload": "Payload",
+
   "panelLedJsonPath": "JSON-pad (optioneel)",
   "panelLedJsonPathHint": "contact",
   "panelLedJsonPathHelper": "bijv. „contact”, „occupancy”, „water_leak”",
@@ -258,10 +226,12 @@
   "panelLedOnLabelHint": "ON",
   "panelLedOffLabel": "Uit-label (optioneel)",
   "panelLedOffLabelHint": "OFF",
+
   "panelNodeOnlinePayload": "Online-payload",
   "panelNodeOnlinePayloadHelper": "Waarde die „online” betekent (Z2M-standaard: „online”)",
   "panelNodeJsonPath": "JSON-pad (optioneel)",
   "panelNodeJsonPathHelper": "Leeg laten voor de Z2M-standaard (ruwe „online”/„offline”-string)",
+
   "panelProgressMin": "Min",
   "panelProgressMax": "Max",
   "panelProgressUnit": "Eenheid",
@@ -269,6 +239,7 @@
   "panelProgressJsonPath": "JSON-pad (optioneel)",
   "panelProgressJsonPathHint": "battery",
   "panelProgressJsonPathHelper": "bijv. „battery”, „linkquality”",
+
   "panelOptionsJsonPath": "JSON-pad (optioneel)",
   "panelOptionsJsonPathHint": "state",
   "panelOptionsJsonPathHelper": "Veld in de ontvangen payload dat de huidige waarde bevat",
@@ -277,20 +248,24 @@
   "panelOptionsPayload": "Payload",
   "panelOptionsMatch": "Matching (huidige waarde)",
   "panelOptionsAdd": "Optie toevoegen",
+
   "panelCoverDescription": "OPEN-/STOP-/DICHT-knoppen plus een rij positievoorinstellingen. Gebruikt de standaard Z2M-rolluik-payloads (state en position).",
   "panelCoverPresets": "Positievoorinstellingen",
   "panelCoverPresetsHint": "0, 25, 50, 100",
   "panelCoverPresetsHelper": "Kommascheiding, percentages (0–100). Leeg = geen voorinstellingenrij.",
   "panelCoverShowSlider": "Positieregelaar tonen",
+
   "panelTextInputHint": "Hint (optioneel)",
   "panelTextInputHintHint": "Typ een waarde…",
   "panelTextInputTemplate": "Sjabloon",
   "panelTextInputTemplateHelper": "Gebruik het woord value als placeholder — het wordt vervangen door de getypte tekst. Standaard wordt de ruwe tekst gepubliceerd.",
   "panelTextInputClearAfterSend": "Leegmaken na verzenden",
+
   "panelTextLogMaxLines": "Max. regels",
   "panelTextLogMaxLinesHelper": "Hoeveel recente berichten worden bewaard",
   "panelTextLogJsonPath": "JSON-pad (optioneel)",
   "panelTextLogJsonPathHelper": "Alleen dit veld loggen in plaats van de hele payload",
+
   "panelScheduleDescription": "Draait op de SMHUB via Node-RED — ook als deze telefoon uitstaat. Het publicatie-topic hierboven is het doel voor rolluikcommando's.",
   "panelScheduleOpenTime": "Opentijd",
   "panelScheduleCloseTime": "Sluitijd",
@@ -298,6 +273,7 @@
   "panelScheduleClosePayload": "Sluit-payload",
   "panelScheduleEnabled": "Ingeschakeld",
   "panelScheduleSavedOffline": "Opgeslagen — niet verbonden; het schema wordt gesynchroniseerd zodra online.",
+
   "panelAutoCloseDescription": "Draait op de SMHUB via Node-RED — ook als deze telefoon uitstaat. Het publicatie-topic hierboven is het commando-doel van het apparaat (bijv. deur).",
   "panelAutoCloseTriggerPath": "Trigger-JSON-pad",
   "panelAutoCloseTriggerPathHelper": "Veld in de status-JSON van het apparaat om te volgen (standaard: state)",
@@ -308,57 +284,46 @@
   "panelAutoCloseDelaySecondsHelper": "1–3600. Tijd wachten nadat het apparaat aangaat voordat de sluit-payload wordt gepubliceerd.",
   "panelAutoCloseEnabled": "Ingeschakeld",
   "panelAutoCloseSavedOffline": "Opgeslagen — niet verbonden; de regel wordt gesynchroniseerd zodra online.",
+
   "panelTileEdit": "Paneel bewerken",
   "panelTileDuplicate": "Paneel dupliceren",
   "panelTileMoveUp": "Naar boven",
   "panelTileMoveDown": "Naar beneden",
   "panelTileDelete": "Paneel verwijderen",
+
   "panelCoverOpen": "Openen",
   "panelCoverStop": "Stoppen",
   "panelCoverClose": "Sluiten",
+
   "panelStateOn": "ON",
   "panelStateOff": "OFF",
+
   "panelNodeStatusOnline": "online",
   "panelNodeStatusOffline": "offline",
   "panelNodeStatusUnknown": "onbekend",
   "panelNodeStatusError": "fout",
+
   "panelMultiStateNoOptions": "Geen opties geconfigureerd",
+
   "panelTextInputDefaultHint": "Typ een waarde…",
+
   "panelTextLogWaiting": "Wachten op berichten…",
+
   "panelScheduleOpensAt": "Opent {time}",
-  "@panelScheduleOpensAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleOpensAt": { "placeholders": { "time": {} } },
   "panelScheduleClosesAt": "Sluit {time}",
-  "@panelScheduleClosesAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleClosesAt": { "placeholders": { "time": {} } },
   "panelScheduleOfflineWarning": "Scheduler offline — draait niet",
   "panelScheduleDisabled": "Uitgeschakeld",
   "panelScheduleNext": "Volgende: {action} om {at}",
-  "@panelScheduleNext": {
-    "placeholders": {
-      "action": {},
-      "at": {}
-    }
-  },
+  "@panelScheduleNext": { "placeholders": { "action": {}, "at": {} } },
   "panelScheduleActionOpen": "openen",
   "panelScheduleActionClose": "sluiten",
   "panelAutoCloseIdle": "Inactief",
   "panelAutoCloseDisabled": "Uitgeschakeld",
   "panelAutoCloseOffline": "Automatisering offline — regel draait niet",
   "panelAutoCloseClosingIn": "Sluit over {seconds}s",
-  "@panelAutoCloseClosingIn": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
+  "@panelAutoCloseClosingIn": { "placeholders": { "seconds": { "type": "int" } } },
   "panelAutoCloseClosingNow": "Sluiten…",
   "panelGridEmpty": "Nog geen tegels.\nTik op Tegel toevoegen om je apparaten hier te zetten.",
   "panelsOffline": "Offline — laatste waarden worden getoond",
@@ -368,6 +333,7 @@
   "connectionFailed": "Verbinding mislukt",
   "connectionAutomaticRetry": "Automatisch opnieuw proberen gaat door",
   "connectionReconnectNow": "Nu opnieuw verbinden",
+
   "settingsAbout": "Over",
   "settingsHelp": "Help & Handleiding",
   "settingsVersion": "Versie",
@@ -387,6 +353,7 @@
   "reportProblemEmailPrompt": "Wat gebeurde er, en wat verwachtte je?",
   "settingsBuyCoffee": "Trakteer me op een koffie",
   "settingsBuyCoffeeSubtitle": "Gratis & open source — fooien houden de koffie stromen.",
+
   "a11yBackupMenu": "Back-up & herstel",
   "a11ySelectColor": "Kleur selecteren",
   "a11ySelectIcon": "Pictogram selecteren",
@@ -395,7 +362,9 @@
   "a11yMoreOptions": "Meer opties",
   "a11yRefresh": "Vernieuwen",
   "a11yDeleteConnection": "Verbinding verwijderen",
+
   "controlNotConnected": "Niet verbonden — wijziging niet verzonden",
+
   "discoverFromDevice": "Toevoegen vanaf een apparaat…",
   "discoverFromDeviceSubtitle": "Een Zigbee2MQTT-apparaat automatisch detecteren",
   "discoverTitle": "Toevoegen vanaf apparaat",
@@ -419,27 +388,16 @@
     }
   },
   "previewNoValue": "(geen waarde op dit pad)",
+
   "connErrorTitle": "Verbindingsfout",
   "connErrorUnknown": "Geen foutdetails beschikbaar.",
   "connTestButton": "Verbinding testen",
   "connTestOk": "Verbinding geslaagd",
   "connTestFailed": "Verbinding mislukt: {error}",
-  "@connTestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connTestFailed": { "placeholders": { "error": {} } },
+
   "devicesTitle": "Apparaten",
   "devicesAddButton": "Apparaat toevoegen",
-  "devicesPairingTitle": "Koppelen — druk op de knop van het apparaat",
-  "devicesPairingHint": "Zoeken naar nieuwe apparaten… {seconds}s",
-  "@devicesPairingHint": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "devicesPairingStop": "Stoppen",
   "devicesNone": "Geen apparaten gevonden.",
   "devicesListMissing": "Zigbee2MQTT heeft zijn apparatenlijst niet verstuurd. Dat kan gebeuren nadat de MQTT-broker opnieuw is gestart.",
@@ -450,21 +408,12 @@
   "devicesOnline": "Online",
   "devicesOffline": "Offline",
   "devicesPaired": "Klaar: {name}",
-  "@devicesPaired": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "devicesPairedHint": "Toegevoegd aan je netwerk. Om het op een dashboard te zetten, gebruik je op dat dashboard „Toevoegen vanaf een apparaat”.",
+  "@devicesPaired": { "placeholders": { "name": {} } },
   "scenesTitle": "Scènes",
   "scenesNone": "Nog geen scènes. Zet je apparaten naar wens en leg ze daarna vast als scène.",
   "scenesNewButton": "Nieuwe scène",
   "scenesActivated": "{name} geactiveerd",
-  "@scenesActivated": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@scenesActivated": { "placeholders": { "name": {} } },
   "scenesActivateOffline": "Niet verbonden — de scène kan niet worden geactiveerd",
   "sceneFormNewTitle": "Nieuwe scène",
   "sceneFormEditTitle": "Scène bewerken",
@@ -477,13 +426,7 @@
   "sceneCtrlBrightness": "Helderheid",
   "sceneCtrlPosition": "Positie",
   "sceneFormSelectedCount": "{count} geselecteerd",
-  "@sceneFormSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneFormSelectedCount": { "placeholders": { "count": { "type": "int" } } },
   "sceneFormNoDevicesSelected": "Selecteer minstens één apparaat of tegel.",
   "sceneFormNothingCaptured": "Er kon niets instelbaars worden vastgelegd van de geselecteerde apparaten.",
   "sceneFormTilesHeader": "Jouw tegels",
@@ -493,28 +436,14 @@
   "sceneFormRemoveKept": "Verwijderen",
   "sceneDeleteTitle": "Scène verwijderen?",
   "sceneDeleteMessage": "„{name}” wordt verwijderd. Apparaten behouden hun huidige status.",
-  "@sceneDeleteMessage": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneDeleteMessage": { "placeholders": { "name": {} } },
   "sceneEditAction": "Bewerken",
   "sceneDeleteAction": "Verwijderen",
   "sceneAddToDashboard": "Aan dashboard toevoegen",
   "sceneAddedToDashboard": "Toegevoegd aan {name}",
-  "@sceneAddedToDashboard": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneAddedToDashboard": { "placeholders": { "name": {} } },
   "sceneActionsCount": "{count, plural, =1{1 actie} other{{count} acties}}",
-  "@sceneActionsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneActionsCount": { "placeholders": { "count": { "type": "int" } } },
   "scenesAllShutters": "Alle rolluiken",
   "sceneCloseAllShutters": "Alle rolluiken sluiten",
   "sceneOpenAllShutters": "Alle rolluiken openen",
@@ -528,6 +457,11 @@
   "panelPickerSceneSubtitle": "Eén tik activeert een opgeslagen scène",
   "panelSceneChoose": "Scène",
   "panelSceneMissing": "Scène niet gevonden — kies opnieuw",
+  "languageGerman": "Deutsch",
+  "languageDutch": "Nederlands",
+  "languageSwedish": "Svenska",
+  "languageNorwegian": "Norsk",
+  "languageSpanish": "Español",
   "guidedConnectTitle": "Broker instellen",
   "guidedConnectIntro": "We testen elke stap van de verbinding en tonen uw Zigbee-apparaten.",
   "guidedBaseTopic": "Basis-topic",
@@ -556,28 +490,18 @@
   "diagTcpZ2mNoBroker": "Op dit adres draait Zigbee2MQTT, maar de MQTT-broker accepteert geen verbindingen van andere apparaten. Mosquitto luistert alleen op zijn eigen machine tot je de regels \"listener 1883\" en \"allow_anonymous true\" aan mosquitto.conf toevoegt (of een wachtwoord instelt). Herstart Mosquitto en probeer het opnieuw.",
   "diagAuthRejectedHa": "De broker van Home Assistant weigerde deze aanmelding. Gebruik de naam en het wachtwoord van een Home Assistant-gebruiker (Instellingen › Personen › Gebruikers); het liefst een aparte gebruiker alleen voor MQTT.",
   "foundDevices": "{count, plural, =1{1 apparaat gevonden} other{{count} apparaten gevonden}}",
-  "@foundDevices": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@foundDevices": { "placeholders": {"count": {"type": "int"}} },
   "foundDevicesHint": "Uw Zigbee-apparaten zijn zichtbaar. Ga verder met uw dashboard.",
   "noDevicesTitle": "Verbonden – nog geen apparaten gevonden",
   "noDevicesHint": "ZigDash ziet de broker, maar heeft nog geen Zigbee-apparaten gevonden. U kunt het koppelen starten.",
   "startPairing": "Koppelen starten",
-  "pairingEnabled": "Koppelen is ingeschakeld. Druk op de koppelknop van uw apparaat.",
+  "pairingEnabled": "Koppelen is ingeschakeld. Druk op de koppelknop van je apparaat.",
   "continueToDashboard": "Naar dashboard",
   "guidedBackToForm": "Instellingen bewerken",
   "guidedStuckTitle": "Vast? Vraag het een mens",
   "guidedStuckBody": "Twee pogingen zonder verbinding. Vertel ons welke hub je hebt en wat je hebt ingevuld, dan helpen we je hem te vinden.",
   "ladderTriedHint": "{count} adressen geprobeerd",
-  "@ladderTriedHint": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@ladderTriedHint": { "placeholders": {"count": {}} },
   "guidedSaveFailed": "De verbinding kon niet worden opgeslagen. Probeer het opnieuw.",
   "setupWelcomeTitle": "Welkom bij ZigDash",
   "setupWelcomeHeadline": "Je Zigbee-huis, op je telefoon",
@@ -786,9 +710,10 @@
   "setupErrNotZ2mTitle": "Hier is geen Zigbee2MQTT",
   "setupErrNotZ2mBody": "Hier antwoordt een MQTT-broker, maar er zijn geen Zigbee2MQTT-topics gevonden. Het kan een andere broker zijn.",
   "setupErrNotZ2mAction": "Kies een andere",
-  "setupErrNoDevicesTitle": "Geen apparaten ontvangen",
-  "setupErrNoDevicesBody": "Zigbee2MQTT draait, maar er zijn tijdens de controle geen apparaten gepubliceerd. Koppel eerst apparaten in Zigbee2MQTT.",
+  "setupErrNoDevicesBody": "Zigbee2MQTT draait en heeft nog geen apparaten. Koppel het eerste hier.",
   "setupErrNoDevicesAction": "Opnieuw controleren",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT is gestopt",
+  "setupErrZ2mStoppedBody": "Je MQTT-broker antwoordt, maar Zigbee2MQTT draait niet. Start Zigbee2MQTT en probeer het opnieuw.",
   "setupErrListMissingTitle": "Zigbee2MQTT stuurde zijn apparatenlijst niet",
   "setupErrListMissingBody": "Zigbee2MQTT antwoordt, maar zijn apparatenlijst kwam niet. Dat gebeurt meestal nadat de MQTT-broker opnieuw is gestart: Zigbee2MQTT vóór 2.14.2 stuurt de lijst pas opnieuw als het zelf herstart. Herstart Zigbee2MQTT (of werk het bij) en probeer het opnieuw.",
   "setupErrListMissingAction": "Opnieuw proberen",
@@ -832,74 +757,29 @@
   "setupZhaNote": "ZigDash toont apparaten uit Zigbee2MQTT en ziet dus geen apparaten in ZHA, de eigen Zigbee van Home Assistant. Probeer het demohuis om te zien hoe ZigDash werkt.",
   "setupPlatformNotSure": "Weet ik niet",
   "setupScanProgress": "{checked} van {total} adressen gecontroleerd",
-  "@setupScanProgress": {
-    "placeholders": {
-      "checked": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@setupScanProgress": {"placeholders": {"checked": {"type": "int"}, "total": {"type": "int"}}},
   "setupScanHintHa": "Zoeken naar Home Assistant en zijn MQTT-broker…",
   "setupScanHintSmlight": "Je SMHUB zoeken…",
   "setupScanHintPi": "Zoeken naar een MQTT-broker in je netwerk…",
   "setupHubSeenHa": "Home Assistant gevonden op {host}",
-  "@setupHubSeenHa": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenHa": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenZ2m": "Zigbee2MQTT gevonden op {host}",
-  "@setupHubSeenZ2m": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenZ2m": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenSmlight": "Je SMLIGHT-hub gevonden op {host}",
-  "@setupHubSeenSmlight": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenSmlight": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenHint": "Nog op zoek naar zijn MQTT-broker…",
   "setupNoBrokerHaTitle": "Home Assistant gevonden, maar geen MQTT-broker",
   "setupNoBrokerHaBody": "Home Assistant staat op {host}, maar niets antwoordt op MQTT-poort 1883. Open in Home Assistant Instellingen › Apps, installeer en start de app Mosquitto broker en probeer het opnieuw.",
-  "@setupNoBrokerHaBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerHaBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerHaZha": "Gebruik je de ingebouwde Zigbee van Home Assistant (ZHA) in plaats van Zigbee2MQTT? ZigDash werkt alleen met Zigbee2MQTT en ziet ZHA-apparaten dus niet. De demo laat zien wat je zou krijgen.",
   "setupNoBrokerHaDocker": "Geen Apps in de Instellingen van je Home Assistant? Dan draait het in Docker (Home Assistant Container), dat geen apps heeft: Mosquitto draait in een eigen container. Vul hieronder het adres in van de machine waarop die draait.",
   "setupVpnHint": "Er staat een VPN aan, en die kan je thuisnetwerk voor de scan verbergen. Ben je thuis, zet de VPN dan uit en tik op Opnieuw proberen. Of laat hem aan en sta in de instellingen van de VPN-app toegang tot het lokale netwerk (LAN) toe.",
   "setupNoBrokerZ2mTitle": "Zigbee2MQTT gevonden, maar zijn broker is niet bereikbaar",
   "setupNoBrokerZ2mBody": "Zigbee2MQTT staat op {host}, maar zijn MQTT-broker accepteert geen verbindingen van je telefoon. Mosquitto 2 luistert alleen op de hub zelf totdat de configuratie 'listener 1883' en 'allow_anonymous true' (of een login) bevat. Herstart hem en probeer het opnieuw.",
-  "@setupNoBrokerZ2mBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerZ2mBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerSmlightTitle": "SMLIGHT-hub gevonden, maar MQTT staat uit",
   "setupNoBrokerSmlightBody": "Je hub staat op {host}, maar zijn MQTT-broker is niet bereikbaar. Open in de webinterface van de hub Settings › MQTT, zet Allow External aan en controleer of Zigbee2MQTT draait. Probeer het daarna opnieuw.",
-  "@setupNoBrokerSmlightBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerSmlightBody": {"placeholders": {"host": {"type": "String"}}},
   "setupZ2mAsking": "Zigbee2MQTT vragen waar zijn broker is…",
   "setupZ2mLocalOnlyTitle": "Je broker accepteert alleen verbindingen van zijn eigen machine",
   "setupZ2mLocalOnlyBody": "Zigbee2MQTT gebruikt {server}, en vanaf je telefoon antwoordt daar niets. Mosquitto 2 doet dit standaard. Voeg deze twee regels toe aan mosquitto.conf, herstart Mosquitto en probeer het opnieuw:",
@@ -909,13 +789,7 @@
   "setupZ2mTokenRequired": "De webpagina van Zigbee2MQTT is beveiligd met een token, dus de app kon niet lezen waar zijn broker is. Typ het broker-adres uit Zigbee2MQTT › Settings › MQTT.",
   "setupZ2mUnreachable": "Zigbee2MQTT gebruikt de broker op {server}, maar die antwoordde je telefoon niet. Controleer of de broker draait en je telefoon op hetzelfde netwerk zit.",
   "setupConnectTo": "Verbinden met {host}",
-  "@setupConnectTo": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupConnectTo": {"placeholders": {"host": {"type": "String"}}},
   "setupNotFoundHa": "Geen Home Assistant gevonden op dit netwerk. Controleer of je telefoon op dezelfde wifi zit als Home Assistant (geen gastnetwerk) en probeer het opnieuw. Ken je het adres, vul het dan hieronder in.",
   "setupNotFoundSmlight": "Geen SMLIGHT-hub gevonden op dit netwerk. Controleer of de hub aanstaat en je telefoon op dezelfde wifi zit, en probeer het opnieuw. Ken je het adres, vul het dan hieronder in.",
   "setupNotFoundPi": "Geen MQTT-broker gevonden in dit netwerk. Controleer of Mosquitto draait en op het netwerk luistert (poort 1883) en of je telefoon op dezelfde wifi zit. Probeer het daarna opnieuw.",
@@ -942,16 +816,7 @@
   "setupChoiceOtherSub": "Een gastnetwerk of een tweede router",
   "setupChoiceOtherNote": "Je telefoon moet je hub kunnen bereiken. Een gastnetwerk, of een tweede router met eigen wifi, houdt ze gescheiden. Verbind met de wifi waarop je hub zit en tik op Opnieuw proberen. Of vul hieronder het IP-adres van de hub in, of probeer een van deze gebruikelijke namen:",
   "guidedHostYourPhone": "Je telefoon is {ip}, dus de hub begint meestal met {prefix}.",
-  "@guidedHostYourPhone": {
-    "placeholders": {
-      "ip": {
-        "type": "String"
-      },
-      "prefix": {
-        "type": "String"
-      }
-    }
-  },
+  "@guidedHostYourPhone": {"placeholders": {"ip": {"type": "String"}, "prefix": {"type": "String"}}},
   "guidedHostHa": "Gebruik je Home Assistant? De host is het adres waarmee je Home Assistant opent, poort 1883.",
   "demoBannerText": "Je zit in demomodus",
   "demoBannerAction": "Verbind je huis",
@@ -1142,27 +1007,25 @@
   "getHelpSent": "Verstuurd. Ik antwoord meestal binnen 3 dagen als je een e-mail hebt achtergelaten.",
   "getHelpSendFailed": "Versturen mislukt. Deel in plaats daarvan",
   "getHelpSendFailedNote": "Probeer het over een uur opnieuw, of deel de details op een andere manier.",
+  "getHelpTooLarge": "Te lang om te versturen. Deel het in plaats daarvan.",
   "getHelpRetry": "Opnieuw proberen te versturen",
   "getHelpShare": "Details delen",
   "haConnectLooking": "Zoeken naar Home Assistant…",
   "assistantTitle": "ZigDash-assistent",
   "assistantNotice": "Dit antwoord komt van een AI-dienst die je supportgegevens ziet. Hij heeft nooit je wachtwoorden of adressen nodig.",
+  "assistantPrivacy": "Privacy",
   "assistantOpeningScan": "Je scan via {network} probeerde {hosts} adressen en vond {brokers} brokers.",
-  "@assistantOpeningScan": {
-    "placeholders": {
-      "network": {},
-      "hosts": {},
-      "brokers": {}
-    }
-  },
+  "@assistantOpeningScan": { "placeholders": { "network": {}, "hosts": {}, "brokers": {} } },
   "assistantOpeningRunningYes": "Je zei dat Zigbee2MQTT draait. Laten we het vinden.",
   "assistantOpeningRunningNotSure": "Je wist niet zeker of Zigbee2MQTT draait. Laten we dat uitzoeken.",
   "assistantOpeningGeneric": "Vertel wat je probeerde te doen, dan help ik je verbinden.",
+  "assistantHomeOpeningGeneric": "Waarmee kan ik je helpen?",
   "assistantThinking": "Even denken…",
   "assistantResting": "De assistent rust nu even. Een persoon blijft hieronder bereikbaar.",
   "assistantRefused": "Daar kan de assistent niet op antwoorden. Een persoon wel, hieronder.",
   "assistantFailed": "De assistent was niet bereikbaar. Controleer je verbinding of vraag het hieronder aan een persoon.",
   "assistantRetry": "Opnieuw proberen",
+  "assistantTruncated": "Antwoord afgebroken. Vraag me om verder te gaan.",
   "assistantReplyHint": "Vraag of antwoord hier…",
   "assistantTurnsUsed": "Hier eindigt dit gesprek. Een persoon kan het overnemen.",
   "assistantHelped": "Heeft dit geholpen?",
@@ -1170,24 +1033,9 @@
   "assistantHelpedNo": "Nee",
   "assistantTalkToPerson": "Praat met een persoon",
   "assistantHomeOpening": "{home} is verbonden en {count, plural, =0{geen apparaat meldt zich} =1{1 apparaat meldt zich} other{{count} apparaten melden zich}}. Waarmee kan ik helpen?",
-  "@assistantHomeOpening": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@assistantHomeOpening": { "placeholders": { "home": {"type": "String"}, "count": {"type": "int"} } },
   "assistantHomeOpeningOffline": "ZigDash bereikt {home} nu niet. Waarmee kan ik helpen?",
-  "@assistantHomeOpeningOffline": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      }
-    }
-  },
+  "@assistantHomeOpeningOffline": { "placeholders": { "home": {"type": "String"} } },
   "assistantChipDevice": "Een apparaat reageert niet meer",
   "assistantChipTile": "Een tegel toevoegen",
   "assistantChipAutomations": "Automatiseringen",
@@ -1195,7 +1043,7 @@
   "helpBubbleLabel": "Hulp nodig?",
   "helpBubbleHide": "Verbergen",
   "helpBubbleHideSheet": "Deze knop verbergen",
-  "helpBubbleHidden": "Verborgen. Zet hem terug aan via Instellingen › Hulp krijgen.",
+  "helpBubbleHidden": "Verborgen. Zet hem terug aan via Instellingen › Help & support.",
   "settingsHelpBubble": "Hulpknop op het startscherm",
   "settingsHelpBubbleSubtitle": "Vraag de assistent vanaf een dashboard",
   "getHelpReportPrompt": "Wat klopte er niet aan het antwoord van de assistent?",
@@ -1429,11 +1277,7 @@
   "wallNightFrom": "Van",
   "wallNightTo": "tot",
   "wallDimMinutes": "{minutes} min",
-  "@wallDimMinutes": {
-    "placeholders": {
-      "minutes": {}
-    }
-  },
+  "@wallDimMinutes": { "placeholders": { "minutes": {} } },
   "kioskLock": "Kioskvergrendeling",
   "kioskLockSubtitle": "Alleen de dashboards van dit huis en hun bediening blijven bereikbaar. Houd de titel ingedrukt om te stoppen.",
   "kioskPin": "Pincode",
@@ -1488,8 +1332,9 @@
   "proRestored": "Pro is ontgrendeld op deze telefoon.",
   "proRestoreNone": "Google Play heeft geen Pro-aankoop voor dit Google-account. Met een ander account gekocht? Wissel van account in de Play Store en probeer het opnieuw.",
   "proRestoreFailed": "Google Play was niet bereikbaar. Probeer het zo opnieuw.",
-  "proRestoreNoneIos": "Geen aankoop van ZigDash Pro gevonden voor deze Apple ID.",
-  "proRestoreFailedIos": "De App Store was niet bereikbaar. Probeer het zo opnieuw.",
+  "proPending": "Je betaling wacht in Google Play. Pro wordt ontgrendeld zodra die rond is.",
+  "proPlayCantSell": "Google Play kan Pro nu niet verkopen op deze telefoon.",
+  "proPlayUnreachable": "Google Play was niet bereikbaar.",
   "historyNotRecorded": "Alleen getallen die op een dashboard staan worden opgenomen. Voeg deze toe als tegel om de geschiedenis te starten.",
   "historyRecordHere": "Opnemen op dit apparaat",
   "historyRecordHereHint": "Kan ZigDash Engine niet op je hub? ZigDash kan vastleggen op een telefoon of tablet die open blijft, zoals een wandtablet. Elke telefoon van dit huis ziet de geschiedenis.",
@@ -1550,6 +1395,7 @@
   "engineChecking": "Hub controleren…",
   "engineAwayNoHubTitle": "Je hub is nu niet bereikbaar",
   "engineAwayNoHubBody": "Je bent weg en je hub is niet verbonden met de toegang op afstand van ZigDash, of het internet is weg. Je automatiseringen blijven op de hub draaien.",
+  "engineDemoHub": "Automatiseringen draaien op je eigen hub.",
   "engineAwayReinstallAtHome": "Je kunt de Engine opnieuw installeren als je thuis bent.",
   "engineNoConnection": "ZigDash bereikt de broker van dit huis nu niet. Automatiseringen stel je thuis in, met verbinding.",
   "engineCheckNoBrokerTitle": "De broker van je hub is niet bereikbaar",
@@ -1905,27 +1751,6 @@
   "proSaleEnded": "De actie is afgelopen. Dit is nu de prijs.",
   "saleCardRemote": "ZigDash Pro: bedien je huis overal vandaan, en meer.",
   "saleCardHomeAssistant": "ZigDash Pro: langere geschiedenis, meer automatiseringen en meer.",
-  "chatEarlyTitle": "Chat met je huis",
-  "chatEarlyBody": "Stuur een bericht als \"doe het rolluik in het kantoor dicht\" of \"staat de achterdeur open?\" en je huis antwoordt. Nu beschikbaar voor wie ZigDash Pro heeft. De eerste {count} aanmelders krijgen een oprichterscode: 3 maanden gratis, inclusief toegang op afstand.",
-  "chatEarlyTelegram": "Aanmelden via Telegram",
-  "chatEarlyEmail": "Aanmelden per e-mail",
-  "chatEarlyNotForMe": "Niets voor mij",
-  "chatEarlyClose": "Sluiten",
-  "chatEarlyEmailHint": "Je e-mail",
-  "chatEarlyBadEmail": "Dat lijkt geen e-mailadres.",
-  "chatEarlyEmailUse": "We gebruiken dit alleen om je uit te nodigen voor de bèta en je de prijs te laten weten.",
-  "chatEarlyPrivacy": "Privacy",
-  "chatEarlySend": "Versturen",
-  "chatEarlyFailed": "Versturen mislukt. Probeer Telegram, of later.",
-  "chatEarlyInFirst": "Je bent nr. {position} op de lijst: een van de eerste {count}. Je krijgt een oprichterscode: chat en toegang op afstand, 3 maanden gratis.",
-  "chatEarlyAfterFirst": "Je bent nr. {position} op de lijst. De eerste {count} plaatsen zijn bezet. Chat is nu beschikbaar voor wie ZigDash Pro heeft.",
-  "chatEarlyListed": "Dit e-mailadres staat al op de lijst.",
-  "chatEarlyPrice": "Zou € 2,49 per maand na de gratis maanden oké zijn?",
-  "chatEarlyYes": "Ja",
-  "chatEarlyMaybe": "Misschien",
-  "chatEarlyNo": "Nee",
-  "chatEarlyThanks": "Bedankt, genoteerd.",
-  "settingsChatEarlySubtitle": "Vroege toegang: meld je aan",
   "historyOnTitle": "Zie je huis over dagen",
   "historyOnBody": "Zet geschiedenis aan om temperaturen, verbruik en deuren over dagen en weken te zien, niet alleen nu. ZigDash Engine neemt op je hub op, ook als je telefoon uit staat.",
   "historyOnTurnOn": "Geschiedenis aanzetten",
@@ -1994,10 +1819,6 @@
   "chatAuditFailed": "Je hub antwoordde niet. Probeer het later opnieuw.",
   "chatAuditSent": "ingesteld: {what}",
   "chatAuditNotSent": "niet verzonden",
-  "chatHereTitle": "Chatten met je huis is er",
-  "chatHereBody": "Koppel je Telegram-account en vraag je huis \"staat de achterdeur open?\" of laat het een rolluik sluiten. Onderdeel van Pro, gratis tijdens de bèta.",
-  "chatHereSetUp": "Instellen",
-  "chatHereNotNow": "Niet nu",
   "chatLinkNew": "Een Telegram-account koppelen",
   "chatLinkAnother": "Nog een Telegram-account koppelen",
   "chatScopeRead": "Lezen",
@@ -2056,6 +1877,308 @@
   "remoteHubRefused": "De relay weigerde de login van de hub",
   "chatRowPassEnded": "Oprichterspas afgelopen: koppelingen kun je nog verwijderen",
   "chatFailPassEnded": "De oprichterspas van dit huis is afgelopen, dus er kan geen nieuw Telegram-account worden gekoppeld.",
+  "gateChipClosed": "Dicht",
+  "gateChipOpen": "Open",
+  "gateChipOpening": "Gaat open",
+  "gateChipNoSensor": "Geen sensor",
+  "gateChipUnknown": "Onbekend",
+  "gateChipNotPressed": "Niet ingedrukt",
+  "gateChipCantReach": "Poort niet bereikbaar",
+  "gateChipNotResponding": "Reageert niet",
+  "gateChipUpdateApp": "ZigDash bijwerken",
+  "gateChipChecking": "Controleren…",
+  "gateActionOpen": "Poort openen",
+  "gateActionHold": "Ingedrukt houden",
+  "gateActionPressed": "Ingedrukt",
+  "gateActionTryAgain": "Opnieuw",
+  "gateActionPressing": "Drukken…",
+  "gateWarnMayClose": "Kan de poort stoppen of sluiten",
+  "gateHoldSemantics": "Lang indrukken om de poort te bedienen. {warning}",
+  "gatePinWrong": "Verkeerde pincode",
+  "gateSetupBack": "Terug",
+  "gateSetupNext": "Volgende",
+  "gateSetupDone": "Klaar",
+  "gateSetupEnterPin": "Voer de poortpincode in",
+  "gateSetupPinLabel": "Pincode",
+  "gateSetupTestTitle": "Test het relais",
+  "gateSetupTestBody": "Maak eerst de draad van het relais los van de poortbesturing.",
+  "gateSetupTestButton": "Draad is los: testen",
+  "gateSetupTestAgain": "Opnieuw testen",
+  "gateSetupTestWorks": "Werkt: na {seconds} s vanzelf uit",
+  "gateSetupTestDidNotEnd": "Het relais beëindigde de druk niet zelf",
+  "gateSetupTestNoAnswer": "Geen antwoord van het relais",
+  "gateSetupTestSettings": "Het relais behield zijn stroominstellingen niet",
+  "gateSetupInputTitle": "Twee keer drukken",
+  "gateSetupInputBody": "Sluit de draad aan. Poort dicht, niemand in de buurt.",
+  "gateSetupPress": "Drukken",
+  "gateSetupPressAgain": "Nogmaals drukken",
+  "gateSetupPressAgainIn": "Nogmaals drukken over {seconds} s",
+  "gateSetupPress1Done": "Druk 1: ingedrukt. Druk nogmaals terwijl hij beweegt.",
+  "gateSetupAfterSecond": "Na de tweede druk is de poort…",
+  "gateSetupStopped": "Gestopt of teruggegaan",
+  "gateSetupKeptOpening": "Verder opengegaan",
+  "gateSetupDidNotMove": "Niet in beweging gekomen: controleer de bedrading",
+  "gateSetupFullyOpenBody": "Wacht tot hij helemaal open is en druk dan nog één keer.",
+  "gateSetupAfterFullyOpen": "Na die druk is de poort…",
+  "gateSetupStayedOpen": "Open gebleven",
+  "gateSetupInputOpen": "OPEN-ingang: één tik opent",
+  "gateSetupInputStep": "Stap-voor-stap-ingang",
+  "gateSetupSensorTitle": "Deursensor",
+  "gateSetupSensorBody": "Wacht tot de poort helemaal dicht is.",
+  "gateSetupNoSensor": "Geen sensor",
+  "gateSetupNoSensorStep": "Elke druk vraagt 1 s vasthouden",
+  "gateSetupSensorWaiting": "Wachten",
+  "gateSetupSensorReady": "Klaar",
+  "gateSetupSaveFailed": "Opslaan op de hub mislukt",
+  "gateSetupBlockersTitle": "Voordat je begint",
+  "gateSetupCheckAgain": "Opnieuw controleren",
+  "gateSetupBlockEngineOff": "Zet de ZigDash Engine aan",
+  "gateSetupBlockNotHome": "Verbind met de wifi van thuis",
+  "gateSetupBlockRule": "Verwijder regels, schema's en automatisch sluiten die dit relais gebruiken",
+  "gateSetupBlockGroup": "Haal dit relais uit zijn Zigbee-groepen",
+  "gateSetupErrExpired": "Te lang geleden gedrukt: druk opnieuw twee keer",
+  "gateSetupErrNoAnswer": "De hub antwoordde niet",
+  "gateSetupRewire": "Controleer de bedrading en druk opnieuw twee keer.",
+  "gateSetupFullyOpenPress": "Helemaal open: drukken",
+  "gateSetupSensorClosedButton": "Helemaal dicht",
+  "gateSetupSensorCycle": "Open en sluit hem nu met zijn eigen afstandsbediening.",
+  "gateSetupSensorClosedAgain": "Weer dicht",
+  "gateSetupSensorMismatch": "De sensor klopte niet. Sluit de poort helemaal en begin opnieuw.",
+  "gateSetupSensorNoReading": "Nog geen waarde van de sensor",
+  "gateSetupErrPinExists": "Dit huis heeft al een poortpincode: voer die in",
+  "gateSetupStartAgain": "Opnieuw beginnen",
+  "gateSetupStillOpen": "Nog opgeslagen als OPEN-ingang: probeer opnieuw",
+  "shortcutGateOpenApp": "Open ZigDash om te drukken",
+  "shortcutGateJustPressed": "Net ingedrukt",
+  "shortcutAppOnly": "Alleen in de app",
+  "scenesGatesSkipped": "Poorten blijven buiten scènes",
+  "controlGateRefused": "Poorten open je via hun poorttegel",
+  "controlNotSent": "Wijziging niet verzonden, probeer het opnieuw",
+  "panelFormGateTopic": "Dit topic kan een poort schakelen",
+  "gateSetupEntry": "Dit relais opent een poort",
+  "pairChipDevice": "Apparaat",
+  "pairChipGate": "Poort",
+  "gatePairSetUp": "Instellen",
+  "gatePairSettingUp": "Instellen…",
+  "gatePairAlreadyGate": "Al een poort",
+  "gatePairNotRelay": "Geen poortschakelaar",
+  "pairFailed": "Koppelen mislukt",
+  "pairNothingJoined": "Niets gekoppeld",
+  "gateDefaultName": "Poort",
+  "gatePageSetup": "Poort instellen",
+  "gatePageSettings": "Poortinstellingen",
+  "gateNotifications": "Poortalarmen",
+  "gateNotificationsSetUp": "Alarmen instellen",
+  "gateLastSeen": "Laatst gezien {age}",
+  "gateCauseHubOff": "Hub staat uit",
+  "gateCauseHubOutdated": "Hub moet worden bijgewerkt",
+  "gateCauseHubNotSetUp": "Hub moet worden ingesteld",
+  "gateCauseSettingsMissing": "Poortinstellingen ontbreken op de hub",
+  "gateSetupInputBodyAgain": "Poort dicht, niemand in de buurt.",
+  "gateEngineTurnOn": "Aanzetten",
+  "gateEngineUpdate": "Bijwerken",
+  "gateChipAtHomeOnly": "Alleen thuis",
+  "gateOpenAutomations": "Automatiseringen openen",
+  "gateHistoryOpened": "Geopend",
+  "gateHistoryLeftOpen": "Bleef open staan",
+  "gateHistoryMinutes": "{minutes} min",
+  "gateHistoryRemote": "Afstandsbediening of poortknop",
+  "gateHistoryMayBeOpen": "Poort misschien open",
+  "gateHistoryNameAway": "{name} · onderweg",
+  "gateHistoryAPhone": "een telefoon",
+  "settingsPhoneName": "Naam van deze telefoon",
+  "alertGateOpened": "🚪 {name} geopend door {by}",
+  "alertGatePressed": "🚪 {name} ingedrukt door {by}",
+  "alertGateLeftOpen": "🚪 {name} staat open",
+  "topBarAdd": "Toevoegen",
+  "topBarManage": "Beheren",
+  "addMenuScene": "Scène toevoegen",
+  "addMenuAutomation": "Automatisering toevoegen",
+  "addMenuShareHome": "Dit huis delen",
+  "moreMenuExportImport": "Exporteren en importeren",
+  "topBarCloseMenu": "Menu sluiten",
+  "pairPressButton": "Druk op de knop van het apparaat",
+  "pairJoining": "Koppelen…",
+  "pairSearching": "Zoeken…",
+  "pairAddToDashboard": "Aan dashboard toevoegen",
+  "pairAdded": "Toegevoegd",
+  "pairOnDashboard": "Op een dashboard",
+  "peopleTitle": "People",
+  "peopleCheckingBroker": "Je broker controleren…",
+  "peopleBrokerNoAnswer": "Je broker antwoordde niet. Probeer het thuis opnieuw.",
+  "peopleAgree": "Akkoord",
+  "peopleNumber": "Je mobiele nummer",
+  "peopleEmail": "Je e-mailadres",
+  "peopleEmailCode": "Code uit de e-mail",
+  "peopleBadEmail": "Vul een e-mailadres in",
+  "peopleSendCode": "Code versturen",
+  "peopleCode": "Code uit de sms",
+  "peopleSignIn": "Inloggen",
+  "peopleBadNumber": "Vul een Israëlisch mobiel nummer in (05…).",
+  "peopleTooMany": "Te veel codes. Probeer het later opnieuw.",
+  "peopleSendDown": "Codes kunnen nu niet worden verstuurd. Probeer het later opnieuw.",
+  "peopleWrongCode": "Verkeerde code.",
+  "peopleDeviceTaken": "Deze telefoon heeft een nieuwe code nodig. Stuur hem opnieuw.",
+  "peopleUnreachable": "ZigDash is niet bereikbaar. Probeer het opnieuw.",
+  "peopleRefused": "Dat lukte niet. Probeer het opnieuw.",
+  "peopleOwned": "Dit huis heeft al een eigenaar.",
+  "peopleTurningOn": "People aanzetten…",
+  "peopleHubNoAnswer": "De hub antwoordde niet. Probeer het opnieuw.",
+  "peopleAutoClose": "Sluit {gate} vanzelf?",
+  "peopleYes": "Ja",
+  "peopleNo": "Nee",
+  "peopleEveryone": "Is dit iedereen?",
+  "peopleEveryoneNone": "Nog geen telefoon krijgt poortalarmen.",
+  "peopleEveryoneYes": "Dat is iedereen",
+  "peopleTurnOff": "People uitzetten?",
+  "peopleTurnOffYes": "Uitzetten",
+  "peopleBrokerWarning": "Je broker laat iedereen binnen. Zet een wachtwoord aan.",
+  "peopleWaiting": "Deze telefoon wacht op goedkeuring.",
+  "peopleRevoked": "Deze telefoon is uit ZigGate verwijderd.",
+  "peopleSignedInAs": "Ingelogd als {contact}",
+  "peopleContinue": "Doorgaan",
+  "peopleNotYou": "Niet jij? Opnieuw inloggen",
+  "peopleDropLater": "Server niet bereikt; wordt later afgerond",
+  "peopleInviteTitle": "Uitnodiging",
+  "peopleInviteGone": "Deze uitnodiging werkt niet meer",
+  "setupGateSignIn": "Uitgenodigd voor een poort? Inloggen",
+  "peopleSignInNone": "Er is hier geen poort met je gedeeld. Heb je een uitnodiging, open dan de link daarin.",
+  "peopleSignInEmailHint": "Het adres waar je uitnodiging naartoe ging",
+  "peopleHomePending": "Wacht tot de eigenaar deze telefoon goedkeurt",
+  "peoplePressBusy": "Bezet. Opnieuw proberen",
+  "peoplePressMayBeOpen": "Misschien al open",
+  "peoplePressLate": "Te laat. Opnieuw proberen",
+  "peoplePressLimit": "Voorlopig te vaak gedrukt",
+  "peoplePressNotPeople": "Niet open voor jou",
+  "peoplePressRefused": "Niet ingedrukt",
+  "peoplePressNotConfirmed": "Niet bevestigd, controleer de poort",
+  "peoplePressWait": "Even wachten",
+  "peopleGateAccess": "Poorttoegang",
+  "peopleSignOut": "Uitloggen",
+  "peopleDeleteAccount": "Mijn account verwijderen",
+  "peopleDeleteConfirm": "Je poortaccount verwijderen?",
+  "peopleDeletePending": "Keur eerst deze telefoon goed",
+  "peopleDeleteOwner": "Je bent eigenaar van een huis; draag het eerst over",
+  "peopleDeleteOwnerConfirm": "People gaat uit in je huizen en iedereen die je uitnodigde verliest de toegang.",
+  "peopleDeleteSignedOut": "Uitgelogd. Log eerst opnieuw in",
+  "peopleNoticePhoneWaiting": "De nieuwe telefoon van {name} wacht op goedkeuring",
+  "peopleNoticePhoneWaitingAnon": "Een nieuwe telefoon wacht op goedkeuring",
+  "peopleNoticeInviteAccepted": "{name} heeft je uitnodiging aangenomen",
+  "peopleNoticeInviteAcceptedAnon": "Je uitnodiging is aangenomen",
+  "peopleNoticeLink": "Een link",
+  "peopleNoticeLinkOpened": "{label} heeft {gate} geopend",
+  "peopleNoticeLinkUnconfirmed": "{label} heeft {gate} ingedrukt, niet bevestigd",
+  "peopleNoticeLinkRefused": "{label} kon {gate} niet openen",
+  "peopleNoticeMovePending": "De eigenaar van het huis verandert op {date}",
+  "peopleNoticeMovePendingSoon": "De eigenaar van het huis verandert binnenkort",
+  "peopleNoticePhonePending": "Een nieuwe telefoon wordt op {date} die van de eigenaar",
+  "peopleNoticePhonePendingSoon": "Een nieuwe telefoon wordt die van de eigenaar",
+  "peopleNoticesChannel": "Poorttoegang",
+  "peopleNoticesChannelDescription": "Wachtende telefoons, uitnodigingen, links en overdrachten",
+  "peopleInviteIntro": "Je bent uitgenodigd om een poort te openen",
+  "peopleInviteAccept": "Uitnodiging aannemen",
+  "peopleHomeNameEmpty": "Geef dit huis een naam",
+  "peopleHomeName": "Naam van het huis",
+  "peopleWaitingList": "In afwachting",
+  "peopleMembersList": "Personen",
+  "peopleInvitedList": "Uitgenodigd",
+  "peopleApprove": "Goedkeuren",
+  "peopleReject": "Weigeren",
+  "peopleSaysModel": "Zegt: {model}",
+  "peopleApproveConfirm": "Mag de telefoon van {name} ({model}) je poorten openen?",
+  "peopleApproveConfirmNoModel": "Mag de telefoon van {name} je poorten openen?",
+  "peopleOwnerRole": "Eigenaar",
+  "peopleMemberRole": "Lid",
+  "peopleNoName": "Geen naam",
+  "peopleMemberName": "Naam",
+  "peopleRemove": "Verwijderen",
+  "peopleRemoveConfirm": "{name} verwijderen?",
+  "peopleCancelInvite": "Uitnodiging intrekken",
+  "peopleInviteUntil": "Tot {when}",
+  "peopleInviteAdd": "Uitnodigen",
+  "peopleInviteName": "Naam van de persoon",
+  "peopleInviteNumber": "Mobiel nummer van de persoon",
+  "peopleInviteEmail": "E-mailadres van de persoon",
+  "peopleNext": "Volgende",
+  "peopleInviteSend": "Uitnodiging versturen",
+  "peopleInviteBadName": "Vul een naam in",
+  "peopleInviteMember": "Al in dit huis",
+  "peopleInviteTooMany": "Te veel uitnodigingen vandaag",
+  "peopleInviteSendDown": "De uitnodiging kan nu niet worden verstuurd",
+  "peopleSignedOut": "Uitgelogd. Log opnieuw in",
+  "peopleWaitMoment": "Even wachten",
+  "peopleLinksList": "Poortlinks",
+  "peopleLinkNew": "Nieuwe link",
+  "peopleLinkGate": "Welke poort?",
+  "peopleLinkGateNoName": "Poort",
+  "peopleLinkLabel": "Voor wie",
+  "peopleLinkBadLabel": "Letters, cijfers en spaties",
+  "peopleLinkDays": "Dagen",
+  "peopleLinkPresses": "Aantal keer",
+  "peopleLinkMake": "Link maken",
+  "peopleLinkAnyone": "Iedereen met deze link kan de poort openen",
+  "peopleLinkSendBy": "Stuur hem via WhatsApp of sms, niet via e-mail",
+  "peopleLinkShare": "Delen",
+  "peopleLinkEnded": "Beëindigd",
+  "peopleLinkRevoke": "Intrekken",
+  "peopleLinkNotPeopleGate": "Deze poort staat niet open voor People",
+  "peopleLinkOffline": "De hub is niet bereikbaar",
+  "peopleLinkTooManyLive": "Te veel actieve links",
+  "peopleLinkTooMany": "Te veel links dit uur",
+  "peopleLinkPressesLeft": "{count, plural, =1{Nog 1 keer} other{Nog {count} keer}}",
+  "peopleLinkRevokeConfirm": "{label} intrekken?",
+  "peopleLinkCopied": "Link gekopieerd",
+  "peopleLinkUntil": "Tot {when}",
+  "peopleTryLater": "Probeer het later opnieuw",
+  "alertGateOpenedViaPeople": "🚪 {name} geopend via People",
+  "alertPeopleCapReached": "🚪 {name}: People-limiet bereikt",
+  "alertPeopleDigestPresses": "{count, plural, =1{Vandaag: 1 keer gedrukt via People} other{Vandaag: {count} keer gedrukt via People}}",
+  "alertPeopleDigestCapHits": "{count, plural, =1{Vandaag: People-limiet één keer bereikt} other{Vandaag: People-limiet {count} keer bereikt}}",
+  "alertPeopleDigestStateAnswers": "{count, plural, =1{Vandaag: poortstatus één keer gevraagd} other{Vandaag: poortstatus {count} keer gevraagd}}",
+  "alertPeopleOwnerMove": "Eigendom gaat op {date} naar {masked}",
+  "alertPeopleOwnerMoveSoon": "Eigendom gaat naar {masked}",
+  "alertPeopleOwnerPhone": "Nieuwe telefoon van de eigenaar op {date}",
+  "alertPeopleMoveCancelled": "Eigendomsoverdracht geannuleerd",
+  "peopleMoveTitle": "Eigendomsoverdracht",
+  "peopleMoveCancel": "Annuleren",
+  "peopleMoveCancelConfirm": "Deze overdracht annuleren?",
+  "peopleMoveKeep": "Behouden",
+  "peopleMoveCancelled": "Geannuleerd",
+  "peopleMoveNothing": "Niets te annuleren",
+  "peopleMoveNotPhone": "Geen telefoon van dit huis",
+  "peopleLimits": "Limieten",
+  "peopleLimitsChip": "{hour}/{day}",
+  "peopleLimitsSaved": "Opgeslagen",
+  "peopleLimitsNotSaved": "Niet opgeslagen",
+  "peopleLimitsSent": "Verstuurd",
+  "peoplePresses": "Drukken",
+  "gateHistoryPeople": "People",
+  "gateHistoryNamePeople": "{name} · People",
+  "peopleBrokerAddLogin": "Je hub laat iedereen binnen. Voeg op de hub een gebruiker en wachtwoord toe en typ ze hier.",
+  "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, dan Save",
+  "peopleBrokerPassword": "Wachtwoord",
+  "peopleBrokerAnonOff": "Zet nu Allow Anonymous uit op je hub.",
+  "peopleBrokerAnonOffSmlight": "SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker",
+  "peopleBrokerCheckAgain": "Opnieuw controleren",
+  "peopleBrokerOneMoment": "Even geduld…",
+  "peopleBrokerNotChecked": "Je hub controleert nog geen wachtwoorden. Sla eerst de gebruiker op de hub op.",
+  "peopleBrokerLoginRefused": "Die login werkte niet.",
+  "peopleZ2mUnreached": "Zigbee2MQTT niet bereikt.",
+  "peopleZ2mRefused": "Zigbee2MQTT nam de login niet aan.",
+  "peopleZ2mNotKept": "Zigbee2MQTT hield de login niet vast. Stel hem in via Zigbee2MQTT › Settings › MQTT.",
+  "peopleZ2mNotBack": "Zigbee2MQTT kwam niet terug. Controleer de gebruiker in Zigbee2MQTT › Settings › MQTT.",
+  "peopleBrokerStillOpen": "Laat nog steeds iedereen binnen.",
+  "joinHomeUpdateLogin": "Login bijwerken",
+  "peopleHomeOffline": "Het huis is offline.",
+  "peopleHomeNoGates": "Er is nog geen poort met je gedeeld.",
+  "peopleNoGateShareable": "Er kan nog geen poort gedeeld worden.",
+  "peopleNoGateSetUp": "Er kan nog geen poort gedeeld worden. Stel {gate} in.",
+  "remoteAlready": "Dit huis heeft al bediening op afstand. Op een telefoon die het heeft: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Opnieuw beginnen",
+  "remoteStartOverAsk": "Andere telefoons verliezen de bediening op afstand. People gaat uit.",
+  "proRestoreNoneIos": "Geen aankoop van ZigDash Pro gevonden voor deze Apple ID.",
+  "proRestoreFailedIos": "De App Store was niet bereikbaar. Probeer het zo opnieuw.",
   "panelToggleNoState": "(geen status)",
   "panelToggleError": "fout",
   "diagResolveLocalNameIos": "Je telefoon kon deze naam niet vinden. Controleer of hij goed gespeld is, of vul in plaats daarvan het IP-adres in (Home Assistant toont het onder Instellingen › Systeem › Netwerk).",
@@ -2074,5 +2197,8 @@
   "engineIntroBody": "ZigDash zet ZigDash Engine in Zigbee2MQTT op je hub. Het let op je apparaten en voert je regels uit, zodat een lamp aangaat als de deur opengaat, ook met je telefoon uit en zonder internet.",
   "engineIntroNothingByHand": "Niets met de hand te installeren. ZigDash doet het via je thuisnetwerk.",
   "engineIntroVersion": "Je Zigbee2MQTT is versie {version}.",
-  "engineIntroRemove": "Je kunt hem altijd vanaf dit scherm verwijderen."
+  "engineIntroRemove": "Je kunt hem altijd vanaf dit scherm verwijderen.",
+  "proPendingIos": "Je aankoop wacht op goedkeuring. Pro wordt ontgrendeld zodra die rond is.",
+  "proPlayCantSellIos": "De App Store kan Pro nu niet verkopen op dit apparaat.",
+  "proPlayUnreachableIos": "De App Store was niet bereikbaar."
 }

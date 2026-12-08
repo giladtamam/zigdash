@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../gates/gates_providers.dart';
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../data/database/database.dart';
 import '../../../data/database/tables/panels.dart';
@@ -224,6 +225,9 @@ class PanelTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Opens the Home's gate guard with its dashboard: each connection's gate
+    // list is then awaited at connect time, not at the first tap.
+    ref.watch(homeGateGuardProvider(connectionId));
     final effectivePrefix = panel.topicPrefixOverride ?? topicPrefix;
     final publishTopic = composeTopic(effectivePrefix, panel.topic);
     final subscribeTopic = composeTopic(
@@ -248,7 +252,12 @@ class PanelTile extends ConsumerWidget {
               )
               .valueOrNull
         : null;
-    final stale = snapshot?.freshness == PanelFreshness.stale;
+    // A gate tells its own state (Can't reach the gate, At home only): no
+    // dimming, age chip or blocked header over it, so its page still opens.
+    final gate =
+        panel.type == PanelType.device &&
+        homeGatesNow(ref, connectionId).gateOf(panel.deviceIeee) != null;
+    final stale = !gate && snapshot?.freshness == PanelFreshness.stale;
     final controlsEnabled = switch (reliability.controlGate) {
       PanelControlGate.connected => connectionStatus == MqttStatus.connected,
       PanelControlGate.always || PanelControlGate.autoClose => true,
@@ -380,7 +389,7 @@ class PanelTile extends ConsumerWidget {
         onLongPress: locked ? null : () => _openOptions(context, ref),
         child: PanelReliabilityFrame(
           stale: stale,
-          controlsEnabled: controlsEnabled,
+          controlsEnabled: controlsEnabled || gate,
           valueLabel: panelReliabilityValueLabel(
               config, snapshot?.value, context.l10n),
           receivedAt: snapshot?.receivedAt,

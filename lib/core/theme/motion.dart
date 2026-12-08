@@ -18,6 +18,9 @@ abstract final class SignalMotion {
   /// The idle clock's slow move to its next spot each minute (2.9).
   static const idleDrift = Duration(seconds: 2);
 
+  /// One ring of the pairing radar, out and fading (3.9).
+  static const radarPulse = Duration(milliseconds: 2600);
+
   /// [duration], or zero when animations are off (TalkBack users, "Remove
   /// animations" in Android accessibility settings).
   static Duration of(BuildContext context, Duration duration) =>

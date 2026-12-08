@@ -25,11 +25,7 @@
   "languageFrench": "Français",
   "connectionsTitle": "Hem",
   "connLoadFailed": "Kunde inte ladda: {error}",
-  "@connLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connLoadFailed": { "placeholders": { "error": {} } },
   "connAddBroker": "Lägg till broker",
   "connEmpty": "Inga anslutningar ännu.\nTryck på „Lägg till broker” för att peka ZigDash mot din MQTT-server.",
   "connNew": "Ny anslutning",
@@ -47,19 +43,9 @@
   "connRescan": "Skanna igen",
   "connBrokerNeedsLogin": "Inloggning krävs",
   "connFindBrokersScanning": "Skannar {subnet}…",
-  "@connFindBrokersScanning": {
-    "placeholders": {
-      "subnet": {}
-    }
-  },
+  "@connFindBrokersScanning": { "placeholders": { "subnet": {} } },
   "connFindBrokersFound": "{count} broker(s) hittade – tryck för att använda",
-  "@connFindBrokersFound": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@connFindBrokersFound": { "placeholders": { "count": { "type": "int" } } },
   "connFindBrokersNone": "Inga brokers hittades på ditt Wi-Fi.",
   "connFindBrokersNoIp": "Kunde inte läsa din Wi-Fi-adress. Kontrollera att Wi-Fi är på och försök igen.",
   "connHelpTitle": "Hitta din brokers IP",
@@ -88,28 +74,23 @@
   "cancel": "Avbryt",
   "connDeleteTitle": "Ta bort anslutningen?",
   "connDeleteContent": "Tar bort „{name}”, dess dashboards/paneler och det sparade lösenordet.",
-  "@connDeleteContent": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@connDeleteContent": { "placeholders": { "name": {} } },
   "statusDisconnected": "Frånkopplad",
   "statusConnecting": "Ansluter…",
   "statusConnected": "Ansluten",
   "statusReconnecting": "Återansluter…",
   "statusError": "Fel",
   "statusConnectedRemote": "Ansluten · Extern",
+
   "dashPlaceholder": "Öppna en broker från fliken Brokers för att se och hantera dess dashboards.",
+
   "dashAddDashboard": "Lägg till dashboard",
   "dashEditDashboard": "Redigera dashboard",
   "dashAddPanel": "Lägg till panel",
   "dashEmpty": "Inga dashboards ännu.\nTryck på „Lägg till dashboard” för att skapa en för den här brokern.",
   "dashLoadFailed": "Fel: {error}",
-  "@dashLoadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashLoadFailed": { "placeholders": { "error": {} } },
+
   "panelPickerTitle": "Lägg till panel",
   "panelPickerSectionControl": "Kontroll",
   "panelPickerSectionState": "Status",
@@ -143,6 +124,7 @@
   "panelPickerProgressSubtitle": "Numerisk stapel för batteri, länkkvalitet osv.",
   "panelPickerTextLogTitle": "Textlogg",
   "panelPickerTextLogSubtitle": "Rullande meddelandehistorik för ett ämne",
+
   "dashExportMenu": "Exportera dashboards",
   "dashImportMenu": "Importera dashboards",
   "dashExportTitle": "Exportera dashboards",
@@ -153,19 +135,10 @@
   "dashImportHint": "Klistra in exporterad JSON här",
   "dashImportButton": "Importera",
   "dashImportSuccess": "{count,plural, =1{1 dashboard importerad} other{{count} dashboards importerade}}",
-  "@dashImportSuccess": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@dashImportSuccess": { "placeholders": { "count": { "type": "int" } } },
   "dashImportFailed": "Importen misslyckades: {error}",
-  "@dashImportFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@dashImportFailed": { "placeholders": { "error": {} } },
+
   "dashFormNew": "Ny dashboard",
   "dashFormEdit": "Redigera dashboard",
   "dashFormName": "Namn",
@@ -181,18 +154,12 @@
   "dashDeleteTitle": "Ta bort den här dashboarden?",
   "dashDeleteContent": "Alla paneler under den tas också bort.",
   "dashDeleteConfirm": "Ta bort",
+
   "panelFormNew": "Ny {type}",
-  "@panelFormNew": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormNew": { "placeholders": { "type": {} } },
   "panelFormEdit": "Redigera {type}",
-  "@panelFormEdit": {
-    "placeholders": {
-      "type": {}
-    }
-  },
+  "@panelFormEdit": { "placeholders": { "type": {} } },
+
   "panelTypeButton": "Knapp",
   "panelTypeToggle": "Strömbrytare",
   "panelTypeSlider": "Reglage",
@@ -209,13 +176,10 @@
   "panelTypeAutoClose": "Auto-stäng",
   "panelTypeDevice": "Enhet",
   "panelTypeReading": "Mätvärde",
+
   "panelFormName": "Namn",
   "panelFormDashboardPrefix": "Dashboardprefix: {prefix}/ (används om det inte åsidosätts nedan)",
-  "@panelFormDashboardPrefix": {
-    "placeholders": {
-      "prefix": {}
-    }
-  },
+  "@panelFormDashboardPrefix": { "placeholders": { "prefix": {} } },
   "panelFormTopicPrefixOverride": "Åsidosätt ämnesprefix (valfritt)",
   "panelFormTopicPrefixOverrideHint": "zigbee2mqtt/rullgardin",
   "panelFormTopicPrefixOverrideHelper": "Använd en annan enhet på den här dashboarden. Tomt = använd dashboardprefixet.",
@@ -235,12 +199,14 @@
   "panelFormQos1": "1 – minst en gång",
   "panelFormQos2": "2 – exakt en gång",
   "panelFormRetain": "Retain",
+
   "panelToggleOnPayload": "På-payload",
   "panelToggleOffPayload": "Av-payload",
   "panelToggleJsonPath": "JSON-sökväg (valfritt)",
   "panelToggleJsonPathHint": "state",
   "panelToggleOnMatch": "På-matchning",
   "panelToggleOnMatchHelper": "Värde på JSON-sökvägen som betyder „på” (t.ex. „ON”)",
+
   "panelSliderMin": "Min",
   "panelSliderMax": "Max",
   "panelSliderStep": "Steg",
@@ -248,7 +214,9 @@
   "panelSliderTemplateHelper": "Använd ordet value som platshållare – det ersätts med reglagets värde",
   "panelSliderJsonPath": "JSON-sökväg (valfritt)",
   "panelSliderJsonPathHint": "brightness",
+
   "panelButtonPayload": "Payload",
+
   "panelLedJsonPath": "JSON-sökväg (valfritt)",
   "panelLedJsonPathHint": "contact",
   "panelLedJsonPathHelper": "t.ex. „contact”, „occupancy”, „water_leak”",
@@ -258,10 +226,12 @@
   "panelLedOnLabelHint": "ON",
   "panelLedOffLabel": "Av-etikett (valfritt)",
   "panelLedOffLabelHint": "OFF",
+
   "panelNodeOnlinePayload": "Online-payload",
   "panelNodeOnlinePayloadHelper": "Värde som betyder „online” (Z2M-standard: „online”)",
   "panelNodeJsonPath": "JSON-sökväg (valfritt)",
   "panelNodeJsonPathHelper": "Lämna tomt för Z2M-standard (rå „online”/„offline”-sträng)",
+
   "panelProgressMin": "Min",
   "panelProgressMax": "Max",
   "panelProgressUnit": "Enhet",
@@ -269,6 +239,7 @@
   "panelProgressJsonPath": "JSON-sökväg (valfritt)",
   "panelProgressJsonPathHint": "battery",
   "panelProgressJsonPathHelper": "t.ex. „battery”, „linkquality”",
+
   "panelOptionsJsonPath": "JSON-sökväg (valfritt)",
   "panelOptionsJsonPathHint": "state",
   "panelOptionsJsonPathHelper": "Fält i den mottagna payloaden som innehåller aktuellt värde",
@@ -277,20 +248,24 @@
   "panelOptionsPayload": "Payload",
   "panelOptionsMatch": "Matchning (aktuellt värde)",
   "panelOptionsAdd": "Lägg till alternativ",
+
   "panelCoverDescription": "ÖPPEN-/STOPP-/STÄNGD-knappar plus en rad positionsförinställningar. Använder standard Z2M-rullgardin-payloads (state och position).",
   "panelCoverPresets": "Positionsförinställningar",
   "panelCoverPresetsHint": "0, 25, 50, 100",
   "panelCoverPresetsHelper": "Kommaavgränsade procenttal (0–100). Tomt = ingen förinställningsrad.",
   "panelCoverShowSlider": "Visa positionsreglage",
+
   "panelTextInputHint": "Ledtext (valfritt)",
   "panelTextInputHintHint": "Skriv ett värde…",
   "panelTextInputTemplate": "Mall",
   "panelTextInputTemplateHelper": "Använd ordet value som platshållare – det ersätts med den inskrivna texten. Standard publicerar råtexten.",
   "panelTextInputClearAfterSend": "Rensa efter sändning",
+
   "panelTextLogMaxLines": "Max rader",
   "panelTextLogMaxLinesHelper": "Hur många senaste meddelanden som behålls",
   "panelTextLogJsonPath": "JSON-sökväg (valfritt)",
   "panelTextLogJsonPathHelper": "Logga bara det här fältet i stället för hela payloaden",
+
   "panelScheduleDescription": "Körs på SMHUB via Node-RED – även när den här telefonen är avstängd. Publiceringsämnet ovan är målet för rullgardinskommandon.",
   "panelScheduleOpenTime": "Öppningstid",
   "panelScheduleCloseTime": "Stängningstid",
@@ -298,6 +273,7 @@
   "panelScheduleClosePayload": "Stäng-payload",
   "panelScheduleEnabled": "Aktiverad",
   "panelScheduleSavedOffline": "Sparat – inte ansluten; schemat synkroniseras när du är online.",
+
   "panelAutoCloseDescription": "Körs på SMHUB via Node-RED – även när den här telefonen är avstängd. Publiceringsämnet ovan är enhetens kommandomål (t.ex. dörr).",
   "panelAutoCloseTriggerPath": "Utlösarens JSON-sökväg",
   "panelAutoCloseTriggerPathHelper": "Fält i enhetens status-JSON att bevaka (standard: state)",
@@ -308,57 +284,46 @@
   "panelAutoCloseDelaySecondsHelper": "1–3600. Tid att vänta efter att enheten sätts på innan stäng-payloaden publiceras.",
   "panelAutoCloseEnabled": "Aktiverad",
   "panelAutoCloseSavedOffline": "Sparat – inte ansluten; regeln synkroniseras när du är online.",
+
   "panelTileEdit": "Redigera panel",
   "panelTileDuplicate": "Duplicera panel",
   "panelTileMoveUp": "Flytta upp",
   "panelTileMoveDown": "Flytta ned",
   "panelTileDelete": "Ta bort panel",
+
   "panelCoverOpen": "Öppna",
   "panelCoverStop": "Stopp",
   "panelCoverClose": "Stäng",
+
   "panelStateOn": "ON",
   "panelStateOff": "OFF",
+
   "panelNodeStatusOnline": "online",
   "panelNodeStatusOffline": "offline",
   "panelNodeStatusUnknown": "okänd",
   "panelNodeStatusError": "fel",
+
   "panelMultiStateNoOptions": "Inga alternativ konfigurerade",
+
   "panelTextInputDefaultHint": "Skriv ett värde…",
+
   "panelTextLogWaiting": "Väntar på meddelanden…",
+
   "panelScheduleOpensAt": "Öppnar {time}",
-  "@panelScheduleOpensAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleOpensAt": { "placeholders": { "time": {} } },
   "panelScheduleClosesAt": "Stänger {time}",
-  "@panelScheduleClosesAt": {
-    "placeholders": {
-      "time": {}
-    }
-  },
+  "@panelScheduleClosesAt": { "placeholders": { "time": {} } },
   "panelScheduleOfflineWarning": "Schemaläggaren offline – körs inte",
   "panelScheduleDisabled": "Inaktiverad",
   "panelScheduleNext": "Nästa: {action} kl. {at}",
-  "@panelScheduleNext": {
-    "placeholders": {
-      "action": {},
-      "at": {}
-    }
-  },
+  "@panelScheduleNext": { "placeholders": { "action": {}, "at": {} } },
   "panelScheduleActionOpen": "öppna",
   "panelScheduleActionClose": "stäng",
   "panelAutoCloseIdle": "Inaktiv",
   "panelAutoCloseDisabled": "Inaktiverad",
   "panelAutoCloseOffline": "Automatisering offline – regeln körs inte",
   "panelAutoCloseClosingIn": "Stänger om {seconds}s",
-  "@panelAutoCloseClosingIn": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
+  "@panelAutoCloseClosingIn": { "placeholders": { "seconds": { "type": "int" } } },
   "panelAutoCloseClosingNow": "Stänger nu…",
   "panelGridEmpty": "Inga rutor ännu.\nTryck på Lägg till ruta för att lägga dina enheter här.",
   "panelsOffline": "Offline – visar senaste värden",
@@ -368,6 +333,7 @@
   "connectionFailed": "Anslutningen misslyckades",
   "connectionAutomaticRetry": "Automatiska försök fortsätter",
   "connectionReconnectNow": "Anslut igen nu",
+
   "settingsAbout": "Om",
   "settingsHelp": "Hjälp & guide",
   "settingsVersion": "Version",
@@ -387,6 +353,7 @@
   "reportProblemEmailPrompt": "Vad hände, och vad förväntade du dig?",
   "settingsBuyCoffee": "Bjud mig på en kaffe",
   "settingsBuyCoffeeSubtitle": "Gratis & öppen källkod — dricks håller kaffet varmt.",
+
   "a11yBackupMenu": "Säkerhetskopiera & återställ",
   "a11ySelectColor": "Välj färg",
   "a11ySelectIcon": "Välj ikon",
@@ -395,7 +362,9 @@
   "a11yMoreOptions": "Fler alternativ",
   "a11yRefresh": "Uppdatera",
   "a11yDeleteConnection": "Ta bort anslutning",
+
   "controlNotConnected": "Inte ansluten – ändringen skickades inte",
+
   "discoverFromDevice": "Lägg till från en enhet…",
   "discoverFromDeviceSubtitle": "Identifiera en Zigbee2MQTT-enhet automatiskt",
   "discoverTitle": "Lägg till från enhet",
@@ -419,27 +388,16 @@
     }
   },
   "previewNoValue": "(inget värde på den här sökvägen)",
+
   "connErrorTitle": "Anslutningsfel",
   "connErrorUnknown": "Inga feluppgifter tillgängliga.",
   "connTestButton": "Testa anslutning",
   "connTestOk": "Anslutningen lyckades",
   "connTestFailed": "Anslutningen misslyckades: {error}",
-  "@connTestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "@connTestFailed": { "placeholders": { "error": {} } },
+
   "devicesTitle": "Enheter",
   "devicesAddButton": "Lägg till enhet",
-  "devicesPairingTitle": "Parar – tryck på enhetens knapp",
-  "devicesPairingHint": "Söker efter nya enheter… {seconds}s",
-  "@devicesPairingHint": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "devicesPairingStop": "Stopp",
   "devicesNone": "Inga enheter hittades.",
   "devicesListMissing": "Zigbee2MQTT har inte skickat sin enhetslista. Det kan hända när MQTT-brokern har startats om.",
@@ -450,21 +408,12 @@
   "devicesOnline": "Online",
   "devicesOffline": "Offline",
   "devicesPaired": "Redo: {name}",
-  "@devicesPaired": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "devicesPairedHint": "Tillagd i ditt nätverk. För att sätta den på en dashboard, använd „Lägg till från en enhet” på den dashboarden.",
+  "@devicesPaired": { "placeholders": { "name": {} } },
   "scenesTitle": "Scener",
   "scenesNone": "Inga scener ännu. Ställ in dina enheter som du vill och spara dem sedan som en scen.",
   "scenesNewButton": "Ny scen",
   "scenesActivated": "{name} aktiverad",
-  "@scenesActivated": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@scenesActivated": { "placeholders": { "name": {} } },
   "scenesActivateOffline": "Inte ansluten – scenen kan inte aktiveras",
   "sceneFormNewTitle": "Ny scen",
   "sceneFormEditTitle": "Redigera scen",
@@ -477,13 +426,7 @@
   "sceneCtrlBrightness": "Ljusstyrka",
   "sceneCtrlPosition": "Position",
   "sceneFormSelectedCount": "{count} valda",
-  "@sceneFormSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneFormSelectedCount": { "placeholders": { "count": { "type": "int" } } },
   "sceneFormNoDevicesSelected": "Välj minst en enhet eller ruta.",
   "sceneFormNothingCaptured": "Inget inställningsbart kunde fångas från de valda enheterna.",
   "sceneFormTilesHeader": "Dina rutor",
@@ -493,28 +436,14 @@
   "sceneFormRemoveKept": "Ta bort",
   "sceneDeleteTitle": "Ta bort scenen?",
   "sceneDeleteMessage": "„{name}” tas bort. Enheterna behåller sin aktuella status.",
-  "@sceneDeleteMessage": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneDeleteMessage": { "placeholders": { "name": {} } },
   "sceneEditAction": "Redigera",
   "sceneDeleteAction": "Ta bort",
   "sceneAddToDashboard": "Lägg till på dashboard",
   "sceneAddedToDashboard": "Tillagd på {name}",
-  "@sceneAddedToDashboard": {
-    "placeholders": {
-      "name": {}
-    }
-  },
+  "@sceneAddedToDashboard": { "placeholders": { "name": {} } },
   "sceneActionsCount": "{count, plural, =1{1 åtgärd} other{{count} åtgärder}}",
-  "@sceneActionsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sceneActionsCount": { "placeholders": { "count": { "type": "int" } } },
   "scenesAllShutters": "Alla jalusier",
   "sceneCloseAllShutters": "Stäng alla jalusier",
   "sceneOpenAllShutters": "Öppna alla jalusier",
@@ -528,6 +457,11 @@
   "panelPickerSceneSubtitle": "Ett tryck aktiverar en sparad scen",
   "panelSceneChoose": "Scen",
   "panelSceneMissing": "Scenen hittades inte – välj igen",
+  "languageGerman": "Deutsch",
+  "languageDutch": "Nederlands",
+  "languageSwedish": "Svenska",
+  "languageNorwegian": "Norsk",
+  "languageSpanish": "Español",
   "guidedConnectTitle": "Konfigurera broker",
   "guidedConnectIntro": "Vi testar varje steg i anslutningen och visar dina Zigbee-enheter.",
   "guidedBaseTopic": "Bastopic",
@@ -556,13 +490,7 @@
   "diagTcpZ2mNoBroker": "Zigbee2MQTT körs på den här adressen, men dess MQTT-broker tar inte emot anslutningar från andra enheter. Mosquitto lyssnar bara på sin egen dator tills du lägger till raderna ”listener 1883” och ”allow_anonymous true” i mosquitto.conf (eller ställer in ett lösenord). Starta om Mosquitto och försök igen.",
   "diagAuthRejectedHa": "Home Assistants broker nekade inloggningen. Använd namn och lösenord för en Home Assistant-användare (Inställningar › Personer › Användare); helst en egen användare bara för MQTT.",
   "foundDevices": "{count, plural, =1{Hittade 1 enhet} other{Hittade {count} enheter}}",
-  "@foundDevices": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@foundDevices": { "placeholders": {"count": {"type": "int"}} },
   "foundDevicesHint": "Dina Zigbee-enheter är synliga. Fortsätt till din instrumentpanel.",
   "noDevicesTitle": "Ansluten – inga enheter hittade ännu",
   "noDevicesHint": "ZigDash ser servern men har ännu inte hittat några Zigbee-enheter. Du kan starta ihopparning.",
@@ -573,11 +501,7 @@
   "guidedStuckTitle": "Fastnat? Fråga en människa",
   "guidedStuckBody": "Två försök utan anslutning. Berätta vilken hubb du har och vad du skrev, så hjälper vi dig att hitta den.",
   "ladderTriedHint": "Försökte {count} adresser",
-  "@ladderTriedHint": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "@ladderTriedHint": { "placeholders": {"count": {}} },
   "guidedSaveFailed": "Det gick inte att spara anslutningen. Försök igen.",
   "setupWelcomeTitle": "Välkommen till ZigDash",
   "setupWelcomeHeadline": "Ditt Zigbee-hem, i mobilen",
@@ -786,9 +710,10 @@
   "setupErrNotZ2mTitle": "Här finns inget Zigbee2MQTT",
   "setupErrNotZ2mBody": "En MQTT-broker svarar här, men inga Zigbee2MQTT-topics hittades. Det kan vara en annan broker.",
   "setupErrNotZ2mAction": "Välj en annan",
-  "setupErrNoDevicesTitle": "Inga enheter mottogs",
-  "setupErrNoDevicesBody": "Zigbee2MQTT körs, men inga enheter publicerades under kontrollen. Parkoppla enheter i Zigbee2MQTT först.",
+  "setupErrNoDevicesBody": "Zigbee2MQTT körs och har inga enheter ännu. Parkoppla den första här.",
   "setupErrNoDevicesAction": "Kontrollera igen",
+  "setupErrZ2mStoppedTitle": "Zigbee2MQTT är stoppat",
+  "setupErrZ2mStoppedBody": "Din MQTT-broker svarar, men Zigbee2MQTT körs inte. Starta Zigbee2MQTT och försök igen.",
   "setupErrListMissingTitle": "Zigbee2MQTT skickade inte sin enhetslista",
   "setupErrListMissingBody": "Zigbee2MQTT svarar, men enhetslistan kom inte. Det händer oftast efter att MQTT-brokern startats om: Zigbee2MQTT före 2.14.2 skickar listan igen först när det själv startar om. Starta om Zigbee2MQTT (eller uppdatera det) och försök igen.",
   "setupErrListMissingAction": "Försök igen",
@@ -832,74 +757,29 @@
   "setupZhaNote": "ZigDash visar enheter från Zigbee2MQTT och ser därför inte enheter i ZHA, Home Assistants egen Zigbee. Du kan prova demohemmet för att se hur ZigDash fungerar.",
   "setupPlatformNotSure": "Vet inte",
   "setupScanProgress": "Kontrollerade {checked} av {total} adresser",
-  "@setupScanProgress": {
-    "placeholders": {
-      "checked": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@setupScanProgress": {"placeholders": {"checked": {"type": "int"}, "total": {"type": "int"}}},
   "setupScanHintHa": "Letar efter Home Assistant och dess MQTT-broker…",
   "setupScanHintSmlight": "Letar efter din SMHUB…",
   "setupScanHintPi": "Letar efter en MQTT-broker i ditt nätverk…",
   "setupHubSeenHa": "Hittade Home Assistant på {host}",
-  "@setupHubSeenHa": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenHa": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenZ2m": "Hittade Zigbee2MQTT på {host}",
-  "@setupHubSeenZ2m": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenZ2m": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenSmlight": "Hittade din SMLIGHT-hubb på {host}",
-  "@setupHubSeenSmlight": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupHubSeenSmlight": {"placeholders": {"host": {"type": "String"}}},
   "setupHubSeenHint": "Letar fortfarande efter dess MQTT-broker…",
   "setupNoBrokerHaTitle": "Hittade Home Assistant, men ingen MQTT-broker",
   "setupNoBrokerHaBody": "Home Assistant finns på {host}, men inget svarar på MQTT-port 1883. Öppna Inställningar › Appar i Home Assistant, installera och starta appen Mosquitto broker och försök igen.",
-  "@setupNoBrokerHaBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerHaBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerHaZha": "Använder du Home Assistants inbyggda Zigbee (ZHA) i stället för Zigbee2MQTT? ZigDash fungerar bara med Zigbee2MQTT och ser därför inte ZHA-enheter. Demon visar vad du skulle få.",
   "setupNoBrokerHaDocker": "Inga Appar i din Home Assistants inställningar? Då körs den i Docker (Home Assistant Container), som inte har appar: Mosquitto körs i en egen container. Ange adressen till datorn som kör den nedan.",
   "setupVpnHint": "En VPN är på, och den kan dölja ditt hemnätverk för sökningen. Är du hemma, stäng av VPN:en och tryck på Försök igen. Eller låt den vara på och tillåt åtkomst till lokalt nätverk (LAN) i VPN-appens inställningar.",
   "setupNoBrokerZ2mTitle": "Hittade Zigbee2MQTT, men dess broker går inte att nå",
   "setupNoBrokerZ2mBody": "Zigbee2MQTT finns på {host}, men dess MQTT-broker tar inte emot anslutningar från din telefon. Mosquitto 2 lyssnar bara på själva hubben tills konfigurationen har 'listener 1883' och 'allow_anonymous true' (eller en inloggning). Starta om den och försök igen.",
-  "@setupNoBrokerZ2mBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerZ2mBody": {"placeholders": {"host": {"type": "String"}}},
   "setupNoBrokerSmlightTitle": "Hittade din SMLIGHT-hubb, men MQTT är av",
   "setupNoBrokerSmlightBody": "Din hubb finns på {host}, men dess MQTT-broker går inte att nå. Öppna Settings › MQTT i hubbens webbgränssnitt, slå på Allow External och kontrollera att Zigbee2MQTT kör. Försök sedan igen.",
-  "@setupNoBrokerSmlightBody": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupNoBrokerSmlightBody": {"placeholders": {"host": {"type": "String"}}},
   "setupZ2mAsking": "Frågar Zigbee2MQTT var dess broker finns…",
   "setupZ2mLocalOnlyTitle": "Din broker tar bara emot anslutningar från sin egen maskin",
   "setupZ2mLocalOnlyBody": "Zigbee2MQTT använder {server}, och inget svarar där från din telefon. Mosquitto 2 gör så som standard. Lägg till de här två raderna i mosquitto.conf, starta om Mosquitto och försök igen:",
@@ -909,13 +789,7 @@
   "setupZ2mTokenRequired": "Zigbee2MQTT:s webbsida är skyddad med en token, så appen kunde inte läsa var dess broker finns. Skriv in broker-adressen från Zigbee2MQTT › Settings › MQTT.",
   "setupZ2mUnreachable": "Zigbee2MQTT använder brokern på {server}, men den svarade inte din telefon. Kontrollera att brokern körs och att telefonen är på samma nätverk.",
   "setupConnectTo": "Anslut till {host}",
-  "@setupConnectTo": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "@setupConnectTo": {"placeholders": {"host": {"type": "String"}}},
   "setupNotFoundHa": "Ingen Home Assistant hittades på det här nätverket. Kontrollera att telefonen är på samma Wi-Fi som Home Assistant (inte ett gästnät) och försök igen. Vet du adressen, ange den nedan.",
   "setupNotFoundSmlight": "Ingen SMLIGHT-hubb hittades på det här nätverket. Kontrollera att hubben är på och att telefonen är på samma Wi-Fi, och försök igen. Vet du adressen, ange den nedan.",
   "setupNotFoundPi": "Ingen MQTT-broker hittades i det här nätverket. Kontrollera att Mosquitto kör och lyssnar på nätverket (port 1883) och att telefonen är på samma Wi-Fi. Försök sedan igen.",
@@ -942,16 +816,7 @@
   "setupChoiceOtherSub": "Ett gästnätverk eller en andra router",
   "setupChoiceOtherNote": "Telefonen måste nå din hubb. Ett gästnätverk, eller en andra router med eget wifi, håller dem isär. Anslut till det wifi som hubben är på och tryck på Försök igen. Eller ange hubbens IP-adress nedan, eller prova något av dessa vanliga namn:",
   "guidedHostYourPhone": "Din telefon är {ip}, så hubben börjar oftast med {prefix}.",
-  "@guidedHostYourPhone": {
-    "placeholders": {
-      "ip": {
-        "type": "String"
-      },
-      "prefix": {
-        "type": "String"
-      }
-    }
-  },
+  "@guidedHostYourPhone": {"placeholders": {"ip": {"type": "String"}, "prefix": {"type": "String"}}},
   "guidedHostHa": "Använder du Home Assistant? Värden är adressen du öppnar Home Assistant med, port 1883.",
   "demoBannerText": "Du är i demoläge",
   "demoBannerAction": "Anslut ditt hem",
@@ -1142,27 +1007,25 @@
   "getHelpSent": "Skickat. Jag svarar oftast inom 3 dagar om du lämnade en e-post.",
   "getHelpSendFailed": "Kunde inte skicka. Dela i stället",
   "getHelpSendFailedNote": "Försök igen om en timme, eller dela uppgifterna på annat sätt.",
+  "getHelpTooLarge": "För långt att skicka. Dela i stället.",
   "getHelpRetry": "Försök skicka igen",
   "getHelpShare": "Dela uppgifter",
   "haConnectLooking": "Letar efter Home Assistant…",
   "assistantTitle": "ZigDash-assistent",
   "assistantNotice": "Det här svaret kommer från en AI-tjänst som ser dina supportuppgifter. Den behöver aldrig dina lösenord eller adresser.",
+  "assistantPrivacy": "Integritet",
   "assistantOpeningScan": "Din sökning via {network} provade {hosts} adresser och hittade {brokers} brokers.",
-  "@assistantOpeningScan": {
-    "placeholders": {
-      "network": {},
-      "hosts": {},
-      "brokers": {}
-    }
-  },
+  "@assistantOpeningScan": { "placeholders": { "network": {}, "hosts": {}, "brokers": {} } },
   "assistantOpeningRunningYes": "Du sa att Zigbee2MQTT kör. Låt oss hitta den.",
   "assistantOpeningRunningNotSure": "Du var inte säker på om Zigbee2MQTT kör. Låt oss ta reda på det.",
   "assistantOpeningGeneric": "Berätta vad du försökte göra, så hjälper jag dig att ansluta.",
+  "assistantHomeOpeningGeneric": "Vad vill du ha hjälp med?",
   "assistantThinking": "Tänker…",
   "assistantResting": "Assistenten vilar just nu. En person går fortfarande att nå nedan.",
   "assistantRefused": "Det kan assistenten inte svara på. Det kan en person, nedan.",
   "assistantFailed": "Assistenten gick inte att nå. Kontrollera anslutningen eller fråga en person nedan.",
   "assistantRetry": "Försök igen",
+  "assistantTruncated": "Svaret kortades. Be mig fortsätta.",
   "assistantReplyHint": "Fråga eller svara här…",
   "assistantTurnsUsed": "Här slutar samtalet. En person kan ta över.",
   "assistantHelped": "Hjälpte det här?",
@@ -1170,24 +1033,9 @@
   "assistantHelpedNo": "Nej",
   "assistantTalkToPerson": "Prata med en person",
   "assistantHomeOpening": "{home} är ansluten och {count, plural, =0{ingen enhet rapporterar} =1{1 enhet rapporterar} other{{count} enheter rapporterar}}. Vad behöver du?",
-  "@assistantHomeOpening": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@assistantHomeOpening": { "placeholders": { "home": {"type": "String"}, "count": {"type": "int"} } },
   "assistantHomeOpeningOffline": "ZigDash når inte {home} just nu. Vad behöver du?",
-  "@assistantHomeOpeningOffline": {
-    "placeholders": {
-      "home": {
-        "type": "String"
-      }
-    }
-  },
+  "@assistantHomeOpeningOffline": { "placeholders": { "home": {"type": "String"} } },
   "assistantChipDevice": "En enhet slutade svara",
   "assistantChipTile": "Lägg till en ruta",
   "assistantChipAutomations": "Automationer",
@@ -1195,7 +1043,7 @@
   "helpBubbleLabel": "Behöver du hjälp?",
   "helpBubbleHide": "Dölj",
   "helpBubbleHideSheet": "Dölj den här bubblan",
-  "helpBubbleHidden": "Dold. Ta tillbaka den i Inställningar › Få hjälp.",
+  "helpBubbleHidden": "Dold. Ta tillbaka den i Inställningar › Hjälp & support.",
   "settingsHelpBubble": "Hjälpbubbla på startskärmen",
   "settingsHelpBubbleSubtitle": "Fråga assistenten från en instrumentpanel",
   "getHelpReportPrompt": "Vad var fel med assistentens svar?",
@@ -1429,11 +1277,7 @@
   "wallNightFrom": "Från",
   "wallNightTo": "till",
   "wallDimMinutes": "{minutes} min",
-  "@wallDimMinutes": {
-    "placeholders": {
-      "minutes": {}
-    }
-  },
+  "@wallDimMinutes": { "placeholders": { "minutes": {} } },
   "kioskLock": "Kiosklås",
   "kioskLockSubtitle": "Bara det här hemmets paneler och deras reglage går att nå. Håll in titeln för att avsluta.",
   "kioskPin": "PIN",
@@ -1488,8 +1332,9 @@
   "proRestored": "Pro är upplåst på den här telefonen.",
   "proRestoreNone": "Google Play har inget Pro-köp för det här Google-kontot. Köpt med ett annat konto? Byt konto i Play Butik och försök igen.",
   "proRestoreFailed": "Kunde inte nå Google Play. Försök igen om en stund.",
-  "proRestoreNoneIos": "Inget köp av ZigDash Pro hittades för detta Apple-ID.",
-  "proRestoreFailedIos": "Kunde inte nå App Store. Försök igen om en stund.",
+  "proPending": "Betalningen väntar i Google Play. Pro låses upp när den har gått igenom.",
+  "proPlayCantSell": "Google Play kan inte sälja Pro på den här telefonen just nu.",
+  "proPlayUnreachable": "Kunde inte nå Google Play.",
   "historyNotRecorded": "Bara siffror som visas på en instrumentpanel spelas in. Lägg till den här som en ruta för att starta historiken.",
   "historyRecordHere": "Spela in på den här enheten",
   "historyRecordHereHint": "Går ZigDash Engine inte att använda på hubben? ZigDash kan spara på en telefon eller platta som är öppen, som en väggplatta. Alla telefoner i hemmet ser historiken.",
@@ -1550,6 +1395,7 @@
   "engineChecking": "Kontrollerar hubben…",
   "engineAwayNoHubTitle": "Din hubb går inte att nå just nu",
   "engineAwayNoHubBody": "Du är borta, och hubben är inte ansluten till ZigDash fjärråtkomst, eller så saknar den internet. Dina automatiseringar fortsätter att köras på hubben.",
+  "engineDemoHub": "Automatiseringar körs på din egen hubb.",
   "engineAwayReinstallAtHome": "Du kan installera om Engine när du är hemma.",
   "engineNoConnection": "ZigDash når inte hemmets broker just nu. Automationer ställs in hemma, med anslutning.",
   "engineCheckNoBrokerTitle": "Hubbens broker går inte att nå",
@@ -1905,27 +1751,6 @@
   "proSaleEnded": "Rean är slut. Det här är priset nu.",
   "saleCardRemote": "ZigDash Pro: styr hemmet var du än är, och mer.",
   "saleCardHomeAssistant": "ZigDash Pro: längre historik, fler automatiseringar och mer.",
-  "chatEarlyTitle": "Chatta med ditt hem",
-  "chatEarlyBody": "Skicka ett meddelande som \"stäng persiennen på kontoret\" eller \"är bakdörren öppen?\" så svarar ditt hem. Nu tillgängligt för dig som har ZigDash Pro. De första {count} som anmäler sig får en grundarkod: gratis i 3 månader, fjärråtkomst ingår.",
-  "chatEarlyTelegram": "Anmäl dig på Telegram",
-  "chatEarlyEmail": "Anmäl dig via e-post",
-  "chatEarlyNotForMe": "Inte för mig",
-  "chatEarlyClose": "Stäng",
-  "chatEarlyEmailHint": "Din e-post",
-  "chatEarlyBadEmail": "Det ser inte ut som en e-postadress.",
-  "chatEarlyEmailUse": "Vi använder den bara för att bjuda in dig till betan och berätta priset.",
-  "chatEarlyPrivacy": "Integritet",
-  "chatEarlySend": "Skicka",
-  "chatEarlyFailed": "Det gick inte att skicka. Prova Telegram, eller senare.",
-  "chatEarlyInFirst": "Du är nr {position} på listan: bland de första {count}. Du får en grundarkod: chatt och fjärråtkomst, gratis i 3 månader.",
-  "chatEarlyAfterFirst": "Du är nr {position} på listan. De första {count} platserna är tagna. Chatt finns nu för dig som har ZigDash Pro.",
-  "chatEarlyListed": "Den här e-postadressen finns redan på listan.",
-  "chatEarlyPrice": "Skulle 2,49 € i månaden vara okej efter de gratis månaderna?",
-  "chatEarlyYes": "Ja",
-  "chatEarlyMaybe": "Kanske",
-  "chatEarlyNo": "Nej",
-  "chatEarlyThanks": "Tack, noterat.",
-  "settingsChatEarlySubtitle": "Tidig åtkomst: anmäl dig",
   "historyOnTitle": "Se ditt hem över flera dagar",
   "historyOnBody": "Slå på historik för att se temperaturer, el och dörrar över dagar och veckor, inte bara nu. ZigDash Engine spelar in på din hubb, även när telefonen är av.",
   "historyOnTurnOn": "Slå på historik",
@@ -1994,10 +1819,6 @@
   "chatAuditFailed": "Din hubb svarade inte. Försök igen senare.",
   "chatAuditSent": "ställt in: {what}",
   "chatAuditNotSent": "skickades inte",
-  "chatHereTitle": "Chatt med ditt hem är här",
-  "chatHereBody": "Länka ditt Telegram-konto och fråga ditt hem \"är bakdörren öppen?\" eller be det stänga en rullgardin. Ingår i Pro, gratis under betan.",
-  "chatHereSetUp": "Konfigurera",
-  "chatHereNotNow": "Inte nu",
   "chatLinkNew": "Länka ett Telegram-konto",
   "chatLinkAnother": "Länka ett till Telegram-konto",
   "chatScopeRead": "Läsa",
@@ -2056,6 +1877,308 @@
   "remoteHubRefused": "Reläet nekade hubbens inloggning",
   "chatRowPassEnded": "Grundarpasset har slutat: länkar kan fortfarande tas bort",
   "chatFailPassEnded": "Grundarpasset för det här hemmet har slutat, så inga nya Telegram-konton kan länkas.",
+  "gateChipClosed": "Stängd",
+  "gateChipOpen": "Öppen",
+  "gateChipOpening": "Öppnas",
+  "gateChipNoSensor": "Ingen sensor",
+  "gateChipUnknown": "Okänd",
+  "gateChipNotPressed": "Inte tryckt",
+  "gateChipCantReach": "Grinden nås inte",
+  "gateChipNotResponding": "Svarar inte",
+  "gateChipUpdateApp": "Uppdatera ZigDash",
+  "gateChipChecking": "Kontrollerar…",
+  "gateActionOpen": "Öppna grinden",
+  "gateActionHold": "Håll för att trycka",
+  "gateActionPressed": "Tryckt",
+  "gateActionTryAgain": "Försök igen",
+  "gateActionPressing": "Trycker…",
+  "gateWarnMayClose": "Kan stoppa eller stänga grinden",
+  "gateHoldSemantics": "Långt tryck för att styra grinden. {warning}",
+  "gatePinWrong": "Fel PIN",
+  "gateSetupBack": "Tillbaka",
+  "gateSetupNext": "Nästa",
+  "gateSetupDone": "Klar",
+  "gateSetupEnterPin": "Ange grindens PIN",
+  "gateSetupPinLabel": "PIN",
+  "gateSetupTestTitle": "Testa reläet",
+  "gateSetupTestBody": "Koppla först loss reläets tråd från grindens styrkort.",
+  "gateSetupTestButton": "Tråden är lös: testa",
+  "gateSetupTestAgain": "Testa igen",
+  "gateSetupTestWorks": "Fungerar: stängs av själv efter {seconds} s",
+  "gateSetupTestDidNotEnd": "Reläet avslutade inte trycket själv",
+  "gateSetupTestNoAnswer": "Inget svar från reläet",
+  "gateSetupTestSettings": "Reläet behöll inte sina ströminställningar",
+  "gateSetupInputTitle": "Tryck två gånger",
+  "gateSetupInputBody": "Anslut tråden. Grinden stängd, ingen i närheten.",
+  "gateSetupPress": "Tryck",
+  "gateSetupPressAgain": "Tryck igen",
+  "gateSetupPressAgainIn": "Tryck igen om {seconds} s",
+  "gateSetupPress1Done": "Tryck 1: klart. Tryck igen medan den rör sig.",
+  "gateSetupAfterSecond": "Efter andra trycket…",
+  "gateSetupStopped": "Stannade eller vände",
+  "gateSetupKeptOpening": "Fortsatte öppna",
+  "gateSetupDidNotMove": "Rörde sig inte: kontrollera kablaget",
+  "gateSetupFullyOpenBody": "Vänta tills den är helt öppen och tryck en gång till.",
+  "gateSetupAfterFullyOpen": "Efter det trycket…",
+  "gateSetupStayedOpen": "Förblev öppen",
+  "gateSetupInputOpen": "ÖPPNA-ingång: ett tryck öppnar",
+  "gateSetupInputStep": "Steg-för-steg-ingång",
+  "gateSetupSensorTitle": "Dörrsensor",
+  "gateSetupSensorBody": "Vänta tills grinden är helt stängd.",
+  "gateSetupNoSensor": "Ingen sensor",
+  "gateSetupNoSensorStep": "Håll in varje tryck i 1 s",
+  "gateSetupSensorWaiting": "Väntar",
+  "gateSetupSensorReady": "Klar",
+  "gateSetupSaveFailed": "Kunde inte spara på hubben",
+  "gateSetupBlockersTitle": "Innan du börjar",
+  "gateSetupCheckAgain": "Kontrollera igen",
+  "gateSetupBlockEngineOff": "Slå på ZigDash Engine",
+  "gateSetupBlockNotHome": "Anslut till hemmets wifi",
+  "gateSetupBlockRule": "Ta bort regler, scheman och autostängning som använder reläet",
+  "gateSetupBlockGroup": "Ta ut reläet ur dess Zigbee-grupper",
+  "gateSetupErrExpired": "För länge sedan du tryckte: tryck två gånger igen",
+  "gateSetupErrNoAnswer": "Hubben svarade inte",
+  "gateSetupRewire": "Kontrollera kablaget och tryck två gånger igen.",
+  "gateSetupFullyOpenPress": "Helt öppen: tryck",
+  "gateSetupSensorClosedButton": "Helt stängd",
+  "gateSetupSensorCycle": "Öppna och stäng den nu med sin egen fjärrkontroll.",
+  "gateSetupSensorClosedAgain": "Stängd igen",
+  "gateSetupSensorMismatch": "Sensorn stämde inte. Stäng grinden helt och börja om.",
+  "gateSetupSensorNoReading": "Ännu inget värde från sensorn",
+  "gateSetupErrPinExists": "Hemmet har redan en PIN för grinden: ange den",
+  "gateSetupStartAgain": "Börja om",
+  "gateSetupStillOpen": "Fortfarande sparad som ÖPPNA-ingång: försök igen",
+  "shortcutGateOpenApp": "Öppna ZigDash för att trycka",
+  "shortcutGateJustPressed": "Nyss tryckt",
+  "shortcutAppOnly": "Bara i appen",
+  "scenesGatesSkipped": "Grindar ingår inte i scener",
+  "controlGateRefused": "Grindar öppnas från sin grindruta",
+  "controlNotSent": "Ändringen skickades inte, försök igen",
+  "panelFormGateTopic": "Det här topicet kan styra en grind",
+  "gateSetupEntry": "Det här reläet öppnar en grind",
+  "pairChipDevice": "Enhet",
+  "pairChipGate": "Grind",
+  "gatePairSetUp": "Konfigurera",
+  "gatePairSettingUp": "Konfigurerar…",
+  "gatePairAlreadyGate": "Redan en grind",
+  "gatePairNotRelay": "Inte en grindbrytare",
+  "pairFailed": "Parkopplingen misslyckades",
+  "pairNothingJoined": "Inget anslöt",
+  "gateDefaultName": "Grind",
+  "gatePageSetup": "Konfigurera grinden",
+  "gatePageSettings": "Grindinställningar",
+  "gateNotifications": "Grindlarm",
+  "gateNotificationsSetUp": "Ställ in larm",
+  "gateLastSeen": "Senast sedd {age}",
+  "gateCauseHubOff": "Hubben är av",
+  "gateCauseHubOutdated": "Hubben behöver uppdateras",
+  "gateCauseHubNotSetUp": "Hubben behöver konfigureras",
+  "gateCauseSettingsMissing": "Grindinställningar saknas på hubben",
+  "gateSetupInputBodyAgain": "Grinden stängd, ingen i närheten.",
+  "gateEngineTurnOn": "Slå på",
+  "gateEngineUpdate": "Uppdatera",
+  "gateChipAtHomeOnly": "Bara hemma",
+  "gateOpenAutomations": "Öppna Automationer",
+  "gateHistoryOpened": "Öppnad",
+  "gateHistoryLeftOpen": "Stod öppen",
+  "gateHistoryMinutes": "{minutes} min",
+  "gateHistoryRemote": "Fjärrkontroll eller grindknapp",
+  "gateHistoryMayBeOpen": "Grinden kan vara öppen",
+  "gateHistoryNameAway": "{name} · borta",
+  "gateHistoryAPhone": "en telefon",
+  "settingsPhoneName": "Den här telefonens namn",
+  "alertGateOpened": "🚪 {name} öppnad av {by}",
+  "alertGatePressed": "🚪 {name} tryckt av {by}",
+  "alertGateLeftOpen": "🚪 {name} står öppen",
+  "topBarAdd": "Lägg till",
+  "topBarManage": "Hantera",
+  "addMenuScene": "Lägg till scen",
+  "addMenuAutomation": "Lägg till automation",
+  "addMenuShareHome": "Dela det här hemmet",
+  "moreMenuExportImport": "Export och import",
+  "topBarCloseMenu": "Stäng menyn",
+  "pairPressButton": "Tryck på enhetens knapp",
+  "pairJoining": "Ansluter…",
+  "pairSearching": "Söker…",
+  "pairAddToDashboard": "Lägg till på dashboard",
+  "pairAdded": "Tillagd",
+  "pairOnDashboard": "På en dashboard",
+  "peopleTitle": "People",
+  "peopleCheckingBroker": "Kontrollerar din broker…",
+  "peopleBrokerNoAnswer": "Din broker svarade inte. Försök igen hemma.",
+  "peopleAgree": "Jag godkänner",
+  "peopleNumber": "Ditt mobilnummer",
+  "peopleEmail": "Din e-postadress",
+  "peopleEmailCode": "Kod från e-posten",
+  "peopleBadEmail": "Ange en e-postadress",
+  "peopleSendCode": "Skicka kod",
+  "peopleCode": "Kod från sms:et",
+  "peopleSignIn": "Logga in",
+  "peopleBadNumber": "Ange ett israeliskt mobilnummer (05…).",
+  "peopleTooMany": "För många koder. Försök igen senare.",
+  "peopleSendDown": "Koder kan inte skickas just nu. Försök igen senare.",
+  "peopleWrongCode": "Fel kod.",
+  "peopleDeviceTaken": "Den här telefonen behöver en ny kod. Skicka den igen.",
+  "peopleUnreachable": "ZigDash går inte att nå. Försök igen.",
+  "peopleRefused": "Det gick inte. Försök igen.",
+  "peopleOwned": "Det här hemmet har redan en ägare.",
+  "peopleTurningOn": "Slår på People…",
+  "peopleHubNoAnswer": "Hubben svarade inte. Försök igen.",
+  "peopleAutoClose": "Stängs {gate} automatiskt?",
+  "peopleYes": "Ja",
+  "peopleNo": "Nej",
+  "peopleEveryone": "Är det alla?",
+  "peopleEveryoneNone": "Ingen telefon får grindlarm än.",
+  "peopleEveryoneYes": "Det är alla",
+  "peopleTurnOff": "Stänga av People?",
+  "peopleTurnOffYes": "Stäng av",
+  "peopleBrokerWarning": "Din broker släpper in vem som helst. Slå på ett lösenord.",
+  "peopleWaiting": "Den här telefonen väntar på godkännande.",
+  "peopleRevoked": "Den här telefonen togs bort från ZigGate.",
+  "peopleSignedInAs": "Inloggad som {contact}",
+  "peopleContinue": "Fortsätt",
+  "peopleNotYou": "Inte du? Logga in igen",
+  "peopleDropLater": "Nådde inte servern; slutförs senare",
+  "peopleInviteTitle": "Inbjudan",
+  "peopleInviteGone": "Den här inbjudan fungerar inte längre",
+  "setupGateSignIn": "Inbjuden till en grind? Logga in",
+  "peopleSignInNone": "Ingen grind är delad med dig här. Om du har en inbjudan, öppna länken i den.",
+  "peopleSignInEmailHint": "Adressen som inbjudan skickades till",
+  "peopleHomePending": "Väntar på att ägaren godkänner den här telefonen",
+  "peoplePressBusy": "Upptagen. Försök igen",
+  "peoplePressMayBeOpen": "Kan redan vara öppen",
+  "peoplePressLate": "För sent. Försök igen",
+  "peoplePressLimit": "För många tryck just nu",
+  "peoplePressNotPeople": "Inte öppen för dig",
+  "peoplePressRefused": "Inte tryckt",
+  "peoplePressNotConfirmed": "Inte bekräftat, kolla grinden",
+  "peoplePressWait": "Vänta lite",
+  "peopleGateAccess": "Grindåtkomst",
+  "peopleSignOut": "Logga ut",
+  "peopleDeleteAccount": "Radera mitt konto",
+  "peopleDeleteConfirm": "Radera ditt grindkonto?",
+  "peopleDeletePending": "Godkänn den här telefonen först",
+  "peopleDeleteOwner": "Du äger ett hem; överlåt det först",
+  "peopleDeleteOwnerConfirm": "People stängs av i dina hem och alla du bjöd in förlorar åtkomsten.",
+  "peopleDeleteSignedOut": "Utloggad. Logga in igen först",
+  "peopleNoticePhoneWaiting": "{name}: ny telefon väntar på godkännande",
+  "peopleNoticePhoneWaitingAnon": "En ny telefon väntar på godkännande",
+  "peopleNoticeInviteAccepted": "{name} tackade ja till din inbjudan",
+  "peopleNoticeInviteAcceptedAnon": "Din inbjudan har accepterats",
+  "peopleNoticeLink": "En länk",
+  "peopleNoticeLinkOpened": "{label} öppnade {gate}",
+  "peopleNoticeLinkUnconfirmed": "{label} tryckte på {gate}, inte bekräftat",
+  "peopleNoticeLinkRefused": "{label} kunde inte öppna {gate}",
+  "peopleNoticeMovePending": "Hemmet får ny ägare den {date}",
+  "peopleNoticeMovePendingSoon": "Hemmet får snart ny ägare",
+  "peopleNoticePhonePending": "En ny telefon blir ägarens telefon den {date}",
+  "peopleNoticePhonePendingSoon": "En ny telefon blir ägarens telefon",
+  "peopleNoticesChannel": "Grindåtkomst",
+  "peopleNoticesChannelDescription": "Väntande telefoner, inbjudningar, länkar och ägarbyten",
+  "peopleInviteIntro": "Du är inbjuden att öppna en grind",
+  "peopleInviteAccept": "Tacka ja till inbjudan",
+  "peopleHomeNameEmpty": "Namnge hemmet",
+  "peopleHomeName": "Hemmets namn",
+  "peopleWaitingList": "Väntar",
+  "peopleMembersList": "Personer",
+  "peopleInvitedList": "Inbjudna",
+  "peopleApprove": "Godkänn",
+  "peopleReject": "Neka",
+  "peopleSaysModel": "Uppger: {model}",
+  "peopleApproveConfirm": "{name}: låta telefonen ({model}) öppna dina grindar?",
+  "peopleApproveConfirmNoModel": "{name}: låta telefonen öppna dina grindar?",
+  "peopleOwnerRole": "Ägare",
+  "peopleMemberRole": "Medlem",
+  "peopleNoName": "Inget namn",
+  "peopleMemberName": "Namn",
+  "peopleRemove": "Ta bort",
+  "peopleRemoveConfirm": "Ta bort {name}?",
+  "peopleCancelInvite": "Återkalla inbjudan",
+  "peopleInviteUntil": "Till {when}",
+  "peopleInviteAdd": "Bjud in",
+  "peopleInviteName": "Personens namn",
+  "peopleInviteNumber": "Personens mobilnummer",
+  "peopleInviteEmail": "Personens e-postadress",
+  "peopleNext": "Nästa",
+  "peopleInviteSend": "Skicka inbjudan",
+  "peopleInviteBadName": "Ange ett namn",
+  "peopleInviteMember": "Redan i det här hemmet",
+  "peopleInviteTooMany": "För många inbjudningar i dag",
+  "peopleInviteSendDown": "Kan inte skicka inbjudan just nu",
+  "peopleSignedOut": "Utloggad. Logga in igen",
+  "peopleWaitMoment": "Vänta lite",
+  "peopleLinksList": "Länkar",
+  "peopleLinkNew": "Ny länk",
+  "peopleLinkGate": "Vilken grind?",
+  "peopleLinkGateNoName": "Grind",
+  "peopleLinkLabel": "Etikett",
+  "peopleLinkBadLabel": "Bokstäver, siffror och mellanslag",
+  "peopleLinkDays": "Dagar",
+  "peopleLinkPresses": "Antal tryck",
+  "peopleLinkMake": "Skapa länk",
+  "peopleLinkAnyone": "Alla med den här länken kan öppna grinden",
+  "peopleLinkSendBy": "Skicka den via WhatsApp eller sms, inte e-post",
+  "peopleLinkShare": "Dela",
+  "peopleLinkEnded": "Avslutad",
+  "peopleLinkRevoke": "Återkalla",
+  "peopleLinkNotPeopleGate": "Den här grinden är inte öppen för People",
+  "peopleLinkOffline": "Hubben går inte att nå",
+  "peopleLinkTooManyLive": "För många aktiva länkar",
+  "peopleLinkTooMany": "För många länkar den här timmen",
+  "peopleLinkPressesLeft": "{count, plural, =1{1 tryck kvar} other{{count} tryck kvar}}",
+  "peopleLinkRevokeConfirm": "Återkalla {label}?",
+  "peopleLinkCopied": "Länk kopierad",
+  "peopleLinkUntil": "Till {when}",
+  "peopleTryLater": "Försök igen senare",
+  "alertGateOpenedViaPeople": "🚪 {name} öppnad via People",
+  "alertPeopleCapReached": "🚪 {name}: People-gränsen nådd",
+  "alertPeopleDigestPresses": "{count, plural, =1{I dag: 1 tryck via People} other{I dag: {count} tryck via People}}",
+  "alertPeopleDigestCapHits": "{count, plural, =1{I dag: People-gränsen nådd en gång} other{I dag: People-gränsen nådd {count} gånger}}",
+  "alertPeopleDigestStateAnswers": "{count, plural, =1{I dag: grindens läge efterfrågat en gång} other{I dag: grindens läge efterfrågat {count} gånger}}",
+  "alertPeopleOwnerMove": "Ägarskapet flyttas till {masked} den {date}",
+  "alertPeopleOwnerMoveSoon": "Ägarskapet flyttas till {masked}",
+  "alertPeopleOwnerPhone": "Ny ägartelefon den {date}",
+  "alertPeopleMoveCancelled": "Ägarbytet avbrutet",
+  "peopleMoveTitle": "Ägarbyte",
+  "peopleMoveCancel": "Avbryt bytet",
+  "peopleMoveCancelConfirm": "Avbryta ägarbytet?",
+  "peopleMoveKeep": "Behåll",
+  "peopleMoveCancelled": "Avbrutet",
+  "peopleMoveNothing": "Inget att avbryta",
+  "peopleMoveNotPhone": "Inte en telefon i det här hemmet",
+  "peopleLimits": "Gränser",
+  "peopleLimitsChip": "{hour}/{day}",
+  "peopleLimitsSaved": "Sparat",
+  "peopleLimitsNotSaved": "Inte sparat",
+  "peopleLimitsSent": "Skickat",
+  "peoplePresses": "Tryck",
+  "gateHistoryPeople": "People",
+  "gateHistoryNamePeople": "{name} · People",
+  "peopleBrokerAddLogin": "Din hubb släpper in vem som helst. Lägg till en användare och ett lösenord på hubben och skriv in dem här.",
+  "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, sedan Save",
+  "peopleBrokerPassword": "Lösenord",
+  "peopleBrokerAnonOff": "Stäng nu av Allow Anonymous på hubben.",
+  "peopleBrokerAnonOffSmlight": "SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker",
+  "peopleBrokerCheckAgain": "Kontrollera igen",
+  "peopleBrokerOneMoment": "Ett ögonblick…",
+  "peopleBrokerNotChecked": "Din hubb kontrollerar inga lösenord än. Spara användaren på hubben först.",
+  "peopleBrokerLoginRefused": "Den inloggningen fungerade inte.",
+  "peopleZ2mUnreached": "Kunde inte nå Zigbee2MQTT.",
+  "peopleZ2mRefused": "Zigbee2MQTT tog inte emot inloggningen.",
+  "peopleZ2mNotKept": "Zigbee2MQTT behöll inte inloggningen. Ställ in den i Zigbee2MQTT › Settings › MQTT.",
+  "peopleZ2mNotBack": "Zigbee2MQTT kom inte tillbaka. Kontrollera användaren i Zigbee2MQTT › Settings › MQTT.",
+  "peopleBrokerStillOpen": "Släpper fortfarande in vem som helst.",
+  "joinHomeUpdateLogin": "Uppdatera inloggningen",
+  "peopleHomeOffline": "Hemmet är offline.",
+  "peopleHomeNoGates": "Ingen grind har delats med dig än.",
+  "peopleNoGateShareable": "Ingen grind kan delas än.",
+  "peopleNoGateSetUp": "Ingen grind kan delas än. Ställ in {gate}.",
+  "remoteAlready": "Det här hemmet har redan fjärrstyrning. På en telefon som har den: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Börja om",
+  "remoteStartOverAsk": "Andra telefoner förlorar fjärrstyrningen. People stängs av.",
+  "proRestoreNoneIos": "Inget köp av ZigDash Pro hittades för detta Apple-ID.",
+  "proRestoreFailedIos": "Kunde inte nå App Store. Försök igen om en stund.",
   "panelToggleNoState": "(ingen status)",
   "panelToggleError": "fel",
   "diagResolveLocalNameIos": "Telefonen hittade inte det här namnet. Kontrollera att det är rätt stavat, eller ange IP-adressen i stället (Home Assistant visar den under Inställningar › System › Nätverk).",
@@ -2074,5 +2197,8 @@
   "engineIntroBody": "ZigDash lägger ZigDash Engine i Zigbee2MQTT på din hubb. Det bevakar dina enheter och kör dina regler, så att en lampa tänds när dörren öppnas även med telefonen avstängd och utan internet.",
   "engineIntroNothingByHand": "Inget att installera för hand. ZigDash gör det via hemnätverket.",
   "engineIntroVersion": "Din Zigbee2MQTT är version {version}.",
-  "engineIntroRemove": "Du kan ta bort den när som helst från den här skärmen."
+  "engineIntroRemove": "Du kan ta bort den när som helst från den här skärmen.",
+  "proPendingIos": "Köpet väntar på godkännande. Pro låses upp när det har gått igenom.",
+  "proPlayCantSellIos": "App Store kan inte sälja Pro på den här enheten just nu.",
+  "proPlayUnreachableIos": "Kunde inte nå App Store."
 }

@@ -3,6 +3,7 @@ import 'package:mqtt_client/mqtt_server_client.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/client_factory_io.dart';
+import 'package:zigdash/mqtt/z2m_frontend_client.dart';
 
 void main() {
   BrokerConfig cfg(MqttProtocol p, String host) =>
@@ -30,6 +31,16 @@ void main() {
     expect(c.secure, isTrue);
     expect(c.useWebSocket, isFalse);
     expect(c.server, '192.168.1.20');
+  });
+
+  test("Zigbee2MQTT's page: https goes over wss", () {
+    for (final (p, scheme) in [(MqttProtocol.ws, 'ws'), (MqttProtocol.wss, 'wss')]) {
+      final c = buildPlatformClient(
+        BrokerConfig(id: 'c', host: 'z2m.lan', port: 8443, protocol: p, transport: ConnectionTransport.z2mPage),
+        'id',
+      ) as Z2mFrontendClient;
+      expect('${c.uri}', '$scheme://z2m.lan:8443/api');
+    }
   });
 
   group('watchBadCert (3.8.5)', () {

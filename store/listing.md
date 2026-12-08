@@ -128,4 +128,4 @@ giladtamam1@gmail.com
 
 ## Privacy policy URL
 https://github.com/giladtamam/zigdash/blob/main/store/PRIVACY.md (the app and Play Console link here from 2.0.1).
-2.0.0 (build 29) still links https://gitlab.com/tamamg/zigdash/-/blob/main/store/PRIVACY.md, so keep that copy in sync until 2.0.1 is out.
+2.0.0 (build 29) links the GitLab copy (gitlab.com/tamamg/zigdash), archived on 2026-12-05 with a pointer here; it is no longer synced. ZigDash lives on GitHub only.

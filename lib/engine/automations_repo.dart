@@ -109,14 +109,14 @@ class AutomationsRepo {
     final mgr = await _managerOf(connectionId);
     if (!mgr.isConnected) return false;
     await publishMeta(connectionId, mgr: mgr);
-    mgr.publish(EngineTopics.rule(rule.id), rule.encode(), '', qos: mc.MqttQos.atLeastOnce, retain: true);
+    mgr.publishRaw(EngineTopics.rule(rule.id), rule.encode(), qos: mc.MqttQos.atLeastOnce, retain: true);
     return true;
   }
 
   Future<bool> delete(String connectionId, String id) async {
     final mgr = await _managerOf(connectionId);
     if (!mgr.isConnected) return false;
-    mgr.publish(EngineTopics.rule(id), '', '', qos: mc.MqttQos.atLeastOnce, retain: true);
+    mgr.publishRaw(EngineTopics.rule(id), '', qos: mc.MqttQos.atLeastOnce, retain: true);
     return true;
   }
 
@@ -144,7 +144,7 @@ class AutomationsRepo {
       'timezone': await _timeZone() ?? 'UTC',
       if (t != null) ...{'lat': t.lat, 'lon': t.lon, 'town': t.name},
     };
-    m.publish(EngineTopics.meta, jsonEncode(meta), '', qos: mc.MqttQos.atLeastOnce, retain: true);
+    m.publishRaw(EngineTopics.meta, jsonEncode(meta), qos: mc.MqttQos.atLeastOnce, retain: true);
   }
 
   static Future<String?> _nativeTimeZone() async {

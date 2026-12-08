@@ -193,4 +193,66 @@ void main() {
       expect(store.all().single.serial, 'cc');
     });
   });
+
+  testWidgets(
+    'large text on a small screen: the sheet scrolls and its buttons stay reachable',
+    (tester) async {
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2;
+      // A status bar: grown to full height, the sheet stays below it.
+      tester.view.padding = const FakeViewPadding(top: 48);
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final bridge = _FakeBridge(NfcState.on);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            nfcBridgeProvider.overrideWithValue(bridge),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => showWriteNfcTag(
+                    context,
+                    connectionId: 'c1',
+                    action: NfcTagAction.scene,
+                    target: 's1',
+                    label: 'Good night in the living room',
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      // The waiting bar animates forever: fixed pumps, not pumpAndSettle.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull, reason: 'no overflow');
+      expect(
+        tester.getTopLeft(find.byKey(const Key('nfc-sheet'))).dy,
+        greaterThanOrEqualTo(24),
+        reason: 'below the status bar',
+      );
+      await tester.ensureVisible(find.byKey(const Key('nfc-close')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('nfc-close')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('nfc-sheet')), findsNothing);
+    },
+  );
 }

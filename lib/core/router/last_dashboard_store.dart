@@ -7,6 +7,14 @@ import '../../data/repositories/connection_repo.dart';
 import '../../features/settings/providers/settings_controller.dart';
 import 'routes.dart';
 
+/// A people Home (people P15) where a connection id is kept: in the home
+/// switcher and as the Home the app opens on.
+String peopleHomeKey(String home) => 'people:$home';
+
+/// The people Home in [key], or null for a connection id.
+String? peopleHomeOf(String key) =>
+    key.startsWith('people:') ? key.substring('people:'.length) : null;
+
 /// Remembers the home (connection) the user used last, and the last dashboard
 /// in each home, so the app opens there instead of on the connections list.
 /// Local only: connection and dashboard ids in SharedPreferences.
@@ -21,11 +29,17 @@ class LastDashboardStore {
   /// Where the app opens: the remembered home's dashboards, or the list.
   String get startLocation {
     final id = _prefs.getString(_key);
-    return id == null ? Routes.start : Routes.homeDashboards(id);
+    if (id == null) return Routes.start;
+    if (peopleHomeOf(id) case final home?) return Routes.peopleHome(home);
+    return Routes.homeDashboards(id);
   }
 
-  /// The home the app opens on (the one used last), if any.
-  String? get lastConnectionId => _prefs.getString(_key);
+  /// The home the app opens on (the one used last), if any; null when
+  /// that is a people Home.
+  String? get lastConnectionId {
+    final id = _prefs.getString(_key);
+    return id == null || peopleHomeOf(id) != null ? null : id;
+  }
 
   Future<void> remember(String connectionId) async {
     if (_prefs.getString(_key) == connectionId) return;

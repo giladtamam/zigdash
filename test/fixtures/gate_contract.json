@@ -1,0 +1,319 @@
+{
+  "about": "The gate press contract (why: every answer the app maps, including ones only older Engines send, such as unsupported from C6a) between the app (lib/features/gates/gate_press_client.dart, lib/mqtt/hub_clock.dart) and the Engine (hub/src/gates.js), docs/design/gate-press.md §3.3; and the gate history (Engine gates: 2, docs/design/ziggate-history.md §2.1–§2.2): the retained log and phones map, phones/set, the notice event. A press carries n (this phone's name; none before the phone knows one) and h (how it came; none from a surface the contract has no word for) from H2 on; older apps send neither. log.kinds: the keys each entry kind may have (t hub ms, g gate ieee, k kind, i press counter, f phone id, n name, h how, a 1 = from away, w why, r the i of the press that opened it, z 1 = opened with no press). A notice's by is null when no name is known: the phone says \"a phone\" in its language. example: a log, phones map and notice the Engine wrote in hub/test/gates.test.js (the contract tests check they still match). Read by test/features/gates/gate_press_client_test.dart and hub/test/gates.test.js.",
+  "topics": {
+    "press": "zigdash/gate/<ieee>/press",
+    "result": "zigdash/gate/<ieee>/result",
+    "ping": "zigdash/gate/ping",
+    "pong": "zigdash/gate/pong",
+    "log": "zigdash/gate/log",
+    "phones": "zigdash/gate/phones",
+    "phones_set": "zigdash/gate/phones/set",
+    "phones_result": "zigdash/gate/phones/result"
+  },
+  "fields": {
+    "press": [
+      "id",
+      "at",
+      "expect",
+      "from",
+      "n",
+      "h"
+    ],
+    "result_ok": [
+      "id",
+      "ok",
+      "hub"
+    ],
+    "result_why": [
+      "id",
+      "why",
+      "hub"
+    ],
+    "ping": [
+      "id",
+      "from"
+    ],
+    "pong": [
+      "id",
+      "hub"
+    ],
+    "log": [
+      "v",
+      "at",
+      "e"
+    ],
+    "phones_entry": [
+      "n",
+      "alerts",
+      "notify",
+      "seen"
+    ],
+    "phones_set": [
+      "id",
+      "from",
+      "n",
+      "alerts",
+      "notify"
+    ],
+    "phones_result_ok": [
+      "id",
+      "ok"
+    ],
+    "phones_result_why": [
+      "id",
+      "why"
+    ],
+    "notice": [
+      "v",
+      "kind",
+      "connection",
+      "home",
+      "device",
+      "name",
+      "cleared",
+      "value",
+      "at",
+      "by"
+    ]
+  },
+  "expect": [
+    "closed",
+    "any"
+  ],
+  "why": {
+    "not_ready": "notSent",
+    "stopped": "engineStopped",
+    "blocked": "missingOnHub",
+    "late": "late",
+    "busy": "pressedElsewhere",
+    "may_be_open": "maybeOpen",
+    "not_pressed": "noAnswer",
+    "not_home": "missingOnHub",
+    "unsupported": "notSent"
+  },
+  "dir": {
+    "phone": "c",
+    "hub": "s"
+  },
+  "how": [
+    "app",
+    "widget",
+    "qs",
+    "nfc",
+    "shortcut",
+    "controls",
+    "car"
+  ],
+  "log": {
+    "v": 1,
+    "kinds": {
+      "p": [
+        "t",
+        "g",
+        "k",
+        "i",
+        "f",
+        "n",
+        "h",
+        "a",
+        "w"
+      ],
+      "x": [
+        "t",
+        "g",
+        "k",
+        "w",
+        "f",
+        "n",
+        "h",
+        "a"
+      ],
+      "o": [
+        "t",
+        "g",
+        "k",
+        "r",
+        "z"
+      ],
+      "c": [
+        "t",
+        "g",
+        "k"
+      ],
+      "l": [
+        "t",
+        "g",
+        "k"
+      ]
+    },
+    "w": {
+      "p": [
+        "no_answer"
+      ],
+      "x": [
+        "may_be_open"
+      ]
+    }
+  },
+  "phones_why": [
+    "blocked",
+    "not_home",
+    "stopped"
+  ],
+  "notice_kinds": [
+    "gateOpened",
+    "gatePressed",
+    "gateLeftOpen"
+  ],
+  "limits": {
+    "log": 300,
+    "phones": 50,
+    "name": 24,
+    "left_open_ms": 300000,
+    "opened_by_ms": 60000
+  },
+  "capability": {
+    "gates": 2
+  },
+  "example": {
+    "log": {
+      "v": 1,
+      "at": 1796127684502,
+      "e": [
+        {
+          "t": 1796040002001,
+          "g": "0xgate",
+          "k": "p",
+          "i": 1,
+          "f": "phone-a",
+          "n": "Dana",
+          "h": "widget"
+        },
+        {
+          "t": 1796040006001,
+          "g": "0xgate",
+          "k": "o",
+          "r": 1
+        },
+        {
+          "t": 1796040046002,
+          "g": "0xgate",
+          "k": "c"
+        },
+        {
+          "t": 1796040646002,
+          "g": "0xgate",
+          "k": "o",
+          "z": 1
+        },
+        {
+          "t": 1796040946002,
+          "g": "0xgate",
+          "k": "l"
+        },
+        {
+          "t": 1796041066002,
+          "g": "0xgate",
+          "k": "c"
+        },
+        {
+          "t": 1796127466002,
+          "g": "0xgate",
+          "k": "p",
+          "i": 2,
+          "f": "phone-b",
+          "n": "Eli",
+          "h": "app",
+          "a": 1
+        },
+        {
+          "t": 1796127466002,
+          "g": "0xgate",
+          "k": "o",
+          "r": 2
+        },
+        {
+          "t": 1796127496002,
+          "g": "0xgate",
+          "k": "c"
+        },
+        {
+          "t": 1796127556002,
+          "g": "0xgate",
+          "k": "p",
+          "i": 3,
+          "f": "phone-a",
+          "n": "Dana",
+          "h": "nfc",
+          "w": "no_answer"
+        },
+        {
+          "t": 1796127619502,
+          "g": "0xgate",
+          "k": "o",
+          "z": 1
+        },
+        {
+          "t": 1796127624502,
+          "g": "0xgate",
+          "k": "x",
+          "f": "phone-b",
+          "n": "Eli",
+          "h": "qs",
+          "w": "may_be_open"
+        },
+        {
+          "t": 1796127624502,
+          "g": "0xgate",
+          "k": "c"
+        },
+        {
+          "t": 1796127684502,
+          "g": "0xtwo",
+          "k": "p",
+          "i": 4,
+          "f": "phone-a",
+          "n": "Dana",
+          "h": "car"
+        }
+      ]
+    },
+    "phones": {
+      "phone-a": {
+        "n": "Dana",
+        "alerts": "p1",
+        "notify": true,
+        "seen": 1796127684502
+      },
+      "phone-b": {
+        "n": "Eli",
+        "alerts": "p2",
+        "notify": true,
+        "seen": 1796127624502
+      },
+      "phone-c": {
+        "n": "Noa",
+        "alerts": "p3",
+        "notify": false,
+        "seen": 1796040002001
+      },
+      "phone-d": {
+        "n": "Tal",
+        "notify": false,
+        "seen": 1796040002001
+      }
+    },
+    "notice": {
+      "v": 1,
+      "kind": "gateOpened",
+      "connection": "c1",
+      "home": "Home",
+      "device": "0xgate",
+      "name": "Gate",
+      "cleared": false,
+      "value": null,
+      "at": "2026-11-30T12:00:06.002Z",
+      "by": "Dana"
+    }
+  }
+}

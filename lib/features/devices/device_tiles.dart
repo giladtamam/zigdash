@@ -45,7 +45,7 @@ Future<String> createDeviceTile(
   final profile = classifyExposes(device.rawExposes);
   return panels.create(
     dashboardId: dashboardId,
-    name: name ?? device.displayName,
+    name: name ?? (device.displayName.isEmpty ? device.ieeeAddress ?? '?' : device.displayName),
     type: PanelType.device,
     topic: 'set',
     subscribeTopic: '',

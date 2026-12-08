@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/uuid.dart';
 import '../../features/panels/models/panel_config.dart';
+import '../database/fit_name.dart';
 import '../database/daos/panel_dao.dart';
 import '../database/database.dart';
 import '../database/tables/panels.dart';
@@ -39,7 +40,7 @@ class PanelRepo {
     await _dao.insertRow(PanelsCompanion.insert(
       id: id,
       dashboardId: dashboardId,
-      name: name,
+      name: fitName(name),
       type: type,
       topic: topic,
       subscribeTopic: Value(subscribeTopic),
@@ -71,7 +72,7 @@ class PanelRepo {
     await _dao.updateById(
       id,
       PanelsCompanion(
-        name: Value(name),
+        name: Value(fitName(name)),
         topic: Value(topic),
         subscribeTopic: Value(subscribeTopic),
         topicPrefixOverride: Value(topicPrefixOverride),

@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/repositories/dashboard_repo.dart';
@@ -13,6 +18,14 @@ import 'package:zigdash/features/devices/screens/devices_screen.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/devices/z2m_bridge.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gate_live.dart' show GateSensorState;
+import 'package:zigdash/features/gates/gate_press_client.dart';
+import 'package:zigdash/features/gates/gate_tile_view.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/kiosk/kiosk.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
 final _stamp = DateTime(2026, 9, 26);
@@ -45,23 +58,137 @@ const _doorDevice = Z2mDevice(
     ieeeAddress: '0x3',
     rawExposes: _door);
 
+const _gateIeee = '0x00124b0012345678';
+const _relay = [
+  {
+    'type': 'switch',
+    'features': [
+      {
+        'type': 'binary',
+        'name': 'state',
+        'property': 'state',
+        'access': 7,
+        'value_on': 'ON',
+        'value_off': 'OFF',
+      },
+    ],
+  },
+];
+const _gateDevice = Z2mDevice(
+    friendlyName: 'Gate',
+    type: 'Router',
+    model: 'MINI-ZBD',
+    ieeeAddress: _gateIeee,
+    rawExposes: _relay);
+
+/// The Home's gates: the relay above marked as a gate, with a door
+/// [sensor] (closed when its contact is true) or none.
+HomeGates _gates({bool sensor = false, String sensorIeee = '0x00124b00dddddddd'}) =>
+    HomeGates()
+  ..apply(
+    GateTopics.gate(_gateIeee),
+    jsonEncode({
+      'v': 1,
+      'rev': 1,
+      'ieee': _gateIeee,
+      'name': 'Gate',
+      'input': 'step',
+      'kind': 'relay',
+      if (sensor)
+        'sensor': {
+          'ieee': sensorIeee,
+          'property': 'contact',
+          'closedValue': true,
+        },
+    }),
+  );
+
+/// The gate press's providers the Devices tab built (it must build none).
+final _built = <String>[];
+
+/// Kiosk mode on this phone.
+class _Kiosk extends KioskController {
+  @override
+  KioskState build() => const KioskState(connectionId: 'c1', dashboardId: 'd1');
+}
+
+late SharedPreferences _prefs;
+
+/// The Devices tab under a router whose device and gate pages are stubs.
+/// [relay] adds the relay [_gateDevice] ([relayHealth]: `ok`, `offline` or
+/// `noAnswer`); [gates] says which are gates, [sensor] what a gate's sensor
+/// says (null: nothing yet), [engine] the Engine as the gate tile sees it.
 Widget _app({
   AvailabilityConfig availability = AvailabilityConfig.unknown,
   ValueChanged<String>? onSelect,
+  bool relay = false,
+  String relayHealth = 'ok',
+  HomeGates? gates,
+  GateSensorState? sensor,
+  GateEngine engine = GateEngine.ready,
+  bool kiosk = false,
+  int doorBattery = 8,
+  bool doorOffline = false,
+  bool doorReported = true,
 }) {
+  final devices = [
+    _deskDevice,
+    _hallDevice,
+    _doorDevice,
+    if (relay) _gateDevice,
+  ];
   final rows = deviceHealthFrom(
-    [_deskDevice, _hallDevice, _doorDevice],
+    devices,
     states: {
       'desk': (payload: '{"state":"ON","linkquality":80}', at: _stamp),
       'hall': (payload: '{"state":"OFF","linkquality":60}', at: _stamp),
-      'back door': (
-        payload: '{"contact":true,"battery":8,"linkquality":90}',
-        at: _stamp
-      ),
+      if (doorReported)
+        'back door': (
+          payload: '{"contact":true,"battery":$doorBattery,"linkquality":90}',
+          at: _stamp
+        ),
+      if (relay && relayHealth != 'noAnswer')
+        'Gate': (payload: '{"state":"OFF","linkquality":150}', at: _stamp),
     },
+    availability: {
+      if (relayHealth == 'offline') 'Gate': 'offline',
+      if (doorOffline) 'back door': 'offline',
+    },
+    tracked: (_) => true,
+    notResponding: {if (relayHealth == 'noAnswer') 'Gate'},
   );
+  final home = gates ?? HomeGates();
   return ProviderScope(
     overrides: [
+      sharedPreferencesProvider.overrideWithValue(_prefs),
+      homeGateGuardProvider
+          .overrideWith((ref, _) async => HomeGateGuard.fixed(home)),
+      homeGatesProvider.overrideWith(
+          (ref, _) => Stream.value(HomeGatesView(home, const {}))),
+      gateSensorProvider.overrideWith((ref, _) =>
+          sensor == null ? const Stream.empty() : Stream.value(sensor)),
+      // The gate press: recorded if built, which the list never does.
+      gateEngineProvider.overrideWith((ref, _) {
+        _built.add('engine');
+        return engine;
+      }),
+      gateEngineHeardProvider.overrideWith((ref, _) {
+        _built.add('heard');
+        return const Stream.empty();
+      }),
+      gatePressClientProvider.overrideWith((ref, _) {
+        _built.add('press');
+        return Completer<GatePressClient>().future;
+      }),
+      gatePressChangesProvider.overrideWith((ref, _) {
+        _built.add('changes');
+        return const Stream.empty();
+      }),
+      gateAtHomeOnlyProvider.overrideWith((ref, _) {
+        _built.add('atHome');
+        return false;
+      }),
+      if (kiosk) kioskProvider.overrideWith(_Kiosk.new),
       connectionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
       dashboardsForConnectionProvider.overrideWith((ref, _) => Stream.value([
             Dashboard(
@@ -77,23 +204,39 @@ Widget _app({
               updatedAt: _stamp,
             ),
           ])),
-      bridgeDevicesStreamProvider.overrideWith(
-          (ref, _) => Stream.value([_deskDevice, _hallDevice, _doorDevice])),
+      bridgeDevicesStreamProvider
+          .overrideWith((ref, _) => Stream.value(devices)),
       deviceHealthProvider.overrideWith((ref, _) => Stream.value(rows)),
       availabilityConfigProvider
           .overrideWith((ref, _) => Stream.value(availability)),
       linkedIeeesProvider.overrideWith((ref, _) => Stream.value({'0x1', '0x3'})),
-      unassignedDevicesProvider
-          .overrideWith((ref, _) => const AsyncValue.data([_hallDevice])),
+      unassignedDevicesProvider.overrideWith((ref, _) =>
+          AsyncValue.data([_hallDevice, if (relay) _gateDevice])),
       sectionsForDashboardProvider
           .overrideWith((ref, _) => Stream.value(const <Section>[])),
       panelsForDashboardProvider
           .overrideWith((ref, _) => Stream.value(const <Panel>[])),
     ],
-    child: MaterialApp(
+    child: MaterialApp.router(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: DevicesScreen(connectionId: 'c1', onSelect: onSelect),
+      routerConfig: GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) =>
+                DevicesScreen(connectionId: 'c1', onSelect: onSelect),
+          ),
+          GoRoute(
+            path: '/connections/:c/devices/:ieee',
+            builder: (_, s) => Text('device page ${s.pathParameters['ieee']}'),
+          ),
+          GoRoute(
+            path: '/connections/:c/gates/:ieee',
+            builder: (_, s) => Text('gate page ${s.pathParameters['ieee']}'),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -108,6 +251,9 @@ Widget _emptyApp({
     ProviderScope(
       overrides: [
         connectionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+        sharedPreferencesProvider.overrideWithValue(_prefs),
+        homeGatesProvider.overrideWith(
+            (ref, _) => Stream.value(HomeGatesView(HomeGates(), const {}))),
         bridgeDevicesMissingProvider.overrideWith((ref, _) async => missing),
         z2mPresenceProvider.overrideWith((ref, _) async => presence),
         deviceHealthProvider
@@ -127,6 +273,12 @@ Widget _emptyApp({
     );
 
 void main() {
+  setUp(() async {
+    _built.clear();
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
+
   testWidgets('no devices: says so plainly when the list arrived empty',
       (tester) async {
     await tester.pumpWidget(_emptyApp(missing: false));
@@ -221,5 +373,275 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add to a dashboard'), findsOneWidget);
     expect(find.text('Dismiss'), findsOneWidget);
+  });
+
+  group("a gate's door sensor belongs to its gate", () {
+    List<String> names(WidgetTester tester) => [
+          for (final r in tester
+              .widgetList<DeviceHealthRow>(find.byType(DeviceHealthRow)))
+            r.health.friendlyName,
+        ];
+
+    testWidgets('fine: its row leaves the list, the gate says its word',
+        (tester) async {
+      await tester.pumpWidget(_app(
+        relay: true,
+        gates: _gates(sensor: true, sensorIeee: '0x3'),
+        sensor: const GateSensorState(true),
+        doorBattery: 100,
+      ));
+      await tester.pumpAndSettle();
+      expect(names(tester), isNot(contains('back door')));
+      expect(names(tester), contains('Gate'));
+      expect(find.text('Closed'), findsOneWidget);
+      // Not counted under a filter either.
+      expect(find.textContaining('Needs attention'), findsNothing);
+    });
+
+    for (final (what, sensor, reported) in [
+      ('silent for hours (the gate says Unknown)',
+          const GateSensorState(true, silent: true), true),
+      ('no reading for the gate yet', null, true),
+      ('never reported', const GateSensorState(true), false),
+    ]) {
+      testWidgets('$what: its row stays, so a dead sensor is never hidden',
+          (tester) async {
+        await tester.pumpWidget(_app(
+          relay: true,
+          gates: _gates(sensor: true, sensorIeee: '0x3'),
+          sensor: sensor,
+          doorBattery: 100,
+          doorReported: reported,
+        ));
+        await tester.pumpAndSettle();
+        expect(names(tester), contains('back door'));
+      });
+    }
+
+    for (final (what, battery, offline) in [
+      ('battery low', 8, false),
+      ('offline', 100, true),
+    ]) {
+      testWidgets('$what: its row stays, with its problem', (tester) async {
+        await tester.pumpWidget(_app(
+          relay: true,
+          gates: _gates(sensor: true, sensorIeee: '0x3'),
+          availability: const AvailabilityConfig(enabled: true),
+          doorBattery: battery,
+          doorOffline: offline,
+        ));
+        await tester.pumpAndSettle();
+        expect(names(tester), contains('back door'));
+        expect(find.text('Needs attention · 1'), findsOneWidget);
+        if (offline) {
+          expect(find.text('Offline'), findsOneWidget);
+        } else {
+          // Labelled, never a bare "8%".
+          expect(find.text('Battery 8%'), findsOneWidget);
+          expect(find.text('Closed · Battery 8%'), findsOneWidget);
+          expect(find.textContaining(RegExp(r'(?<!Battery )8%')), findsNothing);
+        }
+      });
+    }
+
+    testWidgets('a sensor that belongs to no gate keeps its row and its '
+        'bare percent', (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates(sensor: true)));
+      await tester.pumpAndSettle();
+      expect(names(tester), contains('back door'));
+      expect(find.textContaining('8%'), findsWidgets);
+      expect(find.textContaining('Battery'), findsNothing);
+    });
+  });
+
+  group('a gate in the list (gate-press.md §3.4)', () {
+    Finder gateRow() => find.ancestor(
+        of: find.text('Gate'), matching: find.byType(DeviceHealthRow));
+    Finder inRow(Finder f) => find.descendant(of: gateRow(), matching: f);
+
+    testWidgets('the gate\'s icon and its sensor\'s word, nothing to press',
+        (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates()));
+      await tester.pumpAndSettle();
+      final row = tester.widget<DeviceHealthRow>(gateRow());
+      expect((row.gate, row.gateWord), (true, GateChip.noSensor));
+      expect(inRow(find.byIcon(Icons.fence)), findsOneWidget);
+      expect(inRow(find.text('No sensor')), findsOneWidget);
+      expect(inRow(find.text('Off')), findsNothing);
+      // No switch, chip, button or swipe on the row: the list can't press
+      // a gate. Its one gesture is the row's own tap target.
+      for (final type in [
+        Switch,
+        IconButton,
+        TextButton,
+        FilledButton,
+        ElevatedButton,
+        OutlinedButton,
+        ActionChip,
+        Dismissible,
+      ]) {
+        expect(inRow(find.byType(type)), findsNothing, reason: '$type');
+      }
+      expect(inRow(find.byType(InkWell)), findsOneWidget);
+      expect(
+        inRow(find.byType(GestureDetector)),
+        findsOneWidget,
+        reason: 'only the InkWell\'s own',
+      );
+      expect(
+        find.descendant(
+          of: inRow(find.byType(InkWell)),
+          matching: find.byType(GestureDetector),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Open gate'), findsNothing);
+      expect(find.text('Hold to press'), findsNothing);
+      // Not the gate press: no Engine, press client or press watch.
+      expect(_built, isEmpty);
+    });
+
+    for (final (value, silent, word) in [
+      (true, false, 'Closed'),
+      (false, false, 'Open'),
+      (true, true, 'Unknown'),
+    ]) {
+      testWidgets('a sensor that says $word', (tester) async {
+        await tester.pumpWidget(_app(
+          relay: true,
+          gates: _gates(sensor: true),
+          sensor: GateSensorState(value, silent: silent),
+        ));
+        await tester.pumpAndSettle();
+        expect(inRow(find.text(word)), findsOneWidget);
+      });
+    }
+
+    testWidgets('a sensor heard nothing yet: Unknown', (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates(sensor: true)));
+      await tester.pumpAndSettle();
+      expect(inRow(find.text('Unknown')), findsOneWidget);
+    });
+
+    for (final engine in [
+      GateEngine.off,
+      GateEngine.stopped,
+      GateEngine.outdated,
+      GateEngine.checking,
+      GateEngine.notResponding,
+      GateEngine.cantReach,
+    ]) {
+      testWidgets('the Engine ${engine.name}: still the sensor\'s word',
+          (tester) async {
+        await tester.pumpWidget(_app(
+          relay: true,
+          gates: _gates(sensor: true),
+          sensor: const GateSensorState(true),
+          engine: engine,
+        ));
+        await tester.pumpAndSettle();
+        expect(inRow(find.text('Closed')), findsOneWidget);
+        for (final word in [
+          "Can't reach the gate",
+          'Checking…',
+          'Not responding',
+          'At home only',
+        ]) {
+          expect(inRow(find.text(word)), findsNothing, reason: word);
+        }
+      });
+    }
+
+    for (final (health, reason) in [
+      ('offline', 'Offline'),
+      ('noAnswer', 'Not responding'),
+    ]) {
+      testWidgets('a relay $reason: the health reason, not the gate word',
+          (tester) async {
+        await tester.pumpWidget(_app(
+          relay: true,
+          relayHealth: health,
+          gates: _gates(sensor: true),
+          sensor: const GateSensorState(true),
+          availability: const AvailabilityConfig(enabled: true),
+        ));
+        await tester.pumpAndSettle();
+        expect(inRow(find.text(reason)), findsOneWidget);
+        expect(inRow(find.text('Closed')), findsNothing);
+        expect(inRow(find.byIcon(Icons.fence)), findsOneWidget);
+      });
+    }
+
+    testWidgets('a gate copy this app can\'t read: Update ZigDash, not Off',
+        (tester) async {
+      final unreadable = HomeGates()
+        ..apply(GateTopics.gate(_gateIeee), '{"v":99}');
+      await tester.pumpWidget(_app(relay: true, gates: unreadable));
+      await tester.pumpAndSettle();
+      final row = tester.widget<DeviceHealthRow>(gateRow());
+      expect((row.gate, row.gateWord), (true, GateChip.updateApp));
+      expect(inRow(find.text('Update ZigDash')), findsOneWidget);
+      expect(inRow(find.text('Off')), findsNothing);
+      expect(inRow(find.byIcon(Icons.fence)), findsOneWidget);
+    });
+
+    testWidgets('long-press: Add to a dashboard and Dismiss, nothing else',
+        (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates()));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Gate'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      expect(
+        tester
+            .widgetList<ListTile>(
+                find.descendant(of: sheet, matching: find.byType(ListTile)))
+            .map((t) => (t.title! as Text).data),
+        ['Add to a dashboard', 'Dismiss'],
+      );
+      expect(_built, isEmpty);
+    });
+
+    testWidgets('tapping it opens the gate page', (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('gate page $_gateIeee'), findsOneWidget);
+    });
+
+    testWidgets('beside the list too: the gate page, not the device page',
+        (tester) async {
+      String? selected;
+      await tester.pumpWidget(_app(
+          relay: true, gates: _gates(), onSelect: (ieee) => selected = ieee));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('gate page $_gateIeee'), findsOneWidget);
+      expect(selected, isNull);
+    });
+
+    testWidgets('a plain relay: its switch state and device page, as before',
+        (tester) async {
+      await tester.pumpWidget(_app(relay: true));
+      await tester.pumpAndSettle();
+      final row = tester.widget<DeviceHealthRow>(gateRow());
+      expect((row.gate, row.gateWord), (false, null));
+      expect(find.byIcon(Icons.fence), findsNothing);
+      expect(inRow(find.text('Off')), findsOneWidget);
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('device page $_gateIeee'), findsOneWidget);
+    });
+
+    testWidgets('a kiosk keeps the device page', (tester) async {
+      await tester.pumpWidget(_app(relay: true, gates: _gates(), kiosk: true));
+      await tester.pumpAndSettle();
+      expect(inRow(find.byIcon(Icons.fence)), findsOneWidget);
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('device page $_gateIeee'), findsOneWidget);
+    });
   });
 }

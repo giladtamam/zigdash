@@ -1,0 +1,32 @@
+name: Build task (owner only)
+description: A small task for Claude to build. Runs only when the owner comments "@claude" on it.
+title: "Task: "
+labels: ["claude"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should change, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How to tell it works. A list of checks.
+      placeholder: |
+        - Tapping X shows Y
+        - Test covers the empty case
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: Files or screens it likely touches, if known.
+  - type: textarea
+    id: out
+    attributes:
+      label: Not in this task
+      description: What to leave alone.

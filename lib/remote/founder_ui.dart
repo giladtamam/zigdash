@@ -103,7 +103,10 @@ class _FounderProLineState extends ConsumerState<FounderProLine> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final owned = ref.watch(proStatusProvider) == ProStatus.unlocked;
-    final buy = ref.watch(proStatusProvider) != ProStatus.unavailable;
+    // The remote door's rule (pro-billing-fixes.md §7): Play hasn't
+    // refused. A status other than unavailable means it hasn't.
+    final buy = ref.watch(proStatusProvider) != ProStatus.unavailable ||
+        ref.watch(proShownProvider);
     return Column(
       key: const Key('founder-pro-line'),
       crossAxisAlignment: CrossAxisAlignment.start,

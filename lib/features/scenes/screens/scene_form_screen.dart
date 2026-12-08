@@ -10,6 +10,7 @@ import '../../../core/utils/material_icon.dart';
 import '../../devices/devices_providers.dart' show deviceStatesProvider;
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
+import '../../gates/gates_providers.dart' show homeGatesNow;
 import '../../panels/models/panel_config.dart';
 import '../../panels/providers/panel_value_provider.dart';
 import '../all_shutters.dart' show shutterListTimeout;
@@ -446,10 +447,22 @@ class _State extends ConsumerState<SceneFormScreen> {
     _ensureStateRequested(devices);
 
     // Devices that can contribute to a scene: anything with settable controls.
-    // Their live state may still be arriving (we pull it via `/get`).
+    // Their live state may still be arriving (we pull it via `/get`). Gates
+    // aren't offered (a scene skips them when it runs); one an older scene
+    // already has stays listed, so it can be taken out.
+    final gates = homeGatesNow(ref, widget.connectionId);
     final capturable = [
       for (final d in devices)
-        if (d.exposes.any((e) => e.isSettable)) d,
+        if (d.exposes.any((e) => e.isSettable) &&
+            (gates.gateOf(d.ieeeAddress) == null ||
+                _edits.containsKey(d.friendlyName)))
+          d,
+    ];
+    final shownTiles = [
+      for (final t in tiles)
+        if (gates.gateOf(t.deviceIeee) == null ||
+            _tileActions.containsKey(t.panelId))
+          t,
     ];
     final outline = Theme.of(context).textTheme.bodySmall?.copyWith(
           color: Theme.of(context).colorScheme.outline,
@@ -566,7 +579,7 @@ class _State extends ConsumerState<SceneFormScreen> {
                 padding: EdgeInsets.all(24),
                 child: CircularProgressIndicator(),
               ))
-            else if (capturable.isEmpty && tiles.isEmpty)
+            else if (capturable.isEmpty && shownTiles.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Text(l10n.sceneFormNoDevices),
@@ -610,14 +623,15 @@ class _State extends ConsumerState<SceneFormScreen> {
                 );
               }),
             ],
-            if (tiles.isNotEmpty) ...[
+            if (shownTiles.isNotEmpty) ...[
               const SizedBox(height: 8),
               const Divider(),
               Text(l10n.sceneFormTilesHeader,
                   style: Theme.of(context).textTheme.titleSmall),
               Text(l10n.sceneFormTilesHint, style: outline),
               const SizedBox(height: 8),
-              for (final t in tiles) _tileRow(t, sceneTiles.dashboards > 1),
+              for (final t in shownTiles)
+                _tileRow(t, sceneTiles.dashboards > 1),
             ],
           ],
         ),

@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/analytics/analytics.dart';
 
@@ -13,6 +14,26 @@ import '../features/settings/providers/settings_controller.dart'
 import 'shortcut_service.dart';
 import 'shortcut_store.dart';
 import 'dart:convert';
+
+/// Whether [ieee] is a gate only the app can press (C8): its shortcut
+/// choices show [AppOnlyChip] and can't be picked.
+bool shortcutAppOnly(
+  SharedPreferences prefs,
+  String connectionId,
+  String ieee,
+) => shortcutGateOf(prefs, connectionId, ieee) == shortcutGateAppOnly;
+
+/// "App only", on a shortcut choice that can't press this gate.
+class AppOnlyChip extends StatelessWidget {
+  const AppOnlyChip({super.key});
+
+  @override
+  Widget build(BuildContext context) => Chip(
+    key: const Key('shortcut-app-only'),
+    label: Text(context.l10n.shortcutAppOnly),
+    visualDensity: VisualDensity.compact,
+  );
+}
 
 /// "Add shortcut" on a device's page (docs/design/roadmap-post-2.0.md,
 /// adding shortcuts): a home-screen widget, or a Quick Settings tile for a
@@ -41,7 +62,10 @@ class AddShortcutButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => IconButton(
         icon: const Icon(Icons.add_to_home_screen),
         tooltip: context.l10n.shortcutAddShortcut,
-        onPressed: () => showModalBottomSheet<void>(
+        onPressed: () {
+          final appOnly = shortcutAppOnly(
+              ref.read(sharedPreferencesProvider), connectionId, ieee);
+          showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
           builder: (sheetCtx) => SafeArea(
@@ -51,6 +75,8 @@ class AddShortcutButton extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.widgets_outlined),
                   title: Text(context.l10n.shortcutAddToHome),
+                  enabled: !appOnly,
+                  trailing: appOnly ? const AppOnlyChip() : null,
                   onTap: () {
                     Navigator.pop(sheetCtx);
                     addHomeScreenWidget(context, ref.read(shortcutServiceProvider),
@@ -67,6 +93,8 @@ class AddShortcutButton extends ConsumerWidget {
                     key: const Key('device-write-nfc'),
                     leading: const Icon(Icons.nfc),
                     title: Text(context.l10n.nfcWriteTag),
+                    enabled: !appOnly,
+                    trailing: appOnly ? const AppOnlyChip() : null,
                     onTap: () {
                       Navigator.pop(sheetCtx);
                       showWriteNfcTag(context,
@@ -80,6 +108,8 @@ class AddShortcutButton extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.dashboard_customize_outlined),
                     title: Text(context.l10n.shortcutAddTile),
+                    enabled: !appOnly,
+                    trailing: appOnly ? const AppOnlyChip() : null,
                     onTap: () {
                       Navigator.pop(sheetCtx);
                       AddTileButton.add(context, ref.read,
@@ -92,7 +122,8 @@ class AddShortcutButton extends ConsumerWidget {
               ],
             ),
           ),
-        ),
+        );
+        },
       );
 }
 

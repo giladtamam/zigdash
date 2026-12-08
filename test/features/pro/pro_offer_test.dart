@@ -177,6 +177,9 @@ void main() {
       expect(sink.sent, [
         'pro {step: unlock_tapped, from: remote_door, '
             'path: remote_door/unlock_tapped, sale: yes}',
+        // pro-billing-fixes.md §9: what the purchase ended with.
+        'pro {step: buy_result, from: remote_door, '
+            'path: remote_door/buy_result, sale: yes, result: unlocked}',
         'pro {step: unlocked, from: remote_door, '
             'path: remote_door/unlocked, sale: yes}',
       ]);
@@ -196,6 +199,8 @@ void main() {
       expect(sink.sent, [
         'pro {step: unlock_tapped, from: settings, '
             'path: settings/unlock_tapped, sale: yes}',
+        'pro {step: buy_result, from: settings, '
+            'path: settings/buy_result, sale: yes, result: changed}',
       ]);
     });
 
@@ -206,7 +211,10 @@ void main() {
       );
       await c.read(proBillingProvider.notifier).buy();
       expect(c.read(proSaleEndedProvider), isFalse);
-      expect(sink.sent, ['pro {step: unlock_tapped, sale: no}']);
+      expect(sink.sent, [
+        'pro {step: unlock_tapped, sale: no}',
+        'pro {step: buy_result, sale: no, result: changed}',
+      ]);
     });
 
     test('no price known: Play decides, as before', () async {
@@ -416,7 +424,7 @@ void main() {
         ProviderScope(
           overrides: [
             proStatusProvider.overrideWithValue(ProStatus.locked),
-            proPurchaseProvider.overrideWithValue(() {}),
+            proPurchaseProvider.overrideWithValue(() async => null),
             proOfferProvider.overrideWith((ref) async => offer),
             proSaleEndedProvider.overrideWith((ref) => saleEnded),
           ],
@@ -480,7 +488,7 @@ void main() {
       ProviderScope(
         overrides: [
           proStatusProvider.overrideWithValue(ProStatus.locked),
-          proPurchaseProvider.overrideWithValue(() {}),
+          proPurchaseProvider.overrideWithValue(() async => null),
           proOfferProvider.overrideWith(
             (ref) async => const ProOffer(price: '€7.99', priceMicros: 7990000),
           ),
