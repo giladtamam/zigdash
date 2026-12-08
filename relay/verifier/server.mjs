@@ -877,9 +877,11 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (pwOk.size > 5000) for (const [k, until] of pwOk) { if (pwOk.size <= 4000) break; if (until <= now() || pwOk.size > 4500) pwOk.delete(k); }
     return after;
   }
+  /** Inside the Home's lock: the caller is still a phone of it (a start over queued ahead may have removed it). */
+  const stillPhone = (me, homeId) => !!db.prepare('select 1 from phones where username = ? and home = ?').get(me.username, homeId);
+  const phoneCount = (homeId) => db.prepare('select count(*) as n from phones where home = ?').get(homeId).n;
   async function newPhone(homeId) {
-    const count = db.prepare('select count(*) as n from phones where home = ?').get(homeId).n;
-    if (count >= cfg.maxPhones) return null;
+    if (phoneCount(homeId) >= cfg.maxPhones) return null;
     // 64 random bits (phones made before kept their 24-bit suffix; any username still logs in).
     const username = `phone-${homeId}-${crypto.randomBytes(8).toString('hex')}`;
     const password = secret();
@@ -911,6 +913,8 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (t > pass.redeem_by) return send(res, 402, { error: 'deadline' });
       // A reissued code joins its Home, which must still have its pass.
       if (homeId && !entitled(homeRow(homeId))) return send(res, 402, { error: 'deadline' });
+      // A full Home is refused before the code is claimed: the code stays good.
+      if (homeId && phoneCount(homeId) >= cfg.maxPhones) return send(res, 409, { error: 'phone limit reached' });
       // Claimed here, before anything is awaited: two requests can't both claim it.
       db.exec('begin');
       try {
@@ -929,10 +933,12 @@ export function createVerifier(env = process.env, hooks = {}) {
     const logins = await withLock(homeId, async () => {
       if (!entitled(homeRow(homeId))) return null;
       await createHomeOnBroker(homeId); // already there for a reissued code or a retry
+      // Limit first: a refusal leaves the hub's login as it was.
+      if (phoneCount(homeId) >= cfg.maxPhones) return { full: true };
       return { hub: await renewHub(homeId), phone: await newPhone(homeId) };
     });
     if (!logins) return send(res, 409, { error: 'code_used' });
-    if (!logins.phone) return send(res, 409, { error: 'phone limit reached' });
+    if (logins.full || !logins.phone) return send(res, 409, { error: 'phone limit reached' });
     const home = homeRow(homeId);
     return send(res, 200, { homeId, ...logins, kind: home.kind ?? null, expires_at: home.expires_at ?? null });
   }
@@ -964,15 +970,39 @@ export function createVerifier(env = process.env, hooks = {}) {
       const tokenHash = sha(key);
       const bound = db.prepare('select id from homes where token_hash = ?').get(tokenHash);
       // One purchase, one Home. Pairing the same purchase again (a reinstall)
-      // returns the same Home with a fresh hub login and a new phone.
+      // returns the same Home with a fresh hub login and a new phone. The app
+      // makes a new Home key with it, so every phone paired before goes dead
+      // (docs/design/remote-setup-fix.md). `start_over` says whether the
+      // person was asked: false refuses a Home that has a phone, true clears
+      // the Home first. Apps before 3.12.1 send neither and get the old answer.
       const homeId = bound ? bound.id : crypto.randomBytes(8).toString('hex');
       if (!bound) {
         await createHomeOnBroker(homeId);
         db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(homeId, tokenHash, now());
       }
-      const { hub, phone } = await withLock(homeId, async () => ({ hub: await renewHub(homeId), phone: await newPhone(homeId) }));
-      if (!phone) return send(res, 409, { error: 'phone limit reached' });
-      return send(res, 200, { homeId, hub, phone });
+      const startOver = typeof body.start_over === 'boolean' ? body.start_over : null;
+      const made = await withLock(homeId, async () => {
+        const phones = phonesOf(homeId);
+        if (startOver === true) {
+          // The broker first: if it fails, the row stays and the hub's login is untouched.
+          for (const username of phones) {
+            await settle([{ command: 'deleteClient', username }]);
+            db.prepare('delete from phones where username = ?').run(username);
+          }
+          // After every phone is gone, not before: a failed request leaves People on,
+          // and a removed phone can no longer make a new service key.
+          svc.dropHome(homeId); // People goes off on the hub with the old key
+        } else if (startOver === false) {
+          if (phones.length) return { error: 'home_in_use' };
+        } else if (phones.length >= cfg.maxPhones) {
+          // Limit first: a refusal leaves the hub's login as it was.
+          return { error: 'phone limit reached' };
+        }
+        return { hub: await renewHub(homeId), phone: await newPhone(homeId) };
+      });
+      if (made.error) return send(res, 409, { error: made.error });
+      if (!made.phone) return send(res, 409, { error: 'phone limit reached' });
+      return send(res, 200, { homeId, hub: made.hub, phone: made.phone });
     }
 
     // A deleted Home answers 410 to everything, without a login: its phones are gone.
@@ -1019,8 +1049,10 @@ export function createVerifier(env = process.env, hooks = {}) {
     // (remote turned off on the hub only, or the Engine reinstalled).
     if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'hub' && parts.length === 4) {
       const homeId = parts[2];
-      if (!(await phoneOf(req, homeId))) return send(res, 401, { error: 'not a phone of this home' });
-      const hub = await withLock(homeId, async () => (entitled(homeRow(homeId)) ? renewHub(homeId) : null));
+      const me = await phoneOf(req, homeId);
+      if (!me) return send(res, 401, { error: 'not a phone of this home' });
+      const hub = await withLock(homeId, async () => (!stillPhone(me, homeId) ? 'gone' : entitled(homeRow(homeId)) ? renewHub(homeId) : null));
+      if (hub === 'gone') return send(res, 401, { error: 'not a phone of this home' });
       if (!hub) return send(res, 402, { error: 'pass_ended' });
       return send(res, 200, { hub });
     }
@@ -1033,7 +1065,8 @@ export function createVerifier(env = process.env, hooks = {}) {
         return send(res, 200, db.prepare('select username, created from phones where home = ?').all(homeId));
       }
       if (req.method === 'POST' && parts.length === 4) {
-        const phone = await withLock(homeId, async () => (entitled(homeRow(homeId)) ? (await newPhone(homeId)) || 'full' : null));
+        const phone = await withLock(homeId, async () => (!stillPhone(me, homeId) ? 'gone' : entitled(homeRow(homeId)) ? (await newPhone(homeId)) || 'full' : null));
+        if (phone === 'gone') return send(res, 401, { error: 'not a phone of this home' });
         if (!phone) return send(res, 402, { error: 'pass_ended' });
         return phone !== 'full' ? send(res, 200, { phone }) : send(res, 409, { error: 'phone limit reached' });
       }
