@@ -454,6 +454,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'remote',
                 builder: (_, state) => RemoteScreen(
+                  // A new page for each home: a "yes" to Start over
+                  // never carries from one home to another.
+                  key: ValueKey('remote-${state.pathParameters['id']}'),
                   connectionId: state.pathParameters['id']!,
                   from: state.uri.queryParameters['from'] == 'door'
                       ? RemoteFrom.door

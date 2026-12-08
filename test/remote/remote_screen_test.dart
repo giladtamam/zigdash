@@ -75,9 +75,13 @@ class _Relay extends RemoteSetup {
   /// What the relay says to each setup in turn; the last one stays.
   List<RemoteSetupResult> setUpAnswers = [RemoteSetupResult.ready];
 
+  /// The phone's store failing, when set.
+  bool setUpThrows = false;
+
   @override
   Future<RemoteSetupResult> setUp(String connectionId, {bool startOver = false}) async {
     calls.add('setUp startOver=$startOver');
+    if (setUpThrows) throw StateError('keystore');
     final r = setUpAnswers.length > 1 ? setUpAnswers.removeAt(0) : setUpAnswers.first;
     if (r == RemoteSetupResult.ready) login = _login;
     return r;
@@ -672,6 +676,82 @@ void main() {
         });
       }
     }
+
+    testWidgets('an Engine that stopped itself is still heard', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, phase: HubEnginePhase.stoppedSelf, report: hub(remote: true));
+      expect(find.byKey(const Key('remote-already')), findsOneWidget);
+      nothingToTurnOn();
+    });
+
+    testWidgets('through the own remote address the hub is not believed: at home first', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, atHome: false, endpoint: MqttEndpoint.remote, report: hub(remote: true));
+      expect(find.byKey(const Key('remote-already')), findsNothing);
+      expect(find.byKey(const Key('remote-at-home-first')), findsOneWidget);
+    });
+
+    test('a report kept from before the connection dropped says nothing', () {
+      // The page's rule for "heard" needs the connection; the state needs
+      // "at home", which is never true without it.
+      expect(
+        remoteStateOf(fits: true, sold: true, on: false, pro: true, connected: false, atHome: false,
+            engine: RemoteEngineStep.seenBefore, hubHasRemote: true),
+        RemoteState.proOffline,
+      );
+    });
+
+    testWidgets('without Pro, away through the own address, the hub still checking: counted at once', (tester) async {
+      final sink = await _page(tester, atHome: false, endpoint: MqttEndpoint.remote, phase: HubEnginePhase.checking);
+      expect(sink.sent, ['remote {step: opened, pro: no, open: door/no_pro}']);
+    });
+
+    testWidgets('the same visit: on, off, and on again asks again', (tester) async {
+      final relay = _Relay();
+      await _page(tester, pro: ProStatus.unlocked, relay: relay, report: hub(remote: true));
+      await tester.tap(find.byKey(const Key('remote-start-over')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('remote-start-over-yes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('remote-off')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+      await tester.pumpAndSettle();
+      // The hub still reports remote control: the question is back.
+      expect(find.byKey(const Key('remote-already')), findsOneWidget);
+      nothingToTurnOn();
+      expect(relay.calls.where((c) => c.startsWith('setUp')), ['setUp startOver=true']);
+    });
+
+    testWidgets('two taps before the page redraws: one setup', (tester) async {
+      final relay = _Relay();
+      await _page(tester, pro: ProStatus.unlocked, relay: relay);
+      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.pumpAndSettle();
+      expect(relay.calls, ['setUp startOver=false']);
+    });
+
+    testWidgets('the phone cannot keep the login: said, and the button is back', (tester) async {
+      final relay = _Relay()..setUpThrows = true;
+      await _page(tester, pro: ProStatus.unlocked, relay: relay);
+      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.pumpAndSettle();
+      expect(find.text('The relay refused. Try again, or report a problem.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('remote-on'))).onPressed, isNotNull);
+    });
+
+    testWidgets('the relay asks twice in a row: refused is said, not a third question', (tester) async {
+      final relay = _Relay()..setUpAnswers = [RemoteSetupResult.homeInUse];
+      await _page(tester, pro: ProStatus.unlocked, relay: relay);
+      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('remote-start-over-yes')));
+      await tester.pumpAndSettle();
+      expect(relay.calls, ['setUp startOver=false', 'setUp startOver=true']);
+      expect(find.text('The relay refused. Try again, or report a problem.'), findsOneWidget);
+      expect(find.byKey(const Key('remote-start-over-yes')), findsNothing);
+    });
 
     testWidgets('a fresh report with no remote control: turn it on, as before', (tester) async {
       await _page(tester, pro: ProStatus.unlocked, report: hub());

@@ -179,23 +179,33 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
   }
 
   Future<void> _turnOn() async {
+    if (_busy) return;
     final l10n = context.l10n;
     setState(() {
       _busy = true;
       _error = null;
     });
     final setup = ref.read(remoteSetupProvider);
-    var r = await setup.setUp(widget.connectionId, startOver: _startOver);
-    if (!mounted) return;
-    // The relay knows a Home the hub didn't report: the same question.
-    if (r == RemoteSetupResult.homeInUse) {
-      setState(() => _busy = false);
-      if (!await _askStartOver() || !mounted) return;
-      setState(() => _busy = true);
-      r = await setup.setUp(widget.connectionId, startOver: true);
+    RemoteSetupResult r;
+    try {
+      r = await setup.setUp(widget.connectionId, startOver: _startOver);
       if (!mounted) return;
+      // The relay knows a Home the hub didn't report: the same question.
+      if (r == RemoteSetupResult.homeInUse) {
+        setState(() => _busy = false);
+        if (!await _askStartOver() || !mounted) return;
+        setState(() => _busy = true);
+        r = await setup.setUp(widget.connectionId, startOver: true);
+        if (!mounted) return;
+      }
+    } catch (_) {
+      // The phone couldn't keep the login: nothing went to the hub.
+      if (!mounted) return;
+      r = RemoteSetupResult.refused;
     }
     if (r == RemoteSetupResult.ready) {
+      // The yes was for this setup only: a later one asks again.
+      _startOver = false;
       ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOn));
       ref.invalidate(remoteHomeProvider(widget.connectionId));
       ref.invalidate(mqttManagerProvider(widget.connectionId)); // the relay joins the endpoints

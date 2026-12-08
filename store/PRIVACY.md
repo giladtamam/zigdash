@@ -795,7 +795,9 @@ you turn it on:
   one-way hash (SHA-256) of the token, or of the App Store's original
   transaction number, so the same purchase brings back the same Home after a
   reinstall. It never receives your name, email address or
-  payment details.
+  payment details. From 3.12.1 the app also says whether you chose "Start
+  over"; if you did, the relay deletes the Home's other phone logins and
+  its People key before it sets the Home up again.
 - **What the relay stores**, for each Home: a random Home ID, the hash of the
   purchase token and when the Home was created; logins for the hub and for up
   to five phones (random user names, with passwords kept only as salted
