@@ -35,6 +35,43 @@ double _ringFor(int count) =>
 double _stepAt(double distance) =>
     2 * math.asin(math.min(1, netSlot / (2 * distance)));
 
+/// Angles for devices that each want to sit at [wanted] (sorted, one per
+/// device, equal for the children of one router), at least [step] apart:
+/// each group centred on its direction, pushed along where groups meet.
+List<double> _spread(List<double> wanted, double step) {
+  final n = wanted.length;
+  // Centre each run of equal directions on that direction.
+  final out = List<double>.filled(n, 0);
+  for (var i = 0; i < n;) {
+    var j = i;
+    while (j < n && wanted[j] == wanted[i]) {
+      j++;
+    }
+    for (var k = i; k < j; k++) {
+      out[k] = wanted[i] + (k - i - (j - i - 1) / 2) * step;
+    }
+    i = j;
+  }
+  // Push apart, then shift back by the mean push so nothing drifts.
+  var pushed = 0.0;
+  for (var i = 1; i < n; i++) {
+    final least = out[i - 1] + step;
+    if (out[i] < least) {
+      pushed += least - out[i];
+      out[i] = least;
+    }
+  }
+  final back = pushed / n;
+  for (var i = 0; i < n; i++) {
+    out[i] -= back;
+  }
+  // The last must not come round onto the first.
+  if (n > 1 && out.last - out.first > 2 * math.pi - step) {
+    return [for (var i = 0; i < n; i++) out.first + 2 * math.pi * i / n];
+  }
+  return out;
+}
+
 NetLayout layoutNetworkMap(NetMap map) {
   final hub = map.hub;
   if (hub == null) return const NetLayout({}, Rect.zero);
@@ -70,18 +107,36 @@ NetLayout layoutNetworkMap(NetMap map) {
     }
   }
 
-  // Rings of routers. Each ring keeps the order of the ring inside it, so
-  // a router stays near the one it talks through.
+  // Rings of routers. The first ring is spread evenly; on the next ones a
+  // router sits as near as it can to the direction of the router it talks
+  // through, so its line does not cross the map.
   var ring = [hub];
   var radius = inner;
   while (true) {
-    final next = [for (final p in ring) ...routersOf(p.ieee)];
+    final next = <NetNode>[];
+    final wanted = <double>[];
+    for (final p in ring) {
+      final own = routersOf(p.ieee);
+      next.addAll(own);
+      wanted.addAll(List.filled(own.length, angle[p.ieee] ?? 0));
+    }
     if (next.isEmpty) break;
-    radius = math.max(radius + netRingGap, _ringFor(next.length));
+    final first = ring.length == 1 && ring.first.kind == NetNodeKind.hub;
+    // A quarter more room than a full ring needs, so groups can sit apart.
+    radius = math.max(
+      radius + netRingGap,
+      _ringFor(next.length) * (first ? 1 : 1.25),
+    );
+    final angles = first
+        ? [
+            for (var i = 0; i < next.length; i++)
+              2 * math.pi * i / next.length - math.pi / 2,
+          ]
+        : _spread(wanted, _stepAt(radius));
     for (var i = 0; i < next.length; i++) {
-      final a = 2 * math.pi * i / next.length - math.pi / 2;
-      angle[next[i].ieee] = a;
-      at[next[i].ieee] = Offset(math.cos(a), math.sin(a)) * radius;
+      angle[next[i].ieee] = angles[i];
+      at[next[i].ieee] =
+          Offset(math.cos(angles[i]), math.sin(angles[i])) * radius;
     }
     ring = next;
   }

@@ -26,9 +26,9 @@ const shareLabelAll = 40;
 const shareMapBox = Rect.fromLTRB(48, 296, 1032, 1198);
 
 /// The least width, in picture pixels, a 20 px name needs to say anything
-/// (about six letters over its two lines). Under it, routers get no name
+/// without breaking inside its words. Under it, routers get no name
 /// either.
-const shareLabelRoom = 40.0;
+const shareLabelRoom = 60.0;
 
 /// How much the map is scaled to fit [shareMapBox].
 double shareMapScale(NetLayout layout) {
@@ -211,9 +211,11 @@ void paintSharePicture(Canvas canvas, SharePictureModel model, {ui.Image? icon})
     maxWidth: titleRoom,
   );
   kicker.paint(canvas, const Offset(side, top));
-  final title = text(
+  // As large as fits on two lines without being cut ("Mein
+  // Zigbee-Netzwerk" needs a smaller size than the English).
+  TextPainter titleAt(double size) => text(
     model.title,
-    size: 76,
+    size: size,
     color: look.ink,
     family: SignalFonts.display,
     weight: FontWeight.w700,
@@ -222,6 +224,11 @@ void paintSharePicture(Canvas canvas, SharePictureModel model, {ui.Image? icon})
     maxWidth: titleRoom,
     maxLines: 2,
   );
+  var title = titleAt(76);
+  for (var size = 70.0; title.didExceedMaxLines && size >= 40; size -= 6) {
+    title.dispose();
+    title = titleAt(size);
+  }
   title.paint(canvas, Offset(side, top + kicker.height + 10));
   final headerBottom = top + kicker.height + 10 + title.height;
 

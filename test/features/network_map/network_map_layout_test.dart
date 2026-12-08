@@ -63,6 +63,49 @@ void main() {
     expect(far - mid, greaterThanOrEqualTo(netRingGap));
   });
 
+  test('a router two hops out sits behind the router it talks through', () {
+    // Ten routers on the hub, two more behind the first two.
+    final l = layoutNetworkMap(big(12, 0));
+    for (final i in [10, 11]) {
+      final child = l.at[id(0x100 + i)]!, parent = l.at[id(0x100 + i - 10)]!;
+      expect((child.direction - parent.direction).abs(), lessThan(0.01));
+      expect((child - parent).distance, lessThan(netRingGap * 1.6));
+    }
+  });
+
+  test('routers on every ring keep a slot apart, in a big network', () {
+    final m = big(60, 0);
+    final l = layoutNetworkMap(m);
+    final byRing = <int, List<Offset>>{};
+    for (final n in m.nodes.where((n) => n.kind == NetNodeKind.router)) {
+      (byRing[l.at[n.ieee]!.distance.round()] ??= []).add(l.at[n.ieee]!);
+    }
+    expect(byRing.length, 6);
+    for (final points in byRing.values) {
+      for (var a = 0; a < points.length; a++) {
+        for (var b = a + 1; b < points.length; b++) {
+          expect((points[a] - points[b]).distance, greaterThanOrEqualTo(netSlot - 0.01));
+        }
+      }
+    }
+  });
+
+  test('many routers behind one: spread round it, none on another', () {
+    final m = mapOf([
+      n(1, NetNodeKind.hub),
+      n(2, NetNodeKind.router, 1),
+      n(3, NetNodeKind.router, 1),
+      for (var i = 0; i < 9; i++) n(0x100 + i, NetNodeKind.router, 2),
+      for (var i = 0; i < 9; i++) n(0x200 + i, NetNodeKind.router, 3),
+    ]);
+    final points = layoutNetworkMap(m).at.values.toList();
+    for (var a = 0; a < points.length; a++) {
+      for (var b = a + 1; b < points.length; b++) {
+        expect((points[a] - points[b]).distance, greaterThanOrEqualTo(netSlot - 0.01));
+      }
+    }
+  });
+
   test('an end device is drawn farther out than its router', () {
     final l = layoutNetworkMap(big(4, 12));
     for (var i = 0; i < 12; i++) {
