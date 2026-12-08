@@ -1,0 +1,2 @@
+Network map: see how your Zigbee devices reach the hub, who talks through whom, and which links are weak (Devices › ⋯ › Network map). Works with Zigbee2MQTT, directly or through Home Assistant.
+Share picture: send a picture of your network from the map.
