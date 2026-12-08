@@ -142,7 +142,7 @@ Three weeks after it is live on Android, from the `network_map` event and `app_s
 
 - The unit is the **session** (`session_id`, which every event carries; the analytics keep no install or user id).
 - **Reach** = sessions with at least one `network_map opened` where `demo = no`, divided by sessions with `app_started` where `demo = no`, on 3.13.0 or later. (`app_started` carries no transport, so `z2mPage` homes, which cannot open the map, are in the denominator; accepted.)
-- **Scan success** = `scan_done` divided by `scan_started`.
+- **Scan success** = `scan_done` divided by `scan_started`. It is counted over events, not sessions: a scan can end after the user left, and a scan cut short by an app kill counts as not done.
 
 Decision:
 
