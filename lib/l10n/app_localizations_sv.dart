@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4830,7 +4829,8 @@ class AppLocalizationsSv extends AppLocalizations {
       locale: localeName,
       other:
           '$count av scenens åtgärder körs bara från den här telefonen hemma, inte från Automationer.',
-      one: '1 av scenens åtgärder körs bara från den här telefonen hemma, inte från Automationer.',
+      one:
+          '1 av scenens åtgärder körs bara från den här telefonen hemma, inte från Automationer.',
     );
     return '$_temp0';
   }
@@ -7304,4 +7304,55 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Andra telefoner förlorar fjärrstyrningen. People stängs av.';
+
+  @override
+  String get networkMapTitle => 'Nätverkskarta';
+
+  @override
+  String get networkMapReading => 'Läser ditt Zigbee-nätverk';
+
+  @override
+  String get networkMapReadingHint => 'Det kan ta några minuter.';
+
+  @override
+  String get networkMapFailed =>
+      'Det gick inte att läsa nätverket. Försök igen.';
+
+  @override
+  String get networkMapAway => 'Öppna detta hemma för att läsa nätverket.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count enheter',
+      one: '1 enhet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hubb';
+
+  @override
+  String get networkMapThrough => 'Ansluter via';
+
+  @override
+  String get networkMapSignal => 'Signal';
+
+  @override
+  String get networkMapLastSeen => 'Sågs senast';
+
+  @override
+  String get networkMapWeak => 'Svag signal';
+
+  @override
+  String get networkMapNoReply => 'Svarade inte';
+
+  @override
+  String get networkMapNotSeen => 'Sågs inte i den här sökningen';
+
+  @override
+  String get networkMapNoPath => 'Ingen väg till hubben';
 }

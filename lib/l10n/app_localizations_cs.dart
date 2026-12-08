@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4838,7 +4837,8 @@ class AppLocalizationsCs extends AppLocalizations {
           '$count akcí této scény funguje jen z tohoto telefonu doma, ne z automatizací.',
       few:
           '$count akce této scény fungují jen z tohoto telefonu doma, ne z automatizací.',
-      one: '1 akce této scény funguje jen z tohoto telefonu doma, ne z automatizací.',
+      one:
+          '1 akce této scény funguje jen z tohoto telefonu doma, ne z automatizací.',
     );
     return '$_temp0';
   }
@@ -7300,4 +7300,56 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Ostatní telefony ztratí dálkové ovládání. People se vypne.';
+
+  @override
+  String get networkMapTitle => 'Mapa sítě';
+
+  @override
+  String get networkMapReading => 'Čtu vaši síť Zigbee';
+
+  @override
+  String get networkMapReadingHint => 'Může to trvat několik minut.';
+
+  @override
+  String get networkMapFailed => 'Síť se nepodařilo načíst. Zkuste to znovu.';
+
+  @override
+  String get networkMapAway => 'Otevřete to doma, aby se síť dala načíst.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zařízení',
+      many: '$count zařízení',
+      few: '$count zařízení',
+      one: '1 zařízení',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Připojeno přes';
+
+  @override
+  String get networkMapSignal => 'Signál';
+
+  @override
+  String get networkMapLastSeen => 'Naposledy viděno';
+
+  @override
+  String get networkMapWeak => 'Slabý signál';
+
+  @override
+  String get networkMapNoReply => 'Neodpověděl';
+
+  @override
+  String get networkMapNotSeen => 'V tomto čtení nenalezeno';
+
+  @override
+  String get networkMapNoPath => 'Bez cesty k hubu';
 }

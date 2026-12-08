@@ -2176,5 +2176,19 @@
   "remoteAlready": "Dette hjemmet har allerede fjernstyring. På en telefon som har den: {remote} → {add}.",
   "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
   "remoteStartOver": "Start på nytt",
-  "remoteStartOverAsk": "Andre telefoner mister fjernstyringen. People slås av."
+  "remoteStartOverAsk": "Andre telefoner mister fjernstyringen. People slås av.",
+  "networkMapTitle": "Nettverkskart",
+  "networkMapReading": "Leser Zigbee-nettverket ditt",
+  "networkMapReadingHint": "Dette kan ta noen minutter.",
+  "networkMapFailed": "Kunne ikke lese nettverket. Prøv igjen.",
+  "networkMapAway": "Åpne dette hjemme for å lese nettverket.",
+  "networkMapDevices": "{count, plural, =1{1 enhet} other{{count} enheter}}",
+  "networkMapHub": "Hub",
+  "networkMapThrough": "Kobler til via",
+  "networkMapSignal": "Signal",
+  "networkMapLastSeen": "Sist sett",
+  "networkMapWeak": "Svakt signal",
+  "networkMapNoReply": "Svarte ikke",
+  "networkMapNotSeen": "Ikke sett i dette søket",
+  "networkMapNoPath": "Ingen vei til huben"
 }

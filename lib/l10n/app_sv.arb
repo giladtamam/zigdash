@@ -2176,5 +2176,19 @@
   "remoteAlready": "Det här hemmet har redan fjärrstyrning. På en telefon som har den: {remote} → {add}.",
   "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
   "remoteStartOver": "Börja om",
-  "remoteStartOverAsk": "Andra telefoner förlorar fjärrstyrningen. People stängs av."
+  "remoteStartOverAsk": "Andra telefoner förlorar fjärrstyrningen. People stängs av.",
+  "networkMapTitle": "Nätverkskarta",
+  "networkMapReading": "Läser ditt Zigbee-nätverk",
+  "networkMapReadingHint": "Det kan ta några minuter.",
+  "networkMapFailed": "Det gick inte att läsa nätverket. Försök igen.",
+  "networkMapAway": "Öppna detta hemma för att läsa nätverket.",
+  "networkMapDevices": "{count, plural, =1{1 enhet} other{{count} enheter}}",
+  "networkMapHub": "Hubb",
+  "networkMapThrough": "Ansluter via",
+  "networkMapSignal": "Signal",
+  "networkMapLastSeen": "Sågs senast",
+  "networkMapWeak": "Svag signal",
+  "networkMapNoReply": "Svarade inte",
+  "networkMapNotSeen": "Sågs inte i den här sökningen",
+  "networkMapNoPath": "Ingen väg till hubben"
 }

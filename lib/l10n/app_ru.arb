@@ -2171,5 +2171,19 @@
   "remoteAlready": "У этого дома уже есть удалённое управление. На телефоне, где оно есть: {remote} → {add}.",
   "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
   "remoteStartOver": "Начать заново",
-  "remoteStartOverAsk": "Другие телефоны потеряют удалённое управление. People выключится."
+  "remoteStartOverAsk": "Другие телефоны потеряют удалённое управление. People выключится.",
+  "networkMapTitle": "Карта сети",
+  "networkMapReading": "Читаю вашу сеть Zigbee",
+  "networkMapReadingHint": "Это может занять несколько минут.",
+  "networkMapFailed": "Не удалось прочитать сеть. Попробуйте ещё раз.",
+  "networkMapAway": "Откройте это дома, чтобы прочитать сеть.",
+  "networkMapDevices": "{count, plural, =1{1 устройство} one{{count} устройство} few{{count} устройства} many{{count} устройств} other{{count} устройства}}",
+  "networkMapHub": "Хаб",
+  "networkMapThrough": "Подключено через",
+  "networkMapSignal": "Сигнал",
+  "networkMapLastSeen": "Последняя активность",
+  "networkMapWeak": "Слабый сигнал",
+  "networkMapNoReply": "Не ответил",
+  "networkMapNotSeen": "Не найдено при этом чтении",
+  "networkMapNoPath": "Нет пути к хабу"
 }

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4861,7 +4860,8 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           '$count Aktionen dieser Szene laufen nur von diesem Telefon zu Hause, nicht über Automationen.',
-      one: '1 Aktion dieser Szene läuft nur von diesem Telefon zu Hause, nicht über Automationen.',
+      one:
+          '1 Aktion dieser Szene läuft nur von diesem Telefon zu Hause, nicht über Automationen.',
     );
     return '$_temp0';
   }
@@ -7360,4 +7360,55 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Andere Telefone verlieren die Fernsteuerung. People wird ausgeschaltet.';
+
+  @override
+  String get networkMapTitle => 'Netzwerkkarte';
+
+  @override
+  String get networkMapReading => 'Dein Zigbee-Netzwerk wird gelesen';
+
+  @override
+  String get networkMapReadingHint => 'Das kann ein paar Minuten dauern.';
+
+  @override
+  String get networkMapFailed =>
+      'Das Netzwerk konnte nicht gelesen werden. Versuch es noch einmal.';
+
+  @override
+  String get networkMapAway => 'Öffne das zu Hause, um das Netzwerk zu lesen.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Geräte',
+      one: '1 Gerät',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Verbunden über';
+
+  @override
+  String get networkMapSignal => 'Signal';
+
+  @override
+  String get networkMapLastSeen => 'Zuletzt gesehen';
+
+  @override
+  String get networkMapWeak => 'Schwaches Signal';
+
+  @override
+  String get networkMapNoReply => 'Hat nicht geantwortet';
+
+  @override
+  String get networkMapNotSeen => 'In diesem Scan nicht gefunden';
+
+  @override
+  String get networkMapNoPath => 'Kein Weg zum Hub';
 }

@@ -2176,5 +2176,19 @@
   "remoteAlready": "Dit huis heeft al bediening op afstand. Op een telefoon die het heeft: {remote} → {add}.",
   "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
   "remoteStartOver": "Opnieuw beginnen",
-  "remoteStartOverAsk": "Andere telefoons verliezen de bediening op afstand. People gaat uit."
+  "remoteStartOverAsk": "Andere telefoons verliezen de bediening op afstand. People gaat uit.",
+  "networkMapTitle": "Netwerkkaart",
+  "networkMapReading": "Je Zigbee-netwerk wordt gelezen",
+  "networkMapReadingHint": "Dit kan een paar minuten duren.",
+  "networkMapFailed": "Het netwerk kon niet worden gelezen. Probeer het opnieuw.",
+  "networkMapAway": "Open dit thuis om het netwerk te lezen.",
+  "networkMapDevices": "{count, plural, =1{1 apparaat} other{{count} apparaten}}",
+  "networkMapHub": "Hub",
+  "networkMapThrough": "Verbindt via",
+  "networkMapSignal": "Signaal",
+  "networkMapLastSeen": "Laatst gezien",
+  "networkMapWeak": "Zwak signaal",
+  "networkMapNoReply": "Gaf geen antwoord",
+  "networkMapNotSeen": "Niet gezien in deze scan",
+  "networkMapNoPath": "Geen pad naar de hub"
 }

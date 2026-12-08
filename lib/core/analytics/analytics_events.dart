@@ -1914,3 +1914,63 @@ class PairEvent extends AnalyticsEvent {
     'added': added ? 'yes' : 'no',
   };
 }
+
+/// The Zigbee network map (3.13.0, docs/design/network-map.md): the screen
+/// was opened, a scan was asked for, how it ended, and the picture was
+/// shared. Counts in buckets only: no names, no addresses.
+enum NetworkMapStep { opened, scanStarted, scanDone, scanFailed, shared }
+
+class NetworkMapEvent extends AnalyticsEvent {
+  const NetworkMapEvent(
+    this.step, {
+    this.cached,
+    this.demo,
+    this.first,
+    this.nodes,
+    this.took,
+    this.routersFailed,
+    this.unconnected,
+    this.why,
+    this.result,
+  });
+
+  final NetworkMapStep step;
+
+  /// opened: a map from before was shown at once.
+  final bool? cached;
+
+  /// opened: the demo home's sample map.
+  final bool? demo;
+
+  /// scanStarted: the first scan (nothing kept), or Refresh.
+  final bool? first;
+
+  /// scanDone: buckets from networkMapNodesBucket and the like.
+  final String? nodes;
+  final String? took;
+  final String? routersFailed;
+  final String? unconnected;
+
+  /// scanFailed: error, no_answer, offline or dropped.
+  final String? why;
+
+  /// shared: opened or failed.
+  final String? result;
+
+  @override
+  String get name => 'network_map';
+
+  @override
+  Map<String, String> get props => {
+    'step': _snake(step.name),
+    if (cached != null) 'cached': cached! ? 'yes' : 'no',
+    if (demo != null) 'demo': demo! ? 'yes' : 'no',
+    if (first != null) 'from': first! ? 'first' : 'refresh',
+    if (nodes != null) 'nodes': nodes!,
+    if (took != null) 'took': took!,
+    if (routersFailed != null) 'routers_failed': routersFailed!,
+    if (unconnected != null) 'unconnected': unconnected!,
+    if (why != null) 'why': why!,
+    if (result != null) 'result': result!,
+  };
+}

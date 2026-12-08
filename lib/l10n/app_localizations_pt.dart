@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4847,7 +4846,8 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other:
           '$count ações desta cena só funcionam a partir deste celular em casa, não pelas Automações.',
-      one: '1 ação desta cena só funciona a partir deste celular em casa, não pelas Automações.',
+      one:
+          '1 ação desta cena só funciona a partir deste celular em casa, não pelas Automações.',
     );
     return '$_temp0';
   }
@@ -7331,4 +7331,54 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Os outros celulares perdem o controle remoto. People é desativado.';
+
+  @override
+  String get networkMapTitle => 'Mapa da rede';
+
+  @override
+  String get networkMapReading => 'Lendo sua rede Zigbee';
+
+  @override
+  String get networkMapReadingHint => 'Isso pode levar alguns minutos.';
+
+  @override
+  String get networkMapFailed => 'Não foi possível ler a rede. Tente de novo.';
+
+  @override
+  String get networkMapAway => 'Abra isto em casa para ler a rede.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dispositivos',
+      one: '1 dispositivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Conecta por';
+
+  @override
+  String get networkMapSignal => 'Sinal';
+
+  @override
+  String get networkMapLastSeen => 'Visto pela última vez';
+
+  @override
+  String get networkMapWeak => 'Sinal fraco';
+
+  @override
+  String get networkMapNoReply => 'Não respondeu';
+
+  @override
+  String get networkMapNotSeen => 'Não visto nesta leitura';
+
+  @override
+  String get networkMapNoPath => 'Sem caminho até o hub';
 }

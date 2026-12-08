@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4865,7 +4864,8 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           '$count actions de cette scène ne fonctionnent que depuis ce téléphone à la maison, pas depuis les Automatisations.',
-      one: '1 action de cette scène ne fonctionne que depuis ce téléphone à la maison, pas depuis les Automatisations.',
+      one:
+          '1 action de cette scène ne fonctionne que depuis ce téléphone à la maison, pas depuis les Automatisations.',
     );
     return '$_temp0';
   }
@@ -7363,4 +7363,54 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Les autres téléphones perdent le contrôle à distance. People se désactive.';
+
+  @override
+  String get networkMapTitle => 'Carte du réseau';
+
+  @override
+  String get networkMapReading => 'Lecture de votre réseau Zigbee';
+
+  @override
+  String get networkMapReadingHint => 'Cela peut prendre quelques minutes.';
+
+  @override
+  String get networkMapFailed => 'Impossible de lire le réseau. Réessayez.';
+
+  @override
+  String get networkMapAway => 'Ouvrez ceci chez vous pour lire le réseau.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count appareils',
+      one: '1 appareil',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Connecté via';
+
+  @override
+  String get networkMapSignal => 'Signal';
+
+  @override
+  String get networkMapLastSeen => 'Vu pour la dernière fois';
+
+  @override
+  String get networkMapWeak => 'Signal faible';
+
+  @override
+  String get networkMapNoReply => 'N\'a pas répondu';
+
+  @override
+  String get networkMapNotSeen => 'Non vu lors de cette lecture';
+
+  @override
+  String get networkMapNoPath => 'Aucun chemin vers le hub';
 }

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7205,4 +7204,56 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'טלפונים אחרים יאבדו את השליטה מרחוק. People יכבה.';
+
+  @override
+  String get networkMapTitle => 'מפת הרשת';
+
+  @override
+  String get networkMapReading => 'קורא את רשת ה-Zigbee שלך';
+
+  @override
+  String get networkMapReadingHint => 'זה יכול לקחת כמה דקות.';
+
+  @override
+  String get networkMapFailed => 'לא הצלחנו לקרוא את הרשת. נסו שוב.';
+
+  @override
+  String get networkMapAway => 'פתחו את זה בבית כדי לקרוא את הרשת.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count מכשירים',
+      many: '$count מכשירים',
+      two: '$count מכשירים',
+      one: 'מכשיר אחד',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'רכזת';
+
+  @override
+  String get networkMapThrough => 'מתחבר דרך';
+
+  @override
+  String get networkMapSignal => 'קליטה';
+
+  @override
+  String get networkMapLastSeen => 'נראה לאחרונה';
+
+  @override
+  String get networkMapWeak => 'קליטה חלשה';
+
+  @override
+  String get networkMapNoReply => 'לא ענה';
+
+  @override
+  String get networkMapNotSeen => 'לא נמצא בסריקה הזו';
+
+  @override
+  String get networkMapNoPath => 'אין מסלול לרכזת';
 }

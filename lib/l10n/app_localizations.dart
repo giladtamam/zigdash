@@ -12659,6 +12659,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other phones lose remote control. People turns off.'**
   String get remoteStartOverAsk;
+
+  /// Devices tab menu entry and the title of the screen that draws the Zigbee network: the hub, the routers and the battery devices, joined by lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Network map'**
+  String get networkMapTitle;
+
+  /// Network map: title while the first scan runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading your Zigbee network'**
+  String get networkMapReading;
+
+  /// Network map: under the title while the first scan runs.
+  ///
+  /// In en, this message translates to:
+  /// **'This can take a few minutes.'**
+  String get networkMapReadingHint;
+
+  /// Network map: the scan failed or got no answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the network. Try again.'**
+  String get networkMapFailed;
+
+  /// Network map: the phone reaches the home through Remote control, where the network can't be scanned, and no map is kept yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this at home to read the network.'**
+  String get networkMapAway;
+
+  /// Network map: how many devices the map holds, above the map.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 device} other{{count} devices}}'**
+  String networkMapDevices(int count);
+
+  /// Network map: the name under the Zigbee coordinator in the middle of the map. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub'**
+  String get networkMapHub;
+
+  /// Network map, a device's sheet: label of the row naming the device this one talks through. The device name follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects through'**
+  String get networkMapThrough;
+
+  /// Network map, a device's sheet: label of the link quality row.
+  ///
+  /// In en, this message translates to:
+  /// **'Signal'**
+  String get networkMapSignal;
+
+  /// Network map, a device's sheet: label of the row saying when the device last reported, e.g. 3 min ago.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen'**
+  String get networkMapLastSeen;
+
+  /// Network map: the legend for the red dashed line, and the status under a device's name in its sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak signal'**
+  String get networkMapWeak;
+
+  /// Network map, a router's sheet: it did not answer the scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t answer'**
+  String get networkMapNoReply;
+
+  /// Network map, a device's sheet: Zigbee2MQTT knows the device but the scan did not find it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not seen in this scan'**
+  String get networkMapNotSeen;
+
+  /// Network map, a device's sheet: the scan found the device but no chain of devices linking it to the hub.
+  ///
+  /// In en, this message translates to:
+  /// **'No path to the hub'**
+  String get networkMapNoPath;
 }
 
 class _AppLocalizationsDelegate

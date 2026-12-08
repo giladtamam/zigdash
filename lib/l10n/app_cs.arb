@@ -2093,5 +2093,19 @@
   "remoteAlready": "Tento domov už dálkové ovládání má. Na telefonu, který ho má: {remote} → {add}.",
   "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
   "remoteStartOver": "Začít znovu",
-  "remoteStartOverAsk": "Ostatní telefony ztratí dálkové ovládání. People se vypne."
+  "remoteStartOverAsk": "Ostatní telefony ztratí dálkové ovládání. People se vypne.",
+  "networkMapTitle": "Mapa sítě",
+  "networkMapReading": "Čtu vaši síť Zigbee",
+  "networkMapReadingHint": "Může to trvat několik minut.",
+  "networkMapFailed": "Síť se nepodařilo načíst. Zkuste to znovu.",
+  "networkMapAway": "Otevřete to doma, aby se síť dala načíst.",
+  "networkMapDevices": "{count, plural, =1{1 zařízení} few{{count} zařízení} many{{count} zařízení} other{{count} zařízení}}",
+  "networkMapHub": "Hub",
+  "networkMapThrough": "Připojeno přes",
+  "networkMapSignal": "Signál",
+  "networkMapLastSeen": "Naposledy viděno",
+  "networkMapWeak": "Slabý signál",
+  "networkMapNoReply": "Neodpověděl",
+  "networkMapNotSeen": "V tomto čtení nenalezeno",
+  "networkMapNoPath": "Bez cesty k hubu"
 }

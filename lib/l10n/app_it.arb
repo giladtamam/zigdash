@@ -2093,5 +2093,19 @@
   "remoteAlready": "Questa casa ha già il controllo remoto. Su un telefono che ce l'ha: {remote} → {add}.",
   "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
   "remoteStartOver": "Ricomincia",
-  "remoteStartOverAsk": "Gli altri telefoni perdono il controllo remoto. People si disattiva."
+  "remoteStartOverAsk": "Gli altri telefoni perdono il controllo remoto. People si disattiva.",
+  "networkMapTitle": "Mappa della rete",
+  "networkMapReading": "Lettura della tua rete Zigbee",
+  "networkMapReadingHint": "Può richiedere qualche minuto.",
+  "networkMapFailed": "Impossibile leggere la rete. Riprova.",
+  "networkMapAway": "Aprilo a casa per leggere la rete.",
+  "networkMapDevices": "{count, plural, =1{1 dispositivo} other{{count} dispositivi}}",
+  "networkMapHub": "Hub",
+  "networkMapThrough": "Si collega tramite",
+  "networkMapSignal": "Segnale",
+  "networkMapLastSeen": "Visto l'ultima volta",
+  "networkMapWeak": "Segnale debole",
+  "networkMapNoReply": "Non ha risposto",
+  "networkMapNotSeen": "Non visto in questa lettura",
+  "networkMapNoPath": "Nessun percorso verso l'hub"
 }

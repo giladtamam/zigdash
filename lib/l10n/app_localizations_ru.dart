@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7313,4 +7312,57 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Другие телефоны потеряют удалённое управление. People выключится.';
+
+  @override
+  String get networkMapTitle => 'Карта сети';
+
+  @override
+  String get networkMapReading => 'Читаю вашу сеть Zigbee';
+
+  @override
+  String get networkMapReadingHint => 'Это может занять несколько минут.';
+
+  @override
+  String get networkMapFailed =>
+      'Не удалось прочитать сеть. Попробуйте ещё раз.';
+
+  @override
+  String get networkMapAway => 'Откройте это дома, чтобы прочитать сеть.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count устройства',
+      many: '$count устройств',
+      few: '$count устройства',
+      one: '$count устройство',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Хаб';
+
+  @override
+  String get networkMapThrough => 'Подключено через';
+
+  @override
+  String get networkMapSignal => 'Сигнал';
+
+  @override
+  String get networkMapLastSeen => 'Последняя активность';
+
+  @override
+  String get networkMapWeak => 'Слабый сигнал';
+
+  @override
+  String get networkMapNoReply => 'Не ответил';
+
+  @override
+  String get networkMapNotSeen => 'Не найдено при этом чтении';
+
+  @override
+  String get networkMapNoPath => 'Нет пути к хабу';
 }

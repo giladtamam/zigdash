@@ -10,7 +10,9 @@ import '../../../core/analytics/analytics_events.dart' show HelpFrom;
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/router/last_dashboard_store.dart';
 import '../../../core/router/routes.dart';
-import '../../../data/repositories/connection_repo.dart' show connectionRepoProvider;
+import '../../../data/database/tables/connections.dart';
+import '../../../data/repositories/connection_repo.dart'
+    show connectionByIdProvider, connectionRepoProvider;
 import '../../discovery/models/z2m_device.dart';
 import '../../discovery/providers/discovery_provider.dart';
 import '../../gates/gate.dart' show normalizeIeee;
@@ -142,6 +144,13 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final base = ref.watch(homeBaseTopicProvider(widget.connectionId)) ??
         'zigbee2mqtt';
     final args = (connectionId: widget.connectionId, base: base);
+    final hasBroker = transportOf(
+          ref
+              .watch(connectionByIdProvider(widget.connectionId))
+              .valueOrNull
+              ?.transport,
+        ) !=
+        ConnectionTransport.z2mPage;
     final healthAsync = ref.watch(deviceHealthProvider(args));
     final availability =
         ref.watch(availabilityConfigProvider(args)).valueOrNull ??
@@ -225,9 +234,14 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
             ),
           const SettingsAction(),
           PopupMenuButton<String>(
-            onSelected: (_) => _refresh(),
+            onSelected: (v) => v == 'map'
+                ? context.push(Routes.homeNetworkMap(widget.connectionId))
+                : _refresh(),
             itemBuilder: (_) => [
               PopupMenuItem(value: 'refresh', child: Text(l10n.a11yRefresh)),
+              // Not for a home read from Zigbee2MQTT's page: no broker to ask.
+              if (hasBroker)
+                PopupMenuItem(value: 'map', child: Text(l10n.networkMapTitle)),
             ],
           ),
         ],

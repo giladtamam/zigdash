@@ -2171,5 +2171,19 @@
   "remoteAlready": "Ten dom ma już sterowanie zdalne. Na telefonie, który je ma: {remote} → {add}.",
   "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
   "remoteStartOver": "Zacznij od nowa",
-  "remoteStartOverAsk": "Inne telefony stracą sterowanie zdalne. People się wyłączy."
+  "remoteStartOverAsk": "Inne telefony stracą sterowanie zdalne. People się wyłączy.",
+  "networkMapTitle": "Mapa sieci",
+  "networkMapReading": "Odczytuję Twoją sieć Zigbee",
+  "networkMapReadingHint": "To może potrwać kilka minut.",
+  "networkMapFailed": "Nie udało się odczytać sieci. Spróbuj ponownie.",
+  "networkMapAway": "Otwórz to w domu, aby odczytać sieć.",
+  "networkMapDevices": "{count, plural, =1{1 urządzenie} few{{count} urządzenia} many{{count} urządzeń} other{{count} urządzenia}}",
+  "networkMapHub": "Hub",
+  "networkMapThrough": "Łączy się przez",
+  "networkMapSignal": "Sygnał",
+  "networkMapLastSeen": "Ostatnio widziane",
+  "networkMapWeak": "Słaby sygnał",
+  "networkMapNoReply": "Nie odpowiedział",
+  "networkMapNotSeen": "Nie znaleziono w tym skanie",
+  "networkMapNoPath": "Brak drogi do huba"
 }

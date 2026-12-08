@@ -2176,5 +2176,19 @@
   "remoteAlready": "Dieses Zuhause hat schon eine Fernsteuerung. Auf einem Telefon, das sie hat: {remote} → {add}.",
   "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
   "remoteStartOver": "Neu beginnen",
-  "remoteStartOverAsk": "Andere Telefone verlieren die Fernsteuerung. People wird ausgeschaltet."
+  "remoteStartOverAsk": "Andere Telefone verlieren die Fernsteuerung. People wird ausgeschaltet.",
+  "networkMapTitle": "Netzwerkkarte",
+  "networkMapReading": "Dein Zigbee-Netzwerk wird gelesen",
+  "networkMapReadingHint": "Das kann ein paar Minuten dauern.",
+  "networkMapFailed": "Das Netzwerk konnte nicht gelesen werden. Versuch es noch einmal.",
+  "networkMapAway": "Öffne das zu Hause, um das Netzwerk zu lesen.",
+  "networkMapDevices": "{count, plural, =1{1 Gerät} other{{count} Geräte}}",
+  "networkMapHub": "Hub",
+  "networkMapThrough": "Verbunden über",
+  "networkMapSignal": "Signal",
+  "networkMapLastSeen": "Zuletzt gesehen",
+  "networkMapWeak": "Schwaches Signal",
+  "networkMapNoReply": "Hat nicht geantwortet",
+  "networkMapNotSeen": "In diesem Scan nicht gefunden",
+  "networkMapNoPath": "Kein Weg zum Hub"
 }

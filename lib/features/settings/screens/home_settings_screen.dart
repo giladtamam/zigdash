@@ -23,6 +23,7 @@ import '../../../data/repositories/dashboard_repo.dart';
 import '../home_rename.dart';
 import '../../devices/devices_providers.dart';
 import '../../hub_backup/hub_backup_providers.dart';
+import '../../network_map/network_map_providers.dart';
 import '../../gates/gate_store.dart' show forgetHomeGates;
 import '../../gates/gates_providers.dart'
     show gatePressClientProvider, homeGateGuardProvider;
@@ -295,6 +296,11 @@ class HomeSettingsScreen extends ConsumerWidget {
     try {
       await (await ref.read(hubBackupStoreProvider.future)).deleteHome(home.id);
     } catch (_) {}
+    // And its network map (3.13.0): it holds its device names.
+    try {
+      await (await ref.read(networkMapStoreProvider.future)).deleteHome(home.id);
+    } catch (_) {}
+    ref.invalidate(networkMapProvider(home.id));
     if (!context.mounted) return;
     // The current home's screens are gone: open the next home, or setup.
     if (current) {

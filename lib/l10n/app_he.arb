@@ -2240,5 +2240,19 @@
   "remoteAlready": "לבית הזה כבר יש שליטה מרחוק. בטלפון שיש לו אותה: {remote} ← {add}.",
   "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
   "remoteStartOver": "להתחיל מחדש",
-  "remoteStartOverAsk": "טלפונים אחרים יאבדו את השליטה מרחוק. People יכבה."
+  "remoteStartOverAsk": "טלפונים אחרים יאבדו את השליטה מרחוק. People יכבה.",
+  "networkMapTitle": "מפת הרשת",
+  "networkMapReading": "קורא את רשת ה-Zigbee שלך",
+  "networkMapReadingHint": "זה יכול לקחת כמה דקות.",
+  "networkMapFailed": "לא הצלחנו לקרוא את הרשת. נסו שוב.",
+  "networkMapAway": "פתחו את זה בבית כדי לקרוא את הרשת.",
+  "networkMapDevices": "{count, plural, =1{מכשיר אחד} two{{count} מכשירים} many{{count} מכשירים} other{{count} מכשירים}}",
+  "networkMapHub": "רכזת",
+  "networkMapThrough": "מתחבר דרך",
+  "networkMapSignal": "קליטה",
+  "networkMapLastSeen": "נראה לאחרונה",
+  "networkMapWeak": "קליטה חלשה",
+  "networkMapNoReply": "לא ענה",
+  "networkMapNotSeen": "לא נמצא בסריקה הזו",
+  "networkMapNoPath": "אין מסלול לרכזת"
 }

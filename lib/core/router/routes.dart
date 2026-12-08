@@ -197,6 +197,11 @@ class Routes {
   static String homeDevices(String connectionId) =>
       '/connections/$connectionId/devices';
 
+  /// The Zigbee network map of a home (3.13.0), under its Devices tab.
+  static const networkMapPath = 'network-map';
+  static String homeNetworkMap(String connectionId) =>
+      '/connections/$connectionId/devices/$networkMapPath';
+
   /// The device page, by IEEE address so it follows renames.
   static String homeDevice(String connectionId, String ieee) =>
       '/connections/$connectionId/devices/$ieee';
