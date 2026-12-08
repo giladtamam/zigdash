@@ -12,6 +12,9 @@ class _Link implements HubLink {
   final _streams = <String, StreamController<String>>{};
   void Function(String topic, String payload)? onPublish;
   bool isReady = true;
+
+  /// Runs when a topic's subscription is acknowledged.
+  void Function(String topic)? onReady;
   @override
   bool connected = true;
 
@@ -30,14 +33,17 @@ class _Link implements HubLink {
   }
 
   @override
-  Future<bool> ready(String topic) async => isReady;
+  Future<bool> ready(String topic) async {
+    if (isReady) scheduleMicrotask(() => onReady?.call(topic));
+    return isReady;
+  }
 }
 
 const req = 'z/bridge/request/networkmap';
 const res = 'z/bridge/response/networkmap';
 const within = Duration(minutes: 3);
 
-String tx(_Link l) => jsonDecode(l.published.single.$2)['transaction'] as String;
+String _tx(_Link l) => jsonDecode(l.published.single.$2)['transaction'] as String;
 
 String ok(String tx, {String type = 'raw'}) => jsonEncode({
   'status': 'ok',
@@ -64,13 +70,13 @@ void main() {
       final link = _Link();
       NetworkMapAnswer? got;
       requestNetworkMap(link, 'z', within: within).then((a) => got = a);
-      async.flushMicrotasks();
+      async.elapse(networkMapStateSettle);
       expect(link.published.single.$1, req);
       final sent = jsonDecode(link.published.single.$2) as Map;
       expect(sent['type'], 'raw');
       expect(sent['routes'], false);
       expect(link.listened.first, res, reason: 'listens before it asks');
-      link.emit(res, ok(tx(link)));
+      link.emit(res, ok(_tx(link)));
       async.flushMicrotasks();
       expect(got, isA<NetworkMapData>());
       expect((got as NetworkMapData).value['nodes'], isEmpty);
@@ -82,7 +88,7 @@ void main() {
       final link = _Link();
       NetworkMapAnswer? got;
       requestNetworkMap(link, 'z', within: within).then((a) => got = a);
-      async.flushMicrotasks();
+      async.elapse(networkMapStateSettle);
       link.emit(res, ok('someone-else'));
       link.emit(res, jsonEncode({'status': 'ok', 'data': {'type': 'raw', 'value': {'nodes': []}}}));
       link.emit(res, jsonEncode({'status': 'error', 'error': 'x'}));
@@ -106,8 +112,8 @@ void main() {
         final link = _Link();
         NetworkMapAnswer? got;
         requestNetworkMap(link, 'z', within: within).then((a) => got = a);
-        async.flushMicrotasks();
-        link.emit(res, payload(tx(link)));
+        async.elapse(networkMapStateSettle);
+        link.emit(res, payload(_tx(link)));
         async.flushMicrotasks();
         expect(got, isA<NetworkMapFailed>());
       });
@@ -119,7 +125,7 @@ void main() {
       final link = _Link()..isReady = false;
       NetworkMapAnswer? got;
       requestNetworkMap(link, 'z', within: within).then((a) => got = a);
-      async.flushMicrotasks();
+      async.elapse(networkMapStateSettle);
       expect(link.published, isEmpty);
       expect(got, isA<NetworkMapNoAnswer>());
     });
@@ -130,7 +136,7 @@ void main() {
       final link = _Link()..connected = false;
       NetworkMapAnswer? got;
       requestNetworkMap(link, 'z', within: within).then((a) => got = a);
-      async.flushMicrotasks();
+      async.elapse(networkMapStateSettle);
       expect(link.published, isEmpty);
       expect(got, isA<NetworkMapNoAnswer>());
     });
@@ -143,11 +149,57 @@ void main() {
         NetworkMapAnswer? got;
         requestNetworkMap(link, 'z', within: within).then((a) => got = a);
         link.emit('z/bridge/state', offline);
-        async.flushMicrotasks();
+        async.elapse(networkMapStateSettle);
         expect(link.published, isEmpty);
         expect(got, isA<NetworkMapOffline>());
       });
     }
+  });
+
+  test('offline that arrives just after the acknowledgement: nothing is sent', () {
+    fakeAsync((async) {
+      final link = _Link();
+      link.onReady = (t) {
+        if (t == 'z/bridge/state') link.emit(t, '{"state":"offline"}');
+      };
+      NetworkMapAnswer? got;
+      var sent = 0;
+      requestNetworkMap(link, 'z', within: within, onSent: () => sent++)
+          .then((a) => got = a);
+      async.elapse(const Duration(seconds: 1));
+      expect(link.published, isEmpty);
+      expect(sent, 0);
+      expect(got, isA<NetworkMapOffline>());
+    });
+  });
+
+  test('an old offline the app kept, then the broker says online: it asks', () {
+    fakeAsync((async) {
+      final link = _Link();
+      link.onReady = (t) {
+        if (t == 'z/bridge/state') link.emit(t, '{"state":"online"}');
+      };
+      NetworkMapAnswer? got;
+      var sent = 0;
+      requestNetworkMap(link, 'z', within: within, onSent: () => sent++)
+          .then((a) => got = a);
+      link.emit('z/bridge/state', '{"state":"offline"}');
+      async.elapse(const Duration(seconds: 1));
+      expect(link.published, hasLength(1));
+      expect(sent, 1);
+      expect(got, isNull);
+    });
+  });
+
+  test('no state at all: it asks after the short settle', () {
+    fakeAsync((async) {
+      final link = _Link();
+      requestNetworkMap(link, 'z', within: within);
+      async.elapse(const Duration(milliseconds: 400));
+      expect(link.published, isEmpty);
+      async.elapse(const Duration(milliseconds: 200));
+      expect(link.published, hasLength(1));
+    });
   });
 
   test('offline during the scan ends the wait after half a minute', () {
@@ -155,7 +207,7 @@ void main() {
       final link = _Link();
       NetworkMapAnswer? got;
       requestNetworkMap(link, 'z', within: within).then((a) => got = a);
-      async.flushMicrotasks();
+      async.elapse(networkMapStateSettle);
       link.emit('z/bridge/state', '{"state":"online"}');
       link.emit('z/bridge/state', '{"state":"offline"}');
       async.elapse(const Duration(seconds: 29));
@@ -170,13 +222,13 @@ void main() {
       final link = _Link();
       NetworkMapAnswer? got;
       requestNetworkMap(link, 'z', within: within).then((a) => got = a);
-      async.flushMicrotasks();
+      async.elapse(networkMapStateSettle);
       link.emit('z/bridge/state', '{"state":"offline"}');
       async.elapse(const Duration(seconds: 10));
       link.emit('z/bridge/state', '{"state":"online"}');
       async.elapse(const Duration(seconds: 60));
       expect(got, isNull);
-      link.emit(res, ok(tx(link)));
+      link.emit(res, ok(_tx(link)));
       async.flushMicrotasks();
       expect(got, isA<NetworkMapData>());
     });
@@ -215,7 +267,7 @@ void main() {
       NetworkMapAnswer? got;
       requestNetworkMap(link, 'z', within: within, abandoned: () => true)
           .then((a) => got = a);
-      async.flushMicrotasks();
+      async.elapse(networkMapStateSettle);
       expect(link.published, isEmpty);
       expect(got, isA<NetworkMapDropped>());
     });

@@ -96,19 +96,39 @@ void main() {
     expect(m.hops(e1), 2);
   });
 
-  test('no child link, or two: the router that hears it best', () {
-    for (final rel in [3, 1]) {
-      final m = parse(
-        [node(hub, 'Coordinator'), node(r1, 'Router'), node(r2, 'Router'), node(e1, 'EndDevice')],
-        [
-          link(r1, hub, 200),
-          link(r2, hub, 200),
-          link(e1, r1, 40, rel: rel),
-          link(e1, r2, 90, rel: rel),
-        ],
-      );
-      expect(m.node(e1)!.parent, r2, reason: 'relationship $rel');
-    }
+  test('no router calls it its child: the one that hears it best', () {
+    final m = parse(
+      [node(hub, 'Coordinator'), node(r1, 'Router'), node(r2, 'Router'), node(e1, 'EndDevice')],
+      [
+        link(r1, hub, 200),
+        link(r2, hub, 200),
+        link(e1, r1, 40, rel: 3),
+        link(e1, r2, 90, rel: 3),
+      ],
+    );
+    expect(m.node(e1)!.parent, r2);
+  });
+
+  test('two routers call it their child: the better of those two, not a third', () {
+    final m = parse(
+      [
+        node(hub, 'Coordinator'),
+        node(r1, 'Router'),
+        node(r2, 'Router'),
+        node(r3, 'Router'),
+        node(e1, 'EndDevice'),
+      ],
+      [
+        link(r1, hub, 200),
+        link(r2, hub, 200),
+        link(r3, hub, 200),
+        link(e1, r1, 40, rel: 1),
+        link(e1, r2, 90, rel: 1),
+        link(e1, r3, 250, rel: 3),
+      ],
+    );
+    expect(m.node(e1)!.parent, r2);
+    expect(m.node(e1)!.lqi, 90);
   });
 
   test('an end device that is a child of the hub', () {
@@ -263,6 +283,17 @@ void main() {
     expect(NetMap.fromJson('x'), isNull);
     expect(NetMap.fromJson({'v': 99, 'at': 1, 'nodes': []}), isNull);
     expect(NetMap.fromJson({'v': 1, 'at': 1, 'nodes': [{'ieee': 1}]}), isNull);
+    for (final bad in [{'parent': 5}, {'lqi': 'x'}, {'what': 1}, {'lastSeen': 'y'}]) {
+      expect(
+        NetMap.fromJson({
+          'v': 1,
+          'at': 1,
+          'nodes': [{'ieee': hub, 'name': 'Hub', 'kind': 'hub', ...bad}],
+        }),
+        isNull,
+        reason: '$bad',
+      );
+    }
   });
 
   test('asked: the coordinator, routers and unknown types; not end devices, disabled or Green Power', () {

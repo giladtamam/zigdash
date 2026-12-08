@@ -73,17 +73,21 @@ class NetNode {
         .where((k) => k.name == j['kind'])
         .firstOrNull;
     if (ieee is! String || name is! String || kind == null) return null;
+    final parent = j['parent'], lqi = j['lqi'];
+    final what = j['what'], lastSeen = j['lastSeen'];
+    if (parent is! String? || what is! String?) return null;
+    if (lqi is! num? || lastSeen is! num?) return null;
     return NetNode(
       ieee: ieee,
       name: name,
       kind: kind,
-      parent: j['parent'] as String?,
-      lqi: (j['lqi'] as num?)?.toInt(),
+      parent: parent,
+      lqi: lqi?.toInt(),
       failed: j['failed'] == true,
       seen: j['seen'] != false,
       named: j['named'] != false,
-      what: j['what'] as String?,
-      lastSeen: (j['lastSeen'] as num?)?.toInt(),
+      what: what,
+      lastSeen: lastSeen?.toInt(),
     );
   }
 }
@@ -268,8 +272,9 @@ NetMap? parseNetworkMap(
     quality[e.key] = bestLqi;
   }
 
-  // End devices: the router that calls it its child; with none or several
-  // saying so, the one that hears it best. Only a router with a path to
+  // End devices: the router that calls it its child (several: the one of
+  // them that hears it best); with none saying so, the one that hears it
+  // best. Only a router with a path to
   // the hub counts.
   final asSource = <String, List<_Link>>{};
   for (final l in links) {
@@ -280,7 +285,7 @@ NetMap? parseNetworkMap(
   }
   for (final e in asSource.entries) {
     final children = e.value.where((l) => l.relationship == 1).toList();
-    final from = children.length == 1 ? children : e.value;
+    final from = children.isNotEmpty ? children : e.value;
     final best = from.reduce(
       (a, b) =>
           b.lqi > a.lqi || (b.lqi == a.lqi && b.target.compareTo(a.target) < 0)

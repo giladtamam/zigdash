@@ -57,16 +57,21 @@ Duration networkMapWait(int? asked) {
 /// drops it comes back within seconds and the scan inside it carries on.
 const networkMapOfflineGrace = Duration(seconds: 30);
 
+/// How long to wait, once the state topic's subscription is acknowledged,
+/// for the retained `bridge/state` that follows it.
+const networkMapStateSettle = Duration(milliseconds: 500);
+
 /// Asks Zigbee2MQTT at [base] to scan the network and waits for the answer
-/// with the same transaction. Not sent when `bridge/state` already says
-/// offline; ends when it says offline for [networkMapOfflineGrace] during
-/// the wait, and within a second once [abandoned] says the connection the
-/// request went out on is gone.
+/// with the same transaction. Not sent when `bridge/state` says offline;
+/// ends when it says offline for [networkMapOfflineGrace] during the wait,
+/// and within a second once [abandoned] says the connection the request
+/// went out on is gone. [onSent] is called when the request is published.
 Future<NetworkMapAnswer> requestNetworkMap(
   HubLink link,
   String base, {
   required Duration within,
   bool Function()? abandoned,
+  void Function()? onSent,
 }) async {
   bool gone() {
     try {
@@ -93,10 +98,13 @@ Future<NetworkMapAnswer> requestNetworkMap(
   bool? online;
   Timer? grace;
   var sent = false;
+  Completer<void>? fresh;
   final state = link.listen(stateTopic).listen((raw) {
     final now = bridgeOnlineOf(raw);
     if (now == null) return;
     online = now;
+    final f = fresh;
+    if (f != null && !f.isCompleted) f.complete();
     grace?.cancel();
     grace = !now && sent
         ? Timer(networkMapOfflineGrace, () => end(const NetworkMapOffline()))
@@ -112,11 +120,17 @@ Future<NetworkMapAnswer> requestNetworkMap(
     // missed; not sent at all otherwise.
     final ready = link.connected && await link.ready(topic) && link.connected;
     if (!ready) return const NetworkMapNoAnswer();
-    // The retained state arrives with this subscription's acknowledgement.
+    // The retained state follows this subscription's acknowledgement, and
+    // a value the app kept from before may be old: give the broker's own a
+    // moment and go by the newest.
     await link.ready(stateTopic);
+    final settle = fresh = Completer<void>();
+    await settle.future.timeout(networkMapStateSettle, onTimeout: () {});
     if (online == false) return const NetworkMapOffline();
     if (done.isCompleted) return await done.future;
+    if (gone()) return const NetworkMapDropped();
     sent = true;
+    onSent?.call();
     link.publish(
       '$base/bridge/request/networkmap',
       jsonEncode({'type': 'raw', 'routes': false, 'transaction': tx}),
