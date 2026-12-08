@@ -2172,5 +2172,9 @@
   "peopleHomeOffline": "Das Zuhause ist offline.",
   "peopleHomeNoGates": "Noch kein Tor mit Ihnen geteilt.",
   "peopleNoGateShareable": "Noch kein Tor kann geteilt werden.",
-  "peopleNoGateSetUp": "Noch kein Tor kann geteilt werden. Richten Sie {gate} ein."
+  "peopleNoGateSetUp": "Noch kein Tor kann geteilt werden. Richten Sie {gate} ein.",
+  "remoteAlready": "Dieses Zuhause hat schon eine Fernsteuerung. Auf einem Telefon, das sie hat: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Neu beginnen",
+  "remoteStartOverAsk": "Andere Telefone verlieren die Fernsteuerung. People wird ausgeschaltet."
 }

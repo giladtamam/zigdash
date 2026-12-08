@@ -2089,5 +2089,9 @@
   "peopleHomeOffline": "Domov je offline.",
   "peopleHomeNoGates": "Zatím s vámi není sdílena žádná brána.",
   "peopleNoGateShareable": "Zatím nelze sdílet žádnou bránu.",
-  "peopleNoGateSetUp": "Zatím nelze sdílet žádnou bránu. Nastavte {gate}."
+  "peopleNoGateSetUp": "Zatím nelze sdílet žádnou bránu. Nastavte {gate}.",
+  "remoteAlready": "Tento domov už dálkové ovládání má. Na telefonu, který ho má: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Začít znovu",
+  "remoteStartOverAsk": "Ostatní telefony ztratí dálkové ovládání. People se vypne."
 }

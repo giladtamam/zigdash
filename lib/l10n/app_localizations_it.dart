@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4850,8 +4851,7 @@ class AppLocalizationsIt extends AppLocalizations {
       locale: localeName,
       other:
           '$count azioni di questa scena funzionano solo da questo telefono a casa, non dalle Automazioni.',
-      one:
-          '1 azione di questa scena funziona solo da questo telefono a casa, non dalle Automazioni.',
+      one: '1 azione di questa scena funziona solo da questo telefono a casa, non dalle Automazioni.',
     );
     return '$_temp0';
   }
@@ -7322,4 +7322,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String peopleNoGateSetUp(String gate) {
     return 'Nessun cancello può ancora essere condiviso. Configura $gate.';
   }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'Questa casa ha già il controllo remoto. Su un telefono che ce l\'ha: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Ricomincia';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Gli altri telefoni perdono il controllo remoto. People si disattiva.';
 }

@@ -2167,5 +2167,9 @@
   "peopleHomeOffline": "Дом не в сети.",
   "peopleHomeNoGates": "С вами пока не поделились ни одними воротами.",
   "peopleNoGateShareable": "Пока нельзя поделиться ни одними воротами.",
-  "peopleNoGateSetUp": "Пока нельзя поделиться ни одними воротами. Настройте {gate}."
+  "peopleNoGateSetUp": "Пока нельзя поделиться ни одними воротами. Настройте {gate}.",
+  "remoteAlready": "У этого дома уже есть удалённое управление. На телефоне, где оно есть: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Начать заново",
+  "remoteStartOverAsk": "Другие телефоны потеряют удалённое управление. People выключится."
 }

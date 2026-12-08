@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4847,8 +4848,7 @@ class AppLocalizationsNl extends AppLocalizations {
       locale: localeName,
       other:
           '$count acties van deze scène werken alleen vanaf deze telefoon thuis, niet vanuit Automatiseringen.',
-      one:
-          '1 actie van deze scène werkt alleen vanaf deze telefoon thuis, niet vanuit Automatiseringen.',
+      one: '1 actie van deze scène werkt alleen vanaf deze telefoon thuis, niet vanuit Automatiseringen.',
     );
     return '$_temp0';
   }
@@ -7320,4 +7320,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String peopleNoGateSetUp(String gate) {
     return 'Er kan nog geen poort gedeeld worden. Stel $gate in.';
   }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'Dit huis heeft al bediening op afstand. Op een telefoon die het heeft: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Opnieuw beginnen';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Andere telefoons verliezen de bediening op afstand. People gaat uit.';
 }

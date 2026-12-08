@@ -2133,5 +2133,9 @@
   "peopleHomeOffline": "A casa está offline.",
   "peopleHomeNoGates": "Ainda nenhum portão foi compartilhado com você.",
   "peopleNoGateShareable": "Ainda não dá para compartilhar nenhum portão.",
-  "peopleNoGateSetUp": "Ainda não dá para compartilhar nenhum portão. Configure {gate}."
+  "peopleNoGateSetUp": "Ainda não dá para compartilhar nenhum portão. Configure {gate}.",
+  "remoteAlready": "Esta casa já tem controle remoto. Em um celular que o tenha: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Começar de novo",
+  "remoteStartOverAsk": "Os outros celulares perdem o controle remoto. People é desativado."
 }

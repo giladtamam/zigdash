@@ -250,7 +250,7 @@ never from anything you typed or anything your broker sent.
 | `chat_link` | From 3.7.0, Google Play build only: the ZigDash Chat screen was opened on a Home that can link, a Telegram account was linked or removed, or a step failed | which of these happened, and for a failure only why: away from home, ZigDash Engine too old, a server not reachable, the relay refused this phone's login, Google Play did not confirm the purchase, too many tries, the code ran out, a wrong code, or refused. Never a name, a code, the Telegram account or anything about the home |
 | `poll_answer` | "What should ZigDash do next?" was answered: until 3.1.13 on a one-time card; from 3.3.5 on a one-time card or in Settings, one event for each choice picked (Not now sends nothing; what you write after "Something else" goes only where you send it, by email or on GitHub) | until 3.1.13: notifications, history graphs, kiosk mode or Zigbee groups; from 3.3.5: pairing new devices, device settings and firmware updates, working with ZHA, control from an AI assistant, or something else; and from 3.3.5, where it was answered (the card or Settings) |
 | `why_zigdash` | From 3.1.10 until 3.1.13: the one-time "What made you try ZigDash?" card after the first setup was answered (Not now sends nothing; the card is gone from 3.2) | quicker than another app, easy for the family, a wall tablet, works without Home Assistant, or something else |
-| `remote` | From 3.1.11: remote control was turned on or off. From 3.4.4: the Remote control page was opened, or "See Pro" was tapped on it (each counted once per app start). Until 3.4.3: the one-time "Control your home from anywhere" card was shown, opened or put away | the step, and whether this phone has Pro. From 3.4.4, for an opened page: how it was reached (the button on the dashboard or Settings) and what it had to show (no Pro, not connected, no ZigDash Engine, away from home, ready, on, or a home it can't work for). Nothing about the home, its address or the relay |
+| `remote` | From 3.1.11: remote control was turned on or off. From 3.4.4: the Remote control page was opened, or "See Pro" was tapped on it (each counted once per app start). Until 3.4.3: the one-time "Control your home from anywhere" card was shown, opened or put away | the step, and whether this phone has Pro. From 3.4.4, for an opened page: how it was reached (the button on the dashboard or Settings) and what it had to show (no Pro, not connected, no ZigDash Engine, away from home, ready, on, or a home it can't work for). From 3.12.1: that the page showed a home whose hub already has remote control, and that "Start over" was confirmed. Nothing about the home, its address or the relay |
 | `alerts_setup` | A step of setting alerts up | the step (flow installed, flow installed by hand, no Node-RED, phone registered, no Google services, test sent, test failed); the channel (push, ntfy, Pushover) |
 | `alert_added` | An alert was added | its kind: leak, smoke, door or window opened, or battery low |
 | `alarm_shown` | From 2.9: alarm takeover filled a wall display | only the kind: leak, smoke, gas or carbon monoxide. Never the device or where it is |
@@ -795,7 +795,9 @@ you turn it on:
   one-way hash (SHA-256) of the token, or of the App Store's original
   transaction number, so the same purchase brings back the same Home after a
   reinstall. It never receives your name, email address or
-  payment details.
+  payment details. From 3.12.1 the app also says whether you chose "Start
+  over"; if you did, the relay deletes the Home's other phone logins and
+  its People key before it sets the Home up again.
 - **What the relay stores**, for each Home: a random Home ID, the hash of the
   purchase token and when the Home was created; logins for the hub and for up
   to five phones (random user names, with passwords kept only as salted

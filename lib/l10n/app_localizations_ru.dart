@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7300,4 +7301,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String peopleNoGateSetUp(String gate) {
     return 'Пока нельзя поделиться ни одними воротами. Настройте $gate.';
   }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'У этого дома уже есть удалённое управление. На телефоне, где оно есть: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Начать заново';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Другие телефоны потеряют удалённое управление. People выключится.';
 }

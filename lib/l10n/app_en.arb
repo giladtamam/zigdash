@@ -2721,5 +2721,9 @@
   "peopleNoGateShareable": "No gate can be shared yet.",
   "@peopleNoGateShareable": {"description": "Owner's People screen: no gate can be used by People or shared by link yet."},
   "peopleNoGateSetUp": "No gate can be shared yet. Set up {gate}.",
-  "@peopleNoGateSetUp": {"description": "Owner's People screen: no gate can be shared yet; tapping opens the setup of the one gate, to add an Open input or a door sensor.", "placeholders": {"gate": {"type": "String", "example": "Front gate"}}}
+  "@peopleNoGateSetUp": {"description": "Owner's People screen: no gate can be shared yet; tapping opens the setup of the one gate, to add an Open input or a door sensor.", "placeholders": {"gate": {"type": "String", "example": "Front gate"}}},
+  "remoteAlready": "This home already has remote control. On a phone that has it: {remote} → {add}.",
+  "@remoteAlready": {"description": "Remote control page: the hub already has remote control and this phone has no login. The placeholders are the page title and the Add a phone button.", "placeholders": {"remote": {"type": "String", "example": "Remote control"}, "add": {"type": "String", "example": "Add a phone"}}},
+  "remoteStartOver": "Start over",
+  "remoteStartOverAsk": "Other phones lose remote control. People turns off."
 }

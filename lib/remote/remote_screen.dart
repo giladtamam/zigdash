@@ -73,7 +73,9 @@ RemoteEngineStep remoteEngineStep({
 /// Every state is decided before anything is tapped. A founder's pass
 /// (founders-pass.md) counts as Pro while it runs; once it ends the page
 /// says so ([RemoteState.passEnded]), and once the relay deleted the Home,
-/// that ([RemoteState.deleted]).
+/// that ([RemoteState.deleted]). [hubHasRemote]: a hub heard now says
+/// remote control is set up on it; [startOver]: the person said yes to
+/// starting it over on this visit.
 RemoteState remoteStateOf({
   required bool fits,
   required bool sold,
@@ -85,11 +87,17 @@ RemoteState remoteStateOf({
   bool founder = false,
   bool passEnded = false,
   bool deleted = false,
+  bool hubHasRemote = false,
+  bool startOver = false,
 }) {
   if (!fits) return RemoteState.unfit;
   if (on && deleted) return RemoteState.deleted;
   if (on && passEnded) return RemoteState.passEnded;
   if (on) return RemoteState.on;
+  // The hub, heard now at home, has remote control and this phone has no
+  // login: setting it up again would cut the other phones off. Before Pro:
+  // a second phone needs none to be added.
+  if (atHome && hubHasRemote && !startOver) return RemoteState.already;
   if (!sold) return RemoteState.notSold;
   if (!pro && !founder) return connected ? RemoteState.noPro : RemoteState.noProOffline;
   if (!connected) return RemoteState.proOffline;
@@ -138,6 +146,9 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
   /// Said once remote control is on: the pass's end date.
   String? _notice;
 
+  /// "Yes" to the Start over question, kept for this visit to the page.
+  bool _startOver = false;
+
   @override
   void initState() {
     super.initState();
@@ -168,13 +179,31 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
   }
 
   Future<void> _turnOn() async {
+    if (_busy) return;
     final l10n = context.l10n;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final r = await ref.read(remoteSetupProvider).setUp(widget.connectionId);
-    if (!mounted) return;
+    final setup = ref.read(remoteSetupProvider);
+    RemoteSetupResult r;
+    try {
+      r = await setup.setUp(widget.connectionId, startOver: _startOver);
+      if (!mounted) return;
+      // The relay knows a Home the hub didn't report: the same question.
+      if (r == RemoteSetupResult.homeInUse) {
+        setState(() => _busy = false);
+        if (!await _askStartOver() || !mounted) return;
+        setState(() => _busy = true);
+        r = await setup.setUp(widget.connectionId, startOver: true);
+        if (!mounted) return;
+      }
+    } catch (_) {
+      // The phone couldn't keep the login, so the hub wasn't told. Trying
+      // again sets it up.
+      if (!mounted) return;
+      r = RemoteSetupResult.refused;
+    }
     if (r == RemoteSetupResult.ready) {
       ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOn));
       ref.invalidate(remoteHomeProvider(widget.connectionId));
@@ -187,20 +216,54 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
         RemoteSetupResult.noPro => l10n.remoteNeedsPro,
         RemoteSetupResult.notAtHome => l10n.remoteNotAtHome,
         RemoteSetupResult.unreachable => l10n.remoteUnreachable,
-        RemoteSetupResult.refused => l10n.remoteRefused,
+        RemoteSetupResult.refused || RemoteSetupResult.homeInUse => l10n.remoteRefused,
       };
     });
+  }
+
+  /// "Other phones lose remote control. People turns off." True only on a
+  /// yes, which is kept for this visit and sends nothing by itself.
+  Future<bool> _askStartOver() async {
+    final l10n = context.l10n;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.remoteStartOver),
+        content: Text(l10n.remoteStartOverAsk),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel)),
+          FilledButton(
+            key: const Key('remote-start-over-yes'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.remoteStartOver),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return false;
+    ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.startOver));
+    setState(() => _startOver = true);
+    return true;
   }
 
   /// A founder's code, at home: the relay admits the Home for the pass and
   /// the rest is the same as turning it on with Pro.
   Future<void> _redeem() async {
+    if (_busy) return;
     final l10n = context.l10n;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final (r, ends) = await ref.read(remoteSetupProvider).redeem(widget.connectionId, _code.text);
+    FounderRedeemResult r;
+    DateTime? ends;
+    try {
+      (r, ends) = await ref.read(remoteSetupProvider).redeem(widget.connectionId, _code.text);
+    } catch (_) {
+      // The phone couldn't keep the login or the pass: trying again, the
+      // same nonce brings fresh logins for the same Home.
+      r = FounderRedeemResult.refused;
+    }
     if (!mounted) return;
     if (r == FounderRedeemResult.ready) {
       ref.invalidate(remoteHomeProvider(widget.connectionId));
@@ -344,6 +407,9 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     final home = homeAsync.valueOrNull;
     final login = ref.watch(remoteHomeProvider(id));
     final on = login.valueOrNull != null;
+    // The yes was for one setup: once this phone has a login (set up, a
+    // founder's code, or restored), a later setup asks again.
+    if (on) _startOver = false;
     final fits = home != null && remoteFits(home);
 
     // A home that can't use the relay: say so, and keep the way out for
@@ -413,15 +479,22 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       founder: founder?.activeAt(now) ?? false,
       passEnded: founder?.endedAt(now) ?? false,
       deleted: founder?.deleted ?? false,
+      hubHasRemote: heard?.remoteConnected != null,
+      startOver: _startOver,
     );
+    final atHome = ref.watch(atHomeProvider(id));
+    // Installed, but no fresh word from the hub: it can't be asked whether
+    // remote control is already set up, so nothing is turned on from here.
+    final unheard = connected && engine?.phase == HubEnginePhase.paused;
     // Counted once the page knows its state: the home and its login are
     // read, and a connected hub has said whether the Engine is there.
-    // With Pro and connected, that means past "checking": the stream's
-    // first word comes before the hub's, and would count an installed
-    // Engine as missing.
+    // Connected at home, with or without Pro, that means past "checking":
+    // the stream's first word comes before the hub's, and would count an
+    // installed Engine as missing, or a hub that has remote control as
+    // "no Pro".
     if (homeAsync.hasValue &&
         login.hasValue &&
-        (!pro || !connected || on || step1 != RemoteEngineStep.checking)) {
+        (on || !connected || step1 != RemoteEngineStep.checking || (!pro && !atHome))) {
       _count(state, pro);
     }
 
@@ -533,6 +606,31 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
               onPressed: _busy ? null : _turnOff,
               child: Text(l10n.remoteTurnOff),
             ),
+          ] else if (state == RemoteState.already) ...[
+            Text(
+              l10n.remoteAlready(l10n.remoteTitle, l10n.remoteAddPhone),
+              key: const Key('remote-already'),
+              style: theme.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('remote-restore'),
+                onPressed: _busy ? null : () => restoreRemoteBackup(context, ref, id),
+                icon: const Icon(Icons.key_outlined),
+                label: Text(l10n.remoteBackupRestore),
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('remote-start-over'),
+                onPressed: _busy ? null : _askStartOver,
+                icon: const Icon(Icons.restart_alt),
+                label: Text(l10n.remoteStartOver),
+              ),
+            ),
           ] else ...[
             if (home != null) _Ways(home: home),
             const SizedBox(height: 16),
@@ -542,15 +640,19 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
               _Steps(
                 engine: step1,
                 pro: pro,
-                atHome: state == RemoteState.ready || ref.watch(atHomeProvider(id)),
+                atHome: state == RemoteState.ready || atHome,
               ),
               const SizedBox(height: 16),
-              ..._action(context, state, step1),
+              ..._action(context, state, step1, unheard: unheard),
             ],
             // A founder's code instead of Pro: the Play build, even where
             // Play billing isn't available.
             if (!pro && ref.watch(founderCodeOfferedProvider))
-              ..._founderCode(context, ready: ref.watch(atHomeProvider(id)) && step1 == RemoteEngineStep.installed),
+              ..._founderCode(
+                context,
+                ready: atHome && step1 == RemoteEngineStep.installed,
+                unheard: unheard,
+              ),
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),
@@ -566,7 +668,8 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
 
   /// "Have a founder's code?": a field that ignores case, spaces and
   /// dashes. It sets remote control up at home, like the Pro way.
-  List<Widget> _founderCode(BuildContext context, {required bool ready}) {
+  /// [unheard]: the hub is silent, so the button waits, with no hint.
+  List<Widget> _founderCode(BuildContext context, {required bool ready, bool unheard = false}) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     if (!_codeOpen) {
@@ -594,7 +697,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
         textCapitalization: TextCapitalization.characters,
         decoration: InputDecoration(labelText: l10n.founderCodeLabel, hintText: 'ZD-XXXX-XXXX-XX'),
         onChanged: (_) => setState(() {}),
-        onSubmitted: (_) => ready && !_busy && _code.text.trim().isNotEmpty ? _redeem() : null,
+        onSubmitted: (_) => ready && !unheard && !_busy && _code.text.trim().isNotEmpty ? _redeem() : null,
       ),
       if (!ready) ...[
         const SizedBox(height: 8),
@@ -605,7 +708,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
         alignment: AlignmentDirectional.centerStart,
         child: FilledButton.tonal(
           key: const Key('founder-code-use'),
-          onPressed: ready && !_busy && _code.text.trim().isNotEmpty ? _redeem : null,
+          onPressed: ready && !unheard && !_busy && _code.text.trim().isNotEmpty ? _redeem : null,
           child: _busy
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
               : Text(l10n.founderCodeUse),
@@ -615,7 +718,9 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
   }
 
   /// The one thing to do next, for a home where remote control is off.
-  List<Widget> _action(BuildContext context, RemoteState state, RemoteEngineStep step1) {
+  /// [unheard]: the Engine is installed but silent; the way on is the
+  /// Automations tab, where it is woken.
+  List<Widget> _action(BuildContext context, RemoteState state, RemoteEngineStep step1, {bool unheard = false}) {
     final l10n = context.l10n;
     final id = widget.connectionId;
     Widget restore() => TextButton.icon(
@@ -655,6 +760,13 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
         ];
       case RemoteState.ready:
         return [
+          if (unheard)
+            FilledButton.tonal(
+              key: const Key('remote-engine'),
+              onPressed: () => context.go(Routes.homeAutomations(id)),
+              child: Text(l10n.automationsTitle),
+            )
+          else
           FilledButton(
             key: const Key('remote-on'),
             onPressed: _busy ? null : _turnOn,
@@ -666,6 +778,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
           restore(),
         ];
       case RemoteState.on ||
+            RemoteState.already ||
             RemoteState.unfit ||
             RemoteState.notSold ||
             RemoteState.passEnded ||

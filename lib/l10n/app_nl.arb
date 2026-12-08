@@ -2172,5 +2172,9 @@
   "peopleHomeOffline": "Het huis is offline.",
   "peopleHomeNoGates": "Er is nog geen poort met je gedeeld.",
   "peopleNoGateShareable": "Er kan nog geen poort gedeeld worden.",
-  "peopleNoGateSetUp": "Er kan nog geen poort gedeeld worden. Stel {gate} in."
+  "peopleNoGateSetUp": "Er kan nog geen poort gedeeld worden. Stel {gate} in.",
+  "remoteAlready": "Dit huis heeft al bediening op afstand. Op een telefoon die het heeft: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Opnieuw beginnen",
+  "remoteStartOverAsk": "Andere telefoons verliezen de bediening op afstand. People gaat uit."
 }

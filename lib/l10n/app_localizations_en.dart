@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4824,8 +4825,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$count of this scene\'s actions run only from this phone at home, not from Automations.',
-      one:
-          '1 of this scene\'s actions runs only from this phone at home, not from Automations.',
+      one: '1 of this scene\'s actions runs only from this phone at home, not from Automations.',
     );
     return '$_temp0';
   }
@@ -7278,4 +7278,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String peopleNoGateSetUp(String gate) {
     return 'No gate can be shared yet. Set up $gate.';
   }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'This home already has remote control. On a phone that has it: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Start over';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Other phones lose remote control. People turns off.';
 }

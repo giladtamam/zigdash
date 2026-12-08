@@ -2099,5 +2099,9 @@
   "peopleHomeOffline": "La maison est hors ligne.",
   "peopleHomeNoGates": "Aucun portail n'est encore partagé avec vous.",
   "peopleNoGateShareable": "Aucun portail ne peut encore être partagé.",
-  "peopleNoGateSetUp": "Aucun portail ne peut encore être partagé. Configurez {gate}."
+  "peopleNoGateSetUp": "Aucun portail ne peut encore être partagé. Configurez {gate}.",
+  "remoteAlready": "Cette maison a déjà le contrôle à distance. Sur un téléphone qui l'a : {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Recommencer",
+  "remoteStartOverAsk": "Les autres téléphones perdent le contrôle à distance. People se désactive."
 }

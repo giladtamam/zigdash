@@ -2172,5 +2172,9 @@
   "peopleHomeOffline": "Hemmet är offline.",
   "peopleHomeNoGates": "Ingen grind har delats med dig än.",
   "peopleNoGateShareable": "Ingen grind kan delas än.",
-  "peopleNoGateSetUp": "Ingen grind kan delas än. Ställ in {gate}."
+  "peopleNoGateSetUp": "Ingen grind kan delas än. Ställ in {gate}.",
+  "remoteAlready": "Det här hemmet har redan fjärrstyrning. På en telefon som har den: {remote} → {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "Börja om",
+  "remoteStartOverAsk": "Andra telefoner förlorar fjärrstyrningen. People stängs av."
 }

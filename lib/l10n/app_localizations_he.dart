@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7192,4 +7193,16 @@ class AppLocalizationsHe extends AppLocalizations {
   String peopleNoGateSetUp(String gate) {
     return 'עדיין אין שער שאפשר לשתף. הגדירו את $gate.';
   }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'לבית הזה כבר יש שליטה מרחוק. בטלפון שיש לו אותה: $remote ← $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'להתחיל מחדש';
+
+  @override
+  String get remoteStartOverAsk =>
+      'טלפונים אחרים יאבדו את השליטה מרחוק. People יכבה.';
 }

@@ -2236,5 +2236,9 @@
   "peopleHomeOffline": "הבית לא מחובר.",
   "peopleHomeNoGates": "עדיין לא שיתפו אתכם בשער.",
   "peopleNoGateShareable": "עדיין אין שער שאפשר לשתף.",
-  "peopleNoGateSetUp": "עדיין אין שער שאפשר לשתף. הגדירו את {gate}."
+  "peopleNoGateSetUp": "עדיין אין שער שאפשר לשתף. הגדירו את {gate}.",
+  "remoteAlready": "לבית הזה כבר יש שליטה מרחוק. בטלפון שיש לו אותה: {remote} ← {add}.",
+  "@remoteAlready": {"placeholders": {"remote": {"type": "String"}, "add": {"type": "String"}}},
+  "remoteStartOver": "להתחיל מחדש",
+  "remoteStartOverAsk": "טלפונים אחרים יאבדו את השליטה מרחוק. People יכבה."
 }

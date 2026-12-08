@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4829,8 +4830,7 @@ class AppLocalizationsSv extends AppLocalizations {
       locale: localeName,
       other:
           '$count av scenens åtgärder körs bara från den här telefonen hemma, inte från Automationer.',
-      one:
-          '1 av scenens åtgärder körs bara från den här telefonen hemma, inte från Automationer.',
+      one: '1 av scenens åtgärder körs bara från den här telefonen hemma, inte från Automationer.',
     );
     return '$_temp0';
   }
@@ -7292,4 +7292,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String peopleNoGateSetUp(String gate) {
     return 'Ingen grind kan delas än. Ställ in $gate.';
   }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'Det här hemmet har redan fjärrstyrning. På en telefon som har den: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Börja om';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Andra telefoner förlorar fjärrstyrningen. People stängs av.';
 }
