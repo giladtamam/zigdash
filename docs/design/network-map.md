@@ -1,8 +1,8 @@
-# Zigbee network map (plan, rev 3.2)
+# Zigbee network map (plan, rev 3.3)
 
 Owner request, 2026-12-08: a map that shows all Zigbee devices and how they connect.
 
-Rev 3.2 follows the second review (8): an offline hub ends a scan only after 30 s, the request tests are listed, `offline` is its own reason. Rev 3.1 fixes the first review of the share part (6): what can be counted, names without addresses, tests that fit the repo, iPhone guard; and it records step 0 (source re-read, wait formula). Rev 3 (2026-12-08) adds **Share picture** (section 4.7), at the owner's request: the map is also a way for people to post their network, which brings installs. The design is on the Claude Design canvas https://claude.ai/artifact/4cRvX5ej3aR1JBqgWrYWp9 (boards: map, device tapped, first scan, shared picture) and uses the ZigDash design system. Rev 2.1 before it follows two independent reviews (5, then 8): rev 2.1 shows the map for Home Assistant sign-in homes too, counts the read in sessions, and keeps away out of scan success. Rev 2 before it: Zigbee2MQTT facts corrected from the source, parent rule replaced, Remote control and home types settled from the code, the read made measurable, version 1 cut down.
+Rev 3.3 follows the first scan of a real hub (2026-12-08): a router no longer hangs on a weak link when a way around exists (4.2), the GitHub star ask is in (4.8), and the Home Assistant path gets its test (5). Rev 3.2 follows the second review (8): an offline hub ends a scan only after 30 s, the request tests are listed, `offline` is its own reason. Rev 3.1 fixes the first review of the share part (6): what can be counted, names without addresses, tests that fit the repo, iPhone guard; and it records step 0 (source re-read, wait formula). Rev 3 (2026-12-08) adds **Share picture** (section 4.7), at the owner's request: the map is also a way for people to post their network, which brings installs. The design is on the Claude Design canvas https://claude.ai/artifact/4cRvX5ej3aR1JBqgWrYWp9 (boards: map, device tapped, first scan, shared picture) and uses the ZigDash design system. Rev 2.1 before it follows two independent reviews (5, then 8): rev 2.1 shows the map for Home Assistant sign-in homes too, counts the read in sessions, and keeps away out of scan success. Rev 2 before it: Zigbee2MQTT facts corrected from the source, parent rule replaced, Remote control and home types settled from the code, the read made measurable, version 1 cut down.
 
 ## 1. What the user gets
 
@@ -64,7 +64,12 @@ Pure function from the JSON to `NetMap`:
 - `lqi` first, `linkquality` as fallback; `relationship` read as a number only.
 - Name: the app's own name for that `ieeeAddr` when it has one, else `friendlyName`, else the short address.
 - **Parent of an end device:** among links where it is the `source`, the `target` of the one with `relationship == 1` (several such: the one of them with the highest `lqi`); if none, the highest `lqi` of all.
-- **Parent of a router:** breadth-first hop count from the coordinator over the links taken as undirected. The parent is a neighbour one hop nearer the hub with the best link, where a link heard in both directions counts as the lower of its two `lqi` values and a link heard in one direction counts as that value.
+- **Parent of a router:** fewest steps from the coordinator, and a weak link is used only when nothing else reaches the router. The links are taken as undirected; a link heard in both directions counts as the lower of its two `lqi` values, a link heard in one direction as that value.
+  - First pass: breadth-first from the coordinator over the links that are not weak (30 and up). The parent is a neighbour one step nearer the hub with the best link.
+  - Second pass, for routers the first pass did not reach: in rounds, every such router with a link to an already placed one takes the placed neighbour with the best link (equal: the one nearer the hub, then the lower address), and sits one step after it. Rounds repeat until none is added.
+  - Why (real scan, 2026-12-08, 4 routers): one router's direct link to the hub read 7, while it reaches the hub in two steps over 128 and 58. Fewest steps alone drew it on the 7 and the picture said "1 weak link". Zigbee itself avoids such a link (a bad link costs up to 7 good ones). A plain "strongest path" rule was tried on the same scan and rejected: it moved two more routers behind a neighbour for 150 against 116 and 77 against 58, and small changes in the numbers would reshuffle the picture.
+  - A network with no weak link between routers draws exactly as before. It is still a guess: the scan does not ask for routes.
+  - The ring a router sits on is its number of steps along its parents, which can now be more than the fewest possible.
 - **No path to the hub:** the device goes to an "unconnected" row under the picture, never hidden.
 - **Merge with the device list:** devices in `bridge/devices` that the scan did not return are added to the unconnected row as "not seen in this scan", except disabled devices and Green Power devices, which are left out.
 - **Signal:** two steps. Weak is below `weakLinkQuality` (30, the existing constant in `lib/features/devices/device_health.dart`); everything else is plain. No new threshold.
@@ -126,7 +131,15 @@ The events carry no names and no addresses. The privacy policy gets the event ro
   - The text that goes with it is one translated string with the link as a placeholder, so a translation cannot break it: "My Zigbee network, made with ZigDash {link}", link `https://zigdash.app/?utm_source=share&utm_campaign=network_map`.
 - **iPhone:** `shareText` for iPhone lives in `ios/Runner/AppChannel.swift` on the iOS branch, which is not merged into main. `shareImage` goes there (`UIActivityViewController` with the file and the text, anchored bottom-centre on iPad like the existing share) in the next iOS merge, about a quarter day, and the icon is switched on for iPhone in that same change.
 - **Failures:** a write or share error shows one line, "Couldn't share the picture."; nothing else changes.
-- **Not in this plan:** asking for a GitHub star. The repository's README carries a GitHub Sponsors button, and the standing rule keeps Sponsors out of the store builds, so a link from the app to the repository needs its own decision.
+
+### 4.8 Star ask
+
+- **What:** one line at the bottom of the map screen, "Like ZigDash? Give it a star on GitHub." with one button, "Star". The button opens `https://github.com/giladtamam/zigdash` in the browser.
+- **When:** Android cannot tell an app whether a share was sent. So: the share sheet was opened from the map, and the app is back in front on the map screen. Shown once per install, ever (a flag in the app's local settings, set when the line is shown). Not in the demo home. Android only, because Share is.
+- **No Sponsors link in the app.** The repository page has a Sponsors button; the owner accepted that on 2026-12-08. The app already opens the same repository for the privacy text.
+- **Events:** two more steps of `network_map`: `star_shown` and `star_opened`. The policy's event row lists them.
+- **Texts:** 2 strings, 13 languages.
+- **Not built:** no second ask, no star count in the app, nothing on iPhone.
 
 ## 5. Tests
 
@@ -143,7 +156,14 @@ The events carry no names and no addresses. The privacy policy gets the event ro
 - **Share picture, Android (JVM):** the resolver accepts `network-map.png` and refuses `../x`, an absolute path and a name with a separator.
 - **Share picture, by hand on the emulator** (step 4, with screenshots): the share sheet opens with the picture's preview; the picture arrives whole in one target app.
 - No golden images (they only render on Linux CI).
-- **Real run before release:** the scratch fake hub, then the owner's hub (one scan, a read; asked first) and the Home Assistant home on the Pi, on the Android emulator and a real phone, with screenshots for the owner.
+- **Real run before release:** the scratch fake hub, then the owner's hub (one scan, a read; asked first; done 2026-12-08 through the app's request code, 5 asked, answer in 6 s), on the Android emulator and a real phone, with screenshots for the owner. The Home Assistant home is covered by the test below, not by a real scan.
+
+Added in rev 3.3:
+
+- **Parent rule:** a fixture with the real scan's link table and invented addresses and names: only the weak router moves behind its neighbour, the other three stay on the hub, no weak link is left. A router that only a weak link reaches stays on it and is weak. A network without weak links gives the same parents as the old rule (the existing tests stay as they are). A chain reached through a weak link gets steps along its parents.
+- **Star ask:** shown after the share sheet opened and the app resumed; not shown a second time; not in the demo home; not when the share failed; the button opens the link and sends `star_opened`.
+- **Home Assistant path:** homes reached through Home Assistant use the same request over `MqttManager`. One test over the Home Assistant client with a fake socket: the subscription is acknowledged, the retained `bridge/state` arrives inside the half-second settle, the request goes out unchanged through `publishRaw`, the answer comes back as a map; and one with the state offline, where nothing is published. No scan was run on a real Home Assistant: the test rig's Zigbee2MQTT is stopped.
+- **Home deleted:** a widget test that deleting a home removes its stored map and the shared picture.
 
 ## 6. Steps
 
@@ -178,6 +198,7 @@ Three weeks after it is live on Android, from the `network_map` event and `app_s
 - The unit is the **session** (`session_id`, which every event carries; the analytics keep no install or user id).
 - **Reach** = sessions with at least one `network_map opened` where `demo = no`, divided by sessions with `app_started` where `demo = no`, on 3.13.0 or later. (`app_started` carries no transport, so `z2mPage` homes, which cannot open the map, are in the denominator; accepted.)
 - **Shares** = sessions with `shared opened`. What a share brings is read as site visits with the campaign `network_map` (GoatCounter counts campaigns). Installs cannot be tied to a share: the site's Play button sends its own fixed referrer, and this plan does not change the site.
+- **Star ask** = `star_opened` divided by `star_shown`, and the repository's star count on the release day and three weeks later. Read only; no decision hangs on it.
 - **Scan success** = `scan_done` divided by `scan_started`. It is counted over events, not sessions: a scan can end after the user left, and a scan cut short by an app kill counts as not done.
 
 Decision:
