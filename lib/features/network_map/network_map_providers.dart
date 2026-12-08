@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/analytics/analytics.dart';
+import '../../data/database/tables/connections.dart';
 import '../../data/repositories/connection_repo.dart';
 import '../../engine/engine_providers.dart' show MqttHubLink;
 import '../../mqtt/endpoint.dart';
@@ -18,6 +19,11 @@ import '../discovery/providers/discovery_provider.dart'
 import '../onboarding/demo_service.dart' show isDemoConnection;
 import 'network_map_model.dart';
 import 'network_map_request.dart';
+
+/// Whether a home on [transport] gets the network map: every home with a
+/// broker to ask. A home read from Zigbee2MQTT's own page has none.
+bool networkMapOffered(ConnectionTransport? transport) =>
+    transportOf(transport) != ConnectionTransport.z2mPage;
 
 /// The last map of each home, kept on the phone as
 /// `<root>/<home id>.json`.
@@ -96,13 +102,15 @@ final networkMapAskProvider = Provider<NetworkMapAsk>(
   },
 );
 
-/// The home's device list as the app has it now; empty before it arrived.
-final networkMapDevicesProvider =
-    Provider<List<Z2mDevice>? Function(String)>((ref) => (connectionId) {
-      final base = ref.read(homeBaseTopicProvider(connectionId));
+/// The home's device list; null before it arrived. Listened to for the
+/// length of a scan, so the list is there when the scan ends even if no
+/// screen shows it any more.
+final networkMapDevicesProvider = Provider.autoDispose
+    .family<List<Z2mDevice>?, String>((ref, connectionId) {
+      final base = ref.watch(homeBaseTopicProvider(connectionId));
       if (base == null) return null;
       return ref
-          .read(
+          .watch(
             bridgeDevicesStreamProvider((
               connectionId: connectionId,
               base: base,
@@ -157,33 +165,48 @@ class NetworkMapState {
 class NetworkMapNotifier extends FamilyNotifier<NetworkMapState, String> {
   Future<void>? _loading;
 
+  /// Moves when the provider is reset (its home was deleted): what a scan
+  /// from before brings back is dropped, not kept.
+  var _generation = 0;
+
   @override
-  NetworkMapState build(String arg) => const NetworkMapState();
+  NetworkMapState build(String arg) {
+    _loading = null;
+    _generation++;
+    return const NetworkMapState();
+  }
 
   Future<void> _load() async {
+    final generation = _generation;
     NetMap? kept;
     try {
       kept = await (await ref.read(networkMapStoreProvider.future)).read(arg);
     } catch (_) {}
+    if (generation != _generation) return;
     state = state.copyWith(loaded: true, map: state.map ?? kept);
   }
 
   /// The screen was opened: shows the kept map, and scans when there is
   /// none. Never scans on its own otherwise.
   Future<void> open() async {
+    final generation = _generation;
     await (_loading ??= _load());
     final NetworkMapHome home;
     try {
       home = await ref.read(networkMapHomeProvider)(arg);
     } catch (_) {
+      if (generation == _generation && state.map == null) {
+        state = state.copyWith(problem: () => NetworkMapProblem.failed);
+      }
       return;
     }
+    if (generation != _generation) return;
     final analytics = ref.read(analyticsProvider);
     if (home.demo) {
       state = state.copyWith(
         demo: true,
         map: demoNetworkMap(
-          ref.read(networkMapDevicesProvider)(arg) ?? const [],
+          ref.read(networkMapDevicesProvider(arg)) ?? const [],
           DateTime.now(),
         ),
       );
@@ -211,8 +234,24 @@ class NetworkMapNotifier extends FamilyNotifier<NetworkMapState, String> {
     if (state.scanning || state.demo || !state.loaded) return;
     final first = state.map == null;
     state = state.copyWith(scanning: true, problem: () => null);
+    final generation = _generation;
     final analytics = ref.read(analyticsProvider);
-    final devices = ref.read(networkMapDevicesProvider)(arg);
+    // Held for the whole scan: the names and the count of devices asked.
+    final list = ref.listen(networkMapDevicesProvider(arg), (_, __) {});
+    try {
+      await _scan(generation, first, analytics, list.read);
+    } finally {
+      list.close();
+    }
+  }
+
+  Future<void> _scan(
+    int generation,
+    bool first,
+    Analytics analytics,
+    List<Z2mDevice>? Function() listed,
+  ) async {
+    final devices = listed();
     final started = DateTime.now();
     var sent = false;
     NetworkMapAnswer answer;
@@ -230,12 +269,14 @@ class NetworkMapNotifier extends FamilyNotifier<NetworkMapState, String> {
     } catch (_) {
       answer = const NetworkMapFailed();
     }
+    // The home was deleted meanwhile: nothing of it is kept or shown.
+    if (generation != _generation) return;
     NetMap? map;
     if (answer is NetworkMapData) {
       map = parseNetworkMap(
         answer.value,
         // The list as it is now: it may have arrived during the scan.
-        devices: ref.read(networkMapDevicesProvider)(arg) ?? const [],
+        devices: listed() ?? const [],
         takenAt: DateTime.now(),
       );
     }
@@ -243,6 +284,13 @@ class NetworkMapNotifier extends FamilyNotifier<NetworkMapState, String> {
       try {
         await (await ref.read(networkMapStoreProvider.future)).save(arg, map);
       } catch (_) {}
+      if (generation != _generation) {
+        // Deleted while the file was written: take it away again.
+        try {
+          await (await ref.read(networkMapStoreProvider.future)).deleteHome(arg);
+        } catch (_) {}
+        return;
+      }
       analytics.track(
         NetworkMapEvent(
           NetworkMapStep.scanDone,

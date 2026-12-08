@@ -116,7 +116,7 @@ void main() {
     final router = l.at[id(2)]!.distance;
     for (var i = 0; i < 6; i++) {
       final d = l.at[id(0x1000 + i)]!.distance;
-      expect(d, greaterThanOrEqualTo(netLeafGap));
+      expect(d, greaterThanOrEqualTo(netLeafGap - 0.01));
       expect(router - d, greaterThanOrEqualTo(netRingGap - 0.01));
     }
   });

@@ -116,6 +116,16 @@ void main() {
       expect(large.labels.values, everyElement(startsWith('Router')));
     });
 
+    test('a crowded map drawn small names nothing but the hub', () {
+      final roomy = buildSharePicture(big(30, 20), en, demo: false);
+      expect(shareMapScale(roomy.layout) * (96 - 8), greaterThanOrEqualTo(shareLabelRoom));
+      expect(roomy.labels, hasLength(30));
+      final crowded = buildSharePicture(big(60, 240), en, demo: false);
+      expect(shareMapScale(crowded.layout) * (96 - 8), lessThan(shareLabelRoom));
+      expect(crowded.labels, isEmpty);
+      expect(crowded.hubLabel, 'Hub');
+    });
+
     test('a device never renamed is drawn as what it is, without digits', () {
       final map = mapOf([
         NetNode(ieee: hub, name: 'Coordinator', kind: NetNodeKind.hub),
@@ -247,7 +257,7 @@ void main() {
             networkMapHomeProvider.overrideWithValue(
               (_) async => (demo: false, away: false),
             ),
-            networkMapDevicesProvider.overrideWithValue((_) => const []),
+            networkMapDevicesProvider.overrideWith((ref, id) => const []),
             networkMapAskProvider.overrideWithValue(
               (id, {asked, onSent}) => Future<NetworkMapAnswer>.delayed(
                 const Duration(days: 1),

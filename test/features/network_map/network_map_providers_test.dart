@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/network_map/network_map_model.dart';
 import 'package:zigdash/features/network_map/network_map_providers.dart';
@@ -54,6 +55,7 @@ void main() {
   late List<Completer<NetworkMapAnswer>> answers;
   var asks = 0;
   var sends = true;
+  var homeFails = false;
   int? askedWith;
 
   setUp(() async {
@@ -64,13 +66,17 @@ void main() {
     answers = [];
     asks = 0;
     sends = true;
+    homeFails = false;
     askedWith = null;
     container = ProviderContainer(
       overrides: [
         analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
         networkMapStoreProvider.overrideWith((ref) async => NetworkMapStore(dir)),
-        networkMapHomeProvider.overrideWithValue((_) async => home),
-        networkMapDevicesProvider.overrideWithValue((_) => devices),
+        networkMapHomeProvider.overrideWithValue((_) async {
+          if (homeFails) throw StateError('no home');
+          return home;
+        }),
+        networkMapDevicesProvider.overrideWith((ref, id) => devices),
         networkMapAskProvider.overrideWithValue((id, {asked, onSent}) {
           asks++;
           askedWith = asked;
@@ -254,6 +260,49 @@ void main() {
     ]);
   });
 
+  test('the home is deleted during a scan: its answer is not kept or shown', () async {
+    final opening = notifier().open();
+    await settle();
+    expect(state().scanning, isTrue);
+    // What deleting a home does.
+    await NetworkMapStore(dir).deleteHome('h');
+    container.invalidate(networkMapProvider('h'));
+    expect(state().loaded, isFalse);
+    answers.single.complete(NetworkMapData(value()));
+    await opening;
+    await settle();
+    expect(state().map, isNull);
+    expect(File('${dir.path}/h.json').existsSync(), isFalse);
+    expect(sink.map.where((e) => e['step'] == 'scan_done'), isEmpty);
+  });
+
+  test('after a reset the screen can open again', () async {
+    await NetworkMapStore(dir).save('h', parseNetworkMap(value(), takenAt: DateTime.utc(2026))!);
+    await notifier().open();
+    container.invalidate(networkMapProvider('h'));
+    await notifier().open();
+    expect(state().loaded, isTrue);
+    expect(state().map, isNotNull);
+  });
+
+  test('the home cannot be looked up: says it failed instead of staying empty', () async {
+    homeFails = true;
+    await notifier().open();
+    expect(state().loaded, isTrue);
+    expect(state().problem, NetworkMapProblem.failed);
+    expect(asks, 0);
+  });
+
+  test('the device list that arrives during the scan names the devices', () async {
+    devices = null;
+    final opening = notifier().open();
+    await settle();
+    expect(askedWith, isNull, reason: 'no list yet');
+    answers.single.complete(NetworkMapData(value()));
+    await opening;
+    expect(state().map!.node(r1)!.name, 'Plug');
+  });
+
   test('the store: a damaged file is no map, and delete removes it', () async {
     final store = NetworkMapStore(dir);
     expect(await store.read('h'), isNull);
@@ -264,6 +313,13 @@ void main() {
     await store.deleteHome('h');
     expect(await store.read('h'), isNull);
     await store.deleteHome('h'); // already gone
+  });
+
+  test('offered to every home with a broker, not to a Zigbee2MQTT page home', () {
+    expect(networkMapOffered(null), isTrue, reason: 'unset means MQTT');
+    expect(networkMapOffered(ConnectionTransport.mqtt), isTrue);
+    expect(networkMapOffered(ConnectionTransport.homeAssistant), isTrue);
+    expect(networkMapOffered(ConnectionTransport.z2mPage), isFalse);
   });
 
   test('the buckets', () {

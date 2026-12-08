@@ -22,6 +22,24 @@ const sharePictureSize = Size(1080, 1350);
 /// name: a picture can't be zoomed.
 const shareLabelAll = 40;
 
+/// Where the map is drawn in the picture.
+const shareMapBox = Rect.fromLTRB(48, 296, 1032, 1198);
+
+/// The least width, in picture pixels, a 20 px name needs to say anything
+/// (about six letters over its two lines). Under it, routers get no name
+/// either.
+const shareLabelRoom = 40.0;
+
+/// How much the map is scaled to fit [shareMapBox].
+double shareMapScale(NetLayout layout) {
+  final b = layout.bounds;
+  if (b.isEmpty) return 1;
+  return math.min(
+    2.2,
+    math.min(shareMapBox.width / b.width, shareMapBox.height / b.height),
+  );
+}
+
 /// The file the picture is written to, inside the cache's `share/` folder
 /// (the only folder the app's file provider hands out).
 const sharePictureFile = 'network-map.png';
@@ -101,6 +119,8 @@ SharePictureModel buildSharePicture(
       if (layout.at.containsKey(n.ieee)) n,
   ];
   final all = placed.length <= shareLabelAll;
+  // A crowded map drawn small: names would be a few letters each.
+  final none = shareMapScale(layout) * (netSlot - 8) < shareLabelRoom;
   final devices = map.nodes.where((n) => n.kind != NetNodeKind.hub).length;
   final routers = map.nodes.where((n) => n.kind == NetNodeKind.router).length;
   final weak = placed.where((n) => n.weak).length;
@@ -130,8 +150,9 @@ SharePictureModel buildSharePicture(
     layout: layout,
     labels: {
       for (final n in placed)
-        if (n.kind == NetNodeKind.router ||
-            (n.kind == NetNodeKind.endDevice && all))
+        if (!none &&
+            (n.kind == NetNodeKind.router ||
+                (n.kind == NetNodeKind.endDevice && all)))
           n.ieee: shareLabelOf(n, l10n),
     },
     hubLabel: l10n.networkMapHub,
@@ -174,7 +195,8 @@ void paintSharePicture(Canvas canvas, SharePictureModel model, {ui.Image? icon})
   )..layout(maxWidth: maxWidth);
 
   // Tiles on the right, the title in what is left.
-  const tileW = 150.0, tileH = 118.0, tileGap = 14.0, top = 64.0;
+  // A tile's words get two lines: "schwache Verbindungen".
+  const tileW = 150.0, tileH = 134.0, tileGap = 14.0, top = 64.0;
   final tilesW =
       model.tiles.length * tileW + (model.tiles.length - 1) * tileGap;
   var x = w - side - tilesW;
@@ -224,9 +246,10 @@ void paintSharePicture(Canvas canvas, SharePictureModel model, {ui.Image? icon})
     value.paint(canvas, Offset(x + 20, tileTop + 16));
     final label = text(
       t.label,
-      size: 20,
+      size: 18,
       color: weak ? look.weak : look.inkMuted,
       maxWidth: tileW - 32,
+      maxLines: 2,
     );
     label.paint(canvas, Offset(x + 20, tileTop + 16 + value.height + 2));
     value.dispose();
@@ -274,10 +297,10 @@ void paintSharePicture(Canvas canvas, SharePictureModel model, {ui.Image? icon})
   link.dispose();
 
   // The map, scaled to fit what is left.
-  final box = Rect.fromLTRB(side - 24, headerBottom + 36, w - side + 24, footerTop - 48);
+  const box = shareMapBox;
   final b = model.layout.bounds;
   if (b.isEmpty) return;
-  final scale = math.min(2.2, math.min(box.width / b.width, box.height / b.height));
+  final scale = shareMapScale(model.layout);
   canvas.save();
   canvas.translate(
     box.left + (box.width - b.width * scale) / 2,

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/features/devices/devices_providers.dart';
 import 'package:zigdash/features/network_map/network_map_model.dart';
@@ -37,12 +38,21 @@ const hub = '0x0000000000000001';
 const lamp = '0x0000000000000011';
 const garden = '0x0000000000000021';
 const attic = '0x0000000000000022';
+const plug = '0x0000000000000012';
 
 NetMap sample({DateTime? at}) => NetMap(
   takenAt: at ?? DateTime.now().subtract(const Duration(minutes: 12)),
   nodes: const [
     NetNode(ieee: hub, name: 'Coordinator', kind: NetNodeKind.hub),
     NetNode(ieee: lamp, name: 'Bedroom lamp', kind: NetNodeKind.router, parent: hub, lqi: 180),
+    NetNode(
+      ieee: plug,
+      name: 'Hall plug',
+      kind: NetNodeKind.router,
+      parent: hub,
+      lqi: 90,
+      failed: true,
+    ),
     NetNode(
       ieee: garden,
       name: 'Garden sensor',
@@ -63,7 +73,22 @@ void main() {
     NetMap? kept,
     NetworkMapHome home = (demo: false, away: false),
     Locale locale = const Locale('en'),
+    bool routed = false,
   }) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, __) => const NetworkMapScreen(connectionId: 'h'),
+        ),
+        GoRoute(
+          path: '/connections/:id/devices/:ieee',
+          builder: (_, s) => Text(
+            'page of ${s.pathParameters['id']} ${s.pathParameters['ieee']}',
+          ),
+        ),
+      ],
+    );
     answers = [];
     asks = 0;
     await tester.pumpWidget(
@@ -73,7 +98,7 @@ void main() {
           homeBaseTopicProvider.overrideWith((ref, id) => null),
           networkMapStoreProvider.overrideWith((ref) async => _Store(kept)),
           networkMapHomeProvider.overrideWithValue((_) async => home),
-          networkMapDevicesProvider.overrideWithValue((_) => const []),
+          networkMapDevicesProvider.overrideWith((ref, id) => const []),
           networkMapAskProvider.overrideWithValue((id, {asked, onSent}) {
             asks++;
             onSent?.call();
@@ -82,12 +107,19 @@ void main() {
             return c.future;
           }),
         ],
-        child: MaterialApp(
-          locale: locale,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const NetworkMapScreen(connectionId: 'h'),
-        ),
+        child: routed
+            ? MaterialApp.router(
+                locale: locale,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                routerConfig: router,
+              )
+            : MaterialApp(
+                locale: locale,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const NetworkMapScreen(connectionId: 'h'),
+              ),
       ),
     );
     await tester.pump();
@@ -121,7 +153,7 @@ void main() {
   testWidgets('a kept map shows at once with its age, and asks nothing', (tester) async {
     await pump(tester, kept: sample());
     expect(asks, 0);
-    expect(find.text('3 devices'), findsOneWidget);
+    expect(find.text('4 devices'), findsOneWidget);
     expect(find.text('12 min ago'), findsOneWidget);
     expect(find.text('Weak signal'), findsOneWidget);
     expect(find.text('Attic sensor'), findsOneWidget, reason: 'never hidden');
@@ -133,14 +165,14 @@ void main() {
     await tester.tap(find.text('Refresh'));
     await tester.pump();
     expect(asks, 1);
-    expect(find.text('3 devices'), findsOneWidget);
+    expect(find.text('4 devices'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     answers.single.complete(const NetworkMapNoAnswer());
     await tester.pump();
     await tester.pump();
     expect(find.text("Couldn't read the network. Try again."), findsOneWidget);
-    expect(find.text('3 devices'), findsOneWidget);
+    expect(find.text('4 devices'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
   });
 
@@ -165,7 +197,7 @@ void main() {
 
   testWidgets('away with a kept map: the map, Refresh off', (tester) async {
     await pump(tester, kept: sample(), home: (demo: false, away: true));
-    expect(find.text('3 devices'), findsOneWidget);
+    expect(find.text('4 devices'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
   });
 
@@ -196,6 +228,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Not seen in this scan'), findsOneWidget);
     expect(find.text('Connects through'), findsNothing);
+  });
+
+  testWidgets('a router that did not answer says so in its sheet', (tester) async {
+    await pump(tester, kept: sample());
+    await tester.tap(find.byKey(const ValueKey('net-$plug')));
+    await tester.pumpAndSettle();
+    expect(find.text("Didn't answer"), findsOneWidget);
+  });
+
+  testWidgets('Open device closes the sheet and opens the device page', (tester) async {
+    await pump(tester, kept: sample(), routed: true);
+    await tester.tap(find.byKey(const ValueKey('net-$garden')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open device'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open device'), findsNothing);
+    expect(find.text('page of h $garden'), findsOneWidget);
+  });
+
+  testWidgets('the hub is named for a screen reader', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, kept: sample());
+    expect(find.bySemanticsLabel('Hub'), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('a router on the hub reads "Connects through Hub"', (tester) async {

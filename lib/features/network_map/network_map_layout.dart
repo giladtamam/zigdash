@@ -21,11 +21,11 @@ class NetLayout {
 const netSlot = 96.0;
 
 /// Least distance between two rings.
-const netRingGap = 190.0;
+const netRingGap = 200.0;
 
 /// Distance from a device to the first row of its end devices, and between
 /// rows.
-const netLeafGap = 84.0;
+const netLeafGap = 108.0;
 
 /// The least radius of a ring that holds [count] devices a slot apart.
 double _ringFor(int count) =>

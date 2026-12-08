@@ -84,10 +84,10 @@ All data stays on your device (People's sign-in excepted, see
   one-time code and are removed when the code hides. Nothing goes to the
   developer or crosses the internet. Show the code only to people you trust.
 - **Network map** (from 3.13.0) — the last map of your Zigbee network (your
-  devices' names, what each connects through and its signal) is kept on
-  your device, per Home, and deleted with the Home. It is never sent to the
+  devices' names, Zigbee addresses and models, what each connects through,
+  its signal and when it was last seen) is kept on your device, per Home, and deleted with the Home. It is never sent to the
   developer. When you tap Share picture, ZigDash makes a picture on your phone with the map,
-  your device names and three counts. A device you never named is drawn by
+  your device names and up to three counts. A device you never named is drawn by
   its model; no addresses, no Home name and no keys are drawn. It leaves
   your device only through the share sheet, to the app you pick, and then
   that app's own privacy policy applies.

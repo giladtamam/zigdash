@@ -228,6 +228,10 @@ Widget _app({
                 DevicesScreen(connectionId: 'c1', onSelect: onSelect),
           ),
           GoRoute(
+            path: '/connections/:c/devices/network-map',
+            builder: (_, s) => Text('map of ${s.pathParameters['c']}'),
+          ),
+          GoRoute(
             path: '/connections/:c/devices/:ieee',
             builder: (_, s) => Text('device page ${s.pathParameters['ieee']}'),
           ),
@@ -277,6 +281,29 @@ void main() {
     _built.clear();
     SharedPreferences.setMockInitialValues({});
     _prefs = await SharedPreferences.getInstance();
+  });
+
+  testWidgets('the menu: Refresh, and Network map, which opens the map',
+      (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    expect(find.text('Refresh'), findsOneWidget);
+    await tester.tap(find.text('Network map'));
+    await tester.pumpAndSettle();
+    expect(find.text('map of c1'), findsOneWidget);
+  });
+
+  testWidgets('the menu\'s Refresh still only refreshes', (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('map of c1'), findsNothing);
+    expect(find.byType(DevicesScreen), findsOneWidget);
   });
 
   testWidgets('no devices: says so plainly when the list arrived empty',

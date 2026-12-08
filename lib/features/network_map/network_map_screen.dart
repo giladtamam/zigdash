@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,9 +11,6 @@ import '../../core/router/routes.dart';
 import '../../core/theme/signal_colors.dart';
 import '../../core/theme/signal_icons.dart';
 import '../../l10n/app_localizations.dart';
-import '../devices/devices_providers.dart' show homeBaseTopicProvider;
-import '../discovery/providers/discovery_provider.dart'
-    show bridgeDevicesStreamProvider;
 import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import 'network_map_layout.dart';
 import 'network_map_model.dart';
@@ -57,7 +55,13 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
     var ok = false;
     try {
       final model = buildSharePicture(map, l10n, demo: demo);
-      final png = await renderSharePicture(model, icon: await loadShareIcon());
+      final icon = await loadShareIcon();
+      final Uint8List png;
+      try {
+        png = await renderSharePicture(model, icon: icon);
+      } finally {
+        icon?.dispose();
+      }
       ok = await shareNetworkPicture(
         png,
         l10n.networkMapShareText(sharePictureLink),
@@ -77,10 +81,7 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
     final l10n = context.l10n;
     final id = widget.connectionId;
     // Kept alive while the map is open: the names and the device count.
-    final base = ref.watch(homeBaseTopicProvider(id));
-    if (base != null) {
-      ref.watch(bridgeDevicesStreamProvider((connectionId: id, base: base)));
-    }
+    ref.watch(networkMapDevicesProvider(id));
     final s = ref.watch(networkMapProvider(id));
     final map = s.map;
     return Scaffold(
@@ -110,7 +111,8 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
                 action: l10n.a11yRefresh,
                 onAction: _scan,
               )
-            : const SizedBox.shrink(),
+            // Still finding out how the home is reached.
+            : const Center(child: CircularProgressIndicator()),
       ),
     );
   }
@@ -259,8 +261,9 @@ class _MapViewState extends State<_MapView> {
   late NetLayout _layout = layoutNetworkMap(widget.map);
   String? _selected;
 
-  /// What the view was last fitted to.
-  (NetMap, Size)? _fitted;
+  /// What the view was last fitted to: a map and a width. A change of
+  /// height alone (a line appearing above the map) keeps the user's zoom.
+  (NetMap, double)? _fitted;
   double _minScale = 0.2;
 
   @override
@@ -275,13 +278,14 @@ class _MapViewState extends State<_MapView> {
     super.dispose();
   }
 
-  /// Shows the whole map in [box], never larger than life.
+  /// Shows the whole map in [box]; a small network is drawn up to one and
+  /// a half times its size so it fills the screen.
   void _fit(Size box) {
-    if (_fitted == (widget.map, box)) return;
-    _fitted = (widget.map, box);
+    if (_fitted == (widget.map, box.width)) return;
+    _fitted = (widget.map, box.width);
     final b = _layout.bounds.size;
     if (b.isEmpty || box.isEmpty) return;
-    final scale = math.min(1.0, math.min(box.width / b.width, box.height / b.height));
+    final scale = math.min(1.5, math.min(box.width / b.width, box.height / b.height));
     _minScale = math.min(scale, 1.0) * 0.8;
     _view.value = Matrix4.diagonal3Values(scale, scale, 1)
       ..setTranslationRaw(
@@ -393,6 +397,14 @@ class _MapViewState extends State<_MapView> {
                           ),
                         ),
                       ),
+                      if (map.hub != null)
+                        Positioned(
+                          left: -bounds.left - 24,
+                          top: -bounds.top - 24,
+                          width: 48,
+                          height: 48,
+                          child: Semantics(label: l10n.networkMapHub),
+                        ),
                       for (final n in map.nodes)
                         if (at[n.ieee] != null && n.kind != NetNodeKind.hub)
                           Positioned(

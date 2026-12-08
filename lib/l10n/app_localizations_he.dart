@@ -7240,13 +7240,13 @@ class AppLocalizationsHe extends AppLocalizations {
   String get networkMapThrough => 'מתחבר דרך';
 
   @override
-  String get networkMapSignal => 'קליטה';
+  String get networkMapSignal => 'איכות קישור';
 
   @override
   String get networkMapLastSeen => 'נראה לאחרונה';
 
   @override
-  String get networkMapWeak => 'קליטה חלשה';
+  String get networkMapWeak => 'קישור חלש';
 
   @override
   String get networkMapNoReply => 'לא ענה';

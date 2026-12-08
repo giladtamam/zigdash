@@ -10,7 +10,7 @@ import '../../../core/analytics/analytics_events.dart' show HelpFrom;
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/router/last_dashboard_store.dart';
 import '../../../core/router/routes.dart';
-import '../../../data/database/tables/connections.dart';
+import '../../network_map/network_map_providers.dart' show networkMapOffered;
 import '../../../data/repositories/connection_repo.dart'
     show connectionRepoProvider, connectionsStreamProvider;
 import '../../discovery/models/z2m_device.dart';
@@ -144,15 +144,14 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final base = ref.watch(homeBaseTopicProvider(widget.connectionId)) ??
         'zigbee2mqtt';
     final args = (connectionId: widget.connectionId, base: base);
-    final hasBroker = transportOf(
-          ref
-              .watch(connectionsStreamProvider)
-              .valueOrNull
-              ?.where((c) => c.id == widget.connectionId)
-              .firstOrNull
-              ?.transport,
-        ) !=
-        ConnectionTransport.z2mPage;
+    final hasBroker = networkMapOffered(
+      ref
+          .watch(connectionsStreamProvider)
+          .valueOrNull
+          ?.where((c) => c.id == widget.connectionId)
+          .firstOrNull
+          ?.transport,
+    );
     final healthAsync = ref.watch(deviceHealthProvider(args));
     final availability =
         ref.watch(availabilityConfigProvider(args)).valueOrNull ??

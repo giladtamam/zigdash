@@ -283,9 +283,12 @@ class NetMapPainter extends CustomPainter {
         ),
       ),
       textDirection: netTextDirection(text),
-      maxLines: 1,
+      textAlign: TextAlign.center,
+      // Two lines inside the device's own slot, so neighbours' names
+      // don't run into each other.
+      maxLines: 2,
       ellipsis: '…',
-    )..layout(maxWidth: (netSlot - 8) * math.max(1, labelScale * 0.8));
+    )..layout(maxWidth: netSlot - 8);
     final top = c.dy + netRadiusOf(n.kind) + (hub ? 13 : 4);
     final left = c.dx - tp.width / 2;
     canvas.drawRRect(
