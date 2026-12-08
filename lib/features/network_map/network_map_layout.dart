@@ -21,7 +21,7 @@ class NetLayout {
 const netSlot = 96.0;
 
 /// Least distance between two rings.
-const netRingGap = 200.0;
+const netRingGap = 160.0;
 
 /// Distance from a device to the first row of its end devices, and between
 /// rows.

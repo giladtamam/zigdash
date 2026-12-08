@@ -325,5 +325,6 @@ class NetMapPainter extends CustomPainter {
       old.layout != layout ||
       old.selected != selected ||
       old.hubLabel != hubLabel ||
+      old.labelScale != labelScale ||
       old.look != look;
 }

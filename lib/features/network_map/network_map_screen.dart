@@ -266,6 +266,10 @@ class _MapViewState extends State<_MapView> {
   (NetMap, double)? _fitted;
   double _minScale = 0.2;
 
+  /// Names are drawn larger when the whole map is shown small, so they
+  /// can be read without zooming in.
+  double _labelScale = 1;
+
   @override
   void didUpdateWidget(_MapView old) {
     super.didUpdateWidget(old);
@@ -287,6 +291,7 @@ class _MapViewState extends State<_MapView> {
     if (b.isEmpty || box.isEmpty) return;
     final scale = math.min(1.5, math.min(box.width / b.width, box.height / b.height));
     _minScale = math.min(scale, 1.0) * 0.8;
+    _labelScale = (1 / scale).clamp(1.0, 1.6);
     _view.value = Matrix4.diagonal3Values(scale, scale, 1)
       ..setTranslationRaw(
         (box.width - b.width * scale) / 2,
@@ -393,6 +398,7 @@ class _MapViewState extends State<_MapView> {
                               look: NetMapLook.of(context),
                               hubLabel: l10n.networkMapHub,
                               selected: _selected,
+                              labelScale: _labelScale,
                             ),
                           ),
                         ),
