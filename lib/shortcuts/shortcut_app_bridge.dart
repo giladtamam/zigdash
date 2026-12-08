@@ -219,12 +219,29 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
 
   void _shareIosSoon() => unawaited(_shareIos());
 
-  /// The iOS widgets' copy of the dashboards (ios_widgets.dart).
+  bool _sharingIos = false;
+  bool _shareIosAgain = false;
+
+  /// The iOS widgets' copy of the dashboards (ios_widgets.dart). One at a
+  /// time, and once more when asked meanwhile: an older read never lands
+  /// after a newer one (a gate would be back in the widgets).
   Future<void> _shareIos() async {
     final l10n = _l10n;
     if (l10n == null) return;
-    await shareIosWidgets(
-        ref.read(appDatabaseProvider), ref.read(sharedPreferencesProvider), l10n);
+    if (_sharingIos) {
+      _shareIosAgain = true;
+      return;
+    }
+    _sharingIos = true;
+    try {
+      do {
+        _shareIosAgain = false;
+        await shareIosWidgets(
+            ref.read(appDatabaseProvider), ref.read(sharedPreferencesProvider), l10n);
+      } while (_shareIosAgain && mounted);
+    } finally {
+      _sharingIos = false;
+    }
   }
 
   @override
