@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4825,7 +4824,8 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$count of this scene\'s actions run only from this phone at home, not from Automations.',
-      one: '1 of this scene\'s actions runs only from this phone at home, not from Automations.',
+      one:
+          '1 of this scene\'s actions runs only from this phone at home, not from Automations.',
     );
     return '$_temp0';
   }
@@ -7290,4 +7290,116 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Other phones lose remote control. People turns off.';
+
+  @override
+  String get networkMapTitle => 'Network map';
+
+  @override
+  String get networkMapReading => 'Reading your Zigbee network';
+
+  @override
+  String get networkMapReadingHint => 'This can take a few minutes.';
+
+  @override
+  String get networkMapFailed => 'Couldn\'t read the network. Try again.';
+
+  @override
+  String get networkMapAway => 'Open this at home to read the network.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices',
+      one: '1 device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Connects through';
+
+  @override
+  String get networkMapSignal => 'Signal';
+
+  @override
+  String get networkMapLastSeen => 'Last seen';
+
+  @override
+  String get networkMapWeak => 'Weak signal';
+
+  @override
+  String get networkMapNoReply => 'Didn\'t answer';
+
+  @override
+  String get networkMapNotSeen => 'Not seen in this scan';
+
+  @override
+  String get networkMapNoPath => 'No path to the hub';
+
+  @override
+  String get networkMapShare => 'Share picture';
+
+  @override
+  String get networkMapShareTitle => 'My Zigbee network';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'devices',
+      one: 'device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'routers',
+      one: 'router',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'weak links',
+      one: 'weak link',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Demo';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'My Zigbee network, made with ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Couldn\'t share the picture.';
+
+  @override
+  String get networkMapStarAsk => 'Like ZigDash? Give it a star on GitHub.';
+
+  @override
+  String get networkMapStar => 'Star';
+
+  @override
+  String get networkMapRouter => 'Router';
+
+  @override
+  String get networkMapDevice => 'Device';
 }

@@ -12659,6 +12659,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other phones lose remote control. People turns off.'**
   String get remoteStartOverAsk;
+
+  /// Devices tab menu entry and the title of the screen that draws the Zigbee network: the hub, the routers and the battery devices, joined by lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Network map'**
+  String get networkMapTitle;
+
+  /// Network map: title while the first scan runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading your Zigbee network'**
+  String get networkMapReading;
+
+  /// Network map: under the title while the first scan runs.
+  ///
+  /// In en, this message translates to:
+  /// **'This can take a few minutes.'**
+  String get networkMapReadingHint;
+
+  /// Network map: the scan failed or got no answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the network. Try again.'**
+  String get networkMapFailed;
+
+  /// Network map: the phone reaches the home through Remote control, where the network can't be scanned, and no map is kept yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this at home to read the network.'**
+  String get networkMapAway;
+
+  /// Network map: how many devices the map holds, above the map.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 device} other{{count} devices}}'**
+  String networkMapDevices(int count);
+
+  /// Network map: the name under the Zigbee coordinator in the middle of the map. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub'**
+  String get networkMapHub;
+
+  /// Network map, a device's sheet: label of the row naming the device this one talks through. The device name follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects through'**
+  String get networkMapThrough;
+
+  /// Network map, a device's sheet: label of the link quality row.
+  ///
+  /// In en, this message translates to:
+  /// **'Signal'**
+  String get networkMapSignal;
+
+  /// Network map, a device's sheet: label of the row saying when the device last reported, e.g. 3 min ago.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen'**
+  String get networkMapLastSeen;
+
+  /// Network map: the legend for the red dashed line, and the status under a device's name in its sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak signal'**
+  String get networkMapWeak;
+
+  /// Network map, a router's sheet: it did not answer the scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t answer'**
+  String get networkMapNoReply;
+
+  /// Network map, a device's sheet: Zigbee2MQTT knows the device but the scan did not find it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not seen in this scan'**
+  String get networkMapNotSeen;
+
+  /// Network map, a device's sheet: the scan found the device but no chain of devices linking it to the hub.
+  ///
+  /// In en, this message translates to:
+  /// **'No path to the hub'**
+  String get networkMapNoPath;
+
+  /// Network map: tooltip of the top-bar icon that makes a picture of the map and opens the share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share picture'**
+  String get networkMapShare;
+
+  /// The title on the shared picture of the network map. Short: it is drawn very large, on at most two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'My Zigbee network'**
+  String get networkMapShareTitle;
+
+  /// Shared picture: the word under the number of devices. Only the word, lower case; the number is drawn above it.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{device} other{devices}}'**
+  String networkMapShareDevices(int count);
+
+  /// Shared picture: the word under the number of routers (mains-powered Zigbee devices that pass messages on). Only the word.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{router} other{routers}}'**
+  String networkMapShareRouters(int count);
+
+  /// Shared picture: the words under the number of weak links. Only the words, as short as possible.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{weak link} other{weak links}}'**
+  String networkMapShareWeak(int count);
+
+  /// Shared picture of the demo home: marks it as a demo. One word.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get networkMapDemo;
+
+  /// The text sent along with the shared picture. {link} is the address of zigdash.app; keep it at the end.
+  ///
+  /// In en, this message translates to:
+  /// **'My Zigbee network, made with ZigDash {link}'**
+  String networkMapShareText(String link);
+
+  /// Network map: the picture could not be made or the share sheet could not be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share the picture.'**
+  String get networkMapShareFailed;
+
+  /// Network map: shown once after the user shared the picture and came back. Asks for a star on the GitHub repository.
+  ///
+  /// In en, this message translates to:
+  /// **'Like ZigDash? Give it a star on GitHub.'**
+  String get networkMapStarAsk;
+
+  /// Network map: the button beside the star ask; opens the GitHub repository.
+  ///
+  /// In en, this message translates to:
+  /// **'Star'**
+  String get networkMapStar;
+
+  /// Shared picture: the name drawn under a router that was never given a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Router'**
+  String get networkMapRouter;
+
+  /// Shared picture: the name drawn under a battery device that was never given a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get networkMapDevice;
 }
 
 class _AppLocalizationsDelegate

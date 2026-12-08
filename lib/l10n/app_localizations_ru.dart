@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7313,4 +7312,126 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Другие телефоны потеряют удалённое управление. People выключится.';
+
+  @override
+  String get networkMapTitle => 'Карта сети';
+
+  @override
+  String get networkMapReading => 'Читаю вашу сеть Zigbee';
+
+  @override
+  String get networkMapReadingHint => 'Это может занять несколько минут.';
+
+  @override
+  String get networkMapFailed =>
+      'Не удалось прочитать сеть. Попробуйте ещё раз.';
+
+  @override
+  String get networkMapAway => 'Откройте это дома, чтобы прочитать сеть.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count устройства',
+      many: '$count устройств',
+      few: '$count устройства',
+      one: '$count устройство',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Хаб';
+
+  @override
+  String get networkMapThrough => 'Подключено через';
+
+  @override
+  String get networkMapSignal => 'Сигнал';
+
+  @override
+  String get networkMapLastSeen => 'Последняя активность';
+
+  @override
+  String get networkMapWeak => 'Слабый сигнал';
+
+  @override
+  String get networkMapNoReply => 'Не ответил';
+
+  @override
+  String get networkMapNotSeen => 'Не найдено при этом чтении';
+
+  @override
+  String get networkMapNoPath => 'Нет пути к хабу';
+
+  @override
+  String get networkMapShare => 'Поделиться картинкой';
+
+  @override
+  String get networkMapShareTitle => 'Моя сеть Zigbee';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'устройства',
+      many: 'устройств',
+      few: 'устройства',
+      one: 'устройство',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'роутера',
+      many: 'роутеров',
+      few: 'роутера',
+      one: 'роутер',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'слабой связи',
+      many: 'слабых связей',
+      few: 'слабые связи',
+      one: 'слабая связь',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Демо';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Моя сеть Zigbee, сделано в ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Не удалось поделиться картинкой.';
+
+  @override
+  String get networkMapStarAsk =>
+      'Нравится ZigDash? Поставьте звезду на GitHub.';
+
+  @override
+  String get networkMapStar => 'Звезда';
+
+  @override
+  String get networkMapRouter => 'Роутер';
+
+  @override
+  String get networkMapDevice => 'Устройство';
 }

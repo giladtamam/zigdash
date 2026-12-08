@@ -95,6 +95,33 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                     }
                 }
+                // The network map's picture (3.13.0): the share sheet with
+                // one image from the cache's share folder, and a line of text.
+                "shareImage" -> {
+                    val file = ShareFiles.resolve(cacheDir, call.argument<String>("name"))
+                    if (file == null || !file.isFile) {
+                        result.success(false)
+                    } else {
+                        try {
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                this, "$packageName.share", file,
+                            )
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_TEXT, call.argument<String>("text") ?: "")
+                                // The sheet's preview and the app picked read it
+                                // through this grant.
+                                clipData = android.content.ClipData.newRawUri(null, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(Intent.createChooser(send, null))
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                }
                 // Setup (3.1.8): Home Assistant on the network, by DNS-SD.
                 "findServices" -> ServiceFinder(this).find(
                     call.argument<String>("type") ?: "",

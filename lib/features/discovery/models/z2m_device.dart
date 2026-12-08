@@ -106,6 +106,10 @@ class Z2mDevice {
 
   bool get interviewFailed => interviewState == 'FAILED';
 
+  /// `disabled` in `bridge/devices`: Zigbee2MQTT leaves the device alone
+  /// (and out of a network scan).
+  final bool disabled;
+
   /// `definition.description`, what the device is: "Motion sensor".
   final String? description;
 
@@ -138,6 +142,7 @@ class Z2mDevice {
     this.powerSource,
     this.interviewState,
     this.description,
+    this.disabled = false,
   });
 }
 
@@ -202,6 +207,7 @@ Z2mDevice? _deviceOf(Object? item) {
           powerSource: map['power_source'] as String?,
           interviewState: map['interview_state'] as String?,
           description: definition?['description'] as String?,
+          disabled: map['disabled'] == true,
         );
 }
 

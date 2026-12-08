@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7205,4 +7204,124 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'טלפונים אחרים יאבדו את השליטה מרחוק. People יכבה.';
+
+  @override
+  String get networkMapTitle => 'מפת הרשת';
+
+  @override
+  String get networkMapReading => 'קורא את רשת ה-Zigbee שלך';
+
+  @override
+  String get networkMapReadingHint => 'זה יכול לקחת כמה דקות.';
+
+  @override
+  String get networkMapFailed => 'לא הצלחנו לקרוא את הרשת. נסו שוב.';
+
+  @override
+  String get networkMapAway => 'פתחו את זה בבית כדי לקרוא את הרשת.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count מכשירים',
+      many: '$count מכשירים',
+      two: '$count מכשירים',
+      one: 'מכשיר אחד',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'רכזת';
+
+  @override
+  String get networkMapThrough => 'מתחבר דרך';
+
+  @override
+  String get networkMapSignal => 'איכות קישור';
+
+  @override
+  String get networkMapLastSeen => 'נראה לאחרונה';
+
+  @override
+  String get networkMapWeak => 'קישור חלש';
+
+  @override
+  String get networkMapNoReply => 'לא ענה';
+
+  @override
+  String get networkMapNotSeen => 'לא נמצא בסריקה הזו';
+
+  @override
+  String get networkMapNoPath => 'אין מסלול לרכזת';
+
+  @override
+  String get networkMapShare => 'שיתוף תמונה';
+
+  @override
+  String get networkMapShareTitle => 'רשת ה-Zigbee שלי';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'מכשירים',
+      many: 'מכשירים',
+      two: 'מכשירים',
+      one: 'מכשיר',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'נתבים',
+      many: 'נתבים',
+      two: 'נתבים',
+      one: 'נתב',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'קישורים חלשים',
+      many: 'קישורים חלשים',
+      two: 'קישורים חלשים',
+      one: 'קישור חלש',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'הדגמה';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'רשת ה-Zigbee שלי, נוצרה עם ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'לא הצלחנו לשתף את התמונה.';
+
+  @override
+  String get networkMapStarAsk => 'אוהבים את ZigDash? תנו לו כוכב ב-GitHub.';
+
+  @override
+  String get networkMapStar => 'כוכב';
+
+  @override
+  String get networkMapRouter => 'נתב';
+
+  @override
+  String get networkMapDevice => 'מכשיר';
 }

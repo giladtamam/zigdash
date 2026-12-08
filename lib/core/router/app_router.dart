@@ -36,6 +36,7 @@ import '../../features/devices/screens/device_page.dart';
 import '../../features/gates/gate_history_screen.dart';
 import '../../features/gates/gate_page.dart';
 import '../../features/devices/screens/pairing_screen.dart';
+import '../../features/network_map/network_map_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/home/list_detail.dart';
 import '../../features/scenes/screens/scene_form_screen.dart';
@@ -320,6 +321,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ),
             routes: [
+              // Before ':ieee', which would take it for a device.
+              GoRoute(
+                parentNavigatorKey: rootKey,
+                path: Routes.networkMapPath,
+                builder: (_, state) => NetworkMapScreen(
+                  connectionId: state.pathParameters['id']!,
+                ),
+              ),
               GoRoute(
                 parentNavigatorKey: rootKey,
                 path: ':ieee',

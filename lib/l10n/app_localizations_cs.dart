@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -4838,7 +4837,8 @@ class AppLocalizationsCs extends AppLocalizations {
           '$count akcí této scény funguje jen z tohoto telefonu doma, ne z automatizací.',
       few:
           '$count akce této scény fungují jen z tohoto telefonu doma, ne z automatizací.',
-      one: '1 akce této scény funguje jen z tohoto telefonu doma, ne z automatizací.',
+      one:
+          '1 akce této scény funguje jen z tohoto telefonu doma, ne z automatizací.',
     );
     return '$_temp0';
   }
@@ -7300,4 +7300,125 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Ostatní telefony ztratí dálkové ovládání. People se vypne.';
+
+  @override
+  String get networkMapTitle => 'Mapa sítě';
+
+  @override
+  String get networkMapReading => 'Čtu vaši síť Zigbee';
+
+  @override
+  String get networkMapReadingHint => 'Může to trvat několik minut.';
+
+  @override
+  String get networkMapFailed => 'Síť se nepodařilo načíst. Zkuste to znovu.';
+
+  @override
+  String get networkMapAway => 'Otevřete to doma, aby se síť dala načíst.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zařízení',
+      many: '$count zařízení',
+      few: '$count zařízení',
+      one: '1 zařízení',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Připojeno přes';
+
+  @override
+  String get networkMapSignal => 'Signál';
+
+  @override
+  String get networkMapLastSeen => 'Naposledy viděno';
+
+  @override
+  String get networkMapWeak => 'Slabý signál';
+
+  @override
+  String get networkMapNoReply => 'Neodpověděl';
+
+  @override
+  String get networkMapNotSeen => 'V tomto čtení nenalezeno';
+
+  @override
+  String get networkMapNoPath => 'Bez cesty k hubu';
+
+  @override
+  String get networkMapShare => 'Sdílet obrázek';
+
+  @override
+  String get networkMapShareTitle => 'Moje síť Zigbee';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'zařízení',
+      many: 'zařízení',
+      few: 'zařízení',
+      one: 'zařízení',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'routerů',
+      many: 'routeru',
+      few: 'routery',
+      one: 'router',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'slabých spojení',
+      many: 'slabého spojení',
+      few: 'slabá spojení',
+      one: 'slabé spojení',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Demo';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Moje síť Zigbee, vytvořeno v ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Obrázek se nepodařilo sdílet.';
+
+  @override
+  String get networkMapStarAsk =>
+      'Líbí se vám ZigDash? Dejte mu hvězdičku na GitHubu.';
+
+  @override
+  String get networkMapStar => 'Hvězdička';
+
+  @override
+  String get networkMapRouter => 'Router';
+
+  @override
+  String get networkMapDevice => 'Zařízení';
 }
