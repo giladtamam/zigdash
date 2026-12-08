@@ -199,13 +199,12 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
         if (!mounted) return;
       }
     } catch (_) {
-      // The phone couldn't keep the login: nothing went to the hub.
+      // The phone couldn't keep the login, so the hub wasn't told. Trying
+      // again sets it up.
       if (!mounted) return;
       r = RemoteSetupResult.refused;
     }
     if (r == RemoteSetupResult.ready) {
-      // The yes was for this setup only: a later one asks again.
-      _startOver = false;
       ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOn));
       ref.invalidate(remoteHomeProvider(widget.connectionId));
       ref.invalidate(mqttManagerProvider(widget.connectionId)); // the relay joins the endpoints
@@ -250,12 +249,21 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
   /// A founder's code, at home: the relay admits the Home for the pass and
   /// the rest is the same as turning it on with Pro.
   Future<void> _redeem() async {
+    if (_busy) return;
     final l10n = context.l10n;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final (r, ends) = await ref.read(remoteSetupProvider).redeem(widget.connectionId, _code.text);
+    FounderRedeemResult r;
+    DateTime? ends;
+    try {
+      (r, ends) = await ref.read(remoteSetupProvider).redeem(widget.connectionId, _code.text);
+    } catch (_) {
+      // The phone couldn't keep the login or the pass: trying again, the
+      // same nonce brings fresh logins for the same Home.
+      r = FounderRedeemResult.refused;
+    }
     if (!mounted) return;
     if (r == FounderRedeemResult.ready) {
       ref.invalidate(remoteHomeProvider(widget.connectionId));
@@ -399,6 +407,9 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     final home = homeAsync.valueOrNull;
     final login = ref.watch(remoteHomeProvider(id));
     final on = login.valueOrNull != null;
+    // The yes was for one setup: once this phone has a login (set up, a
+    // founder's code, or restored), a later setup asks again.
+    if (on) _startOver = false;
     final fits = home != null && remoteFits(home);
 
     // A home that can't use the relay: say so, and keep the way out for

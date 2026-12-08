@@ -94,6 +94,8 @@ class _Relay extends RemoteSetup {
   @override
   Future<(FounderRedeemResult, DateTime?)> redeem(String connectionId, String code) async {
     calls.add('redeem $code');
+    if (setUpThrows) throw StateError('keystore');
+    await setUpGate?.future;
     if (redeemAnswer != FounderRedeemResult.ready) return (redeemAnswer, null);
     login = _login;
     founder = _pass();
@@ -737,6 +739,55 @@ void main() {
       await tester.pumpAndSettle();
       expect(relay.calls, ['setUp startOver=false']);
       expect(find.text('Remote control is on'), findsOneWidget);
+    });
+
+    testWidgets("a founder's code: two taps make one request", (tester) async {
+      final relay = _Relay()..setUpGate = Completer();
+      await _page(tester, founderOffered: true, relay: relay);
+      await tester.tap(find.byKey(const Key('founder-code-ask')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('founder-code')), 'ZD-7K3M-Q9AB-X2');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('founder-code-use')));
+      await tester.tap(find.byKey(const Key('founder-code-use')), warnIfMissed: false);
+      relay.setUpGate!.complete();
+      await tester.pumpAndSettle();
+      expect(relay.calls, ['redeem ZD-7K3M-Q9AB-X2']);
+      expect(find.text('Remote control is on'), findsOneWidget);
+    });
+
+    testWidgets("a founder's code the phone cannot keep: said, and the button is back", (tester) async {
+      final relay = _Relay()..setUpThrows = true;
+      await _page(tester, founderOffered: true, relay: relay);
+      await tester.tap(find.byKey(const Key('founder-code-ask')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('founder-code')), 'ZD-7K3M-Q9AB-X2');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('founder-code-use')));
+      await tester.pumpAndSettle();
+      expect(find.text('The relay refused. Try again, or report a problem.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('founder-code-use'))).onPressed, isNotNull);
+    });
+
+    testWidgets("yes, then a founder's code, off, and a later Turn on asks again", (tester) async {
+      final relay = _Relay();
+      await _page(tester, founderOffered: true, relay: relay, report: hub(remote: true));
+      await tester.tap(find.byKey(const Key('remote-start-over')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('remote-start-over-yes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('founder-code-ask')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('founder-code')), 'ZD-7K3M-Q9AB-X2');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('founder-code-use')));
+      await tester.pumpAndSettle();
+      expect(find.text('Remote control is on'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('remote-off')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('remote-already')), findsOneWidget);
     });
 
     testWidgets('the phone cannot keep the login: said, and the button is back', (tester) async {
