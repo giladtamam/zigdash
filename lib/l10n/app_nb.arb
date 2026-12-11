@@ -1896,7 +1896,7 @@
   "gateHoldSemantics": "Langt trykk for å styre porten. {warning}",
   "gateActionPress": "Trykk",
   "gatePressSemantics": "Styrer porten. {warning}",
-  "gateOneTap": "Trykk med ett trykk",
+  "gateOneTap": "Trykk uten å holde",
   "gatePinWrong": "Feil PIN",
   "gateSetupBack": "Tilbake",
   "gateSetupNext": "Neste",

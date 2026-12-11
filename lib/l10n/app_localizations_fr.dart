@@ -6371,7 +6371,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get gateOneTap => 'Appuyer d\'un seul geste';
+  String get gateOneTap => 'Appuyer sans maintenir';
 
   @override
   String get gatePinWrong => 'Code PIN incorrect';

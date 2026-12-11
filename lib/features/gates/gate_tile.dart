@@ -166,7 +166,10 @@ class GateActionButton extends StatelessWidget {
       case GateAction.tapPress:
         // The hold's press on one tap: [onHoldPress], never [onPress]
         // (a tap's press expects a closed gate; the hub would refuse it).
+        // Its own node, as the hold button is: on the gate's page it
+        // would otherwise merge with the chip above it.
         return Semantics(
+          container: true,
           button: true,
           enabled: onHoldPress != null,
           label: l10n.gatePressSemantics(warning ?? ''),

@@ -6327,7 +6327,7 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get gateOneTap => 'Tryck med ett tryck';
+  String get gateOneTap => 'Tryck utan att hålla';
 
   @override
   String get gatePinWrong => 'Fel PIN';

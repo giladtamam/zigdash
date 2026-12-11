@@ -1896,7 +1896,7 @@
   "gateHoldSemantics": "Lang indrukken om de poort te bedienen. {warning}",
   "gateActionPress": "Indrukken",
   "gatePressSemantics": "Bedient de poort. {warning}",
-  "gateOneTap": "Bedienen met één tik",
+  "gateOneTap": "Indrukken met één tik",
   "gatePinWrong": "Verkeerde pincode",
   "gateSetupBack": "Terug",
   "gateSetupNext": "Volgende",

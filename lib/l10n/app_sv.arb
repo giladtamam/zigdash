@@ -1896,7 +1896,7 @@
   "gateHoldSemantics": "Långt tryck för att styra grinden. {warning}",
   "gateActionPress": "Tryck",
   "gatePressSemantics": "Styr grinden. {warning}",
-  "gateOneTap": "Tryck med ett tryck",
+  "gateOneTap": "Tryck utan att hålla",
   "gatePinWrong": "Fel PIN",
   "gateSetupBack": "Tillbaka",
   "gateSetupNext": "Nästa",

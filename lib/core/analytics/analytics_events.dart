@@ -1035,13 +1035,15 @@ class GateOneTapChanged extends AnalyticsEvent {
   String get name => 'gate_one_tap_changed';
 
   @override
-  Map<String, String> get props => {'on': '$on'};
+  Map<String, String> get props => {'to': on ? 'on' : 'off'};
 }
 
 /// A press the hub took from the app's own button on a step-by-step gate
-/// with no sensor, the only gates "Press with one tap" applies to: with
-/// one tap, or with the hold (gate-one-tap.md, the read for the default).
-/// Never the gate or the Home.
+/// with no sensor, the only gates "Press with one tap" applies to
+/// (gate-one-tap.md, the read for the default). [oneTap] is the phone's
+/// switch at that moment, not the gesture: with it on, the hold asked for
+/// after an unanswered press still counts as `on`. An answer that comes
+/// after the app stopped waiting isn't counted. Never the gate or the Home.
 class GateAppPress extends AnalyticsEvent {
   const GateAppPress({required this.oneTap});
 

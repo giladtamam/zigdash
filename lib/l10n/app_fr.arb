@@ -1823,7 +1823,7 @@
   "gateHoldSemantics": "Appui long pour actionner le portail. {warning}",
   "gateActionPress": "Appuyer",
   "gatePressSemantics": "Actionne le portail. {warning}",
-  "gateOneTap": "Appuyer d'un seul geste",
+  "gateOneTap": "Appuyer sans maintenir",
   "gatePinWrong": "Code PIN incorrect",
   "gateSetupBack": "Retour",
   "gateSetupNext": "Suivant",

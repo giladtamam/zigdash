@@ -641,7 +641,7 @@ void main() {
         await tester.tap(find.text(row));
         await settle(tester);
         expect(gatesOneTap(prefs, 'c1'), {_ieee});
-        expect(sink.sent, ['gate_one_tap_changed {on: true}']);
+        expect(sink.sent, ['gate_one_tap_changed {to: on}']);
         expect(find.text('Hold to press'), findsNothing);
         expect(find.text('Press'), findsNWidgets(2));
         // The warning stays under both buttons.
@@ -664,7 +664,7 @@ void main() {
         await settle(tester);
         expect(gatesOneTap(prefs, 'c1'), isEmpty);
         expect(find.text('Hold to press'), findsNWidgets(2));
-        expect(sink.sent.last, 'gate_one_tap_changed {on: false}');
+        expect(sink.sent.last, 'gate_one_tap_changed {to: off}');
         await _done(tester);
       });
 

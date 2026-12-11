@@ -6346,7 +6346,7 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get gateOneTap => 'Bedienen met één tik';
+  String get gateOneTap => 'Indrukken met één tik';
 
   @override
   String get gatePinWrong => 'Verkeerde pincode';

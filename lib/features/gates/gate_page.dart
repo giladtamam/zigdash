@@ -401,15 +401,18 @@ class _GatePageState extends ConsumerState<GatePage> {
 
   /// "Press with one tap" for gate [ieee] on this phone.
   Future<void> _setOneTap(String ieee, bool on) async {
+    // Read before the write: the page may close while it waits, and the
+    // tile on the dashboard still has to hear of it.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final analytics = ref.read(analyticsProvider);
     await setGateOneTap(
       ref.read(sharedPreferencesProvider),
       widget.connectionId,
       ieee,
       on: on,
     );
-    if (!mounted) return;
-    ref.invalidate(gatesOneTapProvider(widget.connectionId));
-    ref.read(analyticsProvider).track(GateOneTapChanged(on: on));
+    container.invalidate(gatesOneTapProvider(widget.connectionId));
+    analytics.track(GateOneTapChanged(on: on));
   }
 
   /// The Home's device [ieee], from its Zigbee2MQTT device list.

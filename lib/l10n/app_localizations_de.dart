@@ -6369,7 +6369,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get gateOneTap => 'Mit einem Tipp drücken';
+  String get gateOneTap => 'Drücken ohne Halten';
 
   @override
   String get gatePinWrong => 'Falsche PIN';

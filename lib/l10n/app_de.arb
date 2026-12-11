@@ -1896,7 +1896,7 @@
   "gateHoldSemantics": "Lange drücken, um das Tor auszulösen. {warning}",
   "gateActionPress": "Drücken",
   "gatePressSemantics": "Löst das Tor aus. {warning}",
-  "gateOneTap": "Mit einem Tipp drücken",
+  "gateOneTap": "Drücken ohne Halten",
   "gatePinWrong": "Falsche PIN",
   "gateSetupBack": "Zurück",
   "gateSetupNext": "Weiter",
