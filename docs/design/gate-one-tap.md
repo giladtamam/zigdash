@@ -148,6 +148,11 @@ does.
 
 ## Release
 
+Owed before the release, each with the owner's go: the Press tile golden
+(Linux CI only), the emulator step against the bench hub, a test that
+motion at night dims the tiles' flag too, and the owner's approval of
+the privacy policy text.
+
 App-only, next ZigDash release (Android + iOS). Building and releasing
 need the owner's go: a new gate feature before the first installs are
 done (the 2026-12-08 rule is his to lift).
