@@ -1,6 +1,6 @@
 # Gate: press with one tap (opt-in)
 
-Status: plan, rev 3 (2026-12-11; rev 1 scored 6, rev 2 scored 8). Nothing built.
+Status: plan, rev 3 (2026-12-11; rev 1 scored 6, rev 2 scored 8, rev 3 scored 9; its three wording notes are in). Nothing built.
 
 ## Why
 
@@ -78,8 +78,9 @@ still travels presses again, exactly as a hold or the remote would.
 ## Code
 
 - `gate_store.dart`: `gatesOneTapKey(connectionId)` =
-  `'gates.oneTap.$connectionId'`, a JSON list of normalised ieees,
-  written like `gatesOpenUnconfirmed` (:130-162); get/set + provider.
+  `'gates.oneTap.$connectionId'`, a JSON list of normalised ieees
+  (the `gatesOpenUnconfirmed` pattern, :130-162, as a list); get/set +
+  provider.
   Add the key to `forgetHomeGates` (:57-75). No other pruning: an
   entry for a gate that was removed, or that later got a sensor or an
   OPEN input, is inert (out of scope → no row, no tapPress). A relay
@@ -99,9 +100,10 @@ still travels presses again, exactly as a hold or the remote would.
   headless surfaces' replay, shortcut_usage.dart:79-97, and stays as it
   is). Two new events, no gate or Home ids:
   `GateOneTapChanged(on)` when the switch changes; and
-  `GateAppPress(oneTap: on|off)` sent from the in-app press path
-  (gates_providers.dart:284) only for a gate in scope, once per press
-  that was sent.
+  `GateAppPress(oneTap: on|off)`, sent by `gateControls`
+  (gate_controls.dart, which knows the scope and the pref) from its
+  `onHoldPress` wrapper, only for a gate in scope, once per press the
+  hub accepted (the result `pressedHold`).
 - l10n, 13 languages: `gateOneTap`, `gateActionPress`,
   `gatePressSemantics`.
 
@@ -131,7 +133,8 @@ No change in hub/, relay/, lib/shortcuts/, People.
 ## Read (for the default)
 
 Four weeks after release, from `GateAppPress` (sensorless step gates
-only): the share of presses, and of phones, with `oneTap: on`.
+only): the share of presses, and of daily users as the analytics tool
+counts them, with `oneTap: on`.
 `GateOneTapChanged` shows how many turned it on and back off. Most
 phones on → propose flipping the default. The privacy policy's usage
 data paragraph already covers counts of this kind; re-read it before
