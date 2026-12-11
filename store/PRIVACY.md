@@ -547,8 +547,9 @@ below, is the exception: its server keeps who opened which gate):
   on your broker (`zigdash/gate/log`), so every phone of the Home shows the
   same history. An event holds the hub's time, which gate, and what
   happened: pressed, not pressed (and why: the gate may be open, it was
-  pressed a moment ago, the press came too late, or a button pressed too
-  many times in an hour), opened,
+  pressed a moment ago, the press came too late, a button pressed too
+  many times in an hour, or the hub could not take a button's press),
+  opened,
   closed, or left open for 5 minutes. A press also holds the pressing
   phone's random id and name (for a Zigbee button of your Home: its
   address and name), how it was pressed (the app, a widget, a

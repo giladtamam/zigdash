@@ -592,7 +592,8 @@ delayed publish, nor a button with `debounce` or `throttle`); a button
 bound to a group or a device is refused; the 3 s busy window; at most
 20 button presses a gate an hour (`too_many` in the history). The app's
 range test ("press it 3 times from where you'll use it") runs before
-the button is saved, so its presses move no gate. History names the
+the button is saved, and the picker leaves out the buttons of the
+Home's other gates, so its presses move no gate. History names the
 button; a low battery is told once a day.
 
 ### 3.6 Fast from a closed app

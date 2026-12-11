@@ -5,6 +5,9 @@ import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_buttons_screen.dart';
+import 'package:zigdash/features/gates/gate_guard.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
+import 'dart:convert';
 import 'package:zigdash/features/gates/gate_history.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -46,8 +49,12 @@ Widget _app(
   FakeHub hub, {
   Gate gate = _gate,
   List<Z2mDevice>? devices,
+  HomeGates? gates,
 }) => ProviderScope(
   overrides: [
+    homeGatesProvider.overrideWith(
+      (ref, _) => Stream.value(HomeGatesView(gates ?? HomeGates(), const {})),
+    ),
     bridgeDevicesStreamProvider.overrideWith(
       (ref, _) => Stream.value(
         devices ??
@@ -136,6 +143,33 @@ void main() {
       expect(find.text('Car button'), findsOneWidget);
     },
   );
+
+  testWidgets("another gate's button is not offered: its clicks would press "
+      'that gate', (tester) async {
+    const other = '0x00124b0000000a02';
+    final gates = HomeGates()
+      ..apply(
+        GateTopics.gate(other),
+        jsonEncode({
+          'v': 1,
+          'rev': 1,
+          'ieee': other,
+          'name': 'Yard gate',
+          'input': 'step',
+          'kind': 'relay',
+          'sensor': null,
+          'pressSeconds': 1,
+          'buttons': [_btn],
+        }),
+      );
+    expect(gates.gates.single.gate?.buttons, [_btn]);
+    await tester.pumpWidget(_app(_Port(), FakeHub(), gates: gates));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a button'));
+    await tester.pumpAndSettle();
+    expect(find.text('Car button'), findsNothing);
+    expect(find.text('Pair a SONOFF SNZB-01P button first.'), findsOneWidget);
+  });
 
   testWidgets('remove sends the list without it', (tester) async {
     final port = _Port();

@@ -10,6 +10,7 @@ import '../../mqtt/mqtt_manager.dart';
 import '../discovery/models/z2m_device.dart';
 import '../discovery/providers/discovery_provider.dart';
 import 'gate.dart';
+import 'gates_providers.dart' show homeGatesProvider;
 import 'gate_setup_screen.dart';
 
 /// B1 (ziggate-tasks.md): the Zigbee buttons that press a gate through the
@@ -213,11 +214,24 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
   ];
 
   List<Widget> _pick(AppLocalizations l10n, List<Z2mDevice> devices) {
+    // A button of another gate presses that gate on every click, the ones
+    // made here too: never offered.
+    final taken = {
+      for (final e
+          in ref
+                  .watch(homeGatesProvider(widget.connectionId))
+                  .valueOrNull
+                  ?.gates
+                  .gates ??
+              const <GateEntry>[])
+        ...?e.gate?.buttons,
+    };
     final candidates = [
       for (final d in devices)
         if (gateButtonModels.contains(d.model) &&
             d.ieeeAddress != null &&
             !_buttons.contains(normalizeIeee(d.ieeeAddress!)) &&
+            !taken.contains(normalizeIeee(d.ieeeAddress!)) &&
             normalizeIeee(d.ieeeAddress!) != widget.gate.ieee)
           d,
     ];
