@@ -1,6 +1,6 @@
 # Gate: press with one tap (opt-in)
 
-Status: plan, rev 2 (2026-12-11; rev 1 scored 6). Nothing built.
+Status: plan, rev 3 (2026-12-11; rev 1 scored 6, rev 2 scored 8). Nothing built.
 
 ## Why
 
@@ -80,24 +80,28 @@ still travels presses again, exactly as a hold or the remote would.
 - `gate_store.dart`: `gatesOneTapKey(connectionId)` =
   `'gates.oneTap.$connectionId'`, a JSON list of normalised ieees,
   written like `gatesOpenUnconfirmed` (:130-162); get/set + provider.
-  Add the key to `forgetHomeGates` (:57-75). A gate removed from the
-  hub drops its ieee from the list where `releaseGateHolds` already
-  prunes; a gate that later gets a sensor or an OPEN input is out of
-  scope, so its stale entry does nothing and the row is hidden.
+  Add the key to `forgetHomeGates` (:57-75). No other pruning: an
+  entry for a gate that was removed, or that later got a sensor or an
+  OPEN input, is inert (out of scope → no row, no tapPress). A relay
+  removed and marked again on the same Home keeps this phone's choice;
+  that is accepted (same phone, same relay).
 - `gate_tile_view.dart`: `oneTap`, `GateAction.tapPress`, as the table.
 - `gate_controls.dart`: read the pref, pass
-  `oneTap: pref && gateAppOnly(gate) && !openUnconfirmed`; expose
-  `onPress` for tapPress as `live.press!(hold: true)`.
+  `oneTap: pref && gateAppOnly(gate) && !openUnconfirmed`. `onPress`
+  stays `hold: false` and `onHoldPress` stays `hold: true`, always.
 - `gate_tile.dart:149` (the one exhaustive switch): tapPress = the
-  normal FilledButton, label `gateActionPress` ("Press"), semantics
+  normal FilledButton whose tap calls `onHoldPress` (never `onPress`), label `gateActionPress` ("Press"), semantics
   `gatePressSemantics(warning)` ("Press the gate. {warning}"), and the
   `GateWarningLine` under it as for a hold.
 - `gate_page.dart` rows card + `gate_page_rows.dart`: the switch row.
-- Analytics (typed events, analytics_events.dart): new
-  `GateOneTapChanged(on)`; and a `one_tap` prop on the existing
-  `GatePress` event (:1002-1024, props are strings): `on`, `off`, or
-  `na` for a gate out of scope, so the read has a denominator. Only
-  `from: app` presses can be `on`.
+- Analytics (typed events, lib/core/analytics/analytics_events.dart).
+  Today an in-app press sends no event (`GatePress` is only the
+  headless surfaces' replay, shortcut_usage.dart:79-97, and stays as it
+  is). Two new events, no gate or Home ids:
+  `GateOneTapChanged(on)` when the switch changes; and
+  `GateAppPress(oneTap: on|off)` sent from the in-app press path
+  (gates_providers.dart:284) only for a gate in scope, once per press
+  that was sent.
 - l10n, 13 languages: `gateOneTap`, `gateActionPress`,
   `gatePressSemantics`.
 
@@ -107,10 +111,14 @@ No change in hub/, relay/, lib/shortcuts/, People.
 
 - `gate_tile_view_test.dart`: every table row, oneTap on and off; a
   sensor gate and an OPEN-input gate ignore oneTap.
-- `gate_store_test.dart`: per connection and ieee, default off, pruned
-  on removal, gone after `forgetHomeGates`.
-- New `gate_controls_test.dart`: tapPress → `press(hold: true)`; tap →
-  `hold: false`; pref on a sensor gate → no tapPress.
+- `gate_store_test.dart`: per connection and ieee, default off, gone
+  after `forgetHomeGates`; a stale entry for a gate with a sensor gives
+  no tapPress (with the view test).
+- New `gate_controls_test.dart`: pref on + gate in scope → view is
+  tapPress; pref on a sensor gate → not; `GateAppPress` sent with the
+  right value only for a gate in scope.
+- `gate_tile_test.dart`: a tap on the tapPress button calls
+  `onHoldPress`, not `onPress`.
 - `gate_tile_test.dart`: label "Press", warning line present, semantics
   label carries the warning; golden (Linux, via the CI branch).
 - `gate_page_test.dart` / `gate_page_rows_test.dart`: row only for a
@@ -122,11 +130,12 @@ No change in hub/, relay/, lib/shortcuts/, People.
 
 ## Read (for the default)
 
-Four weeks after release: among `gate_press` events with `one_tap`
-`on` or `off` (sensorless step gates), the share that is `on`, and the
-count of phones
-that sent `GateOneTapChanged(on: true)`. Most phones on → propose
-flipping the default.
+Four weeks after release, from `GateAppPress` (sensorless step gates
+only): the share of presses, and of phones, with `oneTap: on`.
+`GateOneTapChanged` shows how many turned it on and back off. Most
+phones on → propose flipping the default. The privacy policy's usage
+data paragraph already covers counts of this kind; re-read it before
+release.
 
 ## Release
 
