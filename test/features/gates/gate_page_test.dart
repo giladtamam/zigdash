@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/dashboards/wall_display.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/alerts/alerts_config.dart';
@@ -218,6 +219,7 @@ Widget _app(
   Locale locale = const Locale('en'),
   double textScale = 1,
   bool withTile = false,
+  bool tileLocked = true,
   Future<void>? setupOpen,
 }) {
   final page = GatePage(
@@ -271,7 +273,7 @@ Widget _app(
                       dashboardId: 'd1',
                       topicPrefix: 'zigbee2mqtt',
                       panel: _panel(),
-                      locked: true,
+                      locked: tileLocked,
                     ),
                   ),
                 ),
@@ -348,6 +350,7 @@ void main() {
     Set<String> missing = const {},
     bool withHub = true,
     bool withTile = false,
+    bool tileLocked = true,
     Locale locale = const Locale('en'),
     double textScale = 1,
     bool? brokerOpen,
@@ -372,6 +375,7 @@ void main() {
         locale: locale,
         textScale: textScale,
         withTile: withTile,
+        tileLocked: tileLocked,
       ),
     );
     await settle(tester);
@@ -665,6 +669,67 @@ void main() {
         expect(gatesOneTap(prefs, 'c1'), isEmpty);
         expect(find.text('Hold to press'), findsNWidgets(2));
         expect(sink.sent.last, 'gate_one_tap_changed {to: off}');
+        await _done(tester);
+      });
+
+      for (final locked in [true, false]) {
+        testWidgets('the dashboard tile itself: one tap on its Press sends '
+            "the hold's press (${locked ? 'locked' : 'unlocked'})", (
+          tester,
+        ) async {
+          await setGateOneTap(prefs, 'c1', _ieee, on: true);
+          await show(tester, _gates(), withTile: true, tileLocked: locked);
+          await engineLive(tester);
+          expect(find.text('Press'), findsNWidgets(2));
+          await tester.tap(find.text('Press').first);
+          await settle(tester);
+          expect(presses().single['expect'], 'any');
+          await _done(tester);
+        });
+      }
+
+      testWidgets('a dimmed wall display: the touch that wakes it does not '
+          'press from the tile; the next tap does', (tester) async {
+        await setGateOneTap(prefs, 'c1', _ieee, on: true);
+        await show(tester, _gates(), withTile: true);
+        await engineLive(tester);
+        final scope = ProviderScope.containerOf(
+          tester.element(find.byType(GatePage)),
+        );
+        scope.read(wallDimmedProvider.notifier).state = true;
+        await settle(tester);
+        await tester.tap(find.text('Press').first, warnIfMissed: false);
+        await settle(tester);
+        expect(presses(), isEmpty);
+        // As WallDisplayScope does on that touch.
+        scope.read(wallDimmedProvider.notifier).state = false;
+        await settle(tester);
+        await tester.tap(find.text('Press').first);
+        await settle(tester);
+        expect(presses(), hasLength(1));
+        await _done(tester);
+      });
+
+      testWidgets('the choice is per gate: on for another gate of the Home, '
+          'this one keeps the hold', (tester) async {
+        const other = '0x00124b00aaaaaaaa';
+        await setGateOneTap(prefs, 'c1', other, on: true);
+        await show(
+          tester,
+          _gates()..apply(
+            GateTopics.gate(other),
+            jsonEncode({..._gateJson(name: 'Back gate'), 'ieee': other}),
+          ),
+        );
+        await engineLive(tester);
+        expect(find.text('Hold to press'), findsOneWidget);
+        expect(find.text('Press'), findsNothing);
+        expect(
+          tester
+              .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, row))
+              .value,
+          isFalse,
+        );
         await _done(tester);
       });
 

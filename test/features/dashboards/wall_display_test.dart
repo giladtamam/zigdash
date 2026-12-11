@@ -173,6 +173,28 @@ void main() {
       expect(find.byType(WallIdleScreen), findsNothing);
     });
 
+    testWidgets('dimmed: tiles can tell, until the touch that wakes it', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'wall_display_d1': true,
+        'wall_dim_d1': 1,
+      });
+      prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(tappable(onTap: () {}));
+      final scope = ProviderScope.containerOf(
+        tester.element(find.text('tile')),
+      );
+      expect(scope.read(wallDimmedProvider), isFalse);
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+      expect(scope.read(wallDimmedProvider), isTrue);
+      await tester.tap(find.text('tile'));
+      await tester.pump();
+      expect(scope.read(wallDimmedProvider), isFalse);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
     testWidgets('the clock covers the dashboard; the waking touch hits no '
         'tile', (tester) async {
       SharedPreferences.setMockInitialValues({

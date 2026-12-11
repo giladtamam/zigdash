@@ -137,9 +137,14 @@ Four weeks after release, from `GateAppPress` (sensorless step gates
 only): the share of presses, and of daily users as the analytics tool
 counts them, with `oneTap: on`.
 `GateOneTapChanged` shows how many turned it on and back off. Most
-phones on → propose flipping the default. The privacy policy's usage
-data paragraph already covers counts of this kind; re-read it before
-release.
+phones on → propose flipping the default. The privacy policy lists
+every event by name: `store/PRIVACY.md` gains the two rows and the gates
+section names them (the owner approves the text before it is published;
+the "From 3.14" in the rows follows the release's real number).
+
+On a wall display or kiosk that has dimmed, the touch that wakes the
+screen does not press from the tile (`wallDimmedProvider`); the next tap
+does.
 
 ## Release
 

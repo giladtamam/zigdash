@@ -36,7 +36,7 @@ import 'gate_page_rows.dart';
 import 'gate_phones.dart';
 import 'gate_setup_entry.dart';
 import 'gate_setup_screen.dart' show GateSetupStart;
-import 'gate_store.dart' show gateOpenUnconfirmed, setGateOneTap;
+import 'gate_store.dart' show gateOpenUnconfirmed, gatesOneTap, setGateOneTap;
 import 'gate_tile.dart';
 import 'gate_tile_view.dart';
 import 'gates_providers.dart';
@@ -405,12 +405,13 @@ class _GatePageState extends ConsumerState<GatePage> {
     // tile on the dashboard still has to hear of it.
     final container = ProviderScope.containerOf(context, listen: false);
     final analytics = ref.read(analyticsProvider);
-    await setGateOneTap(
-      ref.read(sharedPreferencesProvider),
-      widget.connectionId,
-      ieee,
-      on: on,
-    );
+    final prefs = ref.read(sharedPreferencesProvider);
+    // A second tap before the redraw changes nothing and counts nothing.
+    if (gatesOneTap(prefs, widget.connectionId).contains(normalizeIeee(ieee)) ==
+        on) {
+      return;
+    }
+    await setGateOneTap(prefs, widget.connectionId, ieee, on: on);
     container.invalidate(gatesOneTapProvider(widget.connectionId));
     analytics.track(GateOneTapChanged(on: on));
   }

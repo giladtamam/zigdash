@@ -278,6 +278,8 @@ never from anything you typed or anything your broker sent.
 | `settings_opened` | From 3.9: Settings was opened | from where: the gear on the Devices, Scenes or Automations tab (or a home with no dashboards), the ⋯ menu on the dashboards, or Manage homes in the home switcher |
 | `pair` | From 3.9: the Add device (pairing) screen was left | how it ended only: a device was ready; none was ready and one failed to pair; the time ran out with none ready or failed (one may still have been joining); or it was left before that. And whether Add to dashboard was used on it. Never a device's name, model or address |
 | `gate_press` | From 3.10: a gate was pressed from a Quick Settings tile, a widget, Device Controls or an NFC tag (kept on the phone and sent when the app next starts) | where from (Quick Settings tile, widget, Device Controls, NFC tag); whether ZigDash had to connect to the hub first; the time from the tap to the hub's answer (under 1 s, 1–2 s, 2–3 s, 3–6 s, 6–8 s, over 8 s); and how it ended (pressed, not pressed because the gate may be open, too late to send, no answer, hub not reachable, not pressed because it was pressed moments ago, or ZigDash Engine stopped or the gate missing on the hub). Where from is empty for a press from a surface of an older version. Never the gate, its name, the phone's name or the Home |
+| `gate_app_press` | From 3.14: a gate with no sensor that opens, stops and closes on the same button was pressed from inside the app, and the hub took the press | whether "Press with one tap" was on or off for that gate on this phone. Never the gate, its name, the phone's name or the Home |
+| `gate_one_tap_changed` | From 3.14: "Press with one tap" was turned on or off on a gate's page | on or off. Never the gate, its name, the phone's name or the Home |
 | `review_prompt` | From 2.6.5: the app asked Google Play (or, on iPhone and iPad, the App Store) to show its "rate this app" dialog, at most once in 90 days and only from the second day of use. From 3.6.1 at one of three moments: a device you control answered, a home with sensors only after four days of use, or closing History after a week or month chart | whether the dialog was requested, or could not be because the review flow is not available on the device, and which of the three moments it was. Nothing about whether you rated, or what |
 
 **Never sent:** broker addresses, ports, usernames or passwords; the address you type into setup; MQTT topics or
@@ -584,7 +586,8 @@ below, is the exception: its server keeps who opened which gate):
   the hub's answers pass through it sealed too, and are never kept.
 
 Nothing of this is sent to the developer, apart from the anonymous
-`gate_press` count described under [Anonymous usage data](#anonymous-usage-data)
+`gate_press`, `gate_app_press` and `gate_one_tap_changed` counts described
+under [Anonymous usage data](#anonymous-usage-data)
 and, for a Home with People on, what
 [Gate access for People](#gate-access-for-people-from-312) describes.
 
