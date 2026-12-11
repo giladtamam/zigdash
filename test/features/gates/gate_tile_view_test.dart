@@ -32,6 +32,7 @@ GateTileView _v(
   GatePressResult last = GatePressResult.none,
   bool openUnconfirmed = false,
   bool atHomeOnly = false,
+  bool oneTap = false,
 }) => gateTileView(
   e,
   engine: engine,
@@ -41,10 +42,95 @@ GateTileView _v(
   sensorFresh: fresh,
   last: last,
   openUnconfirmed: openUnconfirmed,
+  oneTap: oneTap,
 );
 
 void main() {
   group('the family wording (refusals unchanged)', _matrix);
+
+  group('press with one tap (gate-one-tap.md)', () {
+    final gate = _gate(sensor: false);
+    const tapPress = GateAction.tapPress;
+    const hold = GateAction.hold;
+
+    for (final (what, last, chip, on) in [
+      ('idle', GatePressResult.none, GateChip.noSensor, tapPress),
+      ('refused', GatePressResult.maybeOpen, GateChip.notPressed, tapPress),
+      ('too late', GatePressResult.late, GateChip.notPressed, tapPress),
+      ('not sent', GatePressResult.notSent, GateChip.notPressed, tapPress),
+      // The gate may be moving: a second pulse would stop or reverse it.
+      ('no answer', GatePressResult.noAnswer, GateChip.notResponding, hold),
+      (
+        'pressed elsewhere',
+        GatePressResult.pressedElsewhere,
+        GateChip.notPressed,
+        hold,
+      ),
+      (
+        'connection lost',
+        GatePressResult.unreachable,
+        GateChip.cantReachGate,
+        hold,
+      ),
+    ]) {
+      test('no sensor, $what: ${on.name} when on, the hold when off', () {
+        final off = _v(gate, last: last);
+        expect(
+          (off.chip, off.action, off.warning),
+          (chip, hold, GateWarning.mayClose),
+        );
+        final v = _v(gate, last: last, oneTap: true);
+        // The same chip and the same warning line: only the gesture changes.
+        expect((v.chip, v.action, v.warning), (chip, on, GateWarning.mayClose));
+      });
+    }
+
+    test('the press and its 3 s gap are the hold\'s', () {
+      for (final (last, action) in [
+        (GatePressResult.sending, GateAction.pressing),
+        (GatePressResult.pressedHold, GateAction.pressed),
+      ]) {
+        expect(_v(gate, last: last, oneTap: true), _v(gate, last: last));
+        expect(_v(gate, last: last, oneTap: true).action, action);
+      }
+    });
+
+    test('a gate with a sensor never takes it: open, unknown or silent '
+        'stays the hold, closed stays Open gate', () {
+      final sensor = _gate();
+      for (final (value, fresh) in [
+        (false, true),
+        (null, true),
+        (true, false),
+      ]) {
+        final v = _v(sensor, value: value, fresh: fresh, oneTap: true);
+        expect(v, _v(sensor, value: value, fresh: fresh));
+        expect(v.action, hold);
+      }
+      expect(_v(sensor, value: true, oneTap: true).action, GateAction.tap);
+      for (final last in [GatePressResult.maybeOpen, GatePressResult.late]) {
+        expect(_v(sensor, value: false, last: last, oneTap: true).action, hold);
+      }
+    });
+
+    test('an OPEN input keeps its own tap; left unconfirmed, the hold', () {
+      final open = _gate(input: 'open', sensor: false);
+      expect(_v(open, oneTap: true).action, GateAction.tap);
+      final held = _v(open, openUnconfirmed: true, oneTap: true);
+      expect((held.action, held.warning), (hold, GateWarning.mayClose));
+    });
+
+    test('nothing to press stays nothing to press', () {
+      for (final engine in GateEngine.values) {
+        if (engine == GateEngine.ready) continue;
+        expect(
+          _v(gate, engine: engine, oneTap: true),
+          _v(gate, engine: engine),
+        );
+      }
+      expect(_v(gate, missing: true, oneTap: true), _v(gate, missing: true));
+    });
+  });
 
   group('gateSensorChip: the sensor word alone', () {
     const sensor = GateSensor(

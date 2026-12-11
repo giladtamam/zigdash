@@ -57,6 +57,55 @@ void main() {
     expect(pressed, 1);
   });
 
+  testWidgets('one tap: Press sends the hold\'s press on a tap, never the '
+      'tap\'s, with the warning under it and in its label', (tester) async {
+    var pressed = 0;
+    var held = 0;
+    await _pump(
+      tester,
+      const GateTileView(
+        GateChip.noSensor,
+        GateAction.tapPress,
+        GateWarning.mayClose,
+      ),
+      onPress: () => pressed++,
+      onHoldPress: () => held++,
+    );
+    expect(find.text('No sensor'), findsOneWidget);
+    expect(find.text('Hold to press'), findsNothing);
+    expect(find.text('Open gate'), findsNothing);
+    expect(find.text('May stop or close the gate'), findsOneWidget);
+    final label = tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.label == 'Press the gate. May stop or close the gate',
+      ),
+    );
+    expect((label.properties.button, label.properties.enabled), (true, true));
+    expect(label.properties.onTap, isNotNull);
+    await tester.tap(find.text('Press'));
+    expect((pressed, held), (0, 1));
+  });
+
+  testWidgets('one tap: nothing to press until the press client is up', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const GateTileView(
+        GateChip.noSensor,
+        GateAction.tapPress,
+        GateWarning.mayClose,
+      ),
+    );
+    await tester.tap(find.text('Press'), warnIfMissed: false);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+  });
+
   testWidgets('open: a short press does nothing, a 1 s hold presses once', (
     tester,
   ) async {

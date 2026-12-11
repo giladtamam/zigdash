@@ -1,6 +1,7 @@
 # Gate: press with one tap (opt-in)
 
-Status: plan, rev 3 (2026-12-11; rev 1 scored 6, rev 2 scored 8, rev 3 scored 9; its three wording notes are in). Nothing built.
+Status: built on feat/gate-one-tap (2026-12-11; plan scored 6, 8, 9).
+D1 as written: the same at home and away, until the owner says otherwise.
 
 ## Why
 

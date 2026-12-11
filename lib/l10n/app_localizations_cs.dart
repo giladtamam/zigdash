@@ -6318,6 +6318,17 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Stisknout';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Ovládá bránu. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Stisk jedním klepnutím';
+
+  @override
   String get gatePinWrong => 'Špatný PIN';
 
   @override

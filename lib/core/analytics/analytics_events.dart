@@ -1024,6 +1024,36 @@ class GatePress extends AnalyticsEvent {
   };
 }
 
+/// "Press with one tap" switched on or off on a gate's page
+/// (docs/design/gate-one-tap.md). Never the gate or the Home.
+class GateOneTapChanged extends AnalyticsEvent {
+  const GateOneTapChanged({required this.on});
+
+  final bool on;
+
+  @override
+  String get name => 'gate_one_tap_changed';
+
+  @override
+  Map<String, String> get props => {'on': '$on'};
+}
+
+/// A press the hub took from the app's own button on a step-by-step gate
+/// with no sensor, the only gates "Press with one tap" applies to: with
+/// one tap, or with the hold (gate-one-tap.md, the read for the default).
+/// Never the gate or the Home.
+class GateAppPress extends AnalyticsEvent {
+  const GateAppPress({required this.oneTap});
+
+  final bool oneTap;
+
+  @override
+  String get name => 'gate_app_press';
+
+  @override
+  Map<String, String> get props => {'one_tap': oneTap ? 'on' : 'off'};
+}
+
 /// A step of setting alerts up (docs/design/alerts-2.3.md §4).
 enum AlertsSetupStep {
   flowInstalled('flow_installed'),

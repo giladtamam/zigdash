@@ -163,6 +163,26 @@ class GateActionButton extends StatelessWidget {
                 : l10n.gateActionTryAgain,
           ),
         );
+      case GateAction.tapPress:
+        // The hold's press on one tap: [onHoldPress], never [onPress]
+        // (a tap's press expects a closed gate; the hub would refuse it).
+        return Semantics(
+          button: true,
+          enabled: onHoldPress != null,
+          label: l10n.gatePressSemantics(warning ?? ''),
+          excludeSemantics: true,
+          onTap: onHoldPress,
+          child: FilledButton(
+            onPressed: onHoldPress,
+            style: FilledButton.styleFrom(
+              minimumSize: size,
+              shape: shape,
+              backgroundColor: roles.active,
+              foregroundColor: roles.onActive,
+            ),
+            child: Text(l10n.gateActionPress),
+          ),
+        );
       case GateAction.hold:
         return GateHoldButton(
           label: l10n.gateActionHold,

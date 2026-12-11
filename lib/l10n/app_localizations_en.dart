@@ -6310,6 +6310,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Press';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Press the gate. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Press with one tap';
+
+  @override
   String get gatePinWrong => 'Wrong PIN';
 
   @override

@@ -6236,6 +6236,17 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'לחיצה';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'לחיצה מפעילה את השער. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'לחיצה בנגיעה אחת';
+
+  @override
   String get gatePinWrong => 'קוד שגוי';
 
   @override

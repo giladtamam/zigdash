@@ -6319,6 +6319,17 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Tryck';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Styr grinden. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Tryck med ett tryck';
+
+  @override
   String get gatePinWrong => 'Fel PIN';
 
   @override
