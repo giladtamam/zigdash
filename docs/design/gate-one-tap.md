@@ -94,8 +94,10 @@ still travels presses again, exactly as a hold or the remote would.
   `GateWarningLine` under it as for a hold.
 - `gate_page.dart` rows card + `gate_page_rows.dart`: the switch row.
 - Analytics (typed events, analytics_events.dart): new
-  `GateOneTapChanged(on)`; and a `one_tap` bool on the existing
-  `gate_press` event (:1016), so the read has a denominator.
+  `GateOneTapChanged(on)`; and a `one_tap` prop on the existing
+  `GatePress` event (:1002-1024, props are strings): `on`, `off`, or
+  `na` for a gate out of scope, so the read has a denominator. Only
+  `from: app` presses can be `on`.
 - l10n, 13 languages: `gateOneTap`, `gateActionPress`,
   `gatePressSemantics`.
 
@@ -120,8 +122,9 @@ No change in hub/, relay/, lib/shortcuts/, People.
 
 ## Read (for the default)
 
-Four weeks after release: among `gate_press` events from sensorless
-step gates, the share with `one_tap: true`, and the count of phones
+Four weeks after release: among `gate_press` events with `one_tap`
+`on` or `off` (sensorless step gates), the share that is `on`, and the
+count of phones
 that sent `GateOneTapChanged(on: true)`. Most phones on → propose
 flipping the default.
 
