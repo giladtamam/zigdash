@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:typed_data/typed_data.dart' as typed;
 import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/engine/engine_providers.dart' show MqttHubLink;
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/connection_failure.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
@@ -14,6 +15,7 @@ import 'package:zigdash/remote/remote_home.dart';
 import 'dart:typed_data';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
+import 'package:zigdash/mqtt/net_switch.dart';
 
 /// How a fake client's [connect] behaves — the three cases a candidate hits.
 enum _Behavior {
@@ -31,6 +33,15 @@ enum _Behavior {
 
   /// The TLS handshake fails with no certificate complaint (3.8.5).
   tlsFailed,
+
+  /// The broker refuses the login (CONNACK 5).
+  refuseLogin,
+
+  /// Connects after 4 s (unless disconnected first).
+  slow,
+
+  /// Lands at 7 s, after a try's 5 s limit.
+  slower,
 }
 
 /// Minimal [mc.MqttClient] that overrides only what [MqttManager] touches during
@@ -76,7 +87,28 @@ class _FakeClient extends mc.MqttClient {
         );
       case _Behavior.tlsFailed:
         return Future.error(const HandshakeException('WRONG_VERSION_NUMBER'));
+      case _Behavior.refuseLogin:
+        _status.returnCode = mc.MqttConnectReturnCode.notAuthorized;
+        return Future.error(Exception('not authorized'));
+      case _Behavior.slow:
+      case _Behavior.slower:
+        // Like a socket mid-connect: an earlier disconnect doesn't stop it.
+        return Future.delayed(Duration(seconds: behavior == _Behavior.slow ? 4 : 7), () {
+          _status.state = mc.MqttConnectionState.connected;
+          return _status;
+        });
     }
+  }
+
+  /// What was published, as text; [publishFails]: the socket is gone.
+  final sent = <(String, String)>[];
+  bool publishFails = false;
+
+  @override
+  int publishMessage(String topic, mc.MqttQos qualityOfService, typed.Uint8Buffer data, {bool retain = false}) {
+    if (publishFails) throw StateError('socket closed');
+    sent.add((topic, utf8.decode(data)));
+    return 1;
   }
 
   @override
@@ -1267,6 +1299,360 @@ void main() {
         m.dispose();
         async.flushMicrotasks();
       });
+    });
+  });
+
+  group('reconnectLocal (People\'s broker-login guide)', () {
+    RemoteHome relayLogin() =>
+        RemoteHome(homeId: 'h', url: 'wss://r/mqtt', username: 'u', password: 'p', key: Uint8List(32));
+    BrokerConfig withRelay() =>
+        BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp, relay: relayLogin());
+
+    /// The local address answers with [local] in turn (the last one
+    /// repeats); the relay always connects. [made] records every client.
+    MqttClientFactory scripted(List<_Behavior> local, List<String> made) {
+      var i = 0;
+      return (c, id, {host}) {
+        final h = host ?? c.host;
+        made.add(h);
+        if (h == relayCandidateHost) return _FakeClient(h, _Behavior.succeed);
+        final b = local[i < local.length ? i : local.length - 1];
+        i++;
+        return _FakeClient(h, b);
+      };
+    }
+
+    test('from the relay it reaches the local endpoint', () {
+      fakeAsync((async) {
+        final made = <String>[];
+        final manager = MqttManager(
+          config: withRelay(),
+          password: '',
+          homeProbe: (host, port) async => false,
+          clientFactory: scripted([_Behavior.fail, _Behavior.succeed], made),
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        expect(manager.activeEndpoint, MqttEndpoint.relay);
+        made.clear();
+        bool? ok;
+        manager.reconnectLocal(const Duration(seconds: 10)).then((v) => ok = v);
+        async.flushMicrotasks();
+        expect(ok, isTrue);
+        expect(manager.activeEndpoint, MqttEndpoint.local);
+        expect(manager.status, MqttStatus.connected);
+        expect(made, [localHost], reason: 'only the broker\'s own address');
+        manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('at the timeout it returns false, and a normal reconnect is scheduled', () {
+      fakeAsync((async) {
+        final made = <String>[];
+        final manager = MqttManager(
+          config: withRelay(),
+          password: '',
+          homeProbe: (host, port) async => false,
+          clientFactory: scripted([_Behavior.fail, _Behavior.hang], made),
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        expect(manager.activeEndpoint, MqttEndpoint.relay);
+        bool? ok;
+        manager.reconnectLocal(const Duration(seconds: 3)).then((v) => ok = v);
+        async.elapse(const Duration(seconds: 2));
+        expect(ok, isNull, reason: 'still trying');
+        expect(manager.activeEndpoint, isNull, reason: 'the relay was dropped');
+        async.elapse(const Duration(seconds: 1));
+        expect(ok, isFalse);
+        expect(manager.status, MqttStatus.error);
+        expect(manager.lastFailure, FailureKind.timedOut);
+        made.clear();
+        // The usual backoff, then the usual race: the relay is back.
+        async.elapse(const Duration(seconds: 4));
+        expect(made, contains(relayCandidateHost));
+        expect(manager.activeEndpoint, MqttEndpoint.relay);
+        expect(manager.status, MqttStatus.connected);
+        manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('the last try\'s failure wins', () {
+      fakeAsync((async) {
+        final made = <String>[];
+        final manager = MqttManager(
+          config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+          password: '',
+          clientFactory: scripted([_Behavior.succeed, _Behavior.hang, _Behavior.fail], made),
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        expect(manager.status, MqttStatus.connected);
+        bool? ok;
+        // A 5 s timeout, then a refusal after the 1 s pause.
+        manager.reconnectLocal(const Duration(milliseconds: 6500)).then((v) => ok = v);
+        async.elapse(const Duration(milliseconds: 6600));
+        expect(ok, isFalse);
+        expect(made.length, 3);
+        expect(manager.lastFailure, failureKindFromError(Exception('connection refused')));
+        expect(manager.lastFailure, isNot(FailureKind.timedOut));
+        manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a refused login stops at once', () {
+      fakeAsync((async) {
+        final made = <String>[];
+        final manager = MqttManager(
+          config: const BrokerConfig(
+              id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp, username: 'zigdash'),
+          password: 'old',
+          clientFactory: scripted([_Behavior.succeed, _Behavior.refuseLogin], made),
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        bool? ok;
+        manager.reconnectLocal(const Duration(seconds: 15)).then((v) => ok = v);
+        async.flushMicrotasks();
+        expect(ok, isFalse);
+        expect(made.length, 2, reason: 'no second try');
+        expect(manager.lastFailure, FailureKind.loginRejected);
+        manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a disposed or user-disconnected manager returns false at once', () async {
+      final made = <String>[];
+      final disposed = MqttManager(
+        config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+        password: '',
+        clientFactory: scripted([_Behavior.succeed], made),
+      );
+      await disposed.dispose();
+      expect(await disposed.reconnectLocal(const Duration(seconds: 10)), isFalse);
+      final off = MqttManager(
+        config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+        password: '',
+        clientFactory: scripted([_Behavior.succeed], made),
+      );
+      off.disconnect();
+      expect(await off.reconnectLocal(const Duration(seconds: 10)), isFalse);
+      expect(made, isEmpty);
+      await off.dispose();
+    });
+
+    test('an attempt in flight is dropped: the relay can\'t win it', () {
+      fakeAsync((async) {
+        final made = <String>[];
+        final manager = MqttManager(
+          config: withRelay(),
+          password: '',
+          homeProbe: (host, port) async => false,
+          clientFactory: scripted([_Behavior.hang, _Behavior.succeed], made),
+        );
+        manager.connect(); // the local address hangs; the relay would join at 1.5 s
+        async.elapse(const Duration(milliseconds: 100));
+        bool? ok;
+        manager.reconnectLocal(const Duration(seconds: 10)).then((v) => ok = v);
+        async.elapse(const Duration(seconds: 3));
+        expect(ok, isTrue);
+        expect(manager.activeEndpoint, MqttEndpoint.local);
+        expect(made, isNot(contains(relayCandidateHost)));
+        manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a disconnect() mid-flight: false, stays disconnected, nothing adopted or retried', () {
+      fakeAsync((async) {
+        final made = <String>[];
+        final manager = MqttManager(
+          config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+          password: '',
+          clientFactory: scripted([_Behavior.succeed, _Behavior.slow], made),
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        bool? ok;
+        manager.reconnectLocal(const Duration(seconds: 10)).then((v) => ok = v);
+        async.elapse(const Duration(seconds: 1));
+        manager.disconnect();
+        async.elapse(const Duration(seconds: 20));
+        expect(ok, isFalse);
+        expect(manager.status, MqttStatus.disconnected);
+        expect(manager.isConnected, isFalse);
+        expect(made.length, 2, reason: 'no retry after the disconnect');
+        manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a dispose() mid-flight: false, nothing adopted', () {
+      fakeAsync((async) {
+        final made = <String>[];
+        final manager = MqttManager(
+          config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+          password: '',
+          clientFactory: scripted([_Behavior.succeed, _Behavior.slow], made),
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        bool? ok;
+        manager.reconnectLocal(const Duration(seconds: 10)).then((v) => ok = v);
+        async.elapse(const Duration(seconds: 1));
+        manager.dispose();
+        async.elapse(const Duration(seconds: 20));
+        expect(ok, isFalse);
+        expect(manager.isConnected, isFalse);
+        expect(made.length, 2);
+      });
+    });
+
+    test('a second reconnectLocal mid-flight supersedes the first', () {
+      fakeAsync((async) {
+        final made = <String>[];
+        final manager = MqttManager(
+          config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+          password: '',
+          clientFactory: scripted([_Behavior.succeed, _Behavior.hang, _Behavior.succeed], made),
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        bool? first;
+        bool? second;
+        manager.reconnectLocal(const Duration(seconds: 3)).then((v) => first = v);
+        async.elapse(const Duration(seconds: 1));
+        manager.reconnectLocal(const Duration(seconds: 10)).then((v) => second = v);
+        async.flushMicrotasks();
+        expect(second, isTrue);
+        async.elapse(const Duration(seconds: 10));
+        expect(first, isFalse);
+        expect(manager.status, MqttStatus.connected, reason: 'the first never says error over it');
+        expect(manager.activeEndpoint, MqttEndpoint.local);
+        expect(made.length, 3);
+        manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('the home probes stop: the periodic one and the quick ones after Wi-Fi', () {
+      fakeAsync((async) {
+        var probes = 0;
+        final made = <String>[];
+        final manager = MqttManager(
+          config: withRelay(),
+          password: '',
+          homeProbe: (host, port) async {
+            probes++;
+            return false;
+          },
+          clientFactory: scripted([_Behavior.fail, _Behavior.fail, _Behavior.hang], made),
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 2));
+        expect(manager.activeEndpoint, MqttEndpoint.relay);
+        async.elapse(const Duration(seconds: 50)); // the periodic probe is due at 60 s
+        // Wi-Fi: the quick probes at 0.3, 2 and 5 s are set.
+        manager.networkChanged(NetworkKind.wifiOrEthernet);
+        manager.reconnectLocal(const Duration(seconds: 25));
+        final before = probes;
+        async.elapse(const Duration(seconds: 24));
+        expect(probes, before);
+        manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a socket still connecting at the deadline is closed when it lands', () {
+      fakeAsync((async) {
+        final clients = <_FakeClient>[];
+        var i = 0;
+        final manager = MqttManager(
+          config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+          password: '',
+          clientFactory: (c, id, {host}) {
+            final client = _FakeClient(host ?? c.host, i++ == 0 ? _Behavior.succeed : _Behavior.slow);
+            clients.add(client);
+            return client;
+          },
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        bool? ok;
+        manager.reconnectLocal(const Duration(seconds: 2)).then((v) => ok = v);
+        async.elapse(const Duration(seconds: 2));
+        expect(ok, isFalse);
+        async.elapse(const Duration(seconds: 3)); // the late socket lands at 4 s
+        expect(clients[1].connectionStatus!.state, mc.MqttConnectionState.disconnected);
+        manager.dispose();
+        async.flushMicrotasks();
+      });
+    });
+    test('a socket landing after the 5 s try limit is closed too', () {
+      fakeAsync((async) {
+        final clients = <_FakeClient>[];
+        var i = 0;
+        final manager = MqttManager(
+          config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+          password: '',
+          clientFactory: (c, id, {host}) {
+            final client = _FakeClient(host ?? c.host, i++ == 0 ? _Behavior.succeed : _Behavior.slower);
+            clients.add(client);
+            return client;
+          },
+        );
+        manager.connect();
+        async.flushMicrotasks();
+        manager.reconnectLocal(const Duration(seconds: 10));
+        async.elapse(const Duration(milliseconds: 7500)); // try 1 gave up at 5 s, its socket lands at 7 s
+        expect(clients[1].connectionStatus!.state, mc.MqttConnectionState.disconnected);
+        manager.dispose();
+        async.elapse(const Duration(seconds: 10));
+      });
+    });
+  });
+
+  group('MqttHubLink over the manager', () {
+    test('a password holding {value} arrives unchanged', () async {
+      late _FakeClient client;
+      final manager = MqttManager(
+        config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+        password: '',
+        clientFactory: (c, id, {host}) => client = _FakeClient(host ?? c.host, _Behavior.succeed),
+      );
+      await manager.connect();
+      final payload = jsonEncode({
+        'options': {
+          'mqtt': {'user': 'zigdash', 'password': r'a{value}b$1'},
+        },
+      });
+      MqttHubLink(manager).publish('zigbee2mqtt/bridge/request/options', payload);
+      expect(client.sent.single, ('zigbee2mqtt/bridge/request/options', payload));
+      await manager.dispose();
+    });
+
+    test('a failed publish prints the topic and the error, never the payload', () async {
+      late _FakeClient client;
+      final manager = MqttManager(
+        config: const BrokerConfig(id: 'c', host: localHost, port: 1883, protocol: MqttProtocol.tcp),
+        password: '',
+        clientFactory: (c, id, {host}) => client = _FakeClient(host ?? c.host, _Behavior.succeed),
+      );
+      await manager.connect();
+      client.publishFails = true;
+      final lines = <String>[];
+      runZoned(
+        () => MqttHubLink(manager).publish('zigbee2mqtt/bridge/request/options', '{"password":"s3cret"}'),
+        zoneSpecification: ZoneSpecification(print: (_, _, _, line) => lines.add(line)),
+      );
+      expect(lines.single, contains('zigbee2mqtt/bridge/request/options'));
+      expect(lines.single, isNot(contains('s3cret')));
+      await manager.dispose();
     });
   });
 }

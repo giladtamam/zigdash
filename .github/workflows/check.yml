@@ -38,6 +38,20 @@ jobs:
       - name: Tests (golden images included)
         run: flutter test
 
+      # Pro billing's state machine (PurchaseFlow) and the native side's other
+      # pure code, both flavours (pro-billing-fixes.md §8). The Gradle
+      # wrapper isn't committed: a debug build generates it and Flutter's
+      # Gradle setup first.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android unit tests (JVM)
+        run: |
+          flutter build apk --debug --flavor play
+          cd android && ./gradlew testPlayDebugUnitTest testFossDebugUnitTest
+
       - name: Upload golden failures
         if: failure()
         uses: actions/upload-artifact@v4
@@ -56,6 +70,23 @@ jobs:
           node-version: 24
       - name: Engine tests (hub/)
         run: node --test hub/test/*.test.js
+      - name: Uptime Worker tests (tool/uptime-worker/)
+        run: node --test tool/uptime-worker/test/*.test.mjs
+
+  # The assistant Worker (limiter, request path) and the support Worker,
+  # plain Node with fakes (help-chat-fixes.md K8).
+  workers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Assistant Worker tests
+        run: node --test tool/assistant-worker/test/*.test.mjs
+      - name: Support Worker tests
+        run: node --test tool/support-worker/test/*.test.mjs
 
   verifier:
     runs-on: ubuntu-latest

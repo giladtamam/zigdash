@@ -50,10 +50,9 @@ Future<String?> gatePhonesSet(
       return 'no_answer';
     }
     if (!mgr.isConnected) return 'no_answer';
-    mgr.publish(
+    mgr.publishRaw(
       GateTopics.phonesSet,
       jsonEncode({'id': id, 'from': gatePhoneId(prefs), ...change}),
-      '',
     );
     return await answer.future.timeout(wait, onTimeout: () => 'no_answer');
   } finally {

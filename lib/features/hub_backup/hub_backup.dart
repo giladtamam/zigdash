@@ -22,10 +22,15 @@ class HubBackupZip extends HubBackupAnswer {
   final Uint8List bytes;
 }
 
-/// Zigbee2MQTT answered with an error: this adapter or version can't back
-/// up. Not retried on its own.
+/// Zigbee2MQTT said this adapter can't back up. Not retried on its own.
 class HubBackupRefused extends HubBackupAnswer {
   const HubBackupRefused();
+}
+
+/// Zigbee2MQTT answered with another error (it was starting, the
+/// coordinator was busy): worth another try later.
+class HubBackupFailed extends HubBackupAnswer {
+  const HubBackupFailed();
 }
 
 /// No answer in time (Zigbee2MQTT down, or not this base topic).
@@ -40,12 +45,24 @@ class HubBackupNoAnswer extends HubBackupAnswer {
 const hubBackupWait = Duration(minutes: 2);
 
 /// Asks Zigbee2MQTT at [base] for its backup and waits for the answer with
-/// the same transaction.
+/// the same transaction. Stops waiting within a second once [abandoned]
+/// says so (the connection the request went out on dropped: its answer
+/// can't arrive, and waiting on would overlap the next connection's try).
 Future<HubBackupAnswer> requestHubBackup(
   HubLink link,
   String base, {
   Duration within = hubBackupWait,
+  bool Function()? abandoned,
 }) async {
+  bool gone() {
+    try {
+      return abandoned?.call() ?? false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  if (gone()) return const HubBackupNoAnswer();
   final tx = 'zigdash-backup-${DateTime.now().millisecondsSinceEpoch}';
   final done = Completer<HubBackupAnswer>();
   final sub = link.listen('$base/bridge/response/backup').listen((raw) {
@@ -53,6 +70,13 @@ Future<HubBackupAnswer> requestHubBackup(
     final answer = decodeBackupResponse(raw, tx);
     if (answer != null) done.complete(answer);
   });
+  final watch = abandoned == null
+      ? null
+      : Timer.periodic(const Duration(seconds: 1), (_) {
+          if (!done.isCompleted && gone()) {
+            done.complete(const HubBackupNoAnswer());
+          }
+        });
   try {
     link.publish(
       '$base/bridge/request/backup',
@@ -63,21 +87,128 @@ Future<HubBackupAnswer> requestHubBackup(
       onTimeout: () => const HubBackupNoAnswer(),
     );
   } finally {
+    watch?.cancel();
     await sub.cancel();
   }
 }
 
 /// The answer in a `bridge/response/backup` payload, or null when it is
-/// someone else's (another transaction) or unreadable.
+/// someone else's (another transaction) or unreadable. Zigbee2MQTT echoes
+/// the transaction; an error without one could be anyone's, so only an ok
+/// answer is taken without it (versions that didn't echo it).
 HubBackupAnswer? decodeBackupResponse(String raw, String tx) {
   try {
     final j = jsonDecode(raw);
     if (j is! Map) return null;
-    if (j['transaction'] != null && j['transaction'] != tx) return null;
-    if (j['status'] != 'ok') return const HubBackupRefused();
+    final echoed = j['transaction'];
+    if (echoed != null && echoed != tx) return null;
+    if (j['status'] != 'ok') {
+      if (echoed == null) return null;
+      final error = '${j['error'] ?? ''}'.toLowerCase();
+      // Zigbee2MQTT's words for an adapter without backups, e.g. "This
+      // adapter does not support backup" / "not supported".
+      return error.contains('support')
+          ? const HubBackupRefused()
+          : const HubBackupFailed();
+    }
     final zip = (j['data'] as Map?)?['zip'];
-    if (zip is! String || zip.isEmpty) return const HubBackupRefused();
+    if (zip is! String || zip.isEmpty) return const HubBackupFailed();
     return HubBackupZip(base64Decode(zip));
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The Engine's secret files in Zigbee2MQTT's data folder (the relay login
+/// and Home key, People's settings and private key, the gates). A kept or
+/// saved backup never holds them, and the hub never restores them.
+/// Same names as `SECRET` in hub/zigdash-restore.js.
+const hubBackupSecretFiles = {
+  'zigdash-remote.json',
+  'zigdash-people.json',
+  'zigdash-people-key.json',
+  'zigdash-gates.json',
+};
+
+/// Whether a zip entry is one of [hubBackupSecretFiles] or a copy of one
+/// (`zigdash-gates.json.bad-…`, `zigdash-people.json.tmp`), in any folder.
+/// The name is compared lowercased, without trailing dots and spaces or a
+/// `:stream` suffix. Same check as `isSecret` in hub/zigdash-restore.js.
+bool isHubSecretFile(String name) {
+  var last = name.split(RegExp(r'[/\\]')).last;
+  final colon = last.indexOf(':');
+  if (colon >= 0) last = last.substring(0, colon);
+  last = last.replaceFirst(RegExp(r'[. ]+$'), '').toLowerCase();
+  return hubBackupSecretFiles.any((s) => last == s || last.startsWith('$s.'));
+}
+
+/// [zip] without the entries [isHubSecretFile] names.
+/// The other entries are copied byte for byte; one with nothing to strip
+/// comes back as it is. Null when this can't read it: such a zip is neither
+/// kept nor saved, since it may hold them.
+Uint8List? stripHubSecrets(Uint8List zip) {
+  try {
+    final d = ByteData.sublistView(zip);
+    var eocd = -1;
+    for (var i = zip.length - 22; i >= max(0, zip.length - 65557); i--) {
+      if (d.getUint32(i, Endian.little) == 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd < 0) return null;
+    final count = d.getUint16(eocd + 10, Endian.little);
+    final cdStart = d.getUint32(eocd + 16, Endian.little);
+    final entries = <({int central, int centralEnd, int local, bool secret})>[];
+    var p = cdStart;
+    for (var n = 0; n < count; n++) {
+      if (d.getUint32(p, Endian.little) != 0x02014b50) return null;
+      final nameLen = d.getUint16(p + 28, Endian.little);
+      final end =
+          p +
+          46 +
+          nameLen +
+          d.getUint16(p + 30, Endian.little) +
+          d.getUint16(p + 32, Endian.little);
+      final name = utf8.decode(
+        zip.sublist(p + 46, p + 46 + nameLen),
+        allowMalformed: true,
+      );
+      entries.add((
+        central: p,
+        centralEnd: end,
+        local: d.getUint32(p + 42, Endian.little),
+        secret: isHubSecretFile(name),
+      ));
+      p = end;
+    }
+    if (!entries.any((e) => e.secret)) return zip;
+    // An entry's local part runs to the next one's, or to the directory.
+    final starts = [...entries.map((e) => e.local), cdStart]..sort();
+    int localEnd(int start) => starts.firstWhere((s) => s > start);
+    final out = BytesBuilder(copy: false);
+    final central = BytesBuilder(copy: false);
+    var kept = 0;
+    for (final e in entries) {
+      if (e.secret) continue;
+      if (d.getUint32(e.local, Endian.little) != 0x04034b50) return null;
+      final header = Uint8List.fromList(zip.sublist(e.central, e.centralEnd));
+      ByteData.sublistView(header).setUint32(42, out.length, Endian.little);
+      out.add(zip.sublist(e.local, localEnd(e.local)));
+      central.add(header);
+      kept++;
+    }
+    final cd = central.takeBytes();
+    final end = Uint8List.fromList(zip.sublist(eocd));
+    ByteData.sublistView(end)
+      ..setUint16(8, kept, Endian.little)
+      ..setUint16(10, kept, Endian.little)
+      ..setUint32(12, cd.length, Endian.little)
+      ..setUint32(16, out.length, Endian.little);
+    out
+      ..add(cd)
+      ..add(end);
+    return out.takeBytes();
   } catch (_) {
     return null;
   }
@@ -153,15 +284,21 @@ class HubBackupStore {
     return out;
   }
 
-  Future<HubBackupEntry> save(
+  /// Null, and nothing kept, when [zip] can't be read ([stripHubSecrets]).
+  Future<HubBackupEntry?> save(
     String homeId,
     Uint8List zip,
     DateTime now,
   ) async {
+    final stripped = stripHubSecrets(zip);
+    if (stripped == null) return null;
     final dir = _dir(homeId);
     await dir.create(recursive: true);
     final file = File('${dir.path}/${stamp(now)}.zdbk');
-    await file.writeAsBytes(BackupSeal.seal(await key(), zip), flush: true);
+    await file.writeAsBytes(
+      BackupSeal.seal(await key(), stripped),
+      flush: true,
+    );
     final all = await list(homeId);
     for (final old in all.skip(keep)) {
       try {
@@ -171,10 +308,13 @@ class HubBackupStore {
     return HubBackupEntry(at: now.toUtc(), file: file);
   }
 
-  /// The zip inside [entry], or null when it can't be opened (a new key
-  /// after reinstalling, or a damaged file).
-  Future<Uint8List?> read(HubBackupEntry entry) async =>
-      BackupSeal.unseal(await key(), await entry.file.readAsBytes());
+  /// The zip inside [entry] without the secret files ([stripHubSecrets]:
+  /// older versions kept backups with them), or null when it can't be
+  /// opened (a new key after reinstalling, or a damaged file) or read.
+  Future<Uint8List?> read(HubBackupEntry entry) async {
+    final zip = BackupSeal.unseal(await key(), await entry.file.readAsBytes());
+    return zip == null ? null : stripHubSecrets(zip);
+  }
 
   Future<void> deleteHome(String homeId) async {
     final dir = _dir(homeId);
@@ -201,16 +341,18 @@ class HubBackupStore {
 
 /// Waits until [lastAsked] (when the dashboard last asked a device for its
 /// state) is [quiet] in the past, so the automatic backup isn't queued
-/// behind those requests; gives up waiting after [atMost].
+/// behind those requests; gives up waiting after [atMost], or once [stop].
 Future<void> waitForQuiet(
   DateTime? Function() lastAsked, {
   Duration quiet = const Duration(seconds: 10),
   Duration atMost = const Duration(seconds: 40),
   Duration tick = const Duration(seconds: 1),
   DateTime Function() now = DateTime.now,
+  bool Function()? stop,
 }) async {
   final until = now().add(atMost);
   while (now().isBefore(until)) {
+    if (stop?.call() ?? false) return;
     final last = lastAsked();
     if (last == null || now().difference(last) >= quiet) return;
     await Future<void>.delayed(tick);

@@ -2225,14 +2225,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setupErrNotZ2mAction => 'Anderen wählen';
 
   @override
-  String get setupErrNoDevicesTitle => 'Keine Geräte empfangen';
-
-  @override
   String get setupErrNoDevicesBody =>
-      'Zigbee2MQTT läuft, aber während der Prüfung wurden keine Geräte veröffentlicht. Kopple zuerst Geräte in Zigbee2MQTT.';
+      'Zigbee2MQTT läuft und hat noch keine Geräte. Kopple das erste hier.';
 
   @override
   String get setupErrNoDevicesAction => 'Erneut prüfen';
+
+  @override
+  String get setupErrZ2mStoppedTitle => 'Zigbee2MQTT ist gestoppt';
+
+  @override
+  String get setupErrZ2mStoppedBody =>
+      'Dein MQTT-Broker antwortet, aber Zigbee2MQTT läuft nicht. Starte Zigbee2MQTT und versuche es dann noch einmal.';
 
   @override
   String get setupErrListMissingTitle =>
@@ -3207,6 +3211,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Versuch es in einer Stunde noch einmal oder teile die Details auf anderem Weg.';
 
   @override
+  String get getHelpTooLarge => 'Zu lang zum Senden. Teile es stattdessen.';
+
+  @override
   String get getHelpRetry => 'Noch einmal senden';
 
   @override
@@ -3221,6 +3228,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get assistantNotice =>
       'Diese Antwort kommt von einem KI-Dienst, der deine Support-Details sieht. Er braucht nie deine Passwörter oder Adressen.';
+
+  @override
+  String get assistantPrivacy => 'Datenschutz';
 
   @override
   String assistantOpeningScan(Object network, Object hosts, Object brokers) {
@@ -3240,6 +3250,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Sag mir, was du versucht hast, und ich helfe dir beim Verbinden.';
 
   @override
+  String get assistantHomeOpeningGeneric => 'Wobei kann ich dir helfen?';
+
+  @override
   String get assistantThinking => 'Denke nach…';
 
   @override
@@ -3256,6 +3269,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get assistantRetry => 'Noch einmal versuchen';
+
+  @override
+  String get assistantTruncated =>
+      'Antwort gekürzt. Bitte mich, weiterzumachen.';
 
   @override
   String get assistantReplyHint => 'Hier fragen oder antworten…';
@@ -3316,7 +3333,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpBubbleHidden =>
-      'Ausgeblendet. Zurück über Einstellungen › Hilfe holen.';
+      'Ausgeblendet. Zurück über Einstellungen › Hilfe & Support.';
 
   @override
   String get settingsHelpBubble => 'Hilfe-Blase auf dem Startbildschirm';
@@ -4314,6 +4331,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Google Play war nicht erreichbar. Versuch es gleich noch einmal.';
 
   @override
+  String get proPending =>
+      'Deine Zahlung wartet bei Google Play. Pro wird freigeschaltet, sobald sie durch ist.';
+
+  @override
+  String get proPlayCantSell =>
+      'Google Play kann Pro auf diesem Telefon gerade nicht verkaufen.';
+
+  @override
+  String get proPlayUnreachable => 'Google Play war nicht erreichbar.';
+
+  @override
   String get historyNotRecorded =>
       'Aufgezeichnet werden nur Zahlen, die auf einem Dashboard stehen. Füge diesen Wert als Kachel hinzu, um seinen Verlauf zu starten.';
 
@@ -4535,6 +4563,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get engineAwayNoHubBody =>
       'Du bist unterwegs, und dein Hub ist nicht mit dem Fernzugriff von ZigDash verbunden, oder sein Internet ist weg. Deine Automationen laufen auf dem Hub weiter.';
+
+  @override
+  String get engineDemoHub => 'Automationen laufen auf deinem eigenen Hub.';
 
   @override
   String get engineAwayReinstallAtHome =>
@@ -6766,4 +6797,760 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateButtonsNotSaved => 'Nicht gespeichert. Noch einmal versuchen.';
+
+  @override
+  String get peopleTitle => 'People';
+
+  @override
+  String get peopleCheckingBroker => 'Ihr Broker wird geprüft…';
+
+  @override
+  String get peopleBrokerNoAnswer =>
+      'Ihr Broker hat nicht geantwortet. Versuchen Sie es zu Hause erneut.';
+
+  @override
+  String get peopleAgree => 'Zustimmen';
+
+  @override
+  String get peopleNumber => 'Ihre Handynummer';
+
+  @override
+  String get peopleEmail => 'Ihre E-Mail-Adresse';
+
+  @override
+  String get peopleEmailCode => 'Code aus der E-Mail';
+
+  @override
+  String get peopleBadEmail => 'E-Mail-Adresse eingeben';
+
+  @override
+  String get peopleSendCode => 'Code senden';
+
+  @override
+  String get peopleCode => 'Code aus der SMS';
+
+  @override
+  String get peopleSignIn => 'Anmelden';
+
+  @override
+  String get peopleBadNumber =>
+      'Geben Sie eine israelische Handynummer ein (05…).';
+
+  @override
+  String get peopleTooMany => 'Zu viele Codes. Versuchen Sie es später erneut.';
+
+  @override
+  String get peopleSendDown =>
+      'Codes können gerade nicht gesendet werden. Versuchen Sie es später erneut.';
+
+  @override
+  String get peopleWrongCode => 'Falscher Code.';
+
+  @override
+  String get peopleDeviceTaken =>
+      'Dieses Telefon braucht einen neuen Code. Senden Sie ihn noch einmal.';
+
+  @override
+  String get peopleUnreachable =>
+      'ZigDash ist nicht erreichbar. Versuchen Sie es erneut.';
+
+  @override
+  String get peopleRefused =>
+      'Das hat nicht geklappt. Versuchen Sie es erneut.';
+
+  @override
+  String get peopleOwned => 'Dieses Zuhause hat schon einen Eigentümer.';
+
+  @override
+  String get peopleTurningOn => 'People wird eingeschaltet…';
+
+  @override
+  String get peopleHubNoAnswer =>
+      'Der Hub hat nicht geantwortet. Versuchen Sie es erneut.';
+
+  @override
+  String peopleAutoClose(String gate) {
+    return 'Schließt $gate von selbst?';
+  }
+
+  @override
+  String get peopleYes => 'Ja';
+
+  @override
+  String get peopleNo => 'Nein';
+
+  @override
+  String get peopleEveryone => 'Sind das alle?';
+
+  @override
+  String get peopleEveryoneNone => 'Noch kein Telefon bekommt Tor-Alarme.';
+
+  @override
+  String get peopleEveryoneYes => 'Das sind alle';
+
+  @override
+  String get peopleTurnOff => 'People ausschalten?';
+
+  @override
+  String get peopleTurnOffYes => 'Ausschalten';
+
+  @override
+  String get peopleBrokerWarning =>
+      'Ihr Broker lässt jeden herein. Schalten Sie ein Passwort ein.';
+
+  @override
+  String get peopleWaiting => 'Dieses Telefon wartet auf Freigabe.';
+
+  @override
+  String get peopleRevoked => 'Dieses Telefon wurde aus ZigGate entfernt.';
+
+  @override
+  String peopleSignedInAs(String contact) {
+    return 'Angemeldet als $contact';
+  }
+
+  @override
+  String get peopleContinue => 'Weiter';
+
+  @override
+  String get peopleNotYou => 'Nicht Sie? Neu anmelden';
+
+  @override
+  String get peopleDropLater =>
+      'Server nicht erreicht; wird später abgeschlossen';
+
+  @override
+  String get peopleInviteTitle => 'Einladung';
+
+  @override
+  String get peopleInviteGone => 'Diese Einladung gilt nicht mehr';
+
+  @override
+  String get setupGateSignIn => 'Zu einem Tor eingeladen? Anmelden';
+
+  @override
+  String get peopleSignInNone =>
+      'Für Sie ist hier kein Tor freigegeben. Wenn Sie eine Einladung haben, öffnen Sie deren Link.';
+
+  @override
+  String get peopleSignInEmailHint => 'Die Adresse, an die Ihre Einladung ging';
+
+  @override
+  String get peopleHomePending => 'Wartet auf Freigabe durch den Eigentümer';
+
+  @override
+  String get peoplePressBusy => 'Belegt. Erneut versuchen';
+
+  @override
+  String get peoplePressMayBeOpen => 'Vielleicht schon offen';
+
+  @override
+  String get peoplePressLate => 'Zu spät. Erneut versuchen';
+
+  @override
+  String get peoplePressLimit => 'Vorerst zu oft gedrückt';
+
+  @override
+  String get peoplePressNotPeople => 'Nicht für Sie freigegeben';
+
+  @override
+  String get peoplePressRefused => 'Nicht gedrückt';
+
+  @override
+  String get peoplePressNotConfirmed => 'Nicht bestätigt, Tor prüfen';
+
+  @override
+  String get peoplePressWait => 'Einen Moment';
+
+  @override
+  String get peopleGateAccess => 'Torzugang';
+
+  @override
+  String get peopleSignOut => 'Abmelden';
+
+  @override
+  String get peopleDeleteAccount => 'Mein Konto löschen';
+
+  @override
+  String get peopleDeleteConfirm => 'Ihr Torkonto löschen?';
+
+  @override
+  String get peopleDeletePending => 'Erst dieses Telefon freigeben';
+
+  @override
+  String get peopleDeleteOwner => 'Ihnen gehört ein Zuhause; erst übertragen';
+
+  @override
+  String get peopleDeleteOwnerConfirm =>
+      'People wird für jedes Ihrer Zuhause ausgeschaltet, und alle, die Sie eingeladen haben, verlieren den Zugang.';
+
+  @override
+  String get peopleDeleteSignedOut => 'Abgemeldet. Erst neu anmelden';
+
+  @override
+  String peopleNoticePhoneWaiting(String name) {
+    return 'Neues Telefon von $name wartet auf Freigabe';
+  }
+
+  @override
+  String get peopleNoticePhoneWaitingAnon =>
+      'Ein neues Telefon wartet auf Freigabe';
+
+  @override
+  String peopleNoticeInviteAccepted(String name) {
+    return '$name hat Ihre Einladung angenommen';
+  }
+
+  @override
+  String get peopleNoticeInviteAcceptedAnon =>
+      'Ihre Einladung wurde angenommen';
+
+  @override
+  String get peopleNoticeLink => 'Ein Link';
+
+  @override
+  String peopleNoticeLinkOpened(String label, String gate) {
+    return '$label hat $gate geöffnet';
+  }
+
+  @override
+  String peopleNoticeLinkUnconfirmed(String label, String gate) {
+    return '$label hat $gate gedrückt, nicht bestätigt';
+  }
+
+  @override
+  String peopleNoticeLinkRefused(String label, String gate) {
+    return '$label konnte $gate nicht öffnen';
+  }
+
+  @override
+  String peopleNoticeMovePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Der Eigentümer des Zuhauses wechselt am $dateString';
+  }
+
+  @override
+  String get peopleNoticeMovePendingSoon =>
+      'Der Eigentümer des Zuhauses wechselt bald';
+
+  @override
+  String peopleNoticePhonePending(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Ein neues Telefon wird am $dateString zum Telefon des Eigentümers';
+  }
+
+  @override
+  String get peopleNoticePhonePendingSoon =>
+      'Ein neues Telefon wird zum Telefon des Eigentümers';
+
+  @override
+  String get peopleNoticesChannel => 'Torzugang';
+
+  @override
+  String get peopleNoticesChannelDescription =>
+      'Wartende Telefone, Einladungen, Links und Wechsel';
+
+  @override
+  String get peopleInviteIntro => 'Sie sind eingeladen, ein Tor zu öffnen';
+
+  @override
+  String get peopleInviteAccept => 'Einladung annehmen';
+
+  @override
+  String get peopleHomeNameEmpty => 'Zuhause benennen';
+
+  @override
+  String get peopleHomeName => 'Name des Zuhauses';
+
+  @override
+  String get peopleWaitingList => 'Ausstehend';
+
+  @override
+  String get peopleMembersList => 'Personen';
+
+  @override
+  String get peopleInvitedList => 'Eingeladen';
+
+  @override
+  String get peopleApprove => 'Freigeben';
+
+  @override
+  String get peopleReject => 'Ablehnen';
+
+  @override
+  String peopleSaysModel(String model) {
+    return 'Angabe: $model';
+  }
+
+  @override
+  String peopleApproveConfirm(String name, String model) {
+    return 'Darf das Telefon von $name ($model) Ihre Tore öffnen?';
+  }
+
+  @override
+  String peopleApproveConfirmNoModel(String name) {
+    return 'Darf das Telefon von $name Ihre Tore öffnen?';
+  }
+
+  @override
+  String get peopleOwnerRole => 'Eigentümer';
+
+  @override
+  String get peopleMemberRole => 'Mitglied';
+
+  @override
+  String get peopleNoName => 'Kein Name';
+
+  @override
+  String get peopleMemberName => 'Name ändern';
+
+  @override
+  String get peopleRemove => 'Entfernen';
+
+  @override
+  String peopleRemoveConfirm(String name) {
+    return '$name entfernen?';
+  }
+
+  @override
+  String get peopleCancelInvite => 'Einladung zurückziehen';
+
+  @override
+  String peopleInviteUntil(String when) {
+    return 'Bis $when';
+  }
+
+  @override
+  String get peopleInviteAdd => 'Einladen';
+
+  @override
+  String get peopleInviteName => 'Name der Person';
+
+  @override
+  String get peopleInviteNumber => 'Handynummer der Person';
+
+  @override
+  String get peopleInviteEmail => 'E-Mail-Adresse der Person';
+
+  @override
+  String get peopleNext => 'Weiter';
+
+  @override
+  String get peopleInviteSend => 'Einladung senden';
+
+  @override
+  String get peopleInviteBadName => 'Namen eingeben';
+
+  @override
+  String get peopleInviteMember => 'Schon in diesem Zuhause';
+
+  @override
+  String get peopleInviteTooMany => 'Heute zu viele Einladungen';
+
+  @override
+  String get peopleInviteSendDown =>
+      'Einladung kann gerade nicht gesendet werden';
+
+  @override
+  String get peopleSignedOut => 'Abgemeldet. Neu anmelden';
+
+  @override
+  String get peopleWaitMoment => 'Einen Moment';
+
+  @override
+  String get peopleLinksList => 'Tor-Links';
+
+  @override
+  String get peopleLinkNew => 'Neuer Link';
+
+  @override
+  String get peopleLinkGate => 'Welches Tor?';
+
+  @override
+  String get peopleLinkGateNoName => 'Tor';
+
+  @override
+  String get peopleLinkLabel => 'Bezeichnung';
+
+  @override
+  String get peopleLinkBadLabel => 'Buchstaben, Ziffern und Leerzeichen';
+
+  @override
+  String get peopleLinkDays => 'Tage';
+
+  @override
+  String get peopleLinkPresses => 'Drücke';
+
+  @override
+  String get peopleLinkMake => 'Link erstellen';
+
+  @override
+  String get peopleLinkAnyone => 'Jeder mit diesem Link kann das Tor öffnen';
+
+  @override
+  String get peopleLinkSendBy =>
+      'Per WhatsApp oder SMS senden, nicht per E-Mail';
+
+  @override
+  String get peopleLinkShare => 'Teilen';
+
+  @override
+  String get peopleLinkEnded => 'Beendet';
+
+  @override
+  String get peopleLinkRevoke => 'Widerrufen';
+
+  @override
+  String get peopleLinkNotPeopleGate =>
+      'Dieses Tor ist nicht für People freigegeben';
+
+  @override
+  String get peopleLinkOffline => 'Der Hub ist nicht erreichbar';
+
+  @override
+  String get peopleLinkTooManyLive => 'Zu viele aktive Links';
+
+  @override
+  String get peopleLinkTooMany => 'Zu viele Links in dieser Stunde';
+
+  @override
+  String peopleLinkPressesLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Noch $count Drücke',
+      one: 'Noch 1 Druck',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleLinkRevokeConfirm(String label) {
+    return '$label widerrufen?';
+  }
+
+  @override
+  String get peopleLinkCopied => 'Link kopiert';
+
+  @override
+  String peopleLinkUntil(String when) {
+    return 'Bis $when';
+  }
+
+  @override
+  String get peopleTryLater => 'Später erneut versuchen';
+
+  @override
+  String alertGateOpenedViaPeople(String name) {
+    return '🚪 $name über People geöffnet';
+  }
+
+  @override
+  String alertPeopleCapReached(String name) {
+    return '🚪 $name: People-Obergrenze erreicht';
+  }
+
+  @override
+  String alertPeopleDigestPresses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Heute: $count-mal über People gedrückt',
+      one: 'Heute: einmal über People gedrückt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleDigestCapHits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Heute: People-Obergrenze $count-mal erreicht',
+      one: 'Heute: People-Obergrenze einmal erreicht',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleDigestStateAnswers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Heute: Torstatus $count-mal abgefragt',
+      one: 'Heute: Torstatus einmal abgefragt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertPeopleOwnerMove(String masked, DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Eigentümerwechsel zu $masked am $dateString';
+  }
+
+  @override
+  String alertPeopleOwnerMoveSoon(String masked) {
+    return 'Eigentümerwechsel zu $masked';
+  }
+
+  @override
+  String alertPeopleOwnerPhone(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Neues Eigentümer-Telefon am $dateString';
+  }
+
+  @override
+  String get alertPeopleMoveCancelled => 'Eigentümerwechsel abgebrochen';
+
+  @override
+  String get peopleMoveTitle => 'Eigentümerwechsel';
+
+  @override
+  String get peopleMoveCancel => 'Abbrechen';
+
+  @override
+  String get peopleMoveCancelConfirm => 'Diesen Wechsel abbrechen?';
+
+  @override
+  String get peopleMoveKeep => 'Beibehalten';
+
+  @override
+  String get peopleMoveCancelled => 'Abgebrochen';
+
+  @override
+  String get peopleMoveNothing => 'Nichts abzubrechen';
+
+  @override
+  String get peopleMoveNotPhone => 'Kein Telefon dieses Zuhauses';
+
+  @override
+  String get peopleLimits => 'Obergrenzen';
+
+  @override
+  String peopleLimitsChip(int hour, int day) {
+    return '$hour/$day';
+  }
+
+  @override
+  String get peopleLimitsSaved => 'Gespeichert';
+
+  @override
+  String get peopleLimitsNotSaved => 'Nicht gespeichert';
+
+  @override
+  String get peopleLimitsSent => 'Gesendet';
+
+  @override
+  String get peoplePresses => 'Drücke';
+
+  @override
+  String get gateHistoryPeople => 'People';
+
+  @override
+  String gateHistoryNamePeople(String name) {
+    return '$name · People';
+  }
+
+  @override
+  String get peopleBrokerAddLogin =>
+      'Ihr Hub lässt jeden herein. Legen Sie auf dem Hub einen Benutzer mit Passwort an und geben Sie beides hier ein.';
+
+  @override
+  String get peopleBrokerAddLoginSmlight =>
+      'SMLIGHT: Settings › MQTT › MQTT User Settings, dann Save';
+
+  @override
+  String get peopleBrokerPassword => 'Passwort';
+
+  @override
+  String get peopleBrokerAnonOff =>
+      'Schalten Sie jetzt auf dem Hub Allow Anonymous aus.';
+
+  @override
+  String get peopleBrokerAnonOffSmlight =>
+      'SMLIGHT: Settings › MQTT › Mosquitto MQTT Broker';
+
+  @override
+  String get peopleBrokerCheckAgain => 'Erneut prüfen';
+
+  @override
+  String get peopleBrokerOneMoment => 'Einen Moment…';
+
+  @override
+  String get peopleBrokerNotChecked =>
+      'Ihr Hub prüft noch keine Passwörter. Speichern Sie zuerst den Benutzer auf dem Hub.';
+
+  @override
+  String get peopleBrokerLoginRefused =>
+      'Diese Anmeldung hat nicht funktioniert.';
+
+  @override
+  String get peopleZ2mUnreached => 'Zigbee2MQTT nicht erreicht.';
+
+  @override
+  String get peopleZ2mRefused =>
+      'Zigbee2MQTT hat die Anmeldung nicht übernommen.';
+
+  @override
+  String get peopleZ2mNotKept =>
+      'Zigbee2MQTT hat die Anmeldung nicht behalten. Tragen Sie sie in Zigbee2MQTT › Settings › MQTT ein.';
+
+  @override
+  String get peopleZ2mNotBack =>
+      'Zigbee2MQTT ist nicht zurückgekommen. Prüfen Sie den Benutzer in Zigbee2MQTT › Settings › MQTT.';
+
+  @override
+  String get peopleBrokerStillOpen => 'Lässt immer noch jeden herein.';
+
+  @override
+  String get joinHomeUpdateLogin => 'Anmeldung aktualisieren';
+
+  @override
+  String get peopleHomeOffline => 'Das Zuhause ist offline.';
+
+  @override
+  String get peopleHomeNoGates => 'Noch kein Tor mit Ihnen geteilt.';
+
+  @override
+  String get peopleNoGateShareable => 'Noch kein Tor kann geteilt werden.';
+
+  @override
+  String peopleNoGateSetUp(String gate) {
+    return 'Noch kein Tor kann geteilt werden. Richten Sie $gate ein.';
+  }
+
+  @override
+  String remoteAlready(String remote, String add) {
+    return 'Dieses Zuhause hat schon eine Fernsteuerung. Auf einem Telefon, das sie hat: $remote → $add.';
+  }
+
+  @override
+  String get remoteStartOver => 'Neu beginnen';
+
+  @override
+  String get remoteStartOverAsk =>
+      'Andere Telefone verlieren die Fernsteuerung. People wird ausgeschaltet.';
+
+  @override
+  String get networkMapTitle => 'Netzwerkkarte';
+
+  @override
+  String get networkMapReading => 'Dein Zigbee-Netzwerk wird gelesen';
+
+  @override
+  String get networkMapReadingHint => 'Das kann ein paar Minuten dauern.';
+
+  @override
+  String get networkMapFailed =>
+      'Das Netzwerk konnte nicht gelesen werden. Versuch es noch einmal.';
+
+  @override
+  String get networkMapAway => 'Öffne das zu Hause, um das Netzwerk zu lesen.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Geräte',
+      one: '1 Gerät',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Verbunden über';
+
+  @override
+  String get networkMapSignal => 'Signal';
+
+  @override
+  String get networkMapLastSeen => 'Zuletzt gesehen';
+
+  @override
+  String get networkMapWeak => 'Schwaches Signal';
+
+  @override
+  String get networkMapNoReply => 'Hat nicht geantwortet';
+
+  @override
+  String get networkMapNotSeen => 'In diesem Scan nicht gefunden';
+
+  @override
+  String get networkMapNoPath => 'Kein Weg zum Hub';
+
+  @override
+  String get networkMapShare => 'Bild teilen';
+
+  @override
+  String get networkMapShareTitle => 'Mein Zigbee-Netzwerk';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Geräte',
+      one: 'Gerät',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Router',
+      one: 'Router',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'schwache Verbindungen',
+      one: 'schwache Verbindung',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Demo';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Mein Zigbee-Netzwerk, erstellt mit ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Das Bild konnte nicht geteilt werden.';
+
+  @override
+  String get networkMapStarAsk =>
+      'Gefällt dir ZigDash? Gib ihm einen Stern auf GitHub.';
+
+  @override
+  String get networkMapStar => 'Stern';
+
+  @override
+  String get networkMapRouter => 'Router';
+
+  @override
+  String get networkMapDevice => 'Gerät';
 }

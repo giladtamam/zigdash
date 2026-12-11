@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: keep last-known tile values, Support details, the Pro trial date (3.6) and the install marker (core/storage/install_binding.dart) out of Auto Backup
+<!-- Android 11 and older: keep last-known tile values, Support details, the Pro trial date (3.6), the install marker (core/storage/install_binding.dart)
+     and secure storage (FlutterSecureStorage.xml: People's device key and sign-in, logins) out of Auto Backup
      (docs/adr/0004). Everything else keeps the default behaviour. -->
 <full-backup-content>
     <exclude domain="root" path="app_flutter/last_known.sqlite" />
@@ -9,4 +10,5 @@
         <exclude domain="root" path="app_flutter/support_last.json" />
         <exclude domain="root" path="app_flutter/pro_trial.json" />
         <exclude domain="root" path="app_flutter/install_marker" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
 </full-backup-content>

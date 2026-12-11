@@ -1544,9 +1544,10 @@ Object.assign(ZigDashEngine.prototype, {
 // Entries, in the order they were written (never sorted by `t`: an SMHUB
 // without a clock has a wrong `t` until NTP sets it). `t` is hub ms, `g` the
 // gate's ieee, `f` the phone id, `n` the name the phone sent, `h` how it
-// pressed, `a: 1` from away:
-//   {t, g, k:'p', i, f?, n?, h?, a?, w?}  a press that sent an ON; w 'no_answer': the relay never confirmed
-//   {t, g, k:'x', w:'may_be_open', f?, n?, h?, a?}  refused, the gate may be open (no other refusal is logged)
+// pressed, `a: 1` from away, `p: 1` a People press (marked by the Engine
+// alone through gatesIsPeople, never from anything the request carries):
+//   {t, g, k:'p', i, f?, n?, h?, a?, p?, w?}  a press that sent an ON; w 'no_answer': the relay never confirmed
+//   {t, g, k:'x', w:'may_be_open', f?, n?, h?, a?, p?}  refused, the gate may be open (no other refusal is logged)
 //   {t, g, k:'o', r | z:1}  the sensor saw it open; r: the `i` of the press in the 60 s before
 //   {t, g, k:'c'}  closed
 //   {t, g, k:'l'}  open for 5 minutes
@@ -1829,6 +1830,11 @@ Object.assign(ZigDashEngine.prototype, {
     this.gatesHistoryChanged(changed);
   },
 
+  /** Whether the press request [r] is a People press (people.js says; the request itself never does). */
+  gatesIsPeople(r) {
+    return false;
+  },
+
   /** A press about to send its ON: ziggate-history.md's `lastPress` {i, at, from, n, h, a, e}. */
   gatesPressRecord(ieee, r, sealed, at) {
     const g = gatesState(this);
@@ -1847,7 +1853,7 @@ Object.assign(ZigDashEngine.prototype, {
   gatesLogPress(ieee, r, why, rec, sealed) {
     const g = gatesState(this);
     if (rec) {
-      this.gatesLogAdd(gateEntry({ t: rec.at, g: ieee, k: 'p', i: rec.i, f: rec.from, n: rec.n, h: rec.h, a: rec.a ? 1 : undefined, w: why ? 'no_answer' : undefined }));
+      this.gatesLogAdd(gateEntry({ t: rec.at, g: ieee, k: 'p', i: rec.i, f: rec.from, n: rec.n, h: rec.h, a: rec.a ? 1 : undefined, p: this.gatesIsPeople(r) ? 1 : undefined, w: why ? 'no_answer' : undefined }));
       this.gatesPhoneSeen(rec.from);
       const gate = g.gates.get(ieee);
       if (!why && gate && !gateHasSensor(gate)) this.gatesNotice('gatePressed', gate, rec);
@@ -1864,7 +1870,7 @@ Object.assign(ZigDashEngine.prototype, {
       if (last !== undefined && now - last >= 0 && now - last < GATE_REFUSED_ROW_MS) return;
       for (const [k, at] of g.hist.refusedAt) if (now - at >= GATE_REFUSED_ROW_MS || now < at) g.hist.refusedAt.delete(k);
       g.hist.refusedAt.set(key, now);
-      this.gatesLogAdd(gateEntry({ t: Date.now(), g: ieee, k: 'x', w: why, f: from, n: gateName(r.n), h: gateHow(r.h), a: sealed ? 1 : undefined }));
+      this.gatesLogAdd(gateEntry({ t: Date.now(), g: ieee, k: 'x', w: why, f: from, n: gateName(r.n), h: gateHow(r.h), a: sealed ? 1 : undefined, p: this.gatesIsPeople(r) ? 1 : undefined }));
       this.gatesPhoneSeen(from);
     }
   },
@@ -2133,6 +2139,7 @@ function gateEntry(e) {
   if (n) out.n = n;
   if (gateHow(e.h)) out.h = e.h;
   if (e.a === 1) out.a = 1;
+  if (e.p === 1) out.p = 1;
   if (typeof e.w === 'string' && GATE_HOW_RE.test(e.w)) out.w = e.w;
   if (Number.isSafeInteger(e.r) && e.r > 0) out.r = e.r;
   if (e.z === 1) out.z = 1;

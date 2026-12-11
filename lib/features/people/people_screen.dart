@@ -1,0 +1,664 @@
+/// ZigGate people: the owner's People screen (people P16b). The Home's name,
+/// then the phones waiting for approval, the people in the Home, the
+/// invites not yet accepted and the one-time links; + invites someone. Every
+/// change goes to the verifier (relay/verifier/invites.mjs, links.mjs).
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/l10n/l10n_ext.dart';
+import '../../l10n/app_localizations.dart';
+import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../remote/remote_home.dart';
+import '../gates/gate.dart';
+import '../gates/gate_guard.dart' show HomeGatesView;
+import '../gates/gate_setup_entry.dart';
+import '../gates/gate_store.dart' show gateOpenUnconfirmed;
+import '../gates/gates_providers.dart';
+import '../panels/widgets/device_tile_panel.dart' show ltr;
+import 'people_add_screen.dart';
+import 'people_client.dart';
+import 'people_homes.dart';
+import 'people_hub.dart';
+import 'people_link_screen.dart';
+
+/// The Home this phone owns on the verifier for [connectionId], as `GET
+/// /v1/people/home` lists it; null when it isn't the owner's here (signed
+/// out, another person's, or this phone still waiting), after asking the
+/// verifier again (not reached: the kept list).
+final peopleOwnedHomeProvider = FutureProvider.autoDispose.family<PeopleHome?, String>((ref, connectionId) async {
+  final login = await ref.watch(remoteHomeStoreProvider).read(connectionId);
+  if (login == null) return null;
+  if (await ref.watch(peopleClientProvider).session() == null) return null;
+  await ref.read(peopleHomesProvider.notifier).refresh();
+  return ref.read(peopleHomesProvider).where((h) => h.home == login.homeId && h.role == 'owner' && !h.pending).firstOrNull;
+});
+
+/// A short line for a call that didn't go through, or null.
+String? peopleCallError(AppLocalizations l10n, PeopleCall r) => switch (r) {
+      PeopleCall.ok => null,
+      PeopleCall.unreachable => l10n.peopleUnreachable,
+      PeopleCall.tooMany => l10n.peopleWaitMoment,
+      PeopleCall.signedOut => l10n.peopleSignedOut,
+      _ => l10n.peopleRefused,
+    };
+
+/// Whether People may take [gate], as the Engine's `peopleCan` decides
+/// (hub/src/people.js): an OPEN input, or a door sensor and the owner's
+/// auto-close confirmation. The state lists only confirmations that still
+/// hold for the gate as it is.
+bool peopleCanTake(Gate gate, PeopleHubState state) =>
+    gate.input == GateInput.open ||
+    (gate.sensor?.closedValue != null && state.autoClose.any((k) => normalizeIeee(k) == normalizeIeee(gate.ieee)));
+
+/// What the owner's People screen says first when no gate can be shared.
+sealed class PeopleNoGate {
+  const PeopleNoGate();
+}
+
+/// A step-by-step gate with a sensor, not yet said to close by itself.
+class PeopleNoGateAsk extends PeopleNoGate {
+  const PeopleNoGateAsk(this.gate);
+  final Gate gate;
+}
+
+/// The one relay gate with no OPEN input and no sensor: its setup.
+class PeopleNoGateSetUp extends PeopleNoGate {
+  const PeopleNoGateSetUp(this.entry, this.gate);
+  final GateEntry entry;
+  final Gate gate;
+}
+
+/// Several such gates, none, or only triggers: nothing to tap.
+class PeopleNoGateNone extends PeopleNoGate {
+  const PeopleNoGateNone();
+}
+
+/// Null when a gate can be shared, or when [gates] isn't known yet.
+PeopleNoGate? peopleNoGate(HomeGatesView? gates, PeopleHubState state) {
+  if (gates == null || gates.gates.suspect) return null;
+  final all = [
+    for (final e in gates.gates.gates)
+      if (e.gate case final g?) (e, g),
+  ];
+  if (all.any((x) => peopleCanTake(x.$2, state))) return null;
+  for (final (_, g) in all) {
+    if (g.sensor?.closedValue != null) return PeopleNoGateAsk(g);
+  }
+  final bare = [
+    for (final x in all)
+      if (x.$2.kind == GateKind.relay && x.$2.input == GateInput.step && x.$2.sensor?.closedValue == null) x,
+  ];
+  return bare.length == 1 ? PeopleNoGateSetUp(bare.single.$1, bare.single.$2) : const PeopleNoGateNone();
+}
+
+class PeopleScreen extends ConsumerStatefulWidget {
+  const PeopleScreen({
+    super.key,
+    required this.home,
+    required this.connectionId,
+    this.name,
+    this.openSetup = openGateSetup,
+  });
+
+  /// The Home's id on the verifier.
+  final String home;
+
+  /// The Home's connection on this phone.
+  final String connectionId;
+
+  /// Opens a gate's setup (tests replace it).
+  final GateSetupOpener openSetup;
+
+  /// The wait before the gates are asked once more, when the verifier
+  /// didn't list a gate just made shareable.
+  static const gatesRetry = Duration(seconds: 2);
+
+  /// The Home's name, as last heard.
+  final String? name;
+
+  @override
+  ConsumerState<PeopleScreen> createState() => _PeopleScreenState();
+}
+
+class _PeopleScreenState extends ConsumerState<PeopleScreen> {
+  late String? _name = widget.name;
+  List<PeopleMember>? _members;
+  List<PeopleInvite> _invites = const [];
+  List<PeopleLink> _links = const [];
+  String? _error;
+
+  /// A change on its way: no second one until it's answered.
+  var _working = false;
+
+  /// Counts the loads: only the last one's answer is shown.
+  var _loads = 0;
+
+  /// The gates asked once more, after Yes or a gate's setup.
+  Timer? _gatesRetry;
+
+  PeopleClient get _client => ref.read(peopleClientProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _load(gates: true);
+  }
+
+  @override
+  void dispose() {
+    _gatesRetry?.cancel();
+    super.dispose();
+  }
+
+  /// The Home's People gates asked again; once more after a moment when
+  /// gate [ieee] isn't among them yet.
+  Future<void> _gatesAgain(String ieee) async {
+    _gatesRetry?.cancel();
+    final homes = ref.read(peopleHomesProvider.notifier);
+    bool listed() =>
+        ref.read(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.gates.any((g) => normalizeIeee(g.key) == normalizeIeee(ieee)) ??
+        false;
+    await homes.refresh();
+    if (!mounted || listed()) return;
+    _gatesRetry = Timer(PeopleScreen.gatesRetry, () {
+      if (mounted) unawaited(homes.refresh());
+    });
+  }
+
+  /// "Yes, it closes by itself": told to the hub, then the gates asked again.
+  Future<void> _autoCloseYes(Gate gate) async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _working = true);
+    String? error;
+    try {
+      final login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
+      if (!mounted) return;
+      if (login == null) {
+        error = l10n.peopleRefused;
+      } else {
+        final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
+        if (!mounted) return;
+        final state = await peopleSetAndWait(
+          mgr,
+          login.key,
+          {
+            'autoClose': {'gate': gate.ieee, 'on': true},
+          },
+          also: (s) => s.autoClose.contains(gate.ieee),
+        );
+        if (state == null) error = l10n.peopleHubNoAnswer;
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    if (mounted) await _gatesAgain(gate.ieee);
+  }
+
+  /// The gate's setup; what it ends with is read again from the hub.
+  Future<void> _setUp(GateEntry entry, Gate gate) async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      await widget.openSetup(
+        container: ProviderScope.containerOf(context, listen: false),
+        navigator: Navigator.of(context, rootNavigator: true),
+        messenger: ScaffoldMessenger.of(context),
+        notSent: context.l10n.controlNotSent,
+        connectionId: widget.connectionId,
+        ieee: gate.ieee,
+        endpoint: gate.endpoint,
+        existing: gate,
+        openUnconfirmed: gateOpenUnconfirmed(ref.read(gatesOpenUnconfirmedProvider(widget.connectionId)), entry),
+      );
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+    if (mounted) await _gatesAgain(gate.ieee);
+  }
+
+  /// The first line when no gate can be shared yet: only at home, with
+  /// People on and the hub's gates known.
+  Widget? _noGateRow(AppLocalizations l10n) {
+    if (!ref.watch(gateAtHomeProvider(widget.connectionId))) return null;
+    final state = ref.watch(peopleStateProvider(widget.connectionId)).valueOrNull;
+    if (state == null || !state.on) return null;
+    final gates = ref.watch(homeGatesProvider(widget.connectionId)).valueOrNull;
+    return switch (peopleNoGate(gates, state)) {
+      null => null,
+      PeopleNoGateAsk(:final gate) => ListTile(
+          key: const Key('people-no-gate-ask'),
+          leading: const Icon(Icons.fence),
+          title: Text(l10n.peopleAutoClose(gate.name)),
+          trailing: FilledButton(
+            key: const Key('people-no-gate-yes'),
+            onPressed: _working ? null : () => _autoCloseYes(gate),
+            child: Text(l10n.peopleYes),
+          ),
+        ),
+      PeopleNoGateSetUp(:final entry, :final gate) => ListTile(
+          key: const Key('people-no-gate-setup'),
+          leading: const Icon(Icons.fence),
+          title: Text(l10n.peopleNoGateSetUp(gate.name)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _working ? null : () => _setUp(entry, gate),
+        ),
+      PeopleNoGateNone() => ListTile(
+          key: const Key('people-no-gate'),
+          leading: const Icon(Icons.fence),
+          title: Text(l10n.peopleNoGateShareable),
+        ),
+    };
+  }
+
+  /// Asks for the lists again; with [gates], the Home's People gates too
+  /// (for New link: a hub heard again brings them), not waited for: the
+  /// verifier may ping the hub for them.
+  Future<void> _load({bool gates = false}) async {
+    final load = ++_loads;
+    if (gates) unawaited(ref.read(peopleHomesProvider.notifier).refresh());
+    final (m, members) = await _client.members(widget.home);
+    final (i, invites) = await _client.invites(widget.home);
+    final (l, links) = await _client.links(widget.home);
+    if (!mounted || load != _loads) return;
+    final r = [m, i, l].firstWhere((r) => r != PeopleCall.ok, orElse: () => PeopleCall.ok);
+    setState(() {
+      _error = peopleCallError(context.l10n, r);
+      // Not heard: no lists left to act on, only the error.
+      _members = m == PeopleCall.ok ? members : null;
+      _invites = i == PeopleCall.ok ? invites : const [];
+      _links = l == PeopleCall.ok ? links : const [];
+    });
+  }
+
+  /// [r] said when it didn't go through ([said] instead, when given); the
+  /// lists asked again either way.
+  Future<void> _done(PeopleCall r, {String? said}) async {
+    if (!mounted) return;
+    final error = said ?? peopleCallError(context.l10n, r);
+    if (error != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    await _load();
+  }
+
+  Future<void> _renameHome() async {
+    if (_working) return;
+    final got = await showDialog<_NameAction>(
+      context: context,
+      builder: (_) => _NameDialog(title: context.l10n.peopleHomeName, name: _name),
+    );
+    final name = got?.name;
+    if (name == null || name == _name || !mounted) return;
+    await _once(() async {
+      final r = await _client.setHomeName(widget.home, name);
+      if (r == PeopleCall.ok && mounted) {
+        setState(() => _name = name);
+        // The name as the verifier kept it (cleaned), when it lists it.
+        await ref.read(peopleHomesProvider.notifier).refresh();
+        final kept = ref.read(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.name;
+        if (kept != null && mounted) setState(() => _name = kept);
+      }
+      return r;
+    });
+  }
+
+  /// One change at a time: a second tap waits for the first's answer.
+  /// [said], when it gives a line, replaces the one for the call's answer.
+  Future<void> _once(Future<PeopleCall> Function() call, {String? Function()? said}) async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      final r = await call();
+      await _done(r, said: said?.call());
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _reject(PeopleMemberPhone phone) =>
+      _once(() => _client.decidePhone(widget.home, phone.phone, approve: false));
+
+  /// Asks first, naming the person and the model the phone gave.
+  Future<void> _approve(PeopleMember m, PeopleMemberPhone phone) async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final name = m.name ?? l10n.peopleNoName;
+    final model = phone.model;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(model == null ? l10n.peopleApproveConfirmNoModel(name) : l10n.peopleApproveConfirm(name, model)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: const Key('people-approve-yes'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.peopleApprove),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await _once(() => _client.decidePhone(widget.home, phone.phone, approve: true));
+  }
+
+  Future<void> _member(PeopleMember m) async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final action = await showDialog<_NameAction>(
+      context: context,
+      builder: (_) => _NameDialog(title: l10n.peopleMemberName, name: m.name, removable: !m.owner),
+    );
+    if (action == null || !mounted) return;
+    if (action.remove) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.peopleRemoveConfirm(m.name ?? l10n.peopleNoName)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+            ),
+            FilledButton(
+              key: const Key('people-remove-yes'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l10n.peopleRemove),
+            ),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+      await _once(() => _client.removeMember(widget.home, m.person));
+    } else if (action.name != null && action.name != m.name) {
+      await _once(() => _client.renameMember(widget.home, m.person, action.name!));
+    }
+  }
+
+  Future<void> _add() async {
+    if (_working) return;
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => PeopleAddScreen(home: widget.home)),
+    );
+    if (sent == true && mounted) await _load();
+  }
+
+  Future<void> _cancel(PeopleInvite i) => _once(() => _client.cancelInvite(i.id));
+
+  Future<void> _newLink(List<PeopleGate> gates) async {
+    if (_working) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => PeopleLinkScreen(home: widget.home, gates: gates)),
+    );
+    // Made or not, the list as the verifier has it now.
+    if (mounted) await _load(gates: true);
+  }
+
+  /// Asks first, naming the link.
+  Future<void> _revoke(PeopleLink link) async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.peopleLinkRevokeConfirm(link.label)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: const Key('people-link-revoke-yes'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.peopleLinkRevoke),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    var hourly = false;
+    await _once(() async {
+      final (r, overHour) = await _client.revokeLink(link.id);
+      hourly = overHour;
+      return r;
+    }, said: () => hourly ? l10n.peopleLinkTooMany : null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final when = DateFormat.MMMd(locale).add_Hm();
+    final members = _members;
+    final now = DateTime.now();
+    final gates = ref.watch(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.gates ?? const <PeopleGate>[];
+    String gateName(String key) => gates.where((g) => g.key == key).firstOrNull?.name ?? l10n.peopleLinkGateNoName;
+    final waiting = [
+      for (final m in members ?? const <PeopleMember>[])
+        for (final p in m.phones)
+          if (!p.approved) (m, p),
+    ];
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(text, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+        );
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.peopleTitle)),
+      floatingActionButton: FloatingActionButton(
+        key: const Key('people-add'),
+        tooltip: l10n.peopleInviteAdd,
+        onPressed: _add,
+        child: const Icon(Icons.add),
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () => _load(gates: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              ?_noGateRow(l10n),
+              ListTile(
+                key: const Key('people-home-name'),
+                title: Text(_name ?? l10n.peopleHomeNameEmpty, style: theme.textTheme.titleLarge),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: _renameHome,
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(_error!, key: const Key('people-error'), style: TextStyle(color: theme.colorScheme.error)),
+                ),
+              if (members == null && _error == null)
+                const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+              if (waiting.isNotEmpty) ...[
+                heading(l10n.peopleWaitingList),
+                for (final (m, p) in waiting)
+                  ListTile(
+                    key: ValueKey('people-waiting-${p.phone}'),
+                    title: Text(m.name ?? l10n.peopleNoName),
+                    subtitle: p.model == null && p.signedInAt == null
+                        ? null
+                        : Row(
+                            children: [
+                              // What the phone said it is: anyone's words, kept to one line.
+                              if (p.model != null)
+                                Flexible(
+                                  child: Text(
+                                    l10n.peopleSaysModel(p.model!),
+                                    key: ValueKey('people-waiting-model-${p.phone}'),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              if (p.model != null && p.signedInAt != null) const Text(' · '),
+                              if (p.signedInAt != null) Text(when.format(p.signedInAt!), maxLines: 1),
+                            ],
+                          ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          key: ValueKey('people-reject-${p.phone}'),
+                          onPressed: _working ? null : () => _reject(p),
+                          child: Text(l10n.peopleReject),
+                        ),
+                        FilledButton(
+                          key: ValueKey('people-approve-${p.phone}'),
+                          onPressed: _working ? null : () => _approve(m, p),
+                          child: Text(l10n.peopleApprove),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              if (members != null && members.isNotEmpty) ...[
+                heading(l10n.peopleMembersList),
+                for (final m in members)
+                  ListTile(
+                    key: ValueKey('people-member-${m.person}'),
+                    leading: Icon(m.owner ? Icons.star_outline : Icons.person_outline),
+                    title: Text(m.name ?? l10n.peopleNoName),
+                    subtitle: Text(m.owner ? l10n.peopleOwnerRole : l10n.peopleMemberRole),
+                    onTap: () => _member(m),
+                  ),
+              ],
+              if (_invites.isNotEmpty) ...[
+                heading(l10n.peopleInvitedList),
+                for (final i in _invites)
+                  ListTile(
+                    key: ValueKey('people-invite-${i.id}'),
+                    title: Text(i.name),
+                    subtitle: Text([if (i.contact case final c?) ltr(c), l10n.peopleInviteUntil(when.format(i.expires))].join(' · ')),
+                    trailing: IconButton(
+                      key: ValueKey('people-invite-cancel-${i.id}'),
+                      tooltip: l10n.peopleCancelInvite,
+                      icon: const Icon(Icons.close),
+                      onPressed: _working ? null : () => _cancel(i),
+                    ),
+                  ),
+              ],
+              if (members != null && (gates.isNotEmpty || _links.isNotEmpty)) ...[
+                heading(l10n.peopleLinksList),
+                if (gates.isNotEmpty)
+                  ListTile(
+                    key: const Key('people-link-new'),
+                    leading: const Icon(Icons.add_link),
+                    title: Text(l10n.peopleLinkNew),
+                    onTap: _working ? null : () => _newLink(gates),
+                  ),
+                for (final link in _links)
+                  if (link.endedAt(now))
+                    ListTile(
+                      key: ValueKey('people-link-${link.id}'),
+                      enabled: false,
+                      title: Text(link.label),
+                      subtitle: Text('${gateName(link.gate)} · ${l10n.peopleLinkEnded}'),
+                      // Expired by this phone's clock only: the verifier's may
+                      // be behind, so it can still be revoked.
+                      trailing: link.revoked || link.pressesLeft <= 0
+                          ? null
+                          : IconButton(
+                              key: ValueKey('people-link-revoke-${link.id}'),
+                              tooltip: l10n.peopleLinkRevoke,
+                              icon: const Icon(Icons.link_off),
+                              onPressed: _working ? null : () => _revoke(link),
+                            ),
+                    )
+                  else
+                    ListTile(
+                      key: ValueKey('people-link-${link.id}'),
+                      title: Text(link.label),
+                      subtitle: Text([
+                        gateName(link.gate),
+                        l10n.peopleLinkPressesLeft(link.pressesLeft),
+                        l10n.peopleLinkUntil(when.format(link.expires)),
+                      ].join(' · ')),
+                      trailing: IconButton(
+                        key: ValueKey('people-link-revoke-${link.id}'),
+                        tooltip: l10n.peopleLinkRevoke,
+                        icon: const Icon(Icons.link_off),
+                        onPressed: _working ? null : () => _revoke(link),
+                      ),
+                    ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the owner chose: a new name, or (a person) out of the Home.
+class _NameAction {
+  const _NameAction({this.name, this.remove = false});
+  final String? name;
+  final bool remove;
+}
+
+/// A name to change (1 to 40 characters); Remove when [removable].
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.title, this.name, this.removable = false});
+  final String title;
+  final String? name;
+  final bool removable;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.name);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final v = _controller.text.trim();
+    if (v.isNotEmpty) Navigator.pop(context, _NameAction(name: v));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final material = MaterialLocalizations.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        key: const Key('people-name-field'),
+        controller: _controller,
+        autofocus: true,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.words,
+        onSubmitted: (_) => _save(),
+      ),
+      actions: [
+        if (widget.removable)
+          TextButton(
+            key: const Key('people-remove'),
+            onPressed: () => Navigator.pop(context, const _NameAction(remove: true)),
+            child: Text(context.l10n.peopleRemove),
+          ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(material.cancelButtonLabel)),
+        FilledButton(key: const Key('people-name-save'), onPressed: _save, child: Text(material.saveButtonLabel)),
+      ],
+    );
+  }
+}

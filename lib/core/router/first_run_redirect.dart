@@ -17,6 +17,8 @@ const _firstRunLocations = {
   Routes.getHelp,
   // ha-link.md: a connect link waits on the Welcome question.
   Routes.haLink,
+  // 3.12: someone with gate access already, on a new phone.
+  Routes.peopleSignIn,
 };
 
 /// Router redirect for first run: one door, no carousel.
@@ -31,6 +33,8 @@ String? firstRunRedirect({
   required String startLocation,
 }) {
   if (needsSetup) {
+    // A ZigGate invite (people P15): an invited person never sets up Zigbee.
+    if (location.startsWith(Routes.peopleInvitePrefix)) return null;
     return _firstRunLocations.contains(location) ? null : Routes.setup;
   }
   if (location == Routes.onboarding) return startLocation;

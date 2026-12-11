@@ -3,3 +3,20 @@
 /.well-known/assetlinks.json
   Content-Type: application/json
   Access-Control-Allow-Origin: *
+
+# A ZigGate invite page (landing/i/): the path holds the invite's token, so
+# nothing but the site's own files may load or run there (no counter, no
+# inline script: assets/invite.js, assets/invite.css).
+/i/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+
+# The account deletion page (landing/delete-account/, people-release A7):
+# static, no script and no counter; only the site's own CSS and icon.
+/delete-account/*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff

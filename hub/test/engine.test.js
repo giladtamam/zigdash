@@ -448,7 +448,8 @@ test('the Engine subscribes to everything the app sends it, the relay login incl
   await z.engine.start();
   // 3.7.0: Chat, dormant, listens only for a client's config (hub/test/chat.test.js).
   // 3.10.0: ZigGate's copies and requests (hub/test/gates.test.js).
-  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/remote/set']);
+  // ZigGate people: only People on/off at home (hub/test/people.test.js).
+  assert.deepEqual(z.subscribed.sort(), ['zigdash/alerts/#', 'zigdash/automations/#', 'zigdash/chat/clients/+', 'zigdash/gate/#', 'zigdash/gates/#', 'zigdash/history/#', 'zigdash/people/set', 'zigdash/remote/set']);
   await z.engine.stop();
 });
 
@@ -566,6 +567,110 @@ test('remote: the saved config reconnects after a restart; off removes it', asyn
   assert.ok(!fs.existsSync(path.join(process.env.ZIGBEE2MQTT_DATA, 'zigdash-remote.json')));
   assert.equal(z2.last('state').remote, undefined);
   await z2.engine.stop();
+});
+
+// mqtt.js 5: a publish on a client that is ending emits 'error' "client
+// disconnecting" at once (no callback). 2026-12-05: the owner's Engine was
+// reloaded while its relay link was still opening; the late 'connect' made
+// it "connected", each state went up the ending link, its error published a
+// new state, and Zigbee2MQTT ran out of stack.
+test('remote: a relay link that connects after the Engine stopped does not loop on its error', async () => {
+  const z = fakeZ2m();
+  const relay = fakeRelay();
+  relay.publish = (topic, payload, opts) => {
+    relay.published.push({ topic, payload, opts });
+    if (relay.ended) relay.emit('error', new Error('client disconnecting'));
+  };
+  z.engine.mqttConnect = () => relay;
+  await z.engine.start();
+  z.mqttIn('zigdash/remote/set', JSON.stringify(remoteCfg));
+  await z.engine.stop(); // the old copy, while its link still opens
+  const before = z.published.length;
+  let depth = 0;
+  let deepest = 0;
+  const emit = relay.emit.bind(relay);
+  relay.emit = (...a) => { depth++; deepest = Math.max(deepest, depth); try { if (depth > 50) throw new RangeError('runaway'); return emit(...a); } finally { depth--; } };
+  relay.emit('connect');
+  relay.emit('error', new Error('client disconnecting'));
+  assert.ok(deepest < 5, `relay events nested ${deepest} deep`);
+  assert.ok(z.published.length - before < 5, `${z.published.length - before} publishes after stop`);
+});
+
+test('remote: the same relay error twice publishes one state; after a reconnect it is reported again', async () => {
+  const { z, relay } = await withRemote();
+  const states = () => z.published.filter((p) => p.topic === 'zigdash/automations/state').length;
+  const n0 = states();
+  relay.emit('error', new Error('client disconnecting'));
+  relay.emit('error', new Error('client disconnecting'));
+  assert.equal(states() - n0, 1);
+  relay.emit('connect');
+  assert.equal(z.last('state').remote.error, undefined);
+  relay.emit('error', new Error('client disconnecting'));
+  assert.equal(z.last('state').remote.error, 'client disconnecting');
+  await z.engine.stop();
+});
+
+test('remote: nothing goes up a link that is ending', async () => {
+  const { z, relay } = await withRemote();
+  relay.disconnecting = true;
+  const n0 = relay.published.length;
+  z.engine.remoteSend(z.engine.remote, 'zigdash/automations/state', '{}');
+  z.engine.remoteSendLive('zigdash/gate/x', '{}');
+  z.engine.peopleUp('pong', {});
+  z.engine.chatReply('c1', { relay: { res: 'homes/h1/x/res' } }, 'hi');
+  assert.equal(relay.published.length, n0);
+  relay.disconnecting = false;
+  await z.engine.stop();
+});
+
+test('remote: after stop, late relay messages reach neither People nor Chat', async () => {
+  const { z, relay } = await withRemote();
+  let people = 0;
+  let chat = 0;
+  let peopleSubs = 0;
+  let chatSubs = 0;
+  z.engine.peopleDown = () => { people++; };
+  z.engine.chatRequest = () => { chat++; };
+  z.engine.peopleSubscribe = () => { peopleSubs++; };
+  z.engine.chatRelaySubscribeAll = () => { chatSubs++; };
+  // A linked Chat client's request topic, as chatRelaySubscribeAll keeps it.
+  z.engine.chat.relay.set('homes/h1/x/req1', { id: 'c1', res: 'homes/h1/x/res1', revoked: false });
+  // Live, both answer (so the checks below are not vacuous).
+  relay.emit('message', 'homes/h1/svc/c', Buffer.from('{}'), { retain: false });
+  relay.emit('message', 'homes/h1/x/req1', Buffer.from('{}'), { retain: false });
+  relay.emit('connect');
+  assert.deepEqual([people, chat, peopleSubs, chatSubs], [1, 1, 1, 1]);
+  await z.engine.stop();
+  relay.emit('message', 'homes/h1/svc/c', Buffer.from('{}'), { retain: false });
+  relay.emit('message', 'homes/h1/x/req1', Buffer.from('{}'), { retain: false });
+  relay.emit('connect');
+  assert.deepEqual([people, chat, peopleSubs, chatSubs], [1, 1, 1, 1]);
+});
+
+test('remote: a connect on an ending client does not count as connected', async () => {
+  const { z, relay } = await withRemote();
+  relay.emit('close');
+  relay.disconnecting = true;
+  relay.emit('connect');
+  assert.equal(z.engine.remote.connected, false);
+  relay.disconnecting = false;
+  await z.engine.stop();
+});
+
+test('Zigbee2MQTT\'s own log lines never reach the relay or the flows', async () => {
+  const { z } = await withRemote();
+  let ups = 0;
+  let flows = 0;
+  const up = z.engine.remoteUp.bind(z.engine);
+  z.engine.remoteUp = (...a) => { ups++; return up(...a); };
+  const deliver = z.engine.deliver.bind(z.engine);
+  z.engine.deliver = (...a) => { flows++; return deliver(...a); };
+  z.z2mPublished('zigbee2mqtt/bridge/logging', { message: 'Cannot send message', level: 'error' });
+  assert.equal(ups, 0);
+  assert.equal(flows, 0);
+  z.z2mPublished('zigbee2mqtt/Hallway light', { state: 'ON' });
+  assert.equal(ups, 1);
+  await z.engine.stop();
 });
 
 test('remote: an error from the relay connection is caught and reported, never thrown', async () => {

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You're invited · ZigGate</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/assets/icon.png">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/invite.css">
+<!-- No inline script or style and no counter: /i/* has a strict CSP (landing/_headers). -->
+<script src="/assets/invite.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><img src="/assets/icon.png" alt=""> ZigDash</a>
+</header>
+<main>
+<!-- A ZigGate invite (people P16): https://zigdash.app/i/<token>. The token
+     stays in this page: nothing here counts visits, and no link from here
+     sends it on, except to ZigDash itself and to Google Play's install
+     referrer, which hands it to ZigDash on its first start. -->
+<article class="doc handoff">
+<h1 data-t="title">You're invited to open a gate</h1>
+<p class="lead" data-t="lead">With ZigGate in the ZigDash app. Free.</p>
+<p data-t="log">Your gate presses are logged with your name for the home's owner. If you work in the home or are a guest, that includes you.</p>
+
+<section id="android" hidden>
+  <a class="btn primary" id="open" href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash" data-t="open">Open the invite</a>
+</section>
+
+<section id="iphone" hidden>
+  <p data-t="iphone">Gate invites open on Android for now. ZigGate on iPhone is coming soon.</p>
+</section>
+
+<section id="computer" hidden>
+  <p data-t="computer">Open this on your phone: scan the code with its camera.</p>
+  <div class="qr" id="qr"></div>
+</section>
+
+<section id="bad" hidden>
+  <p data-t="bad">This invite link isn't complete. Ask for a new one.</p>
+</section>
+</article>
+</main>
+<footer>
+  <p>© 2026 ZigDash · <a href="https://github.com/giladtamam/zigdash/blob/main/store/PRIVACY.md" data-t="privacy">Privacy policy</a> · <a href="mailto:support@zigdash.app">support@zigdash.app</a></p>
+</footer>
+<script src="/assets/qrcode.min.js"></script>
+</body>
+</html>

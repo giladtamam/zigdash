@@ -24,6 +24,7 @@ import '../../pro/pro.dart';
 import '../../pro/pro_screen.dart';
 import '../../pro/pro_trial_card.dart' show proTrialDaysLeftText;
 import '../../gates/gate_phone_name_row.dart';
+import '../../people/people_account.dart' show peopleSessionProvider;
 import '../../zha_move/zha_move.dart';
 import 'language_screen.dart';
 
@@ -82,7 +83,7 @@ Future<void> openPlayListing() async {
 /// Where feature requests and problem reports go: a GitHub issue (public, votable) or an email to
 /// the developer (private). The app only opens a browser or mail app; it
 /// sends nothing itself.
-const featureRequestEmail = 'giladtamam1@gmail.com';
+const featureRequestEmail = 'support@zigdash.app';
 
 /// A new GitHub issue from the feature-request template, with the app version
 /// filled in.
@@ -158,6 +159,14 @@ class SettingsScreen extends ConsumerWidget {
               ),
               // The name this phone's gate presses carry (gate history).
               GatePhoneNameRow(homes: homes),
+              // Signed in as a person who opens gates (people P15).
+              if (ref.watch(peopleSessionProvider).valueOrNull != null)
+                ListTile(
+                  key: const Key('settings-gate-access'),
+                  leading: const Icon(Icons.badge_outlined),
+                  title: Text(l10n.peopleGateAccess),
+                  onTap: () => context.push(Routes.settingsGateAccess),
+                ),
               const Divider(),
               _SectionHeader(l10n.settingsAppearance),
               Padding(
@@ -263,9 +272,9 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: Text(l10n.settingsRateAppSubtitle),
                 onTap: openPlayListing,
               ),
-              // ZigDash Pro (history-2.7.md): only where it can be bought.
-              if (proFlavor == 'play' &&
-                  ref.watch(proStatusProvider) != ProStatus.unavailable)
+              // ZigDash Pro (history-2.7.md): only where it can be bought;
+              // a slow or failed start still shows it (pro-billing-fixes §7).
+              if (ref.watch(proShownProvider))
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
                   title: Text(l10n.proTitle),

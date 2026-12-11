@@ -58,26 +58,46 @@ class SupportMessage {
   ].join('\n');
 }
 
-/// Posts a [SupportMessage]; true when the receiver accepted it. Any
-/// failure, including the receiver's own limits (503), is false: the screen
-/// then offers Share, and nothing is retried on its own.
-typedef SupportSender = Future<bool> Function(SupportMessage message);
+/// How a post ended (help-chat-fixes.md A4). Not the analytics enum
+/// `SupportSendResult`, which counts what the person did.
+enum SupportPostResult {
+  /// The receiver accepted it.
+  ok,
 
-Future<bool> postSupportMessage(SupportMessage message) async {
+  /// The receiver said 413: shorter, or Share, will do; trying again won't.
+  tooLarge,
+
+  /// Anything else, including the receiver's own limits (503): the screen
+  /// offers Share and Try again; nothing is retried on its own.
+  failed,
+}
+
+/// Posts a [SupportMessage].
+typedef SupportSender =
+    Future<SupportPostResult> Function(SupportMessage message);
+
+Future<SupportPostResult> postSupportMessage(
+  SupportMessage message, {
+  Uri? url,
+}) async {
   final client = HttpClient()..connectionTimeout = supportSendTimeout;
   try {
     final request = await client
-        .postUrl(Uri.parse(supportReceiverUrl))
+        .postUrl(url ?? Uri.parse(supportReceiverUrl))
         .timeout(supportSendTimeout);
     request.headers.contentType = ContentType.json;
     request.write(jsonEncode(message.toJson()));
     final response = await request.close().timeout(supportSendTimeout);
     // Drain so the connection can close cleanly; the body says nothing new.
     await response.drain<void>().timeout(supportSendTimeout);
-    return response.statusCode == 200;
+    return switch (response.statusCode) {
+      200 => SupportPostResult.ok,
+      413 => SupportPostResult.tooLarge,
+      _ => SupportPostResult.failed,
+    };
   } catch (e) {
     debugPrint('support send failed: $e');
-    return false;
+    return SupportPostResult.failed;
   } finally {
     client.close(force: true);
   }
@@ -85,5 +105,6 @@ Future<bool> postSupportMessage(SupportMessage message) async {
 
 /// Swapped for a fake in tests.
 final supportSenderProvider = Provider<SupportSender>(
-  (_) => postSupportMessage,
+  (_) =>
+      (message) => postSupportMessage(message),
 );

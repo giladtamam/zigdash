@@ -59,7 +59,9 @@
 // dry run, else 200 {sent, failed: [{position, why}], unused}.
 // No CORS: the caller is the app, not a web page.
 
-const MAX_BODY = 8 * 1024;
+// 16 KB (help-chat-fixes.md K7): a message, the Support details and two
+// clipped assistant answers, in Hebrew or Russian, fit with room to spare.
+const MAX_BODY = 16 * 1024;
 const PER_HOUR = 5;
 const PER_DAY_ALL = 200;
 const TELEGRAM_MAX = 4096;

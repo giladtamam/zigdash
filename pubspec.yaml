@@ -1,7 +1,7 @@
 name: zigdash
 description: "Material 3 MQTT dashboard for Zigbee2MQTT control."
 publish_to: 'none'
-version: 3.10.0+139
+version: 3.13.0+154
 
 environment:
   sdk: ^3.8.0
@@ -77,6 +77,8 @@ dependencies:
   crypto: ^3.0.7
   # AES-256-GCM for the remote relay (3.1): seals match hub/src/engine.js.
   pointycastle: ^3.9.1
+  # Ed25519 device keys for ZigGate people (signed verifier requests); pure Dart.
+  cryptography: ^2.7.0
   # QR code for adding a phone to remote control (3.1); pure Dart.
   qr_flutter: ^4.1.0
   # The network type only (ACCESS_NETWORK_STATE), for the fast Wi-Fi ⇄
@@ -113,6 +115,8 @@ flutter:
     - hub/zigdash-restore.js
     - assets/geo/
     - assets/fonts/licenses/
+    # The ZigDash icon on a shared network map picture (3.13.0).
+    - assets/share/icon.png
   # Signal type (docs/design/signal-2.0.md §2): bundled subsets, cut by
   # tool/fonts/build_fonts.py. Never fetched at runtime.
   fonts:

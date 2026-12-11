@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 3 December 2026 (replaces the policy published with ZigDash 3.10.0)
+**Effective date:** 6 December 2026 (adds ZigGate People; replaces the policy published earlier the same day)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -13,10 +13,12 @@ email in a support message, a place on the "Chat with your home"
 early-access list (offered from 3.5.4 to 3.8.8, see
 [Chat with your home](#chat-with-your-home-early-access)), or, from 3.7.0, a
 Telegram account you link to your home for ZigDash Chat (see
-[ZigDash Chat (beta)](#zigdash-chat-beta)). It never shares or
+[ZigDash Chat (beta)](#zigdash-chat-beta)), or, from 3.12, the account you
+sign in with to open gates with People (see
+[Gate access for People](#gate-access-for-people-from-312)). It never shares or
 sells personal data. Your broker settings, passwords, devices, topics and
-their values stay on your device. There is no advertising and no user
-account.
+their values stay on your device. There is no advertising, and no user
+account except for People.
 
 The developer runs these servers: a small service on Cloudflare that
 passes support messages on and keeps the early-access list; the ZigDash
@@ -24,10 +26,17 @@ relay, used only if you turn on **Remote control** (part of ZigDash Pro or
 a founder's pass), which carries your home's data
 encrypted so the developer cannot read it (see
 [Remote control](#remote-control-from-31)); from 3.4.7 the usage-data
-server described next; and from 3.7.0 the ZigDash Chat service at
+server described next; from 3.5.1 the assistant service behind Get help
+and the help bubble, which passes your questions and the Support details
+to Anthropic's Claude API (see
+[The assistant](#the-assistant-on-get-help-and-the-help-bubble-from-351));
+and from 3.7.0 the ZigDash Chat service at
 chat.zigdash.app, used only for a Home where someone links a Telegram
 account to it, which does read what it answers about that home (see
-[ZigDash Chat (beta)](#zigdash-chat-beta)).
+[ZigDash Chat (beta)](#zigdash-chat-beta)); and from 3.12 the People
+server, used only by people who sign in to open a Home's gates and the
+owners who invite them, which keeps their email address, name, phones and
+gate presses (see [Gate access for People](#gate-access-for-people-from-312)).
 
 Unless you **opt out**, ZigDash sends a short list of **anonymous usage
 events** (which setup steps fail, which features get used) to a server the
@@ -38,7 +47,8 @@ setup screen before anything is sent, and you can turn it off at any time. See
 
 ## Data stored on your device
 
-All data stays on your device:
+All data stays on your device (People's sign-in excepted, see
+[Gate access for People](#gate-access-for-people-from-312)):
 
 - **Connection settings** — the MQTT broker host, port, protocol, and optional
   username you enter.
@@ -73,6 +83,14 @@ All data stays on your device:
   While it shows, your dashboards wait on your own home broker under a
   one-time code and are removed when the code hides. Nothing goes to the
   developer or crosses the internet. Show the code only to people you trust.
+- **Network map** (from 3.13.0) — the last map of your Zigbee network (your
+  devices' names, Zigbee addresses and models, what each connects through,
+  its signal and when it was last seen) is kept on your device, per Home, and deleted with the Home. It is never sent to the
+  developer. When you tap Share picture, ZigDash makes a picture on your phone with the map,
+  your device names and up to three counts. A device you never named is drawn by
+  its model; no addresses, no Home name and no keys are drawn. It leaves
+  your device only through the share sheet, to the app you pick, and then
+  that app's own privacy policy applies.
 - **Founder's pass** (from 3.7.0) — for a Home with remote control through a
   founder's pass, what the relay last said about it (the day it ends,
   whether it has ended or the Home was deleted, and when it was asked), kept
@@ -134,7 +152,7 @@ All data stays on your device:
   starts and counts them (see `gate_press` below); they are then deleted,
   whether usage data is on or off.
 
-This data is never uploaded to the developer. You can remove it at any time by
+This data is never uploaded to the developer (People's sign-in excepted). You can remove it at any time by
 deleting a connection (which removes its dashboards, panels, and saved password or Home Assistant sign-in)
 or by uninstalling the app.
 
@@ -145,6 +163,8 @@ address and credentials you provide. MQTT messages flow directly between your
 device and your broker. Only if you turn on Remote control does your hub also
 connect to the ZigDash relay, and your phone uses it while you are away; what
 passes through it is encrypted (see [Remote control](#remote-control-from-31)).
+If you sign in to open gates with People, the app also talks to the People
+server (see [Gate access for People](#gate-access-for-people-from-312)).
 
 The app requests the **INTERNET** permission to connect to your broker and,
 unless you opt out, to send the anonymous usage events described below. On
@@ -224,7 +244,7 @@ never from anything you typed or anything your broker sent.
 | `app_started` | Once each time the app starts | phone or tablet; theme (system, light, dark); Material You on or off; number of homes (0, 1, 2+); number of tiles (0, 1–10, 11–30, 31+); demo or not; from 2.9.7, how long ago ZigDash was installed on this phone, in ranges (first day, 1 day, 2–7 days, 8–30 days, more than 30 days, or unknown); from 3.4.1, what your homes have set up, as ranges and never as names: automations (0, 1–3, 4+; the number your hub's ZigDash Engine last reported to this phone), saved scenes (0, 1+), and home-screen widgets and Quick Settings tiles (0, 1+). The demo home is not counted |
 | `setup_step` | Each step of first-run setup | the step (started, scan found, scan empty, needs login, login rejected, failed, review, complete, manual, demo); the type of setup error, if any; number of devices found (0, 1–5, 6–20, 21+); from 2.5, your answer to where Zigbee2MQTT runs, if you gave one (Home Assistant, SMLIGHT hub, Raspberry Pi or Docker, not sure; from 3.1.3 also ZHA, Home Assistant's own Zigbee); and for an empty scan, the kind of hub it saw instead (Home Assistant, Zigbee2MQTT frontend, SMLIGHT hub, or none), how many addresses it tried (0, 1–253, 254–1020, 1021+), whether it widened to the surrounding network, and which private range your phone is in (192.168, 10, 172.16, other); from 2.6.2, also how many addresses answered at all (0, 1–5, 6–20, 21+), whether a VPN was on, and the kind of network (Wi-Fi, Ethernet, other); and for the address check (the address you type on the empty result), only its outcome: a broker found, a hub page found, nothing answered, the name could not be looked up, not a home address, or nothing typed; from 2.7.2, for Test & connect on the broker form, only whether it connected or which step failed (name lookup, connection, MQTT handshake, login), the number of devices found (0, 1–5, 6–20, 21+), and whether the app tidied what you typed (for example a pasted browser link); and when the scan saw Zigbee2MQTT's web page but no broker, only what asking that page found: a broker, a broker that listens only on its own machine, one that didn't answer, or no answer; from 2.9.3, how many addresses answered only to the scan's second, slower look (0, 1–5, 6–20, 21+), and for Test & connect, whether the failure was a .local name, Home Assistant without a broker, or a Home Assistant login; from 2.9.4, when your phone had no home network address, only why: mobile data, no network, or unknown; from 2.9.6, for Test & connect, also whether the failure was an SMLIGHT hub not accepting connections from other devices or a Zigbee2MQTT machine whose broker accepts only local connections; from 2.9.6 until 3.1.13, on an empty scan, which of its three choices you tapped (no hub yet, Home Assistant, hub on another network); from 2.9.7, that you tapped Remind me tomorrow, and that the app was opened from that reminder; and on the first screen, that you tapped Try the demo home or Which hub to get; from 2.10, for Connect through Home Assistant, only how each try ended (connected, no address, nothing answered, not Home Assistant, certificate not trusted, sign-in cancelled, refused or failed, token refused, not an administrator, no MQTT integration); never the address; from 2.10.2, at the device review, how many devices were ticked in advance (0, 1–5, 6–20, 21+), and that you left the review without creating a dashboard, with how many devices were listed and ticked at that moment; from 2.10.4, when asking Zigbee2MQTT's web page, also whether it named its broker by a name only that machine knows, or whether the page is protected by a token; for Test & connect, the class of the port you typed (1883, 8883, a web port, other) and whether the failure was a Zigbee2MQTT machine whose settings name the broker elsewhere; never the address; from 3.1.3, your answer to where Zigbee2MQTT runs also at the moment you pick it, and that you opened Connect through Home Assistant during setup, and from where: while scanning, the card on an empty result, the note under "I use Home Assistant", Home Assistant found without a broker, the login prompt, or the broker form (from 3.1.9 also the no-Wi-Fi screen); and when setup is finished, which way it finished: the scan, Home Assistant sign-in, or the broker form; never the address; from 3.1.5, that you opened the "Ask your AI" write-up on a setup screen and whether you then shared or copied it, with which screen (empty scan, setup failure, broker without Zigbee2MQTT, login, Home Assistant sign-in), and when setup is finished, whether you had shared or copied it first; never the write-up; from 3.1.6, when you press back on the device list, which you chose: create the dashboard, start over, or stay, with how many devices were listed and ticked; from 3.1.7, a setup can also finish by joining a Home shared from another phone; from 3.1.8, whether looking for Home Assistant on your network found one, several or none (or found it by its usual name), and that a sign-in used the address it found; never the address; from 3.1.12, for each Connect through Home Assistant try, only the kind of address it went to (nothing typed, a home address in your phone's own network, a home address in another network, a home address with your phone's network unknown, a .local or short name, a Nabu Casa address, another web address, a public IP address) and the class of its port (8123, 443, other); never the address; from 3.2, your answer to the first question (Zigbee2MQTT, Home Assistant with the Zigbee2MQTT add-on or with ZHA, an SMLIGHT hub) is counted like the answer to where Zigbee2MQTT runs, a setup can also finish through the Zigbee2MQTT web page, the Home Assistant sign-in can be opened from that first question, and two more kinds of setup error are told apart (Zigbee2MQTT's device list missing, Home Assistant without Zigbee2MQTT); Remind me tomorrow is gone; never the address; from 3.2.7, after the SMLIGHT answer, which SMLIGHT device you have (an SMHUB, or an SLZB adapter); from 3.2.8, on an empty scan that saw no hub, your answer to whether Zigbee2MQTT already runs (yes, not yet, not sure); from 3.3.2, also whether looking for Home Assistant found it by checking your phone's own network for Home Assistant's port; on an empty scan, which step of the step-by-step guide you reached (VPN, guest network, hub found, what you open to add a Zigbee device, Home Assistant sign-in, ZHA, whether Zigbee2MQTT runs, Zigbee2MQTT not set up yet, Zigbee2MQTT's page, the whole network, the address, help) and whether you took its action or tapped That didn't help; and at the login, that you opened No MQTT login? Make one, or tapped Try without a login; never the address; from 3.3.4, on Connect through Home Assistant, which you tapped for where you open Home Assistant (at home, Nabu Casa, DuckDNS, own domain or Cloudflare); never the address; from 3.4, on the "Nothing yet" screen (no hub runs Zigbee2MQTT yet), where it was opened from (the first screen or the setup guide) and what you tapped there: one of the three ways to a hub (an SMHUB, a Raspberry Pi, Home Assistant), the hubs page, the demo home, Remind me in a week, or I have one now; the taps on the first screen's Try the demo home and Which hub to get are gone with it; Remind me in a week is one notification on your phone a week later, like Remind me tomorrow was; from 3.4.1, when the broker asks for a login, only what looking for Zigbee2MQTT's web page found first (its page wanting a password, no page, or not looked) and what kind of web page answers on the broker's machine (Home Assistant, Zigbee2MQTT, SMLIGHT hub, or none); never the address; on the Home Assistant sign-in, how the address got into its field (typed, found by ZigDash, pasted with the Paste button, or shared from another app), and whether pasted or shared text held an address (yes or no). Never the address, and never the text. The Paste button reads your clipboard only when you tap it, and keeps only the address in it; text another app shares to ZigDash is used the same way; from 3.5.2, when looking for Home Assistant found nothing, that the card saying so was shown (with whether your phone was on Wi-Fi) and which of its buttons you tapped: open the Home Assistant app, look again, or ask the assistant; from 3.6 also whether the Home Assistant app really opened, and whether you came back from it (or ZigDash started again within 30 minutes after it closed meanwhile). ZigDash checks on the phone whether the Home Assistant app is installed, to offer that button; that is never sent; from 3.7.1, when Connect through Home Assistant ends with no MQTT integration or not an administrator, whether your Home Assistant has apps (yes or no) and how many devices use ZHA (0, 1–10, 11–30, 31–60, 61+), and (in 3.7.1 only; from 3.8 it is counted under `zha_move`) that you then tapped Moving from ZHA; never a device name, address or identifier; from 3.8, when setup finishes, whether it followed I'm moving or a Home Assistant check that found ZHA devices within the last 60 days (moving, devices); from 3.8.1, the same for a setup that ends with Home Assistant without Zigbee2MQTT, and for a Connect through Home Assistant try that connected, whether your Home Assistant has apps and how many devices use ZHA (in the same groups); never a device name, address or identifier; from 3.8.3, that a ZigDash connect link brought a Home Assistant address (see ZigDash connect links): how it opened (the link, the browser button, or Google Play on first start), whether it held an address (yes or no) and where the link came from (zigdash.app or the ZigDash integration in Home Assistant); on the Home Assistant sign-in, that its address came from such a link; when setup is finished, where the link came from if the setup used its address unchanged; and on the card when looking for Home Assistant found nothing, that you tapped Use a computer; never the address; from 3.8.5, two more kinds of setup error are told apart, and Test & connect tells the same two apart: your phone doesn't trust the broker's encryption certificate, or the encrypted connection failed for another reason; when setup fails because the broker didn't answer the login, its certificate isn't trusted, the encrypted connection failed or nothing answered on its port, the class of the broker's port (1883, 8883, a web port, other); when the scan finds a broker, whether one it found uses encryption on port 8883 (yes, or its certificate isn't trusted); and Test connection on the connection form (adding or editing a home) is counted like Test & connect, with the same values and that it came from that form; and that you tapped Edit settings after one of the two encrypted-connection errors in setup; never the address |
 | `zha_move` | From 3.8: the Moving from ZHA sheet | what was done (opened, Read the steps, I'm moving, Not now) and where it was opened (the ZHA answer in setup, the demo home, the Home Assistant sign-in after no MQTT integration or not an administrator, Settings; from 3.8.1 also setup's Home Assistant without Zigbee2MQTT). Never a device name, address or identifier |
-| `feature_used` | The first use of a feature in a session | Devices tab, device page, Scenes, Edit mode, Wall display, tile added (with the kind of tile, such as "light" or "toggle"), history (from 2.7), controlling a device from the app (from 2.9.2, with only the kind of device, such as "light" or "cover"; never which device or what it was set to), or kiosk (with whether a PIN is set, whether Android screen pinning is on, and the dim delay as one of off, 1, 5 or 15 minutes; from 2.9 also what the idle screen shows (dimmed, clock, clock and readings, or black) and whether wake on motion, the night schedule and alarm takeover are on), or, from 3.1.2, a scene created or run from the app (never which scene or what it does) |
+| `feature_used` | The first use of a feature in a session | Devices tab, device page, Scenes, Edit mode, Wall display, tile added (with the kind of tile, such as "light" or "toggle"), history (from 2.7), controlling a device from the app (from 2.9.2, with only the kind of device, such as "light" or "cover"; never which device or what it was set to), or kiosk (with whether a PIN is set, whether Android screen pinning is on, and the dim delay as one of off, 1, 5 or 15 minutes; from 2.9 also what the idle screen shows (dimmed, clock, clock and readings, or black) and whether wake on motion, the night schedule and alarm takeover are on), or, from 3.1.2, a scene created or run from the app (never which scene or what it does), or, from 3.10.3, the Automations tab opened |
 | `ha_import` | From 2.8, the import from Home Assistant | the step (the offer after setup accepted or declined, a read that failed, the preview, the import done); for a failed read only why (no address, no token, nothing answered, not Home Assistant, token refused, certificate not trusted, read failed, home not connected); counts in buckets (0, 1–5, 6–20, 21+) of devices, rooms, renamed tiles; from 2.9.7, only whether you signed in on Home Assistant's login page or pasted a token, and how it ended (signed in, cancelled, refused by Home Assistant, failed); never the address or the token and added dashboards; and whether Home Assistant had only ZHA devices; from 3.8, at the preview, how many devices took their name or room from their old ZHA entry (0, 1–5, 6–20, 21+). Never the address, the token, or any device or room name |
 | `help_opened` | Get help was opened | where from: no connection found, a setup error, manual connect, home can't be reached, device list missing, Settings, the demo, or (from 3.5.1) the help button on an empty scan |
 | `help_offered` | From 2.9.2: the "ask a person" card was shown after two failed checks on the broker form | where: the broker form |
@@ -238,16 +258,17 @@ never from anything you typed or anything your broker sent.
 | `chat_link` | From 3.7.0, Google Play build only: the ZigDash Chat screen was opened on a Home that can link, a Telegram account was linked or removed, or a step failed | which of these happened, and for a failure only why: away from home, ZigDash Engine too old, a server not reachable, the relay refused this phone's login, Google Play did not confirm the purchase, too many tries, the code ran out, a wrong code, or refused. Never a name, a code, the Telegram account or anything about the home |
 | `poll_answer` | "What should ZigDash do next?" was answered: until 3.1.13 on a one-time card; from 3.3.5 on a one-time card or in Settings, one event for each choice picked (Not now sends nothing; what you write after "Something else" goes only where you send it, by email or on GitHub) | until 3.1.13: notifications, history graphs, kiosk mode or Zigbee groups; from 3.3.5: pairing new devices, device settings and firmware updates, working with ZHA, control from an AI assistant, or something else; and from 3.3.5, where it was answered (the card or Settings) |
 | `why_zigdash` | From 3.1.10 until 3.1.13: the one-time "What made you try ZigDash?" card after the first setup was answered (Not now sends nothing; the card is gone from 3.2) | quicker than another app, easy for the family, a wall tablet, works without Home Assistant, or something else |
-| `remote` | From 3.1.11: remote control was turned on or off. From 3.4.4: the Remote control page was opened, or "See Pro" was tapped on it (each counted once per app start). Until 3.4.3: the one-time "Control your home from anywhere" card was shown, opened or put away | the step, and whether this phone has Pro. From 3.4.4, for an opened page: how it was reached (the button on the dashboard or Settings) and what it had to show (no Pro, not connected, no ZigDash Engine, away from home, ready, on, or a home it can't work for). Nothing about the home, its address or the relay |
+| `remote` | From 3.1.11: remote control was turned on or off. From 3.4.4: the Remote control page was opened, or "See Pro" was tapped on it (each counted once per app start). Until 3.4.3: the one-time "Control your home from anywhere" card was shown, opened or put away | the step, and whether this phone has Pro. From 3.4.4, for an opened page: how it was reached (the button on the dashboard or Settings) and what it had to show (no Pro, not connected, no ZigDash Engine, away from home, ready, on, or a home it can't work for). From 3.12.1: that the page showed a home whose hub already has remote control, and that "Start over" was confirmed. Nothing about the home, its address or the relay |
 | `alerts_setup` | A step of setting alerts up | the step (flow installed, flow installed by hand, no Node-RED, phone registered, no Google services, test sent, test failed); the channel (push, ntfy, Pushover) |
 | `alert_added` | An alert was added | its kind: leak, smoke, door or window opened, or battery low |
 | `alarm_shown` | From 2.9: alarm takeover filled a wall display | only the kind: leak, smoke, gas or carbon monoxide. Never the device or where it is |
 | `history_setup` | From 2.7: setting up the history recorder on the hub ended | installed, updated, imported by hand (Node-RED asked for a login), no Node-RED found, or refused; from 2.9.1 also recording on this device instead; from 3.6 also where it was set up (a History sheet, the Turn on History card right after setup, or that card later); from 3.6.2, when it failed, why (away from home, no connection to the broker, the hub didn't say which Zigbee2MQTT it runs, or which add-ons it has, Zigbee2MQTT too old, add-ons blocked, refused, no answer, or other) |
-| `engine_setup` | From 3.0: a step of putting ZigDash Engine on the hub | offered, installed, consent shown, given or declined, Zigbee2MQTT too old, failed, removed, started again, seen paused or stopped, and from 3.6.2 an Install button tapped; which screen it came from (automations, alerts, history, from 3.6 the Turn on History card, and from 3.6.2 saving an automation); from 3.6.2, when it failed, why (the same reasons as `history_setup`); from 3.8.8, the hub check on the Automations screen gave up after 20 seconds, with why (the same reasons); Zigbee2MQTT's version as major.minor only |
-| `hub_backup` | From 3.3: hub backup | the step: a backup of Zigbee2MQTT's data folder was taken (and whether automatically or by hand), Zigbee2MQTT on the hub could not make one or did not answer, a copy was saved, or a backup was restored (or the restore stopped). From 3.5.3 also how long taking it took (under 10 s, 10-30 s, 30-60 s, over 60 s), whether it was the first or second automatic try, and for one that got no answer whether the app had left the screen or the connection dropped meanwhile. Never the backup, its size, or anything in it |
+| `engine_setup` | From 3.0: a step of putting ZigDash Engine on the hub | offered, installed, consent shown, given or declined, Zigbee2MQTT too old, failed, removed, started again, seen paused or stopped, and from 3.6.2 an Install button tapped; which screen it came from (automations, alerts, history, from 3.6 the Turn on History card, and from 3.6.2 saving an automation); from 3.6.2, when it failed, why (the same reasons as `history_setup`); from 3.8.8, the hub check on the Automations screen gave up after 20 seconds, with why (the same reasons); from 3.10.3, why the Engine was seen paused (no report from it, an old kept report, or silent for 90 seconds), and the app's own update of an older Engine on the hub (updated, or failed with why); Zigbee2MQTT's version as major.minor only |
+| `hub_backup` | From 3.3: hub backup | the step: a backup of Zigbee2MQTT's data folder was taken (and whether automatically or by hand), Zigbee2MQTT on the hub could not make one or did not answer, a copy was saved, or a backup was restored (or the restore stopped). From 3.5.3 also how long taking it took (under 10 s, 10-30 s, 30-60 s, over 60 s), whether it was the first or second automatic try, and for one that got no answer whether the app had left the screen or the connection dropped meanwhile. From 3.10.3 a failed one can also say that Zigbee2MQTT answered with an error (never the error's text). Never the backup, its size, or anything in it |
+| `network_map` | From 3.13: the Zigbee network map | the step: the map was opened (and whether one from before was shown, and whether it was the demo Home), a scan was asked for (the first one or a refresh), a scan ended (how many devices in four ranges, how long in four ranges, how many routers did not answer and how many devices had no path to the hub, each in three ranges), a scan failed (Zigbee2MQTT answered with an error, did not answer, was not running, or the connection dropped), Share picture opened the share sheet or failed, or the one-time line asking for a star on GitHub was shown or its button was tapped. No names, no addresses, nothing from the picture. |
 | `automation_saved` | From 3.0: an automation was saved | its shape only: the kind of trigger (a device's state, a button, a reading, a clock time or the sun), how many conditions, a scene or a device, whether it turns off again, new or edited, and how many the home has, in ranges; from 3.6.2 also whether ZigDash Engine runs it or it waits for the Engine. Never a device, a name or a time |
 | `home_share` | From 3.1.7, sharing a Home with another phone | that a phone showed its share code, that another phone joined, and whether the dashboards arrived; never the Home, its address or its login |
-| `pro` | From 2.7, Google Play and App Store versions only: a step of ZigDash Pro | a locked view was shown, the Pro screen was opened (from 2.9.6), Unlock was tapped, or Pro became unlocked. From 3.4.4: which view led to the Pro screen (remote control, Settings, history, automations, the wall tablet or, from 3.4.6, the sale card), and for a tap on the price whether a sale price was showing. From 3.6: whether the 14-day trial had not started, was running or had ended. Nothing about the payment, the price or the currency |
+| `pro` | From 2.7, Google Play and App Store versions only: a step of ZigDash Pro | a locked view was shown, the Pro screen was opened (from 2.9.6), Unlock was tapped, or Pro became unlocked. From 3.4.4: which view led to the Pro screen (remote control, Settings, history, automations, the wall tablet or, from 3.4.6, the sale card), and for a tap on the price whether a sale price was showing. From 3.6: whether the 14-day trial had not started, was running or had ended. From 3.10.3: how a purchase ended (unlocked, unlocked but not yet confirmed by Google Play, payment pending, no purchase, Google Play can't sell Pro here, could not reach Google Play, cancelled, the price changed, or a purchase already open), with Google Play's short reason code when it couldn't sell or couldn't be reached (for example `network_error`); that Google Play kept refusing to confirm a purchase, with its reason code; and what Restore purchase found (unlocked, no purchase, pending, Google Play can't sell Pro here, or could not reach Google Play). Nothing about the payment, the price, the currency or the purchase token |
 | `history_on` | From 3.6: the Turn on History card | shown, tapped, put off, the consent shown or declined, this phone chosen to record, or the broker asked for; and whether it was right after setup or later |
 | `page_broker` | From 3.8.6: saving your MQTT broker for a home that connects through the Zigbee2MQTT page | whether it was saved, you kept the page, saved anyway or cancelled; whether the broker answered, refused the login, or the check gave up after 15 seconds; how many devices it had (0, 1–5, 6–20, 21+) |
 | `pro_trial` | From 3.6, Google Play version only: the 14-day Pro trial | started (from where: right after setup, the History card, a History sheet or the offer; the Home's kind of connection; the week ZigDash was installed), the offer declined, a Pro feature used during it (the week or month History, the wall tablet extras, more than three automations; once each), the ending card shown, ended, or Pro bought during it or within a week after. Never a device, a reading or a time of day |
@@ -429,31 +450,46 @@ wasn't found), an assistant answers first. To answer, the app sends the
 Support details, your answers to its questions (whether Zigbee2MQTT runs,
 which kind of hub) and the app's language to a small service the developer
 runs on Cloudflare, which adds its instructions and forwards the request to
-Anthropic's Claude API; when you reply to the assistant, what you type goes
+Anthropic's Claude API (Anthropic, PBC, in the United States); when you
+reply to the assistant, what you type goes
 the same way. Nothing is sent before the panel opens on such a screen, and
 nothing from Settings or the demo.
 
 The same assistant is behind the "Need help?" bubble on a home's dashboard
 (from 3.5.1). Opening the bubble sends nothing; the first request leaves
 when you tap one of its quick questions or write a message. It carries the
-Support details of that home (the connection kind, port and address shape,
+Support details of that home (the app's version and build, the Android or
+iOS version, the phone's model, the connection kind, port and address shape,
+whether it goes through the ZigDash relay or has one set up,
 the Zigbee2MQTT version, whether its bridge is online, how many devices it
 has, how many the Devices tab lists under Needs attention and how many of
 those did not answer, the last error and the last scan), the app's language,
 and your messages. Never the home's name, device names, dashboard names,
 addresses or logins. A quick question is sent as its English wording. The
-bubble can be hidden from its own sheet, by a long-press, or in Settings ›
-Get help; hiding it is remembered on the phone only. The demo home has no
-bubble. Anthropic keeps API inputs for up to 30
-days for abuse monitoring under [its own terms](https://www.anthropic.com/legal/commercial-terms)
-and does not train on them. The developer's service keeps nothing and does
-not log the messages; the conversation lives only in the app's memory until
-you leave the screen. No account, device or install identifier is sent;
-limits are applied by network address, at the service. The assistant never
+bubble can be hidden from its own sheet, by a long-press, or with the
+"Help bubble on the home screen" switch in Settings › Help & support;
+hiding it is remembered on the phone only. The demo home has no
+bubble. Setup's Support details carry the same app version and build,
+Android or iOS version and phone model.
+
+Anthropic receives these requests as the developer's service provider, in
+the United States, under the Standard Contractual Clauses in
+[its commercial terms](https://www.anthropic.com/legal/commercial-terms).
+It does not train on them. It deletes API inputs and outputs within 30
+days by default; a request its safety systems flag as breaking its usage
+policy may be kept for up to 2 years.
+
+The developer's service does not keep or log the messages; the conversation lives only in the app's memory until you
+leave the screen. No account, device or install identifier is sent. Limits
+are applied at the service by a keyed hash of your network address (not the
+address itself), counted for the current hour and dropped with the first
+request after it, next to totals of what the assistant cost each day and month. The assistant never
 needs, and is instructed never to ask for, your passwords, tokens or
-addresses; it is also instructed never to suggest turning off a broker's
-login, opening a port to the internet, or editing Zigbee2MQTT's
-configuration by hand.
+addresses. It is instructed never to suggest opening a port to the
+internet or editing Zigbee2MQTT's configuration by hand, and to suggest
+login-free access only on your home network, in two cases: a Mosquitto
+broker that already runs without a login, and an SMLIGHT hub's Allow
+Anonymous switch.
 
 "Did this help? No" opens the Send form with that answer attached, which is
 also how you report a bad answer; it reaches the developer like any other
@@ -495,7 +531,8 @@ listens on your own broker for a Chat setup and sends nothing anywhere.
 
 A relay you set up as a gate (the relay wired to your gate's control
 board) is pressed only through ZigDash Engine on your hub. What the gates
-need is kept on your own hub and broker, not by the developer:
+need is kept on your own hub and broker, not by the developer (People,
+below, is the exception: its server keeps who opened which gate):
 
 - **Gate settings.** For each gate: the relay, its name, how the gate
   board's input works, its door sensor and the reading that means closed,
@@ -547,7 +584,108 @@ need is kept on your own hub and broker, not by the developer:
   the hub's answers pass through it sealed too, and are never kept.
 
 Nothing of this is sent to the developer, apart from the anonymous
-`gate_press` count described under [Anonymous usage data](#anonymous-usage-data).
+`gate_press` count described under [Anonymous usage data](#anonymous-usage-data)
+and, for a Home with People on, what
+[Gate access for People](#gate-access-for-people-from-312) describes.
+
+## Gate access for People (from 3.12)
+
+People lets the owner of a Home with remote control invite others (family,
+a cleaner, a guest) to open the Home's gates from their own phones, without
+the Home's key. Unlike the rest of ZigDash, People needs an account on a
+server the developer runs: the People server, on the same machine as the
+relay (netcup, Vienna, Austria, EU). It never holds the Home key and cannot
+read your device states, but it does know who opened which gate and when.
+
+**Your gate presses are logged with your name for the home's owner. If you
+work in the home or are a guest, that includes you.**
+
+**What the People server keeps, why, and for how long:**
+
+| What | Why | Kept |
+|---|---|---|
+| Your email address, your name and the app's language | to sign you in, to show who you are to the Homes you belong to, and to write to you in your language | until you delete your account |
+| Your Homes: owner or member, and the name the owner gave you there | to know which gates you may open | until you leave the Home, are removed, or delete your account |
+| Your phones: model (such as "Pixel 8"), public key, which Homes approved it, when it was added and last signed in | to check that a request comes from your phone; the owner sees the model when approving a new phone | until you delete your account; when a phone is removed its model is deleted at once and its public key kept, so that phone can't sign in again |
+| Sign-in sessions | to keep you signed in | 90 days after the phone last used it; deleted a day after it ends or you sign out |
+| Request ids (nonces) | to stop a request being sent twice | 5 minutes |
+| Push subscriptions: the push address and keys for your phone | to send you notices (below) | until you sign out, the phone is removed or you delete your account; a count of notices sent, 24 hours |
+| Invites: the invitee's email address and the name the inviter typed | to send the invite and let only that address accept it | until the invite expires (48 hours) |
+| Gate link ids used once (nonces) | to stop a link press being sent twice | 10 minutes |
+| Gate links: their label, the gate and its name, and each use (when and whether the gate opened) | so the owner can share and stop a link and see it was used | until 30 days after the link ends; uses at most 12 months |
+| Gate presses: who, from which phone, which gate, when and the result | the owner's gate log | 12 months; if you delete your account, kept without your name |
+| A new owner's approval for their next sign-in, after an ownership move | so the new owner's phone is let in | 7 days |
+| Ownership moves and the support log of changes made on request | to move a Home to a new owner or phone safely and to answer questions about it | 24 months after they finish |
+| Sign-in starts: the email address and the IP address; for invites, the inviter's IP address and the invitee's email address | to limit how often codes and invites are sent | 24 hours |
+| Sign-in codes (only as a salted hash), with the email address, the signing-in phone's public key, model and language | to sign you in | 10 minutes |
+| A scrambled copy (keyed hash) of a deleted account's email address | so that signing in again within 30 days needs the owner's approval again | 30 days |
+| Each Home's name, as its owner set it | to show the Home's name to its people | until the Home is deleted or its owner deletes their account |
+| Each Home's People service keys and its hub's public key | to sign presses for its hub | until People is turned off for the Home |
+| Wrong-login and rate counts per IP address | to stop abuse | in memory, at most an hour (sign-in starts: 24 hours, above) |
+
+Rows past their time are removed by a daily cleanup. The server keeps no
+access logs; its error messages are capped and overwritten.
+
+**Backups.** The server's database is copied daily, encrypted, to the
+server itself and to a private Cloudflare R2 storage bucket in Cloudflare's
+EU jurisdiction. Each copy is locked against changes for 30 days and
+deleted after 30 days, so data you delete leaves the backups within 30
+days. Cloudflare stores only the encrypted copies and cannot read them.
+
+**Emails.** Sign-in codes, invites, and the warning to a Home's owner when
+the Home or its owner phone is being moved, are sent by
+[Resend](https://resend.com/legal/privacy-policy), which receives the
+address and the email's text and keeps a log of sent emails for 30 days.
+
+**Notices.** On Android, the server can tell your phone that a new phone
+waits for approval, an invite was accepted, a link was used or an ownership
+move is pending. It sends them by Web Push through Google's push service
+(Firebase Cloud Messaging) or Mozilla's, encrypted for your phone, so the
+push service sees only the push address and the size. At most 30 a day per
+phone.
+
+**On your phone.** ZigDash keeps your phone's People key and your session
+in the system's secure storage, on this phone only: they are never in a
+backup or moved to a new phone. It also keeps, in its own settings, your
+Homes and their gates (so they show at once) and this phone's push
+registration. Signing out deletes the session, the Homes and the push
+registration; deleting your account deletes the key too. If several people
+sign in on one phone, it keeps a key for each address a code was entered
+for, with the address only as a scrambled copy, until that account is
+deleted on this phone or, on Android, ZigDash or its data is removed.
+
+**On the owner's hub.** A person's press is added to the gate history (see
+[Gates](#gates-from-310)) with the person's name and an id made from their
+account id. Like every history event it drops off as newer ones come (the
+last 300 are kept); deleting the account does not remove it there. ZigDash
+Engine also keeps, in `zigdash-people.json` and `zigdash-people-key.json`:
+whether People is on, the People server's public key and its own key pair,
+the account ids of people whose press notices the owner muted, the last
+day's press and limit counts for the owner's daily summary, notices about
+ownership moves until the owner's phone has them (at most 50), and the
+last 20 moves and 20 cancellations told (the masked contact and the date),
+so a repeat tells nobody.
+
+**Not sold or shared.** People data is used only to run People, never sold,
+and shared with no one beyond Resend, the push services and Cloudflare's
+encrypted backup storage above.
+
+**Why we may process it:** to provide People to the people who sign in and
+to the owner who invites them (Art. 6(1)(b) GDPR); the IP and sign-in
+limits, the 30-day scrambled address and the press log kept without a
+name after deletion are kept to prevent abuse and keep the owner's log
+whole (Art. 6(1)(f)).
+
+**Deleting your account.** In the app: **Settings › Gate access › Delete my
+account**. It deletes your email address, name, phones, sessions, push
+subscriptions and Home memberships at once; if you own Homes, People turns
+off for them and everyone you invited loses access. Or email
+**support@zigdash.app** from the account's address and we delete it within
+30 days. What stays is listed above: presses without your name for up to
+12 months, the scrambled address for 30 days, ownership-move and support
+records about you for 24 months with your address removed, backups for up
+to 30 days, Resend's log of emails sent to you for up to 30 days, and your name in the gate history on the owner's hub until
+newer events push it out. See [zigdash.app/delete-account](https://zigdash.app/delete-account/).
 
 ## Optional automation panels
 
@@ -666,7 +804,9 @@ you turn it on:
   one-way hash (SHA-256) of the token, or of the App Store's original
   transaction number, so the same purchase brings back the same Home after a
   reinstall. It never receives your name, email address or
-  payment details.
+  payment details. From 3.12.1 the app also says whether you chose "Start
+  over"; if you did, the relay deletes the Home's other phone logins and
+  its People key before it sets the Home up again.
 - **What the relay stores**, for each Home: a random Home ID, the hash of the
   purchase token and when the Home was created; logins for the hub and for up
   to five phones (random user names, with passwords kept only as salted
@@ -674,6 +814,12 @@ you turn it on:
   each device, of your automations, of ZigDash Engine and (from 3.10) of
   your gate settings, gate history and gate phones list, and whether the
   hub is online, so a phone sees them at once.
+- **Homes set up by an installer.** If an installer set up your Home and
+  you agreed to their support, the relay also keeps whether your hub is
+  connected and since when, and warns the installer through Telegram, with
+  part of the Home ID, when it goes offline. This is deleted when that
+  service ends; backups hold it for up to 30 days, and the record that the
+  Home was added and removed for 24 months.
 - **A founder's pass** (from 3.7.0, Google Play version) gives one Home
   remote control and Chat for 90 days from the day its code is entered.
   The app sends the code in place of the purchase, at home, and the relay
@@ -690,8 +836,8 @@ you turn it on:
   deleted if that is later. Your hub keeps its relay login and key until
   remote control is turned off on it.
 - **Your IP address** reaches the relay while your hub or phone is connected,
-  as with any internet connection. It is not stored. The relay keeps no
-  connection or access logs, only its own error messages, which are capped
+  as with any internet connection. It is not stored. Apart from installer
+  Homes (above), the relay keeps no connection or access logs, only its own error messages, which are capped
   at a few megabytes and overwritten. To stop abuse, attempts to turn remote
   control on are counted per IP address in memory for one hour.
 - **Adding a phone** with the QR code passes the login straight from one of
@@ -706,7 +852,7 @@ you turn it on:
   too; we do so within 30 days.
 - **Why we may process it:** to provide the feature you bought or were
   given with a founder's pass (Art. 6(1)(b) GDPR). It is shared with no
-  one; only the Google Play purchase check goes to Google, under Google's
+  one (an installer's warning, above, goes through Telegram); only the Google Play purchase check goes to Google, under Google's
   privacy policy.
 - **Fair use.** Remote control is included with Pro while the relay runs, for
   one Home, up to five phones and normal household use. It may change or end
@@ -714,9 +860,9 @@ you turn it on:
 
 ## Your rights
 
-For the data on the relay or the Chat service, you can ask for access,
-correction, deletion or a copy, or object, by email (below). Give the Home ID shown in the app, as
-the relay holds nothing else that identifies you. You can also complain to a
+For the data on the relay, the Chat service or the People server, you can ask for access,
+correction, deletion or a copy, or object, by email (below). For the relay, give the Home ID shown in the app, as
+the relay holds nothing else that identifies you; for People, write from your account's email address. You can also complain to a
 data protection authority in the EU country where you live.
 
 ## The zigdash.app website
@@ -726,7 +872,8 @@ the page address, the site that linked to it, the screen size, the browser
 and the country, plus clicks on the Google Play button. It sets no cookies and
 stores nothing on your device. GoatCounter does not store your IP address; it
 uses it, with the browser, to tell unique visits apart for a few hours. The
-app itself sends nothing to GoatCounter.
+app itself sends nothing to GoatCounter. Invite pages (zigdash.app/i/) and
+the account deletion page count nothing and load nothing from other sites.
 
 ## Children
 
@@ -739,6 +886,6 @@ new effective date.
 
 ## Contact
 
-The controller for the relay and the Chat service is the developer, Gilad Tamamski, Israel.
+The controller for the relay, the Chat service and the People server is the developer, Gilad Tamamski, Israel.
 
-Questions about this policy: **giladtamam1@gmail.com**
+Questions about this policy, privacy and support: **support@zigdash.app**

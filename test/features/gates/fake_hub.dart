@@ -10,9 +10,11 @@ import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/relay_link.dart';
 
 /// A broker for the gate setup tests, close to [MqttManager]: a pattern's
-/// first subscribe gets the broker's retained messages after its SUBACK
-/// ([ackDelay]), on its stream and on [messages]; a later subscribe replays
-/// the pattern's last message (the manager's BehaviorSubject); [liveUnder]
+/// first subscribe gets the topic's newest message this session at once
+/// (the manager's `_latest`), then the broker's retained messages after its
+/// SUBACK ([ackDelay]), on its stream and on [messages]; a later subscribe
+/// replays the pattern's last message (the manager's BehaviorSubject);
+/// [subscribeSentAt] says when its SUBSCRIBE went out; [liveUnder]
 /// knows only what arrived in this session. [onPublish] plays the Engine or
 /// the relay. [refs] counts subscriptions, to check every one is released.
 class FakeHub extends MqttManager {
@@ -48,8 +50,12 @@ class FakeHub extends MqttManager {
     droppedSince = null;
     _endpoints.add(_endpointNow);
     _acked.clear();
+    _sentAt.clear();
     for (final p in [...refs.keys]) {
-      if ((refs[p] ?? 0) > 0) _ack(p);
+      if ((refs[p] ?? 0) > 0) {
+        _sentAt[p] = _clock();
+        _ack(p);
+      }
     }
     statuses.add(MqttStatus.connected);
   }
@@ -106,6 +112,16 @@ class FakeHub extends MqttManager {
   final _last = <String, MqttRxMessage>{};
   final _acked = <String, Future<void>>{};
   final _received = <String, MqttRxMessage>{};
+
+  /// The newest message per topic a subscription received this session.
+  final _heard = <String, MqttRxMessage>{};
+
+  /// [topic] gone from the broker, and from what this session heard: as a
+  /// new manager (the app makes one after saving a login) would find it.
+  void forget(String topic) {
+    retained.remove(topic);
+    _heard.remove(topic);
+  }
   final _live = <String, MqttRxMessage>{};
   final _all = StreamController<MqttRxMessage>.broadcast();
   MqttEndpoint? _endpointNow = MqttEndpoint.local;
@@ -160,11 +176,15 @@ class FakeHub extends MqttManager {
     final m = MqttRxMessage(
       topic: topic,
       payload: payload,
-      receivedAt: at ?? DateTime.now(),
+      receivedAt: at ?? _clock(),
       connectionGeneration: gen ?? generation,
       retained: retained,
     );
     _received[topic] = m;
+    // The manager only receives what a subscription asked for.
+    if (refs.entries.any((r) => r.value > 0 && matches(r.key, topic))) {
+      _heard[topic] = m;
+    }
     if (!m.retained && m.connectionGeneration >= 0) _live[topic] = m;
     for (final e in _streams.entries) {
       if (matches(e.key, topic)) {
@@ -203,8 +223,13 @@ class FakeHub extends MqttManager {
     );
     final first = (refs[pattern] ?? 0) == 0;
     refs[pattern] = (refs[pattern] ?? 0) + 1;
-    if (first) _ack(pattern);
-    final last = first ? null : _last[pattern];
+    if (first) {
+      if (connected) _sentAt[pattern] = _clock();
+      _ack(pattern);
+    }
+    // As the manager: a first subscribe starts from the topic's newest
+    // message this session, a later one from the subscription's last.
+    final last = first ? _heard[pattern] : _last[pattern];
     return Stream.multi((c) {
       if (last != null) c.add(last);
       final sub = live.stream.listen(c.add);
@@ -231,6 +256,13 @@ class FakeHub extends MqttManager {
   void unsubscribe(String pattern) {
     refs[pattern] = (refs[pattern] ?? 0) - 1;
   }
+
+  /// When each pattern's SUBSCRIBE went out on this connection.
+  final _sentAt = <String, DateTime>{};
+
+  @override
+  DateTime? subscribeSentAt(String pattern) =>
+      connected ? _sentAt[pattern] : null;
 
   @override
   Future<void> subscribedOn(String pattern) {
@@ -289,15 +321,21 @@ class FakeHub extends MqttManager {
   }
 
   @override
-  void publish(
+  void publishRaw(
     String topic,
-    String template,
-    Object value, {
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
     if (!connected) return;
-    final body = Map<String, Object?>.from(jsonDecode(template) as Map);
+    // A seal (base64 text, as zigdash/people/set at home) is kept as {raw}.
+    Object? json;
+    try {
+      json = jsonDecode(payload);
+    } catch (_) {}
+    final body = json is Map
+        ? Map<String, Object?>.from(json)
+        : <String, Object?>{'raw': payload};
     if (topic == 'zigdash/gate/ping') {
       pings.add(body);
       final clock = _pingClock;

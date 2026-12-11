@@ -1,0 +1,25 @@
+# The relay's external uptime check (docs/design/people-release.md, A5): every
+# 5 minutes from Cloudflare, so it still alerts when grocery-vps itself is down.
+# Cron only: no route, no workers.dev address.
+# Deploy from this folder:
+#   env -u NODE_OPTIONS pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4 deploy
+# Secrets (once, from files, never on a command line):
+#   wrangler secret put TELEGRAM_BOT_TOKEN < file
+#   wrangler secret put TELEGRAM_CHAT_ID < file
+name = "zigdash-uptime"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+HEALTH_URL = "https://relay.zigdash.app/v1/health"
+
+# Holds one key, "health": {last, down, passes, fails, recovered, aliveDay}
+# (worker.js), written at most once a run and only when it changed.
+[[kv_namespaces]]
+binding = "STATE"
+id = "f6b7369db03249d7872859adc2d67950"

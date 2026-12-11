@@ -36,6 +36,10 @@ enum SetupErrorKind {
   /// Zigbee2MQTT verified but no devices were published during verification.
   noDevices,
 
+  /// The broker says Zigbee2MQTT is offline, and there are no devices to go
+  /// on with (3.12): start it first, pairing would go nowhere.
+  z2mStopped,
+
   /// Zigbee2MQTT answered but its device list never came, and its web page
   /// couldn't give it either (3.1.13): the broker lost its retained
   /// messages. Restarting Zigbee2MQTT republishes the list.
@@ -168,9 +172,14 @@ SetupGuidance guidanceFor(SetupErrorKind kind) => switch (kind) {
     actionKey: 'setupErrHaNoZ2mAction',
   ),
   SetupErrorKind.noDevices => const SetupGuidance(
-    titleKey: 'setupErrNoDevicesTitle',
+    titleKey: 'noDevicesTitle',
     explanationKey: 'setupErrNoDevicesBody',
     actionKey: 'setupErrNoDevicesAction',
+  ),
+  SetupErrorKind.z2mStopped => const SetupGuidance(
+    titleKey: 'setupErrZ2mStoppedTitle',
+    explanationKey: 'setupErrZ2mStoppedBody',
+    actionKey: 'setupErrListMissingAction',
   ),
   SetupErrorKind.scanFailed => const SetupGuidance(
     titleKey: 'setupErrScanFailedTitle',

@@ -12,7 +12,7 @@ function zip(entries, deflate = true) {
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const [name, content] of Object.entries(entries)) {
+  for (const [name, content] of Array.isArray(entries) ? entries : Object.entries(entries)) {
     const data = Buffer.from(content);
     const body = deflate ? zlib.deflateRawSync(data) : data;
     const n = Buffer.from(name);
@@ -58,6 +58,33 @@ test('writes only into the data folder, never logs or itself', () => {
   for (const ok of ['configuration.yaml', 'database.db', 'extension/zigdash-engine.js']) assert.ok(Restore.writable(ok), ok);
   for (const no of ['../etc/passwd', '/abs', 'a/../b', 'log/2026/x.txt', 'z.log', 'extension/zigdash-restore.js',
     'zigdash-restore-previous/x', 'a\\b', '']) assert.ok(!Restore.writable(no), no);
+});
+
+test('never brings back the Engine\'s secret files, wherever they are in the zip', () => {
+  const secret = ['zigdash-remote.json', 'zigdash-people.json', 'zigdash-people-key.json', 'zigdash-gates.json'];
+  for (const name of secret) {
+    assert.ok(!Restore.writable(name), name);
+    assert.ok(!Restore.writable(`sub/${name}`), `sub/${name}`);
+    assert.ok(!Restore.writable(`a/b/${name}`), `a/b/${name}`);
+  }
+  for (const ok of ['zigdash-chat.json', 'zigdash-people-key.json/x', 'zigdash-gates.jsonx', 'my-zigdash-remote.json',
+    'state.json']) {
+    assert.ok(Restore.writable(ok), ok);
+  }
+});
+
+test('nor copies of them', () => {
+  for (const no of ['zigdash-people.json.bak', 'zigdash-gates.json.bad-1796000000000', 'zigdash-people.json.tmp',
+    'zigdash-people-key.json.tmp', 'sub/zigdash-remote.json.old']) {
+    assert.ok(!Restore.writable(no), no);
+  }
+});
+
+test('nor them under another spelling of the name', () => {
+  for (const no of ['ZigDash-Remote.JSON', 'zigdash-remote.json.', 'zigdash-remote.json. .', 'zigdash-people.json ',
+    'zigdash-people-key.json:$DATA', 'zigdash-gates.json::$DATA', 'sub/ZIGDASH-GATES.JSON.TMP:x']) {
+    assert.ok(!Restore.writable(no), no);
+  }
 });
 
 test('moves the frame counter past the margin, leaves other files alone', () => {
@@ -109,6 +136,28 @@ test('a restore writes the backup, keeps the old files, removes itself and stops
   assert.strictEqual(h.exited(), 1);
 });
 
+test('a restore leaves the hub\'s own secret files as they are and writes the rest', async () => {
+  const h = harness();
+  fs.writeFileSync(path.join(h.dir, 'zigdash-people-key.json'), 'this hub\'s key');
+  const backup = zip({
+    'configuration.yaml': 'pan_id: 0x2ef6\n',
+    'state.json': '{"a":1}',
+    'zigdash-remote.json': 'old login',
+    'zigdash-people.json': 'old people',
+    'zigdash-people-key.json': 'old key',
+    'zigdash-gates.json': 'old gates',
+    'extension/zigdash-people-key.json': 'old key',
+  });
+  h.send({ tx: 't3', zip: backup.toString('base64') });
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'state.json'), 'utf8'), '{"a":1}');
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'zigdash-people-key.json'), 'utf8'), 'this hub\'s key');
+  for (const gone of ['zigdash-remote.json', 'zigdash-people.json', 'zigdash-gates.json', 'extension/zigdash-people-key.json']) {
+    assert.ok(!fs.existsSync(path.join(h.dir, gone)), gone);
+  }
+  assert.deepStrictEqual(h.published, [['zigdash/backup/restore/result', { tx: 't3', status: 'writing', files: 2 }]]);
+  await new Promise((r) => setTimeout(r, 1700));
+});
+
 test('a zip without a configuration is refused and nothing changes', () => {
   const h = harness();
   h.send({ tx: 't2', zip: zip({ 'database.db': 'x' }).toString('base64') });
@@ -130,4 +179,78 @@ test('only the last two restores keep copies of the files they replaced', async 
   assert.strictEqual(left[0], '2026-03-01T00-00-00-000Z');
   assert.ok(left[1] > '2026-11-01', 'the copy from this restore stays');
   await new Promise((r) => setTimeout(r, 1700));
+});
+
+test('a write that fails half way puts every file back and answers', async () => {
+  const h = harness();
+  h.ext.fs = { ...fs, renameSync: (from, to) => {
+    if (to.endsWith('database.db')) throw new Error('disk full');
+    return fs.renameSync(from, to);
+  } };
+  h.send({ tx: 't3', zip: zip({
+    'configuration.yaml': 'pan_id: 0x2ef6\n',
+    'state.json': '{}',
+    'database.db': 'old network\n',
+  }).toString('base64') });
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'configuration.yaml'), 'utf8'), 'pan_id: GENERATE\n');
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'database.db'), 'utf8'), 'new network\n');
+  assert.ok(!fs.existsSync(path.join(h.dir, 'state.json')));
+  assert.ok(!fs.existsSync(path.join(h.dir, 'database.db.zigdash-restore')));
+  assert.deepStrictEqual(h.published, [['zigdash/backup/restore/result', { tx: 't3', status: 'error', error: 'disk full' }]]);
+  assert.ok(fs.existsSync(path.join(h.dir, 'extension', 'zigdash-restore.js')));
+  assert.strictEqual(h.ext.busy, false);
+  await new Promise((r) => setTimeout(r, 1700));
+  assert.strictEqual(h.exited(), 0);
+});
+
+test('a failed restore keeps the older copies and leaves no copy of its own', async () => {
+  const h = harness();
+  const previous = path.join(h.dir, 'zigdash-restore-previous');
+  for (const old of ['2026-01-01T00-00-00-000Z', '2026-02-01T00-00-00-000Z']) {
+    fs.mkdirSync(path.join(previous, old), { recursive: true });
+  }
+  h.ext.fs = { ...fs, renameSync: (from, to) => {
+    if (to.endsWith('database.db')) throw Object.assign(new Error('no space'), { code: 'ENOSPC' });
+    return fs.renameSync(from, to);
+  } };
+  h.send({ tx: 't4', zip: zip({ 'configuration.yaml': 'x\n', 'database.db': 'y\n' }).toString('base64') });
+  assert.deepStrictEqual(fs.readdirSync(previous).sort(), ['2026-01-01T00-00-00-000Z', '2026-02-01T00-00-00-000Z']);
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'configuration.yaml'), 'utf8'), 'pan_id: GENERATE\n');
+  await new Promise((r) => setTimeout(r, 1700));
+});
+
+test('copying the current files fails: nothing changes and it answers', async () => {
+  const h = harness();
+  h.ext.fs = { ...fs, copyFileSync: () => { throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); } };
+  h.send({ tx: 't5', zip: zip({ 'configuration.yaml': 'x\n' }).toString('base64') });
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'configuration.yaml'), 'utf8'), 'pan_id: GENERATE\n');
+  assert.strictEqual(h.published[0][1].status, 'error');
+  assert.ok(!fs.existsSync(path.join(h.dir, 'zigdash-restore-previous')) ||
+    fs.readdirSync(path.join(h.dir, 'zigdash-restore-previous')).length === 0);
+  assert.strictEqual(h.ext.busy, false);
+  await new Promise((r) => setTimeout(r, 1700));
+  assert.strictEqual(h.exited(), 0);
+});
+
+test('a file listed twice is put back as it was, not deleted', async () => {
+  const h = harness();
+  h.ext.fs = { ...fs, renameSync: (from, to) => {
+    if (to.endsWith('state.json')) throw new Error('read-only');
+    return fs.renameSync(from, to);
+  } };
+  h.send({ tx: 't6', zip: zip([
+    ['configuration.yaml', 'a\n'], ['configuration.yaml', 'b\n'], ['state.json', '{}'],
+  ]).toString('base64') });
+  assert.strictEqual(fs.readFileSync(path.join(h.dir, 'configuration.yaml'), 'utf8'), 'pan_id: GENERATE\n');
+  await new Promise((r) => setTimeout(r, 1700));
+});
+
+test('start waits for its subscription and survives a refused one', async () => {
+  let errors = 0;
+  const ext = new Restore(
+    {}, { subscribe: async () => { throw new Error('nope'); }, unsubscribe: async () => {} },
+    {}, () => {}, { onMQTTMessage: () => {}, removeListeners: () => {} },
+    () => {}, () => {}, () => {}, {}, { info() {}, warning() {}, error() { errors++; } });
+  await ext.start();
+  assert.strictEqual(errors, 1);
 });

@@ -148,7 +148,7 @@ void main() {
       const d = SupportDetails(
         appVersion: '2.0.1',
         build: '31',
-        android: '15',
+        os: 'Android 15',
         phone: 'Samsung SM-S721B',
         openedFrom: 'Setup › No connection found',
         connection: ConnectionFacts(
@@ -183,6 +183,77 @@ Connection: none
 Zigbee2MQTT: not found
 Last error: none
 Last scan: none''');
+    });
+  });
+
+  group('connection line (help-chat-fixes.md A6)', () {
+    String line(ConnectionFacts c) => SupportDetails(
+      appVersion: '3.10.3',
+      build: '146',
+      openedFrom: 'Home',
+      connection: c,
+    ).format().split('\n')[2];
+
+    test('connected through the relay: relay, no local shape', () {
+      expect(
+        line(const ConnectionFacts(
+          remote: false,
+          relay: true,
+          relayConfigured: true,
+          protocol: 'TCP',
+          port: 1883,
+          shape: AddressShape.private192,
+        )),
+        'Connection: relay',
+      );
+    });
+
+    test('on the LAN with a relay set up: local line + relay configured', () {
+      expect(
+        line(const ConnectionFacts(
+          remote: false,
+          relayConfigured: true,
+          protocol: 'TCP',
+          port: 1883,
+          shape: AddressShape.private192,
+        )),
+        'Connection: local · TCP · port 1883 · private address in 192.168.x · relay configured',
+      );
+    });
+
+    test('disconnected with a relay set up reads the same, never unreachable', () {
+      final l = line(const ConnectionFacts(
+        remote: false,
+        relayConfigured: true,
+        protocol: 'TLS',
+        port: 8883,
+        shape: AddressShape.private10,
+      ));
+      expect(l, endsWith('· relay configured'));
+      expect(l, isNot(contains('unreachable')));
+    });
+
+    test('a plain LAN home is as before', () {
+      expect(
+        line(const ConnectionFacts(
+          remote: false,
+          protocol: 'TCP',
+          port: 1883,
+          shape: AddressShape.private192,
+        )),
+        'Connection: local · TCP · port 1883 · private address in 192.168.x',
+      );
+    });
+
+    test('an iPhone line', () {
+      const d = SupportDetails(
+        appVersion: '3.10.3',
+        build: '146',
+        os: 'iOS 18.2',
+        phone: 'iPhone16,1',
+        openedFrom: 'Home',
+      );
+      expect(d.format().split('\n').first, 'ZigDash 3.10.3 (146) · iOS 18.2 · iPhone16,1');
     });
   });
 }

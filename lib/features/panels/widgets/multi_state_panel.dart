@@ -25,10 +25,9 @@ class MultiStatePanel extends ConsumerWidget {
   final OptionsConfig config;
 
   Future<void> _publish(BuildContext context, WidgetRef ref, SelectOption opt) async {
-    await runControlAction(context, ref, connectionId, publishTopic, (mgr) => mgr.publish(
+    await runControlAction(context, ref, connectionId, publishTopic, (mgr) => mgr.publishRaw(
       publishTopic,
       opt.payload,
-      '',
       qos: mc.MqttQos.values[panel.qos.clamp(0, 2)],
       retain: panel.retain,
     ));

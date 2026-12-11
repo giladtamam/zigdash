@@ -117,6 +117,10 @@ class MqttManager {
     return 'zd-$tail$instance';
   }
 
+  /// The manager's clock: the one [MqttRxMessage.receivedAt], [connectedAt]
+  /// and [subscribeSentAt] are stamped with (a test's fake clock).
+  DateTime now() => _now();
+
   /// Visible for tests: the client identifier this manager sends in CONNECT.
   String get clientId => _clientId;
 
@@ -282,6 +286,12 @@ class MqttManager {
   bool get isConnected =>
       _client?.connectionStatus?.state == mc.MqttConnectionState.connected;
 
+  /// The IP address the live connection reached, or null ([connectedAddress]).
+  String? get connectedIp {
+    final client = _client;
+    return client == null || !isConnected ? null : connectedAddress(client);
+  }
+
   MqttStatus get status => _status.value;
 
   final _endpoint = BehaviorSubject<MqttEndpoint?>.seeded(null);
@@ -322,6 +332,19 @@ class MqttManager {
   FailureKind? _attemptFailure;
 
   final Map<String, _SubEntry> _subs = {};
+
+  /// When each pattern's SUBSCRIBE last went on the wire on the current
+  /// connection ([subscribeSentAt]).
+  final Map<String, DateTime> _subscribeSentAt = {};
+
+  /// When [pattern]'s SUBSCRIBE last went on the wire on the current
+  /// connection: set when [subscribe] sends one and when a new connection
+  /// re-sends every pattern; null while not connected, or when no
+  /// SUBSCRIBE went out (it threw). The broker's retained copies follow it,
+  /// so a message received before it may be one the broker has since
+  /// replaced (docs/design/automation-reliability.md 1.3).
+  DateTime? subscribeSentAt(String pattern) =>
+      isConnected ? _subscribeSentAt[pattern] : null;
 
   /// Values saved from earlier sessions, by exact topic, until live data
   /// replaces them. They carry connection generation -1, so readers treat
@@ -378,7 +401,8 @@ class MqttManager {
   final _commandsSent = StreamController<String>.broadcast();
   final _messages = StreamController<MqttRxMessage>.broadcast();
 
-  /// Topics of commands published through [publish], as they are sent.
+  /// Topics of commands published through [publishRaw] (and [publish]), as
+  /// they are sent.
   Stream<String> get commandsSent => _commandsSent.stream;
 
   /// Every message received on this connection's subscriptions.
@@ -583,8 +607,10 @@ class MqttManager {
     _updatesSub = client.updates?.listen(
       (events) => _onUpdates(events, connectionGeneration),
     );
+    _subscribeSentAt.clear();
     for (final pattern in _subs.keys) {
       client.subscribe(pattern, mc.MqttQos.atLeastOnce);
+      _subscribeSentAt[pattern] = _now();
     }
     _emit(MqttStatus.connected);
     _reconnectInProgress = false;
@@ -614,7 +640,8 @@ class MqttManager {
 
     var relayStarted = false;
     void startRelay() {
-      if (relay == null || relayStarted || race.over) return;
+      // A dropped attempt ([reconnectLocal]) never starts the relay.
+      if (relay == null || relayStarted || race.over || attempt != _attempt) return;
       relayStarted = true;
       lanes++;
       unawaited(_try(relay, attempt, race).whenComplete(laneDone));
@@ -1044,6 +1071,135 @@ class MqttManager {
     });
   }
 
+  /// How long [reconnectLocal] waits between two tries of the broker.
+  static const localRetryEvery = Duration(seconds: 1);
+
+  /// Drops whatever connection there is (the relay, a half-open socket)
+  /// and connects to the broker's own address only, trying again until
+  /// [timeout]: after the login changed, or the broker restarted (People's
+  /// broker-login guide). The relay can't win, as it could in [connect].
+  /// True once connected locally. False at once when disposed or
+  /// disconnected by the user; else after [timeout], or at once when the
+  /// broker refuses the login ([lastFailure] [FailureKind.loginRejected]).
+  /// On failure the usual reconnect is scheduled, so the home never stays
+  /// disconnected.
+  Future<bool> reconnectLocal(Duration timeout) async {
+    if (_disposed || _userInitiatedDisconnect) return false;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _hungTimer?.cancel();
+    _attemptHung = false;
+    _homeProbeTimer?.cancel();
+    _homeProbeTimer = null;
+    for (final t in _homeProbeSoon) {
+      t.cancel();
+    }
+    _homeProbeSoon = const [];
+    // An attempt in flight (a race the relay could win) is dropped.
+    final attempt = ++_attempt;
+    _connectInFlight = true;
+    _attemptStartedAt = _now();
+    _attemptNetwork = _network;
+    _log('attempt $attempt: local only');
+    final old = _client;
+    _client = null;
+    _updatesSub?.cancel();
+    _updatesSub = null;
+    old?.onDisconnected = null;
+    old?.disconnect();
+    _reconnectInProgress = true;
+    _emitEndpoint(null);
+    _emit(MqttStatus.reconnecting);
+
+    final cand = endpointCandidates(config)
+            .where((c) => c.kind == MqttEndpoint.local)
+            .firstOrNull ??
+        (kind: MqttEndpoint.local, host: config.host, timeoutMs: standardConnectTimeoutMs);
+    // A slow hub broker takes more than the short LAN probe.
+    final tryMs = max(cand.timeoutMs, standardConnectTimeoutMs);
+    final deadline = Completer<void>();
+    final deadlineTimer = Timer(timeout, () {
+      if (!deadline.isCompleted) deadline.complete();
+    });
+    bool lost() => _disposed || _userInitiatedDisconnect || attempt != _attempt;
+    try {
+      while (true) {
+        final clientId = _clientIdOverride ?? _shortClientId(config.id);
+        mc.MqttClient? client;
+        FailureKind failure;
+        try {
+          client = _buildClient(cand.host, tryMs, clientId);
+          var sawBadCert = false;
+          _watchCert(client, config, () => sawBadCert = true);
+          Object? error;
+          final tried = client;
+          // Set once this try is given up without adopting the client: a
+          // socket still connecting then (the deadline won) is closed when
+          // it lands, so no live session is left behind.
+          var abandoned = false;
+          final raw = connectAsV31(tried, config.username, password);
+          // On the raw connect, not the timed one: a socket landing after
+          // tryMs is closed too.
+          unawaited(raw.then<void>((_) {
+            if (abandoned) tried.disconnect();
+          }, onError: (Object _) {
+            if (abandoned) tried.disconnect();
+          }));
+          final connecting = raw
+              .timeout(Duration(milliseconds: tryMs))
+              .then((_) => true, onError: (Object e) {
+            error = e;
+            return false;
+          });
+          final done = await Future.any([connecting, deadline.future.then((_) => false)]);
+          if (lost()) {
+            abandoned = true;
+            tried.disconnect();
+            return false;
+          }
+          if (done && tried.connectionStatus?.state == mc.MqttConnectionState.connected) {
+            _clientId = clientId;
+            await _adopt(tried, MqttEndpoint.local);
+            // A disconnect, dispose or newer attempt during the adopt wins.
+            return !lost();
+          }
+          abandoned = true;
+          failure = error is TimeoutException || (error == null && !done)
+              ? FailureKind.timedOut
+              : _failureOf(error, client, sawBadCert: sawBadCert);
+          _lastError = error?.toString() ?? 'Connect failed (no CONNACK)';
+          client.disconnect();
+        } on UnsupportedError catch (e) {
+          // Configuration mismatch (e.g. TCP in a browser): not transient.
+          _lastError = e.toString();
+          _lastFailure = FailureKind.unknown;
+          _emit(MqttStatus.error);
+          _failWaiters();
+          return false;
+        } catch (e) {
+          client?.disconnect();
+          _lastError = e.toString();
+          failure = failureKindFromError(e);
+        }
+        // This try's failure, not the first one's.
+        _lastFailure = failure;
+        if (failure == FailureKind.loginRejected || deadline.isCompleted) break;
+        await Future.any([Future<void>.delayed(localRetryEvery), deadline.future]);
+        if (lost()) return false;
+        if (deadline.isCompleted) break;
+      }
+      if (lost()) return false;
+      _log('local only failed: ${_lastFailure?.name}');
+      _emit(MqttStatus.error);
+      _failWaiters();
+      _scheduleReconnect();
+      return false;
+    } finally {
+      deadlineTimer.cancel();
+      if (attempt == _attempt) _connectInFlight = false;
+    }
+  }
+
   bool _isStale([Duration? maxSilence]) {
     final last = _lastActivity;
     if (last == null) return false;
@@ -1129,6 +1285,7 @@ class MqttManager {
       if (client?.connectionStatus?.state == mc.MqttConnectionState.connected) {
         try {
           client!.subscribe(pattern, mc.MqttQos.atLeastOnce);
+          _subscribeSentAt[pattern] = _now();
         } catch (e) {
           // ignore: avoid_print
           print('[MqttManager] subscribe failed for pattern "$pattern": $e');
@@ -1190,6 +1347,7 @@ class MqttManager {
       e.subject.close();
       e.ackWaiters.clear();
       _subs.remove(pattern);
+      _subscribeSentAt.remove(pattern);
     });
   }
 
@@ -1236,8 +1394,7 @@ class MqttManager {
   /// [mc.MqttClient.connect] copies the global version into the CONNECT
   /// packet synchronously, before its first await, so switching the global
   /// for exactly that call is enough; everything after it, the CONNACK
-  /// included, runs under [useProtocolRules].
-  @visibleForTesting
+  /// included, runs under [useProtocolRules]. Also People's broker check.
   static Future<mc.MqttClientConnectionStatus?> connectAsV31(
       mc.MqttClient client, String? username, String? password) {
     mc.Protocol.version = mc.MqttClientConstants.mqttV31ProtocolVersion;
@@ -1249,11 +1406,25 @@ class MqttManager {
     }
   }
 
-  /// Publishes [value] using [template], substituting `{value}` with [value]'s string form.
+  /// Publishes [value] using [template], substituting `{value}` with
+  /// [value]'s string form. Only for a tile's own template (a slider, a
+  /// cover's position, a text input); a finished payload goes through
+  /// [publishRaw], so a `{value}` inside it arrives as it is.
   void publish(
     String topic,
     String template,
     Object value, {
+    mc.MqttQos qos = mc.MqttQos.atLeastOnce,
+    bool retain = false,
+  }) =>
+      publishRaw(topic, template.replaceAll('{value}', value.toString()),
+          qos: qos, retain: retain);
+
+  /// Publishes [payload] exactly as given (docs/design/automation-reliability.md
+  /// 1.1): the Engine's code, alert texts and names may hold `{value}`.
+  void publishRaw(
+    String topic,
+    String payload, {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
@@ -1262,7 +1433,6 @@ class MqttManager {
         client.connectionStatus?.state != mc.MqttConnectionState.connected) {
       return;
     }
-    final payload = template.replaceAll('{value}', value.toString());
     // addUTF8String, NOT addString: addString delegates to addUTF16String,
     // which mangles any code unit > 255 (e.g. Hebrew device/panel names),
     // corrupting the published bytes. addUTF8String encodes proper UTF-8.

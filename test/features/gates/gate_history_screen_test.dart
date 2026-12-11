@@ -51,6 +51,7 @@ void main() {
     double textScale = 1,
     bool h24 = true,
     FakeHub? liveHub,
+    bool peopleOnly = false,
   }) async {
     final hub = liveHub ?? FakeHub();
     addTearDown(hub.dispose);
@@ -83,7 +84,11 @@ void main() {
             ),
             child: child!,
           ),
-          home: GateHistoryScreen(connectionId: 'c1', ieee: ieee),
+          home: GateHistoryScreen(
+            connectionId: 'c1',
+            ieee: ieee,
+            peopleOnly: peopleOnly,
+          ),
         ),
       ),
     );
@@ -200,6 +205,28 @@ void main() {
       expect(find.text(h24 ? '18:21' : '6:21 PM'), findsOneWidget);
     });
   }
+
+  testWidgets("People's presses only: the People rows, marked", (tester) async {
+    final mixed = GateLog.decode(
+      jsonEncode({
+        'v': 1,
+        'e': [
+          {'t': 1000, 'g': '0xgate', 'k': 'p', 'i': 1, 'n': 'Noa', 'p': 1},
+          {'t': 2000, 'g': '0xgate', 'k': 'p', 'i': 2, 'n': 'Dana'},
+          {'t': 3000, 'g': '0xgate', 'k': 'c'},
+          {'t': 4000, 'g': '0xgate', 'k': 'p', 'i': 3, 'p': 1},
+        ],
+      }),
+    )!;
+    await show(tester, log: mixed, heard: _heard(2), peopleOnly: true);
+    expect(find.byType(GateHistoryRowTile), findsNWidgets(2));
+    expect(find.text('Noa · People'), findsOneWidget);
+    expect(find.text('People'), findsOneWidget);
+    expect(find.text('Dana'), findsNothing);
+    await show(tester, log: mixed, heard: _heard(2));
+    expect(find.byType(GateHistoryRowTile), findsNWidgets(4));
+    expect(find.text('Dana'), findsOneWidget);
+  });
 
   testWidgets('nothing for this gate yet: Nothing yet', (tester) async {
     await show(tester, log: const GateLog([]), heard: _heard(2));

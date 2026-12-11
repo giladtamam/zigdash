@@ -1,0 +1,4 @@
+ZigGate People: invite family and workers to open your gate from their own phone. They sign in with a code sent by email; you choose who, and can remove anyone (Remote control › People).
+Setup: a new hub with no devices opens pairing, https Zigbee2MQTT pages work, and Home Assistant's sign-in shows up more often at the broker login.
+Get help: more reliable. Support is now support@zigdash.app.
+ZigDash Engine 3.12.0.

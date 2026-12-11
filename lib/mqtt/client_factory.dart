@@ -37,6 +37,10 @@ typedef BadCertWatcher =
 void watchBadCert(mc.MqttClient client, BrokerConfig config, void Function() onBad) =>
     impl.watchBadCert(client, config, onBad);
 
+/// The IP address [client]'s live socket is connected to, or null: on
+/// web, through WebSocket (dart:io's hides its socket), or not connected.
+String? connectedAddress(mc.MqttClient client) => impl.connectedAddress(client);
+
 /// See [impl.probeTcp].
 Future<bool> probeHome(String host, int port) => impl.probeTcp(host, port);
 

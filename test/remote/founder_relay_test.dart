@@ -28,8 +28,8 @@ class _Mgr implements MqttManager {
   MqttEndpoint? get activeEndpoint => home ? MqttEndpoint.local : MqttEndpoint.relay;
 
   @override
-  void publish(String topic, String template, Object value, {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
-      published.add((topic, template));
+  void publishRaw(String topic, String payload, {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
+      published.add((topic, payload));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -165,6 +165,9 @@ void main() {
     expect(await with_(402, 'deadline'), FounderRedeemResult.deadline);
     expect(await with_(402, 'revoked'), FounderRedeemResult.revoked);
     expect(await with_(409, 'code_used'), FounderRedeemResult.used);
+    // The Home's phone limit: the code is fine, so not "already used".
+    expect(await with_(409, 'phone limit reached'), FounderRedeemResult.refused);
+    expect(await with_(409), FounderRedeemResult.refused);
     expect(await with_(429), FounderRedeemResult.tooMany);
     expect(await with_(400, 'bad_request'), FounderRedeemResult.refused);
     expect(await store.read('c1'), isNull);

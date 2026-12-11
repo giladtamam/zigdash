@@ -55,7 +55,7 @@ Future<void> sendDeviceCommand(
       ref,
       connectionId,
       publishTopic,
-      (mgr) => mgr.publish(publishTopic, json.encode(command), ''),
+      (mgr) => mgr.publishRaw(publishTopic, json.encode(command)),
     );
 
 /// A whole device on the dashboard. The icon is the quick action (for

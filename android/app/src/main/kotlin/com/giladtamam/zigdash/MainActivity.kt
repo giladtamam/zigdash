@@ -20,9 +20,13 @@ class MainActivity : FlutterActivity() {
     /** Alarm takeover's tone (wall-tablet-2.9.md §6), while one shows. */
     private var alarmTone: android.media.Ringtone? = null
 
+    /** Pro's billing for this engine (pro-billing-fixes.md §8), closed with it. */
+    private var billing: AutoCloseable? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        ProBilling.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        billing?.close()
+        billing = ProBilling.register(this, flutterEngine.dartExecutor.binaryMessenger)
         PlayUpdates.register(this, flutterEngine.dartExecutor.binaryMessenger)
         InstallReferrer.register(this, flutterEngine.dartExecutor.binaryMessenger)
         NfcTags.register(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -89,6 +93,33 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     } catch (_: Exception) {
                         result.success(false)
+                    }
+                }
+                // The network map's picture (3.13.0): the share sheet with
+                // one image from the cache's share folder, and a line of text.
+                "shareImage" -> {
+                    val file = ShareFiles.resolve(cacheDir, call.argument<String>("name"))
+                    if (file == null || !file.isFile) {
+                        result.success(false)
+                    } else {
+                        try {
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                this, "$packageName.share", file,
+                            )
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_TEXT, call.argument<String>("text") ?: "")
+                                // The sheet's preview and the app picked read it
+                                // through this grant.
+                                clipData = android.content.ClipData.newRawUri(null, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(Intent.createChooser(send, null))
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
                     }
                 }
                 // Setup (3.1.8): Home Assistant on the network, by DNS-SD.
@@ -272,5 +303,11 @@ class MainActivity : FlutterActivity() {
         const val EXTRA_HOME = "zigdash.home"
         const val EXTRA_IEEE = "zigdash.ieee"
         const val EXTRA_TEXT = "zigdash.text"
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        billing?.close()
+        billing = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 }

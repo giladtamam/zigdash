@@ -123,9 +123,14 @@ class _AutomationEditorScreenState extends ConsumerState<AutomationEditorScreen>
   /// rule goes up through the relay as before.
   bool get _knownInstalled => engineKnownInstalled(ref.read(sharedPreferencesProvider), widget.connectionId);
 
+  /// Watched (automation-reliability.md 1.6): the list follows the base
+  /// topic once the Home's dashboards load.
   List<Z2mDevice> _devices() => [
         ...?ref
-            .watch(bridgeDevicesStreamProvider((connectionId: widget.connectionId, base: _base)))
+            .watch(bridgeDevicesStreamProvider((
+              connectionId: widget.connectionId,
+              base: ref.watch(homeBaseTopicProvider(widget.connectionId)) ?? 'zigbee2mqtt',
+            )))
             .valueOrNull
             ?.where((d) => d.type != 'Coordinator' && d.ieeeAddress != null),
       ]..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));

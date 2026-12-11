@@ -256,7 +256,7 @@ class GatePressClient {
           if (!answer.isCompleted) answer.complete(null);
         }
       });
-      _mgr.publish(
+      _mgr.publishRaw(
         GateTopics.press(ieee),
         jsonEncode({
           'id': id,
@@ -266,7 +266,6 @@ class GatePressClient {
           if (name != null && name.isNotEmpty) 'n': name,
           'h': ?how?.name,
         }),
-        '',
       );
       Map<String, Object?>? got;
       try {

@@ -43,9 +43,9 @@ class RecordingManager extends MqttManager {
   @override
   bool get isConnected => true;
   @override
-  void publish(String topic, String template, Object value,
+  void publishRaw(String topic, String payload,
       {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) {
-    published.add((topic, template, retain));
+    published.add((topic, payload, retain));
   }
 
   /// The rules published, in order: id and enabled.
@@ -684,7 +684,7 @@ void main() {
     });
 
     test('the source link names a release tag, never main', () {
-      expect(engineSourceUrl.toString(), 'https://github.com/giladtamam/zigdash/blob/v3.10.0/hub/zigdash-engine.js');
+      expect(engineSourceUrl.toString(), 'https://github.com/giladtamam/zigdash/blob/v3.12.0/hub/zigdash-engine.js');
     });
   });
 }
