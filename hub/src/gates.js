@@ -1292,7 +1292,10 @@ Object.assign(ZigDashEngine.prototype, {
     if (moved.length) {
       try { this.gatesSensorHistory(moved); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
     }
-    if (payload.action === 'single' || payload.action === 'long') {
+    // A click is a fresh report only: Zigbee2MQTT names every other
+    // publish (publishCached replays the whole cache at start; a debounced
+    // or throttled one comes long after the click; lastSeenChanged).
+    if ((payload.action === 'single' || payload.action === 'long') && data.stateChangeReason === undefined && !gateButtonDelayed(entity)) {
       try { this.gatesButton(entity.ieeeAddr, payload.action); } catch (e) { this.log('warning', `gates: button: ${e && e.message}`); }
     }
     if ('battery' in payload) {
@@ -2225,6 +2228,12 @@ function gateGroupMembers(group) {
 /** A rev that +1 still changes: a safe integer well below 2^53. */
 function gateRevOk(rev) {
   return Number.isSafeInteger(rev) && rev >= 0 && rev < 2 ** 52;
+}
+
+/** True when Zigbee2MQTT may publish this device's reports late (its `debounce` or `throttle` option, the global ones included). */
+function gateButtonDelayed(entity) {
+  const o = entity && entity.options;
+  return !!(o && typeof o === 'object' && (o.debounce || o.throttle));
 }
 
 function gateSensor(s) {

@@ -100,7 +100,7 @@ function fakeZ2m(t, { file, log, cache = {}, groups = [], retained = {} } = {}) 
     engine, published, injected, subscribed, devices, logs, dir, broker, skipped,
     file: () => JSON.parse(fs.readFileSync(path.join(dir, G.GATES_FILE), 'utf8')),
     mqttIn: (topic, message) => deliver(topic, message),
-    device: (ieee, payload, message) => listeners.entity.forEach((cb) => cb({ entity: devices[ieee], message: message || payload, payload })),
+    device: (ieee, payload, message, extra) => listeners.entity.forEach((cb) => cb({ entity: devices[ieee], message: message || payload, payload, ...extra })),
     z2mPublished: (topic, payload) => listeners.published.forEach((cb) => cb({ topic, payload })),
     all,
     at: (topic) => { const m = all(topic).at(-1); return m && m.payload; },
@@ -2616,6 +2616,25 @@ test('B1: closed and fresh: single opens; a button not on any gate, or another d
   z.device('0xlamp', { action: 'single' });
   assert.equal(ons(z), 0);
   button(z, BTN, 'single');
+  assert.equal(ons(z), 1);
+});
+
+test('B1: only a fresh report is a click: a replayed cache, a delayed publish and a delaying option press nothing', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  const send = (extra, payload = { action: 'single' }) => z.device(BTN, payload, { battery: 90, ...payload }, extra);
+  for (const stateChangeReason of ['publishCached', 'publishDebounce', 'publishThrottle', 'lastSeenChanged']) send({ stateChangeReason });
+  // The whole cache in `message` with an old action, a battery report in `payload`.
+  z.device(BTN, { battery: 90 }, { battery: 90, action: 'single' });
+  send({}, { action: '' });
+  assert.equal(ons(z), 0);
+  assert.equal(buttonRows(z).length, 0);
+  for (const options of [{ debounce: 1 }, { throttle: 60 }]) {
+    z.devices[BTN].options = options;
+    send({});
+    assert.equal(ons(z), 0, JSON.stringify(options));
+  }
+  z.devices[BTN].options = {};
+  send({});
   assert.equal(ons(z), 1);
 });
 
