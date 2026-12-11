@@ -6725,10 +6725,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'Non pressé : maintenir juste après un appui';
-
-  @override
   String get gateHistoryJustPressed => 'Non pressé : pressé il y a un instant';
 
   @override
@@ -6785,7 +6781,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gateButtonsHowTo =>
-      'Appui : ouvre un portail fermé. Appui puis maintien 3 s : presse quand même.';
+      'Un appui agit comme la télécommande du portail.';
 
   @override
   String get gateButtonsDone => 'Terminé';

@@ -2580,32 +2580,31 @@ test('B1: a button is marked on a gate, kept in the file and the copy; one gate 
   assert.equal('buttons' in z.file().gates['0xgate'], false);
 });
 
-test('B1: single opens only a closed, freshly heard gate; a hold right after a single presses anyway; history says the button', async (t) => {
-  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, buttons: [BTN] }) });
+test('B1: a single presses on its own, whatever the sensor says and with no sensor; double and long do nothing; history says the button', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, buttons: [BTN] }), '0xyard': gateRow('0xyard', 'Yard', { buttons: [BTN2] }) });
   z.devices['0xdoor'].zh.lastSeen = Date.now();
   z.device('0xdoor', { contact: false }); // open
   button(z, BTN, 'single');
-  assert.equal(ons(z), 0, 'an open gate: single does nothing');
-  t.mock.timers.tick(2000);
-  button(z, BTN, 'long');
-  assert.equal(ons(z), 1, 'tap, then hold: pressed anyway');
+  assert.equal(ons(z), 1, 'an open gate: the next step, like its remote');
   z.device('0xgate', { state: 'ON' });
+  button(z, BTN2, 'single');
+  assert.equal(ons(z), 2, 'a gate with no sensor');
   const rows = buttonRows(z);
-  assert.ok(rows.some((e) => e.k === 'p' && e.n === 'Gate button' && e.f === `btn_${BTN}`));
-  assert.ok(rows.some((e) => e.k === 'x' && e.w === 'may_be_open'), 'the refused single is in the history');
+  assert.ok(rows.some((e) => e.k === 'p' && e.g === '0xgate' && e.n === 'Gate button' && e.f === `btn_${BTN}`));
+  assert.equal(rows.some((e) => e.k === 'x'), false);
+  t.mock.timers.tick(4000);
   button(z, BTN, 'double');
-  assert.equal(ons(z), 1, 'double does nothing');
+  button(z, BTN, 'long');
+  assert.equal(ons(z), 2, 'double and long do nothing');
 });
 
-test('B1: a hold without a single just before does nothing, and says why', async (t) => {
-  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, buttons: [BTN] }) });
-  button(z, BTN, 'long');
-  assert.equal(ons(z), 0);
-  assert.ok(buttonRows(z).some((e) => e.w === 'hold_alone'));
+test('B1: at most 20 button presses a gate an hour, then again as the oldest ages out', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { buttons: [BTN] }) });
+  for (let i = 0; i < 25; i++) { button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(4000); }
+  assert.equal(ons(z), 20);
+  t.mock.timers.tick(3600000 - 25 * 4000 + 1000);
   button(z, BTN, 'single');
-  t.mock.timers.tick(11000);
-  button(z, BTN, 'long');
-  assert.equal(ons(z), 0, 'too long after the single');
+  assert.equal(ons(z), 21);
 });
 
 test('B1: closed and fresh: single opens; a button not on any gate, or another device, presses nothing', async (t) => {

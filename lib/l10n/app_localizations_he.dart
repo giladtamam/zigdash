@@ -6588,9 +6588,6 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone => 'לא נלחץ: להחזיק מיד אחרי לחיצה';
-
-  @override
   String get gateHistoryJustPressed => 'לא נלחץ: נלחץ לפני רגע';
 
   @override
@@ -6643,8 +6640,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateButtonsWorks => 'עובד משם';
 
   @override
-  String get gateButtonsHowTo =>
-      'לחיצה: פותח שער סגור. לחיצה ואז החזקה 3 שניות: לוחץ בכל מקרה.';
+  String get gateButtonsHowTo => 'לחיצה פועלת כמו השלט של השער.';
 
   @override
   String get gateButtonsDone => 'סיום';

@@ -6682,10 +6682,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'Не нажато: удерживайте сразу после нажатия';
-
-  @override
   String get gateHistoryJustPressed => 'Не нажато: только что нажимали';
 
   @override
@@ -6742,8 +6738,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateButtonsWorks => 'Работает оттуда';
 
   @override
-  String get gateButtonsHowTo =>
-      'Нажатие: открывает закрытые ворота. Нажать и удерживать 3 с: нажимает в любом случае.';
+  String get gateButtonsHowTo => 'Нажатие работает как пульт ворот.';
 
   @override
   String get gateButtonsDone => 'Готово';

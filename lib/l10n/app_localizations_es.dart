@@ -6705,10 +6705,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'No pulsado: mantén justo después de pulsar';
-
-  @override
   String get gateHistoryJustPressed => 'No pulsado: se pulsó hace un momento';
 
   @override
@@ -6763,7 +6759,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get gateButtonsHowTo =>
-      'Pulsar: abre una puerta cerrada. Pulsar y mantener 3 s: pulsa igualmente.';
+      'Una pulsación funciona como el mando de la puerta.';
 
   @override
   String get gateButtonsDone => 'Listo';

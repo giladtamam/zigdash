@@ -1648,7 +1648,7 @@ const GATE_PHONE_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const GATE_BUTTONS_MAX = 3;
 const GATE_IEEE_RE = /^0x[0-9a-f]{16}$/;
 const GATE_BUTTON_MODELS = new Set(['SNZB-01P']); // approved: they send actions, never group On/Off
-const GATE_BUTTON_HOLD_MS = 10000; // `long` presses anyway only this soon after a `single` on the same gate
+const GATE_BUTTON_HOUR_MAX = 20; // a gate's button presses an hour (a stuck or child-held button)
 const GATE_BUTTON_ROW_MS = 60000; // one refused button row per gate a minute
 const GATE_BUTTON_LOW = 20; // battery % below which the owner hears about it, once a day
 const GATE_HOW_RE = /^[a-z_]{1,16}$/; // app, widget, qs, nfc, shortcut, controls, car (the app names them)
@@ -2862,7 +2862,7 @@ Object.assign(ZigDashEngine.prototype, {
     // A click is a fresh report only: Zigbee2MQTT names every other
     // publish (publishCached replays the whole cache at start; a debounced
     // or throttled one comes long after the click; lastSeenChanged).
-    if ((payload.action === 'single' || payload.action === 'long') && data.stateChangeReason === undefined && !gateButtonDelayed(entity)) {
+    if (payload.action === 'single' && data.stateChangeReason === undefined && !gateButtonDelayed(entity)) {
       try { this.gatesButton(entity.ieeeAddr, payload.action); } catch (e) { this.log('warning', `gates: button: ${e && e.message}`); }
     }
     if ('battery' in payload) {
@@ -2934,13 +2934,11 @@ Object.assign(ZigDashEngine.prototype, {
   },
 
   /**
-   * B1: a button's action. `single` presses expecting closed (the tile's
-   * checks: on a step-by-step gate only a closed, freshly heard gate
-   * opens). `long` presses anyway, like the app's hold-to-press, but only
-   * within 10 s after a `single` on the same gate (tap, then hold), never
-   * from a cold hold anywhere the mesh reaches. Through gatesPress itself:
-   * busy, late, the watchdog and history ("Button", the button's name);
-   * every refusal gets a row (one per gate a minute) so the owner sees why.
+   * B1: a button's `single` presses the gate on its own, like the gate's
+   * remote: the next step of a step-by-step gate, with or without a
+   * sensor (`expect: 'any'`). `double` and `long` do nothing. Through
+   * gatesPress itself: busy, late, the watchdog and history (the button's
+   * name); at most GATE_BUTTON_HOUR_MAX presses a gate an hour.
    */
   gatesButton(button, action) {
     const g = gatesState(this);
@@ -2948,9 +2946,7 @@ Object.assign(ZigDashEngine.prototype, {
     for (const [k, gate] of g.gates) if (Array.isArray(gate.buttons) && gate.buttons.includes(button)) { ieee = k; break; }
     if (!ieee) return;
     const now = Date.now();
-    if (!g.buttons) g.buttons = new Map(); // button -> {singleAt, gate}
-    const b = g.buttons.get(button) || { singleAt: 0, gate: null };
-    g.buttons.set(button, b);
+    if (!g.buttonPresses) g.buttonPresses = new Map(); // gate -> its button presses' times, the last hour
     let name = 'Button';
     let entity = null;
     try { entity = this.zigbee.resolveEntity(button); } catch (_) { entity = null; }
@@ -2961,18 +2957,20 @@ Object.assign(ZigDashEngine.prototype, {
       this.gatesButtonRefused(ieee, button, name, 'blocked');
       return;
     }
-    if (action === 'single') {
-      b.singleAt = now;
-      b.gate = ieee;
-    } else if (!(b.gate === ieee && now - b.singleAt >= 0 && now - b.singleAt <= GATE_BUTTON_HOLD_MS)) {
-      this.gatesButtonRefused(ieee, button, name, 'hold_alone');
+    // On its own, like the gate's remote: every press is the gate's next
+    // step, whatever a sensor says (owner, 2026-12-11). Times ahead of the
+    // clock stay counted, so a clock set back never frees the cap early.
+    const hour = (g.buttonPresses.get(ieee) || []).filter((at) => now - at < 3600000);
+    g.buttonPresses.set(ieee, hour);
+    if (hour.length >= GATE_BUTTON_HOUR_MAX) {
+      this.log('warning', `gates: button on ${(g.gates.get(ieee) || {}).name || ieee}: over ${GATE_BUTTON_HOUR_MAX} presses in an hour, not pressed`);
       return;
-    } else {
-      b.singleAt = 0; // one hold per single
     }
     const id = `btn-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const r = { id, at: now, expect: action === 'long' ? 'any' : 'closed', from: `btn_${button}`, n: name, h: 'button' };
+    const r = { id, at: now, expect: 'any', from: `btn_${button}`, n: name, h: 'button' };
     this.gatesPress(ieee, r, (why) => {
+      // Counted once its ON went out, answered or not.
+      if (!why || why === 'not_pressed') hour.push(now);
       this.log('info', `gates: button ${action} on ${(g.gates.get(ieee) || {}).name || ieee}: ${why || 'pressed'}`);
     }, false);
   },

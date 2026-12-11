@@ -6671,10 +6671,6 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'Ikke trykket: hold inne rett etter et trykk';
-
-  @override
   String get gateHistoryJustPressed =>
       'Ikke trykket: trykket for et øyeblikk siden';
 
@@ -6728,8 +6724,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateButtonsWorks => 'Fungerer derfra';
 
   @override
-  String get gateButtonsHowTo =>
-      'Trykk: åpner en lukket port. Trykk og hold 3 s: trykker likevel.';
+  String get gateButtonsHowTo => 'Et trykk virker som portens fjernkontroll.';
 
   @override
   String get gateButtonsDone => 'Ferdig';

@@ -6698,10 +6698,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'Não pressionado: segure logo após um toque';
-
-  @override
   String get gateHistoryJustPressed =>
       'Não pressionado: pressionado há instantes';
 
@@ -6756,8 +6752,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateButtonsWorks => 'Funciona daí';
 
   @override
-  String get gateButtonsHowTo =>
-      'Pressionar: abre um portão fechado. Pressionar e segurar 3 s: pressiona mesmo assim.';
+  String get gateButtonsHowTo => 'Um toque funciona como o comando do portão.';
 
   @override
   String get gateButtonsDone => 'Concluído';

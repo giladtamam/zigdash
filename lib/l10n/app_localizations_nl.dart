@@ -6701,10 +6701,6 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'Niet ingedrukt: houd vast direct na een druk';
-
-  @override
   String get gateHistoryJustPressed => 'Niet ingedrukt: net al ingedrukt';
 
   @override
@@ -6759,7 +6755,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get gateButtonsHowTo =>
-      'Drukken: opent een dichte poort. Drukken, dan 3 s vasthouden: drukt toch.';
+      'Een druk werkt als de afstandsbediening van de poort.';
 
   @override
   String get gateButtonsDone => 'Klaar';

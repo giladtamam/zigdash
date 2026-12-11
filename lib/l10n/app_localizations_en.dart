@@ -6669,9 +6669,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone => 'Not pressed: hold right after a press';
-
-  @override
   String get gateHistoryJustPressed => 'Not pressed: pressed a moment ago';
 
   @override
@@ -6725,8 +6722,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateButtonsWorks => 'Works from there';
 
   @override
-  String get gateButtonsHowTo =>
-      'Press: opens a closed gate. Press, then hold 3 s: presses anyway.';
+  String get gateButtonsHowTo => 'A press works like the gate\'s remote.';
 
   @override
   String get gateButtonsDone => 'Done';

@@ -6693,10 +6693,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'Nie naciśnięto: przytrzymaj zaraz po naciśnięciu';
-
-  @override
   String get gateHistoryJustPressed =>
       'Nie naciśnięto: naciśnięto przed chwilą';
 
@@ -6753,8 +6749,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateButtonsWorks => 'Działa stamtąd';
 
   @override
-  String get gateButtonsHowTo =>
-      'Naciśnij: otwiera zamkniętą bramę. Naciśnij i przytrzymaj 3 s: naciska mimo to.';
+  String get gateButtonsHowTo => 'Naciśnięcie działa jak pilot bramy.';
 
   @override
   String get gateButtonsDone => 'Gotowe';

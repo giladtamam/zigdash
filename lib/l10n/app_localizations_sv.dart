@@ -6679,10 +6679,6 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'Inte tryckt: håll in direkt efter ett tryck';
-
-  @override
   String get gateHistoryJustPressed => 'Inte tryckt: trycktes nyss';
 
   @override
@@ -6736,7 +6732,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get gateButtonsHowTo =>
-      'Tryck: öppnar en stängd grind. Tryck och håll 3 s: trycker ändå.';
+      'Ett tryck fungerar som grindens fjärrkontroll.';
 
   @override
   String get gateButtonsDone => 'Klar';

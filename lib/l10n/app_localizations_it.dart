@@ -6705,10 +6705,6 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'Non premuto: tieni premuto subito dopo una pressione';
-
-  @override
   String get gateHistoryJustPressed => 'Non premuto: premuto un attimo fa';
 
   @override
@@ -6763,7 +6759,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get gateButtonsHowTo =>
-      'Premi: apre un cancello chiuso. Premi, poi tieni 3 s: preme comunque.';
+      'Una pressione funziona come il telecomando del cancello.';
 
   @override
   String get gateButtonsDone => 'Fatto';

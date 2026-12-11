@@ -6725,10 +6725,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone =>
-      'Nicht gedrückt: direkt nach einem Druck halten';
-
-  @override
   String get gateHistoryJustPressed => 'Nicht gedrückt: gerade erst gedrückt';
 
   @override
@@ -6783,7 +6779,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gateButtonsHowTo =>
-      'Drücken: öffnet ein geschlossenes Tor. Drücken, dann 3 s halten: drückt trotzdem.';
+      'Ein Druck wirkt wie die Fernbedienung des Tors.';
 
   @override
   String get gateButtonsDone => 'Fertig';

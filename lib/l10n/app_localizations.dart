@@ -11628,12 +11628,6 @@ abstract class AppLocalizations {
   /// **'🔋 The button for {name} needs a new battery'**
   String alertGateButtonBattery(String name);
 
-  /// Gate history row: a button's hold was refused because it didn't come right after a single press (tap, then hold).
-  ///
-  /// In en, this message translates to:
-  /// **'Not pressed: hold right after a press'**
-  String get gateHistoryHoldAlone;
-
   /// Gate history row: a button press was refused because the gate was pressed a moment ago.
   ///
   /// In en, this message translates to:
@@ -11718,10 +11712,10 @@ abstract class AppLocalizations {
   /// **'Works from there'**
   String get gateButtonsWorks;
 
-  /// How the button works: a press opens a closed gate; press then hold 3 seconds presses anyway.
+  /// How the button works: one press is the gate's next step, like its own remote.
   ///
   /// In en, this message translates to:
-  /// **'Press: opens a closed gate. Press, then hold 3 s: presses anyway.'**
+  /// **'A press works like the gate\'s remote.'**
   String get gateButtonsHowTo;
 
   /// Button: finish.

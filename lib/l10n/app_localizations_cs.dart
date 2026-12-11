@@ -6676,9 +6676,6 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get gateHistoryHoldAlone => 'Nestisknuto: podržte hned po stisku';
-
-  @override
   String get gateHistoryJustPressed => 'Nestisknuto: stisknuto před chvílí';
 
   @override
@@ -6734,8 +6731,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateButtonsWorks => 'Odtud funguje';
 
   @override
-  String get gateButtonsHowTo =>
-      'Stisk: otevře zavřenou bránu. Stisk a podržení 3 s: stiskne i tak.';
+  String get gateButtonsHowTo => 'Stisk funguje jako dálkový ovladač brány.';
 
   @override
   String get gateButtonsDone => 'Hotovo';

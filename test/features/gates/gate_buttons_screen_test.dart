@@ -226,7 +226,6 @@ void main() {
       ),
       l10n,
     );
-    expect(title('hold_alone'), 'Not pressed: hold right after a press');
     expect(title('busy'), 'Not pressed: pressed a moment ago');
     expect(title('may_be_open'), 'Not pressed');
   });

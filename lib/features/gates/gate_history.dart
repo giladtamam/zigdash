@@ -193,7 +193,7 @@ class GateRow {
   /// An opening with no ZigDash press: "Remote or gate button".
   final bool remote;
 
-  /// Why a press wasn't pressed, the wire word (`hold_alone`, `busy`, …);
+  /// Why a press wasn't pressed, the wire word (`busy`, `late`, …);
   /// null for a press, or a refusal the row's title already says.
   final String? why;
 
@@ -313,7 +313,6 @@ String gateRowTitle(GateRow row, AppLocalizations l10n) => switch (row.kind) {
   GateRowKind.notResponding => l10n.gateChipNotResponding,
   // B1: a button's refusals say why (the button has no light to show it).
   GateRowKind.notPressed => switch (row.why) {
-    'hold_alone' => l10n.gateHistoryHoldAlone,
     'busy' => l10n.gateHistoryJustPressed,
     'late' => l10n.gateHistoryTooLate,
     _ => l10n.gateChipNotPressed,

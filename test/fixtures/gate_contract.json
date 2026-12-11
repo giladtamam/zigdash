@@ -156,8 +156,7 @@
         "late",
         "blocked",
         "not_ready",
-        "stopped",
-        "hold_alone"
+        "stopped"
       ]
     }
   },
