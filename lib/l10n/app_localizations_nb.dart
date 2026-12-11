@@ -6678,6 +6678,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get gateHistoryTooLate => 'Ikke trykket: kom frem for sent';
 
   @override
+  String get gateHistoryTooMany => 'Ikke trykket: for mange trykk denne timen';
+
+  @override
   String get gateButtonsTitle => 'Knapper';
 
   @override

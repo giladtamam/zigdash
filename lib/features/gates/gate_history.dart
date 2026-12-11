@@ -315,6 +315,7 @@ String gateRowTitle(GateRow row, AppLocalizations l10n) => switch (row.kind) {
   GateRowKind.notPressed => switch (row.why) {
     'busy' => l10n.gateHistoryJustPressed,
     'late' => l10n.gateHistoryTooLate,
+    'too_many' => l10n.gateHistoryTooMany,
     _ => l10n.gateChipNotPressed,
   },
 };

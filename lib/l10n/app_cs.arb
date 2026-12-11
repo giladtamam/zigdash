@@ -1923,6 +1923,7 @@
   "alertGateButtonBattery": "🔋 Tlačítko pro {name} potřebuje novou baterii",
   "gateHistoryJustPressed": "Nestisknuto: stisknuto před chvílí",
   "gateHistoryTooLate": "Nestisknuto: dorazilo pozdě",
+  "gateHistoryTooMany": "Nestisknuto: příliš mnoho stisků za hodinu",
   "gateButtonsTitle": "Tlačítka",
   "gateButtonsNone": "Žádná",
   "gateButtonsCount": "{n, plural, =1{1 tlačítko} few{{n} tlačítka} other{{n} tlačítek}}",

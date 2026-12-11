@@ -2001,6 +2001,7 @@
   "alertGateButtonBattery": "🔋 Przycisk do {name} potrzebuje nowej baterii",
   "gateHistoryJustPressed": "Nie naciśnięto: naciśnięto przed chwilą",
   "gateHistoryTooLate": "Nie naciśnięto: dotarło za późno",
+  "gateHistoryTooMany": "Nie naciśnięto: za dużo naciśnięć w tej godzinie",
   "gateButtonsTitle": "Przyciski",
   "gateButtonsNone": "Brak",
   "gateButtonsCount": "{n, plural, =1{1 przycisk} few{{n} przyciski} other{{n} przycisków}}",

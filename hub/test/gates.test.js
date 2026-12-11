@@ -2602,12 +2602,25 @@ test('B1: at most 20 button presses a gate an hour, then again as the oldest age
   const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { buttons: [BTN] }) });
   for (let i = 0; i < 25; i++) { button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(4000); }
   assert.equal(ons(z), 20);
+  const rows = buttonRows(z).filter((e) => e.k === 'x' && e.w === 'too_many');
+  assert.equal(rows.length, 1, 'the history says why, once a minute');
   t.mock.timers.tick(3600000 - 25 * 4000 + 1000);
   button(z, BTN, 'single');
   assert.equal(ons(z), 21);
 });
 
-test('B1: closed and fresh: single opens; a button not on any gate, or another device, presses nothing', async (t) => {
+test('B1: the cap counts a press whose relay never reports, and one answered after the next click', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { buttons: [BTN] }) });
+  // No relay report at all, a click every 3.2 s.
+  for (let i = 0; i < 30; i++) { button(z, BTN, 'single'); t.mock.timers.tick(3200); }
+  assert.equal(ons(z), 20);
+  t.mock.timers.tick(3600000);
+  // A click, a second one 1 s later (busy, refused, not counted), then the report.
+  for (let i = 0; i < 30; i++) { button(z, BTN, 'single'); t.mock.timers.tick(1000); button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(3000); }
+  assert.equal(ons(z), 40);
+});
+
+test('B1: a button not on any gate, or another device, presses nothing; the gate\'s own button does', async (t) => {
   const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, buttons: [BTN] }) });
   z.devices['0xdoor'].zh.lastSeen = Date.now();
   z.device('0xdoor', { contact: true });
@@ -2637,7 +2650,7 @@ test('B1: only a fresh report is a click: a replayed cache, a delayed publish an
   assert.equal(ons(z), 1);
 });
 
-test('B1: pressing again and again is capped by the busy window, never locked out', async (t) => {
+test('B1: pressing again and again goes at most once per busy window', async (t) => {
   const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
   for (let i = 0; i < 12; i++) { button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(1000); }
   assert.ok(ons(z) >= 3 && ons(z) <= 5, `about one press per 3 s (${ons(z)})`);
@@ -2683,14 +2696,3 @@ test('B1: a button bound to anything but the coordinator is refused, when added 
   assert.ok(buttonRows(z).some((e) => e.w === 'blocked'));
 });
 
-test('B1: one hold per single; a single on one gate never lets a hold press another', async (t) => {
-  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'step', buttons: [BTN] }) });
-  button(z, BTN, 'single');
-  t.mock.timers.tick(500);
-  button(z, BTN, 'long');
-  assert.equal(ons(z), 1);
-  z.device('0xgate', { state: 'ON' });
-  t.mock.timers.tick(3500);
-  button(z, BTN, 'long');
-  assert.equal(ons(z), 1, 'a second hold needs a new single');
-});

@@ -6594,6 +6594,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get gateHistoryTooLate => 'לא נלחץ: הגיע מאוחר מדי';
 
   @override
+  String get gateHistoryTooMany => 'לא נלחץ: יותר מדי לחיצות בשעה האחרונה';
+
+  @override
   String get gateButtonsTitle => 'לחצנים';
 
   @override

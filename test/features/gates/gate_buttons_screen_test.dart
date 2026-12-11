@@ -91,7 +91,7 @@ Widget _app(
 
 void main() {
   testWidgets(
-    'add: pick an approved button, press it once (saved then), three presses from where it is used',
+    'add: pick an approved button, press it once, three presses from where it is used, saved at the end',
     (tester) async {
       final port = _Port();
       final hub = FakeHub();
@@ -117,19 +117,23 @@ void main() {
       expect(port.marks, isEmpty);
       hub.send('zigbee2mqtt/Car button', {'action': 'single'});
       await tester.pumpAndSettle();
-      expect(port.marks, [
-        [_btn],
-      ]);
       expect(find.text('0 of 3'), findsOneWidget);
       for (var i = 0; i < 3; i++) {
         hub.send('zigbee2mqtt/Car button', {'action': 'single'});
         await tester.pumpAndSettle();
       }
       expect(find.text('Works from there'), findsOneWidget);
+      expect(
+        port.marks,
+        isEmpty,
+        reason: 'not a gate button yet: the test presses move no gate',
+      );
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
+      expect(port.marks, [
+        [_btn],
+      ]);
       expect(find.text('Car button'), findsOneWidget);
-      expect(port.marks.length, 1, reason: 'the test presses save nothing');
     },
   );
 
@@ -227,7 +231,8 @@ void main() {
       l10n,
     );
     expect(title('busy'), 'Not pressed: pressed a moment ago');
-    expect(title('may_be_open'), 'Not pressed');
+    expect(title('too_many'), 'Not pressed: too many presses this hour');
+    expect(title('blocked'), 'Not pressed');
   });
 
   testWidgets('a press made before Add is never taken for the one in hand', (
@@ -270,7 +275,7 @@ void main() {
   });
 
   testWidgets(
-    'the save fails after the press: back to the list with the error, nothing stuck',
+    'Later skips the range test and saves; a failed save: back to the list with the error, nothing stuck',
     (tester) async {
       final port = _Port()..answer = GateSetupError.blocked;
       final hub = FakeHub();
@@ -282,6 +287,12 @@ void main() {
       await tester.pumpAndSettle();
       hub.send('zigbee2mqtt/Car button', {'action': 'single'});
       await tester.pumpAndSettle();
+      expect(port.marks, isEmpty);
+      await tester.tap(find.text('Later'));
+      await tester.pumpAndSettle();
+      expect(port.marks, [
+        [_btn],
+      ]);
       expect(find.text('Not saved. Try again.'), findsOneWidget);
       expect(find.text('Add a button'), findsOneWidget);
     },

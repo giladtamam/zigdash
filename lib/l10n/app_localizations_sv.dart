@@ -6685,6 +6685,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateHistoryTooLate => 'Inte tryckt: kom fram för sent';
 
   @override
+  String get gateHistoryTooMany =>
+      'Inte tryckt: för många tryck den här timmen';
+
+  @override
   String get gateButtonsTitle => 'Knappar';
 
   @override

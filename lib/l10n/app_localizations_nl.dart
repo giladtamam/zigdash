@@ -6707,6 +6707,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get gateHistoryTooLate => 'Niet ingedrukt: kwam te laat aan';
 
   @override
+  String get gateHistoryTooMany => 'Niet ingedrukt: te vaak ingedrukt dit uur';
+
+  @override
   String get gateButtonsTitle => 'Knoppen';
 
   @override

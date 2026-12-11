@@ -1933,6 +1933,7 @@
   "alertGateButtonBattery": "🔋 Le bouton de {name} a besoin d'une pile neuve",
   "gateHistoryJustPressed": "Non pressé : pressé il y a un instant",
   "gateHistoryTooLate": "Non pressé : arrivé trop tard",
+  "gateHistoryTooMany": "Non pressé : trop d'appuis cette heure",
   "gateButtonsTitle": "Boutons",
   "gateButtonsNone": "Aucun",
   "gateButtonsCount": "{n, plural, =1{1 bouton} other{{n} boutons}}",

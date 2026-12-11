@@ -2006,6 +2006,7 @@
   "alertGateButtonBattery": "🔋 De knop van {name} heeft een nieuwe batterij nodig",
   "gateHistoryJustPressed": "Niet ingedrukt: net al ingedrukt",
   "gateHistoryTooLate": "Niet ingedrukt: kwam te laat aan",
+  "gateHistoryTooMany": "Niet ingedrukt: te vaak ingedrukt dit uur",
   "gateButtonsTitle": "Knoppen",
   "gateButtonsNone": "Geen",
   "gateButtonsCount": "{n, plural, =1{1 knop} other{{n} knoppen}}",

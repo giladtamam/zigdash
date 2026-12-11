@@ -6700,6 +6700,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get gateHistoryTooLate => 'Nie naciśnięto: dotarło za późno';
 
   @override
+  String get gateHistoryTooMany =>
+      'Nie naciśnięto: za dużo naciśnięć w tej godzinie';
+
+  @override
   String get gateButtonsTitle => 'Przyciski';
 
   @override

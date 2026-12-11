@@ -234,18 +234,11 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
               _picked = d;
               _step = _Step.pressOnce;
             });
-            _listenTo(d, () async {
+            _listenTo(d, () {
               _stopListening();
-              final ok = await _save([
-                ..._buttons,
-                normalizeIeee(d.ieeeAddress!),
-              ]);
               if (!mounted) return;
-              if (!ok) {
-                // Back to the list, where the error shows and Add starts over.
-                setState(() => _step = _Step.list);
-                return;
-              }
+              // The range test comes before the save: a press of a saved
+              // button moves the gate.
               setState(() {
                 _heard = 0;
                 _step = _Step.test;
@@ -291,10 +284,17 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
     Text(l10n.gateButtonsHowTo),
     const SizedBox(height: 16),
     FilledButton(
-      onPressed: () {
-        _stopListening();
-        setState(() => _step = _Step.list);
-      },
+      onPressed: _saving
+          ? null
+          : () async {
+              _stopListening();
+              final picked = _picked?.ieeeAddress;
+              if (picked != null) {
+                await _save([..._buttons, normalizeIeee(picked)]);
+              }
+              // The list either way: it shows the button, or the error.
+              if (mounted) setState(() => _step = _Step.list);
+            },
       child: Text(_heard >= 3 ? l10n.gateButtonsDone : l10n.gateButtonsLater),
     ),
   ];

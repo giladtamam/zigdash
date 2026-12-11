@@ -938,7 +938,7 @@ Object.assign(ZigDashEngine.prototype, {
    * Engine started), busy (a press on this gate < 3 s ago), may_be_open.
    * Only `expect: 'any'` skips the sensor check (the app sends it for a hold,
    * the car's confirm and the guided check; the Engine can't tell them from
-   * a tap); anything else, or none, counts as 'closed'. On an OPEN-input gate
+   * a tap; a gate's button, B1, always presses with it); anything else, or none, counts as 'closed'. On an OPEN-input gate
    * a press only opens, so `expect` isn't checked there.
    */
   gatesPress(ieee, r, answer, sealed) {
@@ -1397,15 +1397,22 @@ Object.assign(ZigDashEngine.prototype, {
     g.buttonPresses.set(ieee, hour);
     if (hour.length >= GATE_BUTTON_HOUR_MAX) {
       this.log('warning', `gates: button on ${(g.gates.get(ieee) || {}).name || ieee}: over ${GATE_BUTTON_HOUR_MAX} presses in an hour, not pressed`);
+      this.gatesButtonRefused(ieee, button, name, 'too_many');
       return;
     }
     const id = `btn-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const r = { id, at: now, expect: 'any', from: `btn_${button}`, n: name, h: 'button' };
+    // A refusal is answered before gatesPress returns; a press whose ON
+    // went out is answered later (the relay's report, or none). Counted
+    // here, on the gate's own list, whatever comes in between.
+    let refused = false;
+    let sent = false;
     this.gatesPress(ieee, r, (why) => {
-      // Counted once its ON went out, answered or not.
-      if (!why || why === 'not_pressed') hour.push(now);
+      if (!sent) refused = true;
       this.log('info', `gates: button ${action} on ${(g.gates.get(ieee) || {}).name || ieee}: ${why || 'pressed'}`);
     }, false);
+    sent = true;
+    if (!refused) g.buttonPresses.get(ieee).push(now);
   },
 
   /** A refused button press's history row: one per gate a minute, with why. */

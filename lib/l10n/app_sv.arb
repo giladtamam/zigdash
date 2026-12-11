@@ -2006,6 +2006,7 @@
   "alertGateButtonBattery": "🔋 Knappen för {name} behöver ett nytt batteri",
   "gateHistoryJustPressed": "Inte tryckt: trycktes nyss",
   "gateHistoryTooLate": "Inte tryckt: kom fram för sent",
+  "gateHistoryTooMany": "Inte tryckt: för många tryck den här timmen",
   "gateButtonsTitle": "Knappar",
   "gateButtonsNone": "Inga",
   "gateButtonsCount": "{n, plural, =1{1 knapp} other{{n} knappar}}",

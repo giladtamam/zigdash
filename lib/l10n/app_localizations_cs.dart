@@ -6682,6 +6682,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateHistoryTooLate => 'Nestisknuto: dorazilo pozdě';
 
   @override
+  String get gateHistoryTooMany => 'Nestisknuto: příliš mnoho stisků za hodinu';
+
+  @override
   String get gateButtonsTitle => 'Tlačítka';
 
   @override

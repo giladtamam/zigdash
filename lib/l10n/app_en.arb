@@ -2387,6 +2387,8 @@
   "gateHistoryJustPressed": "Not pressed: pressed a moment ago",
   "@gateHistoryJustPressed": {"description": "Gate history row: a button press was refused because the gate was pressed a moment ago."},
   "gateHistoryTooLate": "Not pressed: arrived too late",
+  "gateHistoryTooMany": "Not pressed: too many presses this hour",
+  "@gateHistoryTooMany": {"description": "Gate history row: a button press was refused because the gate's buttons pressed it 20 times in the last hour."},
   "@gateHistoryTooLate": {"description": "Gate history row: a press reached the hub too late and wasn't pressed."},
   "gateButtonsTitle": "Buttons",
   "@gateButtonsTitle": {"description": "Gate settings row and screen title: the Zigbee buttons that can press this gate."},

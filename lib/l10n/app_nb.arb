@@ -2006,6 +2006,7 @@
   "alertGateButtonBattery": "🔋 Knappen til {name} trenger nytt batteri",
   "gateHistoryJustPressed": "Ikke trykket: trykket for et øyeblikk siden",
   "gateHistoryTooLate": "Ikke trykket: kom frem for sent",
+  "gateHistoryTooMany": "Ikke trykket: for mange trykk denne timen",
   "gateButtonsTitle": "Knapper",
   "gateButtonsNone": "Ingen",
   "gateButtonsCount": "{n, plural, =1{1 knapp} other{{n} knapper}}",

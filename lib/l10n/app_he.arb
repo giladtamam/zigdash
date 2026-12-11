@@ -2070,6 +2070,7 @@
   "alertGateButtonBattery": "🔋 הלחצן של {name} צריך סוללה חדשה",
   "gateHistoryJustPressed": "לא נלחץ: נלחץ לפני רגע",
   "gateHistoryTooLate": "לא נלחץ: הגיע מאוחר מדי",
+  "gateHistoryTooMany": "לא נלחץ: יותר מדי לחיצות בשעה האחרונה",
   "gateButtonsTitle": "לחצנים",
   "gateButtonsNone": "אין",
   "gateButtonsCount": "{n, plural, =1{לחצן אחד} other{{n} לחצנים}}",

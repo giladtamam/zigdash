@@ -11640,6 +11640,12 @@ abstract class AppLocalizations {
   /// **'Not pressed: arrived too late'**
   String get gateHistoryTooLate;
 
+  /// Gate history row: a button press was refused because the gate's buttons pressed it 20 times in the last hour.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed: too many presses this hour'**
+  String get gateHistoryTooMany;
+
   /// Gate settings row and screen title: the Zigbee buttons that can press this gate.
   ///
   /// In en, this message translates to:

@@ -579,6 +579,22 @@ show it "App only" (C8). NFC tags: the NFC screen gets the line
 the website's gate page already has (OPEN-input gates, not where the phone
 rests).
 
+**A Zigbee button (B1, feat/gate-button).** Up to 3 approved buttons per
+gate (SONOFF SNZB-01P), set at home with the gate's `/mark` (`buttons`:
+their addresses). It is the one surface outside the app that can stop
+or close a step-by-step gate: the owner decided (2026-12-11) that a
+button works on its own, like the gate's remote, with or without a
+sensor. Its `single` presses through `gatesPress` with `expect: "any"`;
+`double` and `long` do nothing. What keeps it apart from the phone's
+surfaces: it reaches the hub only from inside the mesh's range; only a
+fresh report counts as a click (never Zigbee2MQTT's replayed cache or a
+delayed publish, nor a button with `debounce` or `throttle`); a button
+bound to a group or a device is refused; the 3 s busy window; at most
+20 button presses a gate an hour (`too_many` in the history). The app's
+range test ("press it 3 times from where you'll use it") runs before
+the button is saved, so its presses move no gate. History names the
+button; a low battery is told once a day.
+
 ### 3.6 Fast from a closed app
 
 For every Home and every start (the app, a shortcut, the car), the
@@ -807,7 +823,9 @@ two "G0"s, this plan's bench is H0.
 - **Closing on a car or person.** One-tap surfaces can't close a step-by-step
   gate (hub check, §3.3); hold or a confirm screen only in the app and the
   car; installs only on gates with working photocells (checklist); never
-  automatic opening.
+  automatic opening. The exception is a gate's own Zigbee button (§3.5,
+  the owner's decision): it acts like the gate's remote, from inside the
+  mesh's range only, capped at 20 presses an hour.
 - **A stale or dead sensor.** The freshness window refuses one-tap presses
   once the hub stops hearing from it; the app shows "Gate sensor silent" on
   the tile and in the hub status. Left over: a sensor that dies reading

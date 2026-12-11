@@ -6688,6 +6688,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gateHistoryTooLate => 'Не нажато: пришло слишком поздно';
 
   @override
+  String get gateHistoryTooMany => 'Не нажато: слишком много нажатий за час';
+
+  @override
   String get gateButtonsTitle => 'Кнопки';
 
   @override

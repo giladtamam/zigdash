@@ -6711,6 +6711,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get gateHistoryTooLate => 'Non premuto: arrivato troppo tardi';
 
   @override
+  String get gateHistoryTooMany =>
+      'Non premuto: troppe pressioni in quest\'ora';
+
+  @override
   String get gateButtonsTitle => 'Pulsanti';
 
   @override

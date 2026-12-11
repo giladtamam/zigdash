@@ -2001,6 +2001,7 @@
   "alertGateButtonBattery": "🔋 Кнопке для {name} нужна новая батарейка",
   "gateHistoryJustPressed": "Не нажато: только что нажимали",
   "gateHistoryTooLate": "Не нажато: пришло слишком поздно",
+  "gateHistoryTooMany": "Не нажато: слишком много нажатий за час",
   "gateButtonsTitle": "Кнопки",
   "gateButtonsNone": "Нет",
   "gateButtonsCount": "{n, plural, =1{1 кнопка} few{{n} кнопки} other{{n} кнопок}}",

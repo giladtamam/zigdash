@@ -6705,6 +6705,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateHistoryTooLate => 'Não pressionado: chegou tarde demais';
 
   @override
+  String get gateHistoryTooMany =>
+      'Não pressionado: pressionamentos demais nesta hora';
+
+  @override
   String get gateButtonsTitle => 'Botões';
 
   @override
@@ -6752,7 +6756,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gateButtonsWorks => 'Funciona daí';
 
   @override
-  String get gateButtonsHowTo => 'Um toque funciona como o comando do portão.';
+  String get gateButtonsHowTo =>
+      'Um toque funciona como o controle remoto do portão.';
 
   @override
   String get gateButtonsDone => 'Concluído';
