@@ -156,35 +156,16 @@ class DeviceProfile {
       };
 
   /// Readable numeric values worth a line on the tile, primary first.
-  List<DeviceFeature> get readings {
-    const order = [
-      'temperature',
-      'humidity',
-      'power',
-      'energy',
-      'pressure',
-      'illuminance',
-      'voltage',
-      'current',
-    ];
-    final found = [
-      for (final f in features)
-        if (f.type == 'numeric' &&
-            f.readable &&
-            f.normal &&
-            f.parent == null &&
-            f.property != 'battery' &&
-            f.property != 'linkquality')
-          f,
-    ];
-    int rank(DeviceFeature f) {
-      final i = order.indexOf(f.property);
-      return i < 0 ? order.length : i;
-    }
-
-    found.sort((a, b) => rank(a).compareTo(rank(b)));
-    return found;
-  }
+  List<DeviceFeature> get readings => byReadingRank([
+        for (final f in features)
+          if (f.type == 'numeric' &&
+              f.readable &&
+              f.normal &&
+              f.parent == null &&
+              f.property != 'battery' &&
+              f.property != 'linkquality')
+            f,
+      ]);
 
   /// A garage/gate controller's own pulse (`trigger`, settable), which
   /// makes it a ZigGate `kind: trigger` candidate
@@ -275,6 +256,38 @@ class DeviceProfile {
       ],
     );
   }
+}
+
+const _readingOrder = [
+  'temperature',
+  'humidity',
+  'power',
+  'energy',
+  'pressure',
+  'illuminance',
+  'voltage',
+  'current',
+];
+
+/// Where a reading sorts among a device's numbers: the primary ones first
+/// (temperature, humidity, power…), every other reading after them.
+int readingRank(String property) {
+  final i = _readingOrder.indexOf(property);
+  return i < 0 ? _readingOrder.length : i;
+}
+
+/// [features] by [readingRank], equals in the order given (the device's
+/// own): the rank, then the place, since List.sort keeps no order itself.
+/// The first of a device's numbers is the one its tile shows and History
+/// records (historyShownOnDeviceTile).
+List<DeviceFeature> byReadingRank(Iterable<DeviceFeature> features) {
+  final placed = features.indexed.toList()
+    ..sort((a, b) {
+      final byRank = readingRank(a.$2.property)
+          .compareTo(readingRank(b.$2.property));
+      return byRank != 0 ? byRank : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, f) in placed) f];
 }
 
 const _specific = {'light', 'switch', 'cover', 'climate', 'lock', 'fan'};

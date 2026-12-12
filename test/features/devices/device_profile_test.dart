@@ -174,6 +174,45 @@ void main() {
           ['temperature', 'humidity', 'pressure']);
     });
 
+    test('readings: the primary numbers first, the rest as the device '
+        'lists them', () {
+      // A SONOFF S60ZBTPF: its energy total comes first, power fourth.
+      final p = classifyExposes([
+        _numeric('energy', unit: 'kWh'),
+        _numeric('current', unit: 'A'),
+        _numeric('voltage', unit: 'V'),
+        _numeric('power', unit: 'W'),
+        _numeric('energy_yesterday', unit: 'kWh'),
+        _numeric('energy_today', unit: 'kWh'),
+        _numeric('energy_month', unit: 'kWh'),
+      ]);
+      expect(p.readings.map((f) => f.property), [
+        'power',
+        'energy',
+        'voltage',
+        'current',
+        'energy_yesterday',
+        'energy_today',
+        'energy_month',
+      ]);
+    });
+
+    test('byReadingRank keeps the given order among equals', () {
+      // Enough unranked readings that an unstable sort would shuffle them.
+      final unranked = [for (var i = 0; i < 40; i++) 'extra_$i'];
+      final sorted = byReadingRank([
+        for (final property in [...unranked, 'humidity', 'temperature'])
+          DeviceFeature(type: 'numeric', property: property),
+      ]);
+      expect(sorted.map((f) => f.property), [
+        'temperature',
+        'humidity',
+        ...unranked,
+      ]);
+      expect(readingRank('power'), lessThan(readingRank('energy')));
+      expect(readingRank('energy_today'), readingRank('anything_else'));
+    });
+
     test('a TRV (climate composite) goes to generic in 1.12', () {
       final p = classifyExposes([
         {

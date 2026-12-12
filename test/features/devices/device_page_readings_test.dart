@@ -140,6 +140,25 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('in millivolts stays out, whatever powers the device', (
+      tester,
+    ) async {
+      const device = Z2mDevice(
+        friendlyName: 'Old plug',
+        type: 'Router',
+        ieeeAddress: '0x92',
+        powerSource: 'Mains (single phase)',
+        rawExposes: [
+          {'type': 'numeric', 'name': 'power', 'property': 'power', 'access': 1, 'unit': 'W'},
+          {'type': 'numeric', 'name': 'voltage', 'property': 'voltage', 'access': 1, 'unit': 'mV'},
+        ],
+      );
+      await open(tester, device, state: '{"power":12,"voltage":3300}');
+      expect(find.text(ltr('12 W')), findsWidgets, reason: 'the page is up');
+      expect(find.text('Voltage'), findsNothing);
+      await close(tester);
+    });
+
     testWidgets('of a battery stays out: volts, with a battery reading', (
       tester,
     ) async {

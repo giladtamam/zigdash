@@ -347,6 +347,13 @@ class _DeviceBody extends ConsumerWidget {
         gate == null &&
         DeviceControls.hasControls(profile);
     final readings = _readings(profile);
+    // A mains voltage the device has not reported has no row: some plugs
+    // never report it on their own. It keeps its History chip, so a late
+    // report moves no chip.
+    final rows = [
+      for (final f in readings)
+        if (f.property != 'voltage' || state.values['voltage'] != null) f,
+    ];
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
@@ -449,11 +456,11 @@ class _DeviceBody extends ConsumerWidget {
               ),
             ],
           ),
-        if (readings.isNotEmpty)
+        if (rows.isNotEmpty)
           _Card(
             title: l10n.deviceReadingsTitle,
             children: [
-              for (final f in readings)
+              for (final f in rows)
                 _ReadingRow(
                   label: humanizeProperty(f.property),
                   value: _value(l10n, state.values[f.property], f),
@@ -464,7 +471,9 @@ class _DeviceBody extends ConsumerWidget {
                 ),
             ],
           ),
-        // 2.7: the history of the device's numbers, one at a time.
+        // 2.7: the history of the device's numbers, one at a time, the
+        // tile's first: it is the one History records, so the card opens
+        // on a graph (a plug's power, not its energy total).
         if (device.ieeeAddress != null &&
             readings.any((f) => f.type == 'numeric'))
           _Card(
@@ -474,10 +483,10 @@ class _DeviceBody extends ConsumerWidget {
                 connectionId: connectionId,
                 ieee: device.ieeeAddress!,
                 topic: '$base/${device.friendlyName}',
-                readings: [
+                readings: byReadingRank([
                   for (final f in readings)
                     if (f.type == 'numeric') f,
-                ],
+                ]),
               ),
             ],
           ),
@@ -492,7 +501,9 @@ class _DeviceBody extends ConsumerWidget {
   }
 
   /// Values to list: every readable, normal expose that the controls do not
-  /// already show, minus battery and link quality (in the health card).
+  /// already show, minus battery and link quality (in the health card) and
+  /// a battery's voltage. A mains device's voltage is a reading
+  /// (device-page-by-kind.md).
   List<DeviceFeature> _readings(DeviceProfile profile) {
     final shown = {
       ...profile.switches,
@@ -501,7 +512,12 @@ class _DeviceBody extends ConsumerWidget {
       ?profile.position,
       ...DeviceControls.genericControls(profile),
     };
-    const health = {'battery', 'battery_low', 'linkquality', 'voltage'};
+    const health = {'battery', 'battery_low', 'linkquality'};
+    // Mains as far as the device says: volts (a battery's come in
+    // millivolts), no battery reading, no battery as its power source.
+    final mains =
+        profile.battery == null &&
+        !(device.powerSource?.toLowerCase().startsWith('battery') ?? false);
     return [
       for (final f in profile.normal)
         if (f.readable &&
@@ -510,7 +526,8 @@ class _DeviceBody extends ConsumerWidget {
             f.parent != 'light' &&
             f.parent != 'cover' &&
             !shown.contains(f) &&
-            !health.contains(f.property))
+            !health.contains(f.property) &&
+            (f.property != 'voltage' || (mains && f.unit == 'V')))
           f,
     ];
   }
