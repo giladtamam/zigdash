@@ -186,15 +186,28 @@ Where the build differs from the text above, or adds to it:
   row to be found, so a Home that isn't known sends nothing. The flag
   resets when the same page is given another device or Home.
 - **Gates.** The gate check reads the same list the page draws by
-  (`homeGatesNow`).
+  (`homeGatesNow`). A phone that hasn't heard of a gate yet draws its
+  relay as a switch, and counts it as one.
 - **Rank.** `readingRank(property)` and `byReadingRank(features)` in
-  device_profile.dart; `profile.readings` gives what it gave before.
+  device_profile.dart. `profile.readings` gives what it gave before for
+  up to 32 readings. Above that the old sort wasn't stable; readings
+  without a rank now keep the device's order.
+- **Voltage's edge.** A battery device with no battery reading and no
+  battery power source, whose voltage is in V, shows that voltage. The
+  three conditions allow it. Zigbee2MQTT gives a battery's voltage in mV,
+  so this should be rare.
 - **Files.** Five, not four: analytics_events.dart changed too (comments
   only).
 - **Policy row.** It says "from 3.14.1" until the release sets the real
   number, with the policy's date.
-- **Tests.** Each guard was also run against the code with its rule
-  taken out, and failed there.
+- **Tests.**
+  - Each rule was also run against the code with the rule taken out, and
+    its test failed there.
+  - The network map is checked through the real router by its address
+    (`go`), not by a push: a push changes no address at all.
+  - Two guards have no test, because nothing a user or the count sees
+    changes without them: the page's own flag (the session's
+    once-per-kind check drops a repeat anyway) and the `mounted` check.
 - **Emulator check** (debug copy, a fake hub with the S60ZBTPF's
   exposes, usage data on):
   - Phone width: the plug, a climate sensor and a light each sent one
@@ -228,7 +241,8 @@ Where the build differs from the text above, or adds to it:
 
   The plug count is an upper bound: "switch or plug" also counts
   multi-gang devices, which step 2 leaves as they are, and unmetered
-  wall switches, which get the top without numbers.
+  wall switches, which get the top without numbers. It also counts a
+  gate's relay opened on a phone that hasn't heard of the gate yet.
 - **Also reported:**
   - History sessions with and without a device page in the same session,
     so the History-to-Pro count can be read apart from the page's

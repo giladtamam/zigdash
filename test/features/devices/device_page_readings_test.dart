@@ -106,6 +106,21 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('is the only reading whose row waits for a value', (
+      tester,
+    ) async {
+      await open(tester, meteringPlug, state: '{"state":"ON","voltage":231}');
+      expect(find.text(ltr('231 V')), findsOneWidget);
+      for (final label in ['Current', 'Energy today', 'Energy month']) {
+        expect(
+          find.text(label),
+          findsNWidgets(2),
+          reason: '$label keeps its row, beside its History chip',
+        );
+      }
+      await close(tester);
+    });
+
     testWidgets('reported later gets its row; the chosen History reading '
         'stays', (tester) async {
       final health = StreamController<List<DeviceHealth>>();

@@ -197,8 +197,9 @@ List<DeviceHealth> healthOf(
 );
 
 /// What the device page and the Devices list read, for Home `c1` holding
-/// [devices]. [home] is its connection row (null: not found); [health]
-/// replaces the rows built from [states] when a test changes them later.
+/// [devices]. [home] is its connection row (null: not found), or [homeOf]
+/// gives a row per Home id; [health] replaces the rows built from [states]
+/// when a test changes them later.
 List<Override> devicePageOverrides({
   required SharedPreferences prefs,
   required AnalyticsSink sink,
@@ -206,6 +207,7 @@ List<Override> devicePageOverrides({
   Map<String, String> states = const {},
   Stream<List<DeviceHealth>>? health,
   Connection? home,
+  Connection? Function(String id)? homeOf,
   HomeGates? gates,
 }) {
   final db = AppDatabase.test(NativeDatabase.memory());
@@ -221,7 +223,9 @@ List<Override> devicePageOverrides({
     connectionsStreamProvider.overrideWith(
       (ref) => Stream.value([?home]),
     ),
-    connectionByIdProvider.overrideWith((ref, _) async => home),
+    connectionByIdProvider.overrideWith(
+      (ref, id) async => homeOf == null ? home : homeOf(id),
+    ),
     homeBaseTopicProvider.overrideWith((ref, _) => null),
     homeGateGuardProvider.overrideWith(
       (ref, _) async => HomeGateGuard.fixed(homeGates),

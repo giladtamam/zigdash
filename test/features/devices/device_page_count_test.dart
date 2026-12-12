@@ -103,6 +103,16 @@ void main() {
     );
     expect(sink.devicePages, isEmpty, reason: 'the list is not a page');
 
+    router.go(Routes.homeNetworkMap('c1'));
+    await settle(tester);
+    expect(
+      sink.devicePages,
+      isEmpty,
+      reason: 'the network map sits below /devices and is not a device page',
+    );
+    router.go(Routes.homeDevices('c1'));
+    await settle(tester);
+
     // As a Devices row, a tile's sheet and the network map open it.
     unawaited(router.push(Routes.homeDevice('c1', '0x60')));
     await settle(tester);
@@ -183,6 +193,41 @@ void main() {
     change(() => ieee = '0x70');
     await settle(tester);
     expect(sink.devicePages, [plug, climate]);
+
+    await close(tester);
+  });
+
+  testWidgets('the same page shown for another Home counts for that Home', (
+    tester,
+  ) async {
+    var home = 'demo';
+    late StateSetter change;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: devicePageOverrides(
+          prefs: prefs,
+          sink: sink,
+          devices: [meteringPlug],
+          homeOf: (id) => homeRow(demo: id == 'demo'),
+        ),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              change = setState;
+              return DevicePage(connectionId: home, ieee: '0x60');
+            },
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(sink.devicePages, isEmpty, reason: 'the Demo home is not counted');
+
+    change(() => home = 'c1');
+    await settle(tester);
+    expect(sink.devicePages, [plug]);
 
     await close(tester);
   });
