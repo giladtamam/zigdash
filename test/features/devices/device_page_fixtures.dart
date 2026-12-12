@@ -50,78 +50,33 @@ Map<String, Object?> _number(String property, String unit, {int access = 5}) =>
       'unit': unit,
     };
 
-/// A plug shaped as Zigbee2MQTT exposes the SONOFF S60ZBTPF: the lifetime
-/// energy first, power only after current and voltage, then the plug's
-/// own counters.
-List<Object?> get meteringPlugExposes => [
-  _number('energy', 'kWh', access: 1),
-  _switch,
-  {
-    'type': 'enum',
-    'name': 'power_on_behavior',
-    'property': 'power_on_behavior',
-    'access': 7,
-    'category': 'config',
-    'values': ['off', 'on', 'toggle', 'previous'],
-  },
-  {
-    'type': 'binary',
-    'name': 'network_indicator',
-    'property': 'network_indicator',
-    'access': 7,
-    'category': 'config',
-    'value_on': true,
-    'value_off': false,
-  },
-  _number('current', 'A'),
-  _number('voltage', 'V'),
-  _number('power', 'W'),
-  _number('energy_yesterday', 'kWh'),
-  _number('energy_today', 'kWh'),
-  _number('energy_month', 'kWh'),
-];
-
-final meteringPlug = Z2mDevice(
+/// A plug with a power reading.
+final heaterPlug = Z2mDevice(
   friendlyName: 'Heater plug',
   type: 'Router',
-  model: 'S60ZBTPF',
   ieeeAddress: '0x60',
   powerSource: 'Mains (single phase)',
-  rawExposes: meteringPlugExposes,
+  rawExposes: [_switch, _number('power', 'W')],
 );
 
-final secondPlug = Z2mDevice(
+/// A second plug, the same kind.
+final lampPlug = Z2mDevice(
   friendlyName: 'Lamp plug',
   type: 'Router',
   ieeeAddress: '0x61',
   powerSource: 'Mains (single phase)',
-  rawExposes: meteringPlugExposes,
+  rawExposes: [_switch, _number('power', 'W')],
 );
 
-/// A climate sensor that lists humidity before temperature, with its
-/// battery and the battery's voltage in millivolts.
+/// A climate sensor.
 final climateSensor = Z2mDevice(
   friendlyName: 'Bedroom climate',
   type: 'EndDevice',
   ieeeAddress: '0x70',
   powerSource: 'Battery',
   rawExposes: [
-    _number('humidity', '%', access: 1),
     _number('temperature', '°C', access: 1),
-    _number('battery', '%', access: 1),
-    _number('voltage', 'mV', access: 1),
-  ],
-);
-
-/// A motion sensor whose occupancy comes before its illuminance.
-final motionSensor = Z2mDevice(
-  friendlyName: 'Hall motion',
-  type: 'EndDevice',
-  ieeeAddress: '0x80',
-  powerSource: 'Battery',
-  rawExposes: [
-    {'type': 'binary', 'name': 'occupancy', 'property': 'occupancy', 'access': 1},
-    _number('illuminance', 'lx', access: 1),
+    _number('humidity', '%', access: 1),
     _number('battery', '%', access: 1),
   ],
 );
@@ -183,29 +138,14 @@ Future<SharedPreferences> consentingPrefs([
   return SharedPreferences.getInstance();
 }
 
-final _stamp = DateTime(2026, 12, 12);
-
-/// The health rows of [devices], each with its [states] payload.
-List<DeviceHealth> healthOf(
-  List<Z2mDevice> devices,
-  Map<String, String> states,
-) => deviceHealthFrom(
-  devices,
-  states: {
-    for (final e in states.entries) e.key: (payload: e.value, at: _stamp),
-  },
-);
-
 /// What the device page and the Devices list read, for Home `c1` holding
-/// [devices]. [home] is its connection row (null: not found), or [homeOf]
-/// gives a row per Home id; [health] replaces the rows built from [states]
-/// when a test changes them later, and [devicesLater] the device list.
+/// [devices], none of which has reported yet. [home] is its connection row
+/// (null: not found), or [homeOf] gives a row per Home id; [devicesLater]
+/// replaces the device list when a test changes it later.
 List<Override> devicePageOverrides({
   required SharedPreferences prefs,
   required AnalyticsSink sink,
   required List<Z2mDevice> devices,
-  Map<String, String> states = const {},
-  Stream<List<DeviceHealth>>? health,
   Stream<List<Z2mDevice>>? devicesLater,
   Connection? home,
   Connection? Function(String id)? homeOf,
@@ -247,7 +187,7 @@ List<Override> devicePageOverrides({
       (ref, _) => devicesLater ?? Stream.value(devices),
     ),
     deviceHealthProvider.overrideWith(
-      (ref, _) => health ?? Stream.value(healthOf(devices, states)),
+      (ref, _) => Stream.value(deviceHealthFrom(devices, states: const {})),
     ),
     availabilityConfigProvider.overrideWith(
       (ref, _) => Stream.value(AvailabilityConfig.unknown),

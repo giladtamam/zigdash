@@ -72,7 +72,7 @@ void main() {
         ...devicePageOverrides(
           prefs: prefs,
           sink: sink,
-          devices: [meteringPlug],
+          devices: [heaterPlug],
           home: homeRow(),
         ),
         // No broker in this test.
@@ -133,7 +133,7 @@ void main() {
         overrides: devicePageOverrides(
           prefs: prefs,
           sink: sink,
-          devices: [meteringPlug, secondPlug, climateSensor],
+          devices: [heaterPlug, lampPlug, climateSensor],
           home: homeRow(),
         ),
         child: const MaterialApp(
@@ -173,7 +173,7 @@ void main() {
         overrides: devicePageOverrides(
           prefs: prefs,
           sink: sink,
-          devices: [meteringPlug, climateSensor],
+          devices: [heaterPlug, climateSensor],
           home: homeRow(),
         ),
         child: MaterialApp(
@@ -208,7 +208,7 @@ void main() {
         overrides: devicePageOverrides(
           prefs: prefs,
           sink: sink,
-          devices: [meteringPlug],
+          devices: [heaterPlug],
           homeOf: (id) => homeRow(demo: id == 'demo'),
         ),
         child: MaterialApp(
@@ -265,7 +265,7 @@ void main() {
     await settle(tester);
     expect(sink.devicePages, [generic]);
 
-    devices.add([meteringPlug]);
+    devices.add([heaterPlug]);
     await settle(tester);
     expect(find.text('Heater plug'), findsOneWidget, reason: 'the page has it');
     expect(sink.devicePages, [generic], reason: 'one page, one count');
@@ -276,7 +276,7 @@ void main() {
   group('counts nothing', () {
     testWidgets("for the Demo home's devices", (tester) async {
       await tester.pumpWidget(
-        page('0x60', devices: [meteringPlug], home: homeRow(demo: true)),
+        page('0x60', devices: [heaterPlug], home: homeRow(demo: true)),
       );
       await settle(tester);
       expect(find.text('Heater plug'), findsOneWidget);
@@ -310,7 +310,7 @@ void main() {
     });
 
     testWidgets('while the Home is not known', (tester) async {
-      await tester.pumpWidget(page('0x60', devices: [meteringPlug]));
+      await tester.pumpWidget(page('0x60', devices: [heaterPlug]));
       await settle(tester);
       expect(find.text('Heater plug'), findsOneWidget);
       expect(sink.devicePages, isEmpty);
@@ -319,7 +319,7 @@ void main() {
 
     testWidgets('for a device no longer in Zigbee2MQTT', (tester) async {
       await tester.pumpWidget(
-        page('0xgone', devices: [meteringPlug], home: homeRow()),
+        page('0xgone', devices: [heaterPlug], home: homeRow()),
       );
       await settle(tester);
       expect(sink.devicePages, isEmpty);

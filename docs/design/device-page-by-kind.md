@@ -1,11 +1,15 @@
 # Device page by kind: the plug first
 
-Status: step 1 built on `feat/device-page-count` (2026-12-12), not
-released. Step 2 waits for the read (owner, D1). The plan (rev 2.1) was
-scored 7 (rev 1), then 9 (rev 2); rev 2.1 adds the review's three
-wording notes. The build was scored 8, 8, then 9 (2026-12-12): the two
-8s asked for tests of three rules, not for code. "Step 1 as built"
-lists where the build differs.
+Status: step 1 is the page count alone, built on
+`feat/device-page-count` (2026-12-12), not released. The voltage row and
+the History order were built with it and taken out the same day on the
+owner's word (see "Taken out of step 1"). Step 2 waits for the read
+(owner, D1).
+- **Plan scores:** 7 (rev 1), then 9 (rev 2); rev 2.1 adds the review's
+  three wording notes.
+- **Build scores:** 8, 8, then 9 with all three parts; the two 8s asked
+  for tests, not for code.
+
 A second track behind setup (see "Where this sits").
 
 ## Why
@@ -38,6 +42,8 @@ layout for every device. For a plug it hides or misorders what matters:
    - **Tablets** swap the detail pane with no route at all
      (lib/features/home/list_detail.dart:45). `initialIeee` is never
      passed outside tests, so the pane never selects a device on its own.
+
+Step 1 fixes item 3 only. Items 1 and 2 stay as they are today.
 
 **What we know.** 30 days to 2026-12-12, counted in sessions unless noted;
 the Play robot and debug builds are excluded.
@@ -94,62 +100,33 @@ Nothing here changes setup. This track serves the people who got
 through. Step 1 is small and fixes a blind spot; step 2 waits for its
 read.
 
-## Step 1: count, voltage, History order (ships alone)
+## Step 1: count the page (ships alone)
 
-1. **Count the page in the page.**
-   - **What is sent.** `DevicePage` sends
-     `FeatureUsed(Feature.devicePage, tile: profile.deviceClass)` once the
-     device and its Home are known (the page has only `connectionId`, and
-     the demo check needs the Home's host): in a post-frame callback on
-     the first build that has both, guarded by a flag on the State. That covers phones
-     (pushed) and tablets, where each selection is a new State through
-     `ValueKey(selected)`.
-   - **What isn't.** Nothing is sent for the demo Home
-     (`isDemoConnection(host)`, as `app_started` counts real Homes only).
-     Nothing is sent for a relay that is a gate either: its page is the
-     gate page, even though the network map can still open its device
-     page.
-   - **The address rule goes.** `featureForPath` stops answering
-     `devicePage` and returns null for anything below `/devices`. A later
-     router change can then never count `/devices/network-map` as a
-     device page.
-   - **Once per kind per session.** `Analytics.track`
-     (analytics.dart:188-195) keys its once-per-session check by feature
-     and kind for `devicePage`, so one session can count a plug page and
-     a climate page. Every other feature keeps its key.
-   - **Policy (owner approves, D2).** The `feature_used` row
-     (store/PRIVACY.md:247) changes "device page" to "device page (from
-     <release>, once per kind of device in a session, with only the kind,
-     such as "light" or "switch or plug"; never which device)".
-   - **`history`** keeps its meaning; the read splits it instead.
-2. **Voltage on mains devices.** `voltage` leaves the hidden set when all
-   three hold:
-   - its unit is `V`;
-   - the device has no battery expose (`profile.battery == null`);
-   - its power source doesn't start with "Battery".
-
-   Battery voltage stays hidden: it comes in mV with a diagnostic
-   category, or from a battery device.
-
-   The row is hidden while it has no value, and the page sends no `/get`.
-   The S60ZBTPF doesn't set up reporting for voltage, so on some plugs
-   the row may stay hidden. Mains voltage barely moves, so a
-   last-reported value is fine.
-3. **The History card opens on the recorded reading.**
-   - **Order:** its numeric chips sort by the rank `profile.readings`
-     already uses (temperature, humidity, power, energy, pressure,
-     illuminance, voltage, current). Unknown readings come after those,
-     and ties keep expose order: the sort compares rank, then index,
-     since Dart's sort isn't stable.
-   - **Shared rank:** it moves out of the getter
-     (device_profile.dart:160-183) into a shared `readingRank(property)`.
-   - **Result:** on a plug the first chip is `power`, the recorded one; on
-     a climate sensor, temperature. This follows what a device tile
-     records. A reading tile that records something else, say `energy`,
-     still opens on the rank's first chip. Opening on whatever the
-     recorder keeps is out of scope.
-   - **Unchanged:** the Readings card keeps its order, so a motion
-     sensor's Motion row stays above its illuminance. No new strings.
+**Count the page in the page.**
+- **What is sent.** `DevicePage` sends
+  `FeatureUsed(Feature.devicePage, tile: profile.deviceClass)` once the
+  device and its Home are known (the page has only `connectionId`, and
+  the demo check needs the Home's host): in a post-frame callback on the
+  first build that has both, guarded by a flag on the State. That covers
+  phones (pushed) and tablets, where each selection is a new State
+  through `ValueKey(selected)`.
+- **What isn't.** Nothing is sent for the demo Home
+  (`isDemoConnection(host)`, as `app_started` counts real Homes only).
+  Nothing is sent for a relay that is a gate either: its page is the
+  gate page, even though the network map can still open its device page.
+- **The address rule goes.** `featureForPath` stops answering
+  `devicePage` and returns null for anything below `/devices`. A later
+  router change can then never count `/devices/network-map` as a device
+  page.
+- **Once per kind per session.** `Analytics.track`
+  (analytics.dart:188-195) keys its once-per-session check by feature
+  and kind for `devicePage`, so one session can count a plug page and a
+  climate page. Every other feature keeps its key.
+- **Policy (owner approves, D2).** The `feature_used` row
+  (store/PRIVACY.md:247) changes "device page" to "device page (from
+  <release>, once per kind of device in a session, with only the kind,
+  such as "light" or "switch or plug"; never which device)".
+- **`history`** keeps its meaning; the read splits it instead.
 
 **Tests, each failing first where it fixes a bug:**
 - **The real router.** Pushing `Routes.homeDevice` sends one
@@ -158,32 +135,17 @@ read.
   event. A second plug in the same session sends none, and a climate
   sensor sends one.
 - **Sends none:**
-  - pushing `Routes.homeNetworkMap`;
+  - the network map by its address;
   - the demo Home's plug (run first against the page count without the
     demo check, where it must fail);
   - a gate relay's device page.
 - **`featureForPath`.** `/devices/0x1` gives null, and `/devices` still
   gives `devicesTab` (analytics_ui_test.dart:576-577 changes).
-- **Voltage, from an S60ZBTPF-shaped fixture.** The fixture's exposes, in
-  order: energy, the switch, `power_on_behavior` (config), current,
-  voltage (V), power, then the three counters.
-  - Voltage shows.
-  - It is hidden with no value.
-  - It is hidden on an Aqara-shaped sensor (mV with a battery), and on a
-    battery device whose voltage is in V.
-- **History order.** The S60ZBTPF fixture opens on Power, and a climate
-  fixture on Temperature.
-- **Readings order.** A motion sensor with illuminance keeps its Readings
-  order.
-- Not checked on a real S60ZBTPF: the owner has none (2026-12-12), so
-  step 1 rests on fixtures with its exposes.
 
 ### Step 1 as built (2026-12-12)
 
 Where the build differs from the text above, or adds to it:
 
-- **Voltage with no value.** Only the Readings row is hidden. The
-  History chip stays, so a late first report can't move the chosen chip.
 - **When the page counts.** It waits for the device and for the Home's
   row to be found, so a Home that isn't known sends nothing.
 - **One page, one count.** The page's flag fixes the kind it first drew.
@@ -193,21 +155,8 @@ Where the build differs from the text above, or adds to it:
 - **Gates.** The gate check reads the same list the page draws by
   (`homeGatesNow`). A phone that hasn't heard of a gate yet draws its
   relay as a switch, and counts it as one.
-- **Rank.** `readingRank(property)` and `byReadingRank(features)` in
-  device_profile.dart. `profile.readings` gives what it gave before for
-  up to 32 readings. Above that the old sort wasn't stable; readings
-  without a rank now keep the device's order.
-- **Voltage's edge.** A battery device with no battery reading and no
-  battery power source, whose voltage is in V, shows that voltage. The
-  three conditions allow it. Zigbee2MQTT's `battery_voltage` (the
-  property `voltage`) is in mV, so this should be rare. That is from
-  research/z2m-health-data.md, not checked again against the converters.
-- **A voltage the tile records and the page hides.** On a battery device
-  whose only ranked reading is a voltage in V, the tile records that
-  voltage, the page hides it, and History opens on another reading. That
-  was so before this step.
-- **Files.** Five, not four: analytics_events.dart changed too (comments
-  only).
+- **Files.** Four app files: analytics.dart, analytics_events.dart
+  (comments only), analytics_tracker.dart and device_page.dart.
 - **Policy row.** It says "from 3.14.1" until the release sets the real
   number, with the policy's date.
 - **Tests.**
@@ -217,17 +166,33 @@ Where the build differs from the text above, or adds to it:
     (`go`), not by a push: a push changes no address at all.
   - One guard has no test: the `mounted` check before sending. Nothing a
     user or the count sees changes without it.
-- **Emulator check** (debug copy, a fake hub with the S60ZBTPF's
-  exposes, usage data on):
+  - The fixtures are a plain plug with a power reading and a climate
+    sensor.
+- **Emulator check** (debug copy, a fake hub, usage data on). It ran on
+  the build that still had the voltage row and the History order. The
+  count's code hasn't changed since.
   - Phone width: the plug, a climate sensor and a light each sent one
     `device_page` row with their kind. Opening the plug again sent none.
   - Expanded width, a new session: the plug and the climate sensor in
     the pane each sent one row. Selecting the plug again sent none.
-  - The plug's page showed Voltage 231 V and opened History on Power.
-    Started with no voltage reported, it showed no Voltage row. The row
-    came when a voltage arrived.
-  - The climate sensor's page opened History on Temperature, with no
-    row for its battery's voltage.
+
+### Taken out of step 1 (owner, 2026-12-12)
+
+Two changes came from the SONOFF S60ZBTPF's exposes. They were built,
+tested from fixtures and scored with the count. The owner has no
+S60ZBTPF and had them taken out before any push. The page hides
+voltage and orders the History chips as it did before.
+
+- **Voltage on mains devices.** The page showed `voltage` as a reading
+  when its unit was V, the device had no battery reading and its power
+  source wasn't a battery. The row waited for a first value.
+- **History order.** The History card's chips were sorted by the rank
+  `profile.readings` uses, so the card opened on the recorded reading
+  (power on a plug, temperature on a climate sensor).
+
+The code, its tests and the full text are on the local branch
+`keep/device-page-voltage-history` (18fda69e). Bringing either back
+needs the owner's go, and a real device to check the voltage on.
 
 ## Read after step 1 (decides step 2)
 
@@ -291,7 +256,7 @@ card:
   report a day, but they aren't plugs.
 - **Stays in Readings:** `energy_yesterday` and the lifetime `energy`
   total (a counter since install isn't an at-a-glance number), and
-  voltage and current.
+  current. Voltage stays hidden, as today.
 - **Leaves Readings:** what the top shows leaves only the Readings card.
   The History chips and "Add as reading tile" keep it.
 
@@ -309,7 +274,8 @@ counting is unchanged.
 **What stays where it is:**
 - the header (icon, state line, model);
 - "This relay opens a gate", under the top;
-- the History card, now opening on power (step 1);
+- the History card, opening on the device's first reading as today (the
+  order fix was taken out of step 1);
 - Health and Dashboards.
 
 **Accessibility.** Hebrew mirrors. At text scale 2.0 the numbers wrap
@@ -360,6 +326,9 @@ Each needs its own plan, ordered by the read:
   read. **Decided 2026-12-12: after the read.**
 - **D2.** Approve the policy text for the kind on `device_page`.
   **Approved 2026-12-12, as written.**
+- **Voltage and History order.** **Decided 2026-12-12: out of step 1**
+  ("revert the work on S60ZBTPF only"). The page count and its policy
+  row stay.
 - **D3 (later).** The same plug top in the tile's sheet. That is where a
   tile tap goes, so it reaches far more people than the page, which is
   why it waits until the page proves the design.
@@ -389,8 +358,8 @@ Each needs its own plan, ordered by the read:
 ## Cost and release
 
 - **Step 1:**
-  - five app files (analytics.dart, analytics_events.dart,
-    analytics_tracker.dart, device_page.dart, device_profile.dart);
+  - four app files (analytics.dart, analytics_events.dart,
+    analytics_tracker.dart, device_page.dart);
   - tests;
   - the policy row;
   - no strings and no goldens.
