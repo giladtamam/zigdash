@@ -8,6 +8,7 @@ import 'package:zigdash/features/gates/gate_buttons_screen.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'dart:convert';
+import 'dart:io';
 import 'package:zigdash/features/gates/gate_history.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -329,6 +330,61 @@ void main() {
       ]);
       expect(find.text('Not saved. Try again.'), findsOneWidget);
       expect(find.text('Add a button'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the real SNZB-01P (hub/test/z2m fixtures from Zigbee2MQTT 2.13.0): offered, '
+    'and only its clicks count in the range test',
+    (tester) async {
+      Map<String, dynamic> fixture(String name) =>
+          jsonDecode(File('test/fixtures/z2m/$name').readAsStringSync())
+              as Map<String, dynamic>;
+      final entry = fixture('snzb01p_bridge_device.json')['device'] as Map;
+      final seen = fixture('snzb01p_messages.json');
+      final ieee = entry['ieee_address'] as String;
+      final name = entry['friendly_name'] as String;
+      final port = _Port();
+      final hub = FakeHub();
+      await tester.pumpWidget(
+        _app(port, hub, devices: parseBridgeDevices(jsonEncode([entry]))),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a button'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(find.text('Press the button once'), findsOneWidget);
+      // What Zigbee2MQTT published for: click, double, long, battery, click.
+      final messages = (seen['messages'] as List).cast<Map>();
+      expect(seen['gestures'], [
+        'single',
+        'double',
+        'long',
+        'battery',
+        'single',
+      ]);
+      hub.send(seen['topic'] as String, messages[0]);
+      await tester.pumpAndSettle();
+      expect(find.text('0 of 3'), findsOneWidget);
+      for (final m in messages.sublist(1)) {
+        hub.send(seen['topic'] as String, m);
+        await tester.pumpAndSettle();
+      }
+      expect(
+        find.text('1 of 3'),
+        findsOneWidget,
+        reason: 'double, long and a battery report are not clicks',
+      );
+      for (var i = 0; i < 2; i++) {
+        hub.send(seen['topic'] as String, messages[0]);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(port.marks, [
+        [ieee],
+      ]);
     },
   );
 }

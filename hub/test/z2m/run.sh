@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Runs zigdash-button.test.ts (a virtual SONOFF SNZB-01P) inside the real
+# Zigbee2MQTT, on its own test mocks. See README.md.
+#
+#   hub/test/z2m/run.sh                 # Zigbee2MQTT 2.13.0 (the hubs) and 2.14.4
+#   hub/test/z2m/run.sh 2.13.0          # one version
+#   ZIGDASH_FIXTURES=test/fixtures/z2m hub/test/z2m/run.sh 2.13.0   # also rewrites the app's fixtures (first version only)
+#
+# Each version is cloned once into ${ZIGDASH_Z2M_CACHE:-~/.cache/zigdash}/z2m-<tag>
+# (needs git, pnpm and the network the first time). Nothing of Zigbee2MQTT is
+# kept in this repo.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(cd "$here/../../.." && pwd)"
+cache="${ZIGDASH_Z2M_CACHE:-$HOME/.cache/zigdash}"
+fixtures="${ZIGDASH_FIXTURES:-}"
+if [ -n "$fixtures" ]; then
+  mkdir -p "$fixtures"
+  fixtures="$(cd "$fixtures" && pwd)"
+fi
+if [ "$#" -gt 0 ]; then tags=("$@"); else tags=(2.13.0 2.14.4); fi
+
+(cd "$repo" && env -u NODE_OPTIONS node hub/build.mjs)
+
+for tag in "${tags[@]}"; do
+  dir="$cache/z2m-$tag"
+  if [ ! -d "$dir/.git" ]; then
+    mkdir -p "$cache"
+    git clone --quiet --depth 1 --branch "$tag" https://github.com/Koenkk/zigbee2mqtt.git "$dir"
+  fi
+  (cd "$dir" && env -u NODE_OPTIONS pnpm install --frozen-lockfile --silent)
+  mkdir -p "$dir/test/zigdash"
+  cp "$here/zigdash-button.test.ts" "$dir/test/zigdash/zigdash-button.test.ts"
+  echo "== Zigbee2MQTT $tag"
+  (cd "$dir" && ZIGDASH_ENGINE="$repo/hub/zigdash-engine.js" ZIGDASH_FIXTURES="$fixtures" \
+    env -u NODE_OPTIONS pnpm exec vitest run --config ./test/vitest.config.mts test/zigdash/)
+  fixtures="" # the first version's capture is the app's
+done
