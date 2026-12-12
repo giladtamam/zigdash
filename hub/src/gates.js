@@ -1294,9 +1294,16 @@ Object.assign(ZigDashEngine.prototype, {
     }
     // A click is a fresh report only: Zigbee2MQTT names every other
     // publish (publishCached replays the whole cache at start; a debounced
-    // or throttled one comes long after the click; lastSeenChanged).
-    if (payload.action === 'single' && data.stateChangeReason === undefined && !gateButtonDelayed(entity)) {
-      try { this.gatesButton(entity.ieeeAddr, payload.action); } catch (e) { this.log('warning', `gates: button: ${e && e.message}`); }
+    // or throttled one comes long after the click; lastSeenChanged). With
+    // a debounce or throttle option every report comes that way: such a
+    // button never presses, and each click gets a refused row in history.
+    if (payload.action === 'single') {
+      const why = data.stateChangeReason;
+      const late = why === 'publishDebounce' || why === 'publishThrottle';
+      try {
+        if (late || (why === undefined && gateButtonDelayed(entity))) this.gatesButtonDelayedClick(entity);
+        else if (why === undefined) this.gatesButton(entity.ieeeAddr, payload.action);
+      } catch (e) { this.log('warning', `gates: button: ${e && e.message}`); }
     }
     if ('battery' in payload) {
       try { this.gatesButtonBattery(entity.ieeeAddr, payload.battery); } catch (e) { this.log('warning', `gates: button: ${e && e.message}`); }
@@ -1356,7 +1363,7 @@ Object.assign(ZigDashEngine.prototype, {
       try { entity = this.zigbee.resolveEntity(b); } catch (_) { entity = null; }
       if (!entity || typeof entity.isDevice !== 'function' || !entity.isDevice()) return false;
       const model = entity.definition && entity.definition.model;
-      if (!GATE_BUTTON_MODELS.has(model) || this.gateButtonBound(entity)) return false;
+      if (!GATE_BUTTON_MODELS.has(model) || this.gateButtonBound(entity) || gateButtonDelayed(entity)) return false;
       for (const [other, gate] of g.gates) {
         if (other === b) return false;
         if (other !== ieee && Array.isArray(gate.buttons) && gate.buttons.includes(b)) return false;
@@ -1413,6 +1420,23 @@ Object.assign(ZigDashEngine.prototype, {
     }, false);
     sent = true;
     if (!refused) g.buttonPresses.get(ieee).push(now);
+  },
+
+  /**
+   * B1: a gate button's click that Zigbee2MQTT publishes late (a debounce
+   * or throttle option): never pressed, refused with a `blocked` row (the
+   * app's "Not pressed", as for a bound button; the reason is in the hub
+   * log), so a click is never lost without a trace. Another device's: nothing.
+   */
+  gatesButtonDelayedClick(entity) {
+    const g = gatesState(this);
+    const button = entity.ieeeAddr;
+    for (const [ieee, gate] of g.gates) {
+      if (!Array.isArray(gate.buttons) || !gate.buttons.includes(button)) continue;
+      this.log('warning', `gates: button ${entity.name || button} on ${gate.name || ieee}: Zigbee2MQTT delays its reports (debounce or throttle), not pressed`);
+      this.gatesButtonRefused(ieee, button, typeof entity.name === 'string' && entity.name ? entity.name : 'Button', 'blocked');
+      return;
+    }
   },
 
   /** A refused button press's history row: one per gate a minute, with why. */

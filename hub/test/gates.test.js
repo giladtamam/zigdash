@@ -2631,21 +2631,48 @@ test('B1: a button not on any gate, or another device, presses nothing; the gate
   assert.equal(ons(z), 1);
 });
 
-test('B1: only a fresh report is a click: a replayed cache, a delayed publish and a delaying option press nothing', async (t) => {
+test('B1: only a fresh report is a click: a replayed cache and lastSeenChanged press nothing, silently', async (t) => {
   const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
   const send = (extra, payload = { action: 'single' }) => z.device(BTN, payload, { battery: 90, ...payload }, extra);
-  for (const stateChangeReason of ['publishCached', 'publishDebounce', 'publishThrottle', 'lastSeenChanged']) send({ stateChangeReason });
+  for (const stateChangeReason of ['publishCached', 'lastSeenChanged']) send({ stateChangeReason });
   // The whole cache in `message` with an old action, a battery report in `payload`.
   z.device(BTN, { battery: 90 }, { battery: 90, action: 'single' });
   send({}, { action: '' });
   assert.equal(ons(z), 0);
   assert.equal(buttonRows(z).length, 0);
+  send({});
+  assert.equal(ons(z), 1);
+});
+
+test('B1: a button Zigbee2MQTT publishes late (debounce or throttle) never presses; each click gets a blocked row; it can\'t be added', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  const send = (extra) => z.device(BTN, { action: 'single' }, { battery: 90, action: 'single' }, extra);
+  const blocked = () => buttonRows(z).filter((e) => e.k === 'x' && e.w === 'blocked' && e.f === `btn_${BTN}`).length;
+  for (const stateChangeReason of ['publishDebounce', 'publishThrottle']) {
+    send({ stateChangeReason });
+    assert.equal(ons(z), 0, stateChangeReason);
+    assert.equal(blocked(), 1, 'one row a minute');
+  }
   for (const options of [{ debounce: 1 }, { throttle: 60 }]) {
+    t.mock.timers.tick(61000);
+    const before = blocked();
     z.devices[BTN].options = options;
     send({});
     assert.equal(ons(z), 0, JSON.stringify(options));
+    assert.equal(blocked(), before + 1, JSON.stringify(options));
   }
+  // Another device's late click: nothing at all.
+  t.mock.timers.tick(61000);
+  const rows = buttonRows(z).length;
+  z.device(BTN2, { action: 'single' }, undefined, { stateChangeReason: 'publishDebounce' });
+  assert.equal(buttonRows(z).length, rows);
+  // Adding it with the option on is refused; without it, fine.
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [] }, 'd0');
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN] }, 'd1');
+  assert.equal(result(z).why, 'blocked');
   z.devices[BTN].options = {};
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN] }, 'd2');
+  assert.deepEqual(result(z), { id: 'd2', ok: true });
   send({});
   assert.equal(ons(z), 1);
 });

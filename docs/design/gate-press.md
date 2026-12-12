@@ -588,13 +588,19 @@ sensor. Its `single` presses through `gatesPress` with `expect: "any"`;
 `double` and `long` do nothing. What keeps it apart from the phone's
 surfaces: it reaches the hub only from inside the mesh's range; only a
 fresh report counts as a click (never Zigbee2MQTT's replayed cache or a
-delayed publish, nor a button with `debounce` or `throttle`); a button
-bound to a group or a device is refused; the 3 s busy window; at most
+delayed publish); a button with a `debounce` or `throttle` option (its
+own or `device_options`) can't be added, and its clicks never press but
+get a `blocked` row ("Not pressed"; the reason is in the hub log); a
+button bound to a group or a device is refused the same way; the 3 s
+busy window (a click repeated on the radio leaves a "Just pressed" row);
+at most
 20 button presses a gate an hour (`too_many` in the history). The app's
 range test ("press it 3 times from where you'll use it") runs before
 the button is saved, and the picker leaves out the buttons of the
 Home's other gates, so its presses move no gate. History names the
-button; a low battery is told once a day.
+button; a low battery is told once a day. `hub/test/z2m/` runs all of
+this on a virtual SNZB-01P inside the real Zigbee2MQTT (2.13.0 and
+2.14.4): only the radio and the broker are fake.
 
 ### 3.6 Fast from a closed app
 
