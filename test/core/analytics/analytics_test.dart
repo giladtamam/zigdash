@@ -5,6 +5,7 @@ import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/features/ha_import/ha_client.dart' show HaReadError;
 import 'package:zigdash/features/onboarding/setup/setup_error_guidance.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
+import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 
 class _FakeSink implements AnalyticsSink {
@@ -388,6 +389,24 @@ void main() {
         {'feature': 'devices_tab'},
         {'feature': 'tile_added', 'tile': 'toggle'},
         {'feature': 'tile_added', 'tile': 'device'},
+      ]);
+    });
+
+    test('a device page once per kind of device in a session', () async {
+      final (c, sink) = await _container(prefs: {'analytics_consent': true});
+      final a = c.read(analyticsProvider);
+      const page = Feature.devicePage;
+      a.track(const FeatureUsed(page, tile: DeviceClass.switchPlug));
+      a.track(const FeatureUsed(page, tile: DeviceClass.switchPlug));
+      a.track(const FeatureUsed(page, tile: DeviceClass.climate));
+      a.track(const FeatureUsed(page, tile: DeviceClass.climate));
+      // Controlling stays once per session, whatever kind comes first.
+      a.track(const FeatureUsed(Feature.control, tile: DeviceClass.light));
+      a.track(const FeatureUsed(Feature.control, tile: DeviceClass.cover));
+      expect(sink.sent.map((e) => e.$2), [
+        {'feature': 'device_page', 'tile': 'switch_plug'},
+        {'feature': 'device_page', 'tile': 'climate'},
+        {'feature': 'control', 'tile': 'light'},
       ]);
     });
 
