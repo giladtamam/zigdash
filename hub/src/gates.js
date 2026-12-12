@@ -1296,7 +1296,7 @@ Object.assign(ZigDashEngine.prototype, {
     // publish (publishCached replays the whole cache at start; a debounced
     // or throttled one comes long after the click; lastSeenChanged). With
     // a debounce or throttle option every report comes that way: such a
-    // button never presses, and each click gets a refused row in history.
+    // button never presses, and its clicks get refused rows in history.
     if (payload.action === 'single') {
       const why = data.stateChangeReason;
       const late = why === 'publishDebounce' || why === 'publishThrottle';
@@ -1406,7 +1406,9 @@ Object.assign(ZigDashEngine.prototype, {
     // Checked again on every press: still an approved model, still unbound.
     const model = entity && entity.definition && entity.definition.model;
     if (!GATE_BUTTON_MODELS.has(model) || this.gateButtonBound(entity)) {
-      this.gatesButtonRefused(ieee, button, name, 'blocked');
+      if (this.gatesButtonRefused(ieee, button, name, 'blocked')) {
+        this.log('warning', `gates: button ${name} on ${(g.gates.get(ieee) || {}).name || ieee}: ${GATE_BUTTON_MODELS.has(model) ? 'bound to a group or a device' : `${model || 'its model'} is not an approved button`}, not pressed`);
+      }
       return;
     }
     // On its own, like the gate's remote: every press is the gate's next
@@ -1437,8 +1439,8 @@ Object.assign(ZigDashEngine.prototype, {
   /**
    * B1: a gate button's click that Zigbee2MQTT publishes late (a debounce
    * or throttle option): never pressed, refused with a `blocked` row (the
-   * app's "Not pressed", as for a bound button; the reason is in the hub
-   * log), so a click is never lost without a trace. Another device's: nothing.
+   * app's "Not pressed", as for a bound button, with the reason in the hub
+   * log), at most one refused row a gate a minute. Another device's: nothing.
    */
   gatesButtonDelayedClick(entity) {
     const g = gatesState(this);

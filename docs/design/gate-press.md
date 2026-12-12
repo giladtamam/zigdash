@@ -601,7 +601,8 @@ the button is saved, and the picker leaves out the buttons of the
 Home's other gates, so its presses move no gate. History names the
 button; a low battery is told once a day. `hub/test/z2m/` runs the hub's side
 of this on a virtual SNZB-01P inside the real Zigbee2MQTT (2.13.0 and
-2.14.4): the radio, the broker and the clock are fake.
+2.14.4): the radio, the broker, the clock, `sleep` and the logger are
+fake.
 
 ### 3.6 Fast from a closed app
 

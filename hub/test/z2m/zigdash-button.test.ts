@@ -394,7 +394,7 @@ describe(`ZigDash B1 on Zigbee2MQTT ${Z2M_VERSION}: a virtual SNZB-01P`, () => {
         ["its own throttle option", {}, {throttle: 2}],
         ["a global device_options debounce", {device_options: {debounce: 1}}, {}],
     ] as const) {
-        it(`with ${what} (Zigbee2MQTT publishes it late): it can't be added, and each click gets a blocked row`, async () => {
+        it(`with ${what} (Zigbee2MQTT publishes it late): it can't be added, and its clicks get a blocked row`, async () => {
             // Added before the option was set: every click is refused, with a row.
             await startHub();
             await mark({buttons: [BTN]});

@@ -2644,7 +2644,7 @@ test('B1: only a fresh report is a click: a replayed cache and lastSeenChanged p
   assert.equal(ons(z), 1);
 });
 
-test('B1: a button Zigbee2MQTT publishes late (debounce or throttle) never presses; each click gets a blocked row; it can\'t be added', async (t) => {
+test('B1: a button Zigbee2MQTT publishes late (debounce or throttle) never presses; its clicks get a blocked row; it can\'t be added', async (t) => {
   const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
   const send = (extra) => z.device(BTN, { action: 'single' }, { battery: 90, action: 'single' }, extra);
   const blocked = () => buttonRows(z).filter((e) => e.k === 'x' && e.w === 'blocked' && e.f === `btn_${BTN}`).length;
@@ -2696,9 +2696,16 @@ test('B1: a Remove keeps the other buttons even when one of them would not be ad
   assert.deepEqual(result(z), { id: 'r3', ok: true });
   assert.deepEqual(z.file().gates['0xgate'].buttons, [BTN2, BTN]);
   // The delayed one's refusal is logged once a minute, with its row.
+  t.mock.timers.tick(61000);
   const before = z.logs.filter((m) => /delays its reports/.test(m)).length;
   for (let i = 0; i < 5; i++) z.device(BTN2, { action: 'single' }, undefined, { stateChangeReason: 'publishDebounce' });
-  assert.ok(z.logs.filter((m) => /delays its reports/.test(m)).length - before <= 1);
+  assert.equal(z.logs.filter((m) => /delays its reports/.test(m)).length - before, 1);
+  // A bound one's refused click says why in the log too.
+  t.mock.timers.tick(61000);
+  z.devices[BTN].zh = { endpoints: [{ binds: [{ target: { groupID: 5 } }] }] };
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 0);
+  assert.ok(z.logs.some((m) => /Gate button on Gate: bound to a group or a device, not pressed/.test(m)));
 });
 
 test('B1: pressing again and again goes at most once per busy window', async (t) => {
