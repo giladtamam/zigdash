@@ -3,7 +3,9 @@
 Status: step 1 built on `feat/device-page-count` (2026-12-12), not
 released. Step 2 waits for the read (owner, D1). The plan (rev 2.1) was
 scored 7 (rev 1), then 9 (rev 2); rev 2.1 adds the review's three
-wording notes. "Step 1 as built" lists where the build differs.
+wording notes. The build was scored 8, 8, then 9 (2026-12-12): the two
+8s asked for tests of three rules, not for code. "Step 1 as built"
+lists where the build differs.
 A second track behind setup (see "Where this sits").
 
 ## Why
@@ -197,8 +199,9 @@ Where the build differs from the text above, or adds to it:
   without a rank now keep the device's order.
 - **Voltage's edge.** A battery device with no battery reading and no
   battery power source, whose voltage is in V, shows that voltage. The
-  three conditions allow it. Zigbee2MQTT's `battery_voltage` is in mV, so
-  this should be rare.
+  three conditions allow it. Zigbee2MQTT's `battery_voltage` (the
+  property `voltage`) is in mV, so this should be rare. That is from
+  research/z2m-health-data.md, not checked again against the converters.
 - **A voltage the tile records and the page hides.** On a battery device
   whose only ranked reading is a voltage in V, the tile records that
   voltage, the page hides it, and History opens on another reading. That
