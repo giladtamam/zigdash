@@ -830,6 +830,31 @@ void main() {
       await end(tester);
     });
 
+    testWidgets('a copy handed over before the SUBACK, not after it: not known, the form', (tester) async {
+      // MQTT lets a broker do this. The list's wait starts at the SUBACK and
+      // forgets what came before it, so the hub's one gate, which can be
+      // shared, reads as not sent.
+      var handed = false;
+      hub.ackDelays[GateTopics.gatesFilter] = _cap ~/ 2;
+      hub.onSubscribedOn = (pattern) {
+        if (pattern != GateTopics.gatesFilter || handed) return;
+        handed = true;
+        hub.send(GateTopics.gate(_front), _copy(_front, input: 'open'), handedOver: true);
+      };
+      await open(tester, realGuard: true);
+      await listWait(tester);
+      expect(handed, isTrue);
+      final view = ProviderScope.containerOf(tester.element(find.byType(PeopleScreen)))
+          .read(homeGatesProvider('c1'))
+          .requireValue;
+      expect(view.complete, isTrue, reason: 'the SUBACK came before the cap, then a full quiet time');
+      expect([for (final e in view.gates.gates) e.ieee], [_front]);
+      expect(view.missingOnHub, {_front}, reason: 'the copy came before the SUBACK');
+      await expectNoRow();
+      await expectForm(tester);
+      await end(tester);
+    });
+
     testWidgets("the hub's whole list says none: stopped; then a gate that can be shared arrives", (tester) async {
       hub.retained[GateTopics.gate(_front)] = _copy(_front);
       await open(tester, realGuard: true);
