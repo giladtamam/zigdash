@@ -1,7 +1,9 @@
 # Device page by kind: the plug first
 
-Status: plan rev 2.1 (2026-12-12), nothing built. Scored 7 (rev 1),
-then 9 (rev 2). Rev 2.1 adds the review's three wording notes.
+Status: step 1 built on `feat/device-page-count` (2026-12-12), not
+released. Step 2 waits for the read (owner, D1). The plan (rev 2.1) was
+scored 7 (rev 1), then 9 (rev 2); rev 2.1 adds the review's three
+wording notes. "Step 1 as built" lists where the build differs.
 A second track behind setup (see "Where this sits").
 
 ## Why
@@ -171,8 +173,39 @@ read.
   fixture on Temperature.
 - **Readings order.** A motion sensor with illuminance keeps its Readings
   order.
-- Not checked on a real S60ZBTPF: fixtures only. If the owner has one,
-  a check on it (voltage row, History card) comes before the release.
+- Not checked on a real S60ZBTPF: the owner has none (2026-12-12), so
+  step 1 rests on fixtures with its exposes.
+
+### Step 1 as built (2026-12-12)
+
+Where the build differs from the text above, or adds to it:
+
+- **Voltage with no value.** Only the Readings row is hidden. The
+  History chip stays, so a late first report can't move the chosen chip.
+- **When the page counts.** It waits for the device and for the Home's
+  row to be found, so a Home that isn't known sends nothing. The flag
+  resets when the same page is given another device or Home.
+- **Gates.** The gate check reads the same list the page draws by
+  (`homeGatesNow`).
+- **Rank.** `readingRank(property)` and `byReadingRank(features)` in
+  device_profile.dart; `profile.readings` gives what it gave before.
+- **Files.** Five, not four: analytics_events.dart changed too (comments
+  only).
+- **Policy row.** It says "from 3.14.1" until the release sets the real
+  number, with the policy's date.
+- **Tests.** Each guard was also run against the code with its rule
+  taken out, and failed there.
+- **Emulator check** (debug copy, a fake hub with the S60ZBTPF's
+  exposes, usage data on):
+  - Phone width: the plug, a climate sensor and a light each sent one
+    `device_page` row with their kind. Opening the plug again sent none.
+  - Expanded width, a new session: the plug and the climate sensor in
+    the pane each sent one row. Selecting the plug again sent none.
+  - The plug's page showed Voltage 231 V and opened History on Power.
+    Started with no voltage reported, it showed no Voltage row. The row
+    came when a voltage arrived.
+  - The climate sensor's page opened History on Temperature, with no
+    row for its battery's voltage.
 
 ## Read after step 1 (decides step 2)
 
@@ -301,8 +334,9 @@ Each needs its own plan, ordered by the read:
 ## Owner decisions
 
 - **D1.** Build step 2 now, or after the read? Recommended: after the
-  read.
+  read. **Decided 2026-12-12: after the read.**
 - **D2.** Approve the policy text for the kind on `device_page`.
+  **Approved 2026-12-12, as written.**
 - **D3 (later).** The same plug top in the tile's sheet. That is where a
   tile tap goes, so it reaches far more people than the page, which is
   why it waits until the page proves the design.
@@ -332,8 +366,8 @@ Each needs its own plan, ordered by the read:
 ## Cost and release
 
 - **Step 1:**
-  - four app files (analytics.dart, analytics_tracker.dart,
-    device_page.dart, device_profile.dart);
+  - five app files (analytics.dart, analytics_events.dart,
+    analytics_tracker.dart, device_page.dart, device_profile.dart);
   - tests;
   - the policy row;
   - no strings and no goldens.
