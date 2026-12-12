@@ -1,6 +1,7 @@
 # Device page by kind: the plug first
 
-Status: plan rev 2 (2026-12-12), nothing built. Rev 1 scored 7.
+Status: plan rev 2.1 (2026-12-12), nothing built. Scored 7 (rev 1),
+then 9 (rev 2). Rev 2.1 adds the review's three wording notes.
 A second track behind setup (see "Where this sits").
 
 ## Why
@@ -94,8 +95,9 @@ read.
 1. **Count the page in the page.**
    - **What is sent.** `DevicePage` sends
      `FeatureUsed(Feature.devicePage, tile: profile.deviceClass)` once the
-     device is known: in a post-frame callback on the first build that
-     has the device, guarded by a flag on the State. That covers phones
+     device and its Home are known (the page has only `connectionId`, and
+     the demo check needs the Home's host): in a post-frame callback on
+     the first build that has both, guarded by a flag on the State. That covers phones
      (pushed) and tablets, where each selection is a new State through
      `ValueKey(selected)`.
    - **What isn't.** Nothing is sent for the demo Home
@@ -138,7 +140,10 @@ read.
    - **Shared rank:** it moves out of the getter
      (device_profile.dart:160-183) into a shared `readingRank(property)`.
    - **Result:** on a plug the first chip is `power`, the recorded one; on
-     a climate sensor, temperature.
+     a climate sensor, temperature. This follows what a device tile
+     records. A reading tile that records something else, say `energy`,
+     still opens on the rank's first chip. Opening on whatever the
+     recorder keeps is out of scope.
    - **Unchanged:** the Readings card keeps its order, so a motion
      sensor's Motion row stays above its illuminance. No new strings.
 
@@ -150,7 +155,8 @@ read.
   sensor sends one.
 - **Sends none:**
   - pushing `Routes.homeNetworkMap`;
-  - the demo Home's plug;
+  - the demo Home's plug (run first against the page count without the
+    demo check, where it must fail);
   - a gate relay's device page.
 - **`featureForPath`.** `/devices/0x1` gives null, and `/devices` still
   gives `devicesTab` (analytics_ui_test.dart:576-577 changes).
@@ -165,7 +171,8 @@ read.
   fixture on Temperature.
 - **Readings order.** A motion sensor with illuminance keeps its Readings
   order.
-- There is no S60 on the bench: fixtures only.
+- Not checked on a real S60ZBTPF: fixtures only. If the owner has one,
+  a check on it (voltage row, History card) comes before the release.
 
 ## Read after step 1 (decides step 2)
 
@@ -183,8 +190,12 @@ read.
     look at device pages;
   - in between: the owner decides (D1).
 
+  The bar is read on all Home sessions together. The phone and tablet
+  split is reported beside it and doesn't decide.
+
   The plug count is an upper bound: "switch or plug" also counts
-  multi-gang devices, which step 2 leaves as they are.
+  multi-gang devices, which step 2 leaves as they are, and unmetered
+  wall switches, which get the top without numbers.
 - **Also reported:**
   - History sessions with and without a device page in the same session,
     so the History-to-Pro count can be read apart from the page's
@@ -213,6 +224,10 @@ card:
 **Numbers.** Only what the device reports:
 - **`power`, as "now".** Hidden while the device is offline or has no
   value, so a stale "45 W" never shows. The header already says Offline.
+  "Offline" is known only when Zigbee2MQTT tracks availability
+  (`offline` is `online == false`, device_health.dart:69). Without it, a
+  dead plug keeps its last watts. That is the same limit as the
+  header's state line, accepted, not a bug.
 - **`energy_today` and `energy_month`, when exposed.** Of the converters
   checked (SONOFF, Tuya, IKEA, Philips), only these newer SONOFF plugs
   and relays report a day and a month: S60ZBTPF, S60ZBTPG, MINI-ZB1GP,
