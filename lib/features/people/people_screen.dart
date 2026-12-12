@@ -104,17 +104,17 @@ class PeopleShareNotKnown extends PeopleShare {
 /// Decides for the first line and for Invite alike. Not known unless the
 /// phone is at home, the hub's People [state] says on, [gates] is the
 /// hub's whole list for this connection (not the kept copy, not a list
-/// still arriving or cut off, not an unreadable cache) and every gate in
-/// it can be read. The hub's own gates decide: a gate only this phone kept
-/// ([HomeGatesView.missingOnHub]) is left out, and a removed one (a
-/// tombstone, which has no gate) drops out with it.
+/// still arriving or cut off, not an unreadable cache), every gate in it
+/// can be read, and the hub sent every gate this phone has. A gate the hub
+/// didn't send ([HomeGatesView.missingOnHub]) is a doubt, not a gate gone:
+/// a broker may hand a copy over before its SUBACK, and that copy then
+/// counts as not sent until the hub publishes it again. A removed gate (a
+/// tombstone) is no gate.
 PeopleShare peopleShare({required bool atHome, required PeopleHubState? state, required HomeGatesView? gates}) {
   if (!atHome || state == null || !state.on) return const PeopleShareNotKnown();
   if (gates == null || !gates.complete || gates.gates.suspect) return const PeopleShareNotKnown();
-  final sent = [
-    for (final e in gates.gates.gates)
-      if (!gates.missingOnHub.contains(e.ieee)) e,
-  ];
+  if (gates.missingOnHub.isNotEmpty) return const PeopleShareNotKnown();
+  final sent = gates.gates.gates;
   // Written by a newer Engine, or unreadable: People may be able to take it.
   if (sent.any((e) => e.status == GateStatus.unknownVersion)) return const PeopleShareNotKnown();
   final all = [
