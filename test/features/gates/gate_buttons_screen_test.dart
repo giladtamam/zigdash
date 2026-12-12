@@ -268,6 +268,20 @@ void main() {
     expect(title('busy'), 'Not pressed: pressed a moment ago');
     expect(title('too_many'), 'Not pressed: too many presses this hour');
     expect(title('blocked'), 'Not pressed');
+    GateRow row(String? how) => GateRow(
+      GateRowKind.notPressed,
+      DateTime(2026),
+      who: 'Car button',
+      how: how,
+      why: 'blocked',
+    );
+    expect(
+      gateRowDetail(row('button'), l10n),
+      'Car button',
+      reason:
+          'never "Gate may be open": a button presses whatever the sensor says',
+    );
+    expect(gateRowDetail(row('tap'), l10n), endsWith('Gate may be open'));
   });
 
   testWidgets('a press made before Add is never taken for the one in hand', (

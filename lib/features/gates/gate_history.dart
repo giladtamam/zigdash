@@ -330,6 +330,9 @@ String? gateRowDetail(GateRow row, AppLocalizations l10n) {
       return l10n.gateHistoryMinutes(gateLeftOpenMinutes);
     case GateRowKind.opened when row.remote:
       return l10n.gateHistoryRemote;
+    // B1: a button's refusal is never about the sensor (its title says why).
+    case GateRowKind.notPressed when row.how == 'button':
+      return gateRowWho(row, l10n);
     case GateRowKind.notPressed:
       return '${gateRowWho(row, l10n)} · ${l10n.gateHistoryMayBeOpen}';
     case GateRowKind.opened || GateRowKind.pressed || GateRowKind.notResponding:

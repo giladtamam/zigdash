@@ -1,6 +1,6 @@
 # A virtual gate button in the real Zigbee2MQTT (B1)
 
-`zigdash-button.test.ts` runs the built Engine inside Zigbee2MQTT on Zigbee2MQTT's own test mocks. Only the radio (zigbee-herdsman) and the broker are fake. The controller, every extension, the device definitions and converters (zigbee-herdsman-converters), and the Engine, loaded from `external_extensions/` as on a hub, are the real ones.
+`zigdash-button.test.ts` runs the built Engine inside Zigbee2MQTT on Zigbee2MQTT's own test mocks. The radio (zigbee-herdsman) and the broker are fake, and so are the clock (fake timers), `sleep` and the logger. The controller, every extension, the device definitions and converters (zigbee-herdsman-converters), and the Engine, loaded from `external_extensions/` as on a hub, are the real ones.
 
 ```bash
 hub/test/z2m/run.sh                 # Zigbee2MQTT 2.13.0 (the hubs) and 2.14.4
@@ -20,9 +20,9 @@ ZIGDASH_FIXTURES=test/fixtures/z2m hub/test/z2m/run.sh 2.13.0   # also rewrites 
 
 ## What it shows (16 checks, both versions)
 
-The converters publish exactly `single`, `double` and `long`. The button is added and removed with the app's `/mark`, and the Engine keeps it in its file in Zigbee2MQTT's data folder. Each click presses once, with the hub's OFF 2 s later, whether the gate is open, closed or has no sensor. Double and long presses do nothing. A repeated radio frame moves the gate once: nothing on the way drops repeats, so the 3 s busy window refuses the second one, and it leaves a `busy` ("Just pressed") row. The 21st click in an hour is refused as `too_many`. A relay that never gets the command shows `no_answer` and still gets the safe OFF.
+The converters publish exactly `single`, `double` and `long`. The button is added and removed with the app's `/mark`, and the Engine keeps it in its file in Zigbee2MQTT's data folder. Each click presses once, with the hub's OFF 2 s later, whether the gate is open, closed or has no sensor. Double and long presses do nothing. A repeated radio frame moves the gate once. Neither Zigbee2MQTT nor the converter drops a repeat, so the 3 s busy window refuses the second one and leaves a `busy` row ("Not pressed: pressed a moment ago"). On a real hub the radio chip usually drops the repeat first. The 21st click in an hour is refused as `too_many`. A relay that never gets the command shows `no_answer` and still gets the safe OFF.
 
-A restart presses nothing, even when `state.json` holds a click. Zigbee2MQTT never saves `action` itself, so the test writes it in to prove the replay guard. A button bound to the relay, or one that Zigbee2MQTT debounces or throttles (its own option or `device_options`), can't be added ("Not saved"). Its clicks never press and get a `blocked` row ("Not pressed"); the reason is only in the hub log. A low battery is told once a day.
+A restart presses nothing, even when `state.json` holds a click. Zigbee2MQTT never saves `action` itself, so the test writes it in to prove the replay guard. A button bound to the relay, or one that Zigbee2MQTT debounces or throttles (its own option or `device_options`), can't be added ("Not saved"). Its clicks never press and get a `blocked` row ("Not pressed"), one per gate a minute. The reason is in the hub log. A low battery is told once a day.
 
 Each guard was broken on purpose once (2026-12-12), and the matching check failed every time: the fresh-report guard, the late-click refusal, the bound check, the hour cap, single only, and the delaying option at add.
 

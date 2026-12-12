@@ -1,8 +1,8 @@
 // ZigDash B1: a virtual SONOFF SNZB-01P gate button inside the real Zigbee2MQTT.
 //
 // run.sh copies this file into a Zigbee2MQTT checkout (test/zigdash/) and runs
-// it on Zigbee2MQTT's own test mocks. Only the radio (zigbee-herdsman) and the
-// broker are fake. The controller, every extension, the device definitions and
+// it on Zigbee2MQTT's own test mocks. The radio (zigbee-herdsman), the broker,
+// the clock, sleep and the logger are fake. The controller, every extension, the device definitions and
 // converters (zigbee-herdsman-converters) and the built ZigDash Engine, loaded
 // from external_extensions/ like on a hub, are the real ones.
 //
@@ -290,7 +290,7 @@ describe(`ZigDash B1 on Zigbee2MQTT ${Z2M_VERSION}: a virtual SNZB-01P`, () => {
         expect(relayGot).toStrictEqual(["on", "off", "on", "off", "on", "off"]);
         const rows = buttonRows().filter((e) => e.k === "p");
         expect(rows.length).toBe(3);
-        expect(rows.every((e) => e.w === undefined), "each confirmed by the relay's report").toBe(true);
+        expect(rows.every((e) => e.w === undefined), "each confirmed (Zigbee2MQTT's state after the command, then the relay's report)").toBe(true);
         expect(rows.every((e) => e.n === BTN_NAME && e.f === `btn_${BTN}` && e.g === RELAY)).toBe(true);
         expect(buttonRows().some((e) => e.k === "x")).toBe(false);
     });

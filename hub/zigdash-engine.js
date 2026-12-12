@@ -2914,26 +2914,38 @@ Object.assign(ZigDashEngine.prototype, {
   },
 
   /**
-   * B1: the buttons a mark asks for, checked: at most 3 distinct device
-   * ieees, each a device Zigbee2MQTT knows, never the relay or its sensor,
-   * never another gate's relay or button. [] for none; false to refuse.
+   * B1: the buttons a mark asks for, checked: at most 3 distinct ieees,
+   * never the relay or its sensor, never another gate's relay or button;
+   * each new one a device Zigbee2MQTT knows, an approved model, unbound and
+   * not delayed (debounce or throttle). [] for none; false to refuse.
    */
   gateButtonsAsked(list, ieee, sensor) {
     if (list == null) return [];
     if (!Array.isArray(list) || list.length > GATE_BUTTONS_MAX) return false;
     const g = gatesState(this);
+    const existing = g.gates.get(ieee);
+    const kept = new Set(existing && Array.isArray(existing.buttons) ? existing.buttons : []);
     const out = [];
     for (const b of list) {
       if (typeof b !== 'string' || !GATE_IEEE_RE.test(b) || out.includes(b)) return false;
       if (b === ieee || (sensor && sensor.ieee === b)) return false;
+      for (const [other, gate] of g.gates) {
+        if (other === b) return false;
+        if (other !== ieee && Array.isArray(gate.buttons) && gate.buttons.includes(b)) return false;
+      }
+      // One already on this gate stays (a Remove sends the rest): its
+      // clicks are checked again every time. A new one must qualify now.
+      if (kept.has(b)) { out.push(b); continue; }
       let entity = null;
       try { entity = this.zigbee.resolveEntity(b); } catch (_) { entity = null; }
       if (!entity || typeof entity.isDevice !== 'function' || !entity.isDevice()) return false;
       const model = entity.definition && entity.definition.model;
-      if (!GATE_BUTTON_MODELS.has(model) || this.gateButtonBound(entity) || gateButtonDelayed(entity)) return false;
-      for (const [other, gate] of g.gates) {
-        if (other === b) return false;
-        if (other !== ieee && Array.isArray(gate.buttons) && gate.buttons.includes(b)) return false;
+      const why = !GATE_BUTTON_MODELS.has(model) ? `${model || 'its model'} is not an approved button`
+        : this.gateButtonBound(entity) ? 'bound to a group or a device'
+          : gateButtonDelayed(entity) ? 'Zigbee2MQTT delays its reports (debounce or throttle)' : null;
+      if (why) {
+        this.log('warning', `gates: button ${entity.name || b} not added to ${(existing && existing.name) || ieee}: ${why}`);
+        return false;
       }
       out.push(b);
     }
@@ -3000,24 +3012,26 @@ Object.assign(ZigDashEngine.prototype, {
     const button = entity.ieeeAddr;
     for (const [ieee, gate] of g.gates) {
       if (!Array.isArray(gate.buttons) || !gate.buttons.includes(button)) continue;
-      this.log('warning', `gates: button ${entity.name || button} on ${gate.name || ieee}: Zigbee2MQTT delays its reports (debounce or throttle), not pressed`);
-      this.gatesButtonRefused(ieee, button, typeof entity.name === 'string' && entity.name ? entity.name : 'Button', 'blocked');
+      if (this.gatesButtonRefused(ieee, button, typeof entity.name === 'string' && entity.name ? entity.name : 'Button', 'blocked')) {
+        this.log('warning', `gates: button ${entity.name || button} on ${gate.name || ieee}: Zigbee2MQTT delays its reports (debounce or throttle), not pressed`);
+      }
       return;
     }
   },
 
-  /** A refused button press's history row: one per gate a minute, with why. */
+  /** A refused button press's history row: one per gate a minute, with why. True when it wrote one. */
   gatesButtonRefused(ieee, button, name, why) {
     const g = gatesState(this);
-    if (g.hist && g.hist.stopped) return;
+    if (g.hist && g.hist.stopped) return false;
     if (!g.buttonRows) g.buttonRows = new Map();
     const now = Date.now();
     const last = g.buttonRows.get(ieee);
-    if (last !== undefined && now - last >= 0 && now - last < GATE_BUTTON_ROW_MS) return;
+    if (last !== undefined && now - last >= 0 && now - last < GATE_BUTTON_ROW_MS) return false;
     g.buttonRows.set(ieee, now);
     try {
       this.gatesLogAdd(gateEntry({ t: now, g: ieee, k: 'x', w: why, f: `btn_${button}`, n: gateName(name), h: 'button' }));
     } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
+    return true;
   },
 
   /** B1: a button's battery under 20%: the owner hears it once a day (the gate notices' path). */

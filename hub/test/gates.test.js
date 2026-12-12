@@ -2677,6 +2677,30 @@ test('B1: a button Zigbee2MQTT publishes late (debounce or throttle) never press
   assert.equal(ons(z), 1);
 });
 
+test('B1: a Remove keeps the other buttons even when one of them would not be added now (delayed or bound)', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN, BTN2] }) });
+  z.devices[BTN2].options = { debounce: 1 };
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN2] }, 'r1');
+  assert.deepEqual(result(z), { id: 'r1', ok: true }, 'removing BTN works');
+  assert.deepEqual(z.file().gates['0xgate'].buttons, [BTN2]);
+  // Its clicks are still refused, every time.
+  z.device(BTN2, { action: 'single' }, undefined, { stateChangeReason: 'publishDebounce' });
+  assert.equal(ons(z), 0);
+  // A new one that doesn't qualify is refused, and the hub log says why.
+  z.devices[BTN].zh = { endpoints: [{ binds: [{ target: { groupID: 5 } }] }] };
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN2, BTN] }, 'r2');
+  assert.equal(result(z).why, 'blocked');
+  assert.ok(z.logs.some((m) => /Gate button not added to Gate: bound to a group or a device/.test(m)), z.logs.join('\n'));
+  z.devices[BTN].zh = {};
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN2, BTN] }, 'r3');
+  assert.deepEqual(result(z), { id: 'r3', ok: true });
+  assert.deepEqual(z.file().gates['0xgate'].buttons, [BTN2, BTN]);
+  // The delayed one's refusal is logged once a minute, with its row.
+  const before = z.logs.filter((m) => /delays its reports/.test(m)).length;
+  for (let i = 0; i < 5; i++) z.device(BTN2, { action: 'single' }, undefined, { stateChangeReason: 'publishDebounce' });
+  assert.ok(z.logs.filter((m) => /delays its reports/.test(m)).length - before <= 1);
+});
+
 test('B1: pressing again and again goes at most once per busy window', async (t) => {
   const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
   for (let i = 0; i < 12; i++) { button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(1000); }
