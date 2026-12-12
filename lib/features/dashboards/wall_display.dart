@@ -183,6 +183,10 @@ final wallIdleShowProvider =
 /// the header and the navigation hide until the screen is touched.
 final wallChromeHiddenProvider = StateProvider<bool>((_) => false);
 
+/// True while a wall display or kiosk has dimmed its screen: the touch that
+/// wakes it must not press a gate (gate-one-tap.md).
+final wallDimmedProvider = StateProvider<bool>((_) => false);
+
 const wallChromeDelay = Duration(seconds: 10);
 
 /// Applies Wall display and kiosk to the dashboard on screen: keeps the
@@ -291,11 +295,17 @@ class _WallDisplayScopeState extends ConsumerState<WallDisplayScope> {
     if (mounted) ref.read(proTrialProvider.notifier).used(ProTrialUse.wall);
   });
 
+  void _setDimmed(bool on) {
+    _dimmed = on;
+    final shared = ref.read(wallDimmedProvider.notifier);
+    if (shared.state != on) shared.state = on;
+  }
+
   /// Motion at night: awake, but only dimly (wall-tablet-2.9.md §5).
   void _wokenByMotion() {
     _touched();
     if (_night && _alarms.showing.isEmpty) {
-      _dimmed = true;
+      _setDimmed(true);
       ref.read(screenWakeProvider).brightness(nightWakeBrightness).ignore();
     }
   }
@@ -310,7 +320,7 @@ class _WallDisplayScopeState extends ConsumerState<WallDisplayScope> {
     final alarm = _alarms.showing.isNotEmpty;
     if (hidden.state != alarm) hidden.state = alarm;
     if (_dimmed) {
-      _dimmed = false;
+      _setDimmed(false);
       ref.read(screenWakeProvider).dim(false).ignore();
     }
     if (_idle != null) setState(() => _idle = null);
@@ -356,7 +366,7 @@ class _WallDisplayScopeState extends ConsumerState<WallDisplayScope> {
         _scheduleIdle();
         return;
       }
-      _dimmed = true;
+      _setDimmed(true);
       ref.read(screenWakeProvider).dim(true).ignore();
       final show = _idleShow;
       if (show != WallIdleShow.dim) setState(() => _idle = show);
@@ -368,9 +378,7 @@ class _WallDisplayScopeState extends ConsumerState<WallDisplayScope> {
   void _scheduleNightBoundary() {
     _nightTimer?.cancel();
     final night = ref.read(wallNightProvider(_settingsId));
-    if (!_ambient ||
-        !night.on ||
-        !ref.read(proAccessProvider)) {
+    if (!_ambient || !night.on || !ref.read(proAccessProvider)) {
       return;
     }
     final now = ref.read(wallNowProvider)();
@@ -447,6 +455,7 @@ class _WallDisplayScopeState extends ConsumerState<WallDisplayScope> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
         container.read(wallChromeHiddenProvider.notifier).state = false;
+        container.read(wallDimmedProvider.notifier).state = false;
       } on StateError {
         // The whole scope is gone (app closing): nothing to restore.
       }

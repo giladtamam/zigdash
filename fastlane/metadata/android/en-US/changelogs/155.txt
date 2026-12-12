@@ -1,0 +1,1 @@
+Gates: a new "Press with one tap" switch on the gate's page. For a gate with no sensor that opens, stops and closes on the same button, this phone then presses with one tap instead of the one-second hold. Off by default; each phone chooses for itself.

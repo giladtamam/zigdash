@@ -6342,6 +6342,17 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Pulsar';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Acciona la puerta. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Pulsar con un toque';
+
+  @override
   String get gatePinWrong => 'PIN incorrecto';
 
   @override

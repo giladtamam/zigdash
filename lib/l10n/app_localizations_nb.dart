@@ -6313,6 +6313,17 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Trykk';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Styrer porten. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Trykk uten å holde';
+
+  @override
   String get gatePinWrong => 'Feil PIN';
 
   @override

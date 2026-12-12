@@ -6337,6 +6337,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Pressionar';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Aciona o portão. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Pressionar com um toque';
+
+  @override
   String get gatePinWrong => 'PIN incorreto';
 
   @override

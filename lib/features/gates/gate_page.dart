@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_colors.dart';
@@ -25,6 +26,8 @@ import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
 import '../people/people_hub.dart' show peopleBrokerOpenProvider;
 import '../people/people_on_screen.dart';
 import '../../remote/remote_setup.dart' show atHomeProvider;
+import '../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
 import 'gate.dart';
 import 'gate_controls.dart';
 import 'gate_history.dart' show gateRowPreview;
@@ -33,7 +36,7 @@ import 'gate_page_rows.dart';
 import 'gate_phones.dart';
 import 'gate_setup_entry.dart';
 import 'gate_setup_screen.dart' show GateSetupStart;
-import 'gate_store.dart' show gateOpenUnconfirmed;
+import 'gate_store.dart' show gateOpenUnconfirmed, gatesOneTap, setGateOneTap;
 import 'gate_tile.dart';
 import 'gate_tile_view.dart';
 import 'gates_providers.dart';
@@ -175,6 +178,15 @@ class _GatePageState extends ConsumerState<GatePage> {
                       .set(on),
                 )
               : null,
+        ),
+      // This phone's choice, at home and away: a step-by-step gate with no
+      // sensor only (docs/design/gate-one-tap.md).
+      if (controls.oneTap case final oneTap?)
+        SwitchListTile(
+          contentPadding: const EdgeInsetsDirectional.only(start: 18, end: 14),
+          title: Text(context.l10n.gateOneTap),
+          value: oneTap,
+          onChanged: (on) => unawaited(_setOneTap(entry.ieee, on)),
         ),
     ];
     // People on, and the broker lets anyone in again (checked once a day).
@@ -386,6 +398,23 @@ class _GatePageState extends ConsumerState<GatePage> {
 
   /// The door sensor's Zigbee2MQTT name, from the Home's device list.
   String? _sensorName(GateSensor sensor) => _device(sensor.ieee)?.friendlyName;
+
+  /// "Press with one tap" for gate [ieee] on this phone.
+  Future<void> _setOneTap(String ieee, bool on) async {
+    // Read before the write: the page may close while it waits, and the
+    // tile on the dashboard still has to hear of it.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final analytics = ref.read(analyticsProvider);
+    final prefs = ref.read(sharedPreferencesProvider);
+    // A second tap before the redraw changes nothing and counts nothing.
+    if (gatesOneTap(prefs, widget.connectionId).contains(normalizeIeee(ieee)) ==
+        on) {
+      return;
+    }
+    await setGateOneTap(prefs, widget.connectionId, ieee, on: on);
+    container.invalidate(gatesOneTapProvider(widget.connectionId));
+    analytics.track(GateOneTapChanged(on: on));
+  }
 
   /// The Home's device [ieee], from its Zigbee2MQTT device list.
   Z2mDevice? _device(String ieee) {

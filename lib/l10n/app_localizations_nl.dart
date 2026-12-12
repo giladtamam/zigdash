@@ -6338,6 +6338,17 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Indrukken';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Bedient de poort. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Indrukken met één tik';
+
+  @override
   String get gatePinWrong => 'Verkeerde pincode';
 
   @override

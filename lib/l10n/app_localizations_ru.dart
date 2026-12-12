@@ -6322,6 +6322,17 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Нажать';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Запускает ворота. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Нажатие одним касанием';
+
+  @override
   String get gatePinWrong => 'Неверный PIN';
 
   @override

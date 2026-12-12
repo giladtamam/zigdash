@@ -6361,6 +6361,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Drücken';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Löst das Tor aus. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Drücken ohne Halten';
+
+  @override
   String get gatePinWrong => 'Falsche PIN';
 
   @override

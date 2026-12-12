@@ -6363,6 +6363,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Appuyer';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Actionne le portail. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Appuyer sans maintenir';
+
+  @override
   String get gatePinWrong => 'Code PIN incorrect';
 
   @override

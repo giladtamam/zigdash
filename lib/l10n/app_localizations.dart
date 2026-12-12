@@ -10968,6 +10968,24 @@ abstract class AppLocalizations {
   /// **'Long-press to press the gate. {warning}'**
   String gateHoldSemantics(String warning);
 
+  /// A gate's button when this phone presses a step-by-step gate with one tap: the gate may open, stop or close, so never 'Open'.
+  ///
+  /// In en, this message translates to:
+  /// **'Press'**
+  String get gateActionPress;
+
+  /// Screen-reader label of a gate's one-tap Press button; warning is the line shown under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Press the gate. {warning}'**
+  String gatePressSemantics(String warning);
+
+  /// Switch on a gate's page: this phone presses the gate with one tap, without the one-second hold.
+  ///
+  /// In en, this message translates to:
+  /// **'Press with one tap'**
+  String get gateOneTap;
+
   /// No description provided for @gatePinWrong.
   ///
   /// In en, this message translates to:

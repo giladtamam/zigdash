@@ -638,6 +638,48 @@ void main() {
     },
   );
 
+  group('press with one tap (gate-one-tap.md)', () {
+    const other = '0x00124b00aaaaaaaa';
+
+    test('off until turned on; per gate and per Home; any case of the '
+        'address', () async {
+      SharedPreferences.setMockInitialValues({});
+      final p = await SharedPreferences.getInstance();
+      expect(gatesOneTap(p, 'h1'), isEmpty);
+      await setGateOneTap(p, 'h1', _ieee.toUpperCase(), on: true);
+      expect(gatesOneTap(p, 'h1'), {_ieee});
+      expect(gatesOneTap(p, 'h2'), isEmpty);
+      await setGateOneTap(p, 'h1', other, on: true);
+      await setGateOneTap(p, 'h1', _ieee, on: false);
+      expect(gatesOneTap(p, 'h1'), {other});
+      await setGateOneTap(p, 'h1', other, on: false);
+      expect(gatesOneTap(p, 'h1'), isEmpty);
+    });
+
+    test('nothing is written when nothing changes', () async {
+      SharedPreferences.setMockInitialValues({});
+      final p = await SharedPreferences.getInstance();
+      await setGateOneTap(p, 'h1', _ieee, on: false);
+      expect(p.containsKey(gatesOneTapKey('h1')), isFalse);
+      await setGateOneTap(p, 'h1', _ieee, on: true);
+      final written = p.getString(gatesOneTapKey('h1'));
+      await setGateOneTap(p, 'h1', _ieee, on: true);
+      expect(p.getString(gatesOneTapKey('h1')), written);
+    });
+
+    test('a list that can\'t be read is off', () async {
+      for (final raw in ['{', '{"$_ieee":true}', '[1, null, "$_ieee"]']) {
+        SharedPreferences.setMockInitialValues({gatesOneTapKey('h1'): raw});
+        final p = await SharedPreferences.getInstance();
+        expect(
+          gatesOneTap(p, 'h1'),
+          raw.startsWith('[') ? {_ieee} : isEmpty,
+          reason: raw,
+        );
+      }
+    });
+  });
+
   test('deleting a Home forgets its gates on this phone, not the phone\'s '
       'own id and name, nor another Home\'s', () async {
     SharedPreferences.setMockInitialValues({
@@ -645,6 +687,7 @@ void main() {
       gateEngineKey('h1'): '{"gates":true,"at":1}',
       gatesOpenUnconfirmedKey('h1'): '{"$_ieee":1}',
       forgottenGatesKey('h1'): '["$_ieee"]',
+      gatesOneTapKey('h1'): '["$_ieee"]',
       shortcutGateKey('h1', _ieee): 'state',
       homeGatesKey('h2'): '{}',
       gateEngineKey('h2'): '{"gates":true,"at":1}',

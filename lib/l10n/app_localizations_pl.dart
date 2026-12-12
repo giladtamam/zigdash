@@ -6332,6 +6332,17 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Naciśnij';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Uruchamia bramę. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Naciśnij jednym dotknięciem';
+
+  @override
   String get gatePinWrong => 'Błędny PIN';
 
   @override

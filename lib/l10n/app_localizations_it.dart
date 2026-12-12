@@ -6342,6 +6342,17 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Premi';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Aziona il cancello. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Premi con un tocco';
+
+  @override
   String get gatePinWrong => 'PIN errato';
 
   @override

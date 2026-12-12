@@ -104,6 +104,13 @@ final gatesOpenUnconfirmedProvider = Provider.family<Map<String, int>, String>(
       gatesOpenUnconfirmed(ref.watch(sharedPreferencesProvider), connectionId),
 );
 
+/// This phone's gates pressed with one tap (gatesOneTap); invalidated
+/// when the gate page's switch changes it.
+final gatesOneTapProvider = Provider.family<Set<String>, String>(
+  (ref, connectionId) =>
+      gatesOneTap(ref.watch(sharedPreferencesProvider), connectionId),
+);
+
 /// The phone's clock as the gate tiles read it (tests replace it).
 final gateNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
@@ -244,7 +251,7 @@ typedef GateTileLive = ({
   GateEngine engine,
   GateSensorState? sensor,
   GatePressResult last,
-  void Function({required bool hold})? press,
+  Future<GatePressResult?> Function({required bool hold})? press,
 });
 
 /// [GateTileLive] for [entry], watched from a build.
@@ -280,9 +287,8 @@ GateTileLive gateTileLive(WidgetRef ref, String connectionId, GateEntry entry) {
     last: client?.shown(entry.ieee, keep: keep) ?? GatePressResult.none,
     press: client == null || gate == null
         ? null
-        : ({required bool hold}) => unawaited(
-            client.press(gate, hold: hold, how: GateHow.app, keep: keep),
-          ),
+        : ({required bool hold}) =>
+              client.press(gate, hold: hold, how: GateHow.app, keep: keep),
   );
 }
 

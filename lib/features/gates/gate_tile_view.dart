@@ -51,6 +51,11 @@ enum GateAction {
   /// A 1 s hold sends a press that may stop or close the gate.
   hold,
 
+  /// One tap sends the hold's press (it may stop or close the gate): this
+  /// phone chose "Press with one tap" for a step-by-step gate with no
+  /// sensor (docs/design/gate-one-tap.md).
+  tapPress,
+
   /// Just pressed: nothing to do for the 3 s gap.
   pressed,
 
@@ -192,6 +197,7 @@ GateTileView gateTileView(
   required bool sensorFresh,
   GatePressResult last = GatePressResult.none,
   bool openUnconfirmed = false,
+  bool oneTap = false,
 }) {
   final gate = entry.gate;
   if (entry.status != GateStatus.active || gate == null) {
@@ -236,6 +242,18 @@ GateTileView gateTileView(
   GateTileView hold(GateChip chip, GateWarning warning) =>
       GateTileView(chip, GateAction.hold, warning);
 
+  // "Press with one tap" (gate-one-tap.md): only where the hold is asked
+  // because a step-by-step gate has no sensor, and only while nothing of
+  // an earlier press may still be moving the gate.
+  final onePress =
+      oneTap &&
+      sensor == null &&
+      gate.input == GateInput.step &&
+      !openUnconfirmed;
+  GateTileView press(GateChip chip) => onePress
+      ? GateTileView(chip, GateAction.tapPress, GateWarning.mayClose)
+      : hold(chip, GateWarning.mayClose);
+
   switch (last) {
     case GatePressResult.sending:
       return GateTileView(stateChip(), GateAction.pressing);
@@ -250,7 +268,7 @@ GateTileView gateTileView(
     case GatePressResult.maybeOpen:
       return openInput
           ? const GateTileView(GateChip.notPressed, GateAction.tryAgain)
-          : hold(GateChip.notPressed, GateWarning.mayClose);
+          : press(GateChip.notPressed);
     case GatePressResult.late:
     case GatePressResult.unreachable:
     case GatePressResult.noAnswer:
@@ -266,7 +284,13 @@ GateTileView gateTileView(
         _ => GateChip.notResponding,
       };
       if (tapSafe) return GateTileView(chip, GateAction.tryAgain);
-      return hold(chip, GateWarning.mayClose);
+      // One tap only where nothing went out; after a sent ON, another
+      // phone's press or a lost connection the gate may be moving, and a
+      // second pulse would stop or reverse it: the hold.
+      return switch (last) {
+        GatePressResult.late || GatePressResult.notSent => press(chip),
+        _ => hold(chip, GateWarning.mayClose),
+      };
     case GatePressResult.none:
       break;
   }
@@ -275,7 +299,7 @@ GateTileView gateTileView(
     // A press can only open: the chip is the sensor's word, if any.
     return GateTileView(stateChip(), GateAction.tap);
   }
-  if (sensor == null) return hold(GateChip.noSensor, GateWarning.mayClose);
+  if (sensor == null) return press(GateChip.noSensor);
   if (tapSafe) return const GateTileView(GateChip.closed, GateAction.tap);
   return hold(stateChip(), GateWarning.mayClose);
 }
