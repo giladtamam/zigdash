@@ -2173,7 +2173,7 @@
   "peopleBrokerStillOpen": "Slipper fortsatt inn hvem som helst.",
   "joinHomeUpdateLogin": "Oppdater påloggingen",
   "peopleHomeOffline": "Hjemmet er frakoblet.",
-  "peopleHomeNoGates": "Ingen port er delt med deg ennå.",
+  "peopleHomeNoGateReady": "Ingen port er klar ennå. Spør eieren av hjemmet.",
   "peopleNoGateShareable": "Ingen port kan deles ennå.",
   "peopleNoGateSetUp": "Ingen port kan deles ennå. Sett opp {gate}.",
   "remoteAlready": "Dette hjemmet har allerede fjernstyring. På en telefon som har den: {remote} → {add}.",

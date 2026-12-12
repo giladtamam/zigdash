@@ -7350,7 +7350,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleHomeOffline => 'Das Zuhause ist offline.';
 
   @override
-  String get peopleHomeNoGates => 'Noch kein Tor mit Ihnen geteilt.';
+  String get peopleHomeNoGateReady =>
+      'Noch ist kein Tor bereit. Fragen Sie den Eigentümer des Zuhauses.';
 
   @override
   String get peopleNoGateShareable => 'Noch kein Tor kann geteilt werden.';

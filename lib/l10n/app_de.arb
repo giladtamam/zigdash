@@ -2173,7 +2173,7 @@
   "peopleBrokerStillOpen": "Lässt immer noch jeden herein.",
   "joinHomeUpdateLogin": "Anmeldung aktualisieren",
   "peopleHomeOffline": "Das Zuhause ist offline.",
-  "peopleHomeNoGates": "Noch kein Tor mit Ihnen geteilt.",
+  "peopleHomeNoGateReady": "Noch ist kein Tor bereit. Fragen Sie den Eigentümer des Zuhauses.",
   "peopleNoGateShareable": "Noch kein Tor kann geteilt werden.",
   "peopleNoGateSetUp": "Noch kein Tor kann geteilt werden. Richten Sie {gate} ein.",
   "remoteAlready": "Dieses Zuhause hat schon eine Fernsteuerung. Auf einem Telefon, das sie hat: {remote} → {add}.",

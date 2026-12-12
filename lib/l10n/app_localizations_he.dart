@@ -7194,7 +7194,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleHomeOffline => 'הבית לא מחובר.';
 
   @override
-  String get peopleHomeNoGates => 'עדיין לא שיתפו אתכם בשער.';
+  String get peopleHomeNoGateReady => 'עדיין אין שער מוכן. פנו לבעלים של הבית.';
 
   @override
   String get peopleNoGateShareable => 'עדיין אין שער שאפשר לשתף.';

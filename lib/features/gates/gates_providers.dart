@@ -80,7 +80,8 @@ final homeGatesProvider = StreamProvider.family<HomeGatesView, String>((
 
 /// The gates the dashboard draws: [homeGatesProvider], or this phone's
 /// cached list while that is still opening, so a known gate never shows a
-/// plain switch for a frame.
+/// plain switch for a frame. That stand-in is never
+/// [HomeGatesView.complete]: it says nothing of what the hub has now.
 /// [listen] false reads without watching, outside build.
 HomeGatesView homeGatesNow(
   WidgetRef ref,

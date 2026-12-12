@@ -2173,7 +2173,7 @@
   "peopleBrokerStillOpen": "Släpper fortfarande in vem som helst.",
   "joinHomeUpdateLogin": "Uppdatera inloggningen",
   "peopleHomeOffline": "Hemmet är offline.",
-  "peopleHomeNoGates": "Ingen grind har delats med dig än.",
+  "peopleHomeNoGateReady": "Ingen grind är klar än. Fråga hemmets ägare.",
   "peopleNoGateShareable": "Ingen grind kan delas än.",
   "peopleNoGateSetUp": "Ingen grind kan delas än. Ställ in {gate}.",
   "remoteAlready": "Det här hemmet har redan fjärrstyrning. På en telefon som har den: {remote} → {add}.",

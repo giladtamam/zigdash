@@ -7323,7 +7323,8 @@ class AppLocalizationsIt extends AppLocalizations {
   String get peopleHomeOffline => 'La casa è offline.';
 
   @override
-  String get peopleHomeNoGates => 'Nessun cancello è ancora condiviso con te.';
+  String get peopleHomeNoGateReady =>
+      'Nessun cancello è ancora pronto. Chiedi al proprietario della casa.';
 
   @override
   String get peopleNoGateShareable =>

@@ -246,11 +246,21 @@ void main() {
       await end(tester);
     });
 
-    testWidgets('spinner, then the no-gates line', (tester) async {
+    testWidgets('spinner, then the no-gates line: the gate is not ready, ask the owner', (tester) async {
       final (_, hold) = await joined(tester, (PeopleCall.ok, const [PeopleHome(home: _a)], 0));
       await answer(tester, hold);
       expect(spinner, findsNothing);
-      expect(find.text('No gate is shared with you yet.'), findsOneWidget);
+      expect(find.text("No gate is ready yet. Ask the home's owner."), findsOneWidget);
+      expect(noGates, findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('an owner is not told to ask the owner', (tester) async {
+      final (_, hold) = await joined(tester, (PeopleCall.ok, const [PeopleHome(home: _a, role: 'owner')], 0));
+      await answer(tester, hold);
+      expect(find.text('No gate can be shared yet.'), findsOneWidget);
+      expect(find.text("No gate is ready yet. Ask the home's owner."), findsNothing);
+      expect(noGates, findsOneWidget);
       await end(tester);
     });
 

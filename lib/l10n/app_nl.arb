@@ -2173,7 +2173,7 @@
   "peopleBrokerStillOpen": "Laat nog steeds iedereen binnen.",
   "joinHomeUpdateLogin": "Login bijwerken",
   "peopleHomeOffline": "Het huis is offline.",
-  "peopleHomeNoGates": "Er is nog geen poort met je gedeeld.",
+  "peopleHomeNoGateReady": "Er is nog geen poort klaar. Vraag het de eigenaar van het huis.",
   "peopleNoGateShareable": "Er kan nog geen poort gedeeld worden.",
   "peopleNoGateSetUp": "Er kan nog geen poort gedeeld worden. Stel {gate} in.",
   "remoteAlready": "Dit huis heeft al bediening op afstand. Op een telefoon die het heeft: {remote} → {add}.",

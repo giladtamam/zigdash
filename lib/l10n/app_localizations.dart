@@ -12642,11 +12642,11 @@ abstract class AppLocalizations {
   /// **'The home is offline.'**
   String get peopleHomeOffline;
 
-  /// People member's gate page: the home is online but no gate is shared with this person.
+  /// People member's gate page: the home is online but none of its gates is ready for People yet (the owner has to finish a gate's setup). The person is told to ask the owner.
   ///
   /// In en, this message translates to:
-  /// **'No gate is shared with you yet.'**
-  String get peopleHomeNoGates;
+  /// **'No gate is ready yet. Ask the home\'s owner.'**
+  String get peopleHomeNoGateReady;
 
   /// Owner's People screen: no gate can be used by People or shared by link yet.
   ///

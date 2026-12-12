@@ -7318,7 +7318,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleHomeOffline => 'Dom jest offline.';
 
   @override
-  String get peopleHomeNoGates => 'Nie udostępniono Ci jeszcze żadnej bramy.';
+  String get peopleHomeNoGateReady =>
+      'Żadna brama nie jest jeszcze gotowa. Zapytaj właściciela domu.';
 
   @override
   String get peopleNoGateShareable =>

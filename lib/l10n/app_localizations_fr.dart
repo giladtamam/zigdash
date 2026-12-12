@@ -7351,8 +7351,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peopleHomeOffline => 'La maison est hors ligne.';
 
   @override
-  String get peopleHomeNoGates =>
-      'Aucun portail n\'est encore partagé avec vous.';
+  String get peopleHomeNoGateReady =>
+      'Aucun portail n\'est encore prêt. Demandez au propriétaire de la maison.';
 
   @override
   String get peopleNoGateShareable =>
