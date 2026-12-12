@@ -6700,6 +6700,85 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pairOnDashboard => 'En un tablero';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 El botón de $name necesita una pila nueva';
+  }
+
+  @override
+  String get gateHistoryJustPressed => 'No pulsado: se pulsó hace un momento';
+
+  @override
+  String get gateHistoryTooLate => 'No pulsado: llegó demasiado tarde';
+
+  @override
+  String get gateHistoryTooMany =>
+      'No pulsado: demasiadas pulsaciones esta hora';
+
+  @override
+  String get gateButtonsTitle => 'Botones';
+
+  @override
+  String get gateButtonsNone => 'Ninguno';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n botones',
+      one: '1 botón',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Añadir un botón';
+
+  @override
+  String get gateButtonsRemove => 'Quitar';
+
+  @override
+  String get gateButtonsPick => '¿Qué botón?';
+
+  @override
+  String get gateButtonsPairFirst =>
+      'Primero empareja un botón SONOFF SNZB-01P.';
+
+  @override
+  String get gateButtonsPressOnce => 'Pulsa el botón una vez';
+
+  @override
+  String get gateButtonsAnyone => 'Quien lo tenga puede abrir la puerta.';
+
+  @override
+  String get gateButtonsTest => 'Ahora púlsalo 3 veces desde donde lo usarás';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n de 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Funciona desde ahí';
+
+  @override
+  String get gateButtonsHowTo =>
+      'Una pulsación funciona como el mando de la puerta.';
+
+  @override
+  String get gateButtonsDone => 'Listo';
+
+  @override
+  String get gateButtonsLater => 'Más tarde';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Los botones se configuran en casa, con el Wi-Fi de casa.';
+
+  @override
+  String get gateButtonsNotSaved => 'No se guardó. Inténtalo de nuevo.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override

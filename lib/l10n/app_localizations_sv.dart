@@ -6674,6 +6674,83 @@ class AppLocalizationsSv extends AppLocalizations {
   String get pairOnDashboard => 'På en dashboard';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 Knappen för $name behöver ett nytt batteri';
+  }
+
+  @override
+  String get gateHistoryJustPressed => 'Inte tryckt: trycktes nyss';
+
+  @override
+  String get gateHistoryTooLate => 'Inte tryckt: kom fram för sent';
+
+  @override
+  String get gateHistoryTooMany =>
+      'Inte tryckt: för många tryck den här timmen';
+
+  @override
+  String get gateButtonsTitle => 'Knappar';
+
+  @override
+  String get gateButtonsNone => 'Inga';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n knappar',
+      one: '1 knapp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Lägg till en knapp';
+
+  @override
+  String get gateButtonsRemove => 'Ta bort';
+
+  @override
+  String get gateButtonsPick => 'Vilken knapp?';
+
+  @override
+  String get gateButtonsPairFirst => 'Para först en SONOFF SNZB-01P-knapp.';
+
+  @override
+  String get gateButtonsPressOnce => 'Tryck en gång på knappen';
+
+  @override
+  String get gateButtonsAnyone => 'Den som har den kan öppna grinden.';
+
+  @override
+  String get gateButtonsTest => 'Tryck nu 3 gånger där du ska använda den';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n av 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Fungerar därifrån';
+
+  @override
+  String get gateButtonsHowTo =>
+      'Ett tryck fungerar som grindens fjärrkontroll.';
+
+  @override
+  String get gateButtonsDone => 'Klar';
+
+  @override
+  String get gateButtonsLater => 'Senare';
+
+  @override
+  String get gateButtonsAtHome => 'Knappar ställs in hemma, på hemmets wifi.';
+
+  @override
+  String get gateButtonsNotSaved => 'Inte sparat. Försök igen.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override

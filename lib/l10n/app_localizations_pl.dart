@@ -6688,6 +6688,87 @@ class AppLocalizationsPl extends AppLocalizations {
   String get pairOnDashboard => 'Na dashboardzie';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 Przycisk do $name potrzebuje nowej baterii';
+  }
+
+  @override
+  String get gateHistoryJustPressed =>
+      'Nie naciśnięto: naciśnięto przed chwilą';
+
+  @override
+  String get gateHistoryTooLate => 'Nie naciśnięto: dotarło za późno';
+
+  @override
+  String get gateHistoryTooMany =>
+      'Nie naciśnięto: za dużo naciśnięć w tej godzinie';
+
+  @override
+  String get gateButtonsTitle => 'Przyciski';
+
+  @override
+  String get gateButtonsNone => 'Brak';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n przycisków',
+      few: '$n przyciski',
+      one: '1 przycisk',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Dodaj przycisk';
+
+  @override
+  String get gateButtonsRemove => 'Usuń';
+
+  @override
+  String get gateButtonsPick => 'Który przycisk?';
+
+  @override
+  String get gateButtonsPairFirst =>
+      'Najpierw sparuj przycisk SONOFF SNZB-01P.';
+
+  @override
+  String get gateButtonsPressOnce => 'Naciśnij przycisk raz';
+
+  @override
+  String get gateButtonsAnyone => 'Każdy, kto go ma, może otworzyć bramę.';
+
+  @override
+  String get gateButtonsTest =>
+      'Teraz naciśnij 3 razy z miejsca, gdzie będziesz go używać';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n z 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Działa stamtąd';
+
+  @override
+  String get gateButtonsHowTo => 'Naciśnięcie działa jak pilot bramy.';
+
+  @override
+  String get gateButtonsDone => 'Gotowe';
+
+  @override
+  String get gateButtonsLater => 'Później';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Przyciski ustawia się w domu, w domowej sieci Wi-Fi.';
+
+  @override
+  String get gateButtonsNotSaved => 'Nie zapisano. Spróbuj ponownie.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override

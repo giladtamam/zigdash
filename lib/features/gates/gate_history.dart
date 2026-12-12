@@ -172,6 +172,7 @@ class GateRow {
     this.how,
     this.away = false,
     this.remote = false,
+    this.why,
     this.people = false,
   });
 
@@ -191,6 +192,10 @@ class GateRow {
 
   /// An opening with no ZigDash press: "Remote or gate button".
   final bool remote;
+
+  /// Why a press wasn't pressed, the wire word (`busy`, `late`, …);
+  /// null for a press, or a refusal the row's title already says.
+  final String? why;
 
   /// Its press came through People (the entry's `p`); [who] is the
   /// person's or link's name.
@@ -214,10 +219,12 @@ class GateRow {
       other.how == how &&
       other.away == away &&
       other.remote == remote &&
+      other.why == why &&
       other.people == people;
 
   @override
-  int get hashCode => Object.hash(kind, at, who, how, away, remote, people);
+  int get hashCode =>
+      Object.hash(kind, at, who, how, away, remote, why, people);
 
   @override
   String toString() =>
@@ -270,7 +277,17 @@ List<GateRow> gateRows(
           ),
         );
       case 'x':
-        rows.add(byPress(GateRowKind.notPressed, e));
+        rows.add(
+          GateRow(
+            GateRowKind.notPressed,
+            at(e),
+            who: who(e),
+            how: e.h,
+            away: e.a,
+            people: e.p,
+            why: e.w,
+          ),
+        );
       case 'o':
         final press = e.r == null ? null : presses[e.r];
         rows.add(
@@ -294,7 +311,13 @@ String gateRowTitle(GateRow row, AppLocalizations l10n) => switch (row.kind) {
   GateRowKind.leftOpen => l10n.gateHistoryLeftOpen,
   GateRowKind.pressed => l10n.gateActionPressed,
   GateRowKind.notResponding => l10n.gateChipNotResponding,
-  GateRowKind.notPressed => l10n.gateChipNotPressed,
+  // B1: a button's refusals say why (the button has no light to show it).
+  GateRowKind.notPressed => switch (row.why) {
+    'busy' => l10n.gateHistoryJustPressed,
+    'late' => l10n.gateHistoryTooLate,
+    'too_many' => l10n.gateHistoryTooMany,
+    _ => l10n.gateChipNotPressed,
+  },
 };
 
 /// A row's second line (who, "Remote or gate button", "5 min"); null for
@@ -307,6 +330,9 @@ String? gateRowDetail(GateRow row, AppLocalizations l10n) {
       return l10n.gateHistoryMinutes(gateLeftOpenMinutes);
     case GateRowKind.opened when row.remote:
       return l10n.gateHistoryRemote;
+    // B1: a button's refusal is never about the sensor (its title says why).
+    case GateRowKind.notPressed when row.how == 'button':
+      return gateRowWho(row, l10n);
     case GateRowKind.notPressed:
       return '${gateRowWho(row, l10n)} · ${l10n.gateHistoryMayBeOpen}';
     case GateRowKind.opened || GateRowKind.pressed || GateRowKind.notResponding:

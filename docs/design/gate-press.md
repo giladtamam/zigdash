@@ -579,6 +579,31 @@ show it "App only" (C8). NFC tags: the NFC screen gets the line
 the website's gate page already has (OPEN-input gates, not where the phone
 rests).
 
+**A Zigbee button (B1, feat/gate-button).** Up to 3 approved buttons per
+gate (SONOFF SNZB-01P), set at home with the gate's `/mark` (`buttons`:
+their addresses). It is the one surface outside the app that can stop
+or close a step-by-step gate: the owner decided (2026-12-11) that a
+button works on its own, like the gate's remote, with or without a
+sensor. Its `single` presses through `gatesPress` with `expect: "any"`;
+`double` and `long` do nothing. What keeps it apart from the phone's
+surfaces: it reaches the hub only from inside the mesh's range; only a
+fresh report counts as a click (never Zigbee2MQTT's replayed cache or a
+delayed publish); a button with a `debounce` or `throttle` option (its
+own or `device_options`) can't be added, and its clicks never press but
+get a `blocked` row ("Not pressed", one per gate a minute; the reason is
+in the hub log); a button bound to a group or a device is refused the
+same way (a Remove keeps the gate's other buttons as they are; their
+clicks are checked every time); the 3 s busy window (a click repeated on
+the radio leaves a "pressed a moment ago" row); at most
+20 button presses a gate an hour (`too_many` in the history). The app's
+range test ("press it 3 times from where you'll use it") runs before
+the button is saved, and the picker leaves out the buttons of the
+Home's other gates, so its presses move no gate. History names the
+button; a low battery is told once a day. `hub/test/z2m/` runs the hub's side
+of this on a virtual SNZB-01P inside the real Zigbee2MQTT (2.13.0 and
+2.14.4): the radio, the broker, the clock, `sleep` and the logger are
+fake.
+
 ### 3.6 Fast from a closed app
 
 For every Home and every start (the app, a shortcut, the car), the
@@ -807,7 +832,9 @@ two "G0"s, this plan's bench is H0.
 - **Closing on a car or person.** One-tap surfaces can't close a step-by-step
   gate (hub check, §3.3); hold or a confirm screen only in the app and the
   car; installs only on gates with working photocells (checklist); never
-  automatic opening.
+  automatic opening. The exception is a gate's own Zigbee button (§3.5,
+  the owner's decision): it acts like the gate's remote, from inside the
+  mesh's range only, capped at 20 presses an hour.
 - **A stale or dead sensor.** The freshness window refuses one-tap presses
   once the hub stops hearing from it; the app shows "Gate sensor silent" on
   the tile and in the hub status. Left over: a sensor that dies reading

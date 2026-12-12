@@ -6671,6 +6671,85 @@ class AppLocalizationsCs extends AppLocalizations {
   String get pairOnDashboard => 'Na nástěnce';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 Tlačítko pro $name potřebuje novou baterii';
+  }
+
+  @override
+  String get gateHistoryJustPressed => 'Nestisknuto: stisknuto před chvílí';
+
+  @override
+  String get gateHistoryTooLate => 'Nestisknuto: dorazilo pozdě';
+
+  @override
+  String get gateHistoryTooMany => 'Nestisknuto: příliš mnoho stisků za hodinu';
+
+  @override
+  String get gateButtonsTitle => 'Tlačítka';
+
+  @override
+  String get gateButtonsNone => 'Žádná';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n tlačítek',
+      few: '$n tlačítka',
+      one: '1 tlačítko',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Přidat tlačítko';
+
+  @override
+  String get gateButtonsRemove => 'Odebrat';
+
+  @override
+  String get gateButtonsPick => 'Které tlačítko?';
+
+  @override
+  String get gateButtonsPairFirst =>
+      'Nejdřív spárujte tlačítko SONOFF SNZB-01P.';
+
+  @override
+  String get gateButtonsPressOnce => 'Stiskněte tlačítko jednou';
+
+  @override
+  String get gateButtonsAnyone => 'Kdo ho má, může otevřít bránu.';
+
+  @override
+  String get gateButtonsTest =>
+      'Teď stiskněte 3krát z místa, kde ho budete používat';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n ze 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Odtud funguje';
+
+  @override
+  String get gateButtonsHowTo => 'Stisk funguje jako dálkový ovladač brány.';
+
+  @override
+  String get gateButtonsDone => 'Hotovo';
+
+  @override
+  String get gateButtonsLater => 'Později';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Tlačítka se nastavují doma, na domácí Wi-Fi.';
+
+  @override
+  String get gateButtonsNotSaved => 'Neuloženo. Zkuste to znovu.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override

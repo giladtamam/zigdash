@@ -45,6 +45,9 @@ function fakeZ2m(t, { file, log, cache = {}, groups = [], retained = {} } = {}) 
     '0xdoor': device('0xdoor', 'Gate sensor', { zh: {}, definition: { model: 'SNZB-04' } }),
     '0xlamp': device('0xlamp', 'Lamp'),
     '0xyard': device('0xyard', 'Yard/Gate'),
+    '0x00124b0000000b01': device('0x00124b0000000b01', 'Gate button', { definition: { model: 'SNZB-01P' } }),
+    '0x00124b0000000b02': device('0x00124b0000000b02', 'Car button', { definition: { model: 'SNZB-01P' } }),
+    '0x00124b0000000b09': device('0x00124b0000000b09', 'Other button', { definition: { model: 'WXKG01LM' } }),
   };
   const eventBus = {
     onMQTTMessage: (k, cb) => listeners.mqtt.push(cb),
@@ -97,7 +100,7 @@ function fakeZ2m(t, { file, log, cache = {}, groups = [], retained = {} } = {}) 
     engine, published, injected, subscribed, devices, logs, dir, broker, skipped,
     file: () => JSON.parse(fs.readFileSync(path.join(dir, G.GATES_FILE), 'utf8')),
     mqttIn: (topic, message) => deliver(topic, message),
-    device: (ieee, payload, message) => listeners.entity.forEach((cb) => cb({ entity: devices[ieee], message: message || payload, payload })),
+    device: (ieee, payload, message, extra) => listeners.entity.forEach((cb) => cb({ entity: devices[ieee], message: message || payload, payload, ...extra })),
     z2mPublished: (topic, payload) => listeners.published.forEach((cb) => cb({ topic, payload })),
     all,
     at: (topic) => { const m = all(topic).at(-1); return m && m.payload; },
@@ -2548,3 +2551,206 @@ test('contract: the example log, phones and notice in the fixture are what the E
   if (process.env.GATE_CONTRACT_PRINT) console.log(JSON.stringify(got));
   assert.deepEqual(got, CONTRACT.example);
 });
+
+// ----- B1: gate buttons -----
+
+const BTN = '0x00124b0000000b01';
+const BTN2 = '0x00124b0000000b02';
+const mark = (z, gate, id = 'm1') => z.ask('zigdash/gate/0xgate/mark', { id, gate, pin: '2468' });
+const button = (z, ieee, action) => z.device(ieee, { action });
+const ons = (z) => z.injected.filter((i) => Object.values(i.payload).includes('ON')).length;
+const buttonRows = (z) => z.engine.gates.hist.e.filter((e) => e.h === 'button');
+
+test('B1: a button is marked on a gate, kept in the file and the copy; one gate per button; approved models; at most 3', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }), '0xyard': gateRow('0xyard', 'Yard/Gate') });
+  await mark(z, { input: 'step', sensor: SENSOR, pressSeconds: 1, buttons: [BTN] });
+  assert.deepEqual(z.file().gates['0xgate'].buttons, [BTN]);
+  assert.deepEqual(z.copy('0xgate').buttons, [BTN]);
+  await z.ask('zigdash/gate/0xyard/mark', { id: 'm2', gate: { input: 'step', pressSeconds: 1, buttons: [BTN] }, pin: '2468' });
+  assert.equal(z.answer('zigdash/gate/0xyard/result').why, 'blocked', 'one gate per button');
+  for (const buttons of [['0xgate'], [SENSOR.ieee], ['0x00124b00000000ff'], ['nope'], ['0x00124b0000000b09'], [BTN, BTN2, '0x00124b0000000b03', '0x00124b0000000b04']]) {
+    await mark(z, { input: 'step', sensor: SENSOR, pressSeconds: 1, buttons }, `x${buttons.join('').length}`);
+    assert.equal(result(z).why, 'blocked', JSON.stringify(buttons));
+  }
+  // A save that doesn't name buttons (an older app) keeps them.
+  await mark(z, { input: 'step', sensor: SENSOR, pressSeconds: 2 }, 'm4');
+  assert.deepEqual(z.file().gates['0xgate'].buttons, [BTN]);
+  // [] removes them.
+  await mark(z, { input: 'step', sensor: SENSOR, pressSeconds: 1, buttons: [] }, 'm3');
+  assert.equal('buttons' in z.file().gates['0xgate'], false);
+});
+
+test('B1: a single presses on its own, whatever the sensor says and with no sensor; double and long do nothing; history says the button', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, buttons: [BTN] }), '0xyard': gateRow('0xyard', 'Yard', { buttons: [BTN2] }) });
+  z.devices['0xdoor'].zh.lastSeen = Date.now();
+  z.device('0xdoor', { contact: false }); // open
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 1, 'an open gate: the next step, like its remote');
+  z.device('0xgate', { state: 'ON' });
+  button(z, BTN2, 'single');
+  assert.equal(ons(z), 2, 'a gate with no sensor');
+  const rows = buttonRows(z);
+  assert.ok(rows.some((e) => e.k === 'p' && e.g === '0xgate' && e.n === 'Gate button' && e.f === `btn_${BTN}`));
+  assert.equal(rows.some((e) => e.k === 'x'), false);
+  t.mock.timers.tick(4000);
+  button(z, BTN, 'double');
+  button(z, BTN, 'long');
+  assert.equal(ons(z), 2, 'double and long do nothing');
+});
+
+test('B1: at most 20 button presses a gate an hour, then again as the oldest ages out', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { buttons: [BTN] }) });
+  for (let i = 0; i < 25; i++) { button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(4000); }
+  assert.equal(ons(z), 20);
+  const rows = buttonRows(z).filter((e) => e.k === 'x' && e.w === 'too_many');
+  assert.equal(rows.length, 1, 'the history says why, once a minute');
+  t.mock.timers.tick(3600000 - 25 * 4000 + 1000);
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 21);
+});
+
+test('B1: the cap counts a press whose relay never reports, and one answered after the next click', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { buttons: [BTN] }) });
+  // No relay report at all, a click every 3.2 s.
+  for (let i = 0; i < 30; i++) { button(z, BTN, 'single'); t.mock.timers.tick(3200); }
+  assert.equal(ons(z), 20);
+  t.mock.timers.tick(3600000);
+  // A click, a second one 1 s later (busy, refused, not counted), then the report.
+  for (let i = 0; i < 30; i++) { button(z, BTN, 'single'); t.mock.timers.tick(1000); button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(3000); }
+  assert.equal(ons(z), 40);
+});
+
+test('B1: a button not on any gate, or another device, presses nothing; the gate\'s own button does', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, buttons: [BTN] }) });
+  z.devices['0xdoor'].zh.lastSeen = Date.now();
+  z.device('0xdoor', { contact: true });
+  button(z, BTN2, 'single');
+  z.device('0xlamp', { action: 'single' });
+  assert.equal(ons(z), 0);
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 1);
+});
+
+test('B1: only a fresh report is a click: a replayed cache and lastSeenChanged press nothing, silently', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  const send = (extra, payload = { action: 'single' }) => z.device(BTN, payload, { battery: 90, ...payload }, extra);
+  for (const stateChangeReason of ['publishCached', 'lastSeenChanged']) send({ stateChangeReason });
+  // The whole cache in `message` with an old action, a battery report in `payload`.
+  z.device(BTN, { battery: 90 }, { battery: 90, action: 'single' });
+  send({}, { action: '' });
+  assert.equal(ons(z), 0);
+  assert.equal(buttonRows(z).length, 0);
+  send({});
+  assert.equal(ons(z), 1);
+});
+
+test('B1: a button Zigbee2MQTT publishes late (debounce or throttle) never presses; its clicks get a blocked row; it can\'t be added', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  const send = (extra) => z.device(BTN, { action: 'single' }, { battery: 90, action: 'single' }, extra);
+  const blocked = () => buttonRows(z).filter((e) => e.k === 'x' && e.w === 'blocked' && e.f === `btn_${BTN}`).length;
+  for (const stateChangeReason of ['publishDebounce', 'publishThrottle']) {
+    send({ stateChangeReason });
+    assert.equal(ons(z), 0, stateChangeReason);
+    assert.equal(blocked(), 1, 'one row a minute');
+  }
+  for (const options of [{ debounce: 1 }, { throttle: 60 }]) {
+    t.mock.timers.tick(61000);
+    const before = blocked();
+    z.devices[BTN].options = options;
+    send({});
+    assert.equal(ons(z), 0, JSON.stringify(options));
+    assert.equal(blocked(), before + 1, JSON.stringify(options));
+  }
+  // Another device's late click: nothing at all.
+  t.mock.timers.tick(61000);
+  const rows = buttonRows(z).length;
+  z.device(BTN2, { action: 'single' }, undefined, { stateChangeReason: 'publishDebounce' });
+  assert.equal(buttonRows(z).length, rows);
+  // Adding it with the option on is refused; without it, fine.
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [] }, 'd0');
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN] }, 'd1');
+  assert.equal(result(z).why, 'blocked');
+  z.devices[BTN].options = {};
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN] }, 'd2');
+  assert.deepEqual(result(z), { id: 'd2', ok: true });
+  send({});
+  assert.equal(ons(z), 1);
+});
+
+test('B1: a Remove keeps the other buttons even when one of them would not be added now (delayed or bound)', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN, BTN2] }) });
+  z.devices[BTN2].options = { debounce: 1 };
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN2] }, 'r1');
+  assert.deepEqual(result(z), { id: 'r1', ok: true }, 'removing BTN works');
+  assert.deepEqual(z.file().gates['0xgate'].buttons, [BTN2]);
+  // Its clicks are still refused, every time.
+  z.device(BTN2, { action: 'single' }, undefined, { stateChangeReason: 'publishDebounce' });
+  assert.equal(ons(z), 0);
+  // A new one that doesn't qualify is refused, and the hub log says why.
+  z.devices[BTN].zh = { endpoints: [{ binds: [{ target: { groupID: 5 } }] }] };
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN2, BTN] }, 'r2');
+  assert.equal(result(z).why, 'blocked');
+  assert.ok(z.logs.some((m) => /Gate button not added to Gate: bound to a group or a device/.test(m)), z.logs.join('\n'));
+  z.devices[BTN].zh = {};
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN2, BTN] }, 'r3');
+  assert.deepEqual(result(z), { id: 'r3', ok: true });
+  assert.deepEqual(z.file().gates['0xgate'].buttons, [BTN2, BTN]);
+  // The delayed one's refusal is logged once a minute, with its row.
+  t.mock.timers.tick(61000);
+  const before = z.logs.filter((m) => /delays its reports/.test(m)).length;
+  for (let i = 0; i < 5; i++) z.device(BTN2, { action: 'single' }, undefined, { stateChangeReason: 'publishDebounce' });
+  assert.equal(z.logs.filter((m) => /delays its reports/.test(m)).length - before, 1);
+  // A bound one's refused click says why in the log too.
+  t.mock.timers.tick(61000);
+  z.devices[BTN].zh = { endpoints: [{ binds: [{ target: { groupID: 5 } }] }] };
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 0);
+  assert.ok(z.logs.some((m) => /Gate button on Gate: bound to a group or a device, not pressed/.test(m)));
+});
+
+test('B1: pressing again and again goes at most once per busy window', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  for (let i = 0; i < 12; i++) { button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(1000); }
+  assert.ok(ons(z) >= 3 && ons(z) <= 5, `about one press per 3 s (${ons(z)})`);
+});
+
+test('B1: a low button battery is told once a day', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  const told = [];
+  z.engine.gatesNotice = (kind) => told.push(kind);
+  z.device(BTN, { battery: 15 });
+  z.device(BTN, { battery: 14 });
+  assert.deepEqual(told, ['gateButtonBattery']);
+  t.mock.timers.tick(25 * 3600000);
+  z.device(BTN, { battery: 13 });
+  assert.equal(told.length, 2);
+  z.device(BTN2, { battery: 5 });
+  assert.equal(told.length, 2, 'not a gate button');
+});
+
+test('B1: a gate adopted from a retained copy never takes buttons from it', async (t) => {
+  const copy = JSON.stringify({ v: 1, rev: 3, ieee: '0xgate', name: 'Gate', input: 'step', kind: 'relay', sensor: null, pressSeconds: 1, buttons: [BTN], by: null, at: AT });
+  const z = await ready(t, { file: undefined, retained: { 'zigdash/gates/0xgate': copy } });
+  t.mock.timers.tick(6000);
+  const gate = z.engine.gates.gates.get('0xgate');
+  assert.ok(gate, 'adopted');
+  assert.equal('buttons' in gate, false);
+});
+
+test('B1: a button bound to anything but the coordinator is refused, when added and on a press', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { input: 'open', buttons: [BTN] }) });
+  const coordinator = { getDevice: () => ({ type: 'Coordinator' }) };
+  const relay = { getDevice: () => ({ type: 'Router' }) };
+  z.devices[BTN2].zh = { endpoints: [{ binds: [{ cluster: { name: 'genOnOff' }, target: relay }] }] };
+  await mark(z, { input: 'step', pressSeconds: 1, buttons: [BTN2] }, 'bound');
+  assert.equal(result(z).why, 'blocked', 'bound to the relay: refused');
+  z.devices[BTN].zh = { endpoints: [{ binds: [{ target: coordinator }] }] };
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 1, 'bound to the coordinator only: fine');
+  t.mock.timers.tick(4000);
+  z.devices[BTN].zh = { endpoints: [{ binds: [{ target: { groupID: 5 } }] }] };
+  button(z, BTN, 'single');
+  assert.equal(ons(z), 1, 'bound to a group later: refused on the press');
+  assert.ok(buttonRows(z).some((e) => e.w === 'blocked'));
+});
+

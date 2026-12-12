@@ -6693,6 +6693,86 @@ class AppLocalizationsPt extends AppLocalizations {
   String get pairOnDashboard => 'Em um painel';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 O botão de $name precisa de pilha nova';
+  }
+
+  @override
+  String get gateHistoryJustPressed =>
+      'Não pressionado: pressionado há instantes';
+
+  @override
+  String get gateHistoryTooLate => 'Não pressionado: chegou tarde demais';
+
+  @override
+  String get gateHistoryTooMany =>
+      'Não pressionado: pressionamentos demais nesta hora';
+
+  @override
+  String get gateButtonsTitle => 'Botões';
+
+  @override
+  String get gateButtonsNone => 'Nenhum';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n botões',
+      one: '1 botão',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Adicionar um botão';
+
+  @override
+  String get gateButtonsRemove => 'Remover';
+
+  @override
+  String get gateButtonsPick => 'Qual botão?';
+
+  @override
+  String get gateButtonsPairFirst =>
+      'Primeiro emparelhe um botão SONOFF SNZB-01P.';
+
+  @override
+  String get gateButtonsPressOnce => 'Pressione o botão uma vez';
+
+  @override
+  String get gateButtonsAnyone => 'Quem o tiver pode abrir o portão.';
+
+  @override
+  String get gateButtonsTest => 'Agora pressione 3 vezes de onde vai usá-lo';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n de 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Funciona daí';
+
+  @override
+  String get gateButtonsHowTo =>
+      'Um toque funciona como o controle remoto do portão.';
+
+  @override
+  String get gateButtonsDone => 'Concluído';
+
+  @override
+  String get gateButtonsLater => 'Mais tarde';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Os botões são configurados em casa, no Wi-Fi de casa.';
+
+  @override
+  String get gateButtonsNotSaved => 'Não guardado. Tente novamente.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override

@@ -6677,6 +6677,86 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairOnDashboard => 'На дашборде';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 Кнопке для $name нужна новая батарейка';
+  }
+
+  @override
+  String get gateHistoryJustPressed => 'Не нажато: только что нажимали';
+
+  @override
+  String get gateHistoryTooLate => 'Не нажато: пришло слишком поздно';
+
+  @override
+  String get gateHistoryTooMany => 'Не нажато: слишком много нажатий за час';
+
+  @override
+  String get gateButtonsTitle => 'Кнопки';
+
+  @override
+  String get gateButtonsNone => 'Нет';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n кнопок',
+      few: '$n кнопки',
+      one: '1 кнопка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Добавить кнопку';
+
+  @override
+  String get gateButtonsRemove => 'Удалить';
+
+  @override
+  String get gateButtonsPick => 'Какая кнопка?';
+
+  @override
+  String get gateButtonsPairFirst =>
+      'Сначала подключите кнопку SONOFF SNZB-01P.';
+
+  @override
+  String get gateButtonsPressOnce => 'Нажмите кнопку один раз';
+
+  @override
+  String get gateButtonsAnyone =>
+      'Любой, у кого она есть, может открыть ворота.';
+
+  @override
+  String get gateButtonsTest =>
+      'Теперь нажмите 3 раза оттуда, где будете пользоваться';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n из 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Работает оттуда';
+
+  @override
+  String get gateButtonsHowTo => 'Нажатие работает как пульт ворот.';
+
+  @override
+  String get gateButtonsDone => 'Готово';
+
+  @override
+  String get gateButtonsLater => 'Позже';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Кнопки настраиваются дома, в домашней сети Wi-Fi.';
+
+  @override
+  String get gateButtonsNotSaved => 'Не сохранено. Попробуйте ещё раз.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override

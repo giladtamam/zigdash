@@ -1,0 +1,36 @@
+{
+  "zigbee2mqtt": "2.13.0",
+  "topic": "zigbee2mqtt/Gate button",
+  "gestures": [
+    "single",
+    "double",
+    "long",
+    "battery",
+    "single"
+  ],
+  "messages": [
+    {
+      "action": "single",
+      "linkquality": 120
+    },
+    {
+      "action": "double",
+      "linkquality": 120
+    },
+    {
+      "action": "long",
+      "linkquality": 120
+    },
+    {
+      "battery": 90,
+      "linkquality": 120,
+      "voltage": 2800
+    },
+    {
+      "action": "single",
+      "battery": 90,
+      "linkquality": 120,
+      "voltage": 2800
+    }
+  ]
+}

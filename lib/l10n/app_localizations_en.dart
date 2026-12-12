@@ -6664,6 +6664,82 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairOnDashboard => 'On a dashboard';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 The button for $name needs a new battery';
+  }
+
+  @override
+  String get gateHistoryJustPressed => 'Not pressed: pressed a moment ago';
+
+  @override
+  String get gateHistoryTooLate => 'Not pressed: arrived too late';
+
+  @override
+  String get gateHistoryTooMany => 'Not pressed: too many presses this hour';
+
+  @override
+  String get gateButtonsTitle => 'Buttons';
+
+  @override
+  String get gateButtonsNone => 'None';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n buttons',
+      one: '1 button',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Add a button';
+
+  @override
+  String get gateButtonsRemove => 'Remove';
+
+  @override
+  String get gateButtonsPick => 'Which button?';
+
+  @override
+  String get gateButtonsPairFirst => 'Pair a SONOFF SNZB-01P button first.';
+
+  @override
+  String get gateButtonsPressOnce => 'Press the button once';
+
+  @override
+  String get gateButtonsAnyone => 'Anyone holding it can open the gate.';
+
+  @override
+  String get gateButtonsTest =>
+      'Now press it 3 times from where you\'ll use it';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n of 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Works from there';
+
+  @override
+  String get gateButtonsHowTo => 'A press works like the gate\'s remote.';
+
+  @override
+  String get gateButtonsDone => 'Done';
+
+  @override
+  String get gateButtonsLater => 'Later';
+
+  @override
+  String get gateButtonsAtHome => 'Buttons are set at home, on the home Wi-Fi.';
+
+  @override
+  String get gateButtonsNotSaved => 'Not saved. Try again.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override

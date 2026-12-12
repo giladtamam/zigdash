@@ -331,6 +331,7 @@ class _GatePageState extends ConsumerState<GatePage> {
     final l10n = context.l10n;
     final sensor = settable?.sensor;
     const toAutomations = #automations;
+    const toButtons = #buttons;
     final automations = !ref.read(kioskProvider).on;
     final shown = cause ?? (logMissing ? GateCause.hubOutdated : null);
     final Object? fix = switch (shown) {
@@ -369,6 +370,19 @@ class _GatePageState extends ConsumerState<GatePage> {
                     : Text(sensorName),
                 onTap: () => Navigator.pop(ctx, GateSetupStart.sensor),
               ),
+              // B1: Zigbee buttons, a backup to the phone.
+              ListTile(
+                leading: const Icon(Icons.radio_button_checked),
+                title: Text(l10n.gateButtonsTitle),
+                subtitle: Text(
+                  (settable.buttons ?? const []).isEmpty
+                      ? l10n.gateButtonsNone
+                      : l10n.gateButtonsCount(
+                          (settable.buttons ?? const []).length,
+                        ),
+                ),
+                onTap: () => Navigator.pop(ctx, toButtons),
+              ),
             ],
           ],
         ),
@@ -378,6 +392,17 @@ class _GatePageState extends ConsumerState<GatePage> {
     if (choice == toAutomations) {
       // Automations is a tab of the home's shell; this page is outside it.
       context.go(Routes.homeAutomations(widget.connectionId));
+      return;
+    }
+    if (choice == toButtons && settable != null) {
+      await openGateButtons(
+        container: ProviderScope.containerOf(context, listen: false),
+        navigator: Navigator.of(context, rootNavigator: true),
+        messenger: ScaffoldMessenger.of(context),
+        notSent: context.l10n.controlNotSent,
+        connectionId: widget.connectionId,
+        gate: settable,
+      );
       return;
     }
     if (choice is! GateSetupStart || settable == null) return;
