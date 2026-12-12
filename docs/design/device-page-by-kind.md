@@ -1,6 +1,6 @@
 # Device page by kind: the plug first
 
-Status: plan rev 1 (2026-12-12), not scored, nothing built.
+Status: plan rev 2 (2026-12-12), nothing built. Rev 1 scored 7.
 A second track behind setup (see "Where this sits").
 
 ## Why
@@ -20,51 +20,56 @@ layout for every device. For a plug it hides or misorders what matters:
    `energy` first, so its card opens on "not recorded" while `power` sits
    on the third chip.
 3. **Device pages are never counted.** `feature_used` with `device_page`
-   has 0 rows, ever. Phones open the page with `push` (devices_screen.dart:103,
-   device_sheet.dart:120, tile_actions_sheet.dart:157,
-   network_map_screen.dart:392, alerts_screen.dart:143,
-   panel_form_screen.topics.dart:99, shortcut_app_bridge.dart:207). In
-   go_router 14.8.1 a push doesn't change `currentConfiguration.uri`
-   (`RouteMatchList.push` only copies `matches`, match.dart:584), so
-   `featureForPath` (analytics_tracker.dart:44) still sees `.../devices`.
-   That is the Devices tab, already counted once per session. Tablets
-   swap the detail pane with no route at all (list_detail.dart:45).
-   `initialIeee` is never passed, so the pane never selects a device on
-   its own.
+   has 0 rows since the self-hosted table starts (2026-11-09).
+   - **Phones** open the page with `push`: devices_screen.dart:103,
+     device_sheet.dart:120, tile_actions_sheet.dart:157,
+     network_map_screen.dart:392, alerts_screen.dart:143,
+     panel_form_screen.topics.dart:99 and shortcut_app_bridge.dart:207.
+   - **Why a push isn't seen.** In go_router 14.8.1 a push doesn't change
+     `currentConfiguration.uri`: `RouteMatchList.push` copies only
+     `matches` (match.dart:584). So `featureForPath`
+     (analytics_tracker.dart:44) still sees `.../devices`, the Devices
+     tab, which is already counted once per session.
+   - **Tablets** swap the detail pane with no route at all
+     (lib/features/home/list_detail.dart:45). `initialIeee` is never
+     passed outside tests, so the pane never selects a device on its own.
 
-What we know, 30 days to 2026-12-12, in sessions unless noted (Play robot
-and debug builds excluded):
+**What we know.** 30 days to 2026-12-12, counted in sessions unless noted;
+the Play robot and debug builds are excluded.
 
-- 1,335 sessions had a Home (2,838 in all). The Devices tab was opened in
-  568.
-- **Controlling a device: 621.** One event per session, so the kind is the
-  *first* device controlled in the session: colour light 177, plug or
-  switch 154, light 146, generic 110, cover 34.
-- **Tiles added, counted as tiles:**
-  - plug or switch: 72, in 26 sessions;
-  - climate: 71, in 36 sessions;
-  - light: 40, in 16;
-  - colour light: 26, in 14.
-- **History: 240.** This count includes device-page views:
+**Home sessions** are sessions whose app start had a real Home, or that
+finished setup. Demo-only sessions are out. There were 1,483 of them
+(2,838 sessions in all), and 29% were on tablets.
+- **Devices tab:** 329.
+- **Controlling a device:** 610. The app sends one event per session, so
+  the kind is the *first* device controlled:
+  - colour light 176;
+  - plug or switch 149;
+  - light 143;
+  - generic 108;
+  - cover 34.
+- **Tiles added:**
+  - plug or switch: 42 tiles in 17 sessions;
+  - climate: 32 tiles in 15 sessions;
+  - colour light: 20 in 13;
+  - light: 20 in 6.
+- **History: 172.** This includes device-page views.
   - The page builds its History card inline, and `HistorySheet.initState`
     sends `history` (history_sheet.dart:121-125).
-  - `ListView` builds a card only when it comes near the screen.
-  - So moving the card changes this count when nobody's behaviour has
-    changed.
+  - `ListView` builds a card only when it comes near the screen, so moving
+    the card changes this count even when nobody's behaviour changes.
 
 **Why the plug first:**
 - The page gets the most wrong for it (items 1 and 2).
 - It is the second most common first control.
-- It has the most tiles added.
-- Newer SONOFF plugs report their own daily and monthly use, which the
-  page buries.
-
-Climate wins on sessions (36 vs 26). "Most added" is true only when
-counting tiles.
+- It has the most tiles added, by tiles and about even with climate by
+  sessions (17 vs 15).
+- Newer SONOFF plugs report their own daily and monthly use, and the page
+  buries it.
 
 **"Plug" here** means `DeviceClass.switchPlug`, labelled "Switch or
 plug". That class also covers wall switches, relays without metering and
-multi-gang devices; each case is handled below.
+multi-gang devices. Each case is handled below.
 
 ## A page per kind, like the gate?
 
@@ -78,88 +83,112 @@ app, gates are dashboard devices"). People stays as it is.
 
 ## Where this sits
 
-Setup is where value is lost (14% of setups finish overall, 50% once a
-hub is reached; value-research and setup-ceiling reads, Dec 2026).
+Setup is where value is lost: 14% of setups finish overall, and 50% once
+a hub is reached (value-research and setup-ceiling reads, Dec 2026).
 Nothing here changes setup. This track serves the people who got
-through, about 1,335 Home sessions a month. Step 1 is small and fixes a
-blind spot; step 2 waits for its read.
+through. Step 1 is small and fixes a blind spot; step 2 waits for its
+read.
 
-## Step 1: count, voltage, order (ships alone)
+## Step 1: count, voltage, History order (ships alone)
 
 1. **Count the page in the page.**
    - **What is sent.** `DevicePage` sends
      `FeatureUsed(Feature.devicePage, tile: profile.deviceClass)` once the
-     device is known: in a post-frame callback on the first build with a
-     device, guarded by a flag on the State. That covers phones (pushed)
-     and tablets: each selection is a new State through
+     device is known: in a post-frame callback on the first build that
+     has the device, guarded by a flag on the State. That covers phones
+     (pushed) and tablets, where each selection is a new State through
      `ValueKey(selected)`.
+   - **What isn't.** Nothing is sent for the demo Home
+     (`isDemoConnection(host)`, as `app_started` counts real Homes only).
+     Nothing is sent for a relay that is a gate either: its page is the
+     gate page, even though the network map can still open its device
+     page.
    - **The address rule goes.** `featureForPath` stops answering
-     `devicePage` and returns null for anything below `/devices`. A
-     future router change can then never count `/devices/network-map` as
-     a device page.
-   - **One per kind per session.** `Analytics.track` (analytics.dart:188-195)
-     keys the once-per-session check by feature and kind for
-     `devicePage`, so one session can count a plug page and a climate
-     page. Every other feature keeps its key.
-   - **Policy (owner approves the text, D2).** The `feature_used` row
+     `devicePage` and returns null for anything below `/devices`. A later
+     router change can then never count `/devices/network-map` as a
+     device page.
+   - **Once per kind per session.** `Analytics.track`
+     (analytics.dart:188-195) keys its once-per-session check by feature
+     and kind for `devicePage`, so one session can count a plug page and
+     a climate page. Every other feature keeps its key.
+   - **Policy (owner approves, D2).** The `feature_used` row
      (store/PRIVACY.md:247) changes "device page" to "device page (from
-     <release>, with only the kind of device, such as "light" or "switch
-     or plug"; never which device)".
-   - `history` keeps its meaning. The read splits it instead (below).
+     <release>, once per kind of device in a session, with only the kind,
+     such as "light" or "switch or plug"; never which device)".
+   - **`history`** keeps its meaning; the read splits it instead.
 2. **Voltage on mains devices.** `voltage` leaves the hidden set when all
    three hold:
    - its unit is `V`;
    - the device has no battery expose (`profile.battery == null`);
    - its power source doesn't start with "Battery".
 
-   Battery voltage (mV, or any battery device) stays hidden.
-3. **Numbers in the tile's order.** The Readings card and the History
-   chips sort by the rank `profile.readings` already uses:
-   - the order is temperature, humidity, power, energy, pressure,
-     illuminance, voltage, current;
-   - unknown readings come last, in expose order;
-   - the sort is stable;
-   - the rank moves out of the getter (device_profile.dart:160-183) into
-     a shared `readingRank(property)`.
+   Battery voltage stays hidden: it comes in mV with a diagnostic
+   category, or from a battery device.
 
-   On a plug the first chip is then `power`, the recorded one, and on a
-   climate sensor it is temperature. No new strings.
+   The row is hidden while it has no value, and the page sends no `/get`.
+   The S60ZBTPF doesn't set up reporting for voltage, so on some plugs
+   the row may stay hidden. Mains voltage barely moves, so a
+   last-reported value is fine.
+3. **The History card opens on the recorded reading.**
+   - **Order:** its numeric chips sort by the rank `profile.readings`
+     already uses (temperature, humidity, power, energy, pressure,
+     illuminance, voltage, current). Unknown readings come after those,
+     and ties keep expose order: the sort compares rank, then index,
+     since Dart's sort isn't stable.
+   - **Shared rank:** it moves out of the getter
+     (device_profile.dart:160-183) into a shared `readingRank(property)`.
+   - **Result:** on a plug the first chip is `power`, the recorded one; on
+     a climate sensor, temperature.
+   - **Unchanged:** the Readings card keeps its order, so a motion
+     sensor's Motion row stays above its illuminance. No new strings.
 
 **Tests, each failing first where it fixes a bug:**
 - **The real router.** Pushing `Routes.homeDevice` sends one
   `feature_used` `device_page` with `tile: switch_plug`.
-- **The tablet pane.** At expanded width, selecting a row sends one;
-  selecting a second plug in the same session sends none, and a climate
+- **The tablet pane.** At expanded width, selecting a row sends one
+  event. A second plug in the same session sends none, and a climate
   sensor sends one.
-- **The network map.** Pushing `Routes.homeNetworkMap` sends no
-  `device_page`.
+- **Sends none:**
+  - pushing `Routes.homeNetworkMap`;
+  - the demo Home's plug;
+  - a gate relay's device page.
 - **`featureForPath`.** `/devices/0x1` gives null, and `/devices` still
   gives `devicesTab` (analytics_ui_test.dart:576-577 changes).
-- **Voltage, from an S60ZBTPF-shaped fixture.** That fixture puts energy
-  first, then the switch, `power_on_behavior` (config), current, voltage
-  (V), power and the three counters. On it, voltage shows.
-  - Hidden on an Aqara-shaped sensor (voltage in mV with a battery).
-  - Hidden on a battery device whose voltage is in V.
-- **History.** The S60ZBTPF fixture's History card opens on Power, and a
-  climate fixture's opens on Temperature.
-- **Readings order.** Power, energy, voltage, current, then the counters.
+- **Voltage, from an S60ZBTPF-shaped fixture.** The fixture's exposes, in
+  order: energy, the switch, `power_on_behavior` (config), current,
+  voltage (V), power, then the three counters.
+  - Voltage shows.
+  - It is hidden with no value.
+  - It is hidden on an Aqara-shaped sensor (mV with a battery), and on a
+    battery device whose voltage is in V.
+- **History order.** The S60ZBTPF fixture opens on Power, and a climate
+  fixture on Temperature.
+- **Readings order.** A motion sensor with illuminance keeps its Readings
+  order.
+- There is no S60 on the bench: fixtures only.
 
 ## Read after step 1 (decides step 2)
 
-- **When:** 3 weeks after step 1 is live. Count only sessions on that
-  version, and wait until it has at least 300 Home sessions (extend to 5
-  weeks if needed).
-- **What:** sessions with a device page, by kind, per 100 Home sessions
-  on that version.
+- **Set:** Home sessions (defined above) on the release with step 1 or
+  newer.
+- **When:** once that set reaches 900 sessions, about three weeks at
+  today's roughly 300 a week.
+- **What:** sessions with a device page, by kind, per 100 Home sessions.
+  Phones and tablets are read apart, because a wall tablet's app can run
+  for days and counts once per run.
 - **Bar for step 2:**
-  - plug or switch pages in **at least 3 of every 100** Home sessions
-    (about 40 a month at today's traffic): build step 2;
-  - **under 1 in 100** (about 13 a month): stop this track, because people
-    don't look at device pages and nothing more should be built here;
+  - plug or switch pages in **at least 3 of every 100** Home sessions (27
+    of 900): build step 2;
+  - **under 1 in 100** (9 of 900): stop this track, because people don't
+    look at device pages;
   - in between: the owner decides (D1).
+
+  The plug count is an upper bound: "switch or plug" also counts
+  multi-gang devices, which step 2 leaves as they are.
 - **Also reported:**
   - History sessions with and without a device page in the same session,
-    so the History-to-Pro count can be read apart from page layout;
+    so the History-to-Pro count can be read apart from the page's
+    layout;
   - the order of the other kinds, which picks the next top.
 
 ## Step 2: the plug's top card
@@ -172,6 +201,7 @@ blind spot; step 2 waits for its read.
   without numbers.
 - **Multi-gang devices:** keep today's control card, one row per
   endpoint.
+- **A kiosk** can't reach the page (`kioskRedirect`, app_router.dart:104).
 
 **What the user sees.** One card at the top, in place of the control
 card:
@@ -180,37 +210,46 @@ card:
     0.42 kWh today · 7.3 kWh this month   ← only if the plug reports them
     [        Turn off        ]     ← the one action; amber when on
 
-- **Numbers.** Only what the device reports:
-  - `power` as "now";
-  - `energy_today` and `energy_month` when exposed. Of the converters
-    checked, the newer SONOFF models report them (S60ZBTPF, S60ZBTPG,
-    MINI-ZB1GP, MINI-ZB1GSP, BASIC-ZB1GSP, S61SZBTPB), as do 2 Tuya
-    models. IKEA and Philips don't.
-  - The lifetime `energy` total stays in Readings; a counter since
-    install isn't an at-a-glance number.
-  - Numbers the top shows leave the Readings card. Voltage and current
-    stay there.
-- **The button.** It sends through `sendDeviceCommand` with
-  `DeviceCommand.toggle`, as the switch row does today, so control
-  counting is unchanged. Its label:
-  - on: "Turn off";
-  - off: "Turn on";
-  - not reported yet: "Turn on or off" (`deviceToggle`), which sends
-    TOGGLE.
-- **What stays where it is:**
-  - the header (icon, state line, model);
-  - "This relay opens a gate", under the top;
-  - the History card, which now opens on power (step 1);
-  - Health and Dashboards.
-- **Accessibility.** Hebrew mirrors. At text scale 2.0 the numbers wrap
-  under each other. The screen reader reads "45 watts now".
+**Numbers.** Only what the device reports:
+- **`power`, as "now".** Hidden while the device is offline or has no
+  value, so a stale "45 W" never shows. The header already says Offline.
+- **`energy_today` and `energy_month`, when exposed.** Of the converters
+  checked (SONOFF, Tuya, IKEA, Philips), only these newer SONOFF plugs
+  and relays report a day and a month: S60ZBTPF, S60ZBTPG, MINI-ZB1GP,
+  MINI-ZB1GSP, BASIC-ZB1GSP and S61SZBTPB. Two Tuya heater thermostats
+  report a day, but they aren't plugs.
+- **Stays in Readings:** `energy_yesterday` and the lifetime `energy`
+  total (a counter since install isn't an at-a-glance number), and
+  voltage and current.
+- **Leaves Readings:** what the top shows leaves only the Readings card.
+  The History chips and "Add as reading tile" keep it.
+
+**The button.** It says what it will do, and sends exactly that:
+- on: "Turn off" sends `value_off`;
+- off: "Turn on" sends `value_on`;
+- not reported yet: "Turn on or off" (`deviceToggle`), which sends
+  `DeviceCommand.toggle` as today: `value_toggle`, or ON without one.
+
+So a stale "on" sends OFF to a plug that is already off and nothing
+changes, where a toggle would turn it on. The commands go through
+`sendDeviceCommand` with a new `DeviceCommand.set(f, on:)`, so control
+counting is unchanged.
+
+**What stays where it is:**
+- the header (icon, state line, model);
+- "This relay opens a gate", under the top;
+- the History card, now opening on power (step 1);
+- Health and Dashboards.
+
+**Accessibility.** Hebrew mirrors. At text scale 2.0 the numbers wrap
+under each other. The screen reader says "45 watts now".
 
 **Code.**
 - **The card:** `PlugTop` in `devices/widgets/device_top.dart`.
 - **The choice:** `deviceTopFor(profile, gate, health)` returns the plug
   top or null, and null keeps today's layout. `_DeviceBody` draws its
-  result in place of the control card.
-- **Readings:** `_readings` leaves out what the top shows.
+  result in place of the control card. The Readings card, alone, leaves
+  out what the top shows.
 - **Strings, 13 languages:** `deviceNow`, `deviceToday`,
   `deviceThisMonth`, `deviceTurnOn`, `deviceTurnOff`.
 - **Untouched:** hub/, the Engine and the tile sheet.
@@ -218,13 +257,21 @@ card:
 **Tests.**
 - **When the top shows:** for a single-switch plug only. Not for
   multi-gang devices, a gate, an unsupported device, a light or a cover.
-- **Metered:** the big watts show, and the counter line appears only with
-  `energy_today` or `energy_month`.
-- **Readings card:** no duplicate of what the top shows.
-- **The button:** each label sends its command.
-- **Goldens:** plug on, plug off, unmetered relay, Hebrew, 2.0 text, dark.
-  CI images, plus Linux images through the throwaway `ci/update-goldens`
-  branch.
+- **Metered:**
+  - the big watts show;
+  - they are hidden when offline or with no value;
+  - the counter line appears only with `energy_today` or `energy_month`.
+- **No duplicates.** The Readings card has none; the History chips still
+  include Power.
+- **The button:**
+  - each label sends its command;
+  - with state on, it sends OFF, never a toggle;
+  - with no state, it toggles.
+- **Goldens:**
+  - plug on, plug off and unmetered relay;
+  - Hebrew, 2.0 text and dark;
+  - CI images, plus Linux images through the throwaway `ci/update-goldens`
+    branch.
 - **Emulator:** the Demo home's "Kitchen plug" (demo_home.dart:54), with
   screenshots before asking for a release.
 
@@ -241,24 +288,23 @@ Each needs its own plan, ordered by the read:
 - **D1.** Build step 2 now, or after the read? Recommended: after the
   read.
 - **D2.** Approve the policy text for the kind on `device_page`.
-- **D3 (later).** Put the same plug top in the tile's sheet. That is where
-  a tile tap goes, so it reaches far more people than the page, which
-  is why it waits until the page proves the design.
+- **D3 (later).** The same plug top in the tile's sheet. That is where a
+  tile tap goes, so it reaches far more people than the page, which is
+  why it waits until the page proves the design.
 - **D4 (later).** Usage for plugs without counters. Two sources:
   - Today's kWh from History: the recorder would have to record `energy`
-    too, and only Homes with a recorder have History.
+    too.
   - "On 3 h today" from the Engine's tallies: recorded since 3.2.2 for
     lights, plugs, doors and motion with a tile, but shown nowhere.
 
   Both reach only Homes whose hub records History. In 30 days, 25
-  sessions finished the hub recorder setup and 27 chose this phone.
+  sessions finished the hub recorder's setup and 27 chose this phone.
 
 ## Not in this plan
 
 - **The tile sheet** (D3).
 - **Settings the page hides.** Config exposes such as power-on behaviour,
-  LED and child lock are hidden; the sheet shows them read-only under
-  "More".
+  LED and child lock; the sheet shows them read-only under "More".
 - **Also out:**
   - energy prices;
   - bar charts;
@@ -271,15 +317,16 @@ Each needs its own plan, ordered by the read:
 ## Cost and release
 
 - **Step 1:**
-  - three app files and the analytics key;
+  - four app files (analytics.dart, analytics_tracker.dart,
+    device_page.dart, device_profile.dart);
   - tests;
-  - one policy line;
+  - the policy row;
   - no strings and no goldens.
 
   It rides with the next release.
 - **Step 2:**
-  - one widget and 5 strings in 13 languages (cs, de, en, es, fr, he, it,
-    nb, nl, pl, pt, ru, sv);
+  - one widget, one command and 5 strings in 13 languages (cs, de, en,
+    es, fr, he, it, nb, nl, pl, pt, ru, sv);
   - goldens, including the Linux CI branch;
   - emulator screenshots;
   - an independent score of the build.
