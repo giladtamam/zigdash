@@ -8,7 +8,7 @@ owner's word (see "Taken out of step 1"). Step 2 waits for the read
 - **Plan scores:** 7 (rev 1), then 9 (rev 2); rev 2.1 adds the review's
   three wording notes.
 - **Build scores:** 8, 8, then 9 with all three parts; the two 8s asked
-  for tests, not for code.
+  for tests, not for code. The count alone, after the revert: 9.
 
 A second track behind setup (see "Where this sits").
 
@@ -18,12 +18,12 @@ The device page (devices-tablet-1.13.md §4, `device_page.dart`) has one
 layout for every device. For a plug it hides or misorders what matters:
 
 1. **Voltage is hidden on the page.** `_readings` drops `voltage` with
-   battery and link quality (the `health` set, device_page.dart:466), and
+   battery and link quality (the `health` set, device_page.dart:504), and
    the health card doesn't show it either. The tile's sheet does show it
    (`profile.readings`, device_sheet.dart:454).
 2. **The History card opens on a reading that isn't recorded.**
    `_DeviceHistory` starts on the first numeric reading in expose order
-   (`_i = 0`, device_page.dart:618). The recorder keeps only the tile's
+   (`_i = 0`, device_page.dart:656). The recorder keeps only the tile's
    first reading by rank (`historyShownOnDeviceTile`,
    history_config.dart:61; for a plug, `power`). A SONOFF S60ZBTPF exposes
    `energy` first, so its card opens on "not recorded" while `power` sits
@@ -119,7 +119,7 @@ read.
   router change can then never count `/devices/network-map` as a device
   page.
 - **Once per kind per session.** `Analytics.track`
-  (analytics.dart:188-195) keys its once-per-session check by feature
+  (analytics.dart:189-201) keys its once-per-session check by feature
   and kind for `devicePage`, so one session can count a plug page and a
   climate page. Every other feature keeps its key.
 - **Policy (owner approves, D2).** The `feature_used` row
@@ -166,8 +166,8 @@ Where the build differs from the text above, or adds to it:
     (`go`), not by a push: a push changes no address at all.
   - One guard has no test: the `mounted` check before sending. Nothing a
     user or the count sees changes without it.
-  - The fixtures are a plain plug with a power reading and a climate
-    sensor.
+  - The fixtures are a plain plug with a power reading, a climate
+    sensor, and a relay with only its switch for the gate case.
 - **Emulator check** (debug copy, a fake hub, usage data on). It ran on
   the build that still had the voltage row and the History order. The
   count's code hasn't changed since.
@@ -190,9 +190,10 @@ voltage and orders the History chips as it did before.
   `profile.readings` uses, so the card opened on the recorded reading
   (power on a plug, temperature on a climate sensor).
 
-The code, its tests and the full text are on the local branch
-`keep/device-page-voltage-history` (18fda69e). Bringing either back
-needs the owner's go, and a real device to check the voltage on.
+The code, its tests and the full text are at commit 18fda69e, which is
+in this branch's history and on the local branch
+`keep/device-page-voltage-history`. Bringing either back needs the
+owner's go, and a real device to check the voltage on.
 
 ## Read after step 1 (decides step 2)
 
@@ -227,7 +228,7 @@ needs the owner's go, and a real device to check the voltage on.
 
 **Who.**
 - **Gets the top:** a `switchPlug` device with exactly one switch, that
-  isn't a gate (`gate == null`, device_page.dart:307) and isn't
+  isn't a gate (`gate == null`, device_page.dart:345) and isn't
   unsupported.
 - **Without metering** (wall switches, plain relays): the same top,
   without numbers.
