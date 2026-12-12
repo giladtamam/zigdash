@@ -63,6 +63,7 @@ void main() {
 
   const plug = {'feature': 'device_page', 'tile': 'switch_plug'};
   const climate = {'feature': 'device_page', 'tile': 'climate'};
+  const generic = {'feature': 'device_page', 'tile': 'generic'};
 
   testWidgets('phone: a device page pushed through the real router is '
       'counted once, with its kind', (tester) async {
@@ -228,6 +229,46 @@ void main() {
     change(() => home = 'c1');
     await settle(tester);
     expect(sink.devicePages, [plug]);
+
+    await close(tester);
+  });
+
+  testWidgets('a page counts once, with the kind it first drew', (
+    tester,
+  ) async {
+    // A device still being interviewed lists nothing it can do yet.
+    final joining = Z2mDevice(
+      friendlyName: '0x60',
+      type: 'Router',
+      ieeeAddress: '0x60',
+      powerSource: 'Mains (single phase)',
+    );
+    final devices = StreamController<List<Z2mDevice>>();
+    addTearDown(devices.close);
+    devices.add([joining]);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: devicePageOverrides(
+          prefs: prefs,
+          sink: sink,
+          devices: [joining],
+          devicesLater: devices.stream,
+          home: homeRow(),
+        ),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const DevicePage(connectionId: 'c1', ieee: '0x60'),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(sink.devicePages, [generic]);
+
+    devices.add([meteringPlug]);
+    await settle(tester);
+    expect(find.text('Heater plug'), findsOneWidget, reason: 'the page has it');
+    expect(sink.devicePages, [generic], reason: 'one page, one count');
 
     await close(tester);
   });

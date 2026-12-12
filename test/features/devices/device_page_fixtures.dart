@@ -199,13 +199,14 @@ List<DeviceHealth> healthOf(
 /// What the device page and the Devices list read, for Home `c1` holding
 /// [devices]. [home] is its connection row (null: not found), or [homeOf]
 /// gives a row per Home id; [health] replaces the rows built from [states]
-/// when a test changes them later.
+/// when a test changes them later, and [devicesLater] the device list.
 List<Override> devicePageOverrides({
   required SharedPreferences prefs,
   required AnalyticsSink sink,
   required List<Z2mDevice> devices,
   Map<String, String> states = const {},
   Stream<List<DeviceHealth>>? health,
+  Stream<List<Z2mDevice>>? devicesLater,
   Connection? home,
   Connection? Function(String id)? homeOf,
   HomeGates? gates,
@@ -242,7 +243,9 @@ List<Override> devicePageOverrides({
     panelsForDashboardProvider.overrideWith(
       (ref, _) => Stream.value(const <Panel>[]),
     ),
-    bridgeDevicesStreamProvider.overrideWith((ref, _) => Stream.value(devices)),
+    bridgeDevicesStreamProvider.overrideWith(
+      (ref, _) => devicesLater ?? Stream.value(devices),
+    ),
     deviceHealthProvider.overrideWith(
       (ref, _) => health ?? Stream.value(healthOf(devices, states)),
     ),

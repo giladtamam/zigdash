@@ -183,7 +183,10 @@ Where the build differs from the text above, or adds to it:
 - **Voltage with no value.** Only the Readings row is hidden. The
   History chip stays, so a late first report can't move the chosen chip.
 - **When the page counts.** It waits for the device and for the Home's
-  row to be found, so a Home that isn't known sends nothing. The flag
+  row to be found, so a Home that isn't known sends nothing.
+- **One page, one count.** The page's flag fixes the kind it first drew.
+  A device still being interviewed lists nothing yet and counts as
+  generic, also when its exposes arrive while the page is open. The flag
   resets when the same page is given another device or Home.
 - **Gates.** The gate check reads the same list the page draws by
   (`homeGatesNow`). A phone that hasn't heard of a gate yet draws its
@@ -194,8 +197,12 @@ Where the build differs from the text above, or adds to it:
   without a rank now keep the device's order.
 - **Voltage's edge.** A battery device with no battery reading and no
   battery power source, whose voltage is in V, shows that voltage. The
-  three conditions allow it. Zigbee2MQTT gives a battery's voltage in mV,
-  so this should be rare.
+  three conditions allow it. Zigbee2MQTT's `battery_voltage` is in mV, so
+  this should be rare.
+- **A voltage the tile records and the page hides.** On a battery device
+  whose only ranked reading is a voltage in V, the tile records that
+  voltage, the page hides it, and History opens on another reading. That
+  was so before this step.
 - **Files.** Five, not four: analytics_events.dart changed too (comments
   only).
 - **Policy row.** It says "from 3.14.1" until the release sets the real
@@ -205,9 +212,8 @@ Where the build differs from the text above, or adds to it:
     its test failed there.
   - The network map is checked through the real router by its address
     (`go`), not by a push: a push changes no address at all.
-  - Two guards have no test, because nothing a user or the count sees
-    changes without them: the page's own flag (the session's
-    once-per-kind check drops a repeat anyway) and the `mounted` check.
+  - One guard has no test: the `mounted` check before sending. Nothing a
+    user or the count sees changes without it.
 - **Emulator check** (debug copy, a fake hub with the S60ZBTPF's
   exposes, usage data on):
   - Phone width: the plug, a climate sensor and a light each sent one
