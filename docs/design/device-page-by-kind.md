@@ -1,10 +1,10 @@
 # Device page by kind: the plug first
 
 Status: step 1 is the page count alone, built on
-`feat/device-page-count` (2026-12-12), not released. The voltage row and
-the History order were built with it and taken out the same day on the
-owner's word (see "Taken out of step 1"). Step 2 waits for the read
-(owner, D1).
+`feat/device-page-count` (2026-12-12). It goes out in release 3.14.1
+(156), prepared the same day. The voltage row and the History order were
+built with it and taken out on the owner's word (see "Taken out of
+step 1"). Step 2 waits for the read (owner, D1).
 - **Plan scores:** 7 (rev 1), then 9 (rev 2); rev 2.1 adds the review's
   three wording notes.
 - **Build scores:** 8, 8, then 9 with all three parts; the two 8s asked
@@ -157,8 +157,8 @@ Where the build differs from the text above, or adds to it:
   relay as a switch, and counts it as one.
 - **Files.** Four app files: analytics.dart, analytics_events.dart
   (comments only), analytics_tracker.dart and device_page.dart.
-- **Policy row.** It says "from 3.14.1" until the release sets the real
-  number, with the policy's date.
+- **Policy row.** It says "from 3.14.1", the release that carries the
+  count, and the policy's date line names the change.
 - **Tests.**
   - Each rule was also run against the code with the rule taken out, and
     its test failed there.
