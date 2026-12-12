@@ -525,9 +525,9 @@ void main() {
     });
 
     testWidgets("a gate the phone has that the hub didn't send: not known, the form", (tester) async {
-      // Even when the gates the hub did send can't be shared: the one it
-      // didn't may be a copy that came before the SUBACK.
-      await open(tester, gates: Stream.value(_view([_gate(_front, input: GateInput.open), _gate(_back)], missing: {_front})));
+      // No gate here can be shared, counted or not: the one the hub didn't
+      // send may still be a copy that came before the SUBACK.
+      await open(tester, gates: Stream.value(_view([_gate(_front), _gate(_back)], missing: {_front})));
       await expectNoRow();
       await expectForm(tester);
     });
@@ -723,7 +723,7 @@ void main() {
       ('one bare gate', true, on, _view([_gate(_front)]), true),
       ('no gates', true, on, _view([]), true),
       ('a removed gate alone', true, on, _view([gone]), true),
-      ('a gate not sent', true, on, _view([_gate(_front, input: GateInput.open), _gate(_back)], missing: {_front}), false),
+      ('a gate not sent', true, on, _view([_gate(_front), _gate(_back)], missing: {_front}), false),
       ('an Open input', true, on, _view([_gate(_front, input: GateInput.open)]), false),
       ('confirmed', true, const PeopleHubState(on: true, autoClose: [_front]), _view([_gate(_front, sensor: true)]), false),
       ('away', false, on, _view([_gate(_front)]), false),
@@ -821,7 +821,7 @@ void main() {
     });
 
     testWidgets("a kept gate the hub's whole list doesn't have: not known, the form", (tester) async {
-      await keep(_copy(_front, input: 'open'));
+      await keep(_copy(_front));
       hub.retained[GateTopics.gate(_back)] = _copy(_back, name: 'Back', rev: 2);
       await open(tester, realGuard: true);
       await listWait(tester);
