@@ -265,6 +265,53 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    // gate-one-tap.md: a screen motion woke at night is still dim, so the
+    // touch that brightens it must press no gate; the tiles read the flag.
+    testWidgets('motion at night leaves the dimmed flag on for the tiles, '
+        'until a touch', (tester) async {
+      await pump(tester, {
+        'wall_dim_d1': 0,
+        'wall_idle_show_d1': 'clock',
+        'wall_night_on_d1': true,
+        'wall_motion_sensors_d1': ['0x00158d0001a2b3c4'],
+      }, now: DateTime(2026, 10, 17, 2, 30));
+      bool dimmed() => ProviderScope.containerOf(
+        tester.element(find.byType(WallDisplayScope)),
+      ).read(wallDimmedProvider);
+      expect(dimmed(), isFalse);
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+      expect(dimmed(), isTrue, reason: 'black at night');
+
+      await send(tester, 'Hallway motion', {'occupancy': true});
+      expect(find.byType(WallIdleScreen), findsNothing);
+      expect(wake.brightnessCalls, [nightWakeBrightness]);
+      expect(dimmed(), isTrue, reason: 'awake, but only dimly');
+
+      await tester.tap(find.text('tile'));
+      await tester.pump();
+      expect(dimmed(), isFalse, reason: 'the touch brightens it');
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('motion by day clears the dimmed flag', (tester) async {
+      await pump(tester, {
+        'wall_dim_d1': 1,
+        'wall_idle_show_d1': 'clock',
+        'wall_night_on_d1': true,
+        'wall_motion_sensors_d1': ['0x00158d0001a2b3c4'],
+      }, now: DateTime(2026, 10, 17, 14, 0));
+      bool dimmed() => ProviderScope.containerOf(
+        tester.element(find.byType(WallDisplayScope)),
+      ).read(wallDimmedProvider);
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+      expect(dimmed(), isTrue);
+
+      await send(tester, 'Hallway motion', {'occupancy': true});
+      expect(find.byType(WallIdleScreen), findsNothing);
+      expect(dimmed(), isFalse, reason: 'fully awake by day');
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('night starting while the clock shows turns it black', (
       tester,
     ) async {
