@@ -661,6 +661,9 @@ enum HaNoneChoice {
 
 enum Feature {
   devicesTab,
+
+  /// A device's page was opened, with its kind in `tile`; sent by the page
+  /// itself, once per kind in a session (device-page-by-kind.md).
   devicePage,
   scenes,
   editMode,
@@ -685,14 +688,15 @@ enum Feature {
   automations,
 }
 
-/// The first use of a feature in a session.
+/// The first use of a feature in a session; for a device page, the first
+/// of each kind of device.
 class FeatureUsed extends AnalyticsEvent {
   const FeatureUsed(this.feature, {this.tile});
 
   final Feature feature;
 
-  /// The added tile's device class or panel type, when [feature] is
-  /// tileAdded.
+  /// The added tile's device class or panel type when [feature] is
+  /// tileAdded; the device's class when it is control or devicePage.
   final Enum? tile;
 
   @override

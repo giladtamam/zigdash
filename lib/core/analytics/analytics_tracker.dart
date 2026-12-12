@@ -94,12 +94,17 @@ class _AnalyticsTrackerState extends ConsumerState<AnalyticsTracker> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// The feature a route opens, if it is one ZigDash counts.
+/// The feature a route opens, if it is one ZigDash counts by its address.
+/// Nothing below the Devices tab is: a device page counts itself
+/// (DevicePage), because a pushed page and the tablet's pane change no
+/// address, and the network map is not a device.
 Feature? featureForPath(String path) {
   final parts = Uri(path: path).pathSegments;
-  final i = parts.indexOf('devices');
-  if (i >= 0) return i == parts.length - 1 ? Feature.devicesTab : Feature.devicePage;
-  if (parts.isNotEmpty && parts.last == 'scenes') return Feature.scenes;
-  if (parts.isNotEmpty && parts.last == 'automations') return Feature.automations;
-  return null;
+  if (parts.isEmpty) return null;
+  return switch (parts.last) {
+    'devices' => Feature.devicesTab,
+    'scenes' => Feature.scenes,
+    'automations' => Feature.automations,
+    _ => null,
+  };
 }

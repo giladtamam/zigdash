@@ -574,7 +574,10 @@ void main() {
 
   test('routes that count as features', () {
     expect(featureForPath('/connections/c1/devices'), Feature.devicesTab);
-    expect(featureForPath('/connections/c1/devices/0x1'), Feature.devicePage);
+    // The device page counts itself (device-page-by-kind.md): nothing below
+    // the Devices tab is a feature by its address, the network map included.
+    expect(featureForPath('/connections/c1/devices/0x1'), isNull);
+    expect(featureForPath('/connections/c1/devices/network-map'), isNull);
     expect(featureForPath('/connections/c1/scenes'), Feature.scenes);
     expect(featureForPath('/connections/c1/automations'), Feature.automations);
     expect(featureForPath('/connections/c1/dashboards'), isNull);

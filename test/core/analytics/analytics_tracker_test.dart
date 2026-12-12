@@ -133,4 +133,53 @@ void main() {
     final props = await started(tester, {'engine.rules.a': 2});
     expect(props['automations'], '0');
   });
+
+  // device-page-by-kind.md: the device page counts itself, so an address
+  // below the Devices tab (a device, the network map) is no feature here,
+  // however it was opened.
+  testWidgets('the Devices tab counts by its address, nothing below it does', (tester) async {
+    SharedPreferences.setMockInitialValues({'analytics_consent': true});
+    final p = await SharedPreferences.getInstance();
+    final sink = _Sink();
+    Widget blank(BuildContext _, GoRouterState _) => const SizedBox.shrink();
+    final router = GoRouter(routes: [
+      GoRoute(path: '/', builder: blank),
+      GoRoute(
+        path: '/connections/:id/devices',
+        builder: blank,
+        routes: [
+          GoRoute(path: 'network-map', builder: blank),
+          GoRoute(path: ':ieee', builder: blank),
+        ],
+      ),
+    ]);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(p),
+          appDatabaseProvider.overrideWithValue(db),
+          analyticsAvailableProvider.overrideWithValue(true),
+          analyticsSinkProvider.overrideWithValue(sink),
+          routerProvider.overrideWithValue(router),
+        ],
+        child: AnalyticsTracker(child: MaterialApp.router(routerConfig: router)),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+    List<String?> features() => [
+          for (final e in sink.sent)
+            if (e.$1 == 'feature_used') e.$2['feature'],
+        ];
+
+    router.go('/connections/c1/devices/network-map');
+    await tester.pump();
+    router.go('/connections/c1/devices/0x1');
+    await tester.pump();
+    expect(features(), isEmpty);
+
+    router.go('/connections/c1/devices');
+    await tester.pump();
+    expect(features(), ['devices_tab']);
+  });
 }
