@@ -611,6 +611,34 @@ void main() {
       await end();
     });
 
+    test('home, then the relay: not complete at once', () async {
+      final broker = _Broker();
+      final guard = await _guard(prefs, broker);
+      final (views, end) = await watched(guard);
+      await guard.gates();
+      await Future<void>.delayed(Duration.zero);
+      expect(views.last.complete, isTrue);
+      // The same connection count: only the endpoint says it.
+      broker.endpoint = MqttEndpoint.relay;
+      broker.endpoints.add(MqttEndpoint.relay);
+      await Future<void>.delayed(Duration.zero);
+      expect(guard.listComplete, isFalse);
+      expect(views.last.complete, isFalse);
+      await end();
+    });
+
+    test('a new connection is not the one whose list was known', () async {
+      final broker = _Broker();
+      final guard = await _guard(prefs, broker);
+      await guard.gates();
+      expect(guard.listComplete, isTrue);
+      // Counted before its status is told: that list was another
+      // connection's.
+      broker.generation = 2;
+      expect(guard.listComplete, isFalse);
+      await guard.dispose();
+    });
+
     test('not while disconnected', () async {
       final broker = _Broker();
       final guard = await _guard(prefs, broker);
