@@ -60,6 +60,7 @@ void main() {
     Future<RemoteHome?> Function()? login,
     bool noLogin = false,
     PeopleSession? session = _session,
+    Future<PeopleSession?> Function()? sessionRead,
     List<PeopleHome> homes = const [PeopleHome(home: _homeId, role: 'owner')],
     void Function(ProviderContainer c)? then,
   }) async {
@@ -70,7 +71,7 @@ void main() {
       remoteHomeProvider.overrideWith((ref, _) => noLogin ? Future.value(null) : login?.call() ?? Future.value(_login)),
       mqttManagerProvider.overrideWith((ref, _) async => hub),
       atHomeProvider.overrideWith((ref, _) => hub.endpoint == MqttEndpoint.local),
-      peopleSessionProvider.overrideWith((ref) async => session),
+      peopleSessionProvider.overrideWith((ref) => sessionRead?.call() ?? Future.value(session)),
       peopleHomesProvider.overrideWith(() => _Homes(homes)),
     ]);
     addTearDown(c.dispose);
@@ -103,6 +104,38 @@ void main() {
         ),
         isFalse,
       );
+    });
+
+    test('a remote login that fails when read again, still carrying the earlier one', () async {
+      var calls = 0;
+      bool? before;
+      expect(
+        await row(
+          login: () => calls++ == 0 ? Future.value(_login) : Future.error(StateError('keystore')),
+          then: (c) {
+            before = c.read(peopleGateRowProvider('c1'));
+            c.invalidate(remoteHomeProvider('c1'));
+          },
+        ),
+        isFalse,
+      );
+      expect(before, isTrue, reason: 'shown before the error');
+    });
+
+    test('a sign-in that fails when read again, still carrying the earlier one', () async {
+      var calls = 0;
+      bool? before;
+      expect(
+        await row(
+          sessionRead: () => calls++ == 0 ? Future.value(_session) : Future.error(StateError('keystore')),
+          then: (c) {
+            before = c.read(peopleGateRowProvider('c1'));
+            c.invalidate(peopleSessionProvider);
+          },
+        ),
+        isFalse,
+      );
+      expect(before, isTrue, reason: 'shown before the error');
     });
 
     test('a family phone at home, People on', () async {

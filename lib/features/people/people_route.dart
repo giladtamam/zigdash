@@ -16,6 +16,7 @@ import '../../remote/founder.dart';
 import '../../remote/remote_home.dart';
 import '../../remote/remote_setup.dart' show remoteFits, remoteSoldProvider;
 import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
+import 'people_account.dart' show peopleSessionProvider;
 import 'people_flow.dart';
 import 'people_homes.dart' show PeopleHome;
 import 'people_hub.dart';
@@ -56,12 +57,22 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
   var _shows = _Shows.deciding;
   PeopleHome? _owned;
 
+  /// Ends the wait under way when the page goes first: its timer stops, and
+  /// [_decide] goes on to find the page gone.
+  VoidCallback? _endWait;
+
   String get _id => widget.connectionId;
 
   @override
   void initState() {
     super.initState();
     unawaited(_decide());
+  }
+
+  @override
+  void dispose() {
+    _endWait?.call();
+    super.dispose();
   }
 
   void _show(_Shows shows, [PeopleHome? owned]) {
@@ -73,9 +84,13 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
   }
 
   /// Remote control in this page's place, counted as reached from People:
-  /// Back goes to the page under it.
+  /// Back goes to the page under it. The page under it reads the sign-in
+  /// again here, since a replace never hands its Back on: the owner check
+  /// may have just found it ended.
   void _toRemote() {
-    if (mounted) context.replace(Routes.homeRemote(_id, from: RemoteFrom.people));
+    if (!mounted) return;
+    ref.invalidate(peopleSessionProvider);
+    context.replace(Routes.homeRemote(_id, from: RemoteFrom.people));
   }
 
   Future<void> _decide() async {
@@ -91,7 +106,7 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
     if (!await _remoteWorks(home)) return _show(_Shows.remoteControl);
     final heard = await _hubState();
     if (!mounted) return;
-    final atHome = ref.read(connectionEndpointProvider(_id)).valueOrNull == MqttEndpoint.local;
+    final atHome = ref.read(connectionEndpointProvider(_id)).asData?.value == MqttEndpoint.local;
     if (atHome && heard != null && !heard.on) return _show(_Shows.turnOn);
     final owned = await _ownedHome();
     if (!mounted) return;
@@ -132,27 +147,36 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
     }
 
     final limit = Timer(widget.stateWait, () => end(null));
+    _endWait = () {
+      limit.cancel();
+      end(null);
+    };
     ProviderSubscription<AsyncValue<MqttEndpoint?>>? endpoint;
     ProviderSubscription<AsyncValue<PeopleHubState?>>? state;
     try {
       endpoint = ref.listenManual<AsyncValue<MqttEndpoint?>>(
         connectionEndpointProvider(_id),
         (_, next) {
-          if (next.valueOrNull == MqttEndpoint.relay) end(null);
+          // Not a value carried over a rebuild, as for the state below.
+          if (next.asData?.value == MqttEndpoint.relay) end(null);
         },
         fireImmediately: true,
       );
-      state = ref.listenManual<AsyncValue<PeopleHubState?>>(
-        peopleStateProvider(_id),
-        (_, next) {
-          if (next is AsyncError<PeopleHubState?>) return end(null);
-          // Settled, from this connection: not a value carried over a rebuild.
-          if (next is AsyncData<PeopleHubState?> && !next.isLoading && next.value != null) end(next.value);
-        },
-        fireImmediately: true,
-      );
+      // On the relay already: nothing to listen for.
+      if (!done.isCompleted) {
+        state = ref.listenManual<AsyncValue<PeopleHubState?>>(
+          peopleStateProvider(_id),
+          (_, next) {
+            if (next is AsyncError<PeopleHubState?>) return end(null);
+            // Settled, from this connection: not a value carried over a rebuild.
+            if (next is AsyncData<PeopleHubState?> && !next.isLoading && next.value != null) end(next.value);
+          },
+          fireImmediately: true,
+        );
+      }
       return await done.future;
     } finally {
+      _endWait = null;
       limit.cancel();
       endpoint?.close();
       state?.close();
@@ -164,17 +188,23 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
   /// counts as not owned.
   Future<PeopleHome?> _ownedHome() async {
     final done = Completer<PeopleHome?>();
+    void end(PeopleHome? owned) {
+      if (!done.isCompleted) done.complete(owned);
+    }
+
+    _endWait = () => end(null);
     final sub = ref.listenManual<AsyncValue<PeopleHome?>>(
       peopleOwnedHomeProvider(_id),
       (_, next) {
-        if (done.isCompleted || next.isLoading) return;
-        done.complete(next.hasError ? null : next.valueOrNull);
+        if (next.isLoading) return;
+        end(next.hasError ? null : next.valueOrNull);
       },
       fireImmediately: true,
     );
     try {
       return await done.future;
     } finally {
+      _endWait = null;
       sub.close();
     }
   }

@@ -31,7 +31,8 @@ final peopleGateRowProvider = Provider.autoDispose.family<bool, String>((ref, co
   if (home == null) return true;
   final heard = peopleHeard(ref.watch(peopleStateProvider(connectionId)));
   if (heard != null && !heard.on && ref.watch(atHomeProvider(connectionId))) return true;
-  if (ref.watch(peopleSessionProvider).valueOrNull == null) return false;
+  // Kept through a refresh, not through an error that still carries it.
+  if (ref.watch(peopleSessionProvider).asData?.value == null) return false;
   final owned = ref
       .watch(peopleHomesProvider)
       .where((h) => h.home == home.homeId && h.role == 'owner' && !h.pending)

@@ -1948,6 +1948,79 @@ void main() {
       expect(find.byType(GatePage), findsOneWidget);
       await _done(tester);
     });
+
+    group('Back from People reads what may have changed there', () {
+      late _CountingPeople client;
+
+      /// The gate's page with its real People row (shown: this phone owns
+      /// the Home and turned People on), over a stand-in People page.
+      Future<GoRouter> openPeople(WidgetTester tester, {List<PeopleHome> homes = const [PeopleHome(home: 'h1', role: 'owner')]}) async {
+        addTearDown(hub.dispose);
+        client = _CountingPeople();
+        await prefs.setBool(peopleOnKey('c1'), true);
+        final r = GoRouter(
+          initialLocation: Routes.homeGate('c1', _ieee),
+          routes: [
+            GoRoute(
+              path: '/connections/:id/gates/:ieee',
+              builder: (_, s) => GatePage(connectionId: s.pathParameters['id']!, ieee: s.pathParameters['ieee']!),
+            ),
+            GoRoute(
+              path: '/connections/:id/people',
+              builder: (_, s) => Scaffold(appBar: AppBar(title: const Text('People'))),
+            ),
+          ],
+        );
+        addTearDown(r.dispose);
+        await tester.pumpWidget(ProviderScope(
+          overrides: [
+            ..._overrides(gates: _gates(), prefs: prefs, hub: hub, now: () => now, brokerOpen: true),
+            remoteSoldForProvider.overrideWith((ref, _) => true),
+            remoteFitsProvider.overrideWith((ref, _) => true),
+            remoteHomeProvider.overrideWith((ref, _) async => _remoteLogin),
+            peopleClientProvider.overrideWithValue(client),
+            peopleHomesProvider.overrideWith(() => _KeptHomes(homes)),
+          ],
+          child: MaterialApp.router(
+            routerConfig: r,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ));
+        await settle(tester);
+        expect(people, findsOneWidget);
+        expect(find.byKey(const Key('gate-people-broker-open')), findsOneWidget);
+        await tester.tap(people);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(GatePage), findsNothing);
+        return r;
+      }
+
+      Future<void> back(WidgetTester tester, GoRouter r) async {
+        r.pop();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(GatePage), findsOneWidget);
+      }
+
+      testWidgets('People turned off there: the row and the broker warning go', (tester) async {
+        final r = await openPeople(tester, homes: const [PeopleHome(home: 'h1', role: 'owner', offline: true)]);
+        await prefs.setBool(peopleOnKey('c1'), false);
+        await back(tester, r);
+        expect(people, findsNothing);
+        expect(find.byKey(const Key('gate-people-broker-open')), findsNothing);
+        await _done(tester);
+      });
+
+      testWidgets('signed out there: the row goes', (tester) async {
+        final r = await openPeople(tester);
+        client.signedIn = null;
+        await back(tester, r);
+        expect(people, findsNothing);
+        await _done(tester);
+      });
+    });
   });
 }
 
@@ -1972,8 +2045,11 @@ class _CountingPeople extends PeopleClient {
 
   final serverCalls = <String>[];
 
+  /// The sign-in this phone keeps.
+  PeopleSession? signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+
   @override
-  Future<PeopleSession?> session() async => const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+  Future<PeopleSession?> session() async => signedIn;
 
   @override
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {

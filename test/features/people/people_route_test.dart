@@ -15,6 +15,7 @@ import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/kiosk/kiosk.dart';
 import 'package:zigdash/features/onboarding/demo_service.dart' show demoHost;
+import 'package:zigdash/features/people/people_account.dart' show peopleSessionProvider;
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_flow.dart';
 import 'package:zigdash/features/people/people_homes.dart';
@@ -116,6 +117,7 @@ void main() {
     Future<PeopleHome?> Function()? owned,
     void Function(ProviderContainer c)? before,
     bool tap = true,
+    List<Override> extra = const [],
   }) async {
     addTearDown(hub.dispose);
     FlutterSecureStorage.setMockInitialValues({
@@ -164,6 +166,7 @@ void main() {
       // The turn-on steps stop at their first check, quietly.
       peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async => null),
       homeGatesProvider.overrideWith((ref, _) => const Stream.empty()),
+      ...extra,
     ]);
     addTearDown(c.dispose);
     before?.call(c);
@@ -307,6 +310,25 @@ void main() {
       expect(remoteFromPeople, findsOneWidget);
     });
 
+    testWidgets('5. the sign-in is read again for the page under it, since Back from a replace never reaches it', (tester) async {
+      var reads = 0;
+      hubSays(true);
+      await open(
+        tester,
+        extra: [
+          peopleSessionProvider.overrideWith((ref) {
+            reads++;
+            return Future.value(null);
+          }),
+        ],
+        // The gate page under the route watches the sign-in.
+        before: (c) => c.listen(peopleSessionProvider, (_, _) {}),
+      );
+      await tester.pumpAndSettle();
+      expect(remoteFromPeople, findsOneWidget);
+      expect(reads, 2);
+    });
+
     testWidgets('5. a phone that doesn\'t own the home: Remote control, in the route\'s place', (tester) async {
       hubSays(true);
       await open(tester);
@@ -399,6 +421,68 @@ void main() {
       expect(deciding, findsOneWidget);
       await tester.pumpAndSettle();
       expect(find.byType(PeopleOnScreen), findsOneWidget);
+    });
+
+    testWidgets('no state within 5 s, not owned: on to row 5, and the wait\'s watcher is closed', (tester) async {
+      await open(tester);
+      await tester.pump(const Duration(milliseconds: 4900));
+      expect(deciding, findsOneWidget);
+      expect(hub.open, isNotEmpty, reason: 'still waiting');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(remoteFromPeople, findsOneWidget);
+      expect(hub.open, isEmpty);
+    });
+
+    testWidgets('a state that fails counts as none: no 5 s wait, and its listener is closed', (tester) async {
+      final states = StreamController<PeopleHubState?>();
+      addTearDown(states.close);
+      await open(tester, extra: [peopleStateProvider.overrideWith((ref, _) => states.stream)]);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(deciding, findsOneWidget);
+      expect(states.hasListener, isTrue);
+      states.addError(StateError('broker'));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(remoteFromPeople, findsOneWidget);
+      expect(states.hasListener, isFalse);
+    });
+
+    testWidgets('a state stream that ends with nothing: the wait ends at 5 s', (tester) async {
+      prefs.setBool(peopleOnKey('c1'), true);
+      await open(tester, owned: () async => _owned, extra: [
+        peopleStateProvider.overrideWith((ref, _) => const Stream<PeopleHubState?>.empty()),
+      ]);
+      await tester.pump(const Duration(milliseconds: 4900));
+      expect(deciding, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+    });
+
+    testWidgets('Back while it waits for the hub: the wait ends with the page, no timer left', (tester) async {
+      await open(tester, owned: () async => _owned);
+      await tester.pump(const Duration(seconds: 1));
+      expect(deciding, findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('People row'), findsOneWidget);
+      expect(hub.open, isEmpty);
+      // A timer left running would fail the test as it ends.
+    });
+
+    testWidgets('Back while the owner is looked up: nothing more happens', (tester) async {
+      hubSays(true);
+      final answer = Completer<PeopleHome?>();
+      await open(tester, owned: () => answer.future);
+      await tester.pump(const Duration(seconds: 1));
+      expect(deciding, findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      answer.complete(null);
+      await tester.pumpAndSettle();
+      expect(find.text('People row'), findsOneWidget);
+      expect(remoteFromPeople, findsNothing);
     });
 
     testWidgets('it decides once: the hub saying "on" during the steps doesn\'t take them away', (tester) async {
