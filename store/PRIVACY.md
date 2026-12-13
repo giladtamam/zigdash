@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 12 December 2026 (adds the kind of device to the count of device pages; replaces the policy published earlier the same day)
+**Effective date:** 13 December 2026 (adds Zigbee gate buttons: their addresses in gate settings, their presses and refusals in gate history, and their low-battery gate alert)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -538,7 +538,8 @@ below, is the exception: its server keeps who opened which gate):
 
 - **Gate settings.** For each gate: the relay, its name, how the gate
   board's input works, its door sensor and the reading that means closed,
-  how long a press lasts, when it was set up, and the random id of the
+  how long a press lasts, the Zigbee buttons that may press it (their
+  addresses), when it was set up, and the random id of the
   phone that set it up when the app sends one. If a gate PIN is set (this
   version sets none), the Engine keeps only its salted hash. ZigDash
   Engine keeps them in `zigdash-gates.json` in Zigbee2MQTT's data folder
@@ -547,10 +548,15 @@ below, is the exception: its server keeps who opened which gate):
   hub in `zigdash-gate-log.json` in the same folder, with a retained copy
   on your broker (`zigdash/gate/log`), so every phone of the Home shows the
   same history. An event holds the hub's time, which gate, and what
-  happened: pressed, not pressed because the gate may be open, opened,
+  happened: pressed, not pressed (and why: the gate may be open, it was
+  pressed a moment ago, the press came too late, a button pressed too
+  many times in an hour, or the hub could not take a button's press),
+  opened,
   closed, or left open for 5 minutes. A press also holds the pressing
-  phone's random id and name, how it was pressed (the app, a widget, a
-  Quick Settings tile, an NFC tag, a shortcut or Device Controls) and
+  phone's random id and name (for a Zigbee button of your Home: its
+  address and name), how it was pressed (the app, a widget, a
+  Quick Settings tile, an NFC tag, a shortcut, Device Controls or a
+  button) and
   whether it came from away through the relay. An opening notes the press
   it followed, or that no ZigDash press came before it (a remote or the
   gate's own button). The history screen shows who pressed and whether
@@ -570,10 +576,12 @@ below, is the exception: its server keeps who opened which gate):
 - **Gate alerts** (Android). If you turn on **Gate alerts** on a gate's
   page (this needs Alerts set up for the Home on that phone), your hub
   notifies that phone when a gate is opened by a ZigDash press, pressed (a
-  gate without a door sensor), or left open for 5 minutes. They go through
+  gate without a door sensor), or left open for 5 minutes, and when a
+  gate's Zigbee button needs a new battery (at most once a day). They go
+  through
   the same end-to-end encrypted push as other alerts (see
   [Alerts](#alerts)) and hold the Home's name, the gate's name, the time,
-  the name of the phone that pressed, and the ids the phone needs to open
+  the name of the phone or button that pressed, and the ids the phone needs to open
   the gate's history. Opened and pressed alerts never go to the phone that
   pressed; left open goes to every phone with Gate alerts on, also when a
   remote or the gate's own button opened it (such an opening sends no

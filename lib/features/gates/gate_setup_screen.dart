@@ -148,6 +148,7 @@ abstract interface class GateSetupPort {
     required GateInput input,
     required GateSensor? sensor,
     String? pin,
+    List<String>? buttons,
   });
 
   /// A guided press through the hub (`check: true`, `expect: any`); true

@@ -1,0 +1,1 @@
+Gates: a SONOFF SNZB-01P Zigbee button can now press a gate, as a backup to your phone. Add it at home in the gate's settings › Buttons: press it once, then 3 times from where you'll use it. A click works like the gate's remote; double and long presses do nothing. History shows which button pressed, and Gate alerts tell you when its battery runs low.

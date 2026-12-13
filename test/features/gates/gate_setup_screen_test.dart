@@ -87,6 +87,7 @@ class _FakePort implements GateSetupPort {
     required GateInput input,
     required GateSensor? sensor,
     String? pin,
+    List<String>? buttons,
   }) async {
     marks.add({
       'input': input,
