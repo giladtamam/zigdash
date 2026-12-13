@@ -1,6 +1,6 @@
 # People: easy to find
 
-Status: plan, revision 4, 2026-12-13. Nothing is built. Release if approved:
+Status: plan, revision 5, 2026-12-13. Nothing is built. Release if approved:
 3.14.3 (158), built on main at d8849255, sent to Play only after 3.14.2 (157)
 is live.
 
@@ -18,6 +18,11 @@ is live.
   additions: an arrow on the gate tile's name, the row kept away from home,
   Presses left to the gate's History, and the off switch kept on Remote
   control for phones that can't reach People. All are in this revision.
+- Revision 4 scored 8/10. Its one blocking issue is fixed in revision 5:
+  the phone's MQTT session cache replayed a state heard at home after the
+  phone had left. `peopleStateProvider` now counts only states from the
+  current connection to the hub's own broker (change 4, "Only fresh
+  states").
 - Revision 3 scored 8/10. Its two blocking issues are fixed in revision 4:
   - the hub never seals an "off" (`hub/src/people.js:654`), so "off" is read
     plain, as `peopleSetAndWait` already reads it (`people_hub.dart:190`);
@@ -107,7 +112,7 @@ same.
 | This home, on this phone (the first row that holds) | The row |
 | --- | --- |
 | Remote control not sold, or can't work for this home (the globe's rule: `remoteSoldForProvider`, `remoteFitsProvider`; the dashboard's globe reads the same) | hidden |
-| The remote login not yet read, or unreadable (`remoteHomeProvider` has no value: loading or error) | hidden |
+| The remote login not settled: still loading, or an error, even one that still carries an older value. Only a plain `AsyncData` from `remoteHomeProvider` counts. | hidden |
 | No remote login on this phone (read, and none) | shown, opening the route's People page with the one "Remote control" button (decision D1) |
 | Connected straight to the hub's broker (`MqttEndpoint.local`, which turning on needs, `people_on_screen.dart:140`), and the hub's People state says off (`!state.on`; the hub never seals an off, `hub/src/people.js:654`) | shown: a tap opens the route (turning on) |
 | All three of the following hold. The row is shown, and a tap opens the route (People), at home and away. | |
@@ -150,6 +155,16 @@ the home's remote address, and waits for it for at most 5 s. Through the
 relay it never comes (`hub/src/engine.js:269`), so the page doesn't wait
 there. The state read, or none, is kept in the page's own state for rows 3
 and 4, because the provider is `autoDispose`.
+
+**Errors never leave the spinner up.** The page catches secure-storage
+errors from `remoteHomeStoreProvider.read` and `readFounder`
+(`remote_home.dart:66`, `:88`), which don't catch them themselves:
+- an unreadable login counts as no login (row 2);
+- an unreadable founder status counts as none.
+
+Reading the hub's state ends in one of three ways: a value, the 5 s limit,
+or the stream ending or failing (for example, `StateError` when it yields
+nothing). Only a value is a state; the other two count as no state.
 
 **Row 2 reads only what the phone keeps.** Sold is `remoteSoldProvider`, or
 the kept founder status (`remoteHomeStoreProvider.readFounder`) says
@@ -218,6 +233,31 @@ didn't turn People on itself, so today it has nothing kept, and its switch
 shows off. The fix is a new key on the phone, `people.seen.<id>`: the hub's
 People state last heard at home.
 
+- **Only fresh states:** `MqttManager` keeps the newest message per topic for
+  the whole app session (`_latest`, `mqtt_manager.dart:355`). It hands that
+  message to every new watcher (`:1298`), even after the phone has moved
+  from the home's broker to the relay. So `peopleStateProvider` changes in
+  three ways:
+  1. It watches the connection's endpoint (`connectionEndpointProvider`), so
+     it starts again whenever the endpoint changes.
+  2. It subscribes only on a direct connection to the hub's broker: at home
+     (`MqttEndpoint.local`) or through the home's remote address
+     (`MqttEndpoint.remote`). On the relay, or with no connection, it yields
+     nothing.
+  3. It drops every message from an earlier connection
+     (`m.connectionGeneration != mgr.connectionGeneration`, in place of
+     today's `< 0`, `people_hub.dart:376`).
+
+  The effects:
+  - Leaving home clears the provider instead of keeping the state heard at
+    home, and the kept keys answer from then on.
+  - A refresh after turning off away can't bring back an old "on", or
+    rewrite `people.seen` with it.
+  - A new connection waits for its own retained state, which the broker
+    sends at once.
+
+  `peopleSetAndWait` makes its own subscription and checks the seal's time
+  (`people_hub.dart:186`), so it is not affected.
 - **Writing it:** `peopleStateProvider` sets it to `true` only on a sealed
   state that says on (`enginePub` checked with the home key,
   `people_hub.dart:82`). That is the same rule `peopleKeepCaps` follows
@@ -537,7 +577,15 @@ iOS gets A to C with the next iOS merge. D is Android only.
     route goes to row 5 and not to People;
   - an unreadable remote login keeps the row hidden;
   - after turning People off away, with a state heard at home earlier, the
-    row and Remote control both show People off at once.
+    row and Remote control both show People off at once, and the old "on"
+    is not replayed into `people.seen`;
+  - from the home's broker to the relay in one session, `peopleStateProvider`
+    drops the state heard at home (whether "on" or "off"), and the kept keys
+    answer;
+  - after a reconnect, only the new connection's state counts.
+- **The route's errors:**
+  - an unreadable secure storage goes to row 2, with no endless spinner;
+  - a state stream that ends or fails counts as no state.
 - **More route cases** (change 2):
   - a build where remote control isn't sold, with a founder's home, makes no
     relay call;
