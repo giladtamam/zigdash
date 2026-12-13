@@ -80,6 +80,9 @@ class _Verifier extends PeopleClient {
   String? homeName;
   var listsName = true;
 
+  /// The name as the verifier keeps it (cleaned).
+  String Function(String) keepsAs = (name) => name;
+
   @override
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
     calls.add('homes');
@@ -140,7 +143,7 @@ class _Verifier extends PeopleClient {
     calls.add('home name $home $name');
     await holdName?.future;
     if (nameError case final e?) throw e;
-    if (answer == PeopleCall.ok && listsName) homeName = name;
+    if (answer == PeopleCall.ok && listsName) homeName = keepsAs(name);
     return answer;
   }
 
@@ -904,6 +907,72 @@ void main() {
       await back(tester);
       expect(find.text('Beach house'), findsOneWidget);
       expect(find.text('Name this home'), findsNothing);
+    });
+
+    testWidgets('Save: People then shows the name as the verifier kept it', (tester) async {
+      verifier.keepsAs = (name) => name.replaceAll('\u200b', '');
+      await open(tester, name: null);
+      await tapInvite(tester);
+      await tester.enterText(field, 'Beach\u200bhouse');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      await back(tester);
+      expect(find.text('Beachhouse'), findsOneWidget);
+    });
+
+    testWidgets('the name on its way: + shows it, and nothing else starts', (tester) async {
+      await open(tester, name: null);
+      verifier.holdName = Completer<void>();
+      await tapInvite(tester);
+      await tester.tap(save);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('people-add-working')), findsOneWidget);
+      expect(tester.widget<FloatingActionButton>(invite).onPressed, isNull);
+      await tester.tap(find.byKey(const Key('people-home-name')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(field, findsNothing, reason: 'no rename while the name is on its way');
+      verifier.holdName!.complete();
+      await tester.pumpAndSettle();
+      expect(form, findsOneWidget);
+      expect(named(), ['home name $_home Home hub']);
+    });
+
+    testWidgets('a name the list brings while the ask is open stays: nothing sent', (tester) async {
+      await open(tester, name: null);
+      await tapInvite(tester);
+      verifier.homeName = 'Sea house';
+      await ProviderScope.containerOf(tester.element(find.byType(PeopleScreen))).read(peopleHomesProvider.notifier).refresh();
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(named(), isEmpty);
+      expect(form, findsOneWidget);
+      await back(tester);
+      expect(find.text('Sea house'), findsOneWidget);
+    });
+
+    testWidgets('Back on the ask is Cancel: nothing sent, Invite all the same', (tester) async {
+      await open(tester, name: null);
+      await tapInvite(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(ask, findsNothing);
+      expect(named(), isEmpty);
+      expect(form, findsOneWidget);
+    });
+
+    testWidgets("the hubs' list not coming: the ask after 2 s, with an empty field", (tester) async {
+      final never = StreamController<List<Connection>>();
+      addTearDown(never.close);
+      await open(tester, name: null, hubs: never.stream);
+      await tester.tap(invite);
+      await tester.pump(const Duration(seconds: 1));
+      expect(ask, findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(ask, findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
     });
 
     testWidgets('Cancel: nothing sent, Invite all the same', (tester) async {

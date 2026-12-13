@@ -192,7 +192,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   /// A change on its way: no second one until it's answered.
   var _working = false;
 
-  /// Invite's Yes on its way to the hub: the button shows it.
+  /// Invite on its way: the no-gate stop's Yes to the hub, or the Home's
+  /// name asked first, to the verifier. The button shows it.
   var _inviting = false;
 
   /// Counts the loads: only the last one's answer is shown.
@@ -537,10 +538,11 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
 
   /// The Home's name, asked before Invite (people-navigation.md, change 5):
   /// the name dialog, filled in with the hub's name in ZigDash. Save sends
-  /// it, then the People list is asked again; Cancel goes on; a refusal or no
-  /// answer is said, then goes on. The ask, the save and the list all run
-  /// under [_working], so a second tap of + doesn't ask again. Whether Invite
-  /// opens: this screen still on top.
+  /// it, + showing it on its way, then the People list is asked again; Cancel
+  /// goes on; a refusal or no answer is said, then goes on. A name the list
+  /// brings while the ask is open stays, and nothing is sent. The ask, the
+  /// save and the list all run under [_working], so a second tap of + doesn't
+  /// ask again. Whether Invite opens: this screen still on top.
   Future<bool> _askName() async {
     if (_working) return false;
     final l10n = context.l10n;
@@ -552,8 +554,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     try {
       String? hub;
       try {
-        // As ZigDash has it now: a hub renamed since is offered by its new name.
-        final all = await ref.read(connectionsStreamProvider.future);
+        // As ZigDash has it now: a hub renamed since is offered by its new
+        // name. Not waited for long: the field can be empty.
+        final all = await ref.read(connectionsStreamProvider.future).timeout(const Duration(seconds: 2));
         hub = all.where((c) => c.id == widget.connectionId).firstOrNull?.name;
       } catch (_) {
         // No hub's name to offer: an empty field.
@@ -571,21 +574,27 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
         builder: (_) => _NameDialog(title: l10n.peopleHomeName, name: hub == null ? null : _cutName(hub)),
       );
       final name = got?.name;
-      if (name != null) {
-        PeopleCall r;
+      // A name the list brought while the ask was open stays.
+      if (name != null && _name == null) {
+        if (mounted) setState(() => _inviting = true);
         try {
-          r = await client.setHomeName(widget.home, name);
-        } catch (_) {
-          r = PeopleCall.refused;
-        }
-        if (r == PeopleCall.ok) {
-          if (mounted) setState(() => _name = name);
-          // The name as the verifier kept it (cleaned) comes with the list.
+          PeopleCall r;
           try {
-            await homes.refresh();
-          } catch (_) {}
-        } else {
-          messenger.showSnackBar(SnackBar(content: Text(peopleCallError(l10n, r) ?? l10n.peopleRefused)));
+            r = await client.setHomeName(widget.home, name);
+          } catch (_) {
+            r = PeopleCall.refused;
+          }
+          if (r == PeopleCall.ok) {
+            if (mounted) setState(() => _name = name);
+            // The name as the verifier kept it (cleaned) comes with the list.
+            try {
+              await homes.refresh();
+            } catch (_) {}
+          } else {
+            messenger.showSnackBar(SnackBar(content: Text(peopleCallError(l10n, r) ?? l10n.peopleRefused)));
+          }
+        } finally {
+          if (mounted) setState(() => _inviting = false);
         }
       }
     } finally {

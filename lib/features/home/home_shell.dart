@@ -286,8 +286,9 @@ Future<void> addSection(
 }
 
 /// The People Home ids of this phone's hubs: each connection's remote login
-/// `homeId` (people-navigation.md, change 6). A login still being read, or
-/// one that can't be read, adds nothing, so nothing is left out for it.
+/// `homeId` (people-navigation.md, change 6). A login not read yet, or one
+/// that can't be read, adds nothing, so nothing is left out for it; one read
+/// before keeps its id through a later failed read.
 final hubHomeIdsProvider = Provider.autoDispose<Set<String>>(
   (ref) => {
     for (final c
