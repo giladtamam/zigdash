@@ -70,7 +70,28 @@ class GateTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleLarge,
             ),
-            GateChipLabel(view.chip),
+            // A header that opens something says so with an arrow
+            // (people-navigation.md, change 8), in one piece with the chip:
+            // the name keeps the header's whole width, and the arrow never
+            // ends up alone on a line.
+            if (onOpenDetails == null)
+              GateChipLabel(view.chip)
+            else
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // A long state still wraps inside its pill.
+                  Flexible(child: GateChipLabel(view.chip)),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    child: Icon(
+                      Icons.chevron_right,
+                      key: const Key('gate-tile-opens'),
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -93,24 +114,7 @@ class GateTile extends StatelessWidget {
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
-                // A header that opens something says so with an arrow
-                // (people-navigation.md, change 8), outside the Wrap so it
-                // never ends up alone on a line.
-                child: onOpenDetails == null
-                    ? header
-                    : Row(
-                        children: [
-                          Expanded(child: header),
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(start: 4),
-                            child: Icon(
-                              Icons.chevron_right,
-                              key: const Key('gate-tile-opens'),
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                child: header,
               ),
             ),
           ),

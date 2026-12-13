@@ -849,26 +849,36 @@ void main() {
       );
     });
 
-    testWidgets('half a phone with large text: the arrow stays beside the '
-        'name and the chip, never alone on a line', (tester) async {
+    testWidgets('half a phone with large text: the arrow stays with the '
+        'chip, never alone on a line', (tester) async {
       await pumpAt(tester, 185, textScale: 1.6);
       expect(tester.takeException(), isNull);
       final name = tester.getRect(find.text('Front gate'));
       final chip = tester.getRect(find.byType(GateChipLabel));
       final arrow = tester.getRect(find.byKey(const Key('gate-tile-opens')));
-      // The chip went under the name; the arrow is at the end of both.
+      // The chip went under the name, the arrow right after it on its line.
       expect(chip.top, greaterThan(name.bottom));
-      expect(arrow.left, greaterThanOrEqualTo(name.right));
-      expect(arrow.left, greaterThanOrEqualTo(chip.right));
+      expect(arrow.left - chip.right, inInclusiveRange(0, 12));
+      expect(arrow.center.dy, moreOrLessEquals(chip.center.dy, epsilon: 2));
       expect(arrow.right, lessThanOrEqualTo(card(tester).right));
-      // Beside the name, not on a line of its own.
-      expect(arrow.top, lessThan(name.bottom));
-      expect(arrow.bottom, lessThan(chip.bottom));
       // The tile still fits its row.
       expect(
         tester.getRect(find.byType(GateHoldButton)).bottom,
         lessThanOrEqualTo(card(tester).bottom),
       );
+    });
+
+    testWidgets('the arrow takes no room from the name: the same width as '
+        'with no arrow', (tester) async {
+      double nameRoom() => tester
+          .renderObject<RenderParagraph>(find.text('Front gate'))
+          .constraints
+          .maxWidth;
+      await pumpAt(tester, 185, opens: false);
+      final without = nameRoom();
+      await pumpAt(tester, 185);
+      expect(find.byKey(const Key('gate-tile-opens')), findsOneWidget);
+      expect(nameRoom(), without);
     });
   });
 

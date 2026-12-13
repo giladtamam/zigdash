@@ -480,10 +480,15 @@ The header gets a small trailing chevron (`Icons.chevron_right`) whenever the
 header opens something (`onOpenDetails != null`). A kiosk passes the tile's
 sheet there, so it gets the arrow too.
 
-The arrow sits in a trailing `Row` outside the name-and-chip `Wrap`
-(`gate_tile.dart:79`), so on a half-width tile or with large text it never
-ends up alone on a line. The Open button and its hold are unchanged. No text
-is added.
+The arrow sits right after the chip, in one piece with it inside the
+name-and-chip `Wrap`, so the name keeps the header's whole width and the arrow
+never ends up alone on a line. A long state still wraps inside its pill. The
+Open button and its hold are unchanged. No text is added.
+
+Built first as a trailing `Row` outside the `Wrap`: that took 28 dp from the
+name, and on a half-width tile German "Tiefgaragentor" broke mid-word at
+normal text size ("Underground parking gate" did at large text). The owner
+chose the arrow beside the chip on 2026-12-13.
 
 ## Owner decisions
 
@@ -696,7 +701,8 @@ iOS gets A to C with the next iOS merge. D is Android only.
   - it doesn't show when nothing opens, and the existing goldens stay as
     they are;
   - the Open button and its hold work as before;
-  - on a half-width tile with large text it stays next to the name.
+  - on a half-width tile with large text it stays with the chip, and the name
+    gets the same width as with no arrow.
 - **The People page** (change 2, row 2): it shows one "Remote control"
   button, which opens Remote control counted with `from=people`; row 5's
   fallback is counted the same way.
