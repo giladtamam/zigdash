@@ -1492,8 +1492,10 @@ enum RemoteStep {
   startOver,
 }
 
-/// How the Remote control page was reached.
-enum RemoteFrom { door, settings }
+/// How the Remote control page was reached. From 3.14.3, [people]: from
+/// the gate page's People row (its People page's one button, or the
+/// route's fallback for a phone that can't open People).
+enum RemoteFrom { door, settings, people }
 
 /// What the Remote control page had to show when it opened.
 enum RemoteState {

@@ -1,4 +1,4 @@
-import '../analytics/analytics_events.dart' show HaAddressFrom;
+import '../analytics/analytics_events.dart' show HaAddressFrom, RemoteFrom;
 
 class Routes {
   Routes._();
@@ -75,9 +75,10 @@ class Routes {
   static String settingsHome(String connectionId) =>
       '/settings/home/$connectionId';
 
-  /// Remote control; [fromDoor] when the dashboard's door opened it (3.4.4).
-  static String homeRemote(String connectionId, {bool fromDoor = false}) =>
-      '/settings/home/$connectionId/remote${fromDoor ? '?from=door' : ''}';
+  /// Remote control, saying how it was reached: the dashboard's door
+  /// (3.4.4), People (3.14.3), else Settings.
+  static String homeRemote(String connectionId, {RemoteFrom from = RemoteFrom.settings}) =>
+      '/settings/home/$connectionId/remote${from == RemoteFrom.settings ? '' : '?from=${from.name}'}';
 
   /// The Automations tab (3.1.1): the fourth destination of a home.
   static String homeAutomations(String connectionId) =>

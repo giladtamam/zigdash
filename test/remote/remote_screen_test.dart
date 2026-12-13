@@ -373,6 +373,17 @@ void main() {
     ]);
   });
 
+  testWidgets('reached from People: opened and "See Pro" counted as people; Pro as remote control', (tester) async {
+    final sink = await _page(tester, from: RemoteFrom.people);
+    await tester.tap(find.byKey(const Key('remote-see-pro')));
+    await tester.pumpAndSettle();
+    expect(sink.sent, [
+      'remote {step: opened, pro: no, open: people/no_pro}',
+      'remote {step: see_pro, pro: no, went: people}',
+      'pro {step: screen_shown, from: remote_settings, path: remote_settings/screen_shown}',
+    ]);
+  });
+
   testWidgets('"See Pro" is counted once per app start', (tester) async {
     final sink = await _page(tester, from: RemoteFrom.settings);
     for (var i = 0; i < 2; i++) {

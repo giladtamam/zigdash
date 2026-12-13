@@ -467,9 +467,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                   // never carries from one home to another.
                   key: ValueKey('remote-${state.pathParameters['id']}'),
                   connectionId: state.pathParameters['id']!,
-                  from: state.uri.queryParameters['from'] == 'door'
-                      ? RemoteFrom.door
-                      : RemoteFrom.settings,
+                  from: RemoteFrom.values.asNameMap()[
+                          state.uri.queryParameters['from']] ??
+                      RemoteFrom.settings,
                 ),
               ),
               GoRoute(

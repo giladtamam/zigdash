@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/analytics/analytics_events.dart' show RemoteFrom;
 import '../core/l10n/l10n_ext.dart';
 import '../core/router/routes.dart';
 import 'founder.dart';
@@ -32,7 +33,7 @@ class RemoteDoor extends ConsumerWidget {
       ),
       tooltip: on ? l10n.remoteOnTitle : l10n.remoteTitle,
       onPressed: () =>
-          context.push(Routes.homeRemote(connectionId, fromDoor: true)),
+          context.push(Routes.homeRemote(connectionId, from: RemoteFrom.door)),
     );
   }
 }
