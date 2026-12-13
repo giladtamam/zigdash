@@ -368,6 +368,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // The header says it opens (people-navigation.md, change 8).
+    expect(find.byKey(const Key('gate-tile-opens')), findsOneWidget);
     await tester.tap(find.text('Gate').first);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
