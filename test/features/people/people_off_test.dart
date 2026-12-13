@@ -160,6 +160,12 @@ void main() {
     expect(await peopleOff(container(), 'c1'), PeopleOff.done);
   });
 
+  test('a phone signed out of People: off at the hub, nothing more', () async {
+    verifier.drop = PeopleCall.signedOut;
+    expect(await peopleOff(container(), 'c1'), PeopleOff.done);
+    expect(prefs.getBool(peopleOnKey('c1')), isFalse);
+  });
+
   test('no Home login on this phone, or one that can\'t be read: nothing sent', () async {
     FlutterSecureStorage.setMockInitialValues({});
     final r = await peopleOff(container(), 'c1');

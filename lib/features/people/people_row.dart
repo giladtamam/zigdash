@@ -61,7 +61,7 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
   /// the kept list says, and a gate page to reach People from. From what the
   /// phone keeps, with no People server call; null while the sign-in isn't
   /// read yet.
-  bool? _fromPeople() {
+  bool? _stoppableInPeople() {
     final id = widget.connectionId;
     if (widget.fromPeople) return false;
     // Remote control says on before it asks whether it is sold, so a phone
@@ -92,7 +92,7 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
         title: Text(l10n.peopleDropLater, key: const Key('people-drop-later')),
       );
     }
-    if (_fromPeople() != false) return const SizedBox.shrink();
+    if (_stoppableInPeople() != false) return const SizedBox.shrink();
     return SwitchListTile(
       key: const Key('people-row'),
       contentPadding: EdgeInsets.zero,
