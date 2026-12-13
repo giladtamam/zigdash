@@ -19,10 +19,12 @@ import '../data/database/database.dart';
 import '../features/onboarding/setup/ha_handover.dart';
 import '../features/onboarding/setup/ha_link.dart' show haLinksProvider;
 import '../features/people/people_move_screen.dart' show PeopleMove;
+import '../features/people/people_tap.dart';
 import '../features/settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../l10n/app_localizations.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
+import '../remote/remote_home.dart' show remoteHomeStoreProvider;
 import 'shortcut_commander.dart';
 import 'shortcut_service.dart';
 import 'shortcut_store.dart';
@@ -42,6 +44,10 @@ List<String> alertTapLocations(
       ]
     : [Routes.homeDevice(connectionId, ieee)];
 
+/// The tap on a People notification that started the app, if any (tests
+/// replace it: the notifications plugin answers only on a phone).
+final peopleLaunchTapProvider = Provider<Future<PeopleTap?> Function()>((ref) => AlertPush.takeLaunchPeopleTap);
+
 /// Connects the running app to its shortcuts: opens the tile picker when an
 /// unassigned tile is tapped, writes the native side's words in the app's
 /// language, and keeps shortcuts current while the app is open.
@@ -60,6 +66,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
   Timer? _resync;
 
   StreamSubscription<Object?>? _alertTaps;
+  StreamSubscription<Object?>? _peopleTaps;
   StreamSubscription<Object?>? _alertEndpoints;
   StreamSubscription<Object?>? _alertConfigs;
   final _alertFollows = <String, StreamSubscription<Object?>?>{};
@@ -69,6 +76,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     _dashboardChanges?.cancel();
     _resync?.cancel();
     _alertTaps?.cancel();
+    _peopleTaps?.cancel();
     _alertEndpoints?.cancel();
     _alertConfigs?.cancel();
     for (final s in _alertFollows.values) {
@@ -141,6 +149,9 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
       final launched = await AlertPush.takeLaunchTap();
       if (launched != null) _openFromAlert(launched);
       _alertTaps = AlertPush.taps.stream.listen(_openFromAlert);
+      // People (people-navigation.md, change 7): a tap opens People on its
+      // hub, while the app runs and, below, at its start.
+      _peopleTaps = AlertPush.peopleTaps.stream.listen(_openFromPeople);
       _alertEndpoints = AlertPush.endpoints.stream
           .listen((e) => alerts.onEndpoint(e.$1, e.$2));
       _alertConfigs = db.select(db.alertConfigs).watch().listen((rows) async {
@@ -155,6 +166,8 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
           if (_alertFollows.containsKey(id)) _alertFollows[id] = sub;
         }
       });
+      final people = await ref.read(peopleLaunchTapProvider)();
+      if (people != null && mounted) unawaited(_openFromPeople(people));
     });
   }
 
@@ -184,6 +197,18 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     for (final to in alertTapLocations(home.id, ieee, kind)) {
       router.push(to);
     }
+  }
+
+  /// People on the hub whose remote login is [tap]'s Home
+  /// ([peopleTapConnection]), over the screen, so People always has a page
+  /// to go back to; otherwise the app opens as it is.
+  Future<void> _openFromPeople(PeopleTap tap) async {
+    final db = ref.read(appDatabaseProvider);
+    final store = ref.read(remoteHomeStoreProvider);
+    final homes = await db.select(db.connections).get();
+    final id = await peopleTapConnection(tap, [for (final c in homes) c.id], store.read);
+    if (id == null || !mounted) return;
+    ref.read(routerProvider).push(Routes.homePeople(id));
   }
 
   void _handle(Object? args) {
