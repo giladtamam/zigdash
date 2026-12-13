@@ -42,6 +42,9 @@ import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/panel_tile.dart';
+import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_gate_row.dart';
+import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/people/people_on_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
@@ -49,6 +52,9 @@ import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+import 'package:zigdash/remote/founder.dart' show remoteSoldForProvider;
+import 'package:zigdash/remote/remote_home.dart';
+import 'package:zigdash/remote/remote_setup.dart' show remoteFitsProvider, remoteHomeProvider;
 
 import 'fake_hub.dart';
 
@@ -1860,6 +1866,89 @@ void main() {
     expect(tester.takeException(), isNull);
     await _done(tester);
   });
+
+  group('People\'s row (people-navigation.md, change 1)', () {
+    final people = find.byKey(const Key('gate-people'));
+
+    testWidgets('the last row of the card under Open, right above History', (tester) async {
+      await show(tester, _gates(), extra: [
+        peopleGateRowProvider.overrideWith((ref, _) => true),
+        gateNoticeRowProvider.overrideWith((ref, _) => GateNoticeRow.on),
+        gateHistoryRowProvider.overrideWith((ref, _) => const GateHistoryRow(GateHistoryKind.history)),
+      ]);
+      await settle(tester);
+      expect(people, findsOneWidget);
+      expect(find.descendant(of: people, matching: find.text('People')), findsOneWidget);
+      expect(find.descendant(of: people, matching: find.byIcon(Icons.group_outlined)), findsOneWidget);
+      final card = find.ancestor(of: people, matching: find.byType(Card));
+      expect(find.descendant(of: card, matching: _alertsSwitch), findsOneWidget);
+      expect(tester.getTopLeft(people).dy, greaterThan(tester.getTopLeft(_alertsSwitch).dy));
+      expect(tester.getTopLeft(people).dy, lessThan(tester.getTopLeft(find.text('History')).dy));
+      await _done(tester);
+    });
+
+    testWidgets('hidden when its rule says so', (tester) async {
+      await show(tester, _gates(), extra: [peopleGateRowProvider.overrideWith((ref, _) => false)]);
+      await settle(tester);
+      expect(people, findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('building the page asks the People server nothing: the row reads what the phone keeps', (tester) async {
+      final client = _CountingPeople();
+      await prefs.setBool(peopleOnKey('c1'), true);
+      await show(tester, _gates(), extra: [
+        remoteSoldForProvider.overrideWith((ref, _) => true),
+        remoteFitsProvider.overrideWith((ref, _) => true),
+        remoteHomeProvider.overrideWith((ref, _) async => _remoteLogin),
+        peopleClientProvider.overrideWithValue(client),
+        peopleHomesProvider.overrideWith(() => _KeptHomes(const [PeopleHome(home: 'h1', role: 'owner')])),
+      ]);
+      await settle(tester);
+      expect(people, findsOneWidget);
+      expect(client.serverCalls, isEmpty);
+      await _done(tester);
+    });
+
+    testWidgets('a tap opens People\'s address; Back is the page', (tester) async {
+      addTearDown(hub.dispose);
+      final r = GoRouter(
+        initialLocation: Routes.homeGate('c1', _ieee),
+        routes: [
+          GoRoute(
+            path: '/connections/:id/gates/:ieee',
+            builder: (_, s) => GatePage(connectionId: s.pathParameters['id']!, ieee: s.pathParameters['ieee']!),
+          ),
+          GoRoute(
+            path: '/connections/:id/people',
+            builder: (_, s) => Scaffold(appBar: AppBar(title: Text('people of ${s.pathParameters['id']}'))),
+          ),
+        ],
+      );
+      addTearDown(r.dispose);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ..._overrides(gates: _gates(), prefs: prefs, hub: hub, now: () => now),
+          peopleGateRowProvider.overrideWith((ref, _) => true),
+        ],
+        child: MaterialApp.router(
+          routerConfig: r,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ));
+      await settle(tester);
+      await tester.tap(people);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('people of c1'), findsOneWidget);
+      r.pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(GatePage), findsOneWidget);
+      await _done(tester);
+    });
+  });
 }
 
 /// No Home row: the guide opened from the page shows screen 1, empty.
@@ -1872,4 +1961,49 @@ class _NoHome implements ConnectionRepo {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final _remoteLogin = RemoteHome(homeId: 'h1', url: 'https://relay.example', username: 'u', password: 'p', key: Uint8List(32));
+
+/// A People client that is signed in on this phone and counts every call
+/// that would reach the People server.
+class _CountingPeople extends PeopleClient {
+  _CountingPeople() : super(const FlutterSecureStorage());
+
+  final serverCalls = <String>[];
+
+  @override
+  Future<PeopleSession?> session() async => const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+
+  @override
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    serverCalls.add('homes');
+    return (PeopleCall.ok, const <PeopleHome>[], 0);
+  }
+
+  @override
+  Future<(PeopleCall, List<PeopleMember>)> members(String home) async {
+    serverCalls.add('members');
+    return (PeopleCall.ok, const <PeopleMember>[]);
+  }
+
+  @override
+  Future<(PeopleCall, List<PeopleInvite>)> invites(String home) async {
+    serverCalls.add('invites');
+    return (PeopleCall.ok, const <PeopleInvite>[]);
+  }
+
+  @override
+  Future<(PeopleCall, List<PeopleLink>)> links(String home) async {
+    serverCalls.add('links');
+    return (PeopleCall.ok, const <PeopleLink>[]);
+  }
+}
+
+class _KeptHomes extends PeopleHomes {
+  _KeptHomes(this.list);
+  final List<PeopleHome> list;
+
+  @override
+  List<PeopleHome> build() => list;
 }
