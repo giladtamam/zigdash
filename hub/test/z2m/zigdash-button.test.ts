@@ -428,9 +428,10 @@ describe(`ZigDash B1 on Zigbee2MQTT ${Z2M_VERSION}: a virtual SNZB-01P`, () => {
     it("bound to a group with Zigbee2MQTT's own bind request: its clicks are refused with a row, and adding it again is refused", async () => {
         await startHub({groups: {"1": {friendly_name: "Gate group"}}});
         await mark({buttons: [BTN]});
-        // zigbee-herdsman keeps a bind that worked in the endpoint's binds; the mock's bind() doesn't, so it does that here.
+        // zigbee-herdsman keeps a bind that worked in the endpoint's binds; the mock's bind() doesn't, so it does that here
+        // (once: the request binds genOnOff only, and the shared mock must not keep this for later tests).
         const ep = button.endpoints[0];
-        ep.bind.mockImplementation(async (cluster: string, target: unknown) => {
+        ep.bind.mockImplementationOnce(async (cluster: string, target: unknown) => {
             ep.binds.push({cluster: {ID: 6, name: cluster}, target} as (typeof ep.binds)[number]);
         });
         await mockMQTTEvents.message(
