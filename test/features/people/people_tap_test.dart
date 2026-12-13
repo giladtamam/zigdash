@@ -80,8 +80,10 @@ void main() {
       });
     }
 
-    test('move_pending: the app as it is, though the hub is here', () async {
+    test('move_pending, or a notice added later: the app as it is, though the hub is here', () async {
       expect(await opens(const PeopleTap(_home, 'move_pending'), [('c1', _login(_home))]), isNull);
+      expect(await opens(const PeopleTap(_home, 'gate_shared'), [('c1', _login(_home))]), isNull, reason: 'only the three open People');
+      expect(peopleTapOpens, {'phone_waiting', 'invite_accepted', 'link_used'});
     });
 
     test('a Home no hub here has: the app as it is, also on a phone with one hub', () async {

@@ -30,9 +30,13 @@ class PeopleTap {
   }
 }
 
+/// The notices whose tap opens People; any other (a move: the hub's own
+/// move notice opens its screen) opens the app as it is.
+const peopleTapOpens = {'phone_waiting', 'invite_accepted', 'link_used'};
+
 /// The connection whose People [tap] opens, or null to open the app as it
-/// is: a move (the hub's own move notice opens its screen), or a Home no hub
-/// on this phone has. The hub is found by id only, the one whose remote
+/// is: a notice not in [peopleTapOpens], or a Home no hub on this phone
+/// has. The hub is found by id only, the one whose remote
 /// login's `homeId` is the notice's Home: never by name, nor as the only
 /// hub, so a tap can't open another home. Each login is read on its own
 /// ([login] may throw): one that can't be read is no match, and the scan
@@ -42,7 +46,7 @@ Future<String?> peopleTapConnection(
   Iterable<String> connectionIds,
   Future<RemoteHome?> Function(String connectionId) login,
 ) async {
-  if (tap.kind == 'move_pending') return null;
+  if (!peopleTapOpens.contains(tap.kind)) return null;
   for (final id in connectionIds) {
     RemoteHome? l;
     try {

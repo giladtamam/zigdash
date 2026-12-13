@@ -98,7 +98,12 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
       final on = next.value;
       if (on != null) syncShareTarget(on);
     }, fireImmediately: true);
+    // People (people-navigation.md, change 7): a tap opens People on its
+    // hub, while the app runs and, at the end of the start below, the tap
+    // that started it.
+    _peopleTaps = AlertPush.peopleTaps.stream.listen(_openFromPeople);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final peopleLaunch = ref.read(peopleLaunchTapProvider);
       final service = ref.read(shortcutServiceProvider);
       unawaited(service
           .syncWidgets()
@@ -132,26 +137,30 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
           await refreshShortcutTiles();
         });
       });
+      Object? action;
       try {
-        _handle(await appChannel.invokeMethod<Object?>('takeAction'));
+        action = await appChannel.invokeMethod<Object?>('takeAction');
       } on MissingPluginException {
         // Not Android.
       }
+      // The app's root may be gone after any wait here: nothing more is
+      // started for it, nor followed.
+      if (!mounted) return;
+      _handle(action);
       // ha-link.md: a connect link, or a ZigGate invite (people P16c),
       // opened before ZigDash was installed, through Google Play, on the
       // first start only.
       final linked = await ref.read(haLinksProvider).takeReferrer();
-      if (linked != null && mounted) ref.read(routerProvider).go(linked);
+      if (!mounted) return;
+      if (linked != null) ref.read(routerProvider).go(linked);
       // Alerts (alerts-2.3.md): a tap on a notification opens the device;
       // a push registration lands in the Home's config; the broker's copy
       // of each Home's config is followed while connected.
       final alerts = ref.read(alertsServiceProvider);
       final launched = await AlertPush.takeLaunchTap();
+      if (!mounted) return;
       if (launched != null) _openFromAlert(launched);
       _alertTaps = AlertPush.taps.stream.listen(_openFromAlert);
-      // People (people-navigation.md, change 7): a tap opens People on its
-      // hub, while the app runs and, below, at its start.
-      _peopleTaps = AlertPush.peopleTaps.stream.listen(_openFromPeople);
       _alertEndpoints = AlertPush.endpoints.stream
           .listen((e) => alerts.onEndpoint(e.$1, e.$2));
       _alertConfigs = db.select(db.alertConfigs).watch().listen((rows) async {
@@ -166,7 +175,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
           if (_alertFollows.containsKey(id)) _alertFollows[id] = sub;
         }
       });
-      final people = await ref.read(peopleLaunchTapProvider)();
+      final people = await peopleLaunch();
       if (people != null && mounted) unawaited(_openFromPeople(people));
     });
   }
@@ -199,16 +208,29 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     }
   }
 
+  /// The latest People tap: one still looking up its hub when another
+  /// comes gives way to it.
+  var _peopleTap = 0;
+
   /// People on the hub whose remote login is [tap]'s Home
   /// ([peopleTapConnection]), over the screen, so People always has a page
-  /// to go back to; otherwise the app opens as it is.
+  /// to go back to; otherwise the app opens as it is. People already on top
+  /// for that hub (a second notice) is opened again in its place, so the
+  /// page under it stays the one Back leads to.
   Future<void> _openFromPeople(PeopleTap tap) async {
+    final seq = ++_peopleTap;
     final db = ref.read(appDatabaseProvider);
     final store = ref.read(remoteHomeStoreProvider);
     final homes = await db.select(db.connections).get();
     final id = await peopleTapConnection(tap, [for (final c in homes) c.id], store.read);
-    if (id == null || !mounted) return;
-    ref.read(routerProvider).push(Routes.homePeople(id));
+    if (id == null || !mounted || seq != _peopleTap) return;
+    final router = ref.read(routerProvider);
+    final to = Routes.homePeople(id);
+    if (router.routerDelegate.currentConfiguration.isNotEmpty && router.state.matchedLocation == to) {
+      unawaited(router.pushReplacement(to));
+    } else {
+      unawaited(router.push(to));
+    }
   }
 
   void _handle(Object? args) {

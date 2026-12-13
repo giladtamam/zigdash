@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodCall, MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,17 +39,43 @@ const _home = '0123456789abcdef';
 RemoteHome _login(String homeId) =>
     RemoteHome(homeId: homeId, url: 'wss://relay.example/mqtt', username: 'u', password: 'p', key: Uint8List(32));
 
-/// The hubs' remote logins; [unreadable] ones can't be read.
+/// The hubs' remote logins; [unreadable] ones can't be read; the next read
+/// once [holdNext] is set waits for it.
 class _Store extends RemoteHomeStore {
-  _Store(this.logins, this.unreadable) : super(const FlutterSecureStorage());
+  _Store(this.logins, [this.unreadable = const {}]) : super(const FlutterSecureStorage());
   final Map<String, RemoteHome> logins;
   final Set<String> unreadable;
+  Future<void>? holdNext;
 
   @override
   Future<RemoteHome?> read(String connectionId) async {
+    final hold = holdNext;
+    holdNext = null;
+    if (hold != null) await hold;
     if (unreadable.contains(connectionId)) throw StateError('keystore');
     return logins[connectionId];
   }
+}
+
+/// A page that notes each time it is opened anew.
+class _Page extends StatefulWidget {
+  const _Page(this.text, this.opened);
+  final String text;
+  final List<String> opened;
+
+  @override
+  State<_Page> createState() => _PageState();
+}
+
+class _PageState extends State<_Page> {
+  @override
+  void initState() {
+    super.initState();
+    widget.opened.add(widget.text);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(body: Text(widget.text));
 }
 
 /// A tap on a People notification opens People on its hub, over the screen
@@ -57,14 +85,25 @@ void main() {
   setUp(() => db = AppDatabase.test(NativeDatabase.memory()));
   tearDown(() => db.close());
 
+  /// The pages opened, in order (a page opened again counts again).
+  late List<String> opened;
+  setUp(() => opened = []);
+
   /// The app on c1's dashboards, with hubs c1 ("Home") and c2 ("Beach
   /// house"), the People route as a page naming its hub; [launched]: the
-  /// tap that started the app.
+  /// tap that started the app ([onLaunchRead] when it is asked for);
+  /// [channel]: the app's platform side; [started]: wait for the bridge to
+  /// follow taps.
   Future<GoRouter> app(
     WidgetTester tester, {
     Map<String, RemoteHome>? logins,
     Set<String> unreadable = const {},
+    _Store? store,
     PeopleTap? launched,
+    void Function()? onLaunchRead,
+    Future<Object?> Function(MethodCall call)? channel,
+    Future<Object?> Function(MethodCall call)? referrer,
+    bool started = true,
     KioskState kiosk = const KioskState(),
     List<(String, String)> hubs = const [('c1', 'Home'), ('c2', 'Beach house')],
   }) async {
@@ -82,7 +121,7 @@ void main() {
             ConnectionsCompanion.insert(id: id, name: name, host: 'h', port: 1883, protocol: MqttProtocol.tcp, createdAt: t, updatedAt: t),
           );
     }
-    Widget page(String text) => Scaffold(body: Text(text));
+    Widget page(String text) => _Page(text, opened);
     final router = GoRouter(
       initialLocation: Routes.homeDashboards('c1'),
       // As the app's router: a kiosk never leaves its pinned dashboards.
@@ -100,13 +139,21 @@ void main() {
         routerProvider.overrideWithValue(router),
         appDatabaseProvider.overrideWithValue(db),
         shortcutServiceProvider.overrideWithValue(_Shortcuts()),
-        remoteHomeStoreProvider.overrideWithValue(_Store(logins ?? {'c1': _login('other'), 'c2': _login(_home)}, unreadable)),
-        peopleLaunchTapProvider.overrideWithValue(() async => launched),
+        remoteHomeStoreProvider.overrideWithValue(store ?? _Store(logins ?? {'c1': _login('other'), 'c2': _login(_home)}, unreadable)),
+        peopleLaunchTapProvider.overrideWithValue(() async {
+          onLaunchRead?.call();
+          return launched;
+        }),
       ],
     );
     addTearDown(container.dispose);
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(appChannel, (_) async => true);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(appChannel, channel ?? (_) async => true);
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(appChannel, null));
+    if (referrer != null) {
+      const install = MethodChannel('zigdash/referrer');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(install, referrer);
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(install, null));
+    }
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -119,20 +166,27 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    // The bridge follows taps after its first frame's platform calls; the
-    // hubs are looked up in the database (real I/O).
-    for (var i = 0; i < 20 && !AlertPush.peopleTaps.hasListener; i++) {
+    if (!started) return router;
+    // The start ends after its first frame's platform calls (Alerts' taps
+    // followed), then reads the launch tap; the hubs are looked up in the
+    // database (real I/O).
+    for (var i = 0; i < 20 && !AlertPush.taps.hasListener; i++) {
       await settle(tester);
     }
+    expect(AlertPush.taps.hasListener, isTrue);
     expect(AlertPush.peopleTaps.hasListener, isTrue);
-    await settle(tester);
+    for (var i = 0; i < 3; i++) {
+      await settle(tester);
+    }
     return router;
   }
 
   /// Taps from the live handler, as `onDidReceiveNotificationResponse` adds them.
   Future<void> tap(WidgetTester tester, PeopleTap t) async {
     AlertPush.peopleTaps.add(t);
-    await settle(tester);
+    for (var i = 0; i < 3; i++) {
+      await settle(tester);
+    }
   }
 
   Future<void> done(WidgetTester tester) async {
@@ -192,13 +246,116 @@ void main() {
     await done(tester);
   });
 
-  bridgeTest('a Home no hub here has: the app as it is, though a hub has its name', (tester) async {
-    final router = await app(tester, logins: {'c1': _login('other'), 'c2': _login('another')});
+  bridgeTest('a Home no hub here has: the app as it is, though a hub has its name, live and at the start', (tester) async {
+    final router = await app(
+      tester,
+      logins: {'c1': _login('other'), 'c2': _login('another')},
+      launched: const PeopleTap(_home, 'invite_accepted'),
+    );
+    expect(find.text('dashboards c1'), findsOneWidget);
     await tap(tester, const PeopleTap(_home, 'phone_waiting'));
     expect(find.text('dashboards c1'), findsOneWidget, reason: 'hub c2 is named like the People Home, by another id');
     expect(router.canPop(), isFalse);
+    expect(opened, ['dashboards c1']);
     await done(tester);
   });
+
+  bridgeTest('a second notice for the hub whose People is open: People again in its place, Back still to the page under it', (tester) async {
+    final router = await app(tester);
+    await tap(tester, const PeopleTap(_home, 'phone_waiting'));
+    expect(find.text('people c2'), findsOneWidget);
+    await tap(tester, const PeopleTap(_home, 'invite_accepted'));
+    expect(find.text('people c2'), findsOneWidget);
+    expect(opened, ['dashboards c1', 'people c2', 'people c2'], reason: 'opened anew, fresh');
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('dashboards c1'), findsOneWidget);
+    expect(router.canPop(), isFalse, reason: 'one People page, not two');
+    await done(tester);
+  });
+
+  bridgeTest('two notices tapped at once: one People, the later tap', (tester) async {
+    final router = await app(tester);
+    AlertPush.peopleTaps
+      ..add(const PeopleTap(_home, 'phone_waiting'))
+      ..add(const PeopleTap(_home, 'link_used'));
+    for (var i = 0; i < 3; i++) {
+      await settle(tester);
+    }
+    expect(find.text('people c2'), findsOneWidget);
+    expect(opened, ['dashboards c1', 'people c2'], reason: 'the earlier tap, still looking up its hub, gave way');
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(router.canPop(), isFalse);
+    await done(tester);
+  });
+
+  bridgeTest("an earlier tap found after a later one, for another hub: the later tap's People stays, alone", (tester) async {
+    const other = 'fedcba9876543210';
+    final store = _Store({'c1': _login(other), 'c2': _login(_home)});
+    final router = await app(tester, store: store);
+    final hold = Completer<void>();
+    store.holdNext = hold.future;
+    // Its hub is c2; the first login it reads (c1's) is slow.
+    await tap(tester, const PeopleTap(_home, 'phone_waiting'));
+    expect(find.text('dashboards c1'), findsOneWidget);
+    // Hub c1, found at once.
+    await tap(tester, const PeopleTap(other, 'phone_waiting'));
+    expect(find.text('people c1'), findsOneWidget);
+    hold.complete();
+    for (var i = 0; i < 3; i++) {
+      await settle(tester);
+    }
+    expect(find.text('people c1'), findsOneWidget);
+    expect(opened, ['dashboards c1', 'people c1'], reason: 'the earlier tap gave way');
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('dashboards c1'), findsOneWidget);
+    expect(router.canPop(), isFalse);
+    await done(tester);
+  });
+
+  bridgeTest('the app gone while a tap looks up its hub: nothing opened, nothing thrown', (tester) async {
+    final store = _Store({'c1': _login('other'), 'c2': _login(_home)});
+    await app(tester, store: store);
+    final hold = Completer<void>();
+    store.holdNext = hold.future;
+    await tap(tester, const PeopleTap(_home, 'phone_waiting'));
+    await done(tester);
+    hold.complete();
+    for (var i = 0; i < 3; i++) {
+      await settle(tester);
+    }
+    expect(opened, ['dashboards c1']);
+  });
+
+  // Each wait of the start, held while the app goes (the app's platform
+  // side, then the install referrer): nothing after it runs.
+  for (final held in ['takeAction', 'referrer']) {
+    bridgeTest('the app gone while its start waits ($held): nothing followed after, the launch tap never asked for', (tester) async {
+      final wait = Completer<Object?>();
+      var launchReads = 0;
+      await app(
+        tester,
+        channel: (call) => held == 'takeAction' && call.method == 'takeAction' ? wait.future : Future.value(true),
+        referrer: (call) => held == 'referrer' ? wait.future : Future.value(),
+        started: false,
+        launched: const PeopleTap(_home, 'phone_waiting'),
+        onLaunchRead: () => launchReads++,
+      );
+      expect(AlertPush.taps.hasListener, isFalse, reason: 'the start still waits');
+      await tester.pumpWidget(const SizedBox());
+      expect(AlertPush.peopleTaps.hasListener, isFalse, reason: 'stopped with the app');
+      wait.complete(null);
+      for (var i = 0; i < 3; i++) {
+        await settle(tester);
+      }
+      expect(AlertPush.taps.hasListener, isFalse, reason: 'never followed');
+      expect(AlertPush.peopleTaps.hasListener, isFalse);
+      expect(launchReads, 0);
+      expect(opened, ['dashboards c1']);
+    });
+  }
 
   bridgeTest('a Home no hub here has, on a phone with one hub: the app as it is, live and at the start', (tester) async {
     final router = await app(
