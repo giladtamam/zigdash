@@ -7280,7 +7280,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleHomeOffline => 'The home is offline.';
 
   @override
-  String get peopleHomeNoGates => 'No gate is shared with you yet.';
+  String get peopleHomeNoGateReady =>
+      'No gate is ready yet. Ask the home\'s owner.';
 
   @override
   String get peopleNoGateShareable => 'No gate can be shared yet.';

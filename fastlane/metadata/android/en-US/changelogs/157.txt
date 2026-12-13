@@ -1,0 +1,1 @@
+A small fix for People. At home, if none of your gates can be shared yet, Invite now tells you, with the step that fixes it where there is one, instead of sending an invite that opens no gate. If a home you joined has no gate ready yet, it now reads: "No gate is ready yet. Ask the home's owner."

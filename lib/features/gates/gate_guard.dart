@@ -223,18 +223,40 @@ class HomeGateGuard {
     return follower.missingOnHub;
   }
 
+  /// Whether this connection's list is known whole: its SUBACK came before
+  /// the cap, the copies then stopped for a full quiet time (the wait didn't
+  /// end on the cap), and the connection is direct and still the same one.
+  /// Only then does "the hub has no such gate" say something of the hub and
+  /// not of the wait. A fixed guard's list is all there is.
+  bool get listComplete {
+    final follower = _follower;
+    if (follower == null) return true;
+    final mgr = _mgr!;
+    return _acked &&
+        _listKnown &&
+        follower.burstComplete &&
+        mgr.isConnected &&
+        mgr.activeEndpoint != MqttEndpoint.relay &&
+        mgr.connectionGeneration == _generation;
+  }
+
   /// The gates as the dashboard draws them: at once from what is known (the
   /// cache, then each hub copy as it arrives), again on every change. A
   /// guard awaits each connection's list as it connects, so [missingOnHub]
-  /// fills in once it is known. Drawing never waits: what a tap may send is decided
-  /// by [targetsGate] and [verdict], which do.
+  /// and [HomeGatesView.complete] fill in once it is known. Drawing never
+  /// waits: what a tap may send is decided by [targetsGate] and [verdict],
+  /// which do.
   Stream<HomeGatesView> watch() {
     final follower = _follower;
     if (follower == null) {
-      return Stream.value(HomeGatesView(_fixed!, const {}));
+      return Stream.value(HomeGatesView(_fixed!, const {}, complete: true));
     }
     return Stream.multi((out) {
-      HomeGatesView view() => HomeGatesView(follower.gates, missingOnHub);
+      HomeGatesView view() => HomeGatesView(
+        follower.gates,
+        missingOnHub,
+        complete: listComplete,
+      );
       final subs = [
         follower.changes.listen((_) => out.add(view())),
         _listEnded.stream.listen((_) => out.add(view())),
@@ -380,14 +402,19 @@ class HomeGateGuard {
 }
 
 /// A Home's gates for drawing: [gates] is the guard's live list (read it
-/// during the build that this view triggered); [missingOnHub] as
-/// [HomeGateGuard.missingOnHub] was when it was made. A new object on every
-/// change, so a provider over [HomeGateGuard.watch] always notifies.
+/// during the build that this view triggered); [missingOnHub] and
+/// [complete] as [HomeGateGuard.missingOnHub] and
+/// [HomeGateGuard.listComplete] were when it was made. A new object on
+/// every change, so a provider over [HomeGateGuard.watch] always notifies.
 class HomeGatesView {
-  HomeGatesView(this.gates, this.missingOnHub);
+  HomeGatesView(this.gates, this.missingOnHub, {this.complete = false});
 
   final HomeGates gates;
   final Set<String> missingOnHub;
+
+  /// The hub's whole list for this connection is in [gates]. False unless
+  /// said: the phone's kept copy, a list still arriving or one cut off.
+  final bool complete;
 
   /// The gate entry of device [ieee], or null when it isn't a gate.
   GateEntry? gateOf(String? ieee) {

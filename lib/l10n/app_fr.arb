@@ -2100,7 +2100,7 @@
   "peopleBrokerStillOpen": "Laisse toujours entrer n'importe qui.",
   "joinHomeUpdateLogin": "Mettre à jour l'identifiant",
   "peopleHomeOffline": "La maison est hors ligne.",
-  "peopleHomeNoGates": "Aucun portail n'est encore partagé avec vous.",
+  "peopleHomeNoGateReady": "Aucun portail n'est encore prêt. Demandez au propriétaire de la maison.",
   "peopleNoGateShareable": "Aucun portail ne peut encore être partagé.",
   "peopleNoGateSetUp": "Aucun portail ne peut encore être partagé. Configurez {gate}.",
   "remoteAlready": "Cette maison a déjà le contrôle à distance. Sur un téléphone qui l'a : {remote} → {add}.",

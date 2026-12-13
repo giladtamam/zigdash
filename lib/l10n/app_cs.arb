@@ -2090,7 +2090,7 @@
   "peopleBrokerStillOpen": "Pořád pustí kohokoli.",
   "joinHomeUpdateLogin": "Aktualizovat přihlášení",
   "peopleHomeOffline": "Domov je offline.",
-  "peopleHomeNoGates": "Zatím s vámi není sdílena žádná brána.",
+  "peopleHomeNoGateReady": "Zatím není připravena žádná brána. Zeptejte se vlastníka domova.",
   "peopleNoGateShareable": "Zatím nelze sdílet žádnou bránu.",
   "peopleNoGateSetUp": "Zatím nelze sdílet žádnou bránu. Nastavte {gate}.",
   "remoteAlready": "Tento domov už dálkové ovládání má. Na telefonu, který ho má: {remote} → {add}.",

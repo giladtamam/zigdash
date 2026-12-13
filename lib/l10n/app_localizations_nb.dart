@@ -7284,7 +7284,8 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleHomeOffline => 'Hjemmet er frakoblet.';
 
   @override
-  String get peopleHomeNoGates => 'Ingen port er delt med deg ennå.';
+  String get peopleHomeNoGateReady =>
+      'Ingen port er klar ennå. Spør eieren av hjemmet.';
 
   @override
   String get peopleNoGateShareable => 'Ingen port kan deles ennå.';

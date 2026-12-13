@@ -7294,7 +7294,8 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleHomeOffline => 'Hemmet är offline.';
 
   @override
-  String get peopleHomeNoGates => 'Ingen grind har delats med dig än.';
+  String get peopleHomeNoGateReady =>
+      'Ingen grind är klar än. Fråga hemmets ägare.';
 
   @override
   String get peopleNoGateShareable => 'Ingen grind kan delas än.';

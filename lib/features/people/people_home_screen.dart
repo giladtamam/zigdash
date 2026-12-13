@@ -119,7 +119,12 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
         else if (home.offline)
           line(l10n.peopleHomeOffline, const Key('people-home-offline'))
         else
-          line(l10n.peopleHomeNoGates, const Key('people-home-no-gates')),
+          // The gate itself isn't ready (nothing is "shared" one by one);
+          // an owner is not told to ask the owner.
+          line(
+            home.role == 'owner' ? l10n.peopleNoGateShareable : l10n.peopleHomeNoGateReady,
+            const Key('people-home-no-gates'),
+          ),
       ],
     );
     return Scaffold(

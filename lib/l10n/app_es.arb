@@ -2173,7 +2173,7 @@
   "peopleBrokerStillOpen": "Sigue dejando entrar a cualquiera.",
   "joinHomeUpdateLogin": "Actualizar el inicio de sesión",
   "peopleHomeOffline": "La casa está sin conexión.",
-  "peopleHomeNoGates": "Aún no se ha compartido ninguna puerta contigo.",
+  "peopleHomeNoGateReady": "Aún no hay ninguna puerta lista. Pregunta al propietario de la casa.",
   "peopleNoGateShareable": "Aún no se puede compartir ninguna puerta.",
   "peopleNoGateSetUp": "Aún no se puede compartir ninguna puerta. Configura {gate}.",
   "remoteAlready": "Esta casa ya tiene control remoto. En un teléfono que lo tenga: {remote} → {add}.",

@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
@@ -8,7 +11,9 @@ import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
 import 'package:zigdash/features/gates/gate_shortcuts.dart';
 import 'package:zigdash/features/gates/gate_store.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/scenes/models/scene.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
@@ -498,4 +503,182 @@ void main() {
       expect(sw.elapsed, lessThan(const Duration(milliseconds: 250)));
     },
   );
+
+  // Whether "the hub has no such gate" may be read off the view (People's
+  // Invite stops on it): only from the hub's whole list for this connection.
+  group('the list is complete', () {
+    /// The guard's views, as the dashboard and People watch them.
+    Future<(List<HomeGatesView>, Future<void> Function())> watched(
+      HomeGateGuard guard,
+    ) async {
+      final views = <HomeGatesView>[];
+      final sub = guard.watch().listen(views.add);
+      await Future<void>.delayed(Duration.zero);
+      return (
+        views,
+        () async {
+          await sub.cancel();
+          await guard.dispose();
+        },
+      );
+    }
+
+    test('after the SUBACK and a full quiet time, not before', () async {
+      await _cacheGate(prefs);
+      final broker = _Broker()..ack = Completer<void>();
+      final guard = await _guard(prefs, broker);
+      final (views, end) = await watched(guard);
+      // Well past the follower's own quiet time, but no SUBACK yet.
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(guard.listComplete, isFalse);
+      expect(views.every((v) => !v.complete), isTrue, reason: 'the kept copy');
+      broker.ack!.complete();
+      await guard.gates();
+      await Future<void>.delayed(Duration.zero);
+      expect(guard.listComplete, isTrue);
+      expect(views.last.complete, isTrue);
+      await end();
+    });
+
+    test('never when the SUBACK comes after the cap', () async {
+      final broker = _Broker()..ack = Completer<void>();
+      final guard = await _guard(prefs, broker);
+      final (views, end) = await watched(guard);
+      await guard.gates(); // ends on the 300 ms cap
+      broker.ack!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(guard.listComplete, isFalse);
+      expect(views.every((v) => !v.complete), isTrue);
+      expect(views.last.gates.isEmpty, isTrue, reason: 'an empty list that says nothing');
+      await end();
+    });
+
+    test('not when the cap cuts the list short', () {
+      fakeAsync((async) {
+        final broker = _Broker();
+        late HomeGateGuard guard;
+        unawaited(_guard(prefs, broker).then((g) => guard = g));
+        async.flushMicrotasks();
+        final views = <HomeGatesView>[];
+        final sub = guard.watch().listen(views.add);
+        var done = false;
+        unawaited(guard.gates().then((_) => done = true));
+        // A copy every 10 ms: the 20 ms quiet time never ends, the cap does.
+        for (var i = 1; i <= 60 && !done; i++) {
+          broker.retained(_gateIeee, {..._gate, 'rev': i});
+          async.elapse(const Duration(milliseconds: 10));
+        }
+        expect(done, isTrue, reason: 'capped');
+        expect(guard.listComplete, isFalse);
+        expect(views.last.complete, isFalse);
+        expect(views.last.gateOf(_gateIeee), isNotNull, reason: 'what came is drawn');
+        unawaited(sub.cancel());
+        unawaited(guard.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('never over the relay', () async {
+      final broker = _Broker()..endpoint = MqttEndpoint.relay;
+      final guard = await _guard(prefs, broker);
+      final (views, end) = await watched(guard);
+      await guard.gates();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(guard.listComplete, isFalse);
+      expect(views.every((v) => !v.complete), isTrue);
+      await end();
+    });
+
+    test('a reconnect: not until the new list is known', () async {
+      final broker = _Broker();
+      final guard = await _guard(prefs, broker);
+      final (views, end) = await watched(guard);
+      await guard.gates();
+      expect(guard.listComplete, isTrue);
+      // The new connection's SUBACK is still to come: the last list's own
+      // SUBACK and quiet time say nothing of this one.
+      broker.ack = Completer<void>();
+      broker.generation = 2;
+      broker.statuses.add(MqttStatus.connected);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(guard.listComplete, isFalse);
+      expect(views.last.complete, isFalse, reason: 'drawn away at once');
+      broker.ack!.complete();
+      await guard.gates();
+      await Future<void>.delayed(Duration.zero);
+      expect(guard.listComplete, isTrue);
+      expect(views.last.complete, isTrue);
+      await end();
+    });
+
+    test('home, then the relay: not complete at once', () async {
+      final broker = _Broker();
+      final guard = await _guard(prefs, broker);
+      final (views, end) = await watched(guard);
+      await guard.gates();
+      await Future<void>.delayed(Duration.zero);
+      expect(views.last.complete, isTrue);
+      // The same connection count: only the endpoint says it.
+      broker.endpoint = MqttEndpoint.relay;
+      broker.endpoints.add(MqttEndpoint.relay);
+      await Future<void>.delayed(Duration.zero);
+      expect(guard.listComplete, isFalse);
+      expect(views.last.complete, isFalse);
+      await end();
+    });
+
+    test('a new connection is not the one whose list was known', () async {
+      final broker = _Broker();
+      final guard = await _guard(prefs, broker);
+      await guard.gates();
+      expect(guard.listComplete, isTrue);
+      // Counted before its status is told: that list was another
+      // connection's.
+      broker.generation = 2;
+      expect(guard.listComplete, isFalse);
+      await guard.dispose();
+    });
+
+    test('not while disconnected', () async {
+      final broker = _Broker();
+      final guard = await _guard(prefs, broker);
+      final (views, end) = await watched(guard);
+      await guard.gates();
+      expect(guard.listComplete, isTrue);
+      broker.connected = false;
+      broker.statuses.add(MqttStatus.reconnecting);
+      await Future<void>.delayed(Duration.zero);
+      expect(guard.listComplete, isFalse);
+      expect(views.last.complete, isFalse);
+      await end();
+    });
+
+    test('a fixed guard is complete; a view is not unless said', () async {
+      final guard = HomeGateGuard.fixed(HomeGates());
+      expect(guard.listComplete, isTrue);
+      expect((await guard.watch().first).complete, isTrue);
+      expect(HomeGatesView(HomeGates(), const {}).complete, isFalse);
+    });
+
+    testWidgets('the kept copy drawn while the guard opens is not', (tester) async {
+      await _cacheGate(prefs);
+      late HomeGatesView view;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            homeGatesProvider.overrideWith((ref, _) => const Stream.empty()),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              view = homeGatesNow(ref, 'c1');
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(view.gateOf(_gateIeee), isNotNull, reason: 'the kept gate is drawn');
+      expect(view.complete, isFalse);
+    });
+  });
 }

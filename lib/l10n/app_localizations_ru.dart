@@ -7300,8 +7300,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleHomeOffline => 'Дом не в сети.';
 
   @override
-  String get peopleHomeNoGates =>
-      'С вами пока не поделились ни одними воротами.';
+  String get peopleHomeNoGateReady =>
+      'Пока ни одни ворота не готовы. Обратитесь к владельцу дома.';
 
   @override
   String get peopleNoGateShareable =>

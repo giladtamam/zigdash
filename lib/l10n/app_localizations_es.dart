@@ -7326,8 +7326,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get peopleHomeOffline => 'La casa está sin conexión.';
 
   @override
-  String get peopleHomeNoGates =>
-      'Aún no se ha compartido ninguna puerta contigo.';
+  String get peopleHomeNoGateReady =>
+      'Aún no hay ninguna puerta lista. Pregunta al propietario de la casa.';
 
   @override
   String get peopleNoGateShareable =>
