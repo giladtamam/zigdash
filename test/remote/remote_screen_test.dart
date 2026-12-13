@@ -530,7 +530,8 @@ void main() {
   testWidgets('remote off with People on: the verifier drops its keys first, the login still there', (tester) async {
     final relay = _Relay();
     final people = _People();
-    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people, prefs: {peopleOnKey('c1'): true});
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people,
+        prefs: {peopleOnKey('c1'): true, peopleSeenKey('c1'): true});
     await tester.tap(find.byKey(const Key('remote-off')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
@@ -539,6 +540,7 @@ void main() {
     expect(relay.calls, ['turnOff everywhere=true']);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(peopleOnKey('c1')), isNull);
+    expect(prefs.getBool(peopleSeenKey('c1')), isNull);
   });
 
   testWidgets('remote off with People on, the server not reached: remote off goes on and keeps nothing', (tester) async {

@@ -11,7 +11,7 @@ import '../data/repositories/connection_repo.dart';
 import '../engine/engine_providers.dart';
 import '../engine/engine_status.dart';
 import '../features/people/people_client.dart' show peopleClientProvider;
-import '../features/people/people_hub.dart' show peopleOnKey, peopleOnProvider;
+import '../features/people/people_hub.dart' show peopleForgetOn, peopleOnKey, peopleOnProvider;
 import '../features/people/people_limits_screen.dart' show PeopleLimitsRow;
 import '../features/people/people_presses_row.dart' show PeoplePressesRow;
 import '../features/people/people_row.dart';
@@ -352,7 +352,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       }
     } catch (_) {} // nothing here stops remote off
     await ref.read(remoteSetupProvider).turnOff(widget.connectionId);
-    await ref.read(sharedPreferencesProvider).remove(peopleOnKey(widget.connectionId));
+    await peopleForgetOn(ref.read(sharedPreferencesProvider), widget.connectionId);
     ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOff));
     if (!mounted) return;
     ref.invalidate(remoteHomeProvider(widget.connectionId));

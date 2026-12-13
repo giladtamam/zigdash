@@ -464,6 +464,12 @@ void main() {
       expect(checks, 0);
     });
 
+    test('People seen on at home, not turned on by this phone: not checked', () async {
+      await prefs.setBool(peopleSeenKey('c1'), true);
+      expect(await read(container(on: false, hubOn: true)), isFalse);
+      expect(checks, 0);
+    });
+
     test('at most once a day, the answer kept in between', () async {
       expect(await read(container()), isTrue);
       answer = false;

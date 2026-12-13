@@ -390,13 +390,25 @@ final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState?, S
     if (s == null) continue;
     // Only from a state whose seal checked out: plain caps anyone on the broker could write.
     if (s.caps case final caps? when s.enginePub != null) unawaited(peopleKeepCaps(prefs, connectionId, caps));
+    // Kept for when the state can't be heard (away): an "on" only when
+    // sealed, as above; any "off" clears it, since the hub never seals one.
+    if (!s.on) {
+      unawaited(prefs.remove(peopleSeenKey(connectionId)));
+    } else if (s.enginePub != null) {
+      unawaited(prefs.setBool(peopleSeenKey(connectionId), true));
+    }
     yield s;
   }
 });
 
 /// Whether this phone last turned People on for the Home (the hub's state
-/// may not reach a phone away).
+/// may not reach a phone away). It alone starts the daily broker check.
 String peopleOnKey(String connectionId) => 'people.on.$connectionId';
+
+/// People on for the Home, as this phone last heard the hub say it with a
+/// seal that checked out (written by [peopleStateProvider]). It lets a
+/// phone that didn't turn People on itself see it on away.
+String peopleSeenKey(String connectionId) => 'people.seen.$connectionId';
 
 /// The hub's People state as heard now, from [peopleStateProvider]: only
 /// an [AsyncData], so also while a refresh reads again on the same
@@ -405,8 +417,10 @@ String peopleOnKey(String connectionId) => 'people.on.$connectionId';
 PeopleHubState? peopleHeard(AsyncValue<PeopleHubState?> state) => state.asData?.value;
 
 /// Whether People is on for a Home as this phone keeps it, with no word
-/// from the hub: this phone turned People on.
-bool peopleOnKept(SharedPreferences prefs, String connectionId) => prefs.getBool(peopleOnKey(connectionId)) ?? false;
+/// from the hub: this phone turned People on, or last heard it on at home.
+/// Not a `??` chain: a turn-off keeps `people.on` as `false`.
+bool peopleOnKept(SharedPreferences prefs, String connectionId) =>
+    prefs.getBool(peopleOnKey(connectionId)) == true || prefs.getBool(peopleSeenKey(connectionId)) == true;
 
 /// Whether People is on for a Home: the hub's state, else what this phone did last.
 final peopleOnProvider = Provider.autoDispose.family<bool, String>((ref, connectionId) {
@@ -432,6 +446,7 @@ Future<PeopleCall?> peopleTurnOff({
     return null;
   }
   await prefs.setBool(peopleOnKey(connectionId), false);
+  await prefs.remove(peopleSeenKey(connectionId));
   await prefs.remove(_checkKey(connectionId));
   return client.dropServiceFor(connectionId, login);
 }
@@ -463,9 +478,11 @@ Future<bool> peopleOffAfterDelete({
   }
 }
 
-/// Forgets that this phone turned People on for a Home, and its broker check.
+/// Forgets that this phone turned People on for a Home or heard it on,
+/// and its broker check.
 Future<void> peopleForgetOn(SharedPreferences prefs, String connectionId) async {
   await prefs.remove(peopleOnKey(connectionId));
+  await prefs.remove(peopleSeenKey(connectionId));
   await prefs.remove(_checkKey(connectionId));
 }
 
