@@ -193,19 +193,20 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
     }
 
     _endWait = () => end(null);
-    final sub = ref.listenManual<AsyncValue<PeopleHome?>>(
-      peopleOwnedHomeProvider(_id),
-      (_, next) {
-        if (next.isLoading) return;
-        end(next.hasError ? null : next.valueOrNull);
-      },
-      fireImmediately: true,
-    );
+    ProviderSubscription<AsyncValue<PeopleHome?>>? sub;
     try {
+      sub = ref.listenManual<AsyncValue<PeopleHome?>>(
+        peopleOwnedHomeProvider(_id),
+        (_, next) {
+          if (next.isLoading) return;
+          end(next.hasError ? null : next.valueOrNull);
+        },
+        fireImmediately: true,
+      );
       return await done.future;
     } finally {
       _endWait = null;
-      sub.close();
+      sub?.close();
     }
   }
 
