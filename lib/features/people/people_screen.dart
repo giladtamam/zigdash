@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/l10n/l10n_ext.dart';
+import '../../data/repositories/connection_repo.dart' show connectionsStreamProvider;
 import '../../l10n/app_localizations.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/remote_home.dart';
@@ -20,6 +21,7 @@ import '../gates/gate_setup_entry.dart';
 import '../gates/gate_store.dart' show gateOpenUnconfirmed;
 import '../gates/gates_providers.dart';
 import '../panels/widgets/device_tile_panel.dart' show ltr;
+import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import 'people_add_screen.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
@@ -53,6 +55,15 @@ String? peopleCallError(AppLocalizations l10n, PeopleCall r) => switch (r) {
       PeopleCall.signedOut => l10n.peopleSignedOut,
       _ => l10n.peopleRefused,
     };
+
+/// Kept once the owner was asked for the Home's name at Invite, by the
+/// People Home's id: asked once on this phone (people-navigation.md,
+/// change 5).
+String peopleNameAskedKey(String home) => 'people.nameAsked.$home';
+
+/// [name] cut to 40 characters as the verifier counts them (code points),
+/// the way [PeopleMemberPhone.cleanModel] cuts, so an emoji is never split.
+String _cutName(String name) => String.fromCharCodes(name.trim().runes.take(40)).trim();
 
 /// Whether People may take [gate], as the Engine's `peopleCan` decides
 /// (hub/src/people.js): an OPEN input, or a door sensor and the owner's
@@ -172,7 +183,7 @@ class PeopleScreen extends ConsumerStatefulWidget {
 }
 
 class _PeopleScreenState extends ConsumerState<PeopleScreen> {
-  late String? _name = widget.name;
+  late String? _name = widget.name ?? _listedName(ref.read(peopleHomesProvider));
   List<PeopleMember>? _members;
   List<PeopleInvite> _invites = const [];
   List<PeopleLink> _links = const [];
@@ -195,8 +206,16 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   @override
   void initState() {
     super.initState();
+    // The name as the People list has it, once a refresh brings one: a name
+    // set on another phone shows here too (people-navigation.md, change 5).
+    ref.listenManual(peopleHomesProvider.select(_listedName), (_, name) {
+      if (name != null && name != _name) setState(() => _name = name);
+    });
     _load(gates: true);
   }
+
+  /// This Home's name in the People list, as this phone last heard it.
+  String? _listedName(List<PeopleHome> homes) => homes.where((h) => h.home == widget.home).firstOrNull?.name;
 
   @override
   void dispose() {
@@ -503,10 +522,76 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   Future<void> _invite() async {
+    if (_asksName() && !await _askName()) return;
+    if (!mounted) return;
     final sent = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => PeopleAddScreen(home: widget.home)),
     );
     if (sent == true && mounted) await _load();
+  }
+
+  /// Whether Invite asks for the Home's name first: once on this phone, and
+  /// only while the Home has none. Decided at once, so an Invite that
+  /// doesn't ask opens with no wait.
+  bool _asksName() => _name == null && ref.read(sharedPreferencesProvider).getBool(peopleNameAskedKey(widget.home)) != true;
+
+  /// The Home's name, asked before Invite (people-navigation.md, change 5):
+  /// the name dialog, filled in with the hub's name in ZigDash. Save sends
+  /// it, then the People list is asked again; Cancel goes on; a refusal or no
+  /// answer is said, then goes on. The ask, the save and the list all run
+  /// under [_working], so a second tap of + doesn't ask again. Whether Invite
+  /// opens: this screen still on top.
+  Future<bool> _askName() async {
+    if (_working) return false;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final client = _client;
+    final homes = ref.read(peopleHomesProvider.notifier);
+    final prefs = ref.read(sharedPreferencesProvider);
+    setState(() => _working = true);
+    try {
+      String? hub;
+      try {
+        // As ZigDash has it now: a hub renamed since is offered by its new name.
+        final all = await ref.read(connectionsStreamProvider.future);
+        hub = all.where((c) => c.id == widget.connectionId).firstOrNull?.name;
+      } catch (_) {
+        // No hub's name to offer: an empty field.
+      }
+      if (!mounted) return false;
+      try {
+        // Asked once, whatever the answer.
+        await prefs.setBool(peopleNameAskedKey(widget.home), true);
+      } catch (_) {}
+      if (!mounted) return false;
+      final got = await showDialog<_NameAction>(
+        context: context,
+        // A second tap of + lands here: it mustn't answer for the owner.
+        barrierDismissible: false,
+        builder: (_) => _NameDialog(title: l10n.peopleHomeName, name: hub == null ? null : _cutName(hub)),
+      );
+      final name = got?.name;
+      if (name != null) {
+        PeopleCall r;
+        try {
+          r = await client.setHomeName(widget.home, name);
+        } catch (_) {
+          r = PeopleCall.refused;
+        }
+        if (r == PeopleCall.ok) {
+          if (mounted) setState(() => _name = name);
+          // The name as the verifier kept it (cleaned) comes with the list.
+          try {
+            await homes.refresh();
+          } catch (_) {}
+        } else {
+          messenger.showSnackBar(SnackBar(content: Text(peopleCallError(l10n, r) ?? l10n.peopleRefused)));
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+    return mounted && (ModalRoute.of(context)?.isCurrent ?? false);
   }
 
   /// Invite with no gate to share: the first line's words as a dialog,
