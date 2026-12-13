@@ -1,6 +1,6 @@
 # People: easy to find
 
-Status: plan, revision 6, 2026-12-13. Nothing is built. Release if approved:
+Status: plan, revision 6.1, 2026-12-13. Nothing is built. Release if approved:
 3.14.3 (158), built on main at d8849255, sent to Play only after 3.14.2 (157)
 is live.
 
@@ -18,6 +18,10 @@ is live.
   additions: an arrow on the gate tile's name, the row kept away from home,
   Presses left to the gate's History, and the off switch kept on Remote
   control for phones that can't reach People. All are in this revision.
+- Revision 6 scored 9/10, with no blocking issue. Revision 6.1 takes its
+  three small points: `peopleHeard` also ignores an error that carries an
+  older value, the wording on when the manager clears its endpoint is
+  exact, and step A now carries the fresh-state work it depends on.
 - Revision 5 scored 8/10. Its one blocking issue is fixed in revision 6:
   on the relay, `peopleStateProvider` yielded nothing, and Riverpod 2.6.1
   keeps the previous value through a rebuild, so readers still saw the state
@@ -253,7 +257,8 @@ didn't turn People on itself, so today it has nothing kept, and its switch
 shows off. The fix is a new key on the phone, `people.seen.<id>`: the hub's
 People state last heard at home.
 
-- **Only fresh states:** `MqttManager` keeps the newest message per topic for
+- **Only fresh states** (this part goes in with step A, since the gate row
+  and the route read it): `MqttManager` keeps the newest message per topic for
   the whole app session (`_latest`, `mqtt_manager.dart:355`). It hands that
   message to every new watcher (`:1298`), even after the phone has moved
   from the home's broker to the relay. So `peopleStateProvider` changes in
@@ -281,20 +286,28 @@ People state last heard at home.
      (`m.connectionGeneration != mgr.connectionGeneration`, in place of
      today's `< 0`, `people_hub.dart:376`).
 
-  The manager emits `null` at the start of every connection attempt and at
-  every drop (`mqtt_manager.dart:466`, `:1111`, `:1219`, `:1234`). It emits
-  the next endpoint only when the new connection is adopted, after the
-  generation has gone up (`:564`, then `:603`). So the state is cleared
-  between any two connections, not only on the way to the relay.
+  The manager emits `null` at the start of every connection attempt
+  (`mqtt_manager.dart:466`) and when it ends a connection itself (`:1111`,
+  `:1219`, `:1234`). It emits the next endpoint only when the new connection
+  is adopted, after the generation has gone up (`:564`, then `:603`). A drop
+  the manager didn't ask for (`_onDisconnected`, `:1494`) leaves the
+  endpoint as it was until the next attempt, which begins at `:466` after the
+  backoff. Until then the last state heard is still the newest there is. So
+  the state is cleared before any new connection, not only on the way to
+  the relay.
 
   Riverpod can fold two endpoint changes into one rebuild, for example while
   the app is in the background. That rebuild may start on `local` or
   `remote` still carrying the old connection's state. So every reader takes
-  the state through one helper, `peopleHeard`: `null` while the value
-  `isReloading` (carried over a rebuild that a watched dependency caused,
-  `common.dart:597`), else `.valueOrNull`. A plain refresh
-  (`ref.invalidate`) is not a reload: the value stays shown while the
-  provider reads again on the same connection.
+  the state through one helper, `peopleHeard`, which is `v.asData?.value`
+  (`common.dart:612`). It gives a value only from an `AsyncData`:
+  - a value carried over a rebuild that a watched dependency caused is an
+    `AsyncLoading` (`isReloading`, `common.dart:597`), so it gives `null`;
+  - an error that still carries an older value is an `AsyncError`, so it
+    gives `null` too;
+  - a plain refresh (`ref.invalidate`) stays an `AsyncData` while it reads
+    again on the same connection (`isRefreshing`), so the value stays
+    shown.
 
   The effects:
   - Leaving home clears the state heard at home, and the kept keys answer
@@ -553,11 +566,13 @@ How the result is read:
 Each step is its own commit, tests first, on `feat/people-navigation` from
 main:
 
-- **A** (changes 1, 2, 3, 8): the gate row, the route and its People page,
-  `PeopleFlow`, the arrow, and the policy line. It can ship alone, in which
-  case People stays on Remote control too.
-- **B** (change 4): Remote control trimmed, `people.seen.<id>`, People's ⋯
-  menu, and Presses gone.
+- **A** (changes 1, 2, 3, 8, and change 4's "Only fresh states"): the gate
+  row, the route and its People page, `PeopleFlow`, the arrow, the policy
+  line, and the fresh `peopleStateProvider` with `peopleHeard`, which the
+  gate row and the route read. It can ship alone, in which case People
+  stays on Remote control too.
+- **B** (the rest of change 4): Remote control trimmed, `people.seen.<id>`,
+  People's ⋯ menu, and Presses gone.
 - **C** (changes 5, 6): the name ask and the switcher. Change 6 goes in with
   or before change 5.
 - **D** (change 7): notification taps.
