@@ -72,6 +72,9 @@ class _Verifier extends PeopleClient {
 
   @override
   Future<(PeopleCall, List<PeopleLink>)> links(String home) async => (PeopleCall.ok, const <PeopleLink>[]);
+
+  @override
+  Future<PeopleCall> dropService(RemoteHome login) async => PeopleCall.ok;
 }
 
 /// A store whose secure storage can't be read.
@@ -483,6 +486,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('People row'), findsOneWidget);
       expect(remoteFromPeople, findsNothing);
+    });
+
+    testWidgets('turning off from People inside it closes it cleanly: the gate page, with no steps or Remote control on the way', (tester) async {
+      hub.endpoint = MqttEndpoint.relay;
+      prefs.setBool(peopleOnKey('c1'), true);
+      await open(tester, owned: () async => _owned);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('people-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('people-menu-off')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Turn off'));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(PeopleOnScreen), findsNothing);
+        expect(remoteFromPeople, findsNothing);
+        expect(remoteButton, findsNothing);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('People row'), findsOneWidget);
+      expect(find.byType(PeopleRoutePage), findsNothing);
+      expect(hub.published.single.$2, {'off': true});
     });
 
     testWidgets('it decides once: the hub saying "on" during the steps doesn\'t take them away', (tester) async {

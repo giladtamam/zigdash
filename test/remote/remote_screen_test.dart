@@ -522,9 +522,10 @@ void main() {
     expect(find.byKey(const Key('people-row')), findsNothing);
   });
 
-  testWidgets('People: a row once remote control is on, off until turned on', (tester) async {
+  testWidgets('People off: nothing here once remote control is on; turning on is on the gate\'s page', (tester) async {
     await _page(tester, pro: ProStatus.unlocked, login: _login);
-    expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isFalse);
+    expect(find.byKey(const Key('people-row')), findsNothing);
+    expect(find.text('People'), findsNothing);
   });
 
   testWidgets('remote off with People on: the verifier drops its keys first, the login still there', (tester) async {

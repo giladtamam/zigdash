@@ -24,7 +24,9 @@ import 'people_add_screen.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
 import 'people_hub.dart';
+import 'people_limits_screen.dart' show PeopleLimitsScreen;
 import 'people_link_screen.dart';
+import 'people_off.dart';
 
 /// The Home this phone owns on the verifier for [connectionId], as `GET
 /// /v1/people/home` lists it; null when it isn't the owner's here (signed
@@ -131,6 +133,9 @@ PeopleShare peopleShare({required bool atHome, required PeopleHubState? state, r
   ];
   return PeopleShareNone(bare.length == 1 ? PeopleNoGateSetUp(bare.single.$1, bare.single.$2) : const PeopleNoGateNone());
 }
+
+/// The owner's ⋯ menu on [PeopleScreen].
+enum _Menu { limits, off }
 
 class PeopleScreen extends ConsumerStatefulWidget {
   const PeopleScreen({
@@ -381,6 +386,40 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     }
   }
 
+  /// Limits, as on Remote control before: it talks to the hub only, so it
+  /// opens while the People server can't be reached too.
+  Future<void> _limits() => Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => PeopleLimitsScreen(connectionId: widget.connectionId)),
+      );
+
+  /// People off, asked first. The screen closes once the hub was told (the
+  /// gate's page under it reads People again); when the hub didn't answer it
+  /// stays, with the line.
+  Future<void> _turnOff() async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await peopleAskOff(context) || !mounted) return;
+    setState(() => _working = true);
+    final PeopleOff r;
+    try {
+      r = await peopleOff(container, widget.connectionId);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+    final line = switch (r) {
+      PeopleOff.done => null,
+      // The line the Remote control row used to show, said as People closes.
+      PeopleOff.serverLater => l10n.peopleDropLater,
+      PeopleOff.hubNoAnswer => l10n.peopleHubNoAnswer,
+      PeopleOff.noLogin || PeopleOff.serverRefused => l10n.peopleRefused,
+    };
+    if (line != null) messenger.showSnackBar(SnackBar(content: Text(line)));
+    if (r.told && mounted) await navigator.maybePop();
+  }
+
   Future<void> _reject(PeopleMemberPhone phone) =>
       _once(() => _client.decidePhone(widget.home, phone.phone, approve: false));
 
@@ -591,7 +630,20 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.peopleTitle)),
+      appBar: AppBar(
+        title: Text(l10n.peopleTitle),
+        actions: [
+          PopupMenuButton<_Menu>(
+            key: const Key('people-menu'),
+            enabled: !_working,
+            onSelected: (m) => unawaited(m == _Menu.limits ? _limits() : _turnOff()),
+            itemBuilder: (_) => [
+              PopupMenuItem(key: const Key('people-menu-limits'), value: _Menu.limits, child: Text(l10n.peopleLimits)),
+              PopupMenuItem(key: const Key('people-menu-off'), value: _Menu.off, child: Text(l10n.peopleTurnOffYes)),
+            ],
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         key: const Key('people-add'),
         tooltip: l10n.peopleInviteAdd,

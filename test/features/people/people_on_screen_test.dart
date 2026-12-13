@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -64,8 +65,18 @@ class _Verifier extends PeopleClient {
   PeopleCall drop = PeopleCall.ok;
   PeopleCall service = PeopleCall.ok;
 
+  /// Set: reading the sign-in waits for it.
+  Completer<void>? sessionHold;
+
+  /// Set: the sign-in can't be read.
+  Object? sessionError;
+
   @override
-  Future<PeopleSession?> session() async => signedIn;
+  Future<PeopleSession?> session() async {
+    await sessionHold?.future;
+    if (sessionError case final e?) throw e;
+    return signedIn;
+  }
 
   @override
   Future<PeopleCall> dropPush() async {
@@ -1092,7 +1103,7 @@ void main() {
       expect(hub.published.single.$2['raw'], isA<String>());
       expect(verifier.calls, ['drop ${_login.homeId}']);
       expect(prefs.getBool(peopleOnKey('c1')), isFalse);
-      expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isFalse);
+      expect(find.byKey(const Key('people-row')), findsNothing, reason: 'People off: nothing on Remote control');
     });
 
     testWidgets('away: through the relay, which seals it', (tester) async {
@@ -1111,7 +1122,7 @@ void main() {
       expect(hub.published.single.$2, {'off': true});
       expect(prefs.getBool(peopleOnKey('c1')), isFalse);
       expect(prefs.getBool(peopleSeenKey('c1')), isNull);
-      expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isFalse);
+      expect(find.byKey(const Key('people-row')), findsNothing);
     });
 
     testWidgets('at home, the Engine silent: said, and the verifier keeps its keys', (tester) async {
@@ -1145,54 +1156,109 @@ void main() {
       expect(await verifier.dropWaiting('c1'), isFalse);
     });
 
-    group('on the owner\'s phone', () {
-      Future<void> owner(WidgetTester tester) async {
+    group('who gets the switch: only a phone that can\'t stop People from People', () {
+      const me = PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+      final owned = [PeopleHome(home: _login.homeId, role: 'owner', name: 'Beach house')];
+
+      /// People on, as this phone turned it on; [kept]: the Homes this phone
+      /// keeps; [gate]: the Home has a gate, so a gate page.
+      Future<void> show(WidgetTester tester, {PeopleSession? session, List<PeopleHome> kept = const [], bool gate = true}) async {
         await prefs.setBool(peopleOnKey('c1'), true);
-        verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
-        verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner', name: 'Beach house')];
+        if (kept.isNotEmpty) await prefs.setString('people_homes', jsonEncode([for (final h in kept) h.toJson()]));
+        if (gate) {
+          await prefs.setString(
+            homeGatesKey('c1'),
+            HomeGates({
+              '0xaaa': GateEntry(ieee: '0xaaa', status: GateStatus.active, rev: 1, gate: const Gate(ieee: '0xaaa', name: 'Front')),
+            }).encode(),
+          );
+        } else {
+          await prefs.remove(homeGatesKey('c1'));
+        }
+        verifier.signedIn = session;
         addTearDown(hub.dispose);
         await tester.pumpWidget(app(const Scaffold(body: PeopleRow(connectionId: 'c1'))));
         await tester.pumpAndSettle();
       }
 
-      testWidgets('the row opens the People screen', (tester) async {
-        await owner(tester);
-        await tester.tap(find.byKey(const Key('people-row')));
-        await tester.pumpAndSettle();
-        expect(find.byType(PeopleScreen), findsOneWidget);
-        expect(find.text('Beach house'), findsOneWidget);
-        expect(verifier.calls.where((c) => c.startsWith('drop')), isEmpty);
+      final row = find.byKey(const Key('people-row'));
+
+      testWidgets('the owner, signed in, with a gate page: nothing here, and nothing asked of the People server', (tester) async {
+        await show(tester, session: me, kept: owned);
+        expect(row, findsNothing);
+        expect(find.byType(SwitchListTile), findsNothing);
+        expect(verifier.calls, isEmpty);
       });
 
-      testWidgets('the switch still turns People off', (tester) async {
-        await owner(tester);
-        await tester.tap(find.byKey(const Key('people-switch')));
+      testWidgets('the owner with no gate left: the switch, which turns People off', (tester) async {
+        await show(tester, session: me, kept: owned, gate: false);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+        await tester.tap(row);
         await tester.pumpAndSettle();
+        expect(find.text('Turn People off?'), findsOneWidget);
         await tester.tap(find.text('Turn off'));
         await tester.pumpAndSettle();
         expect(verifier.calls, ['drop ${_login.homeId}']);
-        expect(find.byType(PeopleScreen), findsNothing);
+        expect(row, findsNothing);
       });
 
-      testWidgets('another person\'s Home: the row stays a switch', (tester) async {
-        await prefs.setBool(peopleOnKey('c1'), true);
-        verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
-        verifier.homesList = [PeopleHome(home: _login.homeId)];
+      testWidgets('signed out: the switch', (tester) async {
+        await show(tester, kept: owned);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('a sign-in that can\'t be read: the switch', (tester) async {
+        verifier.sessionError = StateError('keystore');
+        await show(tester, session: me, kept: owned);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('another person\'s Home: the switch', (tester) async {
+        await show(tester, session: me, kept: [PeopleHome(home: _login.homeId)]);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('an owner still waiting for approval: the switch', (tester) async {
+        await show(tester, session: me, kept: [PeopleHome(home: _login.homeId, role: 'owner', pending: true)]);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('the sign-in not read yet: nothing, until it is', (tester) async {
+        verifier.sessionHold = Completer<void>();
+        await show(tester, kept: [PeopleHome(home: _login.homeId)]);
+        expect(row, findsNothing);
+        verifier.sessionHold!.complete();
+        await tester.pumpAndSettle();
+        expect(row, findsOneWidget);
+      });
+
+      testWidgets('a family phone away that saw People on at home: the switch, off through the relay', (tester) async {
+        hub.endpoint = MqttEndpoint.relay;
+        await prefs.setBool(peopleSeenKey('c1'), true);
+        await prefs.setString('people_homes', jsonEncode([PeopleHome(home: _login.homeId).toJson()]));
+        verifier.signedIn = me;
         addTearDown(hub.dispose);
         await tester.pumpWidget(app(const Scaffold(body: PeopleRow(connectionId: 'c1'))));
         await tester.pumpAndSettle();
-        expect(find.byType(SwitchListTile), findsOneWidget);
-        expect(find.byKey(const Key('people-switch')), findsNothing);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Turn off'));
+        await tester.pumpAndSettle();
+        expect(hub.published.single.$1, PeopleTopics.set);
+        expect(hub.published.single.$2, {'off': true});
+        expect(prefs.getBool(peopleSeenKey('c1')), isNull);
+        expect(row, findsNothing);
       });
     });
 
-    testWidgets('on opens the steps', (tester) async {
+    testWidgets('People off: nothing here, since turning on starts from the gate\'s page', (tester) async {
       addTearDown(hub.dispose);
       await tester.pumpWidget(app(const Scaffold(body: PeopleRow(connectionId: 'c1'))));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('people-row')));
-      await tester.pumpAndSettle();
-      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(find.byKey(const Key('people-row')), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
+      expect(find.byKey(const Key('people-drop-later')), findsNothing);
     });
   });
 }
