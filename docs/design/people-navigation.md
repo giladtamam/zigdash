@@ -174,6 +174,10 @@ there.
 - The wait ends at the first settled state: a value that `is AsyncData`, is
   not loading, and is not `null`. A value carried over a rebuild
   (`isReloading`) is not one.
+- With no connection yet when the page opens (a cold start from a
+  notification tap), the same 5 s also covers the connection. The page
+  listens to `connectionEndpointProvider(id)` too, and the wait ends at once
+  when the connection lands on the relay.
 - The state read, or none, is kept in the page's own state for rows 3 and 4.
 
 **Errors never leave the spinner up.** The page catches secure-storage
@@ -666,7 +670,10 @@ iOS gets A to C with the next iOS merge. D is Android only.
     the watcher is still there, and a state that comes at 4 s counts;
   - a value carried over a rebuild (`isReloading`) doesn't end the wait;
   - the listener is closed when the wait ends, by a state, the limit or an
-    error.
+    error;
+  - a cold start with no connection yet: when it lands on the relay, the
+    wait ends at once (no 5 s spinner); when it lands on the home's broker,
+    the hub's state is read.
 - **More route cases** (change 2):
   - a build where remote control isn't sold, with a founder's home, makes no
     relay call;
