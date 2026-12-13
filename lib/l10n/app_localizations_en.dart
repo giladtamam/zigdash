@@ -7215,9 +7215,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleLimitsSent => 'Sent';
 
   @override
-  String get peoplePresses => 'Presses';
-
-  @override
   String get gateHistoryPeople => 'People';
 
   @override

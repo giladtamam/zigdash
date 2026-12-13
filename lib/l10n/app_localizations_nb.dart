@@ -7219,9 +7219,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleLimitsSent => 'Sendt';
 
   @override
-  String get peoplePresses => 'Trykk';
-
-  @override
   String get gateHistoryPeople => 'People';
 
   @override

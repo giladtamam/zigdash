@@ -1,5 +1,5 @@
 /// ZigGate people P19: People's caps (accepted presses per gate an hour and
-/// a day), on any full-home phone while People is on. One set of chips; a
+/// a day), from the People screen's ⋯ menu. One set of chips; a
 /// tap sets them. At home sealed on `zigdash/people/set`, then the state's
 /// caps must match within 10 s; away through the relay, where the Engine
 /// takes only lower caps (people.js peopleSettings), so only those chips
@@ -30,28 +30,6 @@ const peopleCapChoices = [
   PeopleCaps(30, 250),
   PeopleCaps(60, 500),
 ];
-
-/// The Limits row on the Remote control page, under People's: while People is on.
-class PeopleLimitsRow extends ConsumerWidget {
-  const PeopleLimitsRow({super.key, required this.connectionId});
-
-  final String connectionId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(peopleOnProvider(connectionId))) return const SizedBox.shrink();
-    return ListTile(
-      key: const Key('people-limits-row'),
-      contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.speed),
-      title: Text(context.l10n.peopleLimits),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => PeopleLimitsScreen(connectionId: connectionId)),
-      ),
-    );
-  }
-}
 
 enum _Outcome { saved, notSaved, sent }
 

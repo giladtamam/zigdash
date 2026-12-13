@@ -208,32 +208,6 @@ void main() {
     expect(chip(tester, 6, 30).onSelected, isNull);
   });
 
-  Future<void> row(WidgetTester tester, {required bool on}) async {
-    await prefs.setBool(peopleOnKey('c1'), on);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        peopleStateProvider.overrideWith((ref, _) => Stream.value(PeopleHubState(on: on))),
-      ],
-      child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(body: PeopleLimitsRow(connectionId: 'c1')),
-      ),
-    ));
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('the Limits row: while People is on', (tester) async {
-    await row(tester, on: true);
-    expect(find.text('Limits'), findsOneWidget);
-  });
-
-  testWidgets('the Limits row: none while People is off', (tester) async {
-    await row(tester, on: false);
-    expect(find.byKey(const Key('people-limits-row')), findsNothing);
-  });
-
   test('the state reads caps', () {
     final s = PeopleHubState.parse(jsonEncode({'v': 1, 'on': true, 'caps': {'hour': 3, 'day': 15}}), null)!;
     expect(s.caps, const PeopleCaps(3, 15));

@@ -1,8 +1,10 @@
 /// A gate's history (canvas board 6, ziggate-history.md §1): one list,
 /// newest first, under day headers, with a thin timeline and one icon per
 /// row; a bold first line, who under it, the time at the end. No
-/// buttons. Opened from the gate page's History row, from a gate notice,
-/// and with [GateHistoryScreen.peopleOnly] from People's Presses row.
+/// buttons. Opened from the gate page's History row and from a gate
+/// notice. [GateHistoryScreen.peopleOnly] (`?people=1`) keeps only
+/// People's presses; since People's Presses row went, nothing in the
+/// app asks for it (people-navigation.md §4).
 library;
 
 import 'package:flutter/material.dart';

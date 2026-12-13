@@ -218,7 +218,7 @@ class Routes {
       '/connections/$connectionId/gates/$ieee';
 
   /// A gate's history (ziggate-history.md §1): from its page, or a gate
-  /// notice; with [people], only People's presses (People's Presses row).
+  /// notice; with [people], only People's presses (nothing sets it now).
   static String homeGateHistory(
     String connectionId,
     String ieee, {
