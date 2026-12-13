@@ -1,6 +1,6 @@
 # People: easy to find
 
-Status: plan, revision 5, 2026-12-13. Nothing is built. Release if approved:
+Status: plan, revision 6, 2026-12-13. Nothing is built. Release if approved:
 3.14.3 (158), built on main at d8849255, sent to Play only after 3.14.2 (157)
 is live.
 
@@ -18,6 +18,13 @@ is live.
   additions: an arrow on the gate tile's name, the row kept away from home,
   Presses left to the gate's History, and the off switch kept on Remote
   control for phones that can't reach People. All are in this revision.
+- Revision 5 scored 8/10. Its one blocking issue is fixed in revision 6:
+  on the relay, `peopleStateProvider` yielded nothing, and Riverpod 2.6.1
+  keeps the previous value through a rebuild, so readers still saw the state
+  heard at home. It now yields `null` there (change 4, "Only fresh states").
+  Revision 6 also takes Neon's four smaller points: the route's errors and
+  its wait (change 2), the gate row's login check (change 1), the
+  notification scan's errors (change 7), and reconnect tests that drop first.
 - Revision 4 scored 8/10. Its one blocking issue is fixed in revision 5:
   the phone's MQTT session cache replayed a state heard at home after the
   phone had left. `peopleStateProvider` now counts only states from the
@@ -112,13 +119,13 @@ same.
 | This home, on this phone (the first row that holds) | The row |
 | --- | --- |
 | Remote control not sold, or can't work for this home (the globe's rule: `remoteSoldForProvider`, `remoteFitsProvider`; the dashboard's globe reads the same) | hidden |
-| The remote login not settled: still loading, or an error, even one that still carries an older value. Only a plain `AsyncData` from `remoteHomeProvider` counts. | hidden |
+| The remote login not settled: still loading, or an error, even one that still carries an older value. It counts only when `remoteHomeProvider`'s value `is AsyncData`, `!isLoading` and `!hasError`. | hidden |
 | No remote login on this phone (read, and none) | shown, opening the route's People page with the one "Remote control" button (decision D1) |
-| Connected straight to the hub's broker (`MqttEndpoint.local`, which turning on needs, `people_on_screen.dart:140`), and the hub's People state says off (`!state.on`; the hub never seals an off, `hub/src/people.js:654`) | shown: a tap opens the route (turning on) |
+| Connected straight to the hub's broker (`MqttEndpoint.local`, which turning on needs, `people_on_screen.dart:140`), and the hub's People state, heard (`peopleHeard`), says off (`!state.on`; the hub never seals an off, `hub/src/people.js:654`) | shown: a tap opens the route (turning on) |
 | All three of the following hold. The row is shown, and a tap opens the route (People), at home and away. | |
 | (1) Signed in to People (`peopleSessionProvider` has a session) | |
 | (2) The kept list says this phone owns the home: role `owner`, not pending, its id equal to the remote login's `homeId` (the match `peopleOwnedHomeProvider` uses) | |
-| (3) People is on. If the hub's People state is heard (`peopleStateProvider` has a value), its `on` is the answer, and nothing kept can overrule it. If none is heard (away, or not yet): `peopleOnProvider`'s kept answer, or, on a phone that never turned People off itself (`people.on.<id>` is not `false`), the kept list entry isn't `offline` | |
+| (3) People is on. If the hub's People state is heard (`peopleHeard`, change 4: a state from the current direct connection to the hub's broker), its `on` is the answer, and nothing kept can overrule it. If none is heard (away, or not yet): `peopleOnProvider`'s kept answer, or, on a phone that never turned People off itself (`people.on.<id>` is not `false`), the kept list entry isn't `offline` | |
 | Anything else: a family phone, signed out, a session the server ended, or a home turned off | hidden |
 
 So the owner's phones show the row at home and away. That includes the
@@ -153,18 +160,31 @@ it makes by itself is from the steps to People (change 3).
 the phone talks to the hub's own broker, either straight at home or through
 the home's remote address, and waits for it for at most 5 s. Through the
 relay it never comes (`hub/src/engine.js:269`), so the page doesn't wait
-there. The state read, or none, is kept in the page's own state for rows 3
-and 4, because the provider is `autoDispose`.
+there.
+- For the wait, the page holds `ref.listenManual(peopleStateProvider(id),
+  …, fireImmediately: true)` and closes it in a `finally`. The listener keeps
+  the `autoDispose` provider, and its MQTT watcher, alive for the whole
+  wait. A bare `ref.read(….future)` has no listener: the provider could be
+  disposed during the wait, and its watcher released after `releaseGrace`
+  (3 s, `mqtt_manager.dart:1331`).
+- The wait ends at the first settled state: a value that `is AsyncData`, is
+  not loading, and is not `null`. A value carried over a rebuild
+  (`isReloading`) is not one.
+- The state read, or none, is kept in the page's own state for rows 3 and 4.
 
 **Errors never leave the spinner up.** The page catches secure-storage
 errors from `remoteHomeStoreProvider.read` and `readFounder`
 (`remote_home.dart:66`, `:88`), which don't catch them themselves:
 - an unreadable login counts as no login (row 2);
-- an unreadable founder status counts as none.
+- an unreadable founder status counts as none;
+- an error from `peopleOwnedHomeProvider`, which reads the same storage and
+  the People sign-in (`people_screen.dart:33`), counts as not owned: row 4
+  doesn't hold, and the page goes on to row 5.
 
-Reading the hub's state ends in one of three ways: a value, the 5 s limit,
-or the stream ending or failing (for example, `StateError` when it yields
-nothing). Only a value is a state; the other two count as no state.
+Reading the hub's state ends in one of three ways: a settled state, the 5 s
+limit, or the stream failing (an `AsyncError`). Only a settled state is a
+state; the other two count as no state. A stream that ends with nothing
+leaves the provider loading, so the 5 s limit ends that wait too.
 
 **Row 2 reads only what the phone keeps.** Sold is `remoteSoldProvider`, or
 the kept founder status (`remoteHomeStoreProvider.readFounder`) says
@@ -237,20 +257,48 @@ People state last heard at home.
   the whole app session (`_latest`, `mqtt_manager.dart:355`). It hands that
   message to every new watcher (`:1298`), even after the phone has moved
   from the home's broker to the relay. So `peopleStateProvider` changes in
-  three ways:
-  1. It watches the connection's endpoint (`connectionEndpointProvider`), so
-     it starts again whenever the endpoint changes.
-  2. It subscribes only on a direct connection to the hub's broker: at home
-     (`MqttEndpoint.local`) or through the home's remote address
-     (`MqttEndpoint.remote`). On the relay, or with no connection, it yields
-     nothing.
-  3. It drops every message from an earlier connection
+  four ways:
+  1. Its type becomes `StreamProvider.autoDispose.family<PeopleHubState?,
+     String>`. It first awaits
+     `ref.watch(connectionEndpointProvider(id).future)`. A `.future` watch is
+     told of every new value of the stream (riverpod 2.6.1,
+     `async_notifier/base.dart:292`), so the provider starts again whenever
+     the endpoint changes.
+  2. On any endpoint other than `MqttEndpoint.local` and
+     `MqttEndpoint.remote` (the relay, or `null` while there is no
+     connection), it yields `null` and ends. Yielding nothing would not do:
+     Riverpod 2.6.1 keeps the previous value through a rebuild
+     (`stream_provider/base.dart:166`, then `copyWithPrevious` with
+     `hasValue: true`), so `.valueOrNull` would still give the state heard at
+     home. The `null` clears it for every reader at once: `peopleOnProvider`,
+     the gate row, Remote control, the People screen
+     (`people_screen.dart:282`) and Limits (`people_limits_screen.dart:125`).
+     Each of them reads `.valueOrNull?.…` today, so the nullable type changes
+     no reader's code beyond the helper below.
+  3. On `local` or `remote` it subscribes at once, with no `null` first, so
+     the route's wait never takes a made-up "no state".
+  4. It drops every message from an earlier connection
      (`m.connectionGeneration != mgr.connectionGeneration`, in place of
      today's `< 0`, `people_hub.dart:376`).
 
+  The manager emits `null` at the start of every connection attempt and at
+  every drop (`mqtt_manager.dart:466`, `:1111`, `:1219`, `:1234`). It emits
+  the next endpoint only when the new connection is adopted, after the
+  generation has gone up (`:564`, then `:603`). So the state is cleared
+  between any two connections, not only on the way to the relay.
+
+  Riverpod can fold two endpoint changes into one rebuild, for example while
+  the app is in the background. That rebuild may start on `local` or
+  `remote` still carrying the old connection's state. So every reader takes
+  the state through one helper, `peopleHeard`: `null` while the value
+  `isReloading` (carried over a rebuild that a watched dependency caused,
+  `common.dart:597`), else `.valueOrNull`. A plain refresh
+  (`ref.invalidate`) is not a reload: the value stays shown while the
+  provider reads again on the same connection.
+
   The effects:
-  - Leaving home clears the provider instead of keeping the state heard at
-    home, and the kept keys answer from then on.
+  - Leaving home clears the state heard at home, and the kept keys answer
+    from then on.
   - A refresh after turning off away can't bring back an old "on", or
     rewrite `people.seen` with it.
   - A new connection waits for its own retained state, which the broker
@@ -266,8 +314,9 @@ People state last heard at home.
 - **Removing it:** it is removed on any state that says off. The hub never
   seals an off (`hub/src/people.js:654`), and `peopleSetAndWait` reads an off
   the same way (`people_hub.dart:190`).
-- **Reading it:** with no state from the hub, `peopleOnProvider` returns
-  `people.on.<id> == true || people.seen.<id> == true`. It is not a `??`
+- **Reading it:** with no heard state (`peopleHeard` is `null`),
+  `peopleOnProvider` returns `people.on.<id> == true ||
+  people.seen.<id> == true`. It is not a `??`
   chain, because `peopleTurnOff` stores `false`, not nothing (`:412`), and a
   `??` would stop there. A family phone away then shows the off switch while
   People is on. It knows that only if it had the gate's page or Remote
@@ -394,8 +443,11 @@ change, change 5 would show the same name twice in the owner's switcher.
 
 The hub is found by id only: the one whose remote login `homeId` is the
 notice's `home`, the id the People server and `peopleOwnedHomeProvider` use.
-There is no fallback by name or "the only hub", so a tap can never open
-another home. The route then decides (change 2), at home and away. Only
+Each connection's login is read on its own, inside its own `try`
+(`remoteHomeStoreProvider.read` doesn't catch storage errors,
+`remote_home.dart:66`). An unreadable login counts as no match, so one bad
+entry never stops the scan or the app's start. There is no fallback by name
+or "the only hub", so a tap can never open another home. The route then decides (change 2), at home and away. Only
 Android shows People notifications (`AlertPush.available`), so this change
 is Android only.
 
@@ -566,7 +618,8 @@ iOS gets A to C with the next iOS merge. D is Android only.
   - an "off", which the hub never seals, clears it;
   - remote control off clears both keys.
 - **More gate row cases** (change 1):
-  - hidden while the remote login loads;
+  - hidden while the remote login loads, while it refreshes, and while it
+    holds an error that still carries an older value;
   - hidden away after People was turned off (`people.on` `false`, the kept
     list still owner but `offline`);
   - hidden when signed out, or when the server ended the sign-in while the
@@ -579,13 +632,26 @@ iOS gets A to C with the next iOS merge. D is Android only.
   - after turning People off away, with a state heard at home earlier, the
     row and Remote control both show People off at once, and the old "on"
     is not replayed into `people.seen`;
-  - from the home's broker to the relay in one session, `peopleStateProvider`
-    drops the state heard at home (whether "on" or "off"), and the kept keys
-    answer;
-  - after a reconnect, only the new connection's state counts.
-- **The route's errors:**
+  - from the home's broker to the relay in one session, `peopleStateProvider`'s
+    value becomes `null` (not the state heard at home, "on" or "off", which
+    Riverpod would otherwise keep), and `peopleOnProvider`, the gate row and
+    Remote control answer from the kept keys at once;
+  - after a reconnect, only the new connection's state counts. The test
+    calls `FakeHub.drop()` and then `reconnect()`, the order the real
+    manager follows (`mqtt_manager.dart:466`, `:603`);
+  - two endpoint changes folded into one rebuild: the value carried over
+    (`isReloading`) is not used, and the kept keys answer until the new
+    connection's state comes.
+- **The route's errors and its wait:**
   - an unreadable secure storage goes to row 2, with no endless spinner;
-  - a state stream that ends or fails counts as no state.
+  - an error from `peopleOwnedHomeProvider` goes to row 5;
+  - a state stream that fails counts as no state, and one that ends with
+    nothing ends the wait at 5 s;
+  - `releaseGrace` doesn't cut the wait short: with a fake clock past 3 s,
+    the watcher is still there, and a state that comes at 4 s counts;
+  - a value carried over a rebuild (`isReloading`) doesn't end the wait;
+  - the listener is closed when the wait ends, by a state, the limit or an
+    error.
 - **More route cases** (change 2):
   - a build where remote control isn't sold, with a founder's home, makes no
     relay call;
@@ -625,6 +691,8 @@ iOS gets A to C with the next iOS merge. D is Android only.
 - **Notifications** (change 7):
   - the People payload is read only by the People path;
   - a bad home id in a notice is refused;
+  - a connection whose login can't be read doesn't stop the scan: the right
+    hub is still found, live and at the app's start;
   - each row of its table, live and at the app's start, at home and away;
   - a kiosk is sent back to its dashboard;
   - the existing Alerts tests pass unchanged.
