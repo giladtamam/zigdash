@@ -1,6 +1,8 @@
 # People: easy to find
 
-Status: plan, revision 6.1, 2026-12-13. Nothing is built. Release if approved:
+Status: plan, revision 6.1, 2026-12-13, scored 9/10 by Neon. Approved by the
+owner on 2026-12-13 with every decision as recommended: D1 (b), D2 (a),
+D3 (a), D4 (a). Being built on `feat/people-navigation`. Release:
 3.14.3 (158), built on main at d8849255, sent to Play only after 3.14.2 (157)
 is live.
 
