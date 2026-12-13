@@ -1104,6 +1104,16 @@ void main() {
       expect(prefs.getBool(peopleOnKey('c1')), isFalse);
     });
 
+    testWidgets('away, People last heard on at home: off at once, and nothing kept says on', (tester) async {
+      hub.endpoint = MqttEndpoint.relay;
+      await prefs.setBool(peopleSeenKey('c1'), true);
+      await row(tester);
+      expect(hub.published.single.$2, {'off': true});
+      expect(prefs.getBool(peopleOnKey('c1')), isFalse);
+      expect(prefs.getBool(peopleSeenKey('c1')), isNull);
+      expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isFalse);
+    });
+
     testWidgets('at home, the Engine silent: said, and the verifier keeps its keys', (tester) async {
       engineUp = false;
       await row(tester);

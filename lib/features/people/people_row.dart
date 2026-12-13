@@ -2,13 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
-import '../settings/providers/settings_controller.dart'
-    show sharedPreferencesProvider;
-import '../../mqtt/providers/mqtt_manager_provider.dart';
-import '../../remote/remote_home.dart';
-import 'people_client.dart';
 import 'people_homes.dart' show PeopleHome;
 import 'people_hub.dart';
+import 'people_off.dart';
 import 'people_on_screen.dart';
 import 'people_screen.dart';
 
@@ -38,44 +34,18 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
   Future<void> _turnOff() async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.peopleTurnOff),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.peopleTurnOffYes)),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await peopleAskOff(context) || !mounted) return;
     setState(() => _busy = true);
-    final id = widget.connectionId;
-    final login = await ref.read(remoteHomeStoreProvider).read(id);
-    final mgr = await ref.read(mqttManagerProvider(id).future);
-    final r = login == null
-        ? null
-        : await peopleTurnOff(
-          mgr: mgr,
-          login: login,
-          client: ref.read(peopleClientProvider),
-          prefs: ref.read(sharedPreferencesProvider),
-          connectionId: id,
-        );
-    if (!mounted) return;
-    setState(() => _busy = false);
+    final r = await peopleOff(container, widget.connectionId);
+    if (mounted) setState(() => _busy = false);
     final error = switch (r) {
-      null when login == null => l10n.peopleRefused,
-      null => l10n.peopleHubNoAnswer,
-      // Off at the hub: a phone that isn't the owner's can't drop the keys, and needn't.
-      PeopleCall.ok || PeopleCall.notOwner || PeopleCall.signedOut => null,
-      // Kept: sent again at the next start; the row says so.
-      PeopleCall.unreachable => null,
-      _ => l10n.peopleRefused,
+      PeopleOff.hubNoAnswer => l10n.peopleHubNoAnswer,
+      PeopleOff.noLogin || PeopleOff.serverRefused => l10n.peopleRefused,
+      // Kept: sent again at the next start; the line under the row says so.
+      PeopleOff.serverLater || PeopleOff.done => null,
     };
     if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
-    ref.invalidate(peopleOnProvider(id));
-    ref.invalidate(peopleDropWaitingProvider(id));
   }
 
   Future<void> _open(PeopleHome home) async {
