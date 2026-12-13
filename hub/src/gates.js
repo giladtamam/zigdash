@@ -1417,8 +1417,11 @@ Object.assign(ZigDashEngine.prototype, {
     const hour = (g.buttonPresses.get(ieee) || []).filter((at) => now - at < 3600000);
     g.buttonPresses.set(ieee, hour);
     if (hour.length >= GATE_BUTTON_HOUR_MAX) {
-      this.log('warning', `gates: button on ${(g.gates.get(ieee) || {}).name || ieee}: over ${GATE_BUTTON_HOUR_MAX} presses in an hour, not pressed`);
-      this.gatesButtonRefused(ieee, button, name, 'too_many');
+      // Logged with its history row (once a gate a minute), not on every
+      // click of a stuck or child-held button.
+      if (this.gatesButtonRefused(ieee, button, name, 'too_many')) {
+        this.log('warning', `gates: button on ${(g.gates.get(ieee) || {}).name || ieee}: over ${GATE_BUTTON_HOUR_MAX} presses in an hour, not pressed`);
+      }
       return;
     }
     const id = `btn-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

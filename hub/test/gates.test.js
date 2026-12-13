@@ -2609,6 +2609,18 @@ test('B1: at most 20 button presses a gate an hour, then again as the oldest age
   assert.equal(ons(z), 21);
 });
 
+test('B1: past the cap, the hub log says so with each history row (once a minute), not on every click', async (t) => {
+  const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { buttons: [BTN] }) });
+  for (let i = 0; i < 20; i++) { button(z, BTN, 'single'); z.device('0xgate', { state: 'ON' }); t.mock.timers.tick(4000); }
+  assert.equal(ons(z), 20);
+  // A stuck button: a click every 4 s for 2 minutes past the cap.
+  for (let i = 0; i < 30; i++) { button(z, BTN, 'single'); t.mock.timers.tick(4000); }
+  assert.equal(ons(z), 20);
+  const rows = buttonRows(z).filter((e) => e.k === 'x' && e.w === 'too_many').length;
+  assert.equal(rows, 2, 'one row a minute: at the first refused click and 60 s later');
+  assert.equal(z.logs.filter((l) => l.includes('presses in an hour, not pressed')).length, rows);
+});
+
 test('B1: the cap counts a press whose relay never reports, and one answered after the next click', async (t) => {
   const z = await withGates(t, { '0xgate': gateRow('0xgate', 'Gate', { buttons: [BTN] }) });
   // No relay report at all, a click every 3.2 s.

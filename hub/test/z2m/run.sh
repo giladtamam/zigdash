@@ -33,7 +33,8 @@ for tag in "${tags[@]}"; do
   mkdir -p "$dir/test/zigdash"
   cp "$here/zigdash-button.test.ts" "$dir/test/zigdash/zigdash-button.test.ts"
   echo "== Zigbee2MQTT $tag"
+  # Without ZIGBEE2MQTT_DATA: the Engine would keep its files there instead of the mocks' folder.
   (cd "$dir" && ZIGDASH_ENGINE="$repo/hub/zigdash-engine.js" ZIGDASH_FIXTURES="$fixtures" \
-    env -u NODE_OPTIONS pnpm exec vitest run --config ./test/vitest.config.mts test/zigdash/)
+    env -u NODE_OPTIONS -u ZIGBEE2MQTT_DATA pnpm exec vitest run --config ./test/vitest.config.mts test/zigdash/)
   fixtures="" # the first version's capture is the app's
 done

@@ -347,12 +347,14 @@ describe(`ZigDash B1 on Zigbee2MQTT ${Z2M_VERSION}: a virtual SNZB-01P`, () => {
     it("at most 20 clicks a gate an hour; the 21st is refused with too_many, then the cap frees up", async () => {
         await startHub();
         await mark({buttons: [BTN]});
-        for (let i = 0; i < 21; i++) {
+        for (let i = 0; i < 25; i++) {
             await press("single");
             await settle(4000);
         }
         expect(ons()).toBe(20);
         expect(buttonRows().filter((e) => e.k === "x" && e.w === "too_many").length).toBe(1);
+        const over = mockLogger.warning.mock.calls.filter((c) => String(c[0]).includes("presses in an hour, not pressed"));
+        expect(over.length, "5 refused clicks in 20 s: one log line, with the row").toBe(1);
         await settle(3600000);
         await press("single");
         await settle(4000);
@@ -415,6 +417,29 @@ describe(`ZigDash B1 on Zigbee2MQTT ${Z2M_VERSION}: a virtual SNZB-01P`, () => {
         await startHub();
         await mark({buttons: [BTN]});
         button.endpoints[0].binds = [...PAIRED_BINDS(), {cluster: {ID: 6, name: "genOnOff"}, target: relay.endpoints[0]}];
+        await press("single");
+        await settle(4000);
+        expect(relayGot).toStrictEqual([]);
+        expect(buttonRows().some((e) => e.k === "x" && e.w === "blocked")).toBe(true);
+        expect(await mark({buttons: []})).toMatchObject({ok: true});
+        expect(await mark({buttons: [BTN]})).toMatchObject({why: "blocked"});
+    });
+
+    it("bound to a group with Zigbee2MQTT's own bind request: its clicks are refused with a row, and adding it again is refused", async () => {
+        await startHub({groups: {"1": {friendly_name: "Gate group"}}});
+        await mark({buttons: [BTN]});
+        // zigbee-herdsman keeps a bind that worked in the endpoint's binds; the mock's bind() doesn't, so it does that here.
+        const ep = button.endpoints[0];
+        ep.bind.mockImplementation(async (cluster: string, target: unknown) => {
+            ep.binds.push({cluster: {ID: 6, name: cluster}, target} as (typeof ep.binds)[number]);
+        });
+        await mockMQTTEvents.message(
+            "zigbee2mqtt/bridge/request/device/bind",
+            Buffer.from(JSON.stringify({from: BTN_NAME, to: "Gate group", clusters: ["genOnOff"]})),
+        );
+        await settle();
+        expect(last("zigbee2mqtt/bridge/response/device/bind"), "Zigbee2MQTT bound it").toMatchObject({status: "ok", data: {clusters: ["genOnOff"]}});
+        expect(ep.binds.some((b) => (b.target as {groupID?: number}).groupID === 1), "a group target, as zigbee-herdsman gives it").toBe(true);
         await press("single");
         await settle(4000);
         expect(relayGot).toStrictEqual([]);
