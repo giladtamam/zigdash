@@ -91,7 +91,8 @@ void main() {
 
   /// The app on c1's dashboards, with hubs c1 ("Home") and c2 ("Beach
   /// house"), the People route as a page naming its hub; [launched]: the
-  /// tap that started the app ([onLaunchRead] when it is asked for);
+  /// tap that started the app ([onLaunchRead] when it is asked for, the
+  /// answer held until [launchHeld]);
   /// [channel]: the app's platform side; [started]: wait for the bridge to
   /// follow taps.
   Future<GoRouter> app(
@@ -101,6 +102,7 @@ void main() {
     _Store? store,
     PeopleTap? launched,
     void Function()? onLaunchRead,
+    Future<void>? launchHeld,
     Future<Object?> Function(MethodCall call)? channel,
     Future<Object?> Function(MethodCall call)? referrer,
     bool started = true,
@@ -142,6 +144,7 @@ void main() {
         remoteHomeStoreProvider.overrideWithValue(store ?? _Store(logins ?? {'c1': _login('other'), 'c2': _login(_home)}, unreadable)),
         peopleLaunchTapProvider.overrideWithValue(() async {
           onLaunchRead?.call();
+          await launchHeld;
           return launched;
         }),
       ],
@@ -321,6 +324,24 @@ void main() {
     final hold = Completer<void>();
     store.holdNext = hold.future;
     await tap(tester, const PeopleTap(_home, 'phone_waiting'));
+    await done(tester);
+    hold.complete();
+    for (var i = 0; i < 3; i++) {
+      await settle(tester);
+    }
+    expect(opened, ['dashboards c1']);
+  });
+
+  bridgeTest('the app gone while the tap that started it is read: nothing opened, nothing thrown', (tester) async {
+    final hold = Completer<void>();
+    var launchReads = 0;
+    await app(
+      tester,
+      launched: const PeopleTap(_home, 'phone_waiting'),
+      onLaunchRead: () => launchReads++,
+      launchHeld: hold.future,
+    );
+    expect(launchReads, 1, reason: 'the read is under way');
     await done(tester);
     hold.complete();
     for (var i = 0; i < 3; i++) {
