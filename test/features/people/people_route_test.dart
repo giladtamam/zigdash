@@ -12,6 +12,8 @@ import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/data/database/database.dart' show Connection;
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/kiosk/kiosk.dart';
 import 'package:zigdash/features/onboarding/demo_service.dart' show demoHost;
@@ -22,6 +24,7 @@ import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/people/people_on_screen.dart';
 import 'package:zigdash/features/people/people_route.dart';
+import 'package:zigdash/features/people/people_row.dart';
 import 'package:zigdash/features/people/people_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -60,9 +63,29 @@ Connection _connection({String host = '192.168.1.10'}) => Connection(
 class _Verifier extends PeopleClient {
   _Verifier() : super(const FlutterSecureStorage());
 
+  /// The sign-in this phone keeps (none unless set), or [sessionError].
+  PeopleSession? signedIn;
+  Object? sessionError;
+
+  /// What asking for the Homes comes to. [homesFailOnce]: the first ask
+  /// fails on this phone (as a write of what it heard can), later ones don't.
+  (PeopleCall, List<PeopleHome>) served = (PeopleCall.ok, const [PeopleHome(home: _homeId, role: 'owner', name: 'Beach house')]);
+  Object? homesFailOnce;
+
   @override
-  Future<(PeopleCall, List<PeopleHome>, int)> homes() async =>
-      (PeopleCall.ok, [const PeopleHome(home: _homeId, role: 'owner', name: 'Beach house')], 0);
+  Future<PeopleSession?> session() async {
+    if (sessionError case final e?) throw e;
+    return signedIn;
+  }
+
+  @override
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    if (homesFailOnce case final e?) {
+      homesFailOnce = null;
+      throw e;
+    }
+    return (served.$1, served.$2, 0);
+  }
 
   @override
   Future<(PeopleCall, List<PeopleMember>)> members(String home) async => (PeopleCall.ok, const <PeopleMember>[]);
@@ -121,6 +144,9 @@ void main() {
     void Function(ProviderContainer c)? before,
     bool tap = true,
     List<Override> extra = const [],
+    PeopleClient? client,
+    bool realOwner = false,
+    bool remoteRow = false,
   }) async {
     addTearDown(hub.dispose);
     FlutterSecureStorage.setMockInitialValues({
@@ -149,6 +175,8 @@ void main() {
           path: '/settings/home/:id/remote',
           builder: (_, s) => Scaffold(
             appBar: AppBar(title: Text('remote page from=${s.uri.queryParameters['from']}')),
+            // Remote control's People part, when a test asks for it.
+            body: remoteRow ? PeopleRow(connectionId: s.pathParameters['id']!) : null,
           ),
         ),
       ],
@@ -164,8 +192,8 @@ void main() {
         return null;
       }),
       mqttManagerProvider.overrideWith((ref, _) async => hub),
-      peopleOwnedHomeProvider.overrideWith((ref, _) => owned == null ? Future.value(null) : owned()),
-      peopleClientProvider.overrideWithValue(_Verifier()),
+      if (!realOwner) peopleOwnedHomeProvider.overrideWith((ref, _) => owned == null ? Future.value(null) : owned()),
+      peopleClientProvider.overrideWithValue(client ?? _Verifier()),
       // The turn-on steps stop at their first check, quietly.
       peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async => null),
       homeGatesProvider.overrideWith((ref, _) => const Stream.empty()),
@@ -339,6 +367,87 @@ void main() {
       expect(remoteFromPeople, findsOneWidget);
       expect(hub.open, isEmpty, reason: 'the wait\'s watcher is closed');
       await backToGate(tester);
+    });
+  });
+
+  group('wherever the route ends, People on leaves a Turn off within reach', () {
+    // People on at home; this phone keeps the Home as its owner's, signed
+    // in, with a gate. Remote control offers its switch only to a phone that
+    // can't stop People from People, so each way the owner lookup ends must
+    // land where a Turn off is: People's ⋯ menu, or that switch. The lookup
+    // is the real one; Remote control shows its real People part.
+    late _Verifier verifier;
+
+    setUp(() => verifier = _Verifier()..signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1'));
+
+    Future<void> go(WidgetTester tester) async {
+      await prefs.setString('people_homes', jsonEncode([_owned.toJson()]));
+      await prefs.setString(
+        homeGatesKey('c1'),
+        HomeGates({
+          '0xaaa': GateEntry(ieee: '0xaaa', status: GateStatus.active, rev: 1, gate: const Gate(ieee: '0xaaa', name: 'Front')),
+        }).encode(),
+      );
+      hubSays(true);
+      await open(tester, client: verifier, realOwner: true, remoteRow: true);
+      await tester.pumpAndSettle();
+    }
+
+    /// People, with Turn off in its ⋯ menu.
+    Future<void> offInPeople(WidgetTester tester) async {
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('people-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-menu-off')), findsOneWidget);
+    }
+
+    /// Remote control in the route's place, with People's switch, on.
+    void offOnRemote(WidgetTester tester) {
+      expect(remoteFromPeople, findsOneWidget);
+      final s = tester.widget<SwitchListTile>(find.byKey(const Key('people-row')));
+      expect(s.value, isTrue);
+      expect(s.onChanged, isNotNull);
+    }
+
+    testWidgets('the server lists this phone as the owner: People', (tester) async {
+      await go(tester);
+      await offInPeople(tester);
+    });
+
+    testWidgets('the server not reached: the kept list says owner, so People', (tester) async {
+      verifier.served = (PeopleCall.unreachable, const []);
+      await go(tester);
+      await offInPeople(tester);
+    });
+
+    testWidgets('asking again fails on this phone: the kept list, so People, not a Remote control with no switch', (tester) async {
+      verifier.homesFailOnce = StateError('keystore write');
+      await go(tester);
+      await offInPeople(tester);
+    });
+
+    testWidgets('the server ended the sign-in: Remote control, with the switch', (tester) async {
+      verifier.served = (PeopleCall.signedOut, const []);
+      await go(tester);
+      offOnRemote(tester);
+    });
+
+    testWidgets('the server lists the Home as another person\'s: Remote control, with the switch', (tester) async {
+      verifier.served = (PeopleCall.ok, const [PeopleHome(home: _homeId)]);
+      await go(tester);
+      offOnRemote(tester);
+    });
+
+    testWidgets('signed out on this phone: Remote control, with the switch', (tester) async {
+      verifier.signedIn = null;
+      await go(tester);
+      offOnRemote(tester);
+    });
+
+    testWidgets('a sign-in that can\'t be read: Remote control, with the switch', (tester) async {
+      verifier.sessionError = StateError('keystore');
+      await go(tester);
+      offOnRemote(tester);
     });
   });
 

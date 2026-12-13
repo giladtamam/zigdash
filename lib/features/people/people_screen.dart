@@ -31,12 +31,17 @@ import 'people_off.dart';
 /// The Home this phone owns on the verifier for [connectionId], as `GET
 /// /v1/people/home` lists it; null when it isn't the owner's here (signed
 /// out, another person's, or this phone still waiting), after asking the
-/// verifier again (not reached: the kept list).
+/// verifier again (not reached, or the asking failing on this phone, such
+/// as a write of what it heard: the kept list). So it fails only where the
+/// login or the sign-in can't be read, and there Remote control, where the
+/// People route then goes, offers the off switch (people_row.dart).
 final peopleOwnedHomeProvider = FutureProvider.autoDispose.family<PeopleHome?, String>((ref, connectionId) async {
   final login = await ref.watch(remoteHomeStoreProvider).read(connectionId);
   if (login == null) return null;
   if (await ref.watch(peopleClientProvider).session() == null) return null;
-  await ref.read(peopleHomesProvider.notifier).refresh();
+  try {
+    await ref.read(peopleHomesProvider.notifier).refresh();
+  } catch (_) {}
   return ref.read(peopleHomesProvider).where((h) => h.home == login.homeId && h.role == 'owner' && !h.pending).firstOrNull;
 });
 
