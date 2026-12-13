@@ -17,6 +17,7 @@ import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/people/people_broker_login.dart';
 import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_flow.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/people/people_on_screen.dart';
@@ -863,6 +864,88 @@ void main() {
     await tester.pumpAndSettle();
     expect(sets, hasLength(1));
     expect(find.byKey(const Key('people-everyone')), findsOneWidget);
+  });
+
+  group('at "That\'s everyone", with somewhere to go (People easy to find)', () {
+    const owner = PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: '+97250****123');
+
+    Future<void> push(WidgetTester tester, Widget page) async {
+      addTearDown(hub.dispose);
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => page)),
+            child: const Text('open'),
+          ),
+        ),
+      )));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    /// Signed in already: on to the keys, "no" to auto-close, then the last step.
+    Future<void> toEveryone(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('people-continue')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('people-auto-close-no')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-everyone')), findsOneWidget);
+    }
+
+    testWidgets('the Home this phone now owns is handed over, from the refreshed list', (tester) async {
+      verifier.signedIn = owner;
+      verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner', name: 'Beach house')];
+      PeopleHome? done;
+      await push(tester, PeopleOnScreen(connectionId: 'c1', onDone: (h) => done = h));
+      await toEveryone(tester);
+      await tester.tap(find.byKey(const Key('people-everyone-yes')));
+      await tester.pumpAndSettle();
+      expect(done?.home, _login.homeId);
+      expect(done?.name, 'Beach house');
+      expect(find.byType(PeopleOnScreen), findsOneWidget, reason: 'the caller shows People; nothing popped');
+    });
+
+    testWidgets('no Home owned found (pending, or none): back, as before', (tester) async {
+      verifier.signedIn = owner;
+      verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner', pending: true)];
+      PeopleHome? done;
+      await push(tester, PeopleOnScreen(connectionId: 'c1', onDone: (h) => done = h));
+      await toEveryone(tester);
+      await tester.tap(find.byKey(const Key('people-everyone-yes')));
+      await tester.pumpAndSettle();
+      expect(done, isNull);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+    });
+
+    testWidgets('the People list is kept right once the keys are in: a Back before the last step leaves it so', (tester) async {
+      verifier.signedIn = owner;
+      verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner')];
+      await push(tester, const PeopleOnScreen(connectionId: 'c1'));
+      await tester.tap(find.byKey(const Key('people-continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('Does Front gate close by itself?'), findsOneWidget);
+      final c = ProviderScope.containerOf(tester.element(find.byType(PeopleOnScreen)));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(c.read(peopleHomesProvider).map((h) => (h.home, h.role)), [(_login.homeId, 'owner')]);
+    });
+
+    testWidgets('PeopleFlow: the steps, then People in their place; Back leaves both', (tester) async {
+      verifier.signedIn = owner;
+      verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner', name: 'Beach house')];
+      await push(tester, const PeopleFlow(connectionId: 'c1'));
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      await toEveryone(tester);
+      await tester.tap(find.byKey(const Key('people-everyone-yes')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      final people = tester.widget<PeopleScreen>(find.byType(PeopleScreen));
+      expect((people.home, people.connectionId, people.name), (_login.homeId, 'c1', 'Beach house'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
   });
 
   testWidgets('signed in as someone else: "not you?" signs in again before any claim', (tester) async {
