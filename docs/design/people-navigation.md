@@ -470,7 +470,7 @@ or "the only hub", so a tap can never open another home. The route then decides 
 Android shows People notifications (`AlertPush.available`), so this change
 is Android only.
 
-### 8. An arrow on the gate tile's name (decision D4)
+### 8. An arrow on the gate tile's header, beside its chip (decision D4)
 
 The gate's page is now People's only home, so it has to be easy to find.
 Today only the gate tile's header (the name and chip) opens it
@@ -515,7 +515,7 @@ chose the arrow beside the chip on 2026-12-13.
     the two can't be told apart. The policy's `add_menu` line
     (`PRIVACY.md:276`) lists the rows by name, so it would also change.
   - (b) Yes.
-- **D4. The arrow on the gate tile's name** (change 8).
+- **D4. The arrow on the gate tile's header** (change 8).
   - (a) Yes *(recommended)*. It changes how every gate tile looks, by one
     small arrow.
   - (b) No. The gate's page stays findable only by people who know that
