@@ -1,6 +1,6 @@
 # People: easy to find
 
-Status: plan, revision 2, 2026-12-13. Nothing is built. Release if approved:
+Status: plan, revision 3, 2026-12-13. Nothing is built. Release if approved:
 3.14.3 (158), built on main at d8849255, sent to Play only after 3.14.2 (157)
 is live.
 
@@ -18,6 +18,12 @@ is live.
   additions: an arrow on the gate tile's name, the row kept away from home,
   Presses left to the gate's History, and the off switch kept on Remote
   control for phones that can't reach People. All are in this revision.
+- Revision 2 scored 7/10. Its three blocking issues are fixed in revision 3:
+  - how `people.seen.<id>` is written, checked and read (change 4);
+  - the gate row's checks: the login still loading, turning on only straight
+    at home, the sign-in, and a home turned off (change 1);
+  - row 2 of the route, which now reads only what the phone keeps, catches a
+    deleted home, and uses `replace` (change 2).
 - Revision 1 scored 6/10. Its four blocking issues are fixed below:
   - away from home (change 2's table, and the gate row);
   - the route page deciding once (change 2);
@@ -89,16 +95,22 @@ People server call:
 
 | This home, on this phone (the first row that holds) | The row |
 | --- | --- |
-| Remote control not sold, or can't work for this home (the globe's rule: `remoteSoldForProvider`, `remoteFitsProvider`) | hidden |
-| No remote login on this phone | shown, opening the route's People page with the one "Remote control" button (decision D1) |
-| At home, and the hub's People state says off | shown: a tap opens the route (turning on) |
-| The kept list says this phone owns the home (role `owner`, not pending, its id equal to the remote login's `homeId`, the match `peopleOwnedHomeProvider` uses) | shown: a tap opens the route (People), at home and away |
-| Anything else: a family phone, signed out, not yet read | hidden |
+| Remote control not sold, or can't work for this home (the globe's rule: `remoteSoldForProvider`, `remoteFitsProvider`; the dashboard's globe reads the same) | hidden |
+| The remote login not yet read (`remoteHomeProvider` loading) | hidden |
+| No remote login on this phone (read, and none) | shown, opening the route's People page with the one "Remote control" button (decision D1) |
+| Connected straight to the hub's broker (`MqttEndpoint.local`, which turning on needs, `people_on_screen.dart:140`), and the hub's sealed People state says off | shown: a tap opens the route (turning on) |
+| All three of the following hold. The row is shown, and a tap opens the route (People), at home and away. | |
+| (1) Signed in to People (`peopleSessionProvider` has a session) | |
+| (2) The kept list says this phone owns the home: role `owner`, not pending, its id equal to the remote login's `homeId` (the match `peopleOwnedHomeProvider` uses) | |
+| (3) People is on: `peopleOnProvider` says so, or this phone never turned it off itself (`people.on.<id>` is not `false`) and that kept list entry isn't `offline` | |
+| Anything else: a family phone, signed out, a session the server ended, or a home turned off | hidden |
 
 So the owner's phones show the row at home and away. That includes the
-owner's other phone, which never turned People on itself. The route checks
-everything again at the tap (change 2), so a row that is out of date can't
-open the wrong screen.
+owner's other phone, which never turned People on itself (rule 3's second
+half). After the owner turns People off, the server still lists the home as
+theirs, but `offline` (`relay/verifier/gates.mjs:93`), and `people.on.<id>`
+is `false`. So the row stays hidden, and it is never a way into a dead end.
+The route checks everything again at the tap (change 2).
 
 ### 2. One address for People: `/connections/:id/people`
 
@@ -116,10 +128,18 @@ it makes by itself is from the steps to People (change 3).
 | # | Holds when | The page shows |
 | --- | --- | --- |
 | 1 | No such connection on this phone | the start page (`go`) |
-| 2 | Remote control can't work for this home (`remoteFits`, sold), there is no remote login, or the kept founder status says ended or deleted (`remoteHomeStoreProvider.readFounder`: kept on the phone, no relay call) | a People page with the group icon and one button, "Remote control" (existing words), which opens `Routes.homeRemote` with `from=people` (D1) |
-| 3 | At home, and the hub's People state says off. At home it waits for that state for at most 5 s. Away, it never comes, so the row is skipped. | the turn-on steps, then People (change 3) |
-| 4 | This phone owns the home: `peopleOwnedHomeProvider` (it asks the People server, or uses the kept list if the server isn't reached), not pending; and People is on (`peopleOnProvider`) or the server hears the hub (the home isn't `offline`) | the People screen |
+| 2 | Remote control can't work here or isn't sold, there is no remote login, or the home is ended or deleted. See the note below the table. | a People page with the group icon and one button, "Remote control" (existing words). The button opens `Routes.homeRemote` with `from=people`, using `context.replace`, so Back from Remote control returns to the gate's page and not to this stale page (D1). |
+| 3 | Connected straight to the hub's broker (`MqttEndpoint.local`), and the hub's sealed People state says off. It waits for that state for at most 5 s; elsewhere the state never comes, so the row is skipped. | the turn-on steps, then People (change 3) |
+| 4 | Signed in, and this phone owns the home: `peopleOwnedHomeProvider` (it asks the People server, or uses the kept list if the server isn't reached), not pending. And People is on: `peopleOnProvider`, or `people.on.<id>` is not `false` and the home isn't `offline`. | the People screen |
 | 5 | Anything else: a family phone, signed out, away with nothing known | the Remote control page, through the router (`replace` with `Routes.homeRemote`), where the off switch is (change 4) |
+
+**Row 2 reads only what the phone keeps.** Sold is `remoteSoldProvider`, or
+the kept founder status (`remoteHomeStoreProvider.readFounder`) says
+`founder`. Not `remoteSoldForProvider`: that one watches
+`founderStatusProvider`, which can call the relay (`founder.dart:149`).
+"Ended or deleted" is the kept status's `deleted`, for any home, or
+`endedAt(now)`. `endedAt` alone misses a deleted home that isn't a founder's
+(`founder.dart:42`).
 
 Row 4's second half covers the owner's other phone when it is away from
 home. That phone never set `people.on.<id>`, but the server knows the home is
@@ -171,20 +191,32 @@ server call: the kept list and the sign-in (`peopleHomesProvider`,
 | --- | --- | --- |
 | People off | a switch row that turns it on | nothing: turning on starts from the gate's page |
 | People on, this phone owns the home (signed in), and the home has a gate whose page opens | the row with a switch, then Limits and Presses | nothing: it is all on the gate's page and in People |
-| People on, and either the phone isn't the owner's, it is signed out, or the home has no gate left (`homeGatesNow` empty: a gate unmarked or removed, so no gate page) | the switch row ("Turn People off?"), Limits, Presses | the switch row only. People can always be stopped without a sign-in, and without a gate page. |
-| Owner or not, not yet read | a switch that can't be tapped | nothing until it is read |
+| People on, and either the phone isn't the owner's, it is signed out (including a sign-in that can't be read), or the home has no gate left (`homeGatesNow(...).gates.gates` empty, which also holds while the gate list can't be trusted; a gate unmarked or removed leaves no gate page) | the switch row ("Turn People off?"), Limits, Presses | the switch row only. People can always be stopped without a sign-in, and without a gate page. |
+| Owner or not, not yet read (the sign-in still loading, with no value yet) | a switch that can't be tapped | nothing until it is read |
 | People off, and the off still waiting for the server (`peopleDropWaitingProvider`) | "peopleDropLater" under the row | the same line, in a slot of its own, since the row it sat under is gone |
 
 **Away from home** (People's state never crosses the relay): a family phone
 didn't turn People on itself, so today it has nothing kept, and its switch
-shows off. `peopleOnProvider` gets a second fallback: the hub's People state
-last heard at home, kept in a new key on the phone, `people.seen.<id>`. A
-family phone away then shows the off switch while People is on.
+shows off. The fix is a new key on the phone, `people.seen.<id>`: the hub's
+People state last heard at home.
 
-`people.on.<id>` keeps its meaning ("this phone turned People on"), because
-the daily broker check reads it (`people_hub.dart:473`). `people.seen.<id>` is
-cleared where `people.on.<id>` is: People off, its forgetting, and remote
-control off (`remote_screen.dart:355`).
+- **Writing it:** `peopleStateProvider` sets it to `true` on a sealed state
+  (`enginePub` checked with the home key, `people_hub.dart:82`) that says on,
+  and removes it on a sealed state that says off. A state anyone on the broker
+  could have written is never kept: the same rule `peopleKeepCaps` follows
+  (`:379`).
+- **Reading it:** with no state from the hub, `peopleOnProvider` returns
+  `people.on.<id> == true || people.seen.<id> == true`. It is not a `??`
+  chain, because `peopleTurnOff` stores `false`, not nothing (`:412`), and a
+  `??` would stop there. A family phone away then shows the off switch while
+  People is on. It knows that only if it had the gate's page or Remote
+  control open at home since People was turned on.
+- **Keeping `people.on.<id>`'s meaning:** it still means "this phone turned
+  People on", because the daily broker check reads it (`:473`), and so does
+  remote control's turn-off (`remote_screen.dart:348`).
+- **Clearing it:** `people.seen.<id>` is cleared where `people.on.<id>` is:
+  People off, its forgetting (`:446`), and remote control off
+  (`remote_screen.dart:355`, which then calls `peopleForgetOn`).
 
 On the People screen, the owner's ⋯ menu in the top bar gets:
 - **Limits**, which opens `PeopleLimitsScreen` as today. It talks to the hub
@@ -199,25 +231,30 @@ gate's page, already shows People's presses and marks them
 (`gate_history.dart:319`, the rows marked `p`). It works for family phones
 and signed-out owners too.
 
-The switch's `_turnOff` becomes one shared function. It returns whether the
-hub was told, so the People screen closes only then. When the hub didn't
-answer, the screen stays, with the usual line. While it runs, the screen's
-other actions wait (`_working`), and it works even when the People server
-can't be reached (it talks to the hub).
+The switch's `_turnOff` becomes one shared function:
+- **It returns whether the hub was told.** The People screen closes only
+  then. When the hub didn't answer, the screen stays, with the usual line.
+- **The server not reached:** the hub was told, and the server is told at
+  the next start. The People screen shows "peopleDropLater" as a short line
+  as it closes, because the row that used to show it is gone.
+- **Afterwards:** it refreshes `peopleOnProvider`, `peopleDropWaitingProvider`
+  and `peopleBrokerOpenProvider`. That last one stops the gate's page under
+  People from keeping a broker warning that no longer applies.
+- **While it runs**, the screen's other actions wait (`_working`).
+- **No People server needed:** it works when the server can't be reached,
+  because it talks to the hub.
+
+When the route closes, the gate's page refreshes `peopleOnProvider`,
+`peopleSessionProvider` and `peopleBrokerOpenProvider`. So Back after a
+turn-on left halfway, or after the server ended the sign-in, always shows the
+row right. `_keys()` refreshes `peopleOnProvider` too, where it keeps
+`people.on.<id>` (`people_on_screen.dart:404`).
+
+`PeoplePressesRow` and `PeopleLimitsRow`, and their tests, go once Remote
+control no longer shows them. `PeopleLimitsScreen` stays.
 
 Neither the privacy policy nor the user guide says where People is turned
 off, so no text outside the app changes.
-
-### 8. An arrow on the gate tile's name (decision D4)
-
-The gate's page is now People's only home, so it has to be easy to find.
-Today only the gate tile's header (the name and chip) opens it
-(`gate_tile.dart:42`), and nothing shows that the header can be tapped.
-
-The header gets a small trailing chevron (`Icons.chevron_right`), shown
-whenever the header opens the page (`onOpenDetails != null`). A kiosk passes
-a sheet instead, and gets the same arrow, since its header opens something
-too. The Open button and its hold are unchanged. No text is added.
 
 ### 5. The home's name for People (decision D2)
 
@@ -227,9 +264,11 @@ no-gate stop) asks for the name first:
 - only while the home has no name.
 
 The ask is the existing name dialog, "Home name", filled in with the hub's
-name in ZigDash (`Connection.name`). The name is cut to 40 characters, not
-code units, so an emoji is never split. That matches the server's count
-(`invites.mjs:81`).
+name in ZigDash (`Connection.name`). The name is cut to 40 code points
+(`runes`), as `cleanModel` does (`people_client.dart:245`), so an emoji is
+never split. That matches the server's count (`invites.mjs:81`,
+`[...clean].length`). The dialog, the save and the refresh all run under
+`_working`, so a double tap doesn't ask twice.
 
 - **Save** sends it with `setHomeName` directly. Not through `_once`, which
   would reload three lists just before Invite opens. Then the People list
@@ -294,6 +333,21 @@ There is no fallback by name or "the only hub", so a tap can never open
 another home. The route then decides (change 2), at home and away. Only
 Android shows People notifications (`AlertPush.available`), so this change
 is Android only.
+
+### 8. An arrow on the gate tile's name (decision D4)
+
+The gate's page is now People's only home, so it has to be easy to find.
+Today only the gate tile's header (the name and chip) opens it
+(`gate_tile.dart:42`), and nothing shows that the header can be tapped.
+
+The header gets a small trailing chevron (`Icons.chevron_right`) whenever the
+header opens something (`onOpenDetails != null`). A kiosk passes the tile's
+sheet there, so it gets the arrow too.
+
+The arrow sits in a trailing `Row` outside the name-and-chip `Wrap`
+(`gate_tile.dart:79`), so on a half-width tile or with large text it never
+ends up alone on a line. The Open button and its hold are unchanged. No text
+is added.
 
 ## Owner decisions
 
@@ -361,6 +415,16 @@ So the policy's `remote` line (`store/PRIVACY.md:261`) changes from "how it
 was reached (the button on the dashboard or Settings)" to "(the button on the
 dashboard, Settings, or People)". The edit goes to GitHub main with the
 release, on the owner's go.
+
+The same value also travels with that page's "See Pro" step (`RemoteEvent`
+`went`, `analytics_events.dart:1543`; `remote_screen.dart:390`). That line of
+the policy covers it. `openPro` keeps mapping every way in other than the
+globe to `ProFrom.remoteSettings` (`remote_screen.dart:667`), which the
+policy's Pro line already words as "remote control".
+
+`Routes.homeRemote` takes a `RemoteFrom` in place of `bool fromDoor`
+(`routes.dart:79`), and the router reads all three names
+(`app_router.dart:470`). Nothing else is counted or sent.
 
 How the result is read:
 - Neon scores the navigation again on the built app, aiming for 9 or more,
@@ -430,8 +494,41 @@ iOS gets A to C with the next iOS merge. D is Android only.
     - a turn-off with no answer from the hub keeps the screen, with the line;
   - the switch still turns off on a signed-out phone and a family phone;
   - People's presses still show, marked, in the gate's History.
-- **The arrow** (change 8): it shows on the gate tile's header when the
-  header opens something, and the Open button and its hold work as before.
+- **`peopleOnProvider` and `people.seen`:**
+  - with `people.on` `false` and then a sealed "on" heard at home, it still
+    says on away;
+  - an unsealed "on" writes nothing;
+  - a sealed "off" clears it;
+  - remote control off clears both keys.
+- **More gate row cases** (change 1):
+  - hidden while the remote login loads;
+  - hidden away after People was turned off (`people.on` `false`, the kept
+    list still owner but `offline`);
+  - hidden when signed out, or when the server ended the sign-in while the
+    kept list is still there;
+  - no turn-on row at home through the home's remote address (not the local
+    broker).
+- **More route cases** (change 2):
+  - a build where remote control isn't sold, with a founder's home, makes no
+    relay call;
+  - a deleted home that isn't a founder's goes to row 2;
+  - row 2's button uses `replace`, so Back shows the gate's page;
+  - row 4 with `offline` and `people.on` `false` goes on to row 5.
+- **More People screen cases:**
+  - turning off clears the broker warning on the gate's page underneath;
+  - opened with no name, it takes the name from the refreshed list and
+    doesn't ask at Invite.
+- **More switcher cases:** removing a hub brings back the owner's People
+  home on that phone.
+- **More count cases:** "See Pro" after arriving from People sends
+  `went: people`.
+- **The arrow** (change 8):
+  - it shows on the gate tile's header when the header opens something, the
+    kiosk's sheet included;
+  - it doesn't show when nothing opens, and the existing goldens stay as
+    they are;
+  - the Open button and its hold work as before;
+  - on a half-width tile with large text it stays next to the name.
 - **The People page** (change 2, row 2): it shows one "Remote control"
   button, which opens Remote control counted with `from=people`; row 5's
   fallback is counted the same way.
@@ -471,8 +568,12 @@ iOS gets A to C with the next iOS merge. D is Android only.
   covers the home: an invite opens every gate People can take. That is the
   same as today, and gates per person come later.
 - **The gate's page is found by its tile's header**, the Devices list or a
-  notification. If owners miss the header, People is missed with it. This
-  plan doesn't change the tile.
+  notification. If owners miss the header, People is missed with it. Change
+  8's arrow is the answer.
+- **`people.seen.<id>` fills only while a family phone has the gate's page
+  or Remote control open at home**, since those are what listen to the hub's
+  People state. A family phone that never opened either at home since People
+  went on shows no off switch while away, as today.
 - **Family phones.** A family phone with its own remote login sees the row
   while People is off at home. It can turn People on, as it can from Remote
   control today; only the visibility changes.
