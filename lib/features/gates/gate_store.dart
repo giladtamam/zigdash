@@ -65,6 +65,7 @@ Future<void> forgetHomeGates(
     homeGatesKey(connectionId),
     gateEngineKey(connectionId),
     gatesOpenUnconfirmedKey(connectionId),
+    gatesOneTapKey(connectionId),
     forgottenGatesKey(connectionId),
     for (final k in prefs.getKeys())
       if (k.startsWith(prefix)) k,
@@ -160,6 +161,38 @@ Future<void> setGateOpenUnconfirmed(
   if (rev == null ? map.remove(key) == null : map[key] == rev) return;
   if (rev != null) map[key] = rev;
   await prefs.setString(gatesOpenUnconfirmedKey(connectionId), jsonEncode(map));
+}
+
+/// This phone's gates pressed with one tap (docs/design/gate-one-tap.md):
+/// a list of ieees per Home. Only read for a step-by-step gate with no
+/// sensor; an entry for any other gate, or a removed one, does nothing.
+String gatesOneTapKey(String connectionId) => 'gates.oneTap.$connectionId';
+
+Set<String> gatesOneTap(SharedPreferences prefs, String connectionId) {
+  try {
+    final raw = prefs.getString(gatesOneTapKey(connectionId));
+    final json = raw == null ? null : jsonDecode(raw);
+    if (json is! List) return const {};
+    return {
+      for (final e in json)
+        if (e is String) e,
+    };
+  } catch (_) {
+    return const {};
+  }
+}
+
+/// Turns one tap [on] or off for gate [ieee] on this phone.
+Future<void> setGateOneTap(
+  SharedPreferences prefs,
+  String connectionId,
+  String ieee, {
+  required bool on,
+}) async {
+  final set = {...gatesOneTap(prefs, connectionId)};
+  final key = normalizeIeee(ieee);
+  if (on ? !set.add(key) : !set.remove(key)) return;
+  await prefs.setString(gatesOneTapKey(connectionId), jsonEncode([...set]));
 }
 
 /// Kept for a setup left before any copy of the gate was heard.

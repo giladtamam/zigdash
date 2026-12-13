@@ -18,7 +18,9 @@ import '../../devices/device_state_refresher.dart';
 import '../../devices/device_state.dart';
 import '../../../core/router/routes.dart';
 import '../../gates/gate_controls.dart';
+import '../../dashboards/wall_display.dart' show wallDimmedProvider;
 import '../../gates/gate_tile.dart';
+import '../../gates/gate_tile_view.dart' show GateAction;
 import '../../gates/gates_providers.dart' show homeGatesNow;
 import '../../kiosk/kiosk.dart';
 import '../models/panel_config.dart';
@@ -49,14 +51,13 @@ Future<void> sendDeviceCommand(
   String connectionId,
   String publishTopic,
   Map<String, Object?> command,
-) =>
-    runControlAction(
-      context,
-      ref,
-      connectionId,
-      publishTopic,
-      (mgr) => mgr.publishRaw(publishTopic, json.encode(command)),
-    );
+) => runControlAction(
+  context,
+  ref,
+  connectionId,
+  publishTopic,
+  (mgr) => mgr.publishRaw(publishTopic, json.encode(command)),
+);
 
 /// A whole device on the dashboard. The icon is the quick action (for
 /// classes that have one), the body opens the class's controls sheet.
@@ -83,36 +84,42 @@ class DeviceTilePanel extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final profile = config.profile;
     final payload = ref
-        .watch(panelValueProvider(PanelStreamKey(
-          connectionId: connectionId,
-          topic: subscribeTopic,
-          jsonPath: null,
-        )))
+        .watch(
+          panelValueProvider(
+            PanelStreamKey(
+              connectionId: connectionId,
+              topic: subscribeTopic,
+              jsonPath: null,
+            ),
+          ),
+        )
         .valueOrNull;
     final state = DeviceState(profile, decodeDeviceState(payload));
     final cls = profile.deviceClass;
 
     // Once per connection, ask the device for its state (Zigbee2MQTT does
     // not retain it). Rebuilds on reconnect via the status watch.
-    final connected = ref.watch(connectionStatusProvider(connectionId)).valueOrNull ==
+    final connected =
+        ref.watch(connectionStatusProvider(connectionId)).valueOrNull ==
         MqttStatus.connected;
-    final refresher =
-        ref.watch(deviceStateRefresherProvider(connectionId)).valueOrNull;
+    final refresher = ref
+        .watch(deviceStateRefresherProvider(connectionId))
+        .valueOrNull;
     if (connected && refresher != null) {
       WidgetsBinding.instance.addPostFrameCallback(
-          (_) => refresher.request(subscribeTopic, profile));
+        (_) => refresher.request(subscribeTopic, profile),
+      );
     }
-    final alarming =
-        cls == DeviceClass.leakSmoke && state.alarm == true;
+    final alarming = cls == DeviceClass.leakSmoke && state.alarm == true;
 
     void openSheet() => showDeviceSheet(
-          context,
-          connectionId: connectionId,
-          publishTopic: publishTopic,
-          subscribeTopic: subscribeTopic,
-          panel: panel,
-          config: config,
-        );
+      context,
+      connectionId: connectionId,
+      publishTopic: publishTopic,
+      subscribeTopic: subscribeTopic,
+      panel: panel,
+      config: config,
+    );
 
     // A gate is never a plain switch (gate-press.md §3.4). Its press, Engine
     // and sensor are watched by a Consumer of its own, so they redraw the
@@ -124,37 +131,54 @@ class DeviceTilePanel extends ConsumerWidget {
           // The same list in the same frame; one gone in between redraws
           // this tile as a plain one on its next build.
           if (gate == null) return const SizedBox.shrink();
-          return GateTile(
-            name: panel.name,
-            view: gate.view,
-            onPress: gate.onPress,
-            onHoldPress: gate.onHoldPress,
-            // The gate's page; a kiosk keeps the sheet (pages are outside
-            // it).
-            onOpenDetails: ref.watch(kioskProvider).on
-                ? openSheet
-                : () => context.push(
+          return AbsorbPointer(
+            // The touch that wakes a dimmed wall display must not press
+            // the gate; a hold never did.
+            absorbing:
+                gate.view.action == GateAction.tapPress &&
+                ref.watch(wallDimmedProvider),
+            child: GateTile(
+              name: panel.name,
+              view: gate.view,
+              onPress: gate.onPress,
+              onHoldPress: gate.onHoldPress,
+              // The gate's page; a kiosk keeps the sheet (pages are outside
+              // it).
+              onOpenDetails: ref.watch(kioskProvider).on
+                  ? openSheet
+                  : () => context.push(
                       Routes.homeGate(connectionId, gate.entry.ieee),
                     ),
+            ),
           );
         },
       );
     }
 
     Future<void> toggle(DeviceFeature f) => sendDeviceCommand(
-        context, ref, connectionId, publishTopic,
-        DeviceCommand.toggle(f, state.isOn(f)));
+      context,
+      ref,
+      connectionId,
+      publishTopic,
+      DeviceCommand.toggle(f, state.isOn(f)),
+    );
 
     final switches = profile.switches;
-    final showsSwitches = cls == DeviceClass.light ||
+    final showsSwitches =
+        cls == DeviceClass.light ||
         cls == DeviceClass.colorLight ||
         cls == DeviceClass.switchPlug ||
         (cls == DeviceClass.generic && switches.isNotEmpty);
     final anyOn = switches.any((f) => state.isOn(f) == true);
 
-    final silent = ref
-            .watch(deviceSilentProvider(
-                (connectionId: connectionId, topic: subscribeTopic)))
+    final silent =
+        ref
+            .watch(
+              deviceSilentProvider((
+                connectionId: connectionId,
+                topic: subscribeTopic,
+              )),
+            )
             .valueOrNull ??
         false;
     final big = _bigValue(state, l10n);
@@ -172,8 +196,11 @@ class DeviceTilePanel extends ConsumerWidget {
     // (signal_tile.dart, 3.8.7).
     final roles = SignalColors.of(context);
     final filled = alarming || anyOn;
-    final (:fg, :fgVariant) =
-        signalTileForeground(context, on: anyOn, alarming: alarming);
+    final (:fg, :fgVariant) = signalTileForeground(
+      context,
+      on: anyOn,
+      alarming: alarming,
+    );
     return SignalTileCard(
       on: anyOn,
       alarming: alarming,
@@ -216,7 +243,8 @@ class DeviceTilePanel extends ConsumerWidget {
                     connectionId: connectionId,
                     ieee: ieee!,
                     path: graphed.property,
-                    title: '${panel.name} · ${humanizeProperty(graphed.property)}',
+                    title:
+                        '${panel.name} · ${humanizeProperty(graphed.property)}',
                     unit: graphed.unit,
                     topic: subscribeTopic,
                   ),
@@ -237,8 +265,10 @@ class DeviceTilePanel extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           if (big != null)
-            Text(big,
-                style: theme.textTheme.headlineMedium?.copyWith(color: fg)),
+            Text(
+              big,
+              style: theme.textTheme.headlineMedium?.copyWith(color: fg),
+            ),
           Text(
             panel.name,
             style: theme.textTheme.titleMedium?.copyWith(color: fg),
@@ -266,19 +296,27 @@ class DeviceTilePanel extends ConsumerWidget {
               child: IconTheme.merge(
                 data: IconThemeData(color: fgVariant),
                 child: _InlineBrightness(
-              state: state,
-              onChanged: (pct) => sendDeviceCommand(
-                  context, ref, connectionId, publishTopic,
-                  DeviceCommand.brightnessPercent(
-                      profile.brightness!, pct)),
-            ),
+                  state: state,
+                  onChanged: (pct) => sendDeviceCommand(
+                    context,
+                    ref,
+                    connectionId,
+                    publishTopic,
+                    DeviceCommand.brightnessPercent(profile.brightness!, pct),
+                  ),
+                ),
               ),
             ),
           if (cls == DeviceClass.cover)
             _CoverControls(
               state: state,
-              onAction: (a) => sendDeviceCommand(context, ref,
-                  connectionId, publishTopic, DeviceCommand.cover(a)),
+              onAction: (a) => sendDeviceCommand(
+                context,
+                ref,
+                connectionId,
+                publishTopic,
+                DeviceCommand.cover(a),
+              ),
             ),
         ],
       ),
@@ -312,8 +350,8 @@ String deviceStateLine(
   String onOff(bool? on) => on == null
       ? '—'
       : on
-          ? l10n.deviceOn
-          : l10n.deviceOff;
+      ? l10n.deviceOn
+      : l10n.deviceOff;
   switch (profile.deviceClass) {
     case DeviceClass.light:
     case DeviceClass.colorLight:
@@ -343,40 +381,48 @@ String deviceStateLine(
     case DeviceClass.cover:
       final s = state.values['state'];
       if (s is String) {
-        parts.add(s.toUpperCase() == 'OPEN'
-            ? l10n.deviceOpen
-            : s.toUpperCase() == 'CLOSE' || s.toUpperCase() == 'CLOSED'
-                ? l10n.deviceClosed
-                : s);
+        parts.add(
+          s.toUpperCase() == 'OPEN'
+              ? l10n.deviceOpen
+              : s.toUpperCase() == 'CLOSE' || s.toUpperCase() == 'CLOSED'
+              ? l10n.deviceClosed
+              : s,
+        );
       }
       final pos = state.position;
       if (pos != null) parts.add(ltr('$pos%'));
     case DeviceClass.contact:
       final a = state.alarm;
-      parts.add(a == null
-          ? '—'
-          : a
-              ? l10n.deviceClosed
-              : l10n.deviceOpen);
+      parts.add(
+        a == null
+            ? '—'
+            : a
+            ? l10n.deviceClosed
+            : l10n.deviceOpen,
+      );
     case DeviceClass.motion:
       final a = state.alarm;
-      parts.add(a == null
-          ? '—'
-          : a
-              ? l10n.deviceMotion
-              : l10n.deviceClear);
+      parts.add(
+        a == null
+            ? '—'
+            : a
+            ? l10n.deviceMotion
+            : l10n.deviceClear,
+      );
     case DeviceClass.leakSmoke:
       final a = state.alarm;
       final p = profile.alarm?.property;
-      parts.add(a == null
-          ? '—'
-          : !a
-              ? l10n.deviceClear
-              : p == 'smoke'
-                  ? l10n.deviceSmokeDetected
-                  : p == 'gas'
-                      ? l10n.deviceGasDetected
-                      : l10n.deviceLeakDetected);
+      parts.add(
+        a == null
+            ? '—'
+            : !a
+            ? l10n.deviceClear
+            : p == 'smoke'
+            ? l10n.deviceSmokeDetected
+            : p == 'gas'
+            ? l10n.deviceGasDetected
+            : l10n.deviceLeakDetected,
+      );
     case DeviceClass.climate:
       final rs = profile.readings.skip(1).take(1);
       for (final f in rs) {
@@ -397,9 +443,9 @@ String formatReading(num v, String? unit) {
       ? v.round().toString()
       : v.toStringAsFixed(1);
   if (unit == null || unit.isEmpty) return ltr(text);
-  return ltr(unit == '°C' || unit == '°F' || unit == '%'
-      ? '$text$unit'
-      : '$text $unit');
+  return ltr(
+    unit == '°C' || unit == '°F' || unit == '%' ? '$text$unit' : '$text $unit',
+  );
 }
 
 /// Isolates [s] as a left-to-right run (U+2066 … U+2069).
@@ -408,17 +454,17 @@ String ltr(String s) => '\u2066$s\u2069';
 /// A device class's app icon, from the Symbols subset (ADR 0005). Draw it
 /// with [SignalIcon] so it fills when the device is on.
 IconData deviceClassIcon(DeviceClass cls, {bool? alarm}) => switch (cls) {
-      DeviceClass.colorLight || DeviceClass.light => Symbols.lightbulb,
-      DeviceClass.switchPlug => Symbols.powerSettingsNew,
-      DeviceClass.cover => Symbols.blinds,
-      DeviceClass.leakSmoke =>
-        alarm == true ? Symbols.waterDamage : Symbols.waterDrop,
-      DeviceClass.contact =>
-        alarm == false ? Symbols.doorFront : Symbols.sensorDoor,
-      DeviceClass.motion => Symbols.sensors,
-      DeviceClass.climate => Symbols.thermostat,
-      DeviceClass.generic => Symbols.deviceUnknown,
-    };
+  DeviceClass.colorLight || DeviceClass.light => Symbols.lightbulb,
+  DeviceClass.switchPlug => Symbols.powerSettingsNew,
+  DeviceClass.cover => Symbols.blinds,
+  DeviceClass.leakSmoke =>
+    alarm == true ? Symbols.waterDamage : Symbols.waterDrop,
+  DeviceClass.contact =>
+    alarm == false ? Symbols.doorFront : Symbols.sensorDoor,
+  DeviceClass.motion => Symbols.sensors,
+  DeviceClass.climate => Symbols.thermostat,
+  DeviceClass.generic => Symbols.deviceUnknown,
+};
 
 class _InlineBrightness extends StatelessWidget {
   const _InlineBrightness({required this.state, required this.onChanged});

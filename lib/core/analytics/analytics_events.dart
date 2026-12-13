@@ -661,6 +661,9 @@ enum HaNoneChoice {
 
 enum Feature {
   devicesTab,
+
+  /// A device's page was opened, with its kind in `tile`; sent by the page
+  /// itself, once per kind in a session (device-page-by-kind.md).
   devicePage,
   scenes,
   editMode,
@@ -685,14 +688,15 @@ enum Feature {
   automations,
 }
 
-/// The first use of a feature in a session.
+/// The first use of a feature in a session; for a device page, the first
+/// of each kind of device.
 class FeatureUsed extends AnalyticsEvent {
   const FeatureUsed(this.feature, {this.tile});
 
   final Feature feature;
 
-  /// The added tile's device class or panel type, when [feature] is
-  /// tileAdded.
+  /// The added tile's device class or panel type when [feature] is
+  /// tileAdded; the device's class when it is control or devicePage.
   final Enum? tile;
 
   @override
@@ -1022,6 +1026,38 @@ class GatePress extends AnalyticsEvent {
     'ms': ms,
     'result': result,
   };
+}
+
+/// "Press with one tap" switched on or off on a gate's page
+/// (docs/design/gate-one-tap.md). Never the gate or the Home.
+class GateOneTapChanged extends AnalyticsEvent {
+  const GateOneTapChanged({required this.on});
+
+  final bool on;
+
+  @override
+  String get name => 'gate_one_tap_changed';
+
+  @override
+  Map<String, String> get props => {'to': on ? 'on' : 'off'};
+}
+
+/// A press the hub took from the app's own button on a step-by-step gate
+/// with no sensor, the only gates "Press with one tap" applies to
+/// (gate-one-tap.md, the read for the default). [oneTap] is the phone's
+/// switch at that moment, not the gesture: with it on, the hold asked for
+/// after an unanswered press still counts as `on`. An answer that comes
+/// after the app stopped waiting isn't counted. Never the gate or the Home.
+class GateAppPress extends AnalyticsEvent {
+  const GateAppPress({required this.oneTap});
+
+  final bool oneTap;
+
+  @override
+  String get name => 'gate_app_press';
+
+  @override
+  Map<String, String> get props => {'one_tap': oneTap ? 'on' : 'off'};
 }
 
 /// A step of setting alerts up (docs/design/alerts-2.3.md §4).

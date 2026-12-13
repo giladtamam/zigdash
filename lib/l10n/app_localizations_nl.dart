@@ -6338,6 +6338,17 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Indrukken';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Bedient de poort. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Indrukken met één tik';
+
+  @override
   String get gatePinWrong => 'Verkeerde pincode';
 
   @override
@@ -7389,7 +7400,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleHomeOffline => 'Het huis is offline.';
 
   @override
-  String get peopleHomeNoGates => 'Er is nog geen poort met je gedeeld.';
+  String get peopleHomeNoGateReady =>
+      'Er is nog geen poort klaar. Vraag het de eigenaar van het huis.';
 
   @override
   String get peopleNoGateShareable => 'Er kan nog geen poort gedeeld worden.';

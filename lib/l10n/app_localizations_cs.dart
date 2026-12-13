@@ -6318,6 +6318,17 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Stisknout';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Ovládá bránu. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Stisk jedním klepnutím';
+
+  @override
   String get gatePinWrong => 'Špatný PIN';
 
   @override
@@ -7358,7 +7369,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleHomeOffline => 'Domov je offline.';
 
   @override
-  String get peopleHomeNoGates => 'Zatím s vámi není sdílena žádná brána.';
+  String get peopleHomeNoGateReady =>
+      'Zatím není připravena žádná brána. Zeptejte se vlastníka domova.';
 
   @override
   String get peopleNoGateShareable => 'Zatím nelze sdílet žádnou bránu.';

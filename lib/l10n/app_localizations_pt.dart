@@ -6337,6 +6337,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Pressionar';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Aciona o portão. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Pressionar com um toque';
+
+  @override
   String get gatePinWrong => 'PIN incorreto';
 
   @override
@@ -7388,8 +7399,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleHomeOffline => 'A casa está offline.';
 
   @override
-  String get peopleHomeNoGates =>
-      'Ainda nenhum portão foi compartilhado com você.';
+  String get peopleHomeNoGateReady =>
+      'Nenhum portão está pronto ainda. Fale com o proprietário da casa.';
 
   @override
   String get peopleNoGateShareable =>

@@ -6363,6 +6363,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Appuyer';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Actionne le portail. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Appuyer sans maintenir';
+
+  @override
   String get gatePinWrong => 'Code PIN incorrect';
 
   @override
@@ -7420,8 +7431,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peopleHomeOffline => 'La maison est hors ligne.';
 
   @override
-  String get peopleHomeNoGates =>
-      'Aucun portail n\'est encore partagé avec vous.';
+  String get peopleHomeNoGateReady =>
+      'Aucun portail n\'est encore prêt. Demandez au propriétaire de la maison.';
 
   @override
   String get peopleNoGateShareable =>

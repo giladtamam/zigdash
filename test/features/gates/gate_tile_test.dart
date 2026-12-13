@@ -57,6 +57,134 @@ void main() {
     expect(pressed, 1);
   });
 
+  testWidgets('one tap: Press sends the hold\'s press on a tap, never the '
+      'tap\'s, with the warning under it and in its label', (tester) async {
+    var pressed = 0;
+    var held = 0;
+    await _pump(
+      tester,
+      const GateTileView(
+        GateChip.noSensor,
+        GateAction.tapPress,
+        GateWarning.mayClose,
+      ),
+      onPress: () => pressed++,
+      onHoldPress: () => held++,
+    );
+    expect(find.text('No sensor'), findsOneWidget);
+    expect(find.text('Hold to press'), findsNothing);
+    expect(find.text('Open gate'), findsNothing);
+    expect(find.text('May stop or close the gate'), findsOneWidget);
+    final label = tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.label == 'Press the gate. May stop or close the gate',
+      ),
+    );
+    expect((label.properties.button, label.properties.enabled), (true, true));
+    expect(label.properties.onTap, isNotNull);
+    await tester.tap(find.text('Press'));
+    expect((pressed, held), (0, 1));
+  });
+
+  testWidgets('one tap: nothing to press until the press client is up', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const GateTileView(
+        GateChip.noSensor,
+        GateAction.tapPress,
+        GateWarning.mayClose,
+      ),
+    );
+    await tester.tap(find.text('Press'), warnIfMissed: false);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+  });
+
+  const pressView = GateTileView(
+    GateChip.noSensor,
+    GateAction.tapPress,
+    GateWarning.mayClose,
+  );
+
+  testWidgets('one tap, in a dashboard tile: a tap presses once; a long '
+      "hold is the tile's, as on Open gate, and presses nothing", (
+    tester,
+  ) async {
+    var held = 0;
+    var options = 0;
+    // As panel_tile.dart wraps every dashboard tile: options at 500 ms.
+    await _pump(
+      tester,
+      pressView,
+      onHoldPress: () => held++,
+      wrap: (tile) =>
+          GestureDetector(onLongPress: () => options++, child: tile),
+    );
+    await tester.tap(find.text('Press'));
+    await tester.pumpAndSettle();
+    expect((held, options), (1, 0));
+    await tester.longPress(find.text('Press'));
+    await tester.pumpAndSettle();
+    expect((held, options), (1, 1));
+  });
+
+  testWidgets('one tap: Enter and Space each press once', (tester) async {
+    var held = 0;
+    await _pump(tester, pressView, onHoldPress: () => held++);
+    Focus.of(tester.element(find.text('Press'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(held, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(held, 2);
+  });
+
+  testWidgets('one tap: the button is its own screen-reader node under a '
+      "chip, as on the gate's page, and a semantic tap presses once", (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    var held = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Card(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('No sensor'),
+                GateActionButton(view: pressView, onHoldPress: () => held++),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    // The whole label and nothing of the chip: not merged with it.
+    final node = find.bySemanticsLabel(
+      'Press the gate. May stop or close the gate',
+    );
+    expect(node, findsOneWidget);
+    expect(tester.getSemantics(node).rect.height, 56);
+    tester.semantics.tap(
+      find.semantics.byLabel('Press the gate. May stop or close the gate'),
+    );
+    await tester.pump();
+    expect(held, 1);
+    handle.dispose();
+  });
+
   testWidgets('open: a short press does nothing, a 1 s hold presses once', (
     tester,
   ) async {

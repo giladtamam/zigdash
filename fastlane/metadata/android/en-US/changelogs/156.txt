@@ -1,0 +1,1 @@
+A small release. If you share anonymous usage data, ZigDash now counts when a device's page is opened, with only the kind of device (such as "light" or "switch or plug"), never which device. It shows us which pages to improve next.

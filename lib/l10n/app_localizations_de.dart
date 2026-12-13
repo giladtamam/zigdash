@@ -6361,6 +6361,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Drücken';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Löst das Tor aus. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Drücken ohne Halten';
+
+  @override
   String get gatePinWrong => 'Falsche PIN';
 
   @override
@@ -7418,7 +7429,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleHomeOffline => 'Das Zuhause ist offline.';
 
   @override
-  String get peopleHomeNoGates => 'Noch kein Tor mit Ihnen geteilt.';
+  String get peopleHomeNoGateReady =>
+      'Noch ist kein Tor bereit. Fragen Sie den Eigentümer des Zuhauses.';
 
   @override
   String get peopleNoGateShareable => 'Noch kein Tor kann geteilt werden.';

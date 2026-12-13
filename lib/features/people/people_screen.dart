@@ -55,7 +55,8 @@ bool peopleCanTake(Gate gate, PeopleHubState state) =>
     gate.input == GateInput.open ||
     (gate.sensor?.closedValue != null && state.autoClose.any((k) => normalizeIeee(k) == normalizeIeee(gate.ieee)));
 
-/// What the owner's People screen says first when no gate can be shared.
+/// What the owner's People screen says when no gate can be shared: its
+/// first line, and the stop at Invite.
 sealed class PeopleNoGate {
   const PeopleNoGate();
 }
@@ -78,22 +79,57 @@ class PeopleNoGateNone extends PeopleNoGate {
   const PeopleNoGateNone();
 }
 
-/// Null when a gate can be shared, or when [gates] isn't known yet.
-PeopleNoGate? peopleNoGate(HomeGatesView? gates, PeopleHubState state) {
-  if (gates == null || gates.gates.suspect) return null;
+/// Whether a gate of the Home can be shared with People, as far as this
+/// phone can tell ([peopleShare]).
+sealed class PeopleShare {
+  const PeopleShare();
+}
+
+/// A gate can be shared.
+class PeopleShareCan extends PeopleShare {
+  const PeopleShareCan();
+}
+
+/// No gate can be shared; [form] is what to say.
+class PeopleShareNone extends PeopleShare {
+  const PeopleShareNone(this.form);
+  final PeopleNoGate form;
+}
+
+/// This phone can't tell: nothing is said, and nothing is stopped.
+class PeopleShareNotKnown extends PeopleShare {
+  const PeopleShareNotKnown();
+}
+
+/// Decides for the first line and for Invite alike. Not known unless the
+/// phone is at home, the hub's People [state] says on, [gates] is the
+/// hub's whole list for this connection (not the kept copy, not a list
+/// still arriving or cut off, not an unreadable cache), every gate in it
+/// can be read, and the hub sent every gate this phone has. A gate the hub
+/// didn't send ([HomeGatesView.missingOnHub]) is a doubt, not a gate gone:
+/// a broker may hand a copy over before its SUBACK, and that copy then
+/// counts as not sent until the hub publishes it again. A removed gate (a
+/// tombstone) is no gate.
+PeopleShare peopleShare({required bool atHome, required PeopleHubState? state, required HomeGatesView? gates}) {
+  if (!atHome || state == null || !state.on) return const PeopleShareNotKnown();
+  if (gates == null || !gates.complete || gates.gates.suspect) return const PeopleShareNotKnown();
+  if (gates.missingOnHub.isNotEmpty) return const PeopleShareNotKnown();
+  final sent = gates.gates.gates;
+  // Written by a newer Engine, or unreadable: People may be able to take it.
+  if (sent.any((e) => e.status == GateStatus.unknownVersion)) return const PeopleShareNotKnown();
   final all = [
-    for (final e in gates.gates.gates)
+    for (final e in sent)
       if (e.gate case final g?) (e, g),
   ];
-  if (all.any((x) => peopleCanTake(x.$2, state))) return null;
+  if (all.any((x) => peopleCanTake(x.$2, state))) return const PeopleShareCan();
   for (final (_, g) in all) {
-    if (g.sensor?.closedValue != null) return PeopleNoGateAsk(g);
+    if (g.sensor?.closedValue != null) return PeopleShareNone(PeopleNoGateAsk(g));
   }
   final bare = [
     for (final x in all)
       if (x.$2.kind == GateKind.relay && x.$2.input == GateInput.step && x.$2.sensor?.closedValue == null) x,
   ];
-  return bare.length == 1 ? PeopleNoGateSetUp(bare.single.$1, bare.single.$2) : const PeopleNoGateNone();
+  return PeopleShareNone(bare.length == 1 ? PeopleNoGateSetUp(bare.single.$1, bare.single.$2) : const PeopleNoGateNone());
 }
 
 class PeopleScreen extends ConsumerStatefulWidget {
@@ -135,6 +171,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   /// A change on its way: no second one until it's answered.
   var _working = false;
 
+  /// Invite's Yes on its way to the hub: the button shows it.
+  var _inviting = false;
+
   /// Counts the loads: only the last one's answer is shown.
   var _loads = 0;
 
@@ -172,19 +211,26 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
 
   /// "Yes, it closes by itself": told to the hub, then the gates asked again.
   Future<void> _autoCloseYes(Gate gate) async {
-    if (_working) return;
+    if (!await _closesByItself(gate)) return;
+    if (mounted) await _gatesAgain(gate.ieee);
+  }
+
+  /// Tells the hub that [gate] closes by itself: whether the hub's state
+  /// then listed it. Says so when it didn't.
+  Future<bool> _closesByItself(Gate gate) async {
+    if (_working) return false;
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _working = true);
     String? error;
     try {
       final login = await ref.read(remoteHomeStoreProvider).read(widget.connectionId);
-      if (!mounted) return;
+      if (!mounted) return false;
       if (login == null) {
         error = l10n.peopleRefused;
       } else {
         final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
-        if (!mounted) return;
+        if (!mounted) return false;
         final state = await peopleSetAndWait(
           mgr,
           login.key,
@@ -200,9 +246,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     }
     if (error != null) {
       messenger.showSnackBar(SnackBar(content: Text(error)));
-      return;
+      return false;
     }
-    if (mounted) await _gatesAgain(gate.ieee);
+    return true;
   }
 
   /// The gate's setup; what it ends with is read again from the hub.
@@ -227,14 +273,25 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     if (mounted) await _gatesAgain(gate.ieee);
   }
 
+  /// [peopleShare] for this Home now: watched for the first line
+  /// ([listen]), read at Invite's tap. Away, neither the hub's People state
+  /// nor its gates are asked for; with People not on, not its gates.
+  PeopleShare _share({required bool listen}) {
+    T get<T>(ProviderListenable<T> p) => listen ? ref.watch(p) : ref.read(p);
+    final atHome = get(gateAtHomeProvider(widget.connectionId));
+    final state = atHome ? get(peopleStateProvider(widget.connectionId)).valueOrNull : null;
+    final gates = state != null && state.on ? get(homeGatesProvider(widget.connectionId)).valueOrNull : null;
+    return peopleShare(atHome: atHome, state: state, gates: gates);
+  }
+
   /// The first line when no gate can be shared yet: only at home, with
-  /// People on and the hub's gates known.
+  /// People on and the hub's whole gate list known.
   Widget? _noGateRow(AppLocalizations l10n) {
-    if (!ref.watch(gateAtHomeProvider(widget.connectionId))) return null;
-    final state = ref.watch(peopleStateProvider(widget.connectionId)).valueOrNull;
-    if (state == null || !state.on) return null;
-    final gates = ref.watch(homeGatesProvider(widget.connectionId)).valueOrNull;
-    return switch (peopleNoGate(gates, state)) {
+    final form = switch (_share(listen: true)) {
+      PeopleShareNone(:final form) => form,
+      PeopleShareCan() || PeopleShareNotKnown() => null,
+    };
+    return switch (form) {
       null => null,
       PeopleNoGateAsk(:final gate) => ListTile(
           key: const Key('people-no-gate-ask'),
@@ -387,12 +444,89 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     }
   }
 
+  /// Invite: the form, unless the hub's own list says no gate can be
+  /// shared (the person would join a home with nothing in it). Decided at
+  /// the tap from what the first line is drawn from, with no wait: any
+  /// doubt opens the form.
   Future<void> _add() async {
     if (_working) return;
+    switch (_share(listen: false)) {
+      case PeopleShareNone(:final form):
+        await _noGateStop(form);
+      case PeopleShareCan() || PeopleShareNotKnown():
+        await _invite();
+    }
+  }
+
+  Future<void> _invite() async {
     final sent = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => PeopleAddScreen(home: widget.home)),
     );
     if (sent == true && mounted) await _load();
+  }
+
+  /// Invite with no gate to share: the first line's words as a dialog,
+  /// whose button is the fix where one tap can be.
+  Future<void> _noGateStop(PeopleNoGate form) async {
+    final l10n = context.l10n;
+    final (title, fix) = switch (form) {
+      PeopleNoGateAsk(:final gate) => (l10n.peopleAutoClose(gate.name), l10n.peopleYes),
+      PeopleNoGateSetUp(:final gate) => (l10n.peopleNoGateSetUp(gate.name), l10n.gatePairSetUp),
+      PeopleNoGateNone() => (l10n.peopleNoGateShareable, null),
+    };
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final material = MaterialLocalizations.of(ctx);
+        return AlertDialog(
+          key: const Key('people-invite-no-gate'),
+          title: Text(title),
+          actions: fix == null
+              ? [
+                  TextButton(
+                    key: const Key('people-invite-no-gate-ok'),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(material.okButtonLabel),
+                  ),
+                ]
+              : [
+                  // Never Yes as the only way out of a question about the gate.
+                  TextButton(
+                    key: const Key('people-invite-no-gate-cancel'),
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(material.cancelButtonLabel),
+                  ),
+                  FilledButton(
+                    key: const Key('people-invite-no-gate-fix'),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(fix),
+                  ),
+                ],
+        );
+      },
+    );
+    if (go != true || !mounted) return;
+    switch (form) {
+      case PeopleNoGateAsk(:final gate):
+        if (_working) return;
+        setState(() => _inviting = true);
+        final bool took;
+        try {
+          took = await _closesByItself(gate);
+        } finally {
+          if (mounted) setState(() => _inviting = false);
+        }
+        if (!took || !mounted) return;
+        // The hub has said it: the form doesn't wait for the verifier's list.
+        unawaited(_gatesAgain(gate.ieee));
+        // Not over another screen, if this one was left meanwhile.
+        if (ModalRoute.of(context)?.isCurrent ?? false) await _invite();
+      case PeopleNoGateSetUp(:final entry, :final gate):
+        // Back on People when setup ends; the form doesn't open by itself.
+        await _setUp(entry, gate);
+      case PeopleNoGateNone():
+        break;
+    }
   }
 
   Future<void> _cancel(PeopleInvite i) => _once(() => _client.cancelInvite(i.id));
@@ -461,8 +595,19 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       floatingActionButton: FloatingActionButton(
         key: const Key('people-add'),
         tooltip: l10n.peopleInviteAdd,
-        onPressed: _add,
-        child: const Icon(Icons.add),
+        onPressed: _inviting ? null : _add,
+        child: _inviting
+            ? Builder(
+                builder: (context) => SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(
+                    key: const Key('people-add-working'),
+                    strokeWidth: 2.5,
+                    color: IconTheme.of(context).color,
+                  ),
+                ),
+              )
+            : const Icon(Icons.add),
       ),
       body: SafeArea(
         child: RefreshIndicator(

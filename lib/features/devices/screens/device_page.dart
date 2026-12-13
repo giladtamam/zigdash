@@ -4,12 +4,14 @@ import '../../../core/theme/signal_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/analytics/analytics.dart';
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/router/last_dashboard_store.dart';
 import '../../../core/router/routes.dart';
 import '../../../data/database/daos/device_registry_dao.dart';
 import '../../../data/database/database.dart';
 import '../../../data/database/tables/panels.dart';
+import '../../../data/repositories/connection_repo.dart';
 import '../../../data/repositories/dashboard_repo.dart';
 import '../../../data/repositories/panel_repo.dart';
 import '../../../data/repositories/section_repo.dart';
@@ -30,6 +32,7 @@ import '../../gates/gate_setup_entry.dart';
 import '../../gates/gate_tile.dart' show gateChipText;
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
+import '../../onboarding/demo_service.dart' show isDemoConnection;
 import '../../../alerts/alert_editor_screen.dart' show alertKindFor;
 import '../../../alerts/alerts_service.dart' show alertsServiceProvider;
 import '../device_profile.dart';
@@ -74,6 +77,9 @@ class DevicePage extends ConsumerStatefulWidget {
 }
 
 class _DevicePageState extends ConsumerState<DevicePage> {
+  /// Whether this page's device has had its turn to be counted.
+  bool _counted = false;
+
   @override
   void initState() {
     super.initState();
@@ -84,6 +90,37 @@ class _DevicePageState extends ConsumerState<DevicePage> {
   void didUpdateWidget(DevicePage old) {
     super.didUpdateWidget(old);
     if (old.ieee != widget.ieee) _acknowledge();
+    if (old.ieee != widget.ieee || old.connectionId != widget.connectionId) {
+      _counted = false;
+    }
+  }
+
+  /// Counts the page (device-page-by-kind.md), from build, once the device
+  /// and its Home are known: `feature_used` `device_page` with the kind of
+  /// device. Only the page can: a pushed page and the tablet's pane change
+  /// no address for the router's listener (analytics_tracker.dart).
+  ///
+  /// Never the Demo home's devices, and never a gate's relay, whose page
+  /// is the gate page. The gates are the ones the page draws by, so a gate
+  /// this phone has not heard of yet still counts as a switch.
+  void _count(Z2mDevice? device) {
+    if (_counted || device == null) return;
+    final home = ref
+        .watch(connectionByIdProvider(widget.connectionId))
+        .valueOrNull;
+    if (home == null) return;
+    _counted = true;
+    if (isDemoConnection(home.host)) return;
+    if (homeGatesNow(ref, widget.connectionId).gateOf(widget.ieee) != null) {
+      return;
+    }
+    final kind = classifyExposes(device.rawExposes).deviceClass;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(analyticsProvider)
+          .track(FeatureUsed(Feature.devicePage, tile: kind));
+    });
   }
 
   /// Renames the device in Zigbee2MQTT; tiles follow (device registry).
@@ -172,6 +209,7 @@ class _DevicePageState extends ConsumerState<DevicePage> {
         const [];
     final title =
         device?.friendlyName ?? tiles.firstOrNull?.$1.name ?? widget.ieee;
+    _count(device);
 
     final Widget body;
     if (device == null) {

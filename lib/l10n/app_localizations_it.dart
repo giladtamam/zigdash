@@ -6342,6 +6342,17 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Premi';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Aziona il cancello. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Premi con un tocco';
+
+  @override
   String get gatePinWrong => 'PIN errato';
 
   @override
@@ -7391,7 +7402,8 @@ class AppLocalizationsIt extends AppLocalizations {
   String get peopleHomeOffline => 'La casa è offline.';
 
   @override
-  String get peopleHomeNoGates => 'Nessun cancello è ancora condiviso con te.';
+  String get peopleHomeNoGateReady =>
+      'Nessun cancello è ancora pronto. Chiedi al proprietario della casa.';
 
   @override
   String get peopleNoGateShareable =>

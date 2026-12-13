@@ -6322,6 +6322,17 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Нажать';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Запускает ворота. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Нажатие одним касанием';
+
+  @override
   String get gatePinWrong => 'Неверный PIN';
 
   @override
@@ -7369,8 +7380,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleHomeOffline => 'Дом не в сети.';
 
   @override
-  String get peopleHomeNoGates =>
-      'С вами пока не поделились ни одними воротами.';
+  String get peopleHomeNoGateReady =>
+      'Пока ни одни ворота не готовы. Обратитесь к владельцу дома.';
 
   @override
   String get peopleNoGateShareable =>

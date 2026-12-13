@@ -6332,6 +6332,17 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Naciśnij';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Uruchamia bramę. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Naciśnij jednym dotknięciem';
+
+  @override
   String get gatePinWrong => 'Błędny PIN';
 
   @override
@@ -7388,7 +7399,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleHomeOffline => 'Dom jest offline.';
 
   @override
-  String get peopleHomeNoGates => 'Nie udostępniono Ci jeszcze żadnej bramy.';
+  String get peopleHomeNoGateReady =>
+      'Żadna brama nie jest jeszcze gotowa. Zapytaj właściciela domu.';
 
   @override
   String get peopleNoGateShareable =>

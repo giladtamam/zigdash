@@ -6236,6 +6236,17 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'לחיצה';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'לחיצה מפעילה את השער. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'לחיצה בנגיעה אחת';
+
+  @override
   String get gatePinWrong => 'קוד שגוי';
 
   @override
@@ -7258,7 +7269,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleHomeOffline => 'הבית לא מחובר.';
 
   @override
-  String get peopleHomeNoGates => 'עדיין לא שיתפו אתכם בשער.';
+  String get peopleHomeNoGateReady => 'עדיין אין שער מוכן. פנו לבעלים של הבית.';
 
   @override
   String get peopleNoGateShareable => 'עדיין אין שער שאפשר לשתף.';

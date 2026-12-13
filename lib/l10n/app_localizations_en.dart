@@ -6310,6 +6310,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Press';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Press the gate. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Press with one tap';
+
+  @override
   String get gatePinWrong => 'Wrong PIN';
 
   @override
@@ -7345,7 +7356,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleHomeOffline => 'The home is offline.';
 
   @override
-  String get peopleHomeNoGates => 'No gate is shared with you yet.';
+  String get peopleHomeNoGateReady =>
+      'No gate is ready yet. Ask the home\'s owner.';
 
   @override
   String get peopleNoGateShareable => 'No gate can be shared yet.';

@@ -177,19 +177,25 @@ final analyticsSinkProvider =
 );
 
 /// Records [AnalyticsEvent]s when the build can send and the user opted in;
-/// does nothing otherwise. Feature events are sent once per session.
+/// does nothing otherwise. Feature events are sent once per session; a
+/// device page, once per kind of device (device-page-by-kind.md).
 class Analytics {
   Analytics(this._sink, {required this.enabled});
 
   final AnalyticsSink _sink;
   final bool enabled;
-  final _featuresSeen = <Feature>{};
+  final _featuresSeen = <(Feature, Enum?)>{};
 
   void track(AnalyticsEvent event) {
     if (!enabled) return;
     if (event is FeatureUsed &&
         event.feature != Feature.tileAdded &&
-        !_featuresSeen.add(event.feature)) {
+        !_featuresSeen.add((
+          event.feature,
+          // Only a device page is told apart by its kind: controlling
+          // carries a kind too and stays once per session.
+          event.feature == Feature.devicePage ? event.tile : null,
+        ))) {
       return;
     }
     _sink.send(event.name, event.props);
