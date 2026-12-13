@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/data/database/database.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart' show connectionsStreamProvider;
 import 'package:zigdash/features/gates/gate.dart';
 import 'package:zigdash/features/gates/gate_guard.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
@@ -67,7 +70,18 @@ class _Verifier extends PeopleClient {
 
   @override
   Future<(PeopleCall, List<PeopleLink>)> links(String home) async => (PeopleCall.ok, const <PeopleLink>[]);
+
+  /// The Home's names sent.
+  final names = <String>[];
+
+  @override
+  Future<PeopleCall> setHomeName(String home, String name) async {
+    names.add(name);
+    return PeopleCall.ok;
+  }
 }
+
+final _stamp = DateTime(2026, 12, 13);
 
 GateEntry _gate(
   String ieee, {
@@ -179,6 +193,7 @@ void main() {
     Stream<PeopleHubState>? state,
     Stream<HomeGatesView>? gates,
     bool realGuard = false,
+    String? name = 'Beach house',
   }) async {
     setups.clear();
     nav = GlobalKey<NavigatorState>();
@@ -191,6 +206,22 @@ void main() {
         peopleClientProvider.overrideWithValue(verifier),
         mqttManagerProvider.overrideWith((ref, _) async => hub),
         gateAtHomeProvider.overrideWith((ref, _) => atHome),
+        connectionsStreamProvider.overrideWith(
+          (ref) => Stream.value([
+            Connection(
+              transport: ConnectionTransport.mqtt,
+              id: 'c1',
+              name: 'Beach house',
+              host: 'h',
+              port: 1883,
+              protocol: MqttProtocol.tcp,
+              keepAliveSeconds: 60,
+              autoConnect: true,
+              createdAt: _stamp,
+              updatedAt: _stamp,
+            ),
+          ]),
+        ),
         peopleStateProvider.overrideWith((ref, _) => state ?? Stream.value(const PeopleHubState(on: true))),
         if (realGuard)
           // The provider's own body also runs the shortcut sync and the
@@ -207,7 +238,7 @@ void main() {
         navigatorKey: nav,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: PeopleScreen(home: _home, connectionId: 'c1', name: 'Beach house', openSetup: fakeSetup),
+        home: PeopleScreen(home: _home, connectionId: 'c1', name: name, openSetup: fakeSetup),
       ),
     ));
     await tester.pumpAndSettle();
@@ -569,6 +600,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(working, findsNothing, reason: 'the plus is back');
       expect(find.descendant(of: invite, matching: find.byIcon(Icons.add)), findsOneWidget);
+    });
+
+    testWidgets("Yes on a Home with no name: the name asked as at Invite, then the form (people-navigation.md, change 5)", (tester) async {
+      await open(tester, name: null, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tapInvite(tester);
+      await tester.tap(fix);
+      await tester.pumpAndSettle();
+      expect(sets.single['autoClose'], {'gate': _front, 'on': true});
+      expect(form, findsNothing, reason: 'the name first');
+      expect(tester.widget<TextField>(find.byKey(const Key('people-name-field'))).controller!.text, 'Beach house');
+      await tester.tap(find.byKey(const Key('people-name-save')));
+      await tester.pumpAndSettle();
+      expect(verifier.names, ['Beach house']);
+      expect(form, findsOneWidget);
     });
 
     testWidgets('Yes with no answer from the hub: said, and no form', (tester) async {

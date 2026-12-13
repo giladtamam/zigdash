@@ -31,6 +31,7 @@ import '../gates/gates_providers.dart' show homeGatesNow;
 import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_client.dart';
 import 'people_broker_login.dart';
+import 'people_homes.dart' show PeopleHome, peopleHomesProvider;
 import 'people_hub.dart';
 import 'people_account.dart' show peopleAccountProvider, peopleSessionProvider;
 import 'people_push.dart';
@@ -38,7 +39,7 @@ import 'people_push.dart';
 enum _Step { broker, brokerLogin, brokerAnon, signedIn, notice, email, code, keys, owned, autoClose, everyone }
 
 class PeopleOnScreen extends ConsumerStatefulWidget {
-  const PeopleOnScreen({super.key, required this.connectionId, this.brokerOnly = false});
+  const PeopleOnScreen({super.key, required this.connectionId, this.brokerOnly = false, this.onDone});
 
   final String connectionId;
 
@@ -46,6 +47,11 @@ class PeopleOnScreen extends ConsumerStatefulWidget {
   /// on): done pops back, with no sign-in, no key change and no auto-close
   /// question, and no need for the Home's remote login.
   final bool brokerOnly;
+
+  /// "That's everyone" hands over the Home this phone now owns, once the
+  /// People list is refreshed (PeopleFlow shows People in its place).
+  /// Without it, or with no such Home found, the screen pops `true`.
+  final void Function(PeopleHome owned)? onDone;
 
   @override
   ConsumerState<PeopleOnScreen> createState() => _PeopleOnScreenState();
@@ -403,12 +409,39 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     if (!mounted) return;
     await ref.read(sharedPreferencesProvider).setBool(peopleOnKey(widget.connectionId), true);
     if (!mounted) return;
+    ref.invalidate(peopleOnProvider(widget.connectionId));
+    // The gate page's row reads the kept list: right even after a Back
+    // before "That's everyone".
+    unawaited(_refreshHomes());
     _state = state;
     _gates = [
       for (final e in homeGatesNow(ref, widget.connectionId, listen: false).gates.gates)
         if (e.gate case final g? when g.input == GateInput.step && g.sensor != null && !state.autoClose.contains(g.ieee)) g,
     ];
     _go(_gates.isEmpty ? _Step.everyone : _Step.autoClose);
+  }
+
+  /// The People list from the server; not reached, the kept one stays.
+  Future<void> _refreshHomes() async {
+    try {
+      await ref.read(peopleHomesProvider.notifier).refresh();
+    } catch (_) {}
+  }
+
+  /// "That's everyone" with [PeopleOnScreen.onDone]: the Home this phone
+  /// owns, from the refreshed list (or the kept one), else back as before.
+  Future<void> _done() async {
+    await _refreshHomes();
+    if (!mounted) return;
+    final login = _login;
+    final owned = login == null
+        ? null
+        : ref.read(peopleHomesProvider).where((h) => h.home == login.homeId && h.role == 'owner' && !h.pending).firstOrNull;
+    if (owned == null) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    widget.onDone!(owned);
   }
 
   /// The owner's answer for the first gate left; "yes" tells the hub.
@@ -598,7 +631,11 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
             const SizedBox(height: 16),
             FilledButton(
               key: const Key('people-everyone-yes'),
-              onPressed: () => Navigator.of(context).pop(true),
+              onPressed: _busy
+                  ? null
+                  : widget.onDone == null
+                  ? () => Navigator.of(context).pop(true)
+                  : () => _run(_done),
               child: Text(l10n.peopleEveryoneYes),
             ),
           ],

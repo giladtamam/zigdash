@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/l10n/l10n_ext.dart';
+import '../../data/repositories/connection_repo.dart' show connectionsStreamProvider;
 import '../../l10n/app_localizations.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/remote_home.dart';
@@ -20,21 +21,29 @@ import '../gates/gate_setup_entry.dart';
 import '../gates/gate_store.dart' show gateOpenUnconfirmed;
 import '../gates/gates_providers.dart';
 import '../panels/widgets/device_tile_panel.dart' show ltr;
+import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import 'people_add_screen.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
 import 'people_hub.dart';
+import 'people_limits_screen.dart' show PeopleLimitsScreen;
 import 'people_link_screen.dart';
+import 'people_off.dart';
 
 /// The Home this phone owns on the verifier for [connectionId], as `GET
 /// /v1/people/home` lists it; null when it isn't the owner's here (signed
 /// out, another person's, or this phone still waiting), after asking the
-/// verifier again (not reached: the kept list).
+/// verifier again (not reached, or the asking failing on this phone, such
+/// as a write of what it heard: the kept list). So it fails only where the
+/// login or the sign-in can't be read, and there Remote control, where the
+/// People route then goes, offers the off switch (people_row.dart).
 final peopleOwnedHomeProvider = FutureProvider.autoDispose.family<PeopleHome?, String>((ref, connectionId) async {
   final login = await ref.watch(remoteHomeStoreProvider).read(connectionId);
   if (login == null) return null;
   if (await ref.watch(peopleClientProvider).session() == null) return null;
-  await ref.read(peopleHomesProvider.notifier).refresh();
+  try {
+    await ref.read(peopleHomesProvider.notifier).refresh();
+  } catch (_) {}
   return ref.read(peopleHomesProvider).where((h) => h.home == login.homeId && h.role == 'owner' && !h.pending).firstOrNull;
 });
 
@@ -46,6 +55,15 @@ String? peopleCallError(AppLocalizations l10n, PeopleCall r) => switch (r) {
       PeopleCall.signedOut => l10n.peopleSignedOut,
       _ => l10n.peopleRefused,
     };
+
+/// Kept once the owner was asked for the Home's name at Invite, by the
+/// People Home's id: asked once on this phone (people-navigation.md,
+/// change 5).
+String peopleNameAskedKey(String home) => 'people.nameAsked.$home';
+
+/// [name] cut to 40 characters as the verifier counts them (code points),
+/// the way [PeopleMemberPhone.cleanModel] cuts, so an emoji is never split.
+String _cutName(String name) => String.fromCharCodes(name.trim().runes.take(40)).trim();
 
 /// Whether People may take [gate], as the Engine's `peopleCan` decides
 /// (hub/src/people.js): an OPEN input, or a door sensor and the owner's
@@ -132,6 +150,9 @@ PeopleShare peopleShare({required bool atHome, required PeopleHubState? state, r
   return PeopleShareNone(bare.length == 1 ? PeopleNoGateSetUp(bare.single.$1, bare.single.$2) : const PeopleNoGateNone());
 }
 
+/// The owner's ⋯ menu on [PeopleScreen].
+enum _Menu { limits, off }
+
 class PeopleScreen extends ConsumerStatefulWidget {
   const PeopleScreen({
     super.key,
@@ -162,7 +183,7 @@ class PeopleScreen extends ConsumerStatefulWidget {
 }
 
 class _PeopleScreenState extends ConsumerState<PeopleScreen> {
-  late String? _name = widget.name;
+  late String? _name = widget.name ?? _listedName(ref.read(peopleHomesProvider));
   List<PeopleMember>? _members;
   List<PeopleInvite> _invites = const [];
   List<PeopleLink> _links = const [];
@@ -171,7 +192,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   /// A change on its way: no second one until it's answered.
   var _working = false;
 
-  /// Invite's Yes on its way to the hub: the button shows it.
+  /// Invite on its way: the no-gate stop's Yes to the hub, or the Home's
+  /// name asked first, to the verifier. The button shows it.
   var _inviting = false;
 
   /// Counts the loads: only the last one's answer is shown.
@@ -185,8 +207,16 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   @override
   void initState() {
     super.initState();
+    // The name as the People list has it, once a refresh brings one: a name
+    // set on another phone shows here too (people-navigation.md, change 5).
+    ref.listenManual(peopleHomesProvider.select(_listedName), (_, name) {
+      if (name != null && name != _name) setState(() => _name = name);
+    });
     _load(gates: true);
   }
+
+  /// This Home's name in the People list, as this phone last heard it.
+  String? _listedName(List<PeopleHome> homes) => homes.where((h) => h.home == widget.home).firstOrNull?.name;
 
   @override
   void dispose() {
@@ -279,7 +309,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   PeopleShare _share({required bool listen}) {
     T get<T>(ProviderListenable<T> p) => listen ? ref.watch(p) : ref.read(p);
     final atHome = get(gateAtHomeProvider(widget.connectionId));
-    final state = atHome ? get(peopleStateProvider(widget.connectionId)).valueOrNull : null;
+    final state = atHome ? peopleHeard(get(peopleStateProvider(widget.connectionId))) : null;
     final gates = state != null && state.on ? get(homeGatesProvider(widget.connectionId)).valueOrNull : null;
     return peopleShare(atHome: atHome, state: state, gates: gates);
   }
@@ -381,6 +411,40 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     }
   }
 
+  /// Limits, as on Remote control before: it talks to the hub only, so it
+  /// opens while the People server can't be reached too.
+  Future<void> _limits() => Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => PeopleLimitsScreen(connectionId: widget.connectionId)),
+      );
+
+  /// People off, asked first. The screen closes once the hub was told (the
+  /// gate's page under it reads People again); when the hub didn't answer it
+  /// stays, with the line.
+  Future<void> _turnOff() async {
+    if (_working) return;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await peopleAskOff(context) || !mounted) return;
+    setState(() => _working = true);
+    final PeopleOff r;
+    try {
+      r = await peopleOff(container, widget.connectionId);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+    final line = switch (r) {
+      PeopleOff.done => null,
+      // The line the Remote control row used to show, said as People closes.
+      PeopleOff.serverLater => l10n.peopleDropLater,
+      PeopleOff.hubNoAnswer => l10n.peopleHubNoAnswer,
+      PeopleOff.noLogin || PeopleOff.serverRefused => l10n.peopleRefused,
+    };
+    if (line != null) messenger.showSnackBar(SnackBar(content: Text(line)));
+    if (r.told && mounted) await navigator.maybePop();
+  }
+
   Future<void> _reject(PeopleMemberPhone phone) =>
       _once(() => _client.decidePhone(widget.home, phone.phone, approve: false));
 
@@ -459,10 +523,84 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   Future<void> _invite() async {
+    if (_asksName() && !await _askName()) return;
+    if (!mounted) return;
     final sent = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => PeopleAddScreen(home: widget.home)),
     );
     if (sent == true && mounted) await _load();
+  }
+
+  /// Whether Invite asks for the Home's name first: once on this phone, and
+  /// only while the Home has none. Decided at once, so an Invite that
+  /// doesn't ask opens with no wait.
+  bool _asksName() => _name == null && ref.read(sharedPreferencesProvider).getBool(peopleNameAskedKey(widget.home)) != true;
+
+  /// The Home's name, asked before Invite (people-navigation.md, change 5):
+  /// the name dialog, filled in with the hub's name in ZigDash. Save sends
+  /// it, + showing it on its way, then the People list is asked again; Cancel
+  /// goes on; a refusal or no answer is said, then goes on. A name the list
+  /// brings while the ask is open stays, and nothing is sent. The ask, the
+  /// save and the list all run under [_working], so a second tap of + doesn't
+  /// ask again. Whether Invite opens: this screen still on top.
+  Future<bool> _askName() async {
+    if (_working) return false;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final client = _client;
+    final homes = ref.read(peopleHomesProvider.notifier);
+    final prefs = ref.read(sharedPreferencesProvider);
+    setState(() => _working = true);
+    try {
+      String? hub;
+      try {
+        // As ZigDash has it now: a hub renamed since is offered by its new
+        // name. Not waited for long: the field can be empty.
+        final all = await ref.read(connectionsStreamProvider.future).timeout(const Duration(seconds: 2));
+        hub = all.where((c) => c.id == widget.connectionId).firstOrNull?.name;
+      } catch (_) {
+        // No hub's name to offer: an empty field.
+      }
+      if (!mounted) return false;
+      try {
+        // Asked once, whatever the answer.
+        await prefs.setBool(peopleNameAskedKey(widget.home), true);
+      } catch (_) {}
+      if (!mounted) return false;
+      final got = await showDialog<_NameAction>(
+        context: context,
+        // A second tap of + lands here: it mustn't answer for the owner.
+        barrierDismissible: false,
+        builder: (_) => _NameDialog(title: l10n.peopleHomeName, name: hub == null ? null : _cutName(hub)),
+      );
+      final name = got?.name;
+      // A name the list brought while the ask was open stays.
+      if (name != null && _name == null) {
+        if (mounted) setState(() => _inviting = true);
+        try {
+          PeopleCall r;
+          try {
+            r = await client.setHomeName(widget.home, name);
+          } catch (_) {
+            r = PeopleCall.refused;
+          }
+          if (r == PeopleCall.ok) {
+            if (mounted) setState(() => _name = name);
+            // The name as the verifier kept it (cleaned) comes with the list.
+            try {
+              await homes.refresh();
+            } catch (_) {}
+          } else {
+            messenger.showSnackBar(SnackBar(content: Text(peopleCallError(l10n, r) ?? l10n.peopleRefused)));
+          }
+        } finally {
+          if (mounted) setState(() => _inviting = false);
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+    return mounted && (ModalRoute.of(context)?.isCurrent ?? false);
   }
 
   /// Invite with no gate to share: the first line's words as a dialog,
@@ -591,7 +729,20 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.peopleTitle)),
+      appBar: AppBar(
+        title: Text(l10n.peopleTitle),
+        actions: [
+          PopupMenuButton<_Menu>(
+            key: const Key('people-menu'),
+            enabled: !_working,
+            onSelected: (m) => unawaited(m == _Menu.limits ? _limits() : _turnOff()),
+            itemBuilder: (_) => [
+              PopupMenuItem(key: const Key('people-menu-limits'), value: _Menu.limits, child: Text(l10n.peopleLimits)),
+              PopupMenuItem(key: const Key('people-menu-off'), value: _Menu.off, child: Text(l10n.peopleTurnOffYes)),
+            ],
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         key: const Key('people-add'),
         tooltip: l10n.peopleInviteAdd,

@@ -49,6 +49,53 @@ class GateTile extends StatelessWidget {
     final warning = view.warning == null
         ? null
         : gateWarningText(view.warning!, l10n);
+    // The chip goes under the name when both don't fit on one line (a
+    // half-width tile, large text, a long translation), so the name keeps
+    // its room. A Wrap, not a LayoutBuilder: the grid sizes its rows with
+    // IntrinsicHeight.
+    final header = Align(
+      alignment: AlignmentDirectional.centerStart,
+      // Full width, so a chip on the name's line sits at the end.
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            Text(
+              name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleLarge,
+            ),
+            // A header that opens something says so with an arrow
+            // (people-navigation.md, change 8), in one piece with the chip:
+            // the name keeps the header's whole width, and the arrow never
+            // ends up alone on a line.
+            if (onOpenDetails == null)
+              GateChipLabel(view.chip)
+            else
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // A long state still wraps inside its pill.
+                  Flexible(child: GateChipLabel(view.chip)),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    child: Icon(
+                      Icons.chevron_right,
+                      key: const Key('gate-tile-opens'),
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
     // Only the header opens the details: the action sits outside any tile
     // tap target, so holding it never ripples the tile and a tap on a
     // disabled button (a double tap on Open gate) goes nowhere.
@@ -67,32 +114,7 @@ class GateTile extends StatelessWidget {
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
-                // The chip goes under the name when both don't fit on one
-                // line (a half-width tile, large text, a long translation),
-                // so the name keeps its room. A Wrap, not a LayoutBuilder:
-                // the grid sizes its rows with IntrinsicHeight.
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  // Full width, so a chip on the name's line sits at the end.
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleLarge,
-                        ),
-                        GateChipLabel(view.chip),
-                      ],
-                    ),
-                  ),
-                ),
+                child: header,
               ),
             ),
           ),

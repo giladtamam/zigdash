@@ -15,6 +15,7 @@ import '../../data/database/database.dart';
 import '../../data/repositories/connection_repo.dart';
 import '../../data/repositories/dashboard_repo.dart';
 import '../../data/repositories/section_repo.dart';
+import '../../remote/remote_setup.dart' show remoteHomeProvider;
 import '../dashboards/edit_mode.dart';
 import '../devices/device_registry.dart';
 import '../dashboards/wall_display.dart';
@@ -284,9 +285,26 @@ Future<void> addSection(
   await repo.create(dashboardId: dashboardId, name: name, sortOrder: count);
 }
 
+/// The People Home ids of this phone's hubs: each connection's remote login
+/// `homeId` (people-navigation.md, change 6). A login not read yet, or one
+/// that can't be read, adds nothing, so nothing is left out for it; one read
+/// before keeps its id through a later failed read.
+final hubHomeIdsProvider = Provider.autoDispose<Set<String>>(
+  (ref) => {
+    for (final c
+        in ref.watch(connectionsStreamProvider).valueOrNull ??
+            const <Connection>[])
+      if (ref.watch(remoteHomeProvider(c.id)).valueOrNull?.homeId
+          case final id?)
+        id,
+  },
+);
+
 /// The header title of a home's screens: the home's name, opening the home
 /// switcher when there are two or more homes. People Homes (people P15) are
-/// in it too, by their [peopleHomeKey].
+/// in it too, by their [peopleHomeKey], except the owner's own on a phone
+/// with its hub, which is that hub's entry already (people-navigation.md,
+/// change 6).
 class HomeTitle extends ConsumerWidget {
   const HomeTitle({super.key, required this.connectionId});
 
@@ -296,13 +314,19 @@ class HomeTitle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final hubs = ref.watch(hubHomeIdsProvider);
     final homes = [
       for (final c
           in ref.watch(connectionsStreamProvider).valueOrNull ??
               const <Connection>[])
         (id: c.id, name: c.name),
       for (final p in ref.watch(peopleHomesProvider))
-        (id: peopleHomeKey(p.home), name: p.name ?? l10n.gateDefaultName),
+        // The entry on screen always stays: its page keeps a title, and the
+        // switcher to leave it.
+        if (p.role != 'owner' ||
+            !hubs.contains(p.home) ||
+            peopleHomeKey(p.home) == connectionId)
+          (id: peopleHomeKey(p.home), name: p.name ?? l10n.gateDefaultName),
     ];
     final current = homes.where((h) => h.id == connectionId).firstOrNull;
     final name = Text(current?.name ?? '', overflow: TextOverflow.ellipsis);

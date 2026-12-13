@@ -360,8 +360,18 @@ PeopleCaps? peopleKeptCaps(SharedPreferences prefs, String connectionId) {
 Future<void> peopleKeepCaps(SharedPreferences prefs, String connectionId, PeopleCaps caps) =>
     prefs.setString(peopleCapsKey(connectionId), '${caps.hour}/${caps.day}');
 
-/// The Engine's People state for a Home, as the broker hands it.
-final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, String>((ref, connectionId) async* {
+/// The Engine's People state for a Home, as this connection to the hub's
+/// own broker hands it: at home, or through the Home's remote address.
+///
+/// Null on the relay and with no connection: the state never crosses the
+/// relay. The null also clears what was heard before, which a rebuild
+/// would otherwise keep. Read it through [peopleHeard].
+final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState?, String>((ref, connectionId) async* {
+  final endpoint = await ref.watch(connectionEndpointProvider(connectionId).future);
+  if (endpoint != MqttEndpoint.local && endpoint != MqttEndpoint.remote) {
+    yield null;
+    return;
+  }
   final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
   final prefs = ref.read(sharedPreferencesProvider);
   RemoteHome? login;
@@ -373,29 +383,56 @@ final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, St
   final stream = mgr.subscribe(PeopleTopics.state);
   ref.onDispose(() => mgr.unsubscribe(PeopleTopics.state));
   await for (final m in stream) {
-    if (m.connectionGeneration < 0) continue;
+    // Only this connection's: a new watcher is handed the session's newest
+    // message first, which may be from before a drop or a stay on the relay.
+    if (m.connectionGeneration != mgr.connectionGeneration) continue;
     final s = PeopleHubState.parse(m.payload, login?.key);
     if (s == null) continue;
     // Only from a state whose seal checked out: plain caps anyone on the broker could write.
     if (s.caps case final caps? when s.enginePub != null) unawaited(peopleKeepCaps(prefs, connectionId, caps));
+    // Kept for when the state can't be heard (away): an "on" only when
+    // sealed, as above; any "off" clears it, since the hub never seals one.
+    if (!s.on) {
+      unawaited(prefs.remove(peopleSeenKey(connectionId)));
+    } else if (s.enginePub != null) {
+      unawaited(prefs.setBool(peopleSeenKey(connectionId), true));
+    }
     yield s;
   }
 });
 
 /// Whether this phone last turned People on for the Home (the hub's state
-/// may not reach a phone away).
+/// may not reach a phone away). It alone starts the daily broker check.
 String peopleOnKey(String connectionId) => 'people.on.$connectionId';
+
+/// People on for the Home, as this phone last heard the hub say it with a
+/// seal that checked out (written by [peopleStateProvider]). It lets a
+/// phone that didn't turn People on itself see it on away.
+String peopleSeenKey(String connectionId) => 'people.seen.$connectionId';
+
+/// The hub's People state as heard now, from [peopleStateProvider]: only
+/// an [AsyncData], so also while a refresh reads again on the same
+/// connection. Null while a rebuild that a watched change caused still
+/// carries the old connection's state (`isReloading`), and on an error.
+PeopleHubState? peopleHeard(AsyncValue<PeopleHubState?> state) => state.asData?.value;
+
+/// Whether People is on for a Home as this phone keeps it, with no word
+/// from the hub: this phone turned People on, or last heard it on at home.
+/// Not a `??` chain: a turn-off keeps `people.on` as `false`.
+bool peopleOnKept(SharedPreferences prefs, String connectionId) =>
+    prefs.getBool(peopleOnKey(connectionId)) == true || prefs.getBool(peopleSeenKey(connectionId)) == true;
 
 /// Whether People is on for a Home: the hub's state, else what this phone did last.
 final peopleOnProvider = Provider.autoDispose.family<bool, String>((ref, connectionId) {
-  final state = ref.watch(peopleStateProvider(connectionId)).valueOrNull;
-  return state?.on ?? ref.watch(sharedPreferencesProvider).getBool(peopleOnKey(connectionId)) ?? false;
+  final state = peopleHeard(ref.watch(peopleStateProvider(connectionId)));
+  return state?.on ?? peopleOnKept(ref.watch(sharedPreferencesProvider), connectionId);
 });
 
 /// People off for a Home: at home sealed with the Home key, waiting for
 /// the Engine's off; away through the relay (the hub takes off from away).
 /// Then the verifier drops the keys (again at the next start when it can't
-/// be reached): its answer, or null when the hub wasn't told.
+/// be reached): its answer; refused when this phone failed on the way, with
+/// nothing kept to send again; or null when the hub wasn't told.
 Future<PeopleCall?> peopleTurnOff({
   required MqttManager mgr,
   required RemoteHome login,
@@ -410,8 +447,15 @@ Future<PeopleCall?> peopleTurnOff({
     return null;
   }
   await prefs.setBool(peopleOnKey(connectionId), false);
+  await prefs.remove(peopleSeenKey(connectionId));
   await prefs.remove(_checkKey(connectionId));
-  return client.dropServiceFor(connectionId, login);
+  try {
+    return await client.dropServiceFor(connectionId, login);
+  } catch (_) {
+    // The hub took the off; keeping the drop for the next start (secure
+    // storage) failed, so it isn't "it will finish later".
+    return PeopleCall.refused;
+  }
 }
 
 /// People off for a Home after its owner deleted their account: the
@@ -441,9 +485,11 @@ Future<bool> peopleOffAfterDelete({
   }
 }
 
-/// Forgets that this phone turned People on for a Home, and its broker check.
+/// Forgets that this phone turned People on for a Home or heard it on,
+/// and its broker check.
 Future<void> peopleForgetOn(SharedPreferences prefs, String connectionId) async {
   await prefs.remove(peopleOnKey(connectionId));
+  await prefs.remove(peopleSeenKey(connectionId));
   await prefs.remove(_checkKey(connectionId));
 }
 

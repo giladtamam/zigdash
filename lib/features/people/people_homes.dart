@@ -19,6 +19,10 @@ const _waitingKey = 'people_waiting';
 /// What a Home id may be: it goes into routes and prefs keys.
 final _homeIdRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
+/// Whether [home] is a Home id this app takes: it goes into routes, prefs
+/// keys and notification payloads.
+bool peopleHomeIdOk(String home) => _homeIdRe.hasMatch(home);
+
 final _addressRe = RegExp(r'^0x[0-9a-fA-F]{16}$');
 
 /// A gate People may press: its key on the hub and its name.

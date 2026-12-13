@@ -23,7 +23,9 @@ import '../discovery/providers/discovery_provider.dart';
 import '../discovery/models/z2m_device.dart';
 import '../kiosk/kiosk.dart';
 import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
-import '../people/people_hub.dart' show peopleBrokerOpenProvider;
+import '../people/people_account.dart' show peopleSessionProvider;
+import '../people/people_gate_row.dart';
+import '../people/people_hub.dart' show peopleBrokerOpenProvider, peopleOnProvider;
 import '../people/people_on_screen.dart';
 import '../../remote/remote_setup.dart' show atHomeProvider;
 import '../settings/providers/settings_controller.dart'
@@ -188,6 +190,14 @@ class _GatePageState extends ConsumerState<GatePage> {
           value: oneTap,
           onChanged: (on) => unawaited(_setOneTap(entry.ieee, on)),
         ),
+      // People's one way in, right above History (people-navigation.md).
+      if (ref.watch(peopleGateRowProvider(widget.connectionId)))
+        _Row(
+          key: const Key('gate-people'),
+          icon: Icons.group_outlined,
+          title: l10n.peopleTitle,
+          onTap: () => unawaited(_openPeople()),
+        ),
     ];
     // People on, and the broker lets anyone in again (checked once a day).
     final brokerOpen =
@@ -301,6 +311,18 @@ class _GatePageState extends ConsumerState<GatePage> {
     }
     final now = ref.watch(gateNowProvider)();
     return context.l10n.gateLastSeen(formatValueAge(context, heard, now));
+  }
+
+  /// People's address. Back from People, or from its steps, lands here, and
+  /// what they may have changed is read again. (When the address gives way
+  /// to Remote control, the push never returns; Remote control refreshes
+  /// what it changes itself.)
+  Future<void> _openPeople() async {
+    await context.push(Routes.homePeople(widget.connectionId));
+    if (!mounted) return;
+    ref.invalidate(peopleOnProvider(widget.connectionId));
+    ref.invalidate(peopleSessionProvider);
+    ref.invalidate(peopleBrokerOpenProvider(widget.connectionId));
   }
 
   /// The broker warning's tap: at home the broker-login guide alone
@@ -553,17 +575,20 @@ class _Card extends StatelessWidget {
   );
 }
 
-/// A row that opens something: its title and a chevron.
+/// A row that opens something: its title and a chevron, with an [icon]
+/// before the title when given.
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.onTap});
+  const _Row({super.key, required this.title, required this.onTap, this.icon});
 
   final String title;
   final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => ListTile(
     minTileHeight: 60,
     contentPadding: const EdgeInsetsDirectional.only(start: 18, end: 10),
+    leading: icon == null ? null : Icon(icon),
     title: Text(title),
     trailing: Icon(
       Icons.chevron_right,

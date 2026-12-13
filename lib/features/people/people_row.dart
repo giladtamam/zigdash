@@ -2,24 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
-import '../settings/providers/settings_controller.dart'
-    show sharedPreferencesProvider;
-import '../../mqtt/providers/mqtt_manager_provider.dart';
-import '../../remote/remote_home.dart';
-import 'people_client.dart';
-import 'people_homes.dart' show PeopleHome;
+import '../../remote/founder.dart' show remoteSoldForProvider;
+import '../../remote/remote_setup.dart' show remoteFitsProvider, remoteHomeProvider;
+import '../gates/gates_providers.dart' show homeGatesNow;
+import 'people_account.dart' show peopleSessionProvider;
+import 'people_client.dart' show PeopleSession;
+import 'people_homes.dart';
 import 'people_hub.dart';
-import 'people_on_screen.dart';
-import 'people_screen.dart';
+import 'people_off.dart';
 
-/// People on the Remote control page (People needs remote control): on
-/// opens the steps that turn it on; off asks, then turns it off at home or
-/// from away. On, on the owner's signed-in phone, the row opens the People
-/// screen and its switch turns People off.
+/// People on the Remote control page (people-navigation.md, change 4): only
+/// a way to stop it, on a phone that can't stop it from People (not the
+/// owner's, signed out, remote control not sold here, or the Home has no
+/// gate page left), and whenever People itself sent the phone here. Turning
+/// People on, and everything else, is on the gate's page. Also the line
+/// saying a People off still waits for the server.
 class PeopleRow extends ConsumerStatefulWidget {
-  const PeopleRow({super.key, required this.connectionId});
+  const PeopleRow({super.key, required this.connectionId, this.fromPeople = false});
 
   final String connectionId;
+
+  /// Reached from People's own address, which sends a phone here only when
+  /// it couldn't open People (people_route.dart, rows 2 and 5): the switch
+  /// whenever People is on, whatever this phone keeps.
+  final bool fromPeople;
 
   @override
   ConsumerState<PeopleRow> createState() => _PeopleRowState();
@@ -28,93 +34,72 @@ class PeopleRow extends ConsumerStatefulWidget {
 class _PeopleRowState extends ConsumerState<PeopleRow> {
   var _busy = false;
 
-  Future<void> _turnOn() async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => PeopleOnScreen(connectionId: widget.connectionId)),
-    );
-    if (mounted) ref.invalidate(peopleOnProvider(widget.connectionId));
-  }
-
   Future<void> _turnOff() async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.peopleTurnOff),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.peopleTurnOffYes)),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await peopleAskOff(context) || !mounted) return;
     setState(() => _busy = true);
-    final id = widget.connectionId;
-    final login = await ref.read(remoteHomeStoreProvider).read(id);
-    final mgr = await ref.read(mqttManagerProvider(id).future);
-    final r = login == null
-        ? null
-        : await peopleTurnOff(
-          mgr: mgr,
-          login: login,
-          client: ref.read(peopleClientProvider),
-          prefs: ref.read(sharedPreferencesProvider),
-          connectionId: id,
-        );
-    if (!mounted) return;
-    setState(() => _busy = false);
+    final PeopleOff r;
+    try {
+      r = await peopleOff(container, widget.connectionId);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
     final error = switch (r) {
-      null when login == null => l10n.peopleRefused,
-      null => l10n.peopleHubNoAnswer,
-      // Off at the hub: a phone that isn't the owner's can't drop the keys, and needn't.
-      PeopleCall.ok || PeopleCall.notOwner || PeopleCall.signedOut => null,
-      // Kept: sent again at the next start; the row says so.
-      PeopleCall.unreachable => null,
-      _ => l10n.peopleRefused,
+      PeopleOff.hubNoAnswer => l10n.peopleHubNoAnswer,
+      PeopleOff.noLogin || PeopleOff.serverRefused => l10n.peopleRefused,
+      // Kept: sent again at the next start; the line in the row's place says so.
+      PeopleOff.serverLater || PeopleOff.done => null,
     };
     if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
-    ref.invalidate(peopleOnProvider(id));
-    ref.invalidate(peopleDropWaitingProvider(id));
   }
 
-  Future<void> _open(PeopleHome home) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => PeopleScreen(home: home.home, connectionId: widget.connectionId, name: home.name)),
-    );
-    if (mounted) ref.invalidate(peopleOwnedHomeProvider(widget.connectionId));
+  /// Whether People can be stopped from People itself on this phone: the
+  /// gate's page offers it (remote control sold for the Home and able to
+  /// work for it, the gate row's first rule), signed in, the Home's owner as
+  /// the kept list says, and a gate page to reach People from. From what the
+  /// phone keeps, with no People server call; null while the sign-in isn't
+  /// read yet.
+  bool? _stoppableInPeople() {
+    final id = widget.connectionId;
+    if (widget.fromPeople) return false;
+    // Remote control says on before it asks whether it is sold, so a phone
+    // where Play can't sell Pro still gets here, with no gate row.
+    if (!ref.watch(remoteSoldForProvider(id)) || !ref.watch(remoteFitsProvider(id))) return false;
+    final session = ref.watch(peopleSessionProvider);
+    // One that can't be read counts as signed out.
+    if (session is AsyncError) return false;
+    if (session is! AsyncData<PeopleSession?>) return null;
+    if (session.value == null) return false;
+    final homeId = ref.watch(remoteHomeProvider(id)).valueOrNull?.homeId;
+    final owner = homeId != null &&
+        ref.watch(peopleHomesProvider).any((h) => h.home == homeId && h.role == 'owner' && !h.pending);
+    // No gate (or a gate list that can't be trusted): no gate page.
+    return owner && homeGatesNow(ref, id).gates.gates.isNotEmpty;
   }
 
   @override
   Widget build(BuildContext context) {
-    final on = ref.watch(peopleOnProvider(widget.connectionId));
-    final waiting = ref.watch(peopleDropWaitingProvider(widget.connectionId)).valueOrNull ?? false;
-    final owner = on ? ref.watch(peopleOwnedHomeProvider(widget.connectionId)) : null;
-    final owned = owner?.valueOrNull;
-    if (owned != null) {
+    final id = widget.connectionId;
+    final l10n = context.l10n;
+    if (!ref.watch(peopleOnProvider(id))) {
+      final waiting = ref.watch(peopleDropWaitingProvider(id)).valueOrNull ?? false;
+      if (!waiting) return const SizedBox.shrink();
       return ListTile(
-        key: const Key('people-row'),
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.group_outlined),
-        title: Text(context.l10n.peopleTitle),
-        onTap: () => _open(owned),
-        trailing: Switch(
-          key: const Key('people-switch'),
-          value: true,
-          onChanged: _busy ? null : (v) => v ? null : _turnOff(),
-        ),
+        title: Text(l10n.peopleDropLater, key: const Key('people-drop-later')),
       );
     }
+    if (_stoppableInPeople() != false) return const SizedBox.shrink();
     return SwitchListTile(
       key: const Key('people-row'),
       contentPadding: EdgeInsets.zero,
       secondary: const Icon(Icons.group_outlined),
-      title: Text(context.l10n.peopleTitle),
-      subtitle: waiting && !on ? Text(context.l10n.peopleDropLater, key: const Key('people-drop-later')) : null,
-      value: on,
-      // Not yet known whether it's the owner's: a tap meant for People
-      // mustn't turn it off.
-      onChanged: _busy || (owner?.isLoading ?? false) ? null : (v) => v ? _turnOn() : _turnOff(),
+      title: Text(l10n.peopleTitle),
+      value: true,
+      onChanged: _busy ? null : (v) => v ? null : _turnOff(),
     );
   }
 }

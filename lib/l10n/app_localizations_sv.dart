@@ -7306,9 +7306,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleLimitsSent => 'Skickat';
 
   @override
-  String get peoplePresses => 'Tryck';
-
-  @override
   String get gateHistoryPeople => 'People';
 
   @override

@@ -6,6 +6,7 @@ library;
 import 'dart:convert';
 
 import '../../l10n/app_localizations.dart';
+import 'people_homes.dart' show peopleHomeIdOk;
 
 class PeoplePushNotice {
   const PeoplePushNotice({
@@ -23,13 +24,15 @@ class PeoplePushNotice {
 
   static const kinds = {'phone_waiting', 'invite_accepted', 'link_used', 'move_pending'};
 
-  /// The push's text as a notice, or null when it isn't one this app shows.
+  /// The push's text as a notice, or null when it isn't one this app shows
+  /// (also when its Home id isn't one this app takes: it goes into the
+  /// notification's payload).
   static PeoplePushNotice? decode(String text) {
     try {
       final j = jsonDecode(text);
       if (j is! Map<String, Object?> || j['v'] != 1) return null;
       final kind = j['kind'], home = j['home'], at = j['at'];
-      if (kind is! String || !kinds.contains(kind) || home is! String) return null;
+      if (kind is! String || !kinds.contains(kind) || home is! String || !peopleHomeIdOk(home)) return null;
       return PeoplePushNotice(
         kind: kind,
         home: home,

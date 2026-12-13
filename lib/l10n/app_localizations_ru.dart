@@ -7315,9 +7315,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleLimitsSent => 'Отправлено';
 
   @override
-  String get peoplePresses => 'Нажатия';
-
-  @override
   String get gateHistoryPeople => 'People';
 
   @override

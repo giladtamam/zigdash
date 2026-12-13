@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/data/database/database.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart' show connectionsStreamProvider;
 import 'package:zigdash/features/gates/gates_providers.dart' show gateAtHomeProvider;
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_homes.dart';
@@ -16,6 +20,22 @@ import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
 const _home = '0123456789abcdef';
+
+final _stamp = DateTime(2026, 12, 13);
+
+/// The hub as ZigDash has it: its name is the one offered for the Home.
+Connection _hub(String id, String name) => Connection(
+      transport: ConnectionTransport.mqtt,
+      id: id,
+      name: name,
+      host: 'h',
+      port: 1883,
+      protocol: MqttProtocol.tcp,
+      keepAliveSeconds: 60,
+      autoConnect: true,
+      createdAt: _stamp,
+      updatedAt: _stamp,
+    );
 
 /// The verifier's owner routes, as the screen uses them.
 class _Verifier extends PeopleClient {
@@ -55,10 +75,18 @@ class _Verifier extends PeopleClient {
   /// The Home's People gates, as `GET /v1/people/home` lists them.
   var gateList = const [PeopleGate(key: 'g1', name: 'Front'), PeopleGate(key: 'g2', name: 'Back')];
 
+  /// The Home's name as the verifier lists it; a name it takes is listed,
+  /// unless [listsName] is false (a list asked before the name landed).
+  String? homeName;
+  var listsName = true;
+
+  /// The name as the verifier keeps it (cleaned).
+  String Function(String) keepsAs = (name) => name;
+
   @override
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
     calls.add('homes');
-    return (PeopleCall.ok, [PeopleHome(home: _home, role: 'owner', gates: gateList)], 0);
+    return (PeopleCall.ok, [PeopleHome(home: _home, role: 'owner', name: homeName, gates: gateList)], 0);
   }
 
   var linkList = <PeopleLink>[
@@ -107,10 +135,15 @@ class _Verifier extends PeopleClient {
   /// Set: a Home rename waits for it.
   Completer<void>? holdName;
 
+  /// Set: a Home rename fails on this phone.
+  Object? nameError;
+
   @override
   Future<PeopleCall> setHomeName(String home, String name) async {
     calls.add('home name $home $name');
     await holdName?.future;
+    if (nameError case final e?) throw e;
+    if (answer == PeopleCall.ok && listsName) homeName = keepsAs(name);
     return answer;
   }
 
@@ -182,7 +215,14 @@ void main() {
     verifier = _Verifier();
   });
 
-  Future<void> open(WidgetTester tester, {String? name = 'Beach house', bool tall = false}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    String? name = 'Beach house',
+    String? hub = 'Home hub',
+    Future<void>? hubRead,
+    Stream<List<Connection>>? hubs,
+    bool tall = false,
+  }) async {
     if (tall) {
       // Every list on screen at once, the links last.
       tester.view.physicalSize = const Size(800, 2000);
@@ -195,6 +235,14 @@ void main() {
         peopleClientProvider.overrideWithValue(verifier),
         // Away: no line about gates that can't be shared (people_screen_no_gate_test).
         gateAtHomeProvider.overrideWith((ref, _) => false),
+        connectionsStreamProvider.overrideWith(
+          (ref) =>
+              hubs ??
+              () async* {
+                await hubRead;
+                yield [if (hub != null) _hub('c1', hub), _hub('c2', 'Next door')];
+              }(),
+        ),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -797,5 +845,264 @@ void main() {
         expect(find.byKey(const Key('people-link-share')), findsNothing);
       });
     }
+  });
+
+  group("the Home's name at the first Invite (people-navigation.md, change 5)", () {
+    final invite = find.byKey(const Key('people-add'));
+    final ask = find.byType(AlertDialog);
+    final field = find.byKey(const Key('people-name-field'));
+    final save = find.byKey(const Key('people-name-save'));
+    final form = find.byKey(const Key('people-add-name'));
+    Finder cancel() => find.descendant(of: ask, matching: find.text('Cancel'));
+    Iterable<String> named() => verifier.calls.where((c) => c.startsWith('home name'));
+
+    Future<void> tapInvite(WidgetTester tester) async {
+      await tester.tap(invite);
+      await tester.pumpAndSettle();
+    }
+
+    /// Back from the form to People.
+    Future<void> back(WidgetTester tester) async {
+      Navigator.of(tester.element(form)).pop();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("no name: asked first, filled in with the hub's name cut at 40 characters, the emoji at the cut whole", (tester) async {
+      await open(tester, name: null, hub: '${'a' * 39}🏠 by the sea');
+      await tapInvite(tester);
+      expect(find.descendant(of: ask, matching: find.text('Home name')), findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, '${'a' * 39}🏠');
+      expect(form, findsNothing, reason: 'not before the name');
+      expect(named(), isEmpty, reason: 'nothing sent before Save');
+      expect(prefs.getBool(peopleNameAskedKey(_home)), isTrue, reason: 'kept as asked');
+    });
+
+    testWidgets("the hub's name as ZigDash has it now: renamed since, the new name", (tester) async {
+      final hubs = StreamController<List<Connection>>();
+      addTearDown(hubs.close);
+      await open(tester, name: null, hubs: hubs.stream);
+      // Alive, as the app's home screen keeps it.
+      ProviderScope.containerOf(tester.element(find.byType(PeopleScreen))).listen(connectionsStreamProvider, (_, _) {});
+      hubs.add([_hub('c1', 'Old hub')]);
+      await tester.pump();
+      hubs.add([_hub('c1', 'Garden hub')]);
+      await tester.pump();
+      await tapInvite(tester);
+      expect(tester.widget<TextField>(field).controller!.text, 'Garden hub');
+    });
+
+    testWidgets("no hub's name to offer: an empty field", (tester) async {
+      await open(tester, name: null, hub: null);
+      await tapInvite(tester);
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    });
+
+    testWidgets('Save: the name sent, then Invite; People shows it', (tester) async {
+      await open(tester, name: null, hub: 'Beach house');
+      await tapInvite(tester);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(named(), ['home name $_home Beach house']);
+      expect(form, findsOneWidget);
+      await back(tester);
+      expect(find.text('Beach house'), findsOneWidget);
+      expect(find.text('Name this home'), findsNothing);
+    });
+
+    testWidgets('Save: People then shows the name as the verifier kept it', (tester) async {
+      verifier.keepsAs = (name) => name.replaceAll('\u200b', '');
+      await open(tester, name: null);
+      await tapInvite(tester);
+      await tester.enterText(field, 'Beach\u200bhouse');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      await back(tester);
+      expect(find.text('Beachhouse'), findsOneWidget);
+    });
+
+    testWidgets('the name on its way: + shows it, and nothing else starts', (tester) async {
+      await open(tester, name: null);
+      verifier.holdName = Completer<void>();
+      await tapInvite(tester);
+      await tester.tap(save);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('people-add-working')), findsOneWidget);
+      expect(tester.widget<FloatingActionButton>(invite).onPressed, isNull);
+      await tester.tap(find.byKey(const Key('people-home-name')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(field, findsNothing, reason: 'no rename while the name is on its way');
+      verifier.holdName!.complete();
+      await tester.pumpAndSettle();
+      expect(form, findsOneWidget);
+      expect(named(), ['home name $_home Home hub']);
+    });
+
+    testWidgets('a name the list brings while the ask is open stays: nothing sent', (tester) async {
+      await open(tester, name: null);
+      await tapInvite(tester);
+      verifier.homeName = 'Sea house';
+      await ProviderScope.containerOf(tester.element(find.byType(PeopleScreen))).read(peopleHomesProvider.notifier).refresh();
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(named(), isEmpty);
+      expect(form, findsOneWidget);
+      await back(tester);
+      expect(find.text('Sea house'), findsOneWidget);
+    });
+
+    testWidgets('Back on the ask is Cancel: nothing sent, Invite all the same', (tester) async {
+      await open(tester, name: null);
+      await tapInvite(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(ask, findsNothing);
+      expect(named(), isEmpty);
+      expect(form, findsOneWidget);
+    });
+
+    testWidgets("the hubs' list not coming: the ask after 2 s, with an empty field", (tester) async {
+      final never = StreamController<List<Connection>>();
+      addTearDown(never.close);
+      await open(tester, name: null, hubs: never.stream);
+      await tester.tap(invite);
+      await tester.pump(const Duration(seconds: 1));
+      expect(ask, findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(ask, findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    });
+
+    testWidgets('Cancel: nothing sent, Invite all the same', (tester) async {
+      await open(tester, name: null);
+      await tapInvite(tester);
+      await tester.tap(cancel());
+      await tester.pumpAndSettle();
+      expect(named(), isEmpty);
+      expect(form, findsOneWidget);
+    });
+
+    const said = {
+      PeopleCall.refused: "That didn't work. Try again.",
+      PeopleCall.unreachable: "ZigDash can't be reached. Try again.",
+    };
+    for (final MapEntry(:key, :value) in said.entries) {
+      testWidgets('${key.name}: said, then Invite', (tester) async {
+        verifier.answer = key;
+        await open(tester, name: null);
+        await tapInvite(tester);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(named(), ['home name $_home Home hub']);
+        expect(find.text(value), findsOneWidget);
+        expect(form, findsOneWidget);
+      });
+    }
+
+    testWidgets('this phone failing on the way: said as refused, then Invite, and People not left busy', (tester) async {
+      verifier.nameError = StateError('keystore');
+      await open(tester, name: null);
+      await tapInvite(tester);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text("That didn't work. Try again."), findsOneWidget);
+      expect(form, findsOneWidget);
+      await back(tester);
+      expect(tester.widget<FilledButton>(find.byKey(const ValueKey('people-approve-a2'))).onPressed, isNotNull);
+    });
+
+    testWidgets('asked once: a second Invite opens the form at once', (tester) async {
+      await open(tester, name: null);
+      await tapInvite(tester);
+      await tester.tap(cancel());
+      await tester.pumpAndSettle();
+      await back(tester);
+      await tapInvite(tester);
+      expect(ask, findsNothing);
+      expect(form, findsOneWidget);
+      expect(named(), isEmpty);
+    });
+
+    testWidgets('asked before on this phone: a People screen opened later does not ask', (tester) async {
+      await prefs.setBool(peopleNameAskedKey(_home), true);
+      await open(tester, name: null);
+      await tapInvite(tester);
+      expect(ask, findsNothing);
+      expect(form, findsOneWidget);
+    });
+
+    testWidgets('a named Home never asks', (tester) async {
+      await open(tester);
+      await tapInvite(tester);
+      expect(ask, findsNothing);
+      expect(form, findsOneWidget);
+      expect(prefs.getBool(peopleNameAskedKey(_home)), isNull);
+    });
+
+    testWidgets('opened with no name: the name from the refreshed list, and no ask at Invite', (tester) async {
+      verifier.homeName = 'Sea house';
+      await open(tester, name: null);
+      expect(find.text('Sea house'), findsOneWidget);
+      await tapInvite(tester);
+      expect(ask, findsNothing);
+      expect(form, findsOneWidget);
+    });
+
+    testWidgets('opened with no name while this phone already lists one: that name, and no ask', (tester) async {
+      await prefs.setString('people_homes', jsonEncode([const PeopleHome(home: _home, role: 'owner', name: 'Sea house').toJson()]));
+      verifier.homeName = 'Sea house';
+      await open(tester, name: null);
+      expect(find.text('Sea house'), findsOneWidget);
+      await tapInvite(tester);
+      expect(ask, findsNothing);
+      expect(form, findsOneWidget);
+    });
+
+    testWidgets('another screen over People while the name is on its way: no form over it', (tester) async {
+      await open(tester, name: null);
+      verifier.holdName = Completer<void>();
+      await tapInvite(tester);
+      await tester.tap(save);
+      await tester.pump();
+      Navigator.of(tester.element(find.byType(PeopleScreen))).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('elsewhere'))));
+      await tester.pumpAndSettle();
+      verifier.holdName!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('elsewhere'), findsOneWidget);
+      expect(form, findsNothing);
+    });
+
+    testWidgets('Save: People shows the name before the list has it', (tester) async {
+      verifier.listsName = false;
+      await open(tester, name: null, hub: 'Beach house');
+      await tapInvite(tester);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      await back(tester);
+      expect(find.text('Beach house'), findsOneWidget);
+    });
+
+    testWidgets('a second tap of +: one ask, which stays until answered', (tester) async {
+      final hubRead = Completer<void>();
+      await open(tester, name: null, hubRead: hubRead.future);
+      await tester.tap(invite);
+      await tester.pump();
+      // Again while the hub's name is read, before the ask shows.
+      await tester.tap(invite);
+      await tester.pump();
+      hubRead.complete();
+      await tester.pumpAndSettle();
+      expect(ask, findsOneWidget);
+      // Where + was is the ask's barrier now.
+      await tester.tapAt(tester.getCenter(invite));
+      await tester.pumpAndSettle();
+      expect(ask, findsOneWidget);
+      expect(form, findsNothing);
+      await tester.tap(cancel());
+      await tester.pumpAndSettle();
+      expect(form, findsOneWidget);
+    });
   });
 }

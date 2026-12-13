@@ -2102,7 +2102,6 @@
   "peopleLimitsSaved": "Enregistré",
   "peopleLimitsNotSaved": "Non enregistré",
   "peopleLimitsSent": "Envoyé",
-  "peoplePresses": "Appuis",
   "gateHistoryPeople": "People",
   "gateHistoryNamePeople": "{name} · People",
   "peopleBrokerAddLogin": "Votre hub laisse entrer n'importe qui. Ajoutez un utilisateur et un mot de passe sur le hub, puis saisissez-les ici.",

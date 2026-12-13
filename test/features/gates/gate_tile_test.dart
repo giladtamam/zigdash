@@ -571,6 +571,7 @@ void main() {
       onHoldPress: () => held++,
       onOpenDetails: () => details++,
     );
+    expect(find.byKey(const Key('gate-tile-opens')), findsOneWidget);
     await tester.tap(find.text('Hold to press'));
     await tester.pump(const Duration(seconds: 1));
     final g = await tester.startGesture(
@@ -702,6 +703,8 @@ void main() {
       GateTileView view = openView,
       double textScale = 1,
       Locale locale = const Locale('en'),
+      // As on a dashboard, where every gate tile's header opens its page.
+      bool opens = true,
     }) => tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -728,6 +731,7 @@ void main() {
                         name: name,
                         view: view,
                         onHoldPress: () {},
+                        onOpenDetails: opens ? () {} : null,
                       ),
                     ),
                   ),
@@ -768,46 +772,86 @@ void main() {
       );
     });
 
-    testWidgets('a wide tile: name and chip on one row, the chip at the '
-        'end', (tester) async {
+    testWidgets('a wide tile: name, chip and arrow on one row, the chip '
+        'at the end before the arrow', (tester) async {
       await pumpAt(tester, 400, name: 'Gate');
       expect(tester.takeException(), isNull);
+      final name = tester.getCenter(find.text('Gate')).dy;
       expect(
         tester.getCenter(find.text('Open')).dy,
-        moreOrLessEquals(tester.getCenter(find.text('Gate')).dy, epsilon: 6),
+        moreOrLessEquals(name, epsilon: 6),
       );
+      final chip = tester.getRect(find.byType(GateChipLabel));
+      final arrow = tester.getRect(find.byKey(const Key('gate-tile-opens')));
+      expect(arrow.left - chip.right, inInclusiveRange(0, 12));
+      expect(card(tester).right - arrow.right, lessThan(40));
+      expect(arrow.center.dy, moreOrLessEquals(name, epsilon: 6));
+    });
+
+    testWidgets('a tile that opens nothing: the chip at the very end', (
+      tester,
+    ) async {
+      await pumpAt(tester, 400, name: 'Gate', opens: false);
+      expect(find.byKey(const Key('gate-tile-opens')), findsNothing);
       final chip = tester.getRect(find.byType(GateChipLabel));
       expect(card(tester).right - chip.right, lessThan(40));
     });
 
-    testWidgets('Hebrew: the name at the right, the chip at the left end', (
-      tester,
-    ) async {
+    testWidgets('Hebrew: the name at the right, the chip and then the arrow '
+        'at the left end', (tester) async {
       await pumpAt(tester, 400, name: 'Gate', locale: const Locale('he'));
       expect(tester.takeException(), isNull);
       final chip = tester.getRect(find.byType(GateChipLabel));
-      expect(chip.left - card(tester).left, lessThan(40));
+      final arrow = tester.getRect(find.byKey(const Key('gate-tile-opens')));
+      expect(chip.left - arrow.right, inInclusiveRange(0, 12));
+      expect(arrow.left - card(tester).left, lessThan(40));
       expect(
         tester.getRect(find.text('Gate')).right,
         greaterThan(card(tester).center.dx),
       );
     });
 
-    testWidgets('half a phone with a long chip: it wraps inside its pill, '
-        'centred', (tester) async {
-      await pumpAt(
-        tester,
-        185,
-        view: const GateTileView(GateChip.cantReachGate, GateAction.none, null),
-      );
+    for (final scale in [1.0, 1.6]) {
+      testWidgets('half a phone with a long chip (text $scale): it wraps '
+          'inside its pill, centred, the arrow beside it', (tester) async {
+        await pumpAt(
+          tester,
+          185,
+          textScale: scale,
+          view: const GateTileView(
+            GateChip.cantReachGate,
+            GateAction.none,
+            null,
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final text = find.text("Can't reach the gate");
+        expect(
+          tester.renderObject<RenderParagraph>(text).textAlign,
+          TextAlign.center,
+        );
+        final pill = tester.getRect(find.byType(GateChipLabel));
+        expect(pill.right, lessThanOrEqualTo(card(tester).right));
+        final arrow = tester.getRect(
+          find.byKey(const Key('gate-tile-opens')),
+        );
+        expect(arrow.left - pill.right, inInclusiveRange(0, 12));
+        expect(arrow.right, lessThanOrEqualTo(card(tester).right));
+        expect(arrow.center.dy, moreOrLessEquals(pill.center.dy, epsilon: 2));
+      });
+    }
+
+    testWidgets('Hebrew on half a phone: the chip under the name at the '
+        'right, the arrow just left of it', (tester) async {
+      await pumpAt(tester, 185, locale: const Locale('he'));
       expect(tester.takeException(), isNull);
-      final text = find.text("Can't reach the gate");
-      expect(
-        tester.renderObject<RenderParagraph>(text).textAlign,
-        TextAlign.center,
-      );
-      final pill = tester.getRect(find.byType(GateChipLabel));
-      expect(pill.right, lessThanOrEqualTo(card(tester).right));
+      final name = tester.getRect(find.text('Front gate'));
+      final chip = tester.getRect(find.byType(GateChipLabel));
+      final arrow = tester.getRect(find.byKey(const Key('gate-tile-opens')));
+      expect(chip.top, greaterThan(name.bottom));
+      expect(chip.left - arrow.right, inInclusiveRange(0, 12));
+      expect(arrow.center.dy, moreOrLessEquals(chip.center.dy, epsilon: 2));
+      expect(card(tester).right - chip.right, lessThan(40));
     });
 
     testWidgets('large text with a long chip: the chip moves down, the name '
@@ -828,6 +872,86 @@ void main() {
       expect(
         tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
         isFalse,
+      );
+    });
+
+    testWidgets('half a phone with large text: the arrow stays with the '
+        'chip, never alone on a line', (tester) async {
+      await pumpAt(tester, 185, textScale: 1.6);
+      expect(tester.takeException(), isNull);
+      final name = tester.getRect(find.text('Front gate'));
+      final chip = tester.getRect(find.byType(GateChipLabel));
+      final arrow = tester.getRect(find.byKey(const Key('gate-tile-opens')));
+      // The chip went under the name, the arrow right after it on its line.
+      expect(chip.top, greaterThan(name.bottom));
+      expect(arrow.left - chip.right, inInclusiveRange(0, 12));
+      expect(arrow.center.dy, moreOrLessEquals(chip.center.dy, epsilon: 2));
+      expect(arrow.right, lessThanOrEqualTo(card(tester).right));
+      // The tile still fits its row.
+      expect(
+        tester.getRect(find.byType(GateHoldButton)).bottom,
+        lessThanOrEqualTo(card(tester).bottom),
+      );
+    });
+
+    testWidgets('the arrow takes no room from the name: the same width as '
+        'with no arrow', (tester) async {
+      double nameRoom() => tester
+          .renderObject<RenderParagraph>(find.text('Front gate'))
+          .constraints
+          .maxWidth;
+      await pumpAt(tester, 185, opens: false);
+      final without = nameRoom();
+      await pumpAt(tester, 185);
+      expect(find.byKey(const Key('gate-tile-opens')), findsOneWidget);
+      expect(nameRoom(), without);
+    });
+  });
+
+  group('the arrow on the header (people-navigation.md, change 8)', () {
+    const arrow = Key('gate-tile-opens');
+
+    testWidgets('a header that opens something shows it, and a tap on it '
+        'opens', (tester) async {
+      var details = 0;
+      await _pump(
+        tester,
+        openView,
+        onHoldPress: () {},
+        onOpenDetails: () => details++,
+      );
+      expect(find.byKey(arrow), findsOneWidget);
+      await tester.tap(find.byKey(arrow));
+      expect(details, 1);
+    });
+
+    testWidgets('nothing to open: no arrow', (tester) async {
+      await _pump(tester, openView, onHoldPress: () {});
+      expect(find.byKey(arrow), findsNothing);
+    });
+
+    testWidgets('Hebrew: at the left end, pointing left', (tester) async {
+      await _pump(
+        tester,
+        openView,
+        onHoldPress: () {},
+        onOpenDetails: () {},
+        locale: const Locale('he'),
+      );
+      final card = tester.getRect(find.byType(GateTile));
+      final at = tester.getRect(find.byKey(arrow));
+      expect(at.left - card.left, lessThan(40));
+      expect(
+        at.right,
+        lessThanOrEqualTo(tester.getRect(find.byType(GateChipLabel)).left),
+      );
+      // The chevron flips with the text direction.
+      expect(
+        find.descendant(
+          of: find.byKey(arrow),
+          matching: find.byType(Transform),
+        ),
+        findsOneWidget,
       );
     });
   });

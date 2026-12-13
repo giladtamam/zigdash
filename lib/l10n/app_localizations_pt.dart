@@ -7333,9 +7333,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleLimitsSent => 'Enviado';
 
   @override
-  String get peoplePresses => 'Impulsos';
-
-  @override
   String get gateHistoryPeople => 'People';
 
   @override

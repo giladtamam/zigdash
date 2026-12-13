@@ -7304,9 +7304,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleLimitsSent => 'Odesláno';
 
   @override
-  String get peoplePresses => 'Stisky';
-
-  @override
   String get gateHistoryPeople => 'People';
 
   @override
