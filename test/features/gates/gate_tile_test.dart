@@ -703,7 +703,8 @@ void main() {
       GateTileView view = openView,
       double textScale = 1,
       Locale locale = const Locale('en'),
-      VoidCallback? onOpenDetails,
+      // As on a dashboard, where every gate tile's header opens its page.
+      bool opens = true,
     }) => tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -730,7 +731,7 @@ void main() {
                         name: name,
                         view: view,
                         onHoldPress: () {},
-                        onOpenDetails: onOpenDetails,
+                        onOpenDetails: opens ? () {} : null,
                       ),
                     ),
                   ),
@@ -771,25 +772,39 @@ void main() {
       );
     });
 
-    testWidgets('a wide tile: name and chip on one row, the chip at the '
-        'end', (tester) async {
+    testWidgets('a wide tile: name, chip and arrow on one row, the chip '
+        'at the end before the arrow', (tester) async {
       await pumpAt(tester, 400, name: 'Gate');
       expect(tester.takeException(), isNull);
+      final name = tester.getCenter(find.text('Gate')).dy;
       expect(
         tester.getCenter(find.text('Open')).dy,
-        moreOrLessEquals(tester.getCenter(find.text('Gate')).dy, epsilon: 6),
+        moreOrLessEquals(name, epsilon: 6),
       );
+      final chip = tester.getRect(find.byType(GateChipLabel));
+      final arrow = tester.getRect(find.byKey(const Key('gate-tile-opens')));
+      expect(arrow.left - chip.right, inInclusiveRange(0, 12));
+      expect(card(tester).right - arrow.right, lessThan(40));
+      expect(arrow.center.dy, moreOrLessEquals(name, epsilon: 6));
+    });
+
+    testWidgets('a tile that opens nothing: the chip at the very end', (
+      tester,
+    ) async {
+      await pumpAt(tester, 400, name: 'Gate', opens: false);
+      expect(find.byKey(const Key('gate-tile-opens')), findsNothing);
       final chip = tester.getRect(find.byType(GateChipLabel));
       expect(card(tester).right - chip.right, lessThan(40));
     });
 
-    testWidgets('Hebrew: the name at the right, the chip at the left end', (
-      tester,
-    ) async {
+    testWidgets('Hebrew: the name at the right, the chip and then the arrow '
+        'at the left end', (tester) async {
       await pumpAt(tester, 400, name: 'Gate', locale: const Locale('he'));
       expect(tester.takeException(), isNull);
       final chip = tester.getRect(find.byType(GateChipLabel));
-      expect(chip.left - card(tester).left, lessThan(40));
+      final arrow = tester.getRect(find.byKey(const Key('gate-tile-opens')));
+      expect(chip.left - arrow.right, inInclusiveRange(0, 12));
+      expect(arrow.left - card(tester).left, lessThan(40));
       expect(
         tester.getRect(find.text('Gate')).right,
         greaterThan(card(tester).center.dx),
@@ -834,23 +849,9 @@ void main() {
       );
     });
 
-    testWidgets('a wide tile that opens: the arrow at the end, on the line '
-        'of the name and the chip', (tester) async {
-      await pumpAt(tester, 400, name: 'Gate', onOpenDetails: () {});
-      expect(tester.takeException(), isNull);
-      final arrow = tester.getRect(find.byKey(const Key('gate-tile-opens')));
-      final chip = tester.getRect(find.byType(GateChipLabel));
-      expect(arrow.left, greaterThanOrEqualTo(chip.right));
-      expect(card(tester).right - arrow.right, lessThan(40));
-      expect(
-        arrow.center.dy,
-        moreOrLessEquals(tester.getCenter(find.text('Gate')).dy, epsilon: 6),
-      );
-    });
-
     testWidgets('half a phone with large text: the arrow stays beside the '
         'name and the chip, never alone on a line', (tester) async {
-      await pumpAt(tester, 185, textScale: 1.6, onOpenDetails: () {});
+      await pumpAt(tester, 185, textScale: 1.6);
       expect(tester.takeException(), isNull);
       final name = tester.getRect(find.text('Front gate'));
       final chip = tester.getRect(find.byType(GateChipLabel));
