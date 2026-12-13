@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 13 December 2026 (adds Zigbee gate buttons: their addresses in gate settings, their presses and refusals in gate history, and their low-battery gate alert)
+**Effective date:** 13 December 2026 (adds People as a way the Remote control page is reached; replaces the policy published earlier the same day)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
