@@ -279,7 +279,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   PeopleShare _share({required bool listen}) {
     T get<T>(ProviderListenable<T> p) => listen ? ref.watch(p) : ref.read(p);
     final atHome = get(gateAtHomeProvider(widget.connectionId));
-    final state = atHome ? get(peopleStateProvider(widget.connectionId)).valueOrNull : null;
+    final state = atHome ? peopleHeard(get(peopleStateProvider(widget.connectionId))) : null;
     final gates = state != null && state.on ? get(homeGatesProvider(widget.connectionId)).valueOrNull : null;
     return peopleShare(atHome: atHome, state: state, gates: gates);
   }

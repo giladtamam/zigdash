@@ -51,7 +51,7 @@ class PeoplePressesRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(peopleOnProvider(connectionId))) return const SizedBox.shrink();
-    final autoClose = ref.watch(peopleStateProvider(connectionId)).valueOrNull?.autoClose ?? const <String>[];
+    final autoClose = peopleHeard(ref.watch(peopleStateProvider(connectionId)))?.autoClose ?? const <String>[];
     final gates = peoplePressGates(homeGatesNow(ref, connectionId).gates, autoClose);
     if (gates.isEmpty) return const SizedBox.shrink();
     return ListTile(

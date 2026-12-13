@@ -360,8 +360,18 @@ PeopleCaps? peopleKeptCaps(SharedPreferences prefs, String connectionId) {
 Future<void> peopleKeepCaps(SharedPreferences prefs, String connectionId, PeopleCaps caps) =>
     prefs.setString(peopleCapsKey(connectionId), '${caps.hour}/${caps.day}');
 
-/// The Engine's People state for a Home, as the broker hands it.
-final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, String>((ref, connectionId) async* {
+/// The Engine's People state for a Home, as this connection to the hub's
+/// own broker hands it: at home, or through the Home's remote address.
+///
+/// Null on the relay and with no connection: the state never crosses the
+/// relay. The null also clears what was heard before, which a rebuild
+/// would otherwise keep. Read it through [peopleHeard].
+final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState?, String>((ref, connectionId) async* {
+  final endpoint = await ref.watch(connectionEndpointProvider(connectionId).future);
+  if (endpoint != MqttEndpoint.local && endpoint != MqttEndpoint.remote) {
+    yield null;
+    return;
+  }
   final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
   final prefs = ref.read(sharedPreferencesProvider);
   RemoteHome? login;
@@ -373,7 +383,9 @@ final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, St
   final stream = mgr.subscribe(PeopleTopics.state);
   ref.onDispose(() => mgr.unsubscribe(PeopleTopics.state));
   await for (final m in stream) {
-    if (m.connectionGeneration < 0) continue;
+    // Only this connection's: a new watcher is handed the session's newest
+    // message first, which may be from before a drop or a stay on the relay.
+    if (m.connectionGeneration != mgr.connectionGeneration) continue;
     final s = PeopleHubState.parse(m.payload, login?.key);
     if (s == null) continue;
     // Only from a state whose seal checked out: plain caps anyone on the broker could write.
@@ -386,9 +398,15 @@ final peopleStateProvider = StreamProvider.autoDispose.family<PeopleHubState, St
 /// may not reach a phone away).
 String peopleOnKey(String connectionId) => 'people.on.$connectionId';
 
+/// The hub's People state as heard now, from [peopleStateProvider]: only
+/// an [AsyncData], so also while a refresh reads again on the same
+/// connection. Null while a rebuild that a watched change caused still
+/// carries the old connection's state (`isReloading`), and on an error.
+PeopleHubState? peopleHeard(AsyncValue<PeopleHubState?> state) => state.asData?.value;
+
 /// Whether People is on for a Home: the hub's state, else what this phone did last.
 final peopleOnProvider = Provider.autoDispose.family<bool, String>((ref, connectionId) {
-  final state = ref.watch(peopleStateProvider(connectionId)).valueOrNull;
+  final state = peopleHeard(ref.watch(peopleStateProvider(connectionId)));
   return state?.on ?? ref.watch(sharedPreferencesProvider).getBool(peopleOnKey(connectionId)) ?? false;
 });
 

@@ -122,7 +122,7 @@ class _PeopleLimitsScreenState extends ConsumerState<PeopleLimitsScreen> {
     final theme = Theme.of(context);
     final id = widget.connectionId;
     final away = !ref.watch(gateAtHomeProvider(id));
-    final current = ref.watch(peopleStateProvider(id)).valueOrNull?.caps ??
+    final current = peopleHeard(ref.watch(peopleStateProvider(id)))?.caps ??
         peopleKeptCaps(ref.watch(sharedPreferencesProvider), id) ??
         PeopleCaps.standard;
     final chips = [...peopleCapChoices, if (!peopleCapChoices.contains(current)) current];
