@@ -55,7 +55,9 @@ Future<bool> peopleAskOff(BuildContext context) async {
 /// no People server (it talks to the hub). Then, before anything closes,
 /// what shows People's state is read again: the hub's state (away, an off
 /// goes through the relay and the hub's new state never comes back), People
-/// on, the off still waiting for the server, and the broker warning.
+/// on, the off still waiting for the server, and the broker warning, also
+/// when this phone failed on the way. No connection to the hub to be had:
+/// as the hub not answering, so People can be tried again.
 /// [container], not a widget's ref: the screen that asked may be gone.
 Future<PeopleOff> peopleOff(ProviderContainer container, String connectionId) async {
   RemoteHome? login;
@@ -65,24 +67,32 @@ Future<PeopleOff> peopleOff(ProviderContainer container, String connectionId) as
     // Unreadable: as no login.
   }
   if (login == null) return PeopleOff.noLogin;
-  final mgr = await container.read(mqttManagerProvider(connectionId).future);
-  final r = await peopleTurnOff(
-    mgr: mgr,
-    login: login,
-    client: container.read(peopleClientProvider),
-    prefs: container.read(sharedPreferencesProvider),
-    connectionId: connectionId,
-  );
-  container
-    ..invalidate(peopleStateProvider(connectionId))
-    ..invalidate(peopleOnProvider(connectionId))
-    ..invalidate(peopleDropWaitingProvider(connectionId))
-    ..invalidate(peopleBrokerOpenProvider(connectionId));
-  return switch (r) {
-    null => PeopleOff.hubNoAnswer,
-    // A phone that isn't the owner's can't drop the keys, and needn't.
-    PeopleCall.ok || PeopleCall.notOwner || PeopleCall.signedOut => PeopleOff.done,
-    PeopleCall.unreachable => PeopleOff.serverLater,
-    _ => PeopleOff.serverRefused,
-  };
+  try {
+    final PeopleCall? r;
+    try {
+      final mgr = await container.read(mqttManagerProvider(connectionId).future);
+      r = await peopleTurnOff(
+        mgr: mgr,
+        login: login,
+        client: container.read(peopleClientProvider),
+        prefs: container.read(sharedPreferencesProvider),
+        connectionId: connectionId,
+      );
+    } catch (_) {
+      return PeopleOff.hubNoAnswer;
+    }
+    return switch (r) {
+      null => PeopleOff.hubNoAnswer,
+      // A phone that isn't the owner's can't drop the keys, and needn't.
+      PeopleCall.ok || PeopleCall.notOwner || PeopleCall.signedOut => PeopleOff.done,
+      PeopleCall.unreachable => PeopleOff.serverLater,
+      _ => PeopleOff.serverRefused,
+    };
+  } finally {
+    container
+      ..invalidate(peopleStateProvider(connectionId))
+      ..invalidate(peopleOnProvider(connectionId))
+      ..invalidate(peopleDropWaitingProvider(connectionId))
+      ..invalidate(peopleBrokerOpenProvider(connectionId));
+  }
 }

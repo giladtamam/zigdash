@@ -100,6 +100,14 @@ class _Verifier extends PeopleClient {
   Future<PeopleCall> dropService(RemoteHome login) async => PeopleCall.ok;
 }
 
+/// A store whose kept founder status can't be read; the login can.
+class _FounderUnreadable extends RemoteHomeStore {
+  _FounderUnreadable() : super(const FlutterSecureStorage());
+
+  @override
+  Future<Map<String, Object?>?> readFounderJson(String connectionId) => Future.error(StateError('keystore'));
+}
+
 /// A store whose secure storage can't be read.
 class _BrokenStore extends RemoteHomeStore {
   _BrokenStore() : super(const FlutterSecureStorage());
@@ -147,6 +155,7 @@ void main() {
     PeopleClient? client,
     bool realOwner = false,
     bool remoteRow = false,
+    FounderStatus? relayFounder,
   }) async {
     addTearDown(hub.dispose);
     FlutterSecureStorage.setMockInitialValues({
@@ -175,8 +184,11 @@ void main() {
           path: '/settings/home/:id/remote',
           builder: (_, s) => Scaffold(
             appBar: AppBar(title: Text('remote page from=${s.uri.queryParameters['from']}')),
-            // Remote control's People part, when a test asks for it.
-            body: remoteRow ? PeopleRow(connectionId: s.pathParameters['id']!) : null,
+            // Remote control's People part, when a test asks for it, told how
+            // the page was reached as RemoteScreen tells it.
+            body: remoteRow
+                ? PeopleRow(connectionId: s.pathParameters['id']!, fromPeople: s.uri.queryParameters['from'] == 'people')
+                : null,
           ),
         ),
       ],
@@ -189,7 +201,7 @@ void main() {
       founderNowProvider.overrideWithValue(() => _now),
       founderStatusProvider.overrideWith((ref, _) async {
         relayAsks++;
-        return null;
+        return relayFounder;
       }),
       mqttManagerProvider.overrideWith((ref, _) async => hub),
       if (!realOwner) peopleOwnedHomeProvider.overrideWith((ref, _) => owned == null ? Future.value(null) : owned()),
@@ -380,7 +392,7 @@ void main() {
 
     setUp(() => verifier = _Verifier()..signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1'));
 
-    Future<void> go(WidgetTester tester) async {
+    Future<void> go(WidgetTester tester, {bool sold = true, FounderStatus? relayFounder, List<Override> extra = const []}) async {
       await prefs.setString('people_homes', jsonEncode([_owned.toJson()]));
       await prefs.setString(
         homeGatesKey('c1'),
@@ -389,7 +401,7 @@ void main() {
         }).encode(),
       );
       hubSays(true);
-      await open(tester, client: verifier, realOwner: true, remoteRow: true);
+      await open(tester, client: verifier, realOwner: true, remoteRow: true, sold: sold, relayFounder: relayFounder, extra: extra);
       await tester.pumpAndSettle();
     }
 
@@ -447,6 +459,26 @@ void main() {
     testWidgets('a sign-in that can\'t be read: Remote control, with the switch', (tester) async {
       verifier.sessionError = StateError('keystore');
       await go(tester);
+      offOnRemote(tester);
+    });
+
+    testWidgets('remote control not sold here: the People page, then Remote control, with the switch', (tester) async {
+      await go(tester, sold: false);
+      await tester.tap(remoteButton);
+      await tester.pumpAndSettle();
+      offOnRemote(tester);
+    });
+
+    testWidgets('the kept founder\'s pass can\'t be read, where Play can\'t sell Pro, while the relay says founder (the gate row shows): '
+        'the People page, then Remote control, with the switch', (tester) async {
+      await go(
+        tester,
+        sold: false,
+        relayFounder: FounderStatus(kind: 'founder', expiresAt: _now.add(const Duration(days: 30)), fetchedAt: _now),
+        extra: [remoteHomeStoreProvider.overrideWithValue(_FounderUnreadable())],
+      );
+      await tester.tap(remoteButton);
+      await tester.pumpAndSettle();
       offOnRemote(tester);
     });
   });

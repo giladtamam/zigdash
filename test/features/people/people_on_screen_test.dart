@@ -30,6 +30,7 @@ import 'package:zigdash/mqtt/connection_failure.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/remote_home.dart';
+import 'package:zigdash/remote/remote_setup.dart' show remoteFitsProvider, remoteSoldProvider;
 import 'package:zigdash/remote/remote_seal.dart';
 
 import '../gates/fake_hub.dart';
@@ -258,6 +259,12 @@ Gate _gate(String ieee, String name, {GateInput input = GateInput.step, bool sen
 void main() {
   late SharedPreferences prefs;
   late _Hub hub;
+
+  /// Remote control sold for the Home, and able to work for it (the gate
+  /// row's first rule); no connection to the hub to be had, when set.
+  late bool sold;
+  late bool fits;
+  late Object? managerError;
   late _Verifier verifier;
   late bool? brokerOpen;
 
@@ -313,6 +320,9 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     await RemoteHomeStore(const FlutterSecureStorage()).write('c1', _login);
     hub = _Hub();
+    sold = true;
+    fits = true;
+    managerError = null;
     verifier = _Verifier();
     brokerOpen = false;
     checks = [];
@@ -382,8 +392,10 @@ void main() {
   Widget app(Widget home) => ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          mqttManagerProvider.overrideWith((ref, _) async => hub),
+          mqttManagerProvider.overrideWith((ref, _) async => managerError == null ? hub : throw managerError!),
           peopleClientProvider.overrideWithValue(verifier),
+          remoteSoldProvider.overrideWith((ref) => sold),
+          remoteFitsProvider.overrideWith((ref, _) => fits),
           peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async {
             checkPins.add(pinnedIp);
             return checks.isEmpty ? brokerOpen : checks.removeAt(0);
@@ -1162,7 +1174,7 @@ void main() {
 
       /// People on, as this phone turned it on; [kept]: the Homes this phone
       /// keeps; [gate]: the Home has a gate, so a gate page.
-      Future<void> show(WidgetTester tester, {PeopleSession? session, List<PeopleHome> kept = const [], bool gate = true}) async {
+      Future<void> show(WidgetTester tester, {PeopleSession? session, List<PeopleHome> kept = const [], bool gate = true, bool fromPeople = false}) async {
         await prefs.setBool(peopleOnKey('c1'), true);
         if (kept.isNotEmpty) await prefs.setString('people_homes', jsonEncode([for (final h in kept) h.toJson()]));
         if (gate) {
@@ -1177,7 +1189,7 @@ void main() {
         }
         verifier.signedIn = session;
         addTearDown(hub.dispose);
-        await tester.pumpWidget(app(const Scaffold(body: PeopleRow(connectionId: 'c1'))));
+        await tester.pumpWidget(app(Scaffold(body: PeopleRow(connectionId: 'c1', fromPeople: fromPeople))));
         await tester.pumpAndSettle();
       }
 
@@ -1200,6 +1212,35 @@ void main() {
         await tester.pumpAndSettle();
         expect(verifier.calls, ['drop ${_login.homeId}']);
         expect(row, findsNothing);
+      });
+
+      testWidgets('remote control not sold here (Play can\'t sell Pro), so no gate row: the switch', (tester) async {
+        sold = false;
+        await show(tester, session: me, kept: owned);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('a Home remote control can\'t work for, so no gate row: the switch', (tester) async {
+        fits = false;
+        await show(tester, session: me, kept: owned);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('reached from People, which comes here only when it can\'t open People: the switch, gate page or not', (tester) async {
+        await show(tester, session: me, kept: owned, fromPeople: true);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('no connection to the hub to be had: said, and the switch still there to try again', (tester) async {
+        managerError = StateError('no manager');
+        await show(tester, session: me, kept: owned, gate: false);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Turn off'));
+        await tester.pumpAndSettle();
+        expect(find.text("The hub didn't answer. Try again."), findsOneWidget);
+        final s = tester.widget<SwitchListTile>(row);
+        expect((s.value, s.onChanged != null), (true, true));
       });
 
       testWidgets('signed out: the switch', (tester) async {

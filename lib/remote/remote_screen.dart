@@ -592,7 +592,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
                 ),
               ),
             RemotePhonesSection(connectionId: id),
-            PeopleRow(connectionId: id),
+            PeopleRow(connectionId: id, fromPeople: widget.from == RemoteFrom.people),
             const SizedBox(height: 8),
             // Quoted when asking for the relay's data about this Home (privacy policy).
             SelectableText(l10n.remoteHomeId(login.value!.homeId), style: theme.textTheme.bodySmall),

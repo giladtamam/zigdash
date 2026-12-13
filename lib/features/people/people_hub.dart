@@ -431,7 +431,8 @@ final peopleOnProvider = Provider.autoDispose.family<bool, String>((ref, connect
 /// People off for a Home: at home sealed with the Home key, waiting for
 /// the Engine's off; away through the relay (the hub takes off from away).
 /// Then the verifier drops the keys (again at the next start when it can't
-/// be reached): its answer, or null when the hub wasn't told.
+/// be reached): its answer; refused when this phone failed on the way, with
+/// nothing kept to send again; or null when the hub wasn't told.
 Future<PeopleCall?> peopleTurnOff({
   required MqttManager mgr,
   required RemoteHome login,
@@ -448,7 +449,13 @@ Future<PeopleCall?> peopleTurnOff({
   await prefs.setBool(peopleOnKey(connectionId), false);
   await prefs.remove(peopleSeenKey(connectionId));
   await prefs.remove(_checkKey(connectionId));
-  return client.dropServiceFor(connectionId, login);
+  try {
+    return await client.dropServiceFor(connectionId, login);
+  } catch (_) {
+    // The hub took the off; keeping the drop for the next start (secure
+    // storage) failed, so it isn't "it will finish later".
+    return PeopleCall.refused;
+  }
 }
 
 /// People off for a Home after its owner deleted their account: the

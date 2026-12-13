@@ -29,10 +29,20 @@ class _Verifier extends PeopleClient {
   PeopleCall drop = PeopleCall.ok;
   final drops = <String>[];
 
+  /// Set: this phone fails keeping the drop's outcome (its secure storage).
+  Object? failing;
+
   @override
   Future<PeopleCall> dropService(RemoteHome login) async {
     drops.add(login.homeId);
     return drop;
+  }
+
+  @override
+  Future<PeopleCall> dropServiceFor(String connectionId, RemoteHome login) async {
+    final r = await super.dropServiceFor(connectionId, login);
+    if (failing case final e?) throw e;
+    return r;
   }
 }
 
@@ -98,6 +108,44 @@ void main() {
     expect((r, r.told), (PeopleOff.serverLater, true));
     expect(await c.read(peopleDropWaitingProvider('c1').future), isTrue);
     expect(waiting.read().valueOrNull, isTrue);
+  });
+
+  test('this phone failing after the hub took the off: said as refused, not as waiting, and People read again as off', () async {
+    verifier
+      ..drop = PeopleCall.unreachable
+      ..failing = StateError('keystore');
+    final c = container();
+    final on = c.listen(peopleOnProvider('c1'), (_, _) {});
+    expect(on.read(), isTrue);
+    final r = await peopleOff(c, 'c1');
+    expect((r, r.told), (PeopleOff.serverRefused, true));
+    expect(hub.published.single.$2, {'off': true});
+    // Heard again (nothing crosses the relay): People as kept, off.
+    await c.read(peopleStateProvider('c1').future);
+    expect(on.read(), isFalse);
+    expect(prefs.getBool(peopleOnKey('c1')), isFalse);
+  });
+
+  test('no connection to the hub to be had: as the hub not answering, People still on, and read again', () async {
+    var reads = 0;
+    final c = ProviderContainer(overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      mqttManagerProvider.overrideWith((ref, _) async => throw StateError('no manager')),
+      peopleClientProvider.overrideWithValue(verifier),
+      peopleBrokerOpenProvider.overrideWith((ref, _) async {
+        reads++;
+        return false;
+      }),
+    ]);
+    addTearDown(c.dispose);
+    c.listen(peopleBrokerOpenProvider('c1'), (_, _) {});
+    await c.read(peopleBrokerOpenProvider('c1').future);
+    final r = await peopleOff(c, 'c1');
+    expect((r, r.told), (PeopleOff.hubNoAnswer, false));
+    expect(prefs.getBool(peopleOnKey('c1')), isTrue);
+    expect(verifier.drops, isEmpty);
+    await c.read(peopleBrokerOpenProvider('c1').future);
+    expect(reads, 2);
   });
 
   test('the server refusing: off at the hub all the same', () async {
