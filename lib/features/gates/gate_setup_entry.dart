@@ -22,6 +22,7 @@ import '../kiosk/kiosk.dart';
 import '../scenes/scenes_providers.dart' show homeBaseTopicFrom;
 import '../settings/providers/settings_controller.dart';
 import 'gate.dart';
+import 'gate_buttons_screen.dart';
 import 'gate_phone.dart';
 import 'gate_setup_port.dart';
 import 'gate_setup_screen.dart';
@@ -365,4 +366,44 @@ Future<T> _value<T>(
             : throw TimeoutException('no value', wait),
       )
       .whenComplete(sub.close);
+}
+
+/// B1: opens the gate's Buttons screen ([GateButtonsScreen]) for [gate],
+/// through the same port as setup (marks at home only). When the hub can't
+/// be reached, the snackbar says so.
+Future<void> openGateButtons({
+  required ProviderContainer container,
+  required NavigatorState navigator,
+  required ScaffoldMessengerState messenger,
+  required String notSent,
+  required String connectionId,
+  required Gate gate,
+}) async {
+  final base = await homeBaseTopicFrom(container.read, connectionId);
+  final port = base == null
+      ? null
+      : await _openPort(
+          container,
+          connectionId,
+          gate.ieee,
+          gate.endpoint,
+          pressSeconds: gate.pressSeconds,
+        );
+  if (port == null || base == null) {
+    messenger.showSnackBar(SnackBar(content: Text(notSent)));
+    return;
+  }
+  final mgr = await container.read(mqttManagerProvider(connectionId).future);
+  await navigator.push<void>(
+    MaterialPageRoute(
+      builder: (_) => GateButtonsScreen(
+        port: port,
+        mgr: mgr,
+        connectionId: connectionId,
+        base: base,
+        gate: gate,
+      ),
+    ),
+  );
+  port.dispose();
 }
