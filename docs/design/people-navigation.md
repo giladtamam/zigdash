@@ -140,9 +140,16 @@ it makes by itself is from the steps to People (change 3).
 | --- | --- | --- |
 | 1 | No such connection on this phone | the start page (`go`) |
 | 2 | Remote control can't work here or isn't sold, there is no remote login, or the home is ended or deleted. See the note below the table. | a People page with the group icon and one button, "Remote control" (existing words). The button opens `Routes.homeRemote` with `from=people`, using `context.replace`, so Back from Remote control returns to the gate's page and not to this stale page (D1). |
-| 3 | Connected straight to the hub's broker (`MqttEndpoint.local`), and the hub's People state says off (`!state.on`). It waits for that state for at most 5 s. Elsewhere the state never comes, so the row is skipped. The state read here, or none, is kept in the page's own state for row 4, because the provider is `autoDispose`. | the turn-on steps, then People (change 3) |
+| 3 | Connected straight to the hub's broker (`MqttEndpoint.local`), and the hub's People state says off (`!state.on`). See the note on reading the state below the table. | the turn-on steps, then People (change 3) |
 | 4 | Signed in, and this phone owns the home: `peopleOwnedHomeProvider` (it asks the People server, or uses the kept list if the server isn't reached), not pending. And People is on: the state kept from row 3, when there is one, decides alone. With none: `peopleOnProvider`, or `people.on.<id>` is not `false` and the home isn't `offline`. | the People screen |
 | 5 | Anything else: a family phone, signed out, away with nothing known, or a hub that says off when the phone isn't straight on its broker | the Remote control page, through the router (`replace` with `Routes.homeRemote`, `from=people`), where the off switch is (change 4) |
+
+**Reading the hub's People state, before row 3.** The page reads it whenever
+the phone talks to the hub's own broker, either straight at home or through
+the home's remote address, and waits for it for at most 5 s. Through the
+relay it never comes (`hub/src/engine.js:269`), so the page doesn't wait
+there. The state read, or none, is kept in the page's own state for rows 3
+and 4, because the provider is `autoDispose`.
 
 **Row 2 reads only what the phone keeps.** Sold is `remoteSoldProvider`, or
 the kept founder status (`remoteHomeStoreProvider.readFounder`) says
