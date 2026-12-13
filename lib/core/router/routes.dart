@@ -80,6 +80,11 @@ class Routes {
   static String homeRemote(String connectionId, {RemoteFrom from = RemoteFrom.settings}) =>
       '/settings/home/$connectionId/remote${from == RemoteFrom.settings ? '' : '?from=${from.name}'}';
 
+  /// People for a home (3.14.3): from the gate page's People row and from
+  /// People notifications; the page decides what to show.
+  static String homePeople(String connectionId) =>
+      '/connections/$connectionId/people';
+
   /// The Automations tab (3.1.1): the fourth destination of a home.
   static String homeAutomations(String connectionId) =>
       '/connections/$connectionId/automations';

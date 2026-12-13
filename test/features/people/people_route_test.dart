@@ -1,0 +1,422 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/data/database/database.dart' show Connection;
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/kiosk/kiosk.dart';
+import 'package:zigdash/features/onboarding/demo_service.dart' show demoHost;
+import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_flow.dart';
+import 'package:zigdash/features/people/people_homes.dart';
+import 'package:zigdash/features/people/people_hub.dart';
+import 'package:zigdash/features/people/people_on_screen.dart';
+import 'package:zigdash/features/people/people_route.dart';
+import 'package:zigdash/features/people/people_screen.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/mqtt/endpoint.dart';
+import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+import 'package:zigdash/remote/founder.dart';
+import 'package:zigdash/remote/remote_home.dart';
+import 'package:zigdash/remote/remote_setup.dart';
+
+import '../gates/fake_hub.dart';
+
+const _homeId = 'h1';
+final _now = DateTime(2026, 12, 13, 12);
+
+final _login = RemoteHome(
+  homeId: _homeId,
+  url: 'https://relay.example',
+  username: 'u',
+  password: 'p',
+  key: Uint8List(32),
+);
+
+Connection _connection({String host = '192.168.1.10'}) => Connection(
+  transport: ConnectionTransport.mqtt,
+  id: 'c1',
+  name: 'Home',
+  host: host,
+  port: 1883,
+  protocol: MqttProtocol.tcp,
+  keepAliveSeconds: 60,
+  autoConnect: true,
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
+);
+
+class _Verifier extends PeopleClient {
+  _Verifier() : super(const FlutterSecureStorage());
+
+  @override
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async =>
+      (PeopleCall.ok, [const PeopleHome(home: _homeId, role: 'owner', name: 'Beach house')], 0);
+
+  @override
+  Future<(PeopleCall, List<PeopleMember>)> members(String home) async => (PeopleCall.ok, const <PeopleMember>[]);
+
+  @override
+  Future<(PeopleCall, List<PeopleInvite>)> invites(String home) async => (PeopleCall.ok, const <PeopleInvite>[]);
+
+  @override
+  Future<(PeopleCall, List<PeopleLink>)> links(String home) async => (PeopleCall.ok, const <PeopleLink>[]);
+}
+
+/// A store whose secure storage can't be read.
+class _BrokenStore extends RemoteHomeStore {
+  _BrokenStore() : super(const FlutterSecureStorage());
+
+  @override
+  Future<RemoteHome?> read(String connectionId) => Future.error(StateError('keystore'));
+
+  @override
+  Future<Map<String, Object?>?> readFounderJson(String connectionId) => Future.error(StateError('keystore'));
+}
+
+const _owned = PeopleHome(home: _homeId, role: 'owner', name: 'Beach house');
+
+/// The People address (docs/design/people-navigation.md, change 2): opened
+/// from a gate page, it decides once what to show.
+void main() {
+  late SharedPreferences prefs;
+  late FakeHub hub;
+  late int relayAsks;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    hub = FakeHub();
+    relayAsks = 0;
+  });
+
+  void hubSays(bool on) => hub.send(PeopleTopics.state, {'v': 1, 'on': on}, retain: true);
+
+  /// The gate page with a People row, over the route; Remote control and the
+  /// start page as plain pages saying how they were reached.
+  Future<ProviderContainer> open(
+    WidgetTester tester, {
+    Connection? home,
+    bool known = true,
+    bool sold = true,
+    RemoteHome? login,
+    bool noLogin = false,
+    FounderStatus? founder,
+    bool brokenStore = false,
+    Future<PeopleHome?> Function()? owned,
+    void Function(ProviderContainer c)? before,
+    bool tap = true,
+  }) async {
+    addTearDown(hub.dispose);
+    FlutterSecureStorage.setMockInitialValues({
+      if (!noLogin) 'remote_home::c1': jsonEncode((login ?? _login).toJson()),
+      if (founder != null) 'remote_founder::c1': jsonEncode(founder.toJson()),
+    });
+    final router = GoRouter(
+      initialLocation: '/gate',
+      routes: [
+        GoRoute(path: Routes.start, builder: (_, _) => const Scaffold(body: Text('start page'))),
+        GoRoute(
+          path: '/gate',
+          builder: (context, _) => Scaffold(
+            appBar: AppBar(title: const Text('Front gate')),
+            body: TextButton(
+              onPressed: () => context.push(Routes.homePeople('c1')),
+              child: const Text('People row'),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/connections/:id/people',
+          builder: (_, s) => PeopleRoutePage(connectionId: s.pathParameters['id']!),
+        ),
+        GoRoute(
+          path: '/settings/home/:id/remote',
+          builder: (_, s) => Scaffold(
+            appBar: AppBar(title: Text('remote page from=${s.uri.queryParameters['from']}')),
+          ),
+        ),
+      ],
+    );
+    final c = ProviderContainer(overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      connectionByIdProvider.overrideWith((ref, id) async => known && id == 'c1' ? home ?? _connection() : null),
+      if (brokenStore) remoteHomeStoreProvider.overrideWithValue(_BrokenStore()),
+      remoteSoldProvider.overrideWith((ref) => sold),
+      founderNowProvider.overrideWithValue(() => _now),
+      founderStatusProvider.overrideWith((ref, _) async {
+        relayAsks++;
+        return null;
+      }),
+      mqttManagerProvider.overrideWith((ref, _) async => hub),
+      peopleOwnedHomeProvider.overrideWith((ref, _) => owned == null ? Future.value(null) : owned()),
+      peopleClientProvider.overrideWithValue(_Verifier()),
+      // The turn-on steps stop at their first check, quietly.
+      peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async => null),
+      homeGatesProvider.overrideWith((ref, _) => const Stream.empty()),
+    ]);
+    addTearDown(c.dispose);
+    before?.call(c);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    if (tap) {
+      await tester.tap(find.text('People row'));
+      await tester.pump();
+    }
+    return c;
+  }
+
+  final deciding = find.byKey(const Key('people-route-deciding'));
+  final remoteButton = find.byKey(const Key('people-route-remote'));
+  final remoteFromPeople = find.text('remote page from=people');
+
+  /// Back from where the route went: the gate page, never the route again.
+  Future<void> backToGate(WidgetTester tester) async {
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('People row'), findsOneWidget);
+    expect(find.byType(PeopleRoutePage), findsNothing);
+  }
+
+  group('its rows, in order', () {
+    testWidgets('1. no such connection on this phone: the start page', (tester) async {
+      await open(tester, known: false);
+      await tester.pumpAndSettle();
+      expect(find.text('start page'), findsOneWidget);
+    });
+
+    testWidgets('2. remote control not sold: a People page with one "Remote control" button, which replaces it', (tester) async {
+      await open(tester, sold: false);
+      await tester.pumpAndSettle();
+      expect(find.text('People'), findsOneWidget);
+      expect(find.byIcon(Icons.group_outlined), findsOneWidget);
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(find.text('Remote control'), findsOneWidget);
+      await tester.tap(remoteButton);
+      await tester.pumpAndSettle();
+      expect(remoteFromPeople, findsOneWidget);
+      await backToGate(tester);
+    });
+
+    testWidgets('2. no remote login on this phone', (tester) async {
+      await open(tester, noLogin: true);
+      await tester.pumpAndSettle();
+      expect(remoteButton, findsOneWidget);
+    });
+
+    testWidgets('2. a home remote control can\'t work for (the demo)', (tester) async {
+      await open(tester, home: _connection(host: demoHost));
+      await tester.pumpAndSettle();
+      expect(remoteButton, findsOneWidget);
+    });
+
+    testWidgets('2. a deleted home that isn\'t a founder\'s', (tester) async {
+      await open(tester, founder: FounderStatus(deleted: true, fetchedAt: _now));
+      await tester.pumpAndSettle();
+      expect(remoteButton, findsOneWidget);
+    });
+
+    testWidgets('2. a founder\'s pass that ended', (tester) async {
+      await open(tester, sold: false, founder: FounderStatus(kind: 'founder', expiresAt: _now.subtract(const Duration(days: 1)), fetchedAt: _now));
+      await tester.pumpAndSettle();
+      expect(remoteButton, findsOneWidget);
+    });
+
+    testWidgets('2. unreadable secure storage: the People page, with no endless spinner', (tester) async {
+      await open(tester, brokenStore: true);
+      await tester.pumpAndSettle();
+      expect(deciding, findsNothing);
+      expect(remoteButton, findsOneWidget);
+    });
+
+    testWidgets('a founder\'s home where Pro isn\'t sold goes on past row 2, and the relay is never asked', (tester) async {
+      prefs.setBool(peopleOnKey('c1'), true);
+      hub.endpoint = MqttEndpoint.relay;
+      await open(tester, sold: false, owned: () async => _owned, founder: FounderStatus(kind: 'founder', expiresAt: _now.add(const Duration(days: 30)), fetchedAt: _now));
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      expect(relayAsks, 0);
+    });
+
+    testWidgets('3. at home, the hub says off: the steps that turn People on', (tester) async {
+      hubSays(false);
+      await open(tester, owned: () async => _owned);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleFlow), findsOneWidget);
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+    });
+
+    testWidgets('through the home\'s remote address, the hub\'s "off" wins over the kept list: Remote control, not People', (tester) async {
+      hub.endpoint = MqttEndpoint.remote;
+      prefs.setBool(peopleOnKey('c1'), true);
+      hubSays(false);
+      await open(tester, owned: () async => _owned);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(find.byType(PeopleScreen), findsNothing);
+      expect(remoteFromPeople, findsOneWidget);
+    });
+
+    testWidgets('4. at home, the hub says on, and this phone owns the home: People', (tester) async {
+      hubSays(true);
+      await open(tester, owned: () async => _owned);
+      await tester.pumpAndSettle();
+      final people = tester.widget<PeopleScreen>(find.byType(PeopleScreen));
+      expect((people.home, people.connectionId, people.name), (_homeId, 'c1', 'Beach house'));
+      await backToGate(tester);
+    });
+
+    testWidgets('4. away, this phone turned People on: People', (tester) async {
+      hub.endpoint = MqttEndpoint.relay;
+      prefs.setBool(peopleOnKey('c1'), true);
+      await open(tester, owned: () async => _owned);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+    });
+
+    testWidgets('4. away, the owner\'s other phone (never turned People on itself): People', (tester) async {
+      hub.endpoint = MqttEndpoint.relay;
+      await open(tester, owned: () async => _owned);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+    });
+
+    testWidgets('a home turned off (offline, and people.on false) goes on to row 5', (tester) async {
+      hub.endpoint = MqttEndpoint.relay;
+      prefs.setBool(peopleOnKey('c1'), false);
+      await open(tester, owned: () async => const PeopleHome(home: _homeId, role: 'owner', offline: true));
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsNothing);
+      expect(remoteFromPeople, findsOneWidget);
+    });
+
+    testWidgets('5. a phone that doesn\'t own the home: Remote control, in the route\'s place', (tester) async {
+      hubSays(true);
+      await open(tester);
+      await tester.pumpAndSettle();
+      expect(remoteFromPeople, findsOneWidget);
+      expect(hub.open, isEmpty, reason: 'the wait\'s watcher is closed');
+      await backToGate(tester);
+    });
+  });
+
+  group('deciding', () {
+    testWidgets('a spinner while the owner is looked up, and no early fallback', (tester) async {
+      hubSays(true);
+      final answer = Completer<PeopleHome?>();
+      await open(tester, owned: () => answer.future);
+      await tester.pump(const Duration(seconds: 10));
+      expect(deciding, findsOneWidget);
+      expect(remoteFromPeople, findsNothing);
+      answer.complete(_owned);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+    });
+
+    testWidgets('the owner lookup fails: not owned, so row 5', (tester) async {
+      hubSays(true);
+      await open(tester, owned: () => Future.error(StateError('keystore')));
+      await tester.pumpAndSettle();
+      expect(remoteFromPeople, findsOneWidget);
+    });
+
+    testWidgets('at home with no state from the hub: 5 s, then on to the next rows', (tester) async {
+      prefs.setBool(peopleOnKey('c1'), true);
+      await open(tester, owned: () async => _owned);
+      await tester.pump(const Duration(milliseconds: 4900));
+      expect(deciding, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+    });
+
+    testWidgets('the wait keeps its watcher past the 3 s release grace: a state at 4 s counts', (tester) async {
+      await open(tester, owned: () async => _owned);
+      await tester.pump(const Duration(seconds: 4));
+      expect(hub.refs[PeopleTopics.state], greaterThan(0));
+      hubSays(false);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+    });
+
+    testWidgets('a cold start with no connection yet, which lands on the relay: no 5 s wait', (tester) async {
+      hub.endpoint = null;
+      prefs.setBool(peopleOnKey('c1'), true);
+      await open(tester, owned: () async => _owned);
+      await tester.pump(const Duration(seconds: 1));
+      expect(deciding, findsOneWidget);
+      hub.endpoint = MqttEndpoint.relay;
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+    });
+
+    testWidgets('a cold start that lands on the home\'s broker: the hub\'s state is read', (tester) async {
+      hub.endpoint = null;
+      hubSays(false);
+      await open(tester, owned: () async => _owned);
+      await tester.pump(const Duration(seconds: 1));
+      hub.endpoint = MqttEndpoint.local;
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+    });
+
+    testWidgets('a state carried over a rebuild doesn\'t end the wait: the new connection\'s does', (tester) async {
+      hubSays(true);
+      final c = await open(tester, owned: () async => _owned, tap: false);
+      // The gate page listens to the state already.
+      c.listen(peopleStateProvider('c1'), (_, _) {});
+      await tester.pumpAndSettle();
+      expect(peopleHeard(c.read(peopleStateProvider('c1')))?.on, isTrue);
+      // People goes off on the hub while the phone reconnects; the old "on"
+      // is carried by the rebuild until the new connection's state comes.
+      hub.retained[PeopleTopics.state] = jsonEncode({'v': 1, 'on': false});
+      hub.ackDelay = const Duration(seconds: 2);
+      hub.drop();
+      hub.reconnect();
+      await tester.pump();
+      expect(c.read(peopleStateProvider('c1')).isReloading, isTrue, reason: 'the case under test');
+      await tester.tap(find.text('People row'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(deciding, findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+    });
+
+    testWidgets('it decides once: the hub saying "on" during the steps doesn\'t take them away', (tester) async {
+      hubSays(false);
+      await open(tester, owned: () async => _owned);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      hubSays(true);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(find.byType(PeopleScreen), findsNothing);
+    });
+  });
+
+  test('a kiosk never reaches it: the address goes back to the pinned dashboards', () {
+    const kiosk = KioskState(connectionId: 'c1', dashboardId: 'd1');
+    final home = kioskHome(kiosk);
+    expect(home, isNotNull);
+    expect(kioskRedirect(kiosk: kiosk, location: Routes.homePeople('c1')), home);
+  });
+}

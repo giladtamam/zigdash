@@ -404,10 +404,14 @@ String peopleOnKey(String connectionId) => 'people.on.$connectionId';
 /// carries the old connection's state (`isReloading`), and on an error.
 PeopleHubState? peopleHeard(AsyncValue<PeopleHubState?> state) => state.asData?.value;
 
+/// Whether People is on for a Home as this phone keeps it, with no word
+/// from the hub: this phone turned People on.
+bool peopleOnKept(SharedPreferences prefs, String connectionId) => prefs.getBool(peopleOnKey(connectionId)) ?? false;
+
 /// Whether People is on for a Home: the hub's state, else what this phone did last.
 final peopleOnProvider = Provider.autoDispose.family<bool, String>((ref, connectionId) {
   final state = peopleHeard(ref.watch(peopleStateProvider(connectionId)));
-  return state?.on ?? ref.watch(sharedPreferencesProvider).getBool(peopleOnKey(connectionId)) ?? false;
+  return state?.on ?? peopleOnKept(ref.watch(sharedPreferencesProvider), connectionId);
 });
 
 /// People off for a Home: at home sealed with the Home key, waiting for

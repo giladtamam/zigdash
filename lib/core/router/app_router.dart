@@ -13,6 +13,7 @@ import '../../features/people/people_home_screen.dart';
 import '../../features/people/people_homes.dart';
 import '../../features/people/people_invite_screen.dart';
 import '../../features/people/people_move_screen.dart';
+import '../../features/people/people_route.dart';
 import '../../features/share_home/join_home_screen.dart';
 import '../../features/share_home/share_home_screen.dart';
 import '../../remote/pair_phone_screen.dart';
@@ -417,6 +418,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           peopleMoveRoute,
+          // People for a Home (3.14.3): from the gate page's People row and
+          // from People notifications; the page decides once what to show
+          // (kioskRedirect keeps a kiosk out).
+          GoRoute(
+            path: ':id/people',
+            builder: (_, state) =>
+                PeopleRoutePage(connectionId: state.pathParameters['id']!),
+          ),
           // Add device (3.9): above the home's bottom bar.
           GoRoute(
             path: ':id/pair',
