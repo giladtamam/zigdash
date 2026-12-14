@@ -124,8 +124,14 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 /** +97250****123: never the whole number (the Engine refuses fewer than four hidden digits). */
 export const maskMoved = (number) => number.slice(0, 6) + '*'.repeat(Math.max(4, number.length - 9)) + number.slice(-3);
 
-/** The day and time a move takes effect, as the warning says it in [lang] (the Homes are in Israel for now). */
-export const moveDate = (t, lang = 'en') => new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem' }).format(new Date(t));
+/**
+ * The day and time a move takes effect, as the warning and its page say it in
+ * [lang], the zone named: the warning is read later, so a time left would be
+ * wrong by then (the Homes are in Israel for now).
+ */
+export const moveDate = (t, lang = 'en') =>
+  `${new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem' }).format(new Date(t))}` +
+  (lang === 'he' ? ' (שעון ישראל)' : ' (Israel time)');
 
 /**
  * An email address or phone number among an audit row's arguments, masked
@@ -168,8 +174,8 @@ const MOVE_TEXT_HE = (kind, to, effective, token) =>
  */
 export const MOVE_EMAIL = (kind, to, effective, token, lang = null) => {
   const subject = {
-    en: kind === 'owner' ? 'Your ZigGate gate\'s ownership is moving' : 'A new owner phone for your ZigGate gate',
-    he: kind === 'owner' ? 'הבעלות על השער שלך ב-ZigGate עוברת' : 'טלפון בעלים חדש לשער שלך ב-ZigGate',
+    en: kind === 'owner' ? 'Your ZigDash gate\'s ownership is moving' : 'A new owner phone for your ZigDash gate',
+    he: kind === 'owner' ? 'הבעלות על השער שלך ב-ZigDash עוברת' : 'טלפון בעלים חדש לשער שלך ב-ZigDash',
   };
   const text = { en: MOVE_TEXT(kind, to, effective, token), he: MOVE_TEXT_HE(kind, to, effective, token) };
   if (lang === 'he' || lang === 'en') return { subject: subject[lang], text: text[lang] };
@@ -576,9 +582,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
         }
         const m = moveOf(shown);
         if (!m) return page(res, 410, lang, `<h1>${esc(s.gone)}</h1>`);
-        const when = new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem' })
-          .format(new Date(m.effective_at));
-        return page(res, 200, lang, `<h1>${esc(m.kind === 'owner' ? s.owner : s.phone)}</h1><p>${esc(s.on(when))}</p>` +
+        return page(res, 200, lang, `<h1>${esc(m.kind === 'owner' ? s.owner : s.phone)}</h1><p>${esc(s.on(moveDate(m.effective_at, lang)))}</p>` +
           `<form method="post" action="/m/${esc(shown)}/cancel"><button type="submit">${esc(s.cancel)}</button></form>`);
       }
       if (req.method !== 'POST' || path !== '/v1/people/move/cancel') return false;

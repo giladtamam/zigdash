@@ -6812,6 +6812,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleSendCode => 'Enviar código';
 
   @override
+  String get peopleCodeAgain => 'Enviar um novo código';
+
+  @override
   String get peopleCode => 'Código do SMS';
 
   @override
@@ -6884,7 +6887,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleWaiting => 'Este celular aguarda aprovação.';
 
   @override
-  String get peopleRevoked => 'Este celular foi removido do ZigGate.';
+  String get peopleRevoked => 'Este celular foi removido.';
 
   @override
   String peopleSignedInAs(String contact) {
@@ -6922,7 +6925,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Aguardando o proprietário aprovar este celular';
 
   @override
-  String get peoplePressBusy => 'Ocupado. Tente de novo';
+  String get peoplePressBusy => 'Acabou de ser acionado';
 
   @override
   String get peoplePressMayBeOpen => 'Talvez já esteja aberto';
@@ -7054,6 +7057,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get peopleMembersList => 'Pessoas';
+
+  @override
+  String get peopleSearch => 'Pesquisar';
+
+  @override
+  String get peopleSearchNone => 'Ninguém encontrado';
+
+  @override
+  String get peopleLinksEnded => 'Links encerrados';
 
   @override
   String get peopleInvitedList => 'Convidados';
@@ -7320,7 +7332,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/h · $day/dia';
   }
 
   @override

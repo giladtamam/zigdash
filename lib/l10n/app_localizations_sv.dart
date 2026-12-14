@@ -6790,6 +6790,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleSendCode => 'Skicka kod';
 
   @override
+  String get peopleCodeAgain => 'Skicka en ny kod';
+
+  @override
   String get peopleCode => 'Kod från sms:et';
 
   @override
@@ -6861,7 +6864,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleWaiting => 'Den här telefonen väntar på godkännande.';
 
   @override
-  String get peopleRevoked => 'Den här telefonen togs bort från ZigGate.';
+  String get peopleRevoked => 'Den här telefonen togs bort.';
 
   @override
   String peopleSignedInAs(String contact) {
@@ -6898,7 +6901,7 @@ class AppLocalizationsSv extends AppLocalizations {
       'Väntar på att ägaren godkänner den här telefonen';
 
   @override
-  String get peoplePressBusy => 'Upptagen. Försök igen';
+  String get peoplePressBusy => 'Nyss tryckt';
 
   @override
   String get peoplePressMayBeOpen => 'Kan redan vara öppen';
@@ -7028,6 +7031,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get peopleMembersList => 'Personer';
+
+  @override
+  String get peopleSearch => 'Sök';
+
+  @override
+  String get peopleSearchNone => 'Ingen hittades';
+
+  @override
+  String get peopleLinksEnded => 'Avslutade länkar';
 
   @override
   String get peopleInvitedList => 'Inbjudna';
@@ -7293,7 +7305,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/tim · $day/dag';
   }
 
   @override

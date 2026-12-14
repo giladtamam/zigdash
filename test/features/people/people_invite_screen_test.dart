@@ -8,8 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/core/router/first_run_redirect.dart';
 import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart' show connectionsStreamProvider;
 import 'package:zigdash/features/onboarding/setup/ha_link.dart';
 import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_code_again.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_invite_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
@@ -104,6 +106,8 @@ void main() {
     final container = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       peopleClientProvider.overrideWithValue(verifier),
+      // No hub on this phone: the sign-in opens what it did before (people-polish.md, change 4).
+      connectionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
     ]);
     addTearDown(container.dispose);
     final router = GoRouter(
@@ -185,6 +189,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('This phone needs a new code. Send it again.'), findsOneWidget);
     expect(find.byKey(const Key('people-send-code')), findsOneWidget);
+  });
+
+  group('Send a new code (people-polish.md, change 3)', () {
+    Future<void> toCode(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('people-agree')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+      await tester.tap(find.byKey(const Key('people-send-code')));
+      await tester.pumpAndSettle();
+    }
+
+    TextButton again(WidgetTester tester) => tester.widget<TextButton>(find.byKey(const Key('people-code-again')));
+    String code(WidgetTester tester) => tester.widget<TextField>(find.byKey(const Key('people-code'))).controller!.text;
+
+    testWidgets('starts again with the same address, off for 30 s from each send, and clears the code', (tester) async {
+      await pump(tester);
+      await toCode(tester);
+      expect(again(tester).onPressed, isNull, reason: 'the code that opened the step was just sent');
+      await tester.enterText(find.byKey(const Key('people-code')), '12');
+      await tester.pump(peopleCodeAgainAfter - const Duration(seconds: 1));
+      expect(again(tester).onPressed, isNull);
+      await tester.pump(const Duration(seconds: 1));
+      expect(again(tester).onPressed, isNotNull);
+      await tester.tap(find.byKey(const Key('people-code-again')));
+      await tester.pumpAndSettle();
+      expect(verifier.calls.where((c) => c.startsWith('start')), ['start noa@gmail.com en', 'start noa@gmail.com en']);
+      expect(code(tester), isEmpty);
+      expect(again(tester).onPressed, isNull, reason: 'off again after the new code');
+      await tester.pump(peopleCodeAgainAfter);
+      expect(again(tester).onPressed, isNotNull);
+    });
+
+    testWidgets('a new code refused: said, and the code typed stays', (tester) async {
+      await pump(tester);
+      await toCode(tester);
+      await tester.enterText(find.byKey(const Key('people-code')), '12');
+      await tester.pump(peopleCodeAgainAfter);
+      verifier.start = PeopleStart.tooMany;
+      await tester.tap(find.byKey(const Key('people-code-again')));
+      await tester.pumpAndSettle();
+      expect(find.text('Too many codes. Try again later.'), findsOneWidget);
+      expect(code(tester), '12');
+    });
+
+    testWidgets('back to the address and a new code: off again for 30 s', (tester) async {
+      await pump(tester);
+      await toCode(tester);
+      await tester.pump(peopleCodeAgainAfter);
+      await tester.tap(find.byKey(const Key('people-invite-back')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('people-send-code')));
+      await tester.pumpAndSettle();
+      expect(again(tester).onPressed, isNull);
+    });
+
+    testWidgets('the screen gone while the button waits: nothing left running', (tester) async {
+      await pump(tester);
+      await toCode(tester);
+      await tester.tap(find.byKey(const Key('people-invite-back')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('people-invite-back')));
+      await tester.pumpAndSettle();
+      expect(find.text('start'), findsOneWidget);
+      // A timer still pending here would fail the test as it ends.
+    });
   });
 
   testWidgets('signed out: sign-in first, then the invite', (tester) async {

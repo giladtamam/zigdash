@@ -104,6 +104,18 @@ void main() {
     });
   });
 
+  test('hasDeviceKey: this phone\'s own device key only, not the keys others left here; gone after forgetDevice (people-polish.md, D1 (a))', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    expect(await PeopleClient(const FlutterSecureStorage()).hasDeviceKey(), isFalse, reason: 'never signed in');
+    FlutterSecureStorage.setMockInitialValues({peopleSeedsKey: jsonEncode({'salt': 'c2FsdA', 'someone': _seed})});
+    expect(await PeopleClient(const FlutterSecureStorage()).hasDeviceKey(), isFalse, reason: 'only the keys of others who signed in here');
+    FlutterSecureStorage.setMockInitialValues({peopleSeedKey: _seed});
+    final client = PeopleClient(const FlutterSecureStorage());
+    expect(await client.hasDeviceKey(), isTrue, reason: 'a key from before the map of keys, as after an upgrade');
+    await client.forgetDevice();
+    expect(await client.hasDeviceKey(), isFalse);
+  });
+
   test('numbers: Israeli mobiles, a local 05… read as +9725…', () {
     expect(peopleNumber('050-123 4567'), '+972501234567');
     expect(peopleNumber('+972 0501234567'), '+972501234567');

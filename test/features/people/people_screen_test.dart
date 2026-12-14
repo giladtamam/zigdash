@@ -253,10 +253,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the Home\'s name, then Waiting, People and Invited', (tester) async {
-    await open(tester);
+  testWidgets('the Home\'s name, then Waiting, Invited, Links, Members and Ended links, with counts', (tester) async {
+    await open(tester, tall: true);
     expect(find.text('Beach house'), findsOneWidget);
-    expect(find.text('Waiting'), findsOneWidget);
+    double top(String key) => tester.getTopLeft(find.byKey(ValueKey('people-heading-$key'))).dy;
+    final order = ['waiting', 'invited', 'links', 'members', 'ended'];
+    for (var i = 1; i < order.length; i++) {
+      expect(top(order[i - 1]), lessThan(top(order[i])), reason: '${order[i - 1]} before ${order[i]}');
+    }
+    expect(find.text('Waiting · 1'), findsOneWidget);
+    expect(find.text('Invited · 1'), findsOneWidget);
+    expect(find.text('Links · 1'), findsOneWidget, reason: 'live links only; New link not counted');
+    expect(find.text('Members · 2'), findsOneWidget);
+    expect(find.text('Ended links · 1'), findsOneWidget);
+    expect(find.byKey(const Key('people-search')), findsNothing, reason: 'a short list has no search');
     final waiting = find.byKey(const ValueKey('people-waiting-a2'));
     expect(find.descendant(of: waiting, matching: find.text('Dana')), findsOneWidget);
     expect(find.descendant(of: waiting, matching: find.text('Says: Galaxy S24')), findsOneWidget);
@@ -382,7 +392,7 @@ void main() {
   });
 
   testWidgets('a change on its way: a person isn\'t opened', (tester) async {
-    await open(tester);
+    await open(tester, tall: true);
     verifier.hold = Completer<void>();
     await tester.tap(find.byKey(const ValueKey('people-reject-a2')));
     await tester.pump();
@@ -414,7 +424,7 @@ void main() {
   });
 
   testWidgets('rename a person', (tester) async {
-    await open(tester);
+    await open(tester, tall: true);
     await tester.tap(find.byKey(const ValueKey('people-member-p2')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('people-name-field')), 'Dana R');
@@ -425,7 +435,7 @@ void main() {
   });
 
   testWidgets('remove a person: asked first', (tester) async {
-    await open(tester);
+    await open(tester, tall: true);
     await tester.tap(find.byKey(const ValueKey('people-member-p2')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('people-remove')));
@@ -438,7 +448,7 @@ void main() {
   });
 
   testWidgets('remove, then no: nothing sent', (tester) async {
-    await open(tester);
+    await open(tester, tall: true);
     await tester.tap(find.byKey(const ValueKey('people-member-p2')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('people-remove')));
@@ -609,7 +619,8 @@ void main() {
 
     testWidgets('listed: a live one with what\'s left, an ended one greyed', (tester) async {
       await open(tester, tall: true);
-      expect(find.text('Links'), findsOneWidget);
+      expect(find.text('Links · 1'), findsOneWidget);
+      expect(find.text('Ended links · 1'), findsOneWidget);
       final live = find.byKey(const ValueKey('people-link-l1'));
       expect(find.descendant(of: live, matching: find.text('Courier')), findsOneWidget);
       expect(find.descendant(of: live, matching: find.textContaining('Front · 1 press left · Until ')), findsOneWidget);
@@ -928,6 +939,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('people-add-working')), findsOneWidget);
+      expect(find.descendant(of: invite, matching: find.byIcon(Icons.add)), findsNothing, reason: 'the spinner takes the icon\'s place');
+      expect(find.descendant(of: invite, matching: find.text('Invite')), findsOneWidget);
       expect(tester.widget<FloatingActionButton>(invite).onPressed, isNull);
       await tester.tap(find.byKey(const Key('people-home-name')));
       await tester.pump(const Duration(milliseconds: 300));

@@ -248,13 +248,13 @@ void main() {
       expect(find.text('start page'), findsOneWidget);
     });
 
-    testWidgets('2. remote control not sold: a People page with one "Remote control" button, which replaces it', (tester) async {
+    testWidgets('2. remote control not sold: a People page with one "Turn on remote control" button, which replaces it', (tester) async {
       await open(tester, sold: false);
       await tester.pumpAndSettle();
       expect(find.text('People'), findsOneWidget);
       expect(find.byIcon(Icons.group_outlined), findsOneWidget);
       expect(find.byType(FilledButton), findsOneWidget);
-      expect(find.text('Remote control'), findsOneWidget);
+      expect(find.text('Turn on remote control'), findsOneWidget);
       await tester.tap(remoteButton);
       await tester.pumpAndSettle();
       expect(remoteFromPeople, findsOneWidget);

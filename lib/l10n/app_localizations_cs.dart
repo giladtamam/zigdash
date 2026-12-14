@@ -6789,6 +6789,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleSendCode => 'Poslat kód';
 
   @override
+  String get peopleCodeAgain => 'Poslat nový kód';
+
+  @override
   String get peopleCode => 'Kód z SMS';
 
   @override
@@ -6859,7 +6862,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleWaiting => 'Tento telefon čeká na schválení.';
 
   @override
-  String get peopleRevoked => 'Tento telefon byl ze ZigGate odebrán.';
+  String get peopleRevoked => 'Tento telefon byl odebrán.';
 
   @override
   String peopleSignedInAs(String contact) {
@@ -6895,7 +6898,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleHomePending => 'Čeká se, až vlastník schválí tento telefon';
 
   @override
-  String get peoplePressBusy => 'Obsazeno. Zkuste znovu';
+  String get peoplePressBusy => 'Právě stisknuto';
 
   @override
   String get peoplePressMayBeOpen => 'Možná už otevřená';
@@ -7024,6 +7027,15 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get peopleMembersList => 'Lidé';
+
+  @override
+  String get peopleSearch => 'Hledat';
+
+  @override
+  String get peopleSearchNone => 'Nikdo nenalezen';
+
+  @override
+  String get peopleLinksEnded => 'Skončené odkazy';
 
   @override
   String get peopleInvitedList => 'Pozvaní';
@@ -7291,7 +7303,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/h · $day/den';
   }
 
   @override

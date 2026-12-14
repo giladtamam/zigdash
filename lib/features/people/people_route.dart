@@ -236,7 +236,7 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
                 FilledButton(
                   key: const Key('people-route-remote'),
                   onPressed: _toRemote,
-                  child: Text(l10n.remoteTitle),
+                  child: Text(l10n.remoteSetUp),
                 ),
               ],
             ),

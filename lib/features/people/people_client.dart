@@ -501,6 +501,10 @@ class PeopleClient {
     }
   }
 
+  /// Whether this phone keeps its People device key: only a sign-in
+  /// writes it, only [forgetDevice] removes it (people-polish.md, D1 (a)).
+  Future<bool> hasDeviceKey() async => await _storage.read(key: peopleSeedKey) != null;
+
   /// The sign-in gone from this phone, and with it any off waiting for a
   /// delete's lost answer (only a sign-in can find out the account went).
   Future<void> forgetSession() async {

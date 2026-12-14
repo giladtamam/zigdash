@@ -23,6 +23,18 @@ final peopleSessionProvider = FutureProvider.autoDispose<PeopleSession?>(
   (ref) => ref.watch(peopleClientProvider).session(),
 );
 
+/// Whether this phone keeps a People device key, read each time Settings
+/// shows; a failed read counts as none. Signed out with one, Settings ›
+/// Gate access is the way back in (people-polish.md, D1 (a)). Other
+/// people's keys on this phone don't count.
+final peopleDeviceKeyProvider = FutureProvider.autoDispose<bool>((ref) async {
+  try {
+    return await ref.watch(peopleClientProvider).hasDeviceKey();
+  } catch (_) {
+    return false;
+  }
+});
+
 /// The person's side, gone from this phone: their notices, their Homes,
 /// the one the app would open, the gates' states. [device]: the device key
 /// too, so nothing People made is left (an account deleted, its
@@ -44,6 +56,7 @@ Future<void> peopleForget(Ref ref, {bool device = false, bool tell = true, bool 
   await ref.read(peopleHomesProvider.notifier).clear();
   ref.invalidate(peopleGateStatesProvider);
   ref.invalidate(peopleSessionProvider);
+  ref.invalidate(peopleDeviceKeyProvider);
 }
 
 /// Signing out and deleting the account, for Settings › Gate access.

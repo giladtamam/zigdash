@@ -150,6 +150,46 @@ PeopleShare peopleShare({required bool atHome, required PeopleHubState? state, r
   return PeopleShareNone(bare.length == 1 ? PeopleNoGateSetUp(bare.single.$1, bare.single.$2) : const PeopleNoGateNone());
 }
 
+/// The People list offers a search past this many rows: waiting phones,
+/// invites, links and people (people-polish.md, change 1).
+const peopleSearchFrom = 10;
+
+final _nameChunk = RegExp(r'\d+|\D+');
+
+/// [name] as it sorts: its runs of digits as numbers, the rest without case.
+List<Object> _nameKey(String name) => [
+      for (final m in _nameChunk.allMatches(name.trim().toLowerCase()))
+        if (int.tryParse(m[0]!) case final n?) n else m[0]!,
+    ];
+
+int _keyOrder(List<Object> a, List<Object> b) {
+  for (var i = 0; i < a.length && i < b.length; i++) {
+    final c = switch ((a[i], b[i])) {
+      (final int x, final int y) => x.compareTo(y),
+      (int(), _) => -1,
+      (_, int()) => 1,
+      (final x, final y) => (x as String).compareTo(y as String),
+    };
+    if (c != 0) return c;
+  }
+  return a.length.compareTo(b.length);
+}
+
+/// [a] before [b] as a person reads names: "3 Avi" before "12 Dana".
+int peopleNameOrder(String a, String b) => _keyOrder(_nameKey(a), _nameKey(b));
+
+/// [items] by [name] in [peopleNameOrder], those [first] says first (the
+/// owner); equal names keep the verifier's order.
+List<T> peopleSorted<T>(Iterable<T> items, String Function(T) name, {bool Function(T)? first}) {
+  final keyed = [for (final (i, x) in items.indexed) (i, x, _nameKey(name(x)), first?.call(x) ?? false)];
+  keyed.sort((a, b) {
+    if (a.$4 != b.$4) return a.$4 ? -1 : 1;
+    final c = _keyOrder(a.$3, b.$3);
+    return c != 0 ? c : a.$1.compareTo(b.$1);
+  });
+  return [for (final k in keyed) k.$2];
+}
+
 /// The owner's ⋯ menu on [PeopleScreen].
 enum _Menu { limits, off }
 
@@ -202,6 +242,10 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   /// The gates asked once more, after Yes or a gate's setup.
   Timer? _gatesRetry;
 
+  /// The search over the list, and what it holds.
+  final _search = TextEditingController();
+  var _query = '';
+
   PeopleClient get _client => ref.read(peopleClientProvider);
 
   @override
@@ -212,6 +256,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     ref.listenManual(peopleHomesProvider.select(_listedName), (_, name) {
       if (name != null && name != _name) setState(() => _name = name);
     });
+    _search.addListener(() {
+      if (_search.text != _query) setState(() => _query = _search.text);
+    });
     _load(gates: true);
   }
 
@@ -221,6 +268,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   @override
   void dispose() {
     _gatesRetry?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
@@ -718,15 +766,184 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final now = DateTime.now();
     final gates = ref.watch(peopleHomesProvider).where((h) => h.home == widget.home).firstOrNull?.gates ?? const <PeopleGate>[];
     String gateName(String key) => gates.where((g) => g.key == key).firstOrNull?.name ?? l10n.peopleLinkGateNoName;
-    final waiting = [
+    final query = _query.trim().toLowerCase();
+    bool found(String text) => query.isEmpty || text.toLowerCase().contains(query);
+    String nameOf(PeopleMember m) => m.name ?? l10n.peopleNoName;
+    final waiting = peopleSorted([
       for (final m in members ?? const <PeopleMember>[])
         for (final p in m.phones)
           if (!p.approved) (m, p),
-    ];
-    Widget heading(String text) => Padding(
+    ], (x) => nameOf(x.$1));
+    final invites = peopleSorted(_invites, (i) => i.name);
+    final people = peopleSorted(members ?? const <PeopleMember>[], nameOf, first: (m) => m.owner);
+    final live = [for (final l in _links) if (!l.endedAt(now)) l];
+    final ended = [for (final l in _links) if (l.endedAt(now)) l];
+    // The field shows for a long list, and stays while it holds text.
+    final searchable = waiting.length + invites.length + live.length + people.length + ended.length > peopleSearchFrom || _query.isNotEmpty;
+    final noGate = _noGateRow(l10n);
+
+    Widget heading(String key, String text, int count) => Padding(
+          key: ValueKey('people-heading-$key'),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(text, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+          child: Text(count > 0 ? '$text · $count' : text, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
         );
+
+    // One flat list of rows, built as they scroll into view.
+    final rows = <Widget Function()>[
+      if (noGate != null) () => noGate,
+      () => ListTile(
+            key: const Key('people-home-name'),
+            title: Text(_name ?? l10n.peopleHomeNameEmpty, style: theme.textTheme.titleLarge),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: _renameHome,
+          ),
+      if (_error != null)
+        () => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(_error!, key: const Key('people-error'), style: TextStyle(color: theme.colorScheme.error)),
+            ),
+      if (members == null && _error == null) () => const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+    ];
+    var shown = 0;
+    void section(String key, String title, List<Widget Function()> items, {int? count, Widget Function()? top}) {
+      if (items.isEmpty && top == null) return;
+      shown += items.length;
+      rows.add(() => heading(key, title, count ?? items.length));
+      if (top != null) rows.add(top);
+      rows.addAll(items);
+    }
+
+    section('waiting', l10n.peopleWaitingList, [
+      for (final (m, p) in waiting)
+        if (found(nameOf(m)))
+          () => ListTile(
+                key: ValueKey('people-waiting-${p.phone}'),
+                title: Text(nameOf(m)),
+                subtitle: p.model == null && p.signedInAt == null
+                    ? null
+                    : Row(
+                        children: [
+                          // What the phone said it is: anyone's words, kept to one line.
+                          if (p.model != null)
+                            Flexible(
+                              child: Text(
+                                l10n.peopleSaysModel(p.model!),
+                                key: ValueKey('people-waiting-model-${p.phone}'),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          if (p.model != null && p.signedInAt != null) const Text(' · '),
+                          if (p.signedInAt != null) Text(when.format(p.signedInAt!), maxLines: 1),
+                        ],
+                      ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(
+                      key: ValueKey('people-reject-${p.phone}'),
+                      onPressed: _working ? null : () => _reject(p),
+                      child: Text(l10n.peopleReject),
+                    ),
+                    FilledButton(
+                      key: ValueKey('people-approve-${p.phone}'),
+                      onPressed: _working ? null : () => _approve(m, p),
+                      child: Text(l10n.peopleApprove),
+                    ),
+                  ],
+                ),
+              ),
+    ]);
+    section('invited', l10n.peopleInvitedList, [
+      for (final i in invites)
+        if (found(i.name))
+          () => ListTile(
+                key: ValueKey('people-invite-${i.id}'),
+                title: Text(i.name),
+                subtitle: Text([if (i.contact case final c?) ltr(c), l10n.peopleInviteUntil(when.format(i.expires))].join(' · ')),
+                trailing: IconButton(
+                  key: ValueKey('people-invite-cancel-${i.id}'),
+                  tooltip: l10n.peopleCancelInvite,
+                  icon: const Icon(Icons.close),
+                  onPressed: _working ? null : () => _cancel(i),
+                ),
+              ),
+    ]);
+    if (members != null) {
+      final liveRows = [
+        for (final link in live)
+          if (found(link.label))
+            () => ListTile(
+                  key: ValueKey('people-link-${link.id}'),
+                  title: Text(link.label),
+                  subtitle: Text([
+                    gateName(link.gate),
+                    l10n.peopleLinkPressesLeft(link.pressesLeft),
+                    l10n.peopleLinkUntil(when.format(link.expires)),
+                  ].join(' · ')),
+                  trailing: IconButton(
+                    key: ValueKey('people-link-revoke-${link.id}'),
+                    tooltip: l10n.peopleLinkRevoke,
+                    icon: const Icon(Icons.link_off),
+                    onPressed: _working ? null : () => _revoke(link),
+                  ),
+                ),
+      ];
+      // New link is no match for a search: it hides while one is typed.
+      section(
+        'links',
+        l10n.peopleLinksList,
+        liveRows,
+        top: gates.isNotEmpty && query.isEmpty
+            ? () => ListTile(
+                  key: const Key('people-link-new'),
+                  leading: const Icon(Icons.add_link),
+                  title: Text(l10n.peopleLinkNew),
+                  onTap: _working ? null : () => _newLink(gates),
+                )
+            : null,
+      );
+    }
+    section('members', l10n.peopleMembersList, [
+      for (final m in people)
+        if (found(nameOf(m)))
+          () => ListTile(
+                key: ValueKey('people-member-${m.person}'),
+                leading: Icon(m.owner ? Icons.star_outline : Icons.person_outline),
+                title: Text(nameOf(m)),
+                subtitle: Text(m.owner ? l10n.peopleOwnerRole : l10n.peopleMemberRole),
+                onTap: () => _member(m),
+              ),
+    ]);
+    if (members != null) {
+      section('ended', l10n.peopleLinksEnded, [
+        for (final link in ended)
+          if (found(link.label))
+            () => ListTile(
+                  key: ValueKey('people-link-${link.id}'),
+                  enabled: false,
+                  title: Text(link.label),
+                  subtitle: Text('${gateName(link.gate)} · ${l10n.peopleLinkEnded}'),
+                  // Expired by this phone's clock only: the verifier's may
+                  // be behind, so it can still be revoked.
+                  trailing: link.revoked || link.pressesLeft <= 0
+                      ? null
+                      : IconButton(
+                          key: ValueKey('people-link-revoke-${link.id}'),
+                          tooltip: l10n.peopleLinkRevoke,
+                          icon: const Icon(Icons.link_off),
+                          onPressed: _working ? null : () => _revoke(link),
+                        ),
+                ),
+      ]);
+    }
+    if (query.isNotEmpty && shown == 0) {
+      rows.add(() => Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(l10n.peopleSearchNone, key: const Key('people-search-none')),
+          ));
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -743,11 +960,11 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         key: const Key('people-add'),
-        tooltip: l10n.peopleInviteAdd,
         onPressed: _inviting ? null : _add,
-        child: _inviting
+        label: Text(l10n.peopleInviteAdd),
+        icon: _inviting
             ? Builder(
                 builder: (context) => SizedBox.square(
                   dimension: 24,
@@ -761,139 +978,43 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
             : const Icon(Icons.add),
       ),
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () => _load(gates: true),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              ?_noGateRow(l10n),
-              ListTile(
-                key: const Key('people-home-name'),
-                title: Text(_name ?? l10n.peopleHomeNameEmpty, style: theme.textTheme.titleLarge),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: _renameHome,
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(_error!, key: const Key('people-error'), style: TextStyle(color: theme.colorScheme.error)),
-                ),
-              if (members == null && _error == null)
-                const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
-              if (waiting.isNotEmpty) ...[
-                heading(l10n.peopleWaitingList),
-                for (final (m, p) in waiting)
-                  ListTile(
-                    key: ValueKey('people-waiting-${p.phone}'),
-                    title: Text(m.name ?? l10n.peopleNoName),
-                    subtitle: p.model == null && p.signedInAt == null
+        child: Column(
+          children: [
+            if (searchable)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: TextField(
+                  key: const Key('people-search'),
+                  controller: _search,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: l10n.peopleSearch,
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _query.isEmpty
                         ? null
-                        : Row(
-                            children: [
-                              // What the phone said it is: anyone's words, kept to one line.
-                              if (p.model != null)
-                                Flexible(
-                                  child: Text(
-                                    l10n.peopleSaysModel(p.model!),
-                                    key: ValueKey('people-waiting-model-${p.phone}'),
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              if (p.model != null && p.signedInAt != null) const Text(' · '),
-                              if (p.signedInAt != null) Text(when.format(p.signedInAt!), maxLines: 1),
-                            ],
+                        : IconButton(
+                            key: const Key('people-search-clear'),
+                            tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+                            icon: const Icon(Icons.close),
+                            onPressed: _search.clear,
                           ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton(
-                          key: ValueKey('people-reject-${p.phone}'),
-                          onPressed: _working ? null : () => _reject(p),
-                          child: Text(l10n.peopleReject),
-                        ),
-                        FilledButton(
-                          key: ValueKey('people-approve-${p.phone}'),
-                          onPressed: _working ? null : () => _approve(m, p),
-                          child: Text(l10n.peopleApprove),
-                        ),
-                      ],
-                    ),
                   ),
-              ],
-              if (members != null && members.isNotEmpty) ...[
-                heading(l10n.peopleMembersList),
-                for (final m in members)
-                  ListTile(
-                    key: ValueKey('people-member-${m.person}'),
-                    leading: Icon(m.owner ? Icons.star_outline : Icons.person_outline),
-                    title: Text(m.name ?? l10n.peopleNoName),
-                    subtitle: Text(m.owner ? l10n.peopleOwnerRole : l10n.peopleMemberRole),
-                    onTap: () => _member(m),
-                  ),
-              ],
-              if (_invites.isNotEmpty) ...[
-                heading(l10n.peopleInvitedList),
-                for (final i in _invites)
-                  ListTile(
-                    key: ValueKey('people-invite-${i.id}'),
-                    title: Text(i.name),
-                    subtitle: Text([if (i.contact case final c?) ltr(c), l10n.peopleInviteUntil(when.format(i.expires))].join(' · ')),
-                    trailing: IconButton(
-                      key: ValueKey('people-invite-cancel-${i.id}'),
-                      tooltip: l10n.peopleCancelInvite,
-                      icon: const Icon(Icons.close),
-                      onPressed: _working ? null : () => _cancel(i),
-                    ),
-                  ),
-              ],
-              if (members != null && (gates.isNotEmpty || _links.isNotEmpty)) ...[
-                heading(l10n.peopleLinksList),
-                if (gates.isNotEmpty)
-                  ListTile(
-                    key: const Key('people-link-new'),
-                    leading: const Icon(Icons.add_link),
-                    title: Text(l10n.peopleLinkNew),
-                    onTap: _working ? null : () => _newLink(gates),
-                  ),
-                for (final link in _links)
-                  if (link.endedAt(now))
-                    ListTile(
-                      key: ValueKey('people-link-${link.id}'),
-                      enabled: false,
-                      title: Text(link.label),
-                      subtitle: Text('${gateName(link.gate)} · ${l10n.peopleLinkEnded}'),
-                      // Expired by this phone's clock only: the verifier's may
-                      // be behind, so it can still be revoked.
-                      trailing: link.revoked || link.pressesLeft <= 0
-                          ? null
-                          : IconButton(
-                              key: ValueKey('people-link-revoke-${link.id}'),
-                              tooltip: l10n.peopleLinkRevoke,
-                              icon: const Icon(Icons.link_off),
-                              onPressed: _working ? null : () => _revoke(link),
-                            ),
-                    )
-                  else
-                    ListTile(
-                      key: ValueKey('people-link-${link.id}'),
-                      title: Text(link.label),
-                      subtitle: Text([
-                        gateName(link.gate),
-                        l10n.peopleLinkPressesLeft(link.pressesLeft),
-                        l10n.peopleLinkUntil(when.format(link.expires)),
-                      ].join(' · ')),
-                      trailing: IconButton(
-                        key: ValueKey('people-link-revoke-${link.id}'),
-                        tooltip: l10n.peopleLinkRevoke,
-                        icon: const Icon(Icons.link_off),
-                        onPressed: _working ? null : () => _revoke(link),
-                      ),
-                    ),
-              ],
-            ],
-          ),
+                ),
+              ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () => _load(gates: true),
+                child: ListView.builder(
+                  key: const Key('people-list'),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  // Room under the last row for the Invite button.
+                  padding: const EdgeInsets.only(bottom: 96),
+                  itemCount: rows.length,
+                  itemBuilder: (_, i) => rows[i](),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

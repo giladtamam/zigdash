@@ -11820,6 +11820,12 @@ abstract class AppLocalizations {
   /// **'Send code'**
   String get peopleSendCode;
 
+  /// People sign-in, under the code field: sends a new code to the same address (off for 30 s after each code).
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new code'**
+  String get peopleCodeAgain;
+
   /// Label of the code field in People sign-in (SMS sign-in, not shown while email is the only way in).
   ///
   /// In en, this message translates to:
@@ -11955,7 +11961,7 @@ abstract class AppLocalizations {
   /// People sign-in: this phone was revoked and can't sign in again.
   ///
   /// In en, this message translates to:
-  /// **'This phone was removed from ZigGate.'**
+  /// **'This phone was removed.'**
   String get peopleRevoked;
 
   /// Turning People on, before the owner claim: the email address (or number) this phone is signed in with, masked.
@@ -12021,7 +12027,7 @@ abstract class AppLocalizations {
   /// A person's gate press (ZigGate people): the gate was being pressed just now; nothing was sent.
   ///
   /// In en, this message translates to:
-  /// **'Busy. Try again'**
+  /// **'Just pressed'**
   String get peoplePressBusy;
 
   /// A person's gate press: the hub saw the gate open or couldn't read its sensor, so it didn't press.
@@ -12231,8 +12237,26 @@ abstract class AppLocalizations {
   /// People screen: heading of the list of people in the home.
   ///
   /// In en, this message translates to:
-  /// **'People'**
+  /// **'Members'**
   String get peopleMembersList;
+
+  /// People screen: the hint in the search field over a long list of people, invites and links.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get peopleSearch;
+
+  /// People screen: the one line when the search matches no person, invite or link.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody found'**
+  String get peopleSearchNone;
+
+  /// People screen: heading of the one-time links that ended (used up, expired or revoked) in the last 30 days, at the bottom of the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended links'**
+  String get peopleLinksEnded;
 
   /// People screen: heading of the list of invites not yet accepted.
   ///
@@ -12633,7 +12657,7 @@ abstract class AppLocalizations {
   /// People limits screen: one choice of caps. hour: presses a gate takes an hour; day: presses a day.
   ///
   /// In en, this message translates to:
-  /// **'{hour}/{day}'**
+  /// **'{hour}/h · {day}/day'**
   String peopleLimitsChip(int hour, int day);
 
   /// People limits screen: the hub took the new limits.

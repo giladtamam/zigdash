@@ -38,6 +38,7 @@ const _theirs = {
   'people.push.endpoint': '{"endpoint":"https://x"}',
   'people.push.sent': 'ph1 https://x',
   'people_homes': '[]',
+  'people_waiting': true,
 };
 
 Future<SharedPreferences> _prefs(Map<String, Object> values) async {
@@ -86,6 +87,7 @@ void main() {
     expect(prefs.containsKey('people.push.endpoint'), isFalse);
     expect(prefs.containsKey('people.push.sent'), isFalse);
     expect(prefs.containsKey('people_homes'), isFalse);
+    expect(prefs.containsKey('people_waiting'), isFalse, reason: 'the old phone waited, not this one');
     expect(prefs.getString('gate.phone.name'), 'Dana');
     expect(prefs.getString('alerts.home.h1'), 'Home');
     expect(prefs.getString('gates.h1'), '{}');

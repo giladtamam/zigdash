@@ -31,6 +31,7 @@ import '../gates/gates_providers.dart' show homeGatesNow;
 import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_client.dart';
 import 'people_broker_login.dart';
+import 'people_code_again.dart';
 import 'people_homes.dart' show PeopleHome, peopleHomesProvider;
 import 'people_hub.dart';
 import 'people_account.dart' show peopleAccountProvider, peopleSessionProvider;
@@ -67,6 +68,9 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   PeopleNotice? _notice;
   final _email = TextEditingController();
   final _code = TextEditingController();
+
+  /// Codes sent: "Send a new code" waits after each.
+  var _sends = 0;
   final _user = TextEditingController();
   final _pass = TextEditingController();
   RemoteHome? _login;
@@ -323,6 +327,9 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
         lang: Localizations.localeOf(context).languageCode, login: _login);
     switch (r) {
       case PeopleStart.sent:
+        // A new code replaces the last one.
+        _code.clear();
+        _sends++;
         _go(_Step.code);
       case PeopleStart.badEmail:
         _fail(l10n.peopleBadEmail);
@@ -337,6 +344,18 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
       case PeopleStart.refused:
         _fail(l10n.peopleRefused);
     }
+  }
+
+  /// Back from the code step: the address again, to change it; nothing
+  /// while a call is on its way (people-polish.md, change 3).
+  void _back() {
+    if (_busy) return;
+    _code.clear();
+    setState(() {
+      _step = _Step.email;
+      _error = null;
+      _retry = null;
+    });
   }
 
   Future<void> _signIn() async {
@@ -592,6 +611,8 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
               onPressed: _busy ? null : () => _run(_signIn),
               child: Text(l10n.peopleSignIn),
             ),
+            const SizedBox(height: 8),
+            PeopleCodeAgain(sends: _sends, busy: _busy, onPressed: () => _run(_sendCode)),
           ],
         _Step.keys => [if (_error == null) spinner(l10n.peopleTurningOn)],
         _Step.owned => [Text(l10n.peopleOwned, key: const Key('people-owned'), style: theme.textTheme.titleMedium)],
@@ -656,10 +677,16 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
         ],
       ],
     ];
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.peopleTitle)),
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(16), children: body),
+    return PopScope(
+      canPop: _step != _Step.code,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.peopleTitle)),
+        body: SafeArea(
+          child: ListView(padding: const EdgeInsets.all(16), children: body),
+        ),
       ),
     );
   }

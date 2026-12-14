@@ -6796,6 +6796,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleSendCode => 'Отправить код';
 
   @override
+  String get peopleCodeAgain => 'Отправить новый код';
+
+  @override
   String get peopleCode => 'Код из SMS';
 
   @override
@@ -6866,7 +6869,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleWaiting => 'Этот телефон ждёт одобрения.';
 
   @override
-  String get peopleRevoked => 'Этот телефон удалён из ZigGate.';
+  String get peopleRevoked => 'Этот телефон удалён.';
 
   @override
   String peopleSignedInAs(String contact) {
@@ -6902,7 +6905,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleHomePending => 'Ожидает одобрения владельца';
 
   @override
-  String get peoplePressBusy => 'Занято. Ещё раз';
+  String get peoplePressBusy => 'Только что нажато';
 
   @override
   String get peoplePressMayBeOpen => 'Возможно, уже открыты';
@@ -7031,6 +7034,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get peopleMembersList => 'Люди';
+
+  @override
+  String get peopleSearch => 'Поиск';
+
+  @override
+  String get peopleSearchNone => 'Никого не найдено';
+
+  @override
+  String get peopleLinksEnded => 'Недействующие ссылки';
 
   @override
   String get peopleInvitedList => 'Приглашённые';
@@ -7302,7 +7314,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/ч · $day/день';
   }
 
   @override

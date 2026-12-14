@@ -43,7 +43,7 @@ import { readBody } from './people.mjs';
 import { rateKey } from './passes.mjs';
 import { PRESS_GAP_MS } from './press.mjs';
 
-const HOUR = 3600000, DAY = 86400000;
+const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
 export const LINK_BASE = 'https://relay.zigdash.app/l/';
 export const LIVE_LINKS = 20;
 export const NONCE_MS = 10 * 60000;
@@ -65,11 +65,18 @@ const SENT = new Set(['ok', 'not_pressed']);
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// One, two (Hebrew's dual) and more of each unit: יום אחד / יומיים / 3 ימים.
+const HE_UNITS = {
+  day: ['יום אחד', 'יומיים', '# ימים'],
+  hour: ['שעה אחת', 'שעתיים', '# שעות'],
+  minute: ['דקה אחת', '# דקות', '# דקות'],
+};
+
 const TEXT = {
   en: {
     open: 'Open the gate',
     left: (n) => (n === 1 ? '1 press left' : `${n} presses left`),
-    until: (d) => `Until ${d}`,
+    works: (n, unit) => (unit ? `Works for ${n} more ${unit}${n === 1 ? '' : 's'}` : 'Works for less than a minute'),
     gone: 'This link no longer works',
     ok: 'Opening',
     may_be_open: 'The gate seems open',
@@ -79,7 +86,7 @@ const TEXT = {
   he: {
     open: 'פתיחת השער',
     left: (n) => (n === 1 ? 'נותרה לחיצה אחת' : `נותרו ${n} לחיצות`),
-    until: (d) => `בתוקף עד ${d}`,
+    works: (n, unit) => (unit ? `בתוקף עוד ${HE_UNITS[unit][Math.min(n, 3) - 1].replace('#', n)}` : 'בתוקף עוד פחות מדקה'),
     gone: 'הקישור הזה כבר לא פעיל',
     ok: 'פותח',
     may_be_open: 'נראה שהשער פתוח',
@@ -87,6 +94,19 @@ const TEXT = {
     not_pressed: 'לא הצלחנו לוודא, בדקו את השער',
   },
 };
+
+/**
+ * How long a link still works, [ms] from now, as its page says it in [lang]: in
+ * whole days, hours or minutes, rounded down so it never says more than is
+ * left. The page is made for each visit and read at the gate: no time zone.
+ */
+export function timeLeft(ms, lang = 'en') {
+  const s = TEXT[lang] || TEXT.en;
+  if (ms >= DAY) return s.works(Math.floor(ms / DAY), 'day');
+  if (ms >= HOUR) return s.works(Math.floor(ms / HOUR), 'hour');
+  if (ms >= MINUTE) return s.works(Math.floor(ms / MINUTE), 'minute');
+  return s.works(0, null);
+}
 
 /**
  * Hourly counters by key (an address's page loads or presses, an owner's
@@ -208,16 +228,12 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     const nonce = crypto.randomBytes(16).toString('base64url');
     db.prepare('insert into people_link_nonces (hash, link, expires_at) values (?, ?, ?)').run(hash(nonce), link.id, t + NONCE_MS);
     const s = TEXT[lang];
-    const until = new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', {
-      // The Homes are in Israel for now.
-      dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem',
-    }).format(new Date(link.expires_at));
     html(res, status, lang,
       `<h1>${esc(gateName(link))}</h1><p>${esc(link.label)}</p>` +
       (result ? `<p class="result">${esc(result)}</p>` : '') +
       `<form method="post" action="/l/${esc(token)}/press"><input type="hidden" name="nonce" value="${esc(nonce)}">` +
       `<button type="submit">${esc(s.open)}</button></form>` +
-      `<p>${esc(s.left(link.presses - link.used))}</p><p>${esc(s.until(until))}</p>`);
+      `<p>${esc(s.left(link.presses - link.used))}</p><p>${esc(timeLeft(link.expires_at - t, lang))}</p>`);
   }
 
   /** The result line for an answer from press.mjs's path. */

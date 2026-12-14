@@ -18,6 +18,7 @@ import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/people/people_broker_login.dart';
 import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_code_again.dart';
 import 'package:zigdash/features/people/people_flow.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
@@ -115,9 +116,13 @@ class _Verifier extends PeopleClient {
   /// What a start with an address comes to.
   PeopleStart start = PeopleStart.sent;
 
+  /// Set: a code's check waits for it.
+  Completer<void>? verifyHold;
+
   @override
   Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
     calls.add('verify $code');
+    await verifyHold?.future;
     if (code != '123456') return PeopleVerify.wrongCode;
     if (verify != PeopleVerify.signedIn) return verify;
     signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: 'n***@g***.com');
@@ -874,6 +879,85 @@ void main() {
     expect(hub.open, isEmpty);
   });
 
+  group('the code step (people-polish.md, change 3)', () {
+    Future<void> toCode(WidgetTester tester, {String email = 'noa@gmail.com'}) async {
+      await open(tester);
+      await tester.tap(find.byKey(const Key('people-agree')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-email')), email);
+      await tester.tap(find.byKey(const Key('people-send-code')));
+      await tester.pumpAndSettle();
+    }
+
+    TextButton again(WidgetTester tester) => tester.widget<TextButton>(find.byKey(const Key('people-code-again')));
+    String code(WidgetTester tester) => tester.widget<TextField>(find.byKey(const Key('people-code'))).controller!.text;
+    List<String> starts() => verifier.calls.where((c) => c.startsWith('start')).toList();
+
+    testWidgets('Send a new code: the same address and Home login, off for 30 s from each send, the code cleared', (tester) async {
+      await toCode(tester);
+      expect(again(tester).onPressed, isNull, reason: 'the code that opened the step was just sent');
+      await tester.enterText(find.byKey(const Key('people-code')), '12');
+      await tester.pump(peopleCodeAgainAfter - const Duration(seconds: 1));
+      expect(again(tester).onPressed, isNull);
+      await tester.pump(const Duration(seconds: 1));
+      expect(again(tester).onPressed, isNotNull);
+      await tester.tap(find.byKey(const Key('people-code-again')));
+      await tester.pumpAndSettle();
+      expect(starts(), hasLength(2));
+      expect(starts().last, starts().first, reason: 'the same address, notice and Home login');
+      expect(code(tester), isEmpty);
+      expect(again(tester).onPressed, isNull, reason: 'off again after the new code');
+      await tester.pump(peopleCodeAgainAfter);
+      expect(again(tester).onPressed, isNotNull);
+      await tester.enterText(find.byKey(const Key('people-code')), '123456');
+      await tester.tap(find.byKey(const Key('people-sign-in')));
+      await tester.pumpAndSettle();
+      expect(verifier.calls, contains('verify 123456'));
+    });
+
+    testWidgets('a new code refused: said, and the code typed stays', (tester) async {
+      await toCode(tester);
+      await tester.enterText(find.byKey(const Key('people-code')), '12');
+      await tester.pump(peopleCodeAgainAfter);
+      verifier.start = PeopleStart.tooMany;
+      await tester.tap(find.byKey(const Key('people-code-again')));
+      await tester.pumpAndSettle();
+      expect(find.text('Too many codes. Try again later.'), findsOneWidget);
+      expect(code(tester), '12');
+    });
+
+    testWidgets('back: the address again, kept, to change it; the new address gets the code', (tester) async {
+      await toCode(tester, email: 'noa@gmial.com');
+      await tester.enterText(find.byKey(const Key('people-code')), '12');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-code')), findsNothing);
+      expect(find.text('noa@gmial.com'), findsOneWidget);
+      expect(find.text('open'), findsNothing, reason: 'still on the sign-in');
+      await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+      await tester.tap(find.byKey(const Key('people-send-code')));
+      await tester.pumpAndSettle();
+      expect(starts().last, startsWith('start noa@gmail.com '));
+      expect(code(tester), isEmpty);
+      expect(again(tester).onPressed, isNull, reason: 'a code was just sent');
+    });
+
+    testWidgets('back while the code is checked: nothing', (tester) async {
+      await toCode(tester);
+      verifier.verifyHold = Completer<void>();
+      await tester.enterText(find.byKey(const Key('people-code')), '000000');
+      await tester.tap(find.byKey(const Key('people-sign-in')));
+      await tester.pump();
+      await tester.pageBack();
+      await tester.pump();
+      expect(find.byKey(const Key('people-code')), findsOneWidget);
+      verifier.verifyHold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Wrong code.'), findsOneWidget);
+      expect(find.byKey(const Key('people-code')), findsOneWidget);
+    });
+  });
+
   testWidgets('"no" to auto-close tells the hub nothing', (tester) async {
     verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: '+97250****123');
     await open(tester);
@@ -1052,7 +1136,7 @@ void main() {
     verifier.verify = PeopleVerify.revoked;
     await open(tester);
     await signIn(tester);
-    expect(find.text('This phone was removed from ZigGate.'), findsOneWidget);
+    expect(find.text('This phone was removed.'), findsOneWidget);
     expect(verifier.calls.where((c) => c.startsWith('owner')), isEmpty);
   });
 
