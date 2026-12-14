@@ -39,18 +39,36 @@ it to the first submission, built with `ZIGDASH_PRO_LIVE=1`.
 
 ## App Privacy ("nutrition labels")
 
-Data collected, all **not linked to the user** and **not used for tracking**:
+As published in App Store Connect on 2026-12-14, after the policy change in
+PR #114. No data type is used for tracking.
+
+**Linked to the user**, all for App Functionality:
+
+| Data type | What it is |
+|---|---|
+| Contact Info › Name | People: the account's name, and the names an owner gives the people they invite |
+| Contact Info › Email Address | People sign-in and invites; the email a user may add on Get help › Send |
+| Contact Info › Phone Number | People by SMS. Production sends email only (`PEOPLE_CONTACTS=email`), so this is declared ahead of time |
+| Identifiers › User ID | The People account; the relay's random Home ID |
+| Identifiers › Device ID | People: each phone's public key and model; the relay's login for each phone |
+| Usage Data › Other Usage Data | People: the press log (who, from which phone, which gate, when, the result), kept 12 months |
+| User Content › Customer Support | Get help: Send (the message, an optional email and the Support details, kept up to 6 months) and the assistant (Anthropic keeps API data up to 30 days) |
+| User Content › Other User Content | People: Home and gate names, gate-link labels |
+| Purchases › Purchase History | Remote control: the relay keeps a hash of the App Store original transaction id with the Home, and with People the Home's owner has an email |
+
+**Not linked to the user:**
 
 | Data type | What it is | Purpose |
 |---|---|---|
-| Usage Data › Product Interaction | Aptabase events: setup steps, features used (PRIVACY.md, Anonymous usage data). On by default, off in Settings | Analytics, App Functionality |
+| Location › Coarse Location | Usage data: the server keeps the country and, where known, the region of the IP address, never the address | Analytics |
+| Usage Data › Product Interaction | Usage data events (PRIVACY.md, Anonymous usage data). On by default, off in Settings | Analytics |
 | Diagnostics › Other Diagnostic Data | The setup error kind and scan counts inside those events | Analytics |
-| Purchases › Purchase History | Only when remote control is turned on: the relay checks the App Store transaction of Pro and keeps a hash of its original transaction id | App Functionality |
 
-Not collected: contact info, location, identifiers, user content (device
-names, addresses and MQTT traffic never leave the phone and the user's own
-broker; the relay carries only sealed messages). Support emails are written
-by the user in their own mail app, outside ZigDash.
+Not collected: precise location, contacts, photos (the network map picture
+leaves only through the share sheet, to the app the user picks), crash data
+(no crash reporting or third-party analytics SDK), and device states, device
+names, addresses and MQTT traffic (they stay on the phone and the user's own
+broker; the relay carries only sealed data it can't read).
 
 ## Export compliance (encryption) — the developer's answer
 
