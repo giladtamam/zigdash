@@ -73,6 +73,8 @@
 	<string>ZigDash looks for your Zigbee2MQTT hub and MQTT broker on your home network, and connects to them there.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>ZigDash does not use your location. It never asks for it; a library it uses contains location code.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>ZigDash adds the network map picture to your photos only when you choose Save Image.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>ZigDash does not read your photos. It never asks for them; a file picker it uses for hub backups contains photo-picking code.</string>
 	<key>UIApplicationSceneManifest</key>

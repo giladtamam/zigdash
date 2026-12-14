@@ -234,6 +234,7 @@ void main() {
     late List<(Uint8List, String)> shared;
     var shareOk = true;
     final realShare = shareNetworkPicture, realCan = canShareNetworkPicture;
+    final realStar = starAfterShare;
 
     late SharedPreferences prefs;
     var opened = 0;
@@ -248,6 +249,7 @@ void main() {
       shared = [];
       shareOk = true;
       canShareNetworkPicture = () => true;
+      starAfterShare = () => true;
       shareNetworkPicture = (png, text) async {
         shared.add((png, text));
         return shareOk;
@@ -257,6 +259,7 @@ void main() {
       openStarPage = realOpen;
       shareNetworkPicture = realShare;
       canShareNetworkPicture = realCan;
+      starAfterShare = realStar;
     });
 
     Future<void> pump(WidgetTester tester, {NetMap? kept, bool demo = false}) async {
@@ -421,6 +424,17 @@ void main() {
       await leaveAndReturn(tester);
       expect(find.text(ask), findsNothing);
       expect(prefs.getBool(starAskedKey), isNull);
+    });
+
+    testWidgets('star ask: not on iPhone, where the share sheet stays in the app', (tester) async {
+      starAfterShare = () => false;
+      await pump(tester, kept: big(3, 4));
+      await tapShare(tester);
+      await leaveAndReturn(tester);
+      expect(shared, hasLength(1));
+      expect(find.text(ask), findsNothing);
+      expect(prefs.getBool(starAskedKey), isNull);
+      expect(steps(), isNot(contains('star_shown')));
     });
 
     testWidgets('star ask: not after a failed share, not without a share', (tester) async {

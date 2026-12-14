@@ -78,8 +78,9 @@ void main() {
     }
 
     // 3.13.0: the network map. The demo home shows a sample map, as the
-    // review notes say, and the picture can't be shared on iPhone yet
-    // (canShareNetworkPicture is Android only).
+    // review notes say, and since 3.16.0 its picture is shared on iPhone
+    // too: AppChannel.swift's shareImage finds the file in Caches/share and
+    // opens the share sheet, or the screen says "Couldn't share the picture."
     await t.pageBack();
     await settle(t, 'home');
     await t.tap(find.text('Devices').last);
@@ -89,6 +90,11 @@ void main() {
     await t.tap(find.text('Network map'));
     await settle(t, 'network map');
     expect(find.widgetWithText(AppBar, 'Network map'), findsOneWidget);
-    expect(find.byTooltip('Share picture'), findsNothing);
+    expect(find.byTooltip('Share picture'), findsOneWidget);
+    await t.tap(find.byTooltip('Share picture'));
+    await settle(t, 'share sheet');
+    expect(find.text("Couldn't share the picture."), findsNothing);
+    // ignore: avoid_print
+    print('IOS[share] sheet opened');
   });
 }

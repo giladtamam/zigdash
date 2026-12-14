@@ -1,4 +1,4 @@
-• Netzwerkkarte: Sieh, wie deine Zigbee-Geräte den Hub erreichen, wer über wen funkt und welche Verbindungen schwach sind (Geräte › ⋯ › Netzwerkkarte). Funktioniert mit Zigbee2MQTT, direkt oder über Home Assistant.
+• Netzwerkkarte: Sieh, wie deine Zigbee-Geräte den Hub erreichen, wer über wen funkt und welche Verbindungen schwach sind (Geräte › ⋯ › Netzwerkkarte). Teile sie als Bild über die Teilen-Taste oben. Funktioniert mit Zigbee2MQTT, direkt oder über Home Assistant.
 • Tore: ein neuer Schalter „Drücken ohne Halten“ auf der Seite des Tors, für ein Tor ohne Sensor, das mit derselben Taste öffnet, stoppt und schließt. Standardmäßig aus; jedes Handy entscheidet selbst.
 • Tore: Ein Zigbee-Taster SONOFF SNZB-01P kann jetzt ein Tor auslösen, als Ersatz fürs Handy. Füge ihn zu Hause unter Tor-Einstellungen › Taster hinzu. Der Verlauf zeigt, welcher Taster gedrückt hat.
 • People ist jetzt auf der Seite jedes Tors: Tippe auf den Namen des Tors auf seiner Kachel, dann auf People, um jemanden einzuladen, ein neues Handy zu bestätigen oder zu sehen, wer deine Tore öffnen kann.

@@ -1,4 +1,4 @@
-• Nettverkskart: se hvordan Zigbee-enhetene dine når huben, hvem som snakker via hvem, og hvilke koblinger som er svake (Enheter › ⋯ › Nettverkskart). Fungerer med Zigbee2MQTT, direkte eller via Home Assistant.
+• Nettverkskart: se hvordan Zigbee-enhetene dine når huben, hvem som snakker via hvem, og hvilke koblinger som er svake (Enheter › ⋯ › Nettverkskart). Del det som et bilde med deleknappen øverst. Fungerer med Zigbee2MQTT, direkte eller via Home Assistant.
 • Porter: en ny bryter «Trykk uten å holde» på portens side, for en port uten sensor som åpner, stopper og lukker med samme knapp. Av som standard; hver telefon velger selv.
 • Porter: en Zigbee-knapp SONOFF SNZB-01P kan nå trykke på en port, som reserve for telefonen. Legg den til hjemme i Portinnstillinger › Knapper. Historikken viser hvilken knapp som trykket.
 • People er nå på siden til hver port: trykk på portens navn på flisen, deretter People, for å invitere noen, godkjenne en ny telefon eller se hvem som kan åpne portene dine.

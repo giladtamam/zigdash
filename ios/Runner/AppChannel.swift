@@ -37,7 +37,15 @@ final class AppChannel {
       setAlarm((args?["on"] as? Bool) ?? false)
       result(nil)
     case "shareText":
-      result(share((args?["text"] as? String) ?? ""))
+      result(share([(args?["text"] as? String) ?? ""]))
+    case "shareImage":
+      // The network map's picture (network_map_share.dart): one PNG from the
+      // share folder, and a line of text. False when the file isn't there.
+      guard let file = sharedPicture(args?["name"] as? String) else {
+        result(false)
+        return
+      }
+      result(share([file, (args?["text"] as? String) ?? ""]))
     case "shareWidgets":
       // ios_widgets.dart: the widgets' data and the direct Homes' passwords.
       WidgetStore.defaults.set(args?["data"] as? String, forKey: WidgetStore.dataKey)
@@ -70,15 +78,16 @@ final class AppChannel {
     }
   }
 
-  /// The share sheet for [text] (Ask your AI); false when there's no window
-  /// to show it from, and the caller copies instead.
-  private func share(_ text: String) -> Bool {
+  /// The share sheet for [items] (Ask your AI's text; the network map's
+  /// picture and its line); false when there's no window to show it from,
+  /// and the caller copies or says so instead.
+  private func share(_ items: [Any]) -> Bool {
     guard let root = UIApplication.shared.connectedScenes
       .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first
     else { return false }
     var top = root
     while let presented = top.presentedViewController { top = presented }
-    let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+    let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
     // iPad shows it as a popover, which needs an anchor.
     if let popover = sheet.popoverPresentationController {
       popover.sourceView = top.view
@@ -87,6 +96,19 @@ final class AppChannel {
     }
     top.present(sheet, animated: true)
     return true
+  }
+
+  /// [name] in the share folder Dart writes to (getTemporaryDirectory() is
+  /// Library/Caches on iOS), or nil when it isn't a plain file name there
+  /// (no folders, no dot files) or the file is missing. ShareFiles.resolve
+  /// on Android.
+  private func sharedPicture(_ name: String?) -> URL? {
+    guard let name = name, !name.isEmpty, !name.hasPrefix("."), !name.contains("/"),
+          let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+    else { return nil }
+    let file = caches.appendingPathComponent("share", isDirectory: true)
+      .appendingPathComponent(name, isDirectory: false)
+    return FileManager.default.fileExists(atPath: file.path) ? file : nil
   }
 
   /// The alert tone, repeated every two seconds while on (alarm takeover).

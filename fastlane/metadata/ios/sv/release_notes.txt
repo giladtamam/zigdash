@@ -1,4 +1,4 @@
-• Nätverkskarta: se hur dina Zigbee-enheter når hubben, vem som pratar via vem och vilka länkar som är svaga (Enheter › ⋯ › Nätverkskarta). Fungerar med Zigbee2MQTT, direkt eller via Home Assistant.
+• Nätverkskarta: se hur dina Zigbee-enheter når hubben, vem som pratar via vem och vilka länkar som är svaga (Enheter › ⋯ › Nätverkskarta). Dela den som en bild med delningsknappen längst upp. Fungerar med Zigbee2MQTT, direkt eller via Home Assistant.
 • Grindar: en ny brytare ”Tryck utan att hålla” på grindens sida, för en grind utan sensor som öppnar, stannar och stänger med samma knapp. Av som standard; varje telefon väljer själv.
 • Grindar: en Zigbee-knapp SONOFF SNZB-01P kan nu trycka på en grind, som reserv för telefonen. Lägg till den hemma i Grindinställningar › Knappar. Historiken visar vilken knapp som tryckte.
 • People finns nu på varje grinds sida: tryck på grindens namn på dess ruta och sedan på People för att bjuda in någon, godkänna en ny telefon eller se vem som kan öppna dina grindar.

@@ -382,9 +382,15 @@ Future<void> clearSharedPictures() async {
   } catch (_) {}
 }
 
-/// Whether this platform can share a picture: Android only until the
-/// iPhone side has `shareImage`.
-bool Function() canShareNetworkPicture = () => Platform.isAndroid;
+/// Whether this platform can share a picture: Android, and iPhone since
+/// 3.16.0 (AppChannel.swift's `shareImage`).
+bool Function() canShareNetworkPicture =
+    () => Platform.isAndroid || Platform.isIOS;
+
+/// Whether the star ask may follow a share. Not on iPhone: its share sheet
+/// opens inside the app, so the app doesn't leave the front and the ask
+/// would come later, out of place.
+bool Function() starAfterShare = () => !Platform.isIOS;
 
 /// Where the star ask leads (docs/design/network-map.md 4.8).
 final starPage = Uri.parse('https://github.com/giladtamam/zigdash');

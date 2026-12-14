@@ -1,4 +1,4 @@
-• Carte du réseau : voyez comment vos appareils Zigbee atteignent le hub, qui passe par qui et quelles liaisons sont faibles (Appareils › ⋯ › Carte du réseau). Fonctionne avec Zigbee2MQTT, directement ou via Home Assistant.
+• Carte du réseau : voyez comment vos appareils Zigbee atteignent le hub, qui passe par qui et quelles liaisons sont faibles (Appareils › ⋯ › Carte du réseau). Partagez-la en image avec le bouton de partage en haut. Fonctionne avec Zigbee2MQTT, directement ou via Home Assistant.
 • Portails : un nouvel interrupteur « Appuyer sans maintenir » sur la page du portail, pour un portail sans capteur qui s'ouvre, s'arrête et se ferme avec le même bouton. Désactivé par défaut ; chaque téléphone choisit pour lui-même.
 • Portails : un bouton Zigbee SONOFF SNZB-01P peut maintenant actionner un portail, en secours de votre téléphone. Ajoutez-le à la maison dans Réglages du portail › Boutons. L'historique indique quel bouton a appuyé.
 • People est maintenant sur la page de chaque portail : touchez le nom du portail sur sa tuile, puis People, pour inviter quelqu'un, approuver un nouveau téléphone ou voir qui peut ouvrir vos portails.

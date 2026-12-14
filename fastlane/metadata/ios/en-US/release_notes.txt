@@ -1,4 +1,4 @@
-• Network map: see how your Zigbee devices reach the hub, who talks through whom, and which links are weak (Devices › ⋯ › Network map). Works with Zigbee2MQTT, directly or through Home Assistant.
+• Network map: see how your Zigbee devices reach the hub, who talks through whom, and which links are weak (Devices › ⋯ › Network map). Share it as a picture with the share button at the top. Works with Zigbee2MQTT, directly or through Home Assistant.
 • Gates: a new "Press with one tap" switch on the gate's page, for a gate with no sensor that opens, stops and closes on the same button. Off by default; each phone chooses for itself.
 • Gates: a SONOFF SNZB-01P Zigbee button can now press a gate, as a backup to your phone. Add it at home in Gate settings › Buttons. History shows which button pressed.
 • People is now on each gate's page: tap the gate's name on its tile, then People, to invite someone, approve a new phone or see who can open your gates.

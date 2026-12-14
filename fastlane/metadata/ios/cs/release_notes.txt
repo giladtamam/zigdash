@@ -1,4 +1,4 @@
-• Mapa sítě: podívejte se, jak se vaše zařízení Zigbee dostávají k hubu, kdo komunikuje přes koho a která spojení jsou slabá (Zařízení › ⋯ › Mapa sítě). Funguje se Zigbee2MQTT, přímo nebo přes Home Assistant.
+• Mapa sítě: podívejte se, jak se vaše zařízení Zigbee dostávají k hubu, kdo komunikuje přes koho a která spojení jsou slabá (Zařízení › ⋯ › Mapa sítě). Sdílejte ji jako obrázek tlačítkem sdílení nahoře. Funguje se Zigbee2MQTT, přímo nebo přes Home Assistant.
 • Brány: nový přepínač „Stisk jedním klepnutím“ na stránce brány, pro bránu bez senzoru, která se otevírá, zastavuje a zavírá stejným tlačítkem. Ve výchozím stavu vypnuto; každý telefon si volí sám.
 • Brány: tlačítko Zigbee SONOFF SNZB-01P teď může stisknout bránu, jako záloha telefonu. Přidejte ho doma v Nastavení brány › Tlačítka. Historie ukazuje, které tlačítko stisklo.
 • People je teď na stránce každé brány: klepněte na název brány na její dlaždici a pak na People, abyste někoho pozvali, schválili nový telefon nebo viděli, kdo může otevírat vaše brány.

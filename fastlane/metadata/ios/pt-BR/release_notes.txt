@@ -1,4 +1,4 @@
-• Mapa da rede: veja como seus dispositivos Zigbee chegam ao hub, quem fala por meio de quem e quais conexões estão fracas (Dispositivos › ⋯ › Mapa da rede). Funciona com Zigbee2MQTT, diretamente ou pelo Home Assistant.
+• Mapa da rede: veja como seus dispositivos Zigbee chegam ao hub, quem fala por meio de quem e quais conexões estão fracas (Dispositivos › ⋯ › Mapa da rede). Compartilhe-o como imagem pelo botão de compartilhar no topo. Funciona com Zigbee2MQTT, diretamente ou pelo Home Assistant.
 • Portões: um novo interruptor "Pressionar com um toque" na página do portão, para um portão sem sensor que abre, para e fecha no mesmo botão. Desligado por padrão; cada celular escolhe por si.
 • Portões: um botão Zigbee SONOFF SNZB-01P agora pode acionar um portão, como reserva do seu celular. Adicione-o em casa em Configurações do portão › Botões. O histórico mostra qual botão acionou.
 • People agora está na página de cada portão: toque no nome do portão no bloco dele e depois em People para convidar alguém, aprovar um celular novo ou ver quem pode abrir seus portões.

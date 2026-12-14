@@ -9,7 +9,7 @@ The Local Network permission is asked when "Find my setup" scans the home networ
 
 New in this version (3.16.0):
 
-- Network map (Devices › ⋯ › Network map): shows how the Zigbee devices reach the hub. In the demo home it shows a sample map.
+- Network map (Devices › ⋯ › Network map): shows how the Zigbee devices reach the hub. In the demo home it shows a sample map. The share button at the top shares the map as a picture through the system share sheet; Save Image there asks for permission to add it to Photos.
 - Gates: a "Press with one tap" switch on the gate's page, and Zigbee buttons that press a gate (the gate's page › Gate settings › Buttons). Both need a gate at the user's home (see below).
 - People: a search and a quick list for homes with up to 200 people. People now opens from each gate's page, and Settings › Gate access also signs a person back in after a sign-out.
 

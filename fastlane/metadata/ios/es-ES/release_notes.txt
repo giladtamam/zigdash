@@ -1,4 +1,4 @@
-• Mapa de red: mira cómo llegan tus dispositivos Zigbee al hub, quién habla a través de quién y qué enlaces son débiles (Dispositivos › ⋯ › Mapa de red). Funciona con Zigbee2MQTT, directamente o a través de Home Assistant.
+• Mapa de red: mira cómo llegan tus dispositivos Zigbee al hub, quién habla a través de quién y qué enlaces son débiles (Dispositivos › ⋯ › Mapa de red). Compártelo como imagen con el botón de compartir de arriba. Funciona con Zigbee2MQTT, directamente o a través de Home Assistant.
 • Puertas: un nuevo interruptor «Pulsar con un toque» en la página de la puerta, para una puerta sin sensor que abre, para y cierra con el mismo botón. Desactivado por defecto; cada teléfono elige por sí mismo.
 • Puertas: un botón Zigbee SONOFF SNZB-01P ya puede pulsar una puerta, como respaldo de tu teléfono. Añádelo en casa en Ajustes de la puerta › Botones. El historial muestra qué botón pulsó.
 • People está ahora en la página de cada puerta: toca el nombre de la puerta en su mosaico y luego People para invitar a alguien, aprobar un teléfono nuevo o ver quién puede abrir tus puertas.

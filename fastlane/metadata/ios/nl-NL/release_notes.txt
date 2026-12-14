@@ -1,4 +1,4 @@
-• Netwerkkaart: zie hoe je Zigbee-apparaten de hub bereiken, wie via wie praat en welke verbindingen zwak zijn (Apparaten › ⋯ › Netwerkkaart). Werkt met Zigbee2MQTT, direct of via Home Assistant.
+• Netwerkkaart: zie hoe je Zigbee-apparaten de hub bereiken, wie via wie praat en welke verbindingen zwak zijn (Apparaten › ⋯ › Netwerkkaart). Deel de kaart als afbeelding met de deelknop bovenaan. Werkt met Zigbee2MQTT, direct of via Home Assistant.
 • Poorten: een nieuwe schakelaar ‘Indrukken met één tik’ op de pagina van de poort, voor een poort zonder sensor die met dezelfde knop opent, stopt en sluit. Standaard uit; elke telefoon kiest zelf.
 • Poorten: een Zigbee-knop SONOFF SNZB-01P kan nu een poort indrukken, als reserve voor je telefoon. Voeg hem thuis toe via Poortinstellingen › Knoppen. De geschiedenis laat zien welke knop drukte.
 • People staat nu op de pagina van elke poort: tik op de naam van de poort op de tegel en dan op People om iemand uit te nodigen, een nieuwe telefoon goed te keuren of te zien wie je poorten kan openen.
