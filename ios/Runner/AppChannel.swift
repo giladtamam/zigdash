@@ -88,8 +88,10 @@ final class AppChannel {
     guard let root = UIApplication.shared.connectedScenes
       .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first
     else { return false }
+    // The topmost controller that stays: a sheet on its way out (Share
+    // tapped again right after closing one) is not one to present from.
     var top = root
-    while let presented = top.presentedViewController { top = presented }
+    while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
     let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
     sheet.excludedActivityTypes = excluding
     // iPad shows it as a popover, which needs an anchor.
@@ -98,21 +100,31 @@ final class AppChannel {
       popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 0, height: 0)
       popover.permittedArrowDirections = []
     }
-    top.present(sheet, animated: true)
+    // UIKit drops a presentation made while another one moves, so it waits.
+    if let moving = top.transitionCoordinator {
+      moving.animate(alongsideTransition: nil) { [weak top] _ in top?.present(sheet, animated: true) }
+    } else {
+      top.present(sheet, animated: true)
+    }
     return true
   }
 
   /// [name] in the share folder Dart writes to (getTemporaryDirectory() is
   /// Library/Caches on iOS), or nil when it isn't a plain file name there
-  /// (no folders, no dot files) or the file is missing. ShareFiles.resolve
-  /// on Android.
+  /// (no folders, no dot files, no NUL) or isn't a regular file there.
+  /// ShareFiles.resolve on Android.
   private func sharedPicture(_ name: String?) -> URL? {
     guard let name = name, !name.isEmpty, !name.hasPrefix("."), !name.contains("/"),
+          !name.contains("\0"),
           let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
     else { return nil }
     let file = caches.appendingPathComponent("share", isDirectory: true)
       .appendingPathComponent(name, isDirectory: false)
-    return FileManager.default.fileExists(atPath: file.path) ? file : nil
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory),
+          !isDirectory.boolValue
+    else { return nil }
+    return file
   }
 
   /// The alert tone, repeated every two seconds while on (alarm takeover).
