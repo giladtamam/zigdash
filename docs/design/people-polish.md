@@ -112,7 +112,7 @@ finds "12".
       `people_account.dart:57`, then `forgetSession`,
       `people_client.dart:506-508`).
     - The device key stays in secure storage.
-    - Only Delete my account drops the key (`forgetDevice`, `:527-540`).
+    - Only Delete my account drops the key (`forgetDevice`, `:526-540`).
   - **A new phone, a reinstall or a restore:** secure storage isn't in
     backups or transfers (`android/app/src/main/res/xml/backup_rules.xml`,
     `data_extraction_rules.xml`), so the phone gets a new device key. A
