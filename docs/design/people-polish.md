@@ -408,7 +408,7 @@ it was the owner's only phone. The pending step already says so.
       - **Why at start.** A phone with no hub that was closed while it
         waited reopens on the sign-in (`app_router.dart:86-92`), which
         refreshes anyway. A phone with a hub, or one that tried the demo
-        (`demo_service.dart:77`), reopens on its dashboards. While the flag
+        (`demo_service.dart:77-78`), reopens on its dashboards. While the flag
         is set, it has no People homes, so it has no People row, switcher
         entry or tile that would refresh.
       - The refresh brings the homes back too, so a phone approved while the
@@ -417,7 +417,8 @@ it was the owner's only phone. The pending step already says so.
         Push syncs one at a time, so a second ask only sends the
         registration once more (`people_push.dart:66-77`).
     - **Today:**
-      - only the sign-in asks, just before a home opens (`:198-199`);
+      - only the sign-in asks, just before a home opens
+        (`people_invite_screen.dart:198-199`);
       - the push listener (`people_push.dart:49-52`) catches only homes kept
         as pending;
       - the start's own `sync()` (`main.dart:75`) sends only what wasn't
@@ -428,6 +429,14 @@ it was the owner's only phone. The pending step already says so.
       signs in again.
     - The sign-in's own call before a home opens goes, since the refresh has
       already made it. Its steps stay as they are.
+    - **Two small things while building** (Neon's suggestions):
+      - `refresh()` joins a call that's already running, as `finishAtStart`
+        (`people_account.dart:73`) and `finishDrops`
+        (`people_client.dart:1095`) do. That drops the second request when
+        the sign-in and the start refresh at once.
+      - A restored backup forgets the waiting flag too: `people_waiting`
+        joins `people_homes` and `people.push.*` on the forget list
+        (`install_binding.dart:38-40`).
 - (a) *(recommended)* **Settings › Gate access also shows when signed out,
   on a phone that keeps a People device key.** Its sign-in runs in a "back"
   mode.
