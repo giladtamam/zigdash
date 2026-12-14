@@ -76,5 +76,19 @@ void main() {
       // ignore: avoid_print
       print('IOS[pro] not shown (StoreKit found no product)');
     }
+
+    // 3.13.0: the network map. The demo home shows a sample map, as the
+    // review notes say, and the picture can't be shared on iPhone yet
+    // (canShareNetworkPicture is Android only).
+    await t.pageBack();
+    await settle(t, 'home');
+    await t.tap(find.text('Devices').last);
+    await settle(t, 'devices');
+    await t.tap(find.byType(PopupMenuButton<String>).last);
+    await settle(t, 'devices menu');
+    await t.tap(find.text('Network map'));
+    await settle(t, 'network map');
+    expect(find.widgetWithText(AppBar, 'Network map'), findsOneWidget);
+    expect(find.byTooltip('Share picture'), findsNothing);
   });
 }
