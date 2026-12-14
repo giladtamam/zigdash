@@ -1,6 +1,6 @@
 # People: search, polish and 200 people
 
-Status: plan, revision 2.4, 2026-12-14. Nothing in Parts 1 and 2 is built.
+Status: plan, revision 2.5, 2026-12-14. Nothing in Parts 1 and 2 is built.
 
 - **Part 0 is done.** PR #112 was merged (main 800e5f3b) and deployed on
   2026-12-14, with the owner's yes. Checked after the deploy:
@@ -26,9 +26,16 @@ Status: plan, revision 2.4, 2026-12-14. Nothing in Parts 1 and 2 is built.
     - the screen never closes by itself;
   - D7 (c) needs an Engine release, since the hub doesn't publish who is
     muted.
-- **Changed here, from revision 2.3's nits:** push registers again where the
-  wait ends, in the People homes refresh, not only in the sign-in. So a
-  phone with a hub, let back in while the app was closed, is covered too.
+- **Revision 2.4** moved push's "register again" into the People homes
+  refresh. Neon's re-check scored it 8.5 for Part 1, 9.5 for Part 2 and 8.5
+  overall. A phone with a hub, closed while it waited, has no People homes,
+  so no screen of its own refreshes them.
+- **Changed here:**
+  - At start, when the kept waiting flag is set, the app refreshes People
+    homes once. A phone approved while the app was closed gets its homes and
+    its push back, whatever screen it opens on.
+  - The reason for "register again" names the one case that needs it: a
+    person the operator revoked, who signs in again on the same phone.
 
 ## What was asked
 
@@ -371,11 +378,19 @@ it was the owner's only phone. The pending step already says so.
     signing in from the first-run Setup would otherwise stay on Setup.
   - **After a wait ends in approval**, the same row applies, and push
     registers again (`sync(again: true)`).
-    - **Why it's needed.** A phone that waits after it was removed, or after
-      its person was removed, lost its push registration on the verifier at
-      removal (`people.mjs:318`, `:329`; `notices.mjs:73-77`). The phone may
-      still count it as sent (`people_push.dart:93-94`). A brand-new phone's
-      registration, sent while it waits, stays (`notices.mjs:7`, `:178`).
+    - **Why it's needed.** When the operator revokes a person (`people
+      revoke`, `support.mjs:417`, then `revokePerson`, `people.mjs:327-333`),
+      the verifier drops each of their phones' push registrations
+      (`notices.mjs:73-77`).
+      - The person can sign in again on the same phone, wait, and be
+        approved.
+      - That phone may still count its registration as sent
+        (`people_push.dart:93-94`), because the revoke only made it forget its
+        session (`people_client.dart:735-738`).
+      - A brand-new phone's registration, sent while it waits, stays
+        (`notices.mjs:7`, `:178`).
+      - A revoked phone (`revokePhone`) never comes back, so it doesn't
+        matter here.
     - **Where it happens: the refresh that ends the wait.**
       - The kept waiting flag (`PeopleHomes.waiting`,
         `people_homes.dart:163`) is set while a phone waits with no home
@@ -384,19 +399,33 @@ it was the owner's only phone. The pending step already says so.
       - The refresh that finds homes clears it (`people_homes.dart:171-172`,
         through `_keep`, `:136-143`). That refresh now asks push to register
         again.
-    - **That one place covers:**
-      - every outcome of the sign-in, which refreshes first (`:187`), going
-        back included;
-      - a phone approved while the app was closed. With no hub it reopens on
-        the sign-in (`app_router.dart:86-92`). With a hub it reopens on its
-        dashboards, and refreshes later from the People screen, a gate tile
-        or a member's screen (`people_screen.dart:45`,
-        `people_gate_tile.dart:104`, `people_home_screen.dart:67`).
-    - **Today**, only the sign-in asks, just before a home opens
-      (`:198-199`). The push listener (`people_push.dart:49-52`) catches only
-      homes kept as pending. The start's own `sync()` (`main.dart:75`) sends
-      only what wasn't sent before. So a phone let back in while the app was
-      closed can miss its People notices.
+      - It reads the flag after the answer comes, just before it writes the
+        new list. So a sign-out or a fresh sign-in during the call can't
+        leave a stale value.
+    - **At start, when the flag is set, the app refreshes once.** This goes
+      in `main.dart:72-77`, after the account has settled, next to the push
+      sync. Otherwise nothing changes at start.
+      - **Why at start.** A phone with no hub that was closed while it
+        waited reopens on the sign-in (`app_router.dart:86-92`), which
+        refreshes anyway. A phone with a hub, or one that tried the demo
+        (`demo_service.dart:77`), reopens on its dashboards. While the flag
+        is set, it has no People homes, so it has no People row, switcher
+        entry or tile that would refresh.
+      - The refresh brings the homes back too, so a phone approved while the
+        app was closed sees its gate at once.
+      - Two refreshes at once, the sign-in's and the start's, are harmless.
+        Push syncs one at a time, so a second ask only sends the
+        registration once more (`people_push.dart:66-77`).
+    - **Today:**
+      - only the sign-in asks, just before a home opens (`:198-199`);
+      - the push listener (`people_push.dart:49-52`) catches only homes kept
+        as pending;
+      - the start's own `sync()` (`main.dart:75`) sends only what wasn't
+        sent before.
+
+      So a person let back in while the app was closed can miss their People
+      notices. And a phone with a hub doesn't see its People homes until it
+      signs in again.
     - The sign-in's own call before a home opens goes, since the refresh has
       already made it. Its steps stay as they are.
 - (a) *(recommended)* **Settings › Gate access also shows when signed out,
@@ -911,10 +940,15 @@ App (widget tests with the existing People fakes):
     both modes;
   - a connections read that times out counts as no hub;
   - a refresh that clears the kept waiting flag and finds homes asks push to
-    register again:
-    - on the sign-in, for every outcome, going back included;
-    - on the People screen, after the app reopened with a hub;
-  - a refresh with the flag unset doesn't ask;
+    register again, on the sign-in for every outcome, going back included;
+  - a refresh with the flag unset doesn't ask, and neither does one that
+    finds no home;
+  - at start with the flag set:
+    - one refresh, after the account settled;
+    - it brings the homes back, to the switcher and the gate page's People
+      row;
+    - it asks push to register again;
+  - at start with the flag unset, no refresh;
   - an expired invite link still shows its own step;
   - a member still opens their shared home;
   - an empty list stops on the waiting step when the phone waits, and on
