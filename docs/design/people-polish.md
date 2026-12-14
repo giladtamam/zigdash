@@ -30,12 +30,17 @@ Status: plan, revision 2.5, 2026-12-14. Nothing in Parts 1 and 2 is built.
   refresh. Neon's re-check scored it 8.5 for Part 1, 9.5 for Part 2 and 8.5
   overall. A phone with a hub, closed while it waited, has no People homes,
   so no screen of its own refreshes them.
-- **Changed here:**
+- **Revision 2.5 scored 9.5 for Part 1, 9.5 for Part 2 and 9.5 overall**
+  (Neon, at 0182b12d), with no blocking issues and no wrong facts. It
+  changed two things:
   - At start, when the kept waiting flag is set, the app refreshes People
     homes once. A phone approved while the app was closed gets its homes and
     its push back, whatever screen it opens on.
   - The reason for "register again" names the one case that needs it: a
     person the operator revoked, who signs in again on the same phone.
+
+  Since then, only two citations were made exact and one optional cleanup
+  was noted.
 
 ## What was asked
 
@@ -429,14 +434,14 @@ it was the owner's only phone. The pending step already says so.
       signs in again.
     - The sign-in's own call before a home opens goes, since the refresh has
       already made it. Its steps stay as they are.
-    - **Two small things while building** (Neon's suggestions):
-      - `refresh()` joins a call that's already running, as `finishAtStart`
-        (`people_account.dart:73`) and `finishDrops`
-        (`people_client.dart:1095`) do. That drops the second request when
-        the sign-in and the start refresh at once.
-      - A restored backup forgets the waiting flag too: `people_waiting`
-        joins `people_homes` and `people.push.*` on the forget list
-        (`install_binding.dart:38-40`).
+    - **Optional cleanup while building:** a restored backup forgets the
+      waiting flag too. `people_waiting` joins `people_homes` and
+      `people.push.*` on the forget list (`install_binding.dart:38-40`).
+      Without it, the start refresh clears a restored flag by itself.
+    - `refresh()` doesn't join a call that's already running. A caller that
+      just wrote a home, such as an accepted invite (`added`, then
+      `refresh`, `people_invite_screen.dart:227-232`), needs an answer from
+      after its write.
 - (a) *(recommended)* **Settings › Gate access also shows when signed out,
   on a phone that keeps a People device key.** Its sign-in runs in a "back"
   mode.
@@ -1022,7 +1027,8 @@ Server (`relay/verifier/test`, `relay/deploy/test`):
 
 ## Effort
 
-- A: about 4 evenings.
+- A: about 6 evenings. Change 4's table, D1 (a) and their tests are about
+  half of it.
 - B: about 2 to 3.
 - Part 2:
   - D3 and D7 (Engine and app): about 3 to 4 evenings, plus the security
