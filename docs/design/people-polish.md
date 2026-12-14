@@ -1,6 +1,6 @@
 # People: search, polish and 200 people
 
-Status: plan, revision 2.1, 2026-12-14. Nothing in Parts 1 and 2 is built.
+Status: plan, revision 2.2, 2026-12-14. Nothing in Parts 1 and 2 is built.
 
 - **Part 0 is done.** PR #112 was merged (main 800e5f3b) and deployed on
   2026-12-14, with the owner's yes. Checked after the deploy:
@@ -10,32 +10,31 @@ Status: plan, revision 2.1, 2026-12-14. Nothing in Parts 1 and 2 is built.
   - the gate-opener page is unchanged.
 - **The owner, 2026-12-14: "No need more paid service this point".** So
   Resend Pro is out, and D5 now plans within the free email plan.
-- **Revision 1 scored 5.5 overall** (Neon). Its nine blocking issues were
-  fixed in revision 2.
-- **Revision 2 scored 7.5** (Part 1), **8.5** (Part 2), **8 overall**
-  (Neon). Fixed here:
-  - **D1 (a)** no longer uses a new flag. It shows the row when the phone
-    keeps a People device key. That covers phones signed in before this
-    release, and it hides by itself when the account is deleted anywhere.
-  - **The plain sign-in fix** goes back only when the person's homes are all
-    their own. An empty list still stops on the waiting step or the "nothing
-    shared" step.
-  - **D2 (a)** keeps "People" as the feature's name in every language. It's
-    the same English word in 12 strings in each of the 12 other languages, so
-    translating only the title would mix them. Translating all 12 is now
-    D2 (b).
-  - **Wrong facts:**
-    - search finds an invite by its name only, since the server sends only a
-      masked address;
-    - "People" is in 12 strings, not 1;
-    - the sign-in wording;
-    - the app has no mute screen (D7).
+- **Scores so far (Neon):**
+  - revision 1: 5.5 overall;
+  - revision 2: 8 overall;
+  - revision 2.1: 8.5 for Part 1, 8.5 for Part 2, 8.5 overall.
+- **Revision 2.1** fixed revision 2's two blocking issues:
+  - D1 (a) now keys on the People device key, with no new flag;
+  - D2 (a) keeps "People" the same in every language.
+
+  It also fixed four wrong facts and five nits.
+- **Fixed here, from revision 2.1's review:**
+  - **The plain sign-in, when every home is the person's own** (change 4),
+    now depends on the phone:
+    - on a phone with a hub of its own, it goes back;
+    - on a phone with no hub, it opens the home, as today.
+
+    So a new owner phone that signs in from Setup isn't sent back to Setup.
+    After a wait for approval, every outcome with homes registers for push
+    again, as opening a home does today.
+  - **D7 (c)** needs an Engine release too: the hub doesn't publish who is
+    muted.
   - **Nits:**
-    - the heading counts;
-    - the email hint;
-    - the monitor's failure and recovery handling;
-    - English singular forms;
-    - D5 (b)'s whole-day email count.
+    - step B with D2 (b);
+    - the device-key read refreshes when the account goes;
+    - the Links heading during a search;
+    - the order inside each section.
 
 ## What was asked
 
@@ -246,8 +245,9 @@ main.
       (`contact_masked`, `invites.mjs:288-290`);
     - a link's label.
   - Digits match anywhere: "12" finds "12 Dana" and "112 Avi".
-  - "New link" hides while there's text in the field. When nothing matches,
-    there's one line: "Nobody found".
+  - "New link" hides while there's text in the field, and so does any
+    heading with nothing under it. When nothing matches, there's one line:
+    "Nobody found".
 - **The order.**
   - Waiting, Invited, Links, Members, Ended links.
     - Links holds "New link" and the live links (20 at most).
@@ -262,8 +262,12 @@ main.
   - **The members heading becomes "Members" in English**
     (`peopleMembersList`), so the screen doesn't say "People" twice. The
     other 12 languages already use their own word (he "אנשים") and stay.
-  - Inside a section: the owner first, then A→Z with digits compared as
-    numbers. So "3 Avi" comes before "12 Dana".
+  - **Inside a section:**
+    - Waiting, Invited and Members go A→Z by name, with digits compared as
+      numbers, so "3 Avi" comes before "12 Dana". In Members the owner comes
+      first.
+    - Links and Ended links keep the server's order, newest first
+      (`links.mjs:372`).
 - **The list.**
   - One `ListView.builder` over a flat list of rows (headings and items),
     with pull-to-refresh as today, and bottom padding so the button doesn't
@@ -322,32 +326,42 @@ main.
 
 This is mainly about **the same phone**, after the server ended its session
 or a manual sign-out: only then can an owner get back in alone. **A new
-phone**, a reinstall or a restore comes back pending, as today. Another owner
-phone approves it, or the operator's owner-phone move does, if it was the
-owner's only phone. The pending step already says so.
+phone**, a restore, or a reinstall on Android comes back pending, as today.
+Another owner phone approves it, or the operator's owner-phone move does, if
+it was the owner's only phone. The pending step already says so.
 
-- **First, the fix every option needs: the plain sign-in never opens a home
-  the person owns.**
+- **First, the fix every option needs: on a phone with a hub of its own, the
+  plain sign-in never opens a home the person owns.**
   - **Today**, with no invite, it opens the first shared home. When there's
     none, it opens the first home in the list (`list.firstOrNull`,
-    `people_invite_screen.dart:194-200`), and then every home in the list is
-    the person's own.
-  - **The fix drops that last fallback.** When the list has homes and none
-    of them is shared, the sign-in goes back as `_back()` does
-    (`:106-118`), instead of `context.go(Routes.peopleHome(…))`.
-    - Back means a pop.
-    - When there's nothing to pop, it goes to the start screen. That happens
-      only when the sign-in was the app's first screen: a new phone waiting
-      with nothing set up (`app_router.dart:86-92`). The start screen opens
-      the first People home when the phone has no hub of its own
-      (`home_shell.dart:426-434`), so a new owner phone still gets its gate.
+    `people_invite_screen.dart:194-200`). Every home in the list is then the
+    person's own.
+    - That home then opens as a member's screen, `context.go(Routes.peopleHome(…))`,
+      and becomes the start screen in place of the owner's dashboards.
+  - **The fix:** when the list has homes and none of them is shared, it
+    depends on the phone.
+    - **A phone with a hub of its own** goes back as `_back()` does
+      (`:106-118`), so the owner keeps their dashboards and their start
+      screen. "A hub of its own" means a home connection on this phone, read
+      the way the start screen reads it (`connectionsStreamProvider`,
+      `home_shell.dart:424`). This fixes today's path from Settings › add a
+      home, as the comment at `:192-193` already wants for invites.
+    - **A phone with no hub** opens the first home, as today. It has no
+      dashboards to keep, and that screen is its only way to the gate. That
+      covers a new owner phone signing in from Setup's "Invited to a gate?
+      Sign in" (`setup_screen.dart:782`). Going back would leave it on
+      Setup, with no way to its gate.
+    - If the connections can't be read, the phone counts as having no hub.
+      Then it does what it does today.
+  - **Push after a wait.** Today, a phone approved while it waited registers
+    for push again just before a home opens (`sync(again: true)`, `:198-199`).
+    - Every outcome with homes now does that, going back included.
+    - The push listener (`people_push.dart:49-52`) catches only a home that
+      was kept as pending, and a new phone waits with no home kept.
   - **Unchanged:**
     - a member still opens their shared home;
     - an empty list still stops on "Waiting for approval" or "No gate is
       shared with you yet" (`:202-206`).
-  - So an owner keeps their dashboards and their start screen, as the
-    comment at `:192-193` already says for invites. This also fixes today's
-    path from Settings › add a home.
 - (a) *(recommended)* **Settings › Gate access also shows when signed out,
   on a phone that keeps a People device key.** Its sign-in runs in a "back"
   mode.
@@ -369,14 +383,23 @@ owner's only phone. The pending step already says so.
   - **Reading it.** The key is read each time Settings opens (an
     auto-disposed provider). A failed read counts as no key, so the row
     stays hidden, as today.
+    - `peopleForget` refreshes that provider, next to the session it already
+      refreshes (`people_account.dart:31-47`).
+    - So an open Settings updates at once when `accountGone` runs in the
+      background.
   - **The tap** opens the plain sign-in in back mode:
-    - **It finds homes:** it always goes back to Settings, even when the
-      person also belongs to someone else's home. Their homes are back in
-      the home switcher (`home_shell.dart:350`), since the sign-in refreshes
-      the list (`people_homes.dart:168-172`). Without the mode, a shared
-      home would open with `context.go` and become the start screen.
+    - **It finds homes, on a phone with a hub of its own:** it always goes
+      back to Settings, even when the person also belongs to someone else's
+      home.
+      - Their homes are back in the home switcher (`home_shell.dart:350`),
+        since the sign-in refreshes the list (`people_homes.dart:168-172`).
+      - Without the mode, a shared home would open with `context.go` and
+        become the start screen.
+    - **On a phone with no hub**, back mode does what the plain sign-in does:
+      it opens the first shared home, or else the first home.
     - **It finds none:** it stops on "Waiting for approval" or "No gate is
       shared with you yet", as today, and back returns to Settings.
+    - After a wait for approval, push registers again, as in the fix above.
     - Back works as `_back()` does.
     - The email field drops its hint, "The address your invite was sent to"
       (`peopleSignInEmailHint`, `:304`). No invite brought this person here.
@@ -678,9 +701,11 @@ stops "left open", the digest and the move warnings.
   nothing, and that would delay "left open" too.
 - (c) **A mute for each person in the owner's People screen**, using the
   Engine's mute.
-  - It's app only.
-  - But it quiets that person on every phone, the owner's included, and only
-    one person at a time.
+  - It needs an Engine release too. The hub keeps who is muted
+    (`people.js:575`), but doesn't publish it in its state
+    (`peoplePublishState`, `:651-663`), so the app couldn't show it.
+  - It quiets that person on every phone, the owner's included, one person
+    at a time.
   - It suits a family home ("not my son's presses") more than a building.
 - (d) Leave it.
 
@@ -740,7 +765,7 @@ A press writes up to two rows: the press and the opening. At 200 people the
 
 | | Question | Recommended |
 | --- | --- | --- |
-| D1 | A signed-out owner's way back in | (a) Settings › Gate access when signed out, on a phone that keeps a People device key; the sign-in never opens the owner's own home |
+| D1 | A signed-out owner's way back in | (a) Settings › Gate access when signed out, on a phone that keeps a People device key; on a phone with a hub, the sign-in never opens the owner's own home |
 | D2 | One name | (a) "ZigDash" outside the app; "People" and "Gate access" stay as they are |
 | D3 | Presses per gate | (a) two bigger Limits choices, up to 240/h · 2,000/day, saving once a minute |
 | D4 | Members' Open/Closed chip | (a) leave it |
@@ -794,7 +819,7 @@ Each step is its own commit, tests first, on a branch from main.
 
 - **A (app):** changes 1 to 3, plus 4 and 5 as decided.
 - **B (server and site):** change 6, plus change 5's server texts and invite
-  page if D2 (a). The verifier deploy and the site deploy from main happen
+  page unless D2 is (c). The verifier deploy and the site deploy from main happen
   only with the owner's OK.
 - **C (Part 2):** only after D10.
 
@@ -820,6 +845,7 @@ App (widget tests with the existing People fakes):
   - "Links" with no live link has no count;
   - "Members" in English, and "אנשים" in Hebrew;
   - the owner first, then natural A→Z ("3 Avi" before "12 Dana");
+  - links stay newest first;
   - row 200 isn't built before it's scrolled to.
 - **The search field:**
   - hidden at 10 rows, shown at 11, with "New link" not counted;
@@ -827,7 +853,9 @@ App (widget tests with the existing People fakes):
   - "12" filters every section;
   - an invite is found by its name, not its masked address, and a link by
     its label;
-  - "New link" hides while there's text, and "Nobody found" shows;
+  - "New link" hides while there's text, and so does a heading with no
+    match, Links included;
+  - "Nobody found" shows when nothing matches;
   - × clears it, and the full list comes back.
 - **Labels:**
   - "Just pressed" for a busy press, in English and Hebrew;
@@ -840,9 +868,13 @@ App (widget tests with the existing People fakes):
   - the owner's back button returns to the email step, and does nothing
     while busy.
 - **The plain sign-in (change 4):**
-  - an owner whose homes are all their own ends up back where they started,
-    with no start-screen change;
-  - with nothing to go back to, it opens the start screen;
+  - on a phone with a hub, an owner whose homes are all their own ends up
+    back where they started, with no start-screen change;
+  - on a phone with no hub, signing in from Setup opens the owner's home, as
+    today, also after an approval on the waiting step;
+  - a failed read of the connections counts as no hub;
+  - after a wait, push registers again on every outcome with homes, going
+    back included;
   - a member still opens their shared home;
   - an empty list stops on the waiting step when the phone waits, and on
     "No gate is shared with you yet" when it doesn't.
@@ -853,8 +885,9 @@ App (widget tests with the existing People fakes):
   - a phone signed in before the upgrade (a device key, nothing else new)
     shows it once signed out;
   - it's gone after Delete my account, and after `accountGone`;
-  - its sign-in returns to Settings, even for a person who also belongs to
-    someone else's home, and changes no start screen;
+  - the row hides at once when `accountGone` runs while Settings is open;
+  - on a phone with a hub, its sign-in returns to Settings, even for a person
+    who also belongs to someone else's home, and changes no start screen;
   - with no home, it stops on the waiting or "nothing shared" step, and back
     returns to Settings;
   - the email hint is hidden in back mode.
