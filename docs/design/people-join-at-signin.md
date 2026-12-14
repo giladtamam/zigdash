@@ -169,8 +169,18 @@ What the live apps do with it, no app change (Android 3.16.0 on main; iOS
 
 ### 4. Tests (`relay/verifier/test/`, the verifier CI job)
 
-Measured first on a copy of main with the rev 2 design: 353 of 356 pass. The
-three failures are the two changed lines below and their parent test.
+Measured on a copy of main with the rev 3 design (a prototype, without the
+text changes):
+
+- **Plain run:** 351 of 356 pass. The failures are `:108` and `:123` below,
+  their parent test, and `links.test.mjs:271`. That last one is a
+  clock-boundary flake ("23 more hours" vs "1 more day"): `links.mjs` isn't
+  touched, and it passed in the other runs.
+- **Loud run:** a sign-in join and the used-invite 200 each answered 500, so
+  every existing test that reaches new behaviour fails at its first such line.
+  Exactly four subtests failed: `invites.test.mjs:81` (at `:108`), `:111` (at
+  `:123`), `:823` (at `:846`) and `:931` (at `:937`). All four are below; no
+  test in `signin`, `notices`, `support`, `press` or `http` reached a join.
 
 **Changed**
 
