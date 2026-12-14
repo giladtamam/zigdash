@@ -1,6 +1,6 @@
 # People: search, polish and 200 people
 
-Status: plan, revision 2.3, 2026-12-14. Nothing in Parts 1 and 2 is built.
+Status: plan, revision 2.4, 2026-12-14. Nothing in Parts 1 and 2 is built.
 
 - **Part 0 is done.** PR #112 was merged (main 800e5f3b) and deployed on
   2026-12-14, with the owner's yes. Checked after the deploy:
@@ -14,24 +14,21 @@ Status: plan, revision 2.3, 2026-12-14. Nothing in Parts 1 and 2 is built.
   - revision 1: 5.5 overall;
   - revision 2: 8 overall;
   - revision 2.1: 8.5 overall;
-  - revision 2.2: 8.5 for Part 1, 9.5 for Part 2, 8.5 overall.
-- **Revisions 2.1 and 2.2** fixed the earlier blocking issues:
+  - revision 2.2: 8.5 overall;
+  - revision 2.3: 9.5 for Part 1, 9.5 for Part 2, 9.5 overall, with no
+    blocking issues and no wrong facts.
+- **Revisions 2.1 to 2.3** fixed the earlier blocking issues:
   - D1 (a) keys on the People device key, with no new flag;
   - D2 (a) keeps "People" the same in every language;
-  - change 4 lists every sign-in case in a table. A phone with no hub still
-    reaches its gate, the screen never closes by itself, and push registers
-    again after a wait;
+  - change 4 lists every sign-in case in a table:
+    - a phone with no hub still reaches its gate;
+    - the demo home doesn't count as a hub;
+    - the screen never closes by itself;
   - D7 (c) needs an Engine release, since the hub doesn't publish who is
     muted.
-- **Fixed here, from revision 2.2's review:**
-  - **"A hub of its own" leaves out the demo home** (change 4). A phone that
-    only tried the demo has no hub, so its sign-in opens the gate.
-  - **The "nothing shared" step is quoted as it reads:** "No gate is shared
-    with you here. If you have an invite, open its link."
-  - **Nits:**
-    - the table's entry points;
-    - a phone approved while the app was closed registers for push again;
-    - only the sign-in without an invite reads the connections.
+- **Changed here, from revision 2.3's nits:** push registers again where the
+  wait ends, in the People homes refresh, not only in the sign-in. So a
+  phone with a hub, let back in while the app was closed, is covered too.
 
 ## What was asked
 
@@ -373,18 +370,35 @@ it was the owner's only phone. The pending step already says so.
     to keep, and that screen is its only way to the gate. A new owner phone
     signing in from the first-run Setup would otherwise stay on Setup.
   - **After a wait ends in approval**, the same row applies, and push
-    registers again first (`sync(again: true)`) on every outcome with homes.
-    - Today that runs only just before a home opens (`:198-199`).
-    - The push listener (`people_push.dart:49-52`) catches only a home that
-      was kept as pending, and a new phone waits with no home kept.
-    - **A phone approved while the app was closed** counts as having waited
-      too.
-      - It reopens on the sign-in (`app_router.dart:86-92`). The kept waiting
-        flag (`PeopleHomes.waiting`, `people_homes.dart:163`), read before
-        the refresh, says it waited.
-      - The start's own `sync()` (`main.dart:75`) doesn't cover it: without
-        `again`, it sends only what wasn't sent before
-        (`people_push.dart:93-94`).
+    registers again (`sync(again: true)`).
+    - **Why it's needed.** A phone that waits after it was removed, or after
+      its person was removed, lost its push registration on the verifier at
+      removal (`people.mjs:318`, `:329`; `notices.mjs:73-77`). The phone may
+      still count it as sent (`people_push.dart:93-94`). A brand-new phone's
+      registration, sent while it waits, stays (`notices.mjs:7`, `:178`).
+    - **Where it happens: the refresh that ends the wait.**
+      - The kept waiting flag (`PeopleHomes.waiting`,
+        `people_homes.dart:163`) is set while a phone waits with no home
+        kept. The waiting step shows only then
+        (`people_invite_screen.dart:202`).
+      - The refresh that finds homes clears it (`people_homes.dart:171-172`,
+        through `_keep`, `:136-143`). That refresh now asks push to register
+        again.
+    - **That one place covers:**
+      - every outcome of the sign-in, which refreshes first (`:187`), going
+        back included;
+      - a phone approved while the app was closed. With no hub it reopens on
+        the sign-in (`app_router.dart:86-92`). With a hub it reopens on its
+        dashboards, and refreshes later from the People screen, a gate tile
+        or a member's screen (`people_screen.dart:45`,
+        `people_gate_tile.dart:104`, `people_home_screen.dart:67`).
+    - **Today**, only the sign-in asks, just before a home opens
+      (`:198-199`). The push listener (`people_push.dart:49-52`) catches only
+      homes kept as pending. The start's own `sync()` (`main.dart:75`) sends
+      only what wasn't sent before. So a phone let back in while the app was
+      closed can miss its People notices.
+    - The sign-in's own call before a home opens goes, since the refresh has
+      already made it. Its steps stay as they are.
 - (a) *(recommended)* **Settings › Gate access also shows when signed out,
   on a phone that keeps a People device key.** Its sign-in runs in a "back"
   mode.
@@ -896,8 +910,11 @@ App (widget tests with the existing People fakes):
   - a phone whose only connection is the demo home counts as no hub, in
     both modes;
   - a connections read that times out counts as no hub;
-  - after a wait, push registers again on every outcome with homes, going
-    back included, and also when the app reopens after an approval;
+  - a refresh that clears the kept waiting flag and finds homes asks push to
+    register again:
+    - on the sign-in, for every outcome, going back included;
+    - on the People screen, after the app reopened with a hub;
+  - a refresh with the flag unset doesn't ask;
   - an expired invite link still shows its own step;
   - a member still opens their shared home;
   - an empty list stops on the waiting step when the phone waits, and on
