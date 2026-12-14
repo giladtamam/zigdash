@@ -7,9 +7,15 @@ ZigDash Pro (in-app purchase "zigdash_pro", non-consumable) is in ⋯ › Settin
 
 The Local Network permission is asked when "Find my setup" scans the home network for the user's MQTT broker; the demo does not need it.
 
-New in this version, and why it cannot be shown without hardware:
+New in this version (3.16.0):
+
+- Network map (Devices › ⋯ › Network map): shows how the Zigbee devices reach the hub. In the demo home it shows a sample map.
+- Gates: a "Press with one tap" switch on the gate's page, and Zigbee buttons that press a gate (the gate's page › Gate settings › Buttons). Both need a gate at the user's home (see below).
+- People: a search and a quick list for homes with up to 200 people. People now opens from each gate's page, and Settings › Gate access also signs a person back in after a sign-out.
+
+Features that need hardware, so the demo home does not have them:
 
 - Gates: a user can mark a Zigbee relay that is wired to their own gate opener as a "Gate" (⊕ › Add device › Gate). This needs a physical Zigbee hub and relay at the user's home, so the demo home has no gate.
 - Remote control (Settings › the home › Remote control) uses the ZigDash relay (relay.zigdash.app) and needs a real hub at home; it is a Pro feature.
-- People (Remote control › People): the owner of a home with a gate can invite family or workers to open that gate from their own phone. There is no public registration. A person can only sign in after a home owner invited their email address: they open the invite link (https://zigdash.app/i/…) or tap "Invited to a gate? Sign in" at the bottom of the first screen, and enter a one-time code sent to that email address. An address that was never invited gets no access, and an invite only works for a home with a physical gate relay, so there is no general demo account. The sign-in screen itself can be opened from the first screen. If you want to try it, reply with any email address and we will invite it to a gate at our own home within a day.
-- Account deletion: a signed-in person deletes their account in the app under Settings › Gate access › "Delete my account" (Settings is the top-bar icon on an invited person's screen, or ⋯ › Settings in a home; the row shows only while signed in). It can also be requested at https://zigdash.app/delete-account/.
+- People (on a gate's page: tap the gate's name on its tile, then People): the owner of a home with a gate can invite family or workers to open that gate from their own phone. There is no public registration. A person can only sign in after a home owner invited their email address: they open the invite link (https://zigdash.app/i/…) or tap "Invited to a gate? Sign in" at the bottom of the first screen, and enter a one-time code sent to that email address. An address that was never invited gets no access, and an invite only works for a home with a physical gate relay, so there is no general demo account. The sign-in screen itself can be opened from the first screen. If you want to try it, reply with any email address and we will invite it to a gate at our own home within a day.
+- Account deletion: a signed-in person deletes their account in the app under Settings › Gate access › "Delete my account" (Settings is the top-bar icon on an invited person's screen, or ⋯ › Settings in a home; "Delete my account" shows only while signed in). It can also be requested at https://zigdash.app/delete-account/.

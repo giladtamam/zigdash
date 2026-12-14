@@ -1,6 +1,7 @@
-• Öffne dein Tor mit ZigDash: Füge sein Relais mit ⊕ › Gerät hinzufügen › Tor hinzu. Ein Tipp öffnet es, wenn es sicher ist; sonst gedrückt halten. Der Torverlauf zeigt, wer es geöffnet hat, von zu Hause oder unterwegs.
-• ZigGate People: Lade Familie und Handwerker ein, dein Tor mit dem eigenen Handy zu öffnen. Sie melden sich mit einem Code an, der per E-Mail kommt; du bestimmst, wer, und kannst jeden wieder entfernen (Fernsteuerung › People).
-• Neue ⊕-Taste auf deinen Dashboards: Gerät, Szene, Automation oder Dashboard hinzufügen, dein Zuhause teilen oder ein weiteres Zuhause hinzufügen. „Dashboard bearbeiten“ und die Einstellungen sind jetzt im ⋯-Menü.
-• Ein Gerät hinzufügen ist jetzt ein ganzer Bildschirm: Jedes neue Gerät zeigt, wann es wirklich bereit ist, und du kannst es erneut versuchen, wenn nichts beitritt.
-• Fernsteuerung: Die Einrichtung auf einem zweiten Handy fragt jetzt nach, bevor sie das erste ersetzt.
-• Einrichtung, Automationen und die Hilfe sind zuverlässiger.
+• Netzwerkkarte: Sieh, wie deine Zigbee-Geräte den Hub erreichen, wer über wen funkt und welche Verbindungen schwach sind (Geräte › ⋯ › Netzwerkkarte). Funktioniert mit Zigbee2MQTT, direkt oder über Home Assistant.
+• Tore: ein neuer Schalter „Drücken ohne Halten“ auf der Seite des Tors, für ein Tor ohne Sensor, das mit derselben Taste öffnet, stoppt und schließt. Standardmäßig aus; jedes Handy entscheidet selbst.
+• Tore: Ein Zigbee-Taster SONOFF SNZB-01P kann jetzt ein Tor auslösen, als Ersatz fürs Handy. Füge ihn zu Hause unter Tor-Einstellungen › Taster hinzu. Der Verlauf zeigt, welcher Taster gedrückt hat.
+• People ist jetzt auf der Seite jedes Tors: Tippe auf den Namen des Tors auf seiner Kachel, dann auf People, um jemanden einzuladen, ein neues Handy zu bestätigen oder zu sehen, wer deine Tore öffnen kann.
+• People für größere Häuser: Die Suche findet Personen, Einladungen und Links nach Namen, und „12“ findet die Wohnungen 12 und 112 – setz die Wohnung also an den Anfang, etwa „12 Dana“. Die Liste bleibt auch mit 200 Personen schnell, und beim Code gibt es „Neuen Code senden“.
+• Auf diesem Handy abgemeldet? Einstellungen › Torzugang meldet dich wieder an. Und wenn noch keines deiner Tore geteilt werden kann, sagt dir „Einladen“ jetzt, was zu tun ist, statt eine Einladung zu senden, die kein Tor öffnet.
+• Wenn du anonyme Nutzungsdaten teilst, zählt ZigDash jetzt auch, wenn die Seite eines Geräts geöffnet wird – nur mit der Art des Geräts, nie mit dem Gerät selbst.

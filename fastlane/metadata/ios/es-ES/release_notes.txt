@@ -1,6 +1,7 @@
-• Abre tu puerta desde ZigDash: añade su relé con ⊕ › Añadir dispositivo › Puerta. Un toque la abre cuando es seguro; si no, mantén pulsado. El historial de la puerta muestra quién la abrió, desde casa o fuera.
-• ZigGate People: invita a familiares y trabajadores a abrir tu puerta desde su propio teléfono. Entran con un código que reciben por correo; tú eliges quién, y puedes quitar a cualquiera (Control remoto › People).
-• Nuevo botón ⊕ en tus tableros: añade un dispositivo, una escena, una automatización o un tablero, comparte tu casa o añade una casa. Editar tablero y Ajustes están ahora en el menú ⋯.
-• Añadir un dispositivo es ahora una pantalla completa: cada dispositivo nuevo muestra cuándo está listo de verdad, y puedes reintentar si no se une nada.
-• Control remoto: al configurarlo en un segundo teléfono, ahora pregunta antes de sustituir al primero.
-• La configuración, las automatizaciones y la ayuda son más fiables.
+• Mapa de red: mira cómo llegan tus dispositivos Zigbee al hub, quién habla a través de quién y qué enlaces son débiles (Dispositivos › ⋯ › Mapa de red). Funciona con Zigbee2MQTT, directamente o a través de Home Assistant.
+• Puertas: un nuevo interruptor «Pulsar con un toque» en la página de la puerta, para una puerta sin sensor que abre, para y cierra con el mismo botón. Desactivado por defecto; cada teléfono elige por sí mismo.
+• Puertas: un botón Zigbee SONOFF SNZB-01P ya puede pulsar una puerta, como respaldo de tu teléfono. Añádelo en casa en Ajustes de la puerta › Botones. El historial muestra qué botón pulsó.
+• People está ahora en la página de cada puerta: toca el nombre de la puerta en su mosaico y luego People para invitar a alguien, aprobar un teléfono nuevo o ver quién puede abrir tus puertas.
+• People para casas más grandes: la búsqueda encuentra personas, invitaciones y enlaces por nombre, y «12» encuentra los pisos 12 y 112, así que pon el piso primero, como «12 Dana». La lista sigue siendo rápida con 200 personas, y el paso del código tiene «Enviar un código nuevo».
+• ¿Has cerrado sesión en este teléfono? Ajustes › Acceso a puertas te vuelve a conectar. Y si aún no se puede compartir ninguna de tus puertas, Invitar te dice ahora qué arreglar en lugar de enviar una invitación que no abre ninguna puerta.
+• Si compartes datos de uso anónimos, ZigDash ahora también cuenta cuándo se abre la página de un dispositivo, solo con el tipo de dispositivo, nunca cuál.

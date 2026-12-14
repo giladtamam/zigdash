@@ -1,6 +1,7 @@
-• Open je poort vanuit ZigDash: voeg het relais toe met ⊕ › Apparaat toevoegen › Poort. Eén tik opent de poort als het veilig is; anders houd je ingedrukt. De poortgeschiedenis toont wie hem opende, thuis of onderweg.
-• ZigGate People: nodig familie en werklui uit om je poort met hun eigen telefoon te openen. Ze melden zich aan met een code die per e-mail komt; jij kiest wie, en je kunt iedereen weer verwijderen (Bediening op afstand › People).
-• Nieuwe ⊕-knop op je dashboards: voeg een apparaat, scène, automatisering of dashboard toe, deel je huis of voeg nog een huis toe. Dashboard bewerken en Instellingen staan nu in het ⋯-menu.
-• Een apparaat toevoegen is nu een volledig scherm: elk nieuw apparaat laat zien wanneer het echt klaar is, en je kunt het opnieuw proberen als er niets bijkomt.
-• Bediening op afstand: instellen op een tweede telefoon vraagt nu eerst voordat de eerste wordt vervangen.
-• Installatie, automatiseringen en hulp zijn betrouwbaarder.
+• Netwerkkaart: zie hoe je Zigbee-apparaten de hub bereiken, wie via wie praat en welke verbindingen zwak zijn (Apparaten › ⋯ › Netwerkkaart). Werkt met Zigbee2MQTT, direct of via Home Assistant.
+• Poorten: een nieuwe schakelaar ‘Indrukken met één tik’ op de pagina van de poort, voor een poort zonder sensor die met dezelfde knop opent, stopt en sluit. Standaard uit; elke telefoon kiest zelf.
+• Poorten: een Zigbee-knop SONOFF SNZB-01P kan nu een poort indrukken, als reserve voor je telefoon. Voeg hem thuis toe via Poortinstellingen › Knoppen. De geschiedenis laat zien welke knop drukte.
+• People staat nu op de pagina van elke poort: tik op de naam van de poort op de tegel en dan op People om iemand uit te nodigen, een nieuwe telefoon goed te keuren of te zien wie je poorten kan openen.
+• People voor grotere woningen: zoeken vindt mensen, uitnodigingen en links op naam, en ‘12’ vindt appartement 12 en 112, dus zet het appartement vooraan, zoals ‘12 Dana’. De lijst blijft snel met 200 mensen, en bij de code staat ‘Nieuwe code sturen’.
+• Afgemeld op deze telefoon? Instellingen › Poorttoegang meldt je weer aan. En als nog geen van je poorten gedeeld kan worden, vertelt Uitnodigen je nu wat je moet oplossen in plaats van een uitnodiging te sturen die geen poort opent.
+• Als je anonieme gebruiksgegevens deelt, telt ZigDash nu ook wanneer de pagina van een apparaat wordt geopend, alleen met het soort apparaat, nooit welk apparaat.

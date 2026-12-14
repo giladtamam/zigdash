@@ -1,6 +1,7 @@
-• Open your gate from ZigDash: add its relay with ⊕ › Add device › Gate. One tap opens it when it's safe; otherwise hold to press. Gate history shows who opened it, from home or away.
-• ZigGate People: invite family and workers to open your gate from their own phone. They sign in with a code sent by email; you choose who, and can remove anyone (Remote control › People).
-• New ⊕ button on your dashboards: add a device, scene, automation or dashboard, share your home, or add a home. Edit dashboard and Settings are now in the ⋯ menu.
-• Adding a device is now a full screen: each new device shows when it's really ready, and you can try again if nothing joins.
-• Remote control: setting it up on a second phone now asks before it replaces the first.
-• Setup, automations and Get help are more reliable.
+• Network map: see how your Zigbee devices reach the hub, who talks through whom, and which links are weak (Devices › ⋯ › Network map). Works with Zigbee2MQTT, directly or through Home Assistant.
+• Gates: a new "Press with one tap" switch on the gate's page, for a gate with no sensor that opens, stops and closes on the same button. Off by default; each phone chooses for itself.
+• Gates: a SONOFF SNZB-01P Zigbee button can now press a gate, as a backup to your phone. Add it at home in Gate settings › Buttons. History shows which button pressed.
+• People is now on each gate's page: tap the gate's name on its tile, then People, to invite someone, approve a new phone or see who can open your gates.
+• People for bigger homes: a search finds people, invites and links by name, and "12" finds apartments 12 and 112, so put the apartment first, like "12 Dana". The list stays quick with 200 people, and the code step has "Send a new code".
+• Signed out on this phone? Settings › Gate access signs you back in. And if none of your gates can be shared yet, Invite now tells you what to fix instead of sending an invite that opens no gate.
+• If you share anonymous usage data, ZigDash now also counts when a device's page is opened, with only the kind of device, never which device.

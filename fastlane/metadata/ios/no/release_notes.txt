@@ -1,6 +1,7 @@
-• Åpne porten fra ZigDash: legg til releet med ⊕ › Legg til enhet › Port. Ett trykk åpner den når det er trygt; ellers holder du inne. Porthistorikken viser hvem som åpnet den, hjemmefra eller borte.
-• ZigGate People: inviter familie og håndverkere til å åpne porten fra sin egen telefon. De logger inn med en kode de får på e-post; du velger hvem, og kan fjerne hvem som helst (Fjernstyring › People).
-• Ny ⊕-knapp på dashbordene: legg til en enhet, scene, automasjon eller et dashbord, del hjemmet ditt eller legg til et hjem til. Rediger dashbord og Innstillinger ligger nå i ⋯-menyen.
-• Å legge til en enhet er nå en hel skjerm: hver ny enhet viser når den virkelig er klar, og du kan prøve igjen hvis ingenting kobler seg til.
-• Fjernstyring: oppsett på en telefon nummer to spør nå før den erstatter den første.
-• Oppsett, automasjoner og hjelp er mer pålitelige.
+• Nettverkskart: se hvordan Zigbee-enhetene dine når huben, hvem som snakker via hvem, og hvilke koblinger som er svake (Enheter › ⋯ › Nettverkskart). Fungerer med Zigbee2MQTT, direkte eller via Home Assistant.
+• Porter: en ny bryter «Trykk uten å holde» på portens side, for en port uten sensor som åpner, stopper og lukker med samme knapp. Av som standard; hver telefon velger selv.
+• Porter: en Zigbee-knapp SONOFF SNZB-01P kan nå trykke på en port, som reserve for telefonen. Legg den til hjemme i Portinnstillinger › Knapper. Historikken viser hvilken knapp som trykket.
+• People er nå på siden til hver port: trykk på portens navn på flisen, deretter People, for å invitere noen, godkjenne en ny telefon eller se hvem som kan åpne portene dine.
+• People for større boliger: søket finner personer, invitasjoner og lenker etter navn, og «12» finner leilighet 12 og 112, så skriv leiligheten først, som «12 Dana». Listen er rask også med 200 personer, og kodetrinnet har «Send en ny kode».
+• Logget ut på denne telefonen? Innstillinger › Porttilgang logger deg inn igjen. Og hvis ingen av portene dine kan deles ennå, forteller Inviter deg nå hva du må fikse, i stedet for å sende en invitasjon som ikke åpner noen port.
+• Hvis du deler anonyme bruksdata, teller ZigDash nå også når siden til en enhet åpnes, bare med typen enhet, aldri hvilken enhet.
