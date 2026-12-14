@@ -30,6 +30,9 @@ class _Homes extends PeopleHomes {
 
   @override
   List<PeopleHome> build() => list;
+
+  /// The list as a refresh brings it back.
+  void put(List<PeopleHome> homes) => state = homes;
 }
 
 /// The gate page's People row (docs/design/people-navigation.md, change 1):
@@ -148,14 +151,19 @@ void main() {
       expect(await row(session: null), isFalse);
     });
 
-    test('signed in again from Settings › Gate access (people-polish.md, D1 (a)): shown again', () async {
+    test('signed in again from Settings › Gate access (people-polish.md, D1 (a)): shown again once the list is back', () async {
       hubSays(true);
       PeopleSession? now;
       late ProviderContainer container;
-      expect(await row(sessionRead: () async => now, then: (c) => container = c), isFalse);
-      // The sign-in invalidates the session; its refresh brings the list back.
+      // After a sign-out: no session, and the kept list cleared (peopleForget).
+      expect(await row(sessionRead: () async => now, homes: const [], then: (c) => container = c), isFalse);
+      // The sign-in invalidates the session…
       now = _session;
       container.invalidate(peopleSessionProvider);
+      await settle();
+      expect(container.read(peopleGateRowProvider('c1')), isFalse, reason: 'signed in, but the list is still empty');
+      // …and its refresh brings the list back.
+      (container.read(peopleHomesProvider.notifier) as _Homes).put(const [PeopleHome(home: _homeId, role: 'owner')]);
       await settle();
       expect(container.read(peopleGateRowProvider('c1')), isTrue);
     });

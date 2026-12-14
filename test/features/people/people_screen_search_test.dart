@@ -234,6 +234,24 @@ void main() {
       expect(find.text('Ended links · 1'), findsOneWidget);
     });
 
+    testWidgets('waiting phones: A→Z with apartment numbers as numbers, and "12" filters them too', (tester) async {
+      PeopleMember waits(String id, String name) => PeopleMember(person: id, name: name, phones: [PeopleMemberPhone(phone: 'ph-$id', approved: false)]);
+      verifier.memberList = [...verifier.memberList, waits('w1', '40 Rina'), waits('w2', '112 Dov'), waits('w3', '3 Rina'), waits('w4', '12 Dov')];
+      await open(tester, tall: true);
+      expect(find.text('Waiting · 4'), findsOneWidget);
+      expect(shownKeys(tester, 'people-waiting-'), ['people-waiting-ph-w3', 'people-waiting-ph-w4', 'people-waiting-ph-w1', 'people-waiting-ph-w2']);
+      await tester.enterText(search, '12');
+      await tester.pumpAndSettle();
+      expect(shownKeys(tester, 'people-waiting-'), ['people-waiting-ph-w4', 'people-waiting-ph-w2'], reason: '"12 Dov" and "112 Dov"');
+      expect(find.text('Waiting · 2'), findsOneWidget, reason: 'the count of what matched');
+      await tester.enterText(search, 'rina');
+      await tester.pumpAndSettle();
+      expect(shownKeys(tester, 'people-waiting-'), ['people-waiting-ph-w3', 'people-waiting-ph-w1']);
+      await tester.enterText(search, 'zzz');
+      await tester.pumpAndSettle();
+      expect(heading('waiting'), findsNothing);
+    });
+
     testWidgets('an invite by its name, never its masked address; no case', (tester) async {
       await open(tester, tall: true);
       await tester.enterText(search, 'm***');

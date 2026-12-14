@@ -75,7 +75,7 @@
 //                                     email only no SMS is ever sent
 // Email, by Resend, off until PEOPLE_EMAIL_KEY_FILE is set (start answers 503 email is off):
 //   PEOPLE_EMAIL_KEY_FILE             the Resend API key (mode 600)
-//   PEOPLE_EMAIL_FROM (ZigGate <codes@zigdash.app>)
+//   PEOPLE_EMAIL_FROM (ZigDash <codes@zigdash.app>)
 //                                     the sender, a domain Resend has checked (SPF, DKIM)
 //   PEOPLE_EMAIL_PER_HOUR (30)        emails sent an hour in all; over it (or the day's) start is 503 email busy
 //   PEOPLE_EMAIL_PER_DAY (90)         emails sent a day in all (Resend's free tier is about 100)
