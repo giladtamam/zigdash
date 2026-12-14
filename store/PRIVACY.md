@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 13 December 2026 (adds People as a way the Remote control page is reached; replaces the policy published earlier the same day)
+**Effective date:** 14 December 2026 (makes clear that the usage-data server keeps the country and region your IP address belongs to; the app sends nothing new; replaces the policy of 13 December 2026)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -41,7 +41,8 @@ gate presses (see [Gate access for People](#gate-access-for-people-from-312)).
 Unless you **opt out**, ZigDash sends a short list of **anonymous usage
 events** (which setup steps fail, which features get used) to a server the
 developer runs (the open-source Aptabase software; versions before 3.4.7 sent
-them to Aptabase's own EU service). New installs see the choice on the first
+them to Aptabase's own EU service), which also keeps the country and, where
+known, the region your connection comes from. New installs see the choice on the first
 setup screen before anything is sent, and you can turn it off at any time. See
 [Anonymous usage data](#anonymous-usage-data).
 
@@ -230,10 +231,12 @@ app is maintained.
 phone's language setting, the ZigDash version and build number, whether it is a
 debug build, and a random session ID that changes after an hour of inactivity.
 No device ID, advertising ID, account, or install ID is sent. The server
-sees your IP address in order to receive the event; the Aptabase software does
-not store it, and only uses it with a salt that changes daily, so visits cannot
-be linked across days. Cloudflare, which carries the connection, keeps its
-own short-lived connection logs under
+sees your IP address in order to receive the event. The Aptabase software does
+not store the address. It stores the country and, where known, the region
+(such as a state or province) that the address belongs to. It also stores a
+scrambled ID made from the address and other connection details, with a salt
+that changes daily, so visits cannot be linked across days. Cloudflare, which
+carries the connection, keeps its own short-lived connection logs under
 [its privacy policy](https://www.cloudflare.com/privacypolicy/).
 
 **The events.** Every value is chosen from a fixed list in the app's code,
