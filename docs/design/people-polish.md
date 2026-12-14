@@ -21,13 +21,15 @@ Status: plan, revision 2.2, 2026-12-14. Nothing in Parts 1 and 2 is built.
   It also fixed four wrong facts and five nits.
 - **Fixed here, from revision 2.1's review:**
   - **The plain sign-in, when every home is the person's own** (change 4),
-    now depends on the phone:
-    - on a phone with a hub of its own, it goes back;
+    now depends on the phone, and a table lists every case:
+    - on a phone with a hub of its own, it stops on "No gate is shared with
+      you yet", which shows who is signed in;
     - on a phone with no hub, it opens the home, as today.
 
-    So a new owner phone that signs in from Setup isn't sent back to Setup.
-    After a wait for approval, every outcome with homes registers for push
-    again, as opening a home does today.
+    So a new owner phone that signs in from Setup isn't sent back to Setup,
+    and the screen never closes by itself. After a wait for approval, every
+    outcome with homes registers for push again, as opening a home does
+    today.
   - **D7 (c)** needs an Engine release too: the hub doesn't publish who is
     muted.
   - **Nits:**
@@ -334,34 +336,42 @@ it was the owner's only phone. The pending step already says so.
   plain sign-in never opens a home the person owns.**
   - **Today**, with no invite, it opens the first shared home. When there's
     none, it opens the first home in the list (`list.firstOrNull`,
-    `people_invite_screen.dart:194-200`). Every home in the list is then the
-    person's own.
-    - That home then opens as a member's screen, `context.go(Routes.peopleHome(…))`,
-      and becomes the start screen in place of the owner's dashboards.
-  - **The fix:** when the list has homes and none of them is shared, it
-    depends on the phone.
-    - **A phone with a hub of its own** goes back as `_back()` does
-      (`:106-118`), so the owner keeps their dashboards and their start
-      screen. "A hub of its own" means a home connection on this phone, read
-      the way the start screen reads it (`connectionsStreamProvider`,
-      `home_shell.dart:424`). This fixes today's path from Settings › add a
-      home, as the comment at `:192-193` already wants for invites.
-    - **A phone with no hub** opens the first home, as today. It has no
-      dashboards to keep, and that screen is its only way to the gate. That
-      covers a new owner phone signing in from Setup's "Invited to a gate?
-      Sign in" (`setup_screen.dart:782`). Going back would leave it on
-      Setup, with no way to its gate.
-    - If the connections can't be read, the phone counts as having no hub.
-      Then it does what it does today.
-  - **Push after a wait.** Today, a phone approved while it waited registers
-    for push again just before a home opens (`sync(again: true)`, `:198-199`).
-    - Every outcome with homes now does that, going back included.
+    `people_invite_screen.dart:194-200`), and every home in the list is then
+    the person's own. It opens as a member's screen
+    (`context.go(Routes.peopleHome(…))`) and becomes the start screen in
+    place of the owner's dashboards.
+  - **"A hub of its own"** means a home connection on this phone. The
+    sign-in reads the list the way `people_account.dart:144` does: its first
+    value, waiting 2 s at most. A timeout or an error counts as no hub, which
+    keeps today's behavior.
+  - **What the sign-in does, by where it starts** (changes in bold):
+
+    | Starts from | Phone | A shared home | Only own homes | No home |
+    | --- | --- | --- | --- | --- |
+    | The first-run Setup's "Invited to a gate? Sign in" (`setup_screen.dart:782`), or the app's first screen while waiting (`app_router.dart:86-92`) | no hub | opens it | opens the first | waiting, or "nothing shared" |
+    | Settings › add a home, then the same button | hub | opens it | **stops on "nothing shared"** | waiting, or "nothing shared" |
+    | Settings › Gate access, back mode (D1 (a)) | hub | **back to Settings** | **back to Settings** | waiting, or "nothing shared" |
+    | Settings › Gate access, back mode (D1 (a)) | no hub | opens it | opens the first | waiting, or "nothing shared" |
+
+    "Nothing shared" is the step "No gate is shared with you yet"
+    (`peopleSignInNone`, `:350-353`). It shows who is signed in, and back
+    leaves it.
+  - **Why a hub phone stops instead of going back.**
+    - The screen checks homes at once when the person is already signed in
+      (`_start`, `:91-98`), so going back would close it as it opens.
+    - Stopping shows that the sign-in worked and that no one else's gate is
+      shared.
+    - Back from there returns to Setup. That Setup was pushed over Settings,
+      so it can go back too (`setup_screen.dart:216`), unlike the first-run
+      Setup.
+  - **Why a phone with no hub still opens the home.** It has no dashboards
+    to keep, and that screen is its only way to the gate. A new owner phone
+    signing in from the first-run Setup would otherwise stay on Setup.
+  - **After a wait ends in approval**, the same row applies, and push
+    registers again first (`sync(again: true)`) on every outcome with homes.
+    - Today that runs only just before a home opens (`:198-199`).
     - The push listener (`people_push.dart:49-52`) catches only a home that
       was kept as pending, and a new phone waits with no home kept.
-  - **Unchanged:**
-    - a member still opens their shared home;
-    - an empty list still stops on "Waiting for approval" or "No gate is
-      shared with you yet" (`:202-206`).
 - (a) *(recommended)* **Settings › Gate access also shows when signed out,
   on a phone that keeps a People device key.** Its sign-in runs in a "back"
   mode.
@@ -387,19 +397,16 @@ it was the owner's only phone. The pending step already says so.
       refreshes (`people_account.dart:31-47`).
     - So an open Settings updates at once when `accountGone` runs in the
       background.
-  - **The tap** opens the plain sign-in in back mode:
-    - **It finds homes, on a phone with a hub of its own:** it always goes
-      back to Settings, even when the person also belongs to someone else's
-      home.
+  - **The tap** opens the plain sign-in in back mode: the table's last two
+    rows.
+    - On a hub phone it goes back to Settings, even when the person also
+      belongs to someone else's home.
       - Their homes are back in the home switcher (`home_shell.dart:350`),
         since the sign-in refreshes the list (`people_homes.dart:168-172`).
       - Without the mode, a shared home would open with `context.go` and
         become the start screen.
-    - **On a phone with no hub**, back mode does what the plain sign-in does:
-      it opens the first shared home, or else the first home.
-    - **It finds none:** it stops on "Waiting for approval" or "No gate is
-      shared with you yet", as today, and back returns to Settings.
-    - After a wait for approval, push registers again, as in the fix above.
+    - The row shows only when signed out. So a sign-in or a wait always comes
+      first, and the screen never closes as it opens.
     - Back works as `_back()` does.
     - The email field drops its hint, "The address your invite was sent to"
       (`peopleSignInEmailHint`, `:304`). No invite brought this person here.
@@ -411,9 +418,8 @@ it was the owner's only phone. The pending step already says so.
 - (c) As today, plus the fix above.
 
 To check while building, as tests:
-- an owner who signs in through `Routes.peopleSignIn` ends up back where they
-  started, with no start-screen change;
-- the People row on the gate page comes back.
+- each cell of the table;
+- the gate page's People row coming back after a back-mode sign-in.
 
 ### 5. One name outside the app (app, server, site; decision D2)
 
@@ -867,12 +873,14 @@ App (widget tests with the existing People fakes):
     clears the code;
   - the owner's back button returns to the email step, and does nothing
     while busy.
-- **The plain sign-in (change 4):**
-  - on a phone with a hub, an owner whose homes are all their own ends up
-    back where they started, with no start-screen change;
-  - on a phone with no hub, signing in from Setup opens the owner's home, as
-    today, also after an approval on the waiting step;
-  - a failed read of the connections counts as no hub;
+- **The plain sign-in (change 4), one test per cell of the table:**
+  - on a hub phone, an owner whose homes are all their own stops on "No gate
+    is shared with you yet", both after signing in and when already signed
+    in;
+  - back then returns to Setup, and no start screen changes;
+  - on a phone with no hub, signing in from the first-run Setup opens the
+    owner's home, as today, also after an approval on the waiting step;
+  - a connections read that times out counts as no hub;
   - after a wait, push registers again on every outcome with homes, going
     back included;
   - a member still opens their shared home;
@@ -888,6 +896,8 @@ App (widget tests with the existing People fakes):
   - the row hides at once when `accountGone` runs while Settings is open;
   - on a phone with a hub, its sign-in returns to Settings, even for a person
     who also belongs to someone else's home, and changes no start screen;
+  - on a phone with no hub, back mode opens the home, as the plain sign-in
+    does;
   - with no home, it stops on the waiting or "nothing shared" step, and back
     returns to Settings;
   - the email hint is hidden in back mode.
