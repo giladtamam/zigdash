@@ -45,7 +45,10 @@ final class AppChannel {
         result(false)
         return
       }
-      result(share([file, (args?["text"] as? String) ?? ""]))
+      // Assign to Contact would need a Contacts permission text ZigDash
+      // doesn't have (and a map is no contact photo); Save Image has its
+      // NSPhotoLibraryAddUsageDescription.
+      result(share([file, (args?["text"] as? String) ?? ""], excluding: [.assignToContact]))
     case "shareWidgets":
       // ios_widgets.dart: the widgets' data and the direct Homes' passwords.
       WidgetStore.defaults.set(args?["data"] as? String, forKey: WidgetStore.dataKey)
@@ -81,13 +84,14 @@ final class AppChannel {
   /// The share sheet for [items] (Ask your AI's text; the network map's
   /// picture and its line); false when there's no window to show it from,
   /// and the caller copies or says so instead.
-  private func share(_ items: [Any]) -> Bool {
+  private func share(_ items: [Any], excluding: [UIActivity.ActivityType] = []) -> Bool {
     guard let root = UIApplication.shared.connectedScenes
       .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first
     else { return false }
     var top = root
     while let presented = top.presentedViewController { top = presented }
     let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+    sheet.excludedActivityTypes = excluding
     // iPad shows it as a popover, which needs an anchor.
     if let popover = sheet.popoverPresentationController {
       popover.sourceView = top.view
