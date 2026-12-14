@@ -3,7 +3,9 @@
 /// Alerts makes its own (lib/alerts/alert_push.dart) but with the
 /// verifier's key, is sent to `POST /v1/people/push`: at the start, after
 /// sign-in, and again when this phone is approved again (the verifier drops
-/// a phone's subscription when it is made to wait).
+/// a phone's subscription when it is made to wait). People's Homes ask for
+/// that from their refresh (people_homes.dart): push never reads them, so
+/// the Homes can reach push at any time, before push was ever made too.
 library;
 
 import 'dart:async';
@@ -15,7 +17,6 @@ import '../../alerts/alert_push.dart';
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import 'people_client.dart';
-import 'people_homes.dart';
 
 /// The verifier's key the registration was made with.
 const _keyKey = 'people.push.key';
@@ -45,11 +46,6 @@ class PeoplePush {
   PeoplePush(this._ref) {
     final sub = _channel.endpoints.listen((reg) => unawaited(_send(reg)));
     _ref.onDispose(sub.cancel);
-    // Approved again where it waited: the verifier has no subscription now.
-    _ref.listen<List<PeopleHome>>(peopleHomesProvider, (before, now) {
-      final waited = {for (final h in before ?? const <PeopleHome>[]) if (h.pending) h.home};
-      if (now.any((h) => !h.pending && waited.contains(h.home))) unawaited(sync(again: true));
-    });
   }
 
   final Ref _ref;

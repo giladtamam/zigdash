@@ -323,6 +323,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(none, findsOneWidget);
       expect(find.textContaining('people '), findsNothing);
+      expect(push.syncs, contains(true), reason: 'the wait ended: push registers again though nothing opens');
     });
   });
 }

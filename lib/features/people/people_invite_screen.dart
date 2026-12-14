@@ -275,8 +275,8 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
           waiting: homes.waiting,
         );
         switch (end) {
+          // A wait that ended had push register again in the refresh.
           case PeopleSignInOpens(:final home):
-            if (waited) unawaited(ref.read(peoplePushProvider).sync(again: true));
             context.go(Routes.peopleHome(home));
           case PeopleSignInBack():
             _back();
