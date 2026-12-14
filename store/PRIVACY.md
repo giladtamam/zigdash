@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 14 December 2026 (makes clear that the usage-data server keeps the country and region your IP address belongs to; the app sends nothing new; replaces the policy of 13 December 2026)
+**Effective date:** 15 December 2026 (an invite can also be accepted by signing in with the invited email address while it is open; a Home's members are kept until they are removed, as the app has no way to leave a Home; nothing new is collected; replaces the policy of 14 December 2026)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -619,19 +619,19 @@ work in the home or are a guest, that includes you.**
 | What | Why | Kept |
 |---|---|---|
 | Your email address, your name and the app's language | to sign you in, to show who you are to the Homes you belong to, and to write to you in your language | until you delete your account |
-| Your Homes: owner or member, and the name the owner gave you there | to know which gates you may open | until you leave the Home, are removed, or delete your account |
+| Your Homes: owner or member, and the name the owner gave you there | to know which gates you may open | until the owner removes you from the Home, or you delete your account |
 | Your phones: model (such as "Pixel 8"), public key, which Homes approved it, when it was added and last signed in | to check that a request comes from your phone; the owner sees the model when approving a new phone | until you delete your account; when a phone is removed its model is deleted at once and its public key kept, so that phone can't sign in again |
 | Sign-in sessions | to keep you signed in | 90 days after the phone last used it; deleted a day after it ends or you sign out |
 | Request ids (nonces) | to stop a request being sent twice | 5 minutes |
 | Push subscriptions: the push address and keys for your phone | to send you notices (below) | until you sign out, the phone is removed or you delete your account; a count of notices sent, 24 hours |
-| Invites: the invitee's email address and the name the inviter typed | to send the invite and let only that address accept it | until the invite expires (48 hours) |
+| Invites: the invitee's email address and the name the inviter typed | to send the invite and let only that address join the Home: by the link, or by signing in with that address while the invite is open | until the invite expires (48 hours) |
 | Gate link ids used once (nonces) | to stop a link press being sent twice | 10 minutes |
 | Gate links: their label, the gate and its name, and each use (when and whether the gate opened) | so the owner can share and stop a link and see it was used | until 30 days after the link ends; uses at most 12 months |
 | Gate presses: who, from which phone, which gate, when and the result | the owner's gate log | 12 months; if you delete your account, kept without your name |
 | A new owner's approval for their next sign-in, after an ownership move | so the new owner's phone is let in | 7 days |
 | Ownership moves and the support log of changes made on request | to move a Home to a new owner or phone safely and to answer questions about it | 24 months after they finish |
 | Sign-in starts: the email address and the IP address; for invites, the inviter's IP address and the invitee's email address | to limit how often codes and invites are sent | 24 hours |
-| Sign-in codes (only as a salted hash), with the email address, the signing-in phone's public key, model and language | to sign you in | 10 minutes |
+| Sign-in codes (only as a salted hash), with the email address, the signing-in phone's public key, model and language, and, when a Home's owner turns People on, that Home's ID | to sign you in | 10 minutes |
 | A scrambled copy (keyed hash) of a deleted account's email address | so that signing in again within 30 days needs the owner's approval again | 30 days |
 | Each Home's name, as its owner set it | to show the Home's name to its people | until the Home is deleted or its owner deletes their account |
 | Each Home's People service keys and its hub's public key | to sign presses for its hub | until People is turned off for the Home |

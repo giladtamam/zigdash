@@ -116,7 +116,9 @@
 //   POST   /v1/people/invites         {home, name, email | number} -> {id, expires}, replacing the contact's
 //                                     open invite to the Home; 429 {retry_after} over 20 a day for the Home,
 //                                     30 for the owner, or the contact's or address's limits
-//   POST   /v1/people/invites/accept  {token}, by a phone of a person with the invited contact (a pending one too) -> {home, role:"member"}; 410 gone
+//   POST   /v1/people/invites/accept  {token}, by a phone of a person with the invited contact (a pending one too) -> {home, role:"member"}
+//                                     (said again, changing nothing, to the member a used one joined); 410 gone. An open
+//                                     invite to an email address also joins at that address's sign-in (signin.mjs, invites.mjs)
 //   GET    /v1/people/invites?home=   -> {invites: [{id, name, contact_masked, expires}]}
 //   DELETE /v1/people/invites/<id>    -> {deleted:true}
 //   GET    /v1/people/members?home=   -> {members: [{person, name, role, phones: [{phone, model, signedInAt, approved}]}]}
@@ -1394,6 +1396,8 @@ export function createVerifier(env = process.env, hooks = {}) {
     entitled: (homeId) => entitled(homeRow(homeId)),
     db,
     people,
+    /** Sign-in (signin.mjs's), for tests that add an onSignedIn callback. */
+    signin,
     svc,
     presence,
     press,

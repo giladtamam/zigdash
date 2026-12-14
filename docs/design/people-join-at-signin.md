@@ -1,6 +1,7 @@
 # People: a waiting invite joins at sign-in
 
-Status: plan, rev 3 (2026-12-14). Server and texts only; no app release.
+Status: plan, rev 3.1 (2026-12-15), built on this branch. Server and texts only;
+no app release.
 
 - Rev 1 scored 7/10 (Neon): the tests' expected-contact invites would join
   every test person, the existing link tests would answer 410, and rows vs ids
@@ -9,7 +10,10 @@ Status: plan, rev 3 (2026-12-14). Server and texts only; no app release.
   a join at an owner's People-on sign-in could block their own claim; and two
   existing tests would quietly stop testing what they say.
 - Rev 3 fixes those, takes the nice-to-haves, and corrects the consent risk:
-  nobody can leave a Home by themselves today.
+  nobody can leave a Home by themselves today. It scored 9/10. Rev 3.1 folds
+  in that review's last points: test 3's notices, the members that later
+  subtests use, an email count, a fresh person row, two policy rows, and the
+  rollback.
 
 ## The problem
 
@@ -114,7 +118,7 @@ Three limits, all mine, none of them changes what an invitee sees:
   when it writes, so a rollback ignores it). `start` stores its `hubHome` in
   the code's row.
 - **`onSignedIn(fn)`**: `fn(person, phone, {contact, hubHome})` gets the
-  person row, the phone row as it is after sign-in, the contact this code
+  person's and the phone's rows as they are after sign-in (read again), the contact this code
   proved (`{kind, value, key}`), and the code row's `hub_home` (or null).
 - `verify` calls them **last**, after the phone is made and (first phone)
   approved, after `takePreapproved`, `createSession` and the existing
@@ -163,7 +167,10 @@ What the live apps do with it, no app change (Android 3.16.0 on main; iOS
   or by signing in with that address while the invite is open". The effective
   date becomes the merge day, noting that an invite can also be accepted by
   signing in with its address, that the app collects nothing new, and that
-  it replaces the policy of 14 December 2026.
+  it replaces the policy of 14 December 2026. Two more rows: "Your Homes"
+  is kept until the owner removes you or you delete your account (it said
+  "until you leave", which the app can't do), and "Sign-in codes" names the
+  Home's ID that a People-on sign-in keeps with its code.
 - The sign-in notice (version 3) stays: a new version would make every phone
   agree again, and it says what People keeps already.
 
@@ -185,13 +192,14 @@ text changes):
 **Changed**
 
 - `invites.test.mjs:108` and `:123` ("single use"; "used: once more"): the
-  same member's second accept answers 200 with the same body, makes no change
-  and sends no notice; after the owner removes them it answers 410.
+  same member's second accept answers 200 with the same body and makes no
+  change; another person still gets 410. Removal is tested in new test 2
+  instead, because later subtests use these members.
 - `invites.test.mjs:832` and `:833`: the email's exact text, for the new
   lines.
 - `invites.test.mjs:846-847`: `noa` signs in before the invite is sent, so
-  this test still accepts an open invite by its link. The sign-in join is
-  covered by the new tests.
+  this test still accepts an open invite by its link (its email count becomes
+  a delta). The sign-in join is covered by the new tests.
 - `invites.test.mjs:931-940` ("deleting an email-only person revokes their
   open invites"): sign in first, then send the invite, then delete. Otherwise
   the sign-in uses the invite, and the test passes without testing the revoke.
@@ -208,9 +216,10 @@ text changes):
    invite, for a phone the owner rejected for the Home, and after the member
    is removed.
 3. A later phone of a person already in Home A, with open invites to Homes B
-   and C: joins both, pending in each, `pending: true`. The owners of B and
-   C each get one invite_accepted and one phone_waiting; A's owner gets
-   nothing new.
+   and C: joins both, pending in each, `pending: true`. A's owner gets one
+   phone_waiting, from sign-in's own loop as today. The owners of B and C
+   each get one invite_accepted and one phone_waiting, from the join. No
+   notice comes twice.
 4. Expired, revoked and used invites: no join.
 5. Invites to two Homes: both joined, oldest first. A person with both
    contacts and an email and a number invite to one Home: signing in by email
@@ -256,8 +265,9 @@ PR to main → CI green → merge → the verifier recipe of 2026-12-14
 Then the site from main (`landing/`, wrangler), and a look at the live invite
 page in Hebrew and English.
 
-Rollback: tag the saved image back and `docker compose up -d --no-build
---no-deps verifier`. The one schema change is a nullable column, which the
+Rollback: tag the saved image back, put the saved src tgz back (so a later
+`--build` doesn't bring the new files again), and `docker compose up -d
+--no-build --no-deps verifier`. The one schema change is a nullable column, which the
 old code ignores, so there is no database restore. Memberships made by joins
 stay; the owner can remove a member.
 
@@ -281,8 +291,8 @@ miss the deadline, the owner sends the invite again.
   phone model and sign-in time in the members list. **Nobody can leave a Home
   by themselves today**: only the owner removes a member, or the person
   deletes their account in Settings › Gate access. A phone that isn't
-  approved in every one of their Homes can't delete (403 pending); a first
-  phone always can. The same holds today after an accept by link. Bounded by
+  approved in every one of their Homes can't delete (403 pending); an
+  approved first phone can. The same holds today after an accept by link. Bounded by
   what an invite needs (a Home with remote control, so Pro), 20 invites a
   day per Home and 30 per owner, and the invite email, which reaches the
   person first. The owner chose this over a separate Join tap; a Leave

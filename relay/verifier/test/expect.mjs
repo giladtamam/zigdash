@@ -1,7 +1,8 @@
 // Sign-in sends a code only to an expected contact (signin.mjs): a person's, an
 // open invite's, a pending move's, or with a Home's relay login. Tests that sign
 // a new contact in for some other purpose give it an open invite first, to a
-// Home nobody uses, as an owner's invite would; nothing else changes for it.
+// Home nobody uses, as an owner's invite would. It has no sender, so the sign-in
+// joins nothing by it (invites.mjs's joinWaiting); nothing else changes for it.
 import crypto from 'node:crypto';
 import { contactKey, normaliseEmail } from '../people.mjs';
 import { normaliseNumber } from '../signin.mjs';

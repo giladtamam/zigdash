@@ -34,7 +34,10 @@
 //   POST /v1/people/signin/verify  {email | number, code, devicePub} -> {phone, person, pending},
 //                                  start's lang (he or en) kept as the person's; 401 code (also for
 //                                  another devicePub, or a bad email or number: nothing tells them
-//                                  apart), 409 device in use | device revoked, 400 contact | bad body
+//                                  apart), 409 device in use | device revoked, 400 contact | bad body.
+//                                  Last, the onSignedIn callbacks run: invites.mjs joins the open
+//                                  invites to the email address the code proved, unless the code
+//                                  was started with a Home's login (an owner turning People on).
 //
 // Contacts: exactly one of email and number, of a kind PEOPLE_CONTACTS lets in
 // (else 400 contact). Emails: lower-cased and trimmed, then people.mjs's
@@ -125,6 +128,17 @@ export const LOG_LINE = {
 };
 
 /**
+ * The invite email's way in when the link doesn't open the app (an iPhone, or
+ * Gmail's own browser): signing in with the invited address joins the Home
+ * while the invite is open (invites.mjs). The labels are the app's
+ * setupGateSignIn.
+ */
+export const INVITE_SIGNIN_LINE = {
+  en: 'If the link doesn\'t open ZigDash: install the app, tap "Invited to a gate? Sign in" and sign in with this email address.',
+  he: 'אם הקישור לא פותח את ZigDash: התקינו את האפליקציה, הקישו על "הוזמנתם לשער? כניסה" והיכנסו עם כתובת המייל הזו.',
+};
+
+/**
  * What the app shows before sign-in, in Hebrew or English (the app sends its
  * language; English otherwise); a new version must be accepted again.
  */
@@ -181,8 +195,8 @@ export const INVITE_EMAIL = (ownerName, token, base = INVITE_BASE) => {
   const link = INVITE_LINK(token, base);
   return {
     subject: 'הזמנה לפתוח שער ב-ZigDash / You\'re invited to open a gate in ZigDash',
-    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ-${ownerName}`} לפתוח שער ב-ZigDash: ${link}\n${LOG_LINE.he}\n\n` +
-      `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigDash: ${link}\n${LOG_LINE.en}`,
+    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ-${ownerName}`} לפתוח שער ב-ZigDash: ${link}\n${LOG_LINE.he}\n${INVITE_SIGNIN_LINE.he}\n\n` +
+      `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigDash: ${link}\n${LOG_LINE.en}\n${INVITE_SIGNIN_LINE.en}`,
   };
 };
 
@@ -304,6 +318,11 @@ export function createSignin(db, people, {
     create index if not exists people_signin_starts_key on people_signin_starts (key, at);
     create index if not exists people_signin_starts_at on people_signin_starts (at);
   `);
+  // hub_home: the Home whose relay login started the code (an owner turning People on), for
+  // verify's callbacks; added in place. Code before it names its columns, so it ignores it.
+  if (!db.prepare('pragma table_info(people_codes)').all().some((col) => col.name === 'hub_home')) {
+    db.exec('alter table people_codes add column hub_home text');
+  }
 
   /** Seconds until [key] may start again under [limits], or 0. */
   function waitFor(key, limits) {
@@ -411,12 +430,12 @@ export function createSignin(db, people, {
       return [200, { ok: true }];
     }
 
-    // The language waits in the code's row for verify.
+    // The language and the Home of an owner turning People on wait in the code's row for verify.
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
     const salt = crypto.randomBytes(16).toString('hex');
-    db.prepare(`insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries, lang)
-      values (?, ?, ?, ?, ?, ?, 0, ?)`)
-      .run(c.key, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS, lang);
+    db.prepare(`insert or replace into people_codes (contact, hash, salt, device_pub, model, expires_at, tries, lang, hub_home)
+      values (?, ?, ?, ?, ?, ?, 0, ?, ?)`)
+      .run(c.key, hashCode(salt, code), salt, devicePub, cleanModel(model), t + CODE_MS, lang, hubHome);
     const message = c.kind === 'email' ? CODE_EMAIL(code, lang ?? 'en') : { subject: null, text: SMS_TEXT(code) };
     const began = Date.now();
     const sent = await send(c, message.subject, message.text);
@@ -438,6 +457,9 @@ export function createSignin(db, people, {
     } catch { return 'failed'; }
     return 'sent';
   }
+
+  /** onSignedIn's callbacks, in the order they were added. */
+  const signedIn = [];
 
   function verify(json) {
     const { code, devicePub } = json;
@@ -476,10 +498,26 @@ export function createSignin(db, people, {
     if (added) {
       for (const h of people.homesOf(person.id)) if (people.phoneIn(people.phone(phone.id), h.home) === 'pending') notices?.phoneWaiting(phone.id, h.home);
     }
+    // Last: a first phone is approved by now (only while its person is in no Home), and the
+    // session is made. A callback that throws is logged by its error's name only (no address)
+    // and fails neither the sign-in nor the next callback.
+    for (const fn of signedIn) {
+      try {
+        fn(people.person(person.id), people.phone(phone.id), { contact: c, hubHome: row.hub_home ?? null });
+      } catch (e) {
+        log(`verifier: after sign-in: ${e?.name || 'error'}`);
+      }
+    }
     return [200, { phone: phone.id, person: person.id, pending: !phone.approved && !moved.length }];
   }
 
   return {
+    /**
+     * [fn] (person, phone, {contact, hubHome}) runs after every sign-in, last: the person's
+     * and the phone's rows as they are then, the contact the code proved ({kind, value, key}),
+     * and the Home whose relay login started the code (an owner turning People on), or null.
+     */
+    onSignedIn: (fn) => { signedIn.push(fn); },
     /** The contact [body] gives (contactOf's, under PEOPLE_CONTACTS and the prefixes), or its error. */
     contactOf: (body) => contactOf(body, { kinds: contacts, prefixes }),
     /** Whether [kind] ('email' or 'sms') is on and has a provider. */
