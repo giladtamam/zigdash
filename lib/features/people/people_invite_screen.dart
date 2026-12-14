@@ -14,6 +14,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
+import '../../data/database/database.dart' show Connection;
+import '../../data/repositories/connection_repo.dart' show connectionsStreamProvider;
+import '../onboarding/demo_service.dart' show isDemoConnection;
 import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_client.dart';
 import 'people_homes.dart';
@@ -22,6 +25,71 @@ import 'people_code_again.dart';
 import 'people_push.dart';
 
 enum _Step { confirm, accepting, notice, email, code, gone, waiting, none }
+
+/// Whether [connections] holds a hub of this phone's own: any connection
+/// but the demo home. Not read within [within], or not at all: none, which
+/// keeps the sign-in as it was (people-polish.md, change 4).
+Future<bool> peopleHasHub(Future<List<Connection>> connections, {Duration within = const Duration(seconds: 2)}) async {
+  try {
+    final all = await connections.timeout(within);
+    return all.any((c) => !isDemoConnection(c.host));
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Where a sign-in ends once its Homes are heard.
+sealed class PeopleSignInEnd {
+  const PeopleSignInEnd();
+}
+
+/// [home] opens, as a member's screen in place of the start.
+final class PeopleSignInOpens extends PeopleSignInEnd {
+  const PeopleSignInOpens(this.home);
+  final String home;
+}
+
+/// Back where the sign-in was opened (Settings), the Homes listed.
+final class PeopleSignInBack extends PeopleSignInEnd {
+  const PeopleSignInBack();
+}
+
+/// The sign-in stays, saying why nothing opens.
+final class PeopleSignInStays extends PeopleSignInEnd {
+  const PeopleSignInStays(this.why);
+  final PeopleSignInWhy why;
+}
+
+/// This phone waits for the owner; nothing is shared with this person; the
+/// invite no longer works.
+enum PeopleSignInWhy { waiting, none, gone }
+
+/// Where the sign-in ends (people-polish.md, change 4): with an [invite],
+/// only a Home shared with this person opens. Without one, a phone with a
+/// [hub] of its own never opens its owner's own Home: it keeps its
+/// dashboards and stays on "nothing shared". With [back] (Settings › Gate
+/// access), such a phone goes back as soon as it has Homes. A phone with no
+/// hub opens a shared Home first, else its own: it has no dashboards to
+/// keep. [waiting]: the kept flag that this phone waits for an owner.
+PeopleSignInEnd peopleSignInEnd({
+  required bool invite,
+  required bool back,
+  required bool hub,
+  required List<PeopleHome> homes,
+  required bool waiting,
+}) {
+  if (!invite && back && hub && homes.isNotEmpty) return const PeopleSignInBack();
+  // Their own Home is not what an invite is about: an owner trying an old
+  // link stays with their dashboards.
+  final shared = homes.where((h) => h.role != 'owner');
+  final open = shared.where((h) => !h.pending).firstOrNull ?? shared.firstOrNull ?? (invite || hub ? null : homes.firstOrNull);
+  if (open != null) return PeopleSignInOpens(open.home);
+  return PeopleSignInStays(waiting
+      ? PeopleSignInWhy.waiting
+      : invite
+          ? PeopleSignInWhy.gone
+          : PeopleSignInWhy.none);
+}
 
 class PeopleInviteScreen extends ConsumerStatefulWidget {
   const PeopleInviteScreen({super.key, this.token});
@@ -185,32 +253,40 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
 
   /// Opens a gate this person has already, or says why there is none: this
   /// phone waits for the owner, or nothing is shared with them (an invite
-  /// that no longer works says that instead).
+  /// that no longer works says that instead); [peopleSignInEnd] decides.
   Future<void> _openHomes() async {
     final l10n = context.l10n;
     final waited = _step == _Step.waiting;
     if (!waited) _go(_Step.accepting);
     final homes = ref.read(peopleHomesProvider.notifier);
+    // Only a sign-in without an invite asks whether the phone has a hub.
+    final hub = widget.token == null ? peopleHasHub(ref.read(connectionsStreamProvider.future)) : Future.value(false);
     final r = await homes.refresh();
     if (!mounted) return;
     switch (r) {
       case PeopleCall.ok:
-        final list = ref.read(peopleHomesProvider);
-        // Their own Home is not what an invite is about: an owner trying
-        // an old link stays with their dashboards.
-        final shared = list.where((h) => h.role != 'owner');
-        final open = shared.where((h) => !h.pending).firstOrNull ??
-            shared.firstOrNull ??
-            (widget.token == null ? list.firstOrNull : null);
-        if (open != null) {
-          if (waited) unawaited(ref.read(peoplePushProvider).sync(again: true));
-          return context.go(Routes.peopleHome(open.home));
+        final hasHub = await hub;
+        if (!mounted) return;
+        final end = peopleSignInEnd(
+          invite: widget.token != null,
+          back: false,
+          hub: hasHub,
+          homes: ref.read(peopleHomesProvider),
+          waiting: homes.waiting,
+        );
+        switch (end) {
+          case PeopleSignInOpens(:final home):
+            if (waited) unawaited(ref.read(peoplePushProvider).sync(again: true));
+            context.go(Routes.peopleHome(home));
+          case PeopleSignInBack():
+            _back();
+          case PeopleSignInStays(:final why):
+            _go(switch (why) {
+              PeopleSignInWhy.waiting => _Step.waiting,
+              PeopleSignInWhy.none => _Step.none,
+              PeopleSignInWhy.gone => _Step.gone,
+            });
         }
-        _go(homes.waiting
-            ? _Step.waiting
-            : widget.token == null
-                ? _Step.none
-                : _Step.gone);
       case PeopleCall.signedOut:
         await _loadNotice();
       case PeopleCall.unreachable:

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/core/router/first_run_redirect.dart';
 import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart' show connectionsStreamProvider;
 import 'package:zigdash/features/onboarding/setup/ha_link.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_code_again.dart';
@@ -105,6 +106,8 @@ void main() {
     final container = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       peopleClientProvider.overrideWithValue(verifier),
+      // No hub on this phone: the sign-in opens what it did before (people-polish.md, change 4).
+      connectionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
     ]);
     addTearDown(container.dispose);
     final router = GoRouter(
