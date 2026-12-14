@@ -1975,7 +1975,7 @@
   "peopleTurnOffYes": "Vypnout",
   "peopleBrokerWarning": "Váš broker pustí kohokoli. Zapněte heslo.",
   "peopleWaiting": "Tento telefon čeká na schválení.",
-  "peopleRevoked": "Tento telefon byl ze ZigGate odebrán.",
+  "peopleRevoked": "Tento telefon byl odebrán.",
   "peopleSignedInAs": "Přihlášeno jako {contact}",
   "peopleContinue": "Pokračovat",
   "peopleNotYou": "Nejste to vy? Přihlásit se znovu",

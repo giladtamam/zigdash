@@ -2058,7 +2058,7 @@
   "peopleTurnOffYes": "Stäng av",
   "peopleBrokerWarning": "Din broker släpper in vem som helst. Slå på ett lösenord.",
   "peopleWaiting": "Den här telefonen väntar på godkännande.",
-  "peopleRevoked": "Den här telefonen togs bort från ZigGate.",
+  "peopleRevoked": "Den här telefonen togs bort.",
   "peopleSignedInAs": "Inloggad som {contact}",
   "peopleContinue": "Fortsätt",
   "peopleNotYou": "Inte du? Logga in igen",

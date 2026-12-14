@@ -6861,7 +6861,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleWaiting => 'Den här telefonen väntar på godkännande.';
 
   @override
-  String get peopleRevoked => 'Den här telefonen togs bort från ZigGate.';
+  String get peopleRevoked => 'Den här telefonen togs bort.';
 
   @override
   String peopleSignedInAs(String contact) {

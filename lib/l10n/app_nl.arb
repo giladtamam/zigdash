@@ -2058,7 +2058,7 @@
   "peopleTurnOffYes": "Uitzetten",
   "peopleBrokerWarning": "Je broker laat iedereen binnen. Zet een wachtwoord aan.",
   "peopleWaiting": "Deze telefoon wacht op goedkeuring.",
-  "peopleRevoked": "Deze telefoon is uit ZigGate verwijderd.",
+  "peopleRevoked": "Deze telefoon is verwijderd.",
   "peopleSignedInAs": "Ingelogd als {contact}",
   "peopleContinue": "Doorgaan",
   "peopleNotYou": "Niet jij? Opnieuw inloggen",

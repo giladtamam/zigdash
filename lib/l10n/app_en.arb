@@ -2492,7 +2492,7 @@
   "@peopleBrokerWarning": {"description": "Card on the gate page: People is on and the home broker accepts connections with no login again."},
   "peopleWaiting": "This phone waits for approval.",
   "@peopleWaiting": {"description": "People: the owner's phone isn't approved for this home yet."},
-  "peopleRevoked": "This phone was removed from ZigGate.",
+  "peopleRevoked": "This phone was removed.",
   "@peopleRevoked": {"description": "People sign-in: this phone was revoked and can't sign in again."},
   "peopleSignedInAs": "Signed in as {contact}",
   "@peopleSignedInAs": {"description": "Turning People on, before the owner claim: the email address (or number) this phone is signed in with, masked.", "placeholders": {"contact": {"type": "String", "example": "n***@g***.com"}}},

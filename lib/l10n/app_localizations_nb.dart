@@ -6853,7 +6853,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleWaiting => 'Denne telefonen venter på godkjenning.';
 
   @override
-  String get peopleRevoked => 'Denne telefonen ble fjernet fra ZigGate.';
+  String get peopleRevoked => 'Denne telefonen ble fjernet.';
 
   @override
   String peopleSignedInAs(String contact) {

@@ -6912,7 +6912,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peopleWaiting => 'Ce téléphone attend une approbation.';
 
   @override
-  String get peopleRevoked => 'Ce téléphone a été retiré de ZigGate.';
+  String get peopleRevoked => 'Ce téléphone a été retiré.';
 
   @override
   String peopleSignedInAs(String contact) {

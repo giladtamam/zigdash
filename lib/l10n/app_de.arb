@@ -2058,7 +2058,7 @@
   "peopleTurnOffYes": "Ausschalten",
   "peopleBrokerWarning": "Ihr Broker lässt jeden herein. Schalten Sie ein Passwort ein.",
   "peopleWaiting": "Dieses Telefon wartet auf Freigabe.",
-  "peopleRevoked": "Dieses Telefon wurde aus ZigGate entfernt.",
+  "peopleRevoked": "Dieses Telefon wurde entfernt.",
   "peopleSignedInAs": "Angemeldet als {contact}",
   "peopleContinue": "Weiter",
   "peopleNotYou": "Nicht Sie? Neu anmelden",

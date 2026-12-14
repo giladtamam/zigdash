@@ -1975,7 +1975,7 @@
   "peopleTurnOffYes": "Disattiva",
   "peopleBrokerWarning": "Il tuo broker fa entrare chiunque. Attiva una password.",
   "peopleWaiting": "Questo telefono attende l'approvazione.",
-  "peopleRevoked": "Questo telefono è stato rimosso da ZigGate.",
+  "peopleRevoked": "Questo telefono è stato rimosso.",
   "peopleSignedInAs": "Accesso come {contact}",
   "peopleContinue": "Continua",
   "peopleNotYou": "Non sei tu? Accedi di nuovo",

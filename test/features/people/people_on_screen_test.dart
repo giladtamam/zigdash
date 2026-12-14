@@ -1052,7 +1052,7 @@ void main() {
     verifier.verify = PeopleVerify.revoked;
     await open(tester);
     await signIn(tester);
-    expect(find.text('This phone was removed from ZigGate.'), findsOneWidget);
+    expect(find.text('This phone was removed.'), findsOneWidget);
     expect(verifier.calls.where((c) => c.startsWith('owner')), isEmpty);
   });
 

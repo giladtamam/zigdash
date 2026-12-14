@@ -2053,7 +2053,7 @@
   "peopleTurnOffYes": "Выключить",
   "peopleBrokerWarning": "Ваш брокер пускает всех. Включите пароль.",
   "peopleWaiting": "Этот телефон ждёт одобрения.",
-  "peopleRevoked": "Этот телефон удалён из ZigGate.",
+  "peopleRevoked": "Этот телефон удалён.",
   "peopleSignedInAs": "Вход выполнен: {contact}",
   "peopleContinue": "Продолжить",
   "peopleNotYou": "Не вы? Войти заново",

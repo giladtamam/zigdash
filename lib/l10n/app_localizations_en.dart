@@ -6849,7 +6849,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleWaiting => 'This phone waits for approval.';
 
   @override
-  String get peopleRevoked => 'This phone was removed from ZigGate.';
+  String get peopleRevoked => 'This phone was removed.';
 
   @override
   String peopleSignedInAs(String contact) {

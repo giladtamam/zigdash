@@ -6880,7 +6880,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleWaiting => 'Ten telefon czeka na zatwierdzenie.';
 
   @override
-  String get peopleRevoked => 'Ten telefon został usunięty z ZigGate.';
+  String get peopleRevoked => 'Ten telefon został usunięty.';
 
   @override
   String peopleSignedInAs(String contact) {

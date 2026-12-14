@@ -6884,7 +6884,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleWaiting => 'Este celular aguarda aprovação.';
 
   @override
-  String get peopleRevoked => 'Este celular foi removido do ZigGate.';
+  String get peopleRevoked => 'Este celular foi removido.';
 
   @override
   String peopleSignedInAs(String contact) {

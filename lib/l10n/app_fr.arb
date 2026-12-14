@@ -1985,7 +1985,7 @@
   "peopleTurnOffYes": "Désactiver",
   "peopleBrokerWarning": "Votre broker laisse entrer n'importe qui. Activez un mot de passe.",
   "peopleWaiting": "Ce téléphone attend une approbation.",
-  "peopleRevoked": "Ce téléphone a été retiré de ZigGate.",
+  "peopleRevoked": "Ce téléphone a été retiré.",
   "peopleSignedInAs": "Connecté en tant que {contact}",
   "peopleContinue": "Continuer",
   "peopleNotYou": "Pas vous ? Reconnectez-vous",

@@ -6866,7 +6866,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleWaiting => 'Этот телефон ждёт одобрения.';
 
   @override
-  String get peopleRevoked => 'Этот телефон удалён из ZigGate.';
+  String get peopleRevoked => 'Этот телефон удалён.';
 
   @override
   String peopleSignedInAs(String contact) {

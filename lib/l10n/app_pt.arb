@@ -2019,7 +2019,7 @@
   "peopleTurnOffYes": "Desativar",
   "peopleBrokerWarning": "Seu broker deixa qualquer um entrar. Ative uma senha.",
   "peopleWaiting": "Este celular aguarda aprovação.",
-  "peopleRevoked": "Este celular foi removido do ZigGate.",
+  "peopleRevoked": "Este celular foi removido.",
   "peopleSignedInAs": "Conectado como {contact}",
   "peopleContinue": "Continuar",
   "peopleNotYou": "Não é você? Entrar de novo",

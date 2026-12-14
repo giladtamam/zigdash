@@ -2122,7 +2122,7 @@
   "peopleTurnOffYes": "כיבוי",
   "peopleBrokerWarning": "הברוקר שלכם מכניס כל אחד. הפעילו סיסמה.",
   "peopleWaiting": "הטלפון הזה ממתין לאישור.",
-  "peopleRevoked": "הטלפון הזה הוסר מ־ZigGate.",
+  "peopleRevoked": "הטלפון הזה הוסר.",
   "peopleSignedInAs": "מחוברים בתור {contact}",
   "peopleContinue": "המשך",
   "peopleNotYou": "לא אתם? כניסה מחדש",

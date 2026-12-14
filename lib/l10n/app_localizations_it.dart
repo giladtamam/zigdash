@@ -6890,7 +6890,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get peopleWaiting => 'Questo telefono attende l\'approvazione.';
 
   @override
-  String get peopleRevoked => 'Questo telefono è stato rimosso da ZigGate.';
+  String get peopleRevoked => 'Questo telefono è stato rimosso.';
 
   @override
   String peopleSignedInAs(String contact) {

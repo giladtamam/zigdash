@@ -6891,7 +6891,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get peopleWaiting => 'Este teléfono espera aprobación.';
 
   @override
-  String get peopleRevoked => 'Este teléfono se quitó de ZigGate.';
+  String get peopleRevoked => 'Este teléfono se quitó.';
 
   @override
   String peopleSignedInAs(String contact) {

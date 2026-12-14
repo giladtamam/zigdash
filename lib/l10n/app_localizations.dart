@@ -11955,7 +11955,7 @@ abstract class AppLocalizations {
   /// People sign-in: this phone was revoked and can't sign in again.
   ///
   /// In en, this message translates to:
-  /// **'This phone was removed from ZigGate.'**
+  /// **'This phone was removed.'**
   String get peopleRevoked;
 
   /// Turning People on, before the owner claim: the email address (or number) this phone is signed in with, masked.

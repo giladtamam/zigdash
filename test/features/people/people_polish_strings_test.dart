@@ -21,4 +21,9 @@ void main() {
   test('change 2: with remote control off, the button turns it on', () {
     expect(en.remoteSetUp, 'Turn on remote control');
   });
+
+  test('change 5: a removed phone is told without the old name', () {
+    expect(en.peopleRevoked, 'This phone was removed.');
+    expect(he.peopleRevoked, 'הטלפון הזה הוסר.');
+  });
 }

@@ -2053,7 +2053,7 @@
   "peopleTurnOffYes": "Wyłącz",
   "peopleBrokerWarning": "Twój broker wpuszcza każdego. Włącz hasło.",
   "peopleWaiting": "Ten telefon czeka na zatwierdzenie.",
-  "peopleRevoked": "Ten telefon został usunięty z ZigGate.",
+  "peopleRevoked": "Ten telefon został usunięty.",
   "peopleSignedInAs": "Zalogowano jako {contact}",
   "peopleContinue": "Dalej",
   "peopleNotYou": "To nie Ty? Zaloguj się ponownie",

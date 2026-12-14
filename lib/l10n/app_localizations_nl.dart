@@ -6886,7 +6886,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleWaiting => 'Deze telefoon wacht op goedkeuring.';
 
   @override
-  String get peopleRevoked => 'Deze telefoon is uit ZigGate verwijderd.';
+  String get peopleRevoked => 'Deze telefoon is verwijderd.';
 
   @override
   String peopleSignedInAs(String contact) {

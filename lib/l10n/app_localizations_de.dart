@@ -6913,7 +6913,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleWaiting => 'Dieses Telefon wartet auf Freigabe.';
 
   @override
-  String get peopleRevoked => 'Dieses Telefon wurde aus ZigGate entfernt.';
+  String get peopleRevoked => 'Dieses Telefon wurde entfernt.';
 
   @override
   String peopleSignedInAs(String contact) {

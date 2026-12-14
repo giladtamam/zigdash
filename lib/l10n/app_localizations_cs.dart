@@ -6859,7 +6859,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleWaiting => 'Tento telefon čeká na schválení.';
 
   @override
-  String get peopleRevoked => 'Tento telefon byl ze ZigGate odebrán.';
+  String get peopleRevoked => 'Tento telefon byl odebrán.';
 
   @override
   String peopleSignedInAs(String contact) {
