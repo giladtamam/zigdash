@@ -318,10 +318,13 @@ logs_check() {
   fi
 }
 
+# A value it doesn't know runs nothing: never the whole watch by mistake.
 case "${MONITOR_ONLY:-}" in
+  '') ;;
   presence) presence_check; exit "$failed" ;;
   verifier) verifier_run; exit "$failed" ;;
   logs) logs_check; exit "$failed" ;;
+  *) echo "MONITOR_ONLY is presence, verifier or logs, not '$MONITOR_ONLY'" >&2; exit 2 ;;
 esac
 
 # (a) The verifier answers 200 through Caddy.

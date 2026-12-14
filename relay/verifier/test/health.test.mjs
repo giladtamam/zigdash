@@ -13,12 +13,14 @@ import crypto from 'node:crypto';
 import { createVerifier } from '../server.mjs';
 import { createClientWatch, DOWN_AFTER_MS } from '../health.mjs';
 import { commandOf, format } from '../cli.mjs';
+import { fileURLToPath } from 'node:url';
 
 const have = (bin) => spawnSync('which', [bin]).status === 0;
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const plugin = ['/opt/homebrew/lib/mosquitto_dynamic_security.so', '/usr/lib/mosquitto_dynamic_security.so', '/usr/lib/x86_64-linux-gnu/mosquitto_dynamic_security.so'].find((p) => fs.existsSync(p));
 const skip = !have('mosquitto') || !have('mosquitto_ctrl') || !plugin ? 'mosquitto with dynamic security not installed' : false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url));
 
 test('a client counts as down only 30 s after losing its connection, or 30 s after start without one', () => {
   assert.equal(DOWN_AFTER_MS, 30000);
@@ -94,6 +96,7 @@ test('health check against a real broker', { skip }, async (t) => {
   const env = {
     VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', MQTT_URL: url, ADMIN_USER: 'admin', ADMIN_PASSWORD: adminPw,
     HUB_URL: url, PHONE_URL: url, DB: path.join(dir, 'verifier.db'), SWEEP_MS: '0', PEOPLE_KEY_FILE: keyFile,
+    ADMIN_SOCKET: path.join(dir, 'admin.sock'),
   };
   const logged = [];
   const DOWN = 1500; // the 30 s, shortened
@@ -117,7 +120,29 @@ test('health check against a real broker', { skip }, async (t) => {
 
   await t.test('it reports the database, each MQTT client and the key', async () => {
     await until('every client connected', async () => (await check()).ok);
+    await sleep(DOWN + 300); // past the time a client that never connected still counts as up
     assert.deepEqual(await check(), { ok: true, db: true, mqtt: { admin: true, svc: true, presence: true }, people_key: true });
+  });
+
+  await t.test('cli.mjs health check: --json is the one line the monitor reads; the text without it', async () => {
+    // Not spawnSync: it would block this process, which is the verifier the CLI asks.
+    const cli = (...args) => new Promise((resolve) => {
+      const child = spawn(process.execPath, [CLI, ...args], { env: { PATH: process.env.PATH, ADMIN_SOCKET: env.ADMIN_SOCKET } });
+      let stdout = '', stderr = '';
+      child.stdout.on('data', (d) => { stdout += d; });
+      child.stderr.on('data', (d) => { stderr += d; });
+      child.on('close', (code) => resolve({ status: code, stdout, stderr }));
+    });
+    const json = await cli('health', 'check', '--json');
+    assert.equal(json.status, 0, json.stderr);
+    assert.match(json.stdout, /^\{.*\}\n$/, 'exactly one line');
+    const r = JSON.parse(json.stdout);
+    assert.deepEqual(Object.keys(r), ['ok', 'db', 'mqtt', 'people_key']);
+    assert.deepEqual(r, { ok: true, db: true, mqtt: { admin: true, svc: true, presence: true }, people_key: true });
+    const text = await cli('health', 'check');
+    assert.equal(text.status, 0, text.stderr);
+    assert.equal(text.stdout, 'ok\ndatabase: ok\nmqtt admin: connected\nmqtt svc: connected\nmqtt presence: connected\nPeople key: loaded\n');
+    assert.equal(audits('health check'), 0);
   });
 
   await t.test('it writes nothing to people_audit; a command that is audited still is', async () => {
@@ -169,10 +194,12 @@ test('health check without the People key: no svc client kept, and not ok', { sk
   await sleep(600);
   const url = `mqtt://127.0.0.1:${port}`;
   const env = { VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', MQTT_URL: url, ADMIN_USER: 'admin', ADMIN_PASSWORD: adminPw, HUB_URL: url, PHONE_URL: url, SWEEP_MS: '0' };
-  const v = createVerifier(env, { svcPingMs: 0, log: () => {} });
+  const DOWN = 300; // the 30 s, shortened
+  const v = createVerifier(env, { healthDownMs: DOWN, svcPingMs: 0, log: () => {} });
   await v.start();
   t.after(() => v.stop());
   await v.presence.ready();
   for (const end = Date.now() + 8000; Date.now() < end && !v.presence.status().connected; await sleep(40));
+  await sleep(DOWN + 200); // past the time a client that never connected still counts as up
   assert.deepEqual(v.ops['health check'](), { ok: false, db: true, mqtt: { admin: true, presence: true }, people_key: false });
 });

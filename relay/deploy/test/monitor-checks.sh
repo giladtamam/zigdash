@@ -185,6 +185,13 @@ run logs
 ok "no log: email failed" has "$(last)" "Can't read the logs of test-verifier"
 ok "notice-cap's state is left as it was" is "$( [ -f "$tmp/state/notice-cap.down" ] && echo kept )" kept
 
+# 11. A MONITOR_ONLY it doesn't know runs nothing (never the whole watch, which calls real hosts).
+calls=$(wc -l < "$stub/docker.calls" | tr -d ' ')
+before=$(sent)
+run bogus
+ok "unknown MONITOR_ONLY: exit 2" is "$code" 2
+ok "and nothing called" is "$(wc -l < "$stub/docker.calls" | tr -d ' ')/$(sent)" "$calls/$before"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed; the runs' output:"
   cat "$tmp/out"

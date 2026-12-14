@@ -112,3 +112,6 @@ jobs:
       - run: corepack enable && pnpm install --frozen-lockfile
       - name: Verifier tests (relay/verifier)
         run: pnpm test
+      # The relay's watch (deploy/monitor.sh), with stubs: Ubuntu's sh is dash, as on the server.
+      - name: Monitor tests (relay/deploy/test)
+        run: sh ../deploy/test/monitor-presence.sh && sh ../deploy/test/monitor-checks.sh

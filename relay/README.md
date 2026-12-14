@@ -87,7 +87,11 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    (`journalctl -t zigdash-monitor`). The health check by hand:
    `docker compose exec verifier node cli.mjs health check` (not kept in the
    audit log). The `verifier` check needs a verifier that has that command, so
-   deploy the verifier before this `monitor.sh`. Tests, which call nothing real:
+   deploy the verifier before this `monitor.sh`, and to roll back, put back the
+   old `monitor.sh` before the old verifier image (under this `monitor.sh`, a
+   verifier without the command fails `verifier` every hour). `email-cap` reads
+   the email cap's line only: SMS sign-in is off (`PEOPLE_CONTACTS` email), and
+   its cap would need its own check. Tests, which call nothing real:
    `sh deploy/test/monitor-presence.sh` and `sh deploy/test/monitor-checks.sh`.
    From outside, the Cloudflare Worker
    `zigdash-uptime` (`tool/uptime-worker/`, cron every 5 minutes, KV
