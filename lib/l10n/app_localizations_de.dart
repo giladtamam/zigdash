@@ -7087,6 +7087,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleMembersList => 'Personen';
 
   @override
+  String get peopleSearch => 'Suchen';
+
+  @override
+  String get peopleSearchNone => 'Niemand gefunden';
+
+  @override
+  String get peopleLinksEnded => 'Beendete Tor-Links';
+
+  @override
   String get peopleInvitedList => 'Eingeladen';
 
   @override

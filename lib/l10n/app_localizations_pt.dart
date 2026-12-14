@@ -7059,6 +7059,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleMembersList => 'Pessoas';
 
   @override
+  String get peopleSearch => 'Pesquisar';
+
+  @override
+  String get peopleSearchNone => 'Ninguém encontrado';
+
+  @override
+  String get peopleLinksEnded => 'Links encerrados';
+
+  @override
   String get peopleInvitedList => 'Convidados';
 
   @override

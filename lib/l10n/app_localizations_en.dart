@@ -7017,7 +7017,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleWaitingList => 'Waiting';
 
   @override
-  String get peopleMembersList => 'People';
+  String get peopleMembersList => 'Members';
+
+  @override
+  String get peopleSearch => 'Search';
+
+  @override
+  String get peopleSearchNone => 'Nobody found';
+
+  @override
+  String get peopleLinksEnded => 'Ended links';
 
   @override
   String get peopleInvitedList => 'Invited';

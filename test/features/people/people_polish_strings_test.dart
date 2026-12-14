@@ -31,4 +31,15 @@ void main() {
     expect(en.peopleCodeAgain, 'Send a new code');
     expect(he.peopleCodeAgain, 'שליחת קוד חדש');
   });
+
+  test('change 1: search, nobody found, ended links; the members heading', () {
+    expect(en.peopleSearch, 'Search');
+    expect(he.peopleSearch, 'חיפוש');
+    expect(en.peopleSearchNone, 'Nobody found');
+    expect(he.peopleSearchNone, 'לא נמצא אף אחד');
+    expect(en.peopleLinksEnded, 'Ended links');
+    expect(he.peopleLinksEnded, 'קישורים שהסתיימו');
+    expect(en.peopleMembersList, 'Members', reason: 'not "People" twice on one screen');
+    expect(he.peopleMembersList, 'אנשים');
+  });
 }

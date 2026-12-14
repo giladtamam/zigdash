@@ -7061,6 +7061,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleMembersList => 'Personen';
 
   @override
+  String get peopleSearch => 'Zoeken';
+
+  @override
+  String get peopleSearchNone => 'Niemand gevonden';
+
+  @override
+  String get peopleLinksEnded => 'Beëindigde poortlinks';
+
+  @override
   String get peopleInvitedList => 'Uitgenodigd';
 
   @override

@@ -7029,6 +7029,15 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleMembersList => 'Lidé';
 
   @override
+  String get peopleSearch => 'Hledat';
+
+  @override
+  String get peopleSearchNone => 'Nikdo nenalezen';
+
+  @override
+  String get peopleLinksEnded => 'Skončené odkazy';
+
+  @override
   String get peopleInvitedList => 'Pozvaní';
 
   @override

@@ -7033,6 +7033,15 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleMembersList => 'Personer';
 
   @override
+  String get peopleSearch => 'Sök';
+
+  @override
+  String get peopleSearchNone => 'Ingen hittades';
+
+  @override
+  String get peopleLinksEnded => 'Avslutade länkar';
+
+  @override
   String get peopleInvitedList => 'Inbjudna';
 
   @override

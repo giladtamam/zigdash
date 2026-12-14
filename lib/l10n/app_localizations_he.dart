@@ -6933,6 +6933,15 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleMembersList => 'אנשים';
 
   @override
+  String get peopleSearch => 'חיפוש';
+
+  @override
+  String get peopleSearchNone => 'לא נמצא אף אחד';
+
+  @override
+  String get peopleLinksEnded => 'קישורים שהסתיימו';
+
+  @override
   String get peopleInvitedList => 'מוזמנים';
 
   @override

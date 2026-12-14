@@ -12237,8 +12237,26 @@ abstract class AppLocalizations {
   /// People screen: heading of the list of people in the home.
   ///
   /// In en, this message translates to:
-  /// **'People'**
+  /// **'Members'**
   String get peopleMembersList;
+
+  /// People screen: the hint in the search field over a long list of people, invites and links.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get peopleSearch;
+
+  /// People screen: the one line when the search matches no person, invite or link.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody found'**
+  String get peopleSearchNone;
+
+  /// People screen: heading of the one-time links that ended (used up, expired or revoked) in the last 30 days, at the bottom of the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended links'**
+  String get peopleLinksEnded;
 
   /// People screen: heading of the list of invites not yet accepted.
   ///

@@ -7025,6 +7025,15 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleMembersList => 'Personer';
 
   @override
+  String get peopleSearch => 'Søk';
+
+  @override
+  String get peopleSearchNone => 'Ingen funnet';
+
+  @override
+  String get peopleLinksEnded => 'Avsluttede lenker';
+
+  @override
   String get peopleInvitedList => 'Inviterte';
 
   @override

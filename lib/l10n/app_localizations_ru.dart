@@ -7036,6 +7036,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleMembersList => 'Люди';
 
   @override
+  String get peopleSearch => 'Поиск';
+
+  @override
+  String get peopleSearchNone => 'Никого не найдено';
+
+  @override
+  String get peopleLinksEnded => 'Недействующие ссылки';
+
+  @override
   String get peopleInvitedList => 'Приглашённые';
 
   @override
