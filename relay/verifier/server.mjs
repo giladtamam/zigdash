@@ -171,6 +171,7 @@ import { createPeople } from './people.mjs';
 import { CONTACT_KINDS, createSignin, INVITE_BASE, readEmailKey, resendEmail } from './signin.mjs';
 import { createSvc, readPeopleKey, svcDeny, PING_MS } from './svc.mjs';
 import { createPresence, SWEEP_MS } from './presence.mjs';
+import { createClientWatch, DOWN_AFTER_MS } from './health.mjs';
 import { createGates } from './gates.mjs';
 import { createInvites } from './invites.mjs';
 import { createPress } from './press.mjs';
@@ -250,7 +251,8 @@ const sameSecret = (a, b) => {
  * for the 5 s the chat service gets to answer; [sms] for the SMS provider (signin.mjs's fakeSms); [email] for
  * the email provider (fakeEmail);
  * [svcPingMs] for the 5 minutes between svc pings; [svcAnswerMs] for the 5 s an Engine gets to answer;
- * [pushFetch] for the fetch that reaches the push services.
+ * [pushFetch] for the fetch that reaches the push services; [healthDownMs] for the 30 s an MQTT client may
+ * be away before `health check` counts it down.
  */
 export function createVerifier(env = process.env, hooks = {}) {
   const now = hooks.now || Date.now;
@@ -309,6 +311,8 @@ export function createVerifier(env = process.env, hooks = {}) {
 
   // ---------- storage ----------
   const db = new DatabaseSync(cfg.db);
+  // A write during the nightly backup waits up to 2 s instead of failing.
+  db.exec('pragma busy_timeout = 2000');
   db.exec(`
     create table if not exists homes (id text primary key, token_hash text unique, created integer);
     create table if not exists phones (username text primary key, home text, pw_hash text, created integer);
@@ -332,14 +336,17 @@ export function createVerifier(env = process.env, hooks = {}) {
     contacts: cfg.contacts, prefixes: cfg.smsPrefixes, smsPerHour: cfg.smsPerHour, smsPerDay: cfg.smsPerDay,
     emailPerHour: cfg.emailPerHour, emailPerDay: cfg.emailPerDay, log, now, notices, unexpectedMs: hooks.signinUnexpectedMs,
   });
+  // The MQTT clients the verifier keeps, for `health check` (health.mjs): the svc one only with the People key.
+  const clientWatch = createClientWatch(['admin', ...(cfg.peopleKey ? ['svc'] : []), 'presence'],
+    { now, downAfterMs: hooks.healthDownMs ?? DOWN_AFTER_MS });
   const svc = createSvc(db, people, {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,
-    control: (commands) => control(commands), settle: (commands) => settle(commands),
+    control: (commands) => control(commands), settle: (commands) => settle(commands), onLink: (up) => clientWatch.set('svc', up),
   });
   // Installed Homes: whether their hub is connected (presence.mjs). Its own broker login, with or without the People key.
   const presence = createPresence(db, {
     mqttUrl: cfg.mqttUrl, log, now, sweepMs: hooks.presenceSweepMs ?? SWEEP_MS, askMs: hooks.presenceAskMs,
-    control: (commands) => control(commands), settle: (commands) => settle(commands),
+    control: (commands) => control(commands), settle: (commands) => settle(commands), onLink: (up) => clientWatch.set('presence', up),
   });
   const gates = createGates(people, svc, { now });
   const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
@@ -1316,6 +1323,19 @@ export function createVerifier(env = process.env, hooks = {}) {
       return withLock(id, async () => ({ home: id, outcome: presence.dropHome(id) ? 'uninstalled' : 'not installed' }));
     },
     'homes status': () => presence.status(),
+    // The private deep check (health.mjs): {ok, db, mqtt: {client: connected}, people_key}.
+    'health check': () => {
+      let answers = false;
+      try {
+        db.prepare('select 1 from homes limit 1').get();
+        answers = true;
+      } catch (e) {
+        log(`verifier: health check: database: ${e.message}`);
+      }
+      const mqttClients = clientWatch.report();
+      const key = !!cfg.peopleKey;
+      return { ok: answers && key && Object.values(mqttClients).every(Boolean), db: answers, mqtt: mqttClients, people_key: key };
+    },
     // ZigGate people: the installer's commands (support.mjs).
     ...support.ops,
   };
@@ -1323,15 +1343,16 @@ export function createVerifier(env = process.env, hooks = {}) {
   /**
    * One command as cli.mjs sends it, {op, args, by}: [status, {ok, result} |
    * {error}]. Every command is a support audit row (support.mjs): [by] who ran
-   * it on the host, as cli.mjs read it. Except `homes status`: it only reads,
-   * and the monitor runs it every five minutes (288 rows a day would bury the rest).
+   * it on the host, as cli.mjs read it. Except `homes status` and `health check`:
+   * they only read, and the monitor runs them every five minutes (288 rows a day
+   * each would bury the rest).
    */
   async function command(body) {
     const op = body && ops[body.op];
     if (!op) return [404, { error: 'no such command' }];
     const by = typeof body.by === 'string' && body.by ? body.by.slice(0, 64) : 'unknown';
     const args = body.args && typeof body.args === 'object' ? body.args : {};
-    const audited = body.op !== 'homes status';
+    const audited = body.op !== 'homes status' && body.op !== 'health check';
     let result;
     try {
       result = await op({ ...args, by });
@@ -1382,9 +1403,12 @@ export function createVerifier(env = process.env, hooks = {}) {
     /** The public routes, for tests that serve them without a broker. */
     handle,
     async start() {
+      clientWatch.start();
       // A new clientId each start: a fixed one could be taken over by any login connecting with it.
       admin = mqtt.connect(cfg.mqttUrl, { username: cfg.adminUser, password: cfg.adminPassword, clientId: `zigdash-verifier-${crypto.randomBytes(8).toString('hex')}`, protocolVersion: 5 });
       admin.on('error', (e) => console.error('verifier mqtt:', e.message));
+      admin.on('connect', () => clientWatch.set('admin', true));
+      admin.on('close', () => clientWatch.set('admin', false));
       await new Promise((resolve, reject) => {
         admin.once('connect', resolve);
         setTimeout(() => reject(new Error('could not reach the broker')), 10000);
