@@ -92,10 +92,18 @@ PeopleSignInEnd peopleSignInEnd({
 }
 
 class PeopleInviteScreen extends ConsumerStatefulWidget {
-  const PeopleInviteScreen({super.key, this.token});
+  const PeopleInviteScreen({super.key, this.token, this.back = false});
+
+  /// The sign-in without an invite at [uri], [Routes.peopleSignIn] or
+  /// [Routes.peopleSignInBack].
+  factory PeopleInviteScreen.signIn(Uri uri) => PeopleInviteScreen(back: uri.queryParameters['back'] == '1');
 
   /// The invite, or null to sign in without one.
   final String? token;
+
+  /// Opened from Settings › Gate access while signed out: on a phone with a
+  /// hub of its own, back there once signed in (people-polish.md, D1 (a)).
+  final bool back;
 
   @override
   ConsumerState<PeopleInviteScreen> createState() => _PeopleInviteScreenState();
@@ -269,7 +277,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
         if (!mounted) return;
         final end = peopleSignInEnd(
           invite: widget.token != null,
-          back: false,
+          back: widget.back,
           hub: hasHub,
           homes: ref.read(peopleHomesProvider),
           waiting: homes.waiting,
@@ -383,8 +391,9 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
               autofillHints: const [AutofillHints.email],
               decoration: InputDecoration(
                 labelText: l10n.peopleEmail,
-                // No invite open: only an invited address gets a code.
-                helperText: widget.token == null ? l10n.peopleSignInEmailHint : null,
+                // No invite open: only an invited address gets a code. Not
+                // said to someone back from Settings, who signed in before.
+                helperText: widget.token == null && !widget.back ? l10n.peopleSignInEmailHint : null,
                 helperMaxLines: 2,
               ),
             ),

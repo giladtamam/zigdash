@@ -148,6 +148,18 @@ void main() {
       expect(await row(session: null), isFalse);
     });
 
+    test('signed in again from Settings › Gate access (people-polish.md, D1 (a)): shown again', () async {
+      hubSays(true);
+      PeopleSession? now;
+      late ProviderContainer container;
+      expect(await row(sessionRead: () async => now, then: (c) => container = c), isFalse);
+      // The sign-in invalidates the session; its refresh brings the list back.
+      now = _session;
+      container.invalidate(peopleSessionProvider);
+      await settle();
+      expect(container.read(peopleGateRowProvider('c1')), isTrue);
+    });
+
     test('an owner still waiting for approval', () async {
       hubSays(true);
       expect(await row(homes: const [PeopleHome(home: _homeId, role: 'owner', pending: true)]), isFalse);

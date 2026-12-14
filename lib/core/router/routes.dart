@@ -105,6 +105,10 @@ class Routes {
   /// phone or after signing out.
   static const peopleSignIn = '/gate-sign-in';
 
+  /// The same from Settings › Gate access while signed out (people-polish.md,
+  /// D1 (a)): on a phone with a hub, it goes back to Settings once signed in.
+  static const peopleSignInBack = '$peopleSignIn?back=1';
+
   /// Whether [uri] may open an invite: a link from `https://zigdash.app`,
   /// or the app going there itself (no scheme, no host). Any other host or
   /// scheme, `zigdash://` from outside included, opens nothing.

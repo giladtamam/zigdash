@@ -133,7 +133,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.peopleSignIn,
-        builder: (_, _) => const PeopleInviteScreen(),
+        builder: (_, state) => PeopleInviteScreen.signIn(state.uri),
       ),
       GoRoute(
         path: Routes.peopleHomePattern,
