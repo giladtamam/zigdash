@@ -6839,6 +6839,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peopleSendCode => 'Envoyer le code';
 
   @override
+  String get peopleCodeAgain => 'Envoyer un nouveau code';
+
+  @override
   String get peopleCode => 'Code reçu par SMS';
 
   @override

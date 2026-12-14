@@ -26,4 +26,9 @@ void main() {
     expect(en.peopleRevoked, 'This phone was removed.');
     expect(he.peopleRevoked, 'הטלפון הזה הוסר.');
   });
+
+  test('change 3: a new code', () {
+    expect(en.peopleCodeAgain, 'Send a new code');
+    expect(he.peopleCodeAgain, 'שליחת קוד חדש');
+  });
 }

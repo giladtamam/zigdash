@@ -18,6 +18,7 @@ import '../panels/widgets/device_tile_panel.dart' show ltr;
 import 'people_client.dart';
 import 'people_homes.dart';
 import 'people_account.dart' show peopleAccountProvider, peopleSessionProvider;
+import 'people_code_again.dart';
 import 'people_push.dart';
 
 enum _Step { confirm, accepting, notice, email, code, gone, waiting, none }
@@ -41,6 +42,9 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
   String? _signedInAs;
   final _email = TextEditingController();
   final _code = TextEditingController();
+
+  /// Codes sent: "Send a new code" waits after each.
+  var _sends = 0;
 
   PeopleClient get _client => ref.read(peopleClientProvider);
 
@@ -131,6 +135,9 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
     final r = await _client.startSignIn(_email.text, _notice!, lang: Localizations.localeOf(context).languageCode);
     switch (r) {
       case PeopleStart.sent:
+        // A new code replaces the last one.
+        _code.clear();
+        _sends++;
         _go(_Step.code);
       case PeopleStart.badEmail:
         _fail(l10n.peopleBadEmail);
@@ -326,6 +333,8 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
               onPressed: _busy ? null : () => _run(_signIn),
               child: Text(l10n.peopleSignIn),
             ),
+            const SizedBox(height: 8),
+            PeopleCodeAgain(sends: _sends, busy: _busy, onPressed: () => _run(_sendCode)),
           ],
         _Step.gone => [
             Text(l10n.peopleInviteGone, key: const Key('people-invite-gone'), style: theme.textTheme.titleMedium),

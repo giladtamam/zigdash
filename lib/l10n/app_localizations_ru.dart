@@ -6796,6 +6796,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleSendCode => 'Отправить код';
 
   @override
+  String get peopleCodeAgain => 'Отправить новый код';
+
+  @override
   String get peopleCode => 'Код из SMS';
 
   @override

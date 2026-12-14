@@ -2036,6 +2036,7 @@
   "peopleEmailCode": "Code uit de e-mail",
   "peopleBadEmail": "Vul een e-mailadres in",
   "peopleSendCode": "Code versturen",
+  "peopleCodeAgain": "Nieuwe code sturen",
   "peopleCode": "Code uit de sms",
   "peopleSignIn": "Inloggen",
   "peopleBadNumber": "Vul een Israëlisch mobiel nummer in (05…).",

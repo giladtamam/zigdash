@@ -6813,6 +6813,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleSendCode => 'Code versturen';
 
   @override
+  String get peopleCodeAgain => 'Nieuwe code sturen';
+
+  @override
   String get peopleCode => 'Code uit de sms';
 
   @override

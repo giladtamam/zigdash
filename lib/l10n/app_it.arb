@@ -1953,6 +1953,7 @@
   "peopleEmailCode": "Codice dall'email",
   "peopleBadEmail": "Inserisci un indirizzo email",
   "peopleSendCode": "Invia codice",
+  "peopleCodeAgain": "Invia un nuovo codice",
   "peopleCode": "Codice dall'SMS",
   "peopleSignIn": "Accedi",
   "peopleBadNumber": "Inserisci un cellulare israeliano (05…).",

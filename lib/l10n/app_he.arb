@@ -2100,6 +2100,7 @@
   "peopleEmailCode": "הקוד מהמייל",
   "peopleBadEmail": "הזינו כתובת מייל",
   "peopleSendCode": "שליחת קוד",
+  "peopleCodeAgain": "שליחת קוד חדש",
   "peopleCode": "הקוד מה־SMS",
   "peopleSignIn": "כניסה",
   "peopleBadNumber": "הזינו מספר נייד ישראלי (05…).",

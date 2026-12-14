@@ -2036,6 +2036,7 @@
   "peopleEmailCode": "Kod från e-posten",
   "peopleBadEmail": "Ange en e-postadress",
   "peopleSendCode": "Skicka kod",
+  "peopleCodeAgain": "Skicka en ny kod",
   "peopleCode": "Kod från sms:et",
   "peopleSignIn": "Logga in",
   "peopleBadNumber": "Ange ett israeliskt mobilnummer (05…).",

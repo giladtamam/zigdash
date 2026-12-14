@@ -6808,6 +6808,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleSendCode => 'Wyślij kod';
 
   @override
+  String get peopleCodeAgain => 'Wyślij nowy kod';
+
+  @override
   String get peopleCode => 'Kod z SMS-a';
 
   @override

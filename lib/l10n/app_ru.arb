@@ -2031,6 +2031,7 @@
   "peopleEmailCode": "Код из письма",
   "peopleBadEmail": "Введите e-mail",
   "peopleSendCode": "Отправить код",
+  "peopleCodeAgain": "Отправить новый код",
   "peopleCode": "Код из SMS",
   "peopleSignIn": "Войти",
   "peopleBadNumber": "Введите израильский номер мобильного (05…).",

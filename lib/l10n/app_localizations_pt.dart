@@ -6812,6 +6812,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get peopleSendCode => 'Enviar código';
 
   @override
+  String get peopleCodeAgain => 'Enviar um novo código';
+
+  @override
   String get peopleCode => 'Código do SMS';
 
   @override

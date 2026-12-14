@@ -6782,6 +6782,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleSendCode => 'Send kode';
 
   @override
+  String get peopleCodeAgain => 'Send en ny kode';
+
+  @override
   String get peopleCode => 'Kode fra SMS-en';
 
   @override

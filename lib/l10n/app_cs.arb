@@ -1953,6 +1953,7 @@
   "peopleEmailCode": "Kód z e-mailu",
   "peopleBadEmail": "Zadejte e-mailovou adresu",
   "peopleSendCode": "Poslat kód",
+  "peopleCodeAgain": "Poslat nový kód",
   "peopleCode": "Kód z SMS",
   "peopleSignIn": "Přihlásit se",
   "peopleBadNumber": "Zadejte izraelské číslo mobilu (05…).",

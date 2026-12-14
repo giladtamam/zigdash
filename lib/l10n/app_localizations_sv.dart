@@ -6790,6 +6790,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get peopleSendCode => 'Skicka kod';
 
   @override
+  String get peopleCodeAgain => 'Skicka en ny kod';
+
+  @override
   String get peopleCode => 'Kod från sms:et';
 
   @override

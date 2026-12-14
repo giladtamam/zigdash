@@ -1963,6 +1963,7 @@
   "peopleEmailCode": "Code reçu par e-mail",
   "peopleBadEmail": "Saisissez une adresse e-mail",
   "peopleSendCode": "Envoyer le code",
+  "peopleCodeAgain": "Envoyer un nouveau code",
   "peopleCode": "Code reçu par SMS",
   "peopleSignIn": "Se connecter",
   "peopleBadNumber": "Saisissez un numéro de mobile israélien (05…).",

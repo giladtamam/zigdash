@@ -2036,6 +2036,7 @@
   "peopleEmailCode": "Código del correo",
   "peopleBadEmail": "Escribe un correo electrónico",
   "peopleSendCode": "Enviar código",
+  "peopleCodeAgain": "Enviar un código nuevo",
   "peopleCode": "Código del SMS",
   "peopleSignIn": "Iniciar sesión",
   "peopleBadNumber": "Escribe un móvil israelí (05…).",

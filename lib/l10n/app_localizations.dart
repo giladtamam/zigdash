@@ -11820,6 +11820,12 @@ abstract class AppLocalizations {
   /// **'Send code'**
   String get peopleSendCode;
 
+  /// People sign-in, under the code field: sends a new code to the same address (off for 30 s after each code).
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new code'**
+  String get peopleCodeAgain;
+
   /// Label of the code field in People sign-in (SMS sign-in, not shown while email is the only way in).
   ///
   /// In en, this message translates to:

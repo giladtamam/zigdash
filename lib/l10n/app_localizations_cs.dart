@@ -6789,6 +6789,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleSendCode => 'Poslat kód';
 
   @override
+  String get peopleCodeAgain => 'Poslat nový kód';
+
+  @override
   String get peopleCode => 'Kód z SMS';
 
   @override

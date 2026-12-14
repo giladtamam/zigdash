@@ -1997,6 +1997,7 @@
   "peopleEmailCode": "Código do e-mail",
   "peopleBadEmail": "Digite um endereço de e-mail",
   "peopleSendCode": "Enviar código",
+  "peopleCodeAgain": "Enviar um novo código",
   "peopleCode": "Código do SMS",
   "peopleSignIn": "Entrar",
   "peopleBadNumber": "Digite um número de celular israelense (05…).",

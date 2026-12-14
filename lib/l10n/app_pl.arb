@@ -2031,6 +2031,7 @@
   "peopleEmailCode": "Kod z e-maila",
   "peopleBadEmail": "Wpisz adres e-mail",
   "peopleSendCode": "Wyślij kod",
+  "peopleCodeAgain": "Wyślij nowy kod",
   "peopleCode": "Kod z SMS-a",
   "peopleSignIn": "Zaloguj się",
   "peopleBadNumber": "Wpisz izraelski numer komórki (05…).",

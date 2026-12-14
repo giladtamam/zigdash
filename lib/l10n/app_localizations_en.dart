@@ -6779,6 +6779,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleSendCode => 'Send code';
 
   @override
+  String get peopleCodeAgain => 'Send a new code';
+
+  @override
   String get peopleCode => 'Code from the SMS';
 
   @override

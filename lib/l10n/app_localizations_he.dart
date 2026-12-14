@@ -6696,6 +6696,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleSendCode => 'שליחת קוד';
 
   @override
+  String get peopleCodeAgain => 'שליחת קוד חדש';
+
+  @override
   String get peopleCode => 'הקוד מה־SMS';
 
   @override
