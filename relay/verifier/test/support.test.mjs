@@ -27,11 +27,12 @@ test('the move text and mask', () => {
   assert.equal(maskMoved('+972501234123'), '+97250****123');
   assert.ok(ENGINE_MASKED_RE.test(maskMoved('+972501234123')));
   const t = Date.UTC(2026, 11, 6, 18, 30);
-  assert.equal(moveDate(t), '6 Dec 2026, 20:30', 'Israel time');
+  assert.equal(moveDate(t), '6 Dec 2026, 20:30 (Israel time)', 'Israel time, named');
+  assert.equal(moveDate(t, 'he'), '6 בדצמ׳ 2026, 20:30 (שעון ישראל)');
   assert.equal(MOVE_TEXT('owner', '+97250****123', t, 'TOKEN'),
-    'Ownership of your ZigDash gate is moving to +97250****123 on 6 Dec 2026, 20:30. Not you? Open ZigDash to cancel: https://relay.zigdash.app/m/TOKEN');
+    'Ownership of your ZigDash gate is moving to +97250****123 on 6 Dec 2026, 20:30 (Israel time). Not you? Open ZigDash to cancel: https://relay.zigdash.app/m/TOKEN');
   assert.equal(MOVE_TEXT('phone', '****', t, 'TOKEN'),
-    'A new phone is being added as the owner of your ZigDash gate on 6 Dec 2026, 20:30. Not you? Open ZigDash to cancel: https://relay.zigdash.app/m/TOKEN');
+    'A new phone is being added as the owner of your ZigDash gate on 6 Dec 2026, 20:30 (Israel time). Not you? Open ZigDash to cancel: https://relay.zigdash.app/m/TOKEN');
   assert.ok(ENGINE_MASKED_RE.test('****'), 'an owner-phone move\'s notice masks everything');
 });
 
@@ -373,9 +374,13 @@ test('ZigGate people: admin and support', async (t) => {
     const shown = await page('GET', url);
     assert.equal(shown.status, 200);
     assert.match(shown.html, /Ownership of your ZigDash gate is moving/);
+    const { effective } = (await run('people moves', {})).moves.find((m) => m.home === home);
+    assert.ok(shown.html.includes(`On ${moveDate(effective)}`) && shown.html.includes('(Israel time)'), 'the same date as the SMS, its zone named');
     assert.match(shown.html, new RegExp(`action="${url}/cancel"`));
     assert.match(shown.csp, /default-src 'none'/);
-    assert.match((await page('GET', url, 'he-IL')).html, /dir="rtl"/);
+    const he = (await page('GET', url, 'he-IL')).html;
+    assert.match(he, /dir="rtl"/);
+    assert.ok(he.includes(`ב-${moveDate(effective, 'he')}`) && he.includes('(שעון ישראל)'));
     assert.equal((await run('people moves', {})).moves.filter((m) => m.home === home).length, 1, 'a load cancels nothing');
     const done = await page('POST', `${url}/cancel`);
     assert.deepEqual([done.status, /Cancelled/.test(done.html)], [200, true]);
