@@ -1,0 +1,24 @@
+// The People polish strings (docs/design/people-polish.md), in English and
+// Hebrew: what the screens say, checked once here.
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+
+void main() {
+  final en = lookupAppLocalizations(const Locale('en'));
+  final he = lookupAppLocalizations(const Locale('he'));
+
+  test('change 2: a busy press was just pressed', () {
+    expect(en.peoplePressBusy, 'Just pressed');
+    expect(he.peoplePressBusy, 'נלחץ הרגע');
+  });
+
+  test('change 2: the Limits chips name the hour and the day', () {
+    expect(en.peopleLimitsChip(12, 60), '12/h · 60/day');
+    expect(he.peopleLimitsChip(12, 60), '12 בשעה · 60 ביום');
+  });
+
+  test('change 2: with remote control off, the button turns it on', () {
+    expect(en.remoteSetUp, 'Turn on remote control');
+  });
+}

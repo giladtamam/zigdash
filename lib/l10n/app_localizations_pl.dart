@@ -6917,7 +6917,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get peopleHomePending => 'Czeka na zatwierdzenie przez właściciela';
 
   @override
-  String get peoplePressBusy => 'Zajęte. Spróbuj ponownie';
+  String get peoplePressBusy => 'Właśnie naciśnięto';
 
   @override
   String get peoplePressMayBeOpen => 'Może być już otwarta';
@@ -7321,7 +7321,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/godz. · $day/dzień';
   }
 
   @override

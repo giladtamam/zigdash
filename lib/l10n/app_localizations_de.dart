@@ -6950,7 +6950,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleHomePending => 'Wartet auf Freigabe durch den Eigentümer';
 
   @override
-  String get peoplePressBusy => 'Belegt. Erneut versuchen';
+  String get peoplePressBusy => 'Gerade gedrückt';
 
   @override
   String get peoplePressMayBeOpen => 'Vielleicht schon offen';
@@ -7348,7 +7348,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/Std. · $day/Tag';
   }
 
   @override

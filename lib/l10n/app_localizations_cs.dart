@@ -6895,7 +6895,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleHomePending => 'Čeká se, až vlastník schválí tento telefon';
 
   @override
-  String get peoplePressBusy => 'Obsazeno. Zkuste znovu';
+  String get peoplePressBusy => 'Právě stisknuto';
 
   @override
   String get peoplePressMayBeOpen => 'Možná už otevřená';
@@ -7291,7 +7291,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/h · $day/den';
   }
 
   @override

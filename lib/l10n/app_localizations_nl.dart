@@ -6924,7 +6924,7 @@ class AppLocalizationsNl extends AppLocalizations {
       'Wacht tot de eigenaar deze telefoon goedkeurt';
 
   @override
-  String get peoplePressBusy => 'Bezet. Opnieuw proberen';
+  String get peoplePressBusy => 'Net ingedrukt';
 
   @override
   String get peoplePressMayBeOpen => 'Misschien al open';
@@ -7322,7 +7322,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/u · $day/dag';
   }
 
   @override

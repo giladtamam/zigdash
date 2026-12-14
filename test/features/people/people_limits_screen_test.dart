@@ -121,7 +121,7 @@ void main() {
 
   testWidgets('caps with no chip: an extra selected chip with their values', (tester) async {
     await open(tester, caps: const PeopleCaps(4, 40));
-    expect(find.text('4/40'), findsOneWidget);
+    expect(find.text('4/h · 40/day'), findsOneWidget);
     expect(chip(tester, 4, 40).selected, isTrue);
     expect(tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).where((c) => c.selected), hasLength(1));
   });

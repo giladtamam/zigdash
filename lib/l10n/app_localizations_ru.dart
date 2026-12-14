@@ -6902,7 +6902,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleHomePending => 'Ожидает одобрения владельца';
 
   @override
-  String get peoplePressBusy => 'Занято. Ещё раз';
+  String get peoplePressBusy => 'Только что нажато';
 
   @override
   String get peoplePressMayBeOpen => 'Возможно, уже открыты';
@@ -7302,7 +7302,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/ч · $day/день';
   }
 
   @override

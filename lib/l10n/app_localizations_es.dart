@@ -6930,7 +6930,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esperando a que el propietario apruebe este teléfono';
 
   @override
-  String get peoplePressBusy => 'Ocupada. Reintentar';
+  String get peoplePressBusy => 'Recién pulsado';
 
   @override
   String get peoplePressMayBeOpen => 'Puede que ya esté abierta';
@@ -7326,7 +7326,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/h · $day/día';
   }
 
   @override

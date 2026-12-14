@@ -743,11 +743,11 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         key: const Key('people-add'),
-        tooltip: l10n.peopleInviteAdd,
         onPressed: _inviting ? null : _add,
-        child: _inviting
+        label: Text(l10n.peopleInviteAdd),
+        icon: _inviting
             ? Builder(
                 builder: (context) => SizedBox.square(
                   dimension: 24,

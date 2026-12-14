@@ -12021,7 +12021,7 @@ abstract class AppLocalizations {
   /// A person's gate press (ZigGate people): the gate was being pressed just now; nothing was sent.
   ///
   /// In en, this message translates to:
-  /// **'Busy. Try again'**
+  /// **'Just pressed'**
   String get peoplePressBusy;
 
   /// A person's gate press: the hub saw the gate open or couldn't read its sensor, so it didn't press.
@@ -12633,7 +12633,7 @@ abstract class AppLocalizations {
   /// People limits screen: one choice of caps. hour: presses a gate takes an hour; day: presses a day.
   ///
   /// In en, this message translates to:
-  /// **'{hour}/{day}'**
+  /// **'{hour}/h · {day}/day'**
   String peopleLimitsChip(int hour, int day);
 
   /// People limits screen: the hub took the new limits.

@@ -928,6 +928,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('people-add-working')), findsOneWidget);
+      expect(find.descendant(of: invite, matching: find.byIcon(Icons.add)), findsNothing, reason: 'the spinner takes the icon\'s place');
+      expect(find.descendant(of: invite, matching: find.text('Invite')), findsOneWidget);
       expect(tester.widget<FloatingActionButton>(invite).onPressed, isNull);
       await tester.tap(find.byKey(const Key('people-home-name')));
       await tester.pump(const Duration(milliseconds: 300));

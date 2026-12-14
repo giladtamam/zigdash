@@ -6800,7 +6800,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleHomePending => 'ממתינים שהבעלים יאשרו את הטלפון הזה';
 
   @override
-  String get peoplePressBusy => 'תפוס. נסו שוב';
+  String get peoplePressBusy => 'נלחץ הרגע';
 
   @override
   String get peoplePressMayBeOpen => 'ייתכן שכבר פתוח';
@@ -7191,7 +7191,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour בשעה · $day ביום';
   }
 
   @override

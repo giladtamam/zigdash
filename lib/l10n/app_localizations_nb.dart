@@ -6890,7 +6890,7 @@ class AppLocalizationsNb extends AppLocalizations {
       'Venter på at eieren godkjenner denne telefonen';
 
   @override
-  String get peoplePressBusy => 'Opptatt. Prøv igjen';
+  String get peoplePressBusy => 'Nettopp trykket';
 
   @override
   String get peoplePressMayBeOpen => 'Kan allerede være åpen';
@@ -7283,7 +7283,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/t · $day/dag';
   }
 
   @override

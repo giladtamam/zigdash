@@ -6898,7 +6898,7 @@ class AppLocalizationsSv extends AppLocalizations {
       'Väntar på att ägaren godkänner den här telefonen';
 
   @override
-  String get peoplePressBusy => 'Upptagen. Försök igen';
+  String get peoplePressBusy => 'Nyss tryckt';
 
   @override
   String get peoplePressMayBeOpen => 'Kan redan vara öppen';
@@ -7293,7 +7293,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/tim · $day/dag';
   }
 
   @override
