@@ -15,20 +15,23 @@
 #   MQTT_HOST, MQTT_PORT  the broker as hubs reach it, TLS (relay.zigdash.app, 8883)
 #   HTTPS_PORT            Caddy's port on the same host, for the certificate check (443)
 #   CERT_MIN_DAYS         certificates must be valid this many more days (10)
-#   VERIFIER_CONTAINER    for the email checks and the installed Homes (zigdash-relay-verifier-1)
+#   VERIFIER_CONTAINER    for the log checks, the installed Homes and the verifier's
+#                         health check (zigdash-relay-verifier-1)
 #   UPLOAD_STAMP          touched by backup-db.sh after each off-box upload
 #                         (/var/backups/zigdash-verifier/uploaded.stamp)
 #   UPLOAD_MAX_MINUTES    the stamp's allowed age (1560 = 26 h)
 #   STATE_DIR             per-check state (/var/lib/zigdash-monitor)
 #   QUIET_SECONDS         at most one alert per check in this time (3600), for
-#                         health and mqtt
-#   QUIET_LONG_SECONDS    the same for the slow checks: cert, backup, email-key,
-#                         presence (86400)
+#                         health, mqtt and verifier
+#   QUIET_LONG_SECONDS    the same for the slow checks: cert, backup, email,
+#                         email-key, email-cap, notice-cap, presence (86400)
 #   HEARTBEAT_HOUR, HEARTBEAT_TZ   the daily "alive" message (9, Asia/Jerusalem)
 #   PRESENCE_DOWN_SECONDS     the verifier's presence client may be away this long (900)
 #   PRESENCE_OFFLINE_SECONDS  an installed Home's hub offline longer than this is told (1800)
 #   PRESENCE_SETTLE_SECONDS   no Home is judged this soon after the presence client connected (60)
-#   MONITOR_ONLY          `presence` runs the installed Homes check alone (deploy/test/monitor-presence.sh)
+#   MONITOR_ONLY          presence, verifier or logs: runs that check alone
+#                         (deploy/test/monitor-presence.sh, deploy/test/monitor-checks.sh)
+#   RETRY_SECONDS         the wait before a failing check's one retry (5; the tests set 0)
 # Output (what was sent, what fails, an hourly "all ok") goes to syslog through
 # the cron line. Needs curl, python3, docker, find and coreutils' timeout.
 set -u
@@ -69,7 +72,8 @@ send() {
 #   NAME.passes     passes in a row while down
 #   NAME.fails      failing runs in a row
 #   NAME.recovered  "recovered" was sent and no alert since: then 3 failing runs
-#                   in a row alert even inside the quiet hour (health, mqtt only)
+#                   in a row alert even inside the quiet hour (health, mqtt and
+#                   verifier only)
 #   NAME.failing    failing now, alerted or not (the heartbeat lists these)
 # Alert files change only after Telegram took the message, so a failed send is
 # retried on the next run.
@@ -84,7 +88,7 @@ fail() { # fail NAME MESSAGE
   now=$(date +%s)
   last=$(count "$1.last")
   case "$1" in
-    health|mqtt) q=$quiet; realert=$realert_fails ;;
+    health|mqtt|verifier) q=$quiet; realert=$realert_fails ;;
     *) q=$quiet_long; realert=999999 ;;   # slow checks: once a day, no early re-alert
   esac
   if [ $((now - last)) -ge "$q" ] || { [ -f "$state/$1.recovered" ] && [ "$fails" -ge "$realert" ]; }; then
@@ -109,12 +113,32 @@ pass() { # pass NAME [norecover]
 failed=0
 
 # Retried once after 5 s, so a single blip doesn't message the owner.
-twice() { "$@" || { sleep 5; "$@"; }; }
+twice() { "$@" || { sleep "${RETRY_SECONDS:-5}"; "$@"; }; }
+
+# The first 6 characters of a Home's id: enough for the installer, not the id.
+first6() { printf '%s' "${1%"${1#??????}"}"; }
+# The first 10 of the space-separated HOME or HOME:SECONDS in $1, as
+# "012345 (66 minutes), fedcba (31 minutes)", then ", and N more".
+first10() {
+  i=0 out=""
+  for e in $1; do
+    i=$((i + 1))
+    [ "$i" -le 10 ] || continue
+    item=$(first6 "${e%%:*}")
+    case "$e" in *:*) item="$item ($((${e#*:} / 60)) minutes)" ;; esac
+    out="$out${out:+, }$item"
+  done
+  [ "$i" -le 10 ] || out="$out, and $((i - 10)) more"
+  printf '%s' "$out"
+}
 
 # (g) Installed Homes (docs/design/installer-support.md, 4.3; verifier/presence.mjs):
 # one message when the hub of a Home the installer set up has been offline for
 # 30 minutes, one when it is back. Apart from fail/pass, which alert again
-# every hour and need two passes to recover: here it is once per outage. State:
+# every hour and need two passes to recover: here it is once per outage. The
+# Homes of one run share one message, one for those gone offline and one for
+# those back (the first 10, then how many more), and each Home's file changes
+# only after its message was sent. State:
 #   presence.down_since    when the verifier's presence client was first seen
 #                          away (kept here, so it survives a verifier that keeps
 #                          restarting); `fail presence` once that is 15 minutes
@@ -166,23 +190,38 @@ print("\n".join(out))
   # Rows not yet confirmed or cleared since the presence client connected never alert.
   [ "${head#* }" -ge "$presence_settle" ] || return 0
   listed=" "
+  off="" off_n=0 back="" back_n=0   # this run's news: "HOME:SECONDS ..." and "HOME ..."
   while read -r home st age; do
     [ "$home" != up ] && [ -n "$home" ] || continue
     listed="$listed$home "
     f="$state/presence-home.$home"
-    short=${home%"${home#??????}"}   # the first 6 characters: enough for the installer, not the id
     case "$st" in
       offline)
-        if [ ! -f "$f" ] && [ "$age" -gt "$presence_offline" ]; then
-          send "ZigDash relay: the hub of installed Home $short has been offline for $((age / 60)) minutes." && date +%s > "$f"
-        fi ;;
+        if [ ! -f "$f" ] && [ "$age" -gt "$presence_offline" ]; then off="$off$home:$age " off_n=$((off_n + 1)); fi ;;
       online)
-        if [ -f "$f" ]; then send "ZigDash relay: the hub of installed Home $short is back." && rm -f "$f"; fi ;;
+        if [ -f "$f" ]; then back="$back$home " back_n=$((back_n + 1)); fi ;;
       *) rm -f "$f" ;;   # unknown: nothing told, and an outage told earlier is closed quietly
     esac
   done <<EOF
 $homes
 EOF
+  if [ "$off_n" -eq 1 ]; then
+    e=${off% }
+    msg="the hub of installed Home $(first6 "${e%%:*}") has been offline for $((${e#*:} / 60)) minutes."
+  else
+    msg="the hubs of $off_n installed Homes have been offline for over $((presence_offline / 60)) minutes: $(first10 "$off")."
+  fi
+  if [ "$off_n" -gt 0 ] && send "ZigDash relay: $msg"; then
+    for e in $off; do date +%s > "$state/presence-home.${e%%:*}"; done
+  fi
+  if [ "$back_n" -eq 1 ]; then
+    msg="the hub of installed Home $(first6 "${back% }") is back."
+  else
+    msg="the hubs of $back_n installed Homes are back: $(first10 "$back")."
+  fi
+  if [ "$back_n" -gt 0 ] && send "ZigDash relay: $msg"; then
+    for h in $back; do rm -f "$state/presence-home.$h"; done
+  fi
   # Homes no longer installed.
   for f in "$state"/presence-home.*; do
     [ -e "$f" ] || continue
@@ -190,7 +229,100 @@ EOF
   done
   return 0
 }
-if [ "${MONITOR_ONLY:-}" = presence ]; then presence_check; exit "$failed"; fi
+
+# (h) The verifier's own deep check (verifier/health.mjs; `health check` over
+# its admin socket): its database answers, each MQTT client it keeps is
+# connected (one away for less than 30 s, as in a broker restart, still counts
+# as connected), and the People key is loaded. Unlike presence_check, a failed
+# docker exec, or an answer that isn't the expected JSON, fails it. Defined
+# here, run after (g). Its reason is left in $why.
+verifier_check() {
+  if ! json=$(timeout 20 docker exec "$verifier" node cli.mjs health check --json 2>/dev/null); then
+    why="Its health check could not be run (docker exec $verifier node cli.mjs health check)."
+    return 1
+  fi
+  why=$(printf '%s' "$json" | timeout 20 python3 -c '
+import json, re, sys
+NAMES = {
+    "admin": "the broker admin client (new Homes and phones)",
+    "svc": "the People relay client (gate presses)",
+    "presence": "the presence client (installed Homes)",
+}
+try:
+    d = json.loads(sys.stdin.read())
+    mqtt = d["mqtt"]
+    if any(type(d[k]) is not bool for k in ("ok", "db", "people_key")) or type(mqtt) is not dict or not mqtt:
+        raise ValueError
+    if any(not re.fullmatch("[a-z]+", k) or type(v) is not bool for k, v in mqtt.items()):
+        raise ValueError
+except Exception:
+    print("Its health check answered something other than the expected JSON.")
+    sys.exit(1)
+down = [] if d["db"] else ["its database does not answer"]
+down += ["%s is not connected to the broker" % NAMES.get(k, "MQTT client " + k) for k, v in mqtt.items() if not v]
+if not d["people_key"]:
+    down.append("the People key is not loaded")
+if d["ok"] and not down:
+    sys.exit(0)
+text = "; ".join(down) or "its health check says not ok"
+print(text[0].upper() + text[1:] + ".")
+sys.exit(1)
+' 2>/dev/null)
+}
+verifier_run() {
+  why=""
+  if twice verifier_check; then pass verifier; else fail verifier "${why:-Its health check failed.} (docker logs $verifier)"; fi
+}
+
+# (d) The verifier's log lines of the last 6 minutes (on stderr), each kind its
+# own check. Defined here, run after (c).
+#   email: a sending problem alerts at once:
+#     "verifier: email not sent (timed out|no answer)"   Resend unreachable
+#     "verifier: email refused (401|403|429|5xx)"         key, quota or provider down
+#   Other refusals (a 422 for one bad address) alert only at 3 or more in the
+#   window.
+#   email-cap: "verifier: sign-in and invite emails over ..." (signin.mjs, at
+#   most once an hour): the sign-in codes and invites of the hour or the day are
+#   used up, and the next ones are refused until the cap frees up.
+#   notice-cap: "verifier: a ... notice dropped" (notices.mjs): a phone already
+#   had its 30 push notices of the day.
+# None sends a "recovered" message: they have no steady state. The two caps
+# alert at most once a day each.
+serious_re='not sent|refused \((401|403|429|5[0-9][0-9])\)'
+logs_check() {
+  if ! logs=$(timeout 20 docker logs --since 6m "$verifier" 2>&1); then
+    fail email "Can't read the logs of $verifier."
+    return 0
+  fi
+  lines=$(printf '%s\n' "$logs" | grep -E 'verifier: email (not sent|refused)')
+  serious=$(printf '%s\n' "$lines" | grep -cE "$serious_re")
+  total=$(printf '%s\n' "$lines" | grep -c .)
+  if [ "$serious" -gt 0 ]; then
+    fail email "Sign-in/invite emails are not going out ($serious sending error(s) in 6 minutes, e.g. $(printf '%s\n' "$lines" | grep -E "$serious_re" | tail -1 | sed 's/.*verifier: //'))."
+  elif [ "$total" -ge 3 ]; then
+    fail email "$total sign-in/invite emails refused in 6 minutes."
+  else
+    pass email norecover
+  fi
+  cap=$(printf '%s\n' "$logs" | grep 'verifier: sign-in and invite emails over ' | tail -1 | sed 's/.*verifier: //')
+  if [ -n "$cap" ]; then
+    fail email-cap "Sign-in codes and invites are refused for now: $cap."
+  else
+    pass email-cap norecover
+  fi
+  dropped=$(printf '%s\n' "$logs" | grep -c 'verifier: a .* notice dropped')
+  if [ "$dropped" -gt 0 ]; then
+    fail notice-cap "$dropped push notice(s) dropped in 6 minutes: a phone already had its 30 of the day."
+  else
+    pass notice-cap norecover
+  fi
+}
+
+case "${MONITOR_ONLY:-}" in
+  presence) presence_check; exit "$failed" ;;
+  verifier) verifier_run; exit "$failed" ;;
+  logs) logs_check; exit "$failed" ;;
+esac
 
 # (a) The verifier answers 200 through Caddy.
 health() { [ "$(timeout 20 curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$health_url")" = 200 ]; }
@@ -238,26 +370,8 @@ elif [ -n "$days" ]; then
   pass cert
 fi
 
-# (d) Email sending (signin.mjs, on stderr). A sending problem alerts at once:
-#   "verifier: email not sent (timed out|no answer)"   Resend unreachable
-#   "verifier: email refused (401|403|429|5xx)"         key, quota or provider down
-# Other refusals (a 422 for one bad address) alert only at 3 or more in the
-# window. No "recovered" message for this one: it has no steady state.
-serious_re='not sent|refused \((401|403|429|5[0-9][0-9])\)'
-if logs=$(timeout 20 docker logs --since 6m "$verifier" 2>&1); then
-  lines=$(printf '%s\n' "$logs" | grep -E 'verifier: email (not sent|refused)')
-  serious=$(printf '%s\n' "$lines" | grep -cE "$serious_re")
-  total=$(printf '%s\n' "$lines" | grep -c .)
-  if [ "$serious" -gt 0 ]; then
-    fail email "Sign-in/invite emails are not going out ($serious sending error(s) in 6 minutes, e.g. $(printf '%s\n' "$lines" | grep -E "$serious_re" | tail -1 | sed 's/.*verifier: //'))."
-  elif [ "$total" -ge 3 ]; then
-    fail email "$total sign-in/invite emails refused in 6 minutes."
-  else
-    pass email norecover
-  fi
-else
-  fail email "Can't read the logs of $verifier."
-fi
+# (d) The verifier's log lines: email, email-cap, notice-cap; defined above.
+logs_check
 
 # (e) Email key: the verifier reads PEOPLE_EMAIL_KEY_FILE once, at start, and
 # logs "PEOPLE_EMAIL_KEY_FILE unreadable" when email is off. When that line is
@@ -289,6 +403,9 @@ fi
 
 # (g) Installed Homes: defined above.
 presence_check
+
+# (h) The verifier's health check: defined above.
+verifier_run
 
 # Once a day, in the hour HEARTBEAT_HOUR (owner's time): alive, with the upload's age.
 tz="${HEARTBEAT_TZ:-Asia/Jerusalem}"

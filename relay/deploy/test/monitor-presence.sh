@@ -172,25 +172,26 @@ answer true 600 $H1 online 5
 run
 ok "then online: no back (the outage was closed)" is "$(sent)" 6
 
-# 9. A Home no longer listed: its file removed, no message.
+# 9. Two Homes offline in one run: one message for both. A Home no longer listed: its file removed, no message.
 answer true 600 $H1 offline 4000 $H2 offline 4000
 run
-ok "two Homes told" is "$(sent)/$(files | tr ' ' '\n' | grep -c presence-home)" "8/2"
+ok "two Homes told in one message" is "$(sent)/$(files | tr ' ' '\n' | grep -c presence-home)" "7/2"
+ok "it names both, with their minutes" has "$(last)" "the hubs of 2 installed Homes have been offline for over 30 minutes: 012345 (66 minutes), fedcba (66 minutes)."
 answer true 600 $H2 offline 4100
 run
-ok "H1 uninstalled: its file removed, H2's kept, no message" is "$(sent)/$(files)" "8/presence-home.$H2"
+ok "H1 uninstalled: its file removed, H2's kept, no message" is "$(sent)/$(files)" "7/presence-home.$H2"
 answer true 600
 run
-ok "no Homes left: no files, no message" is "$(sent)/$(files)" "8/"
+ok "no Homes left: no files, no message" is "$(sent)/$(files)" "7/"
 
 # 10. Telegram refuses: nothing is marked, so the next run tells it.
 answer true 600 $H1 offline 4000
 touch "$stub/curl.fail"
 run
-ok "send failed: no state file" is "$(sent)/$(files)" "8/"
+ok "send failed: no state file" is "$(sent)/$(files)" "7/"
 rm -f "$stub/curl.fail"
 run
-ok "the next run sends it" is "$(sent)/$(files)" "9/presence-home.$H1"
+ok "the next run sends it" is "$(sent)/$(files)" "8/presence-home.$H1"
 
 # 11. While the presence client is away again, an alerted Home's file is kept and nothing is said;
 # and a failing CLI in between leaves everything as it is.
@@ -198,11 +199,39 @@ answer false 0 $H1 online 5
 run
 rm -f "$stub/json"
 run
-ok "away / CLI failing: no back yet, files kept" is "$(sent)/$(files)" "9/presence-home.$H1 presence.down_since"
+ok "away / CLI failing: no back yet, files kept" is "$(sent)/$(files)" "8/presence-home.$H1 presence.down_since"
 answer true 600 $H1 online 5
 run
-ok "connected again: back" is "$(sent)" 10
+ok "connected again: back" is "$(sent)" 9
 ok "all state cleaned up" is "$(files)" ""
+
+# 12. Twelve Homes offline in one run (a street's power cut): one message, the first 10, then "and 2 more".
+twelve=""
+for i in 0 1 2 3 4 5 6 7 8 9 a b; do twelve="$twelve a0${i}0000000000000"; done
+offline_all() { args=""; for h in $twelve; do args="$args $h offline $1"; done; answer true 600 $args; }
+online_all() { args=""; for h in $twelve; do args="$args $h online 5"; done; answer true 600 $args; }
+offline_all 3600
+touch "$stub/curl.fail"
+run
+ok "12 offline, send failed: no Home's state changed" is "$(sent)/$(files)" "9/"
+rm -f "$stub/curl.fail"
+run
+ok "12 offline: one message" is "$(sent)" 10
+ok "it lists 10, with their minutes" has "$(last)" "the hubs of 12 installed Homes have been offline for over 30 minutes: a00000 (60 minutes), a01000 (60 minutes), a02000 (60 minutes), a03000 (60 minutes), a04000 (60 minutes), a05000 (60 minutes), a06000 (60 minutes), a07000 (60 minutes), a08000 (60 minutes), a09000 (60 minutes), and 2 more."
+ok "and not the 11th" lacks "$(last)" "a0a000"
+ok "every one of the 12 is marked, the 2 more too" is "$(files | tr ' ' '\n' | grep -c presence-home)" 12
+offline_all 3900
+run
+ok "5 minutes later: no message for any of them" is "$(sent)" 10
+online_all
+touch "$stub/curl.fail"
+run
+ok "12 back, send failed: every file kept" is "$(sent)/$(files | tr ' ' '\n' | grep -c presence-home)" "10/12"
+rm -f "$stub/curl.fail"
+run
+ok "12 back: one message" is "$(sent)" 11
+ok "it lists 10, then how many more" has "$(last)" "the hubs of 12 installed Homes are back: a00000, a01000, a02000, a03000, a04000, a05000, a06000, a07000, a08000, a09000, and 2 more."
+ok "every file removed" is "$(files)" ""
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed; the runs' output:"
