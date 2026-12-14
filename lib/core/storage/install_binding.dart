@@ -35,9 +35,10 @@ const _gatePhoneModelKey = 'gate.phone.model';
 const _alertsPhoneIdKey = 'alerts.phone.id';
 const _alertsEndpointPrefix = 'alerts.endpoint.';
 
-/// People's push registration (`people.push.*`) and Homes (`people_homes`)
-/// belong to the phone they were made on, like Alerts' endpoints.
-const _peoplePrefixes = ['people.push.', 'people_homes'];
+/// People's push registration (`people.push.*`), Homes (`people_homes`) and
+/// the flag that this phone waits for an owner (`people_waiting`) belong to
+/// the phone they were made on, like Alerts' endpoints.
+const _peoplePrefixes = ['people.push.', 'people_homes', 'people_waiting'];
 const _alertsFailedPrefix = 'alerts.failed.';
 
 /// Reads and writes the marker; tests replace it. [read] gives null when

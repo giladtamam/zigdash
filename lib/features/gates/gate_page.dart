@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_colors.dart';
@@ -22,9 +23,13 @@ import '../discovery/providers/discovery_provider.dart';
 import '../discovery/models/z2m_device.dart';
 import '../kiosk/kiosk.dart';
 import '../panels/widgets/panel_reliability_frame.dart' show formatValueAge;
-import '../people/people_hub.dart' show peopleBrokerOpenProvider;
+import '../people/people_account.dart' show peopleSessionProvider;
+import '../people/people_gate_row.dart';
+import '../people/people_hub.dart' show peopleBrokerOpenProvider, peopleOnProvider;
 import '../people/people_on_screen.dart';
 import '../../remote/remote_setup.dart' show atHomeProvider;
+import '../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
 import 'gate.dart';
 import 'gate_controls.dart';
 import 'gate_history.dart' show gateRowPreview;
@@ -33,7 +38,7 @@ import 'gate_page_rows.dart';
 import 'gate_phones.dart';
 import 'gate_setup_entry.dart';
 import 'gate_setup_screen.dart' show GateSetupStart;
-import 'gate_store.dart' show gateOpenUnconfirmed;
+import 'gate_store.dart' show gateOpenUnconfirmed, gatesOneTap, setGateOneTap;
 import 'gate_tile.dart';
 import 'gate_tile_view.dart';
 import 'gates_providers.dart';
@@ -176,6 +181,23 @@ class _GatePageState extends ConsumerState<GatePage> {
                 )
               : null,
         ),
+      // This phone's choice, at home and away: a step-by-step gate with no
+      // sensor only (docs/design/gate-one-tap.md).
+      if (controls.oneTap case final oneTap?)
+        SwitchListTile(
+          contentPadding: const EdgeInsetsDirectional.only(start: 18, end: 14),
+          title: Text(context.l10n.gateOneTap),
+          value: oneTap,
+          onChanged: (on) => unawaited(_setOneTap(entry.ieee, on)),
+        ),
+      // People's one way in, right above History (people-navigation.md).
+      if (ref.watch(peopleGateRowProvider(widget.connectionId)))
+        _Row(
+          key: const Key('gate-people'),
+          icon: Icons.group_outlined,
+          title: l10n.peopleTitle,
+          onTap: () => unawaited(_openPeople()),
+        ),
     ];
     // People on, and the broker lets anyone in again (checked once a day).
     final brokerOpen =
@@ -291,6 +313,18 @@ class _GatePageState extends ConsumerState<GatePage> {
     return context.l10n.gateLastSeen(formatValueAge(context, heard, now));
   }
 
+  /// People's address. Back from People, or from its steps, lands here, and
+  /// what they may have changed is read again. (When the address gives way
+  /// to Remote control, the push never returns; Remote control refreshes
+  /// what it changes itself.)
+  Future<void> _openPeople() async {
+    await context.push(Routes.homePeople(widget.connectionId));
+    if (!mounted) return;
+    ref.invalidate(peopleOnProvider(widget.connectionId));
+    ref.invalidate(peopleSessionProvider);
+    ref.invalidate(peopleBrokerOpenProvider(widget.connectionId));
+  }
+
   /// The broker warning's tap: at home the broker-login guide alone
   /// (People stays as it is); away, why it can't run here.
   void _openBrokerGuide(bool atHome) {
@@ -331,6 +365,7 @@ class _GatePageState extends ConsumerState<GatePage> {
     final l10n = context.l10n;
     final sensor = settable?.sensor;
     const toAutomations = #automations;
+    const toButtons = #buttons;
     final automations = !ref.read(kioskProvider).on;
     final shown = cause ?? (logMissing ? GateCause.hubOutdated : null);
     final Object? fix = switch (shown) {
@@ -369,6 +404,19 @@ class _GatePageState extends ConsumerState<GatePage> {
                     : Text(sensorName),
                 onTap: () => Navigator.pop(ctx, GateSetupStart.sensor),
               ),
+              // B1: Zigbee buttons, a backup to the phone.
+              ListTile(
+                leading: const Icon(Icons.radio_button_checked),
+                title: Text(l10n.gateButtonsTitle),
+                subtitle: Text(
+                  (settable.buttons ?? const []).isEmpty
+                      ? l10n.gateButtonsNone
+                      : l10n.gateButtonsCount(
+                          (settable.buttons ?? const []).length,
+                        ),
+                ),
+                onTap: () => Navigator.pop(ctx, toButtons),
+              ),
             ],
           ],
         ),
@@ -380,12 +428,40 @@ class _GatePageState extends ConsumerState<GatePage> {
       context.go(Routes.homeAutomations(widget.connectionId));
       return;
     }
+    if (choice == toButtons && settable != null) {
+      await openGateButtons(
+        container: ProviderScope.containerOf(context, listen: false),
+        navigator: Navigator.of(context, rootNavigator: true),
+        messenger: ScaffoldMessenger.of(context),
+        notSent: context.l10n.controlNotSent,
+        connectionId: widget.connectionId,
+        gate: settable,
+      );
+      return;
+    }
     if (choice is! GateSetupStart || settable == null) return;
     await _openSetup(entry, settable, choice);
   }
 
   /// The door sensor's Zigbee2MQTT name, from the Home's device list.
   String? _sensorName(GateSensor sensor) => _device(sensor.ieee)?.friendlyName;
+
+  /// "Press with one tap" for gate [ieee] on this phone.
+  Future<void> _setOneTap(String ieee, bool on) async {
+    // Read before the write: the page may close while it waits, and the
+    // tile on the dashboard still has to hear of it.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final analytics = ref.read(analyticsProvider);
+    final prefs = ref.read(sharedPreferencesProvider);
+    // A second tap before the redraw changes nothing and counts nothing.
+    if (gatesOneTap(prefs, widget.connectionId).contains(normalizeIeee(ieee)) ==
+        on) {
+      return;
+    }
+    await setGateOneTap(prefs, widget.connectionId, ieee, on: on);
+    container.invalidate(gatesOneTapProvider(widget.connectionId));
+    analytics.track(GateOneTapChanged(on: on));
+  }
 
   /// The Home's device [ieee], from its Zigbee2MQTT device list.
   Z2mDevice? _device(String ieee) {
@@ -499,17 +575,20 @@ class _Card extends StatelessWidget {
   );
 }
 
-/// A row that opens something: its title and a chevron.
+/// A row that opens something: its title and a chevron, with an [icon]
+/// before the title when given.
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.onTap});
+  const _Row({super.key, required this.title, required this.onTap, this.icon});
 
   final String title;
   final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => ListTile(
     minTileHeight: 60,
     contentPadding: const EdgeInsetsDirectional.only(start: 18, end: 10),
+    leading: icon == null ? null : Icon(icon),
     title: Text(title),
     trailing: Icon(
       Icons.chevron_right,

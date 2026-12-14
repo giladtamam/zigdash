@@ -4,6 +4,7 @@
 /// is kept on the phone, so the app opens on them before the verifier answers.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,12 +13,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import 'people_client.dart';
+import 'people_push.dart';
 
 const _homesKey = 'people_homes';
 const _waitingKey = 'people_waiting';
 
 /// What a Home id may be: it goes into routes and prefs keys.
 final _homeIdRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+/// Whether [home] is a Home id this app takes: it goes into routes, prefs
+/// keys and notification payloads.
+bool peopleHomeIdOk(String home) => _homeIdRe.hasMatch(home);
 
 final _addressRe = RegExp(r'^0x[0-9a-fA-F]{16}$');
 
@@ -160,18 +166,46 @@ class PeopleHomes extends Notifier<List<PeopleHome>> {
 
   /// Asks the verifier again. Signed out: no Homes. Not reached: the kept
   /// list stays. A phone approved for no Home keeps its Homes, all waiting.
+  /// Each call asks the verifier itself: a caller that just wrote a Home
+  /// needs an answer from after its write.
+  ///
+  /// Push registers again when a wait ends: a Home kept as waiting comes
+  /// back approved (the verifier dropped the registration when the phone
+  /// was made to wait), or the kept flag that this phone waits, with no Home
+  /// kept, gives way to Homes. A person the operator revoked and let back in
+  /// on the same phone has theirs dropped while the phone counts it as sent
+  /// (people-polish.md, change 4).
   Future<PeopleCall> refresh() async {
     final (r, homes, pending) = await ref.read(peopleClientProvider).homes();
     switch (r) {
       case PeopleCall.ok:
         final none = homes.isEmpty && pending > 0;
+        // Read after the answer, right before the write: a sign-out or a new
+        // sign-in during the call leaves no stale value.
+        final waited = waiting;
+        final held = {for (final h in state) if (h.pending) h.home};
         await _keep(none ? [for (final h in state) h.copyWith(pending: true)] : homes, waiting: none && state.isEmpty);
+        final approved = homes.any((h) => !h.pending && held.contains(h.home));
+        if (approved || (waited && homes.isNotEmpty)) unawaited(ref.read(peoplePushProvider).sync(again: true));
       case PeopleCall.signedOut:
         await _keep(const []);
       default:
         break;
     }
     return r;
+  }
+
+  /// At start, once the account settled: one refresh when the kept flag
+  /// says this phone waits for an owner. A phone approved while the app was
+  /// closed then gets its Homes, and its push, whatever screen it opens on:
+  /// with the flag set it has no People Home to refresh from.
+  Future<void> refreshIfWaiting() async {
+    if (!waiting) return;
+    try {
+      await refresh();
+    } catch (_) {
+      // Asked again at the next start, or from the sign-in.
+    }
   }
 }
 

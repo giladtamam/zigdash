@@ -259,6 +259,17 @@
                 <data android:scheme="zigdash" android:host="auth" />
             </intent-filter>
         </activity>
+        <!-- A shared network map picture (3.13.0): read access to that one
+             file is granted to the app the user picks, for that share. -->
+        <provider
+            android:name=".ShareFileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

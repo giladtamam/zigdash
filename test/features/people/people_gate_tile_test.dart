@@ -111,7 +111,7 @@ void main() {
     verifier.answers.add(PeoplePress.busy);
     verifier.hold!.complete();
     await tester.pump();
-    expect(find.text('Busy. Try again'), findsOneWidget);
+    expect(find.text('Just pressed'), findsOneWidget);
     expect(find.text('Pressed'), findsNothing);
     await drain(tester);
   });
@@ -149,7 +149,7 @@ void main() {
 
   testWidgets('answers map to their short texts', (tester) async {
     const texts = {
-      PeoplePress.busy: 'Busy. Try again',
+      PeoplePress.busy: 'Just pressed',
       PeoplePress.mayBeOpen: 'May be open already',
       PeoplePress.late: 'Too late. Try again',
       PeoplePress.limit: 'Too many presses for now',

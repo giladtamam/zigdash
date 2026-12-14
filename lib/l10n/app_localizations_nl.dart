@@ -6338,6 +6338,17 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Indrukken';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Bedient de poort. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Indrukken met één tik';
+
+  @override
   String get gatePinWrong => 'Verkeerde pincode';
 
   @override
@@ -6696,6 +6707,84 @@ class AppLocalizationsNl extends AppLocalizations {
   String get pairOnDashboard => 'Op een dashboard';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 De knop van $name heeft een nieuwe batterij nodig';
+  }
+
+  @override
+  String get gateHistoryJustPressed => 'Niet ingedrukt: net al ingedrukt';
+
+  @override
+  String get gateHistoryTooLate => 'Niet ingedrukt: kwam te laat aan';
+
+  @override
+  String get gateHistoryTooMany => 'Niet ingedrukt: te vaak ingedrukt dit uur';
+
+  @override
+  String get gateButtonsTitle => 'Knoppen';
+
+  @override
+  String get gateButtonsNone => 'Geen';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n knoppen',
+      one: '1 knop',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Knop toevoegen';
+
+  @override
+  String get gateButtonsRemove => 'Verwijderen';
+
+  @override
+  String get gateButtonsPick => 'Welke knop?';
+
+  @override
+  String get gateButtonsPairFirst => 'Koppel eerst een SONOFF SNZB-01P-knop.';
+
+  @override
+  String get gateButtonsPressOnce => 'Druk één keer op de knop';
+
+  @override
+  String get gateButtonsAnyone => 'Wie hem heeft, kan de poort openen.';
+
+  @override
+  String get gateButtonsTest =>
+      'Druk nu 3 keer vanaf de plek waar je hem gebruikt';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n van 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Werkt vanaf daar';
+
+  @override
+  String get gateButtonsHowTo =>
+      'Een druk werkt als de afstandsbediening van de poort.';
+
+  @override
+  String get gateButtonsDone => 'Klaar';
+
+  @override
+  String get gateButtonsLater => 'Later';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Knoppen stel je thuis in, op de wifi van thuis.';
+
+  @override
+  String get gateButtonsNotSaved => 'Niet opgeslagen. Probeer het opnieuw.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override
@@ -6722,6 +6811,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get peopleSendCode => 'Code versturen';
+
+  @override
+  String get peopleCodeAgain => 'Nieuwe code sturen';
 
   @override
   String get peopleCode => 'Code uit de sms';
@@ -6797,7 +6889,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleWaiting => 'Deze telefoon wacht op goedkeuring.';
 
   @override
-  String get peopleRevoked => 'Deze telefoon is uit ZigGate verwijderd.';
+  String get peopleRevoked => 'Deze telefoon is verwijderd.';
 
   @override
   String peopleSignedInAs(String contact) {
@@ -6835,7 +6927,7 @@ class AppLocalizationsNl extends AppLocalizations {
       'Wacht tot de eigenaar deze telefoon goedkeurt';
 
   @override
-  String get peoplePressBusy => 'Bezet. Opnieuw proberen';
+  String get peoplePressBusy => 'Net ingedrukt';
 
   @override
   String get peoplePressMayBeOpen => 'Misschien al open';
@@ -6967,6 +7059,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get peopleMembersList => 'Personen';
+
+  @override
+  String get peopleSearch => 'Zoeken';
+
+  @override
+  String get peopleSearchNone => 'Niemand gevonden';
+
+  @override
+  String get peopleLinksEnded => 'Beëindigde poortlinks';
 
   @override
   String get peopleInvitedList => 'Uitgenodigd';
@@ -7233,7 +7334,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/u · $day/dag';
   }
 
   @override
@@ -7244,9 +7345,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get peopleLimitsSent => 'Verstuurd';
-
-  @override
-  String get peoplePresses => 'Drukken';
 
   @override
   String get gateHistoryPeople => 'People';
@@ -7311,7 +7409,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String get peopleHomeOffline => 'Het huis is offline.';
 
   @override
-  String get peopleHomeNoGates => 'Er is nog geen poort met je gedeeld.';
+  String get peopleHomeNoGateReady =>
+      'Er is nog geen poort klaar. Vraag het de eigenaar van het huis.';
 
   @override
   String get peopleNoGateShareable => 'Er kan nog geen poort gedeeld worden.';
@@ -7332,6 +7431,120 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Andere telefoons verliezen de bediening op afstand. People gaat uit.';
+
+  @override
+  String get networkMapTitle => 'Netwerkkaart';
+
+  @override
+  String get networkMapReading => 'Je Zigbee-netwerk wordt gelezen';
+
+  @override
+  String get networkMapReadingHint => 'Dit kan een paar minuten duren.';
+
+  @override
+  String get networkMapFailed =>
+      'Het netwerk kon niet worden gelezen. Probeer het opnieuw.';
+
+  @override
+  String get networkMapAway => 'Open dit thuis om het netwerk te lezen.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count apparaten',
+      one: '1 apparaat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Verbindt via';
+
+  @override
+  String get networkMapSignal => 'Signaal';
+
+  @override
+  String get networkMapLastSeen => 'Laatst gezien';
+
+  @override
+  String get networkMapWeak => 'Zwak signaal';
+
+  @override
+  String get networkMapNoReply => 'Gaf geen antwoord';
+
+  @override
+  String get networkMapNotSeen => 'Niet gezien in deze scan';
+
+  @override
+  String get networkMapNoPath => 'Geen pad naar de hub';
+
+  @override
+  String get networkMapShare => 'Afbeelding delen';
+
+  @override
+  String get networkMapShareTitle => 'Mijn Zigbee-netwerk';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'apparaten',
+      one: 'apparaat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'routers',
+      one: 'router',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'zwakke verbindingen',
+      one: 'zwakke verbinding',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Demo';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Mijn Zigbee-netwerk, gemaakt met ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'De afbeelding kon niet worden gedeeld.';
+
+  @override
+  String get networkMapStarAsk =>
+      'Vind je ZigDash leuk? Geef het een ster op GitHub.';
+
+  @override
+  String get networkMapStar => 'Ster';
+
+  @override
+  String get networkMapRouter => 'Router';
+
+  @override
+  String get networkMapDevice => 'Apparaat';
 
   @override
   String get proRestoreNoneIos =>

@@ -45,9 +45,10 @@ export const PRESENCE_ACLS = [
  * Presence of installed Homes on [db]. [control] and [settle] are server.mjs's
  * dynamic-security calls; [mqttUrl] the broker; [sweepMs] the wait after a
  * subscription before unseen Homes become unknown; [askMs] how long an install
- * waits for the broker.
+ * waits for the broker; [onLink] told when the client is connected and subscribed
+ * (true) or loses its connection (false).
  */
-export function createPresence(db, { mqttUrl, control, settle, log = console.error, now = Date.now, sweepMs = SWEEP_MS, askMs = ASK_MS } = {}) {
+export function createPresence(db, { mqttUrl, control, settle, log = console.error, now = Date.now, sweepMs = SWEEP_MS, askMs = ASK_MS, onLink = () => {} } = {}) {
   db.exec('create table if not exists installed_homes (home text primary key, since integer, state text, changed_at integer)');
   const load = () => new Set(db.prepare('select home from installed_homes').all().map((r) => r.home));
   const unknown = (home) => db.prepare('update installed_homes set state = null, changed_at = null where home = ?').run(home);
@@ -98,6 +99,7 @@ export function createPresence(db, { mqttUrl, control, settle, log = console.err
       if (refused) return log(`verifier presence: subscribe: ${refused}`);
       connected = true;
       connectedSince = now();
+      onLink(true);
       swept = false;
       sweepTimer = setTimeout(() => {
         if (c !== current || stopped || !connected) return;
@@ -112,6 +114,7 @@ export function createPresence(db, { mqttUrl, control, settle, log = console.err
     if (c !== current) return;
     connected = false;
     connectedSince = null;
+    onLink(false);
     clearTimeout(sweepTimer);
     sweepTimer = null;
   }

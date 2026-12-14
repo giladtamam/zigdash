@@ -7,8 +7,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/engine/engine_providers.dart';
+import 'package:zigdash/features/network_map/network_map_request.dart';
+import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/ha_mqtt_client.dart';
 import 'package:zigdash/mqtt/ha_token.dart';
+import 'package:zigdash/mqtt/mqtt_manager.dart';
 
 /// What the fake Home Assistant does.
 class _FakeHa {
@@ -20,7 +25,19 @@ class _FakeHa {
     this.hassio = true,
     this.devices = const [],
     this.answerFacts = true,
+    this.bridgeState = '{"state":"online"}',
   });
+
+  /// The retained `zigbee2mqtt/bridge/state` a subscriber gets.
+  final String bridgeState;
+
+  /// Called for every `mqtt.publish`; `emit` delivers a message to the
+  /// socket's subscribers of that topic.
+  void Function(
+    Map<String, Object?> data,
+    void Function(String topic, String payload) emit,
+  )?
+  onPublish;
 
   /// Whether `get_config` lists `hassio` (an installation with apps).
   final bool hassio;
@@ -80,6 +97,18 @@ class _FakeHa {
       final socket = await WebSocketTransformer.upgrade(request);
       sockets.add(socket);
       socket.add(jsonEncode({'type': 'auth_required', 'ha_version': '2026.1'}));
+      final subscribed = <String, Object?>{}; // topic -> subscription id
+      void emit(String topic, String payload) {
+        if (!subscribed.containsKey(topic)) return;
+        socket.add(
+          jsonEncode({
+            'id': subscribed[topic],
+            'type': 'event',
+            'event': {'topic': topic, 'payload': payload, 'qos': 0, 'retain': false},
+          }),
+        );
+      }
+
       socket.listen((frame) {
         final m = Map<String, Object?>.from(jsonDecode(frame as String) as Map);
         received.add(m);
@@ -130,6 +159,7 @@ class _FakeHa {
                     'success': true,
                   }),
                 );
+                subscribed[m['topic']! as String] = m['id'];
                 if (m['topic'] == 'zigbee2mqtt/bridge/state') {
                   socket.add(
                     jsonEncode({
@@ -137,7 +167,7 @@ class _FakeHa {
                       'type': 'event',
                       'event': {
                         'topic': 'zigbee2mqtt/bridge/state',
-                        'payload': '{"state":"online"}',
+                        'payload': bridgeState,
                         'qos': 0,
                         'retain': true,
                       },
@@ -171,6 +201,10 @@ class _FakeHa {
               socket.add(
                 jsonEncode({'id': m['id'], 'type': 'result', 'success': true}),
               );
+              final data = m['service_data'];
+              if (m['type'] == 'call_service' && data is Map) {
+                onPublish?.call(Map<String, Object?>.from(data), emit);
+              }
           }
         } catch (_) {}
       });
@@ -479,5 +513,99 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(dropped, 1);
     expect(client.connectionStatus?.state, mc.MqttConnectionState.disconnected);
+  });
+
+  group('network map through Home Assistant', () {
+    const req = 'zigbee2mqtt/bridge/request/networkmap';
+    const res = 'zigbee2mqtt/bridge/response/networkmap';
+
+    Future<MqttManager> manager() async {
+      final mgr = MqttManager(
+        config: BrokerConfig(
+          id: 'ha-map-test',
+          host: '127.0.0.1',
+          port: ha.server.port,
+          protocol: MqttProtocol.ws,
+          transport: ConnectionTransport.homeAssistant,
+        ),
+        password: 'access',
+        clientFactory: (config, clientId, {host}) =>
+            HaMqttClient(ha.wsUri, clientId)..connectTimeoutPeriod = 3000,
+      );
+      await mgr.connect();
+      for (var i = 0; i < 50 && !mgr.isConnected; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(mgr.isConnected, isTrue);
+      return mgr;
+    }
+
+    test('the request goes out unchanged and the map comes back', () async {
+      ha = _FakeHa();
+      await ha.start();
+      Map<String, Object?>? sent;
+      ha.onPublish = (data, emit) {
+        if (data['topic'] != req) return;
+        sent = data;
+        final tx = (jsonDecode(data['payload']! as String) as Map)['transaction'];
+        emit(
+          res,
+          jsonEncode({
+            'status': 'ok',
+            'transaction': tx,
+            'data': {
+              'type': 'raw',
+              'routes': false,
+              'value': {
+                'nodes': [
+                  {'ieeeAddr': '0x0000000000000001', 'type': 'Coordinator'},
+                ],
+                'links': <Object>[],
+              },
+            },
+          }),
+        );
+      };
+      final mgr = await manager();
+      final answer = await requestNetworkMap(
+        MqttHubLink(mgr),
+        'zigbee2mqtt',
+        within: const Duration(seconds: 10),
+      );
+      expect(answer, isA<NetworkMapData>());
+      expect((answer as NetworkMapData).value['nodes'], hasLength(1));
+      final payload = jsonDecode(sent!['payload']! as String) as Map;
+      expect(payload['type'], 'raw');
+      expect(payload['routes'], false);
+      expect(payload['transaction'], isA<String>());
+      // Subscribed to the answer and the state before asking.
+      final order = [
+        for (final m in ha.received)
+          if (m['type'] == 'mqtt/subscribe')
+            m['topic']
+          else if (m['type'] == 'call_service')
+            'publish',
+      ];
+      expect(order.indexOf(res), lessThan(order.indexOf('publish')));
+      expect(
+        order.indexOf('zigbee2mqtt/bridge/state'),
+        lessThan(order.indexOf('publish')),
+      );
+      await mgr.dispose();
+    });
+
+    test('Zigbee2MQTT offline: nothing is published', () async {
+      ha = _FakeHa(bridgeState: '{"state":"offline"}');
+      await ha.start();
+      final mgr = await manager();
+      final answer = await requestNetworkMap(
+        MqttHubLink(mgr),
+        'zigbee2mqtt',
+        within: const Duration(seconds: 10),
+      );
+      expect(answer, isA<NetworkMapOffline>());
+      expect(ha.received.where((m) => m['type'] == 'call_service'), isEmpty);
+      await mgr.dispose();
+    });
   });
 }

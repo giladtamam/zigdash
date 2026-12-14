@@ -10968,6 +10968,24 @@ abstract class AppLocalizations {
   /// **'Long-press to press the gate. {warning}'**
   String gateHoldSemantics(String warning);
 
+  /// A gate's button when this phone presses a step-by-step gate with one tap: the gate may open, stop or close, so never 'Open'.
+  ///
+  /// In en, this message translates to:
+  /// **'Press'**
+  String get gateActionPress;
+
+  /// Screen-reader label of a gate's one-tap Press button; warning is the line shown under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Press the gate. {warning}'**
+  String gatePressSemantics(String warning);
+
+  /// Switch on a gate's page: this phone presses the gate with one tap, without the one-second hold.
+  ///
+  /// In en, this message translates to:
+  /// **'Press with one tap'**
+  String get gateOneTap;
+
   /// No description provided for @gatePinWrong.
   ///
   /// In en, this message translates to:
@@ -11622,6 +11640,132 @@ abstract class AppLocalizations {
   /// **'On a dashboard'**
   String get pairOnDashboard;
 
+  /// Notification: a Zigbee button that presses gate {name} has a low battery.
+  ///
+  /// In en, this message translates to:
+  /// **'🔋 The button for {name} needs a new battery'**
+  String alertGateButtonBattery(String name);
+
+  /// Gate history row: a button press was refused because the gate was pressed a moment ago.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed: pressed a moment ago'**
+  String get gateHistoryJustPressed;
+
+  /// Gate history row: a press reached the hub too late and wasn't pressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed: arrived too late'**
+  String get gateHistoryTooLate;
+
+  /// Gate history row: a button press was refused because the gate's buttons pressed it 20 times in the last hour.
+  ///
+  /// In en, this message translates to:
+  /// **'Not pressed: too many presses this hour'**
+  String get gateHistoryTooMany;
+
+  /// Gate settings row and screen title: the Zigbee buttons that can press this gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Buttons'**
+  String get gateButtonsTitle;
+
+  /// Subtitle when the gate has no buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get gateButtonsNone;
+
+  /// Subtitle: how many buttons the gate has.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 button} other{{n} buttons}}'**
+  String gateButtonsCount(int n);
+
+  /// Button: add a Zigbee button to this gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a button'**
+  String get gateButtonsAdd;
+
+  /// Button: remove this button from the gate.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get gateButtonsRemove;
+
+  /// Title: choose which paired Zigbee button to add.
+  ///
+  /// In en, this message translates to:
+  /// **'Which button?'**
+  String get gateButtonsPick;
+
+  /// No suitable button is paired yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a SONOFF SNZB-01P button first.'**
+  String get gateButtonsPairFirst;
+
+  /// Title: press the chosen button once so we know it's the one in hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Press the button once'**
+  String get gateButtonsPressOnce;
+
+  /// One line: whoever holds the button can open the gate, like a remote.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone holding it can open the gate.'**
+  String get gateButtonsAnyone;
+
+  /// Title: test the button's range by pressing it 3 times from where it will be used (e.g. the car at the gate).
+  ///
+  /// In en, this message translates to:
+  /// **'Now press it 3 times from where you\'ll use it'**
+  String get gateButtonsTest;
+
+  /// How many of the 3 test presses were heard.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} of 3'**
+  String gateButtonsTestCount(int n);
+
+  /// Title after 3 test presses were heard: the button works from that spot.
+  ///
+  /// In en, this message translates to:
+  /// **'Works from there'**
+  String get gateButtonsWorks;
+
+  /// How the button works: one press is the gate's next step, like its own remote.
+  ///
+  /// In en, this message translates to:
+  /// **'A press works like the gate\'s remote.'**
+  String get gateButtonsHowTo;
+
+  /// Button: finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get gateButtonsDone;
+
+  /// Button: skip the range test for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get gateButtonsLater;
+
+  /// Error: buttons can only be set on the home Wi-Fi.
+  ///
+  /// In en, this message translates to:
+  /// **'Buttons are set at home, on the home Wi-Fi.'**
+  String get gateButtonsAtHome;
+
+  /// Error: the hub didn't save the change.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved. Try again.'**
+  String get gateButtonsNotSaved;
+
   /// Row on the Remote control page and title of the screen that turns ZigGate People on: people who open the gate with their own phone number.
   ///
   /// In en, this message translates to:
@@ -11675,6 +11819,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send code'**
   String get peopleSendCode;
+
+  /// People sign-in, under the code field: sends a new code to the same address (off for 30 s after each code).
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new code'**
+  String get peopleCodeAgain;
 
   /// Label of the code field in People sign-in (SMS sign-in, not shown while email is the only way in).
   ///
@@ -11811,7 +11961,7 @@ abstract class AppLocalizations {
   /// People sign-in: this phone was revoked and can't sign in again.
   ///
   /// In en, this message translates to:
-  /// **'This phone was removed from ZigGate.'**
+  /// **'This phone was removed.'**
   String get peopleRevoked;
 
   /// Turning People on, before the owner claim: the email address (or number) this phone is signed in with, masked.
@@ -11877,7 +12027,7 @@ abstract class AppLocalizations {
   /// A person's gate press (ZigGate people): the gate was being pressed just now; nothing was sent.
   ///
   /// In en, this message translates to:
-  /// **'Busy. Try again'**
+  /// **'Just pressed'**
   String get peoplePressBusy;
 
   /// A person's gate press: the hub saw the gate open or couldn't read its sensor, so it didn't press.
@@ -12087,8 +12237,26 @@ abstract class AppLocalizations {
   /// People screen: heading of the list of people in the home.
   ///
   /// In en, this message translates to:
-  /// **'People'**
+  /// **'Members'**
   String get peopleMembersList;
+
+  /// People screen: the hint in the search field over a long list of people, invites and links.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get peopleSearch;
+
+  /// People screen: the one line when the search matches no person, invite or link.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody found'**
+  String get peopleSearchNone;
+
+  /// People screen: heading of the one-time links that ended (used up, expired or revoked) in the last 30 days, at the bottom of the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended links'**
+  String get peopleLinksEnded;
 
   /// People screen: heading of the list of invites not yet accepted.
   ///
@@ -12489,7 +12657,7 @@ abstract class AppLocalizations {
   /// People limits screen: one choice of caps. hour: presses a gate takes an hour; day: presses a day.
   ///
   /// In en, this message translates to:
-  /// **'{hour}/{day}'**
+  /// **'{hour}/h · {day}/day'**
   String peopleLimitsChip(int hour, int day);
 
   /// People limits screen: the hub took the new limits.
@@ -12509,12 +12677,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent'**
   String get peopleLimitsSent;
-
-  /// Remote control row (ZigGate people): opens the gate's history showing only the presses that came through People.
-  ///
-  /// In en, this message translates to:
-  /// **'Presses'**
-  String get peoplePresses;
 
   /// Gate history row's second line: the press came through ZigGate people, from a person or link with no name.
   ///
@@ -12624,11 +12786,11 @@ abstract class AppLocalizations {
   /// **'The home is offline.'**
   String get peopleHomeOffline;
 
-  /// People member's gate page: the home is online but no gate is shared with this person.
+  /// People member's gate page: the home is online but none of its gates is ready for People yet (the owner has to finish a gate's setup). The person is told to ask the owner.
   ///
   /// In en, this message translates to:
-  /// **'No gate is shared with you yet.'**
-  String get peopleHomeNoGates;
+  /// **'No gate is ready yet. Ask the home\'s owner.'**
+  String get peopleHomeNoGateReady;
 
   /// Owner's People screen: no gate can be used by People or shared by link yet.
   ///
@@ -12659,6 +12821,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other phones lose remote control. People turns off.'**
   String get remoteStartOverAsk;
+
+  /// Devices tab menu entry and the title of the screen that draws the Zigbee network: the hub, the routers and the battery devices, joined by lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Network map'**
+  String get networkMapTitle;
+
+  /// Network map: title while the first scan runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading your Zigbee network'**
+  String get networkMapReading;
+
+  /// Network map: under the title while the first scan runs.
+  ///
+  /// In en, this message translates to:
+  /// **'This can take a few minutes.'**
+  String get networkMapReadingHint;
+
+  /// Network map: the scan failed or got no answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the network. Try again.'**
+  String get networkMapFailed;
+
+  /// Network map: the phone reaches the home through Remote control, where the network can't be scanned, and no map is kept yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this at home to read the network.'**
+  String get networkMapAway;
+
+  /// Network map: how many devices the map holds, above the map.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 device} other{{count} devices}}'**
+  String networkMapDevices(int count);
+
+  /// Network map: the name under the Zigbee coordinator in the middle of the map. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub'**
+  String get networkMapHub;
+
+  /// Network map, a device's sheet: label of the row naming the device this one talks through. The device name follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects through'**
+  String get networkMapThrough;
+
+  /// Network map, a device's sheet: label of the link quality row.
+  ///
+  /// In en, this message translates to:
+  /// **'Signal'**
+  String get networkMapSignal;
+
+  /// Network map, a device's sheet: label of the row saying when the device last reported, e.g. 3 min ago.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen'**
+  String get networkMapLastSeen;
+
+  /// Network map: the legend for the red dashed line, and the status under a device's name in its sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak signal'**
+  String get networkMapWeak;
+
+  /// Network map, a router's sheet: it did not answer the scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t answer'**
+  String get networkMapNoReply;
+
+  /// Network map, a device's sheet: Zigbee2MQTT knows the device but the scan did not find it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not seen in this scan'**
+  String get networkMapNotSeen;
+
+  /// Network map, a device's sheet: the scan found the device but no chain of devices linking it to the hub.
+  ///
+  /// In en, this message translates to:
+  /// **'No path to the hub'**
+  String get networkMapNoPath;
+
+  /// Network map: tooltip of the top-bar icon that makes a picture of the map and opens the share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share picture'**
+  String get networkMapShare;
+
+  /// The title on the shared picture of the network map. Short: it is drawn very large, on at most two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'My Zigbee network'**
+  String get networkMapShareTitle;
+
+  /// Shared picture: the word under the number of devices. Only the word, lower case; the number is drawn above it.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{device} other{devices}}'**
+  String networkMapShareDevices(int count);
+
+  /// Shared picture: the word under the number of routers (mains-powered Zigbee devices that pass messages on). Only the word.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{router} other{routers}}'**
+  String networkMapShareRouters(int count);
+
+  /// Shared picture: the words under the number of weak links. Only the words, as short as possible.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{weak link} other{weak links}}'**
+  String networkMapShareWeak(int count);
+
+  /// Shared picture of the demo home: marks it as a demo. One word.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get networkMapDemo;
+
+  /// The text sent along with the shared picture. {link} is the address of zigdash.app; keep it at the end.
+  ///
+  /// In en, this message translates to:
+  /// **'My Zigbee network, made with ZigDash {link}'**
+  String networkMapShareText(String link);
+
+  /// Network map: the picture could not be made or the share sheet could not be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share the picture.'**
+  String get networkMapShareFailed;
+
+  /// Network map: shown once after the user shared the picture and came back. Asks for a star on the GitHub repository.
+  ///
+  /// In en, this message translates to:
+  /// **'Like ZigDash? Give it a star on GitHub.'**
+  String get networkMapStarAsk;
+
+  /// Network map: the button beside the star ask; opens the GitHub repository.
+  ///
+  /// In en, this message translates to:
+  /// **'Star'**
+  String get networkMapStar;
+
+  /// Shared picture: the name drawn under a router that was never given a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Router'**
+  String get networkMapRouter;
+
+  /// Shared picture: the name drawn under a battery device that was never given a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get networkMapDevice;
 
   /// Restore purchase on the App Store build: the Apple ID owns no Pro.
   ///

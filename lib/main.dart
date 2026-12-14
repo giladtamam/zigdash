@@ -29,6 +29,7 @@ import 'features/gates/gate_phone.dart' show rememberGatePhoneModel;
 import 'features/gates/gate_store.dart' show forgetZigGateView;
 import 'features/people/people_account.dart' show peopleAccountProvider;
 import 'features/people/people_client.dart' show peopleClientProvider;
+import 'features/people/people_homes.dart' show peopleHomesProvider;
 import 'features/people/people_push.dart' show peoplePushProvider;
 import 'features/settings/providers/settings_controller.dart';
 
@@ -77,6 +78,8 @@ Future<void> main([List<String> args = const []]) async {
     unawaited(container.read(peopleAccountProvider).finishAtStart().catchError((Object _) {}).whenComplete(() {
       unawaited(container.read(peopleClientProvider).finishDrops());
       unawaited(container.read(peoplePushProvider).sync());
+      // A phone approved while the app was closed (people-polish.md, change 4).
+      unawaited(container.read(peopleHomesProvider.notifier).refreshIfWaiting());
     }));
   }
   // 3.9.1: before the first redirect reads first run. The app's own

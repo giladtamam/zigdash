@@ -80,7 +80,8 @@ final homeGatesProvider = StreamProvider.family<HomeGatesView, String>((
 
 /// The gates the dashboard draws: [homeGatesProvider], or this phone's
 /// cached list while that is still opening, so a known gate never shows a
-/// plain switch for a frame.
+/// plain switch for a frame. That stand-in is never
+/// [HomeGatesView.complete]: it says nothing of what the hub has now.
 /// [listen] false reads without watching, outside build.
 HomeGatesView homeGatesNow(
   WidgetRef ref,
@@ -102,6 +103,13 @@ HomeGatesView homeGatesNow(
 final gatesOpenUnconfirmedProvider = Provider.family<Map<String, int>, String>(
   (ref, connectionId) =>
       gatesOpenUnconfirmed(ref.watch(sharedPreferencesProvider), connectionId),
+);
+
+/// This phone's gates pressed with one tap (gatesOneTap); invalidated
+/// when the gate page's switch changes it.
+final gatesOneTapProvider = Provider.family<Set<String>, String>(
+  (ref, connectionId) =>
+      gatesOneTap(ref.watch(sharedPreferencesProvider), connectionId),
 );
 
 /// The phone's clock as the gate tiles read it (tests replace it).
@@ -244,7 +252,7 @@ typedef GateTileLive = ({
   GateEngine engine,
   GateSensorState? sensor,
   GatePressResult last,
-  void Function({required bool hold})? press,
+  Future<GatePressResult?> Function({required bool hold})? press,
 });
 
 /// [GateTileLive] for [entry], watched from a build.
@@ -280,9 +288,8 @@ GateTileLive gateTileLive(WidgetRef ref, String connectionId, GateEntry entry) {
     last: client?.shown(entry.ieee, keep: keep) ?? GatePressResult.none,
     press: client == null || gate == null
         ? null
-        : ({required bool hold}) => unawaited(
-            client.press(gate, hold: hold, how: GateHow.app, keep: keep),
-          ),
+        : ({required bool hold}) =>
+              client.press(gate, hold: hold, how: GateHow.app, keep: keep),
   );
 }
 

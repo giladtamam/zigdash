@@ -661,6 +661,9 @@ enum HaNoneChoice {
 
 enum Feature {
   devicesTab,
+
+  /// A device's page was opened, with its kind in `tile`; sent by the page
+  /// itself, once per kind in a session (device-page-by-kind.md).
   devicePage,
   scenes,
   editMode,
@@ -685,14 +688,15 @@ enum Feature {
   automations,
 }
 
-/// The first use of a feature in a session.
+/// The first use of a feature in a session; for a device page, the first
+/// of each kind of device.
 class FeatureUsed extends AnalyticsEvent {
   const FeatureUsed(this.feature, {this.tile});
 
   final Feature feature;
 
-  /// The added tile's device class or panel type, when [feature] is
-  /// tileAdded.
+  /// The added tile's device class or panel type when [feature] is
+  /// tileAdded; the device's class when it is control or devicePage.
   final Enum? tile;
 
   @override
@@ -1022,6 +1026,38 @@ class GatePress extends AnalyticsEvent {
     'ms': ms,
     'result': result,
   };
+}
+
+/// "Press with one tap" switched on or off on a gate's page
+/// (docs/design/gate-one-tap.md). Never the gate or the Home.
+class GateOneTapChanged extends AnalyticsEvent {
+  const GateOneTapChanged({required this.on});
+
+  final bool on;
+
+  @override
+  String get name => 'gate_one_tap_changed';
+
+  @override
+  Map<String, String> get props => {'to': on ? 'on' : 'off'};
+}
+
+/// A press the hub took from the app's own button on a step-by-step gate
+/// with no sensor, the only gates "Press with one tap" applies to
+/// (gate-one-tap.md, the read for the default). [oneTap] is the phone's
+/// switch at that moment, not the gesture: with it on, the hold asked for
+/// after an unanswered press still counts as `on`. An answer that comes
+/// after the app stopped waiting isn't counted. Never the gate or the Home.
+class GateAppPress extends AnalyticsEvent {
+  const GateAppPress({required this.oneTap});
+
+  final bool oneTap;
+
+  @override
+  String get name => 'gate_app_press';
+
+  @override
+  Map<String, String> get props => {'one_tap': oneTap ? 'on' : 'off'};
 }
 
 /// A step of setting alerts up (docs/design/alerts-2.3.md §4).
@@ -1456,8 +1492,10 @@ enum RemoteStep {
   startOver,
 }
 
-/// How the Remote control page was reached.
-enum RemoteFrom { door, settings }
+/// How the Remote control page was reached. From 3.14.3, [people]: from
+/// the gate page's People row (its People page's one button, or the
+/// route's fallback for a phone that can't open People).
+enum RemoteFrom { door, settings, people }
 
 /// What the Remote control page had to show when it opened.
 enum RemoteState {
@@ -1912,5 +1950,75 @@ class PairEvent extends AnalyticsEvent {
   Map<String, String> get props => {
     'outcome': outcome.name,
     'added': added ? 'yes' : 'no',
+  };
+}
+
+/// The Zigbee network map (3.13.0, docs/design/network-map.md): the screen
+/// was opened, a scan was asked for, how it ended, and the picture was
+/// shared. Counts in buckets only: no names, no addresses.
+enum NetworkMapStep {
+  opened,
+  scanStarted,
+  scanDone,
+  scanFailed,
+  shared,
+
+  /// The star ask was shown (once per install) / its button was tapped.
+  starShown,
+  starOpened,
+}
+
+class NetworkMapEvent extends AnalyticsEvent {
+  const NetworkMapEvent(
+    this.step, {
+    this.cached,
+    this.demo,
+    this.first,
+    this.nodes,
+    this.took,
+    this.routersFailed,
+    this.unconnected,
+    this.why,
+    this.result,
+  });
+
+  final NetworkMapStep step;
+
+  /// opened: a map from before was shown at once.
+  final bool? cached;
+
+  /// opened: the demo home's sample map.
+  final bool? demo;
+
+  /// scanStarted: the first scan (nothing kept), or Refresh.
+  final bool? first;
+
+  /// scanDone: buckets from networkMapNodesBucket and the like.
+  final String? nodes;
+  final String? took;
+  final String? routersFailed;
+  final String? unconnected;
+
+  /// scanFailed: error, no_answer, offline or dropped.
+  final String? why;
+
+  /// shared: opened or failed.
+  final String? result;
+
+  @override
+  String get name => 'network_map';
+
+  @override
+  Map<String, String> get props => {
+    'step': _snake(step.name),
+    if (cached != null) 'cached': cached! ? 'yes' : 'no',
+    if (demo != null) 'demo': demo! ? 'yes' : 'no',
+    if (first != null) 'from': first! ? 'first' : 'refresh',
+    if (nodes != null) 'nodes': nodes!,
+    if (took != null) 'took': took!,
+    if (routersFailed != null) 'routers_failed': routersFailed!,
+    if (unconnected != null) 'unconnected': unconnected!,
+    if (why != null) 'why': why!,
+    if (result != null) 'result': result!,
   };
 }

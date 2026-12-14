@@ -15,6 +15,7 @@ import 'package:unifiedpush_platform_interface/unifiedpush_platform_interface.da
 import '../core/l10n/app_l10n.dart';
 import '../features/people/people_homes.dart' show peopleHomeName;
 import '../features/people/people_notice.dart';
+import '../features/people/people_tap.dart';
 import 'alert_event.dart';
 
 /// Where this phone's notifications come from (docs/design/alerts-2.3.md,
@@ -141,6 +142,10 @@ abstract final class AlertPush {
   /// A notification was tapped while the app runs.
   static final taps = StreamController<AlertTap>.broadcast();
 
+  /// A People notification was tapped while the app runs
+  /// (people-navigation.md, change 7).
+  static final peopleTaps = StreamController<PeopleTap>.broadcast();
+
   static bool get available => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// Sets up notifications and the push callbacks. In the headless start
@@ -156,6 +161,8 @@ abstract final class AlertPush {
       onDidReceiveNotificationResponse: (r) {
         final t = AlertTap.parse(r.payload);
         if (t != null) taps.add(t);
+        final p = PeopleTap.parse(r.payload);
+        if (p != null) peopleTaps.add(p);
       },
     );
     final push = UnifiedPushPlatform.instance;
@@ -342,6 +349,14 @@ abstract final class AlertPush {
     return AlertTap.parse(d.notificationResponse?.payload);
   }
 
+  /// If the app was started by a tap on a People notification.
+  static Future<PeopleTap?> takeLaunchPeopleTap() async {
+    if (!available) return null;
+    final d = await _notes.getNotificationAppLaunchDetails();
+    if (d == null || !d.didNotificationLaunchApp) return null;
+    return PeopleTap.parse(d.notificationResponse?.payload);
+  }
+
   /// Shows [event] as a ZigDash notification in the app's language.
   static Future<void> show(AlertEvent event) async {
     final prefs = _prefs;
@@ -395,7 +410,7 @@ abstract final class AlertPush {
   }
 
   /// Shows a People notice; titled by the people Home's name when this
-  /// phone keeps one.
+  /// phone keeps one. A tap opens People on its hub ([PeopleTap]).
   static Future<void> showPeople(PeoplePushNotice notice) async {
     final prefs = _prefs;
     final code = prefs?.getString('locale');
@@ -407,6 +422,8 @@ abstract final class AlertPush {
       id: Object.hash(notice.kind, notice.home, notice.at) & 0x7fffffff,
       title: peopleHomeName(prefs, notice.home) ?? 'ZigDash',
       body: notice.text(l10n),
+      // A tap opens People on its hub (people-navigation.md, change 7).
+      payload: PeopleTap.payload(notice),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           peopleChannel,

@@ -206,7 +206,8 @@ void main() {
     });
   }
 
-  testWidgets("People's presses only: the People rows, marked", (tester) async {
+  testWidgets("People's presses: alone with peopleOnly, and marked among the "
+      'rest in the whole History', (tester) async {
     final mixed = GateLog.decode(
       jsonEncode({
         'v': 1,
@@ -223,9 +224,13 @@ void main() {
     expect(find.text('Noa · People'), findsOneWidget);
     expect(find.text('People'), findsOneWidget);
     expect(find.text('Dana'), findsNothing);
+    // The whole History, the only way in since People's Presses row went:
+    // People's presses are there, still marked.
     await show(tester, log: mixed, heard: _heard(2));
     expect(find.byType(GateHistoryRowTile), findsNWidgets(4));
     expect(find.text('Dana'), findsOneWidget);
+    expect(find.text('Noa · People'), findsOneWidget);
+    expect(find.text('People'), findsOneWidget);
   });
 
   testWidgets('nothing for this gate yet: Nothing yet', (tester) async {

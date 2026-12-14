@@ -7,10 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/data/database/database.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/repositories/connection_repo.dart' show connectionsStreamProvider;
 import 'package:zigdash/features/gates/gate.dart';
-import 'package:zigdash/features/gates/gate_guard.dart' show HomeGatesView;
+import 'package:zigdash/features/gates/gate_guard.dart';
 import 'package:zigdash/features/gates/gate_setup_screen.dart';
+import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
 import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/people/people_add_screen.dart';
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
@@ -36,6 +41,10 @@ const _enginePub = 'ZW5naW5lZW5naW5lZW5naW5lZW5naW5lZW5naW5lZW4';
 const _front = '0x00124b0001aaaaaa';
 const _back = '0x00124b0001bbbbbb';
 
+/// The real guard's quiet time and SUBACK cap in these tests.
+const _quiet = Duration(milliseconds: 50);
+const _cap = Duration(milliseconds: 300);
+
 /// The verifier: empty lists, and the Home's People gates as [gateList].
 class _Verifier extends PeopleClient {
   _Verifier() : super(const FlutterSecureStorage());
@@ -43,9 +52,13 @@ class _Verifier extends PeopleClient {
   var gateList = const <PeopleGate>[];
   var asked = 0;
 
+  /// While set and not completed, the Homes aren't answered.
+  Completer<void>? hold;
+
   @override
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
     asked++;
+    await hold?.future;
     return (PeopleCall.ok, [PeopleHome(home: _home, role: 'owner', gates: gateList)], 0);
   }
 
@@ -57,7 +70,18 @@ class _Verifier extends PeopleClient {
 
   @override
   Future<(PeopleCall, List<PeopleLink>)> links(String home) async => (PeopleCall.ok, const <PeopleLink>[]);
+
+  /// The Home's names sent.
+  final names = <String>[];
+
+  @override
+  Future<PeopleCall> setHomeName(String home, String name) async {
+    names.add(name);
+    return PeopleCall.ok;
+  }
 }
+
+final _stamp = DateTime(2026, 12, 13);
 
 GateEntry _gate(
   String ieee, {
@@ -79,10 +103,24 @@ GateEntry _gate(
       ),
     );
 
-HomeGatesView _view(List<GateEntry> gates, {bool suspect = false}) =>
-    HomeGatesView(HomeGates({for (final g in gates) g.ieee: g}, suspect), const {});
+/// The hub's whole list, unless [complete] says otherwise; [missing]: kept
+/// by the phone, not sent by the hub.
+HomeGatesView _view(
+  List<GateEntry> gates, {
+  bool suspect = false,
+  bool complete = true,
+  Set<String> missing = const {},
+}) =>
+    HomeGatesView(HomeGates({for (final g in gates) g.ieee: g}, suspect), missing, complete: complete);
 
-/// The owner's People screen, first line (people-broker-login.md §2).
+/// A gate copy as the hub keeps it.
+String _copy(String ieee, {String name = 'Front', String input = 'step', int rev = 1}) =>
+    jsonEncode({'v': gateWireVersion, 'rev': rev, 'ieee': ieee, 'name': name, 'input': input, 'kind': 'relay'});
+
+/// The owner's People screen: the first line when no gate can be shared
+/// (people-broker-login.md §2), and Invite stopping on the same answer: at
+/// home, on the hub's whole gate list, and only when nothing is in doubt
+/// (3.14.2).
 void main() {
   late SharedPreferences prefs;
   late _Verifier verifier;
@@ -91,6 +129,23 @@ void main() {
 
   /// Whether the Engine answers a set at home.
   late bool engineUp;
+
+  /// The hub's teardown is registered (once a test, however often it opens).
+  late bool torn;
+
+  /// The Engine's answer to [set]: its state, live.
+  void hubSays(Map<String, Object?> set) {
+    final auto = set['autoClose'] as Map?;
+    hub.send(PeopleTopics.state, {
+      'v': 1,
+      'on': true,
+      'autoClose': [if (auto != null) auto['gate']],
+      'sealed': base64.encode(RemoteSeal.seal(_key, {'enginePub': _enginePub, 'at': DateTime.now().millisecondsSinceEpoch, 'dir': 's'})),
+    });
+  }
+
+  /// The app's navigator: a new one each time a test opens the screen.
+  late GlobalKey<NavigatorState> nav;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -101,18 +156,12 @@ void main() {
     hub = FakeHub();
     sets = [];
     engineUp = true;
+    torn = false;
     hub.onPublish = (topic, body) {
       if (topic != PeopleTopics.set) return;
       final msg = RemoteSeal.unseal(_key, base64.decode('${body['raw']}'))!;
       sets.add(msg);
-      if (!engineUp) return;
-      final auto = msg['autoClose'] as Map?;
-      hub.send(PeopleTopics.state, {
-        'v': 1,
-        'on': true,
-        'autoClose': [if (auto != null) auto['gate']],
-        'sealed': base64.encode(RemoteSeal.seal(_key, {'enginePub': _enginePub, 'at': DateTime.now().millisecondsSinceEpoch, 'dir': 's'})),
-      });
+      if (engineUp) hubSays(msg);
     };
   });
 
@@ -136,27 +185,60 @@ void main() {
     return GateSetupResult.values.first;
   }
 
+  /// [realGuard]: the gates come from a guard opened on [hub] (its kept
+  /// copy, its SUBACK, its quiet time), not from [gates].
   Future<void> open(
     WidgetTester tester, {
     bool atHome = true,
     Stream<PeopleHubState>? state,
     Stream<HomeGatesView>? gates,
+    bool realGuard = false,
+    String? name = 'Beach house',
   }) async {
     setups.clear();
-    addTearDown(hub.dispose);
+    nav = GlobalKey<NavigatorState>();
+    if (!torn) addTearDown(hub.dispose);
+    torn = true;
     await tester.pumpWidget(ProviderScope(
+      key: UniqueKey(),
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         peopleClientProvider.overrideWithValue(verifier),
         mqttManagerProvider.overrideWith((ref, _) async => hub),
         gateAtHomeProvider.overrideWith((ref, _) => atHome),
+        connectionsStreamProvider.overrideWith(
+          (ref) => Stream.value([
+            Connection(
+              transport: ConnectionTransport.mqtt,
+              id: 'c1',
+              name: 'Beach house',
+              host: 'h',
+              port: 1883,
+              protocol: MqttProtocol.tcp,
+              keepAliveSeconds: 60,
+              autoConnect: true,
+              createdAt: _stamp,
+              updatedAt: _stamp,
+            ),
+          ]),
+        ),
         peopleStateProvider.overrideWith((ref, _) => state ?? Stream.value(const PeopleHubState(on: true))),
-        homeGatesProvider.overrideWith((ref, _) => gates ?? const Stream.empty()),
+        if (realGuard)
+          // The provider's own body also runs the shortcut sync and the
+          // Engine watch: only the guard is wanted here.
+          homeGateGuardProvider.overrideWith((ref, id) async {
+            final guard = await HomeGateGuard.open(prefs: prefs, connectionId: id, mgr: hub, quiet: _quiet, cap: _cap);
+            ref.onDispose(() => unawaited(guard.dispose()));
+            return guard;
+          })
+        else
+          homeGatesProvider.overrideWith((ref, _) => gates ?? const Stream.empty()),
       ],
       child: MaterialApp(
+        navigatorKey: nav,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: PeopleScreen(home: _home, connectionId: 'c1', name: 'Beach house', openSetup: fakeSetup),
+        home: PeopleScreen(home: _home, connectionId: 'c1', name: name, openSetup: fakeSetup),
       ),
     ));
     await tester.pumpAndSettle();
@@ -165,6 +247,29 @@ void main() {
   final ask = find.byKey(const Key('people-no-gate-ask'));
   final setUpRow = find.byKey(const Key('people-no-gate-setup'));
   final none = find.byKey(const Key('people-no-gate'));
+
+  final invite = find.byKey(const Key('people-add'));
+  final stop = find.byKey(const Key('people-invite-no-gate'));
+  final fix = find.byKey(const Key('people-invite-no-gate-fix'));
+  final cancel = find.byKey(const Key('people-invite-no-gate-cancel'));
+  final ok = find.byKey(const Key('people-invite-no-gate-ok'));
+  final working = find.byKey(const Key('people-add-working'));
+  final form = find.byType(PeopleAddScreen);
+  Finder said(String text) => find.descendant(of: stop, matching: find.text(text));
+
+  Future<void> tapInvite(WidgetTester tester) async {
+    await tester.tap(invite);
+    await tester.pumpAndSettle();
+  }
+
+  /// The form, and no stop.
+  Future<void> expectForm(WidgetTester tester) async {
+    await tapInvite(tester);
+    expect(stop, findsNothing);
+    expect(form, findsOneWidget);
+  }
+
+  bool lineShown() => ask.evaluate().isNotEmpty || setUpRow.evaluate().isNotEmpty || none.evaluate().isNotEmpty;
 
   Future<void> expectNoRow() async {
     expect(ask, findsNothing);
@@ -241,6 +346,11 @@ void main() {
 
     testWidgets('while the gates are suspect', (tester) async {
       await open(tester, gates: Stream.value(_view([_gate(_front)], suspect: true)));
+      await expectNoRow();
+    });
+
+    testWidgets("while the hub's list is not known whole", (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front)], complete: false)));
       await expectNoRow();
     });
   });
@@ -339,6 +449,540 @@ void main() {
     await tester.pumpAndSettle();
     expect(setUpRow, findsNothing);
     expect(find.text('Does Front close by itself?'), findsOneWidget);
+  });
+
+  group('Invite stops when no gate can be shared', () {
+    testWidgets('a sensor gate not confirmed: the question, with Cancel and Yes', (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tapInvite(tester);
+      expect(said('Does Front close by itself?'), findsOneWidget);
+      expect(find.descendant(of: fix, matching: find.text('Yes')), findsOneWidget);
+      expect(find.descendant(of: cancel, matching: find.text('Cancel')), findsOneWidget);
+      expect(ok, findsNothing);
+      expect(form, findsNothing);
+      expect(sets, isEmpty, reason: 'nothing is sent by opening it');
+    });
+
+    testWidgets('one relay gate with no Open input and no sensor: Cancel and Set up', (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front)])));
+      await tapInvite(tester);
+      expect(said('No gate can be shared yet. Set up Front.'), findsOneWidget);
+      expect(find.descendant(of: fix, matching: find.text('Set up')), findsOneWidget);
+      expect(cancel, findsOneWidget);
+      expect(form, findsNothing);
+    });
+
+    for (final (name, gates) in [
+      ('several such gates', [_gate(_front), _gate(_back, name: 'Back')]),
+      ('no gates', <GateEntry>[]),
+      ('only triggers', [_gate(_front, kind: GateKind.trigger)]),
+    ]) {
+      testWidgets('$name: said, with OK alone', (tester) async {
+        await open(tester, gates: Stream.value(_view(gates)));
+        await tapInvite(tester);
+        expect(said('No gate can be shared yet.'), findsOneWidget);
+        expect(ok, findsOneWidget);
+        expect(fix, findsNothing);
+        expect(cancel, findsNothing);
+        expect(form, findsNothing);
+        await tester.tap(ok);
+        await tester.pumpAndSettle();
+        expect(stop, findsNothing);
+        expect(form, findsNothing);
+      });
+    }
+  });
+
+  group('Invite opens the form, as before', () {
+    testWidgets('a gate with an Open input', (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front, input: GateInput.open), _gate(_back)])));
+      await expectForm(tester);
+    });
+
+    testWidgets('a sensor gate said to close by itself', (tester) async {
+      await open(
+        tester,
+        state: Stream.value(const PeopleHubState(on: true, autoClose: [_front])),
+        gates: Stream.value(_view([_gate(_front, sensor: true)])),
+      );
+      await expectForm(tester);
+    });
+
+    testWidgets("the hub's People state hasn't arrived", (tester) async {
+      await open(tester, state: const Stream.empty(), gates: Stream.value(_view([_gate(_front)])));
+      await expectForm(tester);
+    });
+
+    testWidgets('the hub says People is off', (tester) async {
+      await open(tester, state: Stream.value(const PeopleHubState(on: false)), gates: Stream.value(_view([_gate(_front)])));
+      await expectForm(tester);
+    });
+
+    testWidgets('away from home, whatever the phone holds', (tester) async {
+      await open(tester, atHome: false, gates: Stream.value(_view([_gate(_front)])));
+      await expectForm(tester);
+    });
+
+    testWidgets('the gates have not arrived', (tester) async {
+      await open(tester);
+      await expectForm(tester);
+    });
+
+    testWidgets('the kept gates could not be read', (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front)], suspect: true)));
+      await expectForm(tester);
+    });
+
+    testWidgets("the hub's list is not known whole", (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front)], complete: false)));
+      await expectForm(tester);
+    });
+
+    testWidgets("the home's only gate is one this app can't read", (tester) async {
+      const newer = GateEntry(ieee: _front, status: GateStatus.unknownVersion, rev: 9);
+      await open(tester, gates: Stream.value(_view([newer])));
+      await expectNoRow();
+      await expectForm(tester);
+    });
+  });
+
+  group("the hub's own gates decide", () {
+    testWidgets('a removed gate next to one bare relay gate: Set up', (tester) async {
+      const gone = GateEntry(ieee: _back, status: GateStatus.removed, rev: 4);
+      await open(tester, gates: Stream.value(_view([gone, _gate(_front)])));
+      expect(setUpRow, findsOneWidget);
+      await tapInvite(tester);
+      expect(said('No gate can be shared yet. Set up Front.'), findsOneWidget);
+    });
+
+    testWidgets("a gate the phone has that the hub didn't send: not known, the form", (tester) async {
+      // No gate here can be shared, counted or not: the one the hub didn't
+      // send may still be a copy that came before the SUBACK.
+      await open(tester, gates: Stream.value(_view([_gate(_front), _gate(_back)], missing: {_front})));
+      await expectNoRow();
+      await expectForm(tester);
+    });
+  });
+
+  group("the stop's buttons", () {
+    testWidgets("Yes: told to the hub; the form opens on the hub's answer, not the verifier's", (tester) async {
+      engineUp = false;
+      await open(tester, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tapInvite(tester);
+      // The verifier doesn't answer the gates asked again.
+      verifier.hold = Completer<void>();
+      final before = verifier.asked;
+      await tester.tap(fix);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(stop, findsNothing, reason: 'the dialog is closed');
+      expect(sets.single['autoClose'], {'gate': _front, 'on': true});
+      expect(working, findsOneWidget, reason: 'Invite shows the wait');
+      expect(tester.widget<FloatingActionButton>(invite).onPressed, isNull, reason: 'and is off');
+      expect(form, findsNothing, reason: 'not before the hub answers');
+
+      // A tap on Invite meanwhile does nothing.
+      await tester.tap(invite);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(stop, findsNothing);
+      expect(form, findsNothing);
+      expect(sets, hasLength(1));
+
+      hubSays(sets.single);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(form, findsOneWidget);
+      expect(verifier.asked, before + 1, reason: 'the gates are asked again alongside');
+      expect(verifier.hold!.isCompleted, isFalse, reason: 'and the form did not wait for them');
+
+      verifier.hold!.complete();
+      nav.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(working, findsNothing, reason: 'the plus is back');
+      expect(find.descendant(of: invite, matching: find.byIcon(Icons.add)), findsOneWidget);
+    });
+
+    testWidgets("Yes on a Home with no name: the name asked as at Invite, then the form (people-navigation.md, change 5)", (tester) async {
+      await open(tester, name: null, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tapInvite(tester);
+      await tester.tap(fix);
+      await tester.pumpAndSettle();
+      expect(sets.single['autoClose'], {'gate': _front, 'on': true});
+      expect(form, findsNothing, reason: 'the name first');
+      expect(tester.widget<TextField>(find.byKey(const Key('people-name-field'))).controller!.text, 'Beach house');
+      await tester.tap(find.byKey(const Key('people-name-save')));
+      await tester.pumpAndSettle();
+      expect(verifier.names, ['Beach house']);
+      expect(form, findsOneWidget);
+    });
+
+    testWidgets('Yes with no answer from the hub: said, and no form', (tester) async {
+      engineUp = false;
+      await open(tester, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tapInvite(tester);
+      final before = verifier.asked;
+      await tester.tap(fix);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump();
+      expect(find.text("The hub didn't answer. Try again."), findsOneWidget);
+      expect(form, findsNothing);
+      expect(working, findsNothing);
+      expect(verifier.asked, before, reason: 'nothing to ask again');
+      await tester.pumpAndSettle();
+      expect(form, findsNothing);
+    });
+
+    testWidgets('Yes, then another screen covers People: no form over it', (tester) async {
+      engineUp = false;
+      await open(tester, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tapInvite(tester);
+      await tester.tap(fix);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      unawaited(nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('elsewhere')))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      hubSays(sets.single);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('elsewhere'), findsOneWidget);
+      expect(find.byType(PeopleAddScreen, skipOffstage: false), findsNothing);
+      nav.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(form, findsNothing);
+    });
+
+    testWidgets('Yes, then People is left: nothing opens', (tester) async {
+      engineUp = false;
+      await open(tester, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tapInvite(tester);
+      await tester.tap(fix);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      unawaited(nav.currentState!.pushReplacement(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('elsewhere')))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(PeopleScreen, skipOffstage: false), findsNothing);
+      hubSays(sets.single);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(PeopleAddScreen, skipOffstage: false), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (name, dismiss) in [
+      ('a tap outside it', (WidgetTester t) => t.tapAt(const Offset(20, 20))),
+      ("the phone's back", (WidgetTester t) => t.binding.handlePopRoute()),
+    ]) {
+      testWidgets('dismissed by $name: nothing is sent, nothing opens', (tester) async {
+        await open(tester, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+        await tapInvite(tester);
+        expect(stop, findsOneWidget);
+        await dismiss(tester);
+        await tester.pumpAndSettle();
+        expect(stop, findsNothing);
+        expect(sets, isEmpty, reason: 'not a Yes');
+        expect(form, findsNothing);
+        expect(find.byType(PeopleScreen), findsOneWidget, reason: 'still on People');
+
+        await open(tester, gates: Stream.value(_view([_gate(_front)])));
+        await tapInvite(tester);
+        await dismiss(tester);
+        await tester.pumpAndSettle();
+        expect(setups, isEmpty, reason: 'not a Set up');
+        expect(form, findsNothing);
+      });
+    }
+
+    testWidgets("Invite does nothing while the line's Yes waits for the hub", (tester) async {
+      engineUp = false;
+      await open(tester, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tester.tap(find.byKey(const Key('people-no-gate-yes')));
+      await tester.pump();
+      await tester.tap(invite);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(sets, hasLength(1), reason: 'the Yes was sent, its answer is awaited');
+      expect(stop, findsNothing, reason: 'not asked a second time');
+      expect(form, findsNothing);
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pumpAndSettle();
+      expect(stop, findsNothing, reason: 'nor once the wait is over');
+      expect(form, findsNothing);
+      expect(sets, hasLength(1));
+    });
+
+    testWidgets('Cancel: nothing is sent, nothing opens', (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tapInvite(tester);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(stop, findsNothing);
+      expect(sets, isEmpty);
+      expect(form, findsNothing);
+
+      // And from the Set up form.
+      await open(tester, gates: Stream.value(_view([_gate(_front)])));
+      await tapInvite(tester);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(setups, isEmpty);
+      expect(form, findsNothing);
+    });
+
+    testWidgets("Set up opens the gate's setup; no form after it", (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front)])));
+      final before = verifier.asked;
+      await tapInvite(tester);
+      await tester.tap(fix);
+      await tester.pumpAndSettle();
+      expect(setups, ['c1 $_front Front input']);
+      expect(stop, findsNothing);
+      expect(form, findsNothing);
+      expect(verifier.asked, before + 1, reason: 'the gates asked again, as after the line');
+      await tester.pump(PeopleScreen.gatesRetry);
+      await tester.pumpAndSettle();
+      expect(form, findsNothing);
+    });
+
+    testWidgets("the line's own Yes leaves Invite as it is", (tester) async {
+      engineUp = false;
+      await open(tester, gates: Stream.value(_view([_gate(_front, sensor: true)])));
+      await tester.tap(find.byKey(const Key('people-no-gate-yes')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(sets, hasLength(1));
+      expect(working, findsNothing);
+      expect(find.descendant(of: invite, matching: find.byIcon(Icons.add)), findsOneWidget);
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  testWidgets('the line shows exactly when Invite stops', (tester) async {
+    const newer = GateEntry(ieee: _back, status: GateStatus.unknownVersion, rev: 9);
+    const gone = GateEntry(ieee: _back, status: GateStatus.removed, rev: 4);
+    const on = PeopleHubState(on: true);
+    final states = <(String, bool, PeopleHubState?, HomeGatesView?, bool)>[
+      ('a sensor gate', true, on, _view([_gate(_front, sensor: true)]), true),
+      ('one bare gate', true, on, _view([_gate(_front)]), true),
+      ('no gates', true, on, _view([]), true),
+      ('a removed gate alone', true, on, _view([gone]), true),
+      ('a gate not sent', true, on, _view([_gate(_front), _gate(_back)], missing: {_front}), false),
+      ('an Open input', true, on, _view([_gate(_front, input: GateInput.open)]), false),
+      ('confirmed', true, const PeopleHubState(on: true, autoClose: [_front]), _view([_gate(_front, sensor: true)]), false),
+      ('away', false, on, _view([_gate(_front)]), false),
+      ('no state', true, null, _view([_gate(_front)]), false),
+      ('People off', true, const PeopleHubState(on: false), _view([_gate(_front)]), false),
+      ('no gates yet', true, on, null, false),
+      ('suspect', true, on, _view([_gate(_front)], suspect: true), false),
+      ('not complete', true, on, _view([_gate(_front)], complete: false), false),
+      ('not complete and empty', true, on, _view([], complete: false), false),
+      ("a gate it can't read", true, on, _view([newer, _gate(_front)]), false),
+    ];
+    for (final (name, atHome, state, view, stops) in states) {
+      await open(
+        tester,
+        atHome: atHome,
+        state: state == null ? const Stream.empty() : Stream.value(state),
+        gates: view == null ? null : Stream.value(view),
+      );
+      expect(lineShown(), stops, reason: '$name: the line');
+      await tapInvite(tester);
+      expect(stop.evaluate().isNotEmpty, stops, reason: '$name: the stop');
+      expect(form.evaluate().isNotEmpty, !stops, reason: '$name: the form');
+    }
+  });
+
+  // The gates from a guard on the hub: what the phone kept, the SUBACK, the
+  // quiet time. Nobody asks the guard for its list here: it starts each
+  // connection's wait itself.
+  group('with a real guard', () {
+    Future<void> keep(String copy) => prefs.setString(
+          homeGatesKey('c1'),
+          (HomeGates()..apply(GateTopics.gate(_front), copy)).encode(),
+        );
+
+    /// Past the SUBACK cap and the quiet time.
+    Future<void> listWait(WidgetTester tester) async {
+      await tester.pump(_cap + _quiet * 4);
+      await tester.pump();
+    }
+
+    // The hub is ended in the test's body: a gate Home asks the hub's
+    // clock, and those waits must not outlive the test.
+    setUp(() => torn = true);
+    Future<void> end(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      unawaited(hub.dispose());
+      await tester.pump(const Duration(minutes: 1));
+    }
+
+    testWidgets('the SUBACK is later than the cap: the kept copy stops nothing', (tester) async {
+      await keep(_copy(_front));
+      hub.ackDelays[GateTopics.gatesFilter] = const Duration(seconds: 5);
+      await open(tester, realGuard: true);
+      await listWait(tester);
+      await expectNoRow();
+      await expectForm(tester);
+      await end(tester);
+    });
+
+    testWidgets('no kept copy and no list yet: an empty list stops nothing', (tester) async {
+      hub.ackDelays[GateTopics.gatesFilter] = const Duration(seconds: 5);
+      await open(tester, realGuard: true);
+      await listWait(tester);
+      await expectNoRow();
+      await expectForm(tester);
+      await end(tester);
+    });
+
+    testWidgets("the kept copy says none, the hub's list says one can: the form, before and after", (tester) async {
+      await keep(_copy(_front));
+      hub.retained[GateTopics.gate(_front)] = _copy(_front, input: 'open', rev: 2);
+      hub.ackDelays[GateTopics.gatesFilter] = const Duration(milliseconds: 150);
+      await open(tester, realGuard: true);
+      // Before the SUBACK: only the kept copy, which says "Set up Front".
+      await expectNoRow();
+      await expectForm(tester);
+      nav.currentState!.pop();
+      await tester.pumpAndSettle();
+      await listWait(tester);
+      await expectNoRow();
+      await expectForm(tester);
+      await end(tester);
+    });
+
+    testWidgets("the kept copy says one can, the hub's copy of it says it can't: stopped", (tester) async {
+      await keep(_copy(_front, input: 'open'));
+      hub.retained[GateTopics.gate(_front)] = _copy(_front, rev: 2);
+      await open(tester, realGuard: true);
+      await listWait(tester);
+      expect(setUpRow, findsOneWidget);
+      await tapInvite(tester);
+      expect(said('No gate can be shared yet. Set up Front.'), findsOneWidget);
+      expect(form, findsNothing);
+      await end(tester);
+    });
+
+    testWidgets("a kept gate the hub's whole list doesn't have: not known, the form", (tester) async {
+      await keep(_copy(_front));
+      hub.retained[GateTopics.gate(_back)] = _copy(_back, name: 'Back', rev: 2);
+      await open(tester, realGuard: true);
+      await listWait(tester);
+      await expectNoRow();
+      await expectForm(tester);
+      await end(tester);
+    });
+
+    testWidgets('a copy handed over before the SUBACK, not after it: not known, the form', (tester) async {
+      // MQTT lets a broker do this. The list's wait starts at the SUBACK and
+      // forgets what came before it, so the hub's one gate, which can be
+      // shared, reads as not sent.
+      var handed = false;
+      hub.ackDelays[GateTopics.gatesFilter] = _cap ~/ 2;
+      hub.onSubscribedOn = (pattern) {
+        if (pattern != GateTopics.gatesFilter || handed) return;
+        handed = true;
+        hub.send(GateTopics.gate(_front), _copy(_front, input: 'open'), handedOver: true);
+      };
+      await open(tester, realGuard: true);
+      await listWait(tester);
+      expect(handed, isTrue);
+      final view = ProviderScope.containerOf(tester.element(find.byType(PeopleScreen)))
+          .read(homeGatesProvider('c1'))
+          .requireValue;
+      expect(view.complete, isTrue, reason: 'the SUBACK came before the cap, then a full quiet time');
+      expect([for (final e in view.gates.gates) e.ieee], [_front]);
+      expect(view.missingOnHub, {_front}, reason: 'the copy came before the SUBACK');
+      await expectNoRow();
+      await expectForm(tester);
+      await end(tester);
+    });
+
+    testWidgets("the hub's whole list says none: stopped; then a gate that can be shared arrives", (tester) async {
+      hub.retained[GateTopics.gate(_front)] = _copy(_front);
+      await open(tester, realGuard: true);
+      await listWait(tester);
+      expect(setUpRow, findsOneWidget);
+      await tapInvite(tester);
+      expect(said('No gate can be shared yet. Set up Front.'), findsOneWidget);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+
+      hub.send(GateTopics.gate(_front), _copy(_front, input: 'open', rev: 2), retain: true);
+      await tester.pump();
+      await tester.pump();
+      await expectNoRow();
+      await expectForm(tester);
+      await end(tester);
+    });
+
+    testWidgets("the hub's only gate is one this app can't read: the form", (tester) async {
+      hub.retained[GateTopics.gate(_front)] = jsonEncode({'v': gateWireVersion + 1, 'rev': 5, 'name': 'Front'});
+      await open(tester, realGuard: true);
+      await listWait(tester);
+      await expectNoRow();
+      await expectForm(tester);
+      await end(tester);
+    });
+  });
+
+  group('peopleShare', () {
+    const on = PeopleHubState(on: true);
+    PeopleShare share({bool atHome = true, PeopleHubState? state = on, HomeGatesView? gates}) =>
+        peopleShare(atHome: atHome, state: state, gates: gates);
+    final bare = _view([_gate(_front)]);
+
+    test('each reason not to know, by itself', () {
+      expect(share(gates: bare), isA<PeopleShareNone>(), reason: 'known, to start from');
+      expect(share(atHome: false, gates: bare), isA<PeopleShareNotKnown>());
+      expect(share(state: null, gates: bare), isA<PeopleShareNotKnown>());
+      expect(share(state: const PeopleHubState(on: false), gates: bare), isA<PeopleShareNotKnown>());
+      expect(share(), isA<PeopleShareNotKnown>(), reason: 'no gates yet');
+      expect(share(gates: _view([_gate(_front)], complete: false)), isA<PeopleShareNotKnown>());
+      expect(share(gates: _view([], complete: false)), isA<PeopleShareNotKnown>());
+      expect(share(gates: _view([_gate(_front)], suspect: true)), isA<PeopleShareNotKnown>());
+      const newer = GateEntry(ieee: _back, status: GateStatus.unknownVersion, rev: 9);
+      expect(share(gates: _view([newer])), isA<PeopleShareNotKnown>(), reason: 'the only gate');
+      expect(share(gates: _view([newer, _gate(_front)])), isA<PeopleShareNotKnown>());
+    });
+
+    test('a gate can be shared', () {
+      expect(share(gates: _view([_gate(_front), _gate(_back, input: GateInput.open)])), isA<PeopleShareCan>());
+      expect(
+        share(state: const PeopleHubState(on: true, autoClose: [_front]), gates: _view([_gate(_front, sensor: true)])),
+        isA<PeopleShareCan>(),
+      );
+    });
+
+    test('none, with what to say', () {
+      PeopleNoGate form(HomeGatesView v) => (share(gates: v) as PeopleShareNone).form;
+      expect(form(_view([_gate(_front, sensor: true), _gate(_back)])), isA<PeopleNoGateAsk>());
+      expect((form(bare) as PeopleNoGateSetUp).gate.ieee, _front);
+      expect(form(_view([_gate(_front), _gate(_back)])), isA<PeopleNoGateNone>());
+      expect(form(_view([])), isA<PeopleNoGateNone>());
+      expect(form(_view([_gate(_front, kind: GateKind.trigger)])), isA<PeopleNoGateNone>());
+    });
+
+    test('a removed gate is no gate', () {
+      PeopleNoGate form(HomeGatesView v) => (share(gates: v) as PeopleShareNone).form;
+      const gone = GateEntry(ieee: _back, status: GateStatus.removed, rev: 4);
+      expect(form(_view([gone, _gate(_front)])), isA<PeopleNoGateSetUp>());
+      expect(form(_view([gone])), isA<PeopleNoGateNone>());
+    });
+
+    test("a gate the phone has that the hub didn't send: not known", () {
+      // Whatever the gates the hub did send say.
+      expect(share(gates: _view([_gate(_front, input: GateInput.open)], missing: {_front})), isA<PeopleShareNotKnown>());
+      expect(share(gates: _view([_gate(_back), _gate(_front)], missing: {_back})), isA<PeopleShareNotKnown>());
+      expect(
+        share(gates: _view([_gate(_back), _gate(_front, input: GateInput.open)], missing: {_back})),
+        isA<PeopleShareNotKnown>(),
+      );
+      // Its own copy of the list, when nothing is missing.
+      expect(share(gates: _view([_gate(_back), _gate(_front)])), isA<PeopleShareNone>());
+    });
   });
 
   test('peopleCanTake follows the Engine', () {

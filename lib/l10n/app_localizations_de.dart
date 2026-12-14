@@ -6361,6 +6361,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Drücken';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Löst das Tor aus. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Drücken ohne Halten';
+
+  @override
   String get gatePinWrong => 'Falsche PIN';
 
   @override
@@ -6720,6 +6731,85 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pairOnDashboard => 'Auf einem Dashboard';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 Der Taster für $name braucht eine neue Batterie';
+  }
+
+  @override
+  String get gateHistoryJustPressed => 'Nicht gedrückt: gerade erst gedrückt';
+
+  @override
+  String get gateHistoryTooLate => 'Nicht gedrückt: kam zu spät an';
+
+  @override
+  String get gateHistoryTooMany =>
+      'Nicht gedrückt: zu viele Drücke in dieser Stunde';
+
+  @override
+  String get gateButtonsTitle => 'Taster';
+
+  @override
+  String get gateButtonsNone => 'Keine';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Taster',
+      one: '1 Taster',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Taster hinzufügen';
+
+  @override
+  String get gateButtonsRemove => 'Entfernen';
+
+  @override
+  String get gateButtonsPick => 'Welcher Taster?';
+
+  @override
+  String get gateButtonsPairFirst => 'Zuerst einen SONOFF SNZB-01P koppeln.';
+
+  @override
+  String get gateButtonsPressOnce => 'Einmal auf den Taster drücken';
+
+  @override
+  String get gateButtonsAnyone => 'Wer ihn hat, kann das Tor öffnen.';
+
+  @override
+  String get gateButtonsTest =>
+      'Jetzt 3-mal drücken, von dort, wo du ihn nutzt';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n von 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Funktioniert von dort';
+
+  @override
+  String get gateButtonsHowTo =>
+      'Ein Druck wirkt wie die Fernbedienung des Tors.';
+
+  @override
+  String get gateButtonsDone => 'Fertig';
+
+  @override
+  String get gateButtonsLater => 'Später';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Taster werden zu Hause im Heim-WLAN eingerichtet.';
+
+  @override
+  String get gateButtonsNotSaved => 'Nicht gespeichert. Noch einmal versuchen.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override
@@ -6746,6 +6836,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get peopleSendCode => 'Code senden';
+
+  @override
+  String get peopleCodeAgain => 'Neuen Code senden';
 
   @override
   String get peopleCode => 'Code aus der SMS';
@@ -6823,7 +6916,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleWaiting => 'Dieses Telefon wartet auf Freigabe.';
 
   @override
-  String get peopleRevoked => 'Dieses Telefon wurde aus ZigGate entfernt.';
+  String get peopleRevoked => 'Dieses Telefon wurde entfernt.';
 
   @override
   String peopleSignedInAs(String contact) {
@@ -6860,7 +6953,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleHomePending => 'Wartet auf Freigabe durch den Eigentümer';
 
   @override
-  String get peoplePressBusy => 'Belegt. Erneut versuchen';
+  String get peoplePressBusy => 'Gerade gedrückt';
 
   @override
   String get peoplePressMayBeOpen => 'Vielleicht schon offen';
@@ -6992,6 +7085,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get peopleMembersList => 'Personen';
+
+  @override
+  String get peopleSearch => 'Suchen';
+
+  @override
+  String get peopleSearchNone => 'Niemand gefunden';
+
+  @override
+  String get peopleLinksEnded => 'Beendete Tor-Links';
 
   @override
   String get peopleInvitedList => 'Eingeladen';
@@ -7258,7 +7360,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/Std. · $day/Tag';
   }
 
   @override
@@ -7269,9 +7371,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get peopleLimitsSent => 'Gesendet';
-
-  @override
-  String get peoplePresses => 'Drücke';
 
   @override
   String get gateHistoryPeople => 'People';
@@ -7339,7 +7438,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get peopleHomeOffline => 'Das Zuhause ist offline.';
 
   @override
-  String get peopleHomeNoGates => 'Noch kein Tor mit Ihnen geteilt.';
+  String get peopleHomeNoGateReady =>
+      'Noch ist kein Tor bereit. Fragen Sie den Eigentümer des Zuhauses.';
 
   @override
   String get peopleNoGateShareable => 'Noch kein Tor kann geteilt werden.';
@@ -7360,6 +7460,120 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Andere Telefone verlieren die Fernsteuerung. People wird ausgeschaltet.';
+
+  @override
+  String get networkMapTitle => 'Netzwerkkarte';
+
+  @override
+  String get networkMapReading => 'Dein Zigbee-Netzwerk wird gelesen';
+
+  @override
+  String get networkMapReadingHint => 'Das kann ein paar Minuten dauern.';
+
+  @override
+  String get networkMapFailed =>
+      'Das Netzwerk konnte nicht gelesen werden. Versuch es noch einmal.';
+
+  @override
+  String get networkMapAway => 'Öffne das zu Hause, um das Netzwerk zu lesen.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Geräte',
+      one: '1 Gerät',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Verbunden über';
+
+  @override
+  String get networkMapSignal => 'Signal';
+
+  @override
+  String get networkMapLastSeen => 'Zuletzt gesehen';
+
+  @override
+  String get networkMapWeak => 'Schwaches Signal';
+
+  @override
+  String get networkMapNoReply => 'Hat nicht geantwortet';
+
+  @override
+  String get networkMapNotSeen => 'In diesem Scan nicht gefunden';
+
+  @override
+  String get networkMapNoPath => 'Kein Weg zum Hub';
+
+  @override
+  String get networkMapShare => 'Bild teilen';
+
+  @override
+  String get networkMapShareTitle => 'Mein Zigbee-Netzwerk';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Geräte',
+      one: 'Gerät',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Router',
+      one: 'Router',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'schwache Verbindungen',
+      one: 'schwache Verbindung',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Demo';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Mein Zigbee-Netzwerk, erstellt mit ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Das Bild konnte nicht geteilt werden.';
+
+  @override
+  String get networkMapStarAsk =>
+      'Gefällt dir ZigDash? Gib ihm einen Stern auf GitHub.';
+
+  @override
+  String get networkMapStar => 'Stern';
+
+  @override
+  String get networkMapRouter => 'Router';
+
+  @override
+  String get networkMapDevice => 'Gerät';
 
   @override
   String get proRestoreNoneIos =>

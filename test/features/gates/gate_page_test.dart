@@ -9,6 +9,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/dashboards/wall_display.dart';
+import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/alerts/alerts_config.dart';
 import 'package:zigdash/alerts/alerts_service.dart' show alertsConfigProvider;
@@ -40,6 +42,9 @@ import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/panel_tile.dart';
+import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_gate_row.dart';
+import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/people/people_on_screen.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
@@ -47,6 +52,9 @@ import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+import 'package:zigdash/remote/founder.dart' show remoteSoldForProvider;
+import 'package:zigdash/remote/remote_home.dart';
+import 'package:zigdash/remote/remote_setup.dart' show remoteFitsProvider, remoteHomeProvider;
 
 import 'fake_hub.dart';
 
@@ -160,7 +168,9 @@ List<Override> _overrides({
   bool? brokerOpen,
 }) => [
   if (now != null) gateNowProvider.overrideWithValue(now),
-  peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async => brokerOpen),
+  peopleBrokerCheckProvider.overrideWithValue(
+    (_, {pinnedIp}) async => brokerOpen,
+  ),
   mqttManagerProvider.overrideWith(
     (ref, _) async => hub ?? await Completer<FakeHub>().future,
   ),
@@ -215,6 +225,7 @@ Widget _app(
   Locale locale = const Locale('en'),
   double textScale = 1,
   bool withTile = false,
+  bool tileLocked = true,
   Future<void>? setupOpen,
 }) {
   final page = GatePage(
@@ -268,7 +279,7 @@ Widget _app(
                       dashboardId: 'd1',
                       topicPrefix: 'zigbee2mqtt',
                       panel: _panel(),
-                      locked: true,
+                      locked: tileLocked,
                     ),
                   ),
                 ),
@@ -279,6 +290,24 @@ Widget _app(
     ),
   );
 }
+
+class _Sink implements AnalyticsSink {
+  /// "name {props}", as sent.
+  final sent = <String>[];
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  void send(String name, Map<String, String> props) => sent.add('$name $props');
+}
+
+/// The Gate alerts switch (a gate with no sensor has a second one, "Press
+/// with one tap").
+final _alertsSwitch = find.widgetWithText(SwitchListTile, 'Gate alerts');
 
 /// Takes the page down and lets the subscriptions it released go.
 Future<void> _done(WidgetTester tester) async {
@@ -327,6 +356,7 @@ void main() {
     Set<String> missing = const {},
     bool withHub = true,
     bool withTile = false,
+    bool tileLocked = true,
     Locale locale = const Locale('en'),
     double textScale = 1,
     bool? brokerOpen,
@@ -351,6 +381,7 @@ void main() {
         locale: locale,
         textScale: textScale,
         withTile: withTile,
+        tileLocked: tileLocked,
       ),
     );
     await settle(tester);
@@ -373,20 +404,31 @@ void main() {
       await show(tester, _gates(sensor: true), brokerOpen: true);
       await settle(tester);
       expect(find.byKey(const Key('gate-people-broker-open')), findsOneWidget);
-      expect(find.text('Your broker lets anyone in. Turn on a password.'), findsOneWidget);
+      expect(
+        find.text('Your broker lets anyone in. Turn on a password.'),
+        findsOneWidget,
+      );
       await _done(tester);
     });
 
-    testWidgets('a forged retained `on:false` doesn\'t hide it: this phone turned People on', (tester) async {
-      await prefs.setBool(peopleOnKey('c1'), true);
-      hub.send(PeopleTopics.state, {'v': 1, 'on': false}, retain: true);
-      await show(tester, _gates(sensor: true), brokerOpen: true);
-      await settle(tester);
-      expect(find.byKey(const Key('gate-people-broker-open')), findsOneWidget);
-      await _done(tester);
-    });
+    testWidgets(
+      'a forged retained `on:false` doesn\'t hide it: this phone turned People on',
+      (tester) async {
+        await prefs.setBool(peopleOnKey('c1'), true);
+        hub.send(PeopleTopics.state, {'v': 1, 'on': false}, retain: true);
+        await show(tester, _gates(sensor: true), brokerOpen: true);
+        await settle(tester);
+        expect(
+          find.byKey(const Key('gate-people-broker-open')),
+          findsOneWidget,
+        );
+        await _done(tester);
+      },
+    );
 
-    testWidgets('at home, a tap opens the broker-login guide alone', (tester) async {
+    testWidgets('at home, a tap opens the broker-login guide alone', (
+      tester,
+    ) async {
       await prefs.setBool(peopleOnKey('c1'), true);
       hub.send(PeopleTopics.state, {'v': 1, 'on': true}, retain: true);
       await show(
@@ -416,7 +458,10 @@ void main() {
       await tester.tap(find.byKey(const Key('gate-people-broker-open')));
       await tester.pump();
       expect(find.byType(PeopleOnScreen), findsNothing);
-      expect(find.text('Turn this on at home, connected to your broker.'), findsOneWidget);
+      expect(
+        find.text('Turn this on at home, connected to your broker.'),
+        findsOneWidget,
+      );
       await _done(tester);
     });
 
@@ -430,7 +475,10 @@ void main() {
       await tester.tap(find.byKey(const Key('gate-people-broker-open')));
       await tester.pump();
       expect(find.byType(PeopleOnScreen), findsNothing);
-      expect(find.text('Turn this on at home, connected to your broker.'), findsOneWidget);
+      expect(
+        find.text('Turn this on at home, connected to your broker.'),
+        findsOneWidget,
+      );
       await _done(tester);
     });
 
@@ -570,6 +618,223 @@ void main() {
       expect(presses().single['expect'], 'any');
       expect(sentTopics().where((t) => t.endsWith('/set')), isEmpty);
       await _done(tester);
+    });
+
+    group('press with one tap (gate-one-tap.md)', () {
+      const row = 'Press with one tap';
+      late _Sink sink;
+      List<Override> counted() => [
+        analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
+      ];
+      setUp(() => sink = _Sink());
+
+      Future<void> answerOk(WidgetTester tester) async {
+        hub.send(GateTopics.result(_ieee), {
+          'id': presses().last['id'],
+          'ok': true,
+          'hub': now.millisecondsSinceEpoch,
+        });
+        await settle(tester);
+      }
+
+      testWidgets('no sensor: off by default; on, the page and the tile say '
+          'Press and one tap sends the hold\'s press', (tester) async {
+        await show(tester, _gates(), withTile: true, extra: counted());
+        await engineLive(tester);
+        expect(
+          tester
+              .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, row))
+              .value,
+          isFalse,
+        );
+        expect(find.text('Hold to press'), findsNWidgets(2));
+        await tester.tap(find.text(row));
+        await settle(tester);
+        expect(gatesOneTap(prefs, 'c1'), {_ieee});
+        expect(sink.sent, ['gate_one_tap_changed {to: on}']);
+        expect(find.text('Hold to press'), findsNothing);
+        expect(find.text('Press'), findsNWidgets(2));
+        // The warning stays under both buttons.
+        expect(find.text('May stop or close the gate'), findsNWidgets(2));
+        expect(presses(), isEmpty);
+        await tester.tap(find.text('Press').last);
+        await settle(tester);
+        expect(presses().single['expect'], 'any');
+        expect(sentTopics().where((t) => t.endsWith('/set')), isEmpty);
+        // Counted only once the hub took it.
+        expect(sink.sent, hasLength(1));
+        await answerOk(tester);
+        expect(find.text('Pressed'), findsWidgets);
+        expect(sink.sent.last, 'gate_app_press {one_tap: on}');
+        expect(sink.sent, hasLength(2));
+        // Off again: the hold is back, on this phone only.
+        await later(tester, const Duration(seconds: 4));
+        await settle(tester);
+        await tester.tap(find.text(row));
+        await settle(tester);
+        expect(gatesOneTap(prefs, 'c1'), isEmpty);
+        expect(find.text('Hold to press'), findsNWidgets(2));
+        expect(sink.sent.last, 'gate_one_tap_changed {to: off}');
+        await _done(tester);
+      });
+
+      for (final locked in [true, false]) {
+        testWidgets('the dashboard tile itself: one tap on its Press sends '
+            "the hold's press (${locked ? 'locked' : 'unlocked'})", (
+          tester,
+        ) async {
+          await setGateOneTap(prefs, 'c1', _ieee, on: true);
+          await show(tester, _gates(), withTile: true, tileLocked: locked);
+          await engineLive(tester);
+          expect(find.text('Press'), findsNWidgets(2));
+          await tester.tap(find.text('Press').first);
+          await settle(tester);
+          expect(presses().single['expect'], 'any');
+          await _done(tester);
+        });
+      }
+
+      testWidgets('a dimmed wall display: the touch that wakes it does not '
+          'press from the tile; the next tap does', (tester) async {
+        await setGateOneTap(prefs, 'c1', _ieee, on: true);
+        await show(tester, _gates(), withTile: true);
+        await engineLive(tester);
+        final scope = ProviderScope.containerOf(
+          tester.element(find.byType(GatePage)),
+        );
+        scope.read(wallDimmedProvider.notifier).state = true;
+        await settle(tester);
+        await tester.tap(find.text('Press').first, warnIfMissed: false);
+        await settle(tester);
+        expect(presses(), isEmpty);
+        // As WallDisplayScope does on that touch.
+        scope.read(wallDimmedProvider.notifier).state = false;
+        await settle(tester);
+        await tester.tap(find.text('Press').first);
+        await settle(tester);
+        expect(presses(), hasLength(1));
+        await _done(tester);
+      });
+
+      testWidgets('the choice is per gate: on for another gate of the Home, '
+          'this one keeps the hold', (tester) async {
+        const other = '0x00124b00aaaaaaaa';
+        await setGateOneTap(prefs, 'c1', other, on: true);
+        await show(
+          tester,
+          _gates()..apply(
+            GateTopics.gate(other),
+            jsonEncode({..._gateJson(name: 'Back gate'), 'ieee': other}),
+          ),
+        );
+        await engineLive(tester);
+        expect(find.text('Hold to press'), findsOneWidget);
+        expect(find.text('Press'), findsNothing);
+        expect(
+          tester
+              .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, row))
+              .value,
+          isFalse,
+        );
+        await _done(tester);
+      });
+
+      Future<void> holdOnce(WidgetTester tester) async {
+        final hold = await tester.startGesture(
+          tester.getCenter(find.text('Hold to press')),
+        );
+        await tester.pump(const Duration(milliseconds: 1100));
+        await hold.up();
+        await settle(tester);
+      }
+
+      testWidgets('off: a hold the hub took counts as a hold', (tester) async {
+        await show(tester, _gates(), extra: counted());
+        await engineLive(tester);
+        await holdOnce(tester);
+        expect(sink.sent, isEmpty);
+        await answerOk(tester);
+        expect(sink.sent, ['gate_app_press {one_tap: off}']);
+        await _done(tester);
+      });
+
+      for (final on in [false, true]) {
+        testWidgets('a press the hub refused counts as nothing '
+            '(${on ? 'one tap' : 'the hold'})', (tester) async {
+          await setGateOneTap(prefs, 'c1', _ieee, on: on);
+          await show(tester, _gates(), extra: counted());
+          await engineLive(tester);
+          if (on) {
+            await tester.tap(find.text('Press'));
+            await settle(tester);
+          } else {
+            await holdOnce(tester);
+          }
+          hub.send(GateTopics.result(_ieee), {
+            'id': presses().single['id'],
+            'why': 'busy',
+          });
+          await settle(tester);
+          expect(sink.sent, isEmpty);
+          // Another phone pressed just now: the hold, whatever the switch.
+          expect(find.text('Hold to press'), findsOneWidget);
+          expect(find.text('Press'), findsNothing);
+          await _done(tester);
+        });
+      }
+
+      testWidgets('a gate with a sensor: no switch, and a kept choice does '
+          'nothing; its presses are not counted', (tester) async {
+        await setGateOneTap(prefs, 'c1', _ieee, on: true);
+        await show(tester, _gates(sensor: true), extra: counted());
+        await engineLive(tester);
+        hub.send(_doorTopic, {'contact': false}, at: now);
+        await settle(tester);
+        expect(find.text(row), findsNothing);
+        expect(find.text('Press'), findsNothing);
+        expect(find.text('Hold to press'), findsOneWidget);
+        await holdOnce(tester);
+        await answerOk(tester);
+        expect(sink.sent, isEmpty);
+        await _done(tester);
+      });
+
+      testWidgets('an OPEN input: no switch, Open gate as before', (
+        tester,
+      ) async {
+        await setGateOneTap(prefs, 'c1', _ieee, on: true);
+        await show(tester, _gates(input: 'open'));
+        await engineLive(tester);
+        expect(find.text(row), findsNothing);
+        expect(find.text('Open gate'), findsOneWidget);
+        await _done(tester);
+      });
+
+      testWidgets('an OPEN input this phone left unconfirmed: no switch, '
+          'the hold', (tester) async {
+        await setGateOneTap(prefs, 'c1', _ieee, on: true);
+        await setGateOpenUnconfirmed(prefs, 'c1', _ieee, 1);
+        await show(tester, _gates(input: 'open'));
+        await engineLive(tester);
+        expect(find.text(row), findsNothing);
+        expect(find.text('Hold to press'), findsOneWidget);
+        await _done(tester);
+      });
+
+      testWidgets('on iPhone too, and in Hebrew', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        try {
+          await setGateOneTap(prefs, 'c1', _ieee, on: true);
+          await show(tester, _gates(), locale: const Locale('he'));
+          await engineLive(tester);
+          expect(find.text('לחיצה בנגיעה אחת'), findsOneWidget);
+          expect(find.text('לחיצה'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await _done(tester);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
     });
 
     testWidgets("Engine off: Can't reach the gate, nothing to press, and no "
@@ -991,7 +1256,7 @@ void main() {
         expect(find.text(shows), findsOneWidget);
         if (state != GateNoticeRow.setUp) {
           expect(
-            tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+            tester.widget<SwitchListTile>(_alertsSwitch).value,
             state == GateNoticeRow.on,
           );
         }
@@ -1111,7 +1376,7 @@ void main() {
       await showWith(tester, alerts: alertsWith(['someone-else']));
       await engineKeepsLog(tester);
       expect(find.text('Set up alerts'), findsOneWidget);
-      expect(find.byType(SwitchListTile), findsNothing);
+      expect(find.widgetWithText(SwitchListTile, 'Gate alerts'), findsNothing);
       await _done(tester);
     });
 
@@ -1163,10 +1428,9 @@ void main() {
             hub.send(GateTopics.phonesResult, {'id': body['id'], ...answer});
           };
         }
-        bool value() =>
-            tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+        bool value() => tester.widget<SwitchListTile>(_alertsSwitch).value;
         expect(value(), isFalse);
-        await tester.tap(find.byType(SwitchListTile));
+        await tester.tap(_alertsSwitch);
         await settle(tester);
         final [set] = phoneSets();
         expect(set['from'], gatePhoneId(prefs));
@@ -1190,7 +1454,7 @@ void main() {
       await prefs.setString('alerts.phone.id', 'p1');
       await showWith(tester, alerts: alertsWith(['p1']));
       await engineKeepsLog(tester);
-      await tester.tap(find.byType(SwitchListTile));
+      await tester.tap(_alertsSwitch);
       await settle(tester);
       expect(phoneSets(), hasLength(1));
       await tester.pumpWidget(const SizedBox());
@@ -1211,9 +1475,8 @@ void main() {
           me: {'n': 'Dana', 'alerts': 'p1', 'notify': true},
         }, retain: true);
       };
-      bool value() =>
-          tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
-      await tester.tap(find.byType(SwitchListTile));
+      bool value() => tester.widget<SwitchListTile>(_alertsSwitch).value;
+      await tester.tap(_alertsSwitch);
       await settle(tester);
       expect(value(), isTrue);
       // Turned off elsewhere (the entry aged out of a full map).
@@ -1234,10 +1497,7 @@ void main() {
           gatePhoneId(prefs): {'n': 'Dana', 'alerts': 'p1', 'notify': true},
         },
       );
-      expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-        isTrue,
-      );
+      expect(tester.widget<SwitchListTile>(_alertsSwitch).value, isTrue);
       await _done(tester);
     });
 
@@ -1250,9 +1510,9 @@ void main() {
         endpoint: MqttEndpoint.relay,
       );
       await engineKeepsLog(tester);
-      final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+      final tile = tester.widget<SwitchListTile>(_alertsSwitch);
       expect(tile.onChanged, isNull);
-      await tester.tap(find.byType(SwitchListTile));
+      await tester.tap(_alertsSwitch);
       await settle(tester);
       expect(phoneSets(), isEmpty);
       await _done(tester);
@@ -1635,6 +1895,162 @@ void main() {
     expect(tester.takeException(), isNull);
     await _done(tester);
   });
+
+  group('People\'s row (people-navigation.md, change 1)', () {
+    final people = find.byKey(const Key('gate-people'));
+
+    testWidgets('the last row of the card under Open, right above History', (tester) async {
+      await show(tester, _gates(), extra: [
+        peopleGateRowProvider.overrideWith((ref, _) => true),
+        gateNoticeRowProvider.overrideWith((ref, _) => GateNoticeRow.on),
+        gateHistoryRowProvider.overrideWith((ref, _) => const GateHistoryRow(GateHistoryKind.history)),
+      ]);
+      await settle(tester);
+      expect(people, findsOneWidget);
+      expect(find.descendant(of: people, matching: find.text('People')), findsOneWidget);
+      expect(find.descendant(of: people, matching: find.byIcon(Icons.group_outlined)), findsOneWidget);
+      final card = find.ancestor(of: people, matching: find.byType(Card));
+      expect(find.descendant(of: card, matching: _alertsSwitch), findsOneWidget);
+      expect(tester.getTopLeft(people).dy, greaterThan(tester.getTopLeft(_alertsSwitch).dy));
+      expect(tester.getTopLeft(people).dy, lessThan(tester.getTopLeft(find.text('History')).dy));
+      await _done(tester);
+    });
+
+    testWidgets('hidden when its rule says so', (tester) async {
+      await show(tester, _gates(), extra: [peopleGateRowProvider.overrideWith((ref, _) => false)]);
+      await settle(tester);
+      expect(people, findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('building the page asks the People server nothing: the row reads what the phone keeps', (tester) async {
+      final client = _CountingPeople();
+      await prefs.setBool(peopleOnKey('c1'), true);
+      await show(tester, _gates(), extra: [
+        remoteSoldForProvider.overrideWith((ref, _) => true),
+        remoteFitsProvider.overrideWith((ref, _) => true),
+        remoteHomeProvider.overrideWith((ref, _) async => _remoteLogin),
+        peopleClientProvider.overrideWithValue(client),
+        peopleHomesProvider.overrideWith(() => _KeptHomes(const [PeopleHome(home: 'h1', role: 'owner')])),
+      ]);
+      await settle(tester);
+      expect(people, findsOneWidget);
+      expect(client.serverCalls, isEmpty);
+      await _done(tester);
+    });
+
+    testWidgets('a tap opens People\'s address; Back is the page', (tester) async {
+      addTearDown(hub.dispose);
+      final r = GoRouter(
+        initialLocation: Routes.homeGate('c1', _ieee),
+        routes: [
+          GoRoute(
+            path: '/connections/:id/gates/:ieee',
+            builder: (_, s) => GatePage(connectionId: s.pathParameters['id']!, ieee: s.pathParameters['ieee']!),
+          ),
+          GoRoute(
+            path: '/connections/:id/people',
+            builder: (_, s) => Scaffold(appBar: AppBar(title: Text('people of ${s.pathParameters['id']}'))),
+          ),
+        ],
+      );
+      addTearDown(r.dispose);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ..._overrides(gates: _gates(), prefs: prefs, hub: hub, now: () => now),
+          peopleGateRowProvider.overrideWith((ref, _) => true),
+        ],
+        child: MaterialApp.router(
+          routerConfig: r,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ));
+      await settle(tester);
+      await tester.tap(people);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('people of c1'), findsOneWidget);
+      r.pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(GatePage), findsOneWidget);
+      await _done(tester);
+    });
+
+    group('Back from People reads what may have changed there', () {
+      late _CountingPeople client;
+
+      /// The gate's page with its real People row (shown: this phone owns
+      /// the Home and turned People on), over a stand-in People page.
+      Future<GoRouter> openPeople(WidgetTester tester, {List<PeopleHome> homes = const [PeopleHome(home: 'h1', role: 'owner')]}) async {
+        addTearDown(hub.dispose);
+        client = _CountingPeople();
+        await prefs.setBool(peopleOnKey('c1'), true);
+        final r = GoRouter(
+          initialLocation: Routes.homeGate('c1', _ieee),
+          routes: [
+            GoRoute(
+              path: '/connections/:id/gates/:ieee',
+              builder: (_, s) => GatePage(connectionId: s.pathParameters['id']!, ieee: s.pathParameters['ieee']!),
+            ),
+            GoRoute(
+              path: '/connections/:id/people',
+              builder: (_, s) => Scaffold(appBar: AppBar(title: const Text('People'))),
+            ),
+          ],
+        );
+        addTearDown(r.dispose);
+        await tester.pumpWidget(ProviderScope(
+          overrides: [
+            ..._overrides(gates: _gates(), prefs: prefs, hub: hub, now: () => now, brokerOpen: true),
+            remoteSoldForProvider.overrideWith((ref, _) => true),
+            remoteFitsProvider.overrideWith((ref, _) => true),
+            remoteHomeProvider.overrideWith((ref, _) async => _remoteLogin),
+            peopleClientProvider.overrideWithValue(client),
+            peopleHomesProvider.overrideWith(() => _KeptHomes(homes)),
+          ],
+          child: MaterialApp.router(
+            routerConfig: r,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ));
+        await settle(tester);
+        expect(people, findsOneWidget);
+        expect(find.byKey(const Key('gate-people-broker-open')), findsOneWidget);
+        await tester.tap(people);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(GatePage), findsNothing);
+        return r;
+      }
+
+      Future<void> back(WidgetTester tester, GoRouter r) async {
+        r.pop();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(GatePage), findsOneWidget);
+      }
+
+      testWidgets('People turned off there: the row and the broker warning go', (tester) async {
+        final r = await openPeople(tester, homes: const [PeopleHome(home: 'h1', role: 'owner', offline: true)]);
+        await prefs.setBool(peopleOnKey('c1'), false);
+        await back(tester, r);
+        expect(people, findsNothing);
+        expect(find.byKey(const Key('gate-people-broker-open')), findsNothing);
+        await _done(tester);
+      });
+
+      testWidgets('signed out there: the row goes', (tester) async {
+        final r = await openPeople(tester);
+        client.signedIn = null;
+        await back(tester, r);
+        expect(people, findsNothing);
+        await _done(tester);
+      });
+    });
+  });
 }
 
 /// No Home row: the guide opened from the page shows screen 1, empty.
@@ -1647,4 +2063,52 @@ class _NoHome implements ConnectionRepo {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final _remoteLogin = RemoteHome(homeId: 'h1', url: 'https://relay.example', username: 'u', password: 'p', key: Uint8List(32));
+
+/// A People client that is signed in on this phone and counts every call
+/// that would reach the People server.
+class _CountingPeople extends PeopleClient {
+  _CountingPeople() : super(const FlutterSecureStorage());
+
+  final serverCalls = <String>[];
+
+  /// The sign-in this phone keeps.
+  PeopleSession? signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+
+  @override
+  Future<PeopleSession?> session() async => signedIn;
+
+  @override
+  Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
+    serverCalls.add('homes');
+    return (PeopleCall.ok, const <PeopleHome>[], 0);
+  }
+
+  @override
+  Future<(PeopleCall, List<PeopleMember>)> members(String home) async {
+    serverCalls.add('members');
+    return (PeopleCall.ok, const <PeopleMember>[]);
+  }
+
+  @override
+  Future<(PeopleCall, List<PeopleInvite>)> invites(String home) async {
+    serverCalls.add('invites');
+    return (PeopleCall.ok, const <PeopleInvite>[]);
+  }
+
+  @override
+  Future<(PeopleCall, List<PeopleLink>)> links(String home) async {
+    serverCalls.add('links');
+    return (PeopleCall.ok, const <PeopleLink>[]);
+  }
+}
+
+class _KeptHomes extends PeopleHomes {
+  _KeptHomes(this.list);
+  final List<PeopleHome> list;
+
+  @override
+  List<PeopleHome> build() => list;
 }

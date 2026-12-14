@@ -13,6 +13,7 @@ import '../../features/people/people_home_screen.dart';
 import '../../features/people/people_homes.dart';
 import '../../features/people/people_invite_screen.dart';
 import '../../features/people/people_move_screen.dart';
+import '../../features/people/people_route.dart';
 import '../../features/share_home/join_home_screen.dart';
 import '../../features/share_home/share_home_screen.dart';
 import '../../remote/pair_phone_screen.dart';
@@ -36,6 +37,7 @@ import '../../features/devices/screens/device_page.dart';
 import '../../features/gates/gate_history_screen.dart';
 import '../../features/gates/gate_page.dart';
 import '../../features/devices/screens/pairing_screen.dart';
+import '../../features/network_map/network_map_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/home/list_detail.dart';
 import '../../features/scenes/screens/scene_form_screen.dart';
@@ -131,7 +133,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.peopleSignIn,
-        builder: (_, _) => const PeopleInviteScreen(),
+        builder: (_, state) => PeopleInviteScreen.signIn(state.uri),
       ),
       GoRoute(
         path: Routes.peopleHomePattern,
@@ -320,6 +322,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ),
             routes: [
+              // Before ':ieee', which would take it for a device.
+              GoRoute(
+                parentNavigatorKey: rootKey,
+                path: Routes.networkMapPath,
+                builder: (_, state) => NetworkMapScreen(
+                  connectionId: state.pathParameters['id']!,
+                ),
+              ),
               GoRoute(
                 parentNavigatorKey: rootKey,
                 path: ':ieee',
@@ -408,6 +418,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           peopleMoveRoute,
+          // People for a Home (3.14.3): from the gate page's People row and
+          // from People notifications; the page decides once what to show
+          // (kioskRedirect keeps a kiosk out).
+          GoRoute(
+            path: ':id/people',
+            builder: (_, state) =>
+                PeopleRoutePage(connectionId: state.pathParameters['id']!),
+          ),
           // Add device (3.9): above the home's bottom bar.
           GoRoute(
             path: ':id/pair',
@@ -458,9 +476,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                   // never carries from one home to another.
                   key: ValueKey('remote-${state.pathParameters['id']}'),
                   connectionId: state.pathParameters['id']!,
-                  from: state.uri.queryParameters['from'] == 'door'
-                      ? RemoteFrom.door
-                      : RemoteFrom.settings,
+                  from: RemoteFrom.values.asNameMap()[
+                          state.uri.queryParameters['from']] ??
+                      RemoteFrom.settings,
                 ),
               ),
               GoRoute(

@@ -11,7 +11,8 @@ import crypto from 'node:crypto';
 import { expectContact } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { CODE_EMAIL, LOG_LINE, NOTICE, NOTICE_TEXT, SMS_TEXT, contactOf, fakeEmail, fakeSms, normaliseNumber, readEmailKey, resendEmail } from '../signin.mjs';
+import { CODE_EMAIL, INVITE_EMAIL, INVITE_TEXT, LOG_LINE, NOTICE, NOTICE_TEXT, SMS_TEXT, contactOf, fakeEmail, fakeSms, normaliseNumber, readEmailKey, resendEmail } from '../signin.mjs';
+import { MOVE_EMAIL, MOVE_TEXT } from '../support.mjs';
 
 const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
 
@@ -35,6 +36,30 @@ async function serve(env, hooks) {
   };
   return { v, start, port: srv.address().port, stop: async () => { await new Promise((r) => srv.close(r)); await v.stop(); } };
 }
+
+test('one name outside the app: every text a person gets says ZigDash, never ZigGate; the notice stays version 3', () => {
+  assert.equal(NOTICE.version, '3', 'only the product\'s name changed, not what is agreed to');
+  assert.ok(NOTICE_TEXT.en.startsWith('To open gates with ZigDash, sign in with your email address. '));
+  assert.ok(NOTICE_TEXT.he.startsWith('כדי לפתוח שערים עם ZigDash, נכנסים עם כתובת המייל. '));
+  assert.deepEqual(CODE_EMAIL('123456', 'en'), {
+    subject: 'Your ZigDash code: 123456',
+    text: 'Your ZigDash code is 123456. It works for 10 minutes. Never share it. If you didn\'t ask for it, ignore this email.',
+  });
+  assert.deepEqual(CODE_EMAIL('123456', 'he'), {
+    subject: 'קוד ZigDash שלך: 123456',
+    text: 'קוד ZigDash שלך הוא 123456. הוא תקף ל-10 דקות. אין לשתף אותו. אם לא ביקשת אותו, אפשר להתעלם מהמייל הזה.',
+  });
+  assert.equal(SMS_TEXT('123456'), 'ZigDash code 123456. Never share it.\n@relay.zigdash.app #123456');
+  assert.equal(INVITE_EMAIL(null, 'T').subject, 'הזמנה לפתוח שער ב-ZigDash / You\'re invited to open a gate in ZigDash');
+  const texts = [
+    ...Object.values(NOTICE_TEXT), SMS_TEXT('123456'), INVITE_TEXT('Dana', 'T'), INVITE_TEXT(null, 'T'),
+    ...['en', 'he'].flatMap((lang) => Object.values(CODE_EMAIL('123456', lang))),
+    ...[null, 'Dana'].flatMap((name) => Object.values(INVITE_EMAIL(name, 'T'))),
+    ...['owner', 'phone'].flatMap((kind) => [MOVE_TEXT(kind, '****', 0, 'T'),
+      ...['en', 'he', null].flatMap((lang) => Object.values(MOVE_EMAIL(kind, '****', 0, 'T', lang)))]),
+  ];
+  for (const text of texts) assert.ok(text.includes('ZigDash') && !text.includes('ZigGate'), text);
+});
 
 test('SMS sign-in', async (t) => {
   let clock = Date.UTC(2026, 11, 1);
@@ -85,7 +110,7 @@ test('SMS sign-in', async (t) => {
     const code = sms.lastCode(number);
     assert.match(code, /^[0-9]{6}$/);
     assert.equal(sms.sent.at(-1).number, number);
-    assert.equal(sms.sent.at(-1).text, `ZigGate code ${code}. Never share it.\n@relay.zigdash.app #${code}`);
+    assert.equal(sms.sent.at(-1).text, `ZigDash code ${code}. Never share it.\n@relay.zigdash.app #${code}`);
     assert.equal(sms.sent.at(-1).text, SMS_TEXT(code));
     const r = await verify(number, code, key);
     assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -648,7 +673,7 @@ test('email off and its settings', async () => {
       method: 'POST', body: JSON.stringify({ email: 'a@x.com', devicePub: deviceKey().publicKey, notice: NOTICE.version }),
     });
     assert.deepEqual([r.status, await r.json()], [503, { error: 'email is off' }]);
-    assert.deepEqual([off.v.cfg.emailFrom, off.v.cfg.emailPerHour, off.v.cfg.emailPerDay], ['ZigGate <codes@zigdash.app>', 30, 90]);
+    assert.deepEqual([off.v.cfg.emailFrom, off.v.cfg.emailPerHour, off.v.cfg.emailPerDay], ['ZigDash <codes@zigdash.app>', 30, 90]);
   } finally { await off.stop(); }
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-email-'));
@@ -688,12 +713,12 @@ test('resendEmail: a bearer POST to /emails; the log has the status only', async
     if (answer.throw) throw answer.throw;
     return new Response(JSON.stringify({ message: 'bad to: noa@gmail.com' }), { status: answer.status });
   };
-  const mail = resendEmail({ key, from: 'ZigGate <codes@zigdash.app>', base: 'https://mail.test', fetch, log: (m) => logged.push(m) });
-  await mail.send('noa@gmail.com', 'Your ZigGate code: 123456', 'text');
+  const mail = resendEmail({ key, from: 'ZigDash <codes@zigdash.app>', base: 'https://mail.test', fetch, log: (m) => logged.push(m) });
+  await mail.send('noa@gmail.com', 'Your ZigDash code: 123456', 'text');
   assert.equal(calls[0].url, 'https://mail.test/emails');
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.headers.Authorization, `Bearer ${key}`);
-  assert.deepEqual(JSON.parse(calls[0].init.body), { from: 'ZigGate <codes@zigdash.app>', to: ['noa@gmail.com'], subject: 'Your ZigGate code: 123456', text: 'text' });
+  assert.deepEqual(JSON.parse(calls[0].init.body), { from: 'ZigDash <codes@zigdash.app>', to: ['noa@gmail.com'], subject: 'Your ZigDash code: 123456', text: 'text' });
   assert.ok(calls[0].init.signal instanceof AbortSignal, 'a timeout');
   await mail.send('noa@gmail.com', 's', 't');
   answer = { status: 202 };
@@ -725,7 +750,7 @@ test('the code email\'s language: start\'s lang, kept by verify', async () => {
     assert.equal((await call('/v1/people/signin/start', { email: 'he@x.com', devicePub: key.publicKey, notice: NOTICE.version, lang: 'he' })).status, 200);
     const code = email.lastCode('he@x.com');
     assert.deepEqual(email.sent.at(-1), { to: 'he@x.com', ...CODE_EMAIL(code, 'he') });
-    assert.equal(email.sent.at(-1).subject, `קוד ZigGate שלך: ${code}`);
+    assert.equal(email.sent.at(-1).subject, `קוד ZigDash שלך: ${code}`);
     assert.match(email.sent.at(-1).text, /10 דקות/);
     // An unknown address: no person, and the lang only in the code's row.
     assert.equal(s.v.db.prepare('select count(*) as n from people').get().n, 0, 'start creates nobody');
@@ -739,7 +764,7 @@ test('the code email\'s language: start\'s lang, kept by verify', async () => {
       await call('/v1/people/signin/start', { email: address, devicePub: k.publicKey, notice: NOTICE.version, lang });
       const c = email.lastCode(address);
       assert.deepEqual(email.sent.at(-1), { to: address, ...CODE_EMAIL(c) }, `English for ${lang}`);
-      assert.equal(email.sent.at(-1).subject, `Your ZigGate code: ${c}`);
+      assert.equal(email.sent.at(-1).subject, `Your ZigDash code: ${c}`);
       const v = await call('/v1/people/signin/verify', { email: address, code: c, devicePub: k.publicKey });
       assert.equal(s.v.people.person(v.body.person).lang, kept);
     }

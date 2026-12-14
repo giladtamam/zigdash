@@ -1,0 +1,251 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/analytics/analytics_events.dart' show RemoteFrom;
+import '../../core/l10n/l10n_ext.dart';
+import '../../core/router/last_dashboard_store.dart';
+import '../../core/router/routes.dart';
+import '../../data/database/database.dart' show Connection;
+import '../../data/repositories/connection_repo.dart';
+import '../../mqtt/endpoint.dart';
+import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../remote/founder.dart';
+import '../../remote/remote_home.dart';
+import '../../remote/remote_setup.dart' show remoteFits, remoteSoldProvider;
+import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
+import 'people_account.dart' show peopleSessionProvider;
+import 'people_flow.dart';
+import 'people_homes.dart' show PeopleHome;
+import 'people_hub.dart';
+import 'people_screen.dart';
+
+/// What [PeopleRoutePage] shows, decided once.
+enum _Shows { deciding, remoteControl, turnOn, people }
+
+/// People for a Home at one address, `/connections/:id/people`: from the
+/// gate page's People row and from People notifications. It decides once,
+/// from what this phone keeps or hears from the hub, and keeps to it (the
+/// hub says "on" in the middle of the steps that turn People on):
+/// 1. no such connection: the start page;
+/// 2. remote control can't work here or isn't sold, no remote login, or the
+///    Home ended or was deleted: a People page with one "Remote control"
+///    button;
+/// 3. straight on the hub's broker, and the hub says People is off: the
+///    steps that turn it on, then People;
+/// 4. this phone owns the Home, and People is on: People;
+/// 5. anything else: Remote control, where People can be turned off.
+class PeopleRoutePage extends ConsumerStatefulWidget {
+  const PeopleRoutePage({
+    super.key,
+    required this.connectionId,
+    this.stateWait = const Duration(seconds: 5),
+  });
+
+  final String connectionId;
+
+  /// How long the hub's People state is waited for.
+  final Duration stateWait;
+
+  @override
+  ConsumerState<PeopleRoutePage> createState() => _PeopleRoutePageState();
+}
+
+class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
+  var _shows = _Shows.deciding;
+  PeopleHome? _owned;
+
+  /// Ends the wait under way when the page goes first: its timer stops, and
+  /// [_decide] goes on to find the page gone.
+  VoidCallback? _endWait;
+
+  String get _id => widget.connectionId;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_decide());
+  }
+
+  @override
+  void dispose() {
+    _endWait?.call();
+    super.dispose();
+  }
+
+  void _show(_Shows shows, [PeopleHome? owned]) {
+    if (!mounted) return;
+    setState(() {
+      _shows = shows;
+      _owned = owned;
+    });
+  }
+
+  /// Remote control in this page's place, counted as reached from People:
+  /// Back goes to the page under it. The page under it reads the sign-in
+  /// again here, since a replace never hands its Back on: the owner check
+  /// may have just found it ended.
+  void _toRemote() {
+    if (!mounted) return;
+    ref.invalidate(peopleSessionProvider);
+    context.replace(Routes.homeRemote(_id, from: RemoteFrom.people));
+  }
+
+  Future<void> _decide() async {
+    Connection? home;
+    try {
+      home = await ref.read(connectionByIdProvider(_id).future);
+    } catch (_) {}
+    if (!mounted) return;
+    if (home == null) {
+      context.go(ref.read(lastDashboardStoreProvider).startLocation);
+      return;
+    }
+    if (!await _remoteWorks(home)) return _show(_Shows.remoteControl);
+    final heard = await _hubState();
+    if (!mounted) return;
+    final atHome = ref.read(connectionEndpointProvider(_id)).asData?.value == MqttEndpoint.local;
+    if (atHome && heard != null && !heard.on) return _show(_Shows.turnOn);
+    final owned = await _ownedHome();
+    if (!mounted) return;
+    if (owned != null && _on(heard, owned)) return _show(_Shows.people, owned);
+    _toRemote();
+  }
+
+  /// Row 2's opposite, from what this phone keeps only (no relay call):
+  /// remote control fits the Home and is sold (or the kept founder's pass
+  /// says so), there is a remote login, and the Home isn't ended or
+  /// deleted. Unreadable secure storage counts as nothing kept.
+  Future<bool> _remoteWorks(Connection home) async {
+    final store = ref.read(remoteHomeStoreProvider);
+    RemoteHome? login;
+    FounderStatus? founder;
+    try {
+      login = await store.read(_id);
+    } catch (_) {}
+    try {
+      founder = await store.readFounder(_id);
+    } catch (_) {}
+    if (!mounted) return false;
+    final now = ref.read(founderNowProvider)();
+    final sold = ref.read(remoteSoldProvider) || (founder?.founder ?? false);
+    final gone = founder != null && (founder.deleted || founder.endedAt(now));
+    return remoteFits(home) && sold && login != null && !gone;
+  }
+
+  /// The hub's People state, when this phone talks to the hub's own broker:
+  /// the first state heard within [PeopleRoutePage.stateWait], else none.
+  /// With no connection yet, the same wait covers the connection; on the
+  /// relay, where the state never comes, it ends at once. The listener keeps
+  /// the state's watcher on the broker for the whole wait.
+  Future<PeopleHubState?> _hubState() async {
+    final done = Completer<PeopleHubState?>();
+    void end(PeopleHubState? state) {
+      if (!done.isCompleted) done.complete(state);
+    }
+
+    final limit = Timer(widget.stateWait, () => end(null));
+    _endWait = () {
+      limit.cancel();
+      end(null);
+    };
+    ProviderSubscription<AsyncValue<MqttEndpoint?>>? endpoint;
+    ProviderSubscription<AsyncValue<PeopleHubState?>>? state;
+    try {
+      endpoint = ref.listenManual<AsyncValue<MqttEndpoint?>>(
+        connectionEndpointProvider(_id),
+        (_, next) {
+          // Not a value carried over a rebuild, as for the state below.
+          if (next.asData?.value == MqttEndpoint.relay) end(null);
+        },
+        fireImmediately: true,
+      );
+      // On the relay already: nothing to listen for.
+      if (!done.isCompleted) {
+        state = ref.listenManual<AsyncValue<PeopleHubState?>>(
+          peopleStateProvider(_id),
+          (_, next) {
+            if (next is AsyncError<PeopleHubState?>) return end(null);
+            // Settled, from this connection: not a value carried over a rebuild.
+            if (next is AsyncData<PeopleHubState?> && !next.isLoading && next.value != null) end(next.value);
+          },
+          fireImmediately: true,
+        );
+      }
+      return await done.future;
+    } finally {
+      _endWait = null;
+      limit.cancel();
+      endpoint?.close();
+      state?.close();
+    }
+  }
+
+  /// The Home this phone owns here, as [peopleOwnedHomeProvider] finds it
+  /// (the People server asked, the kept list if it isn't reached). An error
+  /// counts as not owned.
+  Future<PeopleHome?> _ownedHome() async {
+    final done = Completer<PeopleHome?>();
+    void end(PeopleHome? owned) {
+      if (!done.isCompleted) done.complete(owned);
+    }
+
+    _endWait = () => end(null);
+    ProviderSubscription<AsyncValue<PeopleHome?>>? sub;
+    try {
+      sub = ref.listenManual<AsyncValue<PeopleHome?>>(
+        peopleOwnedHomeProvider(_id),
+        (_, next) {
+          if (next.isLoading) return;
+          end(next.hasError ? null : next.valueOrNull);
+        },
+        fireImmediately: true,
+      );
+      return await done.future;
+    } finally {
+      _endWait = null;
+      sub?.close();
+    }
+  }
+
+  /// People is on: the hub's state, when heard, decides alone. Otherwise
+  /// what this phone keeps; or, on a phone that never turned People off
+  /// itself (the owner's other phone), a Home the server doesn't list as off.
+  bool _on(PeopleHubState? heard, PeopleHome owned) {
+    if (heard != null) return heard.on;
+    final prefs = ref.read(sharedPreferencesProvider);
+    return peopleOnKept(prefs, _id) || (prefs.getBool(peopleOnKey(_id)) != false && !owned.offline);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return switch (_shows) {
+      _Shows.turnOn => PeopleFlow(connectionId: _id),
+      _Shows.people => PeopleScreen(home: _owned!.home, connectionId: _id, name: _owned!.name),
+      _Shows.remoteControl => Scaffold(
+          appBar: AppBar(title: Text(l10n.peopleTitle)),
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.group_outlined, size: 64, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(height: 24),
+                FilledButton(
+                  key: const Key('people-route-remote'),
+                  onPressed: _toRemote,
+                  child: Text(l10n.remoteSetUp),
+                ),
+              ],
+            ),
+          ),
+        ),
+      _Shows.deciding => Scaffold(
+          appBar: AppBar(title: Text(l10n.peopleTitle)),
+          body: const Center(child: CircularProgressIndicator(key: Key('people-route-deciding'))),
+        ),
+    };
+  }
+}

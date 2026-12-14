@@ -96,9 +96,10 @@ const nonce = () => b64(crypto.randomBytes(16));
 /**
  * The svc channel on [db]. [people] is createPeople's; [control] and [settle]
  * are server.mjs's dynamic-security calls; [key] the PEOPLE_KEY_FILE key (or
- * null); [mqttUrl] the broker; [pingMs] how often People-on Homes are pinged.
+ * null); [mqttUrl] the broker; [pingMs] how often People-on Homes are pinged;
+ * [onLink] told when the relay client's connection comes up (true) or is lost (false).
  */
-export function createSvc(db, people, { key, control, settle, mqttUrl, log = console.error, now = Date.now, pingMs = PING_MS, answerMs } = {}) {
+export function createSvc(db, people, { key, control, settle, mqttUrl, log = console.error, now = Date.now, pingMs = PING_MS, answerMs, onLink = () => {} } = {}) {
   db.exec(`
     create table if not exists people_svc (home text primary key, service_pub text, service_priv blob, engine_pub text, created integer);
   `);
@@ -267,7 +268,11 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     trying = c;
     c.on('error', (e) => log('verifier svc mqtt:', e.message));
     // Subscribed on every connect (clean sessions), the first one too.
-    c.on('connect', () => c.subscribe('homes/+/svc/s', { qos: 1 }, (e) => { if (e) log('verifier svc: subscribe:', e.message); }));
+    c.on('connect', () => {
+      if (c === trying || c === client) onLink(true);
+      c.subscribe('homes/+/svc/s', { qos: 1 }, (e) => { if (e) log('verifier svc: subscribe:', e.message); });
+    });
+    c.on('close', () => { if (c === trying || c === client) onLink(false); });
     c.on('message', (topic, payload, packet) => {
       try { svc.onUp(topic, payload, packet); } catch (e) { log('verifier svc:', e.message); }
     });

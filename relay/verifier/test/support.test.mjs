@@ -27,11 +27,12 @@ test('the move text and mask', () => {
   assert.equal(maskMoved('+972501234123'), '+97250****123');
   assert.ok(ENGINE_MASKED_RE.test(maskMoved('+972501234123')));
   const t = Date.UTC(2026, 11, 6, 18, 30);
-  assert.equal(moveDate(t), '6 Dec 2026, 20:30', 'Israel time');
+  assert.equal(moveDate(t), '6 Dec 2026, 20:30 (Israel time)', 'Israel time, named');
+  assert.equal(moveDate(t, 'he'), '6 בדצמ׳ 2026, 20:30 (שעון ישראל)');
   assert.equal(MOVE_TEXT('owner', '+97250****123', t, 'TOKEN'),
-    'Ownership of your ZigDash gate is moving to +97250****123 on 6 Dec 2026, 20:30. Not you? Open ZigDash to cancel: https://relay.zigdash.app/m/TOKEN');
+    'Ownership of your ZigDash gate is moving to +97250****123 on 6 Dec 2026, 20:30 (Israel time). Not you? Open ZigDash to cancel: https://relay.zigdash.app/m/TOKEN');
   assert.equal(MOVE_TEXT('phone', '****', t, 'TOKEN'),
-    'A new phone is being added as the owner of your ZigDash gate on 6 Dec 2026, 20:30. Not you? Open ZigDash to cancel: https://relay.zigdash.app/m/TOKEN');
+    'A new phone is being added as the owner of your ZigDash gate on 6 Dec 2026, 20:30 (Israel time). Not you? Open ZigDash to cancel: https://relay.zigdash.app/m/TOKEN');
   assert.ok(ENGINE_MASKED_RE.test('****'), 'an owner-phone move\'s notice masks everything');
 });
 
@@ -373,9 +374,13 @@ test('ZigGate people: admin and support', async (t) => {
     const shown = await page('GET', url);
     assert.equal(shown.status, 200);
     assert.match(shown.html, /Ownership of your ZigDash gate is moving/);
+    const { effective } = (await run('people moves', {})).moves.find((m) => m.home === home);
+    assert.ok(shown.html.includes(`On ${moveDate(effective)}`) && shown.html.includes('(Israel time)'), 'the same date as the SMS, its zone named');
     assert.match(shown.html, new RegExp(`action="${url}/cancel"`));
     assert.match(shown.csp, /default-src 'none'/);
-    assert.match((await page('GET', url, 'he-IL')).html, /dir="rtl"/);
+    const he = (await page('GET', url, 'he-IL')).html;
+    assert.match(he, /dir="rtl"/);
+    assert.ok(he.includes(`ב-${moveDate(effective, 'he')}`) && he.includes('(שעון ישראל)'));
     assert.equal((await run('people moves', {})).moves.filter((m) => m.home === home).length, 1, 'a load cancels nothing');
     const done = await page('POST', `${url}/cancel`);
     assert.deepEqual([done.status, /Cancelled/.test(done.html)], [200, true]);
@@ -1120,16 +1125,16 @@ test('moves by email: the warning email in the owner\'s language, a move to an e
 
   await t.test('the move email: its subject by kind and language; both languages, Hebrew first, when unknown', () => {
     assert.deepEqual(MOVE_EMAIL('owner', 'n***@g***.com', t0, 'TOKEN', 'en'), {
-      subject: 'Your ZigGate gate\'s ownership is moving',
+      subject: 'Your ZigDash gate\'s ownership is moving',
       text: MOVE_TEXT('owner', 'n***@g***.com', t0, 'TOKEN'),
     });
-    assert.equal(MOVE_EMAIL('phone', '****', t0, 'TOKEN', 'en').subject, 'A new owner phone for your ZigGate gate');
+    assert.equal(MOVE_EMAIL('phone', '****', t0, 'TOKEN', 'en').subject, 'A new owner phone for your ZigDash gate');
     const he = MOVE_EMAIL('owner', 'n***@g***.com', t0, 'TOKEN', 'he');
-    assert.equal(he.subject, 'הבעלות על השער שלך ב-ZigGate עוברת');
+    assert.equal(he.subject, 'הבעלות על השער שלך ב-ZigDash עוברת');
     assert.ok(he.text.includes('n***@g***.com') && he.text.endsWith('https://relay.zigdash.app/m/TOKEN') && !/[a-zA-Z]{4}/.test(he.text.replace(/https:\S+|ZigDash|n\*\*\*@g\*\*\*\.com/g, '')));
-    assert.equal(MOVE_EMAIL('phone', '****', t0, 'TOKEN', 'he').subject, 'טלפון בעלים חדש לשער שלך ב-ZigGate');
+    assert.equal(MOVE_EMAIL('phone', '****', t0, 'TOKEN', 'he').subject, 'טלפון בעלים חדש לשער שלך ב-ZigDash');
     const both = MOVE_EMAIL('owner', 'n***@g***.com', t0, 'TOKEN', null);
-    assert.equal(both.subject, 'הבעלות על השער שלך ב-ZigGate עוברת / Your ZigGate gate\'s ownership is moving');
+    assert.equal(both.subject, 'הבעלות על השער שלך ב-ZigDash עוברת / Your ZigDash gate\'s ownership is moving');
     assert.equal(both.text, `${he.text}\n\n${MOVE_TEXT('owner', 'n***@g***.com', t0, 'TOKEN')}`);
   });
 
@@ -1175,7 +1180,7 @@ test('moves by email: the warning email in the owner\'s language, a move to an e
     const phone = people.addPhone(people.personByContact({ kind: 'email', value: 'dana@example.com', key: 'email:dana@example.com' }).id,
       { publicKey: crypto.generateKeyPairSync('ed25519').publicKey.export({ format: 'jwk' }).x, model: 'Pixel 9' });
     const r = await run('people owner-phone', { home: he, phone: phone.id });
-    assert.equal(email.sent.at(-1).subject, 'טלפון בעלים חדש לשער שלך ב-ZigGate');
+    assert.equal(email.sent.at(-1).subject, 'טלפון בעלים חדש לשער שלך ב-ZigDash');
     assert.equal(email.sent.at(-1).text, MOVE_EMAIL('phone', '****', r.effective, tokenIn(email.sent.at(-1).text), 'he').text);
     const { home: both } = ownedHome({ email: 'avi@example.com', phoneNumber: '+972501900001' });
     const sent = sms.sent.length;

@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import mqtt from 'mqtt';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { pageLang, createHits, HIT_KEYS } from '../links.mjs';
+import { pageLang, createHits, HIT_KEYS, timeLeft } from '../links.mjs';
 
 const have = (bin) => spawnSync('which', [bin]).status === 0;
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -46,6 +46,31 @@ test('pageLang: Hebrew when it comes first', () => {
   assert.equal(pageLang('en;q=0.4,he;q=0.9'), 'he');
   assert.equal(pageLang(undefined), 'en');
   assert.equal(pageLang('hex'), 'en');
+});
+
+test('the page says how long the link still works, rounded down, with each language\'s number forms', () => {
+  const min = 60000, hour = 60 * min, day = 24 * hour;
+  const en = (ms) => timeLeft(ms, 'en'), he = (ms) => timeLeft(ms, 'he');
+  assert.equal(en(2 * day + 23 * hour), 'Works for 2 more days');
+  assert.equal(en(day), 'Works for 1 more day');
+  assert.equal(en(day - 1), 'Works for 23 more hours');
+  assert.equal(en(5 * hour + 59 * min), 'Works for 5 more hours');
+  assert.equal(en(hour), 'Works for 1 more hour');
+  assert.equal(en(40 * min + 59000), 'Works for 40 more minutes');
+  assert.equal(en(min), 'Works for 1 more minute');
+  assert.equal(en(min - 1), 'Works for less than a minute');
+  assert.equal(en(0), 'Works for less than a minute');
+  assert.equal(he(day), 'בתוקף עוד יום אחד');
+  assert.equal(he(2 * day), 'בתוקף עוד יומיים');
+  assert.equal(he(3 * day), 'בתוקף עוד 3 ימים');
+  assert.equal(he(7 * day), 'בתוקף עוד 7 ימים');
+  assert.equal(he(hour), 'בתוקף עוד שעה אחת');
+  assert.equal(he(2 * hour), 'בתוקף עוד שעתיים');
+  assert.equal(he(23 * hour), 'בתוקף עוד 23 שעות');
+  assert.equal(he(min), 'בתוקף עוד דקה אחת');
+  assert.equal(he(2 * min), 'בתוקף עוד 2 דקות');
+  assert.equal(he(40 * min), 'בתוקף עוד 40 דקות');
+  assert.equal(he(30000), 'בתוקף עוד פחות מדקה');
 });
 
 test('createHits: 20k addresses stay fast and the map bounded; the least recent go first', () => {
@@ -243,6 +268,8 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     assert.match(shown.html, /Visitor/);
     assert.match(shown.html, /Open the gate/);
     assert.match(shown.html, /3 presses left/);
+    assert.match(shown.html, /Works for 23 more hours/, 'a day\'s link, a moment after it was made');
+    assert.ok(!/Until /.test(shown.html), 'no date in Israel\'s clock');
     assert.ok(shown.nonce);
     assert.ok(!/<script/i.test(shown.html));
     assert.equal(shown.headers.get('cache-control'), 'no-store');
@@ -254,6 +281,7 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
     const he = await page(link, { headers: { 'Accept-Language': 'he-IL,he;q=0.9' } });
     assert.match(he.html, /dir="rtl"/);
     assert.match(he.html, /פתיחת השער/);
+    assert.match(he.html, /בתוקף עוד 23 שעות/);
   });
 
   await t.test('the button presses once as the link; a reused or missing nonce is refused', async () => {

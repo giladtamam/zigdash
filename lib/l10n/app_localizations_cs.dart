@@ -6318,6 +6318,17 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Stisknout';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Ovládá bránu. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Stisk jedním klepnutím';
+
+  @override
   String get gatePinWrong => 'Špatný PIN';
 
   @override
@@ -6671,6 +6682,85 @@ class AppLocalizationsCs extends AppLocalizations {
   String get pairOnDashboard => 'Na nástěnce';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 Tlačítko pro $name potřebuje novou baterii';
+  }
+
+  @override
+  String get gateHistoryJustPressed => 'Nestisknuto: stisknuto před chvílí';
+
+  @override
+  String get gateHistoryTooLate => 'Nestisknuto: dorazilo pozdě';
+
+  @override
+  String get gateHistoryTooMany => 'Nestisknuto: příliš mnoho stisků za hodinu';
+
+  @override
+  String get gateButtonsTitle => 'Tlačítka';
+
+  @override
+  String get gateButtonsNone => 'Žádná';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n tlačítek',
+      few: '$n tlačítka',
+      one: '1 tlačítko',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Přidat tlačítko';
+
+  @override
+  String get gateButtonsRemove => 'Odebrat';
+
+  @override
+  String get gateButtonsPick => 'Které tlačítko?';
+
+  @override
+  String get gateButtonsPairFirst =>
+      'Nejdřív spárujte tlačítko SONOFF SNZB-01P.';
+
+  @override
+  String get gateButtonsPressOnce => 'Stiskněte tlačítko jednou';
+
+  @override
+  String get gateButtonsAnyone => 'Kdo ho má, může otevřít bránu.';
+
+  @override
+  String get gateButtonsTest =>
+      'Teď stiskněte 3krát z místa, kde ho budete používat';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n ze 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Odtud funguje';
+
+  @override
+  String get gateButtonsHowTo => 'Stisk funguje jako dálkový ovladač brány.';
+
+  @override
+  String get gateButtonsDone => 'Hotovo';
+
+  @override
+  String get gateButtonsLater => 'Později';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Tlačítka se nastavují doma, na domácí Wi-Fi.';
+
+  @override
+  String get gateButtonsNotSaved => 'Neuloženo. Zkuste to znovu.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override
@@ -6697,6 +6787,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get peopleSendCode => 'Poslat kód';
+
+  @override
+  String get peopleCodeAgain => 'Poslat nový kód';
 
   @override
   String get peopleCode => 'Kód z SMS';
@@ -6769,7 +6862,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleWaiting => 'Tento telefon čeká na schválení.';
 
   @override
-  String get peopleRevoked => 'Tento telefon byl ze ZigGate odebrán.';
+  String get peopleRevoked => 'Tento telefon byl odebrán.';
 
   @override
   String peopleSignedInAs(String contact) {
@@ -6805,7 +6898,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleHomePending => 'Čeká se, až vlastník schválí tento telefon';
 
   @override
-  String get peoplePressBusy => 'Obsazeno. Zkuste znovu';
+  String get peoplePressBusy => 'Právě stisknuto';
 
   @override
   String get peoplePressMayBeOpen => 'Možná už otevřená';
@@ -6934,6 +7027,15 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get peopleMembersList => 'Lidé';
+
+  @override
+  String get peopleSearch => 'Hledat';
+
+  @override
+  String get peopleSearchNone => 'Nikdo nenalezen';
+
+  @override
+  String get peopleLinksEnded => 'Skončené odkazy';
 
   @override
   String get peopleInvitedList => 'Pozvaní';
@@ -7201,7 +7303,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/h · $day/den';
   }
 
   @override
@@ -7212,9 +7314,6 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get peopleLimitsSent => 'Odesláno';
-
-  @override
-  String get peoplePresses => 'Stisky';
 
   @override
   String get gateHistoryPeople => 'People';
@@ -7279,7 +7378,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleHomeOffline => 'Domov je offline.';
 
   @override
-  String get peopleHomeNoGates => 'Zatím s vámi není sdílena žádná brána.';
+  String get peopleHomeNoGateReady =>
+      'Zatím není připravena žádná brána. Zeptejte se vlastníka domova.';
 
   @override
   String get peopleNoGateShareable => 'Zatím nelze sdílet žádnou bránu.';
@@ -7300,6 +7400,127 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Ostatní telefony ztratí dálkové ovládání. People se vypne.';
+
+  @override
+  String get networkMapTitle => 'Mapa sítě';
+
+  @override
+  String get networkMapReading => 'Čtu vaši síť Zigbee';
+
+  @override
+  String get networkMapReadingHint => 'Může to trvat několik minut.';
+
+  @override
+  String get networkMapFailed => 'Síť se nepodařilo načíst. Zkuste to znovu.';
+
+  @override
+  String get networkMapAway => 'Otevřete to doma, aby se síť dala načíst.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zařízení',
+      many: '$count zařízení',
+      few: '$count zařízení',
+      one: '1 zařízení',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Hub';
+
+  @override
+  String get networkMapThrough => 'Připojeno přes';
+
+  @override
+  String get networkMapSignal => 'Signál';
+
+  @override
+  String get networkMapLastSeen => 'Naposledy viděno';
+
+  @override
+  String get networkMapWeak => 'Slabý signál';
+
+  @override
+  String get networkMapNoReply => 'Neodpověděl';
+
+  @override
+  String get networkMapNotSeen => 'V tomto čtení nenalezeno';
+
+  @override
+  String get networkMapNoPath => 'Bez cesty k hubu';
+
+  @override
+  String get networkMapShare => 'Sdílet obrázek';
+
+  @override
+  String get networkMapShareTitle => 'Moje síť Zigbee';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'zařízení',
+      many: 'zařízení',
+      few: 'zařízení',
+      one: 'zařízení',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'routerů',
+      many: 'routeru',
+      few: 'routery',
+      one: 'router',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'slabých spojení',
+      many: 'slabého spojení',
+      few: 'slabá spojení',
+      one: 'slabé spojení',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Demo';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Moje síť Zigbee, vytvořeno v ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Obrázek se nepodařilo sdílet.';
+
+  @override
+  String get networkMapStarAsk =>
+      'Líbí se vám ZigDash? Dejte mu hvězdičku na GitHubu.';
+
+  @override
+  String get networkMapStar => 'Hvězdička';
+
+  @override
+  String get networkMapRouter => 'Router';
+
+  @override
+  String get networkMapDevice => 'Zařízení';
 
   @override
   String get proRestoreNoneIos =>

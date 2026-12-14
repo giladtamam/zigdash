@@ -14,7 +14,11 @@ import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/engine/engine_providers.dart';
 import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/features/gates/gate.dart';
+import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
+import 'package:zigdash/features/gates/gates_providers.dart' show homeGatesProvider;
 import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
@@ -126,6 +130,12 @@ class _People extends PeopleClient {
   /// The verifier never answering, when set.
   Completer<PeopleCall>? hang;
 
+  /// The People sign-in this phone keeps, when set (else secure storage's).
+  PeopleSession? signedIn;
+
+  @override
+  Future<PeopleSession?> session() async => signedIn ?? await super.session();
+
   @override
   Future<PeopleCall> dropService(RemoteHome login) async {
     calls.add('drop ${login.homeId}');
@@ -165,6 +175,7 @@ Future<_Sink> _page(
   Map<String, String> secure = const {},
   _People? people,
   PeopleHubState? peopleState,
+  List<Override> extra = const [],
 }) async {
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 2.5;
@@ -228,6 +239,7 @@ Future<_Sink> _page(
         connectionEndpointProvider.overrideWith(
           (ref, _) => Stream.value(connected ? endpoint : null),
         ),
+        ...extra,
         engineViewProvider.overrideWith(
           (ref, _) => Stream.value(
             EngineView(
@@ -431,6 +443,17 @@ void main() {
     ]);
   });
 
+  testWidgets('reached from People: opened and "See Pro" counted as people; Pro as remote control', (tester) async {
+    final sink = await _page(tester, from: RemoteFrom.people);
+    await tester.tap(find.byKey(const Key('remote-see-pro')));
+    await tester.pumpAndSettle();
+    expect(sink.sent, [
+      'remote {step: opened, pro: no, open: people/no_pro}',
+      'remote {step: see_pro, pro: no, went: people}',
+      'pro {step: screen_shown, from: remote_settings, path: remote_settings/screen_shown}',
+    ]);
+  });
+
   testWidgets('"See Pro" is counted once per app start', (tester) async {
     final sink = await _page(tester, from: RemoteFrom.settings);
     for (var i = 0; i < 2; i++) {
@@ -569,15 +592,17 @@ void main() {
     expect(find.byKey(const Key('people-row')), findsNothing);
   });
 
-  testWidgets('People: a row once remote control is on, off until turned on', (tester) async {
+  testWidgets('People off: nothing here once remote control is on; turning on is on the gate\'s page', (tester) async {
     await _page(tester, pro: ProStatus.unlocked, login: _login);
-    expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isFalse);
+    expect(find.byKey(const Key('people-row')), findsNothing);
+    expect(find.text('People'), findsNothing);
   });
 
   testWidgets('remote off with People on: the verifier drops its keys first, the login still there', (tester) async {
     final relay = _Relay();
     final people = _People();
-    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people, prefs: {peopleOnKey('c1'): true});
+    await _page(tester, pro: ProStatus.unlocked, relay: relay, login: _login, people: people,
+        prefs: {peopleOnKey('c1'): true, peopleSeenKey('c1'): true});
     await tester.tap(find.byKey(const Key('remote-off')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
@@ -586,6 +611,7 @@ void main() {
     expect(relay.calls, ['turnOff everywhere=true']);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(peopleOnKey('c1')), isNull);
+    expect(prefs.getBool(peopleSeenKey('c1')), isNull);
   });
 
   testWidgets('remote off with People on, the server not reached: remote off goes on and keeps nothing', (tester) async {
@@ -664,6 +690,45 @@ void main() {
   testWidgets('People: on as this phone turned it on', (tester) async {
     await _page(tester, pro: ProStatus.unlocked, login: _login, prefs: {peopleOnKey('c1'): true});
     expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isTrue);
+  });
+
+  group('People on: the switch only where the gate\'s page can\'t stop People', () {
+    // The owner, signed in, keeps the Home with a gate; People on as this
+    // phone turned it on. The gate's page offers People only where remote
+    // control is sold for the Home (people_gate_row.dart, rule 1).
+    final owner = <String, Object>{
+      peopleOnKey('c1'): true,
+      'people_homes': jsonEncode([const PeopleHome(home: 'a1b2', role: 'owner', name: 'Beach house').toJson()]),
+      homeGatesKey('c1'): HomeGates({
+        '0xaaa': GateEntry(ieee: '0xaaa', status: GateStatus.active, rev: 1, gate: const Gate(ieee: '0xaaa', name: 'Front')),
+      }).encode(),
+    };
+    final gatesKept = <Override>[homeGatesProvider.overrideWith((ref, _) => const Stream.empty())];
+    _People signedIn() => _People()..signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+    final row = find.byKey(const Key('people-row'));
+
+    void switchOn(WidgetTester tester) {
+      expect(find.text('Remote control is on'), findsOneWidget);
+      final s = tester.widget<SwitchListTile>(row);
+      expect(s.value, isTrue);
+      expect(s.onChanged, isNotNull);
+    }
+
+    testWidgets('sold here: nothing, People is on the gate\'s page', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, login: _login, prefs: owner, people: signedIn(), extra: gatesKept);
+      expect(find.text('Remote control is on'), findsOneWidget);
+      expect(row, findsNothing);
+    });
+
+    testWidgets('where Play can\'t sell Pro, remote control still on: no gate row, so the switch here', (tester) async {
+      await _page(tester, sold: false, pro: ProStatus.unlocked, login: _login, prefs: owner, people: signedIn(), extra: gatesKept);
+      switchOn(tester);
+    });
+
+    testWidgets('reached from People, which comes here only when it can\'t open People: the switch', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, login: _login, prefs: owner, people: signedIn(), extra: gatesKept, from: RemoteFrom.people);
+      switchOn(tester);
+    });
   });
 
   testWidgets('where Pro is not sold: said, with no price', (tester) async {

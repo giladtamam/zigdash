@@ -100,6 +100,9 @@ dependencies {
     // Alerts arrive through Google's push with ZigDash as its own UnifiedPush
     // distributor: no Firebase project, no second app (alerts-2.3.md).
     implementation("org.unifiedpush.android:embedded-fcm-distributor:3.1.0")
+    // FileProvider for a shared network map picture (3.13.0); named here
+    // because it only arrived through other libraries before.
+    implementation("androidx.core:core:1.13.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // ZigDash Pro, Play build only. Play requires Billing Library 8+.
     "playImplementation"("com.android.billingclient:billing-ktx:8.0.0")

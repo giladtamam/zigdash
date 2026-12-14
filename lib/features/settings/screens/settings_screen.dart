@@ -26,7 +26,8 @@ import '../../pro/pro.dart';
 import '../../pro/pro_screen.dart';
 import '../../pro/pro_trial_card.dart' show proTrialDaysLeftText;
 import '../../gates/gate_phone_name_row.dart';
-import '../../people/people_account.dart' show peopleSessionProvider;
+import '../../people/people_account.dart' show peopleDeviceKeyProvider, peopleSessionProvider;
+import '../../people/people_client.dart' show PeopleSession;
 import '../../zha_move/zha_move.dart';
 import 'language_screen.dart';
 
@@ -178,14 +179,26 @@ class SettingsScreen extends ConsumerWidget {
               ),
               // The name this phone's gate presses carry (gate history).
               GatePhoneNameRow(homes: homes),
-              // Signed in as a person who opens gates (people P15).
-              if (ref.watch(peopleSessionProvider).valueOrNull != null)
-                ListTile(
-                  key: const Key('settings-gate-access'),
-                  leading: const Icon(Icons.badge_outlined),
-                  title: Text(l10n.peopleGateAccess),
-                  onTap: () => context.push(Routes.settingsGateAccess),
-                ),
+              // Signed in as a person who opens gates (people P15); signed
+              // out on a phone that signed in before, the way back in
+              // (people-polish.md, D1 (a)).
+              if (ref.watch(peopleSessionProvider) case final session)
+                if (session.valueOrNull != null)
+                  ListTile(
+                    key: const Key('settings-gate-access'),
+                    leading: const Icon(Icons.badge_outlined),
+                    title: Text(l10n.peopleGateAccess),
+                    onTap: () => context.push(Routes.settingsGateAccess),
+                  )
+                else if (session is AsyncData<PeopleSession?> &&
+                    !session.isLoading &&
+                    (ref.watch(peopleDeviceKeyProvider).valueOrNull ?? false))
+                  ListTile(
+                    key: const Key('settings-gate-sign-in'),
+                    leading: const Icon(Icons.badge_outlined),
+                    title: Text(l10n.peopleGateAccess),
+                    onTap: () => context.push(Routes.peopleSignInBack),
+                  ),
               const Divider(),
               _SectionHeader(l10n.settingsAppearance),
               Padding(

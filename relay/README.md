@@ -72,13 +72,28 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    `TELEGRAM_CHAT_ID`):
    `*/5 * * * * set -a; . /etc/zigdash-monitor.env; set +a; flock -n /run/zigdash-monitor.lock sh /opt/zigdash-relay/deploy/monitor.sh 2>&1 | logger -t zigdash-monitor`
    It checks `/v1/health` through Caddy, an MQTT connect on 8883, both
-   certificates (443 and 8883, at least 10 days left), email sending errors in
-   the verifier's log, whether the verifier started with its email key, and the
+   certificates (443 and 8883, at least 10 days left), the verifier's own
+   health check (`verifier`: its database, the MQTT clients it keeps and the
+   People key; a client away for less than 30 s still counts as connected),
+   email sending errors in the verifier's log, sign-in and invite emails at
+   their cap (`email-cap`), push notices dropped at a phone's 30 a day
+   (`notice-cap`), whether the verifier started with its email key, and the
    upload stamp's age (< 26 h). It messages the owner through @zigdash_bot: one
-   alert per check an hour (after a "recovered", 3 failing runs in a row alert
-   again at once), "recovered" after two passes, and a daily "alive" message at
+   alert per check an hour for `health`, `mqtt` and `verifier`, a day for the
+   others (after a "recovered", 3 failing runs in a row of those three alert
+   again at once), "recovered" after two passes (never for the log checks:
+   `email`, `email-cap`, `notice-cap`), and a daily "alive" message at
    09:00 Israel time. Its output, with an hourly "all checks ok", is in syslog
-   (`journalctl -t zigdash-monitor`). From outside, the Cloudflare Worker
+   (`journalctl -t zigdash-monitor`). The health check by hand:
+   `docker compose exec verifier node cli.mjs health check` (not kept in the
+   audit log). The `verifier` check needs a verifier that has that command, so
+   deploy the verifier before this `monitor.sh`, and to roll back, put back the
+   old `monitor.sh` before the old verifier image (under this `monitor.sh`, a
+   verifier without the command fails `verifier` every hour). `email-cap` reads
+   the email cap's line only: SMS sign-in is off (`PEOPLE_CONTACTS` email), and
+   its cap would need its own check. Tests, which call nothing real:
+   `sh deploy/test/monitor-presence.sh` and `sh deploy/test/monitor-checks.sh`.
+   From outside, the Cloudflare Worker
    `zigdash-uptime` (`tool/uptime-worker/`, cron every 5 minutes, KV
    `zigdash-uptime`, secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`) checks
    `/v1/health` the same way and sends its own 09:00 "alive", so the host being
@@ -191,7 +206,8 @@ since the verifier last connected).
 
 The alert (`deploy/monitor.sh`, check g): one Telegram message with the first 6
 characters of the Home's id when its hub has been offline for more than 30
-minutes, and one when it is back; never for `unknown`. While the verifier's
+minutes, and one when it is back; never for `unknown`. The Homes of one run
+share one message (the first 10, then how many more). While the verifier's
 presence client is not connected no Home is judged, and after 15 minutes of
 that the monitor reports `presence failed` as its other checks do. Its test,
 which calls nothing real: `sh deploy/test/monitor-presence.sh`.

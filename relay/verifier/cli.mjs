@@ -11,11 +11,16 @@
 //   docker compose exec verifier node cli.mjs homes delete <home id>
 //
 // Installed Homes, for the installer (presence.mjs): the Homes whose hub going
-// offline is alerted. `homes status` is the one command not kept in the audit
-// log (the monitor runs it every five minutes); --json is what the monitor reads.
+// offline is alerted. `homes status` and `health check` are the commands not
+// kept in the audit log (the monitor runs them every five minutes); --json is
+// what the monitor reads.
 //   ... homes install <home id>
 //   ... homes uninstall <home id>
 //   ... homes status [--json]
+//
+// The verifier's private deep check (health.mjs): the database, each MQTT
+// client it keeps, and the People key.
+//   ... health check [--json]
 //
 // ZigGate people, for the installer (support.mjs):
 //   ... people show <email|number|person id>
@@ -47,6 +52,7 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs homes delete <home id>
        node cli.mjs homes install|uninstall <home id>
        node cli.mjs homes status [--json]
+       node cli.mjs health check [--json]
        node cli.mjs people show <email|number|person id>
        node cli.mjs people revoke <person|phone|email|number>
        node cli.mjs people delete <person|email|number>
@@ -77,7 +83,7 @@ export function endOfDay(text) {
   return t;
 }
 
-/** The command to send for argv: {op, args}; `homes status --json` also carries json: true (for the printing, not sent). */
+/** The command to send for argv: {op, args}; `homes status --json` and `health check --json` also carry json: true (for the printing, not sent). */
 export function commandOf(argv) {
   const { words, flags } = parseArgs(argv);
   const [group, verb, target] = words;
@@ -91,7 +97,7 @@ export function commandOf(argv) {
     case 'passes extend': return { op, args: { pass: need(), redeem_by: by, days: flags.days } };
     case 'passes reissue': return { op, args: { home: need(), redeem_by: by } };
     case 'homes delete': case 'homes install': case 'homes uninstall': return { op, args: { home: need() } };
-    case 'homes status': return flags.json === true ? { op, args: {}, json: true } : { op, args: {} };
+    case 'homes status': case 'health check': return flags.json === true ? { op, args: {}, json: true } : { op, args: {} };
     case 'people show': case 'people revoke': case 'people delete': return { op, args: { who: need() } };
     case 'people move-owner': {
       if (!words[3]) throw new Error(USAGE);
@@ -183,6 +189,14 @@ export function format(op, r) {
     const client = r.connected ? `presence client connected since ${day(r.connected_since)} UTC` : 'presence client NOT connected: the states below may be old';
     if (!r.homes.length) return `${client}\nno installed Homes`;
     return `${client}\n${table(['home', 'state', 'since'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at)]))}`;
+  }
+  if (op === 'health check') {
+    return [
+      r.ok ? 'ok' : 'NOT ok',
+      `database: ${r.db ? 'ok' : 'NOT answering'}`,
+      ...Object.entries(r.mqtt).map(([name, up]) => `mqtt ${name}: ${up ? 'connected' : 'NOT connected (30 s or more)'}`),
+      `People key: ${r.people_key ? 'loaded' : 'NOT loaded'}`,
+    ].join('\n');
   }
   if (op === 'homes delete') {
     return r.outcome === 'kept' ? `Home ${r.home}: its retained messages did not settle; nothing deleted yet, run it again`

@@ -1,0 +1,1 @@
+People is now on each gate's page: tap the gate's name on its tile (look for the › arrow), then People, to invite someone, approve a new phone or see who can open your gates. Your first Invite asks for the home's name, filled in with your hub's name. A tap on a People notification now opens People, and the home switcher lists each home once.

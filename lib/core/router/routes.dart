@@ -1,4 +1,4 @@
-import '../analytics/analytics_events.dart' show HaAddressFrom;
+import '../analytics/analytics_events.dart' show HaAddressFrom, RemoteFrom;
 
 class Routes {
   Routes._();
@@ -75,9 +75,15 @@ class Routes {
   static String settingsHome(String connectionId) =>
       '/settings/home/$connectionId';
 
-  /// Remote control; [fromDoor] when the dashboard's door opened it (3.4.4).
-  static String homeRemote(String connectionId, {bool fromDoor = false}) =>
-      '/settings/home/$connectionId/remote${fromDoor ? '?from=door' : ''}';
+  /// Remote control, saying how it was reached: the dashboard's door
+  /// (3.4.4), People (3.14.3), else Settings.
+  static String homeRemote(String connectionId, {RemoteFrom from = RemoteFrom.settings}) =>
+      '/settings/home/$connectionId/remote${from == RemoteFrom.settings ? '' : '?from=${from.name}'}';
+
+  /// People for a home (3.14.3): from the gate page's People row and from
+  /// People notifications; the page decides what to show.
+  static String homePeople(String connectionId) =>
+      '/connections/$connectionId/people';
 
   /// The Automations tab (3.1.1): the fourth destination of a home.
   static String homeAutomations(String connectionId) =>
@@ -98,6 +104,10 @@ class Routes {
   /// Signing in without an invite: a person who has a gate already, on a new
   /// phone or after signing out.
   static const peopleSignIn = '/gate-sign-in';
+
+  /// The same from Settings › Gate access while signed out (people-polish.md,
+  /// D1 (a)): on a phone with a hub, it goes back to Settings once signed in.
+  static const peopleSignInBack = '$peopleSignIn?back=1';
 
   /// Whether [uri] may open an invite: a link from `https://zigdash.app`,
   /// or the app going there itself (no scheme, no host). Any other host or
@@ -197,6 +207,11 @@ class Routes {
   static String homeDevices(String connectionId) =>
       '/connections/$connectionId/devices';
 
+  /// The Zigbee network map of a home (3.13.0), under its Devices tab.
+  static const networkMapPath = 'network-map';
+  static String homeNetworkMap(String connectionId) =>
+      '/connections/$connectionId/devices/$networkMapPath';
+
   /// The device page, by IEEE address so it follows renames.
   static String homeDevice(String connectionId, String ieee) =>
       '/connections/$connectionId/devices/$ieee';
@@ -207,7 +222,7 @@ class Routes {
       '/connections/$connectionId/gates/$ieee';
 
   /// A gate's history (ziggate-history.md §1): from its page, or a gate
-  /// notice; with [people], only People's presses (People's Presses row).
+  /// notice; with [people], only People's presses (nothing sets it now).
   static String homeGateHistory(
     String connectionId,
     String ieee, {

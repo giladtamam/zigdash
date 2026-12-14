@@ -121,7 +121,7 @@ void main() {
 
   testWidgets('caps with no chip: an extra selected chip with their values', (tester) async {
     await open(tester, caps: const PeopleCaps(4, 40));
-    expect(find.text('4/40'), findsOneWidget);
+    expect(find.text('4/h · 40/day'), findsOneWidget);
     expect(chip(tester, 4, 40).selected, isTrue);
     expect(tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).where((c) => c.selected), hasLength(1));
   });
@@ -206,32 +206,6 @@ void main() {
     expect(chip(tester, 4, 40).selected, isTrue);
     expect(chip(tester, 3, 15).onSelected, isNotNull);
     expect(chip(tester, 6, 30).onSelected, isNull);
-  });
-
-  Future<void> row(WidgetTester tester, {required bool on}) async {
-    await prefs.setBool(peopleOnKey('c1'), on);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        peopleStateProvider.overrideWith((ref, _) => Stream.value(PeopleHubState(on: on))),
-      ],
-      child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(body: PeopleLimitsRow(connectionId: 'c1')),
-      ),
-    ));
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('the Limits row: while People is on', (tester) async {
-    await row(tester, on: true);
-    expect(find.text('Limits'), findsOneWidget);
-  });
-
-  testWidgets('the Limits row: none while People is off', (tester) async {
-    await row(tester, on: false);
-    expect(find.byKey(const Key('people-limits-row')), findsNothing);
   });
 
   test('the state reads caps', () {

@@ -129,14 +129,14 @@ export const LOG_LINE = {
  * language; English otherwise); a new version must be accepted again.
  */
 export const NOTICE_TEXT = {
-  en: 'To open gates with ZigGate, sign in with your email address. ' +
+  en: 'To open gates with ZigDash, sign in with your email address. ' +
     'ZigDash keeps your email address, your name, your phones and a log of the gates you open. ' +
     `${LOG_LINE.en} ` +
     'Your email address, name and phones are kept until you delete your account; the gate log for 12 months. ' +
     'You can delete your account at any time in the app. After that, ZigDash keeps your gate presses without your name ' +
     'for 12 months, and for 30 days a scrambled copy of your address, so that signing in again within 30 days ' +
     'needs the home owner\'s approval again.',
-  he: 'כדי לפתוח שערים עם ZigGate, נכנסים עם כתובת המייל. ' +
+  he: 'כדי לפתוח שערים עם ZigDash, נכנסים עם כתובת המייל. ' +
     'ZigDash שומרת את כתובת המייל שלך, את שמך, את הטלפונים שלך ויומן של השערים שפתחת. ' +
     `${LOG_LINE.he} ` +
     'כתובת המייל, השם והטלפונים נשמרים עד שתמחק/י את החשבון; יומן השער נשמר 12 חודשים. ' +
@@ -151,12 +151,12 @@ export const noticeIn = (lang) => ({ version: NOTICE.version, text: NOTICE_TEXT[
 /** The sign-in email's subject and text: Hebrew for [lang] he, else English. */
 export const CODE_EMAIL = (code, lang = 'en') => (lang === 'he'
   ? {
-    subject: `קוד ZigGate שלך: ${code}`,
-    text: `קוד ZigGate שלך הוא ${code}. הוא תקף ל-10 דקות. אין לשתף אותו. אם לא ביקשת אותו, אפשר להתעלם מהמייל הזה.`,
+    subject: `קוד ZigDash שלך: ${code}`,
+    text: `קוד ZigDash שלך הוא ${code}. הוא תקף ל-10 דקות. אין לשתף אותו. אם לא ביקשת אותו, אפשר להתעלם מהמייל הזה.`,
   }
   : {
-    subject: `Your ZigGate code: ${code}`,
-    text: `Your ZigGate code is ${code}. It works for 10 minutes. Never share it. If you didn't ask for it, ignore this email.`,
+    subject: `Your ZigDash code: ${code}`,
+    text: `Your ZigDash code is ${code}. It works for 10 minutes. Never share it. If you didn't ask for it, ignore this email.`,
   });
 /** Whether [subject] is a sign-in email's, in either language. */
 const isCodeSubject = (subject) => {
@@ -165,7 +165,7 @@ const isCodeSubject = (subject) => {
 };
 
 /** The sign-in SMS; its last line lets Android and iOS fill the code in. */
-export const SMS_TEXT = (code) => `ZigGate code ${code}. Never share it.\n@relay.zigdash.app #${code}`;
+export const SMS_TEXT = (code) => `ZigDash code ${code}. Never share it.\n@relay.zigdash.app #${code}`;
 
 /** Where an invite link points: env PEOPLE_INVITE_BASE, the token appended. */
 export const INVITE_BASE = 'https://zigdash.app/i/';
@@ -180,9 +180,9 @@ export const INVITE_LINK = (token, base = INVITE_BASE) => `${base}${token}`;
 export const INVITE_EMAIL = (ownerName, token, base = INVITE_BASE) => {
   const link = INVITE_LINK(token, base);
   return {
-    subject: 'הזמנה לפתוח שער ב-ZigGate / You\'re invited to open a gate in ZigGate',
-    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ-${ownerName}`} לפתוח שער ב-ZigGate: ${link}\n${LOG_LINE.he}\n\n` +
-      `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigGate: ${link}\n${LOG_LINE.en}`,
+    subject: 'הזמנה לפתוח שער ב-ZigDash / You\'re invited to open a gate in ZigDash',
+    text: `${ownerName == null ? 'קיבלת הזמנה' : `קיבלת הזמנה מ-${ownerName}`} לפתוח שער ב-ZigDash: ${link}\n${LOG_LINE.he}\n\n` +
+      `${ownerName == null ? 'You\'re invited' : `${ownerName} invited you`} to open a gate in ZigDash: ${link}\n${LOG_LINE.en}`,
   };
 };
 
@@ -202,7 +202,7 @@ export function fakeSms() {
     },
     /** The code in the last sign-in message to [number], or null. */
     lastCode: (number) => {
-      const m = sent.filter((s) => s.number === number && s.text.startsWith('ZigGate code ')).at(-1);
+      const m = sent.filter((s) => s.number === number && s.text.startsWith('ZigDash code ')).at(-1);
       return (m && /\b(\d{6})\b/.exec(m.text)?.[1]) ?? null;
     },
   };

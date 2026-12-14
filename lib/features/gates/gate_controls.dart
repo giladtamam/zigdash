@@ -4,17 +4,25 @@
 /// wires both, so the page can't press any other way than the tile.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/analytics/analytics.dart';
 import 'gate.dart';
 import 'gate_live.dart';
+import 'gate_shortcuts.dart' show gateAppOnly;
 import 'gate_store.dart' show gateOpenUnconfirmed;
 import 'gate_tile_view.dart';
 import 'gates_providers.dart';
 
 /// What a gate's tile and page draw, and how they press. [onPress] and
-/// [onHoldPress] are null until the Home's press client is up.
+/// [onHoldPress] are null until the Home's press client is up. [oneTap] is
+/// this phone's "Press with one tap" for the gate, null where it doesn't
+/// apply (anything but a step-by-step gate with no sensor,
+/// docs/design/gate-one-tap.md): the gate's page shows its switch only
+/// when it isn't null.
 typedef GateControls = ({
   GateEntry entry,
   GateTileView view,
@@ -22,6 +30,7 @@ typedef GateControls = ({
   GateSensorState? sensor,
   VoidCallback? onPress,
   VoidCallback? onHoldPress,
+  bool? oneTap,
 });
 
 /// [GateControls] for device [ieee] of Home [connectionId], watched from a
@@ -37,6 +46,18 @@ GateControls? gateControls(WidgetRef ref, String connectionId, String? ieee) {
     entry,
   );
   final live = gateTileLive(ref, connectionId, entry);
+  final gate = entry.gate;
+  final bool? oneTap =
+      entry.status == GateStatus.active &&
+          gate != null &&
+          gateAppOnly(gate) &&
+          !openUnconfirmed
+      ? ref
+            .watch(gatesOneTapProvider(connectionId))
+            .contains(normalizeIeee(entry.ieee))
+      : null;
+  final press = live.press;
+  final analytics = ref.read(analyticsProvider);
   return (
     entry: entry,
     view: gateTileView(
@@ -50,11 +71,23 @@ GateControls? gateControls(WidgetRef ref, String connectionId, String? ieee) {
       sensorFresh: !(live.sensor?.silent ?? false),
       last: live.last,
       openUnconfirmed: openUnconfirmed,
+      oneTap: oneTap ?? false,
     ),
     engine: live.engine,
     sensor: live.sensor,
-    onPress: live.press == null ? null : () => live.press!(hold: false),
-    onHoldPress: live.press == null ? null : () => live.press!(hold: true),
+    onPress: press == null ? null : () => unawaited(press(hold: false)),
+    // The hold's press, and the one-tap button's (gate_tile.dart): the
+    // same `hold: true` on the wire. Counted only where the switch
+    // applies, once the hub took the press; never the gate or the Home.
+    onHoldPress: press == null
+        ? null
+        : () => unawaited(() async {
+            final result = await press(hold: true);
+            if (oneTap != null && result == GatePressResult.pressedHold) {
+              analytics.track(GateAppPress(oneTap: oneTap));
+            }
+          }()),
+    oneTap: oneTap,
   );
 }
 

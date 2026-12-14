@@ -6322,6 +6322,17 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get gateActionPress => 'Нажать';
+
+  @override
+  String gatePressSemantics(String warning) {
+    return 'Запускает ворота. $warning';
+  }
+
+  @override
+  String get gateOneTap => 'Нажатие одним касанием';
+
+  @override
   String get gatePinWrong => 'Неверный PIN';
 
   @override
@@ -6677,6 +6688,86 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairOnDashboard => 'На дашборде';
 
   @override
+  String alertGateButtonBattery(String name) {
+    return '🔋 Кнопке для $name нужна новая батарейка';
+  }
+
+  @override
+  String get gateHistoryJustPressed => 'Не нажато: только что нажимали';
+
+  @override
+  String get gateHistoryTooLate => 'Не нажато: пришло слишком поздно';
+
+  @override
+  String get gateHistoryTooMany => 'Не нажато: слишком много нажатий за час';
+
+  @override
+  String get gateButtonsTitle => 'Кнопки';
+
+  @override
+  String get gateButtonsNone => 'Нет';
+
+  @override
+  String gateButtonsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n кнопок',
+      few: '$n кнопки',
+      one: '1 кнопка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gateButtonsAdd => 'Добавить кнопку';
+
+  @override
+  String get gateButtonsRemove => 'Удалить';
+
+  @override
+  String get gateButtonsPick => 'Какая кнопка?';
+
+  @override
+  String get gateButtonsPairFirst =>
+      'Сначала подключите кнопку SONOFF SNZB-01P.';
+
+  @override
+  String get gateButtonsPressOnce => 'Нажмите кнопку один раз';
+
+  @override
+  String get gateButtonsAnyone =>
+      'Любой, у кого она есть, может открыть ворота.';
+
+  @override
+  String get gateButtonsTest =>
+      'Теперь нажмите 3 раза оттуда, где будете пользоваться';
+
+  @override
+  String gateButtonsTestCount(int n) {
+    return '$n из 3';
+  }
+
+  @override
+  String get gateButtonsWorks => 'Работает оттуда';
+
+  @override
+  String get gateButtonsHowTo => 'Нажатие работает как пульт ворот.';
+
+  @override
+  String get gateButtonsDone => 'Готово';
+
+  @override
+  String get gateButtonsLater => 'Позже';
+
+  @override
+  String get gateButtonsAtHome =>
+      'Кнопки настраиваются дома, в домашней сети Wi-Fi.';
+
+  @override
+  String get gateButtonsNotSaved => 'Не сохранено. Попробуйте ещё раз.';
+
+  @override
   String get peopleTitle => 'People';
 
   @override
@@ -6703,6 +6794,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get peopleSendCode => 'Отправить код';
+
+  @override
+  String get peopleCodeAgain => 'Отправить новый код';
 
   @override
   String get peopleCode => 'Код из SMS';
@@ -6775,7 +6869,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleWaiting => 'Этот телефон ждёт одобрения.';
 
   @override
-  String get peopleRevoked => 'Этот телефон удалён из ZigGate.';
+  String get peopleRevoked => 'Этот телефон удалён.';
 
   @override
   String peopleSignedInAs(String contact) {
@@ -6811,7 +6905,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleHomePending => 'Ожидает одобрения владельца';
 
   @override
-  String get peoplePressBusy => 'Занято. Ещё раз';
+  String get peoplePressBusy => 'Только что нажато';
 
   @override
   String get peoplePressMayBeOpen => 'Возможно, уже открыты';
@@ -6940,6 +7034,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get peopleMembersList => 'Люди';
+
+  @override
+  String get peopleSearch => 'Поиск';
+
+  @override
+  String get peopleSearchNone => 'Никого не найдено';
+
+  @override
+  String get peopleLinksEnded => 'Недействующие ссылки';
 
   @override
   String get peopleInvitedList => 'Приглашённые';
@@ -7211,7 +7314,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String peopleLimitsChip(int hour, int day) {
-    return '$hour/$day';
+    return '$hour/ч · $day/день';
   }
 
   @override
@@ -7222,9 +7325,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get peopleLimitsSent => 'Отправлено';
-
-  @override
-  String get peoplePresses => 'Нажатия';
 
   @override
   String get gateHistoryPeople => 'People';
@@ -7289,8 +7389,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleHomeOffline => 'Дом не в сети.';
 
   @override
-  String get peopleHomeNoGates =>
-      'С вами пока не поделились ни одними воротами.';
+  String get peopleHomeNoGateReady =>
+      'Пока ни одни ворота не готовы. Обратитесь к владельцу дома.';
 
   @override
   String get peopleNoGateShareable =>
@@ -7312,6 +7412,128 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get remoteStartOverAsk =>
       'Другие телефоны потеряют удалённое управление. People выключится.';
+
+  @override
+  String get networkMapTitle => 'Карта сети';
+
+  @override
+  String get networkMapReading => 'Читаю вашу сеть Zigbee';
+
+  @override
+  String get networkMapReadingHint => 'Это может занять несколько минут.';
+
+  @override
+  String get networkMapFailed =>
+      'Не удалось прочитать сеть. Попробуйте ещё раз.';
+
+  @override
+  String get networkMapAway => 'Откройте это дома, чтобы прочитать сеть.';
+
+  @override
+  String networkMapDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count устройства',
+      many: '$count устройств',
+      few: '$count устройства',
+      one: '$count устройство',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapHub => 'Хаб';
+
+  @override
+  String get networkMapThrough => 'Подключено через';
+
+  @override
+  String get networkMapSignal => 'Сигнал';
+
+  @override
+  String get networkMapLastSeen => 'Последняя активность';
+
+  @override
+  String get networkMapWeak => 'Слабый сигнал';
+
+  @override
+  String get networkMapNoReply => 'Не ответил';
+
+  @override
+  String get networkMapNotSeen => 'Не найдено при этом чтении';
+
+  @override
+  String get networkMapNoPath => 'Нет пути к хабу';
+
+  @override
+  String get networkMapShare => 'Поделиться картинкой';
+
+  @override
+  String get networkMapShareTitle => 'Моя сеть Zigbee';
+
+  @override
+  String networkMapShareDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'устройства',
+      many: 'устройств',
+      few: 'устройства',
+      one: 'устройство',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareRouters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'роутера',
+      many: 'роутеров',
+      few: 'роутера',
+      one: 'роутер',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkMapShareWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'слабой связи',
+      many: 'слабых связей',
+      few: 'слабые связи',
+      one: 'слабая связь',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get networkMapDemo => 'Демо';
+
+  @override
+  String networkMapShareText(String link) {
+    return 'Моя сеть Zigbee, сделано в ZigDash $link';
+  }
+
+  @override
+  String get networkMapShareFailed => 'Не удалось поделиться картинкой.';
+
+  @override
+  String get networkMapStarAsk =>
+      'Нравится ZigDash? Поставьте звезду на GitHub.';
+
+  @override
+  String get networkMapStar => 'Звезда';
+
+  @override
+  String get networkMapRouter => 'Роутер';
+
+  @override
+  String get networkMapDevice => 'Устройство';
 
   @override
   String get proRestoreNoneIos =>

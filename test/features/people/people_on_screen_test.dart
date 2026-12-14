@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -17,6 +18,8 @@ import 'package:zigdash/features/gates/gate_store.dart' show homeGatesKey;
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/people/people_broker_login.dart';
 import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_code_again.dart';
+import 'package:zigdash/features/people/people_flow.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/people/people_on_screen.dart';
@@ -28,6 +31,7 @@ import 'package:zigdash/mqtt/connection_failure.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/remote_home.dart';
+import 'package:zigdash/remote/remote_setup.dart' show remoteFitsProvider, remoteSoldProvider;
 import 'package:zigdash/remote/remote_seal.dart';
 
 import '../gates/fake_hub.dart';
@@ -63,8 +67,18 @@ class _Verifier extends PeopleClient {
   PeopleCall drop = PeopleCall.ok;
   PeopleCall service = PeopleCall.ok;
 
+  /// Set: reading the sign-in waits for it.
+  Completer<void>? sessionHold;
+
+  /// Set: the sign-in can't be read.
+  Object? sessionError;
+
   @override
-  Future<PeopleSession?> session() async => signedIn;
+  Future<PeopleSession?> session() async {
+    await sessionHold?.future;
+    if (sessionError case final e?) throw e;
+    return signedIn;
+  }
 
   @override
   Future<PeopleCall> dropPush() async {
@@ -102,9 +116,13 @@ class _Verifier extends PeopleClient {
   /// What a start with an address comes to.
   PeopleStart start = PeopleStart.sent;
 
+  /// Set: a code's check waits for it.
+  Completer<void>? verifyHold;
+
   @override
   Future<PeopleVerify> verifySignIn(String contact, String code, {bool byNumber = false}) async {
     calls.add('verify $code');
+    await verifyHold?.future;
     if (code != '123456') return PeopleVerify.wrongCode;
     if (verify != PeopleVerify.signedIn) return verify;
     signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: 'n***@g***.com');
@@ -246,6 +264,12 @@ Gate _gate(String ieee, String name, {GateInput input = GateInput.step, bool sen
 void main() {
   late SharedPreferences prefs;
   late _Hub hub;
+
+  /// Remote control sold for the Home, and able to work for it (the gate
+  /// row's first rule); no connection to the hub to be had, when set.
+  late bool sold;
+  late bool fits;
+  late Object? managerError;
   late _Verifier verifier;
   late bool? brokerOpen;
 
@@ -301,6 +325,9 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     await RemoteHomeStore(const FlutterSecureStorage()).write('c1', _login);
     hub = _Hub();
+    sold = true;
+    fits = true;
+    managerError = null;
     verifier = _Verifier();
     brokerOpen = false;
     checks = [];
@@ -370,8 +397,10 @@ void main() {
   Widget app(Widget home) => ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          mqttManagerProvider.overrideWith((ref, _) async => hub),
+          mqttManagerProvider.overrideWith((ref, _) async => managerError == null ? hub : throw managerError!),
           peopleClientProvider.overrideWithValue(verifier),
+          remoteSoldProvider.overrideWith((ref) => sold),
+          remoteFitsProvider.overrideWith((ref, _) => fits),
           peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async {
             checkPins.add(pinnedIp);
             return checks.isEmpty ? brokerOpen : checks.removeAt(0);
@@ -850,6 +879,85 @@ void main() {
     expect(hub.open, isEmpty);
   });
 
+  group('the code step (people-polish.md, change 3)', () {
+    Future<void> toCode(WidgetTester tester, {String email = 'noa@gmail.com'}) async {
+      await open(tester);
+      await tester.tap(find.byKey(const Key('people-agree')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-email')), email);
+      await tester.tap(find.byKey(const Key('people-send-code')));
+      await tester.pumpAndSettle();
+    }
+
+    TextButton again(WidgetTester tester) => tester.widget<TextButton>(find.byKey(const Key('people-code-again')));
+    String code(WidgetTester tester) => tester.widget<TextField>(find.byKey(const Key('people-code'))).controller!.text;
+    List<String> starts() => verifier.calls.where((c) => c.startsWith('start')).toList();
+
+    testWidgets('Send a new code: the same address and Home login, off for 30 s from each send, the code cleared', (tester) async {
+      await toCode(tester);
+      expect(again(tester).onPressed, isNull, reason: 'the code that opened the step was just sent');
+      await tester.enterText(find.byKey(const Key('people-code')), '12');
+      await tester.pump(peopleCodeAgainAfter - const Duration(seconds: 1));
+      expect(again(tester).onPressed, isNull);
+      await tester.pump(const Duration(seconds: 1));
+      expect(again(tester).onPressed, isNotNull);
+      await tester.tap(find.byKey(const Key('people-code-again')));
+      await tester.pumpAndSettle();
+      expect(starts(), hasLength(2));
+      expect(starts().last, starts().first, reason: 'the same address, notice and Home login');
+      expect(code(tester), isEmpty);
+      expect(again(tester).onPressed, isNull, reason: 'off again after the new code');
+      await tester.pump(peopleCodeAgainAfter);
+      expect(again(tester).onPressed, isNotNull);
+      await tester.enterText(find.byKey(const Key('people-code')), '123456');
+      await tester.tap(find.byKey(const Key('people-sign-in')));
+      await tester.pumpAndSettle();
+      expect(verifier.calls, contains('verify 123456'));
+    });
+
+    testWidgets('a new code refused: said, and the code typed stays', (tester) async {
+      await toCode(tester);
+      await tester.enterText(find.byKey(const Key('people-code')), '12');
+      await tester.pump(peopleCodeAgainAfter);
+      verifier.start = PeopleStart.tooMany;
+      await tester.tap(find.byKey(const Key('people-code-again')));
+      await tester.pumpAndSettle();
+      expect(find.text('Too many codes. Try again later.'), findsOneWidget);
+      expect(code(tester), '12');
+    });
+
+    testWidgets('back: the address again, kept, to change it; the new address gets the code', (tester) async {
+      await toCode(tester, email: 'noa@gmial.com');
+      await tester.enterText(find.byKey(const Key('people-code')), '12');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-code')), findsNothing);
+      expect(find.text('noa@gmial.com'), findsOneWidget);
+      expect(find.text('open'), findsNothing, reason: 'still on the sign-in');
+      await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+      await tester.tap(find.byKey(const Key('people-send-code')));
+      await tester.pumpAndSettle();
+      expect(starts().last, startsWith('start noa@gmail.com '));
+      expect(code(tester), isEmpty);
+      expect(again(tester).onPressed, isNull, reason: 'a code was just sent');
+    });
+
+    testWidgets('back while the code is checked: nothing', (tester) async {
+      await toCode(tester);
+      verifier.verifyHold = Completer<void>();
+      await tester.enterText(find.byKey(const Key('people-code')), '000000');
+      await tester.tap(find.byKey(const Key('people-sign-in')));
+      await tester.pump();
+      await tester.pageBack();
+      await tester.pump();
+      expect(find.byKey(const Key('people-code')), findsOneWidget);
+      verifier.verifyHold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Wrong code.'), findsOneWidget);
+      expect(find.byKey(const Key('people-code')), findsOneWidget);
+    });
+  });
+
   testWidgets('"no" to auto-close tells the hub nothing', (tester) async {
     verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: '+97250****123');
     await open(tester);
@@ -863,6 +971,88 @@ void main() {
     await tester.pumpAndSettle();
     expect(sets, hasLength(1));
     expect(find.byKey(const Key('people-everyone')), findsOneWidget);
+  });
+
+  group('at "That\'s everyone", with somewhere to go (People easy to find)', () {
+    const owner = PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: '+97250****123');
+
+    Future<void> push(WidgetTester tester, Widget page) async {
+      addTearDown(hub.dispose);
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => page)),
+            child: const Text('open'),
+          ),
+        ),
+      )));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    /// Signed in already: on to the keys, "no" to auto-close, then the last step.
+    Future<void> toEveryone(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('people-continue')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('people-auto-close-no')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-everyone')), findsOneWidget);
+    }
+
+    testWidgets('the Home this phone now owns is handed over, from the refreshed list', (tester) async {
+      verifier.signedIn = owner;
+      verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner', name: 'Beach house')];
+      PeopleHome? done;
+      await push(tester, PeopleOnScreen(connectionId: 'c1', onDone: (h) => done = h));
+      await toEveryone(tester);
+      await tester.tap(find.byKey(const Key('people-everyone-yes')));
+      await tester.pumpAndSettle();
+      expect(done?.home, _login.homeId);
+      expect(done?.name, 'Beach house');
+      expect(find.byType(PeopleOnScreen), findsOneWidget, reason: 'the caller shows People; nothing popped');
+    });
+
+    testWidgets('no Home owned found (pending, or none): back, as before', (tester) async {
+      verifier.signedIn = owner;
+      verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner', pending: true)];
+      PeopleHome? done;
+      await push(tester, PeopleOnScreen(connectionId: 'c1', onDone: (h) => done = h));
+      await toEveryone(tester);
+      await tester.tap(find.byKey(const Key('people-everyone-yes')));
+      await tester.pumpAndSettle();
+      expect(done, isNull);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+    });
+
+    testWidgets('the People list is kept right once the keys are in: a Back before the last step leaves it so', (tester) async {
+      verifier.signedIn = owner;
+      verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner')];
+      await push(tester, const PeopleOnScreen(connectionId: 'c1'));
+      await tester.tap(find.byKey(const Key('people-continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('Does Front gate close by itself?'), findsOneWidget);
+      final c = ProviderScope.containerOf(tester.element(find.byType(PeopleOnScreen)));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(c.read(peopleHomesProvider).map((h) => (h.home, h.role)), [(_login.homeId, 'owner')]);
+    });
+
+    testWidgets('PeopleFlow: the steps, then People in their place; Back leaves both', (tester) async {
+      verifier.signedIn = owner;
+      verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner', name: 'Beach house')];
+      await push(tester, const PeopleFlow(connectionId: 'c1'));
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      await toEveryone(tester);
+      await tester.tap(find.byKey(const Key('people-everyone-yes')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      final people = tester.widget<PeopleScreen>(find.byType(PeopleScreen));
+      expect((people.home, people.connectionId, people.name), (_login.homeId, 'c1', 'Beach house'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
   });
 
   testWidgets('signed in as someone else: "not you?" signs in again before any claim', (tester) async {
@@ -946,7 +1136,7 @@ void main() {
     verifier.verify = PeopleVerify.revoked;
     await open(tester);
     await signIn(tester);
-    expect(find.text('This phone was removed from ZigGate.'), findsOneWidget);
+    expect(find.text('This phone was removed.'), findsOneWidget);
     expect(verifier.calls.where((c) => c.startsWith('owner')), isEmpty);
   });
 
@@ -1009,7 +1199,7 @@ void main() {
       expect(hub.published.single.$2['raw'], isA<String>());
       expect(verifier.calls, ['drop ${_login.homeId}']);
       expect(prefs.getBool(peopleOnKey('c1')), isFalse);
-      expect(tester.widget<SwitchListTile>(find.byKey(const Key('people-row'))).value, isFalse);
+      expect(find.byKey(const Key('people-row')), findsNothing, reason: 'People off: nothing on Remote control');
     });
 
     testWidgets('away: through the relay, which seals it', (tester) async {
@@ -1019,6 +1209,16 @@ void main() {
       expect(hub.published.single.$2, {'off': true});
       expect(verifier.calls, ['drop ${_login.homeId}']);
       expect(prefs.getBool(peopleOnKey('c1')), isFalse);
+    });
+
+    testWidgets('away, People last heard on at home: off at once, and nothing kept says on', (tester) async {
+      hub.endpoint = MqttEndpoint.relay;
+      await prefs.setBool(peopleSeenKey('c1'), true);
+      await row(tester);
+      expect(hub.published.single.$2, {'off': true});
+      expect(prefs.getBool(peopleOnKey('c1')), isFalse);
+      expect(prefs.getBool(peopleSeenKey('c1')), isNull);
+      expect(find.byKey(const Key('people-row')), findsNothing);
     });
 
     testWidgets('at home, the Engine silent: said, and the verifier keeps its keys', (tester) async {
@@ -1052,54 +1252,138 @@ void main() {
       expect(await verifier.dropWaiting('c1'), isFalse);
     });
 
-    group('on the owner\'s phone', () {
-      Future<void> owner(WidgetTester tester) async {
+    group('who gets the switch: only a phone that can\'t stop People from People', () {
+      const me = PeopleSession(phone: '00112233aabbccdd', person: 'p1');
+      final owned = [PeopleHome(home: _login.homeId, role: 'owner', name: 'Beach house')];
+
+      /// People on, as this phone turned it on; [kept]: the Homes this phone
+      /// keeps; [gate]: the Home has a gate, so a gate page.
+      Future<void> show(WidgetTester tester, {PeopleSession? session, List<PeopleHome> kept = const [], bool gate = true, bool fromPeople = false}) async {
         await prefs.setBool(peopleOnKey('c1'), true);
-        verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
-        verifier.homesList = [PeopleHome(home: _login.homeId, role: 'owner', name: 'Beach house')];
+        if (kept.isNotEmpty) await prefs.setString('people_homes', jsonEncode([for (final h in kept) h.toJson()]));
+        if (gate) {
+          await prefs.setString(
+            homeGatesKey('c1'),
+            HomeGates({
+              '0xaaa': GateEntry(ieee: '0xaaa', status: GateStatus.active, rev: 1, gate: const Gate(ieee: '0xaaa', name: 'Front')),
+            }).encode(),
+          );
+        } else {
+          await prefs.remove(homeGatesKey('c1'));
+        }
+        verifier.signedIn = session;
         addTearDown(hub.dispose);
-        await tester.pumpWidget(app(const Scaffold(body: PeopleRow(connectionId: 'c1'))));
+        await tester.pumpWidget(app(Scaffold(body: PeopleRow(connectionId: 'c1', fromPeople: fromPeople))));
         await tester.pumpAndSettle();
       }
 
-      testWidgets('the row opens the People screen', (tester) async {
-        await owner(tester);
-        await tester.tap(find.byKey(const Key('people-row')));
-        await tester.pumpAndSettle();
-        expect(find.byType(PeopleScreen), findsOneWidget);
-        expect(find.text('Beach house'), findsOneWidget);
-        expect(verifier.calls.where((c) => c.startsWith('drop')), isEmpty);
+      final row = find.byKey(const Key('people-row'));
+
+      testWidgets('the owner, signed in, with a gate page: nothing here, and nothing asked of the People server', (tester) async {
+        await show(tester, session: me, kept: owned);
+        expect(row, findsNothing);
+        expect(find.byType(SwitchListTile), findsNothing);
+        expect(verifier.calls, isEmpty);
       });
 
-      testWidgets('the switch still turns People off', (tester) async {
-        await owner(tester);
-        await tester.tap(find.byKey(const Key('people-switch')));
+      testWidgets('the owner with no gate left: the switch, which turns People off', (tester) async {
+        await show(tester, session: me, kept: owned, gate: false);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+        await tester.tap(row);
         await tester.pumpAndSettle();
+        expect(find.text('Turn People off?'), findsOneWidget);
         await tester.tap(find.text('Turn off'));
         await tester.pumpAndSettle();
         expect(verifier.calls, ['drop ${_login.homeId}']);
-        expect(find.byType(PeopleScreen), findsNothing);
+        expect(row, findsNothing);
       });
 
-      testWidgets('another person\'s Home: the row stays a switch', (tester) async {
-        await prefs.setBool(peopleOnKey('c1'), true);
-        verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1');
-        verifier.homesList = [PeopleHome(home: _login.homeId)];
+      testWidgets('remote control not sold here (Play can\'t sell Pro), so no gate row: the switch', (tester) async {
+        sold = false;
+        await show(tester, session: me, kept: owned);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('a Home remote control can\'t work for, so no gate row: the switch', (tester) async {
+        fits = false;
+        await show(tester, session: me, kept: owned);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('reached from People, which comes here only when it can\'t open People: the switch, gate page or not', (tester) async {
+        await show(tester, session: me, kept: owned, fromPeople: true);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('no connection to the hub to be had: said, and the switch still there to try again', (tester) async {
+        managerError = StateError('no manager');
+        await show(tester, session: me, kept: owned, gate: false);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Turn off'));
+        await tester.pumpAndSettle();
+        expect(find.text("The hub didn't answer. Try again."), findsOneWidget);
+        final s = tester.widget<SwitchListTile>(row);
+        expect((s.value, s.onChanged != null), (true, true));
+      });
+
+      testWidgets('signed out: the switch', (tester) async {
+        await show(tester, kept: owned);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('a sign-in that can\'t be read: the switch', (tester) async {
+        verifier.sessionError = StateError('keystore');
+        await show(tester, session: me, kept: owned);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('another person\'s Home: the switch', (tester) async {
+        await show(tester, session: me, kept: [PeopleHome(home: _login.homeId)]);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('an owner still waiting for approval: the switch', (tester) async {
+        await show(tester, session: me, kept: [PeopleHome(home: _login.homeId, role: 'owner', pending: true)]);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+      });
+
+      testWidgets('the sign-in not read yet: nothing, until it is', (tester) async {
+        verifier.sessionHold = Completer<void>();
+        await show(tester, kept: [PeopleHome(home: _login.homeId)]);
+        expect(row, findsNothing);
+        verifier.sessionHold!.complete();
+        await tester.pumpAndSettle();
+        expect(row, findsOneWidget);
+      });
+
+      testWidgets('a family phone away that saw People on at home: the switch, off through the relay', (tester) async {
+        hub.endpoint = MqttEndpoint.relay;
+        await prefs.setBool(peopleSeenKey('c1'), true);
+        await prefs.setString('people_homes', jsonEncode([PeopleHome(home: _login.homeId).toJson()]));
+        verifier.signedIn = me;
         addTearDown(hub.dispose);
         await tester.pumpWidget(app(const Scaffold(body: PeopleRow(connectionId: 'c1'))));
         await tester.pumpAndSettle();
-        expect(find.byType(SwitchListTile), findsOneWidget);
-        expect(find.byKey(const Key('people-switch')), findsNothing);
+        expect(tester.widget<SwitchListTile>(row).value, isTrue);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Turn off'));
+        await tester.pumpAndSettle();
+        expect(hub.published.single.$1, PeopleTopics.set);
+        expect(hub.published.single.$2, {'off': true});
+        expect(prefs.getBool(peopleSeenKey('c1')), isNull);
+        expect(row, findsNothing);
       });
     });
 
-    testWidgets('on opens the steps', (tester) async {
+    testWidgets('People off: nothing here, since turning on starts from the gate\'s page', (tester) async {
       addTearDown(hub.dispose);
       await tester.pumpWidget(app(const Scaffold(body: PeopleRow(connectionId: 'c1'))));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('people-row')));
-      await tester.pumpAndSettle();
-      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(find.byKey(const Key('people-row')), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
+      expect(find.byKey(const Key('people-drop-later')), findsNothing);
     });
   });
 }
