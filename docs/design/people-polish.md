@@ -1,6 +1,6 @@
 # People: search, polish and 200 people
 
-Status: plan, revision 2, 2026-12-14. Nothing in Parts 1 and 2 is built.
+Status: plan, revision 2.1, 2026-12-14. Nothing in Parts 1 and 2 is built.
 
 - **Part 0 is done.** PR #112 was merged (main 800e5f3b) and deployed on
   2026-12-14, with the owner's yes. Checked after the deploy:
@@ -10,18 +10,32 @@ Status: plan, revision 2, 2026-12-14. Nothing in Parts 1 and 2 is built.
   - the gate-opener page is unchanged.
 - **The owner, 2026-12-14: "No need more paid service this point".** So
   Resend Pro is out, and D5 now plans within the free email plan.
-- **Revision 1 scored 6** (Parts 0 and 1), **5** (Part 2), **5.5 overall**
-  (Neon). Its nine blocking issues are fixed here:
-  - **D1:** the sign-in route, and what a new phone gets (change 4);
-  - **D2:**
-    - the deletion path in the policy and on the site;
-    - every "ZigGate" a person sees (change 5);
-  - **the health check's** audit log, quiet window and command name
-    (change 6);
-  - **D4**, on OPEN-input gates;
-  - **D5**, its limits and numbers;
-  - **D7**, where the switch goes;
-  - **what each Part 2 item takes to release** (D10).
+- **Revision 1 scored 5.5 overall** (Neon). Its nine blocking issues were
+  fixed in revision 2.
+- **Revision 2 scored 7.5** (Part 1), **8.5** (Part 2), **8 overall**
+  (Neon). Fixed here:
+  - **D1 (a)** no longer uses a new flag. It shows the row when the phone
+    keeps a People device key. That covers phones signed in before this
+    release, and it hides by itself when the account is deleted anywhere.
+  - **The plain sign-in fix** goes back only when the person's homes are all
+    their own. An empty list still stops on the waiting step or the "nothing
+    shared" step.
+  - **D2 (a)** keeps "People" as the feature's name in every language. It's
+    the same English word in 12 strings in each of the 12 other languages, so
+    translating only the title would mix them. Translating all 12 is now
+    D2 (b).
+  - **Wrong facts:**
+    - search finds an invite by its name only, since the server sends only a
+      masked address;
+    - "People" is in 12 strings, not 1;
+    - the sign-in wording;
+    - the app has no mute screen (D7).
+  - **Nits:**
+    - the heading counts;
+    - the email hint;
+    - the monitor's failure and recovery handling;
+    - English singular forms;
+    - D5 (b)'s whole-day email count.
 
 ## What was asked
 
@@ -113,10 +127,18 @@ finds "12".
       `people_client.dart:506-508`).
     - The device key stays in secure storage.
     - Only Delete my account drops the key (`forgetDevice`, `:526-540`).
-  - **A new phone, a reinstall or a restore:** secure storage isn't in
-    backups or transfers (`android/app/src/main/res/xml/backup_rules.xml`,
-    `data_extraction_rules.xml`), so the phone gets a new device key. A
-    person who already has phones or homes gets that phone as **pending**
+  - **A new phone, a restore, or a reinstall on Android:** secure storage
+    doesn't come along, so the phone gets a new device key.
+    - Android leaves it out of backups and transfers
+      (`android/app/src/main/res/xml/backup_rules.xml`,
+      `data_extraction_rules.xml`).
+    - On iPhone, People's keychain items are "this device only"
+      (`first_unlock_this_device`, `people_client.dart:46-48`), so they never
+      move to another iPhone.
+    - An iPhone reinstall can keep its keychain items, so it may come back as
+      the same phone.
+
+    A person who already has phones or homes gets a new phone as **pending**
     (`relay/verifier/signin.mjs:466-470`).
     - `GET /v1/people/home` then lists no homes.
     - The sign-in shows "Waiting for the owner to approve this phone".
@@ -144,8 +166,19 @@ finds "12".
   (`app_en.arb:2495`, all 13 languages).
 - The link page already says ZigDash (`links.mjs:195`).
 - **Other names:**
-  - "People" is the title, kept in English in all 13 languages
-    (`peopleTitle`).
+  - "People" is the feature's name. All 12 other languages keep it in
+    English in the same 12 strings (`app_he.arb:2094`, `:2113`, `:2121`,
+    `:2150`, `:2212`, `:2221-2224`, `:2242-2243`, `:2266`):
+    - the title (`peopleTitle`);
+    - turning it on and off;
+    - the owner's delete warning;
+    - "not open to People" on a link;
+    - four notice texts;
+    - two history labels;
+    - remote control's start-over question.
+  - The members heading (`peopleMembersList`) is a plain word. It's
+    translated in every language (he "אנשים"), and in English it's "People",
+    the same as the title above it.
   - "Gate access" is this person's own account, used in four places:
     - the Settings row;
     - the account screen (`people_account_screen.dart:93`);
@@ -208,20 +241,27 @@ main.
     doesn't see it.
   - The hint is "Search", with a clear (×) button.
   - It filters every section as you type, ignoring case. It matches:
-    - a person's name (waiting and people);
-    - an invite's name and email;
+    - a person's name (waiting and members);
+    - an invite's name. Not its address: the server sends only a masked one
+      (`contact_masked`, `invites.mjs:288-290`);
     - a link's label.
   - Digits match anywhere: "12" finds "12 Dana" and "112 Avi".
   - "New link" hides while there's text in the field. When nothing matches,
     there's one line: "Nobody found".
 - **The order.**
-  - Waiting, Invited, Links, People, Ended links.
+  - Waiting, Invited, Links, Members, Ended links.
     - Links holds "New link" and the live links (20 at most).
     - The ended links, which can be many, move to their own section at the
       bottom.
-    - People sits after Links because it's the long list.
+    - Members sits after Links because it's the long list.
   - In a family home everything still fits on one screen.
-  - Each heading shows its count: "People · 187".
+  - **Each heading shows its count**, when there's at least one: "Members ·
+    187".
+    - Links counts only the live links, so with none it reads "Links".
+    - "New link" isn't counted.
+  - **The members heading becomes "Members" in English**
+    (`peopleMembersList`), so the screen doesn't say "People" twice. The
+    other 12 languages already use their own word (he "אנשים") and stay.
   - Inside a section: the owner first, then A→Z with digits compared as
     numbers. So "3 Avi" comes before "12 Dana".
 - **The list.**
@@ -235,6 +275,8 @@ main.
   - `peopleSearch`, "Search";
   - `peopleSearchNone`, "Nobody found";
   - `peopleLinksEnded`, "Ended links".
+
+  Changed: `peopleMembersList`, in English only.
 
 ### 2. Clearer labels (app)
 
@@ -284,30 +326,61 @@ phone**, a reinstall or a restore comes back pending, as today. Another owner
 phone approves it, or the operator's owner-phone move does, if it was the
 owner's only phone. The pending step already says so.
 
-- **First, the fix every option needs.** The plain sign-in never opens a
-  home the person owns.
-  - When the person has no shared home, it goes back (`context.pop`) instead
-    of `context.go(Routes.peopleHome(…))` (`people_invite_screen.dart:194-200`).
+- **First, the fix every option needs: the plain sign-in never opens a home
+  the person owns.**
+  - **Today**, with no invite, it opens the first shared home. When there's
+    none, it opens the first home in the list (`list.firstOrNull`,
+    `people_invite_screen.dart:194-200`), and then every home in the list is
+    the person's own.
+  - **The fix drops that last fallback.** When the list has homes and none
+    of them is shared, the sign-in goes back as `_back()` does
+    (`:106-118`), instead of `context.go(Routes.peopleHome(…))`.
+    - Back means a pop.
+    - When there's nothing to pop, it goes to the start screen. That happens
+      only when the sign-in was the app's first screen: a new phone waiting
+      with nothing set up (`app_router.dart:86-92`). The start screen opens
+      the first People home when the phone has no hub of its own
+      (`home_shell.dart:426-434`), so a new owner phone still gets its gate.
+  - **Unchanged:**
+    - a member still opens their shared home;
+    - an empty list still stops on "Waiting for approval" or "No gate is
+      shared with you yet" (`:202-206`).
   - So an owner keeps their dashboards and their start screen, as the
-    comment at `:192-193` already says for invites.
-  - This also fixes today's path from Settings › add a home.
-- (a) *(recommended)* **Settings › Gate access also shows when signed out**,
-  on a phone that was signed in before. Its sign-in runs in a "back" mode.
-  - **The flag.** A kept preference, set at the first sign-in. It isn't on
-    `install_binding.dart`'s forget list, so it travels with Android's
-    backups and transfers and with iCloud backups.
-  - **When it shows.** Only once the sign-in state has settled: the session
-    is `AsyncData` with no value, and is neither loading nor an error.
-  - **The tap** opens the plain sign-in in that mode. After it, the person
-    is always back on Settings, even when they also belong to someone else's
-    home. Without the mode, that home would open with `context.go` and become
-    the start screen.
-    - Back uses `context.pop`, with the same fallback as `_back()`
-      (`people_invite_screen.dart:114-118`) when there's nothing to pop.
+    comment at `:192-193` already says for invites. This also fixes today's
+    path from Settings › add a home.
+- (a) *(recommended)* **Settings › Gate access also shows when signed out,
+  on a phone that keeps a People device key.** Its sign-in runs in a "back"
+  mode.
+  - **When it shows.** Two things must be true:
+    - the sign-in state has settled empty: the session is `AsyncData` with
+      no value, and is neither loading nor an error;
+    - the phone's secure storage holds the device key (`peopleSeedKey`,
+      `people_client.dart:26`).
+  - **Why the device key.** Only a sign-in writes it (`:666`). Only
+    `forgetDevice` removes it (`:526-540`). That runs on Delete my account,
+    and when the account turns out to be deleted elsewhere (`accountGone`,
+    `people_account.dart:65-68`). So:
+    - every phone that ever signed in shows the row, including phones signed
+      in on 3.12 before this release;
+    - the row hides by itself once the account is gone;
+    - nothing new is stored, and there's nothing to backfill.
+    - Keys that other people left on this phone (`peopleSeedsKey`, `:31`)
+      don't count. They still sign in from Settings › add a home, as today.
+  - **Reading it.** The key is read each time Settings opens (an
+    auto-disposed provider). A failed read counts as no key, so the row
+    stays hidden, as today.
+  - **The tap** opens the plain sign-in in back mode:
+    - **It finds homes:** it always goes back to Settings, even when the
+      person also belongs to someone else's home. Their homes are back in
+      the home switcher (`home_shell.dart:350`), since the sign-in refreshes
+      the list (`people_homes.dart:168-172`). Without the mode, a shared
+      home would open with `context.go` and become the start screen.
+    - **It finds none:** it stops on "Waiting for approval" or "No gate is
+      shared with you yet", as today, and back returns to Settings.
+    - Back works as `_back()` does.
+    - The email field drops its hint, "The address your invite was sent to"
+      (`peopleSignInEmailHint`, `:304`). No invite brought this person here.
     - The gate page's People row then shows by its own rules.
-  - **A pending phone** stops on "Waiting for approval", and back returns to
-    Settings.
-  - **Delete my account** clears the flag.
 - (b) **The gate page's People row also shows when signed out**, at home,
   when the hub says People is on. Sign-in works the same way.
   - It's easier to find.
@@ -322,7 +395,7 @@ To check while building, as tests:
 ### 5. One name outside the app (app, server, site; decision D2)
 
 - (a) *(recommended)* **"ZigDash" in everything a person sees outside the
-  app, and "People" translated in it.**
+  app. "People" stays the feature's name.**
   - **The verifier:**
     - the email sender becomes "ZigDash <codes@zigdash.app>" (`server.mjs:289`).
       At deploy, check that `PEOPLE_EMAIL_FROM` isn't set in the VPS's
@@ -340,21 +413,24 @@ To check while building, as tests:
   - **The invite page:** the title "You're invited · ZigDash", and the lead
     "In the ZigDash app. Free.", in English and Hebrew. It's deployed from
     main with step B.
-  - **The app:**
-    - `peopleRevoked` becomes "This phone was removed." (13 languages);
-    - the title `peopleTitle` is translated in each language (he "אנשים").
-      It's a plain word, not a brand;
-    - the list heading `peopleMembersList` becomes "Members" (he
-      "משתתפים"), so the title isn't repeated just under it.
+  - **The app:** `peopleRevoked` becomes "This phone was removed." (13
+    languages).
+  - **"People" stays as it is.** It's the feature's name, and the same English
+    word in the same 12 strings in each of the 12 other languages. So all the
+    screens already agree, the notices and the gate's history included.
   - **"Gate access" stays.** It is this person's own account: its Settings
     row, its screen, the plain sign-in and the notification channel. So the
     deletion path in the policy (`:690`) and on the 13 delete-account pages
     stays right.
   - "ZigGate" in code comments stays; nobody sees it.
-- (b) **As (a), and "Gate access" becomes "People" too.** Then the policy's
-  `:690` and all 13 `landing/delete-account/` pages change, in the same
-  release and with a site deploy from main. Phones still on the old version
-  keep saying "Gate access" for a while.
+- (b) **As (a), and "People" translated, in all 12 strings in the 12
+  languages** (he "אנשים").
+  - Each string needs natural wording around the new word, such as "מפעיל
+    את אנשים…" becoming something a Hebrew speaker would say.
+  - The members heading then repeats the title, as English does today. So it
+    becomes each language's word for "Members" (he "משתתפים").
+  - That's 13 strings in each of the 12 languages, 156 in all, to translate
+    and check in one release. A notice already on a phone keeps the old word.
 - (c) As today.
 
 ### 6. Server hardening (verifier and monitor)
@@ -377,15 +453,20 @@ To check while building, as tests:
       hasn't connected 30 s after start, so a broker restart stays quiet;
     - whether the People key is loaded.
   - **`monitor.sh`** runs it next to `homes status`, as the check `verifier`.
-    That check goes in the once-an-hour group with `health` and `mqtt`
-    (`monitor.sh:87`).
+    - That check goes in the once-an-hour group with `health` and `mqtt`
+      (`monitor.sh:87`).
+    - A failed `docker exec`, or an answer that isn't the expected JSON, fails
+      the check. That's unlike `presence_check`, which then does nothing
+      (`monitor.sh:129`).
   - Nothing new is public.
 - **Two alerts nobody gets today**, each under its own check name, at most
   once a day:
   - `email-cap`, on the line at `signin.mjs:333`;
   - `notice-cap`, on "notice dropped" (`notices.mjs:99`).
 
-  Neither shares `email`'s window, which is for Resend failures.
+  Neither shares `email`'s window, which is for Resend failures. When its
+  line is gone from the last 6 minutes, each passes with `norecover`, as
+  `email` does (`monitor.sh:256`), so no "recovered" message follows.
 - **One presence message per run.** Homes offline past the 30 minutes go
   into one message: the first 10 ids, then "and N more". Homes back online
   get one message too.
@@ -397,6 +478,8 @@ To check while building, as tests:
   - **The link page** (`links.mjs:211-214`) says how long the link still
     works: "Works for 2 more days", "for 5 more hours", "for 40 more
     minutes", or "for less than a minute".
+    - The English has singular forms: "for 1 more day", "1 more hour", "1
+      more minute".
     - The Hebrew uses the singular, dual and plural forms: יום אחד / יומיים /
       3 ימים, שעה אחת / שעתיים / 3 שעות, דקה אחת / 2 דקות.
     - The page is rendered for each visit, and the visitor reads it at the
@@ -533,8 +616,11 @@ Each new person costs two emails: the invite and their sign-in code. Today:
     home, 30 a day per owner, and 10 an hour per sending address.
   - The service's invite share stays 15 an hour, so 40 takes about 3 hours.
   - It's new verifier code and a deploy.
-  - On those days invites use 40 of the 45 invite emails for the whole
-    service, so other owners' invites wait.
+  - **On those days** the 40 invites and the 40 codes that follow take 80 of
+    the service's 90 emails. That leaves 10 for every other owner, and other
+    owners' invites wait.
+  - 40 sign-ins from the building's one address would also pass D6's 20 a
+    day. Half the residents would sign in on mobile data, or the next day.
 - (c) **Share an invite as a link** (for example in the building's WhatsApp
   group) instead of emailing it. Only the code then costs an email: 200
   people in about 4 days, at 45–60 a day. That's a new feature: later, and
@@ -563,11 +649,11 @@ Gate alerts on (`people.js:904-907`, `:1052`), as an urgent Web Push, with no
 daily cap. At 200 people that's hundreds a day, on every full-home phone,
 including family phones.
 
-Today the only ways to quiet them are:
-- muting each person: 200 at most, in the owner's People screen
-  (`people.js:142`);
-- turning Gate alerts off, which also stops "left open", the digest and the
-  move warnings.
+Today the only way to quiet them is turning Gate alerts off, which also
+stops "left open", the digest and the move warnings.
+- The Engine can mute one person's press notices, at home or from away, for
+  up to 200 people (`people.js:85-86`, `:142`, `:610-619`).
+- But no screen in the app sets it: the app never sends a `mute`.
 
 - (a) *(recommended)* **A "Press notices" switch on the gate page, under Gate
   alerts, for each phone.**
@@ -590,7 +676,13 @@ Today the only ways to quiet them are:
   It's app only, but each urgent push then shows nothing. Google's push
   service can lower the priority of an app whose urgent messages show
   nothing, and that would delay "left open" too.
-- (c) Leave it.
+- (c) **A mute for each person in the owner's People screen**, using the
+  Engine's mute.
+  - It's app only.
+  - But it quiets that person on every phone, the owner's included, and only
+    one person at a time.
+  - It suits a family home ("not my son's presses") more than a building.
+- (d) Leave it.
 
 ### D8. The server's notices on a joining day
 
@@ -648,8 +740,8 @@ A press writes up to two rows: the press and the opening. At 200 people the
 
 | | Question | Recommended |
 | --- | --- | --- |
-| D1 | A signed-out owner's way back in | (a) Settings › Gate access when signed out, on a phone that was signed in before; the sign-in never opens the owner's own home |
-| D2 | One name | (a) "ZigDash" outside the app, "People" translated, "Gate access" stays |
+| D1 | A signed-out owner's way back in | (a) Settings › Gate access when signed out, on a phone that keeps a People device key; the sign-in never opens the owner's own home |
+| D2 | One name | (a) "ZigDash" outside the app; "People" and "Gate access" stay as they are |
 | D3 | Presses per gate | (a) two bigger Limits choices, up to 240/h · 2,000/day, saving once a minute |
 | D4 | Members' Open/Closed chip | (a) leave it |
 | D5 | Getting 200 people in | (a) as today: 20 a day, 10 days, free plan |
@@ -674,18 +766,21 @@ D1 and D2 are needed to build Part 1. The others are needed only for Part 2.
 - A second copy of `~/keys` off this laptop.
 - WAL for SQLite.
 - Device attestation.
+- Renaming "Gate access". The deletion path names it: the policy (`:690`)
+  and the 13 delete-account pages.
 
 ## Counts and policy
 
 - **No new event, and nothing new is sent to any server.**
   - Search runs on the phone.
-  - D1's flag stays on the phone.
+  - D1 (a) stores nothing new: it reads the device key the phone already
+    keeps.
   - The link page's time left is worked out on the server from what it
     already keeps.
 - **Part 1 changes no line of `store/PRIVACY.md`.**
   - The policy has no "ZigGate".
-  - D2 (a) keeps "Gate access", so the deletion path at `:690` stays right.
-  - D2 (b) would change `:690` and the 13 delete-account pages.
+  - D2 keeps "Gate access" in every option, so the deletion path at `:690`
+    and the 13 delete-account pages stay right.
 - **Part 2:**
   - D7 adds a field to each gate phone's entry, so the policy's list of what
     the hub keeps per phone (`:569-571`) gets "whether it wants press
@@ -722,13 +817,16 @@ App (widget tests with the existing People fakes):
 - **250 made-up members.** Names with apartment numbers, in Hebrew and
   English, plus 30 invites, 5 live links and 40 ended links:
   - the sections in the new order, with their counts;
+  - "Links" with no live link has no count;
+  - "Members" in English, and "אנשים" in Hebrew;
   - the owner first, then natural A→Z ("3 Avi" before "12 Dana");
   - row 200 isn't built before it's scrolled to.
 - **The search field:**
   - hidden at 10 rows, shown at 11, with "New link" not counted;
   - it stays on screen while the list scrolls;
   - "12" filters every section;
-  - an invite is found by its email, and a link by its label;
+  - an invite is found by its name, not its masked address, and a link by
+    its label;
   - "New link" hides while there's text, and "Nobody found" shows;
   - × clears it, and the full list comes back.
 - **Labels:**
@@ -742,19 +840,25 @@ App (widget tests with the existing People fakes):
   - the owner's back button returns to the email step, and does nothing
     while busy.
 - **The plain sign-in (change 4):**
-  - an owner with no shared home ends up back where they started, with no
-    start-screen change;
+  - an owner whose homes are all their own ends up back where they started,
+    with no start-screen change;
+  - with nothing to go back to, it opens the start screen;
   - a member still opens their shared home;
-  - a pending phone stops on the waiting step.
+  - an empty list stops on the waiting step when the phone waits, and on
+    "No gate is shared with you yet" when it doesn't.
 - **D1 (a):**
-  - the row shows only with the flag and a settled empty session;
-  - it's hidden while the session loads or has an error;
+  - the row shows with a settled empty session and a device key;
+  - it's hidden while the session loads or has an error, and with no device
+    key;
+  - a phone signed in before the upgrade (a device key, nothing else new)
+    shows it once signed out;
+  - it's gone after Delete my account, and after `accountGone`;
   - its sign-in returns to Settings, even for a person who also belongs to
     someone else's home, and changes no start screen;
-  - Delete my account clears the flag.
-- **D2 (a):**
-  - `peopleRevoked` and the translated title in English and Hebrew;
-  - the members heading.
+  - with no home, it stops on the waiting or "nothing shared" step, and back
+    returns to Settings;
+  - the email hint is hidden in back mode.
+- **D2 (a):** `peopleRevoked` in English and Hebrew.
 
 Server (`relay/verifier/test`, `relay/deploy/test`):
 - **`health check`:**
@@ -768,11 +872,14 @@ Server (`relay/verifier/test`, `relay/deploy/test`):
   the invite email and the move subjects say ZigDash, in English and Hebrew.
   The notice version stays "3".
 - **The link page:** the time left in days, hours, minutes and under a
-  minute, in English and Hebrew, with the Hebrew number forms.
+  minute, in English and Hebrew, with the English singular forms and the
+  Hebrew number forms.
 - **The move texts and the page** name the zone, through `moveDate`.
 - **`monitor.sh`:**
-  - `email-cap` and `notice-cap` alert under their own names;
+  - `email-cap` and `notice-cap` alert under their own names, and send no
+    "recovered" once the line is gone;
   - `verifier` alerts at most once an hour;
+  - a failed `docker exec`, or an answer that isn't JSON, fails `verifier`;
   - 12 homes offline in one run send one message (10 ids, then "and 2
     more");
   - a failed send leaves every home's state as it was.
@@ -780,8 +887,8 @@ Server (`relay/verifier/test`, `relay/deploy/test`):
 
 ## Risks
 
-- **Members below Links.** Owners used to seeing People first now see it
-  after Invited and Links. A family home still shows everything at once, so
+- **Members below Links.** Owners used to seeing the members first now see
+  them after Invited and Links. A family home still shows everything at once, so
   it changes only big homes, where it helps.
 - **D1 (a) only helps the same phone.** A new phone still needs another owner
   phone, or the operator, to approve it. The waiting step says so, and the
