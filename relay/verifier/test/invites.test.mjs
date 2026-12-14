@@ -107,12 +107,13 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.deepEqual((await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body, { invites: [] }, 'used: no longer open');
     // Used: said again to the member it joined (the app's link path after a sign-in that joined), and nothing changes.
     const used = v.db.prepare('select * from people_invites where home = ? and used_at is not null').all(home);
+    clock += 1000; // a write now would show
     assert.deepEqual(await as(mom, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home, role: 'member' } }, 'one membership, once');
     assert.deepEqual(v.db.prepare('select * from people_invites where home = ? and used_at is not null').all(home), used, 'nothing changes');
     assert.deepEqual(people.homesOf(mom.person).map((h) => ({ ...h })), [{ home, role: 'member' }]);
   });
 
-  await t.test('a wrong number, an expired, used or revoked invite: 410 alike', async () => {
+  await t.test('a wrong number, an expired or revoked invite: 410 alike; a used one, to all but its member', async () => {
     const gone = { status: 410, body: { error: 'gone' } };
     // Wrong number.
     await as(owner, 'POST', '/v1/people/invites', { home, name: 'Avi', number: '+972501000003' });
@@ -1044,14 +1045,17 @@ test('an open invite to an email address joins at sign-in, as its link would', a
     const inv = await invite(owner, home, 'dana@example.com', 'Dana');
     const dana = await signIn('dana@example.com');
     const row = v.db.prepare('select * from people_invites where id = ?').get(inv.id);
+    clock += 1000; // a write now would show
     assert.deepEqual(await as(dana, 'POST', '/v1/people/invites/accept', { token: inv.token }), { status: 200, body: { home, role: 'member' } });
     assert.deepEqual(v.db.prepare('select * from people_invites where id = ?').get(inv.id), row, 'nothing changes');
     assert.deepEqual(homesOf(dana.person), [{ home, role: 'member' }]);
     const other = await signIn('other@example.com');
     assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: inv.token }), gone, 'not for another person');
-    // Her later phone, rejected for the Home by its owner.
+    // Her later phone: while it waits, the link answers as on any phone of hers (the app shows the wait); once the owner rejects it, 410.
     const later = await signIn('dana@example.com');
     assert.equal(later.pending, true);
+    assert.deepEqual(await as(later, 'POST', '/v1/people/invites/accept', { token: inv.token }), { status: 200, body: { home, role: 'member' } }, 'pending');
+    assert.equal(phoneIn(later, home), 'pending', 'and still waiting');
     assert.equal((await as(owner, 'POST', `/v1/people/phones/${later.phone}/reject`, { home })).status, 200);
     assert.deepEqual(await as(later, 'POST', '/v1/people/invites/accept', { token: inv.token }), gone, 'not on a phone rejected for the Home');
     assert.equal((await as(dana, 'POST', '/v1/people/invites/accept', { token: inv.token })).status, 200, 'her approved phone still');

@@ -56,8 +56,9 @@
 // approval for that Home. An open invite to an email address also joins at a
 // sign-in that proves the address (signin.mjs's onSignedIn), as an accept by
 // its link would, while its sender owns the Home; not at an owner's People-on
-// sign-in, and never by a number (a SIM swap gets new codes, not an old SMS). Deleting a person revokes every open invite to their
-// contacts; an owner who stops owning a Home (an ownership move, support.mjs)
+// sign-in, and never by a number (a SIM swap gets new codes, not an old SMS).
+// Deleting a person revokes every open invite to their contacts; an owner who
+// stops owning a Home (an ownership move, support.mjs)
 // has the open invites they sent to it revoked. The message names the owner
 // only when their name is letters, spaces, ' and - (at most 30); otherwise it
 // names no sender (the landing page does), and holds no other text the owner

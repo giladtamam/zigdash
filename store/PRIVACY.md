@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 15 December 2026 (an invite can also be accepted by signing in with the invited email address while it is open; a Home's members are kept until they are removed, as the app has no way to leave a Home; nothing new is collected; replaces the policy of 14 December 2026)
+**Effective date:** 15 December 2026 (an invite can also be accepted by signing in with the invited email address while it is open; a Home's members are kept until the owner removes them or they delete their account, as the app has no way to leave a Home; the app sends nothing new; replaces the policy of 14 December 2026)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
