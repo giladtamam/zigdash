@@ -106,8 +106,13 @@ finds "12".
   start screen (`people_home_screen.dart:48-49`).
 - **What a sign-in gets back depends on the phone.**
   - **The same phone**, after the server ended the session (90 days unused)
-    or a manual sign-out: the device key stays in secure storage, so the
-    phone is still approved and the owner is straight back.
+    or a manual sign-out, is still approved, so the owner is straight back.
+    - A sign-out ends only the session, on the server
+      (`relay/verifier/people.mjs:609-613`) and on the phone (`signOut`,
+      `people_account.dart:57`, then `forgetSession`,
+      `people_client.dart:506-508`).
+    - The device key stays in secure storage.
+    - Only Delete my account drops the key (`forgetDevice`, `:527-540`).
   - **A new phone, a reinstall or a restore:** secure storage isn't in
     backups or transfers (`android/app/src/main/res/xml/backup_rules.xml`,
     `data_extraction_rules.xml`), so the phone gets a new device key. A
@@ -125,6 +130,8 @@ finds "12".
 ### "ZigGate" where people see it
 
 - The verifier:
+  - the email sender, `'ZigGate <codes@zigdash.app>'` (`server.mjs:289`).
+    `PEOPLE_EMAIL_FROM` can override it; the compose file doesn't set it;
   - the sign-in notice (`signin.mjs:132`, `:139`);
   - the code email (`:154-159`);
   - the SMS text (`:168`; SMS is off);
@@ -238,14 +245,25 @@ main.
   languages; he "12 בשעה · 60 ביום").
 - **With remote control off**, the button says "Turn on remote control"
   (`remoteSetUp`, already translated).
+- **A "busy" press** says "Just pressed" (`peoplePressBusy`, 13 languages; he
+  "נלחץ הרגע") instead of "Busy. Try again".
+  - Every busy answer means the gate was pressed moments ago: within 3 s on
+    any gate (`GATE_BUSY_MS`, `gates.js:46`, checked at `:974`), or within
+    60 s on a step-by-step gate (`people.js:1024`).
+  - "Try again" asks for a retry that is either refused again or, on a
+    step-by-step gate a minute later, would stop it.
 
 ### 3. "Send a new code" on both code steps (app)
 
 - **The button.** Both code steps get one text button under Sign in, "Send a
   new code". New string: `peopleCodeAgain`.
-  - It sends the same start again. The server replaces the last code and
-    keeps its limits: 3 codes an hour and 10 a day per contact
-    (`NUMBER_LIMITS`, `signin.mjs:87`).
+  - It calls the step's own send again (`_sendCode`,
+    `people_on_screen.dart:320`), with the same email. The server replaces
+    the last code and keeps its limits:
+    - 3 codes an hour and 10 a day per contact (`NUMBER_LIMITS`,
+      `signin.mjs:87`);
+    - for the owner's start, also 3 an hour and 10 a day per home
+      (`HUB_START_LIMITS`, `:90`).
   - It's off for 30 s after each send, including the first one that opened
     the step.
   - A new code clears the code field.
@@ -274,16 +292,22 @@ owner's only phone. The pending step already says so.
     comment at `:192-193` already says for invites.
   - This also fixes today's path from Settings › add a home.
 - (a) *(recommended)* **Settings › Gate access also shows when signed out**,
-  on a phone that was signed in before.
+  on a phone that was signed in before. Its sign-in runs in a "back" mode.
   - **The flag.** A kept preference, set at the first sign-in. It isn't on
     `install_binding.dart`'s forget list, so it travels with Android's
     backups and transfers and with iCloud backups.
   - **When it shows.** Only once the sign-in state has settled: the session
     is `AsyncData` with no value, and is neither loading nor an error.
-  - **The tap** opens the plain sign-in. After it, the owner is back on
-    Settings. The gate page's People row then shows by its own rules.
+  - **The tap** opens the plain sign-in in that mode. After it, the person
+    is always back on Settings, even when they also belong to someone else's
+    home. Without the mode, that home would open with `context.go` and become
+    the start screen.
+    - Back uses `context.pop`, with the same fallback as `_back()`
+      (`people_invite_screen.dart:114-118`) when there's nothing to pop.
+    - The gate page's People row then shows by its own rules.
   - **A pending phone** stops on "Waiting for approval", and back returns to
     Settings.
+  - **Delete my account** clears the flag.
 - (b) **The gate page's People row also shows when signed out**, at home,
   when the hub says People is on. Sign-in works the same way.
   - It's easier to find.
@@ -300,6 +324,9 @@ To check while building, as tests:
 - (a) *(recommended)* **"ZigDash" in everything a person sees outside the
   app, and "People" translated in it.**
   - **The verifier:**
+    - the email sender becomes "ZigDash <codes@zigdash.app>" (`server.mjs:289`).
+      At deploy, check that `PEOPLE_EMAIL_FROM` isn't set in the VPS's
+      `.env`: it would win. A display name doesn't affect delivery;
     - the sign-in notice (`signin.mjs:132`, `:139`);
     - the code email (`:154-159`);
     - the SMS text (`:168`, with its test helper at `:205`);
@@ -385,9 +412,13 @@ To check while building, as tests:
 
 **A condition first.** A gate that moves step by step takes one People press
 a minute, whatever Limits says (`people.js:137`, `:1024`), because a second
-pulse would stop it. So Part 2 is for gates wired to the motor's OPEN input,
-which takes presses back to back. That's install advice for the gate
-business, not code.
+pulse would stop it. So Part 2 is for gates wired to the motor's OPEN input.
+That's install advice for the gate business, not code.
+
+An OPEN-input gate takes presses 3 s apart. Any gate answers "busy" within
+3 s of the last press (`GATE_BUSY_MS`, `gates.js:46`). That check runs at
+`:974`, before the input check at `:975`. When two residents press together,
+the second sees "Just pressed" (change 2) while the gate opens for both.
 
 ### Today's limits
 
@@ -433,6 +464,13 @@ more so when leaving also needs a press.
     hub's flash. A crash then forgets up to a minute of counts.
   - `PEOPLE_SENT_MAX` (5,000 presses a day, `:147`) is shared by a home's
     gates. That's enough for two gates at 2,000 a day.
+  - **Against a hub on the older Engine**, a bigger choice is refused whole
+    (`peopleCaps`, `people.js:250-254`, `:600-601`) and the screen says "Not
+    saved".
+    - The app updates an outdated Engine by itself at home
+      (`engine_providers.dart:480-492`).
+    - The new chips show only when the hub reports the new Engine version
+      (`EngineReport.version`).
   - **What it takes:** an Engine release and an app release (Android and
     iOS), for the new chips, plus a security re-score.
 - (b) **Caps per person on the hub.** This doesn't work: the hub can't check
@@ -445,11 +483,15 @@ more so when leaving also needs a press.
 **What the budget protects.** It stops a member from polling the gate all
 day to learn whether it's open, and through that when the home is empty.
 
-**On an OPEN-input gate, presses never touch it.** The hub skips the sensor
-check for those gates (`gates.js:975`), so a press never answers "May be open
-already" and never spends the budget. What spends it is members' tiles: each
-one asks the gate's state once when shown (`people_gate_state.dart:47`,
-`people.js:780`).
+**On an OPEN-input gate, presses almost never touch it.**
+- The hub skips the sensor check for those gates (`gates.js:975`), so a press
+  never answers "May be open already".
+- The one exception is a busy answer. It spends from the budget
+  (`people.js:1057`) when the earlier press wasn't a People press, such as
+  the owner's app or the gate's button. The free 60 s follow only an accepted
+  People press (`:796`).
+- What spends the budget is members' tiles: each one asks the gate's state
+  once when shown (`people_gate_state.dart:47`, `people.js:780`).
 - Outside the 60 s after a press, the gate answers one ask every 10 s, from
   any member, and 50 a day.
 - Past that, the tile shows no Open/Closed chip, and the press still works.
@@ -473,16 +515,23 @@ Each new person costs two emails: the invite and their sign-in code. Today:
   (`signin.mjs:290-291`);
 - a home sends 20 invites a day.
 
-- (a) *(recommended)* **As today: 20 invites a day, so 200 people in 10
-  days.**
+- (a) *(recommended)* **As today: 20 invites a day, so 200 people in at
+  least 10 days.**
   - That's 40 of the 90 emails a day, which leaves room for every other
     owner's sign-ins and invites. No code.
-  - The owner invites the first 20 on day one, the next 20 the next day, and
-    so on.
-  - The monthly free limit (3,000) takes the 400 easily.
+  - **How a day goes.** 10 invites, then 10 more an hour later. One sending
+    address takes 10 an hour (`INVITE_ADDRESS_LIMITS`, `signin.mjs:89`), and
+    the whole service's invites take 15 an hour.
+  - **Ten days is the floor.** An invite lasts 48 hours, so anyone who
+    didn't join in time needs a new one from a later day's 20.
+  - The monthly free limit (3,000 a month; check on the day) takes the 400
+    or so easily.
   - Change 6's `email-cap` alert says when a day runs out.
 - (b) **An allowance for that one home**, set by the operator with the admin
   CLI. For example, 40 invites a day brings it to 5 days.
+  - It has to lift three limits for that home and its owner: 20 a day per
+    home, 30 a day per owner, and 10 an hour per sending address.
+  - The service's invite share stays 15 an hour, so 40 takes about 3 hours.
   - It's new verifier code and a deploy.
   - On those days invites use 40 of the 45 invite emails for the whole
     service, so other owners' invites wait.
@@ -532,6 +581,9 @@ Today the only ways to quiet them are:
     - read by the app's clients (`gate_history.dart`, `gate_phones.dart`).
   - The hub skips `gateOpenedByPerson` for phones that turned it off.
     "Left open", the digest and every other notice still come.
+  - It's on by default, as today.
+  - It shows only when the hub reports the new Engine version, as D3's chips
+    do. An older hub would ignore the field.
   - **What it takes:** an Engine release and an app release, in D3's
     release.
 - (b) **The phone drops them** (`lib/alerts/alert_push.dart`, `onMessage`).
@@ -680,6 +732,7 @@ App (widget tests with the existing People fakes):
   - "New link" hides while there's text, and "Nobody found" shows;
   - × clears it, and the full list comes back.
 - **Labels:**
+  - "Just pressed" for a busy press, in English and Hebrew;
   - the extended Invite button, with the spinner while sending;
   - "12/h · 60/day" in English and Hebrew;
   - "Turn on remote control".
@@ -695,7 +748,10 @@ App (widget tests with the existing People fakes):
   - a pending phone stops on the waiting step.
 - **D1 (a):**
   - the row shows only with the flag and a settled empty session;
-  - it's hidden while the session loads or has an error.
+  - it's hidden while the session loads or has an error;
+  - its sign-in returns to Settings, even for a person who also belongs to
+    someone else's home, and changes no start screen;
+  - Delete my account clears the flag.
 - **D2 (a):**
   - `peopleRevoked` and the translated title in English and Hebrew;
   - the members heading.
@@ -708,9 +764,9 @@ Server (`relay/verifier/test`, `relay/deploy/test`):
   - it writes nothing to `people_audit`.
 - `/v1/health` is unchanged, so the existing tests still pass.
 - `PRAGMA busy_timeout` reads 2000.
-- **D2 (a) texts:** the notice, the code email, the SMS text, the invite
-  email and the move subjects say ZigDash, in English and Hebrew. The notice
-  version stays "3".
+- **D2 (a) texts:** the sender, the notice, the code email, the SMS text,
+  the invite email and the move subjects say ZigDash, in English and Hebrew.
+  The notice version stays "3".
 - **The link page:** the time left in days, hours, minutes and under a
   minute, in English and Hebrew, with the Hebrew number forms.
 - **The move texts and the page** name the zone, through `moveDate`.
