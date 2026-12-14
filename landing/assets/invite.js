@@ -5,7 +5,7 @@ document.documentElement.className = 'pending';
 document.addEventListener('DOMContentLoaded', function () {
   var he = {
     title: 'הוזמנת לפתוח שער',
-    lead: 'עם ZigGate באפליקציית ZigDash. בחינם.',
+    lead: 'באפליקציית ZigDash. בחינם.',
     log: 'הפתיחות שלך נרשמות עם שמך אצל בעל הבית. אם את/ה עובד/ת בבית או אורח/ת, זה כולל גם אותך.',
     open: 'פתיחת ההזמנה',
     iphone: 'התקינו את ZigDash, ואז הקישו שוב על הקישור שבהזמנה.',
@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (/^he\b/i.test(navigator.language || '')) {
     document.documentElement.lang = 'he';
     document.documentElement.dir = 'rtl';
-    document.title = he.title + ' · ZigGate';
+    document.title = he.title + ' · ZigDash';
     [].forEach.call(document.querySelectorAll('[data-t]'), function (el) {
       var t = he[el.getAttribute('data-t')];
       if (t) el.textContent = t;

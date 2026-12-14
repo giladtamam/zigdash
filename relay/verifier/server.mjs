@@ -288,7 +288,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     smsPrefixes: (env.PEOPLE_SMS_PREFIXES || '+972').split(',').map((p) => p.trim()).filter(Boolean),
     smsPerHour: positive(env.PEOPLE_SMS_PER_HOUR, 100, 'PEOPLE_SMS_PER_HOUR', log),
     smsPerDay: positive(env.PEOPLE_SMS_PER_DAY, 500, 'PEOPLE_SMS_PER_DAY', log),
-    emailFrom: env.PEOPLE_EMAIL_FROM || 'ZigGate <codes@zigdash.app>',
+    emailFrom: env.PEOPLE_EMAIL_FROM || 'ZigDash <codes@zigdash.app>',
     emailPerHour: positive(env.PEOPLE_EMAIL_PER_HOUR, 30, 'PEOPLE_EMAIL_PER_HOUR', log),
     emailPerDay: positive(env.PEOPLE_EMAIL_PER_DAY, 90, 'PEOPLE_EMAIL_PER_DAY', log),
     trustedProxies: env.TRUSTED_PROXIES ?? PRIVATE_RANGES,

@@ -828,9 +828,9 @@ test('invites by email: the link by email, accepted by a person with that addres
     assert.equal(m.to, 'noa@gmail.com');
     const token = tokenIn(m);
     assert.deepEqual({ subject: m.subject, text: m.text }, INVITE_EMAIL('Gilad', token));
-    assert.equal(m.subject, 'הזמנה לפתוח שער ב-ZigGate / You\'re invited to open a gate in ZigGate');
-    assert.equal(m.text, `קיבלת הזמנה מ-Gilad לפתוח שער ב-ZigGate: https://zigdash.app/i/${token}\n${LOG_LINE.he}\n\n` +
-      `Gilad invited you to open a gate in ZigGate: https://zigdash.app/i/${token}\n${LOG_LINE.en}`);
+    assert.equal(m.subject, 'הזמנה לפתוח שער ב-ZigDash / You\'re invited to open a gate in ZigDash');
+    assert.equal(m.text, `קיבלת הזמנה מ-Gilad לפתוח שער ב-ZigDash: https://zigdash.app/i/${token}\n${LOG_LINE.he}\n\n` +
+      `Gilad invited you to open a gate in ZigDash: https://zigdash.app/i/${token}\n${LOG_LINE.en}`);
     assert.match(m.text, /work in the home or are a guest/);
     assert.ok(m.text.indexOf('קיבלת') < m.text.indexOf('invited'), 'Hebrew first');
     assert.equal(sms.sent.length, 0, 'no SMS');
@@ -871,8 +871,8 @@ test('invites by email: the link by email, accepted by a person with that addres
     assert.equal((await as(evil, 'POST', '/v1/people/invites', { home: H, name: 'Go to https://y.io', email: 'tal@example.com' })).status, 200);
     const m = email.sent.at(-1);
     assert.deepEqual({ subject: m.subject, text: m.text }, INVITE_EMAIL(null, tokenIn(m)));
-    assert.ok(m.text.startsWith('קיבלת הזמנה לפתוח שער ב-ZigGate: '));
-    assert.ok(m.text.includes('\n\nYou\'re invited to open a gate in ZigGate: '));
+    assert.ok(m.text.startsWith('קיבלת הזמנה לפתוח שער ב-ZigDash: '));
+    assert.ok(m.text.includes('\n\nYou\'re invited to open a gate in ZigDash: '));
     assert.ok(!m.text.includes('x.io') && !m.text.includes('y.io') && !m.subject.includes('io'), 'no owner-typed text');
   });
 

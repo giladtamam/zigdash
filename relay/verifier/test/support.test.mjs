@@ -1125,16 +1125,16 @@ test('moves by email: the warning email in the owner\'s language, a move to an e
 
   await t.test('the move email: its subject by kind and language; both languages, Hebrew first, when unknown', () => {
     assert.deepEqual(MOVE_EMAIL('owner', 'n***@g***.com', t0, 'TOKEN', 'en'), {
-      subject: 'Your ZigGate gate\'s ownership is moving',
+      subject: 'Your ZigDash gate\'s ownership is moving',
       text: MOVE_TEXT('owner', 'n***@g***.com', t0, 'TOKEN'),
     });
-    assert.equal(MOVE_EMAIL('phone', '****', t0, 'TOKEN', 'en').subject, 'A new owner phone for your ZigGate gate');
+    assert.equal(MOVE_EMAIL('phone', '****', t0, 'TOKEN', 'en').subject, 'A new owner phone for your ZigDash gate');
     const he = MOVE_EMAIL('owner', 'n***@g***.com', t0, 'TOKEN', 'he');
-    assert.equal(he.subject, 'הבעלות על השער שלך ב-ZigGate עוברת');
+    assert.equal(he.subject, 'הבעלות על השער שלך ב-ZigDash עוברת');
     assert.ok(he.text.includes('n***@g***.com') && he.text.endsWith('https://relay.zigdash.app/m/TOKEN') && !/[a-zA-Z]{4}/.test(he.text.replace(/https:\S+|ZigDash|n\*\*\*@g\*\*\*\.com/g, '')));
-    assert.equal(MOVE_EMAIL('phone', '****', t0, 'TOKEN', 'he').subject, 'טלפון בעלים חדש לשער שלך ב-ZigGate');
+    assert.equal(MOVE_EMAIL('phone', '****', t0, 'TOKEN', 'he').subject, 'טלפון בעלים חדש לשער שלך ב-ZigDash');
     const both = MOVE_EMAIL('owner', 'n***@g***.com', t0, 'TOKEN', null);
-    assert.equal(both.subject, 'הבעלות על השער שלך ב-ZigGate עוברת / Your ZigGate gate\'s ownership is moving');
+    assert.equal(both.subject, 'הבעלות על השער שלך ב-ZigDash עוברת / Your ZigDash gate\'s ownership is moving');
     assert.equal(both.text, `${he.text}\n\n${MOVE_TEXT('owner', 'n***@g***.com', t0, 'TOKEN')}`);
   });
 
@@ -1180,7 +1180,7 @@ test('moves by email: the warning email in the owner\'s language, a move to an e
     const phone = people.addPhone(people.personByContact({ kind: 'email', value: 'dana@example.com', key: 'email:dana@example.com' }).id,
       { publicKey: crypto.generateKeyPairSync('ed25519').publicKey.export({ format: 'jwk' }).x, model: 'Pixel 9' });
     const r = await run('people owner-phone', { home: he, phone: phone.id });
-    assert.equal(email.sent.at(-1).subject, 'טלפון בעלים חדש לשער שלך ב-ZigGate');
+    assert.equal(email.sent.at(-1).subject, 'טלפון בעלים חדש לשער שלך ב-ZigDash');
     assert.equal(email.sent.at(-1).text, MOVE_EMAIL('phone', '****', r.effective, tokenIn(email.sent.at(-1).text), 'he').text);
     const { home: both } = ownedHome({ email: 'avi@example.com', phoneNumber: '+972501900001' });
     const sent = sms.sent.length;

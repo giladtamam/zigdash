@@ -174,8 +174,8 @@ const MOVE_TEXT_HE = (kind, to, effective, token) =>
  */
 export const MOVE_EMAIL = (kind, to, effective, token, lang = null) => {
   const subject = {
-    en: kind === 'owner' ? 'Your ZigGate gate\'s ownership is moving' : 'A new owner phone for your ZigGate gate',
-    he: kind === 'owner' ? 'הבעלות על השער שלך ב-ZigGate עוברת' : 'טלפון בעלים חדש לשער שלך ב-ZigGate',
+    en: kind === 'owner' ? 'Your ZigDash gate\'s ownership is moving' : 'A new owner phone for your ZigDash gate',
+    he: kind === 'owner' ? 'הבעלות על השער שלך ב-ZigDash עוברת' : 'טלפון בעלים חדש לשער שלך ב-ZigDash',
   };
   const text = { en: MOVE_TEXT(kind, to, effective, token), he: MOVE_TEXT_HE(kind, to, effective, token) };
   if (lang === 'he' || lang === 'en') return { subject: subject[lang], text: text[lang] };
