@@ -114,8 +114,9 @@ final class AppChannel {
   /// (no folders, no dot files, no NUL) or isn't a regular file there.
   /// ShareFiles.resolve on Android.
   private func sharedPicture(_ name: String?) -> URL? {
-    guard let name = name, !name.isEmpty, !name.hasPrefix("."), !name.contains("/"),
-          !name.contains("\0"),
+    // The slash by its byte: with an accent after it, a text search misses it.
+    guard let name = name, !name.isEmpty, !name.hasPrefix("."),
+          !name.utf8.contains(UInt8(ascii: "/")), !name.utf8.contains(0),
           let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
     else { return nil }
     let file = caches.appendingPathComponent("share", isDirectory: true)
