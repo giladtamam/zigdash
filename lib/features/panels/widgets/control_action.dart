@@ -91,7 +91,7 @@ Future<void> runControlAction(
     );
     return;
   }
-  if (!mgr.isConnected) {
+  if (!mgr.takesCommands) {
     refuse((c) => c.l10n.controlNotConnected);
     return;
   }

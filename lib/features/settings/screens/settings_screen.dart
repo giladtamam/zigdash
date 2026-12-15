@@ -22,6 +22,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../mqtt/mqtt_status.dart';
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../providers/settings_controller.dart';
+import '../../onboarding/demo_service.dart' show isDemoConnection;
 import '../../pro/pro.dart';
 import '../../pro/pro_screen.dart';
 import '../../pro/pro_trial_card.dart' show proTrialDaysLeftText;
@@ -429,7 +430,8 @@ Future<void> sendFeedback(
   await launchUrl(url, mode: LaunchMode.externalApplication);
 }
 
-/// One home: name, address, and for the current home its connection state.
+/// One home: name, address, and for the current home its connection state;
+/// for the demo home, that it is one.
 class _HomeRow extends ConsumerWidget {
   const _HomeRow({required this.home, required this.current});
 
@@ -453,8 +455,11 @@ class _HomeRow extends ConsumerWidget {
         color: current ? scheme.primary : null,
       ),
       title: Text(home.name),
+      // The demo has no broker, so no address and nothing to reach.
       subtitle: Text(
-        status == null
+        isDemoConnection(home.host)
+            ? l10n.networkMapDemo
+            : status == null
             ? address
             : '$address · ${homeStatusLabel(status, l10n, endpoint: endpoint)}',
       ),

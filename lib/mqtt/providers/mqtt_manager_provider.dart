@@ -3,7 +3,7 @@ import '../../data/database/tables/connections.dart';
 
 import '../../core/storage/secure_storage.dart';
 import '../../data/last_known/last_known_store.dart';
-import '../../features/onboarding/demo_home.dart' show demoValues;
+import '../../features/onboarding/demo_home.dart' show DemoHub, demoValues;
 import '../../features/onboarding/demo_service.dart' show isDemoConnection;
 import '../../data/repositories/connection_repo.dart';
 import '../../features/support/support_log.dart';
@@ -33,6 +33,12 @@ class MqttManagerRegistry {
   }
 
   void unregister(MqttManager manager) => _managers.remove(manager);
+
+  /// Whether [connectionId]'s devices answer without a connection (the demo
+  /// home), for a tile to ask: watching the manager itself would start it.
+  bool hasPretendHub(String connectionId) => _managers.any(
+    (m) => m.hasPretendHub && m.config.id == connectionId,
+  );
 
   /// [network] is the network read on the return to the app.
   void reconnectAll([NetworkKind? network]) {
@@ -98,6 +104,8 @@ final mqttManagerProvider = FutureProvider.family<MqttManager, String>((
     ),
     password: password,
     homeProbe: relay == null ? null : probeHome,
+    // The demo never connects: its devices answer in memory.
+    pretendHub: isDemoConnection(conn.host) ? DemoHub().answer : null,
   );
 
   final registry = ref.watch(mqttManagerRegistryProvider);

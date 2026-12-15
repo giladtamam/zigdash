@@ -258,8 +258,15 @@ class PanelTile extends ConsumerWidget {
         panel.type == PanelType.device &&
         homeGatesNow(ref, connectionId).gateOf(panel.deviceIeee) != null;
     final stale = !gate && snapshot?.freshness == PanelFreshness.stale;
+    // The demo home's devices answer without a connection. The registry
+    // tells nobody of a new manager, but that always comes with a new
+    // status, watched above.
+    final answersOffline = ref
+        .watch(mqttManagerRegistryProvider)
+        .hasPretendHub(connectionId);
     final controlsEnabled = switch (reliability.controlGate) {
-      PanelControlGate.connected => connectionStatus == MqttStatus.connected,
+      PanelControlGate.connected =>
+        connectionStatus == MqttStatus.connected || answersOffline,
       PanelControlGate.always || PanelControlGate.autoClose => true,
     };
 
