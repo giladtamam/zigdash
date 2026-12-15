@@ -150,11 +150,16 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
    home made by 3.16.2 and updated, and a real home against a test broker with the broker stopped (taps must still
    say "Not connected").
 
-**Done 2026-12-15:** 1–4 are 41 tests (the whole suite: 3,932 passed). Nine deliberate breaks, such as answers that
-reach the counted streams, a wrong generation and a pretend hub for every home, each made at least one of them fail.
-5 was walked on an Android 16 emulator with a build of this branch installed over 3.16.2: all of it as described, no
-error message in the demo, and no tile says it isn't responding. A real home with its broker stopped still says "Not
-connected — change not sent". The iPhone has the same code and wasn't tried.
+**Done 2026-12-15:**
+
+- 1–4 are 42 tests; the whole suite passes (3,933). Eleven deliberate breaks, such as answers that reach the counted
+  streams, a wrong generation, a pretend hub for every home and tiles that don't hear of the home, each made at least
+  one of them fail.
+- 5 was walked on an Android 16 emulator, with a build of this branch installed over 3.16.2: all of it as described, no
+  error message in the demo, and no tile says it isn't responding. Also there: a scene tile after the app was closed and
+  started again, and a real address typed over the demo's (the tiles wait for a first report, and a tap says "Not
+  connected — change not sent"). A real home with its broker stopped says that too.
+- The iPhone has the same code and wasn't tried.
 
 ## Left out
 
