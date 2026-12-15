@@ -62,5 +62,5 @@ void main() {
 }
 
 final _icons = File(
-        '${Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/development/flutter-3.47.5'}/packages/flutter/lib/src/material/icons.dart')
+        '${Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/development/flutter-3.47.9'}/packages/flutter/lib/src/material/icons.dart')
     .readAsStringSync();
