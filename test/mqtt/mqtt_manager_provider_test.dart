@@ -48,16 +48,28 @@ class _Registry extends MqttManagerRegistry {
   }
 }
 
-/// A broker that takes anyone; [connects] counts the CONNECTs it answered.
+/// A broker that takes anyone; [connected] is how many clients it has now.
 class _Broker {
   _Broker._(this._server) {
-    _server.listen(
-      (s) => s.listen((bytes) {
-        if (bytes.first != 0x10) return;
-        connects++;
-        s.add([0x20, 0x02, 0x00, 0x00]);
-      }, onError: (_) {}),
-    );
+    _server.listen((socket) {
+      var here = false;
+      void gone() {
+        if (here) connected--;
+        here = false;
+        socket.destroy();
+      }
+
+      socket.listen(
+        (bytes) {
+          if (here || bytes.first != 0x10) return;
+          here = true;
+          connected++;
+          socket.add([0x20, 0x02, 0x00, 0x00]);
+        },
+        onDone: gone,
+        onError: (_) => gone(),
+      );
+    });
   }
 
   static Future<_Broker> start() async =>
@@ -65,7 +77,7 @@ class _Broker {
 
   final ServerSocket _server;
   int get port => _server.port;
-  int connects = 0;
+  int connected = 0;
   Future<void> close() => _server.close();
 }
 
@@ -137,7 +149,7 @@ void main() {
     () async {
       final manager = await changedWhileRead(host: '127.0.0.1');
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(broker.connects, 1);
+      expect(broker.connected, 1);
       expect(registry.live, [same(manager)]);
       expect(manager.config.username, 'new');
     },
