@@ -57,7 +57,7 @@ def export(archive):
 def allows(profile, value):
     """Whether what a profile allows covers [value]."""
     if isinstance(value, list):
-        return profile == '*' or all(v in profile for v in value)
+        return profile == '*' or isinstance(profile, list) and all(v in profile for v in value)
     return profile == value
 
 
@@ -103,7 +103,7 @@ def main():
     *option, path = sys.argv[1:] or ['']
     if option == ['--check']:
         ipa = Path(path)
-    elif not option and path.endswith('.xcarchive'):
+    elif not option and Path(path).suffix == '.xcarchive':
         sign(Path(path))
         ipa = export(Path(path))
     else:

@@ -49,8 +49,8 @@ if [[ "${ZIGDASH_PRO_LIVE:-1}" == 1 ]]; then PLAY+=(--dart-define=ZIGDASH_PRO_LI
 
 # The App Store build sells Pro through StoreKit, the same way; Rate needs the
 # App Store id.
-APPSTORE=(--dart-define=ZIGDASH_FLAVOR=appstore --dart-define=ZIGDASH_APPSTORE_ID=6829857829)
-if [[ "${ZIGDASH_PRO_LIVE:-1}" == 1 ]]; then APPSTORE+=(--dart-define=ZIGDASH_PRO_LIVE=true); fi
+APPSTORE=(--dart-define=ZIGDASH_FLAVOR=appstore --dart-define=ZIGDASH_PRO_LIVE=true
+  --dart-define=ZIGDASH_APPSTORE_ID=6829857829)
 
 TARGET="${1:-apk}"
 

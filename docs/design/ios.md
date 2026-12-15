@@ -94,8 +94,10 @@ exists early and the review notes stay small.
 
 ## Signing a release
 
-`tool/build_release.sh ipa` builds, signs and checks the App Store ipa. Upload
-that file (`xcrun altool`, `--validate-app` first), never a second export.
+`ZIGDASH_ANALYTICS_SELFHOST=1 tool/build_release.sh ipa` builds, signs and
+checks the App Store ipa (without the variable, usage data goes to the old cloud
+account). Upload that file (`xcrun altool`, `--validate-app` first), never a
+second export.
 
 The trap: no device is registered with the team, so Xcode can't sign the
 archive, and we build it with `--no-codesign`. Xcode's export then signs for

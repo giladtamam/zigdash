@@ -1,7 +1,7 @@
 # iOS 3.16.1 (163): the App Store build gets its entitlements
 
-Status: plan scored 9 (rev 2, 2026-12-15); built. Go from the owner: "do the
-release".
+Status: plan scored 9 (rev 2, 2026-12-15); built work scored 9. Go from the
+owner: "do the release".
 iOS only. Branch `release/ios-3.16.1`, from `ios/merge-3.16` (the live 3.16.0
 line, with main merged).
 
@@ -104,6 +104,10 @@ preferences, the only place they could. That copy (home names, addresses, user
 names, device names; no passwords) is removed when 163 writes the new one.
 Otherwise a home deleted later would stay in it, and the privacy policy says it
 goes.
+
+The privacy manifests name the shared preferences (Apple's reason `1C8F.1`): one
+line in the app's, and a new one in the widget, as Apple wants it in each bundle
+that uses them.
 
 ### 4. Version and texts
 
