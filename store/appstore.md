@@ -4,6 +4,11 @@ What to enter for the iOS app (docs/design/ios.md). The listing text and
 review notes are in `fastlane/metadata/ios/`; screenshots come from
 `tool/store/capture_ios.sh` (store/captures-ios/).
 
+There are 14 pages for 13 languages. English (U.K.) is a copy of English (U.S.)
+with keywords of its own, because App Store search reads it in most stores outside
+America (docs/growth/appstore-search-2026-12.md). A release writes What's New for
+all 14; `tool/store/check_ios_meta.py` says when the copy is out of step.
+
 ## App record
 
 | Field | Value |

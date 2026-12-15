@@ -1,1 +1,1 @@
-zigbee,dashboard,mqtt,smart,home,switch,plug,remote,broker,tablet,wall,hub,lamp,automation,iot
+mqtt,z2m,map,hub,dashboard,switch,plug,controller,gateway,bulb,thermostat,smart,home,automation,led

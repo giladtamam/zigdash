@@ -1,1 +1,1 @@
-zigbee,dashbord,mqtt,smart,hjem,stikkontakt,sensor,bryter,fjernstyring,broker,hub,lampe,automasjon
+stikkontakt,bryter,lampe,belysning,smart,hjem,smarthus,varme,gardin,fjernkontroll,styring,termostat

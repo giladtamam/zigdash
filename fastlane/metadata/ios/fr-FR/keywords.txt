@@ -1,1 +1,1 @@
-zigbee,tableau,bord,mqtt,maison,connectée,domotique,prise,capteur,interrupteur,télécommande,hub
+prise,interrupteur,capteur,ampoule,lampe,maison,connectée,domotique,chauffage,télécommande,éclairage

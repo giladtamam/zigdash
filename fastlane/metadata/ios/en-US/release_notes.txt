@@ -1,3 +1,5 @@
+• Invite links now open ZigDash: tap the link in the email and the invite opens in the app.
+• Home Screen widgets now find your devices: open ZigDash once, then add or edit the widget (iOS 17 or later). On your home's Wi-Fi, a tap switches a light or plug or moves a shutter; with Home Assistant it opens the device in ZigDash.
 • Network map: see how your Zigbee devices reach the hub, who talks through whom, and which links are weak (Devices › ⋯ › Network map). Share it as a picture with the share button at the top. Works with Zigbee2MQTT, directly or through Home Assistant.
 • Gates: a new "Press with one tap" switch on the gate's page, for a gate with no sensor that opens, stops and closes on the same button. Off by default; each phone chooses for itself.
 • Gates: a SONOFF SNZB-01P Zigbee button can now press a gate, as a backup to your phone. Add it at home in Gate settings › Buttons. History shows which button pressed.

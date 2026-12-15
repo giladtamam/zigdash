@@ -1,3 +1,5 @@
+• Invitasjonslenker åpner nå ZigDash: trykk på lenken i e-posten, og invitasjonen åpnes i appen.
+• Widgeter på Hjem-skjermen finner nå enhetene dine: åpne ZigDash én gang, og legg deretter til eller rediger widgeten (iOS 17 eller nyere). På Wi-Fi hjemme slår et trykk en lampe eller stikkontakt av eller på eller flytter en rullesjalusi; med Home Assistant åpner det enheten i ZigDash.
 • Nettverkskart: se hvordan Zigbee-enhetene dine når huben, hvem som snakker via hvem, og hvilke koblinger som er svake (Enheter › ⋯ › Nettverkskart). Del det som et bilde med deleknappen øverst. Fungerer med Zigbee2MQTT, direkte eller via Home Assistant.
 • Porter: en ny bryter «Trykk uten å holde» på portens side, for en port uten sensor som åpner, stopper og lukker med samme knapp. Av som standard; hver telefon velger selv.
 • Porter: en Zigbee-knapp SONOFF SNZB-01P kan nå trykke på en port, som reserve for telefonen. Legg den til hjemme i Portinnstillinger › Knapper. Historikken viser hvilken knapp som trykket.

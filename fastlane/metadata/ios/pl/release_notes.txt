@@ -1,3 +1,5 @@
+• Linki z zaproszeniem otwierają teraz ZigDash: dotknij linku w e-mailu, a zaproszenie otworzy się w aplikacji.
+• Widżety na ekranie początkowym znajdują teraz twoje urządzenia: otwórz raz ZigDash, a potem dodaj lub edytuj widżet (iOS 17 lub nowszy). W domowej sieci Wi-Fi dotknięcie włącza lub wyłącza światło albo gniazdko lub porusza roletą; z Home Assistant otwiera urządzenie w ZigDash.
 • Mapa sieci: zobacz, jak twoje urządzenia Zigbee docierają do huba, kto komunikuje się przez kogo i które połączenia są słabe (Urządzenia › ⋯ › Mapa sieci). Udostępnij ją jako obraz przyciskiem udostępniania u góry. Działa z Zigbee2MQTT, bezpośrednio lub przez Home Assistant.
 • Bramy: nowy przełącznik „Naciśnij jednym dotknięciem” na stronie bramy, dla bramy bez czujnika, która otwiera się, zatrzymuje i zamyka tym samym przyciskiem. Domyślnie wyłączony; każdy telefon wybiera sam.
 • Bramy: przycisk Zigbee SONOFF SNZB-01P może teraz naciskać bramę, jako zapas dla telefonu. Dodaj go w domu w Ustawienia bramy › Przyciski. Historia pokazuje, który przycisk nacisnął.

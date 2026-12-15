@@ -1,3 +1,5 @@
+• Inbjudningslänkar öppnar nu ZigDash: tryck på länken i mejlet så öppnas inbjudan i appen.
+• Widgetar på hemskärmen hittar nu dina enheter: öppna ZigDash en gång och lägg sedan till eller redigera widgeten (iOS 17 eller senare). På wifi hemma slår ett tryck på eller av en lampa eller ett uttag eller flyttar en jalusi; med Home Assistant öppnar det enheten i ZigDash.
 • Nätverkskarta: se hur dina Zigbee-enheter når hubben, vem som pratar via vem och vilka länkar som är svaga (Enheter › ⋯ › Nätverkskarta). Dela den som en bild med delningsknappen längst upp. Fungerar med Zigbee2MQTT, direkt eller via Home Assistant.
 • Grindar: en ny brytare ”Tryck utan att hålla” på grindens sida, för en grind utan sensor som öppnar, stannar och stänger med samma knapp. Av som standard; varje telefon väljer själv.
 • Grindar: en Zigbee-knapp SONOFF SNZB-01P kan nu trycka på en grind, som reserv för telefonen. Lägg till den hemma i Grindinställningar › Knappar. Historiken visar vilken knapp som tryckte.
