@@ -1,6 +1,7 @@
 # The demo home answers taps
 
-Status: plan, rev 4, 2026-12-15. Go for the build: 2026-12-15. Merging and releasing need their own go.
+Status: plan, rev 4 (scored 9/10), 2026-12-15, and built on `fix/demo-home`. Go for the build: 2026-12-15. Merging
+and releasing need their own go.
 Rev 1 scored 7/10, rev 2 and rev 3 8/10. What changed is at the end.
 
 ## What is wrong
@@ -101,8 +102,9 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
 - **What a device reports, it takes back:** sent everything settable of an earlier state (as `captureSettableState`
   picks it), a device is in that state again, a lamp that was off too. The scene form itself sends less
   (`initialSceneEdits`): on/off and brightness for lamps, on/off for the plug, the position for the blinds.
-- Numbers outside a range go to its nearest end. Numbers as text count on `/set/<property>`. Anything it can't
-  read changes nothing and is answered with the state as it is.
+- Numbers outside a range go to its nearest end, hue (0–360) and saturation (0–100) too. Numbers as text count on
+  `/set/<property>`. With colour and white in one command the colour wins. Anything it can't read changes nothing and
+  is answered with the state as it is.
 
 ### The four places that ask
 
