@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/core/review/command_confirmations.dart';
@@ -20,6 +21,7 @@ import 'package:zigdash/data/last_known/last_known_db.dart';
 import 'package:zigdash/data/last_known/last_known_store.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/repositories/panel_repo.dart';
+import 'package:zigdash/features/connections/screens/connection_form_screen.dart';
 import 'package:zigdash/features/devices/control_tracker.dart';
 import 'package:zigdash/features/devices/screens/devices_screen.dart';
 import 'package:zigdash/features/onboarding/demo_service.dart';
@@ -51,39 +53,42 @@ class _Sink implements AnalyticsSink {
 }
 
 class _Demo {
-  _Demo._(this.c, this.db, this.lastKnown, this.sink, this.home, this.manager);
+  _Demo._(this._prefs);
 
   static Future<_Demo> make() async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
-    final db = AppDatabase.test(NativeDatabase.memory());
-    final lastKnown = LastKnownDb.test(NativeDatabase.memory());
-    final sink = _Sink();
-    final c = ProviderContainer(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(
-          await SharedPreferences.getInstance(),
-        ),
-        appDatabaseProvider.overrideWithValue(db),
-        lastKnownStoreProvider.overrideWithValue(
-          LastKnownStore(() => lastKnown),
-        ),
-        analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
-      ],
-    );
-    final home = await c.read(demoServiceProvider.notifier).activate();
-    final manager = await c.read(mqttManagerProvider(home).future);
-    return _Demo._(c, db, lastKnown, sink, home, manager);
+    final demo = _Demo._(await SharedPreferences.getInstance());
+    demo.home = await demo.c.read(demoServiceProvider.notifier).activate();
+    await demo.c.read(mqttManagerProvider(demo.home).future);
+    return demo;
   }
 
-  final ProviderContainer c;
-  final AppDatabase db;
-  final LastKnownDb lastKnown;
-  final _Sink sink;
+  final SharedPreferences _prefs;
+  final db = AppDatabase.test(NativeDatabase.memory());
+  final lastKnown = LastKnownDb.test(NativeDatabase.memory());
+  final sink = _Sink();
+  late ProviderContainer c = _start();
 
   /// The demo home's id.
-  final String home;
-  final MqttManager manager;
+  late final String home;
+  MqttManager get manager => c.read(mqttManagerProvider(home)).requireValue;
+
+  ProviderContainer _start() => ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(_prefs),
+      appDatabaseProvider.overrideWithValue(db),
+      lastKnownStoreProvider.overrideWithValue(LastKnownStore(() => lastKnown)),
+      analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
+    ],
+  );
+
+  /// The app closed and started again: the same databases, and nothing is
+  /// loaded yet.
+  void restart() {
+    c.dispose();
+    c = _start();
+  }
 
   Future<Dashboard> get dashboard async =>
       (await DashboardDao(db).getByConnection(home)).single;
@@ -161,18 +166,18 @@ void _demoTest(
 });
 
 Future<void> _show(WidgetTester tester, _Demo demo, Widget child) async {
-  await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: demo.c,
-      child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: child,
-      ),
-    ),
-  );
+  await tester.pumpWidget(_app(demo, child));
   await _settle(tester);
 }
+
+Widget _app(_Demo demo, Widget child) => UncontrolledProviderScope(
+  container: demo.c,
+  child: MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: child,
+  ),
+);
 
 /// The home's database and manager live on the real clock ([_demoTest]), the
 /// screen on the test's: each gets its turns.
@@ -441,30 +446,88 @@ void main() {
     expect(demo.state('Desk lamp')['state'], 'OFF', reason: 'one lamp');
   });
 
-  _demoTest("the demo's address changed to a real one: nothing pretends", (
+  _demoTest('the app started again: a scene tile there before the home is '
+      'opens with it', (tester, demo) async {
+    final close = await demo.add(
+      tester,
+      'Shut them',
+      PanelType.scene,
+      SceneConfig(sceneId: allShuttersSceneId(ShutterCommand.close)),
+    );
+    final blinds = await demo.tile('Bedroom blinds');
+    final dashboard = await demo.dashboard;
+    await tester.runAsync(() async => demo.restart());
+
+    await tester.pumpWidget(
+      _app(demo, _tiles(demo.home, dashboard, [close, blinds])),
+    );
+    expect(_open(tester, close), isFalse, reason: 'built before the home');
+    await _settle(tester);
+    expect(_open(tester, close), isTrue);
+    expect(_text('Open · 70%'), findsOneWidget);
+    await tester.tap(find.text('Shut them'));
+    await _settle(tester);
+    expect(_text('Closed · 0%'), findsOneWidget);
+  });
+
+  _demoTest("the demo's address changed on its form: nothing pretends", (
     tester,
     demo,
   ) async {
-    final registry = demo.c.read(mqttManagerRegistryProvider);
-    expect(registry.hasPretendHub(demo.home), isTrue);
-    final now = (await tester.runAsync(() async {
-      await demo.c
-          .read(connectionRepoProvider)
-          .update(
-            id: demo.home,
-            name: 'Home',
-            host: '127.0.0.1',
-            port: 1, // nothing answers there
-            protocol: MqttProtocol.tcp,
-          );
-      demo.c.invalidate(mqttManagerProvider(demo.home));
-      return demo.c.read(mqttManagerProvider(demo.home).future);
-    }))!;
-    expect(now, isNot(same(demo.manager)));
-    expect(now.hasPretendHub, isFalse);
-    expect(now.takesCommands, isFalse);
-    expect(demo.manager.takesCommands, isFalse, reason: 'it is gone');
-    expect(registry.hasPretendHub(demo.home), isFalse);
+    final tiles = _tiles(demo.home, await demo.dashboard, [
+      await demo.tile('Desk lamp'),
+    ]);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => tiles,
+          routes: [
+            GoRoute(
+              path: 'form',
+              builder: (_, _) => ConnectionFormScreen(connectionId: demo.home),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: demo.c,
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await _settle(tester);
+    final pretending = demo.manager;
+    expect(pretending.takesCommands, isTrue);
+
+    router.go('/form');
+    await _settle(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'demo.local'),
+      '127.0.0.1',
+    );
+    // Nothing answers on port 1.
+    await tester.enterText(find.widgetWithText(TextFormField, '1883'), '1');
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+
+    expect(find.byType(ConnectionFormScreen), findsNothing);
+    expect(demo.manager, isNot(same(pretending)));
+    expect(demo.manager.hasPretendHub, isFalse);
+    expect(pretending.takesCommands, isFalse, reason: 'it is gone');
+    expect(
+      demo.c.read(mqttManagerRegistryProvider).hasPretendHub(demo.home),
+      isFalse,
+    );
+    await tester.tap(find.byIcon(Symbols.lightbulb));
+    await _settle(tester);
+    expect(find.text(_notSent), findsOneWidget);
   });
 
   _demoTest('a real home that is offline still takes no taps', (
