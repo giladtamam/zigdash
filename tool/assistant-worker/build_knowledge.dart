@@ -2,7 +2,7 @@
 // then stamps worker.js from worker.template.js.
 //
 // Run from the worktree root (see README.md):
-//   ~/development/flutter-3.47.5/bin/dart tool/assistant-worker/build_knowledge.dart
+//   ~/development/flutter-3.47.9/bin/dart tool/assistant-worker/build_knowledge.dart
 //
 // Inputs:  lib/l10n/app_en.arb, facts.md (setup), facts_home.md (home mode),
 //          system_prompt.md, worker.template.js

@@ -25,10 +25,10 @@ money, calls in flight and hourly counts (docs/design/help-chat-fixes.md).
 
 ## Regenerate
 
-From the worktree root, with the Flutter SDK pinned in `.fvmrc` (3.47.5):
+From the worktree root, with the Flutter SDK pinned in `.fvmrc` (3.47.9):
 
 ```sh
-env -u NODE_OPTIONS ~/development/flutter-3.47.5/bin/dart tool/assistant-worker/build_knowledge.dart
+env -u NODE_OPTIONS ~/development/flutter-3.47.9/bin/dart tool/assistant-worker/build_knowledge.dart
 env -u NODE_OPTIONS node --check tool/assistant-worker/worker.js
 ```
 
