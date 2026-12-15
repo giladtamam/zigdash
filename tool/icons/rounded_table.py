@@ -3,7 +3,7 @@
 Maps every MaterialIcons code point that has a `_rounded` variant to that
 variant's code point, so stored user icons draw in the rounded style with
 nothing migrated. Rerun after a Flutter upgrade:
-  python3 tool/icons/rounded_table.py ~/development/flutter-3.47.5
+  python3 tool/icons/rounded_table.py ~/development/flutter-3.47.9
 """
 import os
 import re

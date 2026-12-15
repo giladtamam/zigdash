@@ -5,7 +5,9 @@ version: 3.16.0+162
 
 environment:
   sdk: ^3.8.0
-  flutter: ">=3.47.0"
+  # 3.47.7 gives VoiceOver the right places, 3.47.8 refuses forged certificates
+  # on Android (docs/design/flutter-3.47.9.md).
+  flutter: ">=3.47.8"
 
 dependencies:
   flutter:
