@@ -1,7 +1,7 @@
 # The demo home answers taps
 
-Status: plan, rev 3, 2026-12-15. Go for the build: 2026-12-15. Merging and releasing need their own go.
-Rev 1 scored 7/10, rev 2 8/10. What changed is at the end.
+Status: plan, rev 4, 2026-12-15. Go for the build: 2026-12-15. Merging and releasing need their own go.
+Rev 1 scored 7/10, rev 2 and rev 3 8/10. What changed is at the end.
 
 ## What is wrong
 
@@ -43,8 +43,8 @@ typedef PretendHub = Iterable<MqttRxMessage> Function(String topic, String paylo
 ```
 
 - `hasPretendHub`, and `takesCommands`: not disposed, and there is a pretend hub or the broker is connected.
-- `publishRaw` with a pretend hub: asks it at once (so two quick commands build on each other) and hands its
-  answers out **in the next turn of the event loop**, as a socket would. An answer given inside the send would be
+- `publishRaw` with a pretend hub: asks it at once and reads all its answers there (`toList`), so two quick commands
+  build on each other, and hands them out **in the next turn of the event loop**, as a socket would. An answer given inside the send would be
   missed by a screen that asks first and listens a moment later: the scene form does exactly that.
 - The answers wait in one list with one timer. No answer, no timer. `dispose` cancels it, and nothing is sent or
   answered afterwards: Add device sends its "stop pairing" while it closes, and a scene has pauses between its
@@ -84,20 +84,23 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
 
 - **Lamps and the plug:** `state` ON / OFF / TOGGLE. The plug reports 42 W on, 0 W off.
 - **Lamps:** `brightness` 1–254 turns the lamp on; 0 turns it off and keeps the last brightness for the next ON.
-  An OFF in the same command wins and the rest of it is ignored; next to an ON, brightness decides.
+  An OFF in the same command always wins: the lamp is off, and the other values wait for the next ON. Next to an ON
+  or TOGGLE, brightness decides.
 - **The colour lamp:** `color_temp` (142–500) sets white mode and drops the colour; `color` sets `color_mode: hs`
   and drops the white. `color` arrives as `{"hex": …}` from the app's buttons, or as the hue and saturation the lamp
-  itself reports (a scene sends those back). It is answered as hue and saturation, not rounded: the hue slider reads
-  only `color.hue`, and a colour button lights up only on an exact match. Neither turns a lamp on that is off.
+  itself reports. It is answered as hue and saturation, not rounded: the hue slider reads only `color.hue`, and a
+  colour button lights up only on an exact match. White and black are hue 0 and saturation 0. Neither turns a lamp on
+  that is off.
 - Hue and saturation hold no brightness, so a colour comes back at its brightest, as from a real lamp. Measured:
   exact for every colour with a channel at `FF`, which is all the hue slider sends and 7 of the 8 colour buttons.
   The green one (`80E890`) comes back as `8DFF9E`, so the lamp turns green and that button doesn't light up. The
   list of colours is the real homes' too and stays.
 - **The blinds:** OPEN = 100 %, CLOSE = 0 %, `position` 0–100 with `state` `OPEN` above 0 and `CLOSE` at 0 (that
-  spelling: the cover tile's buttons compare with it). With both in one command, as a scene sends, the position
-  decides. STOP changes nothing and is never the state.
-- **What a device reports, it takes back:** a scene made in the demo sends the captured state, and running it gives
-  that state again.
+  spelling: the cover tile's buttons compare with it). With both in one command the position decides. STOP changes
+  nothing and is never the state.
+- **What a device reports, it takes back:** sent everything settable of an earlier state (as `captureSettableState`
+  picks it), a device is in that state again, a lamp that was off too. The scene form itself sends less
+  (`initialSceneEdits`): on/off and brightness for lamps, on/off for the plug, the position for the blinds.
 - Numbers outside a range go to its nearest end. Numbers as text count on `/set/<property>`. Anything it can't
   read changes nothing and is answered with the state as it is.
 
@@ -106,8 +109,8 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
 - `runControlAction`, its last check, and `requestDeviceStates` (the scene form): `takesCommands` where they asked
   `isConnected`.
 - The tile's "controls need a connection" gate: `connectionStatus == connected ||
-  ref.watch(mqttManagerRegistryProvider).hasPretendHub(connectionId)`. The registry is the list of live managers the
-  app already keeps in memory. It tells nobody of a change, and doesn't have to: the tile watches
+  registry.hasPretendHub(connectionId)`, with `registry = ref.watch(mqttManagerRegistryProvider)` at the top of the
+  tile's build, whatever the status. The registry is the list of live managers the app already keeps in memory. It tells nobody of a change, and doesn't have to: the tile watches
   `connectionStatusProvider`, which goes from "connecting" to "disconnected" when the demo's manager is there.
   **Tried:** watching the manager's own provider instead breaks 7 tests (it opens the database in tests that only
   fake the status); with the registry the tile, dashboard and onboarding tests pass unchanged.
@@ -119,8 +122,10 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
 
 1. `DemoHub`: each rule above, both topics in and out, every message fresh, `zigdash/` and `bridge/` silent,
    rubbish payloads, and two hubs that don't share state. Colours: all 8 buttons (an exact match for those with a
-   channel at `FF`), every step of the hue slider, white and black (no hue, and no NaN in the JSON). And for each
-   device: capture its state as the scene form does, change the device, send the capture, get the same state.
+   channel at `FF`), every step of the hue slider, white and black (hue 0, saturation 0, no NaN in the JSON). And for
+   each device that takes commands, on and off, the lamp in white and in colour: take its state, change the device,
+   send the state back, get the same state. Once with `captureSettableState` (everything), once with
+   `initialSceneEdits` (what the scene form sends, for the values it holds).
 2. `MqttManager` with a pretend hub: an answer comes in the next turn and not inside the send, two quick commands
    are answered in order, a late subscriber starts from the newest, `messages` and `commandsSent` stay silent,
    `isConnected` and the status stay as they are, a hub that throws breaks nothing. Still ready for a tap after
@@ -135,7 +140,8 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
      current state…");
    - a tile made before 2.0 (`desk_lamp`);
    - the demo's address edited to a real one: no pretend hub.
-4. The tile gate: open in the demo, closed in a real home that is offline. Settings: "Demo" for the demo, address
+4. The tile gate: open in the demo, closed in a real home that is offline. These go through the real
+   `mqttManagerProvider`: a manager given by an override isn't in the registry. Settings: "Demo" for the demo, address
    and state for a real home.
 5. On the emulator, before and after, with screenshots: every row of the first table, Add device in the demo (it
    uses `readyForTap` when it closes), taps after leaving the app and coming back and after Wi-Fi off and on, a demo
@@ -181,3 +187,10 @@ From the review of rev 2: no command is taken after `dispose`, and its waiting a
 the green colour button, with numbers; and the tile's gate asks the list of live managers, because watching the
 manager itself broke 7 tests when tried. Also: the pretend hub decides first in `readyForTap`, a pretend hub that
 throws breaks nothing, colour and white replace each other, and a captured state can be sent back (scenes).
+
+## What changed in rev 4
+
+From the review of rev 3: next to an OFF the other values are kept, not ignored, so a captured state really comes
+back; the tests say which of the two captures they mean, because the scene form sends less than a device can take;
+white and black have hue 0; the registry is read in every build of a tile; the pretend hub's answers are read inside
+the `try`; and how the gate's tests get their manager.
