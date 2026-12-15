@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 13 December 2026 (adds People as a way the Remote control page is reached; replaces the policy published earlier the same day)
+**Effective date:** 15 December 2026 (an invite can also be accepted by signing in with the invited email address while it is open; a Home's members are kept until the owner removes them or they delete their account, as the app has no way to leave a Home; the app sends nothing new; replaces the policy of 14 December 2026)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -41,7 +41,8 @@ gate presses (see [Gate access for People](#gate-access-for-people-from-312)).
 Unless you **opt out**, ZigDash sends a short list of **anonymous usage
 events** (which setup steps fail, which features get used) to a server the
 developer runs (the open-source Aptabase software; versions before 3.4.7 sent
-them to Aptabase's own EU service). New installs see the choice on the first
+them to Aptabase's own EU service), which also keeps the country and, where
+known, the region your connection comes from. New installs see the choice on the first
 setup screen before anything is sent, and you can turn it off at any time. See
 [Anonymous usage data](#anonymous-usage-data).
 
@@ -230,10 +231,12 @@ app is maintained.
 phone's language setting, the ZigDash version and build number, whether it is a
 debug build, and a random session ID that changes after an hour of inactivity.
 No device ID, advertising ID, account, or install ID is sent. The server
-sees your IP address in order to receive the event; the Aptabase software does
-not store it, and only uses it with a salt that changes daily, so visits cannot
-be linked across days. Cloudflare, which carries the connection, keeps its
-own short-lived connection logs under
+sees your IP address in order to receive the event. The Aptabase software does
+not store the address. It stores the country and, where known, the region
+(such as a state or province) that the address belongs to. It also stores a
+scrambled ID made from the address and other connection details, with a salt
+that changes daily, so visits cannot be linked across days. Cloudflare, which
+carries the connection, keeps its own short-lived connection logs under
 [its privacy policy](https://www.cloudflare.com/privacypolicy/).
 
 **The events.** Every value is chosen from a fixed list in the app's code,
@@ -616,19 +619,19 @@ work in the home or are a guest, that includes you.**
 | What | Why | Kept |
 |---|---|---|
 | Your email address, your name and the app's language | to sign you in, to show who you are to the Homes you belong to, and to write to you in your language | until you delete your account |
-| Your Homes: owner or member, and the name the owner gave you there | to know which gates you may open | until you leave the Home, are removed, or delete your account |
+| Your Homes: owner or member, and the name the owner gave you there | to know which gates you may open | until the owner removes you from the Home, or you delete your account |
 | Your phones: model (such as "Pixel 8"), public key, which Homes approved it, when it was added and last signed in | to check that a request comes from your phone; the owner sees the model when approving a new phone | until you delete your account; when a phone is removed its model is deleted at once and its public key kept, so that phone can't sign in again |
 | Sign-in sessions | to keep you signed in | 90 days after the phone last used it; deleted a day after it ends or you sign out |
 | Request ids (nonces) | to stop a request being sent twice | 5 minutes |
 | Push subscriptions: the push address and keys for your phone | to send you notices (below) | until you sign out, the phone is removed or you delete your account; a count of notices sent, 24 hours |
-| Invites: the invitee's email address and the name the inviter typed | to send the invite and let only that address accept it | until the invite expires (48 hours) |
+| Invites: the invitee's email address and the name the inviter typed | to send the invite and let only that address join the Home: by the link, or by signing in with that address while the invite is open | until the invite expires (48 hours) |
 | Gate link ids used once (nonces) | to stop a link press being sent twice | 10 minutes |
 | Gate links: their label, the gate and its name, and each use (when and whether the gate opened) | so the owner can share and stop a link and see it was used | until 30 days after the link ends; uses at most 12 months |
 | Gate presses: who, from which phone, which gate, when and the result | the owner's gate log | 12 months; if you delete your account, kept without your name |
 | A new owner's approval for their next sign-in, after an ownership move | so the new owner's phone is let in | 7 days |
 | Ownership moves and the support log of changes made on request | to move a Home to a new owner or phone safely and to answer questions about it | 24 months after they finish |
 | Sign-in starts: the email address and the IP address; for invites, the inviter's IP address and the invitee's email address | to limit how often codes and invites are sent | 24 hours |
-| Sign-in codes (only as a salted hash), with the email address, the signing-in phone's public key, model and language | to sign you in | 10 minutes |
+| Sign-in codes (only as a salted hash), with the email address, the signing-in phone's public key, model and language, and, when a Home's owner turns People on, that Home's ID | to sign you in | 10 minutes |
 | A scrambled copy (keyed hash) of a deleted account's email address | so that signing in again within 30 days needs the owner's approval again | 30 days |
 | Each Home's name, as its owner set it | to show the Home's name to its people | until the Home is deleted or its owner deletes their account |
 | Each Home's People service keys and its hub's public key | to sign presses for its hub | until People is turned off for the Home |

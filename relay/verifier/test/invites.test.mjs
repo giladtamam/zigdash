@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { expectContact } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { cleanModel, signedText } from '../people.mjs';
-import { INVITE_BASE, INVITE_EMAIL, INVITE_LINK, INVITE_TEXT, LOG_LINE, NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
+import { INVITE_BASE, INVITE_EMAIL, INVITE_LINK, INVITE_SIGNIN_LINE, INVITE_TEXT, LOG_LINE, NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
 import { cleanName, maskNumber, senderName } from '../invites.mjs';
 
 const HOUR = 3600000, DAY = 86400000;
@@ -105,10 +105,15 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.equal(m.role, 'member');
     assert.deepEqual(m.phones, [{ phone: mom.phone, model: 'Pixel 9', signedInAt: clock, approved: true }]);
     assert.deepEqual((await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body, { invites: [] }, 'used: no longer open');
-    assert.equal((await as(mom, 'POST', '/v1/people/invites/accept', { token })).status, 410, 'single use');
+    // Used: said again to the member it joined (the app's link path after a sign-in that joined), and nothing changes.
+    const used = v.db.prepare('select * from people_invites where home = ? and used_at is not null').all(home);
+    clock += 1000; // a write now would show
+    assert.deepEqual(await as(mom, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home, role: 'member' } }, 'one membership, once');
+    assert.deepEqual(v.db.prepare('select * from people_invites where home = ? and used_at is not null').all(home), used, 'nothing changes');
+    assert.deepEqual(people.homesOf(mom.person).map((h) => ({ ...h })), [{ home, role: 'member' }]);
   });
 
-  await t.test('a wrong number, an expired, used or revoked invite: 410 alike', async () => {
+  await t.test('a wrong number, an expired or revoked invite: 410 alike; a used one, to all but its member', async () => {
     const gone = { status: 410, body: { error: 'gone' } };
     // Wrong number.
     await as(owner, 'POST', '/v1/people/invites', { home, name: 'Avi', number: '+972501000003' });
@@ -117,10 +122,11 @@ test('ZigGate invites, members and approvals', async (t) => {
     assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: tokenAvi }), gone);
     assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: 'A'.repeat(22) }), gone, 'no such token');
     assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: 'short' }), gone);
-    // Used: by the right number, then once more.
+    // Used: by the right number; once more, the same answer to that member, and to nobody else.
     const avi = await signIn('+972501000003');
     assert.equal((await as(avi, 'POST', '/v1/people/invites/accept', { token: tokenAvi })).status, 200);
-    assert.deepEqual(await as(avi, 'POST', '/v1/people/invites/accept', { token: tokenAvi }), gone);
+    assert.deepEqual(await as(avi, 'POST', '/v1/people/invites/accept', { token: tokenAvi }), { status: 200, body: { home, role: 'member' } });
+    assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: tokenAvi }), gone, 'used: not for anyone else');
     // Revoked.
     const r = await as(owner, 'POST', '/v1/people/invites', { home, name: 'Other', number: '+972501000004' });
     const tokenOther = tokenTo('+972501000004');
@@ -821,17 +827,23 @@ test('invites by email: the link by email, accepted by a person with that addres
   const tokenIn = (m) => /\/i\/([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])/.exec(m.text)[1];
 
   await t.test('one email with the link, Hebrew first, then English; listed masked', async () => {
+    // Signed in before the invite: a sign-in with the address after it joins by it (below), not by the link.
+    const noa = await signIn('noa@gmail.com');
+    const sent = email.sent.length;
     const r = await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Noa', email: ' Noa@Gmail.com ' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal(email.sent.length, 1);
+    assert.equal(email.sent.length, sent + 1);
     const m = email.sent.at(-1);
     assert.equal(m.to, 'noa@gmail.com');
     const token = tokenIn(m);
     assert.deepEqual({ subject: m.subject, text: m.text }, INVITE_EMAIL('Gilad', token));
     assert.equal(m.subject, 'הזמנה לפתוח שער ב-ZigDash / You\'re invited to open a gate in ZigDash');
-    assert.equal(m.text, `קיבלת הזמנה מ-Gilad לפתוח שער ב-ZigDash: https://zigdash.app/i/${token}\n${LOG_LINE.he}\n\n` +
-      `Gilad invited you to open a gate in ZigDash: https://zigdash.app/i/${token}\n${LOG_LINE.en}`);
+    assert.equal(m.text, `קיבלת הזמנה מ-Gilad לפתוח שער ב-ZigDash: https://zigdash.app/i/${token}\n${LOG_LINE.he}\n${INVITE_SIGNIN_LINE.he}\n\n` +
+      `Gilad invited you to open a gate in ZigDash: https://zigdash.app/i/${token}\n${LOG_LINE.en}\n${INVITE_SIGNIN_LINE.en}`);
     assert.match(m.text, /work in the home or are a guest/);
+    // The way in when the link doesn't open the app, by the app's own labels (setupGateSignIn).
+    assert.match(m.text, /tap "Invited to a gate\? Sign in" and sign in with this email address/);
+    assert.match(m.text, /הקישו על "הוזמנתם לשער\? כניסה" והיכנסו עם כתובת המייל הזו/);
     assert.ok(m.text.indexOf('קיבלת') < m.text.indexOf('invited'), 'Hebrew first');
     assert.equal(sms.sent.length, 0, 'no SMS');
     assert.equal(v.db.prepare('select contact from people_invites where id = ?').get(r.body.id).contact, 'email:noa@gmail.com');
@@ -843,7 +855,6 @@ test('invites by email: the link by email, accepted by a person with that addres
       'a person whose contacts don\'t include it');
     const byNumber = owner(v, 'bbbbbbbbbbbbbbbb', { phoneNumber: '+972501700001' });
     assert.equal((await as(byNumber, 'POST', '/v1/people/invites/accept', { token })).status, 410, 'nor by a number');
-    const noa = await signIn('noa@gmail.com');
     assert.deepEqual(await as(noa, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home, role: 'member' } });
     assert.deepEqual((await as(gilad, 'POST', '/v1/people/invites', { home, name: 'Noa', email: 'noa@gmail.com' })).body, { error: 'member' });
   });
@@ -932,10 +943,333 @@ test('invites by email: the link by email, accepted by a person with that addres
     const H = 'dddddddddddddddd';
     const o = owner(v, H, { name: 'Gilad', phoneNumber: '+972501700005' });
     clock += DAY;
-    assert.equal((await as(o, 'POST', '/v1/people/invites', { home: H, name: 'Lia', email: 'lia@example.com' })).status, 200);
-    clock += DAY; // the person's sign-in after the invite email
+    // Signed in before the invite: a sign-in with the address after it would join by it, and use it.
     const lia = await signIn('lia@example.com');
+    const r = await as(o, 'POST', '/v1/people/invites', { home: H, name: 'Lia', email: 'lia@example.com' });
+    assert.equal(r.status, 200);
     assert.equal((await as(lia, 'DELETE', '/v1/people/me')).status, 200);
+    const row = v.db.prepare('select contact, name, used_at, revoked_at from people_invites where id = ?').get(r.body.id);
+    assert.ok(row.revoked_at != null, 'revoked');
+    assert.equal(row.used_at, null, 'never used');
+    assert.deepEqual([row.contact, row.name], ['', ''], 'and it keeps no address or name');
     assert.equal(v.db.prepare("select count(*) as n from people_invites where contact = 'email:lia@example.com' and revoked_at is null").get().n, 0);
+  });
+});
+
+test('an open invite to an email address joins at sign-in, as its link would', async (t) => {
+  let clock = Date.UTC(2026, 11, 1);
+  const email = fakeEmail(), sms = fakeSms();
+  const logged = [];
+  const { v, call, stop } = await serve({}, { now: () => clock, email, sms, log: (...a) => logged.push(a.join(' ')) });
+  t.after(stop);
+  const people = v.people;
+  v.svc.isOn = () => true;
+  v.svc.ping = async () => ({ hub: 'hub', gates: [] });
+  const gone = { status: 410, body: { error: 'gone' } };
+  /** A request signed by [who] ({phone, key}), with any other [headers] (a Home's login). */
+  const as = (who, method, path, body, headers = {}) => {
+    const raw = body === undefined ? '' : JSON.stringify(body);
+    const time = String(Math.floor(clock / 1000)), nonce = crypto.randomBytes(12).toString('base64url');
+    const sig = crypto.sign(null, Buffer.from(signedText(method, path, time, nonce, Buffer.from(raw))), who.key.privateKey);
+    return call(method, path, { body, headers: { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url'), ...headers } });
+  };
+  /** Starts sign-in for [contact] ({email} or {number}) on [key]; with a Home's [login] ({home, auth}) as People-on does. */
+  const start = async (contact, key, login = null) => {
+    v.db.prepare('delete from people_signin_starts').run(); // the limits and caps aren't what this is about
+    expectContact(v, contact);
+    const s = await call('POST', '/v1/people/signin/start', {
+      body: { ...contact, devicePub: key.publicKey, model: 'iPhone', notice: NOTICE.version, ...(login ? { home: login.home } : {}) },
+      headers: login ? login.auth : {},
+    });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+  };
+  /** Ends the sign-in started on [key]: the verify answer, with the key. */
+  const verify = async (contact, key) => {
+    const code = contact.email ? email.lastCode(contact.email) : sms.lastCode(contact.number);
+    const r = await call('POST', '/v1/people/signin/verify', { body: { ...contact, code, devicePub: key.publicKey } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return { ...r.body, key };
+  };
+  /** Signs [address] in by email on [key] (a new device unless given), with a Home's [login] or none. */
+  const signIn = async (address, key = deviceKey(), login = null) => {
+    await start({ email: address }, key, login);
+    return verify({ email: address }, key);
+  };
+  let homes = 0;
+  /** A new Home with a relay login, owned (unless [owned] is false) by a person signed in by hand: {home, auth, owner}. */
+  const newHome = (owned = true) => {
+    const home = crypto.randomBytes(8).toString('hex');
+    const login = { username: `phone-${home}-${crypto.randomBytes(8).toString('hex')}`, password: crypto.randomBytes(12).toString('hex') };
+    const salt = crypto.randomBytes(16);
+    v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `j${++homes}`, clock);
+    v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
+      .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
+    const auth = { Authorization: `Basic ${Buffer.from(`${login.username}:${login.password}`).toString('base64')}` };
+    if (!owned) return { home, auth };
+    const key = deviceKey();
+    const person = people.createPerson({ name: 'Gilad', email: `owner${homes}@example.com` });
+    const phone = people.addPhone(person.id, { publicKey: key.publicKey, model: 'Pixel 9' });
+    people.approvePhone(phone.id);
+    people.createSession(phone.id);
+    assert.equal(people.claimOwner(person.id, home), 'ok');
+    return { home, auth, owner: { person: person.id, phone: phone.id, key } };
+  };
+  /** [o]'s invite by email to [address] for [home]: {id, token}. */
+  const invite = async (o, home, address, name = 'Guest') => {
+    const r = await as(o, 'POST', '/v1/people/invites', { home, name, email: address });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const m = email.sent.filter((s) => s.to === address && s.text.includes('/i/')).at(-1);
+    return { id: r.body.id, token: /\/i\/([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])/.exec(m.text)[1] };
+  };
+  const invited = (id) => v.db.prepare('select used_at, revoked_at from people_invites where id = ?').get(id);
+  const homesOf = (person) => people.homesOf(person).map((h) => ({ ...h }));
+  const phoneIn = (who, home) => people.phoneIn(people.phone(who.phone), home);
+
+  await t.test('a new person signs in with the address: a member, the first phone approved, the invite used', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    const inv = await invite(owner, home, 'noa@example.com', 'Noa');
+    const noa = await signIn('noa@example.com');
+    assert.equal(noa.pending, false, 'a first phone stays approved: the join runs after it');
+    assert.deepEqual(homesOf(noa.person), [{ home, role: 'member' }]);
+    assert.equal(people.membership(noa.person, home).name, 'Noa', 'the owner\'s name for them');
+    assert.equal(phoneIn(noa, home), 'approved');
+    assert.deepEqual((await as(noa, 'GET', '/v1/people/home')).body, { homes: [{ home, role: 'member', gates: [] }] });
+    assert.ok(invited(inv.id).used_at != null && invited(inv.id).revoked_at == null, 'used');
+    assert.deepEqual((await as(owner, 'GET', `/v1/people/invites?home=${home}`)).body, { invites: [] });
+  });
+
+  await t.test('then its link: the same answer to that member, nothing changes; 410 to anyone else, a rejected phone, after removal or expiry', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    const inv = await invite(owner, home, 'dana@example.com', 'Dana');
+    const dana = await signIn('dana@example.com');
+    const row = v.db.prepare('select * from people_invites where id = ?').get(inv.id);
+    clock += 1000; // a write now would show
+    assert.deepEqual(await as(dana, 'POST', '/v1/people/invites/accept', { token: inv.token }), { status: 200, body: { home, role: 'member' } });
+    assert.deepEqual(v.db.prepare('select * from people_invites where id = ?').get(inv.id), row, 'nothing changes');
+    assert.deepEqual(homesOf(dana.person), [{ home, role: 'member' }]);
+    const other = await signIn('other@example.com');
+    assert.deepEqual(await as(other, 'POST', '/v1/people/invites/accept', { token: inv.token }), gone, 'not for another person');
+    // Her later phone: while it waits, the link answers as on any phone of hers (the app shows the wait); once the owner rejects it, 410.
+    const later = await signIn('dana@example.com');
+    assert.equal(later.pending, true);
+    assert.deepEqual(await as(later, 'POST', '/v1/people/invites/accept', { token: inv.token }), { status: 200, body: { home, role: 'member' } }, 'pending');
+    assert.equal(phoneIn(later, home), 'pending', 'and still waiting');
+    assert.equal((await as(owner, 'POST', `/v1/people/phones/${later.phone}/reject`, { home })).status, 200);
+    assert.deepEqual(await as(later, 'POST', '/v1/people/invites/accept', { token: inv.token }), gone, 'not on a phone rejected for the Home');
+    assert.equal((await as(dana, 'POST', '/v1/people/invites/accept', { token: inv.token })).status, 200, 'her approved phone still');
+    // Removed: the old link brings nobody back.
+    assert.equal((await as(owner, 'DELETE', '/v1/people/members', { home, person: dana.person })).status, 200);
+    assert.deepEqual(await as(dana, 'POST', '/v1/people/invites/accept', { token: inv.token }), gone, 'removed');
+    assert.deepEqual(homesOf(dana.person), []);
+    // Expired: 410 after 48 hours, also to the member it joined.
+    const eli = await invite(owner, home, 'eli@example.com', 'Eli');
+    const e = await signIn('eli@example.com');
+    clock += 48 * HOUR;
+    assert.deepEqual(await as(e, 'POST', '/v1/people/invites/accept', { token: eli.token }), gone, 'expired');
+    assert.deepEqual(homesOf(e.person), [{ home, role: 'member' }], 'still a member');
+  });
+
+  await t.test('a later phone of someone in Home A, invited to B and C: joins both, waiting for approval in each', async () => {
+    clock += HOUR;
+    const A = newHome(), B = newHome(), C = newHome();
+    const tal = await signIn('tal@example.com'); // the first phone: approved everywhere
+    people.addToHome(tal.person, A.home, 'member');
+    await invite(B.owner, B.home, 'tal@example.com', 'Tal');
+    await invite(C.owner, C.home, 'tal@example.com', 'Tal');
+    const next = await signIn('tal@example.com');
+    assert.equal(next.pending, true, 'a later phone');
+    assert.deepEqual(homesOf(tal.person).map((h) => h.home).sort(), [A.home, B.home, C.home].sort());
+    for (const h of [A, B, C]) assert.equal(phoneIn(next, h.home), 'pending', 'it waits in each');
+    for (const h of [B, C]) assert.equal(phoneIn(tal, h.home), 'approved', 'the first phone acts there at once, as after a link');
+    assert.deepEqual(await as(next, 'GET', '/v1/people/home'), { status: 200, body: { homes: [], pending: 3 } });
+  });
+
+  await t.test('expired, revoked and used invites: no join', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    await invite(owner, home, 'late@example.com');
+    clock += 48 * HOUR;
+    const late = await signIn('late@example.com');
+    assert.deepEqual(homesOf(late.person), [], 'expired');
+    const r = await invite(owner, home, 'off@example.com');
+    assert.equal((await as(owner, 'DELETE', `/v1/people/invites/${r.id}`)).status, 200);
+    const off = await signIn('off@example.com');
+    assert.deepEqual(homesOf(off.person), [], 'revoked');
+    await invite(owner, home, 'once@example.com');
+    const once = await signIn('once@example.com');
+    assert.deepEqual(homesOf(once.person), [{ home, role: 'member' }]);
+    assert.equal((await as(owner, 'DELETE', '/v1/people/members', { home, person: once.person })).status, 200);
+    assert.equal((await as(once, 'POST', '/v1/people/signout')).status, 200);
+    const again = await signIn('once@example.com', once.key);
+    assert.deepEqual(homesOf(again.person), [], 'used: a removed member doesn\'t come back by signing in again');
+  });
+
+  await t.test('invites to two Homes join oldest first; a sign-in by number joins nothing', async () => {
+    clock += HOUR;
+    const B = newHome(), C = newHome();
+    await invite(C.owner, C.home, 'two@example.com');
+    clock += 1000;
+    await invite(B.owner, B.home, 'two@example.com');
+    const two = await signIn('two@example.com');
+    assert.deepEqual(v.db.prepare('select home from people_homes where person = ? order by rowid').all(two.person).map((r) => r.home), [C.home, B.home]);
+    // A person with both contacts, invited by both to one Home.
+    const D = newHome();
+    const both = people.createPerson({ email: 'both@example.com', phoneNumber: '+972501900001' });
+    const byNumber = await as(D.owner, 'POST', '/v1/people/invites', { home: D.home, name: 'Both', number: '+972501900001' });
+    assert.equal(byNumber.status, 200, JSON.stringify(byNumber.body));
+    clock += 1000;
+    const byEmail = await invite(D.owner, D.home, 'both@example.com', 'Both');
+    const n = deviceKey();
+    await start({ number: '+972501900001' }, n);
+    await verify({ number: '+972501900001' }, n);
+    assert.deepEqual(homesOf(both.id), [], 'by number: an SMS invite needs its link');
+    assert.equal(invited(byNumber.body.id).used_at, null);
+    await signIn('both@example.com');
+    assert.deepEqual(homesOf(both.id), [{ home: D.home, role: 'member' }]);
+    assert.ok(invited(byEmail.id).used_at != null, 'the email invite used');
+    assert.ok(invited(byNumber.body.id).revoked_at != null, 'the number\'s revoked with it');
+  });
+
+  await t.test('the owner of the Home, or someone in it already: nothing changes, the invite stays open', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    // Put in by hand: an invite to someone in the Home is refused (409 member).
+    const put = (address) => {
+      const id = crypto.randomBytes(8).toString('hex');
+      v.db.prepare('insert into people_invites (id, home, hash, contact, name, created, expires_at, owner) values (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, home, crypto.randomBytes(16).toString('hex'), `email:${address}`, 'X', clock, clock + 48 * HOUR, owner.person);
+      return id;
+    };
+    const ownAddress = people.person(owner.person).email;
+    const toOwner = put(ownAddress);
+    await signIn(ownAddress);
+    assert.deepEqual(homesOf(owner.person), [{ home, role: 'owner' }]);
+    assert.equal(invited(toOwner).used_at, null, 'not used');
+    const m = await signIn('in@example.com');
+    people.addToHome(m.person, home, 'member', 'Kept');
+    const toMember = put('in@example.com');
+    await signIn('in@example.com', m.key);
+    assert.equal(people.membership(m.person, home).name, 'Kept', 'the owner\'s name kept');
+    assert.equal(invited(toMember).used_at, null, 'not used');
+  });
+
+  await t.test('an invite joins only while its sender owns the Home: the tests\' expected-contact ones never', async () => {
+    clock += HOUR;
+    const fresh = await signIn('fresh@example.com');
+    assert.ok(v.db.prepare("select 1 from people_invites where contact = 'email:fresh@example.com' and owner is null").get(), 'expectContact\'s');
+    assert.deepEqual(homesOf(fresh.person), []);
+    assert.deepEqual((await as(fresh, 'GET', '/v1/people/home')).body, { homes: [] });
+    const { home, owner } = newHome();
+    const inv = await invite(owner, home, 'moved@example.com');
+    // Every real way out of owning revokes the sender's invites; here only the role changes, by hand.
+    v.db.prepare("update people_homes set role = 'member' where person = ? and home = ?").run(owner.person, home);
+    const moved = await signIn('moved@example.com');
+    assert.deepEqual(homesOf(moved.person), [], 'its sender no longer owns the Home');
+    assert.equal(invited(inv.id).used_at, null);
+  });
+
+  await t.test('an address deleted in the last 30 days, invited after: joins, its phone waits for the owner', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    const first = await signIn('again@example.com');
+    assert.equal((await as(first, 'DELETE', '/v1/people/me')).status, 200);
+    await invite(owner, home, 'again@example.com', 'Again');
+    const back = await signIn('again@example.com');
+    assert.equal(back.pending, true, 'not a first phone for 30 days');
+    assert.deepEqual(homesOf(back.person), [{ home, role: 'member' }]);
+    assert.equal(phoneIn(back, home), 'pending');
+  });
+
+  await t.test('signing out and in again on the same phone joins: an approved first phone opens, a later one waits', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    const iphone = await signIn('ip@example.com'); // signed in before the invite came
+    await invite(owner, home, 'ip@example.com');
+    assert.deepEqual(homesOf(iphone.person), [], 'not while signed in');
+    assert.equal((await as(iphone, 'POST', '/v1/people/signout')).status, 200);
+    const back = await signIn('ip@example.com', iphone.key);
+    assert.equal(back.phone, iphone.phone, 'the same phone');
+    assert.equal(back.pending, false);
+    assert.equal(phoneIn(back, home), 'approved');
+    assert.deepEqual((await as(back, 'GET', '/v1/people/home')).body, { homes: [{ home, role: 'member', gates: [] }] });
+    // A later phone (an iPad), signed in before the invite, in no Home.
+    const first = await signIn('pad@example.com');
+    const pad = await signIn('pad@example.com');
+    assert.equal(pad.pending, true);
+    await invite(owner, home, 'pad@example.com');
+    assert.equal((await as(pad, 'POST', '/v1/people/signout')).status, 200);
+    const padBack = await signIn('pad@example.com', pad.key);
+    assert.equal(padBack.phone, pad.phone, 'the same phone');
+    assert.equal(padBack.pending, true);
+    assert.equal(phoneIn(padBack, home), 'pending', 'it waits for the owner');
+    assert.equal(phoneIn(first, home), 'approved');
+    assert.deepEqual((await as(padBack, 'GET', '/v1/people/home')).body, { homes: [], pending: 1 });
+  });
+
+  await t.test('an owner turning People on (a Home\'s login): nothing joins, and claiming the Home works', async () => {
+    clock += HOUR;
+    const B = newHome();
+    const first = await signIn('own@example.com'); // an earlier phone
+    const inv = await invite(B.owner, B.home, 'own@example.com', 'Own');
+    const A = newHome(false); // no owner yet
+    const next = await signIn('own@example.com', deviceKey(), A);
+    assert.equal(next.pending, true, 'a later phone');
+    assert.deepEqual(homesOf(first.person), [], 'no join at People-on');
+    assert.equal(invited(inv.id).used_at, null, 'the invite stays open');
+    assert.deepEqual(await as(next, 'POST', '/v1/people/owner', { home: A.home }, A.auth), { status: 200, body: { home: A.home, role: 'owner' } });
+    // Later, from "Invited to a gate? Sign in" (no Home's login): B joins.
+    assert.equal((await as(next, 'POST', '/v1/people/signout')).status, 200);
+    await signIn('own@example.com', next.key);
+    assert.deepEqual(homesOf(first.person).map((h) => `${h.home}:${h.role}`).sort(), [`${A.home}:owner`, `${B.home}:member`].sort());
+  });
+
+  await t.test('a sign-in while the invite email is still sending joins; when the send then fails, the row stays used', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    const key = deviceKey();
+    await start({ email: 'slow@example.com' }, key); // the code went before the invite
+    const send = email.send;
+    let release = () => {};
+    const held = new Promise((r) => { release = r; });
+    email.send = async function (to, subject, text) {
+      if (to === 'slow@example.com') { await held; throw new Error('fake email: down'); }
+      return send.call(this, to, subject, text);
+    };
+    try {
+      const sending = as(owner, 'POST', '/v1/people/invites', { home, name: 'Slow', email: 'slow@example.com' });
+      const row = () => v.db.prepare("select * from people_invites where contact = 'email:slow@example.com' and owner = ?").get(owner.person);
+      for (let i = 0; !row() && i < 400; i++) await new Promise((r) => setTimeout(r, 5));
+      assert.ok(row(), 'kept before the send');
+      const slow = await verify({ email: 'slow@example.com' }, key);
+      assert.deepEqual(homesOf(slow.person), [{ home, role: 'member' }], 'joined while the email was on its way');
+      release();
+      assert.deepEqual(await sending, { status: 503, body: { error: 'email failed' } });
+      assert.ok(row().used_at != null && row().revoked_at == null, 'used, not revoked');
+      assert.deepEqual(homesOf(slow.person), [{ home, role: 'member' }], 'the membership stays');
+    } finally {
+      email.send = send;
+      release();
+    }
+  });
+
+  await t.test('a callback that throws: the sign-in stands, the next callback runs, the log names no address', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    await invite(owner, home, 'boom@example.com');
+    const seen = [];
+    v.signin.onSignedIn((person, phone, { contact }) => { if (contact.value === 'boom@example.com') throw new TypeError(`no ${contact.value}`); });
+    v.signin.onSignedIn((person, phone, { contact, hubHome }) => {
+      if (contact.value === 'boom@example.com') seen.push([person.id, phone.id, contact.key, hubHome]);
+    });
+    const before = logged.length;
+    const boom = await signIn('boom@example.com');
+    assert.deepEqual(seen, [[boom.person, boom.phone, 'email:boom@example.com', null]]);
+    assert.deepEqual(homesOf(boom.person), [{ home, role: 'member' }], 'the join ran before it');
+    assert.equal((await as(boom, 'GET', '/v1/people/home')).status, 200, 'the session works');
+    const lines = logged.slice(before);
+    assert.ok(lines.includes('verifier: after sign-in: TypeError'), JSON.stringify(lines));
+    assert.ok(!lines.some((l) => l.includes('boom@')), 'no address in the log');
   });
 });

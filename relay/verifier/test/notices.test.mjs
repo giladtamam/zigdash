@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { expectContact } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { NOTICE, fakeSms } from '../signin.mjs';
+import { NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
 import { pushEndpoint, NOTICES_PER_DAY } from '../notices.mjs';
 import { phoneKeys, fakePushService } from './fakepush.mjs';
 
@@ -51,7 +51,7 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
   fs.writeFileSync(vapidFile, JSON.stringify(crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' })), { mode: 0o600 });
 
   let clock = Date.UTC(2026, 11, 4, 12);
-  const sms = fakeSms();
+  const sms = fakeSms(), email = fakeEmail();
   const logged = [];
   const keys = new Map(); // subscription path -> the phone's push keys
   const service = await fakePushService((p) => keys.get(p));
@@ -59,7 +59,7 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
   t.after(service.close);
   const { v, base, stop } = await serve({ PEOPLE_VAPID_FILE: vapidFile }, {
     // [hold], when set, keeps every push from leaving until it settles.
-    now: () => clock, sms, log: (...a) => logged.push(a.join(' ')), pushFetch: async (u, i) => { await hold; return service.fetch(u, i); },
+    now: () => clock, sms, email, log: (...a) => logged.push(a.join(' ')), pushFetch: async (u, i) => { await hold; return service.fetch(u, i); },
     control: async (commands) => commands.map((c) => ({ command: c.command })),
   });
   t.after(stop);
@@ -407,6 +407,67 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
     await v.notices.idle();
     assert.ok(v.notices.subscription(kept.phone));
     assert.ok(logged.some((l) => /answered 503 to a invite_accepted notice/.test(l)));
+  });
+
+  await t.test('a sign-in that joins: invite_accepted to each inviting owner once; a later phone waits once per Home', async () => {
+    /** Signs [address] in by email on [device] (a new one unless given): {person, phone, key, pending, device}. */
+    const signInEmail = async (address, model = 'iPhone', device = crypto.generateKeyPairSync('ed25519')) => {
+      v.db.prepare('delete from people_signin_starts').run();
+      const devicePub = device.publicKey.export({ format: 'jwk' }).x;
+      expectContact(v, { email: address });
+      assert.equal((await call('POST', '/v1/people/signin/start', { body: { email: address, devicePub, model, notice: NOTICE.version } })).status, 200);
+      const r = await call('POST', '/v1/people/signin/verify', { body: { email: address, code: email.lastCode(address), devicePub } });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      return { ...r.body, key: { privateKey: device.privateKey }, device };
+    };
+    /** An owner signed in by SMS, registered for pushes, with a Home of theirs: {o, home}. */
+    const ownerOf = async (number) => {
+      const o = await register(await signIn(number));
+      return { o, home: ownedHome(o) };
+    };
+    const inviteTo = async (x, name, address) =>
+      assert.equal((await as(x.o, 'POST', '/v1/people/invites', { home: x.home, name, email: address })).status, 200);
+    const seen = async (from) => (await pushed(from)).map((g) => [g.phone, g.payload.kind, g.payload.name, g.payload.home]).sort();
+
+    // A new person: one invite_accepted, and nothing waits (a first phone).
+    const A = await ownerOf('+972501000801'), B = await ownerOf('+972501000802'), C = await ownerOf('+972501000803');
+    await inviteTo(A, 'Avi', 'avi@example.com');
+    let from = service.got.length;
+    const avi = await register(await signInEmail('avi@example.com'));
+    assert.equal(avi.pending, false);
+    assert.deepEqual(await seen(from), [[A.o.phone, 'invite_accepted', 'Avi', A.home]]);
+    // Its link afterwards: the same answer, and nobody is told again.
+    const m = email.sent.filter((x) => x.to === 'avi@example.com' && x.text.includes('/i/')).at(-1);
+    const token = /\/i\/([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])/.exec(m.text)[1];
+    from = service.got.length;
+    assert.equal((await as(avi, 'POST', '/v1/people/invites/accept', { token })).status, 200);
+    assert.deepEqual(await pushed(from), []);
+
+    // A later phone of someone in A, invited to B and C: A's owner hears from sign-in's own
+    // loop, B's and C's from the join; one phone_waiting per Home, none twice.
+    const tal = await signInEmail('tal@example.com', 'Pixel 9');
+    people.addToHome(tal.person, A.home, 'member', 'Tal');
+    await inviteTo(B, 'Tal', 'tal@example.com');
+    await inviteTo(C, 'Tal', 'tal@example.com');
+    from = service.got.length;
+    const pad = await signInEmail('tal@example.com', 'iPad');
+    assert.equal(pad.pending, true);
+    assert.deepEqual(await seen(from), [
+      [A.o.phone, 'phone_waiting', 'Tal', A.home],
+      [B.o.phone, 'invite_accepted', 'Tal', B.home],
+      [B.o.phone, 'phone_waiting', 'Tal', B.home],
+      [C.o.phone, 'invite_accepted', 'Tal', C.home],
+      [C.o.phone, 'phone_waiting', 'Tal', C.home],
+    ].sort());
+
+    // That phone signs out and in again with a new open invite: its owner hears each once.
+    const D = await ownerOf('+972501000804');
+    await inviteTo(D, 'Tal', 'tal@example.com');
+    assert.equal((await as(pad, 'POST', '/v1/people/signout')).status, 200);
+    from = service.got.length;
+    const again = await signInEmail('tal@example.com', 'iPad', pad.device);
+    assert.equal(again.phone, pad.phone);
+    assert.deepEqual(await seen(from), [[D.o.phone, 'invite_accepted', 'Tal', D.home], [D.o.phone, 'phone_waiting', 'Tal', D.home]].sort());
   });
 });
 
