@@ -1,6 +1,6 @@
 # iOS 3.16.1 (163): the App Store build gets its entitlements
 
-Status: plan, rev 2 (2026-12-15; rev 1 scored 8). Go from the owner: "do the
+Status: plan scored 9 (rev 2, 2026-12-15); built. Go from the owner: "do the
 release".
 iOS only. Branch `release/ios-3.16.1`, from `ios/merge-3.16` (the live 3.16.0
 line, with main merged).
@@ -62,9 +62,9 @@ Today it calls `flutter build ipa` with signing on, which this team can't do;
 the real releases were typed by hand. It becomes:
 
 1. Pro is on unless `ZIGDASH_PRO_LIVE=0`, as in the Play build (today the
-   `ipa` target leaves it **off**), and the App Store id (public,
-   `6829857829`) is the default. Then the same guard as `bundle`: no analytics
-   key or no Pro, no build.
+   `ipa` target leaves it **off**), and the App Store id (public) is in the
+   script. Then the same guard as `bundle`: no analytics key or no Pro, no
+   build.
 2. `flutter build ipa --release --no-codesign`, with the defines it has.
 3. `tool/ios_package.py <archive>`, new, one file:
    - signs ad hoc, inside out: frameworks, the widget, the app;
@@ -98,6 +98,12 @@ device and a tap opens it in ZigDash, as for a Home Assistant home. One
 condition and a test. With it, one line in the same file: a password is shared
 only for a home with a username, so an empty one never sends a login MQTT
 doesn't allow.
+
+And one in Swift: builds up to 162 wrote the widget's data into the app's own
+preferences, the only place they could. That copy (home names, addresses, user
+names, device names; no passwords) is removed when 163 writes the new one.
+Otherwise a home deleted later would stay in it, and the privacy policy says it
+goes.
 
 ### 4. Version and texts
 

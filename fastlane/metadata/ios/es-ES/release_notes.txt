@@ -1,3 +1,5 @@
+• Los enlaces de invitación ahora abren ZigDash: toca el enlace del correo y la invitación se abre en la app.
+• Los widgets de la pantalla de inicio ahora encuentran tus dispositivos: abre ZigDash una vez y luego añade o edita el widget (iOS 17 o posterior). En la red Wi-Fi de casa, un toque enciende o apaga una luz o un enchufe, o mueve una persiana; con Home Assistant, abre el dispositivo en ZigDash.
 • Mapa de red: mira cómo llegan tus dispositivos Zigbee al hub, quién habla a través de quién y qué enlaces son débiles (Dispositivos › ⋯ › Mapa de red). Compártelo como imagen con el botón de compartir de arriba. Funciona con Zigbee2MQTT, directamente o a través de Home Assistant.
 • Puertas: un nuevo interruptor «Pulsar con un toque» en la página de la puerta, para una puerta sin sensor que abre, para y cierra con el mismo botón. Desactivado por defecto; cada teléfono elige por sí mismo.
 • Puertas: un botón Zigbee SONOFF SNZB-01P ya puede pulsar una puerta, como respaldo de tu teléfono. Añádelo en casa en Ajustes de la puerta › Botones. El historial muestra qué botón pulsó.

@@ -7,7 +7,12 @@ ZigDash Pro (in-app purchase "zigdash_pro", non-consumable) is in ⋯ › Settin
 
 The Local Network permission is asked when "Find my setup" scans the home network for the user's MQTT broker; the demo does not need it.
 
-New in this version (3.16.0):
+New in this version (3.16.1):
+
+- Home Screen widgets (iOS 17 or later) now show the user's devices. With the demo home: add the ZigDash widget to the Home Screen, then touch and hold it › Edit Widget › Device, and choose one. A tap on the widget opens that device in ZigDash. With a real Zigbee2MQTT home, on the home's network, its button switches the device.
+- Invite links (https://zigdash.app/i/…) now open the app on its invite screen. Joining still needs a sign-in with the invited email address (see People below).
+
+New in 3.16.0, the version before:
 
 - Network map (Devices › ⋯ › Network map): shows how the Zigbee devices reach the hub. In the demo home it shows a sample map. The share button at the top shares the map as a picture through the system share sheet; Save Image there asks for permission to add it to Photos.
 - Gates: a "Press with one tap" switch on the gate's page, and Zigbee buttons that press a gate (the gate's page › Gate settings › Buttons). Both need a gate at the user's home (see below).

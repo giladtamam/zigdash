@@ -1,3 +1,5 @@
+• Uitnodigingslinks openen nu ZigDash: tik op de link in de e-mail en de uitnodiging opent in de app.
+• Widgets op het beginscherm vinden nu je apparaten: open ZigDash één keer en voeg de widget daarna toe of wijzig hem (iOS 17 of nieuwer). Op de wifi thuis schakelt een tik een lamp of stekker of beweegt een rolluik; met Home Assistant opent een tik het apparaat in ZigDash.
 • Netwerkkaart: zie hoe je Zigbee-apparaten de hub bereiken, wie via wie praat en welke verbindingen zwak zijn (Apparaten › ⋯ › Netwerkkaart). Deel de kaart als afbeelding met de deelknop bovenaan. Werkt met Zigbee2MQTT, direct of via Home Assistant.
 • Poorten: een nieuwe schakelaar ‘Indrukken met één tik’ op de pagina van de poort, voor een poort zonder sensor die met dezelfde knop opent, stopt en sluit. Standaard uit; elke telefoon kiest zelf.
 • Poorten: een Zigbee-knop SONOFF SNZB-01P kan nu een poort indrukken, als reserve voor je telefoon. Voeg hem thuis toe via Poortinstellingen › Knoppen. De geschiedenis laat zien welke knop drukte.

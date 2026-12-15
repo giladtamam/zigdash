@@ -14,8 +14,8 @@
 #   tool/build_release.sh github  # -> build/github-release/zigdash-<version>-<abi>.apk
 #                                 #    per-ABI APKs for GitHub releases and IzzyOnDroid;
 #                                 #    always WITHOUT the analytics key (ADR 0006)
-#   tool/build_release.sh ipa     # -> build/ios/ipa/ZigDash.ipa (App Store, docs/design/ios.md);
-#                                 #    needs the Apple team in Xcode's signing settings
+#   tool/build_release.sh ipa     # -> build/ios/ipa/zigdash.ipa (App Store), signed and checked by
+#                                 #    tool/ios_package.py; needs the Apple account in Xcode
 #
 # Opt-in analytics (ADR 0006) need the Aptabase app key: $ZIGDASH_ANALYTICS_KEY,
 # else the gitignored tool/.analytics_key. Without one the build has no
@@ -48,24 +48,23 @@ PLAY=(--dart-define=ZIGDASH_FLAVOR=play)
 if [[ "${ZIGDASH_PRO_LIVE:-1}" == 1 ]]; then PLAY+=(--dart-define=ZIGDASH_PRO_LIVE=true); fi
 
 # The App Store build sells Pro through StoreKit, the same way; Rate needs the
-# App Store id ($ZIGDASH_APPSTORE_ID) from App Store Connect.
-APPSTORE=(--dart-define=ZIGDASH_FLAVOR=appstore)
-if [[ "${ZIGDASH_PRO_LIVE:-}" == 1 ]]; then APPSTORE+=(--dart-define=ZIGDASH_PRO_LIVE=true); fi
-if [[ -n "${ZIGDASH_APPSTORE_ID:-}" ]]; then APPSTORE+=(--dart-define=ZIGDASH_APPSTORE_ID="$ZIGDASH_APPSTORE_ID"); fi
+# App Store id.
+APPSTORE=(--dart-define=ZIGDASH_FLAVOR=appstore --dart-define=ZIGDASH_APPSTORE_ID=6829857829)
+if [[ "${ZIGDASH_PRO_LIVE:-1}" == 1 ]]; then APPSTORE+=(--dart-define=ZIGDASH_PRO_LIVE=true); fi
 
 TARGET="${1:-apk}"
 
-# A Play bundle must have what users of the last one had: the upload key (a
-# worktree without key.properties signs with the debug key, which Play
-# refuses), the analytics key (3.2.1 shipped without it and went silent) and
-# Pro.
-if [[ "$TARGET" == bundle ]]; then
+# A store build must have what users of the last one had: the analytics key
+# (3.2.1 shipped without it and went silent), Pro and, for Play, the upload key
+# (a worktree without key.properties signs with the debug key, which Play
+# refuses).
+if [[ "$TARGET" == bundle || "$TARGET" == ipa ]]; then
   missing=()
-  [[ -f android/key.properties ]] || missing+=("android/key.properties (copy it from the main checkout)")
+  [[ "$TARGET" == ipa || -f android/key.properties ]] || missing+=("android/key.properties (copy it from the main checkout)")
   [[ -n "$KEY" ]] || missing+=("the analytics key (tool/.analytics_key, copy it from the main checkout)")
   [[ "${ZIGDASH_PRO_LIVE:-1}" == 1 ]] || missing+=("Pro (ZIGDASH_PRO_LIVE is not 1)")
   if (( ${#missing[@]} )); then
-    printf 'refusing to build a Play bundle without:\n' >&2
+    printf 'refusing to build for a store without:\n' >&2
     printf '  - %s\n' "${missing[@]}" >&2
     exit 1
   fi
@@ -85,6 +84,8 @@ fi
 case "$TARGET" in
   apk)    tool/flutter build apk --release --no-tree-shake-icons --flavor play "${PLAY[@]}" "${DEFINES[@]}" ;;
   bundle) tool/flutter build appbundle --release --no-tree-shake-icons --flavor play "${PLAY[@]}" "${DEFINES[@]}" ;;
-  ipa)    tool/flutter build ipa --release --no-tree-shake-icons --flavor appstore "${APPSTORE[@]}" "${DEFINES[@]}" ;;
+  # The team has no registered device, so Xcode can't sign the archive.
+  ipa)    tool/flutter build ipa --release --no-codesign --no-tree-shake-icons --flavor appstore "${APPSTORE[@]}" "${DEFINES[@]}"
+          tool/ios_package.py build/ios/archive/Runner.xcarchive ;;
   *) echo "usage: $0 [apk|bundle|github|ipa]"; exit 2 ;;
 esac

@@ -1,3 +1,5 @@
+• Les liens d'invitation ouvrent maintenant ZigDash : touchez le lien dans l'e-mail et l'invitation s'ouvre dans l'app.
+• Les widgets de l'écran d'accueil trouvent maintenant vos appareils : ouvrez ZigDash une fois, puis ajoutez ou modifiez le widget (iOS 17 ou version ultérieure). Sur le Wi-Fi de la maison, un toucher allume ou éteint une lampe ou une prise, ou actionne un volet ; avec Home Assistant, il ouvre l'appareil dans ZigDash.
 • Carte du réseau : voyez comment vos appareils Zigbee atteignent le hub, qui passe par qui et quelles liaisons sont faibles (Appareils › ⋯ › Carte du réseau). Partagez-la en image avec le bouton de partage en haut. Fonctionne avec Zigbee2MQTT, directement ou via Home Assistant.
 • Portails : un nouvel interrupteur « Appuyer sans maintenir » sur la page du portail, pour un portail sans capteur qui s'ouvre, s'arrête et se ferme avec le même bouton. Désactivé par défaut ; chaque téléphone choisit pour lui-même.
 • Portails : un bouton Zigbee SONOFF SNZB-01P peut maintenant actionner un portail, en secours de votre téléphone. Ajoutez-le à la maison dans Réglages du portail › Boutons. L'historique indique quel bouton a appuyé.
