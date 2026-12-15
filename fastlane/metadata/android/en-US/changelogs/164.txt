@@ -1,0 +1,1 @@
+A security update, please install it. ZigDash now refuses forged certificates from a group of issuers whose keys turned out to be weak. The fix comes from Flutter, the toolkit ZigDash is built with. Nothing else in the app changes.
