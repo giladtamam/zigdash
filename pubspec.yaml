@@ -1,7 +1,7 @@
 name: zigdash
 description: "Material 3 MQTT dashboard for Zigbee2MQTT control."
 publish_to: 'none'
-version: 3.16.0+160
+version: 3.16.0+162
 
 environment:
   sdk: ^3.8.0
@@ -77,6 +77,9 @@ dependencies:
   crypto: ^3.0.7
   # AES-256-GCM for the remote relay (3.1): seals match hub/src/engine.js.
   pointycastle: ^3.9.1
+  # The App Store build encrypts through Apple's CryptoKit over FFI instead
+  # (lib/core/crypto/aead.dart).
+  ffi: ^2.2.0
   # Ed25519 device keys for ZigGate people (signed verifier requests); pure Dart.
   cryptography: ^2.7.0
   # QR code for adding a phone to remote control (3.1); pure Dart.

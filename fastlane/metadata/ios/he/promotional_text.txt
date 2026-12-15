@@ -1,0 +1,1 @@
+מכשירי ה-Zigbee2MQTT שלכם ב-iPhone: התחברו דרך Home Assistant או ל-broker ה-MQTT שלכם, והדשבורד נבנה לבד. בלי חשבון, בלי פרסומות.

@@ -1,0 +1,1 @@
+Twoje urządzenia Zigbee2MQTT na iPhonie: zaloguj się przez Home Assistanta lub połącz z brokerem MQTT, a pulpit utworzy się sam. Bez konta, bez reklam.

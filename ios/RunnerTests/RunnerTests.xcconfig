@@ -1,0 +1,6 @@
+// Only for a test run (xcodebuild test -xcconfig, see RunnerTests.swift). The
+// app exports just its three crypto functions (AppDelegate.swift); the tests
+// also need its Swift classes: every symbol of the module Runner, whose
+// mangled names start with _$s6Runner. No other target gets the flag.
+ZD_TEST_EXPORTS_Runner = -Wl,-exported_symbol,_?s6Runner*
+OTHER_LDFLAGS = $(inherited) $(ZD_TEST_EXPORTS_$(TARGET_NAME))

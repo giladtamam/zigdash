@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/features/pro/pro.dart' show proStore;
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
@@ -100,13 +101,24 @@ void main() {
   test('a plain setup says it does not start over, as a real boolean', () async {
     answers = [(200, _admitted())];
     expect(await setup.setUp('c1'), RemoteSetupResult.ready);
-    expect(seen.single, {'purchaseToken': 'tok', 'start_over': false});
+    expect(seen.single, {'purchaseToken': 'tok', 'store': proStore, 'start_over': false});
   });
 
   test('after the yes, it says so', () async {
     answers = [(200, _admitted())];
     expect(await setup.setUp('c1', startOver: true), RemoteSetupResult.ready);
-    expect(seen.single, {'purchaseToken': 'tok', 'start_over': true});
+    expect(seen.single, {'purchaseToken': 'tok', 'store': proStore, 'start_over': true});
+  });
+
+  // The verifier reads a missing store as Play and would refuse Apple's
+  // receipt (docs/design/ios-3.12.md): run with ZIGDASH_FLAVOR=appstore too.
+  test('the purchase names its store', () async {
+    const flavor = String.fromEnvironment('ZIGDASH_FLAVOR');
+    expect(proStore, flavor == 'appstore' ? 'apple' : 'play');
+    answers = [(200, _admitted())];
+    await setup.setUp('c1', startOver: true);
+    expect(seen.single['store'], proStore);
+    expect(seen.single['start_over'], isTrue);
   });
 
   test('home_in_use: its own answer, and nothing reaches the hub or the phone', () async {

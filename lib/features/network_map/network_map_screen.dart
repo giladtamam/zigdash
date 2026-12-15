@@ -124,6 +124,7 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen>
     final analytics = ref.read(analyticsProvider);
     final starMay =
         !demo &&
+        starAfterShare() &&
         !(ref.read(sharedPreferencesProvider).getBool(starAskedKey) ?? false);
     var ok = false;
     try {

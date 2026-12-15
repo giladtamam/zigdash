@@ -21,6 +21,7 @@ import '../../../data/last_known/last_known_store.dart';
 import '../../../data/repositories/connection_repo.dart';
 import '../../../data/repositories/dashboard_repo.dart';
 import '../home_rename.dart';
+import '../../../alerts/alert_push.dart' show AlertPush;
 import '../../devices/devices_providers.dart';
 import '../../hub_backup/hub_backup_providers.dart';
 import '../../network_map/network_map_providers.dart';
@@ -110,12 +111,15 @@ class HomeSettingsScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.go(Routes.homeAutomations(home.id)),
               ),
-              ListTile(
-                leading: const Icon(Icons.notifications_outlined),
-                title: Text(l10n.alertsTitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(Routes.homeAlerts(home.id)),
-              ),
+              // Alerts arrive through Android's push (alerts-2.3.md); iOS
+              // gets them over APNs in a later release (docs/design/ios.md).
+              if (AlertPush.available)
+                ListTile(
+                  leading: const Icon(Icons.notifications_outlined),
+                  title: Text(l10n.alertsTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(Routes.homeAlerts(home.id)),
+                ),
               // 3.3: the NFC tags this phone wrote for the Home.
               if (ref.watch(nfcStateProvider).valueOrNull case final nfc?
                   when nfc != NfcState.none)

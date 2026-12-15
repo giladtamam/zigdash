@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/net/mdns_lookup.dart';
@@ -1202,10 +1204,12 @@ class _AddressFieldState extends State<_AddressField> {
       AddressCheckStatus.notResolved
           when widget.platform == SetupPlatform.homeAssistant &&
               check!.host.toLowerCase().endsWith('.local') =>
-        l10n.setupAddressNotResolvedHa(check.host, l10n.haConnectButton),
-      AddressCheckStatus.notResolved => l10n.setupAddressNotResolved(
-        check!.host,
-      ),
+        Platform.isIOS
+            ? l10n.setupAddressNotResolvedHaIos(check.host, l10n.haConnectButton)
+            : l10n.setupAddressNotResolvedHa(check.host, l10n.haConnectButton),
+      AddressCheckStatus.notResolved => Platform.isIOS
+          ? l10n.setupAddressNotResolvedIos(check!.host)
+          : l10n.setupAddressNotResolved(check!.host),
       AddressCheckStatus.notLocal => l10n.setupAddressNotLocal(check!.host),
       AddressCheckStatus.invalid => l10n.setupAddressInvalid,
       _ => null,

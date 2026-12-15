@@ -1,0 +1,1 @@
+Seus dispositivos Zigbee2MQTT no iPhone: entre com o Home Assistant ou conecte ao seu broker MQTT, e o painel se monta sozinho. Sem conta, sem anúncios.

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,9 +14,9 @@ import '../../../core/l10n/l10n_ext.dart';
 enum ReminderKind { setup, hub }
 
 /// "Remind me tomorrow" where setup stops (2.9.7): one local notification a
-/// day later, cancelled once setup finishes. Scheduled on the phone with
-/// Android's alarm; nothing leaves it. From 3.4 also "Remind me in a week"
-/// on the "Nothing yet" screen ([ReminderKind.hub]).
+/// day later, cancelled once setup finishes. Scheduled on the phone (Android's
+/// alarm, or iOS's own notification schedule); nothing leaves it. From 3.4
+/// also "Remind me in a week" on the "Nothing yet" screen ([ReminderKind.hub]).
 abstract class SetupReminder {
   /// Asks for notification permission if needed, then schedules the
   /// reminder. False when the phone said no.
@@ -34,10 +35,38 @@ class LocalSetupReminder implements SetupReminder {
   static const _payload = 'setup_reminder';
   final _notes = FlutterLocalNotificationsPlugin();
 
+  /// On iOS nothing else sets the plugin up (alerts are Android-only for
+  /// now, docs/design/ios.md), and permission is asked at the tap.
+  static bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  static bool get _available => AlertPush.available || _ios;
+  static bool _iosReady = false;
+
+  Future<void> _initIos() async {
+    if (!_ios || _iosReady) return;
+    _iosReady = true;
+    await _notes.initialize(
+      settings: const InitializationSettings(
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _askPermission() async {
+    if (!_ios) return AlertPush.askPermission();
+    await _initIos();
+    final ios = _notes.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin>();
+    return await ios?.requestPermissions(alert: true, sound: true) ?? false;
+  }
+
   @override
   Future<bool> schedule(Locale locale, {ReminderKind kind = ReminderKind.setup}) async {
-    if (!AlertPush.available) return false;
-    if (!await AlertPush.askPermission()) return false;
+    if (!_available) return false;
+    if (!await _askPermission()) return false;
     final l10n = appL10n(locale);
     final android = _notes
         .resolvePlatformSpecificImplementation<
@@ -66,6 +95,7 @@ class LocalSetupReminder implements SetupReminder {
           l10n.reminderChannel,
           icon: 'ic_shortcut_tile',
         ),
+        iOS: const DarwinNotificationDetails(),
       ),
       // Inexact: no exact-alarm permission, and a few minutes either way
       // don't matter a day later.
@@ -77,16 +107,18 @@ class LocalSetupReminder implements SetupReminder {
 
   @override
   Future<void> cancel() async {
-    if (!AlertPush.available) return;
+    if (!_available) return;
     try {
+      await _initIos();
       await _notes.cancel(id: _id);
     } catch (_) {}
   }
 
   @override
   Future<bool> openedFromReminder() async {
-    if (!AlertPush.available) return false;
+    if (!_available) return false;
     try {
+      await _initIos();
       final d = await _notes.getNotificationAppLaunchDetails();
       return (d?.didNotificationLaunchApp ?? false) &&
           d?.notificationResponse?.payload == _payload;
@@ -148,7 +180,9 @@ class _RemindMeLaterState extends ConsumerState<RemindMeLater> {
         child: Text(
           set
               ? (hub ? l10n.noHubRemindSet : l10n.reminderSet)
-              : l10n.reminderNoPermission,
+              : defaultTargetPlatform == TargetPlatform.iOS
+                  ? l10n.reminderNoPermissionIos
+                  : l10n.reminderNoPermission,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium,
         ),

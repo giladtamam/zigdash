@@ -1,0 +1,1 @@
+Zigbee2MQTT-enhetene dine på iPhonen: logg inn med Home Assistant eller koble til MQTT-brokeren din, så bygger dashbordet seg selv. Ingen konto, ingen reklame.

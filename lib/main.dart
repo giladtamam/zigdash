@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'alerts/alert_push.dart';
 import 'app.dart';
 import 'core/analytics/analytics.dart' show readTestDevice, testDeviceProvider;
+import 'core/storage/secure_storage.dart' show clearKeychainOfOldInstall;
 import 'data/database/database.dart' show appDatabaseProvider;
 import 'features/onboarding/onboarding_provider.dart' show healFirstRun;
 import 'mqtt/dropped_connection.dart';
@@ -50,6 +51,9 @@ Future<void> main([List<String> args = const []]) async {
   }
   registerFontLicenses();
   final prefs = await SharedPreferences.getInstance();
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+    await clearKeychainOfOldInstall(prefs);
+  }
   await forgetZigGateView(prefs);
   // Before anything reads this phone's ids (a restored backup's are
   // another phone's): awaited in full, a small file read on the usual

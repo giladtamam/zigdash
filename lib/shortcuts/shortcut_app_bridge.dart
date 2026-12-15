@@ -24,9 +24,11 @@ import '../features/settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../l10n/app_localizations.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
+import 'ios_widgets.dart';
 import '../remote/remote_home.dart' show remoteHomeStoreProvider;
 import 'shortcut_commander.dart';
 import 'shortcut_service.dart';
+import '../features/gates/gate_store.dart' show gateListChanged;
 import 'shortcut_store.dart';
 import 'shortcut_usage.dart';
 
@@ -73,6 +75,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
 
   @override
   void dispose() {
+    gateListChanged.removeListener(_shareIosSoon);
     _dashboardChanges?.cancel();
     _resync?.cancel();
     _alertTaps?.cancel();
@@ -88,6 +91,8 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
   @override
   void initState() {
     super.initState();
+    // A device marked as a gate leaves the iOS widgets at once.
+    gateListChanged.addListener(_shareIosSoon);
     appChannel.setMethodCallHandler((call) async {
       if (call.method == 'action') _handle(call.arguments);
       return null;
@@ -132,6 +137,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
           await service.resyncControls();
           await service.resyncScenes();
           await service.resyncGroups();
+          await _shareIos();
           // Tiles follow renames and deleted Homes without a restart.
           await service.resyncTiles();
           await refreshShortcutTiles();
@@ -256,13 +262,44 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
     }
   }
 
+  AppLocalizations? _l10n;
+
+  void _shareIosSoon() => unawaited(_shareIos());
+
+  bool _sharingIos = false;
+  bool _shareIosAgain = false;
+
+  /// The iOS widgets' copy of the dashboards (ios_widgets.dart). One at a
+  /// time, and once more when asked meanwhile: an older read never lands
+  /// after a newer one (a gate would be back in the widgets).
+  Future<void> _shareIos() async {
+    final l10n = _l10n;
+    if (l10n == null) return;
+    if (_sharingIos) {
+      _shareIosAgain = true;
+      return;
+    }
+    _sharingIos = true;
+    try {
+      do {
+        _shareIosAgain = false;
+        await shareIosWidgets(
+            ref.read(appDatabaseProvider), ref.read(sharedPreferencesProvider), l10n);
+      } while (_shareIosAgain && mounted);
+    } finally {
+      _sharingIos = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final locale = l10n.localeName;
+    _l10n = l10n;
     if (_wordsFor != locale) {
       _wordsFor = locale;
       unawaited(ref.read(shortcutServiceProvider).writeStrings(l10n));
+      unawaited(_shareIos());
     }
     ref.watch(shortcutLiveStateProvider(l10n));
     return widget.child;

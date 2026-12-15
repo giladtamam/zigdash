@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/features/chat/chat_api.dart';
+import 'package:zigdash/features/pro/pro.dart' show proStore;
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/remote/founder.dart';
@@ -292,7 +293,7 @@ void main() {
       final (path, auth, body) = seen.single;
       expect(path, 'POST /v1/homes/h0me1d/upgrade');
       expect(auth, startsWith('Basic '));
-      expect(body, {'purchaseToken': 'play-token', 'store': 'play'});
+      expect(body, {'purchaseToken': 'play-token', 'store': proStore});
       final s = (await store.readFounder('c1'))!;
       expect([s.founder, s.endedAt(_now)], [false, false]);
       expect((await store.read('c1'))!.username, _login.username);

@@ -1,0 +1,1 @@
+Ihre Zigbee2MQTT-Geräte auf dem iPhone: mit Home Assistant anmelden oder mit dem MQTT-Broker verbinden, das Dashboard baut sich selbst. Kein Konto, keine Werbung.

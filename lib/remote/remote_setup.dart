@@ -155,7 +155,11 @@ class RemoteSetup {
     if (!mgr.isConnected || mgr.activeEndpoint == MqttEndpoint.relay) return RemoteSetupResult.notAtHome;
     final token = await _purchaseToken() ?? (relayIsTest && kDebugMode ? 'test-pro-$connectionId' : null);
     if (token == null) return RemoteSetupResult.noPro;
-    final (status, body) = await _call('POST', '/v1/homes', body: {'purchaseToken': token, 'start_over': startOver});
+    final (status, body) = await _call(
+      'POST',
+      '/v1/homes',
+      body: {'purchaseToken': token, 'store': proStore, 'start_over': startOver},
+    );
     if (status == 0) return RemoteSetupResult.unreachable;
     if (status == 402) return RemoteSetupResult.noPro;
     if (status == 409 && body?['error'] == 'home_in_use') return RemoteSetupResult.homeInUse;
@@ -274,7 +278,7 @@ class RemoteSetup {
     final token = await _purchaseToken() ?? (relayIsTest && kDebugMode ? 'test-pro-$connectionId' : null);
     if (token == null) return FounderUpgradeResult.noPurchase;
     final (status, body) = await _call('POST', '/v1/homes/${home.homeId}/upgrade',
-        body: {'purchaseToken': token, 'store': 'play'}, auth: home);
+        body: {'purchaseToken': token, 'store': proStore}, auth: home);
     switch (status) {
       case 200:
         await _store.writeFounder(connectionId, FounderStatus(fetchedAt: _now()));

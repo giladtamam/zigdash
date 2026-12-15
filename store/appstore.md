@@ -1,0 +1,95 @@
+# App Store Connect: ZigDash answers
+
+What to enter for the iOS app (docs/design/ios.md). The listing text and
+review notes are in `fastlane/metadata/ios/`; screenshots come from
+`tool/store/capture_ios.sh` (store/captures-ios/).
+
+## App record
+
+| Field | Value |
+|---|---|
+| Platform | iOS |
+| Name | ZigDash for Zigbee2MQTT |
+| Primary language | English (U.S.) |
+| Bundle ID | com.giladtamam.zigdash |
+| SKU | zigdash-ios |
+| User access | Full access |
+| Category | Utilities (primary), Lifestyle (secondary) |
+| Price | Free |
+| Age rating | 4+ (every questionnaire answer "None"/"No"; no web browsing, no user-generated content shared with others) |
+| Copyright | 2026 Gilad Tamam |
+| Support URL | https://zigdash.app/help/ |
+| Marketing URL | https://zigdash.app/ |
+| Privacy policy URL | https://github.com/giladtamam/zigdash/blob/main/store/PRIVACY.md |
+
+## In-app purchase
+
+| Field | Value |
+|---|---|
+| Type | Non-consumable |
+| Reference name | ZigDash Pro |
+| Product ID | zigdash_pro (the same as Play; ProBilling.swift and the relay expect it) |
+| Price | the tier nearest 7.99 EUR |
+| Display name / description | ZigDash Pro / Unlimited automations, remote control, longer history and the wall tablet's extras. One payment. |
+| Family Sharing | Off (Play has none either) |
+| Review screenshot | the Pro screen (Settings › ZigDash Pro) on an iPhone |
+
+Apple reviews the first in-app purchase together with an app version: attach
+it to the first submission, built with `ZIGDASH_PRO_LIVE=1`.
+
+## App Privacy ("nutrition labels")
+
+As published in App Store Connect on 2026-12-14, after the policy change in
+PR #114. No data type is used for tracking.
+
+**Linked to the user**, all for App Functionality:
+
+| Data type | What it is |
+|---|---|
+| Contact Info › Name | People: the account's name, and the names an owner gives the people they invite |
+| Contact Info › Email Address | People sign-in and invites; the email a user may add on Get help › Send |
+| Contact Info › Phone Number | People by SMS. Production sends email only (`PEOPLE_CONTACTS=email`), so this is declared ahead of time |
+| Identifiers › User ID | The People account; the relay's random Home ID |
+| Identifiers › Device ID | People: each phone's public key and model; the relay's login for each phone |
+| Usage Data › Other Usage Data | People: the press log (who, from which phone, which gate, when, the result), kept 12 months |
+| User Content › Customer Support | Get help: Send (the message, an optional email and the Support details, kept up to 6 months) and the assistant (Anthropic keeps API data up to 30 days) |
+| User Content › Other User Content | People: Home and gate names, gate-link labels |
+| Purchases › Purchase History | Remote control: the relay keeps a hash of the App Store original transaction id with the Home, and with People the Home's owner has an email |
+
+**Not linked to the user:**
+
+| Data type | What it is | Purpose |
+|---|---|---|
+| Location › Coarse Location | Usage data: the server keeps the country and, where known, the region of the IP address, never the address | Analytics |
+| Usage Data › Product Interaction | Usage data events (PRIVACY.md, Anonymous usage data). On by default, off in Settings | Analytics |
+| Diagnostics › Other Diagnostic Data | The setup error kind and scan counts inside those events | Analytics |
+
+Not collected: precise location, contacts, photos (the network map picture
+leaves only through the share sheet, to the app the user picks), crash data
+(no crash reporting or third-party analytics SDK), and device states, device
+names, addresses and MQTT traffic (they stay on the phone and the user's own
+broker; the relay carries only sealed data it can't read).
+
+## Export compliance (encryption) — the developer's answer
+
+Since build 96 (2026-11-02) `ITSAppUsesNonExemptEncryption` is **false** in
+ios/Runner/Info.plist, so a build doesn't ask:
+
+- The encryption ZigDash does itself (AES-256-GCM and PBKDF2-HMAC-SHA256, for
+  relay messages, hub backups and remote-key files) runs on Apple's CryptoKit
+  and CommonCrypto in the App Store build: lib/core/crypto/aead.dart, and
+  `zd_*` in ios/Runner/AppDelegate.swift. pointycastle, which the other builds
+  use, is not compiled into it. With it the answer was "standard algorithms
+  instead of the OS's", and Apple then asks for a French declaration (ANSSI).
+- TLS for MQTT, Home Assistant and the relay is Dart's own library (BoringSSL
+  inside the Flutter engine).
+- No proprietary algorithms. The app's full source is public (MIT, GitHub).
+
+Not legal advice; Apple's [table](https://developer.apple.com/help/app-store-connect/reference/export-compliance-documentation-for-encryption)
+and ANSSI's own page are the authority.
+
+## Review notes
+
+`fastlane/metadata/ios/review_information/notes.txt`: the demo home needs no
+hardware; where Pro and Restore purchase are; why Local Network is asked.
+Contact: the developer's name, phone and email go in App Store Connect.

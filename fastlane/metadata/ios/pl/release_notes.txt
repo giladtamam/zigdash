@@ -1,0 +1,7 @@
+• Mapa sieci: zobacz, jak twoje urządzenia Zigbee docierają do huba, kto komunikuje się przez kogo i które połączenia są słabe (Urządzenia › ⋯ › Mapa sieci). Udostępnij ją jako obraz przyciskiem udostępniania u góry. Działa z Zigbee2MQTT, bezpośrednio lub przez Home Assistant.
+• Bramy: nowy przełącznik „Naciśnij jednym dotknięciem” na stronie bramy, dla bramy bez czujnika, która otwiera się, zatrzymuje i zamyka tym samym przyciskiem. Domyślnie wyłączony; każdy telefon wybiera sam.
+• Bramy: przycisk Zigbee SONOFF SNZB-01P może teraz naciskać bramę, jako zapas dla telefonu. Dodaj go w domu w Ustawienia bramy › Przyciski. Historia pokazuje, który przycisk nacisnął.
+• People jest teraz na stronie każdej bramy: dotknij nazwy bramy na jej kafelku, a potem People, aby kogoś zaprosić, zatwierdzić nowy telefon lub zobaczyć, kto może otwierać twoje bramy.
+• People dla większych domów: wyszukiwanie znajduje osoby, zaproszenia i linki po nazwie, a „12” znajduje mieszkania 12 i 112, więc wpisuj numer mieszkania na początku, np. „12 Dana”. Lista działa szybko nawet przy 200 osobach, a przy kodzie jest „Wyślij nowy kod”.
+• Wylogowano cię na tym telefonie? Ustawienia › Dostęp do bram zaloguje cię ponownie. A jeśli żadnej z twoich bram nie można jeszcze udostępnić, Zaproś powie ci teraz, co naprawić, zamiast wysyłać zaproszenie, które nie otwiera żadnej bramy.
+• Jeśli udostępniasz anonimowe dane o użyciu, ZigDash liczy teraz też otwarcia strony urządzenia, tylko z rodzajem urządzenia, nigdy którego.

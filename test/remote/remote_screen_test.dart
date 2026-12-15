@@ -261,7 +261,65 @@ Future<_Sink> _page(
   return sink;
 }
 
+/// docs/design/ios-3.12.md §3: run with ZIGDASH_FLAVOR=appstore.
+void _appStoreTests() {
+  const apple = String.fromEnvironment('ZIGDASH_FLAVOR') == 'appstore';
+  void namesNoOtherStore(WidgetTester tester) {
+    final other = RegExp(r'Google|\bPlay\b|Android');
+    var seen = 0;
+    for (final t in tester.widgetList<Text>(find.byType(Text))) {
+      final text = t.data ?? t.textSpan?.toPlainText() ?? '';
+      seen++;
+      expect(other.hasMatch(text), isFalse, reason: text);
+    }
+    expect(seen, greaterThan(3));
+  }
+
+  group('the App Store build names no other store', () {
+    testWidgets('the buy door, with the price', (tester) async {
+      await _page(tester, pro: ProStatus.locked);
+      expect(find.byKey(const Key('remote-see-pro')), findsOneWidget);
+      expect(find.textContaining('€7.99'), findsWidgets);
+      namesNoOtherStore(tester);
+    });
+
+    testWidgets('Pro owned, ready to turn on', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked);
+      expect(find.byKey(const Key('remote-on')), findsOneWidget);
+      namesNoOtherStore(tester);
+    });
+
+    testWidgets('already on for this home: Start over', (tester) async {
+      await _page(
+        tester,
+        pro: ProStatus.unlocked,
+        report: const EngineReport(
+          version: '3.12.0',
+          runningOn: 'hub',
+          rulesLoaded: 0,
+          rulesUnknown: [],
+          stoppedSelf: false,
+          at: null,
+          remoteConnected: true,
+        ),
+      );
+      expect(find.byKey(const Key('remote-already')), findsOneWidget);
+      expect(find.byKey(const Key('remote-start-over')), findsOneWidget);
+      namesNoOtherStore(tester);
+    });
+
+    testWidgets('where the device may not pay: no other store is named', (
+      tester,
+    ) async {
+      await _page(tester, sold: false);
+      expect(find.byKey(const Key('remote-play-only')), findsNothing);
+      namesNoOtherStore(tester);
+    });
+  }, skip: !apple);
+}
+
 void main() {
+  _appStoreTests();
   group('what the page shows', () {
     RemoteState of({
       bool fits = true,
@@ -680,7 +738,8 @@ void main() {
     expect(find.byKey(const Key('remote-on')), findsNothing);
     // The free way is still shown.
     expect(find.text('Your own address'), findsOneWidget);
-  });
+    // The App Store build has no "Play version" to name (_appStoreTests).
+  }, skip: proFlavor == 'appstore');
 
   // 3.4.4: a home carried by Home Assistant could be sold remote control
   // and told it was on, though the relay is never used for it.

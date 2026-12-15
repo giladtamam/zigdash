@@ -7574,4 +7574,100 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get networkMapDevice => 'Gerät';
+
+  @override
+  String get proRestoreNoneIos =>
+      'Für diese Apple-ID wurde kein Kauf von ZigDash Pro gefunden.';
+
+  @override
+  String get proRestoreFailedIos =>
+      'Der App Store war nicht erreichbar. Versuch es gleich noch einmal.';
+
+  @override
+  String get panelToggleNoState => '(kein Status)';
+
+  @override
+  String get panelToggleError => 'Fehler';
+
+  @override
+  String get diagResolveLocalNameIos =>
+      'Dein Telefon konnte diesen Namen nicht finden. Prüfe die Schreibweise oder gib stattdessen die IP-Adresse ein (Home Assistant zeigt sie unter Einstellungen › System › Netzwerk).';
+
+  @override
+  String get reminderNoPermissionIos =>
+      'Mitteilungen sind für ZigDash aus, daher gibt es keine Erinnerung. Du kannst sie unter Einstellungen › ZigDash › Mitteilungen einschalten.';
+
+  @override
+  String get setupLocalNetworkIos =>
+      'ZigDash braucht Zugriff auf das lokale Netzwerk, um deinen Hub zu finden. Falls du abgelehnt hast, erlaube ihn unter Einstellungen › Datenschutz & Sicherheit › Lokales Netzwerk.';
+
+  @override
+  String setupAddressNotResolvedHaIos(String host, String button) {
+    return '$host ist von diesem Telefon aus nicht auffindbar. Tippe oben auf $button und nutze die Adresse, mit der du Home Assistant im Browser öffnest, oder gib hier die IP-Adresse ein. Home Assistant zeigt sie unter Einstellungen › System › Netzwerk.';
+  }
+
+  @override
+  String setupAddressNotResolvedIos(String host) {
+    return '$host konnte nicht aufgelöst werden. Prüfe den Namen oder versuche stattdessen die IP-Adresse. Home Assistant zeigt sie unter Einstellungen › System › Netzwerk.';
+  }
+
+  @override
+  String get tipNumberAddressBodyIos =>
+      'Wenn der Name nicht funktioniert, versuch die Zahlenadresse des Hubs, etwa 192.168.1.20.';
+
+  @override
+  String get wallFullscreenSubtitleIos =>
+      'Blendet auch die Statusleiste aus; der Home-Indikator wird gedimmt.';
+
+  @override
+  String get kioskPinForgotBodyIos =>
+      'Eine vergessene PIN lässt sich nur zurücksetzen, indem du ZigDash löschst und neu installierst. Das entfernt dieses Zuhause, sofern du kein Backup hast. Exportiere eines, bevor du eine PIN festlegst.';
+
+  @override
+  String get kioskGuidedAccessTitle =>
+      'Mit Geführtem Zugriff an ZigDash binden';
+
+  @override
+  String get kioskGuidedAccess =>
+      'iOS lässt ZigDash auf dem Bildschirm, bis du den Geführten Zugriff beendest: Schalte ihn unter Einstellungen › Bedienungshilfen › Geführter Zugriff ein und drücke dann in ZigDash dreimal die Seitentaste.';
+
+  @override
+  String get proFreeBodyIos =>
+      'Einrichtung, Dashboards, jede Gerätesteuerung, drei Automationen pro Zuhause und das Wandtablet selbst bleiben kostenlos. Nichts, was Sie heute nutzen, wird gesperrt.';
+
+  @override
+  String get proOnceIos =>
+      'Eine Zahlung, kein Abo. Auf einem anderen iPhone oder iPad mit demselben Apple Account gekauft? Es wird automatisch freigeschaltet, oder tippe auf Kauf wiederherstellen.';
+
+  @override
+  String get engineIntroTitle =>
+      'Automationen laufen auf Ihrem Hub, nicht auf dem Telefon';
+
+  @override
+  String get engineIntroBody =>
+      'ZigDash legt ZigDash Engine in Zigbee2MQTT auf Ihrem Hub. Es beobachtet Ihre Geräte und führt Ihre Regeln aus, damit das Licht angeht, wenn die Tür aufgeht, auch bei ausgeschaltetem Telefon und ohne Internet.';
+
+  @override
+  String get engineIntroNothingByHand =>
+      'Nichts von Hand zu installieren. ZigDash erledigt das über Ihr Heimnetz.';
+
+  @override
+  String engineIntroVersion(Object version) {
+    return 'Ihr Zigbee2MQTT hat Version $version.';
+  }
+
+  @override
+  String get engineIntroRemove =>
+      'Sie können ihn jederzeit auf diesem Bildschirm entfernen.';
+
+  @override
+  String get proPendingIos =>
+      'Dein Kauf wartet auf Genehmigung. Pro wird freigeschaltet, sobald er durch ist.';
+
+  @override
+  String get proPlayCantSellIos =>
+      'Der App Store kann Pro auf diesem Gerät gerade nicht verkaufen.';
+
+  @override
+  String get proPlayUnreachableIos => 'Der App Store war nicht erreichbar.';
 }

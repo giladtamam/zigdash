@@ -160,6 +160,36 @@ class _EmptyGuide extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         Text(l10n.guideIntro, style: theme.textTheme.bodyMedium),
+        // iOS asks for Local Network access on the first scan; a no leaves
+        // every scan empty, and iOS never asks again.
+        if (Platform.isIOS && state.hub == null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.tertiaryContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.lan_outlined,
+                  color: theme.colorScheme.onTertiaryContainer,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l10n.setupLocalNetworkIos,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onTertiaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Text(
           l10n.guideStep(step, rungs.length),

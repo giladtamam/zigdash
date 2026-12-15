@@ -86,6 +86,9 @@ class _ProScreenState extends ConsumerState<ProScreen>
   bool _restoring = false;
   bool _retrying = false;
 
+  /// The App Store build names its own store in every text.
+  static const _ios = proFlavor == 'appstore';
+
   void _say(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
@@ -97,10 +100,10 @@ class _ProScreenState extends ConsumerState<ProScreen>
     final l10n = context.l10n;
     _say(switch (splitAnswer(answer).word) {
       'unlocked' || 'unlocked_unacked' => l10n.proRestored,
-      'pending' => l10n.proPending,
-      'locked' => l10n.proRestoreNone,
-      'unavailable' => l10n.proPlayCantSell,
-      _ => l10n.proRestoreFailed,
+      'pending' => _ios ? l10n.proPendingIos : l10n.proPending,
+      'locked' => _ios ? l10n.proRestoreNoneIos : l10n.proRestoreNone,
+      'unavailable' => _ios ? l10n.proPlayCantSellIos : l10n.proPlayCantSell,
+      _ => _ios ? l10n.proRestoreFailedIos : l10n.proRestoreFailed,
     });
   }
 
@@ -110,8 +113,8 @@ class _ProScreenState extends ConsumerState<ProScreen>
     if (!mounted) return;
     final l10n = context.l10n;
     final text = switch (answer) {
-      'unavailable' => l10n.proPlayCantSell,
-      'error' => l10n.proRestoreFailed,
+      'unavailable' => _ios ? l10n.proPlayCantSellIos : l10n.proPlayCantSell,
+      'error' => _ios ? l10n.proRestoreFailedIos : l10n.proRestoreFailed,
       _ => null,
     };
     if (text != null) _say(text);
@@ -143,8 +146,8 @@ class _ProScreenState extends ConsumerState<ProScreen>
       children: [
         Text(
           ref.watch(proPlayRefusedProvider)
-              ? l10n.proPlayCantSell
-              : l10n.proPlayUnreachable,
+              ? (_ios ? l10n.proPlayCantSellIos : l10n.proPlayCantSell)
+              : (_ios ? l10n.proPlayUnreachableIos : l10n.proPlayUnreachable),
           key: const Key('pro-unavailable'),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyLarge,
@@ -185,7 +188,7 @@ class _ProScreenState extends ConsumerState<ProScreen>
         ? offer.fullPrice(Localizations.localeOf(context).toLanguageTag())
         : null;
     final saleEnded = !onSale && ref.watch(proSaleEndedProvider);
-    final remote = proFlavor == 'play' && ref.watch(proRemoteLineProvider);
+    final remote = proSold && ref.watch(proRemoteLineProvider);
 
     Widget item(IconData icon, String text) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -242,7 +245,10 @@ class _ProScreenState extends ConsumerState<ProScreen>
             const SizedBox(height: 24),
             Text(l10n.proFreeTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            Text(l10n.proFreeBody, style: theme.textTheme.bodyLarge),
+            Text(
+              _ios ? l10n.proFreeBodyIos : l10n.proFreeBody,
+              style: theme.textTheme.bodyLarge,
+            ),
             const SizedBox(height: 32),
             if (unlocked)
               Semantics(
@@ -265,7 +271,7 @@ class _ProScreenState extends ConsumerState<ProScreen>
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  l10n.proPending,
+                  _ios ? l10n.proPendingIos : l10n.proPending,
                   key: const Key('pro-pending'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium,
@@ -326,7 +332,7 @@ class _ProScreenState extends ConsumerState<ProScreen>
               ),
               const SizedBox(height: 8),
               Text(
-                l10n.proOnce,
+                _ios ? l10n.proOnceIos : l10n.proOnce,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
               ),

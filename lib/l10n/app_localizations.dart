@@ -12977,6 +12977,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Device'**
   String get networkMapDevice;
+
+  /// Restore purchase on the App Store build: the Apple ID owns no Pro.
+  ///
+  /// In en, this message translates to:
+  /// **'No ZigDash Pro purchase found for this Apple ID.'**
+  String get proRestoreNoneIos;
+
+  /// Restore purchase on the App Store build: the App Store did not answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the App Store. Try again in a moment.'**
+  String get proRestoreFailedIos;
+
+  /// No description provided for @panelToggleNoState.
+  ///
+  /// In en, this message translates to:
+  /// **'(no state)'**
+  String get panelToggleNoState;
+
+  /// No description provided for @panelToggleError.
+  ///
+  /// In en, this message translates to:
+  /// **'err'**
+  String get panelToggleError;
+
+  /// iOS variant of diagResolveLocalName: iOS resolves .local, so no Android claim. Settings › System › Network is Home Assistant's own menu path.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone couldn\'t find this name. Check that it\'s spelled right, or enter the IP address instead (Home Assistant shows it under Settings › System › Network).'**
+  String get diagResolveLocalNameIos;
+
+  /// No description provided for @reminderNoPermissionIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for ZigDash, so there\'s no reminder. You can turn them on in Settings › ZigDash › Notifications.'**
+  String get reminderNoPermissionIos;
+
+  /// No description provided for @setupLocalNetworkIos.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash needs Local Network access to find your hub. If you said no, allow it in Settings › Privacy & Security › Local Network.'**
+  String get setupLocalNetworkIos;
+
+  /// No description provided for @setupAddressNotResolvedHaIos.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} can\'t be found from this phone. Tap {button} above and use the address you open Home Assistant with in your browser, or type its IP address here. Home Assistant shows it under Settings › System › Network.'**
+  String setupAddressNotResolvedHaIos(String host, String button);
+
+  /// No description provided for @setupAddressNotResolvedIos.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} could not be looked up. Check the name, or try the IP address instead. Home Assistant shows it under Settings › System › Network.'**
+  String setupAddressNotResolvedIos(String host);
+
+  /// No description provided for @tipNumberAddressBodyIos.
+  ///
+  /// In en, this message translates to:
+  /// **'If the name doesn\'t work, try the hub\'s number address, like 192.168.1.20.'**
+  String get tipNumberAddressBodyIos;
+
+  /// No description provided for @wallFullscreenSubtitleIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Hides the status bar too; the Home indicator dims.'**
+  String get wallFullscreenSubtitleIos;
+
+  /// No description provided for @kioskPinForgotBodyIos.
+  ///
+  /// In en, this message translates to:
+  /// **'A forgotten PIN can only be reset by deleting and reinstalling ZigDash, which removes this Home unless you have a backup. Export one before setting a PIN.'**
+  String get kioskPinForgotBodyIos;
+
+  /// No description provided for @kioskGuidedAccessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock to ZigDash with Guided Access'**
+  String get kioskGuidedAccessTitle;
+
+  /// No description provided for @kioskGuidedAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS keeps ZigDash on screen until you end Guided Access: turn it on in Settings › Accessibility › Guided Access, then triple-click the side button in ZigDash.'**
+  String get kioskGuidedAccess;
+
+  /// No description provided for @proFreeBodyIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup, dashboards, every device control, three automations per home and the wall tablet itself stay free. Nothing you use today gets locked.'**
+  String get proFreeBodyIos;
+
+  /// No description provided for @proOnceIos.
+  ///
+  /// In en, this message translates to:
+  /// **'One payment, no subscription. Bought on another iPhone or iPad with the same Apple Account? It unlocks automatically, or tap Restore purchase.'**
+  String get proOnceIos;
+
+  /// No description provided for @engineIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automations run on your hub, not on your phone'**
+  String get engineIntroTitle;
+
+  /// No description provided for @engineIntroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash puts ZigDash Engine inside Zigbee2MQTT on your hub. It watches your devices and runs your rules, so a light turns on when the door opens even with your phone off and the internet down.'**
+  String get engineIntroBody;
+
+  /// No description provided for @engineIntroNothingByHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to install by hand. ZigDash does it over your home network.'**
+  String get engineIntroNothingByHand;
+
+  /// No description provided for @engineIntroVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Zigbee2MQTT is version {version}.'**
+  String engineIntroVersion(Object version);
+
+  /// No description provided for @engineIntroRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'You can remove it any time from this screen.'**
+  String get engineIntroRemove;
+
+  /// No description provided for @proPendingIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Your purchase is waiting for approval. Pro unlocks when it goes through.'**
+  String get proPendingIos;
+
+  /// No description provided for @proPlayCantSellIos.
+  ///
+  /// In en, this message translates to:
+  /// **'The App Store can\'t sell Pro on this device right now.'**
+  String get proPlayCantSellIos;
+
+  /// No description provided for @proPlayUnreachableIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the App Store.'**
+  String get proPlayUnreachableIos;
 }
 
 class _AppLocalizationsDelegate

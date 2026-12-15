@@ -1,0 +1,1 @@
+Dina Zigbee2MQTT-enheter på din iPhone: logga in med Home Assistant eller anslut till din MQTT-broker, så bygger panelen sig själv. Inget konto, inga annonser.

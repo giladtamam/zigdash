@@ -7516,4 +7516,99 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get networkMapDevice => 'Enhet';
+
+  @override
+  String get proRestoreNoneIos =>
+      'Inget köp av ZigDash Pro hittades för detta Apple-ID.';
+
+  @override
+  String get proRestoreFailedIos =>
+      'Kunde inte nå App Store. Försök igen om en stund.';
+
+  @override
+  String get panelToggleNoState => '(ingen status)';
+
+  @override
+  String get panelToggleError => 'fel';
+
+  @override
+  String get diagResolveLocalNameIos =>
+      'Telefonen hittade inte det här namnet. Kontrollera att det är rätt stavat, eller ange IP-adressen i stället (Home Assistant visar den under Inställningar › System › Nätverk).';
+
+  @override
+  String get reminderNoPermissionIos =>
+      'Notiser är avstängda för ZigDash, så det blir ingen påminnelse. Du kan slå på dem i Inställningar › ZigDash › Notiser.';
+
+  @override
+  String get setupLocalNetworkIos =>
+      'ZigDash behöver åtkomst till lokalt nätverk för att hitta din hubb. Om du sa nej, tillåt det i Inställningar › Integritet och säkerhet › Lokalt nätverk.';
+
+  @override
+  String setupAddressNotResolvedHaIos(String host, String button) {
+    return '$host går inte att hitta från den här telefonen. Tryck på $button ovan och använd adressen du öppnar Home Assistant med i webbläsaren, eller skriv IP-adressen här. Home Assistant visar den under Inställningar › System › Nätverk.';
+  }
+
+  @override
+  String setupAddressNotResolvedIos(String host) {
+    return '$host kunde inte slås upp. Kontrollera namnet, eller prova IP-adressen i stället. Home Assistant visar den under Inställningar › System › Nätverk.';
+  }
+
+  @override
+  String get tipNumberAddressBodyIos =>
+      'Om namnet inte fungerar, prova hubbens sifferadress, till exempel 192.168.1.20.';
+
+  @override
+  String get wallFullscreenSubtitleIos =>
+      'Döljer även statusfältet; hemindikatorn tonas ned.';
+
+  @override
+  String get kioskPinForgotBodyIos =>
+      'En glömd PIN kan bara återställas genom att radera och installera om ZigDash, vilket tar bort det här hemmet om du inte har en säkerhetskopia. Exportera en innan du anger en PIN.';
+
+  @override
+  String get kioskGuidedAccessTitle => 'Lås till ZigDash med Guidad åtkomst';
+
+  @override
+  String get kioskGuidedAccess =>
+      'iOS håller ZigDash på skärmen tills du avslutar Guidad åtkomst: slå på det i Inställningar › Hjälpmedel › Guidad åtkomst och trippelklicka sedan på sidoknappen i ZigDash.';
+
+  @override
+  String get proFreeBodyIos =>
+      'Konfiguration, instrumentpaneler, styrning av alla enheter, tre automationer per hem och själva väggplattan förblir gratis. Inget du använder i dag låses.';
+
+  @override
+  String get proOnceIos =>
+      'En betalning, ingen prenumeration. Köpt på en annan iPhone eller iPad med samma Apple-konto? Det låses upp automatiskt, eller tryck på Återställ köp.';
+
+  @override
+  String get engineIntroTitle =>
+      'Automationer körs på hubben, inte på telefonen';
+
+  @override
+  String get engineIntroBody =>
+      'ZigDash lägger ZigDash Engine i Zigbee2MQTT på din hubb. Det bevakar dina enheter och kör dina regler, så att en lampa tänds när dörren öppnas även med telefonen avstängd och utan internet.';
+
+  @override
+  String get engineIntroNothingByHand =>
+      'Inget att installera för hand. ZigDash gör det via hemnätverket.';
+
+  @override
+  String engineIntroVersion(Object version) {
+    return 'Din Zigbee2MQTT är version $version.';
+  }
+
+  @override
+  String get engineIntroRemove =>
+      'Du kan ta bort den när som helst från den här skärmen.';
+
+  @override
+  String get proPendingIos =>
+      'Köpet väntar på godkännande. Pro låses upp när det har gått igenom.';
+
+  @override
+  String get proPlayCantSellIos =>
+      'App Store kan inte sälja Pro på den här enheten just nu.';
+
+  @override
+  String get proPlayUnreachableIos => 'Kunde inte nå App Store.';
 }

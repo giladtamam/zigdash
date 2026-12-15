@@ -1380,6 +1380,35 @@ void main() {
       await _done(tester);
     });
 
+    // docs/design/ios-3.12.md §8: the same Home on an iPhone, which has no
+    // push yet: the gate page opens with History, without the alerts row,
+    // and offers nothing Android-only.
+    testWidgets('on an iPhone: no alerts row, nothing Android-only', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await showWith(tester, alerts: alertsWith(['someone-else']));
+        await engineKeepsLog(tester);
+        expect(find.byType(GatePage), findsOneWidget);
+        expect(find.text('History'), findsOneWidget);
+        expect(find.text('Set up alerts'), findsNothing);
+        expect(find.text('Gate alerts'), findsNothing);
+        expect(find.byType(SwitchListTile), findsNothing);
+        final android = RegExp(
+          r'NFC|widget|Quick Settings|notification|Android|Google',
+          caseSensitive: false,
+        );
+        for (final t in tester.widgetList<Text>(find.byType(Text))) {
+          final text = t.data ?? t.textSpan?.toPlainText() ?? '';
+          expect(android.hasMatch(text), isFalse, reason: text);
+        }
+        await _done(tester);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     for (final (answer, staysOn) in [
       ({'ok': true}, true),
       ({'why': 'not_home'}, false),

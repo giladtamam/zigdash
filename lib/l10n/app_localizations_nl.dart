@@ -7545,4 +7545,100 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get networkMapDevice => 'Apparaat';
+
+  @override
+  String get proRestoreNoneIos =>
+      'Geen aankoop van ZigDash Pro gevonden voor deze Apple ID.';
+
+  @override
+  String get proRestoreFailedIos =>
+      'De App Store was niet bereikbaar. Probeer het zo opnieuw.';
+
+  @override
+  String get panelToggleNoState => '(geen status)';
+
+  @override
+  String get panelToggleError => 'fout';
+
+  @override
+  String get diagResolveLocalNameIos =>
+      'Je telefoon kon deze naam niet vinden. Controleer of hij goed gespeld is, of vul in plaats daarvan het IP-adres in (Home Assistant toont het onder Instellingen › Systeem › Netwerk).';
+
+  @override
+  String get reminderNoPermissionIos =>
+      'Meldingen staan uit voor ZigDash, dus er komt geen herinnering. Je kunt ze aanzetten in Instellingen › ZigDash › Meldingen.';
+
+  @override
+  String get setupLocalNetworkIos =>
+      'ZigDash heeft toegang tot het lokale netwerk nodig om je hub te vinden. Heb je nee gezegd, sta het dan toe in Instellingen › Privacy en beveiliging › Lokaal netwerk.';
+
+  @override
+  String setupAddressNotResolvedHaIos(String host, String button) {
+    return '$host is vanaf deze telefoon niet te vinden. Tik hierboven op $button en gebruik het adres waarmee je Home Assistant in de browser opent, of typ hier het IP-adres. Home Assistant toont het onder Instellingen › Systeem › Netwerk.';
+  }
+
+  @override
+  String setupAddressNotResolvedIos(String host) {
+    return '$host kon niet worden opgezocht. Controleer de naam, of probeer het IP-adres. Home Assistant toont het onder Instellingen › Systeem › Netwerk.';
+  }
+
+  @override
+  String get tipNumberAddressBodyIos =>
+      'Werkt de naam niet, probeer dan het cijferadres van de hub, zoals 192.168.1.20.';
+
+  @override
+  String get wallFullscreenSubtitleIos =>
+      'Verbergt ook de statusbalk; de thuisindicator wordt gedimd.';
+
+  @override
+  String get kioskPinForgotBodyIos =>
+      'Een vergeten pincode kun je alleen herstellen door ZigDash te verwijderen en opnieuw te installeren, wat dit huis verwijdert tenzij je een back-up hebt. Exporteer er een voordat je een pincode instelt.';
+
+  @override
+  String get kioskGuidedAccessTitle =>
+      'Vastzetten op ZigDash met Begeleide toegang';
+
+  @override
+  String get kioskGuidedAccess =>
+      'iOS houdt ZigDash in beeld tot je Begeleide toegang beëindigt: zet het aan in Instellingen › Toegankelijkheid › Begeleide toegang en klik dan in ZigDash drie keer op de zijknop.';
+
+  @override
+  String get proFreeBodyIos =>
+      'Instellen, dashboards, de bediening van elk apparaat, drie automatiseringen per huis en de wandtablet zelf blijven gratis. Niets wat je vandaag gebruikt, gaat op slot.';
+
+  @override
+  String get proOnceIos =>
+      'Eén betaling, geen abonnement. Gekocht op een andere iPhone of iPad met hetzelfde Apple Account? Het wordt automatisch ontgrendeld, of tik op Aankoop herstellen.';
+
+  @override
+  String get engineIntroTitle =>
+      'Automatiseringen draaien op je hub, niet op je telefoon';
+
+  @override
+  String get engineIntroBody =>
+      'ZigDash zet ZigDash Engine in Zigbee2MQTT op je hub. Het let op je apparaten en voert je regels uit, zodat een lamp aangaat als de deur opengaat, ook met je telefoon uit en zonder internet.';
+
+  @override
+  String get engineIntroNothingByHand =>
+      'Niets met de hand te installeren. ZigDash doet het via je thuisnetwerk.';
+
+  @override
+  String engineIntroVersion(Object version) {
+    return 'Je Zigbee2MQTT is versie $version.';
+  }
+
+  @override
+  String get engineIntroRemove =>
+      'Je kunt hem altijd vanaf dit scherm verwijderen.';
+
+  @override
+  String get proPendingIos =>
+      'Je aankoop wacht op goedkeuring. Pro wordt ontgrendeld zodra die rond is.';
+
+  @override
+  String get proPlayCantSellIos =>
+      'De App Store kan Pro nu niet verkopen op dit apparaat.';
+
+  @override
+  String get proPlayUnreachableIos => 'De App Store was niet bereikbaar.';
 }

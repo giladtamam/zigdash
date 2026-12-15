@@ -1,0 +1,1 @@
+Tus dispositivos Zigbee2MQTT en tu iPhone: entra con Home Assistant o conecta con tu bróker MQTT, y el panel se crea solo. Sin cuenta, sin anuncios.

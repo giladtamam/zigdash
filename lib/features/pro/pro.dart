@@ -32,12 +32,20 @@ enum ProStatus {
 }
 
 /// Which build this is: `foss` (GitHub, IzzyOnDroid, F-Droid: no billing,
-/// everything unlocked) or `play`. Set by tool/build_release.sh together
-/// with the Android flavor of the same name.
+/// everything unlocked), `play`, or `appstore` (docs/design/ios.md). Set by
+/// tool/build_release.sh together with the flavor of the same name.
 const proFlavor = String.fromEnvironment(
   'ZIGDASH_FLAVOR',
   defaultValue: 'foss',
 );
+
+/// Whether this build sells Pro through its store: Play or the App Store.
+/// "Play" in the names below means that store (docs/design/ios-3.12.md):
+/// ProBilling.swift answers the same contract as ProBilling.kt.
+const proSold = proFlavor == 'play' || proFlavor == 'appstore';
+
+/// Which store [proPurchaseToken] comes from, for the relay.
+const proStore = proFlavor == 'appstore' ? 'apple' : 'play';
 
 /// Whether the Play build offers Pro yet (the payments profile and the
 /// product exist). Until then Pro views are hidden in the Play build.
@@ -86,6 +94,15 @@ const proOfferedKey = 'pro_offered';
 /// isn't: a moment without Play (offline, the billing service restarting,
 /// a fresh install before Play has synced) then can't hide what was bought.
 const proOwnedKey = 'pro_owned';
+
+/// App Store build: until when (ms) a purchase waits for approval (Ask to
+/// Buy). StoreKit doesn't list a waiting purchase, so `status` answers
+/// `locked` meanwhile; until this passes that reads as `pending`, and Get
+/// Pro stays away. Removed when Apple says unlocked or locked unasked.
+const proApplePendingKey = 'pro_apple_pending_until';
+
+/// How long an unanswered Ask to Buy request is believed to wait.
+const proApplePendingFor = Duration(hours: 24);
 
 /// "1" once this install sent `unlocked` (3.8.6): the event goes once per
 /// install, on the first change to owned after an Unlock tap, whichever
@@ -345,9 +362,11 @@ class ProBilling extends Notifier<ProStatus> {
     return _askStatus();
   }
 
-  /// Restore purchase: [refresh], counted with what it found.
+  /// Restore purchase: [refresh], counted with what it found. The App
+  /// Store build syncs with Apple first (App Review requires it), which may
+  /// ask for the Apple ID's password: no time limit there.
   Future<String?> restore() async {
-    final word = await refresh();
+    final word = proFlavor == 'appstore' ? await _syncStore() : await refresh();
     _track(
       ProEvent(
         ProStep.restore,
@@ -361,6 +380,21 @@ class ProBilling extends Notifier<ProStatus> {
       ),
     );
     return word;
+  }
+
+  /// The App Store's `restore`: the status after syncing with Apple.
+  Future<String> _syncStore() async {
+    _retry?.cancel();
+    _tries = 0;
+    String? raw;
+    try {
+      raw = await _billing.invokeMethod<String>('restore');
+    } on MissingPluginException {
+      raw = 'unavailable';
+    } on PlatformException {
+      raw = 'error';
+    }
+    return applyStatus(raw);
   }
 
   Future<String> _askStatus() async {
@@ -403,6 +437,7 @@ class ProBilling extends Notifier<ProStatus> {
     }
     _tries = 0;
     _retry?.cancel();
+    if (word == 'locked' && _appleWaits) word = 'pending';
     if (word == 'unavailable') {
       state = ProStatus.unavailable;
       _set(proPendingProvider, false);
@@ -420,10 +455,24 @@ class ProBilling extends Notifier<ProStatus> {
   Future<String> applyPurchase(Object? raw) async {
     final word = splitAnswer(raw).word;
     if (_confirmed.contains(word)) {
+      if (word == 'pending' && proFlavor == 'appstore') {
+        final until = DateTime.now().add(proApplePendingFor);
+        await _write(
+          (p) => p.setInt(proApplePendingKey, until.millisecondsSinceEpoch),
+        );
+      }
       await _applyConfirmed(word);
       _syncChecks();
     }
     return word;
+  }
+
+  /// App Store build: a purchase still waits for approval
+  /// ([proApplePendingKey]).
+  bool get _appleWaits {
+    if (proFlavor != 'appstore') return false;
+    final until = _prefs?.getInt(proApplePendingKey);
+    return until != null && DateTime.now().millisecondsSinceEpoch < until;
   }
 
   /// `unlocked`, `unlocked_unacked`, `pending` or `locked`, from any source.
@@ -436,6 +485,7 @@ class ProBilling extends Notifier<ProStatus> {
       await _write((p) async {
         await p.setString(proOfferedKey, '1');
         await p.setString(proOwnedKey, '1');
+        await p.remove(proApplePendingKey);
       });
     } else {
       state = ProStatus.locked;
@@ -471,6 +521,8 @@ class ProBilling extends Notifier<ProStatus> {
       case 'statusChanged':
         final word = splitAnswer(call.arguments).word;
         if (_confirmed.contains(word)) {
+          // Apple's own word ends the wait for approval.
+          await _write((p) => p.remove(proApplePendingKey));
           await _applyConfirmed(word);
           _syncChecks();
         }
@@ -632,15 +684,13 @@ final proBillingProvider = NotifierProvider<ProBilling, ProStatus>(
 
 /// This build's Pro status.
 final proStatusProvider = Provider<ProStatus>((ref) {
-  if (proFlavor != 'play') return ProStatus.unlocked;
+  if (!proSold) return ProStatus.unlocked;
   if (!proLive) return ProStatus.unavailable;
   return ref.watch(proBillingProvider);
 });
 
-/// Whether this build sells Pro at all: the Play build with Pro live.
-final proSoldBuildProvider = Provider<bool>(
-  (ref) => proFlavor == 'play' && proLive,
-);
+/// Whether this build sells Pro at all: a store build with Pro live.
+final proSoldBuildProvider = Provider<bool>((ref) => proSold && proLive);
 
 /// Whether Pro is shown where it is sold (the Settings row, the remote
 /// door, the founder's Get Pro): the Play build, Pro live, and Play hasn't
@@ -656,7 +706,7 @@ final proShownProvider = Provider<bool>((ref) {
 /// build can't (outside Play, before Pro is live, once it's bought, or
 /// while a purchase is open), which disables Unlock.
 final proPurchaseProvider = Provider<Future<String?> Function()?>((ref) {
-  if (proFlavor != 'play' || !proLive) return null;
+  if (!proSold || !proLive) return null;
   if (ref.watch(proStatusProvider) != ProStatus.locked) return null;
   if (ref.watch(proBuyingProvider)) return null;
   return () => ref.read(proBillingProvider.notifier).buy();
@@ -676,10 +726,11 @@ Future<T?> proAskPlay<T>(String method) async {
   }
 }
 
-/// The Play purchase token of an owned Pro, for the ZigDash relay (3.1);
-/// null outside Play or without Pro.
+/// The proof of an owned Pro for the ZigDash relay (3.1): Play's purchase
+/// token, or the App Store's signed transaction ([proStore] says which);
+/// null outside a store build or without Pro.
 Future<String?> proPurchaseToken() async {
-  if (proFlavor != 'play') return null;
+  if (!proSold) return null;
   final t = await proAskPlay<String>('token');
   return (t == null || t.isEmpty) ? null : t;
 }
@@ -772,7 +823,7 @@ class ProOffer {
 /// the app comes back to the front (the screens invalidate it), so a sale
 /// line never outlives the sale.
 final proOfferProvider = FutureProvider.autoDispose<ProOffer?>((ref) async {
-  if (proFlavor != 'play' || !proLive) return null;
+  if (!proSold || !proLive) return null;
   return ProOffer.fromChannel(await proAskPlay<Map<Object?, Object?>>('offer'));
 });
 

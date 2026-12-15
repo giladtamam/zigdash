@@ -1,0 +1,1 @@
+Vos appareils Zigbee2MQTT sur votre iPhone : connexion via Home Assistant ou votre broker MQTT, et le tableau de bord se crée tout seul. Sans compte, sans pub.

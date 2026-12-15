@@ -1,0 +1,1 @@
+Your Zigbee2MQTT devices on your iPhone: sign in with Home Assistant or connect to your MQTT broker, and the dashboard builds itself. No account, no ads.

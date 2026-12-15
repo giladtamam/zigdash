@@ -1,0 +1,7 @@
+• Mapa da rede: veja como seus dispositivos Zigbee chegam ao hub, quem fala por meio de quem e quais conexões estão fracas (Dispositivos › ⋯ › Mapa da rede). Compartilhe-o como imagem pelo botão de compartilhar no topo. Funciona com Zigbee2MQTT, diretamente ou pelo Home Assistant.
+• Portões: um novo interruptor "Pressionar com um toque" na página do portão, para um portão sem sensor que abre, para e fecha no mesmo botão. Desligado por padrão; cada celular escolhe por si.
+• Portões: um botão Zigbee SONOFF SNZB-01P agora pode acionar um portão, como reserva do seu celular. Adicione-o em casa em Configurações do portão › Botões. O histórico mostra qual botão acionou.
+• People agora está na página de cada portão: toque no nome do portão no bloco dele e depois em People para convidar alguém, aprovar um celular novo ou ver quem pode abrir seus portões.
+• People para casas maiores: a busca encontra pessoas, convites e links pelo nome, e "12" encontra os apartamentos 12 e 112, então coloque o apartamento primeiro, como "12 Dana". A lista continua rápida com 200 pessoas, e a etapa do código tem "Enviar um novo código".
+• Saiu da conta neste celular? Configurações › Acesso a portões faz você entrar de novo. E se nenhum dos seus portões puder ser compartilhado ainda, Convidar agora diz o que corrigir em vez de enviar um convite que não abre nenhum portão.
+• Se você compartilha dados de uso anônimos, o ZigDash agora também conta quando a página de um dispositivo é aberta, só com o tipo de dispositivo, nunca qual.

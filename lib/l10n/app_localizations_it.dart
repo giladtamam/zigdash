@@ -7547,4 +7547,99 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get networkMapDevice => 'Dispositivo';
+
+  @override
+  String get proRestoreNoneIos =>
+      'Nessun acquisto di ZigDash Pro trovato per questo ID Apple.';
+
+  @override
+  String get proRestoreFailedIos =>
+      'Impossibile contattare l\'App Store. Riprova tra un momento.';
+
+  @override
+  String get panelToggleNoState => '(nessuno stato)';
+
+  @override
+  String get panelToggleError => 'err';
+
+  @override
+  String get diagResolveLocalNameIos =>
+      'Il telefono non ha trovato questo nome. Controlla che sia scritto bene, oppure inserisci l\'indirizzo IP (Home Assistant lo mostra in Impostazioni › Sistema › Rete).';
+
+  @override
+  String get reminderNoPermissionIos =>
+      'Le notifiche di ZigDash sono disattivate, quindi niente promemoria. Puoi attivarle in Impostazioni › ZigDash › Notifiche.';
+
+  @override
+  String get setupLocalNetworkIos =>
+      'ZigDash ha bisogno dell\'accesso alla rete locale per trovare il tuo hub. Se hai detto di no, consentilo in Impostazioni › Privacy e sicurezza › Rete locale.';
+
+  @override
+  String setupAddressNotResolvedHaIos(String host, String button) {
+    return '$host non si trova da questo telefono. Tocca $button qui sopra e usa l\'indirizzo con cui apri Home Assistant nel browser, oppure scrivi qui il suo indirizzo IP. Home Assistant lo mostra in Impostazioni › Sistema › Rete.';
+  }
+
+  @override
+  String setupAddressNotResolvedIos(String host) {
+    return 'Impossibile risolvere $host. Controlla il nome o prova invece con l\'indirizzo IP. Home Assistant lo mostra in Impostazioni › Sistema › Rete.';
+  }
+
+  @override
+  String get tipNumberAddressBodyIos =>
+      'Se il nome non funziona, prova l\'indirizzo numerico dell\'hub, come 192.168.1.20.';
+
+  @override
+  String get wallFullscreenSubtitleIos =>
+      'Nasconde anche la barra di stato; l\'indicatore Home si attenua.';
+
+  @override
+  String get kioskPinForgotBodyIos =>
+      'Un PIN dimenticato si può reimpostare solo eliminando e reinstallando ZigDash, il che rimuove questa casa se non hai un backup. Esportane uno prima di impostare un PIN.';
+
+  @override
+  String get kioskGuidedAccessTitle => 'Blocca su ZigDash con Accesso Guidato';
+
+  @override
+  String get kioskGuidedAccess =>
+      'iOS tiene ZigDash sullo schermo finché non termini l\'Accesso Guidato: attivalo in Impostazioni › Accessibilità › Accesso Guidato, poi premi tre volte il tasto laterale in ZigDash.';
+
+  @override
+  String get proFreeBodyIos =>
+      'Configurazione, dashboard, il controllo di ogni dispositivo, tre automazioni per casa e lo schermo a parete restano gratuiti. Niente di ciò che usi oggi verrà bloccato.';
+
+  @override
+  String get proOnceIos =>
+      'Un solo pagamento, nessun abbonamento. L\'hai acquistato su un altro iPhone o iPad con lo stesso Account Apple? Si sblocca da solo, oppure tocca Ripristina acquisto.';
+
+  @override
+  String get engineIntroTitle =>
+      'Le automazioni girano sull\'hub, non sul telefono';
+
+  @override
+  String get engineIntroBody =>
+      'ZigDash mette ZigDash Engine dentro Zigbee2MQTT sul tuo hub. Osserva i dispositivi ed esegue le tue regole, così una luce si accende quando la porta si apre anche col telefono spento e senza internet.';
+
+  @override
+  String get engineIntroNothingByHand =>
+      'Niente da installare a mano. ZigDash lo fa tramite la rete di casa.';
+
+  @override
+  String engineIntroVersion(Object version) {
+    return 'Il tuo Zigbee2MQTT è la versione $version.';
+  }
+
+  @override
+  String get engineIntroRemove =>
+      'Puoi rimuoverlo quando vuoi da questa schermata.';
+
+  @override
+  String get proPendingIos =>
+      'L\'acquisto è in attesa di approvazione. Pro si sblocca quando va a buon fine.';
+
+  @override
+  String get proPlayCantSellIos =>
+      'L\'App Store non può vendere Pro su questo dispositivo al momento.';
+
+  @override
+  String get proPlayUnreachableIos => 'Impossibile raggiungere l\'App Store.';
 }

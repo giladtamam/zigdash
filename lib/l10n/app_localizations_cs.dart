@@ -7521,4 +7521,98 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get networkMapDevice => 'Zařízení';
+
+  @override
+  String get proRestoreNoneIos =>
+      'Pro toto Apple ID se nenašel žádný nákup ZigDash Pro.';
+
+  @override
+  String get proRestoreFailedIos =>
+      'App Store se nepodařilo kontaktovat. Zkuste to za chvíli znovu.';
+
+  @override
+  String get panelToggleNoState => '(bez stavu)';
+
+  @override
+  String get panelToggleError => 'chyba';
+
+  @override
+  String get diagResolveLocalNameIos =>
+      'Telefon tento název nenašel. Zkontroluj, jestli je správně napsaný, nebo místo toho zadej IP adresu (Home Assistant ji ukazuje v Nastavení › Systém › Síť).';
+
+  @override
+  String get reminderNoPermissionIos =>
+      'Oznámení ZigDash jsou vypnutá, takže připomenutí nebude. Můžeš je zapnout v Nastavení › ZigDash › Oznámení.';
+
+  @override
+  String get setupLocalNetworkIos =>
+      'ZigDash potřebuje přístup k místní síti, aby našel tvůj hub. Pokud byl přístup odmítnut, povol ho v Nastavení › Soukromí a zabezpečení › Místní síť.';
+
+  @override
+  String setupAddressNotResolvedHaIos(String host, String button) {
+    return '$host z tohoto telefonu nelze najít. Klepni výše na $button a použij adresu, kterou Home Assistant otevíráš v prohlížeči, nebo sem napiš jeho IP adresu. Home Assistant ji ukazuje v Nastavení › Systém › Síť.';
+  }
+
+  @override
+  String setupAddressNotResolvedIos(String host) {
+    return '$host se nepodařilo vyhledat. Zkontroluj název, nebo zkus místo toho IP adresu. Home Assistant ji ukazuje v Nastavení › Systém › Síť.';
+  }
+
+  @override
+  String get tipNumberAddressBodyIos =>
+      'Pokud název nefunguje, zkus číselnou adresu hubu, třeba 192.168.1.20.';
+
+  @override
+  String get wallFullscreenSubtitleIos =>
+      'Skryje i stavový řádek; indikátor plochy ztlumí.';
+
+  @override
+  String get kioskPinForgotBodyIos =>
+      'Zapomenutý PIN jde resetovat jen smazáním a novou instalací ZigDash, což odstraní tento domov, pokud nemáš zálohu. Než PIN nastavíš, zálohu si vyexportuj.';
+
+  @override
+  String get kioskGuidedAccessTitle =>
+      'Zamknout na ZigDash přes Řízený přístup';
+
+  @override
+  String get kioskGuidedAccess =>
+      'iOS nechá ZigDash na obrazovce, dokud Řízený přístup neukončíš: zapni ho v Nastavení › Zpřístupnění › Řízený přístup a pak v ZigDash třikrát stiskni boční tlačítko.';
+
+  @override
+  String get proFreeBodyIos =>
+      'Nastavení, nástěnky, ovládání všech zařízení, tři automatizace na domácnost i samotný tablet na zdi zůstávají zdarma. Nic, co dnes používáš, se nezamkne.';
+
+  @override
+  String get proOnceIos =>
+      'Jedna platba, žádné předplatné. Koupil jsi to na jiném iPhonu nebo iPadu se stejným Apple účtem? Odemkne se automaticky, nebo klepni na Obnovit nákup.';
+
+  @override
+  String get engineIntroTitle => 'Automatizace běží na hubu, ne v telefonu';
+
+  @override
+  String get engineIntroBody =>
+      'ZigDash vloží ZigDash Engine do Zigbee2MQTT na vašem hubu. Sleduje vaše zařízení a spouští pravidla, takže se světlo rozsvítí při otevření dveří, i když je telefon vypnutý a nejde internet.';
+
+  @override
+  String get engineIntroNothingByHand =>
+      'Nic se neinstaluje ručně. ZigDash to udělá přes domácí síť.';
+
+  @override
+  String engineIntroVersion(Object version) {
+    return 'Váš Zigbee2MQTT má verzi $version.';
+  }
+
+  @override
+  String get engineIntroRemove => 'Kdykoli ho můžete odebrat z této obrazovky.';
+
+  @override
+  String get proPendingIos =>
+      'Váš nákup čeká na schválení. Pro se odemkne, jakmile projde.';
+
+  @override
+  String get proPlayCantSellIos =>
+      'App Store teď na tomto zařízení nemůže Pro prodat.';
+
+  @override
+  String get proPlayUnreachableIos => 'Nepodařilo se spojit s App Store.';
 }

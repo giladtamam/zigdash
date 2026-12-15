@@ -9,7 +9,7 @@ import '../features/devices/device_profile.dart';
 import '../features/gates/gate.dart';
 import '../features/gates/gate_shortcuts.dart' show gateAppOnly;
 import '../features/gates/gate_store.dart'
-    show gateOpenUnconfirmed, reloadShared, shortcutGatePrefix;
+    show gateListChanged, gateOpenUnconfirmed, reloadShared, shortcutGatePrefix;
 import '../features/panels/models/panel_config.dart';
 import '../features/panels/providers/panel_value_provider.dart'
     show composeTopic;
@@ -81,16 +81,20 @@ Future<void> syncShortcutGates(
       ),
   };
   final prefix = shortcutGatePrefix(connectionId);
+  var changed = false;
   for (final key in prefs.getKeys().toList()) {
     if (key.startsWith(prefix) && !want.containsKey(key)) {
       await prefs.remove(key);
+      changed = true;
     }
   }
   for (final e in want.entries) {
     if (prefs.getString(e.key) != e.value) {
+      changed = changed || !prefs.containsKey(e.key);
       await prefs.setString(e.key, e.value);
     }
   }
+  if (changed) gateListChanged.value++;
 }
 
 /// The [shortcutGateKey] value of [ieee], re-read: null when it is not

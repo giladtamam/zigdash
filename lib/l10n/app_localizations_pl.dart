@@ -7553,4 +7553,100 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get networkMapDevice => 'Urządzenie';
+
+  @override
+  String get proRestoreNoneIos =>
+      'Nie znaleziono zakupu ZigDash Pro dla tego Apple ID.';
+
+  @override
+  String get proRestoreFailedIos =>
+      'Nie udało się połączyć z App Store. Spróbuj ponownie za chwilę.';
+
+  @override
+  String get panelToggleNoState => '(brak stanu)';
+
+  @override
+  String get panelToggleError => 'błąd';
+
+  @override
+  String get diagResolveLocalNameIos =>
+      'Telefon nie znalazł tej nazwy. Sprawdź, czy jest poprawnie wpisana, albo wpisz zamiast niej adres IP (Home Assistant pokazuje go w Ustawienia › System › Sieć).';
+
+  @override
+  String get reminderNoPermissionIos =>
+      'Powiadomienia ZigDash są wyłączone, więc nie będzie przypomnienia. Możesz je włączyć w Ustawienia › ZigDash › Powiadomienia.';
+
+  @override
+  String get setupLocalNetworkIos =>
+      'ZigDash potrzebuje dostępu do sieci lokalnej, żeby znaleźć twój hub. Jeśli wybrano „Nie zezwalaj”, włącz go w Ustawienia › Prywatność i ochrona › Sieć lokalna.';
+
+  @override
+  String setupAddressNotResolvedHaIos(String host, String button) {
+    return 'Nie można znaleźć $host z tego telefonu. Stuknij $button powyżej i użyj adresu, pod którym otwierasz Home Assistant w przeglądarce, albo wpisz tutaj jego adres IP. Home Assistant pokazuje go w Ustawienia › System › Sieć.';
+  }
+
+  @override
+  String setupAddressNotResolvedIos(String host) {
+    return 'Nie udało się rozwiązać $host. Sprawdź nazwę albo spróbuj adresu IP. Home Assistant pokazuje go w Ustawienia › System › Sieć.';
+  }
+
+  @override
+  String get tipNumberAddressBodyIos =>
+      'Jeśli nazwa nie działa, spróbuj adresu liczbowego huba, np. 192.168.1.20.';
+
+  @override
+  String get wallFullscreenSubtitleIos =>
+      'Ukrywa też pasek stanu; wskaźnik ekranu początkowego przygasa.';
+
+  @override
+  String get kioskPinForgotBodyIos =>
+      'Zapomniany PIN można zresetować tylko przez usunięcie i ponowną instalację ZigDash, co usuwa ten dom, chyba że masz kopię zapasową. Wyeksportuj ją przed ustawieniem PIN-u.';
+
+  @override
+  String get kioskGuidedAccessTitle =>
+      'Zablokuj na ZigDash przez Dostęp nadzorowany';
+
+  @override
+  String get kioskGuidedAccess =>
+      'iOS trzyma ZigDash na ekranie, dopóki nie zakończysz Dostępu nadzorowanego: włącz go w Ustawienia › Dostępność › Dostęp nadzorowany, a potem w ZigDash naciśnij trzy razy boczny przycisk.';
+
+  @override
+  String get proFreeBodyIos =>
+      'Konfiguracja, pulpity, sterowanie każdym urządzeniem, trzy automatyzacje na dom i sam tablet na ścianie pozostają darmowe. Nic, czego używasz dziś, nie zostanie zablokowane.';
+
+  @override
+  String get proOnceIos =>
+      'Jedna płatność, bez subskrypcji. Kupione na innym iPhonie lub iPadzie z tym samym kontem Apple? Odblokuje się automatycznie albo stuknij Przywróć zakup.';
+
+  @override
+  String get engineIntroTitle =>
+      'Automatyzacje działają na hubie, nie na telefonie';
+
+  @override
+  String get engineIntroBody =>
+      'ZigDash umieszcza ZigDash Engine w Zigbee2MQTT na Twoim hubie. Obserwuje urządzenia i wykonuje reguły, więc światło zapali się po otwarciu drzwi, nawet gdy telefon jest wyłączony, a internet nie działa.';
+
+  @override
+  String get engineIntroNothingByHand =>
+      'Nic do instalowania ręcznie. ZigDash zrobi to przez sieć domową.';
+
+  @override
+  String engineIntroVersion(Object version) {
+    return 'Twój Zigbee2MQTT ma wersję $version.';
+  }
+
+  @override
+  String get engineIntroRemove =>
+      'Możesz go w każdej chwili usunąć z tego ekranu.';
+
+  @override
+  String get proPendingIos =>
+      'Zakup czeka na zatwierdzenie. Pro odblokuje się, gdy przejdzie.';
+
+  @override
+  String get proPlayCantSellIos =>
+      'App Store nie może teraz sprzedać Pro na tym urządzeniu.';
+
+  @override
+  String get proPlayUnreachableIos => 'Nie udało się połączyć z App Store.';
 }
