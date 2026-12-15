@@ -82,7 +82,8 @@ MQTT.
   or Chat for now: these run only in the store versions (Chat only in Google
   Play's).
 - **Private** — no ads, no account. Anonymous usage data you can turn off at
-  any time; builds without an analytics key (F-Droid, your own) send nothing at all.
+  any time; builds without an analytics key (the GitHub APKs, your own) send
+  nothing at all.
   Data lives on your device and your broker; with Remote control, the relay
   only ever holds it encrypted.
 
