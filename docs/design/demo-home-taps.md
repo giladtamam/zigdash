@@ -1,7 +1,7 @@
 # The demo home answers taps
 
-Status: plan, rev 2, 2026-12-15. Go for the build: 2026-12-15. Merging and releasing need their own go.
-Rev 1 scored 7/10. What changed is at the end.
+Status: plan, rev 3, 2026-12-15. Go for the build: 2026-12-15. Merging and releasing need their own go.
+Rev 1 scored 7/10, rev 2 8/10. What changed is at the end.
 
 ## What is wrong
 
@@ -42,13 +42,16 @@ an answer.
 typedef PretendHub = Iterable<MqttRxMessage> Function(String topic, String payload, DateTime now);
 ```
 
-- `hasPretendHub`, and `takesCommands`: there is a pretend hub, or the broker is connected.
+- `hasPretendHub`, and `takesCommands`: not disposed, and there is a pretend hub or the broker is connected.
 - `publishRaw` with a pretend hub: asks it at once (so two quick commands build on each other) and hands its
   answers out **in the next turn of the event loop**, as a socket would. An answer given inside the send would be
   missed by a screen that asks first and listens a moment later: the scene form does exactly that.
-- Handing out means: the newest-value list and the matching subscribers. Nothing else (see below). Nothing after
-  `dispose`: Add device sends its "stop pairing" while it closes, and a scene has pauses between its commands.
-- `readyForTap`: where it returned `isConnected` for a manager never asked to connect, it returns `takesCommands`.
+- The answers wait in one list with one timer. No answer, no timer. `dispose` cancels it, and nothing is sent or
+  answered afterwards: Add device sends its "stop pairing" while it closes, and a scene has pauses between its
+  commands. If the pretend hub throws, the command is lost with a line in the log, as a failed publish is today.
+- Handing out is the same `_fanOut` a broker's message goes through (the newest value, the saved value dropped, the
+  matching subscribers), except that `messages` doesn't hear of it.
+- `readyForTap` starts with: a pretend hub → `takesCommands`. The line after it ("never asked to connect") stays.
 
 Without a pretend hub `takesCommands` is `isConnected`, and `publishRaw` and `readyForTap` run the code they run
 today. The behaviour hangs on the hub being there, not on "never connected". Only `mqttManagerProvider` passes one,
@@ -69,7 +72,7 @@ file, never the list itself, so a second manager or test starts clean.
 |---|---|
 | `<device>/set` with JSON, `<device>/set/<property>`, or a plain word (`ON`, `OFF`, `TOGGLE`, `OPEN`, `CLOSE`, `STOP`, in any case) | The device's new state |
 | `<device>/get` | Its state as it is (this is what the scene form waits for) |
-| Anything under `<base>/bridge/` or `zigdash/` | Nothing. Pairing and rename stay as they are, and nothing pretends to be the Engine: gates, alerts, history, People and Chat all live under `zigdash/` |
+| Anything with `/bridge/` in it, or under `zigdash/` | Nothing. Pairing and rename stay as they are, and nothing pretends to be the Engine: gates, alerts, history, People and Chat all live under `zigdash/`. (`/bridge/` anywhere, so it holds when someone changes the demo's base topic.) |
 | Any other topic | The message itself, as a broker hands it to its listeners, so own MQTT tiles work |
 
 - `<device>` is the device's topic ("Desk lamp") or the one that demo homes made before 2.0 use ("desk_lamp"), for
@@ -82,12 +85,19 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
 - **Lamps and the plug:** `state` ON / OFF / TOGGLE. The plug reports 42 W on, 0 W off.
 - **Lamps:** `brightness` 1–254 turns the lamp on; 0 turns it off and keeps the last brightness for the next ON.
   An OFF in the same command wins and the rest of it is ignored; next to an ON, brightness decides.
-- **The colour lamp:** `color_temp` (142–500) sets white mode and drops the colour. `color` arrives as
-  `{"hex": …}` from the app's buttons and is answered as hue and saturation (not rounded) with `color_mode: hs`:
-  the hue slider reads only `color.hue`, and the chosen colour button lights up only on an exact match. Neither
-  turns a lamp on that is off.
+- **The colour lamp:** `color_temp` (142–500) sets white mode and drops the colour; `color` sets `color_mode: hs`
+  and drops the white. `color` arrives as `{"hex": …}` from the app's buttons, or as the hue and saturation the lamp
+  itself reports (a scene sends those back). It is answered as hue and saturation, not rounded: the hue slider reads
+  only `color.hue`, and a colour button lights up only on an exact match. Neither turns a lamp on that is off.
+- Hue and saturation hold no brightness, so a colour comes back at its brightest, as from a real lamp. Measured:
+  exact for every colour with a channel at `FF`, which is all the hue slider sends and 7 of the 8 colour buttons.
+  The green one (`80E890`) comes back as `8DFF9E`, so the lamp turns green and that button doesn't light up. The
+  list of colours is the real homes' too and stays.
 - **The blinds:** OPEN = 100 %, CLOSE = 0 %, `position` 0–100 with `state` `OPEN` above 0 and `CLOSE` at 0 (that
-  spelling: the cover tile's buttons compare with it). STOP changes nothing and is never the state.
+  spelling: the cover tile's buttons compare with it). With both in one command, as a scene sends, the position
+  decides. STOP changes nothing and is never the state.
+- **What a device reports, it takes back:** a scene made in the demo sends the captured state, and running it gives
+  that state again.
 - Numbers outside a range go to its nearest end. Numbers as text count on `/set/<property>`. Anything it can't
   read changes nothing and is answered with the state as it is.
 
@@ -95,20 +105,28 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
 
 - `runControlAction`, its last check, and `requestDeviceStates` (the scene form): `takesCommands` where they asked
   `isConnected`.
-- The tile's "controls need a connection" gate: `connectionStatus == connected || the manager has a pretend hub`.
-  It keeps watching `connectionStatusProvider`, which redraws it on every change; the manager's own provider doesn't.
-  This opens scene tiles and own tiles in the demo. A Schedule tile opens too, and says "Saved — not connected".
+- The tile's "controls need a connection" gate: `connectionStatus == connected ||
+  ref.watch(mqttManagerRegistryProvider).hasPretendHub(connectionId)`. The registry is the list of live managers the
+  app already keeps in memory. It tells nobody of a change, and doesn't have to: the tile watches
+  `connectionStatusProvider`, which goes from "connecting" to "disconnected" when the demo's manager is there.
+  **Tried:** watching the manager's own provider instead breaks 7 tests (it opens the database in tests that only
+  fake the status); with the registry the tile, dashboard and onboarding tests pass unchanged.
+  The gate opens scene tiles and own tiles in the demo. A Schedule tile opens too, and says "Saved — not connected".
 - The home's row in Settings: "Demo" in place of the address and the state, also when another home is the current
   one.
 
 ## Tests
 
 1. `DemoHub`: each rule above, both topics in and out, every message fresh, `zigdash/` and `bridge/` silent,
-   rubbish payloads, and two hubs that don't share state.
-2. `MqttManager` with a pretend hub: an answer comes in the next turn and not inside the send, a late subscriber
-   starts from it, `messages` and `commandsSent` stay silent, `isConnected` and the status stay as they are,
-   sending after `dispose` does nothing. Without one: nothing sent, as today (`net_switch_test.dart` and
-   `panel_tile_reliability_test.dart` unchanged).
+   rubbish payloads, and two hubs that don't share state. Colours: all 8 buttons (an exact match for those with a
+   channel at `FF`), every step of the hue slider, white and black (no hue, and no NaN in the JSON). And for each
+   device: capture its state as the scene form does, change the device, send the capture, get the same state.
+2. `MqttManager` with a pretend hub: an answer comes in the next turn and not inside the send, two quick commands
+   are answered in order, a late subscriber starts from the newest, `messages` and `commandsSent` stay silent,
+   `isConnected` and the status stay as they are, a hub that throws breaks nothing. Still ready for a tap after
+   `reconnectNow`, `networkChanged` and `checkConnection` (the app calls these on every manager). After `dispose`:
+   `takesCommands` and `readyForTap` say no, an answer on its way is dropped, no timer is left. Without a hub:
+   nothing sent, as today (`net_switch_test.dart` and `panel_tile_reliability_test.dart` unchanged).
 3. Through the real path (a demo home made by `DemoService`, the real `mqttManagerProvider`):
    - a tap on the lamp's button: the state changes, the tile stays fresh, no error; the last-known store stays
      empty, and neither the rating request nor the usage count hears of it;
@@ -120,8 +138,9 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
 4. The tile gate: open in the demo, closed in a real home that is offline. Settings: "Demo" for the demo, address
    and state for a real home.
 5. On the emulator, before and after, with screenshots: every row of the first table, Add device in the demo (it
-   uses `readyForTap` when it closes), a demo home made by 3.16.2 and updated, and a real home against a test
-   broker with the broker stopped (taps must still say "Not connected").
+   uses `readyForTap` when it closes), taps after leaving the app and coming back and after Wi-Fi off and on, a demo
+   home made by 3.16.2 and updated, and a real home against a test broker with the broker stopped (taps must still
+   say "Not connected").
 
 ## Left out
 
@@ -155,3 +174,10 @@ send; `zigdash/` is silent too; nothing after `dispose`; the older topics are un
 used in answers; the tile's gate keeps watching the connection's state; `CLOSE` and not "closed"; copied states;
 what each kind of device takes; and the tests for all of it. Scene runs in the demo stay counted as they are today
 (the review asked to leave them out): they can be told apart, and they are the only measure of use there is.
+
+## What changed in rev 3
+
+From the review of rev 2: no command is taken after `dispose`, and its waiting answers are cancelled; what happens to
+the green colour button, with numbers; and the tile's gate asks the list of live managers, because watching the
+manager itself broke 7 tests when tried. Also: the pretend hub decides first in `readyForTap`, a pretend hub that
+throws breaks nothing, colour and white replace each other, and a captured state can be sent back (scenes).
