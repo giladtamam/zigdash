@@ -128,6 +128,7 @@ void main() {
     expect(await waiting, same(manager), reason: 'asked for before the change');
     await manager.status$.firstWhere((s) => s == MqttStatus.connected);
     await pumpEventQueue();
+    expect(c.read(mqttManagerProvider(home)).requireValue, same(manager));
     return manager;
   }
 

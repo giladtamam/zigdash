@@ -95,7 +95,9 @@ final mqttManagerProvider = FutureProvider.family<MqttManager, String>((
   // The home was changed while this build read it. Riverpod drops this
   // build's result for the newer one's, but not its manager: that would stay
   // connected, and registered, beside the new one.
-  if (outdated) throw StateError('Connection $connectionId was read again');
+  if (outdated) {
+    throw StateError('Connection $connectionId changed while it was read');
+  }
   final manager = MqttManager(
     config: BrokerConfig(
       id: conn.id,
