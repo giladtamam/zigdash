@@ -82,6 +82,8 @@ final mqttManagerProvider = FutureProvider.family<MqttManager, String>((
   ref,
   connectionId,
 ) async {
+  var outdated = false;
+  ref.onDispose(() => outdated = true);
   final repo = ref.watch(connectionRepoProvider);
   final conn = await repo.getById(connectionId);
   if (conn == null) {
@@ -90,6 +92,10 @@ final mqttManagerProvider = FutureProvider.family<MqttManager, String>((
   final password =
       await ref.watch(secureStorageProvider).readPassword(connectionId) ?? '';
   final relay = await ref.watch(remoteHomeStoreProvider).read(connectionId);
+  // The home was changed while this build read it. Riverpod drops this
+  // build's result for the newer one's, but not its manager: that would stay
+  // connected, and registered, beside the new one.
+  if (outdated) throw StateError('Connection $connectionId was read again');
   final manager = MqttManager(
     config: BrokerConfig(
       id: conn.id,
