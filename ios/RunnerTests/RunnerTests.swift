@@ -3,8 +3,8 @@ import UIKit
 import XCTest
 @testable import Runner
 
-// AppChannel.swift's share sheet, called as Dart calls it. CI has no Mac, so
-// run it by hand when AppChannel changes, on an iPhone and an iPad:
+// AppChannel.swift, called as Dart calls it. CI has no Mac, so run it by hand
+// when AppChannel changes, on an iPhone and an iPad:
 //   tool/flutter build ios --config-only --debug --simulator --flavor appstore
 //   cd ios && xcodebuild test -workspace Runner.xcworkspace -scheme appstore \
 //     -xcconfig RunnerTests/RunnerTests.xcconfig \
@@ -36,6 +36,22 @@ private final class FakeMessenger: NSObject, FlutterBinaryMessenger {
       if let data = data { answer = FlutterStandardMethodCodec.sharedInstance().decodeEnvelope(data) }
     }
     return answer
+  }
+}
+
+final class WidgetDataTests: XCTestCase {
+  func testTheCopyOfABuildWithoutTheAppGroupIsRemoved() throws {
+    let messenger = FakeMessenger()
+    let channel = AppChannel(messenger: messenger)
+    let own = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("Preferences/\(WidgetStore.group).plist")
+    try Data("old".utf8).write(to: own)
+
+    _ = messenger.call("shareWidgets", ["data": "{}"])
+
+    XCTAssertFalse(FileManager.default.fileExists(atPath: own.path))
+    XCTAssertEqual(WidgetStore.defaults.string(forKey: WidgetStore.dataKey), "{}", "where the widget reads")
+    withExtendedLifetime(channel) {}
   }
 }
 
