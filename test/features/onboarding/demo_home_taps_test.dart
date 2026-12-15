@@ -474,8 +474,15 @@ void main() {
     tester,
     demo,
   ) async {
+    final close = await demo.add(
+      tester,
+      'Shut them',
+      PanelType.scene,
+      SceneConfig(sceneId: allShuttersSceneId(ShutterCommand.close)),
+    );
     final tiles = _tiles(demo.home, await demo.dashboard, [
       await demo.tile('Desk lamp'),
+      close,
     ]);
     final router = GoRouter(
       routes: [
@@ -505,6 +512,7 @@ void main() {
     await _settle(tester);
     final pretending = demo.manager;
     expect(pretending.takesCommands, isTrue);
+    expect(_open(tester, close), isTrue);
 
     router.go('/form');
     await _settle(tester);
@@ -525,6 +533,7 @@ void main() {
       demo.c.read(mqttManagerRegistryProvider).hasPretendHub(demo.home),
       isFalse,
     );
+    expect(_open(tester, close), isFalse);
     await tester.tap(find.byIcon(Symbols.lightbulb));
     await _settle(tester);
     expect(find.text(_notSent), findsOneWidget);

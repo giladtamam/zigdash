@@ -103,6 +103,16 @@ void main() {
       expect(hub.set(_bulb, {'color_temp': 1})['color_temp'], 142);
       expect(hub.set(_bulb, {'color_temp': 9999})['color_temp'], 500);
       expect(hub.set(_blinds, {'position': 130})['position'], 100);
+      expect(hub.set(_blinds, {'position': -5}), {
+        'state': 'CLOSE',
+        'position': 0,
+      });
+      expect(
+        hub.set(_bulb, {
+          'color': {'hue': 400, 'saturation': -5},
+        })['color'],
+        {'hue': 360, 'saturation': 0},
+      );
     });
 
     test('one without colour takes no colour', () {
@@ -164,6 +174,11 @@ void main() {
       expect(white['color_mode'], 'color_temp');
       expect(white['color_temp'], 250);
       expect(white, isNot(contains('color')));
+      final both = hub.set(_bulb, {
+        ...DeviceCommand.color(0xFF6060),
+        'color_temp': 250,
+      });
+      expect(both, colour, reason: 'in one command the colour wins');
     });
 
     test('neither turns it on', () {
