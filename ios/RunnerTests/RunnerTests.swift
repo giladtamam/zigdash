@@ -60,6 +60,12 @@ final class ShareSheetTests: XCTestCase {
   override func tearDown() {
     root.dismiss(animated: false)
     _ = wait { self.root.presentedViewController == nil ? true : nil }
+    try? FileManager.default.removeItem(at: folder)
+  }
+
+  /// What Dart is told: true, a share sheet is up or on its way.
+  private func call(_ method: String, _ arguments: [String: String]) -> Bool? {
+    messenger.call(method, arguments) as? Bool
   }
 
   /// The share sheet on screen and at rest, other than [old].
@@ -83,30 +89,47 @@ final class ShareSheetTests: XCTestCase {
   }
 
   func testShareAgainWhileTheLastSheetCloses() throws {
-    XCTAssertEqual(messenger.call("shareText", ["text": "one"]) as? Bool, true)
+    XCTAssertEqual(call("shareText", ["text": "one"]), true)
     let first = try XCTUnwrap(sheet(), "the first sheet")
 
     root.dismiss(animated: true)
     XCTAssertTrue(first.isBeingDismissed, "still on its way out")
-    XCTAssertEqual(messenger.call("shareText", ["text": "two"]) as? Bool, true)
+    XCTAssertEqual(call("shareText", ["text": "two"]), true)
 
     XCTAssertNotNil(sheet(not: first), "Dart was told it opened, so it has to")
   }
 
+  func testTappedTwiceOpensOneSheet() throws {
+    XCTAssertEqual(call("shareText", ["text": "one"]), true)
+    XCTAssertEqual(call("shareText", ["text": "one"]), true, "at once")
+    let first = try XCTUnwrap(wait { self.root.presentedViewController })
+    XCTAssertTrue(first.isBeingPresented, "still on its way in")
+    XCTAssertEqual(call("shareText", ["text": "one"]), true, "while it opens")
+    XCTAssertIdentical(sheet(), first)
+    XCTAssertEqual(call("shareText", ["text": "one"]), true, "once it's up")
+
+    XCTAssertNil(wait { first.presentedViewController }, "a second sheet on the first")
+    XCTAssertIdentical(root.presentedViewController, first)
+  }
+
   func testOnlyARegularFileInTheShareFolderIsShared() throws {
+    let files = FileManager.default
+    let outside = folder.deletingLastPathComponent().appendingPathComponent("outside.png")
+    try Data("png".utf8).write(to: outside)
+    defer { try? files.removeItem(at: outside) }
     try Data("png".utf8).write(to: folder.appendingPathComponent("map.png"))
     try Data("png".utf8).write(to: folder.appendingPathComponent(".hidden"))
-    try FileManager.default.createDirectory(
-      at: folder.appendingPathComponent("folder.png"), withIntermediateDirectories: true)
-
+    try Data("png".utf8).write(to: folder.appendingPathComponent(".\u{301}.png"))
+    try files.createDirectory(at: folder.appendingPathComponent("folder.png"), withIntermediateDirectories: true)
     try Data("png".utf8).write(to: folder.appendingPathComponent("folder.png/\u{301}.png"))
+    try files.createSymbolicLink(at: folder.appendingPathComponent("link.png"), withDestinationURL: outside)
 
-    for name in ["", ".hidden", "../share/map.png", "folder.png", "folder.png/\u{301}.png", "map.png\0",
-                 "missing.png"] {
-      XCTAssertEqual(messenger.call("shareImage", ["name": name, "text": ""]) as? Bool, false, "[\(name)]")
+    for name in ["", ".hidden", ".\u{301}.png", "../share/map.png", "folder.png", "folder.png/\u{301}.png",
+                 "link.png", "map.png\0", "missing.png"] {
+      XCTAssertEqual(call("shareImage", ["name": name, "text": ""]), false, "[\(name)]")
       XCTAssertNil(root.presentedViewController, "[\(name)] opened nothing")
     }
-    XCTAssertEqual(messenger.call("shareImage", ["name": "map.png", "text": "My map"]) as? Bool, true)
+    XCTAssertEqual(call("shareImage", ["name": "map.png", "text": "My map"]), true)
     XCTAssertNotNil(sheet())
   }
 }
