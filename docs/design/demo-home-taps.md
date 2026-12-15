@@ -162,12 +162,16 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
 - 1–4 are 44 tests; the whole suite passes (3,935). Seventeen deliberate breaks, such as answers that reach the
   counted streams, a wrong generation, a pretend hub for every home and tiles that don't hear of the home, each made at
   least one of them fail.
-- 5 was walked on an Android 16 emulator, with a build of this branch installed over 3.16.2: all of it as described, no
-  error message in the demo, and no tile says it isn't responding. Also there: a scene tile after the app was closed and
-  started again, and a real address typed over the demo's (the tiles wait for a first report, and a tap says "Not
-  connected — change not sent"). A real home with its broker stopped says that too.
-- "One manager per home" came after that walk. Its tests count the connections at a small local broker: 2 without it, 1
-  with it. Still to be seen on the emulator, with the release build.
+- 5 was walked on an Android 16 emulator, with a build of this branch (da439a39) installed over 3.16.2: all of it as
+  described, no error message in the demo, and no tile says it isn't responding. A scene tile works after the app was
+  closed and started again. A real home with its broker stopped says "Not connected — change not sent".
+- A real address typed over the demo's, seen there only after leaving the app and opening it again: the tiles wait for
+  a first report, and a tap says "Not connected". The demo's address typed back, without leaving: the tap works. The
+  way from demo to real without leaving is held by the form's test alone.
+- "One manager per home" came after that walk. Its tests use a small local broker: two live connections without it, one
+  with it.
+- **To see on the release build, before it goes out:** the demo's address edited to a real one and a tap, without
+  leaving the app; and a real home that connects.
 - The iPhone has the same code and wasn't tried.
 
 ## Left out
