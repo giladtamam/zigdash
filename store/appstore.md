@@ -72,31 +72,21 @@ broker; the relay carries only sealed data it can't read).
 
 ## Export compliance (encryption) — the developer's answer
 
-Facts for the questionnaire:
+Since build 96 (2026-11-02) `ITSAppUsesNonExemptEncryption` is **false** in
+ios/Runner/Info.plist, so a build doesn't ask:
 
-- TLS for MQTT, Home Assistant and the relay API comes from Dart's own TLS
-  library (BoringSSL inside the Flutter engine), not iOS's.
-- AES-256-GCM, a standard algorithm, implemented in the app with
-  pointycastle, seals relay messages end to end between hub and phones
-  (lib/remote, hub/src/engine.js).
+- The encryption ZigDash does itself (AES-256-GCM and PBKDF2-HMAC-SHA256, for
+  relay messages, hub backups and remote-key files) runs on Apple's CryptoKit
+  and CommonCrypto in the App Store build: lib/core/crypto/aead.dart, and
+  `zd_*` in ios/Runner/AppDelegate.swift. pointycastle, which the other builds
+  use, is not compiled into it. With it the answer was "standard algorithms
+  instead of the OS's", and Apple then asks for a French declaration (ANSSI).
+- TLS for MQTT, Home Assistant and the relay is Dart's own library (BoringSSL
+  inside the Flutter engine).
 - No proprietary algorithms. The app's full source is public (MIT, GitHub).
 
-Apple's table ([export compliance documentation](https://developer.apple.com/help/app-store-connect/reference/export-compliance-documentation-for-encryption))
-puts that in the middle row, "an industry standard algorithm, not provided
-within the Apple operating system": no US document (no CCATS) is needed, but
-**a French encryption declaration is required if the app is offered in
-France**. France is ZigDash's largest Android country, so the choice is:
-
-1. File the declaration with ANSSI (France's cybersecurity agency) and upload
-   it in App Store Connect; France opens when it's accepted.
-2. Launch without France (Pricing and Availability), add it once the
-   declaration is in.
-
-Either way the questionnaire answers are: uses encryption — yes; qualifies
-for an exemption — no; standard algorithms instead of or in addition to the
-OS's — yes. Not legal advice; ANSSI's own page is the authority. Once
-decided, `ITSAppUsesNonExemptEncryption` (true) in ios/Runner/Info.plist,
-with the code App Store Connect issues, records it so each build doesn't ask.
+Not legal advice; Apple's [table](https://developer.apple.com/help/app-store-connect/reference/export-compliance-documentation-for-encryption)
+and ANSSI's own page are the authority.
 
 ## Review notes
 

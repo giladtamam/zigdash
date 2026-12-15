@@ -82,7 +82,8 @@ final class AppChannel {
   }
 
   /// The share sheet for [items] (Ask your AI's text; the network map's
-  /// picture and its line); false when there's no window to show it from,
+  /// picture and its line). True: a share sheet is up, or on its way (UIKit
+  /// opens it a moment later). False when there's no window to show it from,
   /// and the caller copies or says so instead.
   private func share(_ items: [Any], excluding: [UIActivity.ActivityType] = []) -> Bool {
     guard let root = UIApplication.shared.connectedScenes
@@ -92,40 +93,45 @@ final class AppChannel {
     // tapped again right after closing one) is not one to present from.
     var top = root
     while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
-    let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-    sheet.excludedActivityTypes = excluding
-    // iPad shows it as a popover, which needs an anchor.
-    if let popover = sheet.popoverPresentationController {
-      popover.sourceView = top.view
-      popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 0, height: 0)
-      popover.permittedArrowDirections = []
+    // Tapped twice: one sheet is enough.
+    if top is UIActivityViewController { return true }
+    let present = {
+      // Still one there: it was dragged half closed and let go.
+      guard top.presentedViewController == nil else { return }
+      let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+      sheet.excludedActivityTypes = excluding
+      // iPad shows it as a popover, which needs an anchor.
+      if let popover = sheet.popoverPresentationController {
+        popover.sourceView = top.view
+        popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 0, height: 0)
+        popover.permittedArrowDirections = []
+      }
+      top.present(sheet, animated: true)
     }
     // UIKit drops a presentation made while another one moves, so it waits.
     if let moving = top.transitionCoordinator {
-      moving.animate(alongsideTransition: nil) { [weak top] _ in top?.present(sheet, animated: true) }
+      moving.animate(alongsideTransition: nil) { _ in present() }
     } else {
-      top.present(sheet, animated: true)
+      present()
     }
     return true
   }
 
   /// [name] in the share folder Dart writes to (getTemporaryDirectory() is
   /// Library/Caches on iOS), or nil when it isn't a plain file name there
-  /// (no folders, no dot files, no NUL) or isn't a regular file there.
-  /// ShareFiles.resolve on Android.
+  /// (no folders, no dot files, no NUL) or isn't a regular file there (no
+  /// link to one elsewhere). ShareFiles.resolve on Android.
   private func sharedPicture(_ name: String?) -> URL? {
-    // The slash by its byte: with an accent after it, a text search misses it.
-    guard let name = name, !name.isEmpty, !name.hasPrefix("."),
+    // By their bytes: a text search misses a dot or slash with an accent
+    // after it.
+    guard let name = name, let first = name.utf8.first, first != UInt8(ascii: "."),
           !name.utf8.contains(UInt8(ascii: "/")), !name.utf8.contains(0),
           let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
     else { return nil }
     let file = caches.appendingPathComponent("share", isDirectory: true)
       .appendingPathComponent(name, isDirectory: false)
-    var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory),
-          !isDirectory.boolValue
-    else { return nil }
-    return file
+    let type = try? FileManager.default.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType
+    return type == .typeRegular ? file : nil
   }
 
   /// The alert tone, repeated every two seconds while on (alarm takeover).
