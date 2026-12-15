@@ -5,7 +5,8 @@ Flutter fixed the cause in a patch of the version we build with, so the fix is t
 patch. The same patches close a security hole in our Android builds. No Dart code of
 ours changes.
 
-Branch `fix/flutter-3.47.9`, from main. Not in iOS 3.16.1 (163), which waits for Apple.
+On main since 2026-12-15 (PR #118). Android has it in 3.16.2 (164), live on Google Play
+since the same day. iOS gets it in the version after 3.16.1 (163).
 
 ## What is wrong
 
@@ -38,12 +39,12 @@ the chain to the screen's scale and the rail's offset is cut. Flutter #100946 an
 rated high, published 2026-10-23: the private keys of eight intermediate issuers
 (eMudhra) can be computed, so someone between the phone and a server can make a
 certificate for any name. Android apps built with Flutter before 3.47.8 accept it, and
-our Android builds so far are such builds. iOS isn't affected: there the system checks
+our Android builds before 3.16.2 are such builds. iOS isn't affected: there the system checks
 certificates. Our relay and chat servers run Node versions that already refuse them
 (tested with the same versions).
 
-What it means for ZigDash's own parts is with the owner, and goes in here when the fixed
-Android version is out: this file is public.
+What it means for ZigDash's own parts comes in here about two weeks after 3.16.2, when
+most phones have it: this file is public.
 
 ## The change
 
@@ -88,7 +89,7 @@ Setup tries once, so there it would read as "can't reach it" until the next try.
 
 ## Checks
 
-The same commit with both versions where it says "both". Everything but 9 is done.
+The same commit with both versions where it says "both".
 
 | | What | Result on 3.47.9 |
 |---|---|---|
@@ -99,8 +100,9 @@ The same commit with both versions where it says "both". Everything but 9 is don
 | 5 | The Play release build on Android 13: first screen, demo home and its four tabs, the gate sign-in page with its text from the relay. On Android 16: installed over 3.10.3, opens | works |
 | 6 | Connections, both, on Android 13, Android 16 and iOS, 5 times each: our five servers, the relay over WSS, Home Assistant's demo, Nabu Casa, DuckDNS, Let's Encrypt, three public brokers over TLS and two over WSS, through `HttpClient` and `mqtt_client` as the app uses them | 75 of 75 on both Androids, as with 3.47.5. 74 of 75 on iOS, where 3.47.5 had 75. The one was a 15 s timeout of test.mosquitto.org, a slow server that took up to 14 s to answer the old version too. Repeated: 40 of 40 logins with each version |
 | 7 | Certificates, both, on Android 13 and 16 | the 14 public [test addresses](https://emudhra.we-have-a-problem.com/) of the compromised issuers: **3.47.5 accepts all 14, 3.47.9 refuses all 14**. 80 ordinary addresses from about 60 issuers: the same answer from both. Unknown issuer, expired and wrong name: refused, with the error the app looks for |
-| 8 | 18 local servers with old settings, both: TLS 1.2 with old ciphers, one curve only, small keys, SHA-1 | the same answer from both |
-| 9 | CI on Linux: the golden images and the Android unit tests | needs a push |
+| 8 | 18 local servers with old settings, both, from Dart's command line on the Mac: TLS 1.2 with old ciphers, one curve only, small keys, SHA-1 | the same answer from both |
+| 9 | CI on Linux: the golden images and the Android unit tests | pass (PR #118) |
+| 10 | The release, 3.16.2 (164), against the live 3.16.0 (160): the two bundles file by file, and the update on Android 16 with both real bundles | only the version, `libapp.so` and `libflutter.so` differ; the Android code, resources and permissions are the same bytes. The home and the settings are kept, all tabs open |
 
 **Stop if** a server that answered on 3.47.5 doesn't on 3.47.9, a bad certificate is
 accepted, or a golden image changes.
@@ -109,11 +111,12 @@ accepted, or a golden image changes.
 
 - **iOS:** the next version after 3.16.1. What's New: "VoiceOver finds everything in its
   place, also on an iPad and when the iPhone is held sideways."
-- **Android:** a release of its own with the security fix is the owner's decision, and the
-  sooner the better. Best as the live 3.16.0 plus this commit, which applies to it without
-  conflicts: main also holds shared code from the iPhone work (the encryption wrapper, Pro
-  and the setup reminder, among others) that no Android user has run yet, and that can
-  wait for a normal version. The notes say "Security update". Its build number must be above 163.
+- **Android:** 3.16.2 (164), live on 2026-12-15, to everybody: 3.16.0 plus this commit,
+  and nothing from main, which also holds shared code from the iPhone work (the encryption
+  wrapper, Pro and the setup reminder, among others) that no Android user has run yet.
+  The review of the release (9 of 10) would have started with 20% for a day, because the
+  build had not run on a real phone. We didn't: the few secure setups a day can't show
+  anything in a day, and the Android side is the same bytes as the live version.
 - The APKs on GitHub are built by the same script, so the next ones have it too.
 
 **How we'll know that connections still work.** A server that can't read the bigger
