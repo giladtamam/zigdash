@@ -156,6 +156,10 @@ device page, gates have their own tile, the network map is a screen of its own.
 3. If Apple starts or approves 3.16.1 before step 1, the texts wait for the next
    version.
 
+Done on 2026-12-15 (Israel time): taken back at 10:32, all 14 pages set and read back
+equal to the files, submitted again at 10:35 with the same build 163. That is 1 hour
+43 minutes after the first submission.
+
 ## How we'll know
 
 `tool/store/ios_rank.py --again docs/growth/ios-rank-2026-12-15.csv`, a day after it
