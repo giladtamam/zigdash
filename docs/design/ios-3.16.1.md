@@ -1,6 +1,7 @@
 # iOS 3.16.1 (163): the App Store build gets its entitlements
 
-Status: plan, rev 1 (2026-12-15). Go from the owner: "do the release".
+Status: plan, rev 2 (2026-12-15; rev 1 scored 8). Go from the owner: "do the
+release".
 iOS only. Branch `release/ios-3.16.1`, from `ios/merge-3.16` (the live 3.16.0
 line, with main merged).
 
@@ -60,21 +61,29 @@ the next export. Live builds don't depend on it. Undo: turn it off.
 Today it calls `flutter build ipa` with signing on, which this team can't do;
 the real releases were typed by hand. It becomes:
 
-1. Refuse without the analytics key or Pro, as `bundle` does. The App Store id
-   (public, `6829857829`) becomes a default instead of something to remember.
+1. Pro is on unless `ZIGDASH_PRO_LIVE=0`, as in the Play build (today the
+   `ipa` target leaves it **off**), and the App Store id (public,
+   `6829857829`) is the default. Then the same guard as `bundle`: no analytics
+   key or no Pro, no build.
 2. `flutter build ipa --release --no-codesign`, with the defines it has.
 3. `tool/ios_package.py <archive>`, new, one file:
    - signs ad hoc, inside out: frameworks, the widget, the app;
-   - exports to `build/ios/ipa/` with `ios/ExportOptions.plist`
-     (`destination: export`: nothing leaves the Mac);
-   - **fails** unless, in the exported ipa, the app has exactly the four basic
-     entitlements plus `Runner.entitlements`, and the widget the four plus
-     `ZigDashWidgets.entitlements`. Exactly, so something extra fails too: a
-     `keychain-access-groups` would move where logins are saved. Both profiles
-     must allow them, `codesign --verify --deep --strict` must pass, and the
-     version and build must be pubspec's.
-   - `--check <ipa>` runs the last step alone. Its own test: an ipa exported
-     the old way must fail it.
+   - empties `build/ios/ipa/` and exports there, with
+     `-allowProvisioningUpdates` (the Apple account in Xcode) and a new
+     `ios/ExportOptions.plist`: App Store, automatic signing, our team,
+     `destination: export`, so nothing leaves the Mac;
+   - **fails** unless the exported app and widget each pass:
+     - the entitlements are exactly these, values included: our team and app
+       ids, `get-task-allow` false, `beta-reports-active` true, and what
+       `Runner.entitlements` or `ZigDashWidgets.entitlements` says. Something
+       extra fails too: a `keychain-access-groups` would move where logins are
+       saved;
+     - the embedded profile allows them;
+     - it is signed by Apple Distribution, and
+       `codesign --verify --deep --strict` passes;
+     - version and build are pubspec's, in both.
+   - `--check <ipa>` runs the checks alone. Their own test: an ipa exported
+     the old way must fail.
 
 The upload then sends **that file** (`xcrun altool`, `--validate-app` first,
 our API key), not a second export.
@@ -86,7 +95,9 @@ reached over MQTT, so its widget would show a power button that can only
 answer "Can't reach home". Apple's reviewer uses the demo home. With
 `isDemoConnection(c.host)` it becomes `direct: false`: the widget shows the
 device and a tap opens it in ZigDash, as for a Home Assistant home. One
-condition and a test.
+condition and a test. With it, one line in the same file: a password is shared
+only for a home with a username, so an empty one never sends a login MQTT
+doesn't allow.
 
 ### 4. Version and texts
 
@@ -95,9 +106,10 @@ condition and a test.
   2026-12-14, so most people come from 3.12.1 and never saw it):
   - "Invite links now open ZigDash: tap the link in the email and the invite
     opens in the app."
-  - "Home Screen widgets now find your devices (iOS 17 or later). On your
-    home's Wi-Fi, a tap switches a light or plug or moves a shutter; with Home
-    Assistant it opens the device in ZigDash."
+  - "Home Screen widgets now find your devices: open ZigDash once, then add or
+    edit the widget (iOS 17 or later). On your home's Wi-Fi, a tap switches a
+    light or plug or moves a shutter; with Home Assistant it opens the device
+    in ZigDash."
 - Review notes: the same two, and how to see the widget with the demo home.
 - docs/design/ios.md: how a release is signed, and the trap.
 
@@ -113,7 +125,8 @@ own browser shows. Only a comment in it goes stale; fixed after 163 is live.
   the list" (Sharing access to keychain items among a collection of apps). We
   have no keychain groups of our own.
 - **The widget's data** is written again at every start and on each change, so
-  it is there after the first start of 163.
+  it is there after the first start of 163. A widget already on the Home
+  Screen says "Choose a device" until someone does.
 - **The widget's passwords** (only for brokers it reaches itself) go to the
   App Group's Keychain. The list is replaced each time, so a deleted home's
   password goes with it.
@@ -129,17 +142,17 @@ own browser shows. Only a comment in it goes stale; fixed after 163 is live.
 2. This plan scored 9 or more.
 3. Build. `flutter analyze`, the full tests, RunnerTests, the smoke test. On a
    simulator:
-   - **the update**: a build without the entitlements, as live, saves a login;
-     one with them over it still reads it, and new ones go to the same group;
-   - the links, again;
-   - the widget: add it, pick a device, and tap it, with the demo home and
-     with a broker on this Mac.
+   - **the update**: in a build without the entitlements, as live, set up a
+     home on a broker with a username and password (on this Mac); put a build
+     with them over it, and the home still connects without asking;
+   - the widget: add it, pick a device and tap it, with that home (so with the
+     shared password) and with the demo home.
 4. The capability, the archive, the export, the check.
 5. The built work scored 9 or more.
 6. Upload. Once processed, App Store Connect's record for 163 must show
    Associated Domains on the app and the App Group on both.
-7. One check on a real device through TestFlight, by the owner (or they waive
-   it), as an update over 3.16.0:
+7. One check on a real device through TestFlight, by the owner, as an update
+   over 3.16.0. Only a device enforces the store's signing, so I'd not skip it:
    - the gate is still there without signing in again;
    - the invite email's link opens ZigDash;
    - the widget lists a device, and a tap on it works at home.
